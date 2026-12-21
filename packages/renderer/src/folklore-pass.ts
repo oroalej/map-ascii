@@ -1,4 +1,4 @@
-import * as twgl from 'twgl.js';
+import { setUniforms, type ProgramInfo } from './program-info';
 import { project } from './camera';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, type GL, type CellTargets } from './gpu';
@@ -132,7 +132,7 @@ export function hauntUniforms(
   return scratch;
 }
 export type FolkloreResources = {
-  program: twgl.ProgramInfo;
+  program: ProgramInfo;
   vao: WebGLVertexArrayObject | null;
   buffer: WebGLBuffer | null;
   data: Float32Array;
@@ -217,7 +217,7 @@ export function folklorePass(
   gl.viewport(0, 0, view.width, view.height);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(r.program.program);
-  twgl.setUniforms(r.program, {
+  setUniforms(r.program, {
     u_size: [view.width, view.height],
     u_atlas: theme.map.atlasTex,
     u_sprites: r.sprites ?? theme.map.atlasTex,

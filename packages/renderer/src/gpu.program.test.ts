@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as twgl from 'twgl.js';
+import * as programInfo from './program-info';
 import { prepareProgram, type GL } from './gpu';
 
-vi.mock('twgl.js', () => ({ createProgramInfoFromProgram: vi.fn() }));
+vi.mock('./program-info', () => ({ createProgramInfo: vi.fn() }));
 
 function context() {
   const gl = {
@@ -48,7 +48,9 @@ it('drops a cancelled link at once when it has already completed, and never afte
 
 it('defers blocking link/introspection queries until completion and transfers ownership once', () => {
   const { gl, context: ctx } = context();
-  vi.mocked(twgl.createProgramInfoFromProgram).mockReturnValue({ program: {} } as twgl.ProgramInfo);
+  vi.mocked(programInfo.createProgramInfo).mockReturnValue({
+    program: {},
+  } as programInfo.ProgramInfo);
   const pending = prepareProgram(ctx, 'vertex', 'fragment');
   expect(gl.getProgramParameter).not.toHaveBeenCalled();
   expect(pending.ready()).toBe(false);
@@ -58,7 +60,7 @@ it('defers blocking link/introspection queries until completion and transfers ow
   const info = pending.finish();
   expect(pending.finish()).toBe(info);
   pending.cancel();
-  expect(twgl.createProgramInfoFromProgram).toHaveBeenCalledOnce();
+  expect(programInfo.createProgramInfo).toHaveBeenCalledOnce();
   expect(gl.deleteShader).toHaveBeenCalledTimes(2);
   expect(gl.deleteProgram).not.toHaveBeenCalled();
 });

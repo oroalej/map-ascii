@@ -167,8 +167,9 @@ vec4 groundIdAt(ivec2 p) {
 }
 
 uint unpackId(vec4 id) {
-  uvec4 b = uvec4(id * 255.0 + 0.5);
-  return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+  // The top byte is a roof's paint (raster/geometry.ts paintedId).
+  uvec3 b = uvec3(id.rgb * 255.0 + 0.5);
+  return b.r | (b.g << 8u) | (b.b << 16u);
 }
 
 // The way toward the sun on the grid (x east, y south), or a fixed northwest at night.

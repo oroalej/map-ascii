@@ -1,5 +1,5 @@
 import type { FireworksConfig } from '@atlas/shared';
-import * as twgl from 'twgl.js';
+import { setUniforms, type ProgramInfo } from './program-info';
 import type { CellTargets, GL } from './gpu';
 import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
 import type { Grid, View } from './grid';
@@ -21,7 +21,7 @@ import {
 import { fireworksFragment, fireworksVertex } from './shaders/fireworks';
 
 export type FireworksResources = {
-  program: twgl.ProgramInfo;
+  program: ProgramInfo;
   vao: WebGLVertexArrayObject | null;
   buffer: WebGLBuffer | null;
   shells: Float32Array;
@@ -117,7 +117,7 @@ export function fireworksPass(
   gl.viewport(0, 0, view.width, view.height);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(resources.program.program);
-  twgl.setUniforms(resources.program, {
+  setUniforms(resources.program, {
     u_shells: resources.shells,
     u_size: [view.width, view.height],
     u_cell: [view.cellDev.w, view.cellDev.h],
@@ -151,7 +151,7 @@ export function fireworksPass(
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     // The fragment finds its label from gl_FragCoord, here in the target's cells.
     const { w, h } = view.cellDev;
-    twgl.setUniforms(resources.program, {
+    setUniforms(resources.program, {
       u_labelCell: [view.labelDev.w / w, view.labelDev.h / h],
       u_labelShift: [(labelGrid.shiftX - grid.shiftX) / w, (labelGrid.shiftY - grid.shiftY) / h],
       u_height: bloom.rows,

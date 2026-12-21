@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { prepareProgram, type GL } from './gpu';
 import { deleteOptionalPrograms, optionalProgram, type OptionalLinks } from './optional-programs';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 
 vi.mock('./gpu', () => ({ prepareProgram: vi.fn() }));
 
@@ -10,7 +10,7 @@ const gl = {
   isContextLost: vi.fn(() => false),
 };
 const context = gl as unknown as GL;
-const info = { program: {} } as twgl.ProgramInfo;
+const info = { program: {} } as ProgramInfo;
 const link = (ready = true) => ({
   ready: vi.fn(() => ready),
   finish: vi.fn(() => info),

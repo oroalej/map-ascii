@@ -184,9 +184,6 @@ importers:
       pmtiles:
         specifier: ^4.5.0
         version: 4.5.0
-      twgl.js:
-        specifier: ^7
-        version: 7.0.0
     devDependencies:
       '@atlas/content':
         specifier: workspace:^
@@ -2860,9 +2857,6 @@ packages:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
     engines: {node: '>=18.0.0'}
     hasBin: true
-
-  twgl.js@7.0.0:
-    resolution: {integrity: sha512-9HHZ8emdZb2nKPU0FDIGDlkp6AD9rWFv7ThqdbmUqyBhD3WTQpLN+89w4B+YshGwD1fL6PMVpVKZqC0pikgmcA==}
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -5942,8 +5936,6 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
-
-  twgl.js@7.0.0: {}
 
   type-check@0.4.0:
     dependencies:

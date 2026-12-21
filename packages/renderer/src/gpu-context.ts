@@ -5,7 +5,7 @@
  * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (index.ts).
  */
 import { FINE_CELL_WIDTH } from './density';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 import {
   deleteFolklore,
   type FolkloreResources,
@@ -71,7 +71,7 @@ export type Boot = {
 type BaseName = 'labels' | 'cell' | 'select' | 'selectLite' | 'glyph' | 'bootSelect' | 'bootGlyph';
 type BaseLinks = {
   pending: Map<BaseName, PendingProgram>;
-  finished: Map<BaseName, twgl.ProgramInfo>;
+  finished: Map<BaseName, ProgramInfo>;
 };
 
 export type Programs = {
@@ -86,6 +86,10 @@ export type Programs = {
   upgrade?(): boolean;
   /** Small programs for optional passes (optional-programs.ts). */
   optional?: OptionalLinks;
+  /** The ink layer's characters (ink.ts), built on its first draw. */
+  inkAtlas?: WebGLTexture;
+  /** Its quads: the indices of as many sites as it has yet drawn. */
+  inkQuads?: { vao: WebGLVertexArrayObject | null; indices: WebGLBuffer | null; sites: number };
   /** Base program compile times, for the device report (ARCHITECTURE.md §8 "Device baseline"). */
   timings?: ShaderTiming[];
   /** `performance.now()` when the set was created: the origin of `timings`. */
@@ -93,19 +97,19 @@ export type Programs = {
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
   baseLinks?: BaseLinks;
   folklore?: FolkloreResources;
-  folkloreProgram?: twgl.ProgramInfo;
+  folkloreProgram?: ProgramInfo;
   folkloreUniforms?: ReturnType<typeof createHauntUniformScratch>;
   /** Lazy seasonal effect; recreated normally after context loss. */
   fireworks?: FireworksResources;
   /** An idle-linked program is consumed once when the effect creates its buffers. */
-  fireworksProgram?: twgl.ProgramInfo;
-  labels: twgl.ProgramInfo;
+  fireworksProgram?: ProgramInfo;
+  labels: ProgramInfo;
   streetText: StreetTextMesh;
-  cell: twgl.ProgramInfo;
-  select: twgl.ProgramInfo;
-  glyph: twgl.ProgramInfo;
+  cell: ProgramInfo;
+  select: ProgramInfo;
+  glyph: ProgramInfo;
   /** At most eight variants; seasonal features compile only when their fixtures are needed. */
-  glyphVariants?: Map<number, twgl.ProgramInfo>;
+  glyphVariants?: Map<number, ProgramInfo>;
   glyphWarmup?: {
     clocks: boolean;
     seasonal: boolean;
@@ -163,7 +167,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     ],
   } as const;
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
-  const variants = new Map<number, twgl.ProgramInfo>();
+  const variants = new Map<number, ProgramInfo>();
   let emptyVao: WebGLVertexArrayObject | null = null;
   const timingOf = (name: BaseName) => timings.find((t) => t.name === name);
   const finish = (name: BaseName) => {
@@ -360,7 +364,7 @@ export function createTimedProgram(
   name: string,
   vertex: string,
   fragment: string,
-): twgl.ProgramInfo {
+): ProgramInfo {
   const start = performance.now();
   const program = createProgram(gl, vertex, fragment);
   if (programs.timings && programs.timingsStart !== undefined) {
@@ -461,7 +465,7 @@ const bits = (n: number) => {
  * The linked variant nearest to `key`: one with every asked feature and the fewest others, since
  * uniforms switch the others off; failing that, the one missing the fewest.
  */
-function standIn(programs: Programs, variants: Map<number, twgl.ProgramInfo>, key: number) {
+function standIn(programs: Programs, variants: Map<number, ProgramInfo>, key: number) {
   let best = programs.glyph;
   let score = -Infinity;
   for (const [have, program] of variants) {
@@ -486,7 +490,7 @@ export function effectProgram(
   key: 8 | 16,
   vertex: string,
   fragment: string,
-): twgl.ProgramInfo | undefined {
+): ProgramInfo | undefined {
   const name = key === 16 ? 'folklore' : 'fireworks';
   const held = key === 16 ? programs.folkloreProgram : programs.fireworksProgram;
   if (held) {
@@ -684,6 +688,11 @@ export function deletePrograms(gl: GL, p: Programs) {
   for (const pending of p.baseLinks?.pending.values() ?? []) pending.cancel();
   p.baseLinks?.pending.clear();
   if (!gl.isContextLost()) {
+    if (p.inkAtlas) gl.deleteTexture(p.inkAtlas);
+    if (p.inkQuads) {
+      gl.deleteVertexArray(p.inkQuads.vao);
+      gl.deleteBuffer(p.inkQuads.indices);
+    }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);
     const owned = new Set([
@@ -697,6 +706,8 @@ export function deletePrograms(gl: GL, p: Programs) {
     gl.deleteBuffer(p.streetText.buffer);
     gl.deleteVertexArray(p.emptyVao);
   }
+  p.inkAtlas = undefined;
+  p.inkQuads = undefined;
   p.baseLinks?.finished.clear();
   p.glyphVariants?.clear();
 }

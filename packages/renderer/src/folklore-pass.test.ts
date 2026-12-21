@@ -240,9 +240,6 @@ it.each(['cached', 'pending', 'demand'] as const)(
     const prepared: ReturnType<typeof createProgram> = {
         program: {},
         uniformSetters,
-        uniformLocations: {},
-        attribLocations: {},
-        attribSetters: {},
       },
       finish = vi.fn(() => prepared);
     vi.mocked(createProgram).mockReturnValue(prepared);

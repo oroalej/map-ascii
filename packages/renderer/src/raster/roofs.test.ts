@@ -3,12 +3,15 @@ import { roofFrame, type RoofPlan } from '@atlas/shared';
 import {
   buildTileGeometry,
   createIdRegistry,
+  featureIndex,
+  ID_BITS,
   lngLatToTile,
+  paintedId,
   tileToLngLat,
   transferables,
   type TileFeatureLike,
 } from './geometry';
-import { classId, Flags, variantCode } from '../classes';
+import { classId, Flags, ROOF_PAINT_COUNT, variantCode } from '../classes';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
 import { roofSurfaceCode } from '../glyphs/roofs';
 
@@ -72,7 +75,7 @@ it('keeps both wing axes, exact triangulated coverage and unchanged Life/selecti
     split = build([building(JSON.stringify(plan))]);
   expect(split.life).toEqual(normal.life);
   expect(split.points).toEqual(normal.points);
-  expect(new Set(split.fills.ids)).toEqual(new Set([1]));
+  expect(new Set(Array.from(split.fills.ids, featureIndex))).toEqual(new Set([1]));
   const angles = new Set(Array.from(split.fills.meta).filter((_, i) => i % 4 === 3));
   expect(angles).toEqual(new Set([0, 128]));
   const { positions, indices } = split.fills;
@@ -105,7 +108,7 @@ it('keeps mixed fill surfaces aligned and excludes parts, timber, flat roofs and
   expect(fills.surface).toHaveLength(fills.ids.length * 4);
   for (let i = 0; i < fills.ids.length; i++) {
     const ridged = (fills.meta[i * 4 + 2]! & Flags.ridged) !== 0;
-    expect(ridged).toBe(fills.ids[i] === 2);
+    expect(ridged).toBe(featureIndex(fills.ids[i]!) === 2);
     if (!ridged) expect(Array.from(fills.surface!.slice(i * 4, i * 4 + 4))).toEqual([0, 0, 0, 0]);
   }
   expect(build([features[0]!]).fills.surface).toBeUndefined();
@@ -230,4 +233,25 @@ it('classifies mapped roof shapes without interpreting timber or landmark parts 
   ] as const)
     expect(variantCode('building', value)).toBe(expected);
   expect(variantCode('furniture', undefined)).toBe(0);
+});
+it('paints each house from its own id, the same in every tile, and leaves other classes plain', () => {
+  const paintOf = (feature: TileFeatureLike, x = tile.x) => {
+    const geo = buildTileGeometry(
+      { buildings: { extent: 4096, length: 1, feature: () => feature } },
+      createIdRegistry(),
+      { ...tile, x },
+      16,
+    );
+    const paints = new Set(Array.from(geo.fills.ids, (id) => id >>> ID_BITS));
+    expect(paints.size).toBe(1);
+    return [...paints][0]!;
+  };
+  const houses = Array.from({ length: 60 }, (_, i) => building(undefined, { id: `osm:way/${i}` }));
+  const paints = houses.map((house) => paintOf(house));
+  expect(Math.min(...paints)).toBeGreaterThanOrEqual(1);
+  expect(Math.max(...paints)).toBeLessThanOrEqual(ROOF_PAINT_COUNT);
+  expect(new Set(paints).size).toBeGreaterThan(6);
+  expect(houses.map((house) => paintOf(house, tile.x + 1))).toEqual(paints);
+  expect(paintOf(building(undefined, { class: 'building_school' }))).toBe(0);
+  expect(featureIndex(paintedId((1 << ID_BITS) - 1, 'a'))).toBe((1 << ID_BITS) - 1);
 });

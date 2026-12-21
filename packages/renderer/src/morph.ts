@@ -9,7 +9,7 @@ import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { Grid, View } from './passes';
 import { cellHashGlsl } from './shaders/hash';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 
 export const MORPH_MS = 280;
 
@@ -114,7 +114,7 @@ export const morphProgress = (morph: Pick<MorphSnapshot, 'startedAt'>, now: numb
 export function morphPass(
   gl: GL,
   programs: Programs,
-  program: twgl.ProgramInfo,
+  program: ProgramInfo,
   morph: MorphSnapshot,
   overlay: WebGLTexture,
   view: View,

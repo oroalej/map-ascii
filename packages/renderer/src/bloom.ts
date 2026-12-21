@@ -15,7 +15,7 @@ import { fullscreenVertex } from './shaders/fullscreen';
 import { lampGlsl } from './shaders/glyph';
 import { cellHashGlsl } from './shaders/hash';
 import { optionalProgram } from './optional-programs';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -180,9 +180,9 @@ export function releaseBloom(gl: GL, target: BloomTarget): void {
 }
 
 export type BloomPrograms = {
-  extract: twgl.ProgramInfo;
-  blur: twgl.ProgramInfo;
-  add: twgl.ProgramInfo;
+  extract: ProgramInfo;
+  blur: ProgramInfo;
+  add: ProgramInfo;
 };
 
 /** All three, or undefined until they have linked. Each submits on the first ask. */

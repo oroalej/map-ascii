@@ -74,6 +74,10 @@ export type Theme = {
   awningPaints: readonly number[];
   /** Canvas background as linear 0–1 RGBA. */
   background: RGBA;
+  /** Ground nothing is mapped on: its colour, and how far its cells' background goes toward it. */
+  ground: { color: number; fill: number };
+  /** What plain buildings' roofs are painted, weathered: `ROOF_PAINT_COUNT` of them, some twice. */
+  roofPaints: readonly number[];
   /** Label text, 0xRRGGBB (drawn over the background, which doubles as its halo). */
   label: number;
   /** Highlighted and selected features, 0xRRGGBB. */
@@ -91,6 +95,8 @@ export type Theme = {
   mist: readonly [number, number];
   /** Water at its muddy edge, and in mid-river (shaders/glyph.ts `waterToned`). */
   waterBank: number;
+  /** What full sun multiplies every colour by. */
+  noon: readonly [number, number, number];
   waterDeep: number;
   /** The sun's glitter on water, a wash rather than added light, so it reads on paper too. */
   waterGlint: number;
@@ -246,6 +252,7 @@ type Palette = Record<
   | 'train'
   | 'bird'
   | 'label'
+  | 'ground'
   | 'accent',
   number
 > & {
@@ -257,12 +264,27 @@ type Palette = Record<
   mist: readonly [number, number];
   /** Water at its muddy edge, and in mid-river (shaders/glyph.ts `waterToned`). */
   waterBank: number;
+  /** What full sun multiplies every colour by. */
+  noon: readonly [number, number, number];
   waterDeep: number;
   /** The sun's glitter on water, a wash rather than added light, so it reads on paper too. */
   waterGlint: number;
   /** A boat's wake: pale on the dark map, deep ink on paper, where pale wouldn't show. */
   waterFoam: number;
 };
+
+// Rust, clay, tan, sand, zinc, slate, moss, teal, blue, oxblood, more zinc and more tan: the
+// painted and bare metal sheet of a Philippine town.
+// prettier-ignore
+const DARK_ROOFS = [
+  0xb5613f, 0xc08050, 0xa38d74, 0xc9b48c, 0xa3a39c, 0x7f8d9a, 0x84905f, 0x5f9488, 0x6c8ab4,
+  0x9c4f48, 0x8f9298, 0xb39a7c,
+];
+// prettier-ignore
+const LIGHT_ROOFS = [
+  0x9a4a2a, 0x9e6236, 0x8a6e52, 0xa08a5e, 0x7c7c76, 0x5c6a78, 0x66723f, 0x3f7468, 0x46669a,
+  0x82382f, 0x6c7076, 0x937a58,
+];
 
 /** Glyphs and classes from SPEC.md §4; only the colors differ between themes. */
 function makeTheme(background: number, c: Palette): Theme {
@@ -272,6 +294,8 @@ function makeTheme(background: number, c: Palette): Theme {
     background: rgb(background),
     folkloreLegend: { glyph: '◌', color: 0xb9efff },
     label: c.label,
+    roofPaints: background > 0x7fffff ? LIGHT_ROOFS : DARK_ROOFS,
+    ground: { color: c.ground, fill: background > 0x7fffff ? 0.3 : 0.27 },
     accent: c.accent,
     fixturePaints:
       background > 0x7fffff
@@ -291,6 +315,7 @@ function makeTheme(background: number, c: Palette): Theme {
     birdPaints: c.birdPaints,
     mist: c.mist,
     waterBank: c.waterBank,
+    noon: c.noon,
     waterDeep: c.waterDeep,
     waterGlint: c.waterGlint,
     waterFoam: c.waterFoam,
@@ -309,23 +334,23 @@ function makeTheme(background: number, c: Palette): Theme {
       terrain: { kind: 'ramp', glyphs: terrainRamp, color: c.terrain },
       admin_city: { kind: 'road', glyphs: dashedLine, color: c.adminCity },
       admin_subdivision: { kind: 'road', glyphs: pathLine, color: c.adminSubdivision },
-      road_major: { kind: 'road', glyphs: doubleLine, color: c.roadMajor, fill: 0.1 },
-      road_mid: { kind: 'road', glyphs: singleLine, color: c.roadMid, fill: 0.1 },
-      road_minor: { kind: 'road', glyphs: singleLine, color: c.roadMinor, fill: 0.1 },
+      road_major: { kind: 'road', glyphs: doubleLine, color: c.roadMajor, fill: 0.15 },
+      road_mid: { kind: 'road', glyphs: singleLine, color: c.roadMid, fill: 0.17 },
+      road_minor: { kind: 'road', glyphs: singleLine, color: c.roadMinor, fill: 0.2 },
       path: { kind: 'road', glyphs: pathLine, color: c.path },
       rail: { kind: 'road', glyphs: railLine, color: c.rail },
-      building: { kind: 'building', glyphs: buildingRamp, color: c.building, fill: 0.22 },
-      building_daytime: { kind: 'building', glyphs: buildingRamp, color: c.building, fill: 0.22 },
+      building: { kind: 'building', glyphs: buildingRamp, color: c.building, fill: 0.34 },
+      building_daytime: { kind: 'building', glyphs: buildingRamp, color: c.building, fill: 0.34 },
       building_religious: {
         kind: 'building',
         glyphs: buildingRamp,
         color: c.religious,
-        fill: 0.22,
+        fill: 0.34,
       },
-      building_school: { kind: 'building', glyphs: buildingRamp, color: c.school, fill: 0.22 },
-      building_hospital: { kind: 'building', glyphs: buildingRamp, color: c.hospital, fill: 0.22 },
-      building_market: { kind: 'building', glyphs: buildingRamp, color: c.market, fill: 0.22 },
-      building_station: { kind: 'building', glyphs: buildingRamp, color: c.station, fill: 0.22 },
+      building_school: { kind: 'building', glyphs: buildingRamp, color: c.school, fill: 0.34 },
+      building_hospital: { kind: 'building', glyphs: buildingRamp, color: c.hospital, fill: 0.34 },
+      building_market: { kind: 'building', glyphs: buildingRamp, color: c.market, fill: 0.34 },
+      building_station: { kind: 'building', glyphs: buildingRamp, color: c.station, fill: 0.34 },
       // Landmark parts seen from above: belfries, domes, a monument's tiered base.
       building_part: { kind: 'building', glyphs: buildingRamp, color: c.part, fill: 0.3 },
       building_woodwork: {
@@ -334,8 +359,8 @@ function makeTheme(background: number, c: Palette): Theme {
         color: background > 0x7fffff ? 0x70513b : 0xb99570,
         fill: 0.3,
       },
-      park: { kind: 'grass', glyphs: grassGlyphs, color: c.park, fill: 0.12 },
-      paving: { kind: 'scatter', glyphs: [' ', ' ', ' ', '·'], color: c.furniture, fill: 0.14 },
+      park: { kind: 'grass', glyphs: grassGlyphs, color: c.park, fill: 0.2 },
+      paving: { kind: 'scatter', glyphs: [' ', ' ', ' ', '·'], color: c.furniture, fill: 0.22 },
       seating: {
         kind: 'seating',
         glyphs: ['▒'],
@@ -350,7 +375,7 @@ function makeTheme(background: number, c: Palette): Theme {
         fillColor: background > 0x7fffff ? 0x826a50 : 0x95734e,
         fill: 0.4,
       },
-      grass: { kind: 'grass', glyphs: grassGlyphs, color: c.grass, fill: 0.08 },
+      grass: { kind: 'grass', glyphs: grassGlyphs, color: c.grass, fill: 0.16 },
       trees: {
         kind: 'canopy',
         glyphs: ['♣', '♠', '♣', '&', ',', 'Ψ', '↑', '♠', '%'],
@@ -445,6 +470,7 @@ export const themes: Record<ThemeName, Theme> = {
     train: 0xf08a2c,
     bird: 0xdfe3ea,
     label: 0xf6f1e4,
+    ground: 0x7f7c50,
     accent: 0xffd35c,
     // white, silver, graphite, red, maroon, blue, sky, yellow, green, orange, purple, chrome,
     // cream, teal, pink
@@ -464,7 +490,8 @@ export const themes: Record<ThemeName, Theme> = {
     ],
     mist: [0x8fa6b8, 0xd8cdb8],
     waterBank: 0x3a3a26,
-    waterDeep: 0x05141f,
+    noon: [1.5, 1.44, 1.3],
+    waterDeep: 0x0a2c42,
     waterGlint: 0xfff2c8,
     waterFoam: 0xe4f6f8,
   }),
@@ -506,6 +533,7 @@ export const themes: Record<ThemeName, Theme> = {
     train: 0xd06a10,
     bird: 0x3a3f4a,
     label: 0x16130e,
+    ground: 0xb9aa84,
     accent: 0xc2410c,
     // Deeper, so light cars still show on the pale map.
     // prettier-ignore
@@ -524,6 +552,7 @@ export const themes: Record<ThemeName, Theme> = {
     ],
     mist: [0xdce7ee, 0xf7f0e2],
     waterBank: 0xe0d6b8,
+    noon: [1, 1, 1],
     waterDeep: 0x8fbcc9,
     waterGlint: 0xfffdf0,
     waterFoam: 0x0e5f78,

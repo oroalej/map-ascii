@@ -60,6 +60,8 @@ import {
   Marking,
   markingByte,
   markerFor,
+  PAINTED_CLASSES,
+  ROOF_PAINT_COUNT,
   TREE_KINDS,
   variantCode,
   type RenderClass,
@@ -371,6 +373,18 @@ export const packId = (i: number): [number, number, number, number] => [
 ];
 export const unpackId = ([r, g, b, a]: ArrayLike<number> & Iterable<number>): number =>
   ((r ?? 0) | ((g ?? 0) << 8) | ((b ?? 0) << 16) | ((a ?? 0) << 24)) >>> 0;
+
+/** An id buffer texel's feature index, without the paint a roof's vertices carry above it. */
+export const ID_BITS = 24;
+export const featureIndex = (id: number): number => id & ((1 << ID_BITS) - 1);
+
+/**
+ * A plain building's vertices also carry a paint number (theme.ts `roofPaints`) in the id's top
+ * byte, so a street of houses isn't one color. It comes from the feature's own id: the same house
+ * keeps its paint in every tile, zoom and visit. It is an impression, not survey data.
+ */
+export const paintedId = (index: number, featureId: string): number =>
+  (index | ((1 + ((hashString(featureId) >>> 7) % ROOF_PAINT_COUNT)) << ID_BITS)) >>> 0;
 
 class Builder {
   surface: Float32Array | undefined;
@@ -1069,8 +1083,13 @@ export function buildTileGeometry(
         );
       }
 
+      // What the id buffer holds; everything off the GPU keeps the plain index.
+      const meshId =
+        PAINTED_CLASSES.has(cellClassName(className, feature.properties.kind)) && height > 0
+          ? paintedId(id, featureId)
+          : id;
       const addPoint = (p: TilePoint, klass: number) =>
-        points.vertex(p.x, p.y, klass, height, flags, id, variant);
+        points.vertex(p.x, p.y, klass, height, flags, meshId, variant);
       const addMarkers = (p: TilePoint) => {
         if (marker) addPoint(p, classId(marker));
         // Only curated landmarks and heritage sites draw the ◆ (pipeline `notable`); records that
@@ -1618,7 +1637,7 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  id,
+                  meshId,
                   frame.angle,
                   0,
                   frame,
@@ -1635,13 +1654,13 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  id,
+                  meshId,
                   ridge.angle,
                   0,
                   ridge,
                 );
               } else {
-                fills.vertex(p.x, p.y, cls, height, flags, id, variant);
+                fills.vertex(p.x, p.y, cls, height, flags, meshId, variant);
               }
             }
             for (const i of triangles) fills.indices.push(base + i);

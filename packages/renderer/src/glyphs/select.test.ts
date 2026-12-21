@@ -303,7 +303,7 @@ describe('glyph tables', () => {
         landmark = classId('marker_landmark');
       expect(table.kinds[heritage]).toBe(table.kinds[landmark]);
       expect(table.counts[heritage]).toBe(table.counts[landmark]);
-      expect(table.fills[heritage]).toBe(0);
+      expect(table.fills[heritage]).toBe(table.fills[landmark]);
       expect(
         table.table.slice(heritage * MAX_VARIANTS * 2, (heritage + 1) * MAX_VARIANTS * 2),
       ).toEqual(table.table.slice(landmark * MAX_VARIANTS * 2, (landmark + 1) * MAX_VARIANTS * 2));
@@ -313,11 +313,15 @@ describe('glyph tables', () => {
     },
   );
 
-  it('records each class fill, none for lines and markers', () => {
+  it('records each class fill, and lays lines and markers on the bare ground', () => {
     expect(tables.fills[classId('building')]).toBeGreaterThan(0);
     expect(tables.fills[classId('water_sea')]).toBeGreaterThan(0);
-    expect(tables.fills[classId('path')]).toBe(0);
-    expect(tables.fills[classId('marker_landmark')]).toBe(0);
+    expect(tables.fills[0]).toBeGreaterThan(0);
+    for (const line of ['path', 'marker_landmark'] as const) {
+      const id = classId(line);
+      expect(tables.fills[id]).toBe(tables.fills[0]);
+      expect(tables.fillColors.slice(id * 3, id * 3 + 3)).toEqual(tables.fillColors.slice(0, 3));
+    }
   });
 
   it('holds the sextants by mask in two rows past the classes', () => {

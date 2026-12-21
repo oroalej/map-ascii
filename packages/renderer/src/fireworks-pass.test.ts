@@ -99,9 +99,6 @@ describe('seasonal GPU fireworks', () => {
       const program: ReturnType<typeof createProgram> = {
         program: {},
         uniformSetters: setters,
-        uniformLocations: {},
-        attribLocations: {},
-        attribSetters: {},
       };
       const finish = vi.fn(() => program);
       if (kind === 'cached') programs.fireworksProgram = program;

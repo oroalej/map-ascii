@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import * as twgl from 'twgl.js';
+import * as programInfo from './program-info';
 import { glyphPass, selectPass, placeGrid, type View } from './passes';
 import { cropTint, CROP_STAGE } from './glyphs/select';
 import { classId } from './classes';
@@ -9,7 +9,7 @@ import type { GL, CellTargets } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 
 it('sets crop uniforms every pass and clears stale state when the calendar is absent', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = Object.fromEntries(
     [
       'bindFramebuffer',

@@ -109,6 +109,7 @@ uniform int u_labelColumns;
 uniform vec3 u_labelColor;
 uniform float u_daylight;
 uniform float u_moon;
+uniform vec3 u_noonLift;
 
 out vec4 o_color;
 
@@ -116,6 +117,7 @@ vec3 daylit(vec3 color) {
   float night = smoothstep(0.3, 1.0, 1.0 - u_daylight);
   float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
   color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
+  color = min(color * (1.0 + u_noonLift * smoothstep(0.35, 0.9, u_daylight)), vec3(1.0));
   vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
   return mix(color, color * tint, night * (0.85 - 0.2 * u_moon));
 }

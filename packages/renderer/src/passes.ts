@@ -27,10 +27,10 @@ import { hauntUniforms, createHauntUniformScratch } from './folklore-pass';
  * on the grid every frame.
  */
 import { screenArea, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
-import { normalizeFocus, type LifeFocus } from './focus';
+import { isFocused, normalizeFocus, type LifeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
 export { placeGrid, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
-import * as twgl from 'twgl.js';
+import { setUniforms } from './program-info';
 import {
   bandVisibility,
   CLASS_ZOOM,
@@ -145,7 +145,7 @@ const fishWater = [classId('water_river'), classId('water_area')];
 const seeThrough = seeThroughMask();
 const roads = roadMask();
 const areas = subcellAreas();
-const lifeCellBits = cellBits();
+export const lifeCellBits = cellBits();
 
 /** A tile to draw and its mesh. */
 export type TileDraw = { tile: TileId; mesh: TileMesh };
@@ -308,7 +308,7 @@ export function cellPass(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
   gl.useProgram(program.program);
-  twgl.setUniforms(program, {
+  setUniforms(program, {
     u_depth: depths,
     u_ground: grounds,
     u_groundDepth: groundsDepth,
@@ -326,7 +326,7 @@ export function cellPass(
   const regionMatrices = layers.region.map(({ tile }) => placement.tileMatrix(tile));
   const drawFlat = () => {
     layers.region.forEach(({ mesh }, i) => {
-      twgl.setUniforms(program, {
+      setUniforms(program, {
         u_matrix: regionMatrices[i]!,
         u_surfaceScale:
           mesh.region.fills.surfaceScale !== undefined
@@ -336,7 +336,7 @@ export function cellPass(
       drawGround(gl, mesh.region);
     });
     layers.tiles.forEach(({ mesh }, i) => {
-      twgl.setUniforms(program, {
+      setUniforms(program, {
         u_matrix: matrices[i]!,
         u_surfaceScale:
           mesh.fills.surfaceScale !== undefined ? [mesh.fills.surfaceScale, 1 / 32767] : [1, 1],
@@ -349,7 +349,7 @@ export function cellPass(
     gl.viewport(0, 0, width, height);
     for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]);
     gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
-    twgl.setUniforms(program, { u_sub: sub });
+    setUniforms(program, { u_sub: sub });
   };
 
   // Everything but the tree crowns, which the crown pass adds (and moves) over this base.
@@ -388,7 +388,7 @@ export function crownPass(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
   gl.useProgram(program.program);
-  twgl.setUniforms(program, {
+  setUniforms(program, {
     u_depth: depths,
     u_ground: grounds,
     u_groundDepth: groundsDepth,
@@ -411,13 +411,13 @@ export function crownPass(
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, width, height);
     const underlying = fbo === targets.cellFbo ? base : subBase;
-    twgl.setUniforms(program, {
+    setUniforms(program, {
       u_sub: sample,
       u_crownBaseClass: underlying.classTex,
       u_crownBaseAttr: underlying.attrTex,
     });
     for (const { mesh, matrix } of drawn) {
-      twgl.setUniforms(program, { u_matrix: matrix });
+      setUniforms(program, { u_matrix: matrix });
       drawCrowns(gl, mesh);
     }
   };
@@ -638,6 +638,14 @@ export function frameLighting(
     u_cloudOffset: weather.cloudOffset ?? [0, 0],
   };
 }
+/** What the glyph pass makes of the ink layer (ink.ts) that will draw over it this frame. */
+export type GlyphInk = {
+  /** 0–1: how far the layer has come in. */
+  strength: number;
+  /** `cellBits`, with the share of its own glyphs each class keeps in the top bits (`INK_KEEP_SHIFT`). */
+  cellBits: Int32Array;
+};
+
 export type FrameLighting = ReturnType<typeof frameLighting>;
 
 /** A clear noon with no lamps: open grass keeps its resting ink (glyphs/select.ts LIGHT_INK). */
@@ -661,7 +669,7 @@ const NOON: FrameLighting = {
 };
 
 /** The way toward the sun in world cells' axes (x east, y south) and its altitude's tangent. */
-function sunVector(sun: Sun | null): [number, number, number] {
+export function sunVector(sun: Sun | null): [number, number, number] {
   const az = ((sun?.azimuth ?? 0) * Math.PI) / 180;
   const tan = sun ? Math.tan((Math.max(sun.altitude, 1) * Math.PI) / 180) : 0;
   return [Math.sin(az), -Math.cos(az), tan];
@@ -1320,12 +1328,12 @@ export function glyphPass(
   ),
   /** Draw elsewhere, without labels: the morph's snapshot of the last frame (morph.ts). */
   snapshot?: { framebuffer: WebGLFramebuffer; overlay: WebGLTexture },
+  ink?: GlyphInk,
 ) {
   const { atlas, tables } = themeRes.map;
   const label = themeRes.label;
   const { cellDev } = view;
-  const focused =
-    focus.folklore || focus.mask[0] !== 0 || focus.mask[1] !== 0 || focus.life.size > 0;
+  const focused = isFocused(focus);
   const hasEffectClocks = targets.effectClockTex !== undefined;
   const program = glyphProgram(
     gl,
@@ -1377,6 +1385,7 @@ export function glyphPass(
     u_waterDepth: !!weather.waterFeatures,
     u_waterBank: themeRes.uniforms.waterBank,
     u_waterDeep: themeRes.uniforms.waterDeep,
+    u_noonLift: themeRes.uniforms.noonLift,
     u_waterGlint: themeRes.uniforms.waterGlint,
     u_waterFoam: themeRes.uniforms.waterFoam,
     u_fish: !!weather.fish && !reducedMotion,
@@ -1390,7 +1399,9 @@ export function glyphPass(
     u_sextantSplit: sextantSplit(cellDev),
     u_subClass: targets.sub.classTex,
     u_subAttr: targets.sub.attrTex,
-    u_cellBits: lifeCellBits,
+    u_subId: targets.sub.idTex,
+    u_roofs: themeRes.uniforms.roofs,
+    u_cellBits: ink?.cellBits ?? lifeCellBits,
     u_windowShare: weather.windowShare ?? DEFAULT_WINDOW_SHARES,
     u_origin: [grid.originCol, grid.originRow],
     u_attr: targets.attrTex,
@@ -1400,6 +1411,7 @@ export function glyphPass(
     u_signalLight: targets.signalLightTex,
     u_dpr: view.dpr,
     u_dither: view.cellDev.w / view.dpr < FINE_CELL_WIDTH ? Math.max(1, Math.floor(view.dpr)) : 0,
+    u_inked: ink?.strength ?? 0,
     u_moon: moon,
     u_sunGlint: weather.sunGlint ?? 0,
     u_crownClass: classId('tree_crown'),
@@ -1444,7 +1456,7 @@ export function streetTextPass(
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, view.width, view.height);
   gl.useProgram(programs.labels.program);
-  twgl.setUniforms(programs.labels, {
+  setUniforms(programs.labels, {
     u_size: [view.width, view.height],
     u_shift: [grid.shiftX, grid.shiftY],
     u_cell: [themeRes.label.cellDev.w, themeRes.label.cellDev.h],

@@ -19,7 +19,7 @@ import type { FrameLighting, Grid, View } from './passes';
 import { glyphFragmentFor } from './shaders/glyph';
 import { selectFragment } from './shaders/select';
 import { TIERS } from './quality';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 
 describe('bloomStrength', () => {
   it('is zero by day, so no pass or allocation runs', () => {
@@ -127,8 +127,7 @@ const spies = () => ({
   disable: vi.fn(),
   blendFunc: vi.fn(),
 });
-const program = (): twgl.ProgramInfo =>
-  ({ program: {}, uniformSetters: {} }) as unknown as twgl.ProgramInfo;
+const program = (): ProgramInfo => ({ program: {}, uniformSetters: {} });
 const programs = { emptyVao: {} } as unknown as Programs;
 const linked = { extract: program(), blur: program(), add: program() };
 const view = {

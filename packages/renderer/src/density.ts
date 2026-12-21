@@ -22,10 +22,26 @@ export const DEFAULT_CELLS: CellSchedule = {
   steps: [
     { minZoom: -Infinity, width: 8 },
     { minZoom: 13, width: 7 },
-    { minZoom: 15, width: 6 },
-    { minZoom: 16.5, width: 5 },
+    { minZoom: 15, width: 5, height: 8 },
     // Fine steps: too small for letters, so the map reads as a dot grid (glyphs/atlas.ts) and each
     // zoom level past the last detail threshold still resolves more of the ground.
+    { minZoom: 16.5, width: 4, height: 6 },
+    { minZoom: 20, width: 3, height: 5 },
+  ],
+  aspect: 1.8,
+};
+
+/**
+ * The cells the life layer measures its reaches and clearances in (how near a pointer startles a
+ * cat, how far off screen a jeep may appear). Its own schedule, so drawing finer or coarser cells
+ * on one device never changes what the city's people do. A small screen's floor still applies.
+ */
+export const LIFE_CELLS: CellSchedule = {
+  steps: [
+    { minZoom: -Infinity, width: 8 },
+    { minZoom: 13, width: 7 },
+    { minZoom: 15, width: 6 },
+    { minZoom: 16.5, width: 5 },
     { minZoom: 19, width: 4, height: 6 },
     { minZoom: 20, width: 3, height: 5 },
   ],
@@ -68,6 +84,15 @@ export const FINE_CELL_WIDTH = 5;
 export function coarsened(schedule: CellSchedule, minWidth: number): CellSchedule {
   const steps = schedule.steps.filter((s, i) => i === 0 || s.width >= minWidth);
   return steps.length === schedule.steps.length ? schedule : { ...schedule, steps };
+}
+
+/** The schedule with every step at least `minWidth` wide; a raised step takes the schedule's aspect. */
+export function floored(schedule: CellSchedule, minWidth: number): CellSchedule {
+  if (schedule.steps.every((s) => s.width >= minWidth)) return schedule;
+  const steps = schedule.steps.map((s) =>
+    s.width >= minWidth ? s : { minZoom: s.minZoom, width: minWidth },
+  );
+  return { ...schedule, steps };
 }
 
 /** The cell width detail thresholds (`OUTLINE_ZOOM` etc.) were set for. */

@@ -3,10 +3,10 @@
  * never waited on: a pass whose program isn't ready skips the frame, and one that fails to link
  * stays off rather than breaking the map.
  */
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 import { prepareProgram, type GL, type PendingProgram } from './gpu';
 
-export type OptionalLink = { pending: PendingProgram; info?: twgl.ProgramInfo; failed?: boolean };
+export type OptionalLink = { pending: PendingProgram; info?: ProgramInfo; failed?: boolean };
 export type OptionalLinks = Map<string, OptionalLink>;
 
 /** The program, once it has linked; the first ask submits it. */
@@ -16,7 +16,7 @@ export function optionalProgram(
   name: string,
   vertex: string,
   fragment: string,
-): twgl.ProgramInfo | undefined {
+): ProgramInfo | undefined {
   const links = programs.optional;
   if (!links) return undefined;
   let link = links.get(name);

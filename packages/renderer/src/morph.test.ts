@@ -12,7 +12,6 @@ import {
   morphProgress,
   releaseMorph,
 } from './morph';
-import type * as twgl from 'twgl.js';
 
 const size = { width: 800, height: 600 };
 const camera = { lng: 123.18, lat: 13.62, zoom: 16.5 };
@@ -103,7 +102,7 @@ const grid: Grid = { originCol: 3, originRow: 4, shiftX: 1, shiftY: 2 };
 const program = {
   program: {},
   uniformSetters: {},
-} as unknown as twgl.ProgramInfo;
+};
 const programs = { emptyVao: {} } as unknown as Programs;
 
 describe('the snapshot', () => {

@@ -56,7 +56,9 @@ import { createCellTargets, deleteCellTargets, type CellTargets } from './gpu';
 import {
   cellStep,
   coarsened,
+  floored,
   DEFAULT_CELLS,
+  LIFE_CELLS,
   DEFAULT_LABEL_CELL,
   detailZoom,
   stepCell,
@@ -117,6 +119,7 @@ import {
   placeGrid,
   selectPass,
   type FrameLighting,
+  type GlyphInk,
   type Grid,
   type GridPlacement,
   type TileDraw,
@@ -150,7 +153,7 @@ import { captureTap } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
-import { focusHighlights, normalizeFocus, type LegendFocus } from './focus';
+import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
   activityChanged,
@@ -189,6 +192,7 @@ import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
 import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
+import type * as InkModule from './ink';
 import {
   FIREWORKS,
   clearRequestedFireworks,
@@ -583,6 +587,8 @@ type GlyphPassInput = {
   carnival: Parameters<typeof glyphPass>[19];
   flare: Parameters<typeof glyphPass>[20];
   lighting: FrameLighting;
+  /** What the ink layer leaves of each class's own glyphs, when it drew (ink.ts). */
+  ink?: GlyphInk;
 };
 
 const sameCamera = (a: CameraState, b: CameraState) =>
@@ -638,6 +644,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const fullSchedule = options.cells ?? DEFAULT_CELLS;
   // Lower quality tiers stop at a coarser cell; the steps they keep hold their indices.
   let schedule = coarsened(fullSchedule, knobs.minCell);
+  const lifeSchedule = floored(LIFE_CELLS, Math.min(...fullSchedule.steps.map((s) => s.width)));
+  const lifeCell = () => stepCell(lifeSchedule, cellStep(lifeSchedule, camera.zoom));
   const labelCss = options.labelCell ?? DEFAULT_LABEL_CELL;
   const baseMinZoom = options.minZoom ?? MIN_ZOOM;
   const limits: CameraLimits = {
@@ -1401,8 +1409,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // How hard the wind blows in a tree's crown at a place, on the grid's cells (select pass);
       // `wind` is the frame's, taken at this same `at`.
       const time = (at - start) / 1000;
-      // Wind reactions and clearance use the CSS schedule, never a rounded drawing DPR.
-      const cssCell = stepCell(schedule, step ?? 0);
+      // Wind reactions and clearance use a schedule of their own, never the cells drawn.
+      const cssCell = lifeCell();
+      const drawnCell = stepCell(schedule, step ?? 0);
       const size = cssSize();
       const pointer = lifePointer(size);
       if (flight) clearTaps();
@@ -1413,7 +1422,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           lifeHover.pointerPoint,
           pointer,
           at,
-          { w: cssCell.width, h: cssCell.height },
+          { w: drawnCell.width, h: drawnCell.height },
           cursorRipplesEnabled(),
         );
       const accepted =
@@ -2274,6 +2283,37 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (bloomTarget && !gl.isContextLost()) releaseBloom(gl, bloomTarget);
     bloomTarget = undefined;
   };
+  /** The ink layer's module (ink.ts), fetched after the first full frame; the map draws without. */
+  let ink: typeof InkModule | undefined;
+  let inkAsked = false;
+  /** Asked for, and still linking: the frame loop watches it, as nothing else may draw again. */
+  let inkPending = false;
+  /** When the layer first drew on this context, ms; it fades in from there. */
+  let inkSince: number | undefined;
+  /** Its program, when this frame draws the layer. Off while the legend focuses on one class. */
+  const inkReady = (v: View) => {
+    if (!programs || programs.boot || knobs.ink <= 0) return undefined;
+    if (!ink) {
+      if (!inkAsked) {
+        inkAsked = true;
+        import('./ink').then(
+          (module) => {
+            ink = module;
+            drawDirty = true;
+          },
+          // Offline or a stale deploy: the cells alone still make the map.
+          () => {},
+        );
+      }
+      return undefined;
+    }
+    if (ink.inkStrength(v.camera.zoom) <= 0 || isFocused(focus)) return undefined;
+    // Not while the full select program links: two large programs never compile at once.
+    if (programs.lite) return undefined;
+    const program = ink.inkProgram(gl, programs);
+    inkPending = !program;
+    return program;
+  };
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
     v: View,
@@ -2324,6 +2364,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       input.flare,
       input.lighting,
       snapshot,
+      input.ink,
     );
   const endMorph = () => {
     if (morph && !gl.isContextLost()) releaseMorph(gl, morph);
@@ -2425,6 +2466,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       beginMorph(now);
       drawDirty = true;
       resetQualitySamples();
+    }
+    if (inkPending && ink?.inkProgram(gl, programs)) {
+      inkPending = false;
+      drawDirty = true;
     }
     const animating = animationDue(now, frameAnchor, lastInput, {
       reducedMotion,
@@ -2593,6 +2638,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         );
         timed('fixtures', () => drawFixtures(cellsDrawn, time, wind));
         const glyphStart = profiler?.time();
+        const inkInfo = inkReady(v);
+        if (inkInfo) inkSince ??= now;
+        const inkIn =
+          inkInfo && ink
+            ? ink.inkStrength(camera.zoom) *
+              (reducedMotion ? 1 : ink.inkArrival(now - (inkSince ?? now)))
+            : 0;
         lastGlyphPass = {
           view: v,
           grid,
@@ -2608,6 +2660,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               : undefined,
           flare,
           lighting,
+          ink: inkInfo && { strength: inkIn, cellBits: ink!.inkCellBits(cropPass?.stage ?? -1) },
         };
         drawGlyphPass(lastGlyphPass);
         if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
@@ -2626,6 +2679,26 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         } else {
           // Linked ahead of the first step crossing, and of the boot shaders' swap.
           optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
+        }
+        if (inkInfo) {
+          // Keep drawing until it has come in, whatever else stands still.
+          if (!reducedMotion && ink!.inkArrival(now - inkSince!) < 1) drawDirty = true;
+          ink!.inkPass(gl, programs, inkInfo, targets, themeRes.uniforms, themeRes.map.tables, {
+            view: v,
+            grid,
+            labelGrid,
+            time: reducedMotion ? 0 : time,
+            daylight,
+            moon,
+            sun,
+            weather,
+            lighting,
+            crop: cropPass,
+            onDark: theme === themes.dark,
+            spread: knobs.ink,
+            strength: inkIn,
+            font,
+          });
         }
         // The boot shaders stand in for everything that needs a full program.
         if (!programs.boot) {
@@ -2815,6 +2888,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cancelAnimationFrame(raf);
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
+    inkPending = false;
+    inkSince = undefined;
     dropGlyphs(false);
     targets = undefined;
     targetsGeneration++;
@@ -2957,7 +3032,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           at: [at[0]!, at[1]!],
           pointer: pointerType,
           pointerRevision: tapPointer.revision,
-          cellMeters: metersPerCssPx(camera) * stepCell(schedule, step ?? 0).width,
+          cellMeters: metersPerCssPx(camera) * lifeCell().width,
           ...(signal && { signal }),
           ...(carnival && { carnival }),
           ...(candle && { candle }),

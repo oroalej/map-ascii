@@ -1,18 +1,16 @@
 /** Small WebGL2 helpers: programs, textures, framebuffers, and per-tile meshes. */
-import * as twgl from 'twgl.js';
+import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info';
 import { SUB } from './glyphs/select';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
 
 export type GL = WebGL2RenderingContext;
 
-export function createProgram(gl: GL, vertex: string, fragment: string): twgl.ProgramInfo {
-  return twgl.createProgramInfo(gl, [vertex, fragment], (message: string) => {
-    throw new Error(`ASCII Atlas shader error: ${message}`);
-  });
+export function createProgram(gl: GL, vertex: string, fragment: string): ProgramInfo {
+  return prepareProgram(gl, vertex, fragment).finish();
 }
 
 /** The numbers last uploaded to each program; a new variant or restored context starts empty. */
-const uploadedUniforms = new WeakMap<twgl.ProgramInfo, Map<string, unknown>>();
+const uploadedUniforms = new WeakMap<ProgramInfo, Map<string, unknown>>();
 const isNumeric = (value: unknown) => typeof value === 'number' || typeof value === 'boolean';
 const numericList = (value: unknown): ArrayLike<unknown> | undefined =>
   Array.isArray(value) ? value : ArrayBuffer.isView(value) ? (value as Uint8Array) : undefined;
@@ -27,19 +25,19 @@ function sameUniform(uploaded: unknown, value: unknown) {
 }
 
 /**
- * `twgl.setUniforms` for a program drawn every frame, skipping numbers and numeric lists that
+ * `setUniforms` for a program drawn every frame, skipping numbers and numeric lists that
  * haven't changed. A uniform keeps its value in its program, and each program's uniforms are set
  * only here. Everything else (textures above all, whose units other passes rebind) always goes
  * through. `uploadAll` is for harnesses that override values as they're uploaded
  * (`AtlasOptions.fullUniforms`), which need an upload to intercept on every draw.
  */
 export function setChangedUniforms(
-  program: twgl.ProgramInfo,
+  program: ProgramInfo,
   values: Record<string, unknown>,
   uploadAll = false,
 ) {
   if (uploadAll) {
-    twgl.setUniforms(program, values);
+    setUniforms(program, values);
     return;
   }
   let uploaded = uploadedUniforms.get(program);
@@ -58,12 +56,12 @@ export function setChangedUniforms(
       else uploaded.delete(name);
     }
   }
-  twgl.setUniforms(program, changed);
+  setUniforms(program, changed);
 }
 
 export type PendingProgram = {
   ready(): boolean;
-  finish(): twgl.ProgramInfo;
+  finish(): ProgramInfo;
   cancel(): void;
 };
 
@@ -76,7 +74,7 @@ export function prepareProgram(gl: GL, vertex: string, fragment: string): Pendin
   const program = gl.createProgram();
   if (!program) throw new Error('ASCII Atlas: cannot allocate shader program');
   const shaders: WebGLShader[] = [];
-  let info: twgl.ProgramInfo | undefined;
+  let info: ProgramInfo | undefined;
   let cancelled = false;
   const deleteShaders = () => {
     for (const shader of shaders) gl.deleteShader(shader);
@@ -136,7 +134,7 @@ export function prepareProgram(gl: GL, vertex: string, fragment: string): Pendin
           ];
           throw new Error(`ASCII Atlas shader error: ${details.filter(Boolean).join('\n')}`);
         }
-        info = twgl.createProgramInfoFromProgram(gl, program);
+        info = createProgramInfo(gl, program);
         deleteShaders();
         return info;
       } catch (error) {

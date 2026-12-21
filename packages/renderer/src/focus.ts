@@ -66,3 +66,7 @@ export function normalizeFocus(input: LegendFocus | null): {
   const folklore = input?.folklore === true;
   return { mask, life, folklore, key: `${mask[0]}/${mask[1]}/${[...life].join(',')}/${folklore}` };
 }
+
+/** Whether the legend has anything in focus, which dims the rest of the map. */
+export const isFocused = (focus: ReturnType<typeof normalizeFocus>): boolean =>
+  focus.folklore || focus.mask[0] !== 0 || focus.mask[1] !== 0 || focus.life.size > 0;

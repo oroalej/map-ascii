@@ -23,7 +23,7 @@ it('generates stage codes and selection arithmetic from the CPU constants', () =
 it('uses the stage/tone pigment distinction for farmland ink, background and focus fill', () => {
   expect(glyphFragment).toContain('cls != u_farmlandClass || u_cropStage < 0');
   expect(glyphFragment).toContain('water ? u_cropWaterTint : u_cropTint');
-  expect(glyphFragment).toContain('fillOf(bgClass, daylit(cropPigment(bgClass');
-  expect(glyphFragment).toContain('toned(daylit(cropPigment(cls, tone)), tone, night)');
-  expect(glyphFragment).toContain('member ? mix(fillOf(cls, daylit(cropPigment(cls, tone)))');
+  expect(glyphFragment).toContain('fillOf(bgClass, daylit(pigmentAt(bgClass');
+  expect(glyphFragment).toContain('toned(daylit(pigmentAt(cls, tone, subAt)), tone, night)');
+  expect(glyphFragment).toContain('member ? mix(fillOf(cls, daylit(pigmentAt(cls, tone, subAt)))');
 });

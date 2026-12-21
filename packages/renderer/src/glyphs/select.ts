@@ -704,7 +704,7 @@ const connectsTo: Partial<Record<RenderClass, readonly RenderClass[]>> = {
 export const ROAD_AREA_ZOOM = 18;
 
 /** From this zoom, pitched roofs show their ridge and lit/shaded slopes (flat roofs stay solid). */
-export const ROOF_ZOOM = 19;
+export const ROOF_ZOOM = 18;
 
 export const connects = (cls: RenderClass, neighbor: RenderClass | null): boolean =>
   neighbor !== null && (connectsTo[cls]?.includes(neighbor) ?? false);
@@ -1626,7 +1626,7 @@ export type GlyphTables = {
   colors: Float32Array;
   /** Background pigments; default to each class's glyph color. */
   fillColors: Float32Array;
-  /** Background fill strength per class id (theme.ts `ClassStyle.fill`, 0 = none). */
+  /** Background fill strength per class id (theme.ts `ClassStyle.fill`, or the ground's). */
   fills: Float32Array;
 };
 
@@ -1650,6 +1650,10 @@ export function buildGlyphTables(theme: Theme, atlasIndex: (glyph: string) => nu
   const colors = new Float32Array(MAX_CLASSES * 3);
   const fillColors = new Float32Array(MAX_CLASSES * 3);
   const fills = new Float32Array(MAX_CLASSES);
+  // Class 0, empty cells: bare ground rather than a hole in the map.
+  for (let i = 0; i < 3; i++)
+    colors[i] = fillColors[i] = ((theme.ground.color >> (16 - 8 * i)) & 0xff) / 255;
+  fills[0] = theme.ground.fill;
 
   for (const cls of renderClasses) {
     const id = classId(cls);
@@ -1665,11 +1669,13 @@ export function buildGlyphTables(theme: Theme, atlasIndex: (glyph: string) => nu
     colors[id * 3] = ((style.color >> 16) & 0xff) / 255;
     colors[id * 3 + 1] = ((style.color >> 8) & 0xff) / 255;
     colors[id * 3 + 2] = (style.color & 0xff) / 255;
-    const fillColor = style.fillColor ?? style.color;
+    // A class with no fill of its own, such as a street's outline, lies on the bare ground.
+    const own = style.fill !== undefined;
+    const fillColor = own ? (style.fillColor ?? style.color) : theme.ground.color;
     fillColors[id * 3] = ((fillColor >> 16) & 0xff) / 255;
     fillColors[id * 3 + 1] = ((fillColor >> 8) & 0xff) / 255;
     fillColors[id * 3 + 2] = (fillColor & 0xff) / 255;
-    fills[id] = style.fill ?? 0;
+    fills[id] = style.fill ?? theme.ground.fill;
   }
   ridgeGlyphs.forEach((glyph, i) => {
     setGlyph(ROOF_ROW * MAX_VARIANTS + RIDGE_VARIANT + i, glyph);

@@ -50,6 +50,11 @@ export const roofClasses: readonly (AtlasClass | PartClass)[] = [
   'building_daytime',
 ];
 
+/** Classes whose roofs vary in paint; the rest are colored by what they are. */
+export const PAINTED_CLASSES: ReadonlySet<string> = new Set(['building', 'building_daytime']);
+/** Roof paints a theme has (theme.ts `roofPaints`). */
+export const ROOF_PAINT_COUNT = 12;
+
 /** The class a feature's cells draw in; everything but its drawing keeps the pipeline class. */
 export const cellClassName = (className: string, kind: unknown): string =>
   className === 'building' && DAYTIME_KINDS.has(kind) ? 'building_daytime' : className;

@@ -937,6 +937,11 @@ export const CellBit = {
    */
   grounds: 128,
 } as const;
+/**
+ * Above the bits: the share of its own glyphs a class keeps under the ink layer (ink.ts), out of
+ * 127. An array of its own would take the glyph shader past the uniforms every device has.
+ */
+export const INK_KEEP_SHIFT = 24;
 /** Unique permission pattern for bounded event walkers; ordinary vehicles/exhaust use 3. */
 export const EVENT_PERSON_BITS = CellBit.person | CellBit.vehicle | CellBit.train;
 

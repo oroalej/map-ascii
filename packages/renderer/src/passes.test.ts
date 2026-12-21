@@ -19,7 +19,7 @@ import {
   type View,
   type Weather,
 } from './passes';
-import * as twgl from 'twgl.js';
+import * as programInfo from './program-info';
 import { classId, classVisibility, groundFlags } from './classes';
 import type { CellTargets, GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
@@ -274,7 +274,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
     signalLightTex: {},
   } as CellTargets;
   const placement = placeGrid(view, view.cellDev, 80, 34);
-  const uniforms = vi.spyOn(twgl, 'setUniforms');
+  const uniforms = vi.spyOn(programInfo, 'setUniforms');
   const draw = () =>
     glyphPass(
       gl,
@@ -402,7 +402,7 @@ it.each([
 });
 
 it('uploads the complete ground array to both base and crown draws', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = Object.fromEntries(
     [
       'enable',
@@ -427,7 +427,7 @@ it('uploads the complete ground array to both base and crown draws', () => {
     cellPass(gl, programs, targets, view, placement, { region: [], tiles: [] });
     crownPass(gl, programs, targets, view, placement, [], 0, { from: 0, strength: 0, dir: [1, 0] });
     const groundUploads = uniforms.mock.calls
-      .map(([, values]) => (values as Record<string, unknown>).u_ground)
+      .map(([, values]) => values.u_ground)
       .filter((ground): ground is Int32Array => ground instanceof Int32Array);
     expect(groundUploads).toHaveLength(2);
     for (const ground of groundUploads) {
@@ -442,7 +442,7 @@ it('uploads the complete ground array to both base and crown draws', () => {
 });
 
 it('allows paving edge sampling only where the cell pass can rasterize paving', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
@@ -483,7 +483,7 @@ it('allows paving edge sampling only where the cell pass can rasterize paving', 
 });
 
 it('selects only the cells on screen and one more around them in a margin window', () => {
-  vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
@@ -728,7 +728,7 @@ it('reuses a label upload per target, clearing old glyphs and collisions without
 });
 
 it('draws the glyphs and the cell light together, resetting the sun each pass', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     COLOR_ATTACHMENT0: 0x8ce0,
     COLOR_ATTACHMENT1: 0x8ce1,
@@ -796,7 +796,7 @@ it('steps toward the sun and across it in cells', () => {
 });
 
 it('binds the cell light to every glyph program', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
     ['bindFramebuffer', 'viewport', 'useProgram', 'bindVertexArray', 'drawArrays'].map((k) => [
@@ -846,7 +846,7 @@ it('binds the cell light to every glyph program', () => {
         null,
         focus,
       );
-      const fields = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+      const fields = uniforms.mock.calls.at(-1)![1];
       expect(fields.u_shade).toBe(shadeTex);
       expect(fields.u_standing).toEqual(new Uint32Array(2));
     }
@@ -860,7 +860,7 @@ it('binds the cell light to every glyph program', () => {
 });
 
 it('lights grass with the frame lighting the glyph pass gets, and a clear noon without it', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = Object.fromEntries(
     [
       'bindFramebuffer',
@@ -928,7 +928,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
     );
   try {
     select(lighting);
-    const lit = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+    const lit = uniforms.mock.calls.at(-1)![1];
     expect(lit).toMatchObject({
       u_daylight: 0.3,
       u_lampShow: 0.8,
@@ -969,7 +969,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       undefined,
       lighting,
     );
-    const drawn = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+    const drawn = uniforms.mock.calls.at(-1)![1];
     for (const [name, value] of Object.entries(lighting)) expect(drawn[name]).toBe(value);
     // Without it: a clear noon, no lamps, still valid samplers.
     select();
