@@ -20,7 +20,9 @@ describe('sun glint', () => {
     expect(source).toContain(
       'int blockBeat = u_shimmer ? int(floor(u_time * 0.125 + blockStagger)) : 0;',
     );
-    expect(source).toContain('< 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;');
+    expect(source).toContain(
+      '< 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - 0.8 * u_inked);',
+    );
   });
 
   it('keeps the mean share at the peak: the patch gain undoes the patches', () => {

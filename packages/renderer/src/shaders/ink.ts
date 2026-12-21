@@ -9,7 +9,7 @@
  * shaders' cold compile, and until it links the map draws without it.
  */
 import { MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
-import { CROWN_LIGHT, SUB } from '../glyphs/select';
+import { CROWN_LIGHT, SUB, WIND_SHIFT } from '../glyphs/select';
 import { RoofCode } from '../glyphs/roofs';
 import { CellState } from '../picking';
 import { FixturePart } from '../life/fixtures';
@@ -314,6 +314,9 @@ void main() {
     bright = 0.55 + 0.7 * fine;
     turn = (dice.y - 0.5) * 0.8;
   } else if (matter == ${Matter.roof}) {
+    // A shop's awning hangs out over its wall (select.ts frontage): it keeps its own stripes.
+    int raw = int(texelFetch(u_glyphs, clamp(cell, ivec2(0), textureSize(u_glyphs, 0) - 1), 0).b * 255.0 + 0.5);
+    if (((raw >> ${WIND_SHIFT}) & 15) != 0) { hide(); return; }
     int paint = int(texelFetch(u_subId, subAt, 0).a * 255.0 + 0.5);
     if (paint > 0) color = u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1];
     // Slopes toward the sun take the heavy letters, slopes away the light ones.

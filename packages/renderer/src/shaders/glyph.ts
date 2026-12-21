@@ -1076,7 +1076,8 @@ void mapMain() {
     float stagger = float(cellHash(world) & 255u) / 256.0;
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
     uint h = cellHash(world + ivec2(beat * 7919, beat * 104729));
-    if (float(h & 1023u) / 1024.0 < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;
+    // Under the ink layer, whose characters glint too, they stay faint.
+    if (float(h & 1023u) / 1024.0 < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - 0.8 * u_inked);
   }
   // By day the sun glitters on water in patches, on the same kind of staggered beat; a patch
   // re-rolls every 8 s. A wash, so it also reads on paper. Still with reduced motion, like the moon.
@@ -1212,7 +1213,7 @@ void mapMain() {
     return;
   }
   int glyph = int(g.r * 255.0 + 0.5) + 256 * (int(g.g * 255.0 + 0.5) >> 6);
-  bool own = false, windowLit = false;
+  bool own = awning > 0, windowLit = false;
   if (water) {
     // Fish only in rivers and ponds; rain splashes on any water, below boats and labels.
     int effect = waterEffect(cell, cls == u_fishWater.x || cls == u_fishWater.y);
@@ -1319,7 +1320,7 @@ void mapMain() {
   if (u_dither > 0.0 && !edge) back *= groundTexture(cls, grid);
   if (u_inked > 0.0) {
     // Under the ink layer a class keeps only a share of its own glyphs; what stands out of the
-    // surface (a fish, a splash, a wake) stays whole, and a lit window nearly so.
+    // surface (a fish, a splash, a wake, a shop's awning) stays whole, and a lit window nearly so.
     float keep = float(u_cellBits[cls] >> ${INK_KEEP_SHIFT}) / 127.0;
     if (edge) keep = sqrt(keep);
     if (own) keep = 1.0;
