@@ -2254,7 +2254,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
   let roadsSince: number | undefined;
-  let treesSince: number | undefined;
   let shadowsSince: number | undefined;
   let treeLooks: number[] | undefined;
   /** When they first drew on this context, ms; they fade in from there. */
@@ -2603,8 +2602,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // The streets' own shapes and light (roads.ts).
         const roadInfo = shown && roads && roadLayers && roads.roadProgram(gl, programs);
         if (roadInfo) roadsSince ??= now;
-        const treeInfo = roadInfo && surfaces!.treeProgram(gl, programs);
-        if (treeInfo) treesSince ??= now;
+        // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
+        const crowns = !(placement && roadLayers && drawings?.treesReady(gl, programs, camera));
         // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
         const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
         if (shadowInfo) shadowsSince ??= now;
@@ -2644,8 +2643,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           : reducedMotion
             ? 1
             : surfaces!.surfaceArrival(now - roadsSince!);
-        // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
-        const crowns = !drawings?.treesDrawn(programs, camera);
         const scene = sceneTarget(gl, programs, v);
         const whole = coarseView(v, scene);
         const half = sceneView(v, scene),
@@ -2724,34 +2721,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             weather,
             lighting,
             onDark: theme === themes.dark,
-            trees: !!treeInfo,
+            trees: !crowns,
             strength: shadowsIn,
           };
           drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
         }
-        if (!treeInfo) drawShadows?.();
-        if (treeInfo && placement) {
-          const arrived = reducedMotion ? 1 : surfaces!.surfaceArrival(now - treesSince!);
-          if (arrived < 1) drawDirty = true;
-          surfaces!.treePass(gl, programs, treeInfo, targets, {
+        // The ground first, and then the shadows on it: also the ones under the crowns.
+        if (!crowns)
+          surfaces!.clearCrowns(gl, programs, targets, {
             view: half,
             grid: halfGrid,
-            placement,
+            placement: placement!,
             layers: roadLayers!,
             theme: themeRes,
             background: theme.background,
             looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
-            time: reducedMotion ? 0 : time,
             moon,
-            wind: weather.wind,
             lighting,
-            sun,
-            strength: surfacesIn * arrived,
-            under: drawShadows,
-            crowns,
+            streets: !!roadInfo,
             focused: isFocused(focus),
           });
-        }
+        drawShadows?.();
         // The boot shaders stand in for everything that needs a full program.
         if (!programs.boot) {
           const glow = bloomFrame(whole, targets, weather.rain, lighting, time);
@@ -2978,7 +2968,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     programs = undefined;
     surfacesSince = undefined;
     roadsSince = undefined;
-    treesSince = undefined;
     shadowsSince = undefined;
     dropGlyphs(false);
     targets = undefined;

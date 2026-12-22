@@ -81,7 +81,7 @@ beforeEach(() => vi.clearAllMocks());
 it('reads every stamp back whole from its sheet', () => {
   const { texels, places } = stampSheet(ROOF_STAMPS);
   Object.values(ROOF_STAMPS).forEach(([, , ...sizes], i) =>
-    sizes.forEach((art, size) => {
+    sizes.forEach((art = '', size) => {
       const [columns, rows, row] = places[size]!.slice(i * 3) as [number, number, number];
       const read = Array.from({ length: rows }, (_, y) =>
         Array.from({ length: columns }, (__, x) => {

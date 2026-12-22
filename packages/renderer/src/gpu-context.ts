@@ -36,7 +36,6 @@ import { waterGlyphs } from './life/water';
 import type { RoadTarget } from './roads';
 import type { AsciiTarget } from './ascii';
 import type { ShadowTarget } from './shadows';
-import type { CrownPictures } from './crowns';
 import type { ThemeUniforms } from './theme-uniforms';
 import { deleteFireworks, type FireworksResources } from './fireworks-pass';
 
@@ -121,8 +120,6 @@ export type Programs = LinkQueue & {
    * submitted by the first call with `wanted` that finds nothing else compiling.
    */
   upgrade?(wanted?: boolean): boolean;
-  /** The trees' pictures (crowns.ts), while they are painted and after. */
-  crowns?: CrownPictures;
   /** The road layer's strips (roads.ts), as large as the canvas. */
   roads?: RoadTarget;
   /** What buildings and trees cast (shadows.ts), as large as the canvas. */
@@ -473,7 +470,6 @@ export function deletePrograms(gl: GL, p: Programs) {
   for (const pending of p.baseLinks?.pending.values() ?? []) pending.cancel();
   p.baseLinks?.pending.clear();
   if (!gl.isContextLost()) {
-    if (p.crowns) for (const texture of [p.crowns.forms, p.crowns.hues]) gl.deleteTexture(texture);
     if (p.roads) {
       gl.deleteFramebuffer(p.roads.framebuffer);
       gl.deleteTexture(p.roads.texture);
@@ -501,7 +497,6 @@ export function deletePrograms(gl: GL, p: Programs) {
     gl.deleteBuffer(p.streetText.buffer);
     gl.deleteVertexArray(p.emptyVao);
   }
-  p.crowns = undefined;
   p.roads = undefined;
   p.shadows = undefined;
   p.ascii = undefined;

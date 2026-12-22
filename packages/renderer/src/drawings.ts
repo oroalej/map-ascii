@@ -12,7 +12,7 @@ import { drawFurniture, drawStreets } from './drawings/streets';
 import { drawBeds, drawTrees } from './drawings/trees';
 
 export { linkAgents } from './drawings/agents';
-export { treesDrawn } from './drawings/trees';
+export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
 const DRAWINGS: readonly Drawing[] = [
