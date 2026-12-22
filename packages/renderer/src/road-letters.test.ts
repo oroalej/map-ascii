@@ -2,7 +2,6 @@ import { expect, it, vi } from 'vitest';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
-import type { ProgramInfo } from './program-info';
 import { surfacePass } from './road-letters';
 import type { RoadLayers } from './roads';
 
@@ -19,12 +18,10 @@ const view = (lng = 123.19, width = 640): View => ({
 it('draws the street surface again only when the view, the tiles or the size change', () => {
   const draw = vi.fn();
   const freed = vi.fn();
-  const gl = new Proxy(
-    { drawArraysInstanced: draw, deleteTexture: freed },
-    {
-      get: (target, key: string) => (target[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
-    },
-  ) as unknown as GL;
+  const spies: Record<string, unknown> = { drawArraysInstanced: draw, deleteTexture: freed };
+  const gl = new Proxy(spies, {
+    get: (target, key: string) => (target[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
+  }) as unknown as GL;
   const info = { program: {}, uniformSetters: {} };
   const programs = {
     optional: new Map([['road-letters', { info }]]),

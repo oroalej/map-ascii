@@ -1,14 +1,14 @@
 /**
- * Trees from above, one octagon each (trees.ts), drawn per pixel so that a crown's outline is as fine
- * as the screen. A crown is either a heap of leaf clumps, each a small ball that catches the sun,
- * or fronds around a trunk; how many, how large and of what color is its look. Letters are its
- * leaves: they turn with the tree, keep to the size of the rest, and take the light where they are.
+ * Trees from above, one octagon each (trees.ts). A tree is a picture of its look, painted once out of
+ * leaves with a character on each (crowns.ts), turned its own way and lit where it stands: the picture
+ * says which way each leaf faces. So a crown costs two texels a pixel, however many leaves it has.
  *
  * The cells still hold each crown (they decide what it hides), in steps and as a full disc. So the
  * program runs twice: first it puts the ground back over those cells, and then it draws the trees.
  */
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
+import { CROWN } from '../crowns';
 import { CellBit } from '../life/config';
 import { FixturePart } from '../life/fixtures';
 import { LampState } from '../life/lights';
@@ -17,13 +17,29 @@ import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellState } from '../picking';
 import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
-import { INK_COLUMNS, INK_ROWS, INK_SETS, INK_SLOT, inkStart } from './ink';
 import { roadDistanceGlsl } from './roads';
 
 /** How far past its mean radius a crown is drawn, for its lobes and its sway. */
-export const TREE_REACH = 1.25;
+export const TREE_REACH = CROWN.reach;
 /** Its outline: an octagon as a strip, which covers less than the square around it. */
 export const TREE_CORNERS = [0, 1, 7, 2, 6, 3, 5, 4] as const;
+
+/** A leaf's color by its look, tone, light and hue, for a shader that has them. */
+export const crownColorGlsl = (look: string) => /* glsl */ `
+  vec3 deep = ${look} == 0 ? vec3(0.08, 0.27, 0.12) : ${look} == 1 ? vec3(0.23, 0.32, 0.11) : ${look} == 2 ? vec3(0.1, 0.33, 0.21)
+    : ${look} == 3 ? vec3(0.13, 0.31, 0.11) : ${look} == 4 ? vec3(0.17, 0.36, 0.13) : vec3(0.07, 0.24, 0.2);
+  vec3 fresh = ${look} == 0 ? vec3(0.32, 0.5, 0.13) : ${look} == 1 ? vec3(0.52, 0.55, 0.2) : ${look} == 2 ? vec3(0.42, 0.58, 0.24)
+    : ${look} == 3 ? vec3(0.34, 0.5, 0.16) : ${look} == 4 ? vec3(0.55, 0.62, 0.22) : vec3(0.2, 0.42, 0.28);
+  vec3 bloom = dice < 0.45 ? vec3(0.95, 0.25, 0.1) : dice < 0.75 ? vec3(0.98, 0.72, 0.14) : vec3(0.9, 0.42, 0.68);
+  if (${look} == 2) bloom = vec3(0.72, 0.24, 0.1);
+  if (${look} == 4) bloom = vec3(0.62, 0.45, 0.2);
+  vec3 pigment = mix(deep, fresh, clamp(hue * 1.6 + (tint - 0.5) * 0.5, 0.0, 1.0));
+  pigment = mix(pigment, bloom, smoothstep(0.55, 0.7, hue));
+  // Shade is cool and sunlight warm, and the lightest tones are the characters.
+  float tone = leaf.b;
+  vec3 color = pigment * tone * (vec3(0.55, 0.68, 0.72) + vec3(1.75, 1.6, 1.2) * light);
+  color += pigment * vec3(0.5, 0.5, 0.35) * tone * tone * light;
+`;
 
 export const treeVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -36,7 +52,7 @@ uniform vec2 u_size;
 uniform float u_least;                 // the smallest radius drawn, device px
 uniform float u_mix[6];                // up to which share of the dice each look goes
 uniform bool u_clear;
-uniform bool u_woods;                  // a lattice of trees over mapped woods, with no records
+uniform int u_grow;                    // 0 mapped trees; with no records, 1 woods and 2 bushes
 uniform ivec3 u_lattice;               // its first column and row, and how many columns are drawn
 uniform float u_apart;                 // between its trees, m
 uniform float u_come;                  // 0-1: how far the newest ones have grown in
@@ -62,14 +78,14 @@ flat out float v_radius;               // device px
 flat out uint v_seed;
 flat out int v_look;
 flat out vec2 v_lean;                  // how far the wind bends its rim, in radii
-flat out vec2 v_trunk;                 // device px
+flat out vec4 v_turn;                  // its picture's turn; the picture; its size
 
 void main() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
   v_radius = max(a_tree.z * u_place.x, u_least);
   v_seed = uint(a_kind.x + 0.5);
   int kind = int(a_kind.y + 0.5);
-  if (u_woods) {
+  if (u_grow == 1) {
     // Like the ink's: a site keeps its dice from one lattice level to the next.
     ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
     // The meters wrap, and the sites with them.
@@ -90,25 +106,48 @@ void main() {
     v_radius *= wooded(trunk) ? 0.6 + 0.1 * float(within) : 0.0;
     v_seed = h & 0xffffffu;
     kind = 0;
+  } else if (u_grow == 2) {
+    // A low bush here and there on open ground, more of them where the noise of it is high.
+    ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
+    ivec2 same = site & (int(${SKY.wrap}.0 / u_apart + 0.5) - 1);
+    uint h = cellHash(same + ivec2(311, 97));
+    uint patch_ = cellHash((same >> 2) + ivec2(17, 53));
+    vec2 dice = vec2(float(h & 255u), float((h >> 8u) & 255u)) / 255.0;
+    trunk = ((vec2(site) + 0.2 + 0.6 * dice) * u_apart - u_meterOrigin) / u_meterStep * u_cell - u_shift;
+    float large = float((h >> 16u) & 255u) / 255.0;
+    v_radius = u_perMeter * (0.55 + 0.9 * large * large) * u_come;
+    vec2 e = vec2(v_radius * 1.3, 0.0);
+    bool open_ = wooded(trunk + e) && wooded(trunk - e) && wooded(trunk + e.yx) && wooded(trunk - e.yx);
+    float lush = float(patch_ & 255u) / 255.0;
+    if (!open_ || float(h >> 24u) / 255.0 > 0.03 + 0.5 * lush * lush * lush) v_radius = 0.0;
+    v_seed = h & 0xffffffu;
+    kind = 0;
   }
   float dice = float(v_seed & 1023u) / 1024.0;
   int look = 0;
   for (int i = 0; i < 5; i++) if (dice >= u_mix[i]) look = i + 1;
   // Blossom and palms are rarer in the woods than in town. Where the map says what a tree is, that
   // comes first: a mapped broadleaf is any of the leafy looks.
-  if (u_woods && look > 2 && (v_seed >> 10u & 3u) > 0u) look = int(v_seed >> 12u) & 1;
-  if (kind == 1) look = 4;
+  if (u_grow == 1 && look > 2 && (v_seed >> 10u & 3u) > 0u) look = int(v_seed >> 12u) & 1;
+  if (u_grow == 2) look = int[8](0, 0, 1, 0, 2, 0, 1, 3)[int(v_seed >> 10u & 7u)];
+  else if (kind == 1) look = 4;
   else if (kind == 2) look = 5;
   else if (kind == 3 && look > 3) look = int(v_seed >> 10u) & 1;
   v_look = look;
-  v_trunk = trunk;
+  // Its own picture of that look, turned its own way.
+  float turn = float(v_seed >> 6u & 255u) * 0.0245437;
+  v_turn = vec4(cos(turn), sin(turn), float(look * ${CROWN.variants} + int(v_seed >> 14u) % ${CROWN.variants}), 0.0);
+  // One size or the next, with little of both: characters of two sizes only blur each other.
+  float lod = log2(${CROWN.size / 2 / CROWN.reach} / max(v_radius, 0.5));
+  float under = fract(max(lod, 0.0));
+  v_turn.w = max(lod, 0.0) - under + smoothstep(0.3, 0.7, under);
   // Gusts cross the city as they do in the grass, and each tree swings on its own beat.
   float gust = 0.5 + 0.5 * sin(dot(u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep, u_windDir) * 0.1 - u_time * 1.35);
   float beat = u_time * (1.1 + 0.5 * dice) + dice * 40.0;
   v_lean = u_wind * (u_windDir * (0.05 + 0.09 * gust * gust + 0.025 * sin(beat)) + vec2(-u_windDir.y, u_windDir.x) * 0.02 * sin(beat * 0.7));
   const int corners[8] = int[8](${TREE_CORNERS.join(', ')});
-  float turn = (float(corners[gl_VertexID]) + 0.5) * 0.785398;
-  vec2 q = vec2(cos(turn), sin(turn)) / 0.92388;
+  float corner = (float(corners[gl_VertexID]) + 0.5) * 0.785398;
+  vec2 q = vec2(cos(corner), sin(corner)) / 0.92388;
   // The cells' own crowns swing further.
   float reach = (u_clear ? 1.5 : ${TREE_REACH}) + 3.0 / max(v_radius, 0.5);
   v_at = q * reach;
@@ -126,7 +165,7 @@ flat in float v_radius;
 flat in uint v_seed;
 flat in int v_look;
 flat in vec2 v_lean;
-flat in vec2 v_trunk;
+flat in vec4 v_turn;
 
 uniform bool u_clear;          // putting the ground back, before the trees
 uniform int u_crown;           // the crowns' class
@@ -146,13 +185,14 @@ uniform sampler2D u_overlay;
 uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_light;
-uniform sampler2D u_atlas;
+uniform highp sampler2DArray u_forms; // the pictures (crowns.ts): facing, tone, cover
+uniform highp sampler2DArray u_hues;
+uniform int u_grow;
 uniform float u_height;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform vec2 u_labelShift;
 uniform vec2 u_labelCell;
-uniform float u_char;          // a letter's width, device px
 uniform float u_dpr;
 uniform vec3 u_sun;            // toward it: east, south, up
 uniform vec3 u_accent;
@@ -215,143 +255,29 @@ void main() {
     return;
   }
 
-  // Branches bend more toward their tips.
+  // Branches bend more toward their tips, and leaves flutter by themselves.
   float out_ = length(v_at);
+  float tint = part(v_seed, 16), dice = part(v_seed, 8);
   vec2 p = v_at - v_lean * min(out_ * out_, 1.6);
-  float r = length(p), a = atan(p.y, p.x);
-  float px = 1.0 / v_radius;
-  float near = smoothstep(7.0, 16.0, v_radius / u_dpr);
-  float tone = part(v_seed, 16), dice = part(v_seed, 8);
+  p += 0.012 * u_wind * sin(p.yx * 23.0 + u_time * vec2(3.1, 2.3) + dice * 40.0);
+  mat2 turned = mat2(v_turn.x, v_turn.y, -v_turn.y, v_turn.x);
+  vec3 at = vec3(p * turned / ${2 * CROWN.reach} + 0.5, v_turn.z);
+  vec4 leaf = textureLod(u_forms, at, v_turn.w);
+  float cover = leaf.a;
   vec3 sun = normalize(u_sun);
-  float inside = -1.0, light = 0.0, flowers = 0.0, hue = 0.5;
-  vec2 leaf = p;               // where the letters stand, in radii
-  float size = min(u_char * 0.95, v_radius * 1.7) * px;
-  float turnBy = tone * 6.283;
-  bool fronds = v_look >= 4;
-
-  if (!fronds) {
-    // Clumps to a radius: a dense dome, a wide crown of small ones, tiers of large leaves, blossom.
-    float many = v_look == 0 ? 2.5 : v_look == 1 ? 3.5 : v_look == 2 ? 2.2 : 2.9;
-    many = clamp(min(many, v_radius / u_dpr / 5.0), 1.2, many);
-    float spin = dice * 6.283;
-    mat2 turned = mat2(cos(spin), sin(spin), -sin(spin), cos(spin));
-    vec2 q = turned * p * many;
-    vec2 at = floor(q);
-    float best = -1.0, ball = 9.0;
-    vec2 mid = vec2(0.0), off = vec2(0.0);
-    uint which = 0u;
-    // Lobes, so no two outlines are alike.
-    for (int i = 0; i < 9; i++) {
-      vec2 c = at + vec2(i % 3 - 1, i / 3 - 1);
-      uint h = cellHash(ivec2(c) + ivec2(v_seed & 4095u, v_seed >> 12u));
-      vec2 centre = (c + 0.5 + (vec2(part(h, 0), part(h, 8)) - 0.5) * 0.85) / many;
-      float far = length(centre);
-      float lobe = 1.0 + 0.1 * sin(atan(centre.y, centre.x) * (2.0 + float(v_seed % 3u)) + spin);
-      if (far > lobe - 0.42 / many || (v_look == 1 && far > 0.35 && part(h, 16) < 0.16)) continue;
-      vec2 from = q - centre * many;
-      float d = length(from) / (0.82 + 0.3 * part(h, 24));
-      ball = min(ball, d);
-      // Clumps nearer the top of the crown lie over the others.
-      float high = 0.55 * (1.0 - far * far) + 0.62 * (1.0 - d * d) + 0.12 * part(h, 24);
-      if (d < 1.0 && high > best) { best = high; mid = centre; off = from; which = h; }
-    }
-    inside = (1.0 - ball) / many;
-    if (ball >= 1.0 && r < 0.6) { inside = 0.6 - r; off = vec2(0.0); }
-    float edge = length(off) / 0.95;
-    // Each clump a ball on the crown's own dome.
-    vec2 slope = transpose(turned) * (mid * 0.75 + off * 0.95);
-    light = max(dot(normalize(vec3(slope, 0.62)), sun), 0.0);
-    light = (0.3 + 0.95 * light) * (1.0 - 0.6 * smoothstep(0.45, 1.05, edge) * near) * (0.84 + 0.32 * part(which, 16));
-    light *= 1.0 - 0.3 * smoothstep(0.55, 1.15, r);
-    if (best < 0.0) light = 0.16;
-    hue = part(which, 8);
-    if (v_look == 2) {
-      // Branches in whorls: each tier's rim catches the light over the shade of the next.
-      float tier = fract((1.05 - r - 0.05 * sin(a * 5.0 + spin)) * 2.7);
-      light *= mix(1.0, 0.45 + 0.85 * smoothstep(0.0, 0.5, tier), near);
-    }
-    if (v_look == 3) flowers = smoothstep(-0.25, 0.25, hue - 0.2 - 0.45 * fract(tone * 7.0)) * smoothstep(0.1, 0.5, light);
-  } else {
-    // Two or three rings of fronds, the upper ones shorter and lighter.
-    bool palm = v_look == 4;
-    float count = palm ? 9.0 + float(v_seed % 4u) : 13.0;
-    float step_ = 6.283185 / count;
-    for (int i = 0; i < 3; i++) {
-      if (palm && i == 2) break;
-      float length_ = palm ? (i == 0 ? 1.08 : 0.78) : 1.02 - 0.29 * float(i);
-      float bent = a + (palm ? (dice - 0.5) * 0.7 * r * r : 0.0) + (float(i) * 0.5 + tone) * step_;
-      float k = floor(bent / step_ + 0.5);
-      float own = part(cellHash(ivec2(int(mod(k, count)) + i * 31, v_seed & 65535u)), 8);
-      length_ *= 0.86 + 0.18 * own;
-      float along = r / length_;
-      float across = (bent - k * step_ - (own - 0.5) * 0.25 * step_) * r;
-      float wide = palm ? 0.15 * pow(max(sin(3.14159 * pow(clamp(along, 0.0, 1.0), 0.7)), 0.0), 0.7) + 0.012 : 0.13 * (1.0 - along) + 0.02;
-      // Leaflets part toward the edges, slanting to the tip.
-      float comb = abs(fract((r - abs(across) * 0.9) * (palm ? 11.0 : 8.0)) - 0.5) * 2.0;
-      float in_ = min(wide - abs(across), (1.0 - along) * 0.5);
-      in_ -= wide * 0.5 * comb * smoothstep(12.0, 26.0, v_radius / u_dpr);
-      if (in_ < -px && !(i == 0)) continue;
-      if (in_ < -px && inside > in_) continue;
-      inside = i == 0 ? in_ : max(inside, in_);
-      vec2 dir = p / max(r, 1e-3);
-      vec3 normal = normalize(vec3(dir * along * 0.6 + vec2(-dir.y, dir.x) * sign(across) * 0.55, 0.7));
-      light = (0.36 + 0.95 * max(dot(normal, sun), 0.0)) * (0.62 + (palm ? 0.36 : 0.22) * float(i)) * (0.85 + 0.3 * own);
-      light *= 0.72 + 0.28 * smoothstep(0.0, 0.4, along);
-      // The rib.
-      light += 0.35 * near * smoothstep(1.6 * px, 0.4 * px, abs(across)) * (1.0 - along);
-      hue = own;
-      leaf = vec2(across, -r);
-      size = max(wide * 1.7, 3.0 * px);
-    }
-    if (palm && r < 0.13) { inside = 0.13 - r; light = 0.55 + 0.4 * near * step(0.5, part(cellHash(ivec2(p * 26.0) + ivec2(9)), 4)); hue = 0.95; }
-    turnBy = 0.0;
+  if (u_grow == 2) {
+    // A bush is too low for the shadow layer: it shades the ground beside it itself.
+    vec2 shaded = p + sun.xy / max(length(sun.xy), 0.01) * 0.3;
+    float under = textureLod(u_forms, vec3(shaded * turned / ${2 * CROWN.reach} + 0.5, v_turn.z), v_turn.w + 2.0).a;
+    cover = max(cover, 0.5 * under * u_daylight);
   }
-  float cover = clamp(inside * v_radius + 0.5, 0.0, 1.0);
-  if (cover <= 0.0) discard;
-
-  vec3 pigment = v_look == 0 ? mix(vec3(0.15, 0.34, 0.14), vec3(0.23, 0.4, 0.14), tone)
-    : v_look == 1 ? mix(vec3(0.3, 0.41, 0.17), vec3(0.4, 0.44, 0.19), tone)
-    : v_look == 2 ? mix(vec3(0.2, 0.42, 0.28), vec3(0.3, 0.48, 0.25), tone)
-    : v_look == 3 ? vec3(0.21, 0.4, 0.17)
-    : v_look == 4 ? mix(vec3(0.27, 0.47, 0.17), vec3(0.4, 0.5, 0.18), tone) : vec3(0.12, 0.33, 0.27);
-  pigment *= mix(vec3(0.94, 1.0, 1.02), vec3(1.14, 1.02, 0.84), hue);
-  if (v_look == 4 && r < 0.13) pigment = vec3(0.42, 0.34, 0.16);
-  vec3 bloom = dice < 0.45 ? vec3(0.86, 0.24, 0.1) : dice < 0.75 ? vec3(0.9, 0.7, 0.16) : vec3(0.82, 0.38, 0.62);
-  pigment = mix(pigment, bloom, flowers * 0.5);
-
-  // A letter to a place: turned its own way, stirring in the wind; a small tree is one letter.
-  bool whole = v_radius < u_char * 0.8;
-  if (whole && !fronds) size = 1.7;
-  float c = cos(turnBy), s = sin(turnBy);
-  vec2 stand = mat2(c, s, -s, c) * leaf / size + (whole ? vec2(0.5) : vec2(0.5, 0.5));
-  vec2 slot = floor(stand);
-  uint h = cellHash(ivec2(slot) + ivec2(v_seed & 1023u, v_seed >> 10u));
-  vec2 inBox = stand - slot - 0.5;
-  float swing = 0.0;
-  if (!fronds && !whole) {
-    swing = (part(h, 0) - 0.5) * 1.5 + sin(u_time * (2.0 + 2.5 * part(h, 8)) + part(h, 16) * 6.283) * 0.3 * u_wind;
-    inBox += (vec2(part(h, 8), part(h, 24)) - 0.5) * 0.24;
-  }
-  inBox = mat2(cos(swing), sin(swing), -sin(swing), cos(swing)) * inBox;
-  int first = v_look == 0 ? ${inkStart.dome} : v_look == 1 ? ${inkStart.spray} : v_look == 2 ? ${inkStart.broad} : v_look == 3 ? ${inkStart.bloom} : ${inkStart.frond};
-  int glyph = first + int(part(h, 16) * ${INK_SETS.dome.length - 0.01});
-  float ink = 0.0;
-  if (!fronds || abs(stand.x) < 1.0) {
-    vec2 uv = clamp(0.5 + inBox * vec2(0.92, 0.8), 0.02, 0.98);
-    vec2 place = (vec2(glyph % ${INK_COLUMNS}, glyph / ${INK_COLUMNS}) + uv) / vec2(${INK_COLUMNS}.0, ${INK_ROWS}.0);
-    ink = textureLod(u_atlas, place, max(log2(${INK_SLOT[0]}.0 * px / size), 0.0)).r;
-  }
-  if (fronds) ink *= 0.55 * smoothstep(3.5, 7.0, size * v_radius / u_dpr);
-  ink *= 0.7 + 0.3 * near;
-
-  vec3 leaves = pigment * (0.12 + 0.72 * light);
-  vec3 letter = pigment * (0.45 + 1.5 * light * (0.75 + 0.5 * part(h, 24))) + 0.03 * light;
-  // A tier-leaved tree always has a few leaves turning red.
-  if (v_look == 2 && part(h, 8) > 0.93) letter = vec3(0.62, 0.26, 0.13) * (0.5 + light);
-  if (part(h, 8) < flowers * 0.85) letter = bloom * (0.45 + 0.9 * light);
-  if (!u_onDark) { leaves = leaves * 1.1 + 0.06; letter *= 0.9; }
-  vec3 color = mix(leaves, letter, ink);
-  color = daylit(min(color * (0.8 + 0.2 * near), vec3(1.0))) * mix(1.0, shades.g, crowned ? 0.75 : 0.3);
+  if (cover <= 0.004) discard;
+  float hue = textureLod(u_hues, at, v_turn.w).r;
+  vec3 facing = vec3(turned * (leaf.rg * 2.0 - 1.0), 0.62);
+  float light = max(dot(normalize(facing), sun), 0.0) * (0.5 + 0.5 * u_daylight);
+${crownColorGlsl('v_look')}
+  color *= smoothstep(0.0, 0.5, leaf.a);
+  color = daylit(min(color, vec3(1.0))) * mix(1.0, shades.g, crowned ? 0.75 : 0.3);
   if (u_lamps > 0.0) {
     vec4 lamp = texture(u_light, inCells / vec2(textureSize(u_light, 0)));
     int kind = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5) & 7;

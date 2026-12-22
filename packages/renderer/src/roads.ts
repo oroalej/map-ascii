@@ -22,6 +22,7 @@ import {
 
 export { surfacePass } from './road-letters';
 export { cablePass, linesProgram, railPass } from './lines';
+export { shadowPass, shadowPrograms, shadowStrength } from './shadows';
 
 export const ROADS = {
   /** The layer comes in over these zooms: sooner than the ink, which it needs. */
@@ -70,8 +71,8 @@ export function roadCovers(): Int32Array {
 }
 export const COVERS = roadCovers();
 /** The same once trees draw themselves over the streets (trees.ts). */
-const UNDER_TREES = COVERS.map((cover) => (cover === RoadCover.over ? 0 : cover));
-const ROAD_IDS = ROAD_CLASSES.map(classId);
+export const UNDER_TREES = COVERS.map((cover) => (cover === RoadCover.over ? 0 : cover));
+export const ROAD_IDS = ROAD_CLASSES.map(classId);
 
 /**
  * The ink layer's cell bits, with none of the streets' own glyphs kept, nor the tracks' once

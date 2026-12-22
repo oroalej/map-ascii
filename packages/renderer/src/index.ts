@@ -2258,6 +2258,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let roads: typeof RoadsModule | undefined;
   let roadsSince: number | undefined;
   let treesSince: number | undefined;
+  let shadowsSince: number | undefined;
   let treeLooks: number[] | undefined;
   /** When the layer first drew on this context, ms; it fades in from there. */
   let inkSince: number | undefined;
@@ -2599,6 +2600,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           folklorePacket,
           flare,
         );
+        const inkInfo = inkReady(v);
+        if (inkInfo) inkSince ??= now;
+        // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
+        const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
+        if (roadInfo) roadsSince ??= now;
+        const treeInfo = roadInfo && ink!.treeProgram(gl, programs, font);
+        if (treeInfo) treesSince ??= now;
+        const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
+        // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
+        const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
+        if (shadowInfo) shadowsSince ??= now;
+        const shadowsIn = shadowInfo
+          ? roads!.shadowStrength(camera.zoom) *
+            (reducedMotion ? 1 : ink!.inkArrival(now - shadowsSince!))
+          : 0;
         timed('select', () =>
           selectPass(
             gl,
@@ -2617,21 +2633,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             knobs.groundWind ? cursor : undefined,
             lighting,
             knobs.waterDetail,
+            1 - shadowsIn,
           ),
         );
-        const inkInfo = inkReady(v);
-        if (inkInfo) inkSince ??= now;
         const inkIn =
           inkInfo && ink
             ? ink.inkStrength(camera.zoom) *
               (reducedMotion ? 1 : ink.inkArrival(now - (inkSince ?? now)))
             : 0;
-        // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
-        const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
-        if (roadInfo) roadsSince ??= now;
-        const treeInfo = roadInfo && ink!.treeProgram(gl, programs);
-        if (treeInfo) treesSince ??= now;
-        const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
         timed('fixtures', () => drawFixtures(cellsDrawn, time, wind, !lineInfo));
         const glyphStart = profiler?.time();
         const inkBits =
@@ -2744,6 +2753,28 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             font,
           });
         }
+        let drawShadows: (() => void) | undefined;
+        if (shadowInfo && placement) {
+          if (!reducedMotion && ink!.inkArrival(now - shadowsSince!) < 1) drawDirty = true;
+          const shadowFrame = {
+            view: v,
+            grid,
+            labelGrid,
+            placement,
+            layers: roadLayers!,
+            looks: (treeLooks ??= ink!.lookShares(options.climate?.trees?.mix)),
+            sun,
+            time: reducedMotion ? 0 : time,
+            weather,
+            lighting,
+            onDark: theme === themes.dark,
+            trees: !!treeInfo,
+            strength: shadowsIn,
+            font,
+          };
+          drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
+        }
+        if (!treeInfo) drawShadows?.();
         if (treeInfo && placement) {
           const arrived = reducedMotion ? 1 : ink!.inkArrival(now - treesSince!);
           if (arrived < 1) drawDirty = true;
@@ -2764,6 +2795,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             sun,
             strength: inkIn * arrived,
             font,
+            under: drawShadows,
           });
         }
         drawCables?.();
@@ -2956,6 +2988,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     inkSince = undefined;
     roadsSince = undefined;
     treesSince = undefined;
+    shadowsSince = undefined;
     dropGlyphs(false);
     targets = undefined;
     targetsGeneration++;

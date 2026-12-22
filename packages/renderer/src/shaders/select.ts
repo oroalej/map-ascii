@@ -84,6 +84,7 @@ uniform float u_cropProgress;
 uniform float u_wind;             // wind over grass: 1, or 0 with reduced motion
 uniform float u_zoom;
 uniform bool u_shadows;
+uniform float u_cellShade;        // 0-1: how much of it cells show, on ground and roofs (shadows.ts)
 uniform bool u_awnings;
 uniform int u_seeThrough;         // class ids outlines look through (bitmask)
 uniform int u_roadMask;           // carriageway class ids (bitmask)
@@ -535,13 +536,14 @@ float densityLight(ivec2 p, float light) {
 }
 
 // The cell's light texel (glyphs/select.ts shadeTexel): x the ground's, y its own; 1 with shadows
-// off.
-vec2 cellLight(ivec2 p, float self) {
-  if (!u_shadows) return vec2(1.0);
+// off. z is the light grass ink follows, whoever draws the shadows.
+vec3 cellLight(ivec2 p, float self, bool roof) {
+  if (!u_shadows) return vec3(1.0);
   vec2 shadow = shadowAmount(p, self);
   float contact = contactShade(p);
   float ground = (1.0 - ${float(SHADOW.dark)} * shadow.y) * (1.0 - contact);
-  return vec2(ground, self > 0.0 ? 1.0 - ${float(SHADOW.dark)} * shadow.x : ground);
+  float own = self > 0.0 ? 1.0 - ${float(SHADOW.dark)} * shadow.x : ground;
+  return vec3(mix(vec2(1.0), vec2(ground, own), vec2(u_cellShade, self > 0.0 && !roof ? 1.0 : u_cellShade)), own);
 }
 
 void main() {
@@ -549,8 +551,9 @@ void main() {
   int cls = classAt(p);
   int kind = u_kind[cls];
   float self = castsAt(p);
-  vec2 shade = cellLight(p, self);
-  float light = shade.y;
+  vec3 lit = cellLight(p, self, kind == ${kindCodes.building});
+  vec2 shade = lit.xy;
+  float light = lit.z;
   // Without the water detail, blue stays 1 and the glyph pass doesn't read it.
   o_shade = vec4(shade, !u_waterDepth ? 1.0 : kind == ${kindCodes.water} ? waterDepthAt(p) : 0.0, 1.0);
   // Every branch below only picks the glyph's place in the table; the last lines write the cell.

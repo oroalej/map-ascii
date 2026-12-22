@@ -529,6 +529,8 @@ export function selectPass(
   lighting: FrameLighting = NOON,
   /** Whether water reads its depth (quality.ts `waterDetail`). */
   waterDepth = false,
+  /** 0–1: how much of the ground's and the roofs' shade is left to the cells (shadows.ts). */
+  cellShade = 1,
 ) {
   const { tables } = themeRes.map;
   gl.bindFramebuffer(gl.FRAMEBUFFER, targets.glyphFbo);
@@ -542,6 +544,7 @@ export function selectPass(
     u_baseAttr: targets.base.attrTex,
     u_baseId: targets.base.idTex,
     u_shadows: shadows,
+    u_cellShade: cellShade,
     u_awnings: awnings,
     u_waterDepth: waterDepth,
     ...cropUniforms(crop),

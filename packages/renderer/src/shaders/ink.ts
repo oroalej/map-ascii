@@ -1,7 +1,6 @@
 /**
  * The ink layer: characters drawn over the finished cells, one quad each, free of the cell grid
- * (ink.ts). Grass is blades that lean in the wind, bushes are leaves, and bare ground carries a
- * little grit.
+ * (ink.ts). Grass is blades that lean in the wind, and bare ground carries a little grit.
  * Each site of a lattice fixed to the ground reads the surface under it from the cell pass, so
  * nothing is uploaded per character and the layer pans and zooms with the map.
  *
@@ -27,7 +26,7 @@ export const Matter = {
   none: 0,
   /** Blades, with flowers in drifts. */
   grass: 1,
-  /** A tree's crown (shaders/trees.ts); also a bush's leaves, which keep to no surface. */
+  /** A tree's crown (shaders/trees.ts). */
   crown: 2,
   /** Woods: trees in their place (shaders/trees.ts). */
   woods: 3,
@@ -44,7 +43,6 @@ export const Matter = {
 export const INK_SETS = {
   /** Tapered strokes, drawn as shapes (ink.ts `drawBlades`): one blade, and two tufts of them. */
   blade: ['|', 'v', 'w'],
-  leaf: ['&', '%', '@', '#', '*', 'o', 'S', '8'],
   /** By how high the water stands, lowest first; drawn by the water itself (shaders/water.ts). */
   water: ['-', '-', '~', '~', '≈'],
   /** A wake's foam, thinnest first; the water's too. */
@@ -105,7 +103,6 @@ uniform vec3 u_cropTint;
 uniform vec3 u_ground;
 uniform bool u_onDark;
 uniform bool u_cropBlades;
-uniform vec3 u_crownSun;
 uniform float u_strength;
 uniform float u_veil;      // 0-1: mist lying over open ground and water
 uniform sampler2D u_glyphs;
@@ -131,7 +128,7 @@ out float v_rise;            // 0 at a blade's root, 1 at its tip
 flat out int v_glyph;
 flat out int v_matter;
 flat out vec4 v_color;
-flat out float v_glow;       // 1 a firefly's halo, 2 a soft wash, 3 a bush
+flat out float v_glow;       // 1 a firefly's halo, 2 a soft wash
 
 float cloudShade = 1.0;
 ${cellHashGlsl}
@@ -232,16 +229,8 @@ void main() {
   bool ground = matter == ${Matter.bare} || matter == ${Matter.roof};
   float cover = ground ? smoothstep(0.42, 0.62, growth) : 1.0;
   bool weeds = matter == ${Matter.bare} && part(h, 16) < cover * 0.95;
-  // A low bush here and there where it is lush: a clump of leaves, one at most to 8 m of ground,
-  // which also picks the color of the flowers there.
-  ivec2 plot = ivec2(floor(meters / 8.0));
-  uint seed = cellHash((plot & ${SKY.wrap / 8 - 1}) + ivec2(311, 97));
-  vec2 inBush = meters - (vec2(plot) + 0.25 + 0.5 * vec2(part(seed, 0), part(seed, 8))) * 8.0;
-  float bushReach = 0.8 + 0.9 * part(seed, 16);
-  inBush /= bushReach;
-  float fromBush = length(inBush);
-  bool bush = (matter == ${Matter.bare} || matter == ${Matter.grass}) && close > 0.5 && fromBush < 0.8 + 0.25 * dice.y &&
-    part(seed, 24) < (matter == ${Matter.bare} ? cover : 0.2);
+  // A plot of 8 m has its own dice, which pick the color of the flowers there.
+  uint seed = cellHash((ivec2(floor(meters / 8.0)) & ${SKY.wrap / 8 - 1}) + ivec2(311, 97));
   if (u_onDark && night > 0.35 && die < 0.02 && (matter == ${Matter.grass} || weeds)) {
     // Fireflies: slow loops, each blinking on its own beat.
     float t = u_time * 0.6 + dice.x * 40.0;
@@ -254,14 +243,6 @@ void main() {
     box = vec2(1.6 * u_char.x);
     color = vec3(0.95, 1.0, 0.45);
     alpha = blink * night;
-  } else if (bush && inBush.y < -0.4) {
-    // The clump's own body, from the sites at its top so that the leaves come after it.
-    v_glow = 3.0;
-    glyph = ${inkStart.flower};
-    spot -= inBush * bushReach * u_cell / u_meterStep;
-    box = vec2(2.3 * bushReach * u_cell.x / u_meterStep.x);
-    color = mix(vec3(0.07, 0.18, 0.08), vec3(0.13, 0.2, 0.07), part(seed, 8));
-    alpha *= 0.85;
   } else if (part(h, 24) < 0.06 && (matter == ${Matter.grass} || ground)) {
     // A soft wash under the blades: a patch is an area of its own tone before it is any strokes.
     gone = ground && cover < 0.05;
@@ -270,15 +251,6 @@ void main() {
     box = vec2(6.5 * u_char.x);
     color = ground ? vec3(0.17, 0.25, 0.1) : color * mix(vec3(0.34, 0.42, 0.3), vec3(0.62, 0.78, 0.42), green);
     alpha *= ground ? 0.42 * cover : 0.3;
-  } else if (bush) {
-    // Round from above: lit on the side toward the sun, dark where it meets the ground.
-    float lift = dot(inBush, normalize(u_crownSun.xy + 1e-4));
-    bright = (1.15 - 0.5 * fromBush * fromBush) * (0.9 + 0.5 * lift) * (0.85 + 0.6 * part(k, 8));
-    color = mix(vec3(0.24, 0.52, 0.2), vec3(0.42, 0.56, 0.2), part(seed, 8));
-    glyph = ${pick('leaf', 'part(k, 24)')};
-    box = u_char * (0.62 + 0.25 * dice.x);
-    turn = (dice.y - 0.5) * 1.4 + flutter * 0.15;
-    matter = ${Matter.crown};
   } else if (matter == ${Matter.grass} || matter == ${Matter.crop} || weeds) {
     bool crop = matter == ${Matter.crop};
     gone = crop && !u_cropBlades;
@@ -390,12 +362,7 @@ void main() {
   vec3 color = v_color.rgb;
   if (v_glow > 0.0) {
     float away = length(v_uv - 0.5) * 2.0;
-    if (v_glow > 2.0) {
-      // Lumpy, not a ball.
-      away *= 1.0 + 0.16 * sin(v_uv.x * 17.0) * sin(v_uv.y * 15.0 + 1.0);
-      color *= 1.4 - 0.7 * v_uv.y - 0.3 * away * away;
-    }
-    ink = v_glow > 2.0 ? 1.0 - smoothstep(0.7, 1.0, away) : v_glow > 1.0 ? 1.0 - smoothstep(0.0, 1.0, away) : (1.0 - smoothstep(0.12, 0.3, away)) + 0.35 * (1.0 - smoothstep(0.0, 1.0, away));
+    ink = v_glow > 1.0 ? 1.0 - smoothstep(0.0, 1.0, away) : (1.0 - smoothstep(0.12, 0.3, away)) + 0.35 * (1.0 - smoothstep(0.0, 1.0, away));
   }
   if (v_matter == ${Matter.grass} && v_glow == 0.0) color *= 0.35 + 0.85 * v_rise;
   ink *= v_color.a;
@@ -410,7 +377,7 @@ void main() {
     vec4 fixture = texelFetch(u_fixtures, cell, 0);
     if (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow}) discard;
     if (v_glow > 1.0) {
-      // A wash and a bush stay on the ground they are on.
+      // A wash stays on the ground it is on.
       ivec2 on = ivec2(inCells * vec2(${SUB.cols}.0, ${SUB.rows}.0));
       if (u_matter[int(texelFetch(u_subClass, on, 0).r * 255.0 + 0.5)] != v_matter) discard;
       if (v_matter == ${Matter.roof} && texelFetch(u_subAttr, on, 0).r > 0.0) discard;

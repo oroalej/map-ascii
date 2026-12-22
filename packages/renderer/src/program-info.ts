@@ -49,6 +49,7 @@ function setterFor(
     case gl.FLOAT_MAT4:
       return (value) => gl.uniformMatrix4fv(at, false, value as Float32List);
     case gl.SAMPLER_2D:
+    case gl.SAMPLER_2D_ARRAY:
     case gl.INT_SAMPLER_2D:
     case gl.UNSIGNED_INT_SAMPLER_2D:
       return null;
@@ -75,10 +76,11 @@ export function createProgramInfo(gl: GL, program: WebGLProgram): ProgramInfo {
       continue;
     }
     const unit = units++;
+    const target = uniform.type === gl.SAMPLER_2D_ARRAY ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
     uniformSetters[name] = (texture) => {
       gl.uniform1i(at, unit);
       gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, (texture as WebGLTexture | undefined) ?? null);
+      gl.bindTexture(target, (texture as WebGLTexture | undefined) ?? null);
     };
   }
   return { program, uniformSetters };

@@ -364,7 +364,9 @@ export const pixelStands = (
  * filtered across cells. On ground the two are the same; under a roof or crown, red is that
  * cell's light as ground (shaded by the building's own height and walls), so filtering toward a
  * sunlit roof never lifts the shade at its foot. `heightAt` and `neighbours` are as for
- * `shadowAmount` and `contactShade`.
+ * `shadowAmount` and `contactShade`. `cellShade` is how much of it the cells draw, 0–1, once the
+ * shadow layer does the rest (shadows.ts); a crown (`leafy`) keeps its own light, which that layer
+ * never touches.
  */
 export function shadeTexel(
   selfHeight: number,
@@ -372,11 +374,15 @@ export function shadeTexel(
   neighbours: readonly number[],
   sunTan: number,
   stepMeters: number,
+  cellShade = 1,
+  leafy = false,
 ): { ground: number; own: number } {
+  const left = (light: number, share: number) => 1 - (1 - light) * share;
   const contact = contactShade(0, neighbours);
-  const ground = cellLight(shadowAmount(0, heightAt, sunTan, stepMeters), contact);
+  const ground = left(cellLight(shadowAmount(0, heightAt, sunTan, stepMeters), contact), cellShade);
   if (selfHeight <= 0) return { ground, own: ground };
-  return { ground, own: cellLight(shadowAmount(selfHeight, heightAt, sunTan, stepMeters), 0) };
+  const own = cellLight(shadowAmount(selfHeight, heightAt, sunTan, stepMeters), 0);
+  return { ground, own: left(own, leafy ? 1 : cellShade) };
 }
 
 /**

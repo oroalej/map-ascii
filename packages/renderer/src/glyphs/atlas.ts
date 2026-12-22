@@ -531,7 +531,7 @@ const ATLAS_COLUMNS = 16;
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-function context2d(width: number, height: number): Context2D {
+export function context2d(width: number, height: number): Context2D {
   // Call the literal 2D overload before joining HTML/Offscreen canvas types.
   const ctx: Context2D | null =
     typeof OffscreenCanvas === 'undefined'

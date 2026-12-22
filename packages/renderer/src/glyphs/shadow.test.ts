@@ -206,6 +206,17 @@ describe('light on standing things and the ground', () => {
     expect(shadeTexel(4, wall, inside, 1, 3).own).toBe(1 - SHADOW.dark);
   });
 
+  it('leaves the ground and the roofs to the shadow layer, as far as it has come in', () => {
+    const texel = (self: number, share: number, leafy = false) =>
+      shadeTexel(self, wall, self > 0 ? inside : wallRing, 1, 3, share, leafy);
+    expect(texel(0, 0)).toEqual({ ground: 1, own: 1 });
+    expect(texel(4, 0).own).toBe(1);
+    expect(texel(0, 0.5).ground).toBeCloseTo((1 + texel(0, 1).ground) / 2);
+    // No layer shades a crown: it keeps the light it stands in.
+    expect(texel(4, 0, true).own).toBe(1 - SHADOW.dark);
+    expect(selectFragment).toContain('u_cellShade');
+  });
+
   it('reads standing things at their own light and the ground filtered, in one sample', () => {
     expect(pixelLight(true, { own: 1 }, 0.4)).toBe(1);
     expect(pixelLight(false, { own: 1 }, 0.4)).toBe(0.4);

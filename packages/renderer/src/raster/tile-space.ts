@@ -51,6 +51,17 @@ export function hashString(text: string): number {
   return h >>> 0;
 }
 
+/** Shoelace sum; the sign tells ring orientation (as in `@mapbox/vector-tile`). */
+export function signedArea(ring: readonly TilePoint[]): number {
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const p1 = ring[i]!;
+    const p2 = ring[j]!;
+    sum += (p2.x - p1.x) * (p1.y + p2.y);
+  }
+  return sum;
+}
+
 /** Area-weighted centroid of a ring, or its vertex average when it has no area. */
 export function ringCentroid(ring: readonly TilePoint[]): TilePoint {
   let a = 0;

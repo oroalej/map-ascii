@@ -1,4 +1,5 @@
 import { TREE_STRIDE } from './tree-records';
+import { WALL_STRIDE } from './wall-records';
 import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
@@ -1273,6 +1274,24 @@ describe('buildTileGeometry', () => {
       { z: 16, x: 55192, y: 30266 },
     );
     expect([...life.flagpoles!]).toEqual([100, 200, 1]);
+  });
+
+  it('records the walls of what stands, for the shadow layer', () => {
+    const build = (props: Record<string, unknown>, z = 16) =>
+      buildTileGeometry(
+        { buildings: layer([feature(3, { id: 'osm:way/9', ...props }, [square(100, 100, 50)])]) },
+        createIdRegistry(),
+        { z, x: 0, y: 0 },
+        16,
+      );
+    const house = build({ class: 'building', height: 7.4 });
+    expect(house.walls).toHaveLength(4 * WALL_STRIDE);
+    // As high as the cells hold it, or a roof would lie in its own shadow.
+    expect(house.walls![4]).toBe(7);
+    expect(transferables(house)).toContain(house.walls!.buffer);
+    expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
+    expect(build({ class: 'grass' }).walls).toBeUndefined();
+    expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();
   });
 
   describe('trees', () => {

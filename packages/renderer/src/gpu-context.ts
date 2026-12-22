@@ -33,6 +33,8 @@ import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
 import type { CableBuffer } from './lines';
 import type { RoadTarget } from './roads';
+import type { ShadowTarget } from './shadows';
+import type { CrownPictures } from './crowns';
 import type { SurfaceTarget } from './road-letters';
 import type { ThemeUniforms } from './theme-uniforms';
 import { deleteFireworks, type FireworksResources } from './fireworks-pass';
@@ -109,12 +111,16 @@ export type Programs = LinkQueue & {
   upgrade?(wanted?: boolean): boolean;
   /** The ink layer's characters (ink.ts), built on its first draw. */
   inkAtlas?: WebGLTexture;
+  /** The trees' pictures (crowns.ts), while they are painted and after. */
+  crowns?: CrownPictures;
   /** Its quads: the indices of as many sites as it has yet drawn. */
   inkQuads?: { vao: WebGLVertexArrayObject | null; indices: WebGLBuffer | null; sites: number };
   /** The road layer's strips (roads.ts), as large as the canvas. */
   roads?: RoadTarget;
   /** The streets' characters and slabs (road-letters.ts). */
   roadSurface?: SurfaceTarget;
+  /** What buildings and trees cast (shadows.ts), as large as the canvas. */
+  shadows?: ShadowTarget;
   /** The utility cables over the streets (lines.ts). */
   cables?: CableBuffer;
   /** The water's texture (water.ts), as large as the canvas needs. */
@@ -454,6 +460,7 @@ export function deletePrograms(gl: GL, p: Programs) {
   p.baseLinks?.pending.clear();
   if (!gl.isContextLost()) {
     if (p.inkAtlas) gl.deleteTexture(p.inkAtlas);
+    if (p.crowns) for (const texture of [p.crowns.forms, p.crowns.hues]) gl.deleteTexture(texture);
     if (p.inkQuads) {
       gl.deleteVertexArray(p.inkQuads.vao);
       gl.deleteBuffer(p.inkQuads.indices);
@@ -466,6 +473,11 @@ export function deletePrograms(gl: GL, p: Programs) {
       gl.deleteFramebuffer(p.roadSurface.framebuffer);
       gl.deleteRenderbuffer(p.roadSurface.depth);
       gl.deleteTexture(p.roadSurface.texture);
+    }
+    if (p.shadows) {
+      gl.deleteFramebuffer(p.shadows.framebuffer);
+      gl.deleteTexture(p.shadows.texture);
+      gl.deleteTexture(p.shadows.leaves);
     }
     if (p.cables) {
       gl.deleteVertexArray(p.cables.vao);
@@ -487,9 +499,11 @@ export function deletePrograms(gl: GL, p: Programs) {
     gl.deleteVertexArray(p.emptyVao);
   }
   p.inkAtlas = undefined;
+  p.crowns = undefined;
   p.inkQuads = undefined;
   p.roads = undefined;
   p.roadSurface = undefined;
+  p.shadows = undefined;
   p.cables = undefined;
   p.waterField = undefined;
   p.baseLinks?.finished.clear();

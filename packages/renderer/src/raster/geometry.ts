@@ -106,8 +106,10 @@ import {
   insidePolygon,
   ringCentroid,
   sidewalkLine,
+  signedArea,
   type TilePoint,
 } from './tile-space';
+import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
 
 const CROWN_SWEEP_FACTOR =
@@ -254,6 +256,8 @@ export type TileGeometry = GroundGeometry & {
   crowns: GeometryArrays & { indices: Uint32Array; surface: Float32Array };
   /** The same trees, a record each (raster/tree-records.ts), for the tree layer (trees.ts). */
   trees?: Float32Array;
+  /** The buildings' walls (raster/wall-records.ts), for the shadow layer (shadows.ts). */
+  walls?: Int16Array;
   /** Whether any of it is mapped woods, which the tree layer fills. */
   woods?: true;
   /**
@@ -430,17 +434,6 @@ class Builder {
       ridge,
     };
   }
-}
-
-/** Shoelace sum; the sign tells ring orientation (as in `@mapbox/vector-tile`). */
-export function signedArea(ring: readonly TilePoint[]): number {
-  let sum = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const p1 = ring[i]!;
-    const p2 = ring[j]!;
-    sum += (p2.x - p1.x) * (p1.y + p2.y);
-  }
-  return sum;
 }
 
 /**
@@ -900,6 +893,7 @@ export function buildTileGeometry(
   const crowns = new Builder();
   const crownSurface: number[] = [];
   const trees: TreeRecord[] = [];
+  const walls: number[] = [];
   let woods = false;
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
@@ -1568,6 +1562,8 @@ export function buildTileGeometry(
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         for (const { polygon, points, triangles, pieces: partition } of polygons) {
+          if (ribbons && !isRegion && isBuilding(className) && height > 0)
+            for (const n of wallRecords(polygon, height, EXTENT)) walls.push(n);
           if (
             fireworks &&
             !isRegion &&
@@ -1857,6 +1853,7 @@ export function buildTileGeometry(
       surfaceSize: 4,
     },
     ...(trees.length ? { trees: packTrees(trees) } : {}),
+    ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
     ...(woods ? { woods } : {}),
     region: finish(regional),
     labels,
@@ -1900,6 +1897,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   for (const roads of [geometry.roads, region.roads])
     if (roads) out.push(roads.records.buffer as ArrayBuffer);
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
+  if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }
