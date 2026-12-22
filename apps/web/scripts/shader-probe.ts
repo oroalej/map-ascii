@@ -1,8 +1,9 @@
 /**
  * Which part of a shader the driver's compiler is slow on (`pnpm perf:shaders -- --output=<absolute
- * path> [--only=select|glyph] [--min-body=400] [--base-only] [--dump=<absolute folder>]`). One fresh browser profile; each
- * variant links alone, with one function's body stubbed, and a nonce so no cache can answer. Run
- * under heavy.ts --exclusive: a busy machine stretches every number.
+ * path> [--only=select|glyph|pick|print] [--min-body=400] [--base-only] [--dump=<absolute
+ * folder>]`). One fresh browser profile; each variant links alone, with one function's body
+ * stubbed, and a nonce so no cache can answer. Run under heavy.ts --exclusive: a busy machine
+ * stretches every number.
  */
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +11,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { coarse } from '../../../packages/renderer/src/scene';
+import { asciiFragment, pickFragment } from '../../../packages/renderer/src/shaders/ascii';
 import { fullscreenVertex } from '../../../packages/renderer/src/shaders/fullscreen';
 import { glyphFragmentFor } from '../../../packages/renderer/src/shaders/glyph';
 import { selectFragment, selectLiteFragment } from '../../../packages/renderer/src/shaders/select';
@@ -84,9 +87,16 @@ const dump = args.get('--dump');
 const shaders: Record<string, string> = {
   select: selectFragment,
   selectLite: selectLiteFragment,
-  'glyph:0': glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
-  'glyph:1': glyphFragmentFor({ focus: true, effectClocks: false, seasonal: false, field: false }),
-  'glyph:all': glyphFragmentFor(),
+  // As the map links them: they draw into the half-size scene (scene.ts).
+  'glyph:0': coarse(
+    glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+  ),
+  'glyph:1': coarse(
+    glyphFragmentFor({ focus: true, effectClocks: false, seasonal: false, field: false }),
+  ),
+  'glyph:all': coarse(glyphFragmentFor()),
+  pick: pickFragment,
+  print: asciiFragment,
 };
 const work = Object.entries(shaders)
   .filter(([name]) => !only || name.startsWith(only))

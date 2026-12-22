@@ -169,10 +169,11 @@ export async function drawnShare(page: Page, png: Buffer): Promise<number> {
 }
 
 /**
- * Share of the canvas that must be ink once tiles load. Glyph strokes are thin, more so on
- * high-DPR phones (~2% of pixels at the default camera), so this only proves drawing happened.
+ * Share of the canvas that must be ink once tiles load. The whole map is characters, so ground with
+ * no tiles on it is dotted too, in about 7% of its pixels. At the default camera, streets, roofs
+ * and trees fill nearly 30%, on a desktop and on a high-DPR phone alike.
  */
-export const MIN_DRAWN = 0.01;
+export const MIN_DRAWN = 0.15;
 
 /**
  * Wait until the atlas is live (the HUD shows its zoom), so keyboard input reaches the map, and
