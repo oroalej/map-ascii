@@ -1199,7 +1199,7 @@ void mapMain() {
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
     float roll = float(cellHash(world + ivec2(beat * 7919, beat * 104729)) & 1023u) / 1024.0;
     // Under the ink layer, whose characters glint too, the moon's stay faint.
-    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - 0.8 * u_inked);
+    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - u_inked);
     // By day the sun glitters in patches; a patch re-rolls every 8 s. A wash, so it also reads on paper.
     if (u_waterDepth && u_sunGlint > 0.0) {
       ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
@@ -1286,7 +1286,8 @@ void mapMain() {
     if (u_hasLifeParts) {
       vec4 parts = texelFetch(u_lifeParts, cell, 0);
       int partFlags = int(parts.a * 255.0 + 0.5);
-      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && open) back *= darkened;
+      // The water drawn over the cells hides a boat's shadow, so its own cells go without.
+      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && open) back *= water ? mix(darkened, 1.0, u_inked) : darkened;
       if ((partFlags & ${PartsFlag.valid}) != 0) {
         float pair = inCell.y < u_sextantSplit.y ? parts.r : inCell.y < u_sextantSplit.z ? parts.g : parts.b;
         int value = (int(pair * 255.0 + 0.5) >> (inCell.x < u_sextantSplit.x ? 0 : 4)) & 15;

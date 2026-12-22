@@ -55,6 +55,11 @@ export const INK_SETS = {
   grit: ['.', ',', "'", '`', ':', '.'],
   flower: ['*', 'o', '*', '+'],
 } as const;
+/**
+ * New columns and rows of letters come in while the ones between them stand this much more than a
+ * letter apart: rows later, since a letter fills its box from top to bottom.
+ */
+const LETTERS_IN = { from: [0.4, 0.5], to: [0.6, 0.7] } as const;
 /** A character's slot in the atlas, device px: twice the largest one drawn from it, for the mipmaps. */
 export const INK_SLOT = [20, 28] as const;
 export const INK_GLYPHS: readonly string[] = Object.values(INK_SETS).flat();
@@ -186,7 +191,10 @@ void main() {
     // Letters keep to rows and columns, as type does.
     if (between) return;
     fresh.x = (site.x & 2) != 0;
-    if (fresh.x) come *= u_fade.x;
+    // Newcomers come in quickly and at full size, so that a roof's letters are all alike.
+    vec2 swift = smoothstep(vec2(${LETTERS_IN.from.join(', ')}), vec2(${LETTERS_IN.to.join(', ')}), u_room);
+    vec2 lettersIn = mix(vec2(1.0), swift, vec2(fresh));
+    come = lettersIn.x * lettersIn.y;
     if (come <= 0.02) return;
     spot = base;
     subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
@@ -370,11 +378,8 @@ void main() {
 
   if (!stands) alpha *= 1.0 - u_veil;
 
-  // Newcomers grow in: letters as the room between their neighbours does, plants as they appear.
-  if (stands && matter == ${Matter.roof}) {
-    vec2 room = mix(vec2(1.0), u_room, vec2(fresh));
-    box *= min(room.x, room.y);
-  } else box *= mix(0.55, 1.0, come);
+  // Plants grow in as they appear.
+  if (!stands || matter != ${Matter.roof}) box *= mix(0.55, 1.0, come);
   vec2 local = (q - anchor) * box;
   float c = cos(turn), s = sin(turn);
   vec2 p = (spot + vec2(local.x * c - local.y * s, local.x * s + local.y * c)) / u_size;

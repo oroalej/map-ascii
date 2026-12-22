@@ -328,7 +328,8 @@ void main() {
   vec4 fill = u_ground[verge ? beside : u_roadClass[max(rank, 0)]];
   float share = verge ? fill.a : mix(fill.a, 0.3 + 0.05 * float(max(rank, 0)), u_lift);
   vec3 surface = mix(u_background * cloudShade, daylit(fill.rgb), share) * shade;
-  vec3 glow = vec3(1.0, 0.78, 0.45) * pool * 0.6 * (1.0 + 0.6 * u_rain);
+  // Grass takes less of a lamp than the street does, as in the cells (shaders/glyph.ts groundMask).
+  vec3 glow = vec3(1.0, 0.78, 0.45) * pool * (verge ? 0.3 : 0.6) * (1.0 + 0.6 * u_rain);
   surface = brake ? mix(surface, vec3(${BRAKE_COLOR.night.map(float).join(', ')}), pool * 0.6) : surface + glow;
 
   float inside = d / u_perMeter;
