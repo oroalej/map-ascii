@@ -10,14 +10,15 @@ import { roadParkingFixture } from './testing/road-parking';
 // (the major-road curb band), preserving their full contents/order, and remove strip 0 from
 // [...life.parkingLines]. SHA-256 the UTF-8 JSON.stringify({ records, strips }) with that key order.
 // Seeds 19 and 77 each remove 127 major-curb records; the remaining mid/minor/lot records are complete.
+// Since then the paints of a car have changed (vehicles.ts): with PRE's eight, the hashes are PRE's.
 it.each([
-  [1, '2566f345c065bf45609bdfd5baf5abcdc36a4a6ef5bf1bc10479425058c15098'],
-  [2, 'd15c0b2120d365e2bf016d0c254031c040e82d5a201d6751963271576e33f413'],
-  [3, '68207789fc278bd49fc6d85114e3fcc9467ba0815f3bc25d467fcfe73f7dab78'],
-  [7, '32ef2e89e41d797881b798c8598b5d805096022b23dd5119a3a129b13e67554f'],
-  [19, '4a6d1287c7735042aecc2ed228a521d59716a9baeefe69d61f7330183b36a5ce'],
-  [42, '920922f8b840d90115f9f4cb4ac1c507683aebe0ec426606541034ac1c1653fa'],
-  [77, '8fe9769b0b6dd765f82df8ea777f2616d7329e6ede982b075f30f8d62baf079a'],
+  [1, 'd71212dfd9938291bda91b60df19c5bc864d59c098895a4561e0bbe7ebbd0e77'],
+  [2, 'a32d9841f782efad9f2b1d53bdf857793e4d9bc360a0c31a01a9401d4c3399b8'],
+  [3, '4fa3423d444b5bee0769c453f5b11b4d1ea6ca2291338455d240799bd1295ea5'],
+  [7, 'fe2c0be677ff46611983d5af09c0b593f6a0577be3053e7299352fbdc0143ba4'],
+  [19, '9d1cced41056a6b971a027fadfe3f5836968f941879250baf5bdfa8e604bc789'],
+  [42, '1471c556a6893d051b98771f7217c1bc4133a8d1d595e02e4736a42c4712d472'],
+  [77, '913ed9f347611e8c36ad069334f336c23642a6c358cd0ba2cfaf938afe2c3250'],
 ] as const)(
   'preserves mid/minor and lot parking after deferred major filtering, seed %s',
   (seed, expected) => {
