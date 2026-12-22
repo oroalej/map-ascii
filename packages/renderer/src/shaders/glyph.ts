@@ -1154,7 +1154,8 @@ void main() {
   vec3 glint = daylit(u_waterGlint);
   back = mix(back, glint, sunGlitter);
   vec3 focusGlow = focusHalo(grid, cell, cls, sampled, attr.r, subAttr.r);
-  if (u_focus) back = focusedClass(bgClass) ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
+  bool held = u_focus && focusedClass(bgClass);
+  if (u_focus) back = held ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
   back += focusGlow;
   // Only a fixture's ink or a signal's glow asks for the surface under them.
   bool fixtureAllowed = (fixture.a != 0.0 || u_signalGlow) && fixtureSurface(cls, attr.r);
@@ -1265,7 +1266,8 @@ void main() {
     color = lampLit(color, poolLight);
     if (puff) color = mix(back, color, 1.0 - float(lifeByte & ${PUFF_AGE_MASK}) / ${float(PUFF_AGE_MASK)});
     if (u_focus) {
-      color = (lifeFlags & ${LIFE_FOCUS_BIT}) != 0 ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
+      held = (lifeFlags & ${LIFE_FOCUS_BIT}) != 0;
+      color = held ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
       if (turning) color = turnColor;
     }
     if (lifeClass == u_vehicle && (lifeFlags & ${BEACON_BIT}) != 0) color = beaconColor(lifeByte & 3);
@@ -1348,9 +1350,9 @@ void main() {
     color *= shade;
     if (u_focus) {
       // A highlighted feature is a member of the focused entry (index.ts focusHighlights).
-      bool member = focusedClass(cls) || state == ${CellState.highlight};
-      color = member ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
-      if (!edge && own) back = (member ? mix(fill * shade + glow, u_accent, 0.25 * focusPulse()) : (fill * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;
+      held = focusedClass(cls) || state == ${CellState.highlight};
+      color = held ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
+      if (!edge && own) back = (held ? mix(fill * shade + glow, u_accent, 0.25 * focusPulse()) : (fill * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;
     }
     if (u_dither > 0.0 && !edge) {
       bool roofed = (bits & ${CellBit.grounds}) != 0;
@@ -1376,7 +1378,8 @@ void main() {
   if (grain) seen = mix(seen, color, coverage);`
       : `vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;`
   }
-  o_color = vec4(${misted('rainOver(seen)')}, 1.0);
+  // With something in focus, the scene is opaque only there: the characters are lit by that.
+  o_color = vec4(${misted('rainOver(seen)')}, u_focus && !held ? 0.0 : 1.0);
 }
 `;
 }

@@ -42,6 +42,8 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
+uniform vec3 u_accent;
 uniform float u_time;
 uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
 uniform float u_rainSlant;
@@ -68,7 +70,7 @@ void main() {
   float lod = max(log2(u_box.x * 0.5 / ${SCENE}.0) - 0.3, 0.0);
   float part[6];
   vec3 sum = vec3(0.0);
-  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0, veil = 1.0;
+  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0, veil = 1.0, held = 0.0;
   // What moves is drawn by its shape, but from afar it is one mark where it stands.
   bool alive = false;
   for (int i = 0; i < 6; i++) {
@@ -76,6 +78,7 @@ void main() {
     vec4 seen = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod);
     vec3 color = seen.rgb;
     veil = min(veil, seen.a);
+    held = max(held, seen.a);
     float light = max(dot(color, vec3(0.32, 0.55, 0.13)), 0.7 * max(color.r, max(color.g, color.b)));
     part[i] = light;
     low = min(low, light);
@@ -184,7 +187,10 @@ void main() {
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
   hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
-  if (veil < 0.9) {
+  if (u_focus) {
+    if (held > 0.4) hue = u_accent;
+    light = held > 0.4 ? max(light, 0.7) : light * 0.35;
+  } else if (veil < 0.9) {
     glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
     light = 1.0;
   }

@@ -2820,6 +2820,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           rainColor: themeRes.uniforms.rain,
           weather,
           time,
+          focused: isFocused(focus),
+          accent: themeRes.uniforms.accent,
           font,
         });
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);

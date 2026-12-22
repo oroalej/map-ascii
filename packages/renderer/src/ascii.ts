@@ -103,6 +103,9 @@ export type AsciiFrame = {
   rainColor: ArrayLike<number>;
   weather: Weather;
   time: number;
+  /** Whether the legend has anything in focus, and the color of what it has. */
+  focused: boolean;
+  accent: ArrayLike<number>;
   font: string;
 };
 
@@ -159,6 +162,8 @@ export function asciiPass(
       u_cell: [view.cellDev.w, view.cellDev.h],
       u_far: ramp(meters, ASCII.far),
       u_wide: ramp(meters, ASCII.wide),
+      u_focus: frame.focused,
+      u_accent: frame.accent,
       u_time: frame.time,
       u_rain: weather.rain,
       u_rainSlant: slant[0],

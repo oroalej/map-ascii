@@ -230,7 +230,13 @@ export function folklorePass(
     u_pulse: focusPulse(time, !reducedMotion),
   });
   gl.enable(gl.BLEND);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+  // In focus, the scene is opaque where the figures are (shaders/glyph.ts).
+  gl.blendFuncSeparate(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA,
+    focus.folklore ? gl.ONE : gl.ZERO,
+    gl.ONE,
+  );
   gl.bindVertexArray(r.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, r.buffer);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
