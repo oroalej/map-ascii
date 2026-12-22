@@ -3,7 +3,6 @@
  * a single-channel coverage texture. Box-drawing and block characters are drawn as shapes so
  * lines join exactly across cells whatever the font's metrics; everything else uses the font.
  */
-import { PED_STOP, PED_WALK, PEDESTRIAN_MASTERS } from '../life/pedestrian-glyphs';
 import { ProcessionGlyph, PROCESSION_GLYPHS } from '../life/procession-glyphs';
 import { birdOf, birdPixels, type BirdGlyph } from '../life/birds';
 import { DOG_SCALE, dogOf, dogPixels, MIN_DOG_PX } from '../life/dogs';
@@ -355,24 +354,11 @@ function drawSeasonal(slot: Slot, glyph: string) {
                 [0.23, 0.59],
                 [0.23, 0.32],
               ]
-            : glyph === SeasonalGlyph.parol
-              ? Array.from({ length: 10 }, (_, i) => {
-                  const angle = (i * Math.PI) / 5 - Math.PI / 2,
-                    radius = i % 2 ? 0.21 : 0.48;
-                  return [0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius];
-                })
-              : glyph === SeasonalGlyph.rectangleLeft || glyph === SeasonalGlyph.rectangleRight
-                ? [
-                    [0.08, 0.22],
-                    [0.92, 0.22],
-                    [glyph === SeasonalGlyph.rectangleLeft ? 0.82 : 0.92, 0.87],
-                    [glyph === SeasonalGlyph.rectangleLeft ? 0.08 : 0.18, 0.87],
-                  ]
-                : [
-                    [0.05, 0.25],
-                    [0.95, 0.25],
-                    [glyph === SeasonalGlyph.triangleLeft ? 0.35 : 0.65, 0.85],
-                  ];
+            : Array.from({ length: 10 }, (_, i) => {
+                const angle = (i * Math.PI) / 5 - Math.PI / 2,
+                  radius = i % 2 ? 0.21 : 0.48;
+                return [0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius];
+              });
   for (let y = 0; y < slot.h; y++)
     for (let x = 0; x < slot.w; x++) {
       let coverage = 0;
@@ -396,20 +382,6 @@ function drawSeasonal(slot: Slot, glyph: string) {
     }
 }
 
-function drawPedestrian(slot: Slot, walking: boolean) {
-  const rows = PEDESTRIAN_MASTERS[walking ? 'walk' : 'stop'];
-  for (let y = 0; y < rows.length; y++)
-    for (let x = 0; x < rows[y]!.length; x++)
-      if (rows[y]![x] === '#')
-        fill(
-          slot,
-          Math.floor((x * slot.w) / 7),
-          Math.floor((y * slot.h) / 11),
-          Math.ceil(((x + 1) * slot.w) / 7),
-          Math.ceil(((y + 1) * slot.h) / 11),
-        );
-}
-
 /**
  * Draw a glyph as shapes into `slot` if it is a box-drawing or block character, a person's
  * figure, a bird, a dog, or a vendor's cart.
@@ -428,7 +400,6 @@ export function drawProcedural(slot: Slot, glyph: string): boolean {
   else if (birdOf(glyph)) drawBird(slot, birdOf(glyph)!);
   else if (dogOf(glyph)) drawPet(slot, (box) => dogPixels(dogOf(glyph)!, box));
   else if (catOf(glyph)) drawPet(slot, (box) => catPixels(catOf(glyph)!, box));
-  else if (glyph === PED_STOP || glyph === PED_WALK) drawPedestrian(slot, glyph === PED_WALK);
   else if (glyph === STALL_GLYPH) drawStall(slot);
   else if ((PEDDLER_GLYPHS as readonly string[]).includes(glyph)) {
     const craft = (['box-cart', 'fry-cart', 'flatbed-cart'] as const)[

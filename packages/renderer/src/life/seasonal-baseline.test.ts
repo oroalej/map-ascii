@@ -66,10 +66,10 @@ it('preserves legacy glyph indices and light bytes', () => {
   };
   for (const theme of Object.values(themes)) {
     const glyphs = mapGlyphs(theme);
-    expect(hash(glyphs.slice(0, 303))).toBe(
-      'ba5964e923cd6355deff42effe5ecdac79e81b148241d4ab53ee82466dd34eb0',
+    expect(hash(glyphs.slice(0, 294))).toBe(
+      'e936f168284cf3cde8686c7e9791c89fd4b9b07852a4fa7fad8db39d7046939b',
     );
-    expect(glyphs.slice(303, 303 + SEASONAL_GLYPHS.length)).toEqual(SEASONAL_GLYPHS);
+    expect(glyphs.slice(294, 294 + SEASONAL_GLYPHS.length)).toEqual(SEASONAL_GLYPHS);
   }
   const lights = new Uint8Array(40000);
   packLights(lights, grid, [

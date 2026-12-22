@@ -481,7 +481,7 @@ export type RecordBuffer = {
   count: number;
 };
 
-/** A tile's road records, an instance each (shaders/roads.ts), and its tracks' (lines.ts). */
+/** A tile's road records, an instance each (shaders/roads.ts), and its tracks'. */
 export type RoadBuffer = {
   vao: WebGLVertexArrayObject | null;
   rails?: { vao: WebGLVertexArrayObject | null; count: number };

@@ -2441,7 +2441,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (programs.weak ? quality.choice === 'high' : knobs.shadows) && now - lastInput >= 1000,
       )
     ) {
-      // Shadows, party walls and water depth arrive with the full select program. It waits for a
+      // Shadows and water depth arrive with the full select program. It waits for a
       // moment without input, for a tier that shows them, and on a weak machine to be asked for.
       beginMorph(now);
       drawDirty = true;
