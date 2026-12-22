@@ -177,6 +177,7 @@ const setup = () => {
   const scene = { width: 321, height: 200, texture: 'scene' } as unknown as SceneTarget;
   const targets = {
     sub: { classTex: 'classes' },
+    subBase: { classTex: 'classes without crowns' },
     lifeTex: 'life',
     overlayTex: 'names',
   } as unknown as CellTargets;
@@ -198,6 +199,14 @@ const uniforms = () => {
   const [pick, print] = vi.mocked(setChangedUniforms).mock.calls.slice(-2);
   return { pick: pick![1], print: print![1] };
 };
+
+it('reads the ground without the crowns once trees draw themselves', () => {
+  const { pass } = setup();
+  pass(view(), 'Mono', { crowned: true });
+  expect(uniforms().pick.u_subClass).toBe('classes');
+  pass(view(), 'Mono', { crowned: false });
+  expect(uniforms().pick.u_subClass).toBe('classes without crowns');
+});
 
 it('picks one texel a character off screen, then prints them on the canvas', () => {
   const { programs, pass } = setup();

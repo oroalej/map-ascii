@@ -11,6 +11,8 @@ import type { SceneTarget } from '../scene';
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
 export type PickGrid = {
   scene: SceneTarget;
+  /** Whether the trees' crowns are in the scene and its classes, or left to drawings/trees.ts. */
+  crowned: boolean;
   box: readonly [number, number];
   slots: readonly [number, number];
   base: readonly number[];
@@ -32,8 +34,13 @@ export type DrawingFrame = PickGrid & {
   weather: Weather;
   sun: Sun | null;
   daylight: number;
+  moon: number;
+  /** Which looks the city's trees take (trees.ts `lookShares`). */
+  looks: readonly number[];
   time: number;
   focused: boolean;
+  /** The classes it has, a bit each (focus.ts `classMask`). */
+  held: Uint32Array;
 };
 
 /** Draws into the picks, which are bound, one fragment a character. Leaves blending off. */
@@ -49,7 +56,7 @@ export function drawingUniforms(targets: CellTargets, frame: DrawingFrame) {
   const { view, grid, scene } = frame;
   return {
     u_scene: scene.texture,
-    u_subClass: targets.sub.classTex,
+    u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
     u_size: [scene.width, scene.height],
     u_box: frame.box,
     u_offset: frame.offset,
