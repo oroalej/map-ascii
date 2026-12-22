@@ -1,7 +1,7 @@
 /**
  * The water's CPU side (shaders/water.ts): its half-size texture, the boats whose wakes are drawn
- * into it, and the passes. Part of the ink layer's module (ink.ts), so it is outside the startup
- * download and draws where that layer does.
+ * into it, and the passes. Part of the surfaces' module (surfaces.ts), so it is outside the startup
+ * download.
  */
 import { bindFrame } from './scene';
 import { project } from './camera';
@@ -34,17 +34,12 @@ export const WATER = {
   /** How far from the bank the water shoals, and how wide its lapping edge is, m. */
   shoal: 5,
   lap: 0.5,
-  /** The least a letter needs, in its own widths; the rows' spacing to the letters'. */
-  letter: 0.85,
-  row: 1,
-  /** Letters halfway between come in once the others are this many times the least apart. */
-  finer: 1.5,
+  /** The bands the sky in it slips past itself in: how high at least, and how far they slip, CSS px. */
+  bands: [5, 11],
   /** Swells come in as a metre grows from the first to the second, CSS px. */
   swells: [0.5, 1.6],
   /** The moon and the sun in the water: where on screen (a share of it), and the size, CSS px. */
   disc: [0.57, 0.42, 70],
-  /** The moon is at least this many letters across from its middle. */
-  discLetters: 4.6,
   sunDisc: [0.4, 0.34, 210],
 } as const;
 
@@ -170,13 +165,12 @@ export function waterSky(
   daylight: number,
   moon: number,
   sunGlint: number,
-  char: number,
 ): WaterSky {
   const dark = clamp01((1 - daylight - 0.45) / 0.45);
   const lit = moon * dark;
   const [x, y, size] = lit > 0 ? WATER.disc : WATER.sunDisc;
   return {
-    u_disc: [x * view.width, y * view.height, Math.max(size * view.dpr, char * WATER.discLetters)],
+    u_disc: [x * view.width, y * view.height, size * view.dpr],
     u_sky: [lit, lit > 0 ? lit * 0.5 : clamp01(sunGlint)],
   };
 }
@@ -184,17 +178,13 @@ export function waterSky(
 export type WaterFrame = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   time: number;
   moon: number;
   weather: Weather;
   lighting: FrameLighting;
-  /** 0–1: how far the ink layer has come in, and the water with it. */
+  /** 0–1: how far the surfaces have come in. */
   strength: number;
-  /** A letter's box, device px (ink.ts `inkLattice`). */
-  char: readonly [number, number];
   sky: WaterSky;
-  atlas: WebGLTexture;
   agents: readonly VisibleAgent[];
   toCell: ((lng: number, lat: number) => [number, number]) | undefined;
 };
@@ -202,39 +192,20 @@ export type WaterFrame = {
 const mix = (a: readonly number[], b: readonly number[], t: number) =>
   a.map((v, i) => v + (b[i]! - v) * t);
 
-export type WaterRows = {
-  /** Between letters and between rows, device px. */
-  gap: [number, number];
-  /** Which letter on the ground the screen's corner falls in, and how far into it, device px. */
-  base: [number, number];
-  offset: [number, number];
-  /** 0–1: how far in the letters halfway between these are. */
-  fine: number;
-};
-
 /**
- * The rows the water's letters stand in: fixed to the ground, never closer than a letter needs, and
- * doubled as they part. The rows between come in over the last of it, so nothing jumps.
+ * The bands: how high, how far into the first one the screen's top is, and how far they slip, device
+ * px. They stay with the ground as the map pans, and halve as a zoom opens them.
  */
-export function waterRows(
-  view: Pick<View, 'camera' | 'dpr' | 'width' | 'height'>,
-  char: readonly [number, number],
-): WaterRows {
-  const { camera, dpr, width, height } = view;
-  const least = (char[0] * WATER.letter) / dpr;
+export function waterBands({
+  camera,
+  dpr,
+  height,
+}: Pick<View, 'camera' | 'dpr' | 'height'>): [number, number, number] {
+  const [least, slip] = WATER.bands;
   // In CSS px, a power of two of the map's own.
-  const wide = 2 ** (camera.zoom - Math.floor(camera.zoom - Math.log2(least)));
-  const gap: [number, number] = [wide * dpr, wide * dpr * WATER.row];
-  const [x, y] = project(camera.lng, camera.lat, camera.zoom);
-  const corner = [x * dpr - width / 2, y * dpr - height / 2];
-  const base = corner.map((c, i) => Math.floor(c / gap[i]!)) as [number, number];
-  const part = clamp01((wide / least - WATER.finer) / (1.95 - WATER.finer));
-  return {
-    gap,
-    base,
-    offset: corner.map((c, i) => c - base[i]! * gap[i]!) as [number, number],
-    fine: part * part * (3 - 2 * part),
-  };
+  const high = 2 ** (camera.zoom - Math.floor(camera.zoom - Math.log2(least))) * dpr;
+  const top = project(camera.lng, camera.lat, camera.zoom)[1] * dpr - height / 2;
+  return [high, top - Math.floor(top / high) * high, slip * dpr];
 }
 
 /**
@@ -251,7 +222,7 @@ export function waterPass(
 ): void {
   const linked = waterPrograms(gl, programs);
   if (!linked) return;
-  const { view, grid, labelGrid, weather, lighting } = frame;
+  const { view, grid, weather, lighting } = frame;
   const field = waterField(gl, programs, view.width, view.height);
   const shift = [grid.shiftX, grid.shiftY],
     cell = [view.cellDev.w, view.cellDev.h];
@@ -311,7 +282,6 @@ export function waterPass(
   const color = (id: number) => Array.from(tables.colors.slice(id * 3, id * 3 + 3));
   // Deep water with a little of the class's own color, which the map's glyphs wear bright.
   const body = mix(colors.waterDeep, color(WATER_CLASSES[0]!), 0.1);
-  const rows = waterRows(view, frame.char);
   const level = (metres: number) =>
     metresPerPx > 0 ? Math.max(0, Math.log2(metres / metresPerPx / WATER.scale)) : 0;
   // CSS px to a metre: far out, the swells are finer than the screen.
@@ -322,7 +292,6 @@ export function waterPass(
     {
       u_across: squares[0],
       u_field: field.texture,
-      u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
       u_light: targets.lightTex,
@@ -330,13 +299,7 @@ export function waterPass(
       u_size: [view.width, view.height],
       u_shift: shift,
       u_cell: cell,
-      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-      u_labelCell: [view.labelDev.w, view.labelDev.h],
-      u_char: frame.char,
-      u_atlas: frame.atlas,
-      u_rows: [...rows.gap, ...rows.offset],
-      u_rowBase: rows.base,
-      u_rowMeters: [rows.gap[0] * metresPerPx || 1, rows.fine],
+      u_bands: waterBands(view),
       u_time: frame.time,
       u_daylight: lighting.u_daylight,
       u_moon: frame.moon,

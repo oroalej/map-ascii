@@ -1,8 +1,8 @@
 /**
  * Pictures of trees from above, painted once leaf by leaf and then stamped wherever a tree stands
- * (trees.ts). A crown is boughs, a bough is sprays, and a spray is leaves, each a small blade with a
- * character on it, laid from the lowest to the highest so that they overlap as leaves do. That is
- * thousands of leaves to a tree, which no shader could draw each frame; a stamp reads one texel.
+ * (trees.ts). A crown is boughs, a bough is sprays, and a spray is leaves, each a small blade,
+ * laid from the lowest to the highest so that they overlap as leaves do. That is thousands of
+ * leaves to a tree, which no shader could draw each frame; a stamp reads one texel.
  *
  * Each of a picture's sizes is painted for itself, with leaves of the same size on screen: a tree
  * close to has many small leaves, not a few large ones.
@@ -10,7 +10,6 @@
 import { TREE_LOOKS, type TreeLook } from '@atlas/shared';
 import type { GL } from './gpu';
 import type { ProgramInfo } from './program-info';
-import { inkStart } from './shaders/ink';
 
 export const CROWN = {
   /** A picture's side, px, and how many of its sizes are painted; the smaller ones are scaled. */
@@ -25,7 +24,7 @@ export const CROWN = {
 } as const;
 
 /** Floats to a leaf: shaders/crowns.ts `leafVertex`. */
-export const LEAF_STRIDE = 12;
+export const LEAF_STRIDE = 10;
 
 type Leaf = {
   x: number;
@@ -34,13 +33,11 @@ type Leaf = {
   /** Half its length and half its width, radii. */
   long: number;
   wide: number;
-  glyph: number;
   nx: number;
   ny: number;
   tone: number;
   /** 0–0.5 cool to warm green, above it the look's own second color. */
   hue: number;
-  ink: number;
   blob?: boolean;
   /** What it is sorted by: higher leaves lie over lower ones. */
   high: number;
@@ -66,18 +63,16 @@ type Leafy = {
   slim: number;
   /** How much of the ground a crown hides between its boughs. */
   fill: number;
-  glyphs: keyof typeof inkStart;
 };
 const LEAFY: Record<Exclude<TreeLook, 'palm' | 'needle'>, Leafy> = {
-  dome: { boughs: 9, bough: 0.42, uneven: 0.12, sprays: 9, spray: 0.42, dense: 2.3, leaf: 1.15, slim: 0.74, fill: 1, glyphs: 'dome' }, // prettier-ignore
-  spreading: { boughs: 13, bough: 0.33, uneven: 0.28, sprays: 9, spray: 0.42, dense: 1.9, leaf: 1.0, slim: 0.76, fill: 0.55, glyphs: 'spray' }, // prettier-ignore
-  layered: { boughs: 10, bough: 0.4, uneven: 0.22, sprays: 7, spray: 0.46, dense: 1.7, leaf: 1.3, slim: 0.66, fill: 0.7, glyphs: 'broad' }, // prettier-ignore
-  flowering: { boughs: 10, bough: 0.4, uneven: 0.2, sprays: 10, spray: 0.4, dense: 2.4, leaf: 1.05, slim: 0.68, fill: 0.8, glyphs: 'bloom' }, // prettier-ignore
+  dome: { boughs: 9, bough: 0.42, uneven: 0.12, sprays: 9, spray: 0.42, dense: 2.3, leaf: 1.15, slim: 0.74, fill: 1 }, // prettier-ignore
+  spreading: { boughs: 13, bough: 0.33, uneven: 0.28, sprays: 9, spray: 0.42, dense: 1.9, leaf: 1.0, slim: 0.76, fill: 0.55 }, // prettier-ignore
+  layered: { boughs: 10, bough: 0.4, uneven: 0.22, sprays: 7, spray: 0.46, dense: 1.7, leaf: 1.3, slim: 0.66, fill: 0.7 }, // prettier-ignore
+  flowering: { boughs: 10, bough: 0.4, uneven: 0.2, sprays: 10, spray: 0.4, dense: 2.4, leaf: 1.05, slim: 0.68, fill: 0.8 }, // prettier-ignore
 };
 
 function leafy(look: Leafy, name: TreeLook, dice: Dice, seed: number, half: number): Leaf[] {
   const leaves: Leaf[] = [];
-  const glyph = () => inkStart[look.glyphs] + Math.floor(dice() * 4);
   // The shape comes first and from its own dice, so that every size of the picture shows one tree.
   const shape = rolls(seed);
   const oval = 1 + (shape() - 0.5) * 0.16,
@@ -103,18 +98,18 @@ function leafy(look: Leafy, name: TreeLook, dice: Dice, seed: number, half: numb
   const long = half * look.leaf;
   // What is seen between the boughs: the shaded inside of the crown, and the limbs.
   for (const { x, y, r } of boughs)
-    leaves.push({ x, y, turn: 0, long: r * 0.8 * look.fill, wide: r * 0.8 * look.fill, glyph: 0, nx: 0, ny: 0, tone: 0.13, hue: 0.2, ink: 0, blob: true, high: -2 }); // prettier-ignore
+    leaves.push({ x, y, turn: 0, long: r * 0.8 * look.fill, wide: r * 0.8 * look.fill, nx: 0, ny: 0, tone: 0.13, hue: 0.2, blob: true, high: -2 }); // prettier-ignore
   for (const { x, y, turn } of boughs) {
     const far = Math.hypot(x, y);
     if (far > 0.25)
-      leaves.push({ x: x / 2, y: y / 2, turn, long: far / 2, wide: 0.022, glyph: 0, nx: 0, ny: 0, tone: 0.34, hue: 0.5, ink: 0, high: -1.5 }); // prettier-ignore
+      leaves.push({ x: x / 2, y: y / 2, turn, long: far / 2, wide: 0.022, nx: 0, ny: 0, tone: 0.34, hue: 0.5, high: -1.5 }); // prettier-ignore
   }
   for (const bough of boughs) {
     const deep = Math.round((5 * bough.r * bough.r) / (long * long * look.slim));
     for (let i = 0; i < deep * look.fill; i++) {
       const [turn, out] = [dice() * TAU, bough.r * (0.35 + 0.72 * Math.sqrt(dice()))];
       const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
-      leaves.push({ x: bough.x + dx * out, y: bough.y + dy * out, turn: turn + (dice() - 0.5) * 1.6, long, wide: long * look.slim, glyph: glyph(), nx: dx * 0.5, ny: dy * 0.5, tone: 0.16 + 0.1 * dice(), hue: 0.15, ink: 0.5, high: bough.high - 0.6 + 0.2 * dice() }); // prettier-ignore
+      leaves.push({ x: bough.x + dx * out, y: bough.y + dy * out, turn: turn + (dice() - 0.5) * 1.6, long, wide: long * look.slim, nx: dx * 0.5, ny: dy * 0.5, tone: 0.19 + 0.1 * dice(), hue: 0.15, high: bough.high - 0.6 + 0.2 * dice() }); // prettier-ignore
     }
     for (let k = 0; k < look.sprays; k++) {
       const out = bough.r * Math.sqrt((k + 0.4) / look.sprays) * 0.82;
@@ -143,12 +138,10 @@ function leafy(look: Leafy, name: TreeLook, dice: Dice, seed: number, half: numb
           turn: Math.atan2(dy, dx) + (dice() - 0.5) * 1.3,
           long: long * (0.78 + 0.44 * dice()),
           wide: long * look.slim * (0.85 + 0.3 * dice()),
-          glyph: glyph(),
           nx: 0.32 * x + 0.34 * bx + 0.5 * dx + (dice() - 0.5) * 0.36,
           ny: 0.32 * y + 0.34 * by + 0.5 * dy + (dice() - 0.5) * 0.36,
-          tone: clamp(lit * (0.4 + 0.14 * dice())),
+          tone: clamp(0.04 + lit * (0.44 + 0.14 * dice())),
           hue,
-          ink: 1,
           high: top + 0.17 * (1 - rim * rim) + 0.05 * dice(),
         });
       }
@@ -164,7 +157,7 @@ function fronds(palm: boolean, dice: Dice, seed: number, half: number): Leaf[] {
   const rings = palm ? [1.1, 0.95, 0.66] : [1, 0.8, 0.6, 0.4, 0.22];
   const spin = shape() * TAU;
   if (!palm)
-    leaves.push({ x: 0, y: 0, turn: 0, long: 0.75, wide: 0.75, glyph: 0, nx: 0, ny: 0, tone: 0.1, hue: 0, ink: 0, blob: true, high: -2 }); // prettier-ignore
+    leaves.push({ x: 0, y: 0, turn: 0, long: 0.75, wide: 0.75, nx: 0, ny: 0, tone: 0.1, hue: 0, blob: true, high: -2 }); // prettier-ignore
   rings.forEach((reach, ring) => {
     const count = palm ? [9, 8, 5][ring]! : 15 - 2 * ring;
     for (let i = 0; i < count; i++) {
@@ -199,22 +192,20 @@ function fronds(palm: boolean, dice: Dice, seed: number, half: number): Leaf[] {
             turn: a + open,
             long: reach_,
             wide: Math.max(pitch * (palm ? 0.42 : 0.4), 0.006),
-            glyph: 0,
             nx: Math.cos(a) * 0.7 * t - side * -Math.sin(a) * 0.42,
             ny: Math.sin(a) * 0.7 * t - side * Math.cos(a) * 0.42,
             tone: clamp(bright * (0.8 + 0.35 * dice()) * (1 - 0.25 * t) * (0.55 + 0.45 * t ** 0.4)),
             hue: old ? 0.9 : hue,
-            ink: 0,
             high: high + 0.001 * k,
           });
         }
       }
-      // The rib, and its characters.
+      // The rib, and leaflets lying along it.
       const marks = Math.floor(length / (half * 1.5));
       for (let k = 0; k <= marks * 2; k++) {
         const [x, y, a] = point((k + 0.5) / (marks * 2 + 1));
-        const letter = k % 2 === 1;
-        leaves.push({ x, y, turn: a, long: letter ? half * 0.9 : length / marks / 3, wide: letter ? half * 0.75 : 0.011, glyph: letter ? inkStart.frond + Math.floor(dice() * 4) : 0, nx: Math.cos(a) * 0.4, ny: Math.sin(a) * 0.4, tone: bright * (letter ? 0.92 : 1.3), hue: old ? 0.9 : hue + 0.08, ink: 1, high: high + 0.5 }); // prettier-ignore
+        const leaflet = k % 2 === 1;
+        leaves.push({ x, y, turn: a, long: leaflet ? half * 0.9 : length / marks / 3, wide: leaflet ? half * 0.75 : 0.011, nx: Math.cos(a) * 0.4, ny: Math.sin(a) * 0.4, tone: bright * (leaflet ? 1.02 : 1.3), hue: old ? 0.9 : hue + 0.08, high: high + 0.5 }); // prettier-ignore
       }
     }
   });
@@ -223,7 +214,7 @@ function fronds(palm: boolean, dice: Dice, seed: number, half: number): Leaf[] {
       // Nuts and the crownshaft.
       const [a, r] = [i * 2.4, i < 7 ? 0.075 : 0];
       const wide = i < 7 ? 0.04 : 0.05;
-      leaves.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, turn: 0, long: wide, wide, glyph: 0, nx: Math.cos(a) * 0.5, ny: Math.sin(a) * 0.5, tone: 0.75, hue: i < 7 ? 0.8 : 0.5, ink: 0, blob: true, high: 9 }); // prettier-ignore
+      leaves.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, turn: 0, long: wide, wide, nx: Math.cos(a) * 0.5, ny: Math.sin(a) * 0.5, tone: 0.75, hue: i < 7 ? 0.8 : 0.5, blob: true, high: 9 }); // prettier-ignore
     }
   return leaves;
 }
@@ -248,7 +239,7 @@ export function crownLeaves(look: TreeLook, variant: number, size: number): Floa
   leaves.forEach((l, i) => {
     const facing = Math.max(1, Math.hypot(l.nx, l.ny) / 0.95);
     out.set(
-      [l.x, l.y, l.turn, l.long, l.wide, l.glyph, l.nx / facing, l.ny / facing, l.tone, l.hue, l.ink, l.blob ? 1 : 0], // prettier-ignore
+      [l.x, l.y, l.turn, l.long, l.wide, l.nx / facing, l.ny / facing, l.tone, l.hue, l.blob ? 1 : 0], // prettier-ignore
       i * LEAF_STRIDE,
     );
   });
@@ -268,7 +259,6 @@ export const CROWN_LAYERS = TREE_LOOKS.length * CROWN.variants;
 export function paintCrown(
   gl: GL,
   { program, uniformSetters }: ProgramInfo,
-  atlas: WebGLTexture,
   old: CrownPictures | undefined,
 ): CrownPictures {
   const pictures = old ?? { forms: pages(gl, gl.RGBA8), hues: pages(gl, gl.R8), painted: 0 };
@@ -280,14 +270,14 @@ export function paintCrown(
   const buffer = gl.createBuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.useProgram(program);
-  uniformSetters.u_atlas?.(atlas);
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  for (const index of [0, 1, 2]) {
+  [4, 3, 3].forEach((floats, index) => {
     gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index, 4, gl.FLOAT, false, LEAF_STRIDE * 4, index * 16);
+    const from = [0, 4, 7][index]! * 4;
+    gl.vertexAttribPointer(index, floats, gl.FLOAT, false, LEAF_STRIDE * 4, from);
     gl.vertexAttribDivisor(index, 1);
-  }
+  });
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   for (let level = 0; level < CROWN.sizes; level++) {

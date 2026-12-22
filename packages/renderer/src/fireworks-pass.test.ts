@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FireworksConfig } from '@atlas/shared';
-import type { GL, CellTargets } from './gpu';
+import type { GL } from './gpu';
 import { createProgram } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import { placeGrid, type View } from './grid';
@@ -21,7 +21,7 @@ const testSites: FireworkSiteSampler = (bounds, rng) => {
   return { x, y, id: Math.floor(x * 1000 + y * 100) };
 };
 const fireworksPass: typeof drawFireworks = (...args) => {
-  args[12] ??= testSites;
+  args[10] ??= testSites;
   return drawFireworks(...args);
 };
 
@@ -32,8 +32,6 @@ const setters = vi.hoisted(() => ({
   u_wind: vi.fn(),
   u_variants: vi.fn(),
   u_variantCount: vi.fn(),
-  u_labelCell: vi.fn(),
-  u_labelShift: vi.fn(),
   u_height: vi.fn(),
 }));
 vi.mock('./gpu', () => ({
@@ -108,10 +106,8 @@ describe('seasonal GPU fireworks', () => {
       fireworksPass(
         gl as unknown as GL,
         programs,
-        {} as CellTargets,
         resources,
         view,
-        grid,
         grid,
         config,
         time,
@@ -131,20 +127,7 @@ describe('seasonal GPU fireworks', () => {
     const gl = gpu(),
       programs = {} as Programs;
     const grid = placeGrid(view, view.cellDev, 202, 92).grid;
-    drawFireworks(
-      gl as unknown as GL,
-      programs,
-      {} as CellTargets,
-      resources,
-      view,
-      grid,
-      grid,
-      config,
-      0,
-      false,
-      wind,
-      0,
-    );
+    drawFireworks(gl as unknown as GL, programs, resources, view, grid, config, 0, false, wind, 0);
     expect(gl.drawArraysInstanced).not.toHaveBeenCalled();
   });
   it('scales bursts and wind drift on zoom without uploading particles or resetting their clock', () => {
@@ -163,20 +146,7 @@ describe('seasonal GPU fireworks', () => {
         cellDev: { w: 5 * dpr, h: 9 * dpr },
       };
       const grid = placeGrid(v, v.cellDev, 202, 92).grid;
-      fireworksPass(
-        gl as unknown as GL,
-        programs,
-        {} as CellTargets,
-        resources,
-        v,
-        grid,
-        grid,
-        config,
-        2.6,
-        false,
-        wind,
-        0,
-      );
+      fireworksPass(gl as unknown as GL, programs, resources, v, grid, config, 2.6, false, wind, 0);
       const scale = 2 ** (zoom - 19);
       const display = programs.fireworks!.display;
       const count = [...display.admitted].filter((id) => id >= 0).length;
@@ -201,18 +171,16 @@ describe('seasonal GPU fireworks', () => {
     expect(gl.createBuffer).toHaveBeenCalledTimes(1);
     expect(gl.drawArraysInstanced).toHaveBeenCalledTimes(8);
   });
-  it('draws the sparks again into the halo target, finding labels in its cells', () => {
+  it('draws the sparks again into the halo target', () => {
     const gl = gpu();
     const framebuffer = {} as WebGLFramebuffer;
     const grid = placeGrid(view, view.cellDev, 202, 92).grid;
     fireworksPass(
       gl as unknown as GL,
       {} as Programs,
-      {} as CellTargets,
       resources,
       view,
       grid,
-      { ...grid, shiftX: grid.shiftX + 5, shiftY: grid.shiftY + 18 },
       config,
       2.6,
       false,
@@ -226,9 +194,6 @@ describe('seasonal GPU fireworks', () => {
     expect(gl.bindFramebuffer).toHaveBeenLastCalledWith(undefined, framebuffer);
     expect(gl.viewport).toHaveBeenLastCalledWith(1, 2, 200, 89);
     expect(setters.u_height).toHaveBeenLastCalledWith(92);
-    // A label cell is two map cells on each axis here, offset by the two grids' difference.
-    expect(setters.u_labelCell).toHaveBeenLastCalledWith([2, 2]);
-    expect(setters.u_labelShift).toHaveBeenLastCalledWith([1, 2]);
     expect(gl.disable).toHaveBeenLastCalledWith(gl.BLEND);
   });
   it('creates nothing for old packs, inactive seasons or low zoom, and does not leave a stale overlay', () => {
@@ -244,10 +209,8 @@ describe('seasonal GPU fireworks', () => {
       fireworksPass(
         gl as unknown as GL,
         programs,
-        {} as CellTargets,
         resources,
         { ...view, camera: { ...view.camera, zoom } },
-        grid,
         grid,
         selected,
         2,
@@ -257,28 +220,13 @@ describe('seasonal GPU fireworks', () => {
       );
     expect(gl.createBuffer).not.toHaveBeenCalled();
     expect(gl.drawArraysInstanced).not.toHaveBeenCalled();
-    fireworksPass(
-      gl as unknown as GL,
-      programs,
-      {} as CellTargets,
-      resources,
-      view,
-      grid,
-      grid,
-      config,
-      2,
-      false,
-      wind,
-      0,
-    );
+    fireworksPass(gl as unknown as GL, programs, resources, view, grid, config, 2, false, wind, 0);
     const drawn = gl.drawArraysInstanced.mock.calls.length;
     fireworksPass(
       gl as unknown as GL,
       programs,
-      {} as CellTargets,
       resources,
       view,
-      grid,
       grid,
       undefined,
       3,
@@ -294,20 +242,7 @@ describe('seasonal GPU fireworks', () => {
       programs = {} as Programs;
     const draw = (v: View) => {
       const grid = placeGrid(v, v.cellDev, 202, 92).grid;
-      fireworksPass(
-        gl as unknown as GL,
-        programs,
-        {} as CellTargets,
-        resources,
-        v,
-        grid,
-        grid,
-        config,
-        2,
-        false,
-        wind,
-        0,
-      );
+      fireworksPass(gl as unknown as GL, programs, resources, v, grid, config, 2, false, wind, 0);
     };
     draw(view);
     const calls = gl.drawArraysInstanced.mock.calls.length;
@@ -333,20 +268,7 @@ describe('seasonal GPU fireworks', () => {
       const v = { ...view, camera: { ...view.camera, zoom } };
       const grid = placeGrid(v, v.cellDev, 202, 92).grid;
       const before = gl.drawArraysInstanced.mock.calls.length;
-      fireworksPass(
-        gl as unknown as GL,
-        programs,
-        {} as CellTargets,
-        resources,
-        v,
-        grid,
-        grid,
-        config,
-        2.6,
-        false,
-        wind,
-        0,
-      );
+      fireworksPass(gl as unknown as GL, programs, resources, v, grid, config, 2.6, false, wind, 0);
       if (!count) {
         expect(gl.drawArraysInstanced).toHaveBeenCalledTimes(before);
         continue;
@@ -375,10 +297,8 @@ describe('seasonal GPU fireworks', () => {
       fireworksPass(
         gl as unknown as GL,
         programs,
-        {} as CellTargets,
         resources,
         view,
-        grid,
         grid,
         selected,
         time,

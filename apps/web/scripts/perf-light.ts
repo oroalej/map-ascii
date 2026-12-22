@@ -157,7 +157,7 @@ function installCapture() {
       role =
         location.call(this, program, 'u_sunStep') !== null
           ? 1
-          : location.call(this, program, 'u_labelAtlas') !== null
+          : location.call(this, program, 'u_cellBits') !== null
             ? 2
             : 0;
       roles.set(program, role);

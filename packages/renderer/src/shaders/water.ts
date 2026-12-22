@@ -5,8 +5,8 @@
  * - `waterFieldFragment` finds the water at half resolution, with the smooth line between the
  *   cells' samples for its bank, and the swells crossing it.
  * - `wakeVertex` and `wakeFragment` draw each moving boat's wake into the same texture.
- * - `waterFragment` paints the surface from it: depth, swells, the lapping edge, sky, wakes, and rows of
- *   characters over them all.
+ * - `waterFragment` paints the surface from it: depth, swells, the lapping edge, wakes, foam, the sky
+ *   in it and the lamps along it.
  */
 import { SUB } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
@@ -15,7 +15,6 @@ import { LampState } from '../life/lights';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { ambientGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
-import { INK_COLUMNS, INK_ROWS, INK_SETS, INK_SLOT, inkStart } from './ink';
 
 /** Boats whose wakes are drawn at once. */
 export const WAKES = 12;
@@ -178,9 +177,6 @@ void main() {
 }
 `;
 
-const letter = (set: keyof typeof INK_SETS, level: string) =>
-  `${inkStart[set]} + min(int(${level} * ${INK_SETS[set].length}.0), ${INK_SETS[set].length - 1})`;
-
 /** The surface is drawn in squares this wide, canvas px, and only in those with water in them. */
 export const WATER_SQUARE = 64;
 
@@ -203,8 +199,7 @@ void main() {
 `;
 
 /**
- * The surface, premultiplied over the cells: what stands in the water still shows through it. Its
- * rows of characters are as high as the swells under them, and drift, each at its own pace.
+ * The surface, premultiplied over the cells: what stands in the water still shows through it.
  */
 export const waterFragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -212,20 +207,13 @@ precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D u_field;
-uniform sampler2D u_overlay;
 uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
-uniform sampler2D u_atlas;
 uniform sampler2D u_light;
 uniform vec2 u_size;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform vec2 u_labelShift;
-uniform vec2 u_labelCell;
-uniform vec2 u_char;       // a letter's box, device px
-uniform vec4 u_rows;       // between letters and between rows, and the first one's offset, device px
-uniform ivec2 u_rowBase;   // which letter on the ground that is
-uniform vec2 u_rowMeters;  // between letters, metres; 0-1: how far in the ones between them are
+uniform vec3 u_bands;      // the sky's: height, how far into the first one the top is, slip; device px
 uniform float u_time;
 uniform float u_daylight;
 uniform float u_moon;
@@ -245,7 +233,6 @@ uniform float u_strength;
 out vec4 o_color;
 
 float cloudShade = 1.0;
-${cellHashGlsl}
 ${ambientGlsl}
 
 vec4 painted = vec4(0.0);
@@ -258,10 +245,9 @@ void main() {
   if (field.b < 0.02) discard;
   vec2 screen = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
   ivec2 cell = ivec2((screen + u_shift) / u_cell);
-  // Names, boats and street hardware stay clear of it.
-  vec4 over = texelFetch(u_overlay, ivec2((screen + u_labelShift) / u_labelCell), 0);
+  // Boats and street hardware stay clear of it.
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
-  if (over.r + over.g > 0.0 || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
+  if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
       (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
 
   // How far out from the bank, from the field's blurred levels: four reads half a texel apart
@@ -295,9 +281,9 @@ void main() {
   paint(u_foam, edge * u_detail);
   paint(u_foam, min(field.r * 0.55, 0.9));
 
-  // The sky in the water, its rows slipping past each other.
-  float slip = floor((screen.y + u_rows.w) / u_rows.y * 2.0);
-  vec2 inDisc = (screen - u_disc.xy + vec2((sin(slip * 1.7 + u_time * 0.9) * (0.2 + 0.5 * crest) + sin(slip * 0.6 - u_time * 0.5) * 0.3) * u_char.x, 0.0)) / u_disc.z;
+  // The sky in the water, in bands slipping past each other.
+  float slip = floor((screen.y + u_bands.y) / u_bands.x);
+  vec2 inDisc = (screen - u_disc.xy + vec2((sin(slip * 1.7 + u_time * 0.9) * (0.2 + 0.5 * crest) + sin(slip * 0.6 - u_time * 0.5) * 0.3) * u_bands.z, 0.0)) / u_disc.z;
   float away = length(inDisc);
   float disc = smoothstep(1.03, 0.97, away) * u_sky.x;
   float glare = exp(-away * away * 0.7) * u_sky.y;
@@ -320,45 +306,20 @@ void main() {
     trail *= u_lamps * (0.45 + 0.55 * crest);
   }
 
-  // Two sets of rows, the finer coming in as the letters of the coarser one part.
-  float ink = 0.0;
-  vec3 inkColor = vec3(0.0);
-  float lod = max(log2(${INK_SLOT[0]}.0 / u_char.x), 0.0);
-  for (int i = 0; i < 2; i++) {
-    float in_ = i == 0 ? 1.0 - u_rowMeters.y : u_rowMeters.y;
-    // The moon's letters are too heavy to overlap.
-    in_ = face > 0.0 ? step(0.5, in_) : in_;
-    vec2 gap = u_rows.xy / float(1 + i);
-    vec2 at = (screen + u_rows.zw) / gap;
-    int row = u_rowBase.y * (1 + i) + int(floor(at.y));
-    float pace = float(cellHash(ivec2(row, 31)) & 255u) / 255.0;
-    float drift = (pace * 90.0 + u_time * (0.15 + 0.4 * fract(pace * 7.0))) * float(1 + i) / u_rowMeters.x;
-    vec2 slot = floor(vec2(at.x - drift, at.y));
-    vec2 centre = (slot + 0.5 + vec2(drift, 0.0)) * gap - u_rows.zw;
-    float die = float(cellHash(ivec2(int(slot.x) + u_rowBase.x * (1 + i), row)) & 255u) / 255.0;
-    vec4 under = textureLod(u_field, vec2(centre.x, u_size.y - centre.y) / u_size, 0.5);
-    float foam = min(under.r * 1.2, 1.0);
-    float high = clamp((under.a - 0.12) * 1.15 + (die - 0.5) * 0.36 + abs(under.g * 2.0 - 1.0) * 0.3, 0.0, 1.0);
-    float gleam = min(glare * smoothstep(0.35, 0.8, high + die * 0.25), 1.0);
-    if (u_time > 0.0) gleam *= 0.7 + 0.3 * sin(u_time * (1.5 + 2.0 * fract(die * 13.0)) + die * 6.283);
-    int glyph = face > 0.05 ? ${letter('roof', 'clamp(0.3 + face * 0.6 + (die - 0.5) * 0.35, 0.0, 1.0)')}
-      : foam > 0.35 ? ${letter('foam', 'clamp(foam * 0.8 + (die - 0.5) * 0.5, 0.0, 1.0)')} : ${letter('water', 'high')};
-    vec2 inBox = (screen - centre) / u_char + 0.5;
-    vec2 place = (vec2(glyph % ${INK_COLUMNS}, glyph / ${INK_COLUMNS}) + clamp(inBox, 0.02, 0.98)) / vec2(${INK_COLUMNS}.0, ${INK_ROWS}.0);
-    float mark = textureLod(u_atlas, place, lod).r * in_;
-    vec3 tint = mix(mix(u_body, u_foam, 0.3 + 0.45 * high), u_foam, foam);
-    tint = mix(tint, u_glint, max(gleam, min(face * 1.4, 1.0)));
-    mark *= clamp(0.24 + 0.7 * high * high + foam + gleam + face, 0.0, 1.0);
-    inkColor += tint * mark;
-    ink += mark;
-  }
-  // Letters stop short of the bank.
+  // The light on the swells, the wake and the foam, short of the bank.
+  float foam = min(field.r * 1.2, 1.0);
+  float high = clamp((crest - 0.12) * 1.15 + abs(wave) * 0.3, 0.0, 1.0);
+  // Glints come and go.
+  float gleam = min(glare * smoothstep(0.35, 0.8, high + 0.12), 1.0) * (0.7 + 0.3 * sin(u_time * 2.5 + crest * 25.0 + broad * 40.0));
+  vec3 tint = mix(mix(u_body, u_foam, 0.3 + 0.45 * high), u_foam, foam);
+  tint = mix(tint, u_glint, max(gleam, min(face * 1.4, 1.0)));
+  float light = 0.2 * clamp(0.24 + 0.7 * high * high + foam + gleam + face, 0.0, 1.0);
   float clear = smoothstep(0.55, 0.9, near);
-  paint(inkColor / max(ink, 1e-3), min(ink, 1.0) * clear * (1.0 - face * 0.9));
+  paint(tint, light * clear * (1.0 - face * 0.9));
   vec3 color = daylit(painted.rgb);
   // The sky's own light, whatever the hour does to the water.
-  color += u_glint * (face * (0.16 + 0.75 * min(ink, 1.0)) + glare * (0.05 + 0.1 * crest + 0.35 * min(ink, 1.0) * crest)) * clear;
-  color += vec3(1.0, 0.78, 0.45) * trail * (0.55 + 0.9 * min(ink, 1.0));
+  color += u_glint * (face * (0.16 + 0.75 * light) + glare * (0.05 + (0.1 + 0.35 * light) * crest)) * clear;
+  color += vec3(1.0, 0.78, 0.45) * trail * (0.55 + 0.9 * light);
 
   o_color = vec4(color, painted.a) * (u_strength * smoothstep(0.25, 0.75, field.b));
 }

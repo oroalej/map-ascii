@@ -2,9 +2,8 @@ import { TREE_LOOKS } from '@atlas/shared';
 import { expect, it, vi } from 'vitest';
 import { CROWN, CROWN_LAYERS, crownLeaves, LEAF_STRIDE, paintCrown } from './crowns';
 import type { GL } from './gpu';
-import { INK_GLYPHS } from './shaders/ink';
 
-it('keeps every leaf inside its picture, with a character the atlas has', () => {
+it('keeps every leaf inside its picture', () => {
   for (const look of TREE_LOOKS)
     for (let variant = 0; variant < CROWN.variants; variant++) {
       const leaves = crownLeaves(look, variant, 256);
@@ -15,10 +14,9 @@ it('keeps every leaf inside its picture, with a character the atlas has', () => 
       };
       expect(across(0)).toBeLessThan(CROWN.reach + 0.02);
       expect(Math.min(...column(3), ...column(4))).toBeGreaterThan(0);
-      expect(Math.max(...column(5))).toBeLessThanOrEqual(INK_GLYPHS.length);
       // The way it faces, as the picture packs it, and its tone and hue.
-      expect(across(6)).toBeLessThanOrEqual(1);
-      const shares = [...column(8), ...column(9)];
+      expect(across(5)).toBeLessThanOrEqual(1);
+      const shares = [...column(7), ...column(8)];
       expect(Math.min(...shares)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...shares)).toBeLessThanOrEqual(1);
     }
@@ -40,14 +38,14 @@ it('paints one picture a call, and the small sizes once they are all there', () 
     get: (target, key: string) => (target[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
   }) as unknown as GL;
   const program = { program: {}, uniformSetters: {} };
-  let pictures = paintCrown(gl, program, {}, undefined);
+  let pictures = paintCrown(gl, program, undefined);
   expect(draw).toHaveBeenCalledTimes(CROWN.sizes);
   for (let i = 1; i < CROWN_LAYERS; i++) {
     expect(mipmap).not.toHaveBeenCalled();
-    pictures = paintCrown(gl, program, {}, pictures);
+    pictures = paintCrown(gl, program, pictures);
   }
   expect(pictures.painted).toBe(CROWN_LAYERS);
   expect(mipmap).toHaveBeenCalledTimes(2);
-  paintCrown(gl, program, {}, pictures);
+  paintCrown(gl, program, pictures);
   expect(draw).toHaveBeenCalledTimes(CROWN.sizes * CROWN_LAYERS);
 });

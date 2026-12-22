@@ -87,7 +87,6 @@ const setup = () => {
   // Of another size, so that the first pass makes its own target and keeps the crowns' shapes.
   const programs = {
     shadows: { width: 1, height: 1, texture: {}, framebuffer: {}, leaves },
-    inkAtlas: {},
   } as unknown as Programs;
   const program = { program: {}, uniformSetters: {} };
   const raster = { classTex: {}, attrTex: {} };
@@ -143,12 +142,10 @@ it('multiplies the frame, and draws nothing before it comes in', () => {
   const both = { casts: program, composite: { ...program } };
   const rest = {
     ...frame(view(), layers(), { azimuth: 120, altitude: 30 }),
-    labelGrid: placeGrid(view(), view().labelDev, 90, 30).grid,
     time: 0,
     weather: { rain: 0 } as Weather,
     onDark: true,
     trees: true,
-    font: 'mono',
   };
   shadowPass(gl, programs, both, targets, { ...rest, strength: 0 });
   expect(spies.draw).not.toHaveBeenCalled();

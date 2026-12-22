@@ -116,23 +116,14 @@ flat in int v_code;
 flat in float v_smoke;
 flat in float v_scale;
 uniform sampler2D u_atlas;
-uniform sampler2D u_overlay;
 uniform int u_columns;
 uniform vec2 u_cell;
-uniform vec2 u_labelCell;
-uniform vec2 u_labelShift;
 uniform float u_height;
 uniform float u_daylight;
 out vec4 o_color;
 void main() {
   if (v_color.a < 0.002) discard;
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
-  ivec2 label = ivec2(floor((screen + u_labelShift) / u_labelCell));
-  ivec2 bounds = textureSize(u_overlay, 0);
-  if (all(greaterThanEqual(label, ivec2(0))) && all(lessThan(label, bounds))) {
-    vec4 over = texelFetch(u_overlay, label, 0);
-    if (over.r > 0.0 || over.g > 0.0) discard;
-  }
   float ink;
   if (v_smoke > 0.5) {
     vec2 p = v_uv * 2.0 - 1.0;

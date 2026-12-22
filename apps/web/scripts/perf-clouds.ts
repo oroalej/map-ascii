@@ -124,8 +124,8 @@ function installCapture() {
     if (!program) return draw.call(this, mode, first, count);
     let glyph = glyphs.get(program);
     if (glyph === undefined) {
-      // The select pass reads the clouds too (grass ink); only the glyph pass draws labels.
-      glyph = location.call(this, program, 'u_labelAtlas') !== null;
+      // The select pass reads the clouds too (grass ink); only the glyph pass has the cell bits.
+      glyph = location.call(this, program, 'u_cellBits') !== null;
       glyphs.set(program, glyph);
     }
     if (!glyph) return draw.call(this, mode, first, count);

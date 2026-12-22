@@ -7,8 +7,8 @@
  *   into a screen-size target, blended by MAX, so whatever overlaps joins without darkening twice.
  *   Red is a building's shadow, paler toward its tip; green the height that shadow still has over the
  *   ground there (`packHigh`), which says which roofs it climbs; blue a tree's; alpha the foot of a wall.
- * - The composite multiplies the frame by it once: cool shade with rows of characters in it, sun
- *   where the leaves let it through, and a dark foot to every wall.
+ * - The composite multiplies the frame by it once: cool shade, sun where the leaves let it through,
+ *   and a dark foot to every wall.
  */
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
@@ -17,7 +17,6 @@ import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellBit } from '../life/config';
 import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
-import { INK_COLUMNS, INK_ROWS, INK_SETS, inkStart } from './ink';
 import { RoadCover } from './roads';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -220,30 +219,23 @@ uniform sampler2D u_casts;     // what the first program drew
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_glyphs;
-uniform sampler2D u_overlay;
 uniform sampler2D u_life;
 uniform int u_covers[${MAX_CLASSES}];
 uniform float u_height;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform vec2 u_labelShift;
-uniform vec2 u_labelCell;
 uniform float u_perMeter;
 uniform float u_daylight;
 uniform float u_rain;
 uniform float u_sunny;         // 0-1: how high the sun stands
 uniform float u_strength;
-uniform vec3 u_tint;           // what full shade leaves of the frame
-uniform vec3 u_sunlit;         // and none of it
-uniform vec3 u_letter;         // and of its characters
+uniform vec3 u_tint;           // what full shade leaves of the frame on streets and roofs
+uniform vec3 u_open;           // and on open ground, which gives back more of the sky's light
+uniform vec3 u_sunlit;         // what no shade makes of it
 uniform float u_time;
 uniform float u_wind;
 uniform vec2 u_windDir;
-uniform ivec4 u_road;          // the streets' classes, which have characters of their own
-uniform sampler2D u_atlas;
-uniform vec2 u_row;            // the way the shade's rows of characters run
-uniform vec3 u_wide;           // their width at the two sizes on screen, m; 0-1: the second's share
-uniform vec2 u_lod;
+uniform ivec4 u_road;          // the streets' classes
 ${cloudUniformsGlsl}
 out vec4 o_color;              // the frame times twice this
 ${cellHashGlsl}
@@ -267,7 +259,6 @@ void main() {
   float roof = cover == ${RoadCover.standing} ? texelFetch(u_subAttr, sub, 0).r * 255.0 : 0.0;
   bool gone = cover == ${RoadCover.over} || u_covers[int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63] == ${RoadCover.cell}
     || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) == ${CellBit.bird};
-  gone = gone || any(greaterThan(texelFetch(u_overlay, ivec2((screen + u_labelShift) / u_labelCell), 0).rg, vec2(0.0)));
   if (gone) discard;
   float shade = max(cast_.r, leaves * 0.92), foot = cast_.a;
   if (roof > 0.0) {
@@ -285,29 +276,12 @@ void main() {
   // What the sun itself gives here: some of it under a cloud, less in rain, none at night.
   float open_ = u_daylight > 0.0 ? clamp((cloudAt(inCells) - 1.0) / ${float(SKY.shadow)} / u_daylight + 1.0, 0.0, 1.0) : 0.0;
   float sun = u_sunny * u_daylight * mix(${float(CAST.cloud)}, 1.0, open_) * (1.0 - 0.7 * u_rain);
-  // Characters in it, heavier toward what casts it: the ASCII map's own hatching.
-  float ink = 0.0;
-  if (shade > 0.05 && roof <= 0.0 && all(notEqual(u_road, ivec4(cls)))) {
-    for (int i = 0; i < 2; i++) {
-      float share = i == 0 ? 1.0 - u_wide.z : u_wide.z;
-      if (share <= 0.0) continue;
-      vec2 gap = (i == 0 ? u_wide.x : u_wide.y) * vec2(1.0, 1.25);
-      vec2 stand = vec2(dot(m, u_row), dot(m, vec2(-u_row.y, u_row.x))) / gap;
-      vec2 slot = floor(stand);
-      float die = float(cellHash(ivec2(slot)) & 255u) / 255.0;
-      int glyph = ${inkStart.roof} + int(clamp(shade * 0.9 - 0.25 + 0.25 * die, 0.0, 0.99) * ${INK_SETS.roof.length}.0);
-      vec2 uv = clamp(0.5 + (stand - slot - 0.5) * vec2(0.9, 0.88), 0.02, 0.98);
-      ink += share * textureLod(u_atlas, (vec2(glyph % ${INK_COLUMNS}, glyph / ${INK_COLUMNS}) + uv) / vec2(${INK_COLUMNS}.0, ${INK_ROWS}.0), i == 0 ? u_lod.x : u_lod.y).r;
-    }
-  }
-  // Under trees the leaves' own shapes say it already.
-  ink *= cast_.r >= leaves ? 1.0 : 0.35;
+  float ground = roof > 0.0 || any(equal(u_road, ivec4(cls))) ? 0.0 : cast_.r >= leaves ? 1.0 : 0.35;
   shade *= sun;
   float fleck = roof <= 0.0 && cast_.g > 0.0 ? 1.0 - smoothstep(0.0, 0.6 * sun, shade) : 0.0;
-  vec3 light = mix(roof > 0.0 ? vec3(1.0) : mix(vec3(1.0), u_sunlit, sun), u_tint, shade);
+  vec3 light = mix(roof > 0.0 ? vec3(1.0) : mix(vec3(1.0), u_sunlit, sun), mix(u_tint, u_open, ground), shade);
   // The sun's flecks through the leaves, and the lit side of an edge.
   light *= 1.0 + vec3(0.6, 0.46, 0.18) * fleck * sun;
-  light = mix(light, u_letter, ink * min(shade * 1.3, 0.65));
   light *= 1.0 - foot * mix(0.38, 0.3, shade);
   o_color = vec4(0.5 * mix(vec3(1.0), light, u_strength), 1.0);
 }

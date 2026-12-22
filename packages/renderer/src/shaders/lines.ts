@@ -1,6 +1,6 @@
 /**
- * The road layer's lines (lines.ts): railway tracks under the ink, and the utility cables over it,
- * both from road records (raster/road-records.ts). One small program draws both, submitted on its
+ * The road layer's lines (lines.ts): railway tracks, and the utility cables over everything, both
+ * from road records (raster/road-records.ts). One small program draws both, submitted on its
  * own after the streets' (optional-programs.ts). A record is a strip of `LINE_STEPS` pieces, so a
  * cable can hang in a curve and a coil can close.
  */
@@ -105,8 +105,6 @@ uniform float u_dpr;
 uniform float u_height;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform vec2 u_labelShift;
-uniform vec2 u_labelCell;
 uniform int u_covers[${MAX_CLASSES}];
 uniform vec3 u_cable;
 uniform vec3 u_rail;
@@ -124,7 +122,6 @@ uniform sampler2D u_shade;
 uniform sampler2D u_light;
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
-uniform sampler2D u_overlay;
 uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 out vec4 o_color;              // premultiplied
@@ -140,7 +137,6 @@ void main() {
   // Joints meet along the bend's own line, whole pixels to one side or the other.
   if (rail && (x < v_at.y * v_shape.x || x >= v_length - v_at.y * v_shape.y)) discard;
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
-  if (any(greaterThan(texelFetch(u_overlay, ivec2((screen + u_labelShift) / u_labelCell), 0).rg, vec2(0.0)))) discard;
   vec2 inCells = (screen + u_shift) / u_cell;
   ivec2 cell = ivec2(inCells);
   ivec2 subAt = ivec2(inCells * vec2(${SUB.cols}.0, ${SUB.rows}.0));

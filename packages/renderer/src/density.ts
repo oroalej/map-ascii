@@ -76,7 +76,7 @@ export function stepCell(schedule: CellSchedule, step: number) {
 
 /**
  * Cells narrower than this cannot show a character that reads; their glyphs draw as dots and
- * tones, areas keep sub-cell edges, and the ink layer (ink.ts) brings the readable ones.
+ * tones, areas keep sub-cell edges, and the surfaces (surfaces.ts) cover most of them.
  */
 export const FINE_CELL_WIDTH = 7;
 

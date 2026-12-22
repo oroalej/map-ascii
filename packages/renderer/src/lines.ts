@@ -117,7 +117,7 @@ function cableBuffer(gl: GL, programs: Programs, from: readonly StreetFixture[])
 
 export type LineFrame = Pick<
   RoadFrame,
-  'view' | 'grid' | 'labelGrid' | 'moon' | 'weather' | 'lighting' | 'strength'
+  'view' | 'grid' | 'moon' | 'weather' | 'lighting' | 'strength'
 >;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
@@ -139,7 +139,7 @@ function linePass(
     ) => void,
   ) => void,
 ): void {
-  const { view, grid, labelGrid, weather, lighting } = frame;
+  const { view, grid, weather, lighting } = frame;
   const { dpr } = view;
   const rail = classId('rail') * 3;
   bindFrame(gl, view);
@@ -153,8 +153,6 @@ function linePass(
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
-      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-      u_labelCell: [view.labelDev.w, view.labelDev.h],
       u_covers: COVERS,
       u_cable: theme.uniforms.fixtures.slice(7 * 3, 8 * 3),
       u_rail: Array.from(theme.map.tables.colors.slice(rail, rail + 3)),
@@ -172,7 +170,6 @@ function linePass(
       u_light: targets.lightTex,
       u_subClass: targets.sub.classTex,
       u_subAttr: targets.sub.attrTex,
-      u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
     },
@@ -195,7 +192,7 @@ function linePass(
   gl.disable(gl.BLEND);
 }
 
-/** The railway tracks, over the streets and under the ink. */
+/** The railway tracks, over the streets. */
 export function railPass(
   gl: GL,
   programs: Programs,

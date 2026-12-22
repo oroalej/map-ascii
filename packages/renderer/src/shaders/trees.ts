@@ -1,6 +1,6 @@
 /**
- * Trees from above, one octagon each (trees.ts). A tree is a picture of its look, painted once out of
- * leaves with a character on each (crowns.ts), turned its own way and lit where it stands: the picture
+ * Trees from above, one octagon each (trees.ts). A tree is a picture of its look, painted once leaf by
+ * leaf (crowns.ts), turned its own way and lit where it stands: the picture
  * says which way each leaf faces. So a crown costs two texels a pixel, however many leaves it has.
  *
  * The cells still hold each crown (they decide what it hides), in steps and as a full disc. So the
@@ -35,7 +35,7 @@ export const crownColorGlsl = (look: string) => /* glsl */ `
   if (${look} == 4) bloom = vec3(0.62, 0.45, 0.2);
   vec3 pigment = mix(deep, fresh, clamp(hue * 1.6 + (tint - 0.5) * 0.5, 0.0, 1.0));
   pigment = mix(pigment, bloom, smoothstep(0.55, 0.7, hue));
-  // Shade is cool and sunlight warm, and the lightest tones are the characters.
+  // Shade is cool and sunlight warm.
   float tone = leaf.b;
   vec3 color = pigment * tone * (vec3(0.55, 0.68, 0.72) + vec3(1.75, 1.6, 1.2) * light);
   color += pigment * vec3(0.5, 0.5, 0.35) * tone * tone * light;
@@ -86,7 +86,7 @@ void main() {
   v_seed = uint(a_kind.x + 0.5);
   int kind = int(a_kind.y + 0.5);
   if (u_grow == 1) {
-    // Like the ink's: a site keeps its dice from one lattice level to the next.
+    // A site keeps its dice from one lattice level to the next.
     ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
     // The meters wrap, and the sites with them.
     ivec2 same = site & (int(${SKY.wrap}.0 / u_apart + 0.5) - 1);
@@ -137,7 +137,7 @@ void main() {
   // Its own picture of that look, turned its own way.
   float turn = float(v_seed >> 6u & 255u) * 0.0245437;
   v_turn = vec4(cos(turn), sin(turn), float(look * ${CROWN.variants} + int(v_seed >> 14u) % ${CROWN.variants}), 0.0);
-  // One size or the next, with little of both: characters of two sizes only blur each other.
+  // One size or the next, with little of both: leaves of two sizes only blur each other.
   float lod = log2(${CROWN.size / 2 / CROWN.reach} / max(v_radius, 0.5));
   float under = fract(max(lod, 0.0));
   v_turn.w = max(lod, 0.0) - under + smoothstep(0.3, 0.7, under);
@@ -181,7 +181,6 @@ uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_glyphs;
 uniform sampler2D u_shade;
-uniform sampler2D u_overlay;
 uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_light;
@@ -191,8 +190,6 @@ uniform int u_grow;
 uniform float u_height;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform vec2 u_labelShift;
-uniform vec2 u_labelCell;
 uniform float u_dpr;
 uniform vec3 u_sun;            // toward it: east, south, up
 uniform vec3 u_accent;
@@ -202,7 +199,6 @@ uniform float u_moon;
 uniform float u_lamps;
 uniform float u_time;
 uniform float u_wind;
-uniform bool u_onDark;
 uniform float u_strength;
 ${cloudUniformsGlsl}
 out vec4 o_color;
@@ -231,13 +227,12 @@ void main() {
   int over = u_over[cls];
   bool gone = over == 1 && texelFetch(u_subAttr, sub, 0).r > 0.0;
   gone = gone || u_over[int(glyphs.g * 255.0 + 0.5) & 63] == 2;
-  vec4 label = texelFetch(u_overlay, ivec2((screen + u_labelShift) / u_labelCell), 0);
   // A crown hides whoever walks under it, but for birds, and all hardware but its own lights.
   int agent = int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
   int hung = int(fixture.g * 255.0 + 0.5) & 63;
   bool lights = hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight};
-  gone = gone || label.r + label.g > 0.0 || (crowned ? agent == ${CellBit.bird} : agent != 0)
+  gone = gone || (crowned ? agent == ${CellBit.bird} : agent != 0)
     || (fixture.a > 0.0 && (crowned ? lights : hung != ${FixturePart.shadow}));
   if (gone) discard;
   vec2 shades = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).rg;

@@ -3,8 +3,8 @@ import { classId, MAX_CLASSES } from './classes';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
-import { inkCellBits } from './ink';
-import { INK_KEEP_SHIFT } from './life/config';
+import { surfaceCellBits } from './surfaces';
+import { KEEP_SHIFT } from './life/config';
 import type { OptionalLinks } from './optional-programs';
 import { EXTENT } from './raster/geometry';
 import {
@@ -33,11 +33,11 @@ const view = (over: Partial<View['camera']> = {}): View => ({
 });
 
 it('drops the streets’ own glyphs and nothing else', () => {
-  const bits = inkCellBits(-1);
+  const bits = surfaceCellBits(-1);
   const out = roadCellBits(bits);
   for (const name of ['road_major', 'road_mid', 'road_minor']) {
-    expect(out[classId(name)]! >> INK_KEEP_SHIFT).toBe(0);
-    expect(out[classId(name)]).toBe(bits[classId(name)]! & ((1 << INK_KEEP_SHIFT) - 1));
+    expect(out[classId(name)]! >> KEEP_SHIFT).toBe(0);
+    expect(out[classId(name)]).toBe(bits[classId(name)]! & ((1 << KEEP_SHIFT) - 1));
   }
   expect(out[classId('path')]).toBe(bits[classId('path')]);
   expect(out[classId('grass')]).toBe(bits[classId('grass')]);
@@ -46,7 +46,7 @@ it('drops the streets’ own glyphs and nothing else', () => {
   // The tracks' go only once they are drawn as lines.
   expect(out[classId('rail')]).toBe(bits[classId('rail')]);
   const railless = roadCellBits(bits, true);
-  expect(railless[classId('rail')]! >> INK_KEEP_SHIFT).toBe(0);
+  expect(railless[classId('rail')]! >> KEEP_SHIFT).toBe(0);
   expect(railless[classId('road_mid')]).toBe(out[classId('road_mid')]);
   expect(roadCellBits(bits, true)).toBe(railless);
 });

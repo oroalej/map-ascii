@@ -377,7 +377,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
           u_light: blank,
           u_focusClasses: [0, 0],
           u_accent: [0, 0.5, 1],
-          u_labelCell: [cw, ch],
           u_crownClass: input.crown,
           u_crownSun: [0, 0, 1],
           u_life: lifeTex,

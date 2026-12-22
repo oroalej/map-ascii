@@ -1,7 +1,7 @@
 import type { FireworksConfig } from '@atlas/shared';
 import { bindFrame, coarse } from './scene';
 import { setUniforms, type ProgramInfo } from './program-info';
-import type { CellTargets, GL } from './gpu';
+import type { GL } from './gpu';
 import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
 import type { Grid, View } from './grid';
 import type { WindNow } from './life/wind';
@@ -60,15 +60,13 @@ export function deleteFireworks(gl: GL, resources: FireworksResources) {
   gl.deleteBuffer(resources.buffer);
 }
 
-/** Atmospheric ASCII shells above the map; labels/halos stay readable and picking is untouched. */
+/** Atmospheric ASCII shells above the map; picking is untouched. */
 export function fireworksPass(
   gl: GL,
   programs: Programs,
-  targets: CellTargets,
   theme: ThemeResources,
   view: View,
   grid: Grid,
-  labelGrid: Grid,
   config: FireworksConfig | undefined,
   time: number,
   reduced: boolean,
@@ -131,9 +129,6 @@ export function fireworksPass(
     u_atlas: theme.map.atlasTex,
     u_columns: theme.map.atlas.columns,
     u_codes: ['·', '*', '+', '─', '╱', '│', '╲'].map((glyph) => theme.map.atlas.index(glyph)),
-    u_overlay: targets.overlayTex,
-    u_labelCell: [view.labelDev.w, view.labelDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
     u_height: view.height,
     u_daylight: daylight,
   });
@@ -149,13 +144,8 @@ export function fireworksPass(
     gl.bindFramebuffer(gl.FRAMEBUFFER, bloom.framebuffer);
     gl.viewport(...bloom.viewport);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    // The fragment finds its label from gl_FragCoord, here in the target's cells.
-    const { w, h } = view.cellDev;
-    setUniforms(resources.program, {
-      u_labelCell: [view.labelDev.w / w, view.labelDev.h / h],
-      u_labelShift: [(labelGrid.shiftX - grid.shiftX) / w, (labelGrid.shiftY - grid.shiftY) / h],
-      u_height: bloom.rows,
-    });
+    // Its pixels are the target's cells.
+    setUniforms(resources.program, { u_height: bloom.rows });
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.stars * FIREWORKS.tails);
   }
   gl.bindVertexArray(null);

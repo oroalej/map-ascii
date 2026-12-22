@@ -1,8 +1,8 @@
 import { setUniforms, type ProgramInfo } from './program-info';
-import { bindFrame, coarse } from './scene';
+import { bindFrame } from './scene';
 import { project } from './camera';
 import { metersPerCssPx, type Grid, type View } from './grid';
-import { createTexture, type GL, type CellTargets } from './gpu';
+import { createTexture, type GL } from './gpu';
 import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
 import { folkloreMinimumZoom, type FolklorePacket, type FolkloreSprite } from './life/folklore';
 import { FOLKLORE_GLYPHS } from './life/folklore-glyphs';
@@ -143,7 +143,7 @@ export type FolkloreResources = {
   sheetRequested?: boolean;
 };
 function createFolklore(gl: GL, programs: Programs): FolkloreResources | undefined {
-  const program = effectProgram(gl, programs, 16, folkloreVertex, coarse(folkloreFragment));
+  const program = effectProgram(gl, programs, 16, folkloreVertex, folkloreFragment);
   if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();
@@ -166,10 +166,8 @@ export function deleteFolklore(gl: GL, r: FolkloreResources) {
 export function folklorePass(
   gl: GL,
   programs: Programs,
-  targets: CellTargets,
   theme: ThemeResources,
   view: View,
-  labelGrid: Grid,
   quads: readonly FolkloreQuad[],
   focus = normalizeFocus(null),
   time = 0,
@@ -223,10 +221,6 @@ export function folklorePass(
     u_sprites: r.sprites ?? theme.map.atlasTex,
     u_columns: theme.map.atlas.columns,
     u_cell: [view.cellDev.w, view.cellDev.h],
-    u_overlay: targets.overlayTex,
-    u_labelCell: [view.labelDev.w, view.labelDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-    u_height: view.height,
     u_accent: theme.uniforms.accent,
     u_focusMode: focus.folklore
       ? 2
