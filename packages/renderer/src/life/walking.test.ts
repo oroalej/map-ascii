@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PERSON_PAUSE, WALK_LANE, WALK_PACE } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import { TileLife, type Mover, type Walker } from './simulate';
+import { continuityMover, continuityTile, left, parent } from './testing/continuity';
 import { easeBend, easeSpeed, exitWeight, homeOffset, lateralStep } from './walking';
 import { metersPerUnit } from '../raster/geometry';
 
@@ -151,6 +152,26 @@ describe('round a corner', () => {
         expect(m.from).toBeGreaterThan(0);
         expect(facing.hx * m.hx + facing.hy * m.hy).toBeGreaterThan(0.94);
       }
+  });
+
+  it('hands over a walker still coming round one, without moving the company', () => {
+    const [from, to] = [parent, left].map((t) => {
+      const c = continuityTile(t, LifeLine.path);
+      return new TileLife(c.tile, c.life, 1);
+    }) as [TileLife, TileLife];
+    const m: Mover = {
+      ...continuityMover(from, 600, 'person'),
+      group: [adult(0.5), adult(0.1, 1)],
+      avoid: 0.6,
+      bend: 1.4,
+    };
+    from.movers.push(m);
+    const [a, b] = from.groundBodies(m).map((p) => ({ ...p }));
+    expect(to.adoptFrom(m, from)).toBe(true);
+    const [c, d] = to.groundBodies(m);
+    expect(d!.x - c!.x).toBeCloseTo(b!.x - a!.x);
+    expect(d!.y - c!.y).toBeCloseTo(b!.y - a!.y);
+    expect([m.avoid, m.bend]).toEqual([0.6, 1.4]);
   });
 
   it('brings a facing round within a couple of steps', () => {

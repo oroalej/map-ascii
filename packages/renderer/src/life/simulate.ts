@@ -7968,6 +7968,7 @@ export class TileLife {
             this.turnBack(m);
             this.advance(m, 0, false);
             m.momentFacing = { ...heading };
+            m.bend = undefined;
             recovered = fitsGround(m, guardBefore);
             if (recovered) {
               const at = this.pose(m),
@@ -8388,6 +8389,8 @@ export class TileLife {
     if (!isWalker(m.kind)) return;
     // The body stays put: what was on the right of the line is now on the left.
     if (m.avoid) m.avoid = -m.avoid;
+    m.hx = -m.hx;
+    m.hy = -m.hy;
     // People turn on the spot (`beginTurn`); animals come round as they set off.
     if (m.kind !== 'person') m.bend = wrapTurn((m.bend ?? 0) + Math.PI);
   }
