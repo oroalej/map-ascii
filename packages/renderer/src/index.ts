@@ -2847,6 +2847,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   placement: placement!,
                   layers: roadLayers!,
                   agents: lifeAgents,
+                  fixtures,
+                  clock: {
+                    at: lifeView()?.signalClock ?? 0,
+                    offsets: lifeView()?.signalOffsets,
+                  },
                   theme: themeRes!,
                   lighting,
                   weather,

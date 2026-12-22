@@ -548,7 +548,7 @@ export function uploadSignalLights(gl: GL, t: CellTargets, texels: Uint8Array) {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, t.cols, t.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels);
 }
 
-type Mesh = {
+export type Mesh = {
   vao: WebGLVertexArrayObject | null;
   buffers: WebGLBuffer[];
   count: number;

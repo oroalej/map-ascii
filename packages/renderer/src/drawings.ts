@@ -6,11 +6,12 @@
  * characters stand for what it draws.
  */
 import { drawAgents, drawBirds } from './drawings/agents';
-import { drawRoofs } from './drawings/roofs';
-import { drawStreets } from './drawings/streets';
-import { drawBeds, drawTrees } from './drawings/trees';
 import type { Drawing } from './drawings/frame';
+import { drawRoofs } from './drawings/roofs';
+import { drawFurniture, drawStreets } from './drawings/streets';
+import { drawBeds, drawTrees } from './drawings/trees';
 
+export { agentsDrawn } from './drawings/agents';
 export { treesDrawn } from './drawings/trees';
 
 /** In the order they lie over each other. */
@@ -18,6 +19,7 @@ const DRAWINGS: readonly Drawing[] = [
   drawStreets,
   drawBeds,
   drawRoofs,
+  drawFurniture,
   drawAgents,
   drawTrees,
   drawBirds,
@@ -26,5 +28,3 @@ const DRAWINGS: readonly Drawing[] = [
 export const drawAll: Drawing = (gl, programs, targets, frame) => {
   for (const draw of DRAWINGS) draw(gl, programs, targets, frame);
 };
-
-export { agentsDrawn } from './drawings/agents';

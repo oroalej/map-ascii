@@ -1,0 +1,245 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { classId, priority } from '../classes';
+import type * as GpuModule from '../gpu';
+import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import type { StreetFixture } from '../life/fixtures';
+import { legendEntries } from '../legend';
+import { LampState } from '../life/lights';
+import { pedestrianState, signalState } from '../life/signals';
+import { optionalProgram } from '../optional-programs';
+import { ROAD_STRIDE } from '../raster/road-records';
+import { EXTENT, lngLatToTile } from '../raster/tile-space';
+import { LETTERS } from '../shaders/ascii';
+import { From, Ground, groundFragment, Mark } from '../shaders/drawings/streets';
+import type { DrawingFrame } from './frame';
+import { SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
+import { drawFurniture, drawStreets, made, standing } from './streets';
+
+vi.mock('../gpu', async (load) => ({
+  ...(await load<typeof GpuModule>()),
+  createTexture: vi.fn(() => 'texture'),
+  roadRecords: vi.fn(() => 'records'),
+  setChangedUniforms: vi.fn(),
+}));
+vi.mock('../optional-programs', () => ({
+  optionalProgram: vi.fn((_gl, _programs, name: string) => ({ program: name })),
+}));
+
+const body = {
+  base: [123.19, 13.62] as [number, number],
+  tip: [123.19001, 13.62] as [number, number],
+  forward: [0, 1] as [number, number],
+  right: [1, 0] as [number, number],
+  seed: 7,
+};
+const lamp = (over: object = {}) =>
+  ({
+    ...body,
+    kind: 'streetlight',
+    state: LampState.working,
+    roadCenter: [0, 0],
+    ...over,
+  }) as StreetFixture;
+const signal = { ...body, kind: 'signal', group: 'a', midBlock: false } as StreetFixture;
+
+it('draws each stamp in characters the map can print, at three sizes', () => {
+  const { texels, places } = stampSheet();
+  let rows = 0;
+  Object.values(STAMPS).forEach(([ink, others, ...sizes], i) => {
+    sizes.forEach((art, size) => {
+      const lines = art.split('\n');
+      const [columns, height, first] = places[size]!.slice(i * 3, i * 3 + 3);
+      expect([height, first]).toEqual([lines.length, rows]);
+      expect(columns).toBeLessThanOrEqual(SHEET);
+      lines.forEach((line, y) =>
+        [...line.padEnd(SHEET)].forEach((character, x) => {
+          const glyph = texels[((rows + y) * SHEET + x) * 4 + 3]!;
+          // What is blank lets the ground through, and a capital's ink shines by itself.
+          expect(LETTERS[glyph & 127]).toBe(character);
+          const at = others.indexOf(character);
+          const by = at < 0 ? ink : others[at + 1]!;
+          expect(glyph >= 128).toBe(character !== ' ' && /[A-Z]/.test(by));
+        }),
+      );
+      rows += lines.length;
+    });
+    // Smaller each time, down to one character.
+    expect(sizes[2]).toHaveLength(1);
+  });
+  expect(texels).toHaveLength(rows * SHEET * 4);
+  for (const size of places) expect(size).toHaveLength(Object.keys(STAMPS).length * 3);
+});
+
+it("keeps the stamps the tiles' points name in the order the shader reads them", () => {
+  const order = ['statue', 'bench', 'fountain', 'gate', 'stop', 'shelter'] as const;
+  expect(order.map(stampIndex)).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
+const world = lngLatToTile({ z: 16, x: 0, y: 0 }, ...body.base);
+const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
+/** What stands, a row for each record. */
+const records = (fixtures: StreetFixture[], at = 0) => {
+  const all = standing(fixtures, tile, { at });
+  return Array.from({ length: all.length / ROAD_STRIDE }, (_, i) => {
+    const [x, y, toX, toY, stamp, on, code] = all.slice(i * ROAD_STRIDE, (i + 1) * ROAD_STRIDE);
+    return { from: [x!, y!], to: [toX!, toY!], stamp, on, shape: code! >> 8 };
+  });
+};
+
+it('stands lamps with their arms, lanterns, poles and flags where they are, and no dead lamp', () => {
+  const pole = { kind: 'utility-pole', pole: { at: body.tip } } as unknown as StreetFixture;
+  const span = { kind: 'utility-span' } as unknown as StreetFixture;
+  const flag = { ...body, kind: 'flagpole', flag: 'PH' } as StreetFixture;
+  const dead = lamp({ state: LampState.dead });
+  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, span, flag]);
+  expect(rows.map(({ shape, stamp }) => [shape, stamp])).toEqual([
+    [Mark.arm, 0],
+    ...(['lamp', 'lantern', 'pole', 'flag'] as const).map((kind) => [Mark.stamp, stampIndex(kind)]),
+  ]);
+  const near = (at: number[], point: readonly [number, number]) => {
+    const { x, y } = lngLatToTile(tile, ...point);
+    expect(Math.hypot(at[0]! - x, at[1]! - y)).toBeLessThan(0.01);
+  };
+  near(rows[0]!.from, body.base);
+  near(rows[0]!.to, body.tip);
+  [body.tip, body.base, body.tip, body.base].forEach((point, i) => near(rows[i + 1]!.from, point));
+});
+
+it("shows a signal's color and its crossing's figure by the shared clock", () => {
+  const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
+  const seen = new Set<number | undefined>();
+  for (let clock = 0; clock < 90; clock += 0.5) {
+    const [car, person] = records([signal, walker], clock);
+    expect(car).toMatchObject({ stamp: stampIndex(signalState(body.seed, clock).a), on: 1 });
+    const state = pedestrianState(body.seed, clock, false, 'a');
+    const figure = stampIndex(state === 'dont' ? 'wait' : 'walk');
+    // It blinks while the crossing clears.
+    expect(person?.stamp).toBe(state === 'flash' && clock % 1 ? undefined : figure);
+    seen.add(car!.stamp).add(person?.stamp);
+  }
+  expect(seen).toEqual(
+    new Set([...(['red', 'amber', 'green', 'walk', 'wait'] as const).map(stampIndex), undefined]),
+  );
+});
+
+it('knows what every class of open ground is made of, and leaves trees and agents alone', () => {
+  const of = (name: string) => made[classId(name)];
+  expect(made[0]).toBe(Ground.earth);
+  expect(of('road_minor')).toBe(Ground.street);
+  expect(of('water_river')).toBe(Ground.water);
+  expect(of('building')).toBe(Ground.yard);
+  for (const name of priority.flat())
+    if (/^(tree|shrubs|life_|marker_)/.test(name)) expect(of(name), name).toBe(Ground.none);
+});
+
+it('is shown in the legend by the characters it is drawn with', () => {
+  const entries = legendEntries('dark', 20);
+  for (const [name, ground] of [
+    ['grass', Ground.grass],
+    ['paving', Ground.paving],
+    ['path', Ground.walk],
+    ['parking', Ground.parking],
+    ['pitch', Ground.court],
+    ['water_river', Ground.water],
+    ['seating', Ground.seat],
+    ['farmland', Ground.field],
+  ] as const) {
+    // Where the shader comes to this ground, what it gives its characters.
+    const [, given] = new RegExp(`made == ${ground}\\b[^\\n]*\\) \\{[^}]*?glyph = ([^;]+);`).exec(
+      groundFragment,
+    )!;
+    const drawn = [...given!.matchAll(/(?<![.\d] ?|< |== |% )\b(\d+)\b(?![.u])/g)].map(
+      ([, letter]) => LETTERS[Number(letter)],
+    );
+    // A bay's lines are drawn over its ground.
+    if (ground === Ground.parking) drawn.push('/');
+    const { glyphs } = entries.find(({ id }) => id === `class:${name}`)!;
+    for (const glyph of glyphs) expect([...drawn, ' '], name).toContain(glyph);
+  }
+});
+
+let calls: Record<string, ReturnType<typeof vi.fn>>;
+let gl: GL;
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls = {};
+  gl = new Proxy(
+    {},
+    {
+      get: (_, key: string) =>
+        /^[A-Z]/.test(key) ? key : (calls[key] ??= vi.fn(() => ({ made: key }))),
+    },
+  ) as unknown as GL;
+});
+const programs = () => ({ roads: { texture: 'strips' }, emptyVao: 'empty' }) as unknown as Programs;
+const targets = { sub: {}, cols: 10, rows: 5 } as unknown as CellTargets;
+/** A frame at `zoom` over one tile with a street, a track, a wall and a bench. */
+const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
+  const camera = { lng: 123.19, lat: 13.62, zoom };
+  const metersPerPx = (156543 * Math.cos((13.62 * Math.PI) / 180)) / 2 ** (zoom + 1);
+  const mesh = (count: number) => ({ count, buffers: ['places', 'kinds'] });
+  const tile = {
+    tile: { z: 16, x: 0, y: 0 },
+    mesh: {
+      lines: mesh(6),
+      points: mesh(1),
+      roads: { vao: 'streets', count: 4, rails: { vao: 'tracks', count: 2 } },
+    },
+  };
+  return {
+    metersPerPx,
+    box: [7, 12],
+    slots: [100, 60],
+    base: [0, 0],
+    offset: [0, 0],
+    scene: { texture: 'scene', width: 350, height: 360 },
+    view: { camera, dpr: 1, cellDev: { w: 7, h: 12 } },
+    grid: { shiftX: 0, shiftY: 0 },
+    placement: { tileMatrix: () => new Float32Array(16) },
+    layers: { region: [], tiles: [tile] },
+    fixtures: [lamp()],
+    clock: { at: 0 },
+    theme: { uniforms: {} },
+    lighting: { u_lampShow: 1 },
+    daylight: 1,
+    time: 0,
+    ...over,
+  } as unknown as DrawingFrame;
+};
+const drawn = () =>
+  (calls.drawArraysInstanced?.mock.calls ?? []).map((call: unknown[]) => call[3] as number);
+
+it('draws the ground, then walls, streets and tracks over it', () => {
+  drawStreets(gl, programs(), targets, frame(19));
+  expect(calls.drawArrays).toHaveBeenCalledTimes(1);
+  expect(drawn()).toEqual([3, 4, 2]);
+  const from = vi
+    .mocked(setChangedUniforms)
+    .mock.calls.flatMap(([, values]) => ('u_from' in values ? [values.u_from] : []));
+  expect(from).toEqual([From.lines, From.records, From.records]);
+});
+
+it('leaves the streets to their single lines from afar, and small things sooner', () => {
+  drawStreets(gl, programs(), targets, frame(16));
+  drawFurniture(gl, programs(), targets, frame(17.5));
+  expect(calls.drawArrays).toBeUndefined();
+  expect(optionalProgram).not.toHaveBeenCalled();
+  drawStreets(gl, { ...programs(), roads: undefined }, targets, frame(19));
+  expect(optionalProgram).not.toHaveBeenCalled();
+});
+
+it('sends the street hardware again only when it or a signal may have changed', () => {
+  const set = programs(),
+    fixtures = [lamp(), signal];
+  const at = (clock: number, all = fixtures) =>
+    drawFurniture(gl, set, targets, frame(20, { fixtures: all, clock: { at: clock } }));
+  at(0);
+  at(0.4);
+  expect(calls.bufferData).toHaveBeenCalledTimes(1);
+  // The bench, then the lamp with its arm and the signal.
+  expect(drawn()).toEqual([1, 3, 1, 3]);
+  at(0.6);
+  at(0.6, [lamp()]);
+  expect(calls.bufferData).toHaveBeenCalledTimes(3);
+});
