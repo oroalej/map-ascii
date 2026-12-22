@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { project } from './camera';
 import { classId, ROOF_PAINT_COUNT, roofClasses } from './classes';
-import { INK, INK_TABLES, inkArrival, inkCellBits, inkLattice, inkStrength } from './ink';
+import {
+  charScale,
+  INK,
+  INK_TABLES,
+  inkArrival,
+  inkCellBits,
+  inkLattice,
+  inkStrength,
+} from './ink';
 import { INK_KEEP_SHIFT } from './life/config';
 import { lifeCellBits } from './passes';
 import { CROP_STAGE } from './glyphs/select';
@@ -23,8 +31,8 @@ const ground = (v: ReturnType<typeof view>, spread = 1) => {
   return {
     l,
     of: (i: number, j: number) => [
-      x + (l.first[0] + (i - l.site0[0]) * l.pitch[0] - v.width / 2) / v.dpr,
-      y + (l.first[1] + (j - l.site0[1]) * l.pitch[1] - v.height / 2) / v.dpr,
+      x + (l.first[0] + ((i - l.site0[0]) / l.step[0]) * l.pitch[0] - v.width / 2) / v.dpr,
+      y + (l.first[1] + ((j - l.site0[1]) / l.step[1]) * l.pitch[1] - v.height / 2) / v.dpr,
     ],
   };
 };
@@ -39,28 +47,48 @@ describe('the ink lattice', () => {
       expect(Math.abs(a.of(i, j)[k]! - b.of(i, j)[k]!)).toBeLessThanOrEqual(1.01);
   });
 
-  it('keeps every site across a whole zoom level', () => {
-    const before = ground(view(18 - 1e-9)),
-      after = ground(view(18));
-    const [i, j] = before.l.site0;
-    // The level's own sites are fully in before it ends; the next one's aren't drawn until they show.
-    expect(before.l.fade).toBeCloseTo(1);
-    expect(after.l).toMatchObject({ fade: 1, whole: true });
-    expect(before.l.pitch[0]).toBeCloseTo(after.l.pitch[0], 3);
-    for (const k of [0, 1])
-      expect(Math.abs(before.of(i, j)[k]! - after.of(i, j)[k]!)).toBeLessThanOrEqual(1.01);
+  it('keeps every established site as rows and columns come in, one axis at a time', () => {
+    const doubled = [0, 0];
+    const by = 2 ** 0.05;
+    for (let zoom = 16; zoom < 20.5; zoom += 0.05) {
+      const a = ground(view(zoom)),
+        b = ground(view(zoom + 0.05));
+      const site = a.l.site0.map((s, k) => s + 8 * a.l.step[k]!) as [number, number];
+      const from = a.of(...site);
+      // A site keeps its index, or where its axis starts a level, takes twice it.
+      const level = [0, 1].map((k) => {
+        const [same, twice] = [1, 2].map((times) =>
+          Math.abs(b.of(site[0] * times, site[1] * times)[k]! - from[k]! * by),
+        );
+        expect(Math.min(same!, twice!)).toBeLessThan(2.1);
+        return twice! < same!;
+      });
+      expect(level[0] && level[1]).toBe(false);
+      level.forEach((on, k) => (doubled[k]! += Number(on)));
+    }
+    for (const times of doubled) expect(times).toBeGreaterThanOrEqual(2);
   });
 
-  it("puts the next level's sites between the ones already there", () => {
-    const coarse = ground(view(18)),
-      fine = ground(view(18.2));
-    expect(fine.l.whole).toBe(false);
-    const [i, j] = coarse.l.site0;
-    const grown = 2 ** 0.2;
-    for (const k of [0, 1])
-      expect(
-        Math.abs(coarse.of(i + 9, j + 9)[k]! - fine.of(2 * i + 18, 2 * j + 18)[k]! / grown),
-      ).toBeLessThanOrEqual(1.01);
+  it('draws characters larger as the zoom goes in, packed like type at every zoom', () => {
+    let last = 0;
+    for (let zoom = 15; zoom <= 21; zoom += 0.05) {
+      const l = inkLattice(view(zoom));
+      expect(l.char[0]).toBeGreaterThanOrEqual(last);
+      last = l.char[0];
+      expect(l.char[0]).toBeGreaterThanOrEqual(INK.char.size[0]);
+      for (const k of [0, 1] as const) {
+        // Letters stand on every other column and on every row (shaders/ink.ts).
+        const apart = ((l.pitch[k] / l.step[k]) * (k ? 1 : 2)) / l.char[k];
+        // Established ones never touch, and a gap wide enough for another has one coming in.
+        expect(apart * 2).toBeGreaterThanOrEqual(1);
+        if (apart * 2 > INK.arrive[1]) expect(l.fade[k]).toBe(1);
+        expect(l.room[k]).toBeCloseTo(apart * 2 - 1);
+        if (l.step[k] === 2) expect(l.fade[k]).toBeLessThanOrEqual(INK.minFade);
+      }
+    }
+    expect(charScale(16)).toBe(1);
+    expect(charScale(18)).toBeCloseTo(INK.char.grow ** 2);
+    expect(charScale(24)).toBe(INK.char.most);
   });
 
   it('covers the screen past its edges at every zoom and density, with a bounded count', () => {
@@ -74,19 +102,21 @@ describe('the ink lattice', () => {
         }
         // Sharper screens draw the same characters sharper, not more of them.
         expect(l.sites[0] * l.sites[1]).toBeLessThan(INK.sites * 1.1);
-        expect(inkLattice(v, 1.8).sites[0]).toBeLessThan(l.sites[0] * 1.2);
+        expect(l.char[0] / dpr).toBeCloseTo(inkLattice(view(zoom)).char[0]);
+        // A lower tier's are larger, by its spread alone.
+        expect(inkLattice(v, 1.2).char[0]).toBeCloseTo(l.char[0] * 1.2);
       }
   });
 
   it('draws no more on a wall of a screen, and keeps its sites still there as it zooms', () => {
     const wall = (zoom: number) => ({ ...view(zoom), width: 5120, height: 2880 });
-    for (const zoom of [17.1, 17.5, 17.9]) {
+    for (const zoom of [15.5, 16.4, 17.1, 17.5, 17.9]) {
       const l = inkLattice(wall(zoom));
       expect(l.sites[0] * l.sites[1]).toBeLessThan(INK.sites * 1.1);
     }
-    const a = inkLattice(wall(17.3)),
-      b = inkLattice(wall(17.6));
-    expect(b.pitch[0] / a.pitch[0]).toBeCloseTo(2 ** 0.3, 5);
+    const spread = inkLattice(wall(16)).char[0] / INK.char.size[0];
+    expect(spread).toBeGreaterThan(1);
+    expect(inkLattice(wall(18)).char[0]).toBeCloseTo(INK.char.size[0] * charScale(18) * spread);
   });
 
   it('comes in with the zoom, and with time when it first draws', () => {

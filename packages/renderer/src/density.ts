@@ -22,9 +22,9 @@ export const DEFAULT_CELLS: CellSchedule = {
   steps: [
     { minZoom: -Infinity, width: 8 },
     { minZoom: 13, width: 7 },
-    { minZoom: 15, width: 5, height: 8 },
-    // Fine steps: too small for letters, so the map reads as a dot grid (glyphs/atlas.ts) and each
+    // Fine steps from here: too small for letters, so the map reads as a dot grid (glyphs/atlas.ts) and each
     // zoom level past the last detail threshold still resolves more of the ground.
+    { minZoom: 15, width: 5, height: 8 },
     { minZoom: 16.5, width: 4, height: 6 },
     { minZoom: 20, width: 3, height: 5 },
   ],
@@ -74,8 +74,11 @@ export function stepCell(schedule: CellSchedule, step: number) {
   return { width, height: height ?? Math.round(width * schedule.aspect) };
 }
 
-/** Cells narrower than this cannot show a character; their glyphs draw as dots and tones. */
-export const FINE_CELL_WIDTH = 5;
+/**
+ * Cells narrower than this cannot show a character that reads; their glyphs draw as dots and
+ * tones, areas keep sub-cell edges, and the ink layer (ink.ts) brings the readable ones.
+ */
+export const FINE_CELL_WIDTH = 7;
 
 /**
  * The schedule with no step finer than `minWidth`: lower quality tiers keep larger cells, since

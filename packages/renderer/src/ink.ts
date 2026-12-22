@@ -3,9 +3,10 @@
  * lattice of sites falls on screen, its atlas, and the draw. Loaded on its own after the first
  * frame, so it is outside the startup download.
  *
- * The lattice is fixed to the ground. At each whole zoom level its sites double, and the new ones
- * come in over the level, so a zoom never makes the characters jump or swim. Nothing is uploaded
- * per character: the vertex shader finds each site's surface in the cell pass's textures.
+ * Characters grow with the zoom, slower than the ground does, on a lattice fixed to the ground. As
+ * the ground opens between them, new columns and new rows come in, each axis in its turn, so a zoom
+ * never makes them jump, swim or thin out. Nothing is uploaded per character: the vertex shader
+ * finds each site's surface in the cell pass's textures.
  */
 import type { ProgramInfo } from './program-info';
 import { classId, MAX_CLASSES, roofClasses } from './classes';
@@ -24,14 +25,15 @@ import { INK_GLYPHS, inkFragment, inkVertex, Matter } from './shaders/ink';
 import type { ThemeUniforms } from './theme-uniforms';
 
 export const INK = {
-  /** Sites this far apart (CSS px) when the finest ones have just started to come in. */
-  pitch: [4, 5],
+  /** A character's box, CSS px, at `zoom` and below; it grows by `grow` per zoom level to `most`. */
+  char: { size: [8, 11], zoom: 16, grow: 1.24, most: 3 },
+  /** The lattice's own unit, world px at zoom 0: rows double half a level after columns do. */
+  unit: [1, 1.375 * Math.SQRT2],
+  /** New rows and columns come in while the ones between them are this far apart, in characters. */
+  arrive: [1.3, 1.65],
   /** The layer comes in over these zooms: below, a cell covers more than a character says. */
   zoom: [15, 16],
-  /** Plants are smallest and largest at these zooms, and `grow` of full size at the first. */
-  growZoom: [16, 20],
-  grow: 0.5,
-  /** Atlas slot, device px: twice the largest character, for the mipmaps to work down from. */
+  /** Atlas slot, device px: about the largest character, for the mipmaps to work down from. */
   slot: [20, 28],
   /** Sites on screen at most; a larger screen spaces them wider. */
   sites: 70_000,
@@ -54,7 +56,7 @@ const KEEP: Partial<Record<keyof typeof Matter, number>> = {
   crown: 0.4,
   woods: 0.35,
   water: 0.3,
-  roof: 0.38,
+  roof: 0.25,
   crop: 0.25,
 };
 
@@ -112,61 +114,112 @@ export const inkArrival = (ms: number): number => smooth(0, INK.arriveMs, ms);
 export const inkStrength = (zoom: number) => smooth(INK.zoom[0], INK.zoom[1], zoom);
 
 export type InkLattice = {
-  /** Lattice columns and rows covering the screen and its margin. */
+  /** A character's box, device px. */
+  char: [number, number];
+  /** Columns and rows drawn, covering the screen and its margin. */
   sites: [number, number];
-  /** The lattice index of the first site, and where it falls on screen, device px. */
+  /** Sites from one drawn column or row to the next: 2 while the odd ones haven't come in. */
+  step: [number, number];
+  /** The first drawn site's index (a multiple of `step`), and where it falls on screen, device px. */
   site0: [number, number];
   first: [number, number];
-  /** Between sites, device px. */
+  /** Between drawn columns and rows, device px. */
   pitch: [number, number];
-  /** 0–1: how far in the finest sites are. */
-  fade: number;
-  /** Every site is fully in, so none are the finest. */
-  whole: boolean;
+  /** 0–1: how far in the newest columns and rows are. */
+  fade: [number, number];
+  /** 0–1: the share of a character's size that fits between the established ones. */
+  room: [number, number];
 };
 
-/** Where the lattice falls for a view. `spread` widens it, for devices that draw fewer. */
+/** A character's size over its smallest, at a camera zoom. */
+export const charScale = (zoom: number): number =>
+  Math.min(INK.char.most, INK.char.grow ** Math.max(0, zoom - INK.char.zoom));
+
+/**
+ * How many smallest characters' areas a drawn site covers when sites are closest: columns stand a
+ * quarter of a character apart and rows half of one, each from `arrive` on and never both at once.
+ */
+const CLOSEST = (INK.arrive[0] / 4) * Math.SQRT2 * (INK.arrive[0] / 2);
+
+/** Where the lattice falls for a view. `minSpread` widens it, for devices that draw fewer. */
 export function inkLattice(
   view: Pick<View, 'camera' | 'dpr' | 'width' | 'height'>,
   minSpread = 1,
 ): InkLattice {
   const { camera, dpr, width, height } = view;
+  const { size } = INK.char;
   // By the screen alone: a spread that moved with the zoom would drag the sites over the ground.
-  const area = (width * height) / (dpr * dpr) / (INK.pitch[0] * INK.pitch[1]);
-  const spread = Math.max(minSpread, Math.sqrt(area / INK.sites));
-  // Widening shifts which zoom each lattice level belongs to, keeping its sites on the ground.
-  const zoom = camera.zoom - Math.log2(spread);
-  const part = zoom - Math.floor(zoom);
-  const fade = smooth(0, 1, part);
-  const whole = fade <= INK.minFade;
-  const scale = spread * 2 ** (whole ? part + 1 : part) * dpr;
-  const pitch = INK.pitch.map((p) => p * scale) as [number, number];
-  const [x, y] = project(camera.lng, camera.lat, camera.zoom);
-  const corner = [Math.round(x * dpr - width / 2), Math.round(y * dpr - height / 2)] as const;
-  const site0 = corner.map((c, i) => Math.floor(c / pitch[i]!) - INK.margin) as [number, number];
+  const chars = (width * height) / (dpr * dpr) / (size[0] * size[1]);
+  const spread = Math.max(minSpread, Math.sqrt(chars / CLOSEST / INK.sites));
+  const world = project(camera.lng, camera.lat, camera.zoom);
+  const axis = (k: 0 | 1) => {
+    const screen = k ? height : width;
+    const char = size[k] * charScale(camera.zoom) * spread;
+    // The finest characters are half a character apart, times `open`: 1 as they are born, 2 as
+    // the next ones are.
+    const level = camera.zoom + Math.log2((2 * INK.unit[k]) / char);
+    const open = 2 ** (level - Math.floor(level));
+    const fade = smooth(INK.arrive[0], INK.arrive[1], open);
+    const step = fade <= INK.minFade ? 2 : 1;
+    // Plants stand twice as close along a row as letters do (shaders/ink.ts).
+    const pitch = (char / (k ? 2 : 4)) * open * step * dpr;
+    const corner = Math.round(world[k] * dpr - screen / 2);
+    const site0 = Math.floor(corner / pitch) - INK.margin;
+    return {
+      char: char * dpr,
+      sites: Math.ceil(screen / pitch) + 2 * INK.margin,
+      step,
+      site0: site0 * step,
+      first: site0 * pitch - corner,
+      pitch,
+      fade,
+      room: open - 1,
+    };
+  };
+  const x = axis(0),
+    y = axis(1);
+  const both = (key: keyof typeof x): [number, number] => [x[key], y[key]];
   return {
-    sites: [
-      Math.ceil(width / pitch[0]) + 2 * INK.margin,
-      Math.ceil(height / pitch[1]) + 2 * INK.margin,
-    ],
-    site0,
-    first: [site0[0] * pitch[0] - corner[0], site0[1] * pitch[1] - corner[1]],
-    pitch,
-    fade: whole ? 1 : fade,
-    whole,
+    char: both('char'),
+    sites: both('sites'),
+    step: both('step'),
+    site0: both('site0'),
+    first: both('first'),
+    pitch: both('pitch'),
+    fade: both('fade'),
+    room: both('room'),
   };
 }
 
-/** The blade: a stroke that narrows to its tip, softer at the edges than any font's bar. */
-function drawBlade(data: Uint8Array, stride: number, x0: number, w: number, h: number) {
-  for (let y = 0; y < h; y++) {
-    const up = 1 - (y + 0.5) / h;
-    const half = (w / 2) * 0.62 * (1 - 0.8 * up ** 1.6);
-    for (let x = 0; x < w; x++) {
-      const away = Math.abs(x + 0.5 - w / 2);
-      data[y * stride + x0 + x] = Math.round(255 * clamp01((half - away) / 2.5 + 0.5));
-    }
-  }
+/** Each blade glyph's strokes, in slot widths and heights: root, how far its tip leans, height. */
+const BLADES = [
+  [[0.5, 0, 1]],
+  [
+    [0.42, -0.26, 0.72],
+    [0.56, 0.16, 1],
+  ],
+  [
+    [0.4, -0.3, 0.66],
+    [0.5, 0.02, 1],
+    [0.6, 0.3, 0.78],
+  ],
+] as const;
+
+/** Blades: strokes that narrow to a leaning tip, softer at the edges than any font's bar. */
+function drawBlades(data: Uint8Array, stride: number, x0: number, w: number, h: number) {
+  BLADES.forEach((strokes, slot) => {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let ink = 0;
+        for (const [root, lean, tall] of strokes) {
+          const up = (1 - (y + 0.5) / h) / tall;
+          const half = up < 1 ? w * 0.085 * (1 - 0.75 * up ** 1.6) : -1;
+          const away = Math.abs(x + 0.5 - w * (root + lean * up ** 1.5));
+          ink = Math.max(ink, clamp01((half - away) / 1.6 + 0.5));
+        }
+        data[y * stride + x0 + slot * w + x] = Math.round(255 * ink);
+      }
+  });
 }
 
 /** The layer's characters, built on its first draw; `deletePrograms` lets them go. */
@@ -174,7 +227,7 @@ function inkAtlas(gl: GL, programs: Programs, font: string): WebGLTexture {
   if (programs.inkAtlas) return programs.inkAtlas;
   const [w, h] = INK.slot;
   const atlas = buildGlyphAtlas(INK_GLYPHS, w, h, font);
-  drawBlade(atlas.data, atlas.width, w, w, h);
+  drawBlades(atlas.data, atlas.width, w, w, h);
   const texture = createTexture(gl, gl.R8, gl.RED, atlas.width, atlas.height, atlas.data);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -258,16 +311,15 @@ export function inkPass(
       u_first: lattice.first,
       u_pitch: lattice.pitch,
       u_fade: lattice.fade,
-      u_whole: lattice.whole,
-      u_grow:
-        INK.grow + (1 - INK.grow) * smooth(INK.growZoom[0], INK.growZoom[1], view.camera.zoom),
+      u_room: lattice.room,
+      u_step: lattice.step,
+      u_char: lattice.char,
       u_size: [view.width, view.height],
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
       u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
       u_labelCell: [view.labelDev.w, view.labelDev.h],
-      u_dpr: view.dpr,
       u_time: frame.time,
       u_moon: frame.moon,
       u_wind: weather.wind?.strength ?? 0,

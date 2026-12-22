@@ -43,12 +43,12 @@ export const Matter = {
 
 /** The layer's characters by use; ink.ts draws them into its atlas in this order. */
 export const INK_SETS = {
-  /** A tapered stroke, drawn as a shape: `|` with a tip. */
-  blade: ['|'],
+  /** Tapered strokes, drawn as shapes (ink.ts `drawBlades`): one blade, and two tufts of them. */
+  blade: ['|', 'v', 'w'],
   leaf: ['&', '%', '@', '#', '*', 'o', 'S', '8'],
   water: ['~', '-', '~', '_', '-', ','],
   /** By light, darkest first. */
-  roof: ['.', ':', '-', '=', '+', 'x', 'o', '#', '%', '&', '$', '@'],
+  roof: ['-', '=', '+', 'x', 'o', 's', '#', '%', '&', '$', '@'],
   grit: ['.', ',', "'", '`', ':', '.'],
   flower: ['*', 'o', '*', '+'],
 } as const;
@@ -76,13 +76,13 @@ uniform ivec2 u_sites;     // lattice columns and rows drawn
 uniform ivec2 u_site0;     // the lattice index of the first one
 uniform vec2 u_first;      // where it is on screen, device px
 uniform vec2 u_pitch;      // between sites, device px
-uniform float u_fade;      // 0-1: how far the finest sites have come in at this zoom
-uniform bool u_whole;      // every site is fully in: none are the finest
-uniform float u_grow;      // size of plants against their closest-zoom size
+uniform ivec2 u_step;      // the lattice's own sites from one drawn site to the next
+uniform vec2 u_fade;       // 0-1: how far the newest columns and rows have come in at this zoom
+uniform vec2 u_room;       // 0-1: the share of a character's size that fits between the others
+uniform vec2 u_char;       // a character's box at this zoom, device px
 uniform vec2 u_size;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform float u_dpr;
 uniform float u_time;
 uniform float u_moon;
 uniform float u_wind;
@@ -157,22 +157,22 @@ void main() {
   int index = gl_VertexID >> 2;
   vec2 q = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
   ivec2 at = ivec2(index % u_sites.x, index / u_sites.x);
-  ivec2 site = u_site0 + at;
-  // The finest sites sit between the coarser ones and come in as the zoom closes on them.
-  bool fresh = !u_whole && ((site.x | site.y) & 1) != 0;
-  float come = fresh ? u_fade : 1.0;
+  ivec2 site = u_site0 + at * u_step;
+  // Characters stand on every other column. The newest rows and columns lie between the ones
+  // already there and come in as the zoom opens room for them; the odd columns are for plants,
+  // which stand twice as close and come in the same way.
+  bool between = (site.x & 1) != 0;
+  bvec2 fresh = bvec2(between, (site.y & 1) != 0);
+  vec2 ins = mix(vec2(1.0), u_fade, vec2(fresh));
+  float come = ins.x * ins.y;
   if (come <= 0.02) return;
-  // A site keeps its dice from one lattice level to the next: halve it while both halves are whole.
-  ivec2 root = site;
-  for (int i = 0; i < 5; i++) {
-    if (((root.x | root.y) & 1) != 0) break;
-    root >>= 1;
-  }
+  // A site keeps its dice from one lattice level to the next: the index without its factors of two.
+  ivec2 root = site / max(site & -site, ivec2(1));
   uint h = cellHash(root);
   uint k = cellHash(root + ivec2(7919, 104729));
   vec2 dice = vec2(part(h, 0), part(h, 8));
   vec2 base = u_first + vec2(at) * u_pitch;
-  vec2 spot = base + (dice - 0.5) * u_pitch * 1.7;
+  vec2 spot = base + (dice - 0.5) * u_char * vec2(0.7, 1.1);
   ivec2 subSize = textureSize(u_subClass, 0);
   vec2 perSub = u_cell / vec2(${SUB.cols}.0, ${SUB.rows}.0);
   ivec2 subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
@@ -180,6 +180,10 @@ void main() {
   int matter = cls < ${MAX_CLASSES} ? u_matter[cls] : 0;
   if (matter == ${Matter.roof} || matter == ${Matter.water}) {
     // Letters keep to rows and columns, as type does.
+    if (between) return;
+    fresh.x = (site.x & 2) != 0;
+    if (fresh.x) come *= u_fade.x;
+    if (come <= 0.02) return;
     spot = matter == ${Matter.water} ? vec2(spot.x, base.y) : base;
     subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
     cls = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
@@ -225,11 +229,11 @@ void main() {
   float wind = combineWind(u_wind * (0.18 + 0.82 * gust), u_windDir, inCells, windDir);
   float flutter = sin(u_time * (3.0 + 3.0 * dice.x) + dice.y * 6.283) * (0.25 + wind);
 
-  float px = u_dpr;
+  float px = u_char.x / 13.0;               // a plant's own pixel, which grows with the characters
   vec3 color = u_colors[cls];
   float alpha = u_strength;
   float turn = 0.0;                        // radians, clockwise
-  vec2 box = vec2(8.0, 10.0) * px;         // the quad, device px
+  vec2 box = u_char;                       // the quad, device px
   vec2 anchor = vec2(0.5, 0.5);            // where the spot sits in it
   float bright = 1.0;
   int glyph = 0;
@@ -237,18 +241,18 @@ void main() {
   float fine = fields.z;
   float die = part(k, 0);
 
-  bool weeds = matter == ${Matter.bare} && lush * 0.55 + fine * 0.45 > 0.39;
+  bool weeds = matter == ${Matter.bare} && lush * 0.55 + fine * 0.45 > 0.36;
   bool yard = matter == ${Matter.roof} && !roofed;
-  if (u_onDark && night > 0.35 && !fresh && die < 0.02 && (matter == ${Matter.grass} || matter == ${Matter.woods} || matter == ${Matter.crown} || weeds)) {
+  if (u_onDark && night > 0.35 && die < 0.02 && (matter == ${Matter.grass} || matter == ${Matter.woods} || matter == ${Matter.crown} || weeds)) {
     // Fireflies: slow loops, each blinking on its own beat.
     float t = u_time * 0.6 + dice.x * 40.0;
-    spot += vec2(sin(t) + sin(t * 0.37 + 1.0), cos(t * 0.83) + sin(t * 0.51)) * 9.0 * px * u_grow;
+    spot += vec2(sin(t) + sin(t * 0.37 + 1.0), cos(t * 0.83) + sin(t * 0.51)) * 9.0 * px;
     float blink = u_shimmer ? smoothstep(0.1, 0.9, sin(u_time * (0.7 + dice.y) + dice.x * 6.283)) : 0.6;
     gone = blink <= 0.0;
     v_glow = 1.0;
     matter = ${Matter.none};
     glyph = ${start.flower};
-    box = vec2(15.0) * px * (0.6 + 0.4 * u_grow);
+    box = vec2(1.6 * u_char.x);
     color = vec3(0.95, 1.0, 0.45);
     alpha = blink * night;
   } else if (matter == ${Matter.grass} || matter == ${Matter.crop} || weeds) {
@@ -260,14 +264,14 @@ void main() {
     vec3 dry = min(color * vec3(1.3, 1.02, 0.6), 1.0);
     color = mix(dry, color * vec3(0.72, 1.0, 0.78), smoothstep(0.3, 0.68, lush + (die - 0.5) * 0.3));
     bright = 0.75 + 0.85 * part(k, 8) + 0.35 * gust * wind;
-    float length_ = (crop ? 8.0 : weeds ? 7.0 : 9.0 + 6.0 * fine) * (0.7 + 0.6 * dice.x);
+    float length_ = (crop ? 10.0 : weeds ? 9.0 : 11.0 + 7.0 * fine) * (0.7 + 0.6 * dice.x);
     turn = (part(k, 16) - 0.5) * 1.15 + windDir.x * wind * 0.95 + flutter * 0.1;
     length_ *= 1.0 - 0.25 * wind * abs(windDir.y);
     bool flower = !crop && die > 0.86 && fine > 0.48;
     if (flower) {
       glyph = ${pick('flower', 'part(k, 24)')};
-      box = vec2(6.5, 8.0) * px * (0.55 + 0.45 * u_grow);
-      spot += vec2(sin(turn), -cos(turn)) * length_ * 0.6 * px * u_grow;
+      box = u_char * 0.62;
+      spot += vec2(sin(turn), -cos(turn)) * length_ * 0.6 * px;
       turn *= 0.3;
       float hue = part(k, 24);
       color = hue < 0.4 ? vec3(1.0, 0.86, 0.36) : hue < 0.75 ? vec3(0.96, 0.95, 0.88) : vec3(0.98, 0.55, 0.62);
@@ -276,8 +280,9 @@ void main() {
       alpha *= 0.9;
       matter = ${Matter.none};
     } else {
-      glyph = ${start.blade};
-      box = vec2(3.4 * px * (0.6 + 0.4 * u_grow), length_ * px * u_grow);
+      // A lone blade here and there, tufts where it is lush.
+      glyph = ${start.blade} + int(min(part(k, 24) * 2.2 + lush, 2.0));
+      box = vec2(0.62 * u_char.x, length_ * px);
       anchor = vec2(0.5, 1.0);
       matter = ${Matter.grass};
     }
@@ -295,13 +300,13 @@ void main() {
     bright = light * (0.9 + 1.5 * part(k, 8) * part(k, 8)) + 0.25 * gust * wind;
     color = mix(color, color * vec3(1.55, 1.18, 0.55), part(k, 16) * 0.5);
     glyph = ${pick('leaf', 'part(k, 24)')};
-    box = vec2(7.0, 9.0) * px * (0.75 + 0.55 * dice.x) * (0.5 + 0.5 * u_grow);
+    box = u_char * (0.65 + 0.45 * dice.x);
     turn = (dice.y - 0.5) * 1.6 + flutter * 0.28;
-    spot += windDir * (wind * 2.4 + flutter * 0.5) * px * u_grow;
+    spot += windDir * (wind * 2.4 + flutter * 0.5) * px;
     if (die > 0.988 && u_shimmer && u_wind > 0.0) {
       // Now and then a leaf lets go and rides the wind down.
       float fall = fract(u_time * 0.11 + dice.x);
-      spot += (windDir * 80.0 + vec2(sin(fall * 19.0) * 7.0, 26.0)) * fall * px * u_grow;
+      spot += (windDir * 80.0 + vec2(sin(fall * 19.0) * 7.0, 26.0)) * fall * px;
       turn += fall * 11.0;
       alpha *= sin(fall * 3.1416);
       color = mix(color, vec3(0.8, 0.66, 0.24), 0.6);
@@ -311,9 +316,9 @@ void main() {
     // Crests drift on, row by row, showing where two slow swells meet.
     float crest = smoothstep(0.34, 0.66, fields.x * 0.6 + fields.y * 0.4 + (die - 0.5) * 0.2);
     gone = crest <= 0.03;
-    spot.x += fract(flow * 0.35 + dice.x) * u_pitch.x;
+    spot.x += fract(flow * 0.35 + dice.x) * u_char.x;
     glyph = ${pick('water', 'part(k, 24)')};
-    box = vec2(8.5, 10.0) * px * (0.6 + 0.4 * u_grow);
+    box = u_char;
     color = mix(color, u_foam, 0.15 + 0.45 * crest * die);
     bright = 0.6 + 0.55 * crest;
     alpha *= 0.35 + 0.65 * crest;
@@ -329,7 +334,7 @@ void main() {
     gone = die > 0.5;
     color = mix(u_ground, color, 0.4);
     glyph = ${pick('grit', 'part(k, 24)')};
-    box = vec2(6.5, 9.0) * px * (0.6 + 0.4 * u_grow);
+    box = u_char * 0.7;
     bright = 0.55 + 0.7 * fine;
     turn = (dice.y - 0.5) * 0.8;
   } else if (matter == ${Matter.roof}) {
@@ -347,14 +352,16 @@ void main() {
     float weather = fields.x * 0.6 + part(k, 8) * 0.4;
     float level = clamp(0.5 + 0.42 * lit + (weather - 0.5) * 0.6, 0.0, 1.0) * mix(0.5, 1.0, shade);
     glyph = ${pick('roof', 'level')};
-    bright = 0.6 + 1.15 * level;
-    box = u_pitch * mix(2.0, 1.0, u_fade) * vec2(1.02, 1.0);
+    bright = 0.85 + 0.95 * level;
+    color = mix(color, vec3(1.0, 0.97, 0.88), 0.12 + 0.14 * level);
+    // A little over its box: the glyph fills only the middle of it.
+    box = u_char * 1.15;
   } else {
     // Bare ground.
     gone = die > 0.3 + 0.35 * fine;
     color = u_ground;
     glyph = ${pick('grit', 'part(k, 24)')};
-    box = vec2(6.5, 9.0) * px * (0.6 + 0.4 * u_grow);
+    box = u_char * 0.7;
     bright = 0.6 + 0.7 * lush + 0.4 * die;
     turn = (dice.y - 0.5) * 0.8;
   }
@@ -380,8 +387,11 @@ void main() {
 
   if (!stands) alpha *= 1.0 - u_veil;
 
-  // Newcomers of the finest lattice grow in.
-  box *= mix(0.55, 1.0, come);
+  // Newcomers grow in: letters as the room between their neighbours does, plants as they appear.
+  if (stands && matter == ${Matter.roof} || swells) {
+    vec2 room = mix(vec2(1.0), u_room, vec2(fresh));
+    box *= min(room.x, room.y);
+  } else box *= mix(0.55, 1.0, come);
   vec2 local = (q - anchor) * box;
   float c = cos(turn), s = sin(turn);
   vec2 p = (spot + vec2(local.x * c - local.y * s, local.x * s + local.y * c)) / u_size;

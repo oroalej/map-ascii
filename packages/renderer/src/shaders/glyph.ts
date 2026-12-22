@@ -1033,6 +1033,33 @@ void main() {
   o_color = vec4(mix(under, u_labelColor, label.x), 1.0);
 }
 
+// Where an area's edge runs through a cell, its samples are only a sixth of a cell each. This draws
+// the smooth line between them instead of their steps: every pixel weighs the 3 x 3 samples around
+// it (a quadratic B-spline), and the area is where those of its class win. Returns how much of the
+// pixel it covers, and the best samples of the area (nearest.xy) and of what lies beside it (.zw).
+float smoothEdge(vec2 grid, int cls, out ivec4 nearest) {
+  vec2 sub = vec2(${SUB.cols}.0, ${SUB.rows}.0) / u_cell;
+  vec2 at = grid * sub;
+  ivec2 centre = ivec2(at);
+  vec2 f = at - vec2(centre);
+  ivec2 last = textureSize(u_subClass, 0) - 1;
+  vec2 before = 0.5 * (1.0 - f) * (1.0 - f), after = 0.5 * f * f, middle = 1.0 - before - after;
+  float inside = 0.0;
+  vec2 best = vec2(-1.0);
+  nearest = ivec4(centre, centre);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = clamp(centre + ivec2(x, y), ivec2(0), last);
+    float weight = (x < 0 ? before.x : x > 0 ? after.x : middle.x) * (y < 0 ? before.y : y > 0 ? after.y : middle.y);
+    vec2 ours = int(texelFetch(u_subClass, q, 0).r * 255.0 + 0.5) == cls ? vec2(weight, -2.0) : vec2(-2.0, weight);
+    inside += max(ours.x, 0.0);
+    if (ours.x > best.x) nearest.xy = q;
+    if (ours.y > best.y) nearest.zw = q;
+    best = max(best, ours);
+  }
+  // Across a straight edge the vote climbs by about 0.7 a sample, so this is one pixel wide.
+  return clamp((inside - 0.5) / (0.35 * (sub.x + sub.y)) + 0.5, 0.0, 1.0);
+}
+
 void mapMain() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   vec2 grid = screen + u_shift;
@@ -1058,20 +1085,37 @@ void mapMain() {
   vec4 attr = texelFetch(u_attr, cell, 0);
   int sampled = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
   vec4 subAttr = texelFetch(u_subAttr, subAt, 0);
-  int paint = (u_cellBits[sampled] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, subAt, 0).a * 255.0 + 0.5) : 0;
+  // An edge's own samples for its ink and for its paper: beside the smooth line, they need not be
+  // the one under the pixel. A line between two features of one class keeps its sextants.
+  int inkClass = sampled, paperClass = sampled;
+  vec4 inkAttr = subAttr;
+  float paperHeight = subAttr.r;
+  ivec4 nearest = ivec4(subAt, subAt);
+  bool smoothed = edge && bgClass != cls;
+  float contour = 0.0;
+  if (smoothed) {
+    contour = smoothEdge(grid, cls, nearest);
+    inkClass = int(texelFetch(u_subClass, nearest.xy, 0).r * 255.0 + 0.5);
+    paperClass = int(texelFetch(u_subClass, nearest.zw, 0).r * 255.0 + 0.5);
+    inkAttr = texelFetch(u_subAttr, nearest.xy, 0);
+    paperHeight = texelFetch(u_subAttr, nearest.zw, 0).r;
+  }
+  int inkPaint = (u_cellBits[inkClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.xy, 0).a * 255.0 + 0.5) : 0;
+  int paperPaint = (u_cellBits[paperClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.zw, 0).a * 255.0 + 0.5) : 0;
   bool open = shadowFalls(cls, sampled, subAttr.r);
   uint worldHash = cellHash(u_origin + cell);
   bool own = bgClass == cls;
   // The cell's background: its fill class's color, faint (theme.ts ClassStyle.fill).
-  vec3 fill = fillOf(bgClass, daylit(pigmentAt(bgClass, own ? tone : ${Tone.light}, sampled, subAttr.r, paint)));
+  vec3 fill = fillOf(bgClass, daylit(pigmentAt(bgClass, own ? tone : ${Tone.light}, paperClass, paperHeight, paperPaint)));
   vec3 back = fill;
   // Shadows and contact shade (glyphs/select.ts shadeTexel, pixelStands, pixelLight), one sample:
   // standing things read their own light at their cell's centre, crisp; the ground reads the
   // ground's light filtered at the pixel. On a sub-cell edge only the standing samples stand.
   bool standing = (rawState & ${STANDING_STATE}) != 0;
   if (standing && edge) {
-    standing = sampled == u_crownClass || (sampled > 0 && sampled < 64 &&
-      (u_standing[sampled >> 5] & (1u << uint(sampled & 31))) != 0u && subAttr.r > 0.0);
+    int here = smoothed && contour < 0.5 ? paperClass : inkClass;
+    standing = here == u_crownClass || (here > 0 && here < 64 &&
+      (u_standing[here >> 5] & (1u << uint(here & 31))) != 0u && (smoothed && contour < 0.5 ? paperHeight : inkAttr.r) > 0.0);
   }
   vec2 shadeAt = standing ? vec2(cell) + 0.5 : grid / u_cell;
   vec3 shadeTexel = textureLod(u_shade, shadeAt / vec2(textureSize(u_shade, 0)), 0.0).rgb;
@@ -1217,7 +1261,7 @@ void mapMain() {
     if (wakeGlyph != 0) glyph = wakeGlyph;
     whole = effect >= 0 || wakeGlyph != 0;
   }
-  float coverage = drawn ? atlasInk(glyph, inCell) : 0.0;
+  float coverage = !drawn ? 0.0 : smoothed && !agent ? contour : atlasInk(glyph, inCell);
 
   // The sextant under this pixel names its own part (life/parts-layer.ts).
   bool painted = lifeClass == u_vehicle || lifeClass == u_boat || lifeClass == u_train;
@@ -1252,7 +1296,7 @@ void mapMain() {
     else if (bird) birdPigment(colorByte, coverage);
     else pigment = u_colors[lifeClass];
   } else {
-    pigment = awning > 0 ? u_awningPaints[min(awning - 1, 7)] : pigmentAt(cls, tone, sampled, subAttr.r, paint);
+    pigment = awning > 0 ? u_awningPaints[min(awning - 1, 7)] : pigmentAt(cls, tone, inkClass, inkAttr.r, inkPaint);
   }
   vec3 color = mix(daylit(pigment), shine, shineShare);
 
@@ -1282,7 +1326,7 @@ void mapMain() {
     if (awning == 0) color = toned(color, tone, night);
     if (cls == u_crownClass) {
       // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
-      vec4 surface = edge ? subAttr : attr;
+      vec4 surface = edge ? inkAttr : attr;
       vec2 local = surface.gb * 2.0 - 1.0;
       int layer = int(surface.a * 255.0 + 0.5);
       vec3 normal = normalize(vec3(local * ${float(CROWN_LIGHT.tilt)},
@@ -1346,7 +1390,8 @@ void mapMain() {
     if (edge) {
       // A sub-cell edge draws the feature's part in a tone between its fill and its glyphs, so the
       // shape reads as one area with a crisp rim.
-      color = mix(inkFill, color, ${EDGE_INK});
+      // Under the ink layer that tone thins as the area's glyphs do, so the rim matches its inside.
+      color = mix(inkFill, color, ${EDGE_INK} * mix(1.0, float(bits >> ${INK_KEEP_SHIFT}) / 127.0, u_inked));
     } else if (own) {
       if (waterTones && water) inkFill = waterToned(inkFill, bank, deep, shadeTexel.b, 1.0);
       inkFill *= shade;
@@ -1370,12 +1415,11 @@ void mapMain() {
       // Under the ink layer a class keeps only a share of its own glyphs; what stands out of the
       // surface (a fish, a splash, a wake, a shop's awning) stays whole, and a lit window nearly so.
       float keep = float(bits >> ${INK_KEEP_SHIFT}) / 127.0;
-      if (edge) keep = sqrt(keep);
-      if (whole) keep = 1.0;
+      if (whole || edge) keep = 1.0;
       else if (windowLit) keep = max(keep, 0.7);
       coverage *= mix(1.0, keep, u_inked);
     }
-    else if (u_dither > 0.0) coverage = step(ditherAt, coverage);
+    else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }
   ${
     field
