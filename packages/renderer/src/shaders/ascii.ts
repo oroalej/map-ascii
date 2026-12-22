@@ -19,8 +19,8 @@ import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
 export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
-/** Every character once, as the atlas holds them. */
-export const LETTERS = [...new Set([' ', ...RAMPS.flat(), ...SHAPES])];
+/** Every character once, as the atlas holds them: the shapes first, so the shader counts along. */
+export const LETTERS = [...new Set([...SHAPES, ...RAMPS.flat()])];
 const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -144,18 +144,22 @@ void main() {
     // An edge: the character shaped the most like it, sharpened as the eye does.
     float best = 1e9;
     float top = min(high * tone.x * 1.1, 1.0);
-    // What moves is small, so its darker parts are drawn darker still: a windscreen, wheels, hair.
-    if (alive) for (int k = 0; k < 6; k++) part[k] = high * smoothstep(0.3, 0.95, part[k] / max(high, 0.001));
-    const int shapes[${SHAPES.length}] = ${ints(SHAPES.map((c) => LETTERS.indexOf(c)))};
+    vec4 first = vec4(part[0], part[1], part[2], part[3]) / max(high, 0.001);
+    vec2 last = vec2(part[4], part[5]) / max(high, 0.001);
+    if (alive) {
+      // What moves is small, so its darker parts are drawn darker: a windscreen, wheels, hair.
+      first = smoothstep(0.3, 0.95, first);
+      last = smoothstep(0.3, 0.95, last);
+    } else {
+      first = pow(first, vec4(1.7));
+      last = pow(last, vec2(1.7));
+    }
+    // The shapes come first among the letters.
     for (int i = 0; i < ${SHAPES.length}; i++) {
-      vec4 a = texelFetch(u_shapes, ivec2(shapes[i], 0), 0), b = texelFetch(u_shapes, ivec2(shapes[i], 1), 0);
-      float off = 0.0;
-      for (int k = 0; k < 6; k++) {
-        float want = top * pow(part[k] / max(high, 0.001), alive ? 1.0 : 1.7);
-        float has = k < 4 ? a[k] : b[k - 4];
-        off += (want - has) * (want - has);
-      }
-      if (off < best) { best = off; glyph = shapes[i]; }
+      vec4 a = texelFetch(u_shapes, ivec2(i, 0), 0) - top * first;
+      vec2 b = texelFetch(u_shapes, ivec2(i, 1), 0).xy - top * last;
+      float off = dot(a, a) + dot(b, b);
+      if (off < best) { best = off; glyph = i; }
     }
     light = max(light, 0.75 * top);
   } else if (border && !(here == ${Stuff.roof} && u_far > 0.3)) {
