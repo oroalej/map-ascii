@@ -14,7 +14,7 @@ Import `oroalej/map-ascii` through Vercel's GitHub integration. Use these settin
 | Install Command | `pnpm install --frozen-lockfile` (committed in `apps/web/vercel.json`) |
 | Build Command | `pnpm build && pnpm check:budgets` (committed in `apps/web/vercel.json`) |
 | Output Directory | Framework default; leave the override disabled |
-| Node.js Version | 22.x; package engines also restrict builds to Node 22.13 or newer within major 22 |
+| Node.js Version | 24.x; `engines.node` in `apps/web/package.json` allows 22.13+ or 24 and overrides this setting, and Vercel picks the newest match |
 | Production Branch | `main` |
 | Skip unaffected projects | Disable initially: the build reads root scripts and the data package as well as runtime workspace dependencies |
 
@@ -31,7 +31,7 @@ References: [Vercel build settings](https://vercel.com/docs/builds/configure-a-b
 ## Preview and launch
 
 1. Push the deployment branch and open a PR. Verify the Vercel preview's commit matches the PR head. For the initial setup, validate this preview before publishing the production site.
-2. Check that the build uses Node 22 and pnpm 9.15.1, downloads the pinned assets and passes `check:budgets`. A missing or invalid release asset fails the build; fix publication or the lock through the normal data workflow.
+2. Check that the build uses Node 24 and pnpm 9.15.1, downloads the pinned assets and passes `check:budgets`. A missing or invalid release asset fails the build; fix publication or the lock through the normal data workflow.
 3. Open `/`, `/naga`, and a shared view copied from the app. Verify the root redirect preserves parameters, refreshing a city URL works, and an unknown city returns 404.
 4. Verify the map draws with OSM attribution, and try search, landmark facts, a verified tour, and a shared URL. Check browser Network and Console for missing workers, scripts, sidecars or errors. Repeat on a phone for launch acceptance; use the existing smoke tests for automated checks.
 5. Check PMTiles range delivery and cache headers as described below. Reload the same view to confirm the worker reuses its CacheStorage ranges when browser storage is available.
