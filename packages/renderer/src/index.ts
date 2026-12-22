@@ -1898,7 +1898,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { drying: harvest.drying, covered: !harvest.spread, hour: Math.floor(cityMinutes / 60) }
       : undefined;
   };
-  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow, cables: boolean) => {
+  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
       gl,
@@ -1913,7 +1913,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lifeView()?.signalOffsets,
       knobs.shadows ? sun : null,
       palayState(),
-      cables,
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
     if (key !== fixturesKey) {
@@ -2607,12 +2606,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         );
         const shown = surfacesShow(v);
         if (shown) surfacesSince ??= now;
-        // Streets in ribbons (roads.ts).
-        const roadInfo = shown && roads && roadLayers && roads.roadPrograms(gl, programs);
+        // The streets' own shapes and light (roads.ts).
+        const roadInfo = shown && roads && roadLayers && roads.roadProgram(gl, programs);
         if (roadInfo) roadsSince ??= now;
         const treeInfo = roadInfo && surfaces!.treeProgram(gl, programs);
         if (treeInfo) treesSince ??= now;
-        const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
         // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
         const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
         if (shadowInfo) shadowsSince ??= now;
@@ -2645,10 +2643,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ? surfaces!.surfaceStrength(camera.zoom) *
             (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
           : 0;
-        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind, !lineInfo));
+        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind));
         const glyphStart = profiler?.time();
         const cellBits =
           shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1, surfaces!.waterDrawn(programs));
+        const roadsIn = !roadInfo
+          ? 0
+          : reducedMotion
+            ? 1
+            : surfaces!.surfaceArrival(now - roadsSince!);
         // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
         const crowns = !drawings?.treesDrawn(programs, camera);
         const scene = sceneTarget(gl, programs, v);
@@ -2672,7 +2675,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           cover: cellBits
             ? {
                 strength: surfacesIn,
-                cellBits: roadInfo ? roads!.roadCellBits(cellBits, !!lineInfo) : cellBits,
+                cellBits: roadInfo ? roads!.roadCellBits(cellBits) : cellBits,
+                ...(roadInfo &&
+                  roads!.streetFills(
+                    themeRes.map.tables,
+                    theme.background,
+                    roads!.roadStrength(camera.zoom) * roadsIn,
+                  )),
               }
             : undefined,
         };
@@ -2691,41 +2700,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawDirty = true;
           } else endMorph();
         }
-        let drawCables: (() => void) | undefined;
         if (roadInfo && placement) {
-          const arrived = reducedMotion ? 1 : surfaces!.surfaceArrival(now - roadsSince!);
-          if (arrived < 1) drawDirty = true;
-          const strips = roads!.roadStripPass(
+          if (roadsIn < 1) drawDirty = true;
+          roads!.roadStripPass(
             gl,
             programs,
-            roadInfo.strips,
+            roadInfo,
             targets,
             half,
             halfGrid,
             placement,
             roadLayers!,
           );
-          const metersPerPx = metersPerCssPx(camera) / half.dpr;
-          const frame = {
-            view: half,
-            grid: halfGrid,
-            metersPerPx,
-            time: reducedMotion ? 0 : time,
-            moon,
-            weather,
-            lighting,
-            onDark: theme === themes.dark,
-            background: theme.background,
-            trees: !!treeInfo,
-            strength: roads!.roadStrength(camera.zoom) * arrived,
-          };
-          roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, frame);
-          if (lineInfo) {
-            const line = [gl, programs, lineInfo, strips, targets, themeRes, frame] as const;
-            roads!.railPass(...line, placement, roadLayers!);
-            const at = placement;
-            drawCables = () => roads!.cablePass(...line, at, fixtures);
-          }
         }
         if (shown) {
           // Keep drawing until they have come in, whatever else stands still.
@@ -2789,7 +2775,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             focused: isFocused(focus),
           });
         }
-        drawCables?.();
         // The boot shaders stand in for everything that needs a full program.
         if (!programs.boot) {
           const glow = bloomFrame(whole, targets, weather.rain, lighting, time);

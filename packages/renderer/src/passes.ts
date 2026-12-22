@@ -654,6 +654,9 @@ export type GlyphCover = {
   strength: number;
   /** `cellBits`, with the share of its own glyphs each class keeps in the top bits (`KEEP_SHIFT`). */
   cellBits: Int32Array;
+  /** The classes' fills with the streets lit up (roads.ts `streetFills`); absent: the theme's. */
+  fillColors?: Float32Array;
+  fills?: Float32Array;
 };
 
 export type FrameLighting = ReturnType<typeof frameLighting>;
@@ -1392,8 +1395,8 @@ export function glyphPass(
     u_columns: atlas.columns,
     u_colors: tables.colors,
     ...cropUniforms(crop),
-    u_fillColors: tables.fillColors,
-    u_fills: tables.fills,
+    u_fillColors: cover?.fillColors ?? tables.fillColors,
+    u_fills: cover?.fills ?? tables.fills,
     u_background: theme.background.slice(0, 3),
     u_time: time,
     u_rippleCount: reducedMotion ? 0 : (weather.ripples?.length ?? 0),

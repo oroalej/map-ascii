@@ -122,7 +122,7 @@ void main() {
   if (here == ${Stuff.earth}) light *= 1.0 - 0.5 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
-  if (here == ${Stuff.road} && !narrow) light = mix(light, max(light, 0.7), u_far);
+  if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = ${LETTERS.indexOf(FAR.agent)};
   float gap = (high - low) * tone.x;
   bool border = dot(out_, out_) > 1.0;

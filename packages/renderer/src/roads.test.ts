@@ -5,21 +5,17 @@ import type { Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import { surfaceCellBits } from './surfaces';
 import { KEEP_SHIFT } from './life/config';
-import type { OptionalLinks } from './optional-programs';
 import { EXTENT } from './raster/geometry';
 import {
   groundFills,
   roadCellBits,
   roadCovers,
-  roadLift,
   roadPlace,
-  roadPrograms,
   roadStrength,
   roadStripPass,
-  ROADS,
+  streetFills,
   type RoadLayers,
 } from './roads';
-import type { ProgramInfo } from './program-info';
 import { RoadCover } from './shaders/roads';
 
 const view = (over: Partial<View['camera']> = {}): View => ({
@@ -43,12 +39,6 @@ it('drops the streets’ own glyphs and nothing else', () => {
   expect(out[classId('grass')]).toBe(bits[classId('grass')]);
   // The glyph pass compares its uniforms by identity first: the same table comes back each frame.
   expect(roadCellBits(bits)).toBe(out);
-  // The tracks' go only once they are drawn as lines.
-  expect(out[classId('rail')]).toBe(bits[classId('rail')]);
-  const railless = roadCellBits(bits, true);
-  expect(railless[classId('rail')]! >> KEEP_SHIFT).toBe(0);
-  expect(railless[classId('road_mid')]).toBe(out[classId('road_mid')]);
-  expect(roadCellBits(bits, true)).toBe(railless);
 });
 
 it('hides roads under crowns, roofs and markers', () => {
@@ -60,12 +50,9 @@ it('hides roads under crowns, roofs and markers', () => {
     expect(covers[classId(name)]).toBe(RoadCover.none);
 });
 
-it('comes in past zoom 15 and settles into its real surface close to', () => {
+it('comes in past zoom 15', () => {
   expect(roadStrength(15)).toBe(0);
   expect(roadStrength(15.5)).toBe(1);
-  expect(roadLift(16)).toBe(1);
-  expect(roadLift(ROADS.lift[0])).toBeCloseTo(0);
-  expect(roadLift(20)).toBe(0);
 });
 
 it('packs each class’s fill with its share', () => {
@@ -90,17 +77,19 @@ it('puts a tile’s corner where the cells do', () => {
   expect(Math.abs(y * place[1] + place[3] - 200)).toBeLessThanOrEqual(1);
 });
 
-it('submits its two programs one after the other', () => {
-  const info = { program: {} } as ProgramInfo;
-  const optional: OptionalLinks = new Map([['road-strips', { info }]]);
-  const programs = { optional, baseLinks: { pending: new Map([['x', { ready: () => false }]]) } };
-  // The first is linked, the second waits its turn: the map keeps the cells' own streets.
-  expect(roadPrograms({} as GL, programs as unknown as Programs)).toBeUndefined();
-  optional.set('roads', { info });
-  expect(roadPrograms({} as GL, programs as unknown as Programs)).toEqual({
-    strips: info,
-    composite: info,
-  });
+it('lights the streets by what they are made of, and nothing else', () => {
+  const fillColors = new Float32Array(MAX_CLASSES * 3).fill(0.5),
+    fills = new Float32Array(MAX_CLASSES).fill(0.2);
+  const at = (strength = 1) => streetFills({ fillColors, fills }, [0, 0, 0], strength);
+  const minor = classId('road_minor');
+  // At the layer's start they are the theme's own.
+  expect(at(0).fillColors[minor * 3]).toBeCloseTo(0.1);
+  expect(at().fillColors[minor * 3]).toBeGreaterThan(0.25);
+  expect(at().fills[minor]).toBe(1);
+  expect(at().fills[classId('grass')]).toBeCloseTo(0.2);
+  expect(fills[minor]).toBeCloseTo(0.2);
+  // The glyph pass compares its uniforms by identity first.
+  expect(at()).toBe(at());
 });
 
 it('redraws its strips only when the view or the tiles change', () => {

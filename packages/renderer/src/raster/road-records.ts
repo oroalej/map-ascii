@@ -1,6 +1,6 @@
 /**
- * What a road record is: the layout the tile worker writes (raster/roads.ts) and the road layer
- * reads (roads.ts, lines.ts). Apart from the builder, so the map's own bundle never carries that.
+ * What a road record is: the layout the tile worker writes (raster/roads.ts) and the streets'
+ * passes read (roads.ts, drawings/streets.ts). Apart from the builder, so the map's own bundle never carries that.
  */
 /** Zoom from which roads are drawn as smooth ribbons, so coarser tiles carry none. */
 export const ROAD_RIBBON_ZOOM = 15;
@@ -13,11 +13,8 @@ export const RoadShape = {
   crosswalk: 2,
   stop: 3,
   arrow: 4,
-  /** A railway's track; the rest are drawn as lines (lines.ts), not into the strips. */
+  /** A railway's track. */
   rail: 5,
-  /** A utility span's cable, and a coil of it by a pole (life/utilities.ts). */
-  cable: 6,
-  tangle: 7,
 } as const;
 
 /** How streets outrank each other: what a junction interrupts, and how bright they are. */
@@ -45,9 +42,7 @@ export const roadCode = (shape: number, rank = 0, line = 0, edged = false) =>
  * distance along the street at its start, and where its middle paint starts and stops (m along
  * the record).
  *
- * A track keeps the tangent of half its bend at each end where a street keeps its half widths. A
- * cable keeps how far its middle hangs to the side (m), then the draw that says at which zoom it
- * shows and whether it is one of the traces seen from close to; a coil, its radius.
+ * A track keeps the tangent of half its bend at each end where a street keeps its half widths.
  */
 export const ROAD_STRIDE = 10;
 

@@ -14,7 +14,6 @@ import { ROAD_CODE, RoadLine, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { LINE_LOOK } from '../lines';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
@@ -124,7 +123,7 @@ void main() {
   if (u_box.x > ${float(BAND)} * u_perMeter) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x) {
-      float rank = clamp(floor(strip(mid).a * 4.0 - 0.4), 0.0, 3.0);
+      float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
       put(':', max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), seen);
       return;
     }
@@ -221,6 +220,8 @@ export const Mark = {
 /** What hangs from a string: the season's pennants, a feast's red and yellow, or bulbs. */
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 
+/** From a track's middle to its rails, m. */
+const GAUGE = 0.53;
 /** How far a street's sidewalk reaches past its kerb, and a parking bay's width and depth, m. */
 const WALK = 1.8;
 const BAY = [2.6, 4.8] as const;
@@ -277,7 +278,7 @@ void main() {
     float span = length(b - a), wide = 0.0, past = length(u_box);
     vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
     if (shape <= ${RoadShape.arrow}) wide = max(v_half.x, v_half.y);
-    if (shape == ${RoadShape.rail}) wide = ${float(LINE_LOOK.gauge)} * u_perMeter + past;
+    if (shape == ${RoadShape.rail}) wide = ${float(GAUGE)} * u_perMeter + past;
     wide += past;
     if (shape == ${RoadShape.carriageway}) past = wide += ${float(BAY[1])} * u_perMeter;
     vec2 p = a + dir * mix(-past, span + past, q.x) + vec2(-dir.y, dir.x) * mix(-wide, wide, q.y);
@@ -410,7 +411,7 @@ void main() {
   } else if (shape == ${RoadShape.rail}) {
     vec3 steel = clear(vec3(0.75, 0.78, 0.85));
     // Whole steps apart, so a tie always has the same room between them.
-    float gauge = pace * max(floor(${float(LINE_LOOK.gauge)} * u_perMeter / pace + 0.5), 1.0);
+    float gauge = pace * max(floor(${float(GAUGE)} * u_perMeter / pace + 0.5), 1.0);
     int rail = stroke(abs(y) - gauge, up);
     ivec2 at = site();
     bool tie = steep ? meters > 0.4 || (at.y & 1) == 0 : at.x % 3 == 0;

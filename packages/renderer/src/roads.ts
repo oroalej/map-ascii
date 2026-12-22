@@ -1,49 +1,38 @@
 /**
- * The road layer's CPU side (shaders/roads.ts): draws the tiles' road records (raster/roads.ts)
- * into a screen-size target when the view changes, and lays it over each frame. Loaded with the
- * surfaces (surfaces.ts), after the first frame, so it is outside the startup download.
+ * The streets' CPU side (shaders/roads.ts): draws the tiles' road records (raster/roads.ts) into a
+ * screen-size target when the view changes, for the characters drawn from it (drawings/streets.ts),
+ * and gives the scene's streets the light of what they are made of. Loaded with the surfaces
+ * (surfaces.ts), after the first frame, so it is outside the startup download.
  */
-import { bindFrame } from './scene';
 import type { ProgramInfo } from './program-info';
 import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } from './classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
-import type { Programs, ThemeResources } from './gpu-context';
+import type { Programs } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import { KEEP_SHIFT } from './life/config';
+import type { GlyphTables } from './glyphs/select';
 import { optionalProgram } from './optional-programs';
-import type { FrameLighting, TileDraw, Weather } from './passes';
-import { fullscreenVertex } from './shaders/fullscreen';
-import {
-  ROAD_LOOK,
-  RoadCover,
-  roadFragment,
-  roadStripFragment,
-  roadStripVertex,
-} from './shaders/roads';
+import type { GlyphCover, TileDraw } from './passes';
+import { ROAD_LOOK, RoadCover, roadStripFragment, roadStripVertex } from './shaders/roads';
 
-export { cablePass, linesProgram, railPass } from './lines';
 export { shadowPass, shadowPrograms, shadowStrength } from './shadows';
 
 export const ROADS = {
-  /** The layer comes in over these zooms: sooner than the other surfaces. */
+  /** The streets' light comes in over these zooms: sooner than the surfaces. */
   zoom: [15, 15.25],
-  /** Between these zooms a street goes from standing out by its fill to its real surface. */
-  lift: [18.2, 16.8],
-  /** How much of its paint thick mist hides. */
-  mist: 0.75,
 } as const;
 
-/**
- * What streets are made of by rank: gravel, concrete, and two of asphalt. Picked by rank for looks (SPEC.md §4): it says nothing about the real surface.
- */
-const STUFF = [
-  [0.41, 0.37, 0.32],
-  [0.55, 0.51, 0.44],
-  [0.33, 0.38, 0.46],
-  [0.3, 0.3, 0.4],
-];
-
 const ROAD_CLASSES: readonly RenderClass[] = ['road_minor', 'road_minor', 'road_mid', 'road_major'];
+
+/**
+ * What streets are made of: concrete and two of asphalt. Picked by rank for looks (SPEC.md §4): it
+ * says nothing about the real surface.
+ */
+const STUFF: readonly (readonly [RenderClass, readonly number[]])[] = [
+  ['road_minor', [0.5, 0.46, 0.4]],
+  ['road_mid', [0.33, 0.38, 0.46]],
+  ['road_major', [0.3, 0.3, 0.4]],
+];
 
 /** What each class does to a road under it. */
 export function roadCovers(): Int32Array {
@@ -62,18 +51,15 @@ export const COVERS = roadCovers();
 export const UNDER_TREES = COVERS.map((cover) => (cover === RoadCover.over ? 0 : cover));
 export const ROAD_IDS = ROAD_CLASSES.map(classId);
 
-/**
- * The surfaces' cell bits, with none of the streets' own glyphs kept, nor the tracks' once
- * `rails` are drawn as lines: this layer draws them.
- */
-const bitsOf = [new WeakMap<Int32Array, Int32Array>(), new WeakMap<Int32Array, Int32Array>()];
-export function roadCellBits(bits: Int32Array, rails = false): Int32Array {
-  const known = bitsOf[Number(rails)]!;
-  let out = known.get(bits);
+/** The surfaces' cell bits, with none of the streets' own glyphs kept: they are drawn as they are. */
+const bitsOf = new WeakMap<Int32Array, Int32Array>();
+export function roadCellBits(bits: Int32Array): Int32Array {
+  let out = bitsOf.get(bits);
   if (!out) {
-    const drawn = [...ROAD_IDS, ...(rails ? [classId('rail')] : [])];
-    out = bits.map((value, id) => (drawn.includes(id) ? value & ((1 << KEEP_SHIFT) - 1) : value));
-    known.set(bits, out);
+    out = bits.map((value, id) =>
+      ROAD_IDS.includes(id) ? value & ((1 << KEEP_SHIFT) - 1) : value,
+    );
+    bitsOf.set(bits, out);
   }
   return out;
 }
@@ -84,10 +70,6 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 export const roadStrength = (zoom: number) =>
   clamp01((zoom - ROADS.zoom[0]) / (ROADS.zoom[1] - ROADS.zoom[0]));
 
-/** 0–1: how much the streets stand out by their fill at a zoom. */
-export const roadLift = (zoom: number) =>
-  clamp01((zoom - ROADS.lift[0]) / (ROADS.lift[1] - ROADS.lift[0]));
-
 /** The glyph pass's fills (shaders/glyph.ts `fillOf`) in one array: pigment, then share. */
 export function groundFills(fillColors: ArrayLike<number>, fills: ArrayLike<number>): Float32Array {
   const out = new Float32Array(MAX_CLASSES * 4);
@@ -96,6 +78,32 @@ export function groundFills(fillColors: ArrayLike<number>, fills: ArrayLike<numb
     out[id * 4 + 3] = fills[id] ?? 0;
   }
   return out;
+}
+
+type Fills = Required<Pick<GlyphCover, 'fillColors' | 'fills'>>;
+let streets: { from: Float32Array; strength: number; fills: Fills } | undefined;
+
+/** The glyph pass's fills, with the streets' in the light of what they are made of: `strength` of it. */
+export function streetFills(
+  tables: Pick<GlyphTables, 'fillColors' | 'fills'>,
+  background: ArrayLike<number>,
+  strength: number,
+): Fills {
+  if (streets?.from === tables.fillColors && streets.strength === strength) return streets.fills;
+  const fillColors = tables.fillColors.slice(),
+    fills = tables.fills.slice();
+  for (const [name, stuff] of STUFF) {
+    const id = classId(name),
+      share = fills[id]!;
+    for (let c = 0; c < 3; c++)
+      fillColors[id * 3 + c] =
+        background[c]! * (1 - share) +
+        fillColors[id * 3 + c]! * share +
+        stuff[c]! * 0.45 * strength;
+    fills[id] = 1;
+  }
+  streets = { from: tables.fillColors, strength, fills: { fillColors, fills } };
+  return streets.fills;
 }
 
 /** Tile units to device pixels, from a placement's tile matrix: scale and offset. */
@@ -144,15 +152,9 @@ export function releaseRoads(gl: GL, target: RoadTarget): void {
   gl.deleteTexture(target.texture);
 }
 
-export type RoadPrograms = { strips: ProgramInfo; composite: ProgramInfo };
-
-/** Both programs, once they have linked; the first asks submit them one after the other. */
-export function roadPrograms(gl: GL, programs: Programs): RoadPrograms | undefined {
-  const strips = optionalProgram(gl, programs, 'road-strips', roadStripVertex, roadStripFragment);
-  if (!strips) return undefined;
-  const composite = optionalProgram(gl, programs, 'roads', fullscreenVertex, roadFragment);
-  return composite && { strips, composite };
-}
+/** The strips' program, once it has linked. */
+export const roadProgram = (gl: GL, programs: Programs): ProgramInfo | undefined =>
+  optionalProgram(gl, programs, 'road-strips', roadStripVertex, roadStripFragment);
 
 /** Draw every road record into the target, unless it already holds this view of these tiles. */
 export function roadStripPass(
@@ -180,7 +182,6 @@ export function roadStripPass(
     program,
     {
       u_size: [view.width, view.height],
-      u_dpr: dpr,
       u_least: ROAD_LOOK.least.map((px) => px * dpr),
       u_outside: ROAD_LOOK.outside * dpr,
       u_scale: ROAD_LOOK.scale * dpr,
@@ -206,91 +207,4 @@ export function roadStripPass(
   gl.disable(gl.BLEND);
   gl.bindVertexArray(null);
   return target;
-}
-
-export type RoadFrame = {
-  view: View;
-  grid: Grid;
-  /** Ground meters in a device pixel. */
-  metersPerPx: number;
-  time: number;
-  moon: number;
-  weather: Weather;
-  lighting: FrameLighting;
-  onDark: boolean;
-  background: ArrayLike<number>;
-  /** Whether trees will be drawn over it (trees.ts), rather than left to the cells. */
-  trees: boolean;
-  /** 0–1: how far the layer has come in. */
-  strength: number;
-};
-
-let fillsOf: { from: Float32Array; ground: Float32Array } | undefined;
-
-/** Lay the roads over the glyph pass's frame. Leaves blending off, as the passes expect. */
-export function roadPass(
-  gl: GL,
-  programs: Programs,
-  program: ProgramInfo,
-  target: RoadTarget,
-  targets: CellTargets,
-  theme: ThemeResources,
-  frame: RoadFrame,
-): void {
-  const { view, grid, weather, onDark } = frame;
-  if (frame.strength <= 0) return;
-  const { dpr } = view;
-  const { atlas, atlasTex, tables } = theme.map;
-  if (fillsOf?.from !== tables.fillColors)
-    fillsOf = { from: tables.fillColors, ground: groundFills(tables.fillColors, tables.fills) };
-  bindFrame(gl, view);
-  gl.useProgram(program.program);
-  setChangedUniforms(
-    program,
-    {
-      ...frame.lighting,
-      u_road: target.texture,
-      u_outside: ROAD_LOOK.outside * dpr,
-      u_scale: ROAD_LOOK.scale * dpr,
-      u_perMeter: 1 / frame.metersPerPx,
-      u_dpr: dpr,
-      u_height: view.height,
-      u_shift: [grid.shiftX, grid.shiftY],
-      u_cell: [view.cellDev.w, view.cellDev.h],
-      u_ground: fillsOf.ground,
-      u_covers: frame.trees ? UNDER_TREES : COVERS,
-      u_roadClass: ROAD_IDS,
-      u_background: Array.from(frame.background).slice(0, 3),
-      u_paint: onDark ? [0.8, 0.79, 0.73] : [0.98, 0.97, 0.94],
-      u_yellow: onDark ? [0.85, 0.64, 0.22] : [0.8, 0.55, 0.1],
-      u_kerb: onDark ? [0.5, 0.49, 0.46] : [0.52, 0.5, 0.46],
-      u_accent: theme.uniforms.accent,
-      u_lift: roadLift(view.camera.zoom),
-      u_strength: frame.strength,
-      u_veil: Math.min(1, weather.mist ?? 0) * ROADS.mist,
-      u_stuff: STUFF.flat(),
-      u_columns: atlas.columns,
-      u_atlas: atlasTex,
-      u_glyphs: targets.glyphTex,
-      u_shade: targets.shadeTex,
-      u_subClass: targets.sub.classTex,
-      u_subAttr: targets.sub.attrTex,
-      u_life: targets.lifeTex,
-      u_fixtures: targets.fixtureTex,
-      u_crowdMask: targets.crowdMaskTex,
-      u_hasCrowdMask: !!targets.crowdMaskActive,
-      u_noonLift: theme.uniforms.noonLift,
-      u_moon: frame.moon,
-      u_rain: weather.rain,
-      u_time: frame.time,
-    },
-    programs.fullUniforms,
-  );
-  gl.enable(gl.BLEND);
-  // The canvas keeps its own alpha.
-  gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
-  gl.bindVertexArray(programs.emptyVao);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindVertexArray(null);
-  gl.disable(gl.BLEND);
 }
