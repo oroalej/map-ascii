@@ -173,6 +173,10 @@ it('draws only the roofs from afar, and nothing from farther or before it has li
   expect(drawArraysInstanced).not.toHaveBeenCalled();
   drawArrays.mockClear();
   drawRoofs(gl, programs(BOTH), targets, frame(14, 30));
-  drawRoofs(gl, programs(['ascii-roofs']), targets, frame(20, 0.5));
+  drawRoofs(gl, programs(['ascii-walls']), targets, frame(20, 0.5));
   expect(drawArrays).not.toHaveBeenCalled();
+  // The roofs don't wait for their walls.
+  drawRoofs(gl, programs(['ascii-roofs']), targets, frame(20, 0.5));
+  expect(drawArrays).toHaveBeenCalledTimes(1);
+  expect(drawArraysInstanced).not.toHaveBeenCalled();
 });

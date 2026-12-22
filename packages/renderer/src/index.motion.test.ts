@@ -136,6 +136,7 @@ vi.mock('./scene', async (load) => {
   };
 });
 vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
+vi.mock('./drawings', () => ({ linkDrawings: () => 0, treesReady: () => false, drawAll: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (

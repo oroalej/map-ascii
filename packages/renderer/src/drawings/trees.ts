@@ -32,7 +32,7 @@ const PAINTED = 6;
 type Foliage = { texture: WebGLTexture; painted: number };
 const foliage = new WeakMap<Programs, Foliage>();
 
-/** The shapes, some of them each time it is asked, until they are all there. */
+/** The shapes, some of them a frame, until they are all there. */
 function paint(gl: GL, programs: Programs): boolean {
   const { width, height, forms } = SHEET;
   let held = foliage.get(programs);
@@ -46,25 +46,33 @@ function paint(gl: GL, programs: Programs): boolean {
     put(stampPart());
   }
   for (let i = 0; i < PAINTED && held.painted < forms; i++) put(formPart(held.painted++));
-  programs.waiting = true;
-  return false;
+  return held.painted === forms;
 }
 
-const PROGRAM = 'ink-trees';
 const inkProgram = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, PROGRAM, inkTreeVertex, inkTreeFragment);
+  optionalProgram(gl, programs, 'ink-trees', inkTreeVertex, inkTreeFragment);
+
+const reached = (camera: CameraState) =>
+  metersPerCssPx(camera) * characterWidth(camera.zoom) <= MARKS;
 
 /**
- * Whether trees draw themselves in this frame, rather than the cells their crowns. Asks for all
- * it takes, so early in the frame: what compiles first is on the map first.
+ * Paints and asks for all that trees take (`linkDrawings`), and says whether it is there. The
+ * shapes are painted while the programs compile, so that neither waits for the other.
  */
-export function treesReady(gl: GL, programs: Programs, camera: CameraState): boolean {
-  if (metersPerCssPx(camera) * characterWidth(camera.zoom) > MARKS) return false;
-  const linked = [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean);
-  // The shapes are painted while it compiles.
-  const painted = !!programs.optional?.has(PROGRAM) && paint(gl, programs);
-  return linked && painted;
+export function linkTrees(gl: GL, programs: Programs, camera: CameraState): boolean {
+  if (!reached(camera)) return true;
+  const painted = paint(gl, programs);
+  return [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean) && painted;
 }
+
+/** Whether trees draw themselves in this frame, rather than the cells their crowns. */
+export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boolean =>
+  reached(camera) &&
+  foliage.get(programs)?.painted === SHEET.forms &&
+  [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean);
+
+export const linkBeds = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
 
 const windOf = ({ weather: { wind }, time }: DrawingFrame) => ({
   u_time: time,
@@ -115,7 +123,7 @@ function planted(
 /** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
 export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   if (isFar(frame.view.camera)) return;
-  const beds = optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
+  const beds = linkBeds(gl, programs);
   if (beds) {
     gl.useProgram(beds.program);
     setChangedUniforms(

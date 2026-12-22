@@ -200,9 +200,14 @@ function instances(gl: GL, mesh: Mesh, vertices: 1 | 2): Records {
   return { vao, count: mesh.count / vertices };
 }
 
+export const linkGround = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-ground', fullscreenVertex, groundFragment);
+export const linkMarks = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-marks', stampVertex, markFragment);
+
 /** Set up for the marks; what comes back draws records, whose units are a tile's. */
 function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
-  const program = optionalProgram(gl, programs, 'ascii-marks', stampVertex, markFragment);
+  const program = linkMarks(gl, programs);
   if (!program || !programs.roads) return undefined;
   const { view, grid, placement, slots } = frame;
   gl.useProgram(program.program);
@@ -230,7 +235,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, layers, time } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
-  const ground = optionalProgram(gl, programs, 'ascii-ground', fullscreenVertex, groundFragment);
+  const ground = linkGround(gl, programs);
   if (!ground) return;
   gl.useProgram(ground.program);
   setChangedUniforms(

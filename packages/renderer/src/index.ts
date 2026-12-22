@@ -1553,8 +1553,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       (emojiEnabled && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
-    // Whoever moves comes before what else is still to compile.
-    if (programs) drawings?.linkAgents(gl, programs);
     const guardLife = drawnLife;
     if (crowdEvent && !crowdPool && options.crowdWorkers !== false && typeof Worker !== 'undefined')
       crowdPool = createThrongPool(() => {
@@ -2253,6 +2251,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let roads: typeof RoadsModule | undefined;
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
+  /** How many of their programs have linked, for the view. */
+  let drawingsLinked = 0;
   let roadsSince: number | undefined;
   let shadowsSince: number | undefined;
   let treeLooks: number[] | undefined;
@@ -2260,7 +2260,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let surfacesSince: number | undefined;
   /** Whether this frame draws them. Off once the legend's focus on a class shows. */
   const surfacesShow = (v: View): boolean => {
-    if (!programs || programs.boot) return false;
+    // They come after the first frame, while the full shaders compile: theirs are to be next.
+    if (!programs || (programs.boot && readyMs === null)) return false;
     // Fetched even for a tier that goes without them: the drawings come with them, and nothing else
     // draws whoever moves.
     if (!surfaces) {
@@ -2278,6 +2279,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return false;
     }
     return (
+      !programs.boot &&
       knobs.surfaces &&
       surfaces.surfaceStrength(v.camera.zoom) > 0 &&
       !(isFocused(focus) && focusLinked(programs))
@@ -2362,6 +2364,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
     drawGlyphPass(last, morph.framebuffer);
   };
+  /** Before anything else asks for a program, and with a frame for each that has linked. */
+  const linkDrawings = () => {
+    if (!drawings || !programs) return;
+    const streets = knobs.surfaces && surfaces!.surfaceStrength(camera.zoom) > 0;
+    const linked = drawings.linkDrawings(gl, programs, camera, streets);
+    if (linked !== drawingsLinked) drawDirty = true;
+    drawingsLinked = linked;
+  };
   const frame = (now: number) => {
     if (destroyed || lost) return;
     lifePause.tick(now, lifeRunning());
@@ -2422,6 +2432,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       profiler?.end();
       return;
     }
+    if (!programs.boot) linkDrawings();
     let bootStage: BootStage | undefined;
     if (programs.boot) {
       bootStage = programs.boot.poll(now, knobs.shadows);
@@ -2430,6 +2441,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         return;
       }
       if (bootStage === 'full') {
+        linkDrawings();
         beginMorph(now);
         programs.boot?.commit();
         drawDirty = true;
