@@ -363,7 +363,7 @@ void main() {
   if (u_lamps > 0.0) {
     int lamp = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5) & 7;
     if (lamp != ${LampState.beam} && lamp != ${LampState.dead})
-      color *= 1.0 + vec3(2.4, 1.7, 0.9) * texture(u_light, inCells / vec2(textureSize(u_light, 0))).r * u_lamps;
+      color *= 1.0 + vec3(2.4, 1.7, 0.9) * textureLod(u_light, inCells / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
   }
   int state = int(under.b * 255.0 + 0.5) & 3;
   if (state != ${CellState.none} && (sign_ == ${classId('tree')} || sign_ == ${classId('tree_crown')})) color = mix(color, u_accent, state == ${CellState.hover} ? 0.25 : 0.5);
