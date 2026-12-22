@@ -43,6 +43,12 @@ it('drops the streets’ own glyphs and nothing else', () => {
   expect(out[classId('grass')]).toBe(bits[classId('grass')]);
   // The glyph pass compares its uniforms by identity first: the same table comes back each frame.
   expect(roadCellBits(bits)).toBe(out);
+  // The tracks' go only once they are drawn as lines.
+  expect(out[classId('rail')]).toBe(bits[classId('rail')]);
+  const railless = roadCellBits(bits, true);
+  expect(railless[classId('rail')]! >> INK_KEEP_SHIFT).toBe(0);
+  expect(railless[classId('road_mid')]).toBe(out[classId('road_mid')]);
+  expect(roadCellBits(bits, true)).toBe(railless);
 });
 
 it('hides roads under crowns, roofs and markers', () => {

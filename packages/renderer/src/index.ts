@@ -1890,7 +1890,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { drying: harvest.drying, covered: !harvest.spread, hour: Math.floor(cityMinutes / 60) }
       : undefined;
   };
-  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow) => {
+  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow, cables: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
       gl,
@@ -1905,6 +1905,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lifeView()?.signalOffsets,
       knobs.shadows ? sun : null,
       palayState(),
+      cables,
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
     if (key !== fixturesKey) {
@@ -2601,8 +2602,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             knobs.waterDetail,
           ),
         );
-        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind));
-        const glyphStart = profiler?.time();
         const inkInfo = inkReady(v);
         if (inkInfo) inkSince ??= now;
         const inkIn =
@@ -2613,6 +2612,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
         const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
         if (roadInfo) roadsSince ??= now;
+        const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
+        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind, !lineInfo));
+        const glyphStart = profiler?.time();
         const inkBits =
           inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1, ink!.waterDrawn(programs));
         lastGlyphPass = {
@@ -2632,7 +2634,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           lighting,
           ink: inkBits && {
             strength: inkIn,
-            cellBits: roadInfo ? roads!.roadCellBits(inkBits) : inkBits,
+            cellBits: roadInfo ? roads!.roadCellBits(inkBits, !!lineInfo) : inkBits,
           },
         };
         drawGlyphPass(lastGlyphPass);
@@ -2650,6 +2652,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawDirty = true;
           } else endMorph();
         }
+        let drawCables: (() => void) | undefined;
         if (roadInfo && placement) {
           const arrived = reducedMotion ? 1 : ink!.inkArrival(now - roadsSince!);
           if (arrived < 1) drawDirty = true;
@@ -2663,7 +2666,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement,
             roadLayers!,
           );
-          roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, {
+          const frame = {
             view: v,
             grid,
             labelGrid,
@@ -2675,7 +2678,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             onDark: theme === themes.dark,
             background: theme.background,
             strength: roads!.roadStrength(camera.zoom) * arrived,
-          });
+          };
+          roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, frame);
+          if (lineInfo) {
+            const line = [gl, programs, lineInfo, strips, targets, themeRes, frame] as const;
+            roads!.railPass(...line, placement, roadLayers!);
+            const at = placement;
+            drawCables = () => roads!.cablePass(...line, at, fixtures);
+          }
         }
         if (inkInfo) {
           // Keep drawing until it has come in, whatever else stands still.
@@ -2700,6 +2710,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             font,
           });
         }
+        drawCables?.();
         // The boot shaders stand in for everything that needs a full program.
         if (!programs.boot) {
           const glow = bloomFrame(v, targets, weather.rain, lighting, time);

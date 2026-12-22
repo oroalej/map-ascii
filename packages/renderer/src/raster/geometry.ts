@@ -1351,6 +1351,7 @@ export function buildTileGeometry(
             });
           }
         }
+        if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
         const carriageway = roadClasses.has(className) && unitMeters !== undefined && width > 0;
         if (carriageway && ribbons)
           for (const line of rings)

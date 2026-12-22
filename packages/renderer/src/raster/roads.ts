@@ -6,6 +6,7 @@
  */
 import {
   ROAD_DESIGN,
+  ROAD_STRIDE,
   roadCode,
   RoadLine,
   RoadRank,
@@ -83,6 +84,7 @@ function onSegment(p: Point, a: Point, b: Point) {
 export class RoadBuilder {
   private readonly lines: RoadLineInput[] = [];
   private readonly marks: RoadMark[] = [];
+  private readonly rails: (readonly Point[])[] = [];
   private streets: Street[] = [];
   private fans: { points: Point[]; tag: number }[] = [];
 
@@ -91,6 +93,10 @@ export class RoadBuilder {
   }
   mark(mark: RoadMark) {
     this.marks.push(mark);
+  }
+  /** A railway's track. */
+  rail(points: readonly Point[]) {
+    this.rails.push(distinct(points));
   }
 
   /**
@@ -108,12 +114,16 @@ export class RoadBuilder {
       if (arms.length > 2 || turns(arms)) interrupt(arms, unitMeters);
       this.fans.push(...corners(arms, unitMeters, out));
     }
+    tuck(nodes(streets), unitMeters);
     for (const mark of this.marks)
       if (mark.shape !== RoadShape.stop)
         clearMark(streets, mark.at, ROAD_DESIGN.clear[mark.shape]! / unitMeters, unitMeters);
     for (const s of streets) carriageway(s, unitMeters, extent, out);
     for (const mark of this.marks) addMark(mark, unitMeters, out);
-    return { records: Float32Array.from(out), unitMeters };
+    const streetsEnd = out.length;
+    tracks(this.rails, unitMeters, extent, out);
+    const rails = (out.length - streetsEnd) / ROAD_STRIDE;
+    return { records: Float32Array.from(out), rails, unitMeters };
   }
 
   /** After `finish`: the streets as convex fans around their first point, for the cell pass. */
@@ -128,10 +138,14 @@ export class RoadBuilder {
   }
 }
 
-function street(line: RoadLineInput): Street {
-  const points = line.points
-    .filter((p, i) => i === 0 || p.x !== line.points[i - 1]!.x || p.y !== line.points[i - 1]!.y)
+/** A line's points without repeats. */
+const distinct = (points: readonly Point[]): Point[] =>
+  points
+    .filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y)
     .map(({ x, y }) => ({ x, y }));
+
+function street(line: RoadLineInput): Street {
+  const points = distinct(line.points);
   return { ...line, points, half: points.map(() => line.width / 2), along: [], gaps: [] };
 }
 
@@ -218,6 +232,49 @@ function taper(byNode: ReadonlyMap<string, readonly Arm[]>, unitMeters: number) 
       s.half.splice(into, 0, s.width / 2);
     }
 }
+
+/**
+ * A street that ends on a narrower one would poke its round end out of the far kerb. Narrow it to
+ * that street over the last of its way, where the other's own surface already covers it.
+ */
+function tuck(byNode: ReadonlyMap<string, readonly Arm[]>, unitMeters: number) {
+  const ends = new Map<Street, { start?: End; end?: End }>();
+  for (const arms of byNode.values())
+    for (const arm of arms) {
+      const start = arm.index === 0;
+      if (!start && arm.index !== arm.street.points.length - 1) continue;
+      const own = arm.street.half[arm.index]!;
+      let half = 0,
+        reach = 0;
+      for (const other of arms) {
+        if (other.street === arm.street) continue;
+        const wide = other.street.half[other.index]!;
+        const sin = Math.abs(arm.dir.x * other.dir.y - arm.dir.y * other.dir.x);
+        half = Math.max(half, wide);
+        if (sin > 0.35) reach = Math.max(reach, wide / sin);
+      }
+      if (reach === 0 || half >= own || reach / unitMeters >= arm.length * 0.9) continue;
+      const found = ends.get(arm.street) ?? {};
+      found[start ? 'start' : 'end'] = { half, reach: reach / unitMeters, dir: arm.dir };
+      ends.set(arm.street, found);
+    }
+  for (const [s, { start, end }] of ends)
+    for (const [side, into] of [
+      [end, s.points.length - 1],
+      [start, 1],
+    ] as const) {
+      if (!side) continue;
+      const at = side === start ? 0 : into;
+      const { x, y } = s.points[at]!;
+      const point = { x: x + side.dir.x * side.reach, y: y + side.dir.y * side.reach };
+      const along = side === start ? side.reach : s.along[at]! - side.reach;
+      s.points.splice(into, 0, point);
+      s.half.splice(into, 0, s.half[at]!);
+      s.along.splice(into, 0, along);
+      s.half[side === start ? 0 : into + 1] = side.half;
+    }
+}
+type End = { half: number; reach: number; dir: Point };
 
 /** Two arms of different streets meeting at a corner: a junction as much as three are. */
 const turns = (arms: readonly Arm[]) =>
@@ -373,6 +430,62 @@ function carriageway(s: Street, unitMeters: number, extent: number, out: number[
       );
   }
 }
+
+/** Railway tracks: a record per segment, mitred where they bend so that the rails run on. */
+function tracks(
+  lines: readonly (readonly Point[])[],
+  unitMeters: number,
+  extent: number,
+  out: number[],
+) {
+  const code = roadCode(RoadShape.rail);
+  const angle = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x);
+  /** Which way tracks leave the points where they end, for the next one to carry on from. */
+  const leaving = new Map<string, number[]>();
+  for (const line of lines) {
+    if (line.length < 2) continue;
+    for (const [end, next] of [
+      [line[0]!, line[1]!],
+      [line.at(-1)!, line.at(-2)!],
+    ] as const)
+      leaving.set(key(end), [...(leaving.get(key(end)) ?? []), angle(end, next)]);
+  }
+  /** Half the bend between two headings, as a tangent; none past a gentle one, as at a switch. */
+  const miter = (into: number, on: number) => {
+    const turn = Math.atan2(Math.sin(on - into), Math.cos(on - into));
+    return Math.abs(turn) < 1 ? Math.tan(turn / 2) : 0;
+  };
+  /** The one other track at an end, as a heading away from it. */
+  const other = (end: Point, own: number) => {
+    const found = leaving.get(key(end))!;
+    return found.length === 2 ? found[found[0] === own ? 1 : 0] : undefined;
+  };
+  for (const line of lines) {
+    let along = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1]!,
+        b = line[i]!;
+      const heading = angle(a, b),
+        back = angle(b, a);
+      const before = i > 1 ? angle(line[i - 2]!, a) : flip(other(a, heading));
+      const after = i < line.length - 1 ? angle(b, line[i + 1]!) : other(b, back);
+      const length = distance(a, b);
+      // The next tile draws its own, and counts its ties from another end.
+      const [first, last] = inside(a, b, extent);
+      if (last > first)
+        out.push(
+          ...[a.x + (b.x - a.x) * first, a.y + (b.y - a.y) * first],
+          ...[a.x + (b.x - a.x) * last, a.y + (b.y - a.y) * last],
+          first === 0 && before !== undefined ? miter(before, heading) : 0,
+          last === 1 && after !== undefined ? miter(heading, after) : 0,
+          ...[code, (along + first * length) * unitMeters, 0, 0],
+        );
+      along += length;
+    }
+  }
+}
+const flip = (heading: number | undefined) =>
+  heading === undefined ? undefined : heading + Math.PI;
 
 function addMark({ shape, at, bearing, width }: RoadMark, unitMeters: number, out: number[]) {
   const theta = (bearing * Math.PI) / 180;

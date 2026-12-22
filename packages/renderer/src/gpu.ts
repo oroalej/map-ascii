@@ -562,29 +562,45 @@ export type TileMesh = GroundMesh & {
   roads?: RoadBuffer;
 };
 
-/** A tile's road records, an instance each (shaders/roads.ts). */
+/** A tile's road records, an instance each (shaders/roads.ts), and its tracks' (lines.ts). */
 export type RoadBuffer = {
   vao: WebGLVertexArrayObject | null;
+  rails?: { vao: WebGLVertexArrayObject | null; count: number };
   buffer: WebGLBuffer | null;
   count: number;
   unitMeters: number;
 };
 
-function uploadRoads(gl: GL, { records, unitMeters }: RoadMesh): RoadBuffer {
+/** A vertex array over the bound buffer's road records, from the given one on. */
+export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
+  // From and to; half widths and code; along, paint from and paint to.
+  [4, 3, 3].reduce(
+    (at, size, index) => {
+      gl.enableVertexAttribArray(index);
+      gl.vertexAttribPointer(index, size, gl.FLOAT, false, ROAD_STRIDE * 4, at);
+      gl.vertexAttribDivisor(index, 1);
+      return at + size * 4;
+    },
+    first * ROAD_STRIDE * 4,
+  );
+  gl.bindVertexArray(null);
+  return vao;
+}
+
+function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
-  // From and to; half widths and code; along, paint from and paint to.
-  [4, 3, 3].reduce((at, size, index) => {
-    gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index, size, gl.FLOAT, false, ROAD_STRIDE * 4, at);
-    gl.vertexAttribDivisor(index, 1);
-    return at + size * 4;
-  }, 0);
-  gl.bindVertexArray(null);
-  return { vao, buffer, count: records.length / ROAD_STRIDE, unitMeters };
+  const count = records.length / ROAD_STRIDE - rails;
+  return {
+    vao: roadRecords(gl),
+    ...(rails && { rails: { vao: roadRecords(gl, count), count: rails } }),
+    buffer,
+    count,
+    unitMeters,
+  };
 }
 
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
@@ -673,6 +689,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
   for (const roads of [mesh.roads, region.roads])
     if (roads) {
       gl.deleteVertexArray(roads.vao);
+      if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
       gl.deleteBuffer(roads.buffer);
     }
 }

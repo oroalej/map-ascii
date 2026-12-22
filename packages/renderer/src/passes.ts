@@ -1076,6 +1076,7 @@ const fixturesOf = new WeakMap<
     /** Per cell, what a fixture written there reports when visible (`FixtureSight` bits). */
     sight: Uint8Array;
     palayKey: string;
+    cables: boolean;
   }
 >();
 
@@ -1116,6 +1117,8 @@ export function fixturePass(
   sun?: Sun | null,
   /** The harvest's palay; absent with Life off or outside the drying season. */
   palay?: PalayState,
+  /** Whether the cells draw the utility cables; the line layer (lines.ts) does once it can. */
+  cables = true,
 ): FixtureVisibility {
   let cache = fixturesOf.get(targets);
   let changed = false;
@@ -1131,6 +1134,7 @@ export function fixturePass(
     !cache ||
     cache.shadowKey !== shadowKey ||
     cache.palayKey !== palayKey ||
+    cache.cables !== cables ||
     cache.packed.cloth.cols !== targets.cols ||
     cache.packed.cloth.rows !== targets.rows ||
     cache.fixtures !== fixtures ||
@@ -1165,6 +1169,7 @@ export function fixturePass(
       {
         cols: targets.cols,
         rows: targets.rows,
+        cables,
         cellWidth: view.cellDev.w,
         cellHeight: view.cellDev.h,
         toCell: placement.toCell,
@@ -1202,6 +1207,7 @@ export function fixturePass(
     cache = {
       shadowKey,
       palayKey,
+      cables,
       packed,
       fixtures,
       atlas: resources.map.atlas,

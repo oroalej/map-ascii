@@ -106,6 +106,8 @@ export { FixtureSight } from './fixture-sight';
 
 export type FixtureGrid = LightGrid & {
   buntingProjection?: BuntingProjection;
+  /** False when the line layer draws the utility cables (lines.ts), so the cells don't. */
+  cables?: boolean;
   cellWidth: number;
   cellHeight: number;
   /**

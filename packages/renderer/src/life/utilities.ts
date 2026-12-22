@@ -93,6 +93,31 @@ export function clipUtilityLine(
 }
 const draw = (seed: number, purpose: string) => utilitySeed(`:${purpose}`, seed) / 0x100000000;
 
+/** A span's cables: one from far out, and from close to its several, each hanging its own way. */
+export type SpanCables = {
+  /** The several show where this is under the detail band's visibility, the one elsewhere. */
+  draw: number;
+  /** m: how far across the poles each is tied, and how far its middle hangs to the side. */
+  traces: { offset: number; push: number }[];
+  /** Whether cable is coiled by each pole. */
+  tangles: [boolean, boolean];
+};
+export function spanCables(span: UtilitySpan): SpanCables {
+  const seed = utilitySeed(span.id);
+  return {
+    draw: draw(seed, 'detail'),
+    traces: Array.from({ length: 2 + (span.seed % 3) }, (_, trace) => ({
+      offset: (draw(seed, `offset-${trace}`) * 2 - 1) * 0.7,
+      push:
+        (draw(seed, `push-${trace}`) * 0.9 + 0.3) * (utilitySeed(String(trace), seed) & 1 ? 1 : -1),
+    })),
+    tangles: [draw(seed, 'tangle-0') < 0.2, draw(seed, 'tangle-1') < 0.2],
+  };
+}
+
+/** How far from its pole a coil of cable hangs, m. */
+export const TANGLE_REACH = 1.5;
+
 export const utilityOpacity = (zoom: number) =>
   Math.round(bandVisibility(UTILITY_ZOOM, zoom) * 255);
 
@@ -132,7 +157,11 @@ const stroke = (mask: number, heavy = false) =>
             ? '╳'
             : '┼';
 
-/** Compose after ALL legacy hardware. A shared support may replace only its own lamp base. */
+/**
+ * Compose after ALL legacy hardware. A shared support may replace only its own lamp base. The
+ * cables stay out of the texels, though not out of the cells returned, when `grid.cables` is false:
+ * the line layer (lines.ts) draws them.
+ */
 export function packUtilityFixtures(
   out: Uint8Array,
   grid: FixtureGrid,
@@ -301,9 +330,8 @@ export function packUtilityFixtures(
   for (const f of fixtures) {
     if (f.kind !== 'utility-span') continue;
     const { span: s } = f,
-      seed = utilitySeed(s.id),
-      detail = draw(seed, 'detail') < detailVisibility;
-    const count = detail ? 2 + (s.seed % 3) : 1;
+      hung = spanCables(s),
+      detail = hung.draw < detailVisibility;
     const from = project(s.from).center,
       to = project(s.to).center;
     if (outside(from, to)) continue;
@@ -315,37 +343,32 @@ export function packUtilityFixtures(
       dy = s.to.at[1] - s.from.at[1];
     const length = Math.hypot(dx, dy);
     if (!length) continue;
-    for (let trace = 0; trace < count; trace++) {
-      if (!detail) {
-        line(from, to, cable);
-        continue;
-      }
-      const offset = (draw(seed, `offset-${trace}`) * 2 - 1) * 0.7;
+    if (!detail) {
+      line(from, to, cable);
+      continue;
+    }
+    for (const { offset, push } of hung.traces) {
       const a = localPoint(s.from, 0, offset);
       const b = localPoint(s.to, 0, offset);
-      const push =
-        (draw(seed, `push-${trace}`) * 0.9 + 0.3) * (utilitySeed(String(trace), seed) & 1 ? 1 : -1);
       const mid = grid.toCell(
         ...offsetUtility(midpoint, (-dy / length) * push, (dx / length) * push),
       );
       line(a, mid, cable);
       line(mid, b, cable);
     }
-    if (detail)
-      for (const [i, p] of [s.from, s.to].entries())
-        if (draw(seed, `tangle-${i}`) < 0.2) {
-          const sign = i ? -1 : 1;
-          const cell = cellAt(
-            grid.toCell(
-              ...offsetUtility(p.at, (dx / length) * 1.5 * sign, (dy / length) * 1.5 * sign),
-            ),
-          );
-          if (cell >= 0 && !out[cell * 4 + 3]) cables[cell]! |= 16;
-        }
+    for (const [i, p] of [s.from, s.to].entries())
+      if (hung.tangles[i]) {
+        const reach = i ? -TANGLE_REACH : TANGLE_REACH;
+        const cell = cellAt(
+          grid.toCell(...offsetUtility(p.at, (dx / length) * reach, (dy / length) * reach)),
+        );
+        if (cell >= 0 && !out[cell * 4 + 3]) cables[cell]! |= 16;
+      }
   }
   for (let cell = 0; cell < cables.length; cell++) {
     const mask = cables[cell]!;
-    if (mask)
+    if (mask && grid.cables === false) active.add(cell);
+    else if (mask)
       stamp(
         cell,
         mask & 16 ? '∞' : stroke(mask),

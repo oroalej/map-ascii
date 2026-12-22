@@ -20,6 +20,8 @@ import {
   roadStripVertex,
 } from './shaders/roads';
 
+export { cablePass, linesProgram, railPass } from './lines';
+
 export const ROADS = {
   /** The layer comes in over these zooms: sooner than the ink, which it needs. */
   zoom: [15, 15.25],
@@ -45,18 +47,23 @@ export function roadCovers(): Int32Array {
   set([...markerClasses, 'monument', 'tree', 'furniture', 'entrance'], RoadCover.cell);
   return covers;
 }
-const COVERS = roadCovers();
+export const COVERS = roadCovers();
 const ROAD_IDS = ROAD_CLASSES.map(classId);
 
-/** The ink layer's cell bits, with none of the streets' own glyphs kept: this layer draws them. */
-const bitsOf = new WeakMap<Int32Array, Int32Array>();
-export function roadCellBits(bits: Int32Array): Int32Array {
-  let out = bitsOf.get(bits);
+/**
+ * The ink layer's cell bits, with none of the streets' own glyphs kept, nor the tracks' once
+ * `rails` are drawn as lines: this layer draws them.
+ */
+const bitsOf = [new WeakMap<Int32Array, Int32Array>(), new WeakMap<Int32Array, Int32Array>()];
+export function roadCellBits(bits: Int32Array, rails = false): Int32Array {
+  const known = bitsOf[Number(rails)]!;
+  let out = known.get(bits);
   if (!out) {
+    const drawn = [...ROAD_IDS, ...(rails ? [classId('rail')] : [])];
     out = bits.map((value, id) =>
-      ROAD_IDS.includes(id) ? value & ((1 << INK_KEEP_SHIFT) - 1) : value,
+      drawn.includes(id) ? value & ((1 << INK_KEEP_SHIFT) - 1) : value,
     );
-    bitsOf.set(bits, out);
+    known.set(bits, out);
   }
   return out;
 }

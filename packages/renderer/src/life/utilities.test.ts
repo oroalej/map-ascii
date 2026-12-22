@@ -54,6 +54,23 @@ const pack = (fixtures: StreetFixture[], zoom = 20, g = grid) =>
   packFixtures(new Uint8Array(g.cols * g.rows * 4), g, fixtures, zoom, glyph, 0);
 
 describe('utility fixture composition', () => {
+  it('leaves the cables to the line layer, but still tells that the network shows', () => {
+    const fixtures = utilityFixtures([span]);
+    const parts = (g: FixtureGrid) => {
+      const packed = pack(fixtures, 20, g);
+      const found = new Set<number>();
+      for (let i = 0; i < packed.texels.length; i += 4)
+        if (packed.texels[i + 3]) found.add(packed.texels[i + 1]! & 63);
+      return { found, packed };
+    };
+    const own = parts(grid),
+      drawn = parts({ ...grid, cables: false });
+    expect(own.found.has(FixturePart.cable)).toBe(true);
+    expect(drawn.found.has(FixturePart.cable)).toBe(false);
+    expect(drawn.found.has(FixturePart.utilityCap)).toBe(true);
+    expect([...drawn.packed.utilityCells].sort()).toEqual([...own.packed.utilityCells].sort());
+  });
+
   it('keeps ornaments entering the viewport from an offscreen support', () => {
     const support = {
       ...pole('edge-transformer', -51, 0),

@@ -169,3 +169,69 @@ it('closes the cells’ strip on the outside of a bend', () => {
     expect(q.y).toBeLessThanOrEqual(1e-9);
   }
 });
+
+describe('a wide street ending on a narrower one', () => {
+  it('narrows inside that street, so its round end stays within the far kerb', () => {
+    const { mesh, roads } = build([
+      line([p(500, 300), p(500, 700)], { width: 8 }),
+      line([p(500, 500), p(700, 500)], { width: 14, rank: RoadRank.major }),
+    ]);
+    const side = of(mesh, RoadShape.carriageway).filter((r) => r.a.y === r.b.y);
+    expect(side[0]).toMatchObject({ a: p(500, 500), b: p(504, 500), half: 4, halfEnd: 7 });
+    expect(side[1]).toMatchObject({ a: p(504, 500), half: 7, halfEnd: 7, along: 4 });
+    // The cells' outline agrees.
+    const west: number[] = [];
+    roads.outlines(1, (points) => west.push(...points.map((q) => q.x)));
+    expect(Math.min(...west)).toBeCloseTo(496);
+  });
+
+  it('leaves streets alone that are no wider, or that carry on', () => {
+    const { mesh } = build([
+      line([p(500, 300), p(500, 700)], { width: 14 }),
+      line([p(500, 500), p(700, 500)], { width: 8 }),
+    ]);
+    const side = of(mesh, RoadShape.carriageway).filter((r) => r.a.y === r.b.y);
+    expect(side).toHaveLength(1);
+    expect(side[0]).toMatchObject({ half: 4, halfEnd: 4 });
+  });
+});
+
+describe('railway tracks', () => {
+  const track = (...lines: Point[][]) => {
+    const roads = new RoadBuilder();
+    lines.forEach((l) => roads.rail(l));
+    return roads.finish(1, 1000);
+  };
+
+  it('come after the streets, counted apart', () => {
+    const roads = new RoadBuilder();
+    roads.rail([p(10, 10), p(20, 10)]);
+    roads.line(line([p(100, 100), p(130, 100)]));
+    const mesh = roads.finish(1, 1000);
+    expect(mesh.rails).toBe(1);
+    expect(records(mesh).map((r) => r.shape)).toEqual([RoadShape.carriageway, RoadShape.rail]);
+  });
+
+  it('share a mitre where they bend, in one line or from one line to the next', () => {
+    const bend = [p(100, 100), p(200, 100), p(300, 150)];
+    const half = Math.tan(Math.atan2(50, 100) / 2);
+    for (const mesh of [
+      track(bend),
+      track(bend.slice(0, 2), bend.slice(1)),
+      track(bend.slice(0, 2), bend.slice(1).reverse()),
+    ]) {
+      const [first, second] = of(mesh, RoadShape.rail);
+      expect(first!.half).toBe(0);
+      expect(first!.halfEnd).toBeCloseTo(half, 5);
+      // The same bend, seen from the other way round when the line runs back.
+      const turned = second!.a.x === 300;
+      expect(turned ? second!.halfEnd : second!.half).toBeCloseTo(turned ? -half : half, 5);
+    }
+  });
+
+  it('stop at the tile’s edge, where the next tile’s carry on', () => {
+    const [only, ...rest] = of(track([p(-100, 50), p(100, 50)]), RoadShape.rail);
+    expect(rest).toHaveLength(0);
+    expect(only).toMatchObject({ a: p(0, 50), b: p(100, 50), along: 100 });
+  });
+});
