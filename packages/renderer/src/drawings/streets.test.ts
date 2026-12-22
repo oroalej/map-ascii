@@ -173,7 +173,7 @@ beforeEach(() => {
   ) as unknown as GL;
 });
 const programs = () => ({ roads: { texture: 'strips' }, emptyVao: 'empty' }) as unknown as Programs;
-const targets = { sub: {}, cols: 10, rows: 5 } as unknown as CellTargets;
+const targets = { sub: {}, subBase: {}, cols: 10, rows: 5 } as unknown as CellTargets;
 /** A frame at `zoom` over one tile with a street, a track, a wall and a bench. */
 const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
   const camera = { lng: 123.19, lat: 13.62, zoom };
