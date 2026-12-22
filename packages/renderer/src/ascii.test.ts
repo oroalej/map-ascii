@@ -245,18 +245,17 @@ it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();
   const { slots, box } = asciiGrid(v, gridFor(v));
-  pass(v, 'Mono', {
-    drawings: (at) => {
-      expect(at).toMatchObject({ slots, box });
-      expect(calls.useProgram!.mock.calls).toEqual([['pick']]);
-      expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
-        'FRAMEBUFFER',
-        programs.ascii!.framebuffer,
-      ]);
-    },
+  const drawings = vi.fn(() => {
+    // The ground is picked, and its picks are still what is drawn into.
+    expect(calls.useProgram!.mock.calls).toEqual([['pick']]);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
+      'FRAMEBUFFER',
+      programs.ascii!.framebuffer,
+    ]);
   });
+  pass(v, 'Mono', { drawings });
+  expect(drawings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ slots, box }));
   expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
-  expect.assertions(3);
 });
 
 it('knows what every class of the ground is made of', () => {
