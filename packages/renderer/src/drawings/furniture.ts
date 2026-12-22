@@ -48,13 +48,21 @@ export const STAMPS = {
   green: signal('G', 2),
   walk: walker('G'),
   wait: walker('R'),
+  parol: ['R', '*L', ' ^\n<*>\n/ \\', '<*>', ' '],
+  fir: [
+    'G',
+    '*LoRxA|w_w',
+    '      *\n     /o\\\n    /x*x\\\n   /o*x*o\\\n  /*x*o*x*\\\n /o*x*x*x*o\\\n/x*o*x*x*o*x\\\n     |_|',
+    '    *\n   /o\\\n  /x*x\\\n /o*x*o\\\n/*x*o*x*\\\n   |_|',
+    '^',
+  ],
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);
 export const stampIndex = (kind: StampKind) => KINDS.indexOf(kind);
 
 /** How wide the sheet is: as the widest stamp. */
-export const SHEET = 8;
+export const SHEET = 13;
 /**
  * The stamps under each other: each character's color, and in alpha which it is, 0 for none and past
  * 128 where it shines by itself; and where each one is, by size: columns, rows, and its first row.

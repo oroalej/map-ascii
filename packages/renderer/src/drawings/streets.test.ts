@@ -11,10 +11,10 @@ import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
-import { From, Ground, groundFragment, Mark } from '../shaders/drawings/streets';
+import { From, Ground, groundFragment, Hung, Mark } from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
-import { drawFurniture, drawStreets, made, standing } from './streets';
+import { drawFurniture, drawStreets, made, signaling, standing } from './streets';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -80,7 +80,7 @@ const world = lngLatToTile({ z: 16, x: 0, y: 0 }, ...body.base);
 const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
 /** What stands, a row for each record. */
 const records = (fixtures: StreetFixture[], at = 0) => {
-  const all = standing(fixtures, tile, { at });
+  const all = [...standing(fixtures, tile), ...signaling(fixtures, tile, { at })];
   return Array.from({ length: all.length / ROAD_STRIDE }, (_, i) => {
     const [x, y, toX, toY, stamp, on, code] = all.slice(i * ROAD_STRIDE, (i + 1) * ROAD_STRIDE);
     return { from: [x!, y!], to: [toX!, toY!], stamp, on, shape: code! >> 8 };
@@ -89,10 +89,9 @@ const records = (fixtures: StreetFixture[], at = 0) => {
 
 it('stands lamps with their arms, lanterns, poles and flags where they are, and no dead lamp', () => {
   const pole = { kind: 'utility-pole', pole: { at: body.tip } } as unknown as StreetFixture;
-  const span = { kind: 'utility-span' } as unknown as StreetFixture;
   const flag = { ...body, kind: 'flagpole', flag: 'PH' } as StreetFixture;
   const dead = lamp({ state: LampState.dead });
-  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, span, flag]);
+  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, flag]);
   expect(rows.map(({ shape, stamp }) => [shape, stamp])).toEqual([
     [Mark.arm, 0],
     ...(['lamp', 'lantern', 'pole', 'flag'] as const).map((kind) => [Mark.stamp, stampIndex(kind)]),
@@ -104,6 +103,42 @@ it('stands lamps with their arms, lanterns, poles and flags where they are, and 
   near(rows[0]!.from, body.base);
   near(rows[0]!.to, body.tip);
   [body.tip, body.base, body.tip, body.base].forEach((point, i) => near(rows[i + 1]!.from, point));
+});
+
+it('hangs wires and strings under the lamps, each string with what the season puts on it', () => {
+  const from: [number, number] = [123.19, 13.62],
+    to: [number, number] = [123.1901, 13.62];
+  const span = { kind: 'utility-span', span: { from: { at: from }, to: { at: to } } };
+  const row = { kind: 'season-bunting', id: 'a', from, to, seed: 37 };
+  const feast = { ...row, id: 'b', style: 'red-yellow-rectangles' };
+  const lights = (over: object) => ({
+    kind: 'season-installation',
+    record: { kind: 'light-string', from, to, ...over },
+  });
+  const tree = { kind: 'season-installation', record: { kind: 'christmas-tree', at: from } };
+  const rows = records([
+    lamp(),
+    ...([
+      tree,
+      row,
+      feast,
+      lights({}),
+      lights({ palette: 'christmas', mount: 'building' }),
+      span,
+    ] as unknown as StreetFixture[]),
+  ]);
+  expect(rows.map(({ shape, stamp, on }) => [shape, stamp, on])).toEqual([
+    [Mark.wire, 0, 0],
+    [Mark.string, Hung.pennants, 0],
+    [Mark.string, Hung.feast, 0],
+    [Mark.arm, 0, 0],
+    [Mark.stamp, stampIndex('lamp'), 0],
+    [Mark.stamp, stampIndex('fir'), 0],
+    // A string on the ground is hidden by a roof, one along its edge isn't.
+    [Mark.string, Hung.warm, 0],
+    [Mark.string, Hung.christmas, 1],
+  ]);
+  expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
 });
 
 it("shows a signal's color and its crossing's figure by the shared clock", () => {
@@ -173,7 +208,7 @@ beforeEach(() => {
   ) as unknown as GL;
 });
 const programs = () => ({ roads: { texture: 'strips' }, emptyVao: 'empty' }) as unknown as Programs;
-const targets = { sub: {}, cols: 10, rows: 5 } as unknown as CellTargets;
+const targets = { sub: {}, subBase: {}, cols: 10, rows: 5 } as unknown as CellTargets;
 /** A frame at `zoom` over one tile with a street, a track, a wall and a bench. */
 const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
   const camera = { lng: 123.19, lat: 13.62, zoom };
@@ -200,7 +235,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     layers: { region: [], tiles: [tile] },
     fixtures: [lamp()],
     clock: { at: 0 },
-    theme: { uniforms: {} },
+    theme: { uniforms: { fixtures: [] } },
     lighting: { u_lampShow: 1 },
     daylight: 1,
     time: 0,
