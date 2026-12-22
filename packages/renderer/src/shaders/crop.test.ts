@@ -25,5 +25,5 @@ it('uses the stage/tone pigment distinction for farmland ink, background and foc
   expect(glyphFragment).toContain('fillOf(bgClass, daylit(pigmentAt(bgClass');
   expect(glyphFragment).toContain(': pigmentAt(cls, tone, inkClass');
   expect(glyphFragment).toContain('color = toned(color, tone, night)');
-  expect(glyphFragment).toContain('member ? mix(fill * shade + glow');
+  expect(glyphFragment).toContain('held ? mix(fill * shade + glow');
 });

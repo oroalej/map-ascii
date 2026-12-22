@@ -75,11 +75,15 @@ function gpu() {
     useProgram: vi.fn(),
     enable: vi.fn(),
     blendFunc: vi.fn(),
+    blendFuncSeparate: vi.fn(),
     drawArraysInstanced: vi.fn(),
     deleteProgram: vi.fn(),
     deleteBuffer: vi.fn(),
     deleteVertexArray: vi.fn(),
     BLEND: 1,
+    ZERO: 'zero',
+    ONE: 'one',
+    ONE_MINUS_SRC_ALPHA: 'rest',
     TRIANGLES: 4,
     FLOAT: 0x1406,
     ARRAY_BUFFER: 0x8892,
@@ -191,6 +195,11 @@ describe('seasonal GPU fireworks', () => {
       { framebuffer, viewport: [1, 2, 200, 89], rows: 92 },
     );
     expect(gl.drawArraysInstanced).toHaveBeenCalledTimes(3);
+    // Smoke leaves the scene opaque; only sparks don't, so they print as `*`, `+` and `.`.
+    expect(gl.blendFuncSeparate.mock.calls.map(([, , ...alpha]: unknown[]) => alpha)).toEqual([
+      ['zero', 'one'],
+      ['zero', 'rest'],
+    ]);
     expect(gl.bindFramebuffer).toHaveBeenLastCalledWith(undefined, framebuffer);
     expect(gl.viewport).toHaveBeenLastCalledWith(1, 2, 200, 89);
     expect(setters.u_height).toHaveBeenLastCalledWith(92);

@@ -256,7 +256,7 @@ describe('palay shader', () => {
     expect(source).toContain('bool groundFixture(vec4 fixture)');
     // The agent mixes over the palay here, where other hardware composes over the agent.
     expect(source).toMatch(
-      /bool grain = agent && groundFixture\(fixture\);\s+vec3 seen = fixtureOver\(grain \? back : mix\(back, color, coverage\), fixture[^\n]+\n\s+if \(grain\) seen = mix\(seen, color, coverage\);\s+o_color = vec4\(mistOver\(rainOver\(seen/,
+      /bool grain = agent && groundFixture\(fixture\);\s+vec3 seen = fixtureOver\(grain \? back : mix\(back, color, coverage\), fixture[^\n]+\n\s+if \(grain\) seen = mix\(seen, color, coverage\);\s+[^\n]+\s+o_color = vec4\(mistOver\(rainOver\(seen/,
     );
   });
 

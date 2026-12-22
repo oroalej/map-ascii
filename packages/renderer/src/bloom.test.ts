@@ -109,6 +109,7 @@ const spies = () => ({
   TRIANGLES: 15,
   BLEND: 16,
   ONE: 17,
+  ZERO: 18,
   createTexture: vi.fn(() => ({})),
   bindTexture: vi.fn(),
   pixelStorei: vi.fn(),
@@ -125,7 +126,7 @@ const spies = () => ({
   drawArrays: vi.fn(),
   enable: vi.fn(),
   disable: vi.fn(),
-  blendFunc: vi.fn(),
+  blendFuncSeparate: vi.fn(),
 });
 const program = (): ProgramInfo => ({ program: {}, uniformSetters: {} });
 const programs = { emptyVao: {} } as unknown as Programs;
@@ -182,7 +183,8 @@ describe('the passes', () => {
     ]);
     expect(spy.drawArrays).toHaveBeenCalledTimes(3);
     expect(spy.enable).toHaveBeenCalledExactlyOnceWith(16);
-    expect(spy.blendFunc).toHaveBeenCalledWith(17, 17);
+    // It adds light and leaves the scene as opaque as it was: that marks the sparks (ascii.ts).
+    expect(spy.blendFuncSeparate).toHaveBeenCalledWith(17, 17, 18, 17);
     expect(spy.disable).toHaveBeenCalledExactlyOnceWith(16);
     expect(spy.viewport).toHaveBeenLastCalledWith(0, 0, 800, 600);
   });

@@ -210,7 +210,7 @@ it.each(['pending', 'demand'] as const)(
         'disable',
         'useProgram',
         'enable',
-        'blendFunc',
+        'blendFuncSeparate',
         'drawArraysInstanced',
         'deleteProgram',
         'deleteVertexArray',

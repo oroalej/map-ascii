@@ -180,14 +180,16 @@ const setup = () => {
     lifeTex: 'life',
     overlayTex: 'names',
   } as unknown as CellTargets;
-  const pass = (v: View, font = 'Mono') =>
+  const pass = (v: View, font = 'Mono', more: Partial<AsciiFrame> = {}) =>
     asciiPass(gl, programs, scene, targets, {
       view: v,
       grid: gridFor(v),
       labelGrid: placeGrid(v, v.labelDev, 80, 30).grid,
       label: { atlasTex: 'label atlas', atlas: { columns: 16 } },
       labelColor: [1, 1, 1],
+      weather: { rain: 0, wind: null },
       font,
+      ...more,
     } as unknown as AsciiFrame);
   return { programs, pass };
 };
@@ -223,6 +225,20 @@ it('picks one texel a character off screen, then prints them on the canvas', () 
   // Both know the characters in the same order.
   expect(pick.u_shapes).toBe(programs.ascii!.letters!.shapes);
   expect(print.u_letters).toBe(programs.ascii!.letters!.ink);
+});
+
+it('lets rain fall as characters that lean with the wind', () => {
+  const { pass } = setup();
+  const rainy = (dir: [number, number]) => {
+    pass(view(), 'Mono', {
+      weather: { rain: 1, wind: { dir, strength: 1, from: 0 } },
+      time: 12,
+    });
+    const { pick } = uniforms();
+    expect(pick).toMatchObject({ u_rain: 1, u_time: 12, u_rainSlant: dir[0] });
+    return LETTERS[pick.u_rainGlyph as number];
+  };
+  expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
 it('knows what every class of the ground is made of', () => {
