@@ -22,6 +22,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import { optionalProgram } from './optional-programs';
 import { lifeCellBits, sunVector, type CropPass, type FrameLighting, type Weather } from './passes';
+import { roofPass } from './roof-letters';
 import { INK_GLYPHS, INK_SLOT, inkFragment, inkVertex, Matter } from './shaders/ink';
 import type { ThemeUniforms } from './theme-uniforms';
 import { waterPass, waterSky, type WaterFrame } from './water';
@@ -30,7 +31,7 @@ export { waterDrawn, wakesDrawn } from './water';
 
 export const INK = {
   /** A character's box, CSS px, at `zoom` and below; it grows by `grow` per zoom level to `most`. */
-  char: { size: [8, 11], zoom: 16, grow: 1.24, most: 3 },
+  char: { size: [8, 11], zoom: 16, grow: 1.1, most: 1.6 },
   /** The lattice's own unit, world px at zoom 0: rows double half a level after columns do. */
   unit: [1, 1.375 * Math.SQRT2],
   /** New rows and columns come in while the ones between them are this far apart, in characters. */
@@ -38,7 +39,7 @@ export const INK = {
   /** The layer comes in over these zooms: below, a cell covers more than a character says. */
   zoom: [15, 16],
   /** Sites on screen at most; a larger screen spaces them wider. */
-  sites: 70_000,
+  sites: 80_000,
   /** Their quads are made this many at a time. */
   quadStep: 20_000,
   /** Finest sites fainter than this aren't worth their vertices. */
@@ -143,8 +144,6 @@ export type InkLattice = {
   pitch: [number, number];
   /** 0–1: how far in the newest columns and rows are. */
   fade: [number, number];
-  /** 0–1: the share of a character's size that fits between the established ones. */
-  room: [number, number];
 };
 
 /** A character's size over its smallest, at a camera zoom. */
@@ -163,22 +162,24 @@ export function inkLattice(
   minSpread = 1,
 ): InkLattice {
   const { camera, dpr, width, height } = view;
-  const { size } = INK.char;
-  // By the screen alone: a spread that moved with the zoom would drag the sites over the ground.
-  const chars = (width * height) / (dpr * dpr) / (size[0] * size[1]);
+  const scale = charScale(camera.zoom);
+  const [cw, ch] = INK.char.size.map((size) => size * scale) as [number, number];
+  const chars = (width * height) / (dpr * dpr) / (cw * ch);
   const spread = Math.max(minSpread, Math.sqrt(chars / CLOSEST / INK.sites));
   const world = project(camera.lng, camera.lat, camera.zoom);
   const axis = (k: 0 | 1) => {
     const screen = k ? height : width;
-    const char = size[k] * charScale(camera.zoom) * spread;
-    // The finest characters are half a character apart, times `open`: 1 as they are born, 2 as
-    // the next ones are.
-    const level = camera.zoom + Math.log2((2 * INK.unit[k]) / char);
+    const char = k ? ch : cw;
+    // What a character takes up. A wider spread leaves more room around it, and never enlarges it.
+    const room = char * spread;
+    // The finest characters are half of that apart, times `open`: 1 as they are born, 2 as the
+    // next ones are.
+    const level = camera.zoom + Math.log2((2 * INK.unit[k]) / room);
     const open = 2 ** (level - Math.floor(level));
     const fade = smooth(INK.arrive[0], INK.arrive[1], open);
     const step = fade <= INK.minFade ? 2 : 1;
     // Plants stand twice as close along a row as letters do (shaders/ink.ts).
-    const pitch = (char / (k ? 2 : 4)) * open * step * dpr;
+    const pitch = (room / (k ? 2 : 4)) * open * step * dpr;
     const corner = Math.round(world[k] * dpr - screen / 2);
     const site0 = Math.floor(corner / pitch) - INK.margin;
     return {
@@ -189,7 +190,6 @@ export function inkLattice(
       first: site0 * pitch - corner,
       pitch,
       fade,
-      room: open - 1,
     };
   };
   const x = axis(0),
@@ -203,7 +203,6 @@ export function inkLattice(
     first: both('first'),
     pitch: both('pitch'),
     fade: both('fade'),
-    room: both('room'),
   };
 }
 
@@ -324,6 +323,19 @@ export function inkPass(
   const sky = waterSky(view, frame.daylight, frame.moon, frame.sunGlint, char[0]);
   const atlas = inkAtlas(gl, programs, frame.font);
   waterPass(gl, programs, targets, colors, tables, { ...frame, char, sky, atlas });
+  const sunDir: [number, number] = sunward
+    ? [sunward[0] / flat, sunward[1] / flat]
+    : [...DEFAULT_SUN];
+  const strength = frame.strength * (1 - INK.rain * Math.min(1, weather.rain));
+  const { matter } = INK_TABLES;
+  roofPass(gl, programs, targets, colors, tables, {
+    ...frame,
+    char,
+    atlas,
+    matter,
+    sunDir,
+    strength,
+  });
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, view.width, view.height);
   gl.useProgram(program.program);
@@ -336,7 +348,6 @@ export function inkPass(
       u_first: lattice.first,
       u_pitch: lattice.pitch,
       u_fade: lattice.fade,
-      u_room: lattice.room,
       u_step: lattice.step,
       u_char: char,
       u_size: [view.width, view.height],
@@ -351,7 +362,7 @@ export function inkPass(
       u_windDir: weather.wind?.dir ?? [1, 0],
       ...cursorUniforms(weather.cursorWind),
       u_colors: tables.colors,
-      u_matter: INK_TABLES.matter,
+      u_matter: matter,
       u_accent: colors.accent,
       u_cropTint: frame.crop?.tint ?? [1, 1, 1],
       u_cropBlades: withBlades(stage),
@@ -359,15 +370,13 @@ export function inkPass(
       u_ground: colors.ground,
       u_onDark: frame.onDark,
       u_crownSun: sunward ?? [-Math.SQRT1_2, -Math.SQRT1_2, 0.7],
-      u_sunDir: sunward ? [sunward[0] / flat, sunward[1] / flat] : DEFAULT_SUN,
-      u_strength: frame.strength * (1 - INK.rain * Math.min(1, weather.rain)),
+      u_strength: strength,
       u_veil: Math.min(1, weather.mist ?? 0) * INK.mist,
       u_glyphs: targets.glyphTex,
       u_shade: targets.shadeTex,
       u_subClass: targets.sub.classTex,
       u_subAttr: targets.sub.attrTex,
       u_subId: targets.sub.idTex,
-      u_roofs: colors.roofs,
       u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,

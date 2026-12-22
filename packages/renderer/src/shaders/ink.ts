@@ -1,16 +1,15 @@
 /**
  * The ink layer: characters drawn over the finished cells, one quad each, free of the cell grid
- * (ink.ts). Grass is blades that lean in the wind, crowns are leaves,
- * roofs are letters picked by how the light falls on them, and bare ground carries a little grit.
+ * (ink.ts). Grass is blades that lean in the wind, crowns are leaves, and bare ground carries a
+ * little grit.
  * Each site of a lattice fixed to the ground reads the surface under it from the cell pass, so
  * nothing is uploaded per character and the layer pans and zooms with the map.
  *
  * It is a program of its own (optional-programs.ts): it adds nothing to the select and glyph
  * shaders' cold compile, and until it links the map draws without it.
  */
-import { MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
-import { CROWN_LIGHT, SUB, WIND_SHIFT } from '../glyphs/select';
-import { RoofCode } from '../glyphs/roofs';
+import { MAX_CLASSES } from '../classes';
+import { CROWN_LIGHT, SUB } from '../glyphs/select';
 import { CellState } from '../picking';
 import { FixturePart } from '../life/fixtures';
 import { BRAKE_GLOW } from '../life/lamps';
@@ -55,11 +54,6 @@ export const INK_SETS = {
   grit: ['.', ',', "'", '`', ':', '.'],
   flower: ['*', 'o', '*', '+'],
 } as const;
-/**
- * New columns and rows of letters come in while the ones between them stand this much more than a
- * letter apart: rows later, since a letter fills its box from top to bottom.
- */
-const LETTERS_IN = { from: [0.4, 0.5], to: [0.6, 0.7] } as const;
 /** A character's slot in the atlas, device px: twice the largest one drawn from it, for the mipmaps. */
 export const INK_SLOT = [20, 28] as const;
 export const INK_GLYPHS: readonly string[] = Object.values(INK_SETS).flat();
@@ -88,7 +82,6 @@ uniform vec2 u_first;      // where it is on screen, device px
 uniform vec2 u_pitch;      // between sites, device px
 uniform ivec2 u_step;      // the lattice's own sites from one drawn site to the next
 uniform vec2 u_fade;       // 0-1: how far the newest columns and rows have come in at this zoom
-uniform vec2 u_room;       // 0-1: the share of a character's size that fits between the others
 uniform vec2 u_char;       // a character's box at this zoom, device px
 uniform vec2 u_size;
 uniform vec2 u_shift;
@@ -105,15 +98,12 @@ uniform vec3 u_ground;
 uniform bool u_onDark;
 uniform bool u_cropBlades;
 uniform vec3 u_crownSun;
-uniform vec2 u_sunDir;
 uniform float u_strength;
 uniform float u_veil;      // 0-1: mist lying over open ground and water
 uniform sampler2D u_glyphs;
 uniform sampler2D u_shade;
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
-uniform sampler2D u_subId;
-uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
 uniform sampler2D u_light;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
@@ -185,54 +175,32 @@ void main() {
   ivec2 subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
   int cls = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
   int matter = cls < ${MAX_CLASSES} ? u_matter[cls] : 0;
-  // Water draws its own (shaders/water.ts).
-  if (matter == ${Matter.water}) matter = 0;
-  if (matter == ${Matter.roof}) {
-    // Letters keep to rows and columns, as type does.
-    if (between) return;
-    fresh.x = (site.x & 2) != 0;
-    // Newcomers come in quickly and at full size, so that a roof's letters are all alike.
-    vec2 swift = smoothstep(vec2(${LETTERS_IN.from.join(', ')}), vec2(${LETTERS_IN.to.join(', ')}), u_room);
-    vec2 lettersIn = mix(vec2(1.0), swift, vec2(fresh));
-    come = lettersIn.x * lettersIn.y;
-    if (come <= 0.02) return;
-    spot = base;
-    subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
-    cls = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
-    if (u_matter[cls] != matter) matter = 0;
-  }
-  if (matter == 0) return;
   vec4 attr = texelFetch(u_subAttr, subAt, 0);
+  // Water and roofs draw their own (shaders/water.ts, shaders/roof-letters.ts); a school's or a
+  // church's grounds are in a class with roofs, but have no height.
+  if (matter == 0 || matter == ${Matter.water} || (matter == ${Matter.roof} && attr.r > 0.0)) return;
   vec2 inCells = (spot + u_shift) / u_cell;
   ivec2 cell = ivec2(floor(inCells));
   vec2 meters = u_meterOrigin + inCells * u_meterStep;
   vec3 shades = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).rgb;
-  bool stands = matter == ${Matter.crown} || (matter == ${Matter.roof} && attr.r > 0.0);
+  bool stands = matter == ${Matter.crown};
   int raw = int(texelFetch(u_glyphs, clamp(cell, ivec2(0), textureSize(u_glyphs, 0) - 1), 0).b * 255.0 + 0.5);
   float shade = stands ? shades.g : shades.r;
   cloudShade = cloudAt(inCells);
   float night = darkness();
 
   // The wind crosses the ground in gusts: a wave with ragged fronts, and the pointer's own breeze.
-  // Roofs need none of it, nor the growth below.
-  bool roofed = matter == ${Matter.roof} && attr.r > 0.0;
-  bool grows = !roofed;
-  // Up to three fields of noise, by what the site carries: the ragged edge of a gust, lush patches
-  // about 20 m across and finer ones of about 4 m; or a roof's weathering. One loop, so that the
-  // noise is compiled once.
+  // Three fields of noise: the ragged edge of a gust, lush patches about 20 m across and finer
+  // ones of about 4 m. One loop, so that the noise is compiled once.
   vec3 fields = vec3(0.0);
   for (int i = 0; i < 3; i++) {
-    if (i >= (grows ? 3 : 1)) break;
-    int size = grows ? (i == 0 ? 512 : i == 1 ? 380 : 1900) : 2600;
-    int seed = grows ? (i == 0 ? 77 : i == 1 ? 3 : 9) : 41;
-    float field = skyNoise(meters, size, uint(seed));
+    float field = skyNoise(meters, i == 0 ? 512 : i == 1 ? 380 : 1900, uint(i == 0 ? 77 : i == 1 ? 3 : 9));
     if (i == 0) fields.x = field;
     else if (i == 1) fields.y = field;
     else fields.z = field;
   }
-  float ragged = grows ? fields.x : 0.0;
   float along = dot(meters, u_windDir);
-  float gust = smoothstep(0.15, 1.0, 0.5 + 0.5 * sin(along * 0.16 - u_time * 1.35 + ragged * 7.0));
+  float gust = smoothstep(0.15, 1.0, 0.5 + 0.5 * sin(along * 0.16 - u_time * 1.35 + fields.x * 7.0));
   vec2 windDir;
   float wind = combineWind(u_wind * (0.18 + 0.82 * gust), u_windDir, inCells, windDir);
   float flutter = sin(u_time * (3.0 + 3.0 * dice.x) + dice.y * 6.283) * (0.25 + wind);
@@ -245,12 +213,11 @@ void main() {
   vec2 anchor = vec2(0.5, 0.5);            // where the spot sits in it
   float bright = 1.0;
   int glyph = 0;
-  float lush = grows ? fields.y : 0.0;
+  float lush = fields.y;
   float fine = fields.z;
   float die = part(k, 0);
 
   bool weeds = matter == ${Matter.bare} && lush * 0.55 + fine * 0.45 > 0.36;
-  bool yard = matter == ${Matter.roof} && !roofed;
   if (u_onDark && night > 0.35 && die < 0.02 && (matter == ${Matter.grass} || matter == ${Matter.woods} || matter == ${Matter.crown} || weeds)) {
     // Fireflies: slow loops, each blinking on its own beat.
     float t = u_time * 0.6 + dice.x * 40.0;
@@ -320,7 +287,7 @@ void main() {
       color = mix(color, vec3(0.8, 0.66, 0.24), 0.6);
       matter = ${Matter.none};
     } else matter = ${Matter.crown};
-  } else if (yard) {
+  } else if (matter == ${Matter.roof}) {
     // A school's or a church's grounds: worn earth and tufts, only tinged with the class's color.
     gone = die > 0.5;
     color = mix(u_ground, color, 0.4);
@@ -328,25 +295,6 @@ void main() {
     box = u_char * 0.7;
     bright = 0.55 + 0.7 * fine;
     turn = (dice.y - 0.5) * 0.8;
-  } else if (matter == ${Matter.roof}) {
-    // A shop's awning hangs out over its wall (select.ts frontage): it keeps its own stripes.
-    gone = ((raw >> ${WIND_SHIFT}) & 15) != 0;
-    int paint = int(texelFetch(u_subId, subAt, 0).a * 255.0 + 0.5);
-    if (paint > 0) color = u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1];
-    // Slopes toward the sun take the heavy letters, slopes away the light ones.
-    int roof = int(attr.a * 255.0 + 0.5);
-    float theta = attr.b * 3.14159265;
-    vec2 normal = roof == ${RoofCode.endPos} || roof == ${RoofCode.endNeg} ? vec2(cos(theta), sin(theta)) : vec2(-sin(theta), cos(theta));
-    if (roof == ${RoofCode.sideNeg} || roof == ${RoofCode.endNeg}) normal = -normal;
-    float lit = roof == ${RoofCode.none} ? 0.12 : roof == ${RoofCode.ridge} ? 0.55 : dot(normal, u_sunDir);
-    // Courses run along the ridge, and the odd sheet has weathered.
-    float weather = fields.x * 0.6 + part(k, 8) * 0.4;
-    float level = clamp(0.5 + 0.42 * lit + (weather - 0.5) * 0.6, 0.0, 1.0) * mix(0.5, 1.0, shade);
-    glyph = ${pick('roof', 'level')};
-    bright = 0.85 + 0.95 * level;
-    color = mix(color, vec3(1.0, 0.97, 0.88), 0.12 + 0.14 * level);
-    // A little over its box: the glyph fills only the middle of it.
-    box = u_char * 1.15;
   } else {
     // Bare ground.
     gone = die > 0.3 + 0.35 * fine;
@@ -368,7 +316,7 @@ void main() {
       if (light.a > 0.5 && !brake) {
         float clock = (g & 7) == ${LampState.candle} ? effectTime(cell, 1) : u_lifeTime;
         float pool = light.r * lampOn(g, clock, inCells) * switchedOn(g) * u_lampShow;
-        color += (color * 1.6 + 0.12 * bright) * vec3(1.0, 0.78, 0.45) * pool * (stands && matter == ${Matter.roof} ? 0.5 : 1.0);
+        color += (color * 1.6 + 0.12 * bright) * vec3(1.0, 0.78, 0.45) * pool;
       }
     }
     int state = raw & 3;
@@ -379,7 +327,7 @@ void main() {
   if (!stands) alpha *= 1.0 - u_veil;
 
   // Plants grow in as they appear.
-  if (!stands || matter != ${Matter.roof}) box *= mix(0.55, 1.0, come);
+  box *= mix(0.55, 1.0, come);
   vec2 local = (q - anchor) * box;
   float c = cos(turn), s = sin(turn);
   vec2 p = (spot + vec2(local.x * c - local.y * s, local.x * s + local.y * c)) / u_size;

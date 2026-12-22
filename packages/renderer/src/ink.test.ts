@@ -13,7 +13,8 @@ import {
 import { INK_KEEP_SHIFT } from './life/config';
 import { lifeCellBits } from './passes';
 import { CROP_STAGE } from './glyphs/select';
-import { INK_COLUMNS, INK_GLYPHS, INK_ROWS, inkVertex, Matter } from './shaders/ink';
+import { INK_COLUMNS, INK_GLYPHS, INK_ROWS, Matter } from './shaders/ink';
+import { roofLettersFragment } from './shaders/roof-letters';
 import { themes } from './theme';
 
 const at = { lat: 13.62, lng: 123.19 };
@@ -77,12 +78,11 @@ describe('the ink lattice', () => {
       last = l.char[0];
       expect(l.char[0]).toBeGreaterThanOrEqual(INK.char.size[0]);
       for (const k of [0, 1] as const) {
-        // Letters stand on every other column and on every row (shaders/ink.ts).
+        // Plants stand twice as close along a row as the others do (shaders/ink.ts).
         const apart = ((l.pitch[k] / l.step[k]) * (k ? 1 : 2)) / l.char[k];
         // Established ones never touch, and a gap wide enough for another has one coming in.
         expect(apart * 2).toBeGreaterThanOrEqual(1);
         if (apart * 2 > INK.arrive[1]) expect(l.fade[k]).toBe(1);
-        expect(l.room[k]).toBeCloseTo(apart * 2 - 1);
         if (l.step[k] === 2) expect(l.fade[k]).toBeLessThanOrEqual(INK.minFade);
       }
     }
@@ -103,20 +103,22 @@ describe('the ink lattice', () => {
         // Sharper screens draw the same characters sharper, not more of them.
         expect(l.sites[0] * l.sites[1]).toBeLessThan(INK.sites * 1.1);
         expect(l.char[0] / dpr).toBeCloseTo(inkLattice(view(zoom)).char[0]);
-        // A lower tier's are larger, by its spread alone.
-        expect(inkLattice(v, 1.2).char[0]).toBeCloseTo(l.char[0] * 1.2);
+        // A lower tier draws fewer, of the same size.
+        const fewer = inkLattice(v, 1.2);
+        expect(fewer.char).toEqual(l.char);
+        expect(fewer.sites[0] * fewer.sites[1]).toBeLessThanOrEqual(l.sites[0] * l.sites[1]);
       }
   });
 
-  it('draws no more on a wall of a screen, and keeps its sites still there as it zooms', () => {
+  it('draws no more on a wall of a screen, nor any larger', () => {
     const wall = (zoom: number) => ({ ...view(zoom), width: 5120, height: 2880 });
     for (const zoom of [15.5, 16.4, 17.1, 17.5, 17.9]) {
       const l = inkLattice(wall(zoom));
       expect(l.sites[0] * l.sites[1]).toBeLessThan(INK.sites * 1.1);
     }
-    const spread = inkLattice(wall(16)).char[0] / INK.char.size[0];
-    expect(spread).toBeGreaterThan(1);
-    expect(inkLattice(wall(18)).char[0]).toBeCloseTo(INK.char.size[0] * charScale(18) * spread);
+    // A large window shows more of the city, not bigger letters.
+    for (const zoom of [16, 18, 19.6, 21])
+      expect(inkLattice(wall(zoom)).char).toEqual(inkLattice(view(zoom)).char);
   });
 
   it('comes in with the zoom, and with time when it first draws', () => {
@@ -158,6 +160,6 @@ describe('what carries ink', () => {
     expect(INK_GLYPHS.length + 1).toBeLessThanOrEqual(INK_COLUMNS * INK_ROWS);
     for (const theme of [themes.dark, themes.light])
       expect(theme.roofPaints).toHaveLength(ROOF_PAINT_COUNT);
-    expect(inkVertex).toContain(`u_roofs[${ROOF_PAINT_COUNT}]`);
+    expect(roofLettersFragment).toContain(`u_roofs[${ROOF_PAINT_COUNT}]`);
   });
 });

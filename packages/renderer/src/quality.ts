@@ -15,7 +15,7 @@ export type Knobs = {
   morph: boolean;
   /** The lights' halo at night (bloom.ts). */
   bloom: boolean;
-  /** The ink layer (ink.ts): how much larger and wider apart its characters are, 1 finest; 0 draws none. */
+  /** The ink layer (ink.ts): how much wider apart its characters stand, 1 closest; 0 draws none. */
   ink: number;
   /** Vehicles and figures colored sextant by sextant (life/parts-layer.ts). */
   lifeDetail: boolean;

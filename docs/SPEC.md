@@ -74,11 +74,11 @@ Default theme is dark (background ≈ `#04050a`), with an optional light theme. 
 
 **Two colors per cell.** A cell draws its glyph over a background. For areas (buildings, water, parks, woods, farmland, parking, pitches, and carriageways once they are strips of their real width), that background is a faint fill of the class color (the theme's `fill`), so a footprint reads as one shape and adjoining features stay distinct. Lines, markers, and unmapped ground lie on a fill of bare earth (the theme's `ground`) rather than an empty background. Labels keep the plain background, which gives them their halo. A selected or highlighted feature's fill takes the accent too.
 
-**Ink layer.** From z15, and fully from z16, characters are drawn over the cells at a size that reads and grows with the zoom (about 8 px wide at z16, 12 at z18, 19 at z20, never under 8), packed evenly at every zoom, each placed, turned and sized on its own instead of filling a grid cell:
+**Ink layer.** From z15, and fully from z16, characters are drawn over the cells at a size that reads and grows with the zoom (about 8 px wide at z16, 10 at z18, 12 at z20; the same in a small window and a large one), packed evenly at every zoom, each placed, turned and sized on its own instead of filling a grid cell:
 - Grass, parks and pitches grow tapered blades, green where lush and straw where dry, with drifts of small flowers. Gusts roll across them as waves, and the pointer's breeze parts them.
 - Tree crowns and woods are leaves lit by the sun over each leaf mass; they flutter, and now and then one falls.
 - Water is rows of letters (`- ~ ≈`), dim where it is calm and bright on the crests of slow swells, each row drifting at its own pace over smoothly shaded water. A thin line of foam laps along its banks. On a moonlit night the moon lies in it as a disc of letters that stays in place as the map pans; by day the sun glares in a patch, and at night lamps trail down it.
-- Roofs are rows of letters, heavy on slopes toward the sun and light on slopes away. Farmland has short blades while the crop stands, and bare ground grit and patches of weeds.
+- Roofs are covered in close rows of letters in the roof's own color, turned with the building so that rows follow its eaves, heavy on slopes toward the sun and light on slopes away. Letters never hang over a roof's edge. Farmland has short blades while the crop stands, and bare ground grit and patches of weeds.
 - At night the blades and leaves catch lamplight, and fireflies wander over the green.
 
 The characters stay fixed to the ground while panning, and new ones come in between the old as the zoom closes in. Names, people, traffic and street hardware stay clear of them. Reduced motion holds them still.

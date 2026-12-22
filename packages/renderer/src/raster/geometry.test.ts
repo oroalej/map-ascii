@@ -26,6 +26,7 @@ import {
   pointsAlong,
   longestRun,
   roofRidge,
+  wallAngle,
   streetLabel,
   tileToLngLat,
   ringCentroid,
@@ -1584,6 +1585,24 @@ describe('buildTileGeometry', () => {
       expect(variantCode('trees', 'broadleaved')).toBe(3);
       expect(variantCode('tree', 'baobab')).toBe(0);
     });
+  });
+
+  it('sets a flat roof by its longest wall, not by where a tile cut it', () => {
+    const ring = [
+      { x: 100, y: 100 },
+      { x: 400, y: 200 },
+      { x: 350, y: 350 },
+      { x: 50, y: 250 },
+      { x: 100, y: 100 },
+    ];
+    expect((wallAngle(ring) / 255) * Math.PI).toBeCloseTo(Math.atan2(100, 300), 1);
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+      { x: 0, y: 900 },
+      { x: 0, y: 0 },
+    ];
+    expect((wallAngle(cut) / 255) * Math.PI).toBeCloseTo(Math.atan2(800, -100), 1);
   });
 
   it('centers a pitched roof frame on the long axis, with south-positive across distance', () => {

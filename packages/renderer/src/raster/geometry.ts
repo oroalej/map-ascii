@@ -679,6 +679,22 @@ export function roofRidge(
   };
 }
 
+/** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
+export function wallAngle(ring: readonly TilePoint[]): number {
+  let longest = 0,
+    angle = 0;
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!,
+      b = ring[i]!;
+    const cut = (p: number, q: number) => p === q && (p <= 0 || p >= EXTENT);
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length <= longest || cut(a.x, b.x) || cut(a.y, b.y)) continue;
+    longest = length;
+    angle = Math.atan2(b.y - a.y, b.x - a.x);
+  }
+  return roofAngleByte(angle);
+}
+
 /**
  * A ring's principal axis through its vertex centroid (`cx`, `cy`): the unit vector (`ux`, `uy`)
  * along its long side, at angle `theta`.
@@ -1591,6 +1607,11 @@ export function buildTileGeometry(
             variant !== RoofShape.flat
               ? roofRidge(polygon[0]!, variant, unitMeters ?? 1)
               : undefined;
+          // A flat roof has no ridge, but its letters still run along its walls.
+          const facing =
+            ridges && !ridge && isRoofBuilding(className) && height > 0
+              ? wallAngle(polygon[0]!)
+              : variant;
           const pieces = usePlan ? partition : undefined;
           if (pieces && plan && planOrigin && tile) {
             const frames = new Map<(typeof pieces)[number]['leaf'], RoofSurfaceFrame>();
@@ -1631,7 +1652,7 @@ export function buildTileGeometry(
                   ridge,
                 );
               } else {
-                fills.vertex(p.x, p.y, cls, height, flags, meshId, variant);
+                fills.vertex(p.x, p.y, cls, height, flags, meshId, facing);
               }
             }
             for (const i of triangles) fills.indices.push(base + i);
