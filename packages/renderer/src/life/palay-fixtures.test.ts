@@ -54,9 +54,6 @@ const pack = (
     0,
     undefined,
     undefined,
-    undefined,
-    undefined,
-    undefined,
     palay ?? undefined,
   );
 const cells = (texels: Uint8Array) => {
@@ -207,8 +204,6 @@ describe('fixturePass with palay', () => {
         0,
         false,
         undefined,
-        undefined,
-        null,
         state,
       );
     expect(pass(OUT).palay).toBe(true);

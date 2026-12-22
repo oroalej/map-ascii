@@ -54,7 +54,6 @@ import { RAIN } from '../life/wind';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
-import { buntingMotionGlsl } from '../life/bunting-motion';
 import { cursorWindGlsl } from '../life/cursor-wind';
 import { festivePulseGlsl } from '../life/seasonal-installations';
 import { carnivalMotionGlsl } from '../life/carnival-motion';
@@ -237,8 +236,6 @@ uniform vec2 u_hauntCell;
 uniform ivec2 u_pulse;
 uniform vec3 u_accent;
 uniform bool u_shimmer;
-uniform float u_buntingWind;
-uniform vec2 u_buntingWindDir;
 ${cursorWindGlsl}
 ${focus ? 'uniform bool u_focus;' : 'const bool u_focus = false;'}
 uniform uvec2 u_focusClasses;
@@ -525,9 +522,7 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   if (fixture.a == 0.0) return vec3(0.0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   int phase = int(fixture.b * 255.0 + 0.5);
-  bool emitting = part == ${FixturePart.signal} ||
-    (part >= ${FixturePart.red} && part <= ${FixturePart.green} && part - ${FixturePart.red} == phase);
-  if (!emitting) return vec3(0.0);
+  if (part != ${FixturePart.signal}) return vec3(0.0);
   int cls = int(texelFetch(u_glyphs, source, 0).g * 255.0 + 0.5) & 63;
   if (!fixtureSurface(cls, texelFetch(u_attr, source, 0).r)) return vec3(0.0);
   float angle = floor(lookup.b * 255.0 + 0.5) * 6.28318530718 / 256.0;
@@ -547,7 +542,6 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   return u_fixturePaints[3 + min(phase, 2)] * (beam + halo) * fixture.a;
 }
 
-${seasonal ? buntingMotionGlsl : ''}
 ${seasonal ? festivePulseGlsl : ''}
 ${seasonal ? carnivalMotionGlsl : ''}
 
@@ -574,18 +568,17 @@ float groundShadow() {
   return 1.0 - ${float(GROUND_SHADOW.dark)} * directSun();
 }
 
-// A paint on street hardware: under the hour's light, in the pool over it if it takes one, and
-// never darker than its own glow.
-vec3 fixtureLit(vec3 paint, bool pooled, vec3 least) {
-  vec3 color = daylit(paint);
-  if (pooled) color = lampLit(color, poolLight);
-  return max(color, least);
+// A paint on street hardware: under the hour's light, in the pool over it, and never darker than
+// its own glow.
+vec3 fixtureLit(vec3 paint, vec3 least) {
+  return max(lampLit(daylit(paint), poolLight), least);
 }
 
-// Fixtures compose over the map ink, leaving the underlying glyph visible around them.
-// Each part only picks its paints: the last lines light and draw them, once. open is whether a
-// shadow falls here, height the cell's, and lamp how bright the part's own lamp is (lampLevels).
-vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, float height, bool allowed, bool open, float lamp) {
+// What the season and the harvest lay out, and the lamps and signals as far out as they are one
+// cell; the rest of the street's hardware is drawn in characters (drawings/streets.ts). Each part
+// only picks its paints: the last lines light and draw them, once. height is the cell's, and lamp
+// how bright the part's own lamp is (lampLevels).
+vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, float height, bool allowed, float lamp) {
   if (fixture.a == 0.0) return under;
   int packed = int(fixture.g * 255.0 + 0.5);
   int part = packed & 63;
@@ -593,7 +586,7 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
   int info = int(fixture.b * 255.0 + 0.5);
   ${
     seasonal
-      ? /* glsl */ `if (part == ${FixturePart.buildingLight} || part == ${FixturePart.buildingWire}) {
+      ? /* glsl */ `if (part == ${FixturePart.buildingLight}) {
     // Only explicitly mounted strings may draw above a standing building.
     allowed = (u_cellBits[cls] & ${CellBit.window}) != 0 && height != 0.0;
   } else if (!allowed) {
@@ -603,80 +596,31 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
     allowed = burialCandle || (foliage && (part == ${FixturePart.festiveLight} || part == ${FixturePart.carnivalLight}));
   }
   bool rideMotion = part >= ${FixturePart.carouselMotion} && part <= ${FixturePart.bumperMotion};
-  float buntingFold = 1.0;
-  float ink = part == ${FixturePart.bunting} ? buntingInk(atlasSlot(glyph), inCell, cell, info >> 3, buntingFold) :
-    rideMotion ? 1.0 : atlasInk(glyph, inCell);`
+  float ink = rideMotion ? 1.0 : atlasInk(glyph, inCell);`
       : 'float ink = atlasInk(glyph, inCell);'
   }
   float share = allowed ? fixture.a : 0.0;
-  if (part == ${FixturePart.shadow}) {
-    // Hardware's shadow (life/fixtures.ts): it darkens what's there, and draws no ink.
-    if (ink > 0.0 && open) under *= groundShadow();
-    share = 0.0;
-  }
-  // The part's paint, whether a streetlight's pool falls on it, and how much of it shines.
+  // The part's paint, never darker than its own glow, and how much of it shines.
   vec3 paint = u_fixturePaints[0];
-  bool pooled = true;
   vec3 least = vec3(0.0);
   vec3 glow = vec3(0.0);
   float glowShare = 0.0;
   // A wash over the ground behind the ink, of a paint of its own.
   vec3 wash = vec3(0.0);
-  bool washPooled = false;
   vec3 washLeast = vec3(0.0);
   float washLight = 1.0;
   float washShare = 0.0;
-  if (part >= ${FixturePart.flagBlue} && part <= ${FixturePart.flagGold}) {
-    float fold = 0.68 + 0.32 * float(info) / 255.0;
-    if (u_shimmer) fold *= 0.97 + 0.03 * sin(u_time * 1.6 + float(info) * 0.045);
-    paint = (part == ${FixturePart.flagBlue} ? vec3(0.04, 0.22, 0.70) :
-      part == ${FixturePart.flagRed} ? vec3(0.82, 0.08, 0.16) :
-      part == ${FixturePart.flagGold} ? vec3(1.0, 0.78, 0.12) : vec3(0.96, 0.96, 0.93)) * fold;
-    if (part == ${FixturePart.flagGold}) {
-      wash = vec3(0.96, 0.96, 0.93) * fold;
-      washShare = 1.0;
-    }
-  }
-  if (part >= ${FixturePart.flagMast} && part <= ${FixturePart.flagFoot}) {
-    paint = part == ${FixturePart.flagMast} ? vec3(0.92, 0.94, 0.96) :
-      part == ${FixturePart.flagPlinth} ? vec3(0.70, 0.73, 0.75) : vec3(0.43, 0.39, 0.33);
-    pooled = false;
-  }
-  if (part == ${FixturePart.casing}) {
-    paint = u_fixturePaints[1];
-    pooled = false;
-  }
   if (part == ${FixturePart.lamp}) {
     glow = u_fixturePaints[2];
     glowShare = lamp;
   }
-  bool walk = part == ${FixturePart.pedestrianStop} || part == ${FixturePart.pedestrianWalk};
-  bool lens = part >= ${FixturePart.red} && part <= ${FixturePart.green};
-  if (walk || lens || part == ${FixturePart.signal}) {
-    bool stop = part == ${FixturePart.pedestrianStop};
-    int color = walk ? (stop ? 0 : 2) : lens ? part - ${FixturePart.red} : min(info, 2);
-    bool lensActive = walk ? (stop ? info == 0 : info == 1 || info == 2) : !lens || info == color;
-    glow = u_fixturePaints[3 + color] * (lensActive ? 1.0 : 0.35);
+  if (part == ${FixturePart.signal}) {
+    glow = u_fixturePaints[3 + min(info, 2)];
     glowShare = 1.0;
-    if (walk || lens) {
-      wash = u_fixturePaints[1];
-      washShare = 0.85;
-    }
-  }
-  if (part >= ${FixturePart.utilityCap} && part <= ${FixturePart.transformer}) paint = u_fixturePaints[6];
-  if (part == ${FixturePart.cable} || part == ${FixturePart.tangle}) {
-    paint = u_fixturePaints[7];
-    pooled = false;
-    least = paint * 0.5;
   }
   ${
     seasonal
-      ? /* glsl */ `if (part == ${FixturePart.lantern}) {
-    paint = u_fixturePaints[9];
-    glow = u_fixturePaints[2];
-    glowShare = lamp;
-  }
-  if (part == ${FixturePart.candle}) {
+      ? /* glsl */ `if (part == ${FixturePart.candle}) {
     bool flame = float(inCell.y) / u_cell.y < 0.4;
     vec3 amber = vec3(1.0, 0.64, 0.16);
     paint = vec3(0.95, 0.88, 0.69);
@@ -687,8 +631,6 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
       glowShare = 1.0;
     }
   }
-  if (part == ${FixturePart.bunting}) paint = u_fixturePaints[8 + min(info & 7, 2)] * buntingFold;
-  if (part == ${FixturePart.festiveTree}) paint = vec3(0.08, 0.42, 0.22) * (0.65 + 0.35 * float(info) / 255.0);
   if (part == ${FixturePart.carnivalRoof}) {
     paint = carnivalPaint(info & 7);
     // Local ride illumination keeps saturated paint readable at night.
@@ -717,26 +659,8 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
     // A faint continuous floor connects the ASCII texture and delineates the aisle.
     wash = paint;
     washLeast = least;
-    washPooled = true;
     washLight = 0.34;
     washShare = 1.0;
-  }
-  if (part == ${FixturePart.accessSurface}) {
-    int role = info >> 2;
-    paint = (info & 3) == 0 ? vec3(0.38, 0.36, 0.31) : vec3(0.14, 0.16, 0.18);
-    wash = paint;
-    washLeast = paint * 0.28;
-    washPooled = true;
-    washLight = 0.22;
-    washShare = 1.0;
-    if (role == 1) paint = vec3(0.49, 0.48, 0.43);
-    if (role == 2) paint = vec3(0.24, 0.23, 0.20);
-    if (role == 3) paint = vec3(0.78, 0.80, 0.77);
-    least = paint * (role == 3 ? 0.65 : 0.35);
-  }
-  if (part == ${FixturePart.festiveWire} || part == ${FixturePart.buildingWire}) {
-    paint = u_fixturePaints[7];
-    pooled = false;
   }
   if (part == ${FixturePart.festiveLight} || part == ${FixturePart.festiveOrnament} || part == ${FixturePart.buildingLight} || part == ${FixturePart.carnivalLight}) {
     int tint = info & 7;
@@ -762,15 +686,14 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
     paint = (part == ${FixturePart.palay} ? vec3(${PALAY_PAINT.map(float).join(', ')}) : vec3(${PALAY_COVER_PAINT.map(float).join(', ')})) *
       (0.82 + 0.18 * float(info) / 255.0);
     wash = paint;
-    washPooled = true;
     washLight = 0.55;
     washShare = 1.0;
   }`
       : ''
   }
-  vec3 color = mix(fixtureLit(paint, pooled, least), glow, glowShare);
-  under = mix(under, fixtureLit(wash, washPooled, washLeast) * washLight, share * washShare);
-  if (u_focus && !lens && part != ${FixturePart.signal}) color *= ${float(FOCUS_DIM)};
+  vec3 color = mix(fixtureLit(paint, least), glow, glowShare);
+  under = mix(under, fixtureLit(wash, washLeast) * washLight, share * washShare);
+  if (u_focus && part != ${FixturePart.signal}) color *= ${float(FOCUS_DIM)};
   return mix(under, color, ink * share);
 }
 
@@ -940,11 +863,11 @@ void main() {
   int lampG = int(light.g * 255.0 + 0.5);
   bool brakeGlow = (lampG & 7) == ${LampState.beam} && (lampG >> 3) == ${BRAKE_GLOW.seed};
   bool water = (bits & ${CellBit.boat}) != 0;
-  // On water, the lamps along the bank reflect. A fixture's own lamp keeps the life clock; paper
-  // lanterns and candles, the map's.
+  // On water, the lamps along the bank reflect. A fixture's own lamp keeps the life clock; candles,
+  // the map's.
   ${
     seasonal
-      ? /* glsl */ `bool ownLamp = fixturePart == ${FixturePart.lamp} || fixturePart == ${FixturePart.lantern} || fixturePart == ${FixturePart.candle};
+      ? /* glsl */ `bool ownLamp = fixturePart == ${FixturePart.lamp} || fixturePart == ${FixturePart.candle};
   float ownClock = fixturePart == ${FixturePart.lamp} ? u_lifeTime : u_time;`
       : /* glsl */ `bool ownLamp = fixturePart == ${FixturePart.lamp};
   float ownClock = u_lifeTime;`
@@ -989,8 +912,7 @@ void main() {
     float stagger = float(worldHash & 255u) / 256.0;
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
     float roll = float(cellHash(world + ivec2(beat * 7919, beat * 104729)) & 1023u) / 1024.0;
-    // The water's own surface glints instead.
-    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - u_covered);
+    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;
     // By day the sun glitters in patches; a patch re-rolls every 8 s. A wash, so it also reads on paper.
     if (u_waterDepth && u_sunGlint > 0.0) {
       ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
@@ -1004,7 +926,6 @@ void main() {
   }
   // A colour wash also reads on the light theme's paper, where additive red would clip white.
   back = (brakeGlow ? mix(back, brakeColor, pool * poolGlow()) : back) + glow;
-  if (water) sunGlitter *= 1.0 - u_covered;
   vec3 glint = daylit(u_waterGlint);
   back = mix(back, glint, sunGlitter);
   vec3 focusGlow = focusHalo(grid, cell);
@@ -1149,7 +1070,7 @@ void main() {
     }
     else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }
-  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;
+  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, levels.x) + signalHalo;
   // With something in focus, the scene is opaque only there: the characters are lit by that.
   o_color = vec4(${misted('rainOver(seen)')}, u_focus && !held ? 0.0 : 1.0);
 }

@@ -4,7 +4,6 @@ import type { CellTargets, GL } from './gpu';
 import type { ThemeResources } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
 import { pedestrianState, signalState } from './life/signals';
-import * as utilities from './life/utilities';
 import { SeasonalPart } from './life/seasonal-glyphs';
 
 it('updates flashing pedestrian lenses without reprojection and reports their independent viewport visibility', () => {
@@ -43,16 +42,9 @@ it('updates flashing pedestrian lenses without reprojection and reports their in
   const first = fixturePass(gl, targets, resources, view, placement, fixtures, flash, false);
   expect(first.pedestrianSignals).toBe(true);
   expect(first.trafficSignals).toBe(false);
-  const bytes = (upload.mock.calls[0]!.at(-1) as Uint8Array).slice();
-  project.mockClear();
+  // Its phases are the drawing's own (drawings/streets.ts).
   fixturePass(gl, targets, resources, view, placement, fixtures, flash + 0.5, false);
-  expect(project).not.toHaveBeenCalled();
-  expect(upload).toHaveBeenCalledTimes(3);
-  const after = upload.mock.calls[2]!.at(-1) as Uint8Array;
-  expect(after).not.toEqual(bytes);
-  for (let i = 0; i < bytes.length; i++) if (i % 4 !== 2) expect(after[i]).toBe(bytes[i]);
-  fixturePass(gl, targets, resources, view, placement, fixtures, flash + 0.5, false);
-  expect(upload).toHaveBeenCalledTimes(3);
+  expect(upload).toHaveBeenCalledTimes(2);
   expect(
     fixturePass(
       gl,
@@ -67,69 +59,7 @@ it('updates flashing pedestrian lenses without reprojection and reports their in
   ).toBeUndefined();
 });
 
-it('keeps seasonal geometry, ownership and texture uploads cached while wind and time change', () => {
-  const upload = vi.fn();
-  const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
-  const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
-  const view: View = {
-    camera: { lng: 0, lat: 0, zoom: 19.5 },
-    dpr: 1,
-    width: 500,
-    height: 500,
-    cellDev: { w: 5, h: 9 },
-    labelDev: { w: 10, h: 18 },
-    detailZoom: 20,
-  };
-  const project = vi.fn((x: number, y: number): [number, number] => [x, y]);
-  const placement = { ...placeGrid(view, view.cellDev, 100, 100), toCell: project };
-  const fixtures: StreetFixture[] = [
-    {
-      kind: 'season-installation',
-      record: {
-        version: 1,
-        kind: 'christmas-tree',
-        id: 'tree',
-        season: 'winter',
-        installation: 'tree',
-        anchor: 'osm:way/1',
-        at: [40, 40],
-        radius_m: 5,
-        seed: 1,
-      },
-    },
-    {
-      kind: 'season-bunting',
-      id: 'row',
-      from: [20, 30],
-      to: [70, 30],
-      seed: 7,
-      style: 'red-yellow-rectangles',
-      priority: { width: 9, corridor: 0, road: 'r' },
-    },
-  ];
-  const visibility = fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 0,
-    strength: 0.7,
-  });
-  const bytes = (upload.mock.calls[0]!.at(-1) as Uint8Array).slice();
-  expect(visibility.seasonal?.bunting).toBe(true);
-  expect(upload).toHaveBeenCalledTimes(2);
-  project.mockClear();
-  for (const strength of [0, 0.25, 0.7, 1.5]) {
-    expect(
-      fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-        time: 100,
-        strength,
-      }),
-    ).toEqual(visibility);
-    expect(upload).toHaveBeenCalledTimes(2);
-    expect(project).not.toHaveBeenCalled();
-  }
-  expect(upload.mock.calls[0]!.at(-1)).toEqual(bytes);
-});
-
-it('keeps moving carnival coordinates cached as time changes', () => {
+it('keeps moving carnival coordinates cached', () => {
   const upload = vi.fn();
   const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
   const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
@@ -166,25 +96,18 @@ it('keeps moving carnival coordinates cached as time changes', () => {
       },
     },
   ];
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 0,
-    strength: 0,
-  });
+  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false);
   const bytes = (upload.mock.calls[0]!.at(-1) as Uint8Array).slice();
   expect(
     bytes.some((_, at) => at % 4 === 1 && (bytes[at]! & 63) === SeasonalPart.bumperMotion),
   ).toBe(true);
   project.mockClear();
-  for (const time of [1, 5, 20]) {
-    fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, { time, strength: 0 });
-    expect(upload).toHaveBeenCalledTimes(2);
-    expect(project).not.toHaveBeenCalled();
-    expect(upload.mock.calls[0]!.at(-1)).toEqual(bytes);
-  }
+  fixturePass(gl, targets, resources, view, placement, fixtures, 5, false);
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(project).not.toHaveBeenCalled();
 });
 
 it('caches viewport utility visibility and updates it when only the visible bounds change', () => {
-  const scan = vi.spyOn(utilities, 'utilityViewportVisibility');
   const upload = vi.fn();
   const gl = {
     bindTexture: vi.fn(),
@@ -225,36 +148,20 @@ it('caches viewport utility visibility and updates it when only the visible boun
       },
     },
   ];
-  try {
-    expect(fixturePass(gl, targets, resources, view, placement, fixtures, 0, false).utilities).toBe(
-      true,
-    );
-    expect(scan).toHaveBeenCalledTimes(1);
-    project.mockClear();
-    fixturePass(gl, targets, resources, view, placement, fixtures, 1, false);
-    expect(scan).toHaveBeenCalledTimes(1);
-    expect(project).not.toHaveBeenCalled();
-    const narrow = { ...view, width: 100 };
-    expect(
-      fixturePass(gl, targets, resources, narrow, placement, fixtures, 1, false).utilities,
-    ).toBe(false);
-    expect(scan).toHaveBeenCalledTimes(2);
-    fixturePass(gl, targets, resources, narrow, placement, fixtures, 2, false);
-    expect(scan).toHaveBeenCalledTimes(2);
-    expect(project).not.toHaveBeenCalled();
-    expect(fixturePass(gl, targets, resources, view, placement, fixtures, 2, false).utilities).toBe(
-      true,
-    );
-    const zoomed = { ...view, camera: { ...view.camera, zoom: 19.5 } };
-    fixturePass(gl, targets, resources, zoomed, placement, fixtures, 2, false);
-    expect(project).toHaveBeenCalled();
-    targets.cols = 120;
-    fixturePass(gl, targets, resources, zoomed, placement, fixtures, 2, false);
-    const uploaded = upload.mock.calls.at(-2)!.at(-1) as Uint8Array;
-    expect(uploaded).toHaveLength(120 * 100 * 4);
-  } finally {
-    scan.mockRestore();
-  }
+  const pass = (v: View, clock: number) =>
+    fixturePass(gl, targets, resources, v, placement, fixtures, clock, false).utilities;
+  expect(pass(view, 0)).toBe(true);
+  project.mockClear();
+  expect(pass(view, 1)).toBe(true);
+  expect(pass({ ...view, width: 100 }, 1)).toBe(false);
+  expect(pass(view, 2)).toBe(true);
+  expect(project).not.toHaveBeenCalled();
+  const zoomed = { ...view, camera: { ...view.camera, zoom: 19.5 } };
+  pass(zoomed, 2);
+  expect(project).toHaveBeenCalled();
+  targets.cols = 120;
+  pass(zoomed, 2);
+  expect(upload.mock.calls.at(-2)!.at(-1)).toHaveLength(120 * 100 * 4);
 });
 
 it('reports margin streetlights and signals once an offset-only pan brings them on screen', () => {
@@ -309,62 +216,6 @@ it('reports margin streetlights and signals once an offset-only pan brings them 
   expect(project).not.toHaveBeenCalled();
 });
 
-it('animates cached flag cloth independently of the signal clock and lighting lookup', () => {
-  const upload = vi.fn();
-  const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
-  const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
-  const view: View = {
-    camera: { lng: 0, lat: 0, zoom: 20.5 },
-    dpr: 1,
-    width: 500,
-    height: 500,
-    cellDev: { w: 5, h: 9 },
-    labelDev: { w: 10, h: 18 },
-    detailZoom: 21,
-  };
-  const project = vi.fn((x: number, y: number): [number, number] => [x, y]);
-  const placement = { ...placeGrid(view, view.cellDev, 100, 100), toCell: project };
-  const fixtures: StreetFixture[] = [
-    {
-      kind: 'flagpole',
-      flag: 'PH',
-      seed: 7,
-      base: [40.5, 40.5],
-      tip: [40.5, 39.5],
-      forward: [40.5, 39.5],
-      right: [41.5, 40.5],
-    },
-  ];
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 0,
-    strength: 0.7,
-  });
-  expect(upload).toHaveBeenCalledTimes(2);
-  project.mockClear();
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 0.7,
-    strength: 0.7,
-  });
-  expect(project).not.toHaveBeenCalled();
-  expect(upload).toHaveBeenCalledTimes(3);
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 0.7,
-    strength: 0.7,
-  });
-  expect(upload).toHaveBeenCalledTimes(3);
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 1,
-    strength: 0,
-  });
-  expect(upload).toHaveBeenCalledTimes(4);
-  fixturePass(gl, targets, resources, view, placement, fixtures, 0, false, {
-    time: 10,
-    strength: 0,
-  });
-  expect(upload).toHaveBeenCalledTimes(4);
-});
-
 it('caches projection and rebuilds only for phase, geometry, grid, or atlas changes', () => {
   const upload = vi.fn();
   // Only the texture-upload surface is needed by this CPU pass test.
@@ -416,15 +267,14 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     (t) => signalState(7, t).a !== signalState(7, 0).a,
   )!;
   fixturePass(gl, targets, resources, view, placement, fixtures, changed, false);
-  expect(upload).toHaveBeenCalledTimes(4);
-  const phaseLookup = (upload.mock.calls.at(-1)!.at(-1) as Uint8Array).slice();
-  expect(phaseLookup.some((b) => b !== 0)).toBe(true);
+  // Only its phase: what it lights stays where it is.
+  expect(upload).toHaveBeenCalledTimes(3);
   expect(project).not.toHaveBeenCalled();
   fixturePass(gl, targets, resources, view, placement, fixtures, changed, true);
   expect(project).toHaveBeenCalled();
-  expect(upload).toHaveBeenCalledTimes(6);
+  expect(upload).toHaveBeenCalledTimes(5);
   fixturePass(gl, { ...targets }, resources, view, placement, fixtures, changed, false);
-  expect(upload).toHaveBeenCalledTimes(8);
+  expect(upload).toHaveBeenCalledTimes(7);
   fixturePass(
     gl,
     targets,
@@ -435,7 +285,7 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     changed,
     false,
   );
-  expect(upload).toHaveBeenCalledTimes(10);
+  expect(upload).toHaveBeenCalledTimes(9);
   fixturePass(
     gl,
     targets,
@@ -446,11 +296,11 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     changed,
     false,
   );
-  expect(upload).toHaveBeenCalledTimes(12);
+  expect(upload).toHaveBeenCalledTimes(11);
   fixturePass(gl, targets, resources, { ...view, dpr: 2 }, placement, fixtures, changed, false);
-  expect(upload).toHaveBeenCalledTimes(14);
+  expect(upload).toHaveBeenCalledTimes(13);
   fixturePass(gl, targets, resources, view, placement, [], changed, false);
-  expect(upload).toHaveBeenCalledTimes(16);
+  expect(upload).toHaveBeenCalledTimes(15);
   const empty = upload.mock.calls.at(-1)!.at(-1) as Uint8Array;
   expect(empty.every((b) => b === 0)).toBe(true);
 });

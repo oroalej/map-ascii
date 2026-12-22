@@ -385,11 +385,9 @@ describe('glyph program variants', () => {
   it('compiles the season, palay and mist only on demand, as their own variants', () => {
     const programs = fullPrograms();
     const fragment = () => vi.mocked(prepareProgram).mock.calls.at(-1)![2];
-    for (const name of ['mistOver', 'vec4 carnivalSurface', 'float buntingInk'])
-      expect(baseGlyph).not.toContain(name);
+    for (const name of ['mistOver', 'vec4 carnivalSurface']) expect(baseGlyph).not.toContain(name);
     const seasonal = variant(programs, false, false, true);
     expect(fragment()).toContain('carnivalSurface(');
-    expect(fragment()).toContain('buntingInk(');
     const field = variant(programs, false, false, false, true);
     expect(fragment()).toContain('mistOver(');
     expect(new Set([programs.glyph, seasonal, field]).size).toBe(3);

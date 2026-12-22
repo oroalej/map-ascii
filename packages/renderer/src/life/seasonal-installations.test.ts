@@ -196,13 +196,6 @@ it('packs walkable paving below decorations, stays anchored when panning, and ob
   const pack = (items = fixtures) =>
     packFixtures(new Uint8Array(grid.cols * grid.rows * 4), grid, items, 20, index, 0).texels;
   expect(pack([...fixtures].reverse())).toEqual(pack());
-  const packedAccess = pack();
-  const parts = Array.from(
-    { length: grid.cols * grid.rows },
-    (_, i) => packedAccess[i * 4 + 1]! & 63,
-  );
-  expect(parts).toContain(FixturePart.accessSurface);
-  expect(parts).toContain(FixturePart.festiveTree);
   const cells = (shift: number) => {
     const output: string[] = [];
     packInstallation(
@@ -262,7 +255,7 @@ it('packs dense continuous bulbs with bounded Christmas accents and a world-anch
   ).toEqual(new Set([0, 1, 2, 5]));
   expect(cells(dense, 8)).toEqual(cells(dense));
 });
-it('reuses seasonal admission scratch, refills ownership and resizes with the target', () => {
+it('reuses its scratch, refills ownership and resizes with the target', () => {
   const scratch = createFixturePackingScratch();
   const fixtures = [{ kind: 'season-installation' as const, record: tree }];
   const pack = (target = grid) =>
@@ -273,18 +266,16 @@ it('reuses seasonal admission scratch, refills ownership and resizes with the ta
       20,
       index,
       0,
-      undefined,
-      undefined,
       scratch,
     );
   const first = pack();
-  const admission = scratch.seasonalAdmission;
-  admission.fill(99);
+  const owners = scratch.owners;
+  owners.fill(99);
   expect(pack().texels).toEqual(first.texels);
-  expect(scratch.seasonalAdmission).toBe(admission);
+  expect(scratch.owners).toBe(owners);
   pack({ ...grid, cols: 100 });
-  expect(scratch.seasonalAdmission).not.toBe(admission);
-  expect(scratch.seasonalAdmission.length).toBe(100 * grid.rows);
+  expect(scratch.owners).not.toBe(owners);
+  expect(scratch.owners.length).toBe(100 * grid.rows);
 });
 it('deduplicates buffered displays, filters unknown definitions and caches tile/config identities', () => {
   const life = new LifeBuilder().finish();
@@ -299,7 +290,7 @@ it('deduplicates buffered displays, filters unknown definitions and caches tile/
   const wrong = { ...tree, anchor: 'osm:way/999' };
   expect(seasonalFixtures([{ ...groups[0]!, seasonal: [wrong] }], season, 13.6)).toEqual([]);
 });
-it('packs top-down foliage, colored bulbs, centered stars and cords; respects zoom and hardware', () => {
+it('packs colored bulbs and centered stars, and leaves the tree and its cords to the drawing', () => {
   const fixtures = seasonalFixtures(
     [{ tile, life: new LifeBuilder().finish(), fixtures: [], seasonal: [tree, string] }],
     season,
@@ -311,9 +302,9 @@ it('packs top-down foliage, colored bulbs, centered stars and cords; respects zo
   const parts = new Set(
     Array.from({ length: buffer.length / 4 }, (_, i) => buffer[i * 4 + 1]! & 63),
   );
-  expect(parts.has(FixturePart.festiveTree)).toBe(true);
   expect(parts.has(FixturePart.festiveOrnament)).toBe(true);
-  expect(parts.has(FixturePart.festiveWire)).toBe(true);
+  expect(parts.has(FixturePart.festiveTree)).toBe(false);
+  expect(parts.has(FixturePart.festiveWire)).toBe(false);
   const center = (40 * grid.cols + 40) * 4;
   expect(buffer[center + 1]! & 63).toBe(FixturePart.festiveOrnament);
   expect(
@@ -335,7 +326,7 @@ it('twinkles asynchronously within bounds and remains constant with reduced moti
     expect(festivePulse(t, 19, true)).toBe(1);
   }
 });
-it('admits explicit roof mounting only for matching building layouts and packs separate roof parts', () => {
+it('admits explicit roof mounting only for matching building layouts and packs its own lights', () => {
   const mounted: SeasonalLightStringRecord = { ...string, mount: 'building' };
   const roofSeason: SeasonConfig = {
     ...season,
@@ -368,7 +359,6 @@ it('admits explicit roof mounting only for matching building layouts and packs s
     Array.from({ length: packed.texels.length / 4 }, (_, i) => packed.texels[i * 4 + 1]! & 63),
   );
   expect(parts.has(FixturePart.buildingLight)).toBe(true);
-  expect(parts.has(FixturePart.buildingWire)).toBe(true);
   expect(parts.has(FixturePart.festiveOrnament)).toBe(false);
   expect(
     installationLamps(

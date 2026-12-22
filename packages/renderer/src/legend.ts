@@ -435,7 +435,7 @@ export function legendEntries(
       id: 'info:season-lanterns',
       classes: [],
       label: season.labels.lanterns,
-      glyphs: '* *',
+      glyphs: zoom >= 19.4 ? '<*>' : '+*+',
       color: thing(theme.fixturePaints[9]!),
     });
   if (season?.labels.fireworks && fireworkShellCount(zoom))
@@ -451,7 +451,7 @@ export function legendEntries(
       id: 'info:season-installations',
       classes: [],
       label: `${season.labels.installations} (illustrative)`,
-      glyphs: '*&*',
+      glyphs: '*_*_*',
       color: thing(theme.fixturePaints[9]!),
     });
   if (season?.labels.bunting && fixtures?.seasonal?.bunting)
@@ -459,7 +459,7 @@ export function legendEntries(
       id: 'info:season-bunting',
       classes: [],
       label: season.labels.bunting,
-      glyphs: 'VVV',
+      glyphs: zoom >= 19.4 ? 'v_v_v' : '*_*_*',
       color: thing(theme.fixturePaints[8]!),
     });
   if (

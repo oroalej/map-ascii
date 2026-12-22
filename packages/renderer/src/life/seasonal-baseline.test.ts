@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { makeScenario, completeScenarioState, worldTiles, SCENARIOS } from './testing/scenarios';
 import { mapGlyphs, themes } from '../theme';
-import { packFixtures, updateFixtureFlags } from './fixtures';
 import { LampState, packLights } from './lights';
 import { simulationSeasons } from './seasonal-simulation';
 import { SEASONAL_GLYPHS } from './seasonal-glyphs';
@@ -57,7 +56,7 @@ for (const kind of SCENARIOS)
     }
     expect(completeScenarioState(b.world)).toEqual(completeScenarioState(a.world));
   });
-it('preserves legacy glyph indices, fixtures, animated flags and light bytes', () => {
+it('preserves legacy glyph indices and light bytes', () => {
   const grid = {
     cols: 100,
     rows: 100,
@@ -65,47 +64,12 @@ it('preserves legacy glyph indices, fixtures, animated flags and light bytes', (
     cellHeight: 9,
     toCell: (x: number, y: number): [number, number] => [x, y],
   };
-  const lamp = {
-    kind: 'streetlight' as const,
-    base: [40.5, 40.5] as [number, number],
-    tip: [43.5, 40.5] as [number, number],
-    forward: [41.5, 40.5] as [number, number],
-    right: [40.5, 41.5] as [number, number],
-    roadCenter: [45.5, 40.5] as [number, number],
-    state: LampState.flicker,
-    seed: 17,
-  };
-  const signal = {
-    kind: 'signal' as const,
-    base: [60.5, 60.5] as [number, number],
-    tip: [61.5, 60.5] as [number, number],
-    forward: [61.5, 60.5] as [number, number],
-    right: [60.5, 61.5] as [number, number],
-    seed: 7,
-    group: 'a' as const,
-    midBlock: false,
-  };
   for (const theme of Object.values(themes)) {
     const glyphs = mapGlyphs(theme);
     expect(hash(glyphs.slice(0, 303))).toBe(
       'ba5964e923cd6355deff42effe5ecdac79e81b148241d4ab53ee82466dd34eb0',
     );
     expect(glyphs.slice(303, 303 + SEASONAL_GLYPHS.length)).toEqual(SEASONAL_GLYPHS);
-    const packed = packFixtures(
-      new Uint8Array(40000),
-      grid,
-      [lamp, signal, { ...lamp, base: [20.5, 40.5], kind: 'flagpole', flag: 'PH' }],
-      20.5,
-      (g) => glyphs.indexOf(g),
-      0,
-    );
-    expect(hash([...packed.texels])).toBe(
-      'bd463ef3daa52a831482ebc06133fad6ef1652a3538e9db9392f24a1f238a978',
-    );
-    updateFixtureFlags(packed, { time: 0.7, strength: 0.7 });
-    expect(hash([...packed.texels])).toBe(
-      '0f788cad730bcc00329f9870719accb62962bdc5c5ccee1879d4ce8054e06cc0',
-    );
   }
   const lights = new Uint8Array(40000);
   packLights(lights, grid, [

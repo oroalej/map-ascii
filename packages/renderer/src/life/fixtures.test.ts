@@ -13,7 +13,6 @@ import {
   packFixtures,
   tileFixtures,
   updateFixtureSignals,
-  updateFixtureFlags,
   type FixtureGrid,
   type StreetFixture,
 } from './fixtures';
@@ -66,8 +65,7 @@ describe('packFixtures allocations', () => {
   it('constructs no grid-sized typed array on a repeat call with its scratch', () => {
     const scratch = createFixturePackingScratch();
     const out = new Uint8Array(grid.cols * grid.rows * 4);
-    const repack = () =>
-      packFixtures(out, grid, [lamp, signal], 19, glyph, 0, undefined, undefined, scratch);
+    const repack = () => packFixtures(out, grid, [lamp, signal], 19, glyph, 0, scratch);
     // A fresh scratch sizes its owner buffer once.
     expect(gridArraysBuilt(grid.cols * grid.rows, repack)).toBeGreaterThan(0);
     expect(gridArraysBuilt(grid.cols * grid.rows, repack)).toBe(0);
@@ -144,8 +142,6 @@ describe('street fixtures', () => {
       glyph,
       0,
       undefined,
-      undefined,
-      undefined,
       presses.offsets,
     );
     expect(packed.signals[0]!.color).toBe(1);
@@ -159,100 +155,10 @@ describe('street fixtures', () => {
       glyph,
       3,
       undefined,
-      undefined,
-      undefined,
       presses.offsets,
     );
     expect(repacked.texels).toEqual(packed.texels);
   });
-  it('waves cloth and its emblems without moving hardware or leaving stale cells', () => {
-    const pole: StreetFixture = { ...lamp, kind: 'flagpole', flag: 'PH' };
-    const packed = pack([pole], 20.5);
-    const hardware = cells(packed.texels).filter((c) => c.part >= FixturePart.flagMast);
-    const hoist = cells(packed.texels).filter((c) => (c.at / 4) % grid.cols === 41);
-    const before = [...packed.cloth.cells];
-    expect(updateFixtureFlags(packed, { time: 0.7, strength: 0.7 })).toBe(true);
-    expect(packed.cloth.cells).not.toEqual(before);
-    expect(cells(packed.texels).filter((c) => c.part >= FixturePart.flagMast)).toEqual(hardware);
-    expect(
-      cells(packed.texels)
-        .filter((c) => (c.at / 4) % grid.cols === 41)
-        .map((c) => c.at),
-    ).toEqual(hoist.map((c) => c.at));
-    for (const at of before.filter((at) => !packed.cloth.cells.includes(at)))
-      expect(packed.texels[at + 3]).toBe(0);
-    expect(cells(packed.texels).filter((c) => c.part === FixturePart.flagGold)).toHaveLength(4);
-    const frame = packed.texels.slice();
-    expect(updateFixtureFlags(packed, { time: 0.7, strength: 0.7 })).toBe(false);
-    expect(packed.texels).toEqual(frame);
-    updateFixtureFlags(packed, { time: 5, strength: 0 });
-    const still = packed.texels.slice();
-    expect(updateFixtureFlags(packed, { time: 50, strength: 0 })).toBe(false);
-    expect(packed.texels).toEqual(still);
-  });
-
-  it('never erases other fixtures when a waving flag crosses their cells', () => {
-    const pole: StreetFixture = { ...lamp, kind: 'flagpole', flag: 'PH' };
-    const neighbor: StreetFixture = {
-      ...signal,
-      base: [50.5, 28.5],
-      tip: [51.5, 28.5],
-      forward: [51.5, 28.5],
-      right: [50.5, 29.5],
-    };
-    const packed = pack([pole, neighbor], 20.5);
-    const fixed = cells(packed.texels).filter((c) => c.part < FixturePart.flagBlue);
-    for (const time of [0.2, 0.8, 1.4, 2.1]) {
-      updateFixtureFlags(packed, { time, strength: 1.5 });
-      expect(cells(packed.texels).filter((c) => c.part < FixturePart.flagBlue)).toEqual(fixed);
-    }
-  });
-  it('draws authored Philippine flags with a base, pole, bicolor cloth and gold hoist details', () => {
-    const pole: StreetFixture = { ...lamp, kind: 'flagpole', flag: 'PH' };
-    expect(cells(pack([pole], 17.9).texels)).toHaveLength(0);
-    const result = pack([pole], 20.5);
-    const marks = cells(result.texels);
-    for (const part of [
-      FixturePart.flagPlinth,
-      FixturePart.flagMast,
-      FixturePart.flagBlue,
-      FixturePart.flagRed,
-      FixturePart.flagWhite,
-    ])
-      expect(marks.some((c) => c.part === part)).toBe(true);
-    expect(marks.filter((c) => c.part === FixturePart.flagGold)).toHaveLength(4);
-    const cloth = marks.filter(
-      (c) => c.part >= FixturePart.flagBlue && c.part <= FixturePart.flagWhite,
-    );
-    expect(new Set(cloth.map((c) => c.info)).size).toBeGreaterThan(5);
-    const byCol = new Map<number, typeof cloth>();
-    for (const c of cloth) {
-      const col = (c.at / 4) % grid.cols;
-      byCol.set(col, [...(byCol.get(col) ?? []), c]);
-    }
-    const tops: number[] = [];
-    for (const col of byCol.values()) {
-      const row = (c: (typeof cloth)[number]) => Math.floor(c.at / 4 / grid.cols);
-      tops.push(Math.min(...col.map(row)));
-      const blue = col.filter((c) => c.part === FixturePart.flagBlue).map(row);
-      const red = col.filter((c) => c.part === FixturePart.flagRed).map(row);
-      if (blue.length && red.length) expect(Math.max(...blue)).toBeLessThan(Math.min(...red));
-    }
-    expect(new Set(tops).size).toBeGreaterThan(1);
-    expect(marks.filter((c) => c.glyph === glyph('\u2605'))).toHaveLength(3);
-    expect(marks.filter((c) => c.glyph === glyph('\u263c'))).toHaveLength(1);
-    expect(result.visibility).toEqual({
-      streetlights: false,
-      trafficSignals: false,
-      utilities: false,
-    });
-    expect(pack([pole], 20.5, grid, 500).texels).toEqual(result.texels);
-    expect(updateFixtureSignals(result, 500)).toBe(0);
-    expect(cells(pack([pole], 19).texels).length).toBeLessThan(marks.length);
-    expect(cells(pack([pole], 21, { ...grid, cols: 2, rows: 2 }).texels)).toHaveLength(0);
-    expect(glyphs).toContain('\u25aa');
-  });
-
   it('owns flagpoles in one tile and accepts worker geometry without flags', () => {
     const tile = { z: 16, x: 55192, y: 30266 };
     const builder = new LifeBuilder();
@@ -270,35 +176,6 @@ describe('street fixtures', () => {
     expect(tileFixtures(tile, geometry)).toHaveLength(0);
   });
 
-  it('draws compact three-head lantern clusters with one shared post', () => {
-    const lanterns: StreetFixture[] = [0, 1, 2].map((i) => {
-      const angle = (i * Math.PI * 2) / 3;
-      const dx = Math.sin(angle),
-        dy = -Math.cos(angle);
-      return {
-        ...lamp,
-        site: true,
-        style: 'lantern',
-        tip: [40.5 + 2 * dx, 40.5 + 2 * dy],
-        forward: [40.5 + dx, 40.5 + dy],
-        right: [40.5 - dy, 40.5 + dx],
-      };
-    });
-    expect(cells(pack(lanterns, 17.9).texels)).toHaveLength(0);
-    const result = cells(pack(lanterns).texels);
-    expect(result.filter((c) => c.part === FixturePart.base)).toHaveLength(1);
-    expect(result.filter((c) => c.part === FixturePart.lamp)).toHaveLength(3);
-    expect(
-      result.filter((c) => c.part === FixturePart.lamp).every((c) => c.glyph === glyph('*')),
-    ).toBe(true);
-    const cols = result.map((c) => (c.at / 4) % grid.cols);
-    const rows = result.map((c) => Math.floor(c.at / 4 / grid.cols));
-    expect(Math.max(...cols) - Math.min(...cols)).toBeLessThanOrEqual(6);
-    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThanOrEqual(6);
-    expect(result.every((c) => c.info === lightByte(lamp.state, lamp.seed))).toBe(true);
-    expect(pack([{ ...lamp, style: 'streetlight' }]).texels).toEqual(pack([lamp]).texels);
-  });
-
   it('keeps missing style bytes compatible with legacy worker geometry', () => {
     const builder = new LifeBuilder();
     builder.addLamps([1000, 1000, LampState.working, 3, 1001, 1000, 1000, 1000]);
@@ -309,68 +186,21 @@ describe('street fixtures', () => {
     expect(fixtures[0]).toMatchObject({ kind: 'streetlight', style: 'streetlight', site: false });
   });
 
-  it('keeps compact symbols, then reveals supports, housing, and separate lenses', () => {
-    expect(cells(pack([lamp], 16).texels)).toHaveLength(1);
-    expect(cells(pack([signal], 17).texels)).toHaveLength(1);
-    const l = cells(pack([lamp]).texels),
-      s = cells(pack([signal]).texels);
-    expect(new Set(l.map((c) => c.part))).toEqual(
-      new Set([FixturePart.base, FixturePart.arm, FixturePart.housing, FixturePart.lamp]),
-    );
-    expect(l.filter((c) => c.part === FixturePart.lamp).length).toBeGreaterThanOrEqual(2);
-    expect(new Set(s.map((c) => c.part))).toEqual(
-      new Set([
-        FixturePart.base,
-        FixturePart.arm,
-        FixturePart.housing,
-        FixturePart.red,
-        FixturePart.amber,
-        FixturePart.green,
-      ]),
-    );
-    expect(s.every((c) => c.glyph > 255)).toBe(true);
-  });
-
-  it('scales world dimensions beyond the readable minimum and supports every bearing', () => {
-    const count = (scale: number, angle: number, width = 5, height = 9) => {
-      const a = Math.cos(angle),
-        b = Math.sin(angle);
-      const g: FixtureGrid = {
-        ...grid,
-        cellWidth: width,
-        cellHeight: height,
-        toCell: (x, y) => [
-          50 + scale * ((x - 60.5) * a - (y - 60.5) * b),
-          50 + scale * ((x - 60.5) * b + (y - 60.5) * a),
-        ],
-      };
-      const c = cells(pack([signal], 21, g).texels);
-      expect(
-        new Set(
-          c
-            .filter((c) => c.part >= FixturePart.red && c.part <= FixturePart.green)
-            .map((c) => c.part),
-        ),
-      ).toEqual(new Set([5, 6, 7]));
-      return c.length;
-    };
-    for (const angle of [0, Math.PI / 4, Math.PI / 2, (Math.PI * 3) / 4, Math.PI]) {
-      expect(count(8, angle)).toBeGreaterThan(count(1, angle));
-      expect(count(1, angle, 6, 11)).toBeGreaterThan(3);
-      expect(count(1, angle, 10, 18)).toBe(count(1, angle));
-    }
-  });
-
-  it('dissolves whole fixtures into detail over z18–18.5 without changing anchors', () => {
-    const start = cells(pack([lamp], 18).texels),
-      end = cells(pack([lamp], 18.5).texels);
-    expect(start).toHaveLength(1);
-    expect(end.length).toBeGreaterThan(1);
-    const middle = cells(pack([lamp], 18.25).texels);
-    expect([start.length, end.length]).toContain(middle.length);
-    expect(pack([lamp], 18.25).texels).toEqual(pack([lamp], 18.25).texels);
+  it('packs a lamp and a signal a cell each, from where they show, and no other hardware', () => {
     expect(cells(pack([lamp, signal], 14).texels)).toHaveLength(0);
-    expect(cells(pack([signal], 16).texels)).toHaveLength(0);
+    expect(cells(pack([lamp, signal], 16).texels).map((c) => c.part)).toEqual([FixturePart.lamp]);
+    const flag: StreetFixture = { ...lamp, kind: 'flagpole', flag: 'PH' };
+    for (const zoom of [17.5, 19, 21])
+      expect(cells(pack([lamp, signal, flag], zoom).texels).map((c) => c.part)).toEqual([
+        FixturePart.lamp,
+        FixturePart.signal,
+      ]);
+    expect(cells(pack([{ ...lamp, site: true }], 17.9).texels)).toHaveLength(0);
+  });
+
+  it('leaves a signal its cell where a lamp stands in it too', () => {
+    const packed = pack([{ ...lamp, base: signal.base, roadCenter: [70, 60.5] }, signal]);
+    expect(cells(packed.texels).map((c) => c.part)).toEqual([FixturePart.signal]);
   });
 
   it('preserves dead/flickering lamp state independently of phase updates', () => {
@@ -400,7 +230,7 @@ describe('street fixtures', () => {
       ).toBe(true);
     }
     const frozen = packed.texels.slice();
-    expect(updateFixtureSignals(packed, world.signalClock)).toBe(0);
+    expect(updateFixtureSignals(packed, world.signalClock)).toBe(false);
     expect(packed.texels).toEqual(frozen);
     expect(cells(packed.texels).map(({ at, glyph, part }) => ({ at, glyph, part }))).toEqual(
       geometry,

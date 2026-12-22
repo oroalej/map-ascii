@@ -40,6 +40,7 @@ const targets = {
   cols: 10,
   rows: 10,
   sub: { classTex: 'class', attrTex: 'attr', idTex: 'id' },
+  subBase: { classTex: 'class', attrTex: 'attr', idTex: 'id' },
 } as unknown as CellTargets;
 /** A frame with one tile, its characters so many meters wide. */
 const frame = (zoom: number, across: number): DrawingFrame =>

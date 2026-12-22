@@ -33,7 +33,6 @@ import { labelVertex, labelFragment } from './shaders/labels';
 import { labelCharacters, mapGlyphs, type Theme } from './theme';
 import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
-import type { CableBuffer } from './lines';
 import type { RoadTarget } from './roads';
 import type { AsciiTarget } from './ascii';
 import type { ShadowTarget } from './shadows';
@@ -130,15 +129,6 @@ export type Programs = LinkQueue & {
   shadows?: ShadowTarget;
   /** The map's characters (ascii.ts). */
   ascii?: AsciiTarget;
-  /** The utility cables over the streets (lines.ts). */
-  cables?: CableBuffer;
-  /** The water's texture (water.ts), as large as the canvas needs. */
-  waterField?: {
-    width: number;
-    height: number;
-    texture: WebGLTexture;
-    framebuffer: WebGLFramebuffer | null;
-  };
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
   baseLinks?: BaseLinks;
   folklore?: FolkloreResources;
@@ -500,14 +490,6 @@ export function deletePrograms(gl: GL, p: Programs) {
         gl.deleteTexture(texture);
       gl.deleteFramebuffer(framebuffer);
     }
-    if (p.cables) {
-      gl.deleteVertexArray(p.cables.vao);
-      gl.deleteBuffer(p.cables.buffer);
-    }
-    if (p.waterField) {
-      gl.deleteTexture(p.waterField.texture);
-      gl.deleteFramebuffer(p.waterField.framebuffer);
-    }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);
     const owned = new Set([
@@ -524,8 +506,6 @@ export function deletePrograms(gl: GL, p: Programs) {
   p.shadows = undefined;
   p.ascii = undefined;
   p.scene = undefined;
-  p.cables = undefined;
-  p.waterField = undefined;
   p.baseLinks?.finished.clear();
   p.glyphVariants?.clear();
 }

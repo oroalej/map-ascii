@@ -14,20 +14,24 @@ import {
 } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { StreetFixture } from '../life/fixtures';
+import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
+import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE } from '../raster/road-records';
-import { EXTENT, lngLatToTile } from '../raster/tile-space';
+import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
 import {
   From,
   Ground,
   groundFragment,
+  Hung,
   Mark,
   markFragment,
   markVertex,
+  NEAR,
 } from '../shaders/drawings/streets';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
@@ -56,8 +60,8 @@ made[0] = Ground.earth;
 
 const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
-/** The most ground a character covers, m, for each size of the stamps; past the last, there are none. */
-const SIZES = [0.36, 0.78, 1.5];
+/** The most ground a character covers, m, for each size of the stamps; the last goes as far as streets do. */
+const SIZES = [0.36, 0.78, NEAR, Infinity];
 const sizeOf = ({ metersPerPx, box }: DrawingFrame) =>
   SIZES.findIndex((most) => metersPerPx * box[0] < most);
 
@@ -67,7 +71,7 @@ function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFra
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
-    u_subAttr: targets.sub.attrTex,
+    u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
     u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * daylight)),
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
@@ -82,6 +86,8 @@ type Held = Records & {
   buffer: WebGLBuffer | null;
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
+  /** The records of all but the signals, and when these were last sent. */
+  still: number[];
   clock?: number;
 };
 const holds = new WeakMap<Programs, Held>();
@@ -91,36 +97,64 @@ function held(gl: GL, programs: Programs): Held {
     const stamps = createTexture(gl, gl.RGBA8, gl.RGBA, SHEET, texels.length / 4 / SHEET, texels);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    out = { stamps, buffer, vao: roadRecords(gl), count: 0 };
+    out = { stamps, buffer, vao: roadRecords(gl), count: 0, still: [] };
     holds.set(programs, out);
   }
   return out;
 }
 
-/** The records (`markVertex`) of the street hardware as it is at `at` on the signals' clock. */
-export function standing(
-  fixtures: readonly StreetFixture[],
-  tile: TileId,
-  { at, offsets }: DrawingFrame['clock'],
-): Float32Array {
-  const records: number[] = [];
-  const place = (point: readonly [number, number]) => {
-    const { x, y } = lngLatToTile(tile, ...point);
-    return [x, y];
-  };
-  /** `on` shines day and night, not only with the streetlights. */
-  const stand = (kind: StampKind, point: readonly [number, number], on = 0) => {
-    const p = place(point);
-    records.push(...p, ...p, stampIndex(kind), on, Mark.stamp << 8, 0, 0, 0);
-  };
+type Point = readonly [number, number];
+/** The records (`markVertex`) of what stands on the street and hangs over it, but for the signals. */
+export function standing(fixtures: readonly StreetFixture[], tile: TileId): number[] {
+  const { place, line, stand, records } = recorder(tile);
+  const seasonal = fixtures.filter(isSeasonalFixture);
+  const strings = selectBuntingRows(seasonal, {
+    // Rows as close as this, m, at a junction would run into each other.
+    toCell: (...at) => place(at).map((units) => units * metersPerUnit(tile)) as [number, number],
+  });
+  // What hangs is over the street, and under its lamps.
+  for (const fixture of fixtures)
+    if (fixture.kind === 'utility-span') line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
+  for (const fixture of seasonal)
+    if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
+      const { from, to, style, seed } = fixture;
+      line(Mark.string, from, to, style ? Hung.feast : Hung.pennants, 0, seed & 31);
+    }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
       if (fixture.style === 'lantern') stand('lantern', fixture.base);
       else if (fixture.state !== LampState.dead) {
-        records.push(...place(fixture.base), ...place(fixture.tip), 0, 0, Mark.arm << 8, 0, 0, 0);
+        line(Mark.arm, fixture.base, fixture.tip);
         stand('lamp', fixture.tip);
       }
-    } else if (fixture.kind === 'signal') {
+    } else if (fixture.kind === 'flagpole') stand('flag', fixture.base);
+    else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
+    else if (fixture.kind === 'season-lantern') stand('parol', fixture.lamp.forward);
+    else if (fixture.kind === 'season-installation') {
+      const { record } = fixture;
+      if (record.kind === 'christmas-tree') stand('fir', record.at);
+      else if (record.kind === 'light-string')
+        line(
+          Mark.string,
+          record.from,
+          record.to,
+          record.palette === 'christmas' ? Hung.christmas : Hung.warm,
+          // Along a roof's edge, or over the crowns.
+          Number(!!record.mount),
+        );
+    }
+  return records;
+}
+
+/** The records of the signals as they are at `at` on their clock. */
+export function signaling(
+  fixtures: readonly StreetFixture[],
+  tile: TileId,
+  { at, offsets }: DrawingFrame['clock'],
+): number[] {
+  const { stand, records } = recorder(tile);
+  for (const fixture of fixtures)
+    if (fixture.kind === 'signal') {
       const { seed, group, midBlock } = fixture;
       stand(signalState(seed, at, midBlock, offsets)[group], fixture.base, 1);
     } else if (fixture.kind === 'pedestrian-signal') {
@@ -129,9 +163,22 @@ export function standing(
       // The walking figure blinks once a second while the crossing clears.
       if (state !== 'flash' || !(Math.floor(at * 2) % 2))
         stand(state === 'dont' ? 'wait' : 'walk', fixture.base, 1);
-    } else if (fixture.kind === 'flagpole') stand('flag', fixture.base);
-    else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
-  return Float32Array.from(records);
+    }
+  return records;
+}
+
+function recorder(tile: TileId) {
+  const records: number[] = [];
+  const place = (point: Point): [number, number] => {
+    const { x, y } = lngLatToTile(tile, ...point);
+    return [x, y];
+  };
+  const line = (mark: number, from: Point, to: Point, kind = 0, over = 0, seed = 0) =>
+    records.push(...place(from), ...place(to), kind, over, mark << 8, seed, 0, 0);
+  /** `on` shines day and night, not only with the streetlights. */
+  const stand = (kind: StampKind, at: Point, on = 0) =>
+    line(Mark.stamp, at, at, stampIndex(kind), on);
+  return { records, place, line, stand };
 }
 
 /** A mesh's lines or points an instance each: where, and its class, height, flags and variant. */
@@ -165,7 +212,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...shared(programs.roads, targets, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
-      u_places: places[Math.max(0, sizeOf(frame))],
+      u_places: places[sizeOf(frame)],
+      u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
     },
     programs.fullUniforms,
   );
@@ -207,19 +255,23 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
 
 export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   const { layers, fixtures, clock, view } = frame;
-  const draw = sizeOf(frame) < 0 ? undefined : marks(gl, programs, targets, frame);
+  const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
   // Signals change by the half second at most.
   const at = Math.floor(clock.at * 2);
-  if (!hardware.tile || hardware.fixtures !== fixtures || hardware.clock !== at) {
+  const anew = !hardware.tile || hardware.fixtures !== fixtures;
+  if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
     const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    const records = standing(fixtures, tile, clock);
+    Object.assign(hardware, { fixtures, tile, still: standing(fixtures, tile) });
+  }
+  if (anew || hardware.clock !== at) {
+    const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock));
     gl.bindBuffer(gl.ARRAY_BUFFER, hardware.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, records, gl.DYNAMIC_DRAW);
-    Object.assign(hardware, { fixtures, clock: at, tile, count: records.length / ROAD_STRIDE });
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(records), gl.DYNAMIC_DRAW);
+    Object.assign(hardware, { clock: at, count: records.length / ROAD_STRIDE });
   }
   draw(From.records, hardware.tile!, hardware);
 };

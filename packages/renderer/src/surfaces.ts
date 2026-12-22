@@ -1,6 +1,6 @@
 /**
- * The surfaces drawn over the finished cells: water (water.ts) and roofs (roof-paint.ts) here, trees
- * (trees.ts) after them. This module says how they come in, and how much of their own glyphs the
+ * The surfaces drawn over the finished cells: roofs (roof-paint.ts) here, trees (trees.ts) after
+ * them. This module says how they come in, and how much of their own glyphs the
  * cells keep under them. Loaded on its own after the first frame, so it is outside the startup
  * download; without it the cells alone make the map.
  */
@@ -10,15 +10,12 @@ import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { Grid, View } from './grid';
 import { KEEP_SHIFT } from './life/config';
-import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import { lifeCellBits, sunVector, type FrameLighting, type Weather } from './passes';
 import { roofPass } from './roof-paint';
 import type { ThemeUniforms } from './theme-uniforms';
-import { waterPass, waterSky, type WaterFrame } from './water';
 
 export { lookShares, treePass, treeProgram } from './trees';
-export { waterDrawn, wakesDrawn } from './water';
 
 export const SURFACES = {
   /** They come in over these zooms: below, a cell covers more than a surface can show. */
@@ -44,23 +41,21 @@ const KEEP: readonly (readonly [number, readonly RenderClass[]])[] = [
 ];
 
 /** Those shares packed over the glyph pass's cell bits (life/config.ts `KEEP_SHIFT`). */
-function keepBits(green: boolean, water: boolean): Int32Array {
+function keepBits(green: boolean): Int32Array {
   const keep = new Float32Array(MAX_CLASSES).fill(1);
   for (const [share, names] of KEEP) for (const name of names) keep[classId(name)] = share;
   if (!green) keep[classId('farmland')] = 1;
-  if (water)
-    for (const name of ['water_river', 'water_area', 'water_sea'] as const) keep[classId(name)] = 0;
   return lifeCellBits.map((bits, id) => bits | (Math.round(keep[id]! * 127) << KEEP_SHIFT));
 }
-/** By whether the fields are green, and by whether the water draws itself (water.ts). */
-const kept = [false, true].map((green) => [false, true].map((water) => keepBits(green, water)));
+/** By whether the fields are green. */
+const kept = [false, true].map(keepBits);
 
 /**
  * The glyph pass's cell bits for a crop stage: flooded and bare fields keep all their own glyphs.
  */
-export function surfaceCellBits(stage: number, water = false): Int32Array {
+export function surfaceCellBits(stage: number): Int32Array {
   const green = stage < 0 || stage === CROP_STAGE.growing || stage === CROP_STAGE.ripe;
-  return kept[Number(green)]![Number(water)]!;
+  return kept[Number(green)]!;
 }
 
 const smooth = (from: number, to: number, value: number) => {
@@ -86,14 +81,9 @@ export type SurfaceFrame = {
   onDark: boolean;
   /** 0–1: `surfaceStrength`, as far as they have arrived. */
   strength: number;
-  /** 0–1: how much of the sun the water throws back (passes.ts `Weather.sunGlint`, any quality). */
-  sunGlint: number;
-  /** What is out, and where it stands, for the boats' wakes. */
-  agents: readonly VisibleAgent[];
-  toCell: WaterFrame['toCell'];
 };
 
-/** Draw the water and the roofs over the glyph pass's frame. Leaves blending off. */
+/** Draw the roofs over the glyph pass's frame. Leaves blending off. */
 export function surfacePass(
   gl: GL,
   programs: Programs,
@@ -103,9 +93,7 @@ export function surfacePass(
   frame: SurfaceFrame,
 ): void {
   if (frame.strength <= 0) return;
-  const { view, weather, sun } = frame;
-  const sky = waterSky(view, frame.daylight, frame.moon, frame.sunGlint);
-  waterPass(gl, programs, targets, colors, tables, { ...frame, sky });
+  const { weather, sun } = frame;
   const sunward = sun && sun.altitude > 0 ? sunVector(sun) : null;
   const flat = sunward ? Math.hypot(sunward[0], sunward[1]) || 1 : 1;
   roofPass(gl, programs, targets, colors, tables, {

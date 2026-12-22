@@ -20,13 +20,24 @@ const INKS: Record<string, number> = {
   G: 0x40f080,
 };
 
-/** Its ink, then what wears another (`~c`: its `~` are water); and it large, small and least. */
-type Stamp = readonly [ink: string, others: string, large: string, small: string, least: string];
+/**
+ * Its ink, then what wears another (`~c`: its `~` are water); and it large, small and least. Only
+ * what shines is worth a mark farther out than that.
+ */
+type Stamp = readonly [
+  ink: string,
+  others: string,
+  large: string,
+  small: string,
+  least: string,
+  far?: string,
+];
 const signal = (lens: string, at: number): Stamp => [
   'k',
   `@${lens}`,
   `.-.\n${[0, 1, 2].map((i) => `|${i === at ? '@' : '.'}|\n`).join('')}'|'\n |`,
   '[@]\n |',
+  '@',
   '@',
 ];
 const walker = (light: string): Stamp => ['k', `i${light}.${light}`, '[i]\n |', 'i', '.'];
@@ -39,8 +50,8 @@ export const STAMPS = {
   gate: ['s', '', '.--.\n|  |', 'n', 'n'],
   stop: ['m', '[b]bUyByTySy', '[BUS]\n  |\n  |', '[B]\n |', 'T'],
   shelter: ['m', '_w|k', '/^^^^^^\\\n|      |\n|______|', '/^^\\\n|__|', 'n'],
-  lamp: ['m', '@L*L', '(@)', '(*)', '*'],
-  lantern: ['m', '@L*L', '.^.\n(@)\n |\n |', '(*)\n |', '*'],
+  lamp: ['m', '@L*L', '(@)', '(*)', '*', '*'],
+  lantern: ['m', '@L*L', '.^.\n(@)\n |\n |', '(*)\n |', '*', '*'],
   pole: ['k', '', '-+-\n |', '+', "'"],
   flag: ['m', '#b=r>yPb', '|>###\n|>===\n|\n|', '|##\n|==\n|', 'P'],
   red: signal('R', 0),
@@ -48,22 +59,31 @@ export const STAMPS = {
   green: signal('G', 2),
   walk: walker('G'),
   wait: walker('R'),
+  parol: ['R', '*L', ' ^\n<*>\n/ \\', '<*>', '+', '+'],
+  fir: [
+    'G',
+    '*LoRxA|w_w',
+    '      *\n     /o\\\n    /x*x\\\n   /o*x*o\\\n  /*x*o*x*\\\n /o*x*x*x*o\\\n/x*o*x*x*o*x\\\n     |_|',
+    '    *\n   /o\\\n  /x*x\\\n /o*x*o\\\n/*x*o*x*\\\n   |_|',
+    '^',
+  ],
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);
 export const stampIndex = (kind: StampKind) => KINDS.indexOf(kind);
 
 /** How wide the sheet is: as the widest stamp. */
-export const SHEET = 8;
+export const SHEET = 13;
 /**
  * The stamps under each other: each character's color, and in alpha which it is, 0 for none and past
  * 128 where it shines by itself; and where each one is, by size: columns, rows, and its first row.
  */
 export function stampSheet() {
   const texels: number[] = [];
-  const places: [number[], number[], number[]] = [[], [], []];
-  for (const [ink, others, ...sizes] of Object.values<Stamp>(STAMPS))
-    sizes.forEach((art, size) => {
+  const places: [number[], number[], number[], number[]] = [[], [], [], []];
+  for (const [ink, others, large, small, least, far] of Object.values<Stamp>(STAMPS))
+    [large, small, least, far].forEach((art, size) => {
+      if (!art) return void places[size]!.push(0, 0, 0);
       const rows = art.split('\n');
       const columns = Math.max(...rows.map((row) => row.length));
       places[size]!.push(columns, rows.length, texels.length / 4 / SHEET);

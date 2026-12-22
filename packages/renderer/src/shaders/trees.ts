@@ -246,7 +246,7 @@ void main() {
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
   int hung = int(fixture.g * 255.0 + 0.5) & 63;
   bool lights = hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight};
-  gone = gone || (fixture.a > 0.0 && (crowned ? lights : hung != ${FixturePart.shadow}));
+  gone = gone || (fixture.a > 0.0 && (!crowned || lights));
   if (gone) discard;
   vec2 shades = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).rg;
   cloudShade = cloudAt(inCells);
