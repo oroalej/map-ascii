@@ -46,7 +46,7 @@ const walker = (light: string): Stamp => ['k', `i${light}.${light}`, '[i]\n |', 
 
 /** Each stands on the middle of its last row. The first ones are in the order of `markVertex`. */
 export const STAMPS = {
-  statue: ['s', '=m[m]m', '  o\n /|\\\n / \\\n[===]', ' o\n/|\\\n[=]', 'i'],
+  statue: ['s', "-m|m.m'm", ".---.\n|(@)|\n'---'", '[@]', '@'],
   bench: ['w', '', '._____.\n[_____]', '[==]', '='],
   fountain: ['s', "~c'c,coc", "  ,'.'\n (~'~~)\n(~~~~~~)\n '----'", " ,'.\n(~~)", 'o'],
   gate: ['s', '', '.--.\n|  |', 'n', 'n'],

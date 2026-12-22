@@ -3,8 +3,8 @@
  * its stamp. A vehicle or a boat is drawn from its plan (life/vehicles.ts), seen from above, at its
  * real size and turned the way it heads: its outline runs along its sides, and inside are its roof,
  * its glass and its load. Motorcycles, people, animals and stalls are too small for that, so they
- * are drawn by hand below, and people and animals stand upright, as in any ASCII game: from
- * straight above a person is only a dot.
+ * are drawn by hand below, from above as well: a person is a head between two shoulders, which lie
+ * across the way they walk.
  */
 import { isEmergencyCraft } from '../life/emergency';
 import type { PersonFigure } from '../life/people';
@@ -26,9 +26,11 @@ export const Role = {
   accent: 6,
   wheel: 7,
   skin: 8,
-  legs: 9,
-  /** Horns, foam. */
+  /** Small or low: its paint, dimmed. */
+  faint: 9,
+  /** Horns, foam, an umbrella's ribs. */
   pale: 10,
+  /** A beak, a candle's flame. */
   beak: 11,
   /** Lamps on its left; those on its right are one more. */
   head: 12,
@@ -224,7 +226,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   a: Role.accent,
   w: Role.wheel,
   s: Role.skin,
-  l: Role.legs,
+  f: Role.faint,
   h: Role.pale,
   b: Role.beak,
   H: Role.head,
@@ -233,14 +235,14 @@ const swaps = (pairs: string): Readonly<Record<string, string>> =>
   Object.fromEntries([...pairs].map((glyph, i) => [glyph, pairs[i ^ 1]!]));
 /** What a character turns into when it is seen from the other side. */
 const LEFT_RIGHT = swaps('/\\()<>[]');
-const UP_DOWN = swaps("/\\',");
+const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^v`), '.': "'" };
 
 /** A drawing, and beside it what its characters are (`ROLES`). */
 export type Art = readonly (readonly [string, string])[];
 export type FigureName =
   | PersonFigure
   | 'gesture'
-  | 'crowd'
+  | 'candle'
   | 'dog'
   | 'cat'
   | 'carabao'
@@ -258,240 +260,456 @@ export type FigureName =
   | 'ball';
 
 /**
- * Drawn by hand: people, animals and stalls, upright and facing right; and what turns the way it
- * heads but is too small for its plan (`tricycle`, `motorcycle`), facing right, up, and between.
- * Each has its closest drawings first, then (after each `=`) smaller ones, a mark of a character or
- * two, and one character from far away; `-` parts the steps it takes, or the ways it faces.
+ * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
+ * and marks of a character or two; `-` parts the steps it takes. Three or more of a size turn the
+ * way it heads (`FACINGS`): first those facing right, then as many up the screen, and between.
+ * A character's place in its box tells how near the head it is: `_` and `.` in the row above hug it,
+ * and so do `"` and `'` in the row below.
  */
 const DRAWN = String.raw`
-# adult
- o  :  s 
-/#\ : ppp
-/ \ : l l
+$ adult
+ _. :  ps
+(@  : ps 
+'"  : sp 
 -
- o  :  s 
-/#\ : ppp
-| | : l l
-=
- o  :  s 
-/#\ : ppp
+._  : sp 
+(@  : ps 
+ "' :  ps
 -
- o  :  s 
-(#) : ppp
-=
-o : s
-A : p
+.   : s  
+(@) : psp
+ "' :  ps
 -
-o : s
-H : p
-=
-i : p
-# gesture
- o/ :  ss
-/#  : pp 
-/ \ : l l
-=
- o/ :  ss
-/#  : pp 
-=
-o/ : ss
-A  : p 
-=
-i : p
-# crowd
- o  :  s 
-/#\ : ppp
-/ \ : l l
+  . :   s
+(@) : psp
+'"  : sp 
 -
- o  :  s 
-/#\ : ppp
-| | : l l
-=
- o  :  s 
-/#\ : ppp
+ .  :  s 
+/@/ : psp
+ '  :  s 
 -
- o  :  s 
-(#) : ppp
+  . :   s
+/@/ : psp
+'   : s  
 =
-o : s
-A : p
+ _. :  ps
+(o  : ps 
+ "  :  p 
 -
-o : s
-H : p
+ _  :  p 
+(o  : ps 
+ "' :  ps
+-
+.   : s  
+(o) : psp
+ "  :  p 
+-
+  . :   s
+(o) : psp
+ "  :  p 
+-
+ .  :  s 
+/o/ : psp
+    :    
+-
+  . :   s
+/o/ : psp
+    :    
 =
 o : p
-# child
- o  :  s 
-/^\ : ppp
+$ gesture
+ _   :  p  
+(@   : ps  
+ "-- :  pss
+-
+  | :   s
+(@) : psp
+ "  :  p 
+-
+   / :    s
+ /@/ :  psp
+     :     
+=
+ _  :  p 
+(o  : ps 
+ "- :  ps
+-
+  | :   s
+(o) : psp
+ "  :  p 
+-
+   / :    s
+ /o/ :  psp
+     :     
+=
+o : p
+$ candle
+ _  :  p 
+(@* : psb
+ "  :  p 
+-
+ *  :  b 
+(@) : psp
+ "  :  p 
+-
+  * :   b
+/@/ : psp
+    :    
+=
+ _  :  p 
+(o* : psb
+ "  :  p 
+-
+ *  :  b 
+(o) : psp
+ "  :  p 
+-
+  * :   b
+/o/ : psp
+    :    
+=
+o : p
+$ child
+ _. :  ps
+(o  : ps 
+ "  :  p 
+-
+ _  :  p 
+(o  : ps 
+ "' :  ps
+-
+.   : s  
+(o) : psp
+ "  :  p 
+-
+  . :   s
+(o) : psp
+ "  :  p 
+-
+ .  :  s 
+/o/ : psp
+    :    
+-
+  . :   s
+/o/ : psp
+    :    
+=
+. : p
+o : s
+' : p
+-
+,o, : psp
+-
+'o, : psp
+=
+. : p
+$ seated
+"_. : fpf
+(@  : ps 
+ "' :  pf
+-
+. . : f f
+(@) : psp
+""  : fp 
+-
+ .. :  ff
+/@/ : psp
+"   : f  
+=
+ _ :  p
+(o : ps
+ " :  p
+-
+(o) : psp
+ "  :  p 
+-
+/o/ : psp
+=
+o : f
+$ rower
+ _   :  p  
+ @   :  s  
+ "\  :  pt 
+   \ :    t
+-
+  _  :   p 
+  @  :   s 
+ /"  :  tp 
+/    : t   
+-
+    / :     t
+(@)/  : pspt 
+      :      
+-
+      :      
+(@)\  : pspt 
+    \ :     t
+-
+   /- :    tt
+/@/   : psp  
+-
+/@/  : psp 
+  |  :   t 
+  |  :   t 
+=
+_ : p
+o : s
+| : t
+-
+(o)- : pspt
+-
+/o_ : pst
 =
 o : s
-A : p
+$ umbrella
+ .-.  :  ppp 
+(-*-) : pthtp
+ '-'  :  ppp 
 =
-i : p
-# seated
- o   :  s  
-/#\_ : pppl
+{*} : php
 =
- o  :  s 
-/#_ : ppl
-=
-n : p
-# rower
-(o)-- : psptt
+o : p
+$ pole-buckets
+O : t
+_ : p
+@ : s
+" : p
+O : t
 -
-(o)\  : pspt 
-=
-o- : st
+O-(@)-O : ttpsptt
 -
-o\ : st
+O      : t     
+ \     :  t    
+ /@/   :  psp  
+    \  :     t 
+     O :      t
 =
+O : t
 o : s
-# umbrella
- _^_  :  ppp 
-/_|_\ : ppppp
-  o   :   s  
- / \  :  l l 
+O : t
 -
- _^_  :  ppp 
-/_|_\ : ppppp
-  o   :   s  
- | |  :  l l 
+O(o)O : tpspt
+-
+O     : t    
+ /o/  :  psp 
+    O :     t
 =
-/^\ : ppp
- o  :  s 
+o : p
+$ basket
+ _  :  p 
+(@  : ps 
+ "O :  pt
+-
+.    : s   
+(@)O : pspt
+ "   :  p  
+-
+ /@/ :  psp
+   O :    t
 =
-^ : p
-! : p
+ _  :  p 
+(o  : ps 
+ "O :  pt
+-
+(o)O : pspt
+ "   :  p  
+-
+/o/  : psp 
+  O  :   t 
 =
-^ : p
-# pole-buckets
-   o    :    s   
-u-/#\-u : ttppptt
-  / \   :   l l  
+o : p
+$ head-tray
+ _  :  p 
+[%] : ttt
+ "  :  p 
+-
+([%]) : ptttp
+-
+/[%]/ : ptttp
 =
-  o   :   s  
-u/#\u : tpppt
+_ : p
+% : t
+" : p
+-
+(%) : ptp
+-
+/%/ : ptp
 =
-uou : tst
- A  :  p 
-=
-i : p
-# basket
- o   :  s  
-/#\U : pppt
-/ \  : l l 
-=
- o  :  s 
-/#U : ppt
-=
-o  : s 
-AU : pt
-=
-i : p
-# head-tray
+o : p
+$ chest-tray
+ _   :  p  
+(@[] : pstt
+ "   :  p  
+-
 [=] : ttt
- o  :  s 
-/#\ : ppp
-/ \ : l l
-=
-[=] : ttt
- o  :  s 
-/#\ : ppp
-=
-= : t
-A : p
-=
-i : p
-# chest-tray
- o   :  s  
-/#[= : pptt
-/ \  : l l 
-=
- o  :  s 
-/#= : ppt
-=
-o  : s 
-A= : pt
-=
-i : p
-# dog
-\__,o : ppppp
-/\/\  : pppp 
+(@) : psp
+ "  :  p 
 -
-\__,o : ppppp
-|\|\  : pppp 
+  [] :   tt
+/@/  : psp 
+=
+ _  :  p 
+(o] : pst
+ "  :  p 
 -
-~(__o : ppppp
+ =  :  t 
+(o) : psp
+ "  :  p 
+-
+  = :   t
+/o/ : psp
 =
-~mo : ppp
+o : p
+$ dog
+~(=)o : ppppp
+-
+-(=)o : ppppp
+-
+o : p
+# : p
+| : p
+-
+o : p
+# : p
+' : p
+-
+  o :   p
+ #  :  p 
+'   : p  
+-
+  o :   p
+ #  :  p 
+"   : p  
 =
-m : p
+~=o : ppp
+-
+o : p
+" : p
+-
+ o :  p
+/  : p 
 =
 , : p
-# cat
-^.^~ : pspp
+$ cat
+~=o : ppp
 -
-^.^' : pspp
+-=o : ppp
 -
-^.^ : psp
+o : p
+" : p
+' : p
+-
+o : p
+" : p
+, : p
+-
+ o :  p
+"  : p 
+-
+ o :  p
+'  : p 
 =
-^^ : pp
+~o : pp
+-
+o : p
+' : p
+-
+ o :  p
+'  : p 
 =
 , : p
-# carabao
-  ______(_/ :   pppppphhh
- /######\oo :  ppppppppll
-~||    ||   : tpp    pp  
+$ carabao
+  _____\  :   ppppph 
+~(#####)@ : ppppppppp
+  """""/  :   ppppph 
+-
+ /@\  :  hph 
+(###) : ppppp
+(###) : ppppp
+(###) : ppppp
+  '   :   p  
+-
+   -@  :    hp 
+ /##|  :  ppph 
+/###/  : ppppp 
+(#/    : ppp   
 =
- ____)/ :  pppphh
-/#||#@  : pppppp 
+~(##)> : ppppph
+-
+ ^  :  h 
+(#) : ppp
+(#) : ppp
+-
+  _/ :   hh
+/#/  : ppp 
+"/   : pp  
 =
-m@ : pp
-# hand-tractor
-\__[##] : tttpppp
-   (O)  :    www 
+# : p
+$ hand-tractor
+  ==  :   ww 
+--##] : ttppp
+  ==  :   ww 
+-
+|##| : wppw
+|##| : wppw
+ ||  :  tt 
+-
+  /##/ :   wppw
+ /##/  :  wppw 
+//     : tt    
 =
-\_[#] : ttppp
-  (O) :   www
+-[#] : tppp
+-
+|#| : wpw
+ "  :  t 
+-
+ /#/ :  wpw
+/    : t   
 =
-=u : tp
+# : p
+$ cart
+.-----. : ppppppp
+|#=#=#| : ppapapp
+|#=#=#| : ppapapp
+'-----' : ppppppp
 =
-u : p
-# cart
-.-=-=-. : papapap
-/_|_|_\ : papapap
-|o%o%o| : tsasast
- o   o  :  w   w 
+[#=#] : ppapp
+[#=#] : ppapp
 =
-/=#=\ : papap
-|_o_| : ttstt
+[#] : pap
 =
-/=\ : pap
+# : p
+$ peddled
+ .--. :  pppp
+=|%%| : wpttp
+ '--' :  pppp
+-
+.--.  : pppp 
+|%%|  : pttp 
+'=='  : pwwp 
+-
+  .-. :   ppp
+ /%%/ :  pttp
+/'-'  : wppp 
 =
-T : p
-# peddled
-|##|= : ppptt
- oo   :  ww  
+=[#] : wptp
+-
+[#] : ptp
+ "  :  w 
+-
+ [#] :  ptp
+'    : w   
 =
-[#= : ppt
+# : p
+$ parasol
+ .---.  :  papap 
+(#=*=#) : papapap
+ '---'  :  papap 
 =
-#u : pp
+(#=#) : papap
 =
-u : p
-# parasol
- _^_   :  ppp  
-/_|_\  : papap 
- |##|= :  ppppt
-  oo   :   ww  
-=
-/^\ : pap
-[#= : ppt
-=
-^  : p 
-#u : pp
-=
-^ : p
-# bird
+% : p
+$ bird
 \v/ : ppp
 -
 -v- : ppp
@@ -503,48 +721,75 @@ v : p
 v : p
 -
 - : p
-# perched
+$ perched
 ~o> : ppb
 =
 o> : pb
 =
 . : p
-# andas
-  _^_   :   aaa  
- /_A_\  :  aahaa 
-|#####| : rrrrrrr
-\#####/ : rrrrrrr
+$ andas
++=====+ : rrrrrrr
+|*(@)*| : rhabahr
++=====+ : rrrrrrr
 =
-/A\ : aha
-[#] : rrr
++===+ : rrrrr
+|*@*| : rhbhr
++===+ : rrrrr
 =
-/A\ : aha
+[@] : rbr
 =
-A : a
-# flag
-|##> : tppp
-|o   : ts  
- #\  :  ps 
+@ : b
+$ flag
+    _ :     t
+~=~=@ : pppps
+    " :     t
+-
+(@)  : tst 
+ )   :  p  
+ (   :  p  
+ )   :  p  
+-
+  /@/ :   tst
+ #    :  p   
+#     : p    
 =
-|> : tp
-o  : s 
+   _ :    t
+=~=o : ppps
+   " :    t
+-
+(o) : tst
+ )  :  p 
+ (  :  p 
+-
+ /o/ :  tst
+#    : p   
 =
-|> : tp
+# : p
+$ music
+ _  :  p 
+(@O : psa
+ "  :  p 
+-
+ O  :  a 
+(@) : psp
+ "  :  p 
+-
+  O :   a
+/@/ : psp
 =
-P : p
-# music
- o   :  s  
-/#(O : ppaa
-/ \  : l l 
+ _  :  p 
+(oO : psa
+ "  :  p 
+-
+ O  :  a 
+(o) : psp
+ "  :  p 
+-
+  O :   a
+/o/ : psp
 =
-o  : s 
-HO : pa
-=
-o  : s 
-A& : pa
-=
-i : p
-# tricycle
+o : p
+$ tricycle
  o=@==o* :  wpsppwH
 /#####:\ : prrrrrgp
 \#####:/ : prrrrrgp
@@ -576,7 +821,7 @@ o\/  : wpp
 @# : sp
 -
 @# : sp
-# motorcycle
+$ motorcycle
 o=(@)=o : wpppppw
 -
  o  :  w 
@@ -606,13 +851,15 @@ o : w
 o' : wp
 =
 o : p
-# ball
+$ ball
 o : p
 `;
+/** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
+export const FACINGS = 3;
 /** By name and by size, each a list. */
 export const ARTS = Object.fromEntries(
   DRAWN.trimEnd()
-    .split('\n# ')
+    .split('\n$ ')
     .slice(1)
     .map((text) => {
       const [name] = text.split('\n', 1) as [string];

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
-import { ARTS, artStamp, craftStamp, Role, type Art, type Stamp } from './stamps';
+import { ARTS, artStamp, craftStamp, FACINGS, Role, type Art, type Stamp } from './stamps';
 
 const lines = ({ cols, rows, cells }: Stamp) =>
   Array.from({ length: rows }, (_, row) =>
@@ -83,9 +83,9 @@ it('marks a craft far away with one character', () => {
 });
 
 it('has every drawing by hand in full, and says what each character of it is', () => {
-  expect(ARTS.adult).toHaveLength(4);
-  for (const name of ['tricycle', 'motorcycle'] as const)
-    for (const facings of ARTS[name].slice(0, 3)) expect(facings).toHaveLength(3);
+  for (const [name, sizes] of Object.entries(ARTS as Record<string, Art[][]>))
+    for (const arts of sizes)
+      if (arts.length >= FACINGS) expect(arts.length % FACINGS, name).toBe(0);
   for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {
     const wide = art[0]![0].length;
     for (const line of art) {
@@ -96,6 +96,31 @@ it('has every drawing by hand in full, and says what each character of it is', (
     }
     for (const turn of [0, 1, 2, 3]) expectSound(artStamp(art, turn));
   }
+});
+
+it('draws people from above: a head between two shoulders, across the way they walk', () => {
+  // The right of whoever walks right is below them, and of whoever walks up is to their right.
+  const shoulders = [
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ] as const;
+  for (const name of ['adult', 'child', 'candle', 'seated', 'gesture', 'music'] as const)
+    for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
+      arts.forEach((art, i) => {
+        const roles = art.map(([, line]) => line);
+        const row = roles.findIndex((line) => line.includes('s') && /p/.test(roles.join('')));
+        const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) ? [[x, y] as const] : []))); // prettier-ignore
+        expect(row).toBeGreaterThanOrEqual(0);
+        expect(heads).toHaveLength(1);
+        const [x, y] = heads[0]!;
+        const [dx, dy] = shoulders[Math.floor((i * FACINGS) / arts.length)]!;
+        // One on the diagonal leans: its shoulders are to its sides, or a row off.
+        const sides = dx && dy ? [[1, 0]] : [[dx, dy]];
+        for (const [sx, sy] of sides as [number, number][])
+          for (const side of [-1, 1])
+            expect(roles[y + side * sy]?.[x + side * sx], `${name} ${i}`).toBe('p');
+      });
 });
 
 it('takes the rider off a parked motorcycle', () => {
@@ -118,6 +143,6 @@ it('turns a drawing by hand, and what its characters lean to', () => {
   const turned = (turn: number) => lines(artStamp(art, turn)).slice(1, -1);
   expect(turned(0)).toEqual([' /(> ', '  _, ']);
   expect(turned(1)).toEqual([' <)\\ ', ' ,_  ']);
-  expect(turned(2)).toEqual([" '_  ", ' <)/ ']);
-  expect(turned(3)).toEqual(["  _' ", ' \\(> ']);
+  expect(turned(2)).toEqual([` '"  `, ' <)/ ']);
+  expect(turned(3)).toEqual([`  "' `, ' \\(> ']);
 });

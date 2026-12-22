@@ -2,12 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
 import type * as GpuModule from '../gpu';
-import type { CellTargets, GL } from '../gpu';
+import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import { classId } from '../classes';
+import { CellBit } from '../life/config';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
-import { Flag } from '../shaders/drawings/agents';
+import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import { drawAgents, drawBirds, linkAgents } from './agents';
@@ -23,9 +25,11 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
 
-const STRIDE = 11;
+const STRIDE = 9;
 type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
 let drawn: Instance[][];
+/** The drawings put on the sheet, as text. */
+const stamps: string[] = [];
 const gl = new Proxy(
   {},
   {
@@ -36,11 +40,13 @@ const gl = new Proxy(
           ? (_: number, __: number, data: Float32Array) =>
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
-                  const [col, row, , , , , cols, rows, , , flags] = data.subarray(i * STRIDE);
+                  const [col, row, , , cols, rows, , , flags] = data.subarray(i * STRIDE);
                   return { col, row, cols, rows, flags } as Instance;
                 }),
               )
-          : () => ({})),
+          : name === 'texSubImage2D'
+            ? (...args: unknown[]) => stamps.push(String(args.at(-1)))
+            : () => ({})),
   },
 ) as unknown as GL;
 
@@ -90,7 +96,10 @@ const car = (x: number, y: number, over: Partial<VisibleAgent> = {}) =>
   agent(x, y, { kind: 'vehicle', vehicle: 'car', paint: 3, ...over });
 
 let programs: Programs;
-const targets = { sub: {}, subBase: {} } as CellTargets;
+const targets = {
+  sub: { classTex: {}, attrTex: {} },
+  subBase: { classTex: {}, attrTex: {} },
+} as CellTargets;
 const draw = (frame: DrawingFrame, which = drawAgents) => {
   drawn = [];
   which(gl, programs, targets, frame);
@@ -135,12 +144,54 @@ it('leaves out whoever is off the screen', () => {
   expect(draw(frameOf([car(0, 0), car(400, 0), car(0, -300)]))).toHaveLength(1);
 });
 
-it('puts people over vehicles, and the nearer of them last', () => {
-  const people = [2, -1, 0.5].map((y) => agent(0, y, {}));
+it('draws people after vehicles, always in the same order', () => {
+  const people = [4, -4, 8].map((y) => agent(0, y, {}));
   const shown = draw(frameOf([...people, car(0, 0)]));
-  expect(shown.map(({ flags }) => !!(flags & Flag.upright))).toEqual([false, true, true, true]);
-  const feet = shown.slice(1).map(({ row, rows }) => row + rows);
-  expect(feet).toEqual([...feet].sort((a, b) => a - b));
+  expect(shown.map(({ flags }) => !!(flags & Flag.whole))).toEqual([false, true, true, true]);
+  const rows = shown.slice(1).map(({ row }) => row);
+  expect(rows).toEqual([...rows].sort((a, b) => a - b));
+});
+
+it('hides whoever has their middle under a vehicle, and draws it over those at its edge', () => {
+  const people = (y: number) => {
+    const shown = draw(frameOf([agent(0, y, {}), car(0, 0)]));
+    return [
+      shown.filter(({ flags }) => flags & Flag.whole).length,
+      shown.filter(({ flags }) => flags & CellBit.vehicle).length,
+    ];
+  };
+  expect(people(0)).toEqual([0, 1]);
+  expect(people(4)).toEqual([1, 1]);
+  // Half a character past its side: the car once more over them, without its margin.
+  const edge = draw(frameOf([agent(0, 1.25, {}), car(0, 0)]));
+  expect(edge.map(({ flags }) => !!(flags & Flag.bare))).toEqual([false, false, true]);
+  expect(edge[2]).toMatchObject({ col: edge[0]!.col, row: edge[0]!.row, cols: edge[0]!.cols });
+});
+
+it('turns people the way they walk', () => {
+  const size = (x: number, y: number) => {
+    draw(frameOf([agent(0, 0, { ahead: at(x, y) })]));
+    return stamps.at(-1)!;
+  };
+  const heads = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]].map(([x, y]) => size(x!, y!)); // prettier-ignore
+  expect(new Set(heads).size).toBe(heads.length);
+});
+
+it('hides people under trees whoever draws the crowns, and under roofs', () => {
+  for (const crowned of [true, false]) {
+    draw(frameOf([agent(0, 0, {})], {}, { crowned }));
+    const uniforms = vi.mocked(setChangedUniforms).mock.lastCall![1];
+    // The cells always have the crowns, whether or not they are on the screen.
+    expect(uniforms.u_crowns).toBe(targets.sub.classTex);
+    expect(uniforms.u_subAttr).toBe((crowned ? targets.sub : targets.subBase).attrTex);
+    const bits = uniforms.u_bits as Int32Array;
+    for (const cls of ['tree', 'tree_crown', 'trees']) expect(bits[classId(cls)]).toBe(COVER);
+    for (const cls of ['building', 'building_part']) expect(bits[classId(cls)]! & COVER).toBe(COVER); // prettier-ignore
+    expect(bits[classId('path')]! & COVER).toBe(0);
+  }
+  // Nobody shows there: neither whoever stands under them nor any character of who stands beside.
+  expect(agentVertex).toMatch(/gone = .*shaded\(stands - e\)/);
+  expect(agentFragment()).toMatch(/if \(shaded\(at\) \|\| .*roofed\(/);
 });
 
 it('leaves out whoever is nearly hidden by those in front', () => {
