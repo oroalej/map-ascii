@@ -15,8 +15,8 @@ export type Knobs = {
   morph: boolean;
   /** The lights' halo at night (bloom.ts). */
   bloom: boolean;
-  /** The ink layer (ink.ts): how much wider apart its characters stand, 1 closest; 0 draws none. */
-  ink: number;
+  /** Water, roofs, streets, trees and shadows drawn over the cells (surfaces.ts, roads.ts). */
+  surfaces: boolean;
   /** Vehicles and figures colored sextant by sextant (life/parts-layer.ts). */
   lifeDetail: boolean;
   maxDpr: number;
@@ -36,7 +36,7 @@ const high: Knobs = {
   beams: true,
   morph: true,
   bloom: true,
-  ink: 1,
+  surfaces: true,
   lifeDetail: true,
   /** High-DPI screens draw at most 2× (cell targets and the glyph pass scale with it). */
   maxDpr: 2,
@@ -55,7 +55,6 @@ const effects: Knobs = {
   fish: false,
   beams: false,
   bloom: false,
-  ink: 1.2,
   lifeDetail: false,
   // Never sharper than the tier above it.
   maxDpr: 1.5,
@@ -65,10 +64,13 @@ export const TIERS = [
   { name: 'high', knobs: high },
   {
     name: 'crowd',
-    knobs: { ...high, crowd: 0.6, throng: 0.7, maxAgents: 700, ink: 1.1, maxDpr: 1.5, minCell: 4 },
+    knobs: { ...high, crowd: 0.6, throng: 0.7, maxAgents: 700, maxDpr: 1.5, minCell: 4 },
   },
   { name: 'effects', knobs: effects },
-  { name: 'pixels', knobs: { ...effects, crowd: 0.3, morph: false, ink: 0, maxDpr: 1.25 } },
+  {
+    name: 'pixels',
+    knobs: { ...effects, crowd: 0.3, morph: false, surfaces: false, maxDpr: 1.25 },
+  },
 ] as const;
 export type QualityState = {
   choice: QualityChoice;

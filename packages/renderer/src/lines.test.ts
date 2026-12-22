@@ -111,7 +111,6 @@ it('uploads the network once, and draws nothing where the band hides it', () => 
     const frame = {
       view: v,
       grid: placement.grid,
-      labelGrid: placement.grid,
       moon: 0,
       weather: { rain: 0 },
       lighting: { u_lampShow: 0, u_daylight: 1 },

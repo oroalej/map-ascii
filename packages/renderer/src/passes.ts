@@ -642,11 +642,11 @@ export function frameLighting(
     u_cloudOffset: weather.cloudOffset ?? [0, 0],
   };
 }
-/** What the glyph pass makes of the ink layer (ink.ts) that will draw over it this frame. */
-export type GlyphInk = {
-  /** 0–1: how far the layer has come in. */
+/** What the glyph pass makes of the surfaces (surfaces.ts) that will be drawn over it this frame. */
+export type GlyphCover = {
+  /** 0–1: how far they have come in. */
   strength: number;
-  /** `cellBits`, with the share of its own glyphs each class keeps in the top bits (`INK_KEEP_SHIFT`). */
+  /** `cellBits`, with the share of its own glyphs each class keeps in the top bits (`KEEP_SHIFT`). */
   cellBits: Int32Array;
 };
 
@@ -1296,8 +1296,8 @@ const standingOf = (kinds: Int32Array | undefined) => {
 };
 
 /**
- * Draw the glyphs at full resolution: the map, the life layer's agents over it, and the
- * overlay's labels on top, all lit for the time of day (`daylight`, 0 night – 1 day).
+ * Draw the glyphs at full resolution: the map, and the life layer's agents over it, all lit for
+ * the time of day (`daylight`, 0 night – 1 day).
  * `lampShow` is how far the streetlights (`lightPass`) have faded in at this zoom, 0–1.
  */
 export function glyphPass(
@@ -1308,7 +1308,7 @@ export function glyphPass(
   theme: Theme,
   view: View,
   grid: Grid,
-  labelGrid: Grid,
+  cover: GlyphCover | undefined,
   time: number,
   reducedMotion: boolean,
   daylight: number,
@@ -1336,12 +1336,10 @@ export function glyphPass(
     folklore,
     candleFlare,
   ),
-  /** Draw elsewhere, without labels: the morph's snapshot of the last frame (morph.ts). */
-  snapshot?: { framebuffer: WebGLFramebuffer; overlay: WebGLTexture },
-  ink?: GlyphInk,
+  /** Draw into this instead: the morph's snapshot of the last frame (morph.ts). */
+  snapshot?: WebGLFramebuffer,
 ) {
   const { atlas, tables } = themeRes.map;
-  const label = themeRes.label;
   const { cellDev } = view;
   const focused = isFocused(focus);
   const hasEffectClocks = targets.effectClockTex !== undefined;
@@ -1354,7 +1352,7 @@ export function glyphPass(
     fixturesOf.get(targets)?.palay === true || (weather.mist ?? 0) > 0,
   );
   bindFrame(gl, view);
-  if (snapshot) gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot.framebuffer);
+  if (snapshot) gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot);
   gl.useProgram(program.program);
   const glyphUniforms: Record<string, unknown> = {
     u_glyphs: targets.glyphTex,
@@ -1365,10 +1363,6 @@ export function glyphPass(
     u_shift: [grid.shiftX, grid.shiftY],
     u_height: view.height,
     u_columns: atlas.columns,
-    u_labelAtlas: label.atlasTex,
-    u_labelCell: [label.cellDev.w, label.cellDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-    u_labelColumns: label.atlas.columns,
     u_colors: tables.colors,
     ...cropUniforms(crop),
     u_fillColors: tables.fillColors,
@@ -1379,8 +1373,6 @@ export function glyphPass(
     u_ripples: rippleUniforms(weather.ripples),
     u_pulse: reducedMotion ? [-1, -1] : [classId('marker_landmark'), classId('marker_heritage')],
     ...lighting,
-    u_overlay: snapshot?.overlay ?? targets.overlayTex,
-    u_labelColor: themeRes.uniforms.label,
     u_accent: themeRes.uniforms.accent,
     u_carnivalCount: reducedMotion ? 0 : (carnival?.count ?? 0),
     ...(carnival && { u_carnivalCenters: carnival.centers, u_carnivalAxes: carnival.axes }),
@@ -1410,7 +1402,7 @@ export function glyphPass(
     u_subAttr: targets.sub.attrTex,
     u_subId: targets.sub.idTex,
     u_roofs: themeRes.uniforms.roofs,
-    u_cellBits: ink?.cellBits ?? lifeCellBits,
+    u_cellBits: cover?.cellBits ?? lifeCellBits,
     u_windowShare: weather.windowShare ?? DEFAULT_WINDOW_SHARES,
     u_origin: [grid.originCol, grid.originRow],
     u_attr: targets.attrTex,
@@ -1420,7 +1412,7 @@ export function glyphPass(
     u_signalLight: targets.signalLightTex,
     u_dpr: view.dpr,
     u_dither: view.cellDev.w / view.dpr < FINE_CELL_WIDTH ? Math.max(1, Math.floor(view.dpr)) : 0,
-    u_inked: ink?.strength ?? 0,
+    u_covered: cover?.strength ?? 0,
     u_moon: moon,
     u_sunGlint: weather.sunGlint ?? 0,
     u_crownClass: classId('tree_crown'),

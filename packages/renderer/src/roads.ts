@@ -1,7 +1,7 @@
 /**
  * The road layer's CPU side (shaders/roads.ts): draws the tiles' road records (raster/roads.ts)
  * into a screen-size target when the view changes, and lays it over each frame. Loaded with the
- * ink layer, after the first frame, so it is outside the startup download.
+ * surfaces (surfaces.ts), after the first frame, so it is outside the startup download.
  */
 import { bindFrame } from './scene';
 import type { ProgramInfo } from './program-info';
@@ -9,7 +9,7 @@ import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } 
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
-import { INK_KEEP_SHIFT } from './life/config';
+import { KEEP_SHIFT } from './life/config';
 import { optionalProgram } from './optional-programs';
 import type { FrameLighting, TileDraw, Weather } from './passes';
 import { fullscreenVertex } from './shaders/fullscreen';
@@ -21,12 +21,11 @@ import {
   roadStripVertex,
 } from './shaders/roads';
 
-export { surfacePass } from './road-letters';
 export { cablePass, linesProgram, railPass } from './lines';
 export { shadowPass, shadowPrograms, shadowStrength } from './shadows';
 
 export const ROADS = {
-  /** The layer comes in over these zooms: sooner than the ink, which it needs. */
+  /** The layer comes in over these zooms: sooner than the other surfaces. */
   zoom: [15, 15.25],
   /** Between these zooms a street goes from standing out by its fill to its real surface. */
   lift: [18.2, 16.8],
@@ -35,25 +34,13 @@ export const ROADS = {
 } as const;
 
 /**
- * What streets are made of by rank, and the color of the characters in it: gravel, concrete, and
- * two of asphalt. Picked by rank for looks (SPEC.md §4): it says nothing about the real surface.
+ * What streets are made of by rank: gravel, concrete, and two of asphalt. Picked by rank for looks (SPEC.md §4): it says nothing about the real surface.
  */
 const STUFF = [
   [0.41, 0.37, 0.32],
   [0.55, 0.51, 0.44],
   [0.33, 0.38, 0.46],
   [0.3, 0.3, 0.4],
-];
-const MARKS = [
-  [0.76, 0.64, 0.5],
-  [0.86, 0.78, 0.62],
-  [0.48, 0.78, 0.95],
-  [1, 0.68, 0.3],
-];
-/** A painted kerb's two bands, dark and bright. */
-const BANDS = [
-  [0.13, 0.13, 0.14],
-  [0.95, 0.74, 0.16],
 ];
 
 const ROAD_CLASSES: readonly RenderClass[] = ['road_minor', 'road_minor', 'road_mid', 'road_major'];
@@ -76,7 +63,7 @@ export const UNDER_TREES = COVERS.map((cover) => (cover === RoadCover.over ? 0 :
 export const ROAD_IDS = ROAD_CLASSES.map(classId);
 
 /**
- * The ink layer's cell bits, with none of the streets' own glyphs kept, nor the tracks' once
+ * The surfaces' cell bits, with none of the streets' own glyphs kept, nor the tracks' once
  * `rails` are drawn as lines: this layer draws them.
  */
 const bitsOf = [new WeakMap<Int32Array, Int32Array>(), new WeakMap<Int32Array, Int32Array>()];
@@ -85,9 +72,7 @@ export function roadCellBits(bits: Int32Array, rails = false): Int32Array {
   let out = known.get(bits);
   if (!out) {
     const drawn = [...ROAD_IDS, ...(rails ? [classId('rail')] : [])];
-    out = bits.map((value, id) =>
-      drawn.includes(id) ? value & ((1 << INK_KEEP_SHIFT) - 1) : value,
-    );
+    out = bits.map((value, id) => (drawn.includes(id) ? value & ((1 << KEEP_SHIFT) - 1) : value));
     known.set(bits, out);
   }
   return out;
@@ -223,7 +208,6 @@ export function roadStripPass(
 export type RoadFrame = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   /** Ground meters in a device pixel. */
   metersPerPx: number;
   time: number;
@@ -234,8 +218,6 @@ export type RoadFrame = {
   background: ArrayLike<number>;
   /** Whether trees will be drawn over it (trees.ts), rather than left to the cells. */
   trees: boolean;
-  /** The streets' characters and slabs, once they draw (road-letters.ts). */
-  surface?: WebGLTexture;
   /** 0–1: how far the layer has come in. */
   strength: number;
 };
@@ -252,7 +234,7 @@ export function roadPass(
   theme: ThemeResources,
   frame: RoadFrame,
 ): void {
-  const { view, grid, labelGrid, weather, onDark } = frame;
+  const { view, grid, weather, onDark } = frame;
   if (frame.strength <= 0) return;
   const { dpr } = view;
   const { atlas, atlasTex, tables } = theme.map;
@@ -272,8 +254,6 @@ export function roadPass(
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
-      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-      u_labelCell: [view.labelDev.w, view.labelDev.h],
       u_ground: fillsOf.ground,
       u_covers: frame.trees ? UNDER_TREES : COVERS,
       u_roadClass: ROAD_IDS,
@@ -285,18 +265,13 @@ export function roadPass(
       u_lift: roadLift(view.camera.zoom),
       u_strength: frame.strength,
       u_veil: Math.min(1, weather.mist ?? 0) * ROADS.mist,
-      u_surface: frame.surface ?? target.texture,
-      u_hasSurface: !!frame.surface,
       u_stuff: STUFF.flat(),
-      u_marks: (onDark ? MARKS : STUFF).flat(),
-      u_bands: BANDS.flat(),
       u_columns: atlas.columns,
       u_atlas: atlasTex,
       u_glyphs: targets.glyphTex,
       u_shade: targets.shadeTex,
       u_subClass: targets.sub.classTex,
       u_subAttr: targets.sub.attrTex,
-      u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
       u_crowdMask: targets.crowdMaskTex,

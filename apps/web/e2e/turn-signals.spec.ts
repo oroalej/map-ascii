@@ -17,7 +17,7 @@ import { mapGlyphs, themes } from '../../../packages/renderer/src/theme';
 import { themeUniforms } from '../../../packages/renderer/src/theme-uniforms';
 import { cellHash } from '../../../packages/renderer/src/glyphs/select';
 
-test('vehicle lamps and exhaust render by day and night with terrain, canopy and label masks', async ({
+test('vehicle lamps and exhaust render by day and night with terrain and canopy masks', async ({
   page,
 }) => {
   for (const name of ['dark', 'light'] as const) {
@@ -151,10 +151,6 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
           u_atlas: atlas,
           u_cell: [input.cw, input.ch],
           u_columns: input.glyphs.length,
-          u_labelCell: [input.cw, input.ch],
-          u_labelColumns: input.glyphs.length,
-          u_labelAtlas: atlas,
-          u_labelColor: [0, 0, 1],
           u_background: input.background,
           u_accent: [0.2, 0.8, 1],
           u_colors: colors,
@@ -180,8 +176,7 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
         canvas.height = input.ch;
         const selected = new Uint8Array(n * 4),
           life = new Uint8Array(n * 4);
-        const sub = new Uint8Array(n * 2 * 3 * 4),
-          overlay = new Uint8Array(n * 4);
+        const sub = new Uint8Array(n * 2 * 3 * 4);
         for (let x = 0; x < n; x++) {
           const cls =
             x === 3 || x === 19 || x === 22 || x === 35
@@ -266,14 +261,9 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
                 sub[(y * n * 2 + x * 2 + sx) * 4] = x === 37 && sx === 0 ? input.road : cls;
           }
         }
-        overlay.set([(input.block + 1) & 255, (input.block + 1) >> 8, 0, 0], 7 * 4);
-        overlay.set([(input.block + 1) & 255, (input.block + 1) >> 8, 0, 0], 20 * 4);
-        overlay.set([(input.block + 1) & 255, (input.block + 1) >> 8, 0, 0], 25 * 4);
-        overlay.set([(input.block + 1) & 255, (input.block + 1) >> 8, 0, 0], 38 * 4);
         const selectedTex = texture(n, 1, selected),
           lifeTex = texture(n, 1, life);
-        const subTex = texture(n * 2, 3, sub),
-          overlayTex = texture(n, 1, overlay);
+        const subTex = texture(n * 2, 3, sub);
         const render = (daylight: number, focused = false, mapFocus = false) => {
           gl.viewport(0, 0, canvas.width, canvas.height);
           uniforms({
@@ -282,7 +272,6 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
             u_glyphs: selectedTex,
             u_life: lifeTex,
             u_subClass: subTex,
-            u_overlay: overlayTex,
             u_daylight: daylight,
             u_light: activeLight ?? blank,
             u_focus: focused ? 1 : 0,
@@ -474,15 +463,12 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
       const red = BEACON_COLORS[0].map((c) => Math.round(c * 255));
       for (const x of [35, 36, 39]) expect(frame.cells[x]).not.toEqual(red);
       expect(frame.beaconEdge).not.toEqual(red);
-      expect(frame.cells[38]).toEqual([0, 0, 255]);
     }
     for (const frame of [result.day, result.night, result.focusedDay, result.focusedNight]) {
       for (const x of [0, 2, 6])
         frame.cells[x]!.forEach((c, i) => expect(Math.abs(c - amber[i]!)).toBeLessThanOrEqual(1));
-      for (const x of [1, 3, 4, 5, 7, 8, 9, 10, 11]) expect(frame.cells[x]).not.toEqual(amber);
+      for (const x of [1, 3, 4, 5, 8, 9, 10, 11]) expect(frame.cells[x]).not.toEqual(amber);
       expect(frame.crownEdge).not.toEqual(amber);
-      expect(frame.cells[7]).toEqual([0, 0, 255]);
-      expect(frame.cells[20]).toEqual([0, 0, 255]);
     }
     for (const frame of [result.day, result.night]) {
       expect(frame.cells[13]![1]).toBeGreaterThan(frame.cells[12]![1]!);
@@ -507,7 +493,7 @@ test('vehicle lamps and exhaust render by day and night with terrain, canopy and
     expect(redness(result.brakeNight.cells[21]!)).toBeGreaterThan(
       redness(result.night.cells[21]!) + 10,
     );
-    for (const x of [22, 23, 24, 25, 26, 27, 28, 30])
+    for (const x of [22, 23, 24, 26, 27, 28, 30])
       expect(result.brakeNight.cells[x]).toEqual(result.night.cells[x]);
     if (name === 'dark') expect(result.night.cells[23]).not.toEqual(result.day.cells[23]);
     for (let x = 21; x < 31; x++) expect(result.brakeDay.cells[x]).toEqual(result.day.cells[x]);

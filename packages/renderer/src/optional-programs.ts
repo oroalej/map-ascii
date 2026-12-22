@@ -1,5 +1,5 @@
 /**
- * Programs past the base set: the optional passes' (the ink, the morph, the bloom, the season's
+ * Programs past the base set: the optional passes' (the surfaces, the morph, the bloom, the season's
  * effects) and the glyph pass's variants. Each is submitted when a frame first wants it, and only
  * while nothing else is compiling: on ANGLE Direct3D11 one large program can keep a core busy for
  * seconds, and several at once leave an old PC with none. They link in the background and are never

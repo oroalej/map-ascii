@@ -11,7 +11,6 @@ export function themeUniforms(theme: Theme) {
   return {
     label,
     accent: rgb(theme.accent),
-    ground: rgb(theme.ground.color),
     roofs: theme.roofPaints.flatMap(rgb),
     rain: label.map((c, i) => c * [0.82, 0.9, 1][i]!),
     paints: theme.vehiclePaints.flatMap(rgb),

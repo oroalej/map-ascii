@@ -20,8 +20,6 @@ export type SceneTarget = {
   height: number;
   texture: WebGLTexture;
   framebuffer: WebGLFramebuffer | null;
-  /** An overlay without labels: they are drawn over the characters, not turned into them. */
-  blank: WebGLTexture;
 };
 
 export function sceneTarget(gl: GL, programs: Programs, view: View): SceneTarget {
@@ -37,13 +35,11 @@ export function sceneTarget(gl: GL, programs: Programs, view: View): SceneTarget
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  const blank = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1, new Uint8Array(4));
-  return (programs.scene = { width, height, texture, framebuffer, blank });
+  return (programs.scene = { width, height, texture, framebuffer });
 }
 
 export function releaseScene(gl: GL, scene: SceneTarget): void {
   gl.deleteTexture(scene.texture);
-  gl.deleteTexture(scene.blank);
   gl.deleteFramebuffer(scene.framebuffer);
 }
 

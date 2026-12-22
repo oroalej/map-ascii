@@ -1,7 +1,7 @@
 /**
  * The trees' CPU side (shaders/trees.ts): which looks a city's trees take, and the pass over the
- * tiles' tree records. Part of the ink layer's module (ink.ts), so it is outside the startup
- * download; until its program links, and without the layer, the cells draw the crowns.
+ * tiles' tree records. Part of the surfaces' module (surfaces.ts), so it is outside the
+ * startup download; until its program links, and without the layer, the cells draw the crowns.
  */
 import { bindFrame } from './scene';
 import { TREE_LOOKS, type TreeMix } from '@atlas/shared';
@@ -13,7 +13,6 @@ import { optionalProgram } from './optional-programs';
 import { sunVector, type FrameLighting, type Weather } from './passes';
 import type { Sun } from './life/sun';
 import { CROWN, CROWN_LAYERS, paintCrown } from './crowns';
-import { inkAtlas } from './ink';
 import type { ProgramInfo } from './program-info';
 import { COVERS, groundFills, roadPlace, type RoadLayers } from './roads';
 import { leafFragment, leafVertex } from './shaders/crowns';
@@ -108,13 +107,12 @@ const crownOver = (): Int32Array =>
 /**
  * The program, once it has linked and the trees' pictures are painted (crowns.ts), a look a frame.
  */
-export function treeProgram(gl: GL, programs: Programs, font: string): ProgramInfo | undefined {
+export function treeProgram(gl: GL, programs: Programs): ProgramInfo | undefined {
   const leaf = optionalProgram(gl, programs, 'leaves', leafVertex, leafFragment);
   if (!leaf) return undefined;
   if ((programs.crowns?.painted ?? 0) < CROWN_LAYERS) {
-    const atlas = inkAtlas(gl, programs, font);
     for (let i = 0; i < CROWN.variants; i++)
-      programs.crowns = paintCrown(gl, leaf, atlas, programs.crowns);
+      programs.crowns = paintCrown(gl, leaf, programs.crowns);
     programs.waiting = true;
   }
   const trees = optionalProgram(gl, programs, 'trees', treeVertex, treeFragment);
@@ -123,7 +121,6 @@ export function treeProgram(gl: GL, programs: Programs, font: string): ProgramIn
 export type TreeFrame = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   placement: GridPlacement;
   layers: RoadLayers;
   theme: ThemeResources;
@@ -134,11 +131,9 @@ export type TreeFrame = {
   moon: number;
   wind: Weather['wind'];
   lighting: FrameLighting;
-  onDark: boolean;
   sun: Sun | null;
   /** 0–1: how far the layer has come in. */
   strength: number;
-  font: string;
   /** Drawn once the ground is back under the crowns, and before them (shadows.ts). */
   under?: (() => void) | undefined;
 };
@@ -151,7 +146,7 @@ export function treePass(
   targets: CellTargets,
   frame: TreeFrame,
 ): void {
-  const { view, grid, labelGrid, placement, lighting, theme } = frame;
+  const { view, grid, placement, lighting, theme } = frame;
   const { layers } = frame;
   const tiles = layers.tiles.filter(({ mesh }) => mesh.trees);
   const wooded = [...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods);
@@ -191,7 +186,6 @@ export function treePass(
         u_subAttr: targets.sub.attrTex,
         u_glyphs: targets.glyphTex,
         u_shade: targets.shadeTex,
-        u_overlay: targets.overlayTex,
         u_life: targets.lifeTex,
         u_fixtures: targets.fixtureTex,
         u_light: targets.lightTex,
@@ -200,8 +194,6 @@ export function treePass(
         u_height: view.height,
         u_shift: [grid.shiftX, grid.shiftY],
         u_cell: [view.cellDev.w, view.cellDev.h],
-        u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-        u_labelCell: [view.labelDev.w, view.labelDev.h],
         u_dpr: view.dpr,
         u_sun:
           frame.sun && frame.sun.altitude > 0
@@ -214,7 +206,6 @@ export function treePass(
         u_time: frame.time,
         u_wind: frame.wind?.strength ?? 0,
         u_windDir: frame.wind?.dir ?? [1, 0],
-        u_onDark: frame.onDark,
         u_strength: frame.strength,
       },
       programs.fullUniforms,

@@ -22,9 +22,6 @@ import type { ProgramInfo } from './program-info';
 import { COVERS, ROAD_IDS, roadPlace, UNDER_TREES, type RoadLayers } from './roads';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { castFragment, castVertex, LEAF, shadowFragment } from './shaders/shadows';
-import { INK_SLOT } from './shaders/ink';
-import { charScale, INK, inkAtlas } from './ink';
-import { roofType } from './roof-letters';
 import { woodsLattice } from './trees';
 
 export const SHADOWS = {
@@ -39,13 +36,10 @@ export const SHADOWS = {
   step: 0.5,
   /** What is left of the light in full shade: cool, by what the sky still gives. */
   tint: { dark: [0.31, 0.37, 0.55], light: [0.52, 0.57, 0.72] },
+  /** The same on open ground, which gives back more of it than streets and roofs do. */
+  open: { dark: [0.39, 0.47, 0.69], light: [0.5, 0.55, 0.71] },
   /** The sun on open ground, over the frame's own light. */
   sunlit: { dark: [1.13, 1.1, 1.04], light: [1.04, 1.03, 1] },
-  /** The shade's characters: the sky's light on a dark map, ink on a light one. */
-  letter: { dark: [1.15, 1.4, 1.95], light: [0.36, 0.41, 0.6] },
-  /** The shade's characters, to the ink's own, and the turn their rows keep to as the sun moves. */
-  char: 0.9,
-  turn: Math.PI / 12,
   /** Trees at least this wide from their trunk, CSS px (trees.ts `LEAST`). */
   least: 2.5,
 } as const;
@@ -216,7 +210,6 @@ const WOODED = ['trees', 'shrubs'] as const;
 export type ShadowFrame = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   placement: GridPlacement;
   layers: RoadLayers;
   /** `lookShares` of the city's mix (trees.ts). */
@@ -230,7 +223,6 @@ export type ShadowFrame = {
   trees: boolean;
   /** 0–1: how far the layer has come in. */
   strength: number;
-  font: string;
 };
 
 /** Draw what everything casts into the target, unless it already holds this view under this sun. */
@@ -317,19 +309,11 @@ export function shadowPass(
   frame: ShadowFrame,
 ): void {
   if (frame.strength <= 0) return;
-  const { view, grid, labelGrid, lighting, weather, sun } = frame;
+  const { view, grid, lighting, weather, sun } = frame;
   const target = castPass(gl, programs, casts, targets, frame);
   // Without the crowns where trees draw themselves: what is under them is shaded too.
   const { classTex, attrTex } = frame.trees ? targets.subBase : targets.sub;
   const tone = frame.onDark ? 'dark' : 'light';
-  const metersPerPx = lighting.u_meterStep[0] / view.cellDev.w;
-  const atlas = inkAtlas(gl, programs, frame.font);
-  const { wide, next } = roofType(
-    INK.char.size[0] * charScale(view.camera.zoom) * view.dpr * SHADOWS.char,
-    metersPerPx,
-  );
-  const [fallX, fallY] = shadowFall(sun);
-  const turn = Math.round(Math.atan2(fallX, -fallY) / SHADOWS.turn) * SHADOWS.turn;
   bindFrame(gl, view);
   gl.useProgram(composite.program);
   setChangedUniforms(
@@ -340,25 +324,18 @@ export function shadowPass(
       u_subClass: classTex,
       u_subAttr: attrTex,
       u_glyphs: targets.glyphTex,
-      u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_covers: frame.trees ? UNDER_TREES : COVERS,
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
-      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-      u_labelCell: [view.labelDev.w, view.labelDev.h],
-      u_perMeter: 1 / metersPerPx,
+      u_perMeter: view.cellDev.w / lighting.u_meterStep[0],
       u_sunlit: SHADOWS.sunlit[tone],
-      u_letter: SHADOWS.letter[tone],
       u_road: ROAD_IDS,
-      u_atlas: atlas,
-      u_row: [Math.cos(turn), Math.sin(turn)],
-      u_wide: [...wide, next],
-      u_lod: wide.map((m) => Math.max(0, Math.log2((INK_SLOT[0] * metersPerPx) / m))),
       u_rain: Math.min(1, weather.rain),
       u_sunny: ramp(SHADOWS.low, sun?.altitude ?? 0),
       u_tint: SHADOWS.tint[tone],
+      u_open: SHADOWS.open[tone],
       u_time: frame.time,
       u_wind: weather.wind?.strength ?? 0,
       u_windDir: weather.wind?.dir ?? [1, 0],

@@ -120,7 +120,7 @@ import {
   placeGrid,
   selectPass,
   type FrameLighting,
-  type GlyphInk,
+  type GlyphCover,
   type Grid,
   type GridPlacement,
   type TileDraw,
@@ -193,7 +193,7 @@ import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
 import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
-import type * as InkModule from './ink';
+import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import {
   FIREWORKS,
@@ -575,7 +575,6 @@ const GLYPH_PREBUILD_ZOOM = 0.5;
 type GlyphPassInput = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   time: number;
   weather: Weather;
   lampShow: number;
@@ -584,8 +583,8 @@ type GlyphPassInput = {
   carnival: Parameters<typeof glyphPass>[19];
   flare: Parameters<typeof glyphPass>[20];
   lighting: FrameLighting;
-  /** What the ink layer leaves of each class's own glyphs, when it drew (ink.ts). */
-  ink?: GlyphInk;
+  /** What the surfaces leave of each class's own glyphs, when they drew (surfaces.ts). */
+  cover?: GlyphCover;
 };
 
 const sameCamera = (a: CameraState, b: CameraState) =>
@@ -1586,8 +1585,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         : undefined,
       knobs.lifeDetail,
-      // The ink layer draws the wakes itself, once it can (water.ts).
-      knobs.waterDetail && !(inkReady(view()) && ink!.wakesDrawn(programs!)),
+      // The water draws the wakes itself, once it can (water.ts).
+      knobs.waterDetail && !(surfacesShow(view()) && surfaces!.wakesDrawn(programs!)),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
     lifeAgents = agents;
@@ -2251,39 +2250,39 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (bloomTarget && !gl.isContextLost()) releaseBloom(gl, bloomTarget);
     bloomTarget = undefined;
   };
-  /** The ink layer's module (ink.ts), fetched after the first full frame; the map draws without. */
-  let ink: typeof InkModule | undefined;
-  let inkAsked = false;
+  /** The surfaces' module (surfaces.ts), fetched after the first full frame; the map draws without. */
+  let surfaces: typeof SurfacesModule | undefined;
+  let surfacesAsked = false;
   /** Its download is over, one way or the other. */
-  let inkLoaded = false;
-  /** The road layer's module (roads.ts), which comes and goes with the ink. */
+  let surfacesLoaded = false;
+  /** The road layer's module (roads.ts), which comes and goes with them. */
   let roads: typeof RoadsModule | undefined;
   let roadsSince: number | undefined;
   let treesSince: number | undefined;
   let shadowsSince: number | undefined;
   let treeLooks: number[] | undefined;
-  /** When the layer first drew on this context, ms; it fades in from there. */
-  let inkSince: number | undefined;
-  /** Its program, when this frame draws the layer. Off once the legend's focus on a class shows. */
-  const inkReady = (v: View) => {
-    if (!programs || programs.boot || knobs.ink <= 0) return undefined;
-    if (!ink) {
-      if (!inkAsked) {
-        inkAsked = true;
-        Promise.all([import('./ink'), import('./roads')]).then(
+  /** When they first drew on this context, ms; they fade in from there. */
+  let surfacesSince: number | undefined;
+  /** Whether this frame draws them. Off once the legend's focus on a class shows. */
+  const surfacesShow = (v: View): boolean => {
+    if (!programs || programs.boot || !knobs.surfaces) return false;
+    if (!surfaces) {
+      if (!surfacesAsked) {
+        surfacesAsked = true;
+        Promise.all([import('./surfaces'), import('./roads')]).then(
           (modules) => {
-            [ink, roads] = modules;
-            inkLoaded = drawDirty = true;
+            [surfaces, roads] = modules;
+            surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
-          () => (inkLoaded = true),
+          () => (surfacesLoaded = true),
         );
       }
-      return undefined;
+      return false;
     }
-    if (ink.inkStrength(v.camera.zoom) <= 0 || (isFocused(focus) && focusLinked(programs)))
-      return undefined;
-    return ink.inkProgram(gl, programs);
+    return (
+      surfaces.surfaceStrength(v.camera.zoom) > 0 && !(isFocused(focus) && focusLinked(programs))
+    );
   };
   /**
    * Whether the still map has all it asked for, so the simulation may start: its worker would take
@@ -2291,7 +2290,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const mapSettled = (now: number) =>
     !!programs &&
-    ((!programs.boot && (knobs.ink <= 0 || inkLoaded) && !programs.waiting && !linking(programs)) ||
+    ((!programs.boot &&
+      (!knobs.surfaces || surfacesLoaded) &&
+      !programs.waiting &&
+      !linking(programs)) ||
       now - (readyAt ?? now) >= LIFE_START_MS);
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
@@ -2318,7 +2320,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     bloomExtractPass(gl, programs, linked, bloomTarget, frameTargets.lightTex, lighting, time);
     return { programs: linked, target: bloomTarget, strength };
   };
-  const drawGlyphPass = (input: GlyphPassInput, snapshot?: Parameters<typeof glyphPass>[22]) =>
+  const drawGlyphPass = (input: GlyphPassInput, snapshot?: WebGLFramebuffer) =>
     glyphPass(
       gl,
       programs!,
@@ -2327,7 +2329,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       theme,
       input.view,
       input.grid,
-      input.labelGrid,
+      input.cover,
       input.time,
       reducedMotion,
       daylight,
@@ -2343,13 +2345,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       input.flare,
       input.lighting,
       snapshot,
-      input.ink,
     );
   const endMorph = () => {
     if (morph && !gl.isContextLost()) releaseMorph(gl, morph);
     morph = undefined;
   };
-  /** Before the map changes: keep the last frame, without labels, to dissolve from (morph.ts). */
+  /** Before the map changes: keep the last frame to dissolve from (morph.ts). */
   const beginMorph = (now: number) => {
     endMorph();
     const last = lastGlyphPass;
@@ -2362,10 +2363,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       last.view.camera,
       last.view.frame?.width ?? last.view.width,
       last.view.frame?.height ?? last.view.height,
-      targets.labelCols,
-      targets.labelRows,
     );
-    drawGlyphPass(last, { framebuffer: morph.framebuffer, overlay: morph.blankOverlay });
+    drawGlyphPass(last, morph.framebuffer);
   };
   const frame = (now: number) => {
     if (destroyed || lost) return;
@@ -2602,12 +2601,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           folklorePacket,
           flare,
         );
-        const inkInfo = inkReady(v);
-        if (inkInfo) inkSince ??= now;
-        // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
-        const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
+        const shown = surfacesShow(v);
+        if (shown) surfacesSince ??= now;
+        // Streets in ribbons (roads.ts).
+        const roadInfo = shown && roads && roadLayers && roads.roadPrograms(gl, programs);
         if (roadInfo) roadsSince ??= now;
-        const treeInfo = roadInfo && ink!.treeProgram(gl, programs, font);
+        const treeInfo = roadInfo && surfaces!.treeProgram(gl, programs);
         if (treeInfo) treesSince ??= now;
         const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
         // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
@@ -2615,7 +2614,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         if (shadowInfo) shadowsSince ??= now;
         const shadowsIn = shadowInfo
           ? roads!.shadowStrength(camera.zoom) *
-            (reducedMotion ? 1 : ink!.inkArrival(now - shadowsSince!))
+            (reducedMotion ? 1 : surfaces!.surfaceArrival(now - shadowsSince!))
           : 0;
         timed('select', () =>
           selectPass(
@@ -2638,26 +2637,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             1 - shadowsIn,
           ),
         );
-        const inkIn =
-          inkInfo && ink
-            ? ink.inkStrength(camera.zoom) *
-              (reducedMotion ? 1 : ink.inkArrival(now - (inkSince ?? now)))
-            : 0;
+        const surfacesIn = shown
+          ? surfaces!.surfaceStrength(camera.zoom) *
+            (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
+          : 0;
         timed('fixtures', () => drawFixtures(cellsDrawn, time, wind, !lineInfo));
         const glyphStart = profiler?.time();
-        const inkBits =
-          inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1, ink!.waterDrawn(programs));
-        const names = targets.overlayTex;
+        const cellBits =
+          shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1, surfaces!.waterDrawn(programs));
         const scene = sceneTarget(gl, programs, v);
         const whole = coarseView(v, scene);
         const half = sceneView(v, scene),
-          halfGrid = sceneGrid(grid),
-          halfLabels = sceneGrid(labelGrid);
-        targets.overlayTex = scene.blank;
+          halfGrid = sceneGrid(grid);
         lastGlyphPass = {
           view: whole,
           grid,
-          labelGrid,
           time,
           weather,
           lampShow: lampShow(),
@@ -2669,10 +2663,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               : undefined,
           flare,
           lighting,
-          ink: inkBits && {
-            strength: inkIn,
-            cellBits: roadInfo ? roads!.roadCellBits(inkBits, !!lineInfo) : inkBits,
-          },
+          cover: cellBits
+            ? {
+                strength: surfacesIn,
+                cellBits: roadInfo ? roads!.roadCellBits(cellBits, !!lineInfo) : cellBits,
+              }
+            : undefined,
         };
         drawGlyphPass(lastGlyphPass);
         if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
@@ -2683,17 +2679,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             program &&
             !reducedMotion &&
             watch.watched() &&
-            morphPass(
-              gl,
-              programs,
-              program,
-              morph,
-              targets.overlayTex,
-              half,
-              halfGrid,
-              halfLabels,
-              now,
-            )
+            morphPass(gl, programs, program, morph, half, halfGrid, now)
           ) {
             // Keep drawing until it has gone, at every display frame.
             drawDirty = true;
@@ -2701,7 +2687,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
         let drawCables: (() => void) | undefined;
         if (roadInfo && placement) {
-          const arrived = reducedMotion ? 1 : ink!.inkArrival(now - roadsSince!);
+          const arrived = reducedMotion ? 1 : surfaces!.surfaceArrival(now - roadsSince!);
           if (arrived < 1) drawDirty = true;
           const strips = roads!.roadStripPass(
             gl,
@@ -2717,7 +2703,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const frame = {
             view: half,
             grid: halfGrid,
-            labelGrid: halfLabels,
             metersPerPx,
             time: reducedMotion ? 0 : time,
             moon,
@@ -2736,40 +2721,35 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawCables = () => roads!.cablePass(...line, at, fixtures);
           }
         }
-        if (inkInfo) {
-          // Keep drawing until it has come in, whatever else stands still.
-          if (!reducedMotion && ink!.inkArrival(now - inkSince!) < 1) drawDirty = true;
-          ink!.inkPass(gl, programs, inkInfo, targets, themeRes.uniforms, themeRes.map.tables, {
+        if (shown) {
+          // Keep drawing until they have come in, whatever else stands still.
+          if (!reducedMotion && surfaces!.surfaceArrival(now - surfacesSince!) < 1)
+            drawDirty = true;
+          surfaces!.surfacePass(gl, programs, targets, themeRes.uniforms, themeRes.map.tables, {
             view: half,
             grid: halfGrid,
-            labelGrid: halfLabels,
             time: reducedMotion ? 0 : time,
             daylight,
             moon,
             sun,
             weather,
             lighting,
-            crop: cropPass,
             onDark: theme === themes.dark,
-            spread: knobs.ink,
-            strength: inkIn,
+            strength: surfacesIn,
             sunGlint: glint,
             agents: lifeAgents,
             toCell: placement?.toCell,
-            font,
-            plain: true,
           });
         }
         let drawShadows: (() => void) | undefined;
         if (shadowInfo && placement) {
-          if (!reducedMotion && ink!.inkArrival(now - shadowsSince!) < 1) drawDirty = true;
+          if (!reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1) drawDirty = true;
           const shadowFrame = {
             view: half,
             grid: halfGrid,
-            labelGrid: halfLabels,
             placement,
             layers: roadLayers!,
-            looks: (treeLooks ??= ink!.lookShares(options.climate?.trees?.mix)),
+            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
             sun,
             time: reducedMotion ? 0 : time,
             weather,
@@ -2777,31 +2757,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             onDark: theme === themes.dark,
             trees: !!treeInfo,
             strength: shadowsIn,
-            font,
           };
           drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
         }
         if (!treeInfo) drawShadows?.();
         if (treeInfo && placement) {
-          const arrived = reducedMotion ? 1 : ink!.inkArrival(now - treesSince!);
+          const arrived = reducedMotion ? 1 : surfaces!.surfaceArrival(now - treesSince!);
           if (arrived < 1) drawDirty = true;
-          ink!.treePass(gl, programs, treeInfo, targets, {
+          surfaces!.treePass(gl, programs, treeInfo, targets, {
             view: half,
             grid: halfGrid,
-            labelGrid: halfLabels,
             placement,
             layers: roadLayers!,
             theme: themeRes,
             background: theme.background,
-            looks: (treeLooks ??= ink!.lookShares(options.climate?.trees?.mix)),
+            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
             time: reducedMotion ? 0 : time,
             moon,
             wind: weather.wind,
             lighting,
-            onDark: theme === themes.dark,
             sun,
-            strength: inkIn * arrived,
-            font,
+            strength: surfacesIn * arrived,
             under: drawShadows,
           });
         }
@@ -2812,11 +2788,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           fireworksPass(
             gl,
             programs,
-            targets,
             themeRes,
             whole,
             grid,
-            labelGrid,
             season?.fireworks,
             time,
             reducedMotion,
@@ -2841,20 +2815,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               halfGrid,
               glow.strength,
             );
-          folklorePass(
-            gl,
-            programs,
-            targets,
-            themeRes,
-            whole,
-            labelGrid,
-            folkloreQuads,
-            focus,
-            time,
-            reducedMotion,
-          );
+          folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
         }
-        targets.overlayTex = names;
         asciiPass(gl, programs, scene, targets, {
           view: v,
           grid,
@@ -3009,7 +2971,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cancelAnimationFrame(raf);
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
-    inkSince = undefined;
+    surfacesSince = undefined;
     roadsSince = undefined;
     treesSince = undefined;
     shadowsSince = undefined;

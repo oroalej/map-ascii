@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { project } from './camera';
-import { inkCellBits, inkLattice } from './ink';
+import { surfaceCellBits } from './surfaces';
 import { classId } from './classes';
-import { INK_KEEP_SHIFT, WAKE } from './life/config';
+import { KEEP_SHIFT, WAKE } from './life/config';
 import type { VisibleAgent } from './life/simulate';
 import { VEHICLES } from './life/vehicles';
 import type { Programs } from './gpu-context';
 import { WAKES } from './shaders/water';
-import { packWakes, wakesDrawn, WATER, waterDrawn, waterRows, waterSky } from './water';
+import { packWakes, wakesDrawn, WATER, waterBands, waterDrawn, waterSky } from './water';
 
 const camera = { lat: 13.62, lng: 123.19, zoom: 19 };
 const view = (zoom: number, dLng = 0, dpr = 1) => ({
@@ -16,52 +16,31 @@ const view = (zoom: number, dLng = 0, dpr = 1) => ({
   width: 1280 * dpr,
   height: 800 * dpr,
 });
-const rowsAt = (v: ReturnType<typeof view>) => waterRows(v, inkLattice(v).char);
 
-describe("the water's rows", () => {
+describe('the bands the sky slips past itself in', () => {
   it('stay on the ground as the map pans', () => {
-    const place = (v: ReturnType<typeof view>) => {
-      const { base, gap, offset } = rowsAt(v);
-      const [x] = project(v.camera.lng, v.camera.lat, v.camera.zoom);
-      // The screen's left edge, in world px, from the letter it falls in.
-      return [base[0] * gap[0] + offset[0], x * v.dpr - v.width / 2];
-    };
-    for (const v of [view(19), view(19, 0.0007), view(17.3, 0, 1.5)]) {
-      const [found, edge] = place(v);
-      expect(found).toBeCloseTo(edge!, 3);
+    const north = (v: ReturnType<typeof view>) => ({
+      ...v,
+      camera: { ...v.camera, lat: v.camera.lat + 0.0007 },
+    });
+    for (const v of [view(19), north(view(19)), north(view(17.3, 0, 1.5))]) {
+      const [high, into] = waterBands(v);
+      const [, y] = project(v.camera.lng, v.camera.lat, v.camera.zoom);
+      // Every edge between two of them is a whole number of them from the map's own.
+      const edge = (y * v.dpr - v.height / 2 - into) / high;
+      expect(edge).toBeCloseTo(Math.round(edge), 3);
+      expect(into).toBeGreaterThanOrEqual(0);
+      expect(into).toBeLessThan(high);
     }
   });
 
-  it('never stand closer than a letter needs, nor twice that apart, at any zoom', () => {
+  it('are never lower than they need be, nor twice that high, at any zoom', () => {
     for (let zoom = 15; zoom <= 21; zoom += 0.05)
-      for (const dpr of [1, 1.5]) {
-        const least = inkLattice(view(zoom, 0, dpr)).char[0] * WATER.letter;
-        const { gap, fine, offset } = rowsAt(view(zoom, 0, dpr));
-        expect(gap[0]).toBeGreaterThanOrEqual(least * 0.999);
-        expect(gap[0]).toBeLessThan(least * 2.001);
-        expect(fine).toBeGreaterThanOrEqual(0);
-        expect(fine).toBeLessThanOrEqual(1);
-        for (const i of [0, 1]) {
-          expect(offset[i]).toBeGreaterThanOrEqual(0);
-          expect(offset[i]).toBeLessThan(gap[i]!);
-        }
+      for (const dpr of [0.5, 1, 1.5]) {
+        const [high] = waterBands(view(zoom, 0, dpr));
+        expect(high / dpr).toBeGreaterThanOrEqual(WATER.bands[0] * 0.999);
+        expect(high / dpr).toBeLessThan(WATER.bands[0] * 2.001);
       }
-  });
-
-  it('hand over to the rows between them without a jump', () => {
-    let last = rowsAt(view(16));
-    let handovers = 0;
-    for (let zoom = 16; zoom <= 20; zoom += 0.001) {
-      const now = rowsAt(view(zoom));
-      if (now.gap[0] < last.gap[0] * 0.75) {
-        handovers++;
-        expect(last.fine).toBeGreaterThan(0.97);
-        expect(now.fine).toBe(0);
-        expect(now.gap[0]).toBeCloseTo(last.gap[0] / 2, 1);
-      }
-      last = now;
-    }
-    expect(handovers).toBeGreaterThan(1);
   });
 });
 
@@ -133,12 +112,9 @@ describe('packWakes', () => {
 describe('the sky in the water', () => {
   const v = { width: 1280, height: 800, dpr: 1 };
   it('holds the moon by night, and the sun’s glare by day', () => {
-    expect(waterSky(v, 0, 0.8, 0, 10).u_sky[0]).toBeCloseTo(0.8);
-    expect(waterSky(v, 1, 0.8, 0.5, 10).u_sky).toEqual([0, 0.5]);
-    expect(waterSky(v, 0, 0, 0, 10).u_sky).toEqual([0, 0]);
-  });
-  it('keeps the moon wide enough for its letters', () => {
-    expect(waterSky(v, 0, 1, 0, 24).u_disc[2]).toBeGreaterThan(waterSky(v, 0, 1, 0, 10).u_disc[2]);
+    expect(waterSky(v, 0, 0.8, 0).u_sky[0]).toBeCloseTo(0.8);
+    expect(waterSky(v, 1, 0.8, 0.5).u_sky).toEqual([0, 0.5]);
+    expect(waterSky(v, 0, 0, 0).u_sky).toEqual([0, 0]);
   });
 });
 
@@ -150,7 +126,7 @@ it('leaves the cells their own glyphs and wakes until it draws them itself', () 
   expect(wakesDrawn(linked('water field', 'water'))).toBe(false);
   expect(wakesDrawn(linked('water field', 'water', 'wake'))).toBe(true);
   const keep = (name: string, water: boolean) =>
-    (inkCellBits(-1, water)[classId(name)]! >>> INK_KEEP_SHIFT) / 127;
+    (surfaceCellBits(-1, water)[classId(name)]! >>> KEEP_SHIFT) / 127;
   expect(keep('water_river', false)).toBeGreaterThan(0.2);
   expect(keep('water_river', true)).toBe(0);
   // A stream is too thin for the surface: its strokes stay.

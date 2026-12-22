@@ -8,7 +8,7 @@ import {
   createHauntUniformScratch,
 } from './folklore-pass';
 import { deletePrograms, type Programs, type ThemeResources } from './gpu-context';
-import { createProgram, createTexture, type GL, type CellTargets } from './gpu';
+import { createProgram, createTexture, type GL } from './gpu';
 import { placeGrid, type View } from './grid';
 import type { FolklorePacket } from './life/folklore';
 import { normalizeFocus, focusPulse } from './focus';
@@ -91,9 +91,8 @@ it('draws only the ghosts while the sheet is on its way', async () => {
     map: { atlas: { index: () => 416, columns: 16 }, atlasTex: {} },
     uniforms: { accent: [1, 0.8, 0.3] },
   } as unknown as ThemeResources;
-  const grid = { originCol: 0, originRow: 0, shiftX: 0, shiftY: 0 };
   const both = folkloreLayout({ ...packet, sprites: [packet.sprites[0]!, figure()] }, view);
-  folklorePass(gl, p, {} as CellTargets, theme, view, grid, both);
+  folklorePass(gl, p, theme, view, both);
   expect(draw).toHaveBeenLastCalledWith(gl.TRIANGLES, 0, 6, 1);
   await vi.waitFor(() => expect(p.folklore!.sheet).toBeDefined());
 });
@@ -227,11 +226,9 @@ it.each(['pending', 'demand'] as const)(
       glyph: { program: {} },
     } as Programs;
     const theme = {
-        map: { atlas: { index: () => 416, columns: 16 }, atlasTex: {} },
-        uniforms: { accent: [1, 0.8, 0.3] },
-      } as unknown as ThemeResources,
-      targets = {} as CellTargets,
-      grid = { originCol: 0, originRow: 0, shiftX: 0, shiftY: 0 };
+      map: { atlas: { index: () => 416, columns: 16 }, atlasTex: {} },
+      uniforms: { accent: [1, 0.8, 0.3] },
+    } as unknown as ThemeResources;
     const uniformSetters = {
       u_accent: vi.fn(),
       u_focusMode: vi.fn(),
@@ -247,9 +244,9 @@ it.each(['pending', 'demand'] as const)(
       p.optional = new Map([
         ['folklore', { pending: { ready: () => true, finish, cancel: vi.fn() } }],
       ]);
-    folklorePass(gl, p, targets, theme, view, grid, []);
+    folklorePass(gl, p, theme, view, []);
     expect(p.folklore).toBeUndefined();
-    folklorePass(gl, p, targets, theme, view, grid, folkloreLayout(packet, view));
+    folklorePass(gl, p, theme, view, folkloreLayout(packet, view));
     const calls = gl as unknown as Record<string, ReturnType<typeof vi.fn>>;
     expect(calls.drawArraysInstanced).toHaveBeenCalledWith(gl.TRIANGLES, 0, 6, 1);
     const r = p.folklore!;
@@ -263,25 +260,14 @@ it.each(['pending', 'demand'] as const)(
       [normalizeFocus({ classes: [], life: ['people'] }), 1],
       [normalizeFocus(null), 0],
     ] as const) {
-      folklorePass(gl, p, targets, theme, view, grid, folkloreLayout(packet, view), focus, 0.5);
+      folklorePass(gl, p, theme, view, folkloreLayout(packet, view), focus, 0.5);
       expect(uniformSetters.u_accent).toHaveBeenLastCalledWith(theme.uniforms.accent);
       expect(uniformSetters.u_focusMode).toHaveBeenLastCalledWith(mode);
       expect(uniformSetters.u_pulse).toHaveBeenLastCalledWith(focusPulse(0.5, true));
-      folklorePass(
-        gl,
-        p,
-        targets,
-        theme,
-        view,
-        grid,
-        folkloreLayout(packet, view),
-        focus,
-        0.5,
-        true,
-      );
+      folklorePass(gl, p, theme, view, folkloreLayout(packet, view), focus, 0.5, true);
       expect(uniformSetters.u_pulse).toHaveBeenLastCalledWith(1);
     }
-    folklorePass(gl, p, targets, theme, view, grid, folkloreLayout(packet, view));
+    folklorePass(gl, p, theme, view, folkloreLayout(packet, view));
     expect(r.data).toBe(data);
     // Ghosts alone never ask for the sheet. The manananggal asks once, and waits for it unseen.
     vi.mocked(createTexture).mockClear();
@@ -291,14 +277,14 @@ it.each(['pending', 'demand'] as const)(
     draws.mockClear();
     const creature = { ...packet, sprites: [figure()] };
     const quads = folkloreLayout(creature, view);
-    folklorePass(gl, p, targets, theme, view, grid, quads);
+    folklorePass(gl, p, theme, view, quads);
     expect(r.sheetRequested).toBe(true);
     expect(draws).not.toHaveBeenCalled();
     const mixed = folkloreLayout({ ...packet, sprites: [packet.sprites[0]!, figure()] }, view);
     await vi.waitFor(() => expect(r.sheet).toBeDefined());
     expect(createTexture).not.toHaveBeenCalled();
-    folklorePass(gl, p, targets, theme, view, grid, mixed);
-    folklorePass(gl, p, targets, theme, view, grid, quads);
+    folklorePass(gl, p, theme, view, mixed);
+    folklorePass(gl, p, theme, view, quads);
     expect(createTexture).toHaveBeenCalledTimes(1);
     expect(r.sprites).toBeDefined();
     expect(r.sheet).toBeUndefined();
@@ -311,7 +297,7 @@ it.each(['pending', 'demand'] as const)(
     expect(calls.deleteVertexArray).toHaveBeenCalledWith(r.vao);
     expect(calls.deleteTexture).toHaveBeenCalledWith(r.sprites);
     const restored = { ...p, folklore: undefined };
-    folklorePass(gl, restored, targets, theme, view, grid, folkloreLayout(packet, view));
+    folklorePass(gl, restored, theme, view, folkloreLayout(packet, view));
     expect(restored.folklore).not.toBe(r);
   },
 );

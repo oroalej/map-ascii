@@ -13,10 +13,9 @@
  * and secondary roads cast pools of light (life/lights.ts); some are out and some flicker. Zoomed
  * out, those roads read as a lit corridor instead.
  * Vehicles take their colors from their paint and the part each cell shows. The life texture
- * stores glyph, class, kind bits, and paint/part bytes; the overlay stores 16-bit label codes
- * (0 absent, 1 blank). The light texture stores pool strength, lamp state and seed, head, and
- * ownership. Uniform names below describe these inputs; documentation stays outside the
- * GLSL string so it does not add to the shipped shader payload.
+ * stores glyph, class, kind bits, and paint/part bytes. The light texture stores pool strength,
+ * lamp state and seed, head, and ownership. Uniform names below describe these inputs;
+ * documentation stays outside the GLSL string so it does not add to the shipped shader payload.
  */
 import { WINDOW_GROUPS } from '@atlas/shared';
 import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
@@ -26,7 +25,7 @@ import {
   CellBit,
   EVENT_PERSON_BITS,
   GROUND_SHADOW,
-  INK_KEEP_SHIFT,
+  KEEP_SHIFT,
   LIFE_GROUND_SHADOW,
   LIFE_SHADOW,
   LIFE_WAKE,
@@ -62,7 +61,6 @@ import {
 } from '../glyphs/select';
 import { CellState } from '../picking';
 import { GROUND_TEXTURE, ROOF_TEXTURE, RoofCode } from '../glyphs/roofs';
-import { LABEL_BOX } from '../labels';
 import { RAIN } from '../life/wind';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
@@ -191,9 +189,9 @@ float lampOn(int g, float time, vec2 sampleCell) {
  * a fainter wash than open ground.
  */
 /**
- * How dark it is, and a colour under the hour's light: shared by the glyph pass and the ink layer
- * (shaders/ink.ts), so both dim and warm together. By day the sun lifts every colour by u_noonLift, so
- * noon is not merely the absence of night. Needs u_daylight, u_moon, u_noonLift and `cloudShade`.
+ * How dark it is, and a colour under the hour's light: shared by the glyph pass and the surfaces
+ * over it (surfaces.ts), so all dim and warm together. By day the sun lifts every colour by
+ * u_noonLift, so noon is not merely the absence of night. Needs u_daylight, u_moon, u_noonLift and `cloudShade`.
  */
 export const ambientGlsl = /* glsl */ `
 float darkness() {
@@ -249,12 +247,6 @@ uniform int u_hauntCount;
 uniform vec2 u_hauntOrigin;
 uniform vec2 u_hauntCell;
 uniform ivec2 u_pulse;
-uniform sampler2D u_overlay;
-uniform sampler2D u_labelAtlas;
-uniform vec2 u_labelCell;
-uniform vec2 u_labelShift;
-uniform int u_labelColumns;
-uniform vec3 u_labelColor;
 uniform vec3 u_accent;
 uniform bool u_shimmer;
 uniform float u_buntingWind;
@@ -324,10 +316,10 @@ uniform float u_dpr;
 // Device px per dither dot on the fine cell steps (density.ts), else 0: there every pixel is
 // either ink or background, and partial coverage becomes an ordered pattern of dots.
 uniform float u_dither;
-// The ink layer (shaders/ink.ts) draws over these cells: each class keeps this share of its own
-// glyphs under it, and light falls smoothly, since the characters above give the texture.
-uniform float u_inked;
-// This pixel's threshold (mapMain): 4x4 ordered dither, a hex digit per dot.
+// 0-1: how far the surfaces drawn over these cells (surfaces.ts) have come in. Each class keeps only
+// a share of its own glyphs under them, and light falls smoothly.
+uniform float u_covered;
+// This pixel's threshold (main): 4x4 ordered dither, a hex digit per dot.
 float ditherAt = 0.0;
 float ditherThreshold(vec2 at) {
   uvec2 p = uvec2(ivec2(floor(at / max(u_dither, 1.0))) & 3);
@@ -337,7 +329,7 @@ float ditherThreshold(vec2 at) {
 // Light on the fine steps: a few flat levels, stippled between, so a shadow's edge and a lamp's
 // falloff are textures of dots, not smooth gradients.
 float stippled(float light) {
-  if (u_dither <= 0.0 || u_inked > 0.0) return light;
+  if (u_dither <= 0.0 || u_covered > 0.0) return light;
   return min(1.0, floor(light * ${float(DITHER_LEVELS)} + ditherAt) / ${float(DITHER_LEVELS)});
 }
 uniform float u_moon;
@@ -509,7 +501,7 @@ float directSun() {
 }
 
 // What a cell's color is made of: a paint under the hour's light, and the share of it that shines
-// on its own instead. Each kind of agent picks these; mapMain lights the paint, once for them all.
+// on its own instead. Each kind of agent picks these; main lights the paint, once for them all.
 vec3 pigment = vec3(0.0);
 vec3 shine = vec3(0.0);
 float shineShare = 0.0;
@@ -967,19 +959,6 @@ vec3 focusHalo(vec2 grid, ivec2 cell, int cls, int sampled, float height, float 
   return u_accent * halo * 0.18 * focusPulse();
 }
 
-// A label's ink at a pixel of its own coarser grid (density.ts): x the ink, y 1 inside a label's
-// box (its text cells and their one-cell margin).
-vec2 labelInk(vec2 labelGrid) {
-  ivec2 labelCell = ivec2(floor(labelGrid / u_labelCell));
-  vec4 over = texelFetch(u_overlay, labelCell, 0);
-  int code = int(over.r * 255.0 + 0.5) + 256 * int(over.g * 255.0 + 0.5);
-  if (code == 0) return vec2(0.0);
-  uint index = uint(code - 1), columns = uint(u_labelColumns);
-  ivec2 at = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
-  ivec2 inLabel = ivec2(labelGrid - vec2(labelCell) * u_labelCell);
-  return vec2(texelFetch(u_labelAtlas, at + inLabel, 0).r, 1.0);
-}
-
 // A surface's texture on the fine steps: the share of its light a pixel keeps. A roof's (attr r
 // height, b ridge angle, a roof code; glyphs/roofs.ts ROOF_TEXTURE, onSeam), or open ground's,
 // paving or carriageway (GROUND_TEXTURE).
@@ -1020,29 +999,6 @@ float surfaceTexture(int cls, bool roofed, vec4 attr, ivec2 cell, vec2 grid) {
     ? (roofed ? ${float(ROOF_TEXTURE.speckleLight)} : ${float(GROUND_TEXTURE.grainLight)}) : 1.0;
 }
 
-void mapMain();
-
-// Labels sit on top of the finished map. Their box dims the map instead of hiding it, and only
-// a rim around each stroke is solid background, so the ground stays readable under a name.
-void main() {
-  mapMain();
-  vec2 labelGrid = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y) + u_labelShift;
-  vec2 label = vec2(0.0);
-  float rim = 0.0;
-  float reach = ${float(LABEL_BOX.rim)} * u_dpr;
-  // The pixel itself, then the ring around it.
-  for (int i = -1; i < 8; i++) {
-    float angle = float(i) * ${float(Math.PI / 4)};
-    vec2 ink = labelInk(i < 0 ? labelGrid : labelGrid + reach * vec2(cos(angle), sin(angle)));
-    if (i < 0) label = ink;
-    else rim = max(rim, ink.x);
-    if (label.y == 0.0) break;
-  }
-  if (label.y == 0.0) return;
-  vec3 under = mix(o_color.rgb * ${float(LABEL_BOX.dim)}, u_background, rim);
-  o_color = vec4(mix(under, u_labelColor, label.x), 1.0);
-}
-
 // Where an area's edge runs through a cell, its samples are only a sixth of a cell each. This draws
 // the smooth line between them instead of their steps: every pixel weighs the 3 x 3 samples around
 // it (a quadratic B-spline), and the area is where those of its class win. Returns how much of the
@@ -1070,7 +1026,7 @@ float smoothEdge(vec2 grid, int cls, out ivec4 nearest) {
   return clamp((inside - 0.5) / (0.35 * (sub.x + sub.y)) + 0.5, 0.0, 1.0);
 }
 
-void mapMain() {
+void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   vec2 grid = screen + u_shift;
   ivec2 cell = ivec2(floor(grid / u_cell));
@@ -1198,8 +1154,8 @@ void mapMain() {
     float stagger = float(worldHash & 255u) / 256.0;
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
     float roll = float(cellHash(world + ivec2(beat * 7919, beat * 104729)) & 1023u) / 1024.0;
-    // Under the ink layer, whose characters glint too, the moon's stay faint.
-    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - u_inked);
+    // The water's own surface glints instead.
+    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - u_covered);
     // By day the sun glitters in patches; a patch re-rolls every 8 s. A wash, so it also reads on paper.
     if (u_waterDepth && u_sunGlint > 0.0) {
       ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
@@ -1213,8 +1169,7 @@ void mapMain() {
   }
   // A colour wash also reads on the light theme's paper, where additive red would clip white.
   back = (brakeGlow ? mix(back, brakeColor, pool * poolGlow()) : back) + glow;
-  // The ink layer draws its own glints, as characters.
-  if (water) sunGlitter *= 1.0 - u_inked;
+  if (water) sunGlitter *= 1.0 - u_covered;
   vec3 glint = daylit(u_waterGlint);
   back = mix(back, glint, sunGlitter);
   vec3 focusGlow = focusHalo(grid, cell, cls, sampled, attr.r, subAttr.r);
@@ -1287,7 +1242,7 @@ void mapMain() {
       vec4 parts = texelFetch(u_lifeParts, cell, 0);
       int partFlags = int(parts.a * 255.0 + 0.5);
       // The water drawn over the cells hides a boat's shadow, so its own cells go without.
-      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && open) back *= water ? mix(darkened, 1.0, u_inked) : darkened;
+      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && open) back *= water ? mix(darkened, 1.0, u_covered) : darkened;
       if ((partFlags & ${PartsFlag.valid}) != 0) {
         float pair = inCell.y < u_sextantSplit.y ? parts.r : inCell.y < u_sextantSplit.z ? parts.g : parts.b;
         int value = (int(pair * 255.0 + 0.5) >> (inCell.x < u_sextantSplit.x ? 0 : 4)) & 15;
@@ -1401,8 +1356,8 @@ void mapMain() {
     if (edge) {
       // A sub-cell edge draws the feature's part in a tone between its fill and its glyphs, so the
       // shape reads as one area with a crisp rim.
-      // Under the ink layer that tone thins as the area's glyphs do, so the rim matches its inside.
-      color = mix(inkFill, color, ${EDGE_INK} * mix(1.0, float(bits >> ${INK_KEEP_SHIFT}) / 127.0, u_inked));
+      // Under the surfaces that tone thins as the area's glyphs do, so the rim matches its inside.
+      color = mix(inkFill, color, ${EDGE_INK} * mix(1.0, float(bits >> ${KEEP_SHIFT}) / 127.0, u_covered));
     } else if (own) {
       if (waterTones && water) inkFill = waterToned(inkFill, bank, deep, shadeTexel.b, 1.0);
       inkFill *= shade;
@@ -1422,13 +1377,13 @@ void mapMain() {
       back *= grain;
       if (roofed) color *= grain;
     }
-    if (u_inked > 0.0) {
-      // Under the ink layer a class keeps only a share of its own glyphs; what stands out of the
+    if (u_covered > 0.0) {
+      // Under the surfaces a class keeps only a share of its own glyphs; what stands out of the
       // surface (a fish, a splash, a wake, a shop's awning) stays whole, and a lit window nearly so.
-      float keep = float(bits >> ${INK_KEEP_SHIFT}) / 127.0;
+      float keep = float(bits >> ${KEEP_SHIFT}) / 127.0;
       if (whole || edge) keep = 1.0;
       else if (windowLit) keep = max(keep, 0.7);
-      coverage *= mix(1.0, keep, u_inked);
+      coverage *= mix(1.0, keep, u_covered);
     }
     else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }

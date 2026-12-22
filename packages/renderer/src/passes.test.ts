@@ -72,7 +72,7 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       reducedMotion,
       1,
@@ -147,7 +147,7 @@ it('sets cloud coordinates, seed and detail explicitly and resets to clear defau
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       true,
       1,
@@ -219,7 +219,7 @@ it('supplies wind-driven bunting independently of Life and stills it for Calm or
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       7,
       reduced,
       1,
@@ -284,7 +284,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
       themes.dark,
       view,
       placement.grid,
-      placement.grid,
+      undefined,
       0,
       true,
       1,
@@ -390,7 +390,7 @@ it.each([
       themes.dark,
       current,
       placement.grid,
-      placement.grid,
+      undefined,
       0,
       true,
       1,
@@ -836,7 +836,7 @@ it('binds the cell light to every glyph program', () => {
         themes.dark,
         view,
         grid,
-        grid,
+        undefined,
         0,
         true,
         1,
@@ -953,7 +953,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       5,
       false,
       0.3,
@@ -988,11 +988,10 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
   }
 });
 
-it('draws into a given target with a given overlay, so the morph keeps a frame without labels', () => {
-  const setOverlay = vi.fn();
+it('draws into a given target, for the morph to keep the frame', () => {
   const bindFramebuffer = vi.fn();
   const programs = {
-    glyph: { program: {}, uniformSetters: { u_overlay: setOverlay } },
+    glyph: { program: {}, uniformSetters: {} },
     emptyVao: null,
   } as unknown as Programs;
   const gl = {
@@ -1008,10 +1007,9 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
     label: { cellDev: view.labelDev, atlas: { columns: 16 } },
     uniforms: themeUniforms(themes.dark),
   } as unknown as ThemeResources;
-  const labels = { name: 'labels' } as WebGLTexture;
-  const targets = { sub: {}, overlayTex: labels } as unknown as CellTargets;
+  const targets = { sub: {} } as unknown as CellTargets;
   const grid = placeGrid(view, view.cellDev, 80, 34).grid;
-  const draw = (snapshot?: { framebuffer: WebGLFramebuffer; overlay: WebGLTexture }) =>
+  const draw = (snapshot?: WebGLFramebuffer) =>
     glyphPass(
       gl,
       programs,
@@ -1020,7 +1018,7 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       false,
       1,
@@ -1039,10 +1037,7 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
     );
   draw();
   expect(bindFramebuffer).toHaveBeenLastCalledWith(1, null);
-  expect(setOverlay).toHaveBeenLastCalledWith(labels);
   const framebuffer = { name: 'snapshot' } as WebGLFramebuffer;
-  const overlay = { name: 'blank' } as WebGLTexture;
-  draw({ framebuffer, overlay });
+  draw(framebuffer);
   expect(bindFramebuffer).toHaveBeenLastCalledWith(1, framebuffer);
-  expect(setOverlay).toHaveBeenLastCalledWith(overlay);
 });

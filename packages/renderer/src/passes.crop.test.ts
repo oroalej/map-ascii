@@ -71,7 +71,7 @@ it('sets crop uniforms every pass and clears stale state when the calendar is ab
         themes.dark,
         view,
         grid,
-        grid,
+        undefined,
         0,
         true,
         1,
