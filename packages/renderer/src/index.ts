@@ -2817,6 +2817,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           labelGrid,
           label: themeRes.label,
           labelColor: themeRes.uniforms.label,
+          rainColor: themeRes.uniforms.rain,
+          weather,
+          time,
           font,
         });
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);

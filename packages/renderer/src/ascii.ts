@@ -10,7 +10,10 @@ import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
+import { rainGlyphIndex } from './life/wind';
+import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
+import { rainGlyphs } from './theme';
 import { LETTERS } from './shaders/ascii';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
@@ -97,6 +100,9 @@ export type AsciiFrame = {
   labelGrid: Grid;
   label: ThemeResources['label'];
   labelColor: ArrayLike<number>;
+  rainColor: ArrayLike<number>;
+  weather: Weather;
+  time: number;
   font: string;
 };
 
@@ -108,8 +114,9 @@ export function asciiPass(
   targets: CellTargets,
   frame: AsciiFrame,
 ): void {
-  const { view, grid, labelGrid, label, font } = frame;
+  const { view, grid, labelGrid, label, font, weather } = frame;
   const { pick, print } = programs;
+  const slant = weather.wind?.dir ?? [0, 0];
   const { width, height, dpr } = view;
   const { box, slots, base, offset } = asciiGrid(view, grid);
   const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
@@ -152,6 +159,11 @@ export function asciiPass(
       u_cell: [view.cellDev.w, view.cellDev.h],
       u_far: ramp(meters, ASCII.far),
       u_wide: ramp(meters, ASCII.wide),
+      u_time: frame.time,
+      u_rain: weather.rain,
+      u_rainSlant: slant[0],
+      u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
+      u_rainColor: frame.rainColor,
       u_stuff: stuffs,
       u_tone: ASCII.tone.flat(),
       u_tint: ASCII.tint.flat(),

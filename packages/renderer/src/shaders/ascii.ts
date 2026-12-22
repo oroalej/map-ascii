@@ -14,6 +14,7 @@ import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
+import { RAIN } from '../life/wind';
 import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
@@ -41,6 +42,11 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform float u_time;
+uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
+uniform float u_rainSlant;
+uniform int u_rainGlyph;
+uniform vec3 u_rainColor;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
@@ -62,12 +68,14 @@ void main() {
   float lod = max(log2(u_box.x * 0.5 / ${SCENE}.0) - 0.3, 0.0);
   float part[6];
   vec3 sum = vec3(0.0);
-  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0;
+  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0, veil = 1.0;
   // What moves is drawn by its shape, but from afar it is one mark where it stands.
   bool alive = false;
   for (int i = 0; i < 6; i++) {
     vec2 at = corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0);
-    vec3 color = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod).rgb;
+    vec4 seen = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod);
+    vec3 color = seen.rgb;
+    veil = min(veil, seen.a);
     float light = max(dot(color, vec3(0.32, 0.55, 0.13)), 0.7 * max(color.r, max(color.g, color.b)));
     part[i] = light;
     low = min(low, light);
@@ -175,6 +183,22 @@ void main() {
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
   hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
+  // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
+  if (veil < 0.9) {
+    glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
+    light = 1.0;
+  }
+  if (u_rain > 0.0) {
+    // A drop falls down the screen in front of everything, drifting with the wind.
+    int row = site.y % ${RAIN.wrap};
+    uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
+    float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
+    if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
+      glyph = u_rainGlyph;
+      hue = u_rainColor;
+      light = ${float(RAIN.ink)};
+    }
+  }
   o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
 }
 `;

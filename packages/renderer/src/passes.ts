@@ -112,9 +112,9 @@ import {
 } from './life/lights';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
-import { rainGlyphIndex, type WindNow } from './life/wind';
+import type { WindNow } from './life/wind';
 import { buntingWindResponse } from './life/bunting-motion';
-import { rainGlyphs, sextantGlyphs, type Theme } from './theme';
+import { sextantGlyphs, type Theme } from './theme';
 import {
   fixtureShadowKey,
   packFixtures,
@@ -1427,10 +1427,6 @@ export function glyphPass(
     u_awningPaints: themeRes.uniforms.awnings,
     u_birdPaints: themeRes.uniforms.birds,
     u_rain: weather.rain,
-    u_rainSlant: weather.wind?.dir[0] ?? 0,
-    u_rainGlyph: atlas.index(rainGlyphs[weather.wind ? rainGlyphIndex(weather.wind.dir) : 0]!),
-    // The label color, a little blue: pale drops on the dark theme, dark ones on the light.
-    u_rainColor: themeRes.uniforms.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],
     u_mistDetail: weather.mistDetail ?? false,

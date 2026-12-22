@@ -284,9 +284,6 @@ uniform vec3 u_birdPaints[${BIRD_SPECIES_ORDER.length * 2}];
 uniform vec3 u_paints[${PAINT_COUNT}];
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
 ${
   field
     ? `uniform float u_mist;
@@ -413,8 +410,8 @@ float poolGlow() {
   return 0.6 * (1.0 + 0.6 * u_rain);
 }
 
-// The streetlight pool over the cell being drawn, for rain falling through it (rainOver).
-float rainLight = 0.0;
+// The streetlight pool over the cell being drawn.
+float poolLight = 0.0;
 
 // Whether a lamp near enough above a water cell leaves a streak on it. Most water has none: look
 // at every third cell up the streak before tracing it (the smallest pool, with its claimed rim,
@@ -574,25 +571,9 @@ void birdPigment(int byte, float coverage) {
   pigment = byte == 255 ? u_colors[u_bird] : u_birdPaints[species * 2 + (accent ? 1 : 0)];
 }
 
-int imodRain(int a, int n) {
-  return ((a % n) + n) % n;
-}
-
-// Rain over the map (life/wind.ts rainDrop): the map dims, and drops fall down the screen,
-// drifting with the wind. Drops falling through a streetlight's pool glint warm.
-vec3 rainOver(vec3 color, ivec2 cell, ivec2 inCell) {
-  if (u_rain <= 0.0) return color;
-  color = mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
-  ivec2 w = u_origin + cell;
-  int row = imodRain(w.y, ${RAIN.wrap});
-  int column = w.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5));
-  uint h = cellHash(ivec2(column, 7919));
-  if (float((h >> 8u) & 255u) >= ${float(RAIN.density)} * u_rain * 256.0) return color;
-  float along = float(row) - u_time * ${float(RAIN.speed)} + float(h & 1023u);
-  if (mod(along, ${float(RAIN.spacing)}) >= ${float(RAIN.length)}) return color;
-  float ink = atlasInk(u_rainGlyph, inCell);
-  vec3 drop = mix(u_rainColor, vec3(1.0, 0.9, 0.7), min(1.0, rainLight * 1.5));
-  return mix(color, drop, min(1.0, ink * ${float(RAIN.ink)} * u_rain * (1.0 + rainLight)));
+// Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
+vec3 rainOver(vec3 color) {
+  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
 }
 
 ${
@@ -704,7 +685,7 @@ float groundShadow() {
 // never darker than its own glow.
 vec3 fixtureLit(vec3 paint, bool pooled, vec3 least) {
   vec3 color = daylit(paint);
-  if (pooled) color = lampLit(color, rainLight);
+  if (pooled) color = lampLit(color, poolLight);
   return max(color, least);
 }
 
@@ -1141,9 +1122,9 @@ void main() {
       }
     }
   }
-  // Road spill never recolors fixture ink or rain streaks.
+  // Road spill never recolors fixture ink.
   pool = stippled(pool);
-  rainLight = brakeGlow ? 0.0 : pool;
+  poolLight = brakeGlow ? 0.0 : pool;
   vec3 glow = (brakeGlow ? vec3(0.0) : poolColor * pool * poolGlow()) + LAMP * refl * 0.9;
   // Glints on water. Each cell re-rolls its own on a staggered 2 s beat, so they linger and don't
   // all jump at once; with reduced motion they hold still.
@@ -1281,7 +1262,7 @@ void main() {
       float flicker = u_shimmer ? 0.85 + 0.15 * sin(effectTime(cell, 0) * beat) : 1.0;
       color = mix(color, vec3(1.0, 0.78, 0.4) * flicker, lamps());
     }
-    color = lampLit(color, rainLight);
+    color = lampLit(color, poolLight);
     if (puff) color = mix(back, color, 1.0 - float(lifeByte & ${PUFF_AGE_MASK}) / ${float(PUFF_AGE_MASK)});
     if (u_focus) {
       color = (lifeFlags & ${LIFE_FOCUS_BIT}) != 0 ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
@@ -1395,7 +1376,7 @@ void main() {
   if (grain) seen = mix(seen, color, coverage);`
       : `vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;`
   }
-  o_color = vec4(${misted('rainOver(seen, cell, inCell)')}, 1.0);
+  o_color = vec4(${misted('rainOver(seen)')}, 1.0);
 }
 `;
 }

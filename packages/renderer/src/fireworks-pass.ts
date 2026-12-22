@@ -133,11 +133,13 @@ export function fireworksPass(
     u_daylight: daylight,
   });
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   gl.bindVertexArray(resources.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, resources.buffer);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.smoke);
+  // The scene is opaque but for the sparks: they are the characters `*`, `+` and `.` (ascii.ts).
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, FIREWORKS.shells * FIREWORKS.smoke * 16);
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.stars * FIREWORKS.tails);
   if (bloom) {

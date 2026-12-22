@@ -230,7 +230,7 @@ export function folklorePass(
     u_pulse: focusPulse(time, !reducedMotion),
   });
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   gl.bindVertexArray(r.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, r.buffer);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);

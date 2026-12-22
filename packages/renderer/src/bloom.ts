@@ -287,7 +287,7 @@ export function bloomCompositePass(
     programs.fullUniforms,
   );
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
   drawFullscreen(gl, programs);
   gl.disable(gl.BLEND);
 }
