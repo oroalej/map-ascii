@@ -458,22 +458,38 @@ export function hotAt(minutes: number | undefined, rain: number, sunAltitude: nu
 }
 
 /**
- * Street dogs (askals): they stop to sniff often (chance per second, and how long in s), turn
- * back more than people do, now and then trot at `trot.speed` m/s for `trot.seconds`, and some
- * lie down a long while (`lie`). Each step of their gait goes `stride` m.
+ * Street dogs (askals, life/pet-motion.ts). Sniffs come in clusters: one begins with `chance` per
+ * second, after slowing for `slow` s to `pace` of its walk, lasts `seconds`, and with the chance
+ * `again` another follows `apart` s on. Now and then a stop is a long lie down (`lie.chance` of
+ * them), a walk turns back (`turnChance` per second), or it trots at `trot.speed` m/s for
+ * `trot.seconds`. It speeds up, settles from a trot, and stops by `ease` m/s². Each step of its
+ * gait goes `stride` m.
  */
 export const DOG = {
-  pause: { chance: 0.12, seconds: [1.5, 6] as const },
-  turnChance: 0.03,
+  sniff: {
+    chance: 0.06,
+    seconds: [1, 4.5] as const,
+    again: 0.55,
+    apart: [1.2, 3.5] as const,
+    slow: 0.6,
+    pace: 0.35,
+  },
+  turnChance: 0.01,
   trot: { chance: 0.02, speed: 2.6, seconds: [2, 5] as const },
-  lie: { chance: 0.004, seconds: [30, 120] as const },
+  lie: { chance: 0.03, seconds: [30, 120] as const },
+  ease: { up: 1.6, settle: 0.9, stop: 3 },
   stride: 0.35,
 } as const;
 
-/** Cats walk slowly, pause to rest or groom, and occupy at most six slots per tile. */
+/**
+ * Cats rest or groom long, hold still for `freeze` s before setting off, and ease (m/s²) into
+ * short walks. They occupy at most six slots per tile.
+ */
 export const CAT = {
   initialPause: [15, 40],
-  pause: { chance: 0.08, seconds: [10, 45] },
+  pause: { chance: 0.14, seconds: [20, 75] },
+  freeze: [0.5, 1.4],
+  ease: 0.7,
   groomChance: 0.4,
   blockedPause: 2,
   stride: 0.25,
@@ -639,6 +655,57 @@ export const PLACES: Readonly<Record<PlaceKind, PlaceRule>> = {
   },
 };
 
+/**
+ * How people at places move (life/gatherer-motion.ts): how fast they turn (rad/s) and ease their
+ * pace (m/s²) by behavior, and the cosine within which someone standing already faces their way.
+ */
+export const GATHERER_MOTION = {
+  gather: { turn: 2.6, ease: 0.8 },
+  sit: { turn: 0, ease: 0 },
+  play: { turn: 5, ease: 3.5 },
+  work: { turn: 1.2, ease: 0.5 },
+  faced: 0.985,
+  /** How long someone whose way is blocked stands before setting off another way, s. */
+  balk: 0.5,
+} as const;
+
+/**
+ * Loose circles of two to four: the chance someone moving on joins one, how far off (m) and how
+ * long still to stand (s) the person they join may be; those there wait `stay` s past their
+ * coming. The circle's `radius` (m), and how long each stays. Standing people turn at `turn` rad/s and, each `glance` s, look up to `aside`
+ * radians away in `glances` of the cases.
+ */
+export const MINGLE = {
+  join: 0.7,
+  reach: 11,
+  linger: 1,
+  stay: 10,
+  radius: 1.1,
+  pause: [14, 45],
+  turn: 1.6,
+  glance: [4, 9],
+  glances: 0.4,
+  aside: 0.8,
+} as const;
+
+/**
+ * Play follows a point that wanders over `reach` of the pitch, in legs of at least `leg` s at
+ * about `speed` m/s. `chasers` of the players keep `near` it (m), aiming `lead` s ahead; the
+ * others spread up to `spread` of the pitch round it, their bearing drifting once in `drift` s.
+ * They run flat out past `burst` m.
+ */
+export const PLAY = {
+  leg: 5,
+  speed: 3,
+  reach: 0.65,
+  chasers: 0.35,
+  near: [1.5, 4],
+  lead: 1.2,
+  spread: 0.6,
+  drift: 90,
+  burst: 7,
+} as const;
+
 /** At most this many people at places per tile. */
 export const MAX_TILE_GATHERERS = 150;
 /** The share of farm workers who lead a carabao. */
@@ -671,6 +738,12 @@ export const FORAGE = {
  * seconds before they regroup.
  */
 export const PERCH = { spread: 2.5, flush: 0.7, scatter: 1.2 } as const;
+
+/**
+ * A circling flock's round is never a perfect circle: its radius and its pace drift by up to
+ * these shares, over tens of seconds (`rate`, rad/s).
+ */
+export const BIRD_SWAY = { width: 0.25, pace: 0.2, rate: 0.31 } as const;
 
 /** Mouse reach in CSS cells, and escape speed relative to a normal flight step. */
 export const BIRD_POINTER = { cells: 3, flee: 2 } as const;

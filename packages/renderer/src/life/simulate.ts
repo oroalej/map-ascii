@@ -131,6 +131,7 @@ import type { TileId } from '../tiles';
 import {
   activityLevels,
   type Activity,
+  BIRD_SWAY,
   BIRD_WEATHER,
   BIRDS,
   FORAGE,
@@ -160,6 +161,8 @@ import {
   WALK_LANE,
   WALK_PACE,
   WALK_TURN,
+  GATHERER_MOTION,
+  MINGLE,
   FILLET,
   FILLET_RUN_ON_M,
   JUNCTION,
@@ -233,6 +236,18 @@ import {
 import { CAT_PAINTS } from './cats';
 import { LocalScenes, type YieldHooks } from './interactions';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
+import { stepCat, stepDog } from './pet-motion';
+import {
+  chases,
+  choosePlay,
+  gazeGatherer,
+  joinCircle,
+  keepOutside,
+  leaveCircle,
+  settleCircles,
+  steerGatherer,
+  type GatherCircle,
+} from './gatherer-motion';
 import { runPace } from './running';
 import {
   easeBend,
@@ -626,6 +641,8 @@ export type Mover = {
   /** Dogs: seconds left trotting, and whether their pause is lying down (config.ts `DOG`). */
   trot?: number;
   lying?: boolean;
+  /** Dogs: seconds to their next sniff. Cats: seconds they hold still before setting off. */
+  beat?: number;
   /** People: seconds left of a run (config.ts `RUN`). */
   run?: number;
   /** Road vehicles: seconds left of a dry-weather burst (config.ts `DRIVE`). */
@@ -777,6 +794,14 @@ export type Gatherer = {
   ry: number;
   sign: 1 | -1;
   carabao?: number;
+  /** Accepted pace, tile units per second, and the share of `speed` a player runs at. */
+  pace?: number;
+  drive?: number;
+  /** The loose circle they stand in or walk to, shared by its members, and their place in it. */
+  circle?: GatherCircle;
+  slot?: number;
+  /** When a refused turn on the spot may be tried again, in the tile's time. */
+  gazeAt?: number;
 };
 
 /**
@@ -1007,6 +1032,7 @@ export class TileLife {
   wake(m: Mover, clock: number) {
     m.pause = 0;
     m.lying = m.grooming = false;
+    m.beat = undefined;
     this.scenes.wake(m);
     (this.tapWake ??= new WeakMap()).set(m, clock + 2);
   }
@@ -3748,6 +3774,7 @@ export class TileLife {
         Math.floor(rule.base + (rule.perMeter * radius) / perMeter + rng()),
       );
       const row = rng() * Math.PI;
+      const first = this.gatherers.length;
       for (
         let n = 0;
         n < count &&
@@ -3814,15 +3841,17 @@ export class TileLife {
               g.carabao = paints[Math.floor(rng() * paints.length)]!;
             }
           }
-          this.nextTarget(g);
+          this.nextSpot(g);
         }
         if (this.canIdle(g)) this.gatherers.push(g);
       }
+      if (rule.behavior === 'gather')
+        settleCircles(this.gatherers, first, perMeter, this.circleFits);
     }
   }
 
   /**
-   * Where someone at a place walks next: across the pitch (players); to the end of their row,
+   * Where someone at a place walks next: round the play on their pitch (players); to the end of their row,
    * then along the next row over, back the other way (farm workers); or a few meters round the
    * building, monument, or fountain they stand by, or across the grounds they stand on.
    */
@@ -3863,7 +3892,22 @@ export class TileLife {
     if (this.suppressedGround) clear(this.suppressedGround.gatherers.hidden);
   }
 
+  private readonly circleFits = (g: Gatherer) => this.canIdle(this.targetBody(g));
+
+  /** Someone moving on joins people standing nearby, or goes somewhere of their own. */
   private nextTarget(g: Gatherer) {
+    leaveCircle(g, this.gatherers);
+    if (
+      g.behavior === 'gather' &&
+      !g.seasonal &&
+      this.gathererRng(g)() < MINGLE.join &&
+      joinCircle(g, this.gatherers, this.perMeter, this.circleFits)
+    )
+      return;
+    this.nextSpot(g);
+  }
+
+  private nextSpot(g: Gatherer) {
     const previous = { tx: g.tx, ty: g.ty, sign: g.sign };
     this.chooseTarget(g);
     if (!this.canIdle(this.targetBody(g))) {
@@ -3895,13 +3939,9 @@ export class TileLife {
     switch (g.behavior) {
       case 'sit':
         return;
-      case 'play': {
-        const a = rng() * Math.PI * 2;
-        const d = Math.sqrt(rng()) * g.outer;
-        g.tx = g.cx + Math.cos(a) * d;
-        g.ty = g.cy + Math.sin(a) * d;
+      case 'play':
+        choosePlay(g, rng, this.time, perMeter);
         return;
-      }
       case 'work': {
         // The next row over, then to its end in the new direction (at most 40 m on).
         g.sign = g.sign === 1 ? -1 : 1;
@@ -3952,49 +3992,94 @@ export class TileLife {
       if (this.inspected === g) continue;
       if (this.ownership && !this.ownership(g)) continue;
       if (g.behavior === 'sit' || (near && !near(g.x, g.y))) continue;
+      if (g.momentFacing) {
+        // The way they already face, so that ending a look or a talk turns nobody at once.
+        g.hx = g.momentFacing.hx;
+        g.hy = g.momentFacing.hy;
+      }
       if (this.momentHost.moments.busy(g)) {
         g.pause = Math.max(0, g.pause - dt);
+        g.pace = 0;
         continue;
       }
       if (!this.canIdle(g)) g.pause = 0;
       if (g.pause > 0) {
-        if (!g.seasonal) this.momentHost.attend(g, guard);
+        g.pace = 0;
         g.pause -= dt;
+        this.gaze(g, dt, guard);
         continue;
       }
-      const dx = g.tx - g.x;
-      const dy = g.ty - g.y;
-      const dist = Math.hypot(dx, dy);
-      this.crossingTarget.x = g.tx;
-      this.crossingTarget.y = g.ty;
+      if (g.tx === g.x && g.ty === g.y) {
+        this.nextTarget(g);
+        if (g.tx === g.x && g.ty === g.y) {
+          // Nowhere to go: stand on where that is allowed.
+          if (this.canIdle(g)) g.pause = between(rng, PLACES[g.place].pause);
+          continue;
+        }
+      }
+      const before = guard && { ...g };
+      const { x, y } = g;
+      delete g.momentFacing;
+      const wanted = steerGatherer(g, dt, this.perMeter);
+      const dist = Math.hypot(g.tx - x, g.ty - y);
+      this.crossingTarget.x = x + g.hx * this.perMeter;
+      this.crossingTarget.y = y + g.hy * this.perMeter;
       const move = this.crossingWaits.limit(
         g,
         this.crossingTarget,
-        g.speed * dt,
+        wanted,
         this.crossingClock,
         this.crossingMinimum,
       );
-      const before = guard && { ...g };
-      delete g.momentFacing;
-      if (dist <= move) {
-        g.x = g.tx;
-        g.y = g.ty;
-        g.pause = this.canIdle(g)
-          ? between(rng, g.seasonal ? SEASON_CROWD.pause : PLACES[g.place].pause)
-          : 0;
-        this.nextTarget(g);
-      } else {
-        g.hx = dx / dist;
-        g.hy = dy / dist;
+      if (move < wanted) g.pace = move / dt;
+      const arrived = dist <= Math.max(move, 0.08 * this.perMeter);
+      if (!arrived) {
         g.x += g.hx * move;
         g.y += g.hy * move;
+        keepOutside(g, x, y);
         g.walked += move / this.perMeter;
+      } else if (dist <= move) {
+        g.x = g.tx;
+        g.y = g.ty;
       }
       if (before && guard && !guard(g, before)) {
         Object.assign(g, before);
-        this.nextTarget(g);
-      }
+        g.pace = 0;
+        // Close enough to the people they were joining: they stop there.
+        if (g.circle && dist < MINGLE.radius * this.perMeter && this.canIdle(g)) this.stand(g, rng);
+        else {
+          this.nextTarget(g);
+          g.pause = GATHERER_MOTION.balk;
+        }
+      } else if (arrived) this.stand(g, rng);
     }
+  }
+
+  /** Someone who reached their spot stays a while; people talking stay longer. */
+  private stand(g: Gatherer, rng: () => number) {
+    g.tx = g.x;
+    g.ty = g.y;
+    g.pace = 0;
+    g.pause = this.canIdle(g)
+      ? between(
+          rng,
+          g.seasonal ? SEASON_CROWD.pause : g.circle ? MINGLE.pause : PLACES[g.place].pause,
+        ) * (g.behavior === 'play' && chases(g) ? 0.4 : 1)
+      : 0;
+  }
+
+  /** Standing, they turn gently to what they attend to, through the same guard as a step. */
+  private gaze(g: Gatherer, dt: number, guard?: GroundGuard) {
+    if (g.momentFacing || (g.gazeAt ?? 0) > this.time) return;
+    const { hx, hy } = g;
+    if (!gazeGatherer(g, dt, this.time, this.perMeter)) {
+      if (!g.seasonal && !g.circle) this.momentHost.attend(g, guard);
+      return;
+    }
+    if (this.canIdle(g) && (!guard || guard(g, { ...g, hx, hy }))) return;
+    g.hx = hx;
+    g.hy = hy;
+    g.gazeAt = this.time + 1;
   }
 
   /**
@@ -6767,6 +6852,7 @@ export class TileLife {
         dog.pause = 0;
         dog.lying = false;
         dog.trot = 0;
+        dog.beat = dog.turning = undefined;
         this.followedDogs.add(dog);
       }
     this.inspected = env?.inspecting;
@@ -7154,7 +7240,12 @@ export class TileLife {
         const speed =
           m.pointerDog && this.tilePointer
             ? this.followPointer(m, this.tilePointer, fitsGround, dt)
-            : this.dogSpeed(m, dt, this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock));
+            : this.dogSpeed(
+                m,
+                dt,
+                this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock),
+                fitsGround,
+              );
         if (speed === undefined) {
           m.waiting = 0;
           continue;
@@ -7181,6 +7272,7 @@ export class TileLife {
         if (flee && flee.left > 0) {
           m.pause = 0;
           m.grooming = false;
+          m.beat = m.turning = undefined;
           flee.left = Math.max(0, flee.left - dt);
           if (pointer && (pointer.x - m.x) * m.hx + (pointer.y - m.y) * m.hy > 0) {
             const before = snapshotMover(m);
@@ -7191,23 +7283,12 @@ export class TileLife {
               continue;
             }
           }
-          speeds[i] = Math.max(m.speed, POINTER.fleePace * this.perMeter);
+          speeds[i] = m.v = Math.max(m.speed, POINTER.fleePace * this.perMeter);
         } else {
           const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
-          if (!idle) {
-            m.pause = 0;
-            m.grooming = false;
-          }
-          if (m.pause > 0) {
-            m.pause -= dt;
-            continue;
-          }
-          m.grooming = false;
-          if (idle && this.catRng() < CAT.pause.chance * dt) {
-            m.pause = between(this.catRng, CAT.pause.seconds);
-            m.grooming = this.catRng() < CAT.groomChance;
-            continue;
-          }
+          const speed = stepCat(m, dt, idle, this.catRng, this.perMeter);
+          if (speed === undefined) continue;
+          speeds[i] = speed;
         }
       }
       let stopping = false;
@@ -7990,7 +8071,7 @@ export class TileLife {
         }
         if (!fits && m.kind === 'cat') {
           m.pause = CAT.blockedPause;
-          this.turnBack(m);
+          if (!this.turnAnimal(m, fitsGround)) this.turnBack(m);
         }
         if (
           m.kind === 'vehicle' &&
@@ -8373,9 +8454,9 @@ export class TileLife {
     return false;
   }
 
-  /** A person starts turning round where they stand, from the way they face now. */
+  /** Someone on foot starts turning round where they stand, from the way they face now. */
   private beginTurn(m: Mover) {
-    if (m.kind !== 'person') return;
+    if (!isWalker(m.kind)) return;
     const { hx, hy } = m.turning ? turningFacing(m.turning, m) : walkerFacing(m);
     m.turning = { hx, hy, left: TURN_AROUND.seconds };
   }
@@ -8391,8 +8472,9 @@ export class TileLife {
     if (m.avoid) m.avoid = -m.avoid;
     m.hx = -m.hx;
     m.hy = -m.hy;
-    // People turn on the spot (`beginTurn`); animals come round as they set off.
-    if (m.kind !== 'person') m.bend = wrapTurn((m.bend ?? 0) + Math.PI);
+    // People turn on the spot (`beginTurn`), and animals with a moment to; a fleeing cat or a dog
+    // after the cursor comes round as it sets off.
+    if (m.kind !== 'person') m.bend = m.turning ? undefined : wrapTurn((m.bend ?? 0) + Math.PI);
   }
 
   /**
@@ -8415,14 +8497,28 @@ export class TileLife {
       m.d = past * cos + lane * sin;
       m.avoid = (lane * cos - past * sin) / this.perMeter;
     }
-    // At a dead end people turn on the spot (`beginTurn`), each where they stand.
-    if (turned && m.kind === 'person') faceGroup(m, hx, hy);
+    // At a dead end walkers turn on the spot (`beginTurn`), each where they stand.
+    if (turned) {
+      faceGroup(m, hx, hy);
+      if (m.kind !== 'person') m.bend = undefined;
+    }
     // A step long enough to be well past the corner has already come round it.
     else if (left * WALK_TURN.perM > 5 * this.perMeter) m.bend = undefined;
     else if (m.bend || cos < 1 - 1e-9)
       m.bend = wrapTurn((m.bend ?? 0) + headingTurn(hx, hy, m.hx, m.hy));
     m.hx = hx;
     m.hy = hy;
+  }
+
+  /** A dog or cat turns back on the spot, if it has the room to. */
+  private turnAnimal(m: Mover, guard: GroundGuard): boolean {
+    const before = snapshotMover(m);
+    this.beginTurn(m);
+    this.turnBack(m);
+    this.advance(m, 0, false);
+    if (guard(m, before)) return true;
+    restoreMover(m, before);
+    return false;
   }
 
   /** Frozen and seasonally hidden residents retain a burst slot until it ends. */
@@ -8493,10 +8589,7 @@ export class TileLife {
     return (m.run ?? 0) > 0 ? runPace(m, RUN.speed, this.perMeter) : undefined;
   }
 
-  /**
-   * A street dog (config.ts `DOG`): it stops to sniff, now and then lies down a long while,
-   * turns back, and trots in short bursts.
-   */
+  /** A dog going after the cursor: along its walking lines, to sit where it is nearest. */
   private followPointer(
     m: Mover,
     pointer: FlockPointer,
@@ -8536,6 +8629,7 @@ export class TileLife {
         if (arrived && m.pointerDog !== 'sit') this.pointerEvents.push({ owner: m, mood: 'happy' });
         m.pointerDog = arrived ? 'sit' : 'follow';
         m.pause = arrived ? 1 : 0;
+        m.v = 0;
         m.lying = false;
         m.waiting = 0;
         return;
@@ -8554,6 +8648,7 @@ export class TileLife {
         return;
       }
     }
+    m.v = speed;
     return speed;
   }
 
@@ -8578,30 +8673,12 @@ export class TileLife {
     return best;
   }
 
-  private dogSpeed(m: Mover, dt: number, idle: boolean): number | undefined {
-    const rng = this.dogRng;
-    if (!idle) {
-      m.pause = 0;
-      m.lying = false;
-    }
-    if (m.pause > 0) {
-      m.pause -= dt;
-      if (m.pause <= 0) m.lying = false;
-      return;
-    }
-    if (idle && rng() < DOG.lie.chance * dt) {
-      m.pause = between(rng, DOG.lie.seconds);
-      m.lying = true;
-      return;
-    }
-    if (idle && rng() < DOG.pause.chance * dt) {
-      m.pause = between(rng, DOG.pause.seconds);
-      return;
-    }
-    if (idle && rng() < DOG.turnChance * dt) this.turnBack(m);
-    if ((m.trot ?? 0) > 0) m.trot = m.trot! - dt;
-    else if (rng() < DOG.trot.chance * dt) m.trot = between(rng, DOG.trot.seconds);
-    return (m.trot ?? 0) > 0 ? Math.max(m.speed, DOG.trot.speed * this.perMeter) : m.speed;
+  /** A street dog wandering (life/pet-motion.ts). */
+  private dogSpeed(m: Mover, dt: number, idle: boolean, guard: GroundGuard): number | undefined {
+    const speed = stepDog(m, dt, idle, this.dogRng, this.perMeter);
+    if (speed !== 'turn') return speed;
+    this.turnAnimal(m, guard);
+    return undefined;
   }
 
   /**
@@ -9129,9 +9206,21 @@ export class TileLife {
       // Circle the roost, its circle pushed downwind; the flock's center chases the point on the
       // circle a little faster than it moves, so it catches up after moving on to another roost.
       const drift = BIRD_WEATHER.drift * this.perMeter;
-      const along = -Math.sin(flock.angle) * wx + Math.cos(flock.angle) * wy;
-      flock.angle += (speed / flock.radius) * dt * (1 + BIRD_WEATHER.push * Math.max(0, along));
-      let radius = flock.radius;
+      // Round either way, at a pace and width that drift, each flock in its own time (bats have
+      // their own flit below).
+      const way = flock.rank < 0.5 ? 1 : -1;
+      const loose = spec.nocturnal ? 0 : 1;
+      const sway = this.time * BIRD_SWAY.rate + flock.rank * 40;
+      const along = way * (-Math.sin(flock.angle) * wx + Math.cos(flock.angle) * wy);
+      flock.angle +=
+        ((way * speed) / flock.radius) *
+        dt *
+        (1 +
+          BIRD_WEATHER.push * Math.max(0, along) +
+          loose * BIRD_SWAY.pace * Math.sin(sway * 1.7));
+      let radius =
+        flock.radius *
+        (1 + loose * BIRD_SWAY.width * (Math.sin(sway) + Math.sin(sway * 2.3 + 1)) * 0.5);
       let jx = 0;
       let jy = 0;
       if (spec.nocturnal) {

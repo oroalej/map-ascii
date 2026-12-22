@@ -300,12 +300,12 @@ function legacy(kind: Legacy, explicit = false) {
   return state;
 }
 
-describe('legacy flock states without a pointer (base 6645425)', () => {
+describe('flock states without a pointer', () => {
   it('preserves perched departures', () => {
     expect(legacy('perched')).toMatchInlineSnapshot(`
       [
         {
-          "angle": 0.8550000000000002,
+          "angle": 1.0186401442452113,
           "birds": [
             {
               "ox": 13.783770352133219,
@@ -316,8 +316,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "bout": 0,
           "feeding": false,
           "home": -1,
-          "hx": -0.871061232552699,
-          "hy": 0.49117443860992305,
+          "hx": -0.8744918273611193,
+          "hy": 0.48504024975110077,
           "landed": false,
           "landing": false,
           "landingAttempted": false,
@@ -332,8 +332,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "scatter": 0,
           "species": "pigeon",
           "stay": 25.28841597437856,
-          "x": 2236.9298998353074,
-          "y": 2096.4783593507627,
+          "x": 2239.710232568815,
+          "y": 2104.9020531153265,
         },
       ]
     `);
@@ -342,7 +342,7 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
     expect(legacy('ground')).toMatchInlineSnapshot(`
       [
         {
-          "angle": 0.8550000000000002,
+          "angle": 1.0186401442452113,
           "birds": [
             {
               "departure": {
@@ -364,8 +364,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "departureBlend": 0,
           "feeding": false,
           "home": -1,
-          "hx": -0.47278242039539264,
-          "hy": 0.8811792002567208,
+          "hx": -0.503926542185099,
+          "hy": 0.8637465137882583,
           "landed": false,
           "landing": false,
           "landingAttempted": false,
@@ -380,8 +380,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "scatter": 0,
           "species": "pigeon",
           "stay": 25.28841597437856,
-          "x": 2142.8607568829357,
-          "y": 2143.790564958033,
+          "x": 2135.1911015862465,
+          "y": 2148.6853580400434,
         },
       ]
     `);
@@ -390,7 +390,7 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
     expect(legacy('circling')).toMatchInlineSnapshot(`
       [
         {
-          "angle": 1.7999999999999992,
+          "angle": 2.0619775461663004,
           "birds": [
             {
               "ox": 13.783770352133219,
@@ -401,8 +401,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "bout": 0,
           "feeding": false,
           "home": -1,
-          "hx": -0.9787127519084315,
-          "hy": -0.20523486363633497,
+          "hx": -0.8433179825069754,
+          "hy": -0.5374149052458118,
           "landed": false,
           "landing": false,
           "landingAttempted": false,
@@ -417,8 +417,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "scatter": 0,
           "species": "pigeon",
           "stay": 25.28841597437856,
-          "x": 2016.6829850322688,
-          "y": 2182.2329210199405,
+          "x": 1980.600059772334,
+          "y": 2174.0032452221494,
         },
       ]
     `);
@@ -464,7 +464,7 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
     expect(legacy('gust')).toMatchInlineSnapshot(`
       [
         {
-          "angle": 1.7549999999999992,
+          "angle": 2.01650346568059,
           "birds": [
             {
               "ox": 13.783770352133219,
@@ -475,8 +475,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "bout": 0,
           "feeding": false,
           "home": -1,
-          "hx": -0.9753411196722954,
-          "hy": 0.22070274188689476,
+          "hx": -0.9984824274794057,
+          "hy": 0.055071244899979284,
           "landed": false,
           "landing": false,
           "landingAttempted": false,
@@ -491,8 +491,8 @@ describe('legacy flock states without a pointer (base 6645425)', () => {
           "scatter": 0,
           "species": "pigeon",
           "stay": 25.74403340406713,
-          "x": 2080.6977297328604,
-          "y": 2170.3939677557696,
+          "x": 2082.9953817994233,
+          "y": 2171.6090380744513,
         },
       ]
     `);
