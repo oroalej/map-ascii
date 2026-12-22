@@ -26,11 +26,12 @@ export const Stuff = {
   water: 6,
   crop: 7,
   thing: 8,
+  lane: 9,
 } as const;
 
 /** Each one's characters, from dark to light. */
 export const RAMPS: readonly (readonly string[])[] = [
-  ['.', '.', ',', '`', ':', ';', '~', '+'],
+  [' ', '.', '.', ',', '`', ':', ';', '~', '+'],
   ['.', ',', "'", '/', '"', 'v', '|', 'y', 'w', 'W'],
   ['.', ':', 'c', 'o', 'a', '%', '&', '8', '@', '@'],
   ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
@@ -39,6 +40,7 @@ export const RAMPS: readonly (readonly string[])[] = [
   ['.', '-', '~', '-', '~', '~', '=', '~', '%', '#'],
   ['.', ',', ':', 'i', 'i', 'Y', 'Y', 'T', '#', '#'],
   ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
+  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
 ];
 /** Any of these draws an edge. */
 export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
@@ -63,15 +65,22 @@ uniform vec2 u_offset;         // how far into the first one the screen's corner
 uniform ivec2 u_base;          // which one on the ground that is
 uniform vec2 u_shift;
 uniform vec2 u_cell;
+uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
+uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
 out vec4 o_pick;               // color, and which character
 ${cellHashGlsl}
+// Streets and lanes run into each other without a line between them.
+int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 int stuffAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   ivec2 subs = textureSize(u_subClass, 0) - 1;
   return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+}
+bool agentAt(vec2 at) {
+  return (int(texelFetch(u_life, ivec2((at + u_shift) / u_cell), 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0;
 }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
@@ -80,7 +89,7 @@ void main() {
   float part[6];
   vec3 sum = vec3(0.0);
   float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0;
-  int votes = 0;
+  // What moves is drawn by its shape, but from afar it is one mark where it stands.
   bool alive = false;
   for (int i = 0; i < 6; i++) {
     vec2 at = corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0);
@@ -93,49 +102,82 @@ void main() {
     float w = light * light + 0.001;
     sum += color * w;
     weight += w;
-    ivec2 cell = ivec2((at + u_shift) / u_cell);
-    alive = alive || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0;
+    alive = alive || agentAt(u_far > 0.4 ? corner + 0.5 * u_box : at);
   }
   vec2 mid = corner + 0.5 * u_box;
-  int here = stuffAt(mid);
-  int stuff = alive ? ${Stuff.thing} : here;
+  int stuff = stuffAt(mid);
+  // From afar a street is thinner than a character: one that crosses the box anywhere has it.
+  if (u_far > 0.4)
+    for (int i = 0; i < 6; i++) {
+      int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
+      if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
+    }
+  // Farther still, a character is a whole block: its houses, not the lanes between them.
+  if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
+  alive = alive && u_wide < 0.5;
+  bool narrow = stuff == ${Stuff.lane};
+  int here = ground(stuff);
+  if (alive) stuff = ${Stuff.thing};
   // Which way out of this stuff is, for the lines round roads and roofs.
-  vec2 out_ = vec2(0.0);
-  bool lined = !alive && (here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water});
-  if (lined)
+  vec2 out_ = vec2(0.0), across = vec2(0.0);
+  bool outlined = !alive && (here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water});
+  if (outlined)
     for (int i = 0; i < 12; i++) {
       float turn = float(i) * 0.5235988;
       vec2 way = vec2(cos(turn), sin(turn));
-      if (stuffAt(mid + way * u_box.x * 1.15) != here) out_ += way;
+      if (ground(stuffAt(mid + way * u_box.x * 1.15)) != here) {
+        out_ += way;
+        across += vec2(way.x * way.x - way.y * way.y, 2.0 * way.x * way.y);
+      }
     }
   vec3 tone = u_tone[stuff];
   vec3 color = sum / weight;
-  ivec2 ground = (u_base + slot) & 4095;
-  float die = float(cellHash(ground) & 255u) / 255.0;
+  ivec2 site = (u_base + slot) & 4095;
+  float die = float(cellHash(site) & 255u) / 255.0;
   float light = pow(clamp(mean * tone.x, 0.0, 1.0), tone.y);
-  int glyph = 0;
+  // From afar the main streets, the water and the colors of the roofs carry the picture.
+  if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
+  if (here == ${Stuff.earth}) light *= 1.0 - 0.5 * u_far;
+  if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
+  if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.road} && !narrow) light = mix(light, max(light, 0.7), u_far);
+  int glyph = ${LETTERS.indexOf('o')};
   float gap = (high - low) * tone.x;
-  if (alive || gap > 0.2) {
+  bool border = dot(out_, out_) > 1.0;
+  // A lane as narrow as a character has its two sides at once: it is one line, between them.
+  bool lane = here == ${Stuff.road} && !border && length(across) > 1.5;
+  if (lane) {
+    float turn = 0.5 * atan(across.y, across.x);
+    out_ = 6.0 * vec2(cos(turn), sin(turn));
+    border = true;
+  }
+  // Even ground keeps to its own characters; what stands on it is drawn by its shape.
+  float even = u_far + (stuff == ${Stuff.roof} || stuff == ${Stuff.thing} ? 0.2 : stuff == ${Stuff.tree} ? 0.42 : 0.5);
+  if (alive && u_far > 0.4) {
+    light = 0.7;
+  } else if (alive || (gap > even && !(border && stuff != ${Stuff.roof}))) {
     // An edge: the character shaped the most like it, sharpened as the eye does.
     float best = 1e9;
     float top = min(high * tone.x * 1.1, 1.0);
+    // What moves is small, so its darker parts are drawn darker still: a windscreen, wheels, hair.
+    if (alive) for (int k = 0; k < 6; k++) part[k] = high * smoothstep(0.3, 0.95, part[k] / max(high, 0.001));
     const int shapes[${SHAPES.length}] = ${ints(SHAPES.map((c) => LETTERS.indexOf(c)))};
     for (int i = 0; i < ${SHAPES.length}; i++) {
       vec4 a = texelFetch(u_shapes, ivec2(shapes[i], 0), 0), b = texelFetch(u_shapes, ivec2(shapes[i], 1), 0);
       float off = 0.0;
       for (int k = 0; k < 6; k++) {
-        float want = top * pow(part[k] / max(high, 0.001), 1.7);
+        float want = top * pow(part[k] / max(high, 0.001), alive ? 1.0 : 1.7);
         float has = k < 4 ? a[k] : b[k - 4];
         off += (want - has) * (want - has);
       }
       if (off < best) { best = off; glyph = shapes[i]; }
     }
     light = max(light, 0.75 * top);
-  } else if (dot(out_, out_) > 1.0) {
+  } else if (border && !(here == ${Stuff.roof} && u_far > 0.3)) {
     // Along the border: across the way out, by how a character's own stroke leans.
     float lean = abs(out_.x) / max(length(out_), 0.001);
     glyph = lean > 0.92 ? ${LETTERS.indexOf('|')} : lean < 0.45 ? (out_.y > 0.0 ? ${LETTERS.indexOf('_')} : ${LETTERS.indexOf('-')}) : out_.x * out_.y > 0.0 ? ${LETTERS.indexOf('/')} : ${LETTERS.indexOf('\\')};
-    light = max(light * 1.4, 0.45);
+    light = max(narrow ? light * (1.4 - u_far) : light * 1.4, 0.45 + (narrow ? -0.1 : 0.55) * u_far * float(here == ${Stuff.road}));
   } else {
     const int ramps[${RAMPS.length * LONGEST}] = ${ints(
       RAMPS.flatMap((ramp) =>
@@ -147,16 +189,19 @@ void main() {
       ),
     )};
     // Paving is laid, so its characters repeat; everything else is scattered.
-    float grain = stuff == ${Stuff.paving} ? ((ground.x % 4 == 0) != (ground.y % 2 == 0) ? 0.8 : 0.2) : die;
+    float grain = stuff == ${Stuff.paving} ? ((site.x % 4 == 0) != (site.y % 2 == 0) ? 0.8 : 0.2) : die;
     float level = light * ${LONGEST}.0 + (grain - 0.5) * 1.6;
-    glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
+    if (here == ${Stuff.road} && u_far > 0.4) glyph = ${LETTERS.indexOf('+')};
+    // A house is a block of its roof's color, all alike, so the streets show between them.
+    else if (here == ${Stuff.roof} && u_far > 0.4) glyph = ${LETTERS.indexOf('#')};
+    else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
   }
   // The character's ink carries the light, so its color is as full as that light allows.
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
   hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
-  o_pick = vec4(hue * (0.4 + 0.6 * light), float(glyph) / 255.0);
+  o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
 }
 `;
 
