@@ -219,8 +219,34 @@ export const WALK_RECOVERY = { blockedTurnSeconds: 4, terrainMinWalkM: 1 } as co
 export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
-/** Having stepped aside on a path, the share of the offset given back per metre walked on. */
-export const WALK_ASIDE = { restore: 0.3 } as const;
+/**
+ * Where walkers keep on a line (life/walking.ts), metres unless noted: at least `margin` inside its
+ * edges and at most `reach` from its middle, `rightShare` of them on the right, wandering by `drift`
+ * of that reach over some `driftM`. They come back to it by `restore` of the gap per metre walked,
+ * at most `slope` sideways per metre, and leave a refused place alone for `holdM`.
+ */
+export const WALK_LANE = {
+  margin: 0.5,
+  reach: 1.6,
+  rightShare: 0.85,
+  drift: 0.12,
+  driftM: 6,
+  restore: 0.3,
+  slope: 0.35,
+  holdM: 2,
+} as const;
+/** People gather speed and stop, m/s² (`dash` for a run); their pace dips by `waver` now and then. */
+export const WALK_PACE = {
+  accel: 1.2,
+  dash: 3,
+  brake: 2.5,
+  waver: 0.08,
+  waverM: 5,
+  withChild: 0.85,
+  blockedShare: 0.6,
+} as const;
+/** How a facing follows a bend: the share closed per metre, a group's limit, and when it is done. */
+export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02 } as const;
 /** Walking lines shorter than this, m, joined to no other at either end, get no residents. */
 export const STRANDED_WALK_M = 20;
 /**
@@ -401,9 +427,12 @@ export const spawnRules: Readonly<Record<LifeLine, readonly SpawnRule[]>> = {
   [LifeLine.siding]: [],
 };
 
-/** People stop for a while (chance per second, and how long in s), or turn back. */
-export const PERSON_PAUSE = { chance: 0.04, seconds: [2, 8] as const };
-export const PERSON_TURN_CHANCE = 0.01;
+/**
+ * People stop for a while (chance per second, and how long in s), or turn back: rarely on their way
+ * somewhere, more often strolling round a plaza.
+ */
+export const PERSON_PAUSE = { chance: 0.006, stroll: 0.03, seconds: [2, 8] as const };
+export const PERSON_TURN = { chance: 0.0008, stroll: 0.005 } as const;
 
 /** Dry midday under a high sun; an altitude rule rather than a temperature model. */
 export const HEAT = {

@@ -190,7 +190,9 @@ export function projectMover(
       rejection = 'directionCraft';
       continue;
     }
-    if (!m.train && ((oldPose.hx * dx + oldPose.hy * dy) * dir) / length < bearing) {
+    // Someone still coming round a bend is matched by the way they are walking.
+    const heading = m.bend ? m : oldPose;
+    if (!m.train && ((heading.hx * dx + heading.hy * dy) * dir) / length < bearing) {
       rejection = 'pose';
       continue;
     }
@@ -230,6 +232,7 @@ export function projectMover(
     roadScan: m.roadScan,
     roadShift: m.roadShift,
     roadYaw: m.roadYaw,
+    bend: m.bend,
     pause: m.pause,
     rank: m.rank,
     group: m.group,

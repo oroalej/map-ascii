@@ -1,4 +1,5 @@
 import type { Mover } from './simulate';
+import { walkerFacing } from './walking';
 
 /** Detach mutable member slots so a rejected heading trial can restore them exactly. */
 export const snapshotMover = (m: Mover): Mover =>
@@ -16,7 +17,7 @@ export function restoreMover(m: Mover, before: Mover) {
 }
 
 /** Change a group's frame without swapping the members' world positions. */
-export function faceGroup(m: Mover, hx: number, hy: number, previous = m.momentFacing ?? m) {
+export function faceGroup(m: Mover, hx: number, hy: number, previous = walkerFacing(m)) {
   for (const w of m.group ?? []) {
     const x = -previous.hy * w.lateral - previous.hx * w.back;
     const y = previous.hx * w.lateral - previous.hy * w.back;
@@ -24,6 +25,7 @@ export function faceGroup(m: Mover, hx: number, hy: number, previous = m.momentF
     w.back = -hx * x - hy * y;
   }
   delete m.momentFacing;
+  if (m.bend) m.bend = undefined;
   m.hx = hx;
   m.hy = hy;
 }

@@ -29,6 +29,7 @@ import { exposed, runPace } from './running';
 import { animalSize, memberSize } from './occupancy';
 import type { Mover, Stall } from './simulate';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
+import { facingNow, walkerFacing } from './walking';
 import { stopBefore, stoppingReach, type MotionLimit } from './motion';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
@@ -449,7 +450,11 @@ export class LocalScenes {
     if (!inTile(point)) return false;
     if (isWalker(m.kind) && !this.canIdle({ ...m, ...point, hx: site.hx, hy: site.hy, avoid: 0 }))
       return false;
-    const path = this.route(m, point);
+    // A visit walks the body itself: it sets out from where the walker stands on the line's width.
+    const lane = isWalker(m.kind) ? (m.avoid ?? 0) * this.perMeter : 0;
+    const start = { x: m.x - m.hy * lane, y: m.y + m.hx * lane };
+    if (lane && (!inTile(start) || !this.onSegment(m))) return false;
+    const path = this.route(start, point);
     if (!path || !path.every(inTile)) return false;
     if (
       shading &&
@@ -458,6 +463,15 @@ export class LocalScenes {
     )
       return false;
     site.queue.push(m);
+    if (lane) {
+      m.x = start.x;
+      m.y = start.y;
+      m.avoid = 0;
+    }
+    if (m.bend) {
+      m.momentFacing ??= walkerFacing(m);
+      m.bend = undefined;
+    }
     this.visits.set(m, {
       site,
       state: 'approach',
@@ -473,6 +487,16 @@ export class LocalScenes {
     });
     m.pause = 0;
     return true;
+  }
+
+  /** Whether a walker's cursor lies on its segment: just round a corner it can still be short of it. */
+  private onSegment(m: Mover): boolean {
+    const c = this.geo.coords,
+      to = m.from + m.dir;
+    return (
+      m.d >= 0 &&
+      m.d <= Math.hypot(c[to * 2]! - c[m.from * 2]!, c[to * 2 + 1]! - c[m.from * 2 + 1]!)
+    );
   }
 
   private returning(m: Mover, visit: Visit) {
@@ -569,7 +593,7 @@ export class LocalScenes {
   }
 
   private walkingBodies(m: Mover, point: WalkPoint, lane = 0, turning = false) {
-    const heading = m.momentFacing ?? m;
+    const heading = walkerFacing(m);
     const x = point.x - m.hy * lane * this.perMeter,
       y = point.y + m.hx * lane * this.perMeter;
     return (m.group ?? [{ lateral: 0, back: 0, figure: 'adult' }]).map((w) => {
@@ -1199,7 +1223,7 @@ export class LocalScenes {
       return true;
     }
     const before = snapshotMover(m),
-      heading = m.momentFacing ?? { hx: m.hx, hy: m.hy };
+      heading = facingNow(m);
     const point = {
       x: m.x - m.hy * (m.avoid ?? 0) * this.perMeter,
       y: m.y + m.hx * (m.avoid ?? 0) * this.perMeter,
@@ -1265,7 +1289,7 @@ export class LocalScenes {
   ) {
     const previous = snapshotMover(m),
       physical = snapshotMover(m),
-      heading = m.momentFacing ?? { hx: m.hx, hy: m.hy },
+      heading = facingNow(m),
       end = m.from + m.dir,
       ax = this.geo.coords[m.from * 2]!,
       ay = this.geo.coords[m.from * 2 + 1]!,
