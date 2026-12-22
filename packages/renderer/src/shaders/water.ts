@@ -181,6 +181,27 @@ void main() {
 const letter = (set: keyof typeof INK_SETS, level: string) =>
   `${inkStart[set]} + min(int(${level} * ${INK_SETS[set].length}.0), ${INK_SETS[set].length - 1})`;
 
+/** The surface is drawn in squares this wide, canvas px, and only in those with water in them. */
+export const WATER_SQUARE = 64;
+
+export const waterVertex = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_field;
+uniform vec2 u_size;
+uniform int u_across;      // squares to a row
+void main() {
+  // The field's texels averaged 8 x 8: any water in a square, or just past it, shows in one of these.
+  vec2 corner = vec2(gl_InstanceID % u_across, gl_InstanceID / u_across) * ${WATER_SQUARE}.0;
+  float wet = 0.0;
+  for (int i = 0; i < 36; i++)
+    wet += textureLod(u_field, (corner + (vec2(i % 6, i / 6) - 0.5) * ${WATER_SQUARE / 4}.0) / u_size, 3.0).b;
+  vec2 p = (corner + vec2(gl_VertexID & 1, gl_VertexID >> 1) * ${WATER_SQUARE}.0) / u_size;
+  gl_Position = wet > 0.0 ? vec4(p * 2.0 - 1.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+
 /**
  * The surface, premultiplied over the cells: what stands in the water still shows through it. Its
  * rows of characters are as high as the swells under them, and drift, each at its own pace.

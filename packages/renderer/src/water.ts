@@ -20,8 +20,10 @@ import {
   wakeFragment,
   WAKES,
   wakeVertex,
+  WATER_SQUARE,
   waterFieldFragment,
   waterFragment,
+  waterVertex,
 } from './shaders/water';
 import type { ThemeUniforms } from './theme-uniforms';
 
@@ -88,7 +90,7 @@ export type WaterPrograms = { field: ProgramInfo; wake?: ProgramInfo; surface: P
 /** The surface's programs, once they have linked; the wakes' may come after the rest. */
 export function waterPrograms(gl: GL, programs: Programs): WaterPrograms | undefined {
   const field = optionalProgram(gl, programs, 'water field', fullscreenVertex, waterFieldFragment);
-  const surface = optionalProgram(gl, programs, 'water', fullscreenVertex, waterFragment);
+  const surface = optionalProgram(gl, programs, 'water', waterVertex, waterFragment);
   const wake = optionalProgram(gl, programs, 'wake', wakeVertex, wakeFragment);
   return field && surface && { field, wake, surface };
 }
@@ -314,9 +316,11 @@ export function waterPass(
     metresPerPx > 0 ? Math.max(0, Math.log2(metres / metresPerPx / WATER.scale)) : 0;
   // CSS px to a metre: far out, the swells are finer than the screen.
   const px = metresPerPx > 0 ? 1 / metresPerPx / view.dpr : 0;
+  const squares = [view.width, view.height].map((px) => Math.ceil(px / WATER_SQUARE));
   setChangedUniforms(
     linked.surface,
     {
+      u_across: squares[0],
       u_field: field.texture,
       u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
@@ -355,7 +359,7 @@ export function waterPass(
     },
     programs.fullUniforms,
   );
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, squares[0]! * squares[1]!);
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
 }
