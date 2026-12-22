@@ -8065,7 +8065,8 @@ export class TileLife {
             if (retreat === lastRetreat) continue;
             lastRetreat = retreat;
             restoreMover(m, snapshot);
-            if (retreat > m.d) continue;
+            // Just past the outside of a corner `d` is below 0, where turning in place still works.
+            if (retreat > 0 && retreat > m.d) continue;
             m.d -= retreat;
             this.advance(m, 0, false);
             if (retreat && !fitsGround(m, guardBefore, false)) continue;
@@ -8502,7 +8503,8 @@ export class TileLife {
 
   /** Someone on foot starts turning round where they stand, from the way they face now. */
   private beginTurn(m: Mover) {
-    if (!isWalker(m.kind)) return;
+    // A dog after the cursor doesn't stop for it: it comes round as it goes (`Mover.bend`).
+    if (!isWalker(m.kind) || m.pointerDog) return;
     const { hx, hy } = m.turning ? turningFacing(m.turning, m) : walkerFacing(m);
     m.turning = { hx, hy, left: TURN_AROUND.seconds };
   }
@@ -8544,7 +8546,7 @@ export class TileLife {
       m.avoid = (lane * cos - past * sin) / this.perMeter;
     }
     // At a dead end walkers turn on the spot (`beginTurn`), each where they stand.
-    if (turned) {
+    if (turned && m.turning) {
       faceGroup(m, hx, hy);
       if (m.kind !== 'person') m.bend = undefined;
     }
@@ -14324,7 +14326,8 @@ export class LifeWorld {
                 ...place(w, member),
                 // Standing still, feet together.
                 flap:
-                  m.pause > 0 || (m.crossingWait?.waiting && !m.crossingWait.waiting.releasing)
+                  (m.pause > 0 && !m.v) ||
+                  (m.crossingWait?.waiting && !m.crossingWait.waiting.releasing)
                     ? 0
                     : walkFlap(m.walked ?? 0, PEOPLE.stride, w.step),
                 pose: life.momentHost.pose(m, member),

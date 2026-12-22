@@ -262,3 +262,19 @@ describe('the way on at a junction', () => {
     expect(exitWeight(1)).toBeGreaterThan(exitWeight(0));
   });
 });
+
+describe('a walker just past the outside of a corner', () => {
+  it('keeps its place when another tile takes it over', () => {
+    const source = new TileLife(left, continuityTile(left, LifeLine.path).life, 1);
+    const target = new TileLife(left, continuityTile(left, LifeLine.path).life, 1);
+    const m = continuityMover(source, 0, 'person');
+    m.speed = 1.3 * source.perMeter;
+    m.group = [adult(0.5)];
+    // The cursor runs a metre short of the line's start, where the body still stands.
+    m.d = -source.perMeter;
+    m.x = -100 - source.perMeter;
+    const copy = target.projectFrom(m, source)!;
+    expect(copy.d).toBeCloseTo(m.d, 6);
+    expect(copy.x).toBeCloseTo(m.x, 6);
+  });
+});

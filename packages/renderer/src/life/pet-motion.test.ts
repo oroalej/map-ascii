@@ -111,3 +111,18 @@ describe('cats', () => {
     expect(rested / 7200).toBeGreaterThan(0.7);
   });
 });
+
+it('a dog after the cursor turns round as it goes, never left facing backwards', () => {
+  const { pet, at, step, life } = petPointer('dog');
+  step(at(8), 0);
+  for (let i = 0; i < 5; i++) step(at(8), i * 0.1);
+  expect(pet.pointerDog).toBeDefined();
+  // Its way is blocked, so it turns back: what the recovery does.
+  const turns = life as unknown as { beginTurn(m: object): void; turnBack(m: object): void };
+  turns.beginTurn(pet);
+  turns.turnBack(pet);
+  expect(pet.turning).toBeUndefined();
+  for (let i = 0; i < 40; i++) step(at(-20), 1 + i * 0.1);
+  const pose = life.pose(pet);
+  expect(pose.hx * pet.hx + pose.hy * pet.hy).toBeGreaterThan(0.95);
+});

@@ -203,6 +203,10 @@ export function projectMover(
     return;
   }
   const { segment: s, t, dir } = best;
+  // Rounding the outside of a corner, a walker's cursor is a little short of the line's start.
+  const past = ((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.length ** 2;
+  const short = dir === 1 ? past : 1 - past;
+  const at = m.kind === 'person' && m.d < 0 && short < 0 && t === (dir === 1 ? 0 : 1) ? past : t;
   const scale = target.perMeter / source.perMeter;
   // A stable preview shape avoids spread/override transitions for the 600-agent batch.
   // A preview shares immutable group members; ownership commits retain the original array.
@@ -211,9 +215,9 @@ export function projectMover(
     line: s.line,
     from: dir === 1 ? s.v : s.v + 1,
     dir,
-    d: (dir === 1 ? t : 1 - t) * s.length,
-    x: s.ax + t * s.dx,
-    y: s.ay + t * s.dy,
+    d: (dir === 1 ? at : 1 - at) * s.length,
+    x: s.ax + at * s.dx,
+    y: s.ay + at * s.dy,
     hx: (s.dx * dir) / s.length,
     hy: (s.dy * dir) / s.length,
     speed: m.speed * scale,

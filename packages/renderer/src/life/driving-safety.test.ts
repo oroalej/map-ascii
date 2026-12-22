@@ -35,6 +35,7 @@ it('still follows a slower leader during a forced burst', () => {
     driveStep(life);
     // The gap is owed for as long as the two share a lane; it may then draw level to pass.
     const beside = Math.abs(life.offsetOf(leader) - life.offsetOf(follower)) > 3;
+    if (frame < 40) expect(beside).toBe(false);
     expect(
       beside || (leader.x - follower.x) / drivePm - VEHICLES.car.length >= FOLLOW.minGap - 1e-7,
     ).toBe(true);

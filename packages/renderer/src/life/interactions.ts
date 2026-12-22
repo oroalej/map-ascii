@@ -472,6 +472,12 @@ export class LocalScenes {
       m.momentFacing ??= walkerFacing(m);
       m.bend = undefined;
     }
+    // Nothing eases these during a visit, so none may be left half done.
+    if (m.turning) {
+      if (!m.group) m.momentFacing ??= { hx: m.turning.hx, hy: m.turning.hy };
+      m.turning = undefined;
+    }
+    m.roadYaw = undefined;
     this.visits.set(m, {
       site,
       state: 'approach',
