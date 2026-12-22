@@ -78,16 +78,42 @@ const ground = (stuff: number) => characters(stuff).slice(0, 4).join('');
 /** What stands out in it. */
 const bright = (stuff: number, count = 3) => characters(stuff).slice(-count).join('');
 
-/** Characters across a street, between its borders; one for the others. */
-const ACROSS: Partial<Record<RenderClass, number>> = { road_major: 3, road_mid: 2 };
+/** A stretch of ground as it's drawn up close (shaders/drawings/streets.ts), where it is. */
+const lawn = `,'."`;
+const waves = '~~-~';
+const paved = '_|__|';
+const SAMPLES: Partial<Record<RenderClass, string>> = {
+  terrain: '. , .',
+  grass: lawn,
+  park: lawn,
+  planting: lawn,
+  pitch: '. . .',
+  farmland: 'i.i."',
+  // A wider street has more lanes between its kerbs.
+  road_major: '|.|.|',
+  road_mid: '|..|',
+  road_minor: '|.|',
+  rail: '|-|',
+  path: '::::',
+  paving: paved,
+  parking: '/. /.',
+  seating: '===',
+  water_river: waves,
+  water_stream: waves,
+  water_area: waves,
+  water_sea: waves,
+  barrier: '--+--',
+  monument: '/|\\',
+  furniture: '[==]',
+};
 
 /** What a class of the ground looks like, near or `far`. */
 function groundGlyphs(cls: RenderClass, far: boolean): string {
+  const drawn = SAMPLES[cls];
+  if (!far && drawn) return drawn;
   const stuff = STUFFS[cls] ?? Stuff.earth;
-  if (stuff === Stuff.road || stuff === Stuff.lane) {
-    if (far) return `${LINES.over.repeat(2)}${FAR.road}${LINES.over.repeat(2)}`;
-    return `${LINES.upright}${ground(stuff).slice(0, ACROSS[cls] ?? 1)}${LINES.upright}`;
-  }
+  if (stuff === Stuff.road || stuff === Stuff.lane)
+    return `${LINES.over.repeat(2)}${FAR.road}${LINES.over.repeat(2)}`;
   return stuff === Stuff.roof && far ? FAR.roof.repeat(4) : ground(stuff);
 }
 
@@ -126,7 +152,7 @@ const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
 
 /** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
 const LAMP = 0xffc773;
-const POOL = bright(Stuff.road) + [...bright(Stuff.road)].reverse().join('').slice(1);
+const POOL = ':(*):';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -313,7 +339,7 @@ export function legendEntries(
       id: 'info:streetlights',
       classes: [],
       label: 'Streetlights',
-      glyphs: lights ? POOL : DOTS,
+      glyphs: lights ? POOL : '(*)',
       color: lights ? css(Stuff.road, LAMP) : thing(theme.fixturePaints[0]!),
     });
   }
@@ -325,7 +351,7 @@ export function legendEntries(
       id: 'info:crosswalks',
       classes: [],
       label: 'Crosswalks (mapped or simulated)',
-      glyphs: bright(Stuff.road, 2).repeat(2),
+      glyphs: '====',
       color: css(Stuff.road, theme.styles.road_mid!.color),
     });
   if (roads && zoom >= ROAD_AREA_ZOOM)
@@ -334,14 +360,14 @@ export function legendEntries(
         id: 'info:sidewalks',
         classes: [],
         label: sidewalksDerived ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
-        glyphs: ground(Stuff.paving),
+        glyphs: SAMPLES.path!,
         color: css(Stuff.paving, theme.styles.path!.color),
       },
       {
         id: 'info:stop-lines',
         classes: [],
         label: 'Stop lines',
-        glyphs: LINES.over.repeat(3),
+        glyphs: '===',
         color: css(Stuff.road, theme.styles.road_mid!.color),
       },
       {
@@ -357,7 +383,7 @@ export function legendEntries(
       id: 'info:traffic-signals',
       classes: [],
       label: 'Traffic signals (simulated phases)',
-      glyphs: DOT.repeat(zoom >= 18.5 ? 3 : 1),
+      glyphs: zoom >= 19 ? '[@]' : '@',
       color: thing(theme.fixturePaints[5]!),
     });
   if (fixtures?.pedestrianSignals)
@@ -365,7 +391,7 @@ export function legendEntries(
       id: 'info:pedestrian-signals',
       classes: [],
       label: 'Pedestrian signals (synced with traffic signals)',
-      glyphs: DOT.repeat(2),
+      glyphs: '[i]',
       color: thing(theme.fixturePaints[5]!),
     });
   if (fixtures?.utilities)
@@ -373,7 +399,7 @@ export function legendEntries(
       id: 'info:utilities',
       classes: [],
       label: 'Utility poles and wires (illustrative)',
-      glyphs: `${DOT}${LINES.over.repeat(2)}${DOT}`,
+      glyphs: '-+-',
       color: thing(theme.fixturePaints[7]!),
     });
   if (fixtures?.palay)
@@ -381,7 +407,7 @@ export function legendEntries(
       id: 'info:palay',
       classes: [],
       label: 'Drying palay (illustrative)',
-      glyphs: bright(Stuff.earth),
+      glyphs: ':::',
       color: css(
         Stuff.earth,
         PALAY_PAINT.reduce<number>((hex, channel) => hex * 256 + Math.round(channel * 255), 0),

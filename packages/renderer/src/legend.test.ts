@@ -360,15 +360,14 @@ describe("the map's characters", () => {
         }
   });
 
-  it("takes the ground's from its material, but for a street's borders", () => {
+  it("takes a roof's and a tree's from its material, and draws a street between its kerbs", () => {
     const entries = legendEntries('dark', 20);
     for (const { id, glyphs } of entries.filter((e) => e.id.startsWith('class:'))) {
       const stuff = STUFFS[id.slice('class:'.length) as RenderClass] ?? Stuff.earth;
-      const street = stuff === Stuff.road || stuff === Stuff.lane;
-      const inside = street ? glyphs.slice(1, -1) : glyphs;
-      if (street) expect(glyphs, id).toMatch(/^\|.+\|$/);
-      expect(new Set(inside).size, id).toBe(inside.length);
-      for (const glyph of inside) expect(RAMPS[stuff], id).toContain(glyph);
+      if (id.startsWith('class:road_')) expect(glyphs, id).toMatch(/^\|[.|]+\|$/);
+      if (stuff !== Stuff.roof && stuff !== Stuff.tree) continue;
+      expect(new Set(glyphs).size, id).toBe(glyphs.length);
+      for (const glyph of glyphs) expect(RAMPS[stuff], id).toContain(glyph);
     }
     // A wider street has more of them between its borders.
     const across = ['road_major', 'road_mid', 'road_minor'].map(

@@ -130,6 +130,9 @@ function roadTarget(gl: GL, programs: Programs, { width, height }: View): RoadTa
   if (old?.width === width && old.height === height) return old;
   if (old) releaseRoads(gl, old);
   const texture = createTexture(gl, gl.RGBA8, gl.RGBA, width, height);
+  // Between its pixels, for the kerbs in characters (drawings/streets.ts).
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);

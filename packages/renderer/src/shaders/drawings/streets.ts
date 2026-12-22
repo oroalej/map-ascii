@@ -1,0 +1,382 @@
+/**
+ * Streets and the ground between things as ASCII drawings (drawings/streets.ts):
+ *
+ * - `groundFragment` gives every character of open ground the pattern of what it is made of, and
+ *   draws the kerbs as one line round all streets, from the distance in their strips (roads.ts).
+ * - `markFragment` draws what has a direction of its own, from the tiles' records: paint, crossings,
+ *   sidewalks beside the streets, parking bays, tracks, fences and footpaths; and the small things
+ *   that stand on the ground, each as a few characters of its own (drawings/stamps.ts).
+ */
+import { classId, MAX_CLASSES } from '../../classes';
+import { SUB } from '../../glyphs/select';
+import { FixturePart as Part } from '../../life/fixtures';
+import { ROAD_CODE, RoadLine, RoadShape } from '../../raster/road-records';
+import { SCENE } from '../../scene';
+import { drawingGlsl, letter } from '../drawings';
+import { cellHashGlsl } from '../hash';
+import { LINE_LOOK } from '../lines';
+import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
+
+/** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
+export const Ground = {
+  none: 0,
+  earth: 1,
+  grass: 2,
+  paving: 3,
+  walk: 4,
+  parking: 5,
+  court: 6,
+  street: 7,
+  /** A building's class: its grounds are a yard, and the building itself is not ground. */
+  yard: 8,
+  water: 9,
+  /** A small thing's own spot: what is beside it. */
+  spot: 10,
+  seat: 11,
+  field: 12,
+} as const;
+
+/** A character in quotes is its number in the atlas. */
+const letters = (source: string) =>
+  source.replace(/'(.)'/g, (_, character: string) => `${letter(character)}`);
+
+/** What both read of the ground, and how they light what they draw. */
+const placeGlsl = /* glsl */ `
+uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
+uniform sampler2D u_subAttr;
+uniform float u_outside;
+uniform float u_scale;
+uniform int u_made[${MAX_CLASSES}];
+uniform float u_lamps;         // 0-1: how far the streetlights are on
+${roadDistanceGlsl}
+vec4 seen;
+float light;
+// The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
+// line, along n across it. One to a row where it is steep, one to a column where it is flat, so it
+// never breaks or doubles.
+int stroke(float off, vec2 n) {
+  vec2 s = n * u_box;
+  bool steep = abs(s.x) >= abs(s.y);
+  if (!steep) s = s.yx;
+  float at = -off / s.x, lean = -s.y / s.x, slope = abs(lean);
+  int slant = lean > 0.0 ? '\\' : '/';
+  if (!steep && slope <= 0.68)
+    // A flat line is a stroke in the middle of the box or on its foot: half a row to each step.
+    return at <= -0.31 || at > 0.69 ? -1 : at > 0.19 ? '_' : '-';
+  if (at <= -0.5 || at > 0.5) return -1;
+  return steep && slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : slant;
+}
+// How far inside a street, canvas px.
+float inside(vec2 at) {
+  vec2 all = u_size * ${SCENE}.0;
+  return ${SCENE}.0 * unpackInside(textureLod(u_road, vec2(at.x, all.y - at.y) / all, 0.0).r);
+}
+int madeAt(vec2 at) {
+  int made = u_made[classAt(at)];
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  return made == ${Ground.yard} && texelFetch(u_subAttr, ivec2(sub), 0).r > 0.0 ? ${Ground.none} : made;
+}
+void look(vec2 at) {
+  seen = sceneAt(at, 1.5);
+  if (sparked(seen)) discard;
+  light = lightOf(seen.rgb);
+}
+// Quiet ground, and what stands out on it, in the light of the scene.
+vec3 quiet(vec3 ink, float gain) { return ink * clamp(light * gain, 0.35, 1.2); }
+vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
+`;
+
+export const groundFragment = letters(
+  drawingGlsl +
+    placeGlsl +
+    /* glsl */ `
+uniform float u_time;
+uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
+${cellHashGlsl}
+// The season's things and drying rice are drawn cell by cell, in their own colors; -1: none here.
+int hung(vec2 at) {
+  vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
+  int part = int(fixture.g * 255.0 + 0.5) & 63;
+  return fixture.a == 0.0 ? -1 :
+    part == ${Part.bunting} ? 'V' :
+    part == ${Part.festiveWire} || part == ${Part.buildingWire} ? '-' :
+    part == ${Part.festiveTree} ? '^' :
+    part == ${Part.palay} ? ':' :
+    part == ${Part.palayCover} ? '=' :
+    part == ${Part.candle} ? ''' :
+    part == ${Part.carnivalGround} ? '.' :
+    part == ${Part.lantern} || part == ${Part.carnivalLight} || (part >= ${Part.festiveLight} && part <= ${Part.festiveOrnament}) ? '*' :
+    part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
+}
+void main() {
+  vec2 mid = middle();
+  int made = madeAt(mid);
+  if (made == ${Ground.spot}) made = madeAt(mid + 1.4 * u_cell);
+  if (made == ${Ground.none}) discard;
+  look(mid);
+  int glyph = hung(mid);
+  if (glyph >= 0) {
+    vec3 own = sceneAt(mid, 0.0).rgb;
+    put(glyph, own / max(max(own.r, max(own.g, own.b)), 0.3), seen);
+    return;
+  }
+  float d = inside(mid);
+  if (d > -u_box.y) {
+    vec2 r = vec2(0.6 * u_box.x, 0.0);
+    vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
+    n /= max(length(n), 0.001);
+    glyph = stroke(d, n);
+    if (glyph >= 0) {
+      // Between parking bays there is no kerb, but the end of their lines.
+      put(glyph, quiet(vec3(0.8, 0.78, 0.72), 3.2) * (madeAt(mid - n * 1.4 * u_box) == ${Ground.parking} ? 0.6 : 1.0), seen);
+      return;
+    }
+  }
+  if (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.court})) {
+    // Where it ends within the box is its shore, or a court's line; the way out of it is across that.
+    vec2 past = vec2(0.0);
+    for (int i = 0; i < 12; i++) {
+      float turn = float(i) * 0.5235988;
+      vec2 way = vec2(cos(turn), sin(turn));
+      int beside = madeAt(mid + way * u_box * 0.66);
+      if (beside != made && beside != ${Ground.none}) past += way;
+    }
+    if (dot(past, past) > 1.0) {
+      float lean = abs(past.y) / (abs(past.x) + 0.0001);
+      put(lean < 0.45 ? '|' : lean > 2.6 ? (past.y > 0.0 ? '_' : '-') : past.x * past.y > 0.0 ? '/' : '\\',
+        clear(vec3(0.85, 0.82, 0.7)), seen);
+      return;
+    }
+  }
+  ivec2 at = site();
+  float dice = float(cellHash(at) & 1023u) / 1023.0;
+  bool odd = (at.y & 1) == 1;
+  int stagger = at.x + (odd ? 2 : 0);
+  vec3 own = seen.rgb / max(light, 0.02), ink;
+  glyph = ' ';
+  if (d > 0.0 || made == ${Ground.street}) {
+    // Asphalt is an even, quiet grain; a lamp lights it up.
+    float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
+    glyph = stagger % 4 == 0 ? '.' : dice < 0.03 ? ''' : dice < lit - 1.3 ? ':' : ' ';
+    ink = mix(vec3(0.42, 0.47, 0.6), own, clamp(lit - 0.7, 0.25, 0.8)) * lit * 0.62;
+  } else if (made == ${Ground.water}) {
+    // Each row of waves drifts at a pace of its own.
+    uint row = cellHash(ivec2(at.y, 77));
+    float drift = float(at.x) + u_time * (0.4 + float(row & 3u) * 0.35) + float((row >> 4) & 63u);
+    uint wave = cellHash(ivec2(int(floor(drift / 5.0)), at.y)) & 7u;
+    glyph = wave < 4u ? '~' : wave < 7u ? '-' : ' ';
+    ink = clear(mix(vec3(0.2, 0.62, 1.0), own, 0.35)) * (wave < 4u ? 1.1 : 0.7);
+  } else if (made == ${Ground.walk}) {
+    glyph = ':';
+    ink = quiet(vec3(0.7, 0.63, 0.52), 3.4);
+  } else if (made == ${Ground.paving} || made == ${Ground.yard}) {
+    // Laid in courses, while there is room for a stone or two; only their corners in a yard.
+    bool laid = made == ${Ground.paving} && u_box.x < 1.3 * u_perMeter;
+    glyph = stagger % 4 == 0 ? (laid ? '|' : ''') : laid ? '_' : ' ';
+    ink = quiet(vec3(0.38, 0.33, 0.26), 3.5);
+  } else if (made == ${Ground.grass}) {
+    glyph = dice < 0.22 ? ',' : dice < 0.4 ? ''' : dice < 0.5 ? '.' : dice < 0.56 ? '"' : ' ';
+    ink = quiet(vec3(0.24, 0.44, 0.18), 6.0);
+  } else if (made == ${Ground.field}) {
+    // Rows of a crop, in the color of its stage.
+    glyph = odd ? ' ' : (at.x & 1) == 1 ? '.' : dice < 0.7 ? 'i' : '"';
+    ink = quiet(mix(vec3(0.6, 0.75, 0.25), own, 0.5), 4.0) * 0.75;
+  } else if (made == ${Ground.seat}) {
+    glyph = '=';
+    ink = quiet(vec3(0.8, 0.62, 0.4), 2.5);
+  } else if (made == ${Ground.court}) {
+    glyph = stagger % 4 == 0 ? '.' : ' ';
+    ink = quiet(vec3(0.4, 0.6, 0.33), 5.0);
+  } else if (made == ${Ground.parking}) {
+    glyph = (stagger + (odd ? 2 : 0)) % 8 == 0 ? '.' : ' ';
+    ink = quiet(vec3(0.35, 0.36, 0.41), 6.0);
+  } else {
+    glyph = dice < 0.05 ? '.' : dice < 0.08 ? ',' : ' ';
+    ink = quiet(vec3(0.42, 0.34, 0.24), 6.0);
+  }
+  put(glyph, ink, seen);
+}
+`,
+);
+
+/** What `markVertex` is given (`u_from`): road records and stamps, or a tile's lines or points. */
+export const From = { records: 0, lines: 1, points: 2 } as const;
+/** What a record becomes, after the road records' own shapes. */
+export const Mark = { fence: 8, path: 9, stream: 10, arm: 11, stamp: 12 } as const;
+
+const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+/** How far a street's sidewalk reaches past its kerb, and a parking bay's width and depth, m. */
+const WALK = 1.8;
+const BAY = [2.6, 4.8] as const;
+
+export const markVertex = (stamps: number) => /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec4 a_ends;   // tile units: from and to, or one point
+layout(location = 1) in vec4 a_shape;  // a road record's, a stamp's, or a line's or a point's class and variant
+layout(location = 2) in vec3 a_paint;
+uniform vec4 u_place;                  // tile units to canvas px: scale, offset
+uniform vec2 u_slots;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform float u_perMeter;
+uniform int u_from;
+uniform vec3 u_places[${stamps}];              // the stamps at this size: columns, rows, first row
+flat out ivec2 v_code;                 // its shape, and all of its code
+flat out vec4 v_ends;                  // canvas px
+flat out vec2 v_half;
+flat out vec3 v_paint;
+flat out ivec3 v_stamp;                // its first slot, and its first row of characters
+
+void main() {
+  int code = int(a_shape.z + 0.5), kind = int(a_shape.x + 0.5), variant = int(a_shape.w + 0.5);
+  int shape = code & 7;
+  if (u_from == ${From.lines})
+    shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} ? ${Mark.stream} : ${RoadShape.corner};
+  else if (u_from == ${From.points}) {
+    // Statues are the first stamp, then the furniture by its variant, with gates in a gap of theirs.
+    if (kind == ${classId('monument')}) variant = 0;
+    else if (kind == ${classId('entrance')}) variant = 3;
+    else if (kind != ${classId('furniture')} || variant == 0 || variant == 3) variant = 9;
+    shape = variant < 7 ? ${Mark.stamp} : ${RoadShape.corner};
+    kind = variant > 4 ? variant - 1 : variant;
+  } else if (code > 255) shape = code >> 8;
+  vec2 a = a_ends.xy * u_place.xy + u_place.zw, b = a_ends.zw * u_place.xy + u_place.zw;
+  gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
+  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_code = ivec2(shape, code);
+  v_ends = vec4(a, b);
+  v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * u_perMeter;
+  v_paint = a_paint;
+  v_stamp = ivec3(0);
+  if (shape == ${RoadShape.corner}) return;
+  vec2 to;
+  if (shape == ${Mark.stamp}) {
+    // It stands on the middle of its last row.
+    vec3 size = u_places[kind];
+    vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
+    v_stamp = ivec3(first, size.z);
+    to = first + q * size.xy;
+  } else {
+    float span = length(b - a), wide = 0.0, past = length(u_box);
+    vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
+    if (shape <= ${RoadShape.arrow}) wide = max(v_half.x, v_half.y);
+    if (shape == ${RoadShape.rail}) wide = ${float(LINE_LOOK.gauge)} * u_perMeter + past;
+    wide += past;
+    if (shape == ${RoadShape.carriageway}) past = wide += ${float(BAY[1])} * u_perMeter;
+    vec2 p = a + dir * mix(-past, span + past, q.x) + vec2(-dir.y, dir.x) * mix(-wide, wide, q.y);
+    to = (p + u_offset) / u_box;
+  }
+  gl_Position = vec4(to / u_slots * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+export const markFragment = letters(
+  drawingGlsl +
+    placeGlsl +
+    /* glsl */ `
+flat in ivec2 v_code;
+flat in vec4 v_ends;
+flat in vec2 v_half;
+flat in vec3 v_paint;
+flat in ivec3 v_stamp;
+uniform sampler2D u_stamps;    // color, and which character; past 128, its own light
+void mark(int glyph, vec3 ink) {
+  if (glyph < 0) discard;
+  put(glyph, ink, seen);
+}
+void main() {
+  vec2 mid = middle();
+  look(mid);
+  int shape = v_code.x;
+  if (shape == ${Mark.stamp}) {
+    vec4 stamp = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) - v_stamp.xy + ivec2(0, v_stamp.z), 0);
+    int glyph = int(stamp.a * 255.0 + 0.5);
+    if (glyph == 0) discard;
+    if (glyph < 128) put(glyph, clear(stamp.rgb), seen);
+    else put(glyph - 128, mix(vec3(0.75), stamp.rgb, max(v_half.x, u_lamps)), seen);
+    return;
+  }
+  // Under roofs and trees there is nothing of the street to see.
+  int made = madeAt(mid);
+  if (made == ${Ground.none}) discard;
+  vec2 a = v_ends.xy, b = v_ends.zw;
+  float span = length(b - a), meters = u_box.x / u_perMeter;
+  vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0), n = vec2(-dir.y, dir.x);
+  float x = dot(mid - a, dir), y = dot(mid - a, n);
+  // How far one step of a line across it, and along it, reaches: a column or a row.
+  vec2 over = abs(n) * u_box, on = abs(dir) * u_box;
+  bool steep = over.x >= over.y;
+  float pace = max(over.x, over.y), next = max(on.x, on.y);
+  float wide = mix(v_half.x, v_half.y, clamp(x / max(span, 1e-3), 0.0, 1.0));
+  vec3 paint = clear(vec3(0.92, 0.92, 0.88));
+  bool along = x >= 0.0 && x < span;
+  int line = along ? stroke(y, n) : -1;
+  vec2 up = y < 0.0 ? -n : n;
+  if (shape == ${RoadShape.carriageway}) {
+    float d = inside(mid);
+    float side = length(vec2(x - clamp(x, 0.0, span), y));
+    int rank = (v_code.y >> ${ROAD_CODE.rank}) & 3, painting = (v_code.y >> ${ROAD_CODE.line}) & 3;
+    if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
+      // An alley as narrow as a character is one line.
+      if (side > wide + 0.7 * pace || d > wide + 2.0) discard;
+      mark(max(line, ' '), quiet(vec3(0.62), 3.0));
+      return;
+    }
+    float s = v_paint.x * u_perMeter + x;
+    if (side > wide) {
+      if (d > -0.75 * pace) discard;
+      float bay = ${float(BAY[0])} * u_perMeter;
+      // Ground nothing is mapped on, right by a street, is its sidewalk.
+      if (rank > 0 && made == ${Ground.earth} && meters < 1.7 && side < wide + max(${float(WALK)} * u_perMeter, 1.75 * pace))
+        mark(':', quiet(vec3(0.7, 0.63, 0.52), 4.0));
+      else if (rank == 0 && made == ${Ground.parking} && along && bay > 3.5 * next && side < wide + ${float(BAY[1])} * u_perMeter)
+        mark(stroke((fract(s / bay) - 0.5) * bay, dir), paint * 0.6);
+      else discard;
+      return;
+    }
+    vec2 painted = v_paint.yz * u_perMeter;
+    if (painting == ${RoadLine.none} || x < painted.x || x > painted.y || 2.0 * wide < (steep ? 5.0 : 2.6) * pace) discard;
+    bool solid = painting == ${RoadLine.solid};
+    if (solid && line >= 0) {
+      mark(line, clear(vec3(0.95, 0.74, 0.2)));
+      return;
+    }
+    float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
+    float lane = painting == ${RoadLine.lanes} ? wide / 3.0 : solid ? wide * 0.5 : 0.0;
+    if (fract(s / period) > 0.45 || (solid && wide < 5.0 * pace)) discard;
+    mark(stroke(abs(y) - lane, up), paint * 0.8);
+  } else if (shape == ${RoadShape.crosswalk}) {
+    if (x < -0.3 * next || x > span + 0.3 * next || abs(y) > wide) discard;
+    // Bars along the street, one to every other column, or to each row.
+    float pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
+    int bar = steep || pitch > 1.7 * pace ? stroke((fract(y / pitch) - 0.5) * pitch, n) : 0;
+    mark(bar < 0 ? ' ' : steep ? bar : '=', paint);
+  } else if (shape == ${RoadShape.stop}) {
+    if (abs(y) > wide || stroke(x - 0.5 * span, dir) < 0) discard;
+    mark(steep ? '=' : '|', paint);
+  } else if (shape == ${RoadShape.arrow}) {
+    if (meters > 0.8) discard;
+    bool tip = floor((b + u_offset) / u_box) == floor((mid + u_offset) / u_box);
+    mark(tip ? (steep ? (dir.y < 0.0 ? '^' : 'v') : dir.x < 0.0 ? '<' : '>') : x < span - 0.5 * next ? line : -1, paint * 0.85);
+  } else if (shape == ${RoadShape.rail}) {
+    vec3 steel = clear(vec3(0.75, 0.78, 0.85));
+    // Whole steps apart, so a tie always has the same room between them.
+    float gauge = pace * max(floor(${float(LINE_LOOK.gauge)} * u_perMeter / pace + 0.5), 1.0);
+    int rail = stroke(abs(y) - gauge, up);
+    ivec2 at = site();
+    bool tie = steep ? meters > 0.4 || (at.y & 1) == 0 : at.x % 3 == 0;
+    if (!along) discard;
+    if (meters > 1.3) mark(line < 0 ? line : '#', steel * 0.8);
+    else if (rail >= 0) mark(rail, steel);
+    else mark(abs(y) > gauge ? -1 : !tie ? ' ' : steep ? '-' : '|', clear(vec3(0.62, 0.45, 0.3)));
+  } else if (line < 0) discard;
+  else if (shape == ${Mark.fence})
+    // A post every fifth step.
+    mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
+  else if (shape == ${Mark.path}) mark(steep ? ':' : '.', quiet(vec3(0.72, 0.62, 0.48), 4.0));
+  else if (shape == ${Mark.stream}) mark('~', clear(vec3(0.3, 0.7, 0.95)));
+  else mark(line, clear(vec3(0.6, 0.62, 0.68)));
+}
+`,
+);

@@ -2,6 +2,8 @@
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import type { Grid, GridPlacement, View } from '../grid';
+import type { StreetFixture } from '../life/fixtures';
+import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
@@ -27,6 +29,9 @@ export type DrawingFrame = PickGrid & {
   /** The tiles' records: streets, tracks, walls and trees. */
   layers: RoadLayers;
   agents: readonly VisibleAgent[];
+  /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
+  fixtures: readonly StreetFixture[];
+  clock: { at: number; offsets?: SignalOffsets | undefined };
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;
