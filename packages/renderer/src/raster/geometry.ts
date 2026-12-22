@@ -105,6 +105,7 @@ import {
   hashString,
   ID_BITS,
   insidePolygon,
+  placeOn,
   ringCentroid,
   sidewalkLine,
   signedArea,
@@ -1056,8 +1057,8 @@ export function buildTileGeometry(
           : id;
       const addPoint = (p: TilePoint, klass: number) =>
         points.vertex(p.x, p.y, klass, height, flags, meshId, variant);
-      const addMarkers = (p: TilePoint) => {
-        if (marker) addPoint(p, classId(marker));
+      const addMarkers = (p: TilePoint, cross = true) => {
+        if (marker && (cross || marker !== 'marker_religious')) addPoint(p, classId(marker));
         // Only curated landmarks and heritage sites draw the ◆ (pipeline `notable`); records that
         // just carry site details keep their own class marker, if any.
         if (landmark && feature.properties.notable === true)
@@ -1515,7 +1516,7 @@ export function buildTileGeometry(
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
-        let largest: { ring: TilePoint[]; area: number } | undefined;
+        let largest: { ring: TilePoint[]; polygon: TilePoint[][]; area: number } | undefined;
         const plan =
           ridges && tile && isRoofBuilding(className) && height > 0 && variant !== RoofShape.flat
             ? parseRoofPlan(feature.properties.roof_plan)
@@ -1721,7 +1722,7 @@ export function buildTileGeometry(
             for (const { p, hx, hy } of parkingStalls(polygon, unitMeters)) life.spot(p, hx, hy);
           }
           const area = Math.abs(signedArea(outer));
-          if (!largest || area > largest.area) largest = { ring: outer, area };
+          if (!largest || area > largest.area) largest = { ring: outer, polygon, area };
         }
         if (largest) {
           const center = ringCentroid(largest.ring);
@@ -1733,18 +1734,32 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
-          // One mark to a building: where its name or its shop is, in the tile that holds that, or in
-          // the middle of its first piece, if neighboring tiles have others.
+          // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
+          // that, or else in the middle of its first piece, if neighboring tiles have others.
           const { label_lng, label_lat } = feature.properties;
           const anchor =
             tile && typeof label_lng === 'number' && typeof label_lat === 'number'
               ? lngLatToTile(tile, label_lng, label_lat)
               : shopPosition;
-          const first = {
-            x: Math.min(...largest.ring.map((q) => q.x)),
-            y: Math.min(...largest.ring.map((q) => q.y)),
-          };
-          if (inTileAt(anchor ?? first)) addMarkers(anchor ?? center);
+          const [xs, ys] = [largest.ring.map((q) => q.x), largest.ring.map((q) => q.y)];
+          const [west, north] = [Math.min(...xs), Math.min(...ys)];
+          // Whether the building is also in the tile that holds the anchor, as far as this one sees.
+          const reaches = (at: number, from: number, to: number) =>
+            at < 0 ? from < 0 : at < EXTENT ? to > 0 && from < EXTENT : to > EXTENT;
+          const mark =
+            anchor &&
+            reaches(anchor.x, west, Math.max(...xs)) &&
+            reaches(anchor.y, north, Math.max(...ys))
+              ? anchor
+              : { x: west, y: north };
+          if (inTileAt(mark))
+            addMarkers(
+              anchor && polygons.some(({ polygon }) => insidePolygon(polygon, anchor))
+                ? anchor
+                : placeOn(largest.polygon),
+              // A cross is on a church, not in its grounds.
+              isRegion || height > 0,
+            );
           // A landmark is floodlit at night, over its whole footprint (life/lights.ts).
           if (!isRegion && landmark && inTileAt(center)) {
             const reach = Math.max(
