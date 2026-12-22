@@ -6129,7 +6129,8 @@ export class TileLife {
         m.maneuver = { ...state, kind: 'return', target: preference, returning: true };
         const goal = this.laneTargetOffset(m, preference),
           at = this.offsetOf(m);
-        if (Math.abs(goal - at) > 1e-6) m.laneSignal = goal < at ? 'left' : 'right';
+        // Settling may cross the lane's middle by a hair; that is no reason to signal back.
+        if (Math.abs(goal - at) > 0.01) m.laneSignal = goal < at ? 'left' : 'right';
       } else if (state.kind === 'return' || !state.returning)
         m.maneuver = { ...state, kind: 'lane', returning: true };
       return;

@@ -1,5 +1,4 @@
 import { DRIVER, BOAT_DRIFT } from './config';
-import { share } from './driving';
 import { isUrgent } from './emergency';
 import type { Mover } from './simulate';
 
@@ -13,6 +12,12 @@ const PERIOD_SALT = 8269.451;
 const PHASE_SALT = 3089.683;
 const UNIT = [0, 1] as const;
 
+/** A stable place in `range`; rank 0, the plain resident, sits in the middle of each. */
+function share(m: Mover, range: readonly [number, number], salt: number): number {
+  const value = m.rank * salt + 0.5;
+  return range[0] + (range[1] - range[0]) * (value - Math.floor(value));
+}
+
 /**
  * Drivers are read from `rank`, which already follows a mover through snapshots, seams and
  * adoption, so a temperament needs no state and no random draws. Emergency runs have none.
@@ -23,8 +28,9 @@ export const hasTemperament = (m: Mover): boolean =>
 /** Extra following time, s, on top of the shared headway. Most drivers keep close to it. */
 export const extraHeadway = (m: Mover): number =>
   DRIVER.headway * share(m, UNIT, HEADWAY_SALT) ** 2;
-/** Extra standing gap, m, on top of the physical one. */
-export const extraGap = (m: Mover): number => DRIVER.gap * share(m, UNIT, GAP_SALT) ** 2;
+/** Extra standing gap, m, over the physical one. Never none, so a pass always has room to begin. */
+export const extraGap = (m: Mover): number =>
+  DRIVER.gap[0] + (DRIVER.gap[1] - DRIVER.gap[0]) * share(m, UNIT, GAP_SALT) ** 2;
 /** Road that must open ahead of a standing vehicle before its driver moves off, m. */
 export const moveOffRoom = (m: Mover): number => share(m, DRIVER.moveOff, REACTION_SALT);
 /** Seconds the first driver at a line takes to answer a green light. */

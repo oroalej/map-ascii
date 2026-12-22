@@ -160,7 +160,7 @@ export const DRIVE = {
  */
 export const DRIVER: {
   readonly headway: number;
-  readonly gap: number;
+  readonly gap: readonly [number, number];
   readonly accel: Readonly<Record<string, readonly [number, number]>>;
   readonly brake: readonly [number, number];
   readonly moveOff: readonly [number, number];
@@ -174,7 +174,7 @@ export const DRIVER: {
   readonly standing: number;
 } = {
   headway: 0.15,
-  gap: 0.5,
+  gap: [0.05, 0.5],
   accel: {
     default: [0.94, 1.08],
     motorcycle: [1, 1.15],
@@ -184,8 +184,8 @@ export const DRIVER: {
   brake: [0.85, 1],
   moveOff: [0.1, 0.4],
   green: [0.15, 0.5],
-  launch: { from: 0.55, full: 0.8 },
-  drift: { depth: [0.03, 0.08], seconds: [20, 45] },
+  launch: { from: 0.65, full: 0.8 },
+  drift: { depth: [0.03, 0.07], seconds: [20, 45] },
   coast: 0.4,
   standing: 0.06,
 };

@@ -143,7 +143,7 @@ it('stops actual layout and legacy vehicle fronts behind the selected bands, the
       expect(m.v! / pm).toBeLessThan(0.1);
       const before = { x: m.x, y: m.y };
       for (let i = 0; i < 120; i++)
-        life.step(1 / 60, undefined, undefined, undefined, { rain: 0, clock: green });
+        life.step(1 / 60, undefined, undefined, undefined, { rain: 0, clock: green + i / 60 });
       expect(Math.hypot(m.x - before.x, m.y - before.y) / pm).toBeGreaterThan(1);
     }
 });

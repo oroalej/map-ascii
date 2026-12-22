@@ -141,7 +141,7 @@ describe('turn indicators', () => {
     expect(m.routing?.plan).toBe(planned);
     expect(visibleTurnSignal(m.routing, red)?.side).toBe('left');
     for (let i = 0; i < 40 && m.line === 0; i++)
-      life.step(0.1, undefined, undefined, undefined, { rain: 0, clock: green });
+      life.step(0.1, undefined, undefined, undefined, { rain: 0, clock: green + i / 10 });
     expect(m.line).toBe(planned.exit >> 1);
     expect(m.routing?.signal?.side).toBe('left');
   });

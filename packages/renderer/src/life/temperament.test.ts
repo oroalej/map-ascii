@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activityLevels, DRIVER, FOLLOW, kinematicsOf } from './config';
+import { DRIVER, FOLLOW, kinematicsOf } from './config';
 import { projectMover, SegmentGrid } from './continuity';
 import { LifeBuilder, LifeLine } from './geometry';
 import { BRAKE } from './lamps';
@@ -29,7 +29,7 @@ it('gives drivers stable differences that never take room away', () => {
     const m = driver(rank);
     expect(extraHeadway(m)).toBe(extraHeadway(driver(rank)));
     expect(extraHeadway(m)).toBeGreaterThanOrEqual(0);
-    expect(extraGap(m)).toBeGreaterThanOrEqual(0);
+    expect(extraGap(m)).toBeGreaterThan(0);
     expect(brakeShare(m)).toBeLessThanOrEqual(1);
     for (const v of [0, 1, 5]) {
       const accel = launchAccel(m, 2, v);
@@ -112,7 +112,7 @@ function queue(count: number, seed = 0) {
     77,
     1,
   );
-  b.signal({ x: 2500, y: 2000 }, 4, 90, 0);
+  b.signal({ x: 2500, y: 2000 }, 4, 90, 0, false);
   const life = new TileLife(driveTile, b.finish(), 1);
   life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
   life.flocks.length = life.scenes.sites.length = 0;
@@ -133,7 +133,7 @@ function queue(count: number, seed = 0) {
   )!;
   const run = (from: number, to: number, each?: (clock: number) => void) => {
     for (let clock = from; clock < to; clock += 0.1) {
-      driveStep(life, 0, { clock, levels: activityLevels(1) });
+      driveStep(life, 0, { clock });
       each?.(clock);
     }
   };
