@@ -108,6 +108,16 @@ int hung(vec2 at) {
     part == ${Part.lantern} || part == ${Part.carnivalLight} || (part >= ${Part.festiveLight} && part <= ${Part.festiveOrnament}) ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
+// Patches of ground a few characters wide, 0-1.
+float drift(ivec2 at) {
+  ivec2 whole = at >> ivec2(3, 2);
+  vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
+  part *= part * (3.0 - 2.0 * part);
+  vec4 near = vec4(cellHash(whole) & 255u, cellHash(whole + ivec2(1, 0)) & 255u,
+    cellHash(whole + ivec2(0, 1)) & 255u, cellHash(whole + ivec2(1, 1)) & 255u) / 255.0;
+  vec2 rows = mix(near.xz, near.yw, part.x);
+  return mix(rows.x, rows.y, part.y);
+}
 void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
@@ -149,34 +159,42 @@ void main() {
     }
   }
   ivec2 at = site();
-  float dice = float(cellHash(at) & 1023u) / 1023.0;
+  uint hash = cellHash(at);
+  float dice = float(hash & 1023u) / 1023.0, tone = 0.8 + 0.4 * float((hash >> 10) & 255u) / 255.0;
   bool odd = (at.y & 1) == 1;
   int stagger = at.x + (odd ? 2 : 0);
+  float patchy = drift(at);
   vec3 own = seen.rgb / max(light, 0.02), ink;
   glyph = ' ';
   if (d > 0.0 || made == ${Ground.street}) {
-    // Asphalt is an even, quiet grain; a lamp lights it up.
+    // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
-    glyph = stagger % 4 == 0 ? '.' : dice < 0.03 ? ''' : dice < lit - 1.3 ? ':' : ' ';
-    ink = mix(vec3(0.42, 0.47, 0.6), own, clamp(lit - 0.7, 0.25, 0.8)) * lit * 0.62;
+    glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
+    ink = mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy);
   } else if (made == ${Ground.water}) {
     // Each row of waves drifts at a pace of its own.
     uint row = cellHash(ivec2(at.y, 77));
-    float drift = float(at.x) + u_time * (0.4 + float(row & 3u) * 0.35) + float((row >> 4) & 63u);
-    uint wave = cellHash(ivec2(int(floor(drift / 5.0)), at.y)) & 7u;
+    float along = float(at.x) + u_time * (0.4 + float(row & 3u) * 0.35) + float((row >> 4) & 63u);
+    uint wave = cellHash(ivec2(int(floor(along / 5.0)), at.y)) & 7u;
     glyph = wave < 4u ? '~' : wave < 7u ? '-' : ' ';
     ink = clear(mix(vec3(0.2, 0.62, 1.0), own, 0.35)) * (wave < 4u ? 1.1 : 0.7);
   } else if (made == ${Ground.walk}) {
     glyph = ':';
-    ink = quiet(vec3(0.7, 0.63, 0.52), 3.4);
+    ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
   } else if (made == ${Ground.paving} || made == ${Ground.yard}) {
     // Laid in courses, while there is room for a stone or two; only their corners in a yard.
     bool laid = made == ${Ground.paving} && u_box.x < 1.3 * u_perMeter;
-    glyph = stagger % 4 == 0 ? (laid ? '|' : ''') : laid ? '_' : ' ';
-    ink = quiet(vec3(0.38, 0.33, 0.26), 3.5);
+    glyph = stagger % 4 == 0 ? (laid ? '|' : '+') : laid ? '_' : (at.x & 1) == 0 ? '.' : ' ';
+    ink = quiet(vec3(0.52, 0.43, 0.33), 3.8) * (0.7 + 0.4 * patchy) * tone;
   } else if (made == ${Ground.grass}) {
-    glyph = dice < 0.22 ? ',' : dice < 0.4 ? ''' : dice < 0.5 ? '.' : dice < 0.56 ? '"' : ' ';
-    ink = quiet(vec3(0.24, 0.44, 0.18), 6.0);
+    // Blades stand thick in the lush patches, and in bloom here and there.
+    float lush = dice * (1.35 - 0.6 * patchy);
+    glyph = lush < 0.16 ? '"' : lush < 0.3 ? ',' : lush < 0.44 ? ''' : lush < 0.52 ? ';' : lush < 0.58 ? '/' : lush < 0.63 ? 'v' : lush < 0.82 ? '.' : ' ';
+    ink = quiet(mix(vec3(0.3, 0.42, 0.13), vec3(0.2, 0.58, 0.22), patchy), 6.5) * tone;
+    if (u_box.x < 0.8 * u_perMeter && (hash >> 18) % 211u == 0u) {
+      glyph = '*';
+      ink = clear((hash >> 27) % 3u == 0u ? vec3(0.95, 0.55, 0.7) : (hash >> 27) % 3u == 1u ? vec3(0.95, 0.85, 0.35) : vec3(0.9));
+    }
   } else if (made == ${Ground.field}) {
     // Rows of a crop, in the color of its stage.
     glyph = odd ? ' ' : (at.x & 1) == 1 ? '.' : dice < 0.7 ? 'i' : '"';
@@ -188,11 +206,15 @@ void main() {
     glyph = stagger % 4 == 0 ? '.' : ' ';
     ink = quiet(vec3(0.4, 0.6, 0.33), 5.0);
   } else if (made == ${Ground.parking}) {
-    glyph = (stagger + (odd ? 2 : 0)) % 8 == 0 ? '.' : ' ';
-    ink = quiet(vec3(0.35, 0.36, 0.41), 6.0);
+    glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
+    ink = quiet(vec3(0.42, 0.44, 0.52), 6.0) * (0.75 + 0.3 * patchy);
+  } else if (patchy > 0.56) {
+    // Between the houses the weeds come up in patches, on trodden earth.
+    glyph = dice < 0.2 ? ',' : dice < 0.38 ? '"' : dice < 0.52 ? ''' : dice < 0.58 ? ';' : dice < 0.75 ? '.' : ' ';
+    ink = quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone;
   } else {
-    glyph = dice < 0.05 ? '.' : dice < 0.08 ? ',' : ' ';
-    ink = quiet(vec3(0.42, 0.34, 0.24), 6.0);
+    glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
+    ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
   }
   put(glyph, ink, seen);
 }
