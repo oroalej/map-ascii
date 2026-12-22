@@ -1,4 +1,3 @@
-import { PEDESTRIAN_GLYPHS } from './life/pedestrian-glyphs';
 import { PROCESSION_GLYPHS } from './life/procession-glyphs';
 import { FOLKLORE_GLYPHS } from './life/folklore-glyphs';
 import type { RenderClass } from './classes';
@@ -171,31 +170,8 @@ export const sextantGlyphs: readonly string[] = Array.from({ length: 64 }, (_, m
 /** Rain (life/wind.ts `RAIN`): straight down, then blown right, then blown left. */
 export const rainGlyphs = ['|', '\\', '/'] as const;
 
-/** A streetlight's head (life/lights.ts), lit warm from dusk, grey when it is out. */
-export const streetlightGlyph = '*';
-/** Reuse line, casing, and lens glyphs for static street hardware. */
-export const fixtureGlyphs = [
-  '●',
-  '━',
-  '┃',
-  '·',
-  '▣',
-  '∞',
-  '╳',
-  '┼',
-  '\u2584',
-  '\u263c',
-  '\u2605',
-  '▪',
-  '─',
-  '│',
-  '╱',
-  '╲',
-  '▫',
-  '○',
-  '•',
-  '*',
-] as const;
+/** A signal and a streetlight, as far out as each is one cell (life/fixtures.ts). */
+export const fixtureGlyphs = ['•', '*'] as const;
 
 /**
  * Grass and parks: dense, medium, and thin tufts at rest; then leaning right, leaning left, and
@@ -644,7 +620,6 @@ export function mapGlyphs(theme: Theme): string[] {
     ...dogGlyphs(),
     ...catGlyphs(),
     ...rainGlyphs,
-    streetlightGlyph,
     ...fixtureGlyphs,
     ...arrowGlyphs,
     ...SEASONAL_GLYPHS,
@@ -655,7 +630,6 @@ export function mapGlyphs(theme: Theme): string[] {
     // Canopy stages follow all earlier glyphs, retaining fixture, pose and parking indices.
     ...personGlyphs().filter((glyph) => figureOf(glyph)?.stage !== undefined),
     ...CANDLE_GLYPHS,
-    ...PEDESTRIAN_GLYPHS,
     // Keep main's four original fiesta props and folklore indices stable.
     ...PROCESSION_GLYPHS.slice(0, 4),
     ...FOLKLORE_GLYPHS,

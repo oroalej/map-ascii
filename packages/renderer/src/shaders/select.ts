@@ -160,10 +160,6 @@ int groundClassAt(ivec2 p) {
   int c=classAt(p);
   return c==${classId('tree_crown')} ? int(texelFetch(u_baseClass, p, 0).r * 255.0 + 0.5) : c;
 }
-vec4 groundAttrAt(ivec2 p) {
-  p = clamp(p, ivec2(0), textureSize(u_class, 0) - 1);
-  return crownAt(p) ? texelFetch(u_baseAttr, p, 0) : texelFetch(u_attr, p, 0);
-}
 vec4 groundIdAt(ivec2 p) {
   p = clamp(p, ivec2(0), textureSize(u_class, 0) - 1);
   return crownAt(p) ? texelFetch(u_baseId, p, 0) : idAt(p);

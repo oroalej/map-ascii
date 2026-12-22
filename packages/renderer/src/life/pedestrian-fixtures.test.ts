@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest';
 import { packFixtures, tileFixtures, type StreetFixture, type FixtureGrid } from './fixtures';
 import { mapGlyphs, themes } from '../theme';
-import { PED_STOP, PED_WALK } from './pedestrian-glyphs';
-import { drawProcedural } from '../glyphs/atlas';
 import { signalizedCrossingEntry } from './testing/signalized-crossing';
 import { legendEntries } from '../legend';
 import { lngLatToTile, tileToLngLat, metersPerUnit } from '../raster/geometry';
@@ -57,20 +55,6 @@ it('reports the heads in view, from close to, and gives them their own legend en
   const entries = legendEntries('dark', 19, undefined, { fixtures: visibility });
   const entry = entries.find((e) => e.id === 'info:pedestrian-signals')!;
   expect(entry.label).toBe('Pedestrian signals (synced with traffic signals)');
-});
-it('appends distinct procedural standing and walking symbols after the candle in both themes', () => {
-  for (const theme of Object.values(themes)) {
-    const chars = mapGlyphs(theme);
-    expect(chars.indexOf(PED_STOP)).toBe(407);
-    expect(chars.indexOf(PED_WALK)).toBe(408);
-  }
-  const bitmaps = [PED_STOP, PED_WALK].map((glyph) => {
-    const data = new Uint8Array(11 * 17);
-    expect(drawProcedural({ data, stride: 11, x0: 0, y0: 0, w: 11, h: 17 }, glyph)).toBe(true);
-    expect(data.some((v) => v > 0)).toBe(true);
-    return data;
-  });
-  expect(bitmaps[0]).not.toEqual(bitmaps[1]);
 });
 it('keeps seam-owned pedestrian heads clear of vehicle heads emitted by the neighboring controller tile', () => {
   const tile = signalizedCrossingEntry().tile;

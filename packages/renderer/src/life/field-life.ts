@@ -47,7 +47,7 @@ export const FIELD_LIFE = {
 
 export const RAKER_LABEL = 'Person raking palay (simulated)';
 export const EMBER_LABEL = 'Burning straw (simulated)';
-/** The pale `twoStroke` exhaust (life/puff-style.ts); a third color has no bit to spare. */
+/** The pale `twoStroke` exhaust: a third color has no bit to spare. */
 const SMOKE_KIND = 1;
 
 export type FieldTile = { tile: TileAddress; geo: LifeGeometry };

@@ -1,4 +1,3 @@
-import { PEDESTRIAN_GLYPHS } from '../life/pedestrian-glyphs';
 import { MAX_GLYPHS } from './select';
 import { describe, expect, it } from 'vitest';
 import { PROCESSION_GLYPHS } from '../life/procession-glyphs';
@@ -17,7 +16,6 @@ import {
   sextantGlyphs,
   singleLine,
   singleWall,
-  streetlightGlyph,
   themes,
 } from '../theme';
 import { birdGlyphs } from '../life/birds';
@@ -317,7 +315,7 @@ describe('glyph set', () => {
   const peddlerGlyphs = ['\uE0C9', '\uE0CA', '\uE0CB'];
   it('appends distinct procedural carts after the complete previous atlas', () => {
     for (const theme of Object.values(themes)) {
-      expect(mapGlyphs(theme).slice(413)).toEqual([
+      expect(mapGlyphs(theme).slice(398)).toEqual([
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS.slice(4),
         ...peddlerGlyphs,
@@ -336,23 +334,20 @@ describe('glyph set', () => {
       const glyphs = mapGlyphs(theme);
       expect(
         createHash('sha256')
-          .update(JSON.stringify(glyphs.slice(0, 413)))
+          .update(JSON.stringify(glyphs.slice(0, 398)))
           .digest('hex'),
-      ).toBe('368ba262f1cbc4c9e0bd30834095a7c9001d26691587494b02c442ad6d54e91a');
-      expect(glyphs.slice(413)).toEqual([
+      ).toBe('0394c30506f42cd4181cb1c413132e1d5b4239378228560e71f42f691af6608b');
+      expect(glyphs.slice(398)).toEqual([
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS.slice(4),
         ...peddlerGlyphs,
       ]);
-      expect(glyphs.slice(406, 407 + PEDESTRIAN_GLYPHS.length)).toEqual([
-        ...CANDLE_GLYPHS,
-        ...PEDESTRIAN_GLYPHS,
-      ]);
+      expect(glyphs.slice(393, 394)).toEqual(CANDLE_GLYPHS);
       expect(
         createHash('sha256')
-          .update(JSON.stringify(glyphs.slice(0, 406)))
+          .update(JSON.stringify(glyphs.slice(0, 393)))
           .digest('hex'),
-      ).toBe('249de24cb81785d80460dd11ca4f75c8f2dfb71eb19c5ffa5d5aaa53e80d4778');
+      ).toBe('18f60a60e02b34497541c180c97b102aa2fdbaa5c4a49b20d85a530749b478a4');
     }
   });
   it('fits every map glyph (styles, walls, sextants) in the 1024 slots the glyph table holds', () => {
@@ -365,7 +360,6 @@ describe('glyph set', () => {
         ...arrowGlyphs,
         ...SEASONAL_GLYPHS,
         ...CANDLE_GLYPHS,
-        ...PEDESTRIAN_GLYPHS,
         ...ACCESS_GLYPHS,
         ...Object.values(theme.styles).flatMap((s) => [...s.glyphs]),
         ...singleWall,
@@ -377,10 +371,6 @@ describe('glyph set', () => {
         ...birdGlyphs(),
         ...dogGlyphs(),
         ...catGlyphs(),
-        streetlightGlyph,
-        '\u2584',
-        '\u263c',
-        '\u2605',
       ]);
       expect(new Set(glyphs)).toEqual(expected);
       // Index 0 of the atlas is blank, so the glyphs take indices 1 on.

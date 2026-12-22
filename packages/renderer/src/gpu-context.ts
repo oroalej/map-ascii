@@ -71,7 +71,7 @@ export const BOOT_GRACE_MS = 500;
 /**
  * How long the glyph program, the first of the large ones, may take to link. Slower than this, the
  * machine is weak: the full select program is about twice the work, so it would hold a core for
- * 8 s or more of the visit, only to add shadows, party walls and water depth, which the lower
+ * 8 s or more of the visit, only to add shadows and water depth, which the lower
  * quality tiers such a machine settles on mostly drop. It keeps the lite select. A desktop of 2018
  * takes two to three seconds.
  */
@@ -109,8 +109,8 @@ export type Programs = LinkQueue & {
   /** Present until the full programs are in use; the `select` and `glyph` getters draw boot. */
   boot?: Boot;
   /**
-   * The lite select program is drawing (shaders/select.ts `selectLiteFragment`): no shadows,
-   * party walls or water depth yet.
+   * The lite select program is drawing (shaders/select.ts `selectLiteFragment`): no shadows
+   * or water depth yet.
    */
   lite?: boolean;
   /** The glyph program took longer than `SLOW_LINK_MS`: `lite` is all this machine gets unasked. */
