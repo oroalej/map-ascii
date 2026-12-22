@@ -117,7 +117,11 @@ it('uploads and releases only the nonempty submesh', () => {
   deleteTile(api, mesh);
   expect(gl.drawArrays).toHaveBeenCalledTimes(1);
   expect(gl.deleteVertexArray).toHaveBeenCalledTimes(1);
-  expect(gl.deleteBuffer).toHaveBeenCalledTimes(4);
+  // And what the drawings read of it.
+  mesh.points.instances = {};
+  deleteTile(api, mesh);
+  expect(gl.deleteVertexArray).toHaveBeenCalledTimes(3);
+  expect(gl.deleteBuffer).toHaveBeenCalledTimes(8);
 });
 
 it.each([false, true])(

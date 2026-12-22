@@ -6,6 +6,8 @@
  * decides whether the map moves on its own.
  */
 
+import { MAX_STEP_S } from './life/config';
+
 /** While idle with costly frames, animation redraws at most this often (30 fps). */
 export const IDLE_FRAME_MS = 1000 / 30;
 /** Interaction (input, camera moves, the animation just after them) draws at most this often. */
@@ -20,9 +22,13 @@ export const PACING_SLACK_MS = 4;
  * by whole characters, which no one sees change faster. Whoever moves is drawn every frame.
  */
 export const STILL_FRAME_MS = 100;
+/** The same while fireworks or spirits are in the picture, which fly. */
+export const LIVELY_FRAME_MS = 50;
 /** The most of a slow machine's time it may take, and how old it may get there, ms. */
 const STILL_SHARE = 1 / 3,
   STILL_MOST_MS = 500;
+/** How long such a picture took, from its frame at `drawnAt` to the next; a pause is no cost. */
+export const stillCost = (now: number, drawnAt: number) => Math.min(now - drawnAt, STILL_MOST_MS);
 /** How long after input the loop keeps drawing at the interactive rate. */
 export const ACTIVE_MS = 500;
 
@@ -68,8 +74,8 @@ const due = (now: number, anchor: number, interval: number) =>
   now - anchor >= interval - PACING_SLACK_MS;
 
 /** Whether what stands still is to be drawn again at `now`, when that takes `costMs`. */
-export const stillDue = (now: number, drawnAt: number, costMs: number) =>
-  due(now, drawnAt, Math.min(STILL_MOST_MS, Math.max(STILL_FRAME_MS, costMs / STILL_SHARE)));
+export const stillDue = (now: number, drawnAt: number, costMs: number, everyMs = STILL_FRAME_MS) =>
+  due(now, drawnAt, Math.min(STILL_MOST_MS, Math.max(everyMs, costMs / STILL_SHARE)));
 
 /**
  * The anchor after drawing at `now`. A frame drawn late keeps the ideal phase, so the next one
@@ -160,7 +166,7 @@ export function watchVisibility(canvas: HTMLCanvasElement, onChange: (watched: b
  * they cross a cell shows nothing. `base` is the shortest gap between steps from a zoom up
  * (wider views move fewer pixels a second); `rest` keeps the worker idle for at least as long
  * as its last step took; `maxMs` stays under the simulation's own clamp on a step
- * (life/config.ts `MAX_STEP_S`), so paced time is never lost.
+ * (life/config.ts `MAX_STEP_S`), so paced time is not lost.
  */
 export const STEP_PACE = {
   base: [
@@ -178,6 +184,11 @@ export function stepInterval(zoom: number, tookMs: number): number {
   return Math.min(STEP_PACE.maxMs, Math.max(base, tookMs * STEP_PACE.rest));
 }
 
-/** Whether a step may be asked for at `now`, the last having been asked for at `askedAt`. */
-export const stepDue = (now: number, askedAt: number, zoom: number, tookMs: number) =>
-  now - askedAt >= stepInterval(zoom, tookMs) - PACING_SLACK_MS;
+/**
+ * Whether a step may be asked for at `now`, the last having been asked for at `askedAt`. On a slow
+ * display, frames `frameMs` apart, also when the next frame would be too late: a step can't make
+ * up for more than `MAX_STEP_S`.
+ */
+export const stepDue = (now: number, askedAt: number, zoom: number, tookMs: number, frameMs = 0) =>
+  now - askedAt >= stepInterval(zoom, tookMs) - PACING_SLACK_MS ||
+  now - askedAt + frameMs > MAX_STEP_S * 1000;

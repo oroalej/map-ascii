@@ -13,6 +13,8 @@ export type LifeSurfaceFrame = {
   dpr: number;
   geometry: string;
   owners: Uint32Array;
+  /** How far beside its cells an agent's drawing may reach, in cells. */
+  reach?: readonly [number, number];
   life: Uint8Array;
   agents: readonly VisibleAgent[];
   labelsCover: (point: readonly [number, number]) => boolean;

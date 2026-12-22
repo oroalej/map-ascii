@@ -185,11 +185,11 @@ function recorder(tile: TileId) {
 }
 
 /** A mesh's lines or points an instance each: where, and its class, height, flags and variant. */
-const instanced = new WeakMap<Mesh, WebGLVertexArrayObject | null>();
 function instances(gl: GL, mesh: Mesh, vertices: 1 | 2): Records {
-  let vao = instanced.get(mesh);
-  if (vao === undefined) {
-    vao = gl.createVertexArray();
+  let vao = mesh.instances;
+  if (!vao) {
+    // Goes with the tile (gpu.ts `deleteTile`).
+    vao = mesh.instances = gl.createVertexArray();
     gl.bindVertexArray(vao);
     mesh.buffers.slice(0, 2).forEach((buffer, index) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -198,7 +198,6 @@ function instances(gl: GL, mesh: Mesh, vertices: 1 | 2): Records {
       else gl.vertexAttribPointer(index, 2 * vertices, gl.SHORT, false, 4 * vertices, 0);
       gl.vertexAttribDivisor(index, 1);
     });
-    instanced.set(mesh, vao);
   }
   return { vao, count: mesh.count / vertices };
 }

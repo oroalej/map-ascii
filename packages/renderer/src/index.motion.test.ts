@@ -82,6 +82,7 @@ import { cityTime, atCityMinutes } from './life/clock';
 import type * as FolklorePassModule from './folklore-pass';
 import type { FolkloreQuad } from './folklore-pass';
 import { folklorePass } from './folklore-pass';
+import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { solarPosition } from './life/sun';
@@ -145,13 +146,21 @@ vi.mock('./scene', async (load) => {
     }),
   };
 });
-vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 vi.mock('./drawings', () => ({
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
+}));
+// Without a program for them, as while they compile: a case that has one draws the streets' strips.
+vi.mock('./roads', async (load) => ({
+  ...(await load<object>()),
+  roadProgram: vi.fn(),
+  shadowPrograms: vi.fn(),
+  roadStripPass: vi.fn(),
+  releaseRoads: vi.fn(),
 }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -3010,6 +3019,19 @@ describe('label focus in the renderer frame', () => {
     atlas.setCamera({ lng: 0.00000001 });
     draw(11);
     expect(labels).not.toHaveBeenCalled();
+  });
+  it('moves the strips of the streets with the map while the legend has something in focus', async () => {
+    vi.mocked(roadProgram).mockReturnValue({} as never);
+    onTestFinished(() => void vi.mocked(roadProgram).mockReset());
+    // They are fetched after the first frame.
+    draw(50);
+    await vi.dynamicImportSettled();
+    atlas.setFocus({ classes: ['road_mid'], life: [] });
+    draw(100);
+    vi.mocked(roadStripPass).mockClear();
+    atlas.setCamera({ lng: 0.0001 });
+    draw(150);
+    expect(roadStripPass).toHaveBeenCalledOnce();
   });
   it('keeps ordinary due crown animation but adds none for an intervening focus frame', () => {
     draw(10);

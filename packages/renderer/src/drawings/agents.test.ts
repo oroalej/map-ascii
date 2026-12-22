@@ -131,6 +131,17 @@ it('leaves out who is too small to see from afar, first those on foot and then p
   expect([18, 16, 15].map(left)).toEqual([4, 2, 1]);
 });
 
+it('draws who has no plan as large as the zoom asks for, back and forth', () => {
+  const trike = agent(0, 0, { kind: 'vehicle', vehicle: 'tricycle', paint: 3 });
+  const wide = (zoom: number, who: VisibleAgent) =>
+    draw(frameOf([who], { camera: { ...camera, zoom } }))[0]!.cols;
+  for (const who of [trike, agent(0, 0, {})]) {
+    const [close, far] = [wide(21, who), wide(18, who)];
+    expect(close).toBeGreaterThan(far);
+    expect([wide(21, who), wide(18, who)]).toEqual([close, far]);
+  }
+});
+
 it('draws everyone in one go, parked ones under those that move', () => {
   const shown = draw(frameOf([car(0, 0), car(1, 1, { parked: true })]));
   expect(drawn).toHaveLength(1);

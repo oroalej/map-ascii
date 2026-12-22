@@ -328,7 +328,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       turn += +turned!;
     }
     at += step % steps;
-    add(`${name}${at}${turn}`, () => artStamp(drawings[at]!, turn), x, y, paint, accent);
+    add(`${name}${size}/${at}/${turn}`, () => artStamp(drawings[at]!, turn), x, y, paint, accent);
   };
 
   const standing = () => (flags & Flag.candle ? 'candle' : 'adult');
@@ -494,7 +494,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
-    if (wide > TINY.foot) return true;
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     return !late;
   }

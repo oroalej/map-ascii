@@ -225,9 +225,12 @@ import {
   cameraDue,
   frameInterval,
   LIGHT_FRAME_GUARD,
+  LIVELY_FRAME_MS,
   lightFrames,
   nextAnchor,
   stepDue,
+  STILL_FRAME_MS,
+  stillCost,
   stillDue,
   watchVisibility,
 } from './pacing';
@@ -1430,7 +1433,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const accepted =
         !lifePause.inspecting &&
         (options.stepPace === false ||
-          stepDue(at, stepAskedAt, camera.zoom, host.tookMs?.() ?? 0)) &&
+          stepDue(at, stepAskedAt, camera.zoom, host.tookMs?.() ?? 0, at - lastDraw)) &&
         host.request({
           ...(itemInspection
             ? {
@@ -2373,6 +2376,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (linked !== drawingsLinked) drawDirty = true;
     drawingsLinked = linked;
   };
+  /** How far beside its cells a person's drawing reaches (drawings/agents.ts), in cells. */
+  const drawingReach = (): [number, number] => {
+    const [wide, tall] = asciiBox(camera.zoom, dpr);
+    return [(1.5 * wide) / cellDev().w, tall / cellDev().h];
+  };
   /** Of `roadLayers`, the tiles on screen: the same object for as long as nothing has moved. */
   let shownLayers: { of: unknown[]; layers: RoadsModule.RoadLayers | undefined } | undefined;
   const layersShown = () => {
@@ -2404,7 +2412,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (destroyed || lost) return;
     if (stillPending) {
       stillPending = false;
-      stillCostMs = smooth(stillCostMs, now - lastDraw);
+      stillCostMs = smooth(stillCostMs, stillCost(now, lastDraw));
     }
     lifePause.tick(now, lifeRunning());
     profiler?.begin(now);
@@ -2547,7 +2555,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         !!requestedFireworks ||
         drawnCamera !== camera ||
         !programs.ascii ||
-        stillDue(now, still.at, stillCostMs);
+        stillDue(
+          now,
+          still.at,
+          stillCostMs,
+          folkloreQuads.length || (season?.fireworks && camera.zoom < FIREWORKS.hideZoom)
+            ? LIVELY_FRAME_MS
+            : STILL_FRAME_MS,
+        );
       if (!cellsDrawn) {
         const relabeled = names.relabel(
           gl,
@@ -2746,12 +2761,25 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               drawDirty = true;
             } else endMorph();
           }
-          if (roadInfo && placement) {
-            if (roadsIn < 1) drawDirty = true;
+          // The characters read the strips also while the legend has something in focus, but not in
+          // a tier without them: then the ground has the streets' own.
+          if (!knobs.surfaces && programs.roads) {
+            roads!.releaseRoads(gl, programs.roads);
+            programs.roads = undefined;
+          }
+          const stripInfo =
+            roadInfo ||
+            (knobs.surfaces &&
+              !programs.boot &&
+              surfaces &&
+              surfaces.surfaceStrength(camera.zoom) > 0 &&
+              roads!.roadProgram(gl, programs));
+          if (stripInfo && placement && roadLayers) {
+            if (roadsIn < 1 && roadInfo) drawDirty = true;
             roads!.roadStripPass(
               gl,
               programs,
-              roadInfo,
+              stripInfo,
               targets,
               half,
               halfGrid,
@@ -2936,7 +2964,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       framesLight =
         now >= lightBarredUntil &&
         lightFrames(framesLight, frameMs + (gpuTimer.milliseconds ?? frameMs));
-      if (!qualityWarmupDraw) previousDraw = { at: now, cpuMs: performance.now() - frameStart };
+      // Only whole pictures say what the tier costs: the rest are only whoever moves.
+      if (!qualityWarmupDraw && fresh)
+        previousDraw = { at: now, cpuMs: performance.now() - frameStart };
       qualityWarmupDraw = false;
       profiler?.draw(performance.now() - frameStart, agentsDrawn);
       drawTimes.push(now);
@@ -2983,6 +3013,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               cellHeight: cellDev().h,
             },
             dpr,
+            reach: drawingReach(),
             geometry: `${targetsGeneration}/${speechGeometry}/${(drawnCamera ?? camera).lng}/${(drawnCamera ?? camera).lat}/${(drawnCamera ?? camera).zoom}/${grid.originCol}/${grid.originRow}/${grid.shiftX}/${grid.shiftY}/${dpr}/${cellDev().w}/${cellDev().h}`,
             revision: raster?.revision ?? 0,
             owners: raster?.owners ?? EMPTY_OWNERS,
@@ -3038,6 +3069,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
     surfacesSince = undefined;
+    stillPending = false;
+    stillCostMs = 0;
     roadsSince = undefined;
     shadowsSince = undefined;
     dropGlyphs(false);
@@ -3195,6 +3228,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             cellHeight: cellDev().h,
           },
           dpr,
+          reach: drawingReach(),
           geometry: `${geometry}`,
           owners: raster.owners,
           crowdMask: raster.crowdMask,

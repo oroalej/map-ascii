@@ -8,6 +8,7 @@ import {
   cameraDue,
   frameInterval,
   LIGHT_FRAME_MS,
+  LIVELY_FRAME_MS,
   lightFrames,
   IDLE_FRAME_MS,
   nextAnchor,
@@ -16,6 +17,7 @@ import {
   stepDue,
   stepInterval,
   STILL_FRAME_MS,
+  stillCost,
   stillDue,
   watchVisibility,
 } from './pacing';
@@ -102,6 +104,9 @@ it('draws what stands still less often where that takes long, but not too seldom
   expect(due(16)).toBe(STILL_FRAME_MS);
   expect(due(80)).toBe(240);
   expect(due(5000)).toBe(500);
+  // Nothing that flies waits as long, and a pause is not a cost.
+  expect(stillDue(50, 0, 0, LIVELY_FRAME_MS)).toBe(true);
+  expect(stillCost(60_000, 0)).toBe(500);
 });
 
 describe('watchVisibility', () => {
@@ -159,6 +164,13 @@ describe('light frames', () => {
 });
 
 describe('step pacing', () => {
+  it('does not wait for a frame that comes too late for a step to make up for', () => {
+    // 60 ms apart: at the second frame it would be 120 ms, of which a step takes 100.
+    expect(stepDue(60, 0, 17, 5)).toBe(false);
+    expect(stepDue(60, 0, 17, 5, 60)).toBe(true);
+    expect(stepDue(33, 0, 17, 5, 33)).toBe(false);
+  });
+
   it('steps less often on wider views, where agents cross fewer pixels a second', () => {
     expect(stepInterval(20.5, 0)).toBe(40);
     expect(stepInterval(19.2, 0)).toBe(50);

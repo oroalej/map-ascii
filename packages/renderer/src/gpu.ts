@@ -459,6 +459,8 @@ export type Mesh = {
   buffers: WebGLBuffer[];
   count: number;
   surfaceScale?: number;
+  /** The same buffers, an instance for each line or point (drawings/streets.ts). */
+  instances?: WebGLVertexArrayObject | null;
 };
 
 type GroundMesh = { fills: Mesh; lines: Mesh; points: Mesh };
@@ -627,6 +629,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     region.points,
   ]) {
     if (m.vao) gl.deleteVertexArray(m.vao);
+    if (m.instances) gl.deleteVertexArray(m.instances);
     for (const b of m.buffers) gl.deleteBuffer(b);
   }
   for (const records of [mesh.trees, mesh.walls])

@@ -40,7 +40,7 @@ vi.mock('./scene', async (load) => {
     }),
   };
 });
-vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (
