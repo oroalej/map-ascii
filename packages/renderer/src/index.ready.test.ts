@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlas, type Atlas } from './index';
 import type * as GpuModule from './gpu';
 import type * as PassesModule from './passes';
+import type * as SceneModule from './scene';
 import type * as FolkloreModule from './folklore-pass';
 import type * as PacingModule from './pacing';
 import { LifeBuilder } from './life/geometry';
 import type { LoadedTile } from './tile-cache';
 import { cellPass, glyphPass, streetTextPass } from './passes';
 import { fireworksPass } from './fireworks-pass';
+import { asciiPass } from './ascii';
 import { createMorphSnapshot, morphPass, releaseMorph } from './morph';
 import {
   bloomCompositePass,
@@ -78,6 +80,21 @@ vi.mock('./gpu-context', () => ({
   deleteMapGlyphs: vi.fn(),
   deleteLabelGlyphs: vi.fn(),
 }));
+// The scene keeps its size and views; only its texture and the characters need a GPU.
+vi.mock('./scene', async (load) => {
+  const actual = await load<typeof SceneModule>();
+  return {
+    ...actual,
+    sceneTarget: (_gl: unknown, _programs: unknown, view: { width: number; height: number }) => ({
+      width: Math.ceil(view.width / actual.SCENE),
+      height: Math.ceil(view.height / actual.SCENE),
+      texture: 'scene',
+      framebuffer: 'scene fbo',
+      blank: 'no labels',
+    }),
+  };
+});
+vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (
@@ -326,6 +343,38 @@ it('draws again once the program a pass went without has linked, with nothing el
   draw(9000);
   expect(glyphPass).toHaveBeenCalledOnce();
 });
+it('draws every pass into the scene, without names, then prints the characters and the names', () => {
+  fixture.morphProgram = { program: {} };
+  fixture.bloomStrength = 0.8;
+  fixture.view = tile();
+  // What the overlay holds while each pass draws: the passes get the live targets.
+  const overlays: unknown[] = [];
+  vi.mocked(glyphPass).mockImplementation((_gl, _programs, targets) => {
+    overlays.push(targets.overlayTex);
+  });
+  vi.mocked(asciiPass).mockImplementation((_gl, _programs, _scene, targets) => {
+    overlays.push(targets.overlayTex);
+  });
+  fixture.arrive();
+  draw(100);
+  expect(overlays).toEqual(['no labels', undefined]);
+
+  const [, , scene, , { view }] = vi.mocked(asciiPass).mock.calls[0]!;
+  const { width, height, frame } = view;
+  // The characters go to the canvas itself, at its own size.
+  expect(frame).toBeUndefined();
+  const inScene = { framebuffer: scene.framebuffer, width: scene.width, height: scene.height };
+  const glyphs = vi.mocked(glyphPass).mock.calls[0]![5];
+  expect(glyphs).toMatchObject({ width, height, frame: inScene });
+  expect(vi.mocked(fireworksPass).mock.calls[0]![4]).toBe(glyphs);
+  const glow = vi.mocked(bloomCompositePass).mock.calls[0]![4];
+  expect(glow).toMatchObject({ width: scene.width, height: scene.height, frame: inScene });
+
+  const at = (pass: unknown) => vi.mocked(pass as () => void).mock.invocationCallOrder[0]!;
+  expect(at(bloomCompositePass)).toBeLessThan(at(asciiPass));
+  expect(at(asciiPass)).toBeLessThan(at(streetTextPass));
+  expect(vi.mocked(streetTextPass).mock.calls[0]![4]).toBe(view);
+});
 describe('the halo', () => {
   const start = (options: { quality?: 'low'; theme?: 'light' } = {}) => {
     atlas.destroy();
@@ -343,7 +392,7 @@ describe('the halo', () => {
     fixture.arrive();
   };
 
-  it('draws the lights, lets fireworks add their sparks, then adds it to the canvas', () => {
+  it('draws the lights, lets fireworks add their sparks, then adds it to the scene', () => {
     fixture.bloomStrength = 0.8;
     start();
     draw(100);
@@ -424,7 +473,7 @@ describe('the dissolve', () => {
     expect(createMorphSnapshot).toHaveBeenCalledOnce();
     const passes = vi.mocked(glyphPass).mock.calls;
     expect(passes).toHaveLength(2);
-    // The old frame first, into the snapshot without labels; then the new one to the canvas.
+    // The old frame first, into the snapshot without labels; then the new one.
     expect(passes[0]![22]).toEqual({ framebuffer: 'snapshot fbo', overlay: 'blank' });
     expect(passes[1]![22]).toBeUndefined();
     expect(morphPass).toHaveBeenCalledOnce();

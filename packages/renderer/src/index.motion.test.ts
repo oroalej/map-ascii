@@ -52,6 +52,7 @@ import type * as Hosts from './life/host';
 import * as InlineHosts from './life/inline-host';
 import type { FrameInput } from './life/worker-api';
 import type * as PassesModule from './passes';
+import type * as SceneModule from './scene';
 import type * as PacingModule from './pacing';
 import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
@@ -119,6 +120,21 @@ vi.mock('./folklore-pass', async (load) => ({
     },
   ),
 }));
+// The scene keeps its size and views; only its texture and the characters need a GPU.
+vi.mock('./scene', async (load) => {
+  const actual = await load<typeof SceneModule>();
+  return {
+    ...actual,
+    sceneTarget: (_gl: unknown, _programs: unknown, view: { width: number; height: number }) => ({
+      width: Math.ceil(view.width / actual.SCENE),
+      height: Math.ceil(view.height / actual.SCENE),
+      texture: 'scene',
+      framebuffer: 'scene fbo',
+      blank: 'no labels',
+    }),
+  };
+});
+vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (

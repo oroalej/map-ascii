@@ -4,7 +4,6 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { project } from './camera';
 import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import type { Grid, View } from './grid';
@@ -52,6 +51,23 @@ export function asciiBox(zoom: number, dpr: number): [number, number] {
   const { width, zoom: from, grow, most } = ASCII.char;
   const wide = Math.min(most, width + grow * Math.max(0, zoom - from)) * dpr;
   return [Math.round(wide), Math.round(wide * ASCII.tall)];
+}
+
+/**
+ * The characters over the screen, pinned to the ground like the cells (`grid`): the box of one,
+ * how many it takes (`slots`), which one on the ground the screen's top left is in (`base`), and
+ * how many px into it (`offset`).
+ */
+export function asciiGrid(
+  { camera, dpr, cellDev, width, height }: View,
+  { originCol, originRow, shiftX, shiftY }: Grid,
+) {
+  const box = asciiBox(camera.zoom, dpr);
+  const slots: [number, number] = [Math.ceil(width / box[0]) + 1, Math.ceil(height / box[1]) + 1];
+  const corner = [originCol * cellDev.w + shiftX, originRow * cellDev.h + shiftY];
+  const base = corner.map((at, i) => Math.floor(at / box[i]!));
+  const offset = corner.map((at, i) => at - base[i]! * box[i]!);
+  return { box, slots, base, offset };
 }
 
 const STUFFS: Readonly<Record<string, number>> = {
@@ -164,9 +180,8 @@ export function asciiPass(
 ): void {
   const { view, grid, labelGrid, label, font } = frame;
   const { pick, print } = programs;
-  const { width, height, dpr, camera } = view;
-  const box = asciiBox(camera.zoom, dpr);
-  const slots: [number, number] = [Math.ceil(width / box[0]) + 1, Math.ceil(height / box[1]) + 1];
+  const { width, height, dpr } = view;
+  const { box, slots, base, offset } = asciiGrid(view, grid);
   let target = programs.ascii;
   if (target?.slots.join() !== slots.join()) {
     if (target) {
@@ -187,11 +202,6 @@ export function asciiPass(
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, scene.texture);
   gl.generateMipmap(gl.TEXTURE_2D);
-
-  const world = project(camera.lng, camera.lat, camera.zoom);
-  const corner = [world[0] * dpr - width / 2, world[1] * dpr - height / 2].map(Math.floor);
-  const base = corner.map((at, i) => Math.floor(at / box[i]!));
-  const offset = corner.map((at, i) => at - base[i]! * box[i]!);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);

@@ -10,6 +10,8 @@ import {
   SLOW_LINK_MS,
 } from './gpu-context';
 import { linking } from './optional-programs';
+import { coarse } from './scene';
+import { asciiFragment, pickFragment } from './shaders/ascii';
 import { bootGlyphFragment, bootSelectFragment } from './shaders/boot';
 import { cellFragment } from './shaders/cell';
 import { glyphFragmentFor } from './shaders/glyph';
@@ -23,22 +25,23 @@ vi.mock('./gpu', () => ({
 }));
 
 type Info = ReturnType<typeof createProgram>;
-const baseGlyph = glyphFragmentFor({
-  focus: false,
-  effectClocks: false,
-  seasonal: false,
-  field: false,
-});
+const baseGlyph = coarse(
+  glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+);
 const names = new Map([
   [bootSelectFragment, 'bootSelect'],
-  [bootGlyphFragment, 'bootGlyph'],
+  [coarse(bootGlyphFragment), 'bootGlyph'],
   [labelFragment, 'labels'],
   [cellFragment, 'cell'],
+  [asciiFragment, 'print'],
+  [pickFragment, 'pick'],
   [baseGlyph, 'glyph'],
   [selectLiteFragment, 'selectLite'],
   [selectFragment, 'select'],
 ]);
-const SMALL = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'morph'];
+/** What draws the map from the first frame on: characters already. */
+const BOOT = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'];
+const SMALL = [...BOOT, 'morph'];
 
 const gl = {
   createVertexArray: vi.fn(() => ({})),
@@ -120,16 +123,16 @@ describe('boot shaders', () => {
     expect(order()).toEqual(SMALL);
     SMALL.forEach((name) => done.add(name));
     expect(poll(1)).toBe('grace');
-    expect(order().slice(5)).toEqual(['glyph']);
+    expect(order().slice(SMALL.length)).toEqual(['glyph']);
     expect(poll(BOOT_GRACE_MS + 1)).toBe('boot');
     expect(programs.select).toBe(made.get('bootSelect')!.info);
     expect(programs.glyph).toBe(made.get('bootGlyph')!.info);
     // The boot shaders have none of the variants' features.
     expect(glyphProgram(context, programs, true, true)).toBe(programs.glyph);
-    expect(order().slice(5)).toEqual(['glyph']);
+    expect(order().slice(SMALL.length)).toEqual(['glyph']);
     done.add('glyph');
     expect(poll(BOOT_GRACE_MS + 2)).toBe('boot');
-    expect(order().slice(5)).toEqual(['glyph', 'selectLite']);
+    expect(order().slice(SMALL.length)).toEqual(['glyph', 'selectLite']);
     expect(poll(BOOT_GRACE_MS + 3)).toBe('boot');
     expect(made.get('selectLite')!.finish).not.toHaveBeenCalled();
     done.add('selectLite');
@@ -234,7 +237,7 @@ describe('boot shaders', () => {
     programs.boot!.poll(performance.now() + BOOT_GRACE_MS + 1);
     deletePrograms(context, programs);
     expect(programs.boot).toBeUndefined();
-    for (const name of ['labels', 'cell', 'morph', 'glyph']) {
+    for (const name of ['labels', 'cell', 'print', 'pick', 'morph', 'glyph']) {
       expect(made.get(name)!.cancel).toHaveBeenCalledOnce();
       expect(made.get(name)!.finish).not.toHaveBeenCalled();
     }
@@ -276,10 +279,10 @@ describe('boot shaders', () => {
     const start = () => {
       gl.getExtension.mockReturnValue(null);
       const programs = createPrograms(context);
-      expect(compiled()).toHaveLength(4);
+      expect(compiled()).toHaveLength(BOOT.length);
       const later = performance.now() + BOOT_GRACE_MS + 1;
       expect(programs.boot!.poll(later)).toBe('boot');
-      expect(compiled()).toHaveLength(4);
+      expect(compiled()).toHaveLength(BOOT.length);
       return { programs, poll: () => programs.boot!.poll(later) };
     };
 
@@ -287,13 +290,13 @@ describe('boot shaders', () => {
       const { programs, poll } = start();
       programs.boot!.drewTiles();
       expect(poll()).toBe('boot');
-      expect(compiled().slice(4)).toEqual(['glyph']);
+      expect(compiled().slice(BOOT.length)).toEqual(['glyph']);
       expect(poll()).toBe('boot');
-      expect(compiled()).toHaveLength(5);
+      expect(compiled()).toHaveLength(BOOT.length + 1);
       programs.boot!.drewTiles();
       expect(poll()).toBe('full');
       // No lite select: a second blocking link would cost more than it shows.
-      expect(compiled().slice(4)).toEqual(['glyph', 'select']);
+      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'select']);
       for (const timing of programs.timings!) expect(timing.blockedMs).toBe(timing.readyMs);
     });
 
@@ -309,7 +312,7 @@ describe('boot shaders', () => {
       poll();
       programs.boot!.drewTiles();
       expect(poll()).toBe('full');
-      expect(compiled().slice(4)).toEqual(['glyph', 'selectLite']);
+      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'selectLite']);
       expect(programs.lite).toBe(true);
     });
   });
