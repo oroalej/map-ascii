@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ASCII, asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
+import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
+import { ASCII, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
 import type * as GpuModule from './gpu';
@@ -7,7 +8,7 @@ import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import type { SceneTarget } from './scene';
-import { LETTERS, RAMPS, SHAPES, Stuff } from './shaders/ascii';
+import { LETTERS, SHAPES } from './shaders/ascii';
 
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),

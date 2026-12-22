@@ -1,0 +1,154 @@
+/**
+ * The characters the map is made of, and what each class of the map is made of. The passes that
+ * print the map (ascii.ts, shaders/ascii.ts) and the legend (legend.ts) both read them here, so the
+ * legend shows the map's own. The legend loads before the canvas: nothing here brings in a shader.
+ */
+import type { CameraState } from '@atlas/shared';
+import { markerClasses, type RenderClass } from './classes';
+import { metersPerCssPx } from './grid';
+
+/** What a cell is made of, in the order of `RAMPS`. */
+export const Stuff = {
+  earth: 0,
+  grass: 1,
+  tree: 2,
+  road: 3,
+  paving: 4,
+  roof: 5,
+  water: 6,
+  crop: 7,
+  thing: 8,
+  lane: 9,
+} as const;
+
+/** Each one's characters, from dark to light. */
+export const RAMPS: readonly (readonly string[])[] = [
+  [' ', '.', '.', ',', '`', ':', ';', '~', '+'],
+  ['.', ',', "'", '/', '"', 'v', '|', 'y', 'w', 'W'],
+  ['.', ':', 'c', 'o', 'a', '%', '&', '8', '@', '@'],
+  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
+  ['.', '.', ':', ':', '+', '+', 'x', '#', '#', '#'],
+  ['.', '-', '=', '=', '+', 'x', 'X', 'H', '#', '@'],
+  ['.', '-', '~', '-', '~', '~', '=', '~', '%', '#'],
+  ['.', ',', ':', 'i', 'i', 'Y', 'Y', 'T', '#', '#'],
+  ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
+  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
+];
+/** What draws the border of a road, a roof or water, by the way it runs. */
+export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling: '\\' } as const;
+/**
+ * From how far away (`u_far`) a character covers more than one thing, and what it is then: a street
+ * between its lines, a house, and whoever moves.
+ */
+export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
+
+export const ASCII = {
+  /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */
+  char: { width: 7, zoom: 16, grow: 0.45, most: 9 },
+  /** From where houses and lanes are too small for an outline, to where none has one: m a character. */
+  far: [2.6, 4.4],
+  /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
+  wide: [18, 36],
+  /** Its height, in widths. */
+  tall: 1.65,
+  /** What shows between the characters. */
+  paper: [0.02, 0.022, 0.03] as const,
+  /** Gain, gamma and colorfulness for each stuff, in the order of `Stuff`. */
+  tone: [
+    [1.5, 1.4, 1.3],
+    [2.3, 1.25, 1.5],
+    [1.65, 1.15, 1.5],
+    [1.7, 1.3, 1.1],
+    [1.5, 1.3, 1.2],
+    [1.08, 1.3, 2.3],
+    [2.3, 1.5, 1.4],
+    [1.3, 1.3, 1.5],
+    [1.4, 0.9, 1.6],
+    [1.6, 1.3, 1.1],
+  ],
+  /** The color each leans to, and how far. */
+  tint: [
+    [0.72, 0.56, 0.38, 0.4],
+    [0.36, 0.85, 0.3, 0.45],
+    [0.4, 0.95, 0.35, 0.15],
+    [0.55, 0.68, 0.95, 0.6],
+    [0.95, 0.78, 0.55, 0.45],
+    [1, 0.7, 0.45, 0],
+    [0.3, 0.7, 1, 0.55],
+    [0.7, 0.95, 0.3, 0.3],
+    [1, 1, 1, 0],
+    [0.55, 0.68, 0.95, 0.6],
+  ],
+  columns: 16,
+} as const;
+
+/** What each class is made of; the ground and the lines drawn on it are earth. */
+export const STUFFS: Partial<Record<RenderClass, number>> = {
+  ...Object.fromEntries(markerClasses.map((name) => [name, Stuff.thing])),
+  tree: Stuff.tree,
+  tree_crown: Stuff.tree,
+  trees: Stuff.tree,
+  shrubs: Stuff.tree,
+  grass: Stuff.grass,
+  park: Stuff.grass,
+  planting: Stuff.grass,
+  pitch: Stuff.grass,
+  farmland: Stuff.crop,
+  road_major: Stuff.road,
+  road_mid: Stuff.road,
+  road_minor: Stuff.lane,
+  rail: Stuff.road,
+  path: Stuff.paving,
+  paving: Stuff.paving,
+  parking: Stuff.paving,
+  seating: Stuff.paving,
+  water_river: Stuff.water,
+  water_stream: Stuff.water,
+  water_area: Stuff.water,
+  water_sea: Stuff.water,
+  building: Stuff.roof,
+  building_daytime: Stuff.roof,
+  building_religious: Stuff.roof,
+  building_school: Stuff.roof,
+  building_hospital: Stuff.roof,
+  building_market: Stuff.roof,
+  building_station: Stuff.roof,
+  building_part: Stuff.roof,
+  building_woodwork: Stuff.roof,
+  monument: Stuff.thing,
+  furniture: Stuff.thing,
+  barrier: Stuff.thing,
+  entrance: Stuff.thing,
+};
+
+export const ramp = (at: number, [from, to]: readonly [number, number]) =>
+  Math.min(1, Math.max(0, (at - from) / (to - from)));
+
+/** A character's width, CSS px. */
+export function characterWidth(zoom: number): number {
+  const { width, zoom: from, grow, most } = ASCII.char;
+  return Math.min(most, width + grow * Math.max(0, zoom - from));
+}
+
+/** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
+export const isFar = (camera: CameraState) =>
+  ramp(metersPerCssPx(camera) * characterWidth(camera.zoom), ASCII.far) > FAR.from;
+
+/**
+ * A color as the characters of a stuff wear it (`pickFragment`), 0xRRGGBB in and out, for a sample
+ * of them: lit by the color itself, and at least half way, so it reads on a dark panel.
+ */
+export function inked(stuff: number, hex: number): number {
+  const [gain, gamma, colorful] = ASCII.tone[stuff]!;
+  const [r, g, b, lean] = ASCII.tint[stuff]!;
+  const color = [16, 8, 0].map((shift) => ((hex >> shift) & 255) / 255) as [number, number, number];
+  const peak = Math.max(...color, 0.001);
+  const mean = Math.max(0.32 * color[0] + 0.55 * color[1] + 0.13 * color[2], 0.7 * peak);
+  const light = Math.max(0.5, Math.min(1, mean * gain) ** gamma);
+  const grey = (0.33 * (color[0] + color[1] + color[2])) / peak;
+  return [r, g, b].reduce((out, tint, i) => {
+    const hue = Math.min(1, Math.max(0, grey + (color[i]! / peak - grey) * colorful));
+    const share = (hue + (tint - hue) * lean) * (0.4 + 0.6 * light);
+    return out * 256 + Math.round(share * 255);
+  }, 0);
+}

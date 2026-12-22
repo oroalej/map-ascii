@@ -413,6 +413,23 @@ it('groups agents separately from map features, omits repeated suffixes and hide
   expect(instance.focus).toHaveBeenLastCalledWith(null);
 });
 
+it("shows the map's characters beside each entry, turning with the zoom and the latitude", async () => {
+  const instance = renderer();
+  const sample = (name: string) =>
+    [...legend().querySelectorAll('li')]
+      .find((item) => item.textContent?.includes(name))!
+      .querySelector<HTMLElement>('[aria-hidden="true"]')!;
+  useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } });
+  await mount(instance);
+  act(() => instance.emit('classeschange', ['building', 'road_major']));
+  expect(sample('Building').textContent).toBe('####');
+  expect(sample('Building').style.color).not.toBe('');
+  expect(sample('Major road').textContent).toBe('--+--');
+  act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 60, zoom: 17 } }));
+  expect(sample('Building').textContent).not.toBe('####');
+  expect(sample('Major road').textContent).toMatch(/^\|.+\|$/);
+});
+
 it('shows folklore at z15 and drops visibility on Life off, events and renderer replacement', async () => {
   const instance = renderer();
   useLifeStore.setState({ enabled: true });

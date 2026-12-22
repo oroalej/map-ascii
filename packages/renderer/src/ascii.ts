@@ -4,61 +4,18 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { classId, markerClasses, MAX_CLASSES } from './classes';
+import { ASCII, characterWidth, ramp, STUFFS } from './characters';
+import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { SceneTarget } from './scene';
-import { LETTERS, Stuff } from './shaders/ascii';
-
-export const ASCII = {
-  /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */
-  char: { width: 7, zoom: 16, grow: 0.45, most: 9 },
-  /** From where houses and lanes are too small for an outline, to where none has one: m a character. */
-  far: [2.6, 4.4],
-  /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
-  wide: [18, 36],
-  /** Its height, in widths. */
-  tall: 1.65,
-  /** What shows between the characters. */
-  paper: [0.02, 0.022, 0.03] as const,
-  /** Gain, gamma and colorfulness for each stuff, in the order of `Stuff`. */
-  tone: [
-    [1.5, 1.4, 1.3],
-    [2.3, 1.25, 1.5],
-    [1.65, 1.15, 1.5],
-    [1.7, 1.3, 1.1],
-    [1.5, 1.3, 1.2],
-    [1.08, 1.3, 2.3],
-    [2.3, 1.5, 1.4],
-    [1.3, 1.3, 1.5],
-    [1.4, 0.9, 1.6],
-    [1.6, 1.3, 1.1],
-  ],
-  /** The color each leans to, and how far. */
-  tint: [
-    [0.72, 0.56, 0.38, 0.4],
-    [0.36, 0.85, 0.3, 0.45],
-    [0.4, 0.95, 0.35, 0.15],
-    [0.55, 0.68, 0.95, 0.6],
-    [0.95, 0.78, 0.55, 0.45],
-    [1, 0.7, 0.45, 0],
-    [0.3, 0.7, 1, 0.55],
-    [0.7, 0.95, 0.3, 0.3],
-    [1, 1, 1, 0],
-    [0.55, 0.68, 0.95, 0.6],
-  ],
-  columns: 16,
-} as const;
-
-const ramp = (at: number, [from, to]: readonly [number, number]) =>
-  Math.min(1, Math.max(0, (at - from) / (to - from)));
+import { LETTERS } from './shaders/ascii';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
 export function asciiBox(zoom: number, dpr: number): [number, number] {
-  const { width, zoom: from, grow, most } = ASCII.char;
-  const wide = Math.min(most, width + grow * Math.max(0, zoom - from)) * dpr;
+  const wide = characterWidth(zoom) * dpr;
   return [Math.round(wide), Math.round(wide * ASCII.tall)];
 }
 
@@ -79,44 +36,7 @@ export function asciiGrid(
   return { box, slots, base, offset };
 }
 
-const STUFFS: Readonly<Record<string, number>> = {
-  tree: Stuff.tree,
-  tree_crown: Stuff.tree,
-  trees: Stuff.tree,
-  shrubs: Stuff.tree,
-  grass: Stuff.grass,
-  park: Stuff.grass,
-  planting: Stuff.grass,
-  pitch: Stuff.grass,
-  farmland: Stuff.crop,
-  road_major: Stuff.road,
-  road_mid: Stuff.road,
-  road_minor: Stuff.lane,
-  rail: Stuff.road,
-  path: Stuff.paving,
-  paving: Stuff.paving,
-  parking: Stuff.paving,
-  seating: Stuff.paving,
-  water_river: Stuff.water,
-  water_stream: Stuff.water,
-  water_area: Stuff.water,
-  water_sea: Stuff.water,
-  building: Stuff.roof,
-  building_daytime: Stuff.roof,
-  building_religious: Stuff.roof,
-  building_school: Stuff.roof,
-  building_hospital: Stuff.roof,
-  building_market: Stuff.roof,
-  building_station: Stuff.roof,
-  building_part: Stuff.roof,
-  building_woodwork: Stuff.roof,
-  monument: Stuff.thing,
-  furniture: Stuff.thing,
-  barrier: Stuff.thing,
-  entrance: Stuff.thing,
-};
 const stuffs = new Int32Array(MAX_CLASSES);
-for (const name of markerClasses) stuffs[classId(name)] = Stuff.thing;
 for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
 
 type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };

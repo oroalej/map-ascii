@@ -40,7 +40,7 @@ The map is strictly top-down and north-up: it never tilts or rotates, and there 
 **The characters are the picture.** The whole map is printed in characters on near-black, one to a cell of an even grid. Shape, shade, edges and texture come from which character sits in a cell and from its color. Nothing painted shows under them.
 - **Shade.** Each material has its own characters, from thin to dense as the ground gets lighter: earth, grass, trees, streets, paving, roofs, water, crops, and things that stand or move on them. Paving repeats its characters like laid stones; the others are scattered. A character's color is the feature's own, leaning toward its material's.
 - **Edges.** Where a street, a roof or water ends, a line of `| / \ _ -` runs along the border and turns with it. Where the light changes inside a cell (a ridge, the rim of a crown, a shadow, road paint, a car), the cell takes the character whose own shape is the most like that change.
-- **Size.** Characters are the same size on every screen, whatever its pixels. They grow with the zoom between two bounds (`ASCII.char` in `packages/renderer/src/ascii.ts`), so a closer view shows the same ground in many more characters rather than in larger ones.
+- **Size.** Characters are the same size on every screen, whatever its pixels. They grow with the zoom between two bounds (`ASCII.char` in `packages/renderer/src/characters.ts`), so a closer view shows the same ground in many more characters rather than in larger ones.
 - **Ground.** The grid is fixed to the ground: a pan slides the same characters along instead of picking new ones.
 - **Names** are printed over the characters, in their own cells (Labels, below).
 - The first frame and every quality tier are made of characters too. The light theme has no paper of its own yet: its characters stand on near-black as well.
@@ -308,7 +308,12 @@ Shop areas without a building or another rendered area class receive one interio
 - Loading that URL or using Back/Forward restores its encoded camera and highlights its selection without another flight. Unlisted selections open no facts dialog.
 
 **HUD**
-- Top right: the current zoom value and level name (e.g. `z 15.3 · District`), and a collapsible legend of the glyphs on screen and what they mean. The legend is built from the theme and lists only the classes the renderer reports in view, so it always matches the map. With the life layer on, "Street vendors" (a cart and the vendor) follows "People". It lists "Streetlights" while they are lit and the roads they line are in view.
+- Top right: the current zoom value and level name (e.g. `z 15.3 · District`), and a collapsible legend of the characters on screen and what they mean. The legend lists only the classes the renderer reports in view, so it always matches the map. With the life layer on, "Street vendors" follows "People". It lists "Streetlights" while they are lit and the roads they line are in view.
+- Each legend entry shows up to five of the characters the map prints for it, in the color they have there. Moods show the emoji of their bubbles.
+  - Ground shows its material's own characters: `-~=%` water, `coa%` trees, `=+xX` roofs. Entries of one material share a sample, and their color and name tell them apart.
+  - A street shows its borders and what lies between them, more for a wider street: `|:-=|`, `|:-|`, `|:|`.
+  - Zoomed out, the sample changes with the map: roofs are `####`, streets are lines (`--+--`), and whatever moves is one mark (`o`).
+  - Close up, traffic and boats are a run of dense characters (`#8@`), and people and animals one mark each. What is drawn by its shape shows that shape, such as `-->` for one-way and `o--o` for poles and wires.
 - Static hardware uses the renderer's viewport fixture report: streetlights, traffic signals, and "Utility poles and wires (illustrative)" describe packed marks independently of Life and illumination. The utility entry requires the city's opt-in and nontransparent utility marks inside the viewport.
 - Scale indicator (the "ruler").
 - Current subdivision name, with the city's local label. An approximate subdivision (see `DATA.md` §2 step 03) shows as "≈ Name".

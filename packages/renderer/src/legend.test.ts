@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { legendEntries, legendGroup } from './legend';
-import { DOG_ICON, dogPixels } from './life/dogs';
-import { FIGURE_MASTERS } from './life/people';
-import { classId } from './classes';
+import { FAR, inked, LINES, RAMPS, Stuff, STUFFS } from './characters';
+import { classId, type RenderClass } from './classes';
 import { normalizeFocus } from './focus';
+import { LETTERS } from './shaders/ascii';
 import { themes } from './theme';
 import { MOOD_GLYPHS } from '@atlas/shared';
 
 const labels = (zoom: number) => legendEntries('dark', zoom).map((e) => e.label);
+const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;
 
 it.each(['dark', 'light'] as const)(
   'keeps separate Heritage and Landmark identities with overlapping membership in %s',
@@ -23,9 +24,8 @@ it.each(['dark', 'light'] as const)(
         expect(heritage).toMatchObject({
           label: 'Heritage',
           classes: ['marker_heritage'],
-          glyphs: '◆',
         });
-        expect(landmark).toMatchObject({ label: 'Landmark', classes: [...present], glyphs: '◆' });
+        expect(landmark).toMatchObject({ label: 'Landmark', classes: [...present] });
         expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
         const contains = (entry: typeof heritage, cls: string) => {
           const { mask } = normalizeFocus(entry.focus!);
@@ -103,16 +103,14 @@ it('discloses configured illustrative rice stages while retaining farmland ident
   expect(draft).toEqual({ ...regular, label: 'Farmland (illustrative rice stages)' });
 });
 it.each(['dark', 'light'] as const)(
-  'places folklore with simulated rows using %s theme legend ink',
+  'places folklore with simulated rows in its own color in the %s theme',
   (name) => {
     const entries = legendEntries(name, 19, ['path'], { life: true, emoji: true, folklore: true }),
-      index = entries.findIndex((e) => e.id === 'info:folklore'),
-      style = themes[name].folkloreLegend;
+      index = entries.findIndex((e) => e.id === 'info:folklore');
     expect(index).toBeGreaterThan(0);
     expect(entries[index - 1]!.id).toMatch(/^(life:|info:(emoji|fish))/);
     expect(entries[index]).toMatchObject({
-      glyphs: style.glyph,
-      color: `#${style.color.toString(16).padStart(6, '0')}`,
+      color: css(Stuff.thing, themes[name].folkloreLegend),
       focus: { classes: [], life: [], folklore: true },
     });
     for (const entry of entries.filter((e) => e.id.startsWith('info:') && e.id !== 'info:folklore'))
@@ -257,7 +255,6 @@ it('merges visible hospital roofs and markers into a distinct, focusable categor
       const generic = classId('building');
       expect((mask[generic >>> 5]! >>> (generic & 31)) & 1).toBe(0);
       expect(hospital.color).not.toBe(entries.find((e) => e.id === 'class:building')!.color);
-      if (present.some((cls) => cls === 'marker_hospital')) expect(hospital.glyphs).toContain('+');
     }
     expect(themes[theme].styles.marker_hospital!.color).toBe(
       themes[theme].styles.building_hospital!.color,
@@ -305,25 +302,110 @@ it('keeps category identity through themes, class membership and changing explan
   }
 });
 
-it('describes utilities with Life off, only when reported, and switches glyphs at 19.5', () => {
+it('describes utilities with Life off, only when reported', () => {
   const entry = (zoom: number, utilities?: boolean) =>
     legendEntries('light', zoom, [], {
       life: false,
       lights: false,
       fixtures: { streetlights: false, trafficSignals: false, utilities },
     }).find((e) => e.label === 'Utility poles and wires (illustrative)');
-  expect(entry(18.5, true)?.glyphs).toBe('●─');
-  expect(entry(19.5, true)?.glyphs).toBe('●╳∞');
+  expect(entry(18.5, true)).toBeDefined();
   expect(entry(20, false)).toBeUndefined();
   expect(entry(20)).toBeUndefined();
 });
 
-it("shows the map's own standing dog in the legend", () => {
-  const dog = dogPixels({ frame: 0, heading: 0 }, 10);
-  const drawn = Array.from({ length: 10 }, (_, y) =>
-    Array.from({ length: 10 }, (_, x) => dog(x, y)).join(''),
-  );
-  expect(drawn).toEqual(DOG_ICON);
+/** Everything the legend can list at once. */
+const everything = (theme: 'dark' | 'light', zoom: number, lights = false) =>
+  legendEntries(theme, zoom, undefined, {
+    life: true,
+    folklore: true,
+    lights,
+    fixtures: {
+      streetlights: true,
+      trafficSignals: true,
+      pedestrianSignals: true,
+      utilities: true,
+      palay: true,
+      seasonal: { lanterns: true, bunting: true, installations: true, candles: true },
+    },
+    season: {
+      id: 'feast',
+      title: 'Feast',
+      labels: Object.fromEntries(
+        [
+          'lanterns',
+          'bunting',
+          'installations',
+          'candles',
+          'visitors',
+          'congregations',
+          'stalls',
+          'fireworks',
+        ].map((kind) => [kind, kind]),
+      ),
+    },
+  });
+
+describe("the map's characters", () => {
+  const glyphs = (id: string, zoom: number, lat = 0) =>
+    legendEntries('dark', zoom, undefined, { life: true, lat }).find((e) => e.id === id)!.glyphs;
+
+  it('shows a few characters for every entry, all of which the map can print', () => {
+    for (const zoom of [7, 12, 15, 17, 18, 20])
+      for (const lights of [false, true])
+        for (const { label, glyphs } of everything('dark', zoom, lights)) {
+          expect(glyphs.trim(), label).not.toBe('');
+          expect(glyphs.length, label).toBeLessThanOrEqual(5);
+          for (const glyph of glyphs) expect(LETTERS, label).toContain(glyph);
+        }
+  });
+
+  it("takes the ground's from its material, but for a street's borders", () => {
+    const entries = legendEntries('dark', 20);
+    for (const { id, glyphs } of entries.filter((e) => e.id.startsWith('class:'))) {
+      const stuff = STUFFS[id.slice('class:'.length) as RenderClass] ?? Stuff.earth;
+      const street = stuff === Stuff.road || stuff === Stuff.lane;
+      const inside = street ? glyphs.slice(1, -1) : glyphs;
+      if (street) expect(glyphs, id).toMatch(/^\|.+\|$/);
+      expect(new Set(inside).size, id).toBe(inside.length);
+      for (const glyph of inside) expect(RAMPS[stuff], id).toContain(glyph);
+    }
+    // A wider street has more of them between its borders.
+    const across = ['road_major', 'road_mid', 'road_minor'].map(
+      (cls) => entries.find((e) => e.id === `class:${cls}`)!.glyphs.length,
+    );
+    expect(across).toEqual([5, 4, 3]);
+  });
+
+  it('follows the map from afar: roofs are blocks, streets lines, and what moves one mark', () => {
+    expect(new Set(glyphs('class:building', 16))).toEqual(new Set(FAR.roof));
+    expect(glyphs('class:building', 19)).not.toContain(FAR.roof);
+    expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.over, FAR.road]));
+    expect(glyphs('life:traffic', 16).replaceAll(' ', '')).toMatch(/^o+$/);
+    expect(glyphs('life:traffic', 19)).not.toContain(FAR.agent);
+    // A character covers less ground away from the equator, so houses open up sooner there.
+    expect(glyphs('class:building', 17)).toBe(glyphs('class:building', 16));
+    expect(glyphs('class:building', 17, 60)).toBe(glyphs('class:building', 19));
+  });
+
+  it('wears the colors of the map: its hues lean as they do there, in either theme', () => {
+    const channels = (color: string) =>
+      [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+    for (const theme of ['dark', 'light'] as const) {
+      const entries = everything(theme, 20);
+      const of = (id: string) => channels(entries.find((e) => e.id === id)!.color);
+      const [red, , blue] = of('class:road_major');
+      expect(blue).toBeGreaterThan(red!);
+      const grass = of('class:grass');
+      expect(Math.max(...grass)).toBe(grass[1]);
+      expect(entries.find((e) => e.id === 'class:building_school')!.color).toBe(
+        css(Stuff.roof, themes[theme].styles.building_school!.color),
+      );
+      // Its panel is dark whatever the theme.
+      for (const { label, color } of entries)
+        expect(Math.max(...channels(color)), label).toBeGreaterThan(110);
+    }
+  });
 });
 
 describe('legendEntries', () => {
@@ -344,7 +426,6 @@ describe('legendEntries', () => {
   it('merges a marker with the buildings it marks, and never lists place labels', () => {
     const school = legendEntries('dark', 16).find((e) => e.label === 'School')!;
     expect(school.classes).toEqual(expect.arrayContaining(['building_school', 'marker_school']));
-    expect(school.glyphs).toContain('⌂');
     expect(labels(16)).not.toContain('Place');
   });
 
@@ -362,15 +443,6 @@ describe('legendEntries', () => {
   it('still hides what the zoom hides, even if reported on screen', () => {
     expect(legendEntries('dark', 7, ['building']).map((e) => e.label)).not.toContain('Building');
   });
-
-  it('samples glyphs and colors from the theme', () => {
-    const road = legendEntries('dark', 16).find((e) => e.label === 'Major road')!;
-    expect(road.glyphs).toBe('═══');
-    expect(road.color).toMatch(/^#[0-9a-f]{6}$/);
-    expect(legendEntries('dark', 7).find((e) => e.label.startsWith('Terrain'))!.glyphs).toBe(
-      '.:-=+*#%',
-    );
-  });
 });
 
 describe('legendEntries life', () => {
@@ -386,44 +458,13 @@ describe('legendEntries life', () => {
     expect(life(18, true)).toContain('People (simulated)');
   });
 
-  it('pictures people as the map draws them: a figure and an umbrella', () => {
-    for (const theme of ['dark', 'light'] as const) {
-      const entries = legendEntries(theme, 18, undefined, { life: true });
-      const people = entries.find((e) => e.label === 'People (simulated)')!;
-      expect(people.icons).toHaveLength(2);
-      const [figure, umbrella] = people.icons!;
-      expect(figure!.pixels.join('')).toBe(FIGURE_MASTERS.adult[10]!.join('').replace(/h/g, 'o'));
-      expect(umbrella!.pixels).toBe(FIGURE_MASTERS.umbrella[10]);
-      // The figure's skin is the theme's person color; the umbrella's ribs are darker than it.
-      expect(figure!.tone).toBe(people.color);
-      expect(umbrella!.tone).not.toBe(umbrella!.paint);
-      for (const icon of people.icons!) {
-        expect(new Set(icon.pixels.map((row) => row.length)).size).toBe(1);
-        expect(icon.pixels.join('')).toMatch(/^[#o.]+$/);
-      }
-      // Glyph entries have none.
-      expect(entries.find((e) => e.label === 'Traffic (simulated)')!.icons).toBeUndefined();
-    }
-  });
-
-  it('lists street vendors right after people, with a cart and the vendor', () => {
+  it('lists street vendors right after people', () => {
     const entries = legendEntries('dark', 18, undefined, { life: true });
     const people = entries.findIndex((e) => e.label === 'People (simulated)');
     const vendors = entries[people + 1]!;
     expect(vendors.label).toBe('Street vendors (simulated)');
     expect(vendors.classes).toEqual([]);
-    expect(vendors.icons).toHaveLength(3);
-    expect(vendors.icons![1]!.pixels.join('')).toBe(
-      FIGURE_MASTERS.adult[10]!.join('').replace(/h/g, 'o'),
-    );
-    expect(vendors.icons![2]!.pixels.join('')).toBe(
-      FIGURE_MASTERS['pole-buckets'][10]!.join('').replace(/h/g, 'o'),
-    );
     expect(entries.filter((entry) => entry.id === 'life:vendors')).toHaveLength(1);
-    for (const icon of vendors.icons!) {
-      expect(new Set(icon.pixels.map((row) => row.length)).size).toBe(1);
-      expect(icon.pixels.join('')).toMatch(/^[#o.]+$/);
-    }
     // Only where people show: the layer on, from their zoom.
     expect(life(18, false)).not.toContain('Street vendors (simulated)');
     expect(life(16, true)).not.toContain('Street vendors (simulated)');
@@ -451,7 +492,6 @@ it('lists visible hardware during daytime with Life off and honors explicit abse
   expect(entries.map((e) => e.label)).toEqual(
     expect.arrayContaining(['Streetlights', 'Traffic signals (simulated phases)']),
   );
-  expect(entries.find((e) => e.label === 'Streetlights')!.glyphs).toBe('▪─▫');
   const absent = legendEntries('dark', 20, ['road_mid'], {
     life: true,
     lights: true,
@@ -492,13 +532,11 @@ it('describes memorial candles with Life off and gates informational seasonal cr
     e.id.startsWith('info:season-'),
   );
   expect(candles.map((e) => e.id)).toEqual(['info:season-candles']);
-  expect(candles[0]!.icons).toHaveLength(1);
-  expect(candles[0]!.glyphs).toBe('');
   const people = legendEntries('light', 19, [], { season, life: true }).filter((e) =>
     e.id.startsWith('info:season-'),
   );
   expect(people.map((e) => e.label)).toEqual(['Families (simulated)', 'Mass-goers (simulated)']);
-  expect(people.every((e) => e.icons?.length && !e.focus)).toBe(true);
+  expect(people.every((e) => !e.focus)).toBe(true);
   expect(
     legendEntries('dark', 16, [], { season, life: true }).some((e) =>
       e.id.startsWith('info:season-'),
