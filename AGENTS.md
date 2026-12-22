@@ -14,7 +14,7 @@ Read these before doing substantial work:
 
 ## Stack
 
-- pnpm workspaces monorepo, Node 22.13+ (Vitest 5 requires it). TypeScript is pinned to ~6.0 because typescript-eslint doesn't support 7 yet.
+- pnpm workspaces monorepo, Node 24 or 22.13+ (Vitest 5 requires at least 22.13). CI and Vercel use 24. TypeScript is pinned to ~6.0 because typescript-eslint doesn't support 7 yet.
 - Workspace packages are consumed as TS source (`exports` → `./src/index.ts`), with no build step. Next transpiles them via `transpilePackages`.
 - `apps/web`: Next.js (App Router) + TypeScript (strict), static export, deploy to Vercel
 - `packages/renderer`: custom WebGL2 ASCII renderer (twgl.js helpers), framework-agnostic TS
