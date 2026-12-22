@@ -202,8 +202,8 @@ describe('outdoor structure rendering', () => {
     expect(result.fills.meta[3]).toBe(variantCode('paving', 'terrace'));
     expect(registry.takeNew()[0]).toMatchObject({ height: 0.15, parentId: 'osm:way/1' });
     expect(cellBits()[classId('paving')]! & CellBit.person).toBe(CellBit.person);
-    expect(wallStyle('scatter', false, 0, 18, true)).toBe('single');
-    expect(wallStyle('scatter', false, 0, 17.9, true)).toBeNull();
+    expect(wallStyle('scatter', false, 18, true)).toBe('single');
+    expect(wallStyle('scatter', false, 17.9, true)).toBeNull();
   });
   it('renders overhead beams without blocking walking beneath them; supports still block full bodies', () => {
     const features = [

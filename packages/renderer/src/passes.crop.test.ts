@@ -60,7 +60,6 @@ it('sets crop uniforms every pass and clears stale state when the calendar is ab
         { strength: 0, from: 90, dir: [1, 0] },
         null,
         true,
-        true,
         value,
       );
       glyphPass(

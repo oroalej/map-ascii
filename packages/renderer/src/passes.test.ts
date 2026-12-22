@@ -921,7 +921,6 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       { from: 0, strength: 0, dir: [1, 0] },
       null,
       true,
-      true,
       null,
       undefined,
       light,

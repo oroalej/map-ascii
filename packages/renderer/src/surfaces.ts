@@ -1,19 +1,17 @@
 /**
- * The surfaces drawn over the finished cells: water (water.ts) and roofs (roof-paint.ts) here, trees
+ * The surfaces drawn over the finished cells: water (water.ts) here, trees
  * (trees.ts) after them. This module says how they come in, and how much of their own glyphs the
  * cells keep under them. Loaded on its own after the first frame, so it is outside the startup
  * download; without it the cells alone make the map.
  */
-import { classId, MAX_CLASSES, roofClasses, type RenderClass } from './classes';
-import { CROP_STAGE, DEFAULT_SUN, type GlyphTables } from './glyphs/select';
+import { classId, MAX_CLASSES, type RenderClass } from './classes';
+import { CROP_STAGE, type GlyphTables } from './glyphs/select';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { Grid, View } from './grid';
 import { KEEP_SHIFT } from './life/config';
 import type { VisibleAgent } from './life/simulate';
-import type { Sun } from './life/sun';
-import { lifeCellBits, sunVector, type FrameLighting, type Weather } from './passes';
-import { roofPass } from './roof-paint';
+import { lifeCellBits, type FrameLighting, type Weather } from './passes';
 import type { ThemeUniforms } from './theme-uniforms';
 import { waterPass, waterSky, type WaterFrame } from './water';
 
@@ -25,8 +23,6 @@ export const SURFACES = {
   zoom: [15, 16],
   /** They fade in over this long when they first draw, ms. */
   arriveMs: 500,
-  /** How much of the roofs' paint heavy rain hides. */
-  rain: 0.3,
 } as const;
 
 /** How much of its own glyphs a class keeps under its surface: the rest would only speckle it. */
@@ -37,7 +33,6 @@ const KEEP: readonly (readonly [number, readonly RenderClass[]])[] = [
   [0.3, ['water_river', 'water_area', 'water_sea']],
   // A stream is often one cell wide: its strokes are the most of it.
   [0.85, ['water_stream']],
-  [0.25, roofClasses],
   [0.25, ['farmland']],
   // Curbs and road paint, a pixel wide on the fine cells, step less harshly when they're softer.
   [0.6, ['road_major', 'road_mid', 'road_minor', 'path']],
@@ -80,7 +75,6 @@ export type SurfaceFrame = {
   time: number;
   daylight: number;
   moon: number;
-  sun: Sun | null;
   weather: Weather;
   lighting: FrameLighting;
   onDark: boolean;
@@ -93,7 +87,7 @@ export type SurfaceFrame = {
   toCell: WaterFrame['toCell'];
 };
 
-/** Draw the water and the roofs over the glyph pass's frame. Leaves blending off. */
+/** Draw the water over the glyph pass's frame. Leaves blending off. */
 export function surfacePass(
   gl: GL,
   programs: Programs,
@@ -103,14 +97,6 @@ export function surfacePass(
   frame: SurfaceFrame,
 ): void {
   if (frame.strength <= 0) return;
-  const { view, weather, sun } = frame;
-  const sky = waterSky(view, frame.daylight, frame.moon, frame.sunGlint);
+  const sky = waterSky(frame.view, frame.daylight, frame.moon, frame.sunGlint);
   waterPass(gl, programs, targets, colors, tables, { ...frame, sky });
-  const sunward = sun && sun.altitude > 0 ? sunVector(sun) : null;
-  const flat = sunward ? Math.hypot(sunward[0], sunward[1]) || 1 : 1;
-  roofPass(gl, programs, targets, colors, tables, {
-    ...frame,
-    sunDir: sunward ? [sunward[0] / flat, sunward[1] / flat] : DEFAULT_SUN,
-    strength: frame.strength * (1 - SURFACES.rain * Math.min(1, weather.rain)),
-  });
 }

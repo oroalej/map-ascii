@@ -28,9 +28,7 @@ describe('stubbed', () => {
 describe('selectLiteFragment', () => {
   it('is the full shader with its costly functions emptied', () => {
     expect(selectLiteFragment.length).toBeLessThan(selectFragment.length);
-    expect(selectLiteFragment).toContain(
-      'bool partyWalled(int cls, vec4 attr, int style) { return false; }',
-    );
+    expect(selectLiteFragment).toContain('float waterDepthAt(ivec2 p) { return 0.0; }');
     expect(selectLiteFragment).toContain('const bool u_shadows = false;');
   });
 });

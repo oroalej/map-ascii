@@ -60,7 +60,7 @@ import {
   WIND_SHIFT,
 } from '../glyphs/select';
 import { CellState } from '../picking';
-import { GROUND_TEXTURE, ROOF_TEXTURE, RoofCode } from '../glyphs/roofs';
+import { GROUND_TEXTURE } from '../glyphs/roofs';
 import { RAIN } from '../life/wind';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
@@ -940,44 +940,20 @@ vec3 focusHalo(vec2 grid, ivec2 cell, int cls, int sampled, float height, float 
   return u_accent * halo * 0.18 * focusPulse();
 }
 
-// A surface's texture on the fine steps: the share of its light a pixel keeps. A roof's (attr r
-// height, b ridge angle, a roof code; glyphs/roofs.ts ROOF_TEXTURE, onSeam), or open ground's,
-// paving or carriageway (GROUND_TEXTURE).
-float surfaceTexture(int cls, bool roofed, vec4 attr, ivec2 cell, vec2 grid) {
+// The ground's texture on the fine steps, the share of its light a pixel keeps: paving's joints or
+// a carriageway's grain (glyphs/roofs.ts GROUND_TEXTURE).
+float groundTexture(int cls, vec2 grid) {
   bool paving = cls == ${classId('paving')};
-  bool carriageway = cls == ${classId('road_major')} || cls == ${classId('road_mid')} || cls == ${classId('road_minor')};
-  if (u_meterStep.x <= 0.0 || !(roofed ? attr.r > 0.0 : paving || carriageway)) return 1.0;
+  if (u_meterStep.x <= 0.0 || !(paving || cls == ${classId('road_major')} || cls == ${classId('road_mid')} || cls == ${classId('road_minor')})) return 1.0;
   vec2 dotM = max(u_dither, 1.0) / u_cell * u_meterStep;
   vec2 m = u_meterOrigin + grid / u_cell * u_meterStep;
-  int roof = roofed ? int(attr.a * 255.0 + 0.5) : ${RoofCode.none};
-  bool side = roof == ${RoofCode.sidePos} || roof == ${RoofCode.sideNeg};
-  bool end = roof == ${RoofCode.endPos} || roof == ${RoofCode.endNeg};
-  if (side || end) {
-    // Seams run down the slope: across the ridge on its sides, along it on a hip's ends.
-    float theta = attr.b * ${float(Math.PI)};
-    vec2 ridge = vec2(cos(theta), sin(theta));
-    float along = dot(m, side ? ridge : vec2(-ridge.y, ridge.x));
-    float pitch = max(${float(ROOF_TEXTURE.seam)}, ${float(ROOF_TEXTURE.minDots)} * dotM.x);
-    return along - floor(along / pitch) * pitch < dotM.x ? ${float(ROOF_TEXTURE.seamLight)} : 1.0;
-  }
-  if (roof != ${RoofCode.none}) return 1.0;
-  if (!roofed && paving) {
+  if (paving) {
     vec2 slab = max(vec2(${float(GROUND_TEXTURE.slab)}), ${float(GROUND_TEXTURE.minDots)} * dotM);
     vec2 inSlab = m - floor(m / slab) * slab;
     return inSlab.x < dotM.x || inSlab.y < dotM.y ? ${float(GROUND_TEXTURE.jointLight)} : 1.0;
   }
-  if (roofed) {
-    // A flat roof: a parapet where the next cell is another height, and a concrete speckle.
-    bool parapet = false;
-    for (int i = 0; i < 4; i++) {
-      ivec2 d = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1);
-      parapet = parapet || texelFetch(u_attr, cell + d, 0).r != attr.r;
-    }
-    if (parapet) return ${float(ROOF_TEXTURE.parapetLight)};
-  }
   float grain = float(cellHash(ivec2(floor(m / dotM))) & 1023u) / 1024.0;
-  return grain < (roofed ? ${float(ROOF_TEXTURE.speckle)} : ${float(GROUND_TEXTURE.grain)})
-    ? (roofed ? ${float(ROOF_TEXTURE.speckleLight)} : ${float(GROUND_TEXTURE.grainLight)}) : 1.0;
+  return grain < ${float(GROUND_TEXTURE.grain)} ? ${float(GROUND_TEXTURE.grainLight)} : 1.0;
 }
 
 // Where an area's edge runs through a cell, its samples are only a sixth of a cell each. This draws
@@ -1355,14 +1331,11 @@ void main() {
       if (!edge && own) back = (held ? mix(fill * shade + glow, u_accent, 0.25 * focusPulse()) : (fill * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;
     }
     if (u_dither > 0.0 && !edge) {
-      bool roofed = (bits & ${CellBit.grounds}) != 0;
-      float grain = roofed && awning > 0 ? 1.0 : surfaceTexture(cls, roofed, attr, cell, grid);
-      back *= grain;
-      if (roofed) color *= grain;
+      back *= groundTexture(cls, grid);
     }
     if (u_covered > 0.0) {
       // Under the surfaces a class keeps only a share of its own glyphs; what stands out of the
-      // surface (a fish, a splash, a wake, a shop's awning) stays whole, and a lit window nearly so.
+      // surface (a fish, a splash, a wake, a shop's sign) stays whole, and a lit window nearly so.
       float keep = float(bits >> ${KEEP_SHIFT}) / 127.0;
       if (whole || edge) keep = 1.0;
       else if (windowLit) keep = max(keep, 0.7);
