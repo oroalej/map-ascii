@@ -81,7 +81,7 @@ const car = (x: number, y: number, over: Partial<VisibleAgent> = {}) =>
   agent(x, y, { kind: 'vehicle', vehicle: 'car', paint: 3, ...over });
 
 let programs: Programs;
-const targets = { sub: {} } as CellTargets;
+const targets = { sub: {}, subBase: {} } as CellTargets;
 const draw = (frame: DrawingFrame, which = drawAgents) => {
   drawn = [];
   which(gl, programs, targets, frame);

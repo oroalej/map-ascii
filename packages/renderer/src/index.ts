@@ -1898,7 +1898,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { drying: harvest.drying, covered: !harvest.spread, hour: Math.floor(cityMinutes / 60) }
       : undefined;
   };
-  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow) => {
+  const drawFixtures = (cellsDrawn: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
       gl,
@@ -1909,9 +1909,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fixtures,
       lifeView()?.signalClock ?? 0,
       cellsDrawn,
-      { time, strength: wind.strength },
       lifeView()?.signalOffsets,
-      knobs.shadows ? sun : null,
       palayState(),
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
@@ -2643,7 +2641,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ? surfaces!.surfaceStrength(camera.zoom) *
             (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
           : 0;
-        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind));
+        timed('fixtures', () => drawFixtures(cellsDrawn));
         const glyphStart = profiler?.time();
         const cellBits =
           shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1, surfaces!.waterDrawn(programs));

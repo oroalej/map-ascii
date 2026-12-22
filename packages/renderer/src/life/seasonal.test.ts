@@ -10,18 +10,11 @@ import {
   seasonalFixtures,
   SEASONAL_GLYPHS,
 } from './seasonal';
-import {
-  FixturePart,
-  packFixtures,
-  updateFixtureFlags,
-  type FixtureGrid,
-  type LegacyStreetFixture,
-} from './fixtures';
+import { packFixtures, type FixtureGrid, type LegacyStreetFixture } from './fixtures';
 import { LampState } from './lights';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { mapGlyphs, themes } from '../theme';
 import { drawProcedural } from '../glyphs/atlas';
-import { utilityFixtures } from './utilities';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const season: SeasonConfig = {
@@ -124,48 +117,6 @@ describe('seasonal fixtures', () => {
     expect(shown.some((f) => f.kind === 'season-bunting')).toBe(true);
     expect(cache(groups, season, 13.6, true)).toBe(shown);
     expect(cache(groups, season, 13.6, false).map((f) => f.kind)).toEqual(['season-lantern']);
-  });
-  it('hangs pennants beside horizontal, vertical and diagonal utility cables without erasing them', () => {
-    for (const end of [
-      [80.5, 40.5],
-      [40.5, 80.5],
-      [80.5, 80.5],
-    ] as [number, number][]) {
-      const pole = (id: string, at: [number, number]) => ({
-        id,
-        road: 'r',
-        component: 'r/0',
-        at,
-        heading: [1, 0] as [number, number],
-        normal: [0, 1] as [number, number],
-        transformer: false,
-      });
-      const span = {
-        id: 'crossing',
-        kind: 'crossing' as const,
-        from: pole('a', [40.5, 40.5]),
-        to: pole('b', end),
-        seed: 7,
-      };
-      const hardware = utilityFixtures([{ version: 1, kind: 'span', span }]);
-      const base = pack(hardware),
-        decorated = pack([
-          ...hardware,
-          {
-            kind: 'season-bunting',
-            id: span.id,
-            from: span.from.at,
-            to: span.to.at,
-            seed: span.seed,
-          },
-        ]);
-      expect(decorated.visibility.seasonal?.bunting).toBe(true);
-      expect(base.utilityCells.length).toBeGreaterThan(0);
-      for (const cell of base.utilityCells)
-        expect(decorated.texels.slice(cell * 4, cell * 4 + 4)).toEqual(
-          base.texels.slice(cell * 4, cell * 4 + 4),
-        );
-    }
   });
   it('uses neighboring tile-owned places and invalidates changed payload/config identities', () => {
     const b = new LifeBuilder();
@@ -271,34 +222,15 @@ describe('seasonal fixtures', () => {
       seasonalFixtures([{ tile, life: new LifeBuilder().finish(), fixtures }], season, 13.6),
     ).toEqual([]);
   });
-  it('preserves hardware and every animated flag envelope, clipping offscreen decorations', () => {
-    const flag = {
-      ...lamp,
-      base: [20.5, 40.5] as [number, number],
-      kind: 'flagpole' as const,
-      flag: 'PH' as const,
-    };
-    const base = pack([lamp, flag]),
+  it('tells which strings and lanterns are in view, and leaves their cells alone', () => {
+    const base = pack([lamp]),
       decorated = pack([
         lamp,
-        flag,
         { kind: 'season-lantern', lamp },
         { kind: 'season-bunting', id: 'long', from: [-1e8, 40.5], to: [1e8, 40.5], seed: 7 },
       ]);
     expect(decorated.visibility.seasonal).toEqual({ lanterns: true, bunting: true });
-    for (let i = 0; i < base.texels.length; i += 4)
-      if (base.texels[i + 3])
-        expect(decorated.texels.slice(i, i + 4)).toEqual(base.texels.slice(i, i + 4));
-    for (const time of [0.3, 0.7, 1.5, 3]) {
-      updateFixtureFlags(base, { time, strength: 1.5 });
-      updateFixtureFlags(decorated, { time, strength: 1.5 });
-      for (const at of base.cloth.cells)
-        expect(decorated.texels.slice(at, at + 4)).toEqual(base.texels.slice(at, at + 4));
-    }
-    const lantern = [...decorated.texels].filter(
-      (_, i) => i % 4 === 1 && (decorated.texels[i]! & 63) === FixturePart.lantern,
-    );
-    expect(lantern).toHaveLength(1);
+    expect(decorated.texels).toEqual(base.texels);
     expect(pack([{ kind: 'season-lantern', lamp }], 16).visibility.seasonal?.lanterns).toBe(false);
     expect(
       pack([{ kind: 'season-bunting', id: 'outside', from: [-30, -30], to: [-20, -20], seed: 7 }])

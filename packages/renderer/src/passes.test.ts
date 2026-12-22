@@ -2,7 +2,6 @@ import { labelCandidate } from './label-candidates';
 import { gridContains, shiftGrid, windowCells, windowMargin } from './grid';
 import { project, unproject } from './camera';
 import { expect, it, vi } from 'vitest';
-import { buntingWindResponse } from './life/bunting-motion';
 import {
   glyphPass,
   fixturePass,
@@ -28,7 +27,6 @@ import type { TileLabel } from './raster/geometry';
 import { LabelRank } from './labels';
 import { themes } from './theme';
 import { themeUniforms } from './theme-uniforms';
-import { LampState } from './life/lights';
 import { normalizeFocus } from './focus';
 import { SHADOW } from './glyphs/select';
 
@@ -183,65 +181,6 @@ it('sets cloud coordinates, seed and detail explicitly and resets to clear defau
     expect(setters[names[i]!]!).toHaveBeenLastCalledWith(value);
 });
 
-it('supplies wind-driven bunting independently of Life and stills it for Calm or reduced motion', () => {
-  const strength = vi.fn(),
-    direction = vi.fn(),
-    shimmer = vi.fn();
-  const programs = {
-    glyph: {
-      program: {},
-      uniformSetters: { u_buntingWind: strength, u_buntingWindDir: direction, u_shimmer: shimmer },
-    },
-    emptyVao: null,
-  } as unknown as Programs;
-  const gl = {
-    bindFramebuffer: vi.fn(),
-    viewport: vi.fn(),
-    useProgram: vi.fn(),
-    bindVertexArray: vi.fn(),
-    drawArrays: vi.fn(),
-  } as unknown as GL;
-  const resources = {
-    map: { atlas: { columns: 16, index: () => 1 }, tables: {} },
-    label: { cellDev: view.labelDev, atlas: { columns: 16 } },
-    uniforms: themeUniforms(themes.dark),
-  } as unknown as ThemeResources;
-  const grid = placeGrid(view, view.cellDev, 80, 34).grid;
-  const draw = (
-    wind: { strength: number; dir: [number, number]; from: number } | null,
-    reduced = false,
-  ) =>
-    glyphPass(
-      gl,
-      programs,
-      { sub: {} } as CellTargets,
-      resources,
-      themes.dark,
-      view,
-      grid,
-      undefined,
-      7,
-      reduced,
-      1,
-      { rain: 0, wind },
-    );
-  draw({ strength: 0.7, dir: [-1, 0], from: 90 });
-  expect(strength).toHaveBeenLastCalledWith(buntingWindResponse(0.7));
-  expect(direction).toHaveBeenLastCalledWith([-1, 0]);
-  expect(shimmer).toHaveBeenLastCalledWith(true);
-  draw({ strength: 1.5, dir: [0, 1], from: 0 });
-  expect(strength).toHaveBeenLastCalledWith(1);
-  expect(direction).toHaveBeenLastCalledWith([0, 1]);
-  draw({ strength: 0.325, dir: [0, 1], from: 0 });
-  expect(strength).toHaveBeenLastCalledWith(0);
-  draw({ strength: 1.5, dir: [0, 1], from: 0 }, true);
-  expect(strength).toHaveBeenLastCalledWith(0);
-  expect(shimmer).toHaveBeenLastCalledWith(false);
-  draw(null);
-  expect(strength).toHaveBeenLastCalledWith(0);
-  expect(direction).toHaveBeenLastCalledWith([0, 0]);
-});
-
 it('selects the seasonal shader from cached fixture inputs and returns to the ordinary shader', () => {
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
@@ -299,7 +238,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
       resources,
       view,
       placement,
-      [{ kind: 'season-bunting', id: 'row', from: [123, 13], to: [123.001, 13], seed: 1 }],
+      [{ kind: 'season-candle', at: [123, 13], seed: 1 }],
       0,
       true,
     );
@@ -317,10 +256,10 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
 });
 it.each([
   { zoom: 15, index: 1, margin: false, expected: false },
-  { zoom: 16.5, index: 1, margin: false, expected: false },
-  { zoom: 17, index: 0, margin: false, expected: false },
-  { zoom: 17, index: 1, margin: false, expected: true },
-  { zoom: 17, index: 1, margin: true, expected: true },
+  { zoom: 17.5, index: 1, margin: false, expected: false },
+  { zoom: 18, index: 0, margin: false, expected: false },
+  { zoom: 18, index: 1, margin: false, expected: true },
+  { zoom: 18, index: 1, margin: true, expected: true },
 ])('selects seasonal shaders from written ink: %j', ({ zoom, index, margin, expected }) => {
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
@@ -365,23 +304,15 @@ it.each([
       placement,
       [
         {
-          kind: 'season-lantern',
-          lamp: {
-            kind: 'streetlight',
-            base: [20, 0],
-            tip: [20, margin ? 32 : 20],
-            forward: [20, 1],
-            right: [21, 0],
-            roadCenter: [20, 0],
-            seed: 1,
-            state: LampState.working,
-          },
+          kind: 'season-candle',
+          at: [20, margin ? 32 : 20],
+          seed: 1,
         },
       ],
       0,
       true,
     );
-    if (margin) expect(visible.seasonal?.lanterns).toBe(false);
+    if (margin) expect(visible.seasonal?.candles).toBe(false);
     glyphPass(
       gl,
       programs,

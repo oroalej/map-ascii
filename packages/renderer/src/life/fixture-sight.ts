@@ -11,4 +11,6 @@ export const FixtureSight = {
   installations: 16,
   candles: 32,
   palay: 64,
+  utilities: 128,
+  pedestrianSignals: 256,
 } as const;

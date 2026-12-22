@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LifeBuilder } from './geometry';
 import {
-  FixturePart,
   packFixtures,
   packSignalLights,
   tileFixtures,
@@ -54,7 +53,7 @@ describe('signal light lookup', () => {
       expect(Math.cos(direction)).toBeCloseTo(Math.cos(angle), 2);
       expect(Math.sin(direction)).toBeCloseTo(Math.sin(angle), 2);
       const lookup = light(packed);
-      const emit = packed.signals[0]!.emitters[0]!;
+      const emit = packed.signals[0]!.at;
       for (let at = 0; at < lookup.length; at += 4) {
         if (!lookup[at + 3]) continue;
         expect(sourceAt(lookup, (at / 4) % grid.cols, Math.floor(at / 4 / grid.cols))).toBe(emit);
@@ -78,30 +77,19 @@ describe('signal light lookup', () => {
     }
   });
 
-  it('names only the current lens, moves to the new lens on phase changes, and stays frozen', () => {
+  it('keeps its reach through the phases, which only change the signal’s own color', () => {
     const packed = pack();
-    const positions = packed.signals[0]!.emitters.slice();
-    const fields: Uint8Array[] = [];
-    for (const color of ['red', 'amber', 'green'] as const) {
+    const lookup = light(packed);
+    expect(lookup.some((b) => b !== 0)).toBe(true);
+    for (const [info, color] of (['red', 'amber', 'green'] as const).entries()) {
       const clock = Array.from({ length: 100 }, (_, i) => i).find(
         (t) => signalState(7, t).a === color,
       )!;
       updateFixtureSignals(packed, clock);
-      const lookup = light(packed);
-      expect(lookup.some((b) => b !== 0)).toBe(true);
-      const part = FixturePart.red + { red: 0, amber: 1, green: 2 }[color];
-      for (let at = 0; at < lookup.length; at += 4) {
-        if (!lookup[at + 3]) continue;
-        const source = sourceAt(lookup, (at / 4) % grid.cols, Math.floor(at / 4 / grid.cols));
-        expect(packed.texels[source + 1]! & 63).toBe(part);
-      }
-      expect(updateFixtureSignals(packed, clock)).toBe(0);
+      expect(packed.texels[packed.signals[0]!.at + 2]).toBe(info);
+      expect(updateFixtureSignals(packed, clock)).toBe(false);
       expect(light(packed)).toEqual(lookup);
-      expect(packed.signals[0]!.emitters).toEqual(positions);
-      fields.push(lookup);
     }
-    expect(fields[0]).not.toEqual(fields[1]);
-    expect(fields[1]).not.toEqual(fields[2]);
   });
 
   it('keeps identical CSS-sized footprints at DPR 1 and 2', () => {

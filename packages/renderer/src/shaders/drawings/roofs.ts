@@ -12,7 +12,6 @@ import { RoofShape } from '@atlas/shared';
 import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../../classes';
 import { RoofCode } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
-import { FixturePart } from '../../life/fixtures';
 import { SKY } from '../../life/sky';
 import { CellState } from '../../picking';
 import { cellHashGlsl } from '../hash';
@@ -212,9 +211,7 @@ void main() {
       beside = beside || (up(u_built[classAt(at)]) && texelFetch(u_subAttr, subOf(at), 0).r > 0.0);
     }
     // A church's or a school's grounds are of its class: they are only ground, not a roof.
-    vec4 fixture = texelFetch(u_fixtures, ivec2((mid + u_shift) / u_cell), 0);
-    bool lamp = fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow};
-    if (!beside && (built == ${Built.ground} || lamp)) discard;
+    if (!beside && (built == ${Built.ground} || texelFetch(u_fixtures, ivec2((mid + u_shift) / u_cell), 0).a > 0.0)) discard;
     uint die = cellHash(site()) & 15u;
     int bit = beside || die > 4u ? ${letter(' ')} : die > 1u ? ${letter('.')} : die > 0u ? ${letter(',')} : ${letter("'")};
     put(bit, seen.rgb / max(peakOf(seen.rgb), 0.02) * (0.3 + 0.25 * peakOf(seen.rgb)), seen);

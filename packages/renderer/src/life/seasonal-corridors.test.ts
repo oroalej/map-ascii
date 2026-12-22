@@ -8,9 +8,7 @@ import {
 import { seasonalFixtures, createSeasonalFixtureCache } from './seasonal';
 import { LifeBuilder, LifeLine } from './geometry';
 import { lngLatToTile, tileToLngLat } from '../raster/geometry';
-import { FixturePart, packFixtures, type FixtureGrid } from './fixtures';
-import { mapGlyphs, themes } from '../theme';
-import { SEASONAL_GLYPHS } from './seasonal-glyphs';
+import type { FixtureGrid } from './fixtures';
 import { selectBuntingRows } from './bunting-junctions';
 const tile = { z: 16, x: 55192, y: 30266 };
 const point = (x: number, y: number) => tileToLngLat(tile, { x, y });
@@ -203,42 +201,4 @@ it('keeps rejected dense segments covered and resolves buffered copies regardles
       const x = (f.from[0] + f.to[0]) / 2;
       expect(x < row.segment[0][0] || x > row.segment[1][0]).toBe(true);
     }
-});
-it('packs only rectangular red/yellow marks and keeps their phase stable when clipped by panning', () => {
-  const glyphs = mapGlyphs(themes.dark),
-    index = (g: string) => glyphs.indexOf(g);
-  const grid: FixtureGrid = {
-    cols: 100,
-    rows: 100,
-    cellWidth: 5,
-    cellHeight: 9,
-    toCell: (x, y) => [x, y],
-  };
-  const fixture = {
-    kind: 'season-bunting' as const,
-    id: 'row',
-    from: [10.5, 40.5] as [number, number],
-    to: [80.5, 40.5] as [number, number],
-    seed: 7,
-    style: 'red-yellow-rectangles' as const,
-  };
-  const a = packFixtures(new Uint8Array(40000), grid, [fixture], 20, index, 0);
-  const b = packFixtures(
-    new Uint8Array(40000),
-    { ...grid, toCell: (x, y) => [x - 20, y] },
-    [fixture],
-    20,
-    index,
-    0,
-  );
-  expect(a.visibility.seasonal?.bunting).toBe(true);
-  for (let x = 21; x < 80; x++) {
-    const old = (42 * 100 + x) * 4,
-      current = (42 * 100 + x - 20) * 4;
-    expect(b.texels.slice(current, current + 4)).toEqual(a.texels.slice(old, old + 4));
-    expect(a.texels[old + 1]! & 63).toBe(FixturePart.bunting);
-    expect(a.texels[old + 2]! & 7).toBeLessThan(2);
-    const code = a.texels[old]! | ((a.texels[old + 1]! >> 6) << 8);
-    expect([index(SEASONAL_GLYPHS[3]), index(SEASONAL_GLYPHS[4])]).toContain(code);
-  }
 });

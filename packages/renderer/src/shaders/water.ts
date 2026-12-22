@@ -9,7 +9,6 @@
  *   in it and the lamps along it.
  */
 import { SUB } from '../glyphs/select';
-import { FixturePart } from '../life/fixtures';
 import { skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
@@ -246,9 +245,8 @@ void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
   ivec2 cell = ivec2((screen + u_shift) / u_cell);
   // Boats and street hardware stay clear of it.
-  vec4 fixture = texelFetch(u_fixtures, cell, 0);
   if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
-      (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
+      texelFetch(u_fixtures, cell, 0).a > 0.0) discard;
 
   // How far out from the bank, from the field's blurred levels: four reads half a texel apart
   // hide the coarse texels' own facets.

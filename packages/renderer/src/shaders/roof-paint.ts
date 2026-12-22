@@ -5,7 +5,6 @@
 import { MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
 import { RoofCode } from '../glyphs/roofs';
 import { SUB, WIND_SHIFT } from '../glyphs/select';
-import { FixturePart } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { skyNoiseGlsl } from '../life/sky';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
@@ -64,9 +63,8 @@ void main() {
   // A shop's awning hangs out over its wall (select.ts frontage): it keeps its own stripes.
   if (((raw >> ${WIND_SHIFT}) & 15) != 0) discard;
   // People on the roof and street hardware stay clear of it.
-  vec4 fixture = texelFetch(u_fixtures, cell, 0);
   if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
-      (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
+      texelFetch(u_fixtures, cell, 0).a > 0.0) discard;
 
   float theta = attr.b * 3.14159265;
   vec2 ridge = vec2(cos(theta), sin(theta));

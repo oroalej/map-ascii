@@ -141,22 +141,24 @@ it('uses full unclipped hanging spans, including junctions outside the visible g
   expect(projected).toEqual({ from: [10, 40], to: [70, 40] });
 });
 
-it('rejects the entire losing row before packing and preserves hardware and flag ownership', () => {
-  const rows = [vertical(), horizontal()];
-  const out = new Uint8Array(40000),
-    owners = new Int32Array(10000).fill(-1);
-  owners[40 * 100 + 20] = 2;
-  out.set([7, 8, 9, 255], (40 * 100 + 20) * 4);
+it('is on view once a row that is hung crosses the view, whatever hardware stands under it', () => {
   const glyphs = mapGlyphs(themes.dark);
-  expect(
-    packSeasonalFixtures(out, grid, rows, 19.5, (g) => glyphs.indexOf(g), owners).bunting,
-  ).toBe(true);
-  expect(out.slice((40 * 100 + 20) * 4, (40 * 100 + 20) * 4 + 4)).toEqual(
-    new Uint8Array([7, 8, 9, 255]),
-  );
-  for (let y = 10; y <= 70; y++) if (y !== 40) expect(out[(y * 100 + 40) * 4 + 3]).toBe(0);
-  expect(owners[40 * 100 + 21]).toBe(-3);
-  expect(owners[40 * 100 + 20]).toBe(2);
+  const owners = new Int32Array(10000).fill(-1);
+  owners[40 * 100 + 20] = 2;
+  const pack = (visible: FixtureGrid['visible']) =>
+    packSeasonalFixtures(
+      new Uint8Array(40000),
+      { ...grid, visible },
+      [vertical(), horizontal()],
+      19.5,
+      (g) => glyphs.indexOf(g),
+      owners,
+    ).bunting;
+  expect(pack(undefined)).toBe(true);
+  expect(pack((_, r) => r === 40)).toBe(true);
+  // Only the crossing row that lost would be here.
+  expect(pack((_, r) => r === 60)).toBe(false);
+  expect(owners.filter((o) => o !== -1)).toEqual(new Int32Array([2]));
 });
 
 it('keeps ordinary calendars unchanged and safely skips invalid projected spans', () => {

@@ -97,11 +97,6 @@ import { labelIntersectsArea, type Box, type LabelLayout } from './label-layout'
 import type { LabelMemory, LabelMemoryEntry, LabelOrderKey } from './label-stability';
 import { cellBits, windowShareUniform } from './life/config';
 import { LIFE_OCCLUDERS } from './life/surface-visibility';
-import {
-  createUtilityPackingScratch,
-  utilityViewportVisibility,
-  type UtilityPackingScratch,
-} from './life/utilities';
 import { packLife, type LifeGrid } from './life/draw';
 import { createLifeParts, type LifePartsTarget } from './life/parts-layer';
 import { sextantSplits } from './glyphs/atlas';
@@ -119,21 +114,15 @@ import {
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
-import { buntingWindResponse } from './life/bunting-motion';
-import { sextantGlyphs, type Theme } from './theme';
+import type { Theme } from './theme';
 import {
-  fixtureShadowKey,
   packFixtures,
   createFixturePackingScratch,
   type FixturePackingScratch,
   packSignalLights,
   updateFixtureSignals,
-  FixtureSignalChange,
-  updateFixtureFlags,
-  type FixtureMotion,
   type PackedFixtures,
   type StreetFixture,
-  updatePedestrianVisibility,
   type FixtureVisibility,
   type PalayState,
   FixtureSight,
@@ -1090,8 +1079,6 @@ const DEFAULT_WINDOW_SHARES = windowShareUniform(windowShares(0));
 const fixturesOf = new WeakMap<
   CellTargets,
   {
-    /** Which sun its hardware shadows were packed for (life/fixtures.ts `fixtureShadowKey`). */
-    shadowKey: string;
     packed: PackedFixtures;
     fixtures: readonly StreetFixture[];
     atlas: ThemeResources['map']['atlas'];
@@ -1101,23 +1088,23 @@ const fixturesOf = new WeakMap<
     cellHeight: number;
     lightTexels: Uint8Array;
     lightScores: Float32Array;
-    utilityScratch: UtilityPackingScratch;
-    fixtureScratch: FixturePackingScratch;
+    cols: number;
+    rows: number;
+    scratch: FixturePackingScratch;
     seasonal: boolean;
     /** Palay was packed, so the shader needs it. */
     palay: boolean;
     viewport: ReturnType<typeof screenArea>;
     /** Per cell, what a fixture written there reports when visible (`FixtureSight` bits). */
-    sight: Uint8Array;
+    sight: Uint16Array;
     palayKey: string;
-    cables: boolean;
   }
 >();
 
 /** Fixture visibility for `viewport`, from the sight bits recorded while packing. */
 function updateFixtureSight(
   visibility: FixtureVisibility,
-  sight: Uint8Array,
+  sight: Uint16Array,
   cols: number,
   rows: number,
   viewport: ReturnType<typeof screenArea>,
@@ -1128,6 +1115,9 @@ function updateFixtureSight(
       bits |= sight[r * cols + c]!;
   visibility.streetlights = (bits & FixtureSight.streetlights) !== 0;
   visibility.trafficSignals = (bits & FixtureSight.trafficSignals) !== 0;
+  visibility.utilities = (bits & FixtureSight.utilities) !== 0;
+  if (bits & FixtureSight.pedestrianSignals) visibility.pedestrianSignals = true;
+  else delete visibility.pedestrianSignals;
   if ('palay' in visibility) visibility.palay = (bits & FixtureSight.palay) !== 0;
   const seasonal = visibility.seasonal;
   if (seasonal)
@@ -1145,20 +1135,12 @@ export function fixturePass(
   fixtures: readonly StreetFixture[],
   clock: number,
   repack: boolean,
-  motion: FixtureMotion = { time: 0, strength: 0 },
   signalOffsets?: SignalOffsets,
-  /** The sun for hardware's shadows, while it's up and quality allows them. */
-  sun?: Sun | null,
   /** The harvest's palay; absent with Life off or outside the drying season. */
   palay?: PalayState,
-  /** Whether the cells draw the utility cables; the line layer (lines.ts) does once it can. */
-  cables = true,
 ): FixtureVisibility {
   let cache = fixturesOf.get(targets);
-  let changed = false;
-  let lightsChanged = false;
   const viewport = screenArea(view, placement.grid, view.cellDev);
-  const shadowKey = fixtureShadowKey(sun, view.camera.zoom);
   // Only a change of state packs again, not every frame; rows only turn where rows show.
   const palayKey = palay
     ? `${Math.round(palay.drying * 256)}/${palay.covered}/${view.camera.zoom >= PALAY_ROWS_ZOOM ? palay.hour : 0}`
@@ -1166,11 +1148,9 @@ export function fixturePass(
   if (
     repack ||
     !cache ||
-    cache.shadowKey !== shadowKey ||
     cache.palayKey !== palayKey ||
-    cache.cables !== cables ||
-    cache.packed.cloth.cols !== targets.cols ||
-    cache.packed.cloth.rows !== targets.rows ||
+    cache.cols !== targets.cols ||
+    cache.rows !== targets.rows ||
     cache.fixtures !== fixtures ||
     cache.atlas !== resources.map.atlas ||
     cache.zoom !== view.camera.zoom ||
@@ -1179,10 +1159,9 @@ export function fixturePass(
     cache.cellHeight !== view.cellDev.h
   ) {
     const area = viewport;
-    const utilityScratch = cache?.utilityScratch ?? createUtilityPackingScratch();
-    const fixtureScratch = cache?.fixtureScratch ?? createFixturePackingScratch();
+    const scratch = cache?.scratch ?? createFixturePackingScratch();
     const cells = targets.cols * targets.rows;
-    const sight = cache?.sight.length === cells ? cache.sight.fill(0) : new Uint8Array(cells);
+    const sight = cache?.sight.length === cells ? cache.sight.fill(0) : new Uint16Array(cells);
     const cols = targets.cols;
     // Only what can reach the window is projected (life/fixtures.ts `cullFixtures`).
     const a = placement.fromCell?.(0, 0),
@@ -1203,7 +1182,6 @@ export function fixturePass(
       {
         cols: targets.cols,
         rows: targets.rows,
-        cables,
         cellWidth: view.cellDev.w,
         cellHeight: view.cellDev.h,
         toCell: placement.toCell,
@@ -1231,17 +1209,14 @@ export function fixturePass(
       view.camera.zoom,
       (glyph) => resources.map.atlas.index(glyph),
       clock,
-      motion,
-      utilityScratch,
-      fixtureScratch,
+      scratch,
       signalOffsets,
-      shadowKey && sun ? { sun, sextants: sextantGlyphs } : undefined,
       palay,
     );
     cache = {
-      shadowKey,
+      cols: targets.cols,
+      rows: targets.rows,
       palayKey,
-      cables,
       packed,
       fixtures,
       atlas: resources.map.atlas,
@@ -1257,26 +1232,13 @@ export function fixturePass(
         cache?.lightScores.length === targets.cols * targets.rows
           ? cache.lightScores
           : new Float32Array(targets.cols * targets.rows),
-      utilityScratch,
-      fixtureScratch,
+      scratch,
       seasonal: (packed.seasonalCells ?? 0) > 0,
       palay: (packed.palayCells ?? 0) > 0,
       viewport,
       sight,
     };
     fixturesOf.set(targets, cache);
-    changed = true;
-    lightsChanged = true;
-  } else {
-    const phases = updateFixtureSignals(cache.packed, clock, signalOffsets);
-    changed = phases !== 0;
-    lightsChanged = (phases & FixtureSignalChange.vehicle) !== 0;
-  }
-  const flagsChanged = updateFixtureFlags(cache.packed, motion);
-  if (changed || flagsChanged) {
-    uploadFixtures(gl, targets, cache.packed.texels);
-  }
-  if (lightsChanged) {
     packSignalLights(
       cache.lightTexels,
       cache.packed,
@@ -1289,26 +1251,16 @@ export function fixturePass(
       },
       cache.lightScores,
     );
+    uploadFixtures(gl, targets, cache.packed.texels);
     uploadSignalLights(gl, targets, cache.lightTexels);
-  }
+  } else if (updateFixtureSignals(cache.packed, clock, signalOffsets))
+    uploadFixtures(gl, targets, cache.packed.texels);
   if (
     viewport.left !== cache.viewport.left ||
     viewport.right !== cache.viewport.right ||
     viewport.top !== cache.viewport.top ||
     viewport.bottom !== cache.viewport.bottom
   ) {
-    cache.packed.visibility.utilities = utilityViewportVisibility(
-      cache.packed.utilityCells,
-      targets.cols,
-      (c, r) =>
-        c >= viewport.left && c <= viewport.right && r >= viewport.top && r <= viewport.bottom,
-    );
-    updatePedestrianVisibility(
-      cache.packed,
-      targets.cols,
-      (c, r) =>
-        c >= viewport.left && c <= viewport.right && r >= viewport.top && r <= viewport.bottom,
-    );
     // An in-margin pan moves the viewport over the packed window without packing it again.
     updateFixtureSight(cache.packed.visibility, cache.sight, targets.cols, targets.rows, viewport);
     cache.viewport = viewport;
@@ -1406,8 +1358,6 @@ export function glyphPass(
     u_accent: themeRes.uniforms.accent,
     u_carnivalCount: reducedMotion ? 0 : (carnival?.count ?? 0),
     ...(carnival && { u_carnivalCenters: carnival.centers, u_carnivalAxes: carnival.axes }),
-    u_buntingWind: buntingWindResponse(weather.wind?.strength ?? 0, reducedMotion),
-    u_buntingWindDir: weather.wind?.dir ?? [0, 0],
     ...cursorUniforms(reducedMotion ? undefined : weather.cursorWind),
     u_focus: focused,
     u_focusLife: focus.life.size > 0,
