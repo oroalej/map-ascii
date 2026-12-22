@@ -198,7 +198,7 @@ describe('signals', () => {
       (t) => signalState(s.seed, t).a === 'green',
     )!;
     for (let i = 0; i < 120; i++)
-      life.step(1 / 60, undefined, undefined, undefined, { rain: 0, clock: green });
+      life.step(1 / 60, undefined, undefined, undefined, { rain: 0, clock: green + i / 60 });
     expect(m.x).toBeGreaterThan(stopX + pm);
   });
   // eslint-disable-next-line no-restricted-syntax -- slow before the time-limit ban; tracked by the CI file budget

@@ -149,6 +149,48 @@ export const DRIVE = {
     kinds: ['car', 'motorcycle', 'tricycle', 'jeepney'],
   },
 } as const;
+/**
+ * How drivers differ (life/temperament.ts). `headway` (s) and `gap` (m) only ever add to
+ * `FOLLOW`, and comfortable `brake` is at most the craft's own. `accel` is a share of the craft's
+ * acceleration, centred near 1 so junctions keep their throughput. `moveOff` is the road, m, that opens before a standing
+ * follower starts, `green` the first driver's reaction, s. `launch` is the share of acceleration
+ * at a standstill and the speed, m/s, by which all of it is there. `drift` is how far, as a share,
+ * and over how many seconds a cruising pace sags; `coast` the most, m/s², it slows a vehicle by,
+ * far under the brake lamps' threshold. Below `standing` m/s a vehicle counts as stopped.
+ */
+export const DRIVER: {
+  readonly headway: number;
+  readonly gap: readonly [number, number];
+  readonly accel: Readonly<Record<string, readonly [number, number]>>;
+  readonly brake: readonly [number, number];
+  readonly moveOff: readonly [number, number];
+  readonly green: readonly [number, number];
+  readonly launch: { readonly from: number; readonly full: number };
+  readonly drift: {
+    readonly depth: readonly [number, number];
+    readonly seconds: readonly [number, number];
+  };
+  readonly coast: number;
+  readonly standing: number;
+} = {
+  headway: 0.15,
+  gap: [0.05, 0.5],
+  accel: {
+    default: [0.94, 1.08],
+    motorcycle: [1, 1.15],
+    jeepney: [0.92, 1.04],
+    truck: [0.92, 1.04],
+  },
+  brake: [0.85, 1],
+  moveOff: [0.1, 0.4],
+  green: [0.15, 0.5],
+  launch: { from: 0.65, full: 0.8 },
+  drift: { depth: [0.03, 0.07], seconds: [20, 45] },
+  coast: 0.4,
+  standing: 0.06,
+};
+/** Boats ease along with the current and the paddle, more than traffic does. */
+export const BOAT_DRIFT = { depth: [0.08, 0.18], seconds: [15, 40] } as const;
 /** Required distance from a vehicle centre to a stop edge, m. */
 export const frontClearance = (length: number): number => length / 2 + FOLLOW.minGap;
 /** Conservative broad phase for ordinary terminal approaches, m/s and m. */

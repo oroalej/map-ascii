@@ -148,6 +148,7 @@ import {
   FOLLOW,
   FILTER,
   DRIVE,
+  DRIVER,
   frontClearance,
   laneLayout,
   LANE_WIDTH_M,
@@ -263,6 +264,16 @@ import {
   wrapTurn,
 } from './walking';
 import { cruise } from './driving';
+import {
+  brakeShare,
+  extraGap,
+  extraHeadway,
+  greenReaction,
+  hasTemperament,
+  launchAccel,
+  moveOffRoom,
+  paceDrift,
+} from './temperament';
 import { LifeInspection } from './inspection';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
@@ -275,7 +286,7 @@ import { assignEventCues, eventCheers } from './event-cues';
 import { DialogueMemory } from './dialogue';
 import { crossingBarriers, RAIL_CROSSING, RailCrossings } from './rail-crossings';
 import { SignalControl, SignalPresses, signalState, type SignalOffsets } from './signals';
-import { approach, nextSpeed, stopBefore, stoppingReach } from './motion';
+import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
 import { fillet, filletLength, curvePose, type Pose, type Curve } from './curves';
 import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
 import { bendAt, laneBend, LANE_BEND, type LaneTerrain } from './lane-clearance';
@@ -1557,6 +1568,9 @@ export class TileLife {
   private offsets = new Float64Array(0);
   private followLeaders = new Int32Array(0);
   private followTargets = new Float64Array(0);
+  /** What a coasting mover loses in this step, tile units per second (`DRIVER.coast`). */
+  private coasting = 0;
+  private readonly driver = { brake: 1, reaction: 0 };
   /** How people look and where vendors stand: its own stream, so no one else moves for it. */
   private readonly looks: () => number;
   /** People at places: their own stream, so no one else moves for them. */
@@ -2738,8 +2752,21 @@ export class TileLife {
     m.curveCorner = undefined;
   }
 
+  /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
-    return cruise(m, this.scenes.raining);
+    const speed = cruise(m, this.scenes.raining);
+    if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
+    const eased = speed * paceDrift(m, this.crossingClock),
+      v = m.v ?? m.speed;
+    return v <= eased ? eased : Math.max(eased, Math.min(speed, v - this.coasting));
+  }
+
+  /** Target speed for stopping within `room`: drivers let the brake go gently, urgent runs don't. */
+  private stopTarget(m: Mover, room: number, lead = 0): number {
+    const brake = kinematicsOf(m.vehicle).brake * this.perMeter;
+    return hasTemperament(m)
+      ? settle(room, lead, brake * brakeShare(m), this.perMeter)
+      : approach(room, lead, brake);
   }
 
   private curveTarget(m: Mover): number {
@@ -6250,7 +6277,8 @@ export class TileLife {
         m.maneuver = { ...state, kind: 'return', target: preference, returning: true };
         const goal = this.laneTargetOffset(m, preference),
           at = this.offsetOf(m);
-        if (Math.abs(goal - at) > 1e-6) m.laneSignal = goal < at ? 'left' : 'right';
+        // Settling may cross the lane's middle by a hair; that is no reason to signal back.
+        if (Math.abs(goal - at) > 0.01) m.laneSignal = goal < at ? 'left' : 'right';
       } else if (state.kind === 'return' || !state.returning)
         m.maneuver = { ...state, kind: 'lane', returning: true };
       return;
@@ -6382,10 +6410,7 @@ export class TileLife {
         : (movement.boxAhead ?? movement.ahead);
     if (ahead < -JUNCTION.insideToleranceM * pm) return;
     const m = this.movers[index]!;
-    this.speeds[index] = Math.min(
-      this.speeds[index]!,
-      approach(ahead, 0, kinematicsOf(m.vehicle).brake * pm),
-    );
+    this.speeds[index] = Math.min(this.speeds[index]!, this.stopTarget(m, ahead));
     this.caps[index] = Math.min(this.caps[index]!, Math.max(0, ahead) / dt);
   }
 
@@ -6397,6 +6422,7 @@ export class TileLife {
   ): Float64Array {
     const { movers, perMeter: pm, speeds, caps, progress, offsets } = this;
     const epoch = ++this.followingEnvelopeEpoch;
+    this.coasting = DRIVER.coast * pm * dt;
     const futureOffset = (index: number) => {
       if (this.followingManeuverEpochs[index] !== epoch) {
         this.followingManeuverOffsets[index] = this.maneuverOffset(movers[index]!);
@@ -6487,24 +6513,35 @@ export class TileLife {
       if (room < 0.5 * pm) diagnostics?.following(m, leader);
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
       let targetGap = wetRoad ? DRIVE.rain.gap : FOLLOW.minGap;
-      // Admission reserves the physical gap; clear that box before seeking extra wet room.
-      if (wetRoad)
+      let headway: number = wetRoad ? DRIVE.rain.headway : FOLLOW.headway;
+      const driver = hasTemperament(m);
+      if (driver) {
+        targetGap += extraGap(m);
+        headway += extraHeadway(m);
+      }
+      let clearing = false;
+      // Admission reserves the physical gap; clear that box before seeking any extra room.
+      if ((wetRoad || driver) && (gap - targetGap) * pm < speeds[i]! * headway)
         for (const r of table.holds(m))
           if (r.inside && r.since !== undefined) {
             targetGap = FOLLOW.minGap;
+            clearing = true;
             break;
           }
-      const targetRoom = Math.max(0, gap - targetGap) * pm;
-      const target = Math.min(
-        speeds[i]!,
-        targetRoom / (wetRoad ? DRIVE.rain.headway : FOLLOW.headway),
-      );
+      let targetRoom = Math.max(0, gap - targetGap) * pm;
+      // A standing driver moves off once the road ahead has visibly opened, so queues unfold.
+      if (
+        driver &&
+        !clearing &&
+        targetRoom < moveOffRoom(m) * pm &&
+        (m.v ?? m.speed) < DRIVER.standing * pm
+      )
+        targetRoom = 0;
+      const target = Math.min(speeds[i]!, targetRoom / headway);
       const lead = this.inspected === leader ? 0 : (leader.v ?? leader.speed);
       // Comfortable braking cannot lower a target already below the lead speed.
       speeds[i] =
-        target <= Math.abs(lead)
-          ? target
-          : Math.min(target, approach(targetRoom, lead, kinematicsOf(m.vehicle).brake * pm));
+        target <= Math.abs(lead) ? target : Math.min(target, this.stopTarget(m, targetRoom, lead));
       caps[i] = Math.min(caps[i]!, room / dt);
       this.followLeaders[i] = j;
       if (speeds[i] + 1e-9 < previous) this.followTargets[i] = speeds[i]!;
@@ -7180,6 +7217,11 @@ export class TileLife {
               m.emergency = state;
             }
           }
+          const driver = hasTemperament(m) ? this.driver : undefined;
+          if (driver) {
+            driver.brake = brakeShare(m);
+            driver.reaction = greenReaction(m);
+          }
           intentionalHold = this.signals.vehicleLimit(
             m,
             dt,
@@ -7187,6 +7229,7 @@ export class TileLife {
             limit,
             clearing,
             env?.diagnostics,
+            driver,
           );
           if (this.railCrossings.vehicleLimit(m, dt, limit, env?.diagnostics, this.movers))
             intentionalHold = true;
@@ -7458,6 +7501,9 @@ export class TileLife {
           kinematicsOf(m.vehicle),
           this.perMeter,
           dt,
+          hasTemperament(m)
+            ? launchAccel(m, kinematicsOf(m.vehicle).accel, (m.v ?? m.speed) / this.perMeter)
+            : undefined,
         );
         if (this.caps[i]! + 1e-9 < next) this.motionStats.hardCaps++;
         speeds[i] = Math.min(next, this.caps[i]!);

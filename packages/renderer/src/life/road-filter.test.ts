@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
+import { expectCruising } from './testing/driving';
 import { FILTER, FOLLOW, SIGNAL, JUNCTION } from './config';
 import { VEHICLES } from './vehicles';
 import { TileLife, type Mover, type GroundGuard } from './simulate';
@@ -183,7 +184,7 @@ describe('physically clear queue filtering', () => {
     ({ dir, width, side }) => {
       const { life, m, cars, guard } = queue('motorcycle', width, false, dir);
       for (const car of cars) car.speed = car.v = 0;
-      for (let frame = 0; frame < 90 && !m.lat; frame++)
+      for (let frame = 0; frame < 90 && Math.abs(m.lat ?? 0) < 0.05; frame++)
         life.step(1 / 30, undefined, undefined, undefined, undefined, guard);
       expect(m.maneuver?.kind).toBe('filter');
       expect(m.laneSignal).toBe(side);
@@ -275,7 +276,7 @@ describe('physically clear queue filtering', () => {
       expect(life.offsetOf(m)).toBeCloseTo(3.2);
       for (let frame = 0; frame < 4 * 30; frame++)
         life.step(1 / 30, undefined, undefined, undefined, undefined, guard);
-      expect(m.v / pm).toBeCloseTo(8);
+      expectCruising(m.v, m.speed);
     },
   );
 

@@ -1,7 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { activityLevels, DRIVE, FOLLOW, kinematicsOf } from './config';
 import { cruise } from './driving';
-import { driveMover, driveRoad, driveStep, driveStreams } from './testing/driving';
+import {
+  driveMover,
+  driveRoad,
+  driveStep,
+  driveStreams,
+  expectCruising,
+  quickest,
+} from './testing/driving';
 import type { GroundGuard, Mover } from './simulate';
 import { VEHICLES } from './vehicles';
 
@@ -15,15 +22,17 @@ it.each([0, 1] as const)(
     driveStreams(life).rushRng = () => 0;
     driveStep(life);
     expect(m.rush).toBe(DRIVE.rush.seconds[0]);
-    expect(m.v).toBe(m.speed); // admission leaves all current-frame limits intact
+    expectCruising(m.v!, m.speed); // admission leaves all current-frame limits intact
     driveStreams(life).rushRng = () => 1;
     for (let frame = 0; frame < 20; frame++) {
       const v = m.v!;
       driveStep(life);
-      expect(m.v! - v).toBeLessThanOrEqual(kinematicsOf('car').accel * life.perMeter * 0.1 + 1e-8);
+      expect(m.v! - v).toBeLessThanOrEqual(
+        quickest('car', kinematicsOf('car').accel) * life.perMeter * 0.1 + 1e-8,
+      );
     }
-    expect(m.v).toBeCloseTo(cruise(m, false), 8);
-    expect(m.v).toBeGreaterThan(m.speed * 1.25);
+    expectCruising(m.v!, cruise(m, false));
+    expect(m.v).toBeGreaterThan(m.speed * 1.15);
     expect(life.motionStats.hardCaps).toBe(0);
   },
 );

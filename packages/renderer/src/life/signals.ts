@@ -1,8 +1,8 @@
 import type { TileId } from '../tiles';
 import { EXTENT, MERCATOR_METERS } from '../raster/tile-space';
 import { signalApproaches, signalJunctionKey, type SignalApproach } from './signal-approaches';
-import { COS20, SIGNAL, kinematicsOf } from './config';
-import { approach, type MotionLimit } from './motion';
+import { COS20, DRIVER, SIGNAL, kinematicsOf } from './config';
+import { approach, settle, type MotionLimit } from './motion';
 import {
   LifeLine,
   SIGNAL_STRIDE,
@@ -225,6 +225,7 @@ export class SignalControl {
     out: MotionLimit,
     clearing?: ReadonlySet<string>,
     diagnostics?: LifeDiagnostics,
+    driver?: { brake: number; reaction: number },
   ): boolean {
     const stops = this.stops.get(m.line);
     if (!stops) return false;
@@ -246,8 +247,24 @@ export class SignalControl {
           held = true;
           diagnostics?.hold(m, 'signal');
         }
-        out.target = Math.min(out.target, approach(ahead, 0, brake));
+        out.target = Math.min(
+          out.target,
+          driver
+            ? settle(ahead, 0, brake * driver.brake, this.perMeter)
+            : approach(ahead, 0, brake),
+        );
         out.cap = Math.min(out.cap, Math.max(0, ahead) / dt);
+      } else if (
+        driver &&
+        state === 'green' &&
+        v < DRIVER.standing * this.perMeter &&
+        signalState(stop.signal.seed, clock - driver.reaction, stop.signal.a < 0, this.offsets)[
+          stop.group
+        ] !== 'green'
+      ) {
+        // The light has only just changed: the driver has yet to answer it.
+        out.target = 0;
+        held = true;
       }
     }
     return held;

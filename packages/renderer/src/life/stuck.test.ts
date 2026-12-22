@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld, TileLife, type Mover, type Walker, type WorldGroundGuard } from './simulate';
+import { expectCruising } from './testing/driving';
 import { worldTiles } from './testing/scenarios';
 import { tileToLngLat, metersPerUnit } from '../raster/geometry';
 import { JunctionTable } from './junctions';
@@ -141,7 +142,7 @@ it('clears transient blockage after a mapped dead-end turn without a false recov
   }
   expect(turned).toBe(true);
   expect((anchor - car.x) / pm).toBeGreaterThan(100);
-  expect(car.v! / pm).toBeCloseTo(5);
+  expectCruising(car.v!, 5 * pm);
 });
 
 it('walks away from a returned scene before reconciling a refused final facing', () => {
