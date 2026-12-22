@@ -58,21 +58,21 @@ it('covers every pixel of the canvas, whatever its size', () => {
   }
 });
 
-it('keeps its textures until the canvas changes size, and frees them then', () => {
+it('keeps its texture until the canvas changes size, and frees it then', () => {
   const { gl, calls } = fakeGl();
   const programs = {} as Programs;
   const first = sceneTarget(gl, programs, view());
   expect(programs.scene).toBe(first);
-  expect(calls.createTexture).toHaveBeenCalledTimes(2);
+  expect(calls.createTexture).toHaveBeenCalledOnce();
   expect(calls.bindFramebuffer).toHaveBeenLastCalledWith('FRAMEBUFFER', null);
   expect(sceneTarget(gl, programs, view())).toBe(first);
-  expect(calls.createTexture).toHaveBeenCalledTimes(2);
+  expect(calls.createTexture).toHaveBeenCalledOnce();
   expect(calls.deleteTexture).toBeUndefined();
 
   const second = sceneTarget(gl, programs, view(800));
   expect(second).not.toBe(first);
   expect(programs.scene).toBe(second);
-  expect(calls.deleteTexture!.mock.calls).toEqual([[first.texture], [first.blank]]);
+  expect(calls.deleteTexture).toHaveBeenCalledExactlyOnceWith(first.texture);
   expect(calls.deleteFramebuffer).toHaveBeenCalledExactlyOnceWith(first.framebuffer);
 });
 

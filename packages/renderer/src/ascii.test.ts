@@ -290,13 +290,12 @@ it('goes with the programs', () => {
   const { programs, pass } = setup();
   pass(view());
   const { picks, framebuffer, letters } = programs.ascii!;
-  const blank = { made: 'blank' },
-    texture = { made: 'scene' };
-  programs.scene = { texture, blank, framebuffer: {} } as unknown as SceneTarget;
+  const texture = { made: 'scene' };
+  programs.scene = { texture, framebuffer: {} } as unknown as SceneTarget;
   calls.deleteTexture!.mockClear();
   deletePrograms(gl, programs);
   const freed = calls.deleteTexture!.mock.calls.map(([gone]) => gone as unknown);
-  for (const gone of [picks, letters!.ink, letters!.shapes, texture, blank])
+  for (const gone of [picks, letters!.ink, letters!.shapes, texture])
     expect(freed.filter((one) => one === gone)).toHaveLength(1);
   expect(calls.deleteFramebuffer).toHaveBeenCalledWith(framebuffer);
   expect(programs.ascii).toBeUndefined();

@@ -115,7 +115,7 @@ vi.mock('./fireworks-pass', () => ({ fireworksPass: vi.fn(), deleteFireworks: vi
 vi.mock('./folklore-pass', async (load) => ({
   ...(await load<typeof FolklorePassModule>()),
   folklorePass: vi.fn<typeof FolklorePassModule.folklorePass>(
-    (_gl, _programs, _targets, _theme, _view, _grid, quads) => {
+    (_gl, _programs, _theme, _view, quads) => {
       folkloreCapture.quads = quads;
     },
   ),
@@ -647,19 +647,19 @@ describe('live motion preference', () => {
     atlas.setFocus({ classes: [], life: [], folklore: true });
     draw(200);
     const spiritDraw = () => vi.mocked(folklorePass).mock.calls.at(-1)!;
-    expect(spiritDraw()[7]!.folklore).toBe(true);
-    const firstPulse = focusPulse(spiritDraw()[8]!, !spiritDraw()[9]);
-    expect(spiritDraw()[8]).toBe(vi.mocked(glyphPass).mock.calls.at(-1)![8]);
+    expect(spiritDraw()[5]!.folklore).toBe(true);
+    const firstPulse = focusPulse(spiritDraw()[6]!, !spiritDraw()[7]);
+    expect(spiritDraw()[6]).toBe(vi.mocked(glyphPass).mock.calls.at(-1)![8]);
     draw(300);
-    expect(focusPulse(spiritDraw()[8]!, !spiritDraw()[9])).not.toBe(firstPulse);
+    expect(focusPulse(spiritDraw()[6]!, !spiritDraw()[7])).not.toBe(firstPulse);
     atlas.setFocus({ classes: [], life: ['people'] });
     draw(400);
-    expect([...spiritDraw()[7]!.life]).toEqual(['people']);
-    expect(spiritDraw()[7]!.folklore).toBe(false);
+    expect([...spiritDraw()[5]!.life]).toEqual(['people']);
+    expect(spiritDraw()[5]!.folklore).toBe(false);
     atlas.setFocus(null);
     draw(500);
-    expect(spiritDraw()[7]).toMatchObject({ folklore: false, mask: new Uint32Array(2) });
-    expect(spiritDraw()[7]!.life.size).toBe(0);
+    expect(spiritDraw()[5]).toMatchObject({ folklore: false, mask: new Uint32Array(2) });
+    expect(spiritDraw()[5]!.life.size).toBe(0);
     const draws = vi.mocked(folklorePass).mock.calls.length;
     visibility.watched = false;
     visibility.changed!(false);
@@ -677,7 +677,7 @@ describe('live motion preference', () => {
     atlas.setReducedMotion(true);
     expect(changed).toHaveBeenLastCalledWith(false);
     draw(900);
-    expect(spiritDraw()[9]).toBe(true);
+    expect(spiritDraw()[7]).toBe(true);
   });
   it('emits fixture changes when only pedestrian head visibility changes', () => {
     const changed = vi.fn();
@@ -894,13 +894,13 @@ describe('live motion preference', () => {
     input.intents!.tap([200, 150], 'touch');
     expect(capture.mock.calls.at(-1)![1].firework).toBe(true);
     draw(140);
-    const requests = vi.mocked(fireworksPass).mock.calls.at(-1)![13];
+    const requests = vi.mocked(fireworksPass).mock.calls.at(-1)![11];
     expect(requests).toHaveLength(1);
     expect(Number.isFinite(requests![0]!.time)).toBe(true);
     expect(requests![0]!.at[0]).toBeCloseTo(0, 10);
     expect(requests![0]!.at[1]).toBeCloseTo(0, 10);
     draw(180);
-    expect(vi.mocked(fireworksPass).mock.calls.at(-1)![13]).toBeUndefined();
+    expect(vi.mocked(fireworksPass).mock.calls.at(-1)![11]).toBeUndefined();
     atlas.setLife({ time: 720 });
     draw(220);
     input.intents!.tap([200, 150], 'touch');

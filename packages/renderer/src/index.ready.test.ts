@@ -53,7 +53,7 @@ vi.mock('./bloom', () => ({
 }));
 vi.mock('./morph', () => ({
   morphFragment: '',
-  createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo', blankOverlay: 'blank' })),
+  createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo' })),
   morphPass: vi.fn(() => fixture.morphRunning),
   releaseMorph: vi.fn(),
 }));
@@ -90,7 +90,6 @@ vi.mock('./scene', async (load) => {
       height: Math.ceil(view.height / actual.SCENE),
       texture: 'scene',
       framebuffer: 'scene fbo',
-      blank: 'no labels',
     }),
   };
 });
@@ -343,21 +342,12 @@ it('draws again once the program a pass went without has linked, with nothing el
   draw(9000);
   expect(glyphPass).toHaveBeenCalledOnce();
 });
-it('draws every pass into the scene, without names, then prints the characters and the names', () => {
+it('draws every pass into the scene, then prints the characters and the names', () => {
   fixture.morphProgram = { program: {} };
   fixture.bloomStrength = 0.8;
   fixture.view = tile();
-  // What the overlay holds while each pass draws: the passes get the live targets.
-  const overlays: unknown[] = [];
-  vi.mocked(glyphPass).mockImplementation((_gl, _programs, targets) => {
-    overlays.push(targets.overlayTex);
-  });
-  vi.mocked(asciiPass).mockImplementation((_gl, _programs, _scene, targets) => {
-    overlays.push(targets.overlayTex);
-  });
   fixture.arrive();
   draw(100);
-  expect(overlays).toEqual(['no labels', undefined]);
 
   const [, , scene, , { view }] = vi.mocked(asciiPass).mock.calls[0]!;
   const { width, height, frame } = view;
@@ -366,7 +356,7 @@ it('draws every pass into the scene, without names, then prints the characters a
   const inScene = { framebuffer: scene.framebuffer, width: scene.width, height: scene.height };
   const glyphs = vi.mocked(glyphPass).mock.calls[0]![5];
   expect(glyphs).toMatchObject({ width, height, frame: inScene });
-  expect(vi.mocked(fireworksPass).mock.calls[0]![4]).toBe(glyphs);
+  expect(vi.mocked(fireworksPass).mock.calls[0]![3]).toBe(glyphs);
   const glow = vi.mocked(bloomCompositePass).mock.calls[0]![4];
   expect(glow).toMatchObject({ width: scene.width, height: scene.height, frame: inScene });
 
@@ -404,7 +394,7 @@ describe('the halo', () => {
     expect(extract).toBeLessThan(fireworks);
     expect(fireworks).toBeLessThan(composite);
     expect(composite).toBeLessThan(text);
-    expect(vi.mocked(fireworksPass).mock.calls[0]![14]).toEqual({
+    expect(vi.mocked(fireworksPass).mock.calls[0]![12]).toEqual({
       framebuffer: 'lit',
       viewport: [0, 0, 1, 1],
       rows: 0,
@@ -417,7 +407,7 @@ describe('the halo', () => {
     draw(100);
     expect(createBloomTarget).not.toHaveBeenCalled();
     expect(bloomExtractPass).not.toHaveBeenCalled();
-    expect(vi.mocked(fireworksPass).mock.calls[0]![14]).toBeUndefined();
+    expect(vi.mocked(fireworksPass).mock.calls[0]![12]).toBeUndefined();
     fixture.bloomStrength = 0.8;
     atlas.setCamera({ zoom: 18.1 });
     draw(200);
@@ -474,7 +464,7 @@ describe('the dissolve', () => {
     const passes = vi.mocked(glyphPass).mock.calls;
     expect(passes).toHaveLength(2);
     // The old frame first, into the snapshot without labels; then the new one.
-    expect(passes[0]![22]).toEqual({ framebuffer: 'snapshot fbo', overlay: 'blank' });
+    expect(passes[0]![22]).toBe('snapshot fbo');
     expect(passes[1]![22]).toBeUndefined();
     expect(morphPass).toHaveBeenCalledOnce();
     // Still running: the next display frame draws without input.
