@@ -5,7 +5,7 @@
  *   draws the kerbs as one line round all streets, from the distance in their strips (roads.ts).
  * - `markFragment` draws what has a direction of its own, from the tiles' records: paint, crossings,
  *   sidewalks beside the streets, parking bays, tracks, fences and footpaths; and the small things
- *   that stand on the ground, each as a few characters of its own (drawings/stamps.ts).
+ *   that stand on the ground, each as a few characters of its own (drawings/furniture.ts).
  */
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';

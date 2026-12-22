@@ -13,7 +13,7 @@ import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
 import { From, Ground, groundFragment, Mark } from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
-import { SHEET, stampIndex, STAMPS, stampSheet } from './stamps';
+import { SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import { drawFurniture, drawStreets, made, standing } from './streets';
 
 vi.mock('../gpu', async (load) => ({

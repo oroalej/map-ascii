@@ -33,7 +33,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
-import { SHEET, stampIndex, stampSheet, type StampKind } from './stamps';
+import { SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
