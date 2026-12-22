@@ -266,6 +266,9 @@ describe('people at crossings', () => {
       step: 0,
     });
     life.movers.push(walker);
+    // Two draws a frame decide a pause and a turn back: turn once, in the tenth.
+    let draws = 0;
+    (life as unknown as { walkerRng: () => number }).walkerRng = () => (++draws === 20 ? 0 : 1);
     let turning = 0,
       held: { x: number; y: number }[] | undefined,
       heading = Math.atan2(life.pose(walker).hy, life.pose(walker).hx);

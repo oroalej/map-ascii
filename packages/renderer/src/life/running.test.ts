@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
-import { activityLevels, RUN } from './config';
+import { activityLevels, RUN, WALK_LANE, WALK_PACE } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import { JunctionTable } from './junctions';
 import { exposed, runPace } from './running';
@@ -105,17 +105,24 @@ describe('random runners', () => {
     let runs = 0;
     let groupViolations = 0;
     let leastAdvance = Infinity;
+    const since = new Map<Mover, number>();
     for (let t = 0; t < 1000; t++) {
       const walked = life.movers.map((m) => m.walked ?? 0);
       const was = life.movers.map((m) => (m.run ?? 0) > 0);
       life.step(0.1, undefined, undefined, undefined, { rain: 0 });
       let running = 0;
       life.movers.forEach((m, i) => {
-        if ((m.run ?? 0) <= 0) return;
+        if ((m.run ?? 0) <= 0) {
+          since.delete(m);
+          return;
+        }
         running++;
+        const frames = (since.get(m) ?? 0) + 1;
+        since.set(m, frames);
         if (!was[i]) runs++;
         groupViolations += Number(m.group?.length !== 1);
-        leastAdvance = Math.min(leastAdvance, (m.walked ?? 0) - walked[i]!);
+        // Up to a run's pace within a second.
+        if (frames > 10) leastAdvance = Math.min(leastAdvance, (m.walked ?? 0) - walked[i]!);
       });
       most = Math.max(most, running);
     }
@@ -253,6 +260,8 @@ describe('random runners', () => {
       expect(frozen.every((m) => m.run === 5)).toBe(true);
       expect(life.movers.slice(frozenCount).every((m) => (m.run ?? 0) > 0)).toBe(true);
 
+      // Those whose run ended slow to a walk, and the others gather speed, within a second.
+      for (let i = 0; i < 10; i++) life.step(0.1, undefined, undefined, undefined, { rain: 0 });
       const walked = life.movers.map((m) => m.walked ?? 0);
       life.step(0.1, undefined, undefined, undefined, { rain: 0 });
       expect(life.movers.filter((m) => (m.run ?? 0) > 0)).toHaveLength(RUN.maxPerTile);
@@ -322,7 +331,11 @@ describe('running from the rain', () => {
       const walked = m.walked ?? 0;
       life.step(0.1, undefined, undefined, undefined, { rain: 1 });
       expect(m.run).toBe(0);
-      expect((m.walked ?? 0) - walked).toBeCloseTo((m.speed / perMeter) * 0.1);
+      // At a walk, whose pace wavers a little, going no more than gently sideways.
+      const step = ((m.walked ?? 0) - walked) / ((m.speed / perMeter) * 0.1);
+      const least = (1 - WALK_PACE.waver) * Math.sqrt(1 - WALK_LANE.slope ** 2);
+      expect(step).toBeGreaterThan(least - 1e-9);
+      expect(step).toBeLessThan(1 + 1e-9);
     }
     expect(runRng).not.toHaveBeenCalled();
   });

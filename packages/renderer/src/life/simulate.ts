@@ -159,6 +159,7 @@ import {
   TURN_AROUND,
   WALK_LANE,
   WALK_PACE,
+  WALK_TURN,
   FILLET,
   FILLET_RUN_ON_M,
   JUNCTION,
@@ -4553,7 +4554,8 @@ export class TileLife {
         // A train at the end of the track stops there (`step` turns it round).
         if (m.train?.reverse || m.train?.edge) break;
       }
-      if (walking && junctions) this.roundCorner(m, past, m.line === wasLine && m.dir !== wasDir);
+      if (walking && junctions)
+        this.roundCorner(m, past, m.line === wasLine && m.dir !== wasDir, left);
     }
     const to = m.from + m.dir;
     const length = this.segment(m.from, to);
@@ -6969,7 +6971,8 @@ export class TileLife {
       if (!this.eligible[i]) continue;
       env?.diagnostics?.eligible(m, m.kind);
       if (m.kind === 'person' && this.scenes.cursorHolding(m)) {
-        m.waiting = m.v = 0;
+        m.waiting = 0;
+        if (m.v) m.v = 0;
         running -= Number(this.stopRun(m));
         env?.diagnostics?.hold(m, 'pause');
         continue;
@@ -7212,13 +7215,13 @@ export class TileLife {
         if (m.turning) {
           // Turning round on the spot (`beginTurn`).
           m.turning.left -= dt;
-          m.v = 0;
+          if (m.v) m.v = 0;
           if (m.turning.left > 0) continue;
           m.turning = undefined;
         }
         if (this.momentHost.moments.busy(m)) {
           m.waiting = 0;
-          m.v = 0;
+          if (m.v) m.v = 0;
           env?.diagnostics?.hold(m, 'moment');
           m.pause = Math.max(0, m.pause - dt);
           running -= Number(this.stopRun(m));
@@ -7236,7 +7239,7 @@ export class TileLife {
           // The last step or two before standing still.
           stopping = (m.v ?? 0) > WALK_PACE.brake * dt * this.perMeter;
           if (!stopping) {
-            m.v = 0;
+            if (m.v) m.v = 0;
             m.pause -= dt;
             continue;
           }
@@ -7254,7 +7257,8 @@ export class TileLife {
             env?.diagnostics?.hold(m, 'pause');
             m.pause = pause;
             running -= Number(this.stopRun(m));
-            continue;
+            stopping = !!m.v;
+            if (!stopping) continue;
           }
         } else if (
           idle &&
@@ -7281,7 +7285,8 @@ export class TileLife {
         running += Number((m.run ?? 0) > 0) - Number(was);
         if (pace !== undefined) speeds[i] = pace;
         const quick = dashing || pace !== undefined;
-        const target = stopping ? 0 : speeds[i]! * (quick ? 1 : paceShare(m));
+        // Nobody dawdles on a crossing.
+        const target = stopping ? 0 : speeds[i]! * (quick || !idle ? 1 : paceShare(m));
         speeds[i] =
           easeSpeed(
             (m.v ?? target) / this.perMeter,
@@ -7414,7 +7419,13 @@ export class TileLife {
         m.waiting = 0;
         continue;
       }
-      const before = walking && m.momentFacing ? snapshotMover(m) : { ...m };
+      // A trial may re-seat a group: held by a moment, or turning round at the end of its line.
+      const reseats =
+        walking &&
+        (!!m.momentFacing ||
+          ((m.group?.length ?? 1) > 1 &&
+            m.d + distance >= this.segment(m.from, m.from + m.dir) - 1e-9));
+      const before = reseats ? snapshotMover(m) : { ...m };
       const backing = m.kind === 'vehicle' && (before.roadBackoff ?? 0) > 0;
       motionTrial.origin = undefined;
       motionTrial.varies = undefined;
@@ -8386,7 +8397,7 @@ export class TileLife {
    * its offset, both along the old segment, become a place along the new one. On the inside of a
    * corner that is a little way in; on the outside, a little short of its start.
    */
-  private roundCorner(m: Mover, past: number, turned: boolean) {
+  private roundCorner(m: Mover, past: number, turned: boolean, left: number) {
     const { coords } = this.geo;
     const to = m.from + m.dir;
     const length = this.segment(m.from, to);
@@ -8401,13 +8412,12 @@ export class TileLife {
       m.d = past * cos + lane * sin;
       m.avoid = (lane * cos - past * sin) / this.perMeter;
     }
-    if (m.turning && turned && (m.group?.length ?? 1) === 1) m.bend = undefined;
-    else {
-      // A group has to walk round its leader, so it doesn't turn on the spot.
-      if (turned) m.turning = undefined;
-      if (m.bend || cos < 1 - 1e-9)
-        m.bend = wrapTurn((m.bend ?? 0) + headingTurn(hx, hy, m.hx, m.hy));
-    }
+    // At a dead end people turn on the spot (`beginTurn`), each where they stand.
+    if (turned && m.kind === 'person') faceGroup(m, hx, hy);
+    // A step long enough to be well past the corner has already come round it.
+    else if (left * WALK_TURN.perM > 5 * this.perMeter) m.bend = undefined;
+    else if (m.bend || cos < 1 - 1e-9)
+      m.bend = wrapTurn((m.bend ?? 0) + headingTurn(hx, hy, m.hx, m.hy));
     m.hx = hx;
     m.hy = hy;
   }

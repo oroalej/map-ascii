@@ -523,7 +523,8 @@ describe('TileLife', () => {
     // Past the closing vertex, it is back on the first side, still going the same way.
     expect(m.dir).toBe(1);
     expect(m.from).toBe(0);
-    expect(m.x).toBeCloseTo(1010);
+    // About 10 on: their place across the width, a little, carries them round the corner.
+    expect(Math.abs(m.x - 1010)).toBeLessThan(1);
   });
 
   it('keeps flocks of birds circling near their roost', () => {

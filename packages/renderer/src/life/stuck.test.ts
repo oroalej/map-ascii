@@ -671,7 +671,8 @@ it.each([false, true])(
       return false;
     });
     expect(reversed).toBe(true);
-    expect(m).toEqual({ ...before, waiting: 4 + 1 / 30 });
+    // Only the wait, and the pace they set off with, have changed.
+    expect(m).toEqual({ ...before, v: expect.any(Number) as number, waiting: 4 + 1 / 30 });
     expect(m.group).toEqual(slots);
     expect(m.group).toBe(before.group);
   },
@@ -699,7 +700,8 @@ it('leaves a social facing pose without moving rear members into a wall', () => 
     travel = (m.x - 1000) / pm - 70;
   after.forEach((b, i) => {
     expect(b.x - before[i]!.x).toBeCloseTo(travel);
-    expect(b.y - before[i]!.y).toBeCloseTo(0);
+    // The company moves as one: only by its leader's way across the path.
+    expect(b.y - before[i]!.y).toBeCloseTo(m.avoid ?? 0);
   });
 });
 
@@ -1355,7 +1357,11 @@ it.each([30, 60])(
   'backs away before reversing beside a physical wall with bounded steps at %s Hz',
   (rate) => {
     const { world, life } = fixture(LifeLine.path, 3, false, (b) => {
-      b.area('blocked', rectangle(1000 + 70.46 * pm, 2048 - 5 * pm, 1000 + 73 * pm, 2048 + 5 * pm));
+      // A millimetre nearer than the slowest pace's half step at 60 Hz.
+      b.area(
+        'blocked',
+        rectangle(1000 + 70.459 * pm, 2048 - 5 * pm, 1000 + 73 * pm, 2048 + 5 * pm),
+      );
     });
     const m = mover('person', 70, 1);
     m.waiting = 4;

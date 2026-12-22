@@ -639,7 +639,7 @@ describe('local interaction scenes', () => {
     const visit = scene.visits.get(p)!,
       group = p.group,
       members = [...group];
-    Object.assign(p, { hx: 0, hy: 1 });
+    Object.assign(p, { hx: 0, hy: 1, y: 30 });
     Object.assign(visit, { state: 'return', path: [{ x: 40, y: 30 }], next: 1 });
     const physical = (m: Mover) => {
       const heading = m.momentFacing ?? m,
