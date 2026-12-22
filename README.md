@@ -10,7 +10,7 @@ An engine for explorable, ASCII-rendered city maps. Each city zooms seamlessly f
 
 ## Prerequisites
 
-- Node 22.13+ (see `.nvmrc`)
+- Node 24 (see `.nvmrc`), or 22.13+
 - pnpm 9 (`corepack enable` picks up the version from `package.json`)
 
 ## Commands
