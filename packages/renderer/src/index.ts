@@ -1579,7 +1579,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         : undefined,
       knobs.lifeDetail,
-      knobs.waterDetail,
+      // The ink layer draws the wakes itself, once it can (water.ts).
+      knobs.waterDetail && !(inkReady(view()) && ink!.wakesDrawn(programs!)),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
     lifeAgents = agents;
@@ -2612,7 +2613,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
         const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
         if (roadInfo) roadsSince ??= now;
-        const inkBits = inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1);
+        const inkBits =
+          inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1, ink!.waterDrawn(programs));
         lastGlyphPass = {
           view: v,
           grid,
@@ -2692,6 +2694,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             onDark: theme === themes.dark,
             spread: knobs.ink,
             strength: inkIn,
+            sunGlint: glint,
+            agents: lifeAgents,
+            toCell: placement?.toCell,
             font,
           });
         }

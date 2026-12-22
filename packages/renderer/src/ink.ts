@@ -18,11 +18,15 @@ import type { Programs } from './gpu-context';
 import type { Grid, View } from './grid';
 import { cursorUniforms } from './life/cursor-wind';
 import { INK_KEEP_SHIFT } from './life/config';
+import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import { optionalProgram } from './optional-programs';
 import { lifeCellBits, sunVector, type CropPass, type FrameLighting, type Weather } from './passes';
-import { INK_GLYPHS, inkFragment, inkVertex, Matter } from './shaders/ink';
+import { INK_GLYPHS, INK_SLOT, inkFragment, inkVertex, Matter } from './shaders/ink';
 import type { ThemeUniforms } from './theme-uniforms';
+import { waterPass, waterSky, type WaterFrame } from './water';
+
+export { waterDrawn, wakesDrawn } from './water';
 
 export const INK = {
   /** A character's box, CSS px, at `zoom` and below; it grows by `grow` per zoom level to `most`. */
@@ -33,8 +37,6 @@ export const INK = {
   arrive: [1.3, 1.65],
   /** The layer comes in over these zooms: below, a cell covers more than a character says. */
   zoom: [15, 16],
-  /** Atlas slot, device px: about the largest character, for the mipmaps to work down from. */
-  slot: [20, 28],
   /** Sites on screen at most; a larger screen spaces them wider. */
   sites: 70_000,
   /** Their quads are made this many at a time. */
@@ -76,6 +78,8 @@ function inkTables(): InkTables {
   set(['tree_crown'], 'crown');
   set(['trees', 'shrubs'], 'woods');
   set(['water_river', 'water_stream', 'water_area', 'water_sea'], 'water');
+  // A stream is often one cell wide: its strokes are the most of it.
+  keep[classId('water_stream')] = 0.85;
   set(roofClasses, 'roof');
   set(['farmland'], 'crop');
   // Curbs and road paint, a pixel wide on the fine cells, step less harshly when they're softer.
@@ -100,12 +104,24 @@ function keepBits(keep: ArrayLike<number>): Int32Array {
 }
 const withBlades = (stage: number) =>
   stage < 0 || stage === CROP_STAGE.growing || stage === CROP_STAGE.ripe;
-const cropOut = keepBits(
-  INK_TABLES.keep.map((keep, id) => (INK_TABLES.matter[id] === Matter.crop ? 1 : keep)),
-);
-const cropIn = keepBits(INK_TABLES.keep);
+/** Kept by crop stage and by whether the water draws itself (water.ts), which keeps none of them. */
+const [bare, watered] = [false, true].map((water) =>
+  [false, true].map((blades) =>
+    keepBits(
+      INK_TABLES.keep.map((keep, id) => {
+        const matter = INK_TABLES.matter[id];
+        return matter === Matter.crop && !blades
+          ? 1
+          : matter === Matter.water && water && keep < 0.5
+            ? 0
+            : keep;
+      }),
+    ),
+  ),
+) as [Int32Array[], Int32Array[]];
 /** The glyph pass's cell bits for a crop stage: fields without blades keep all their own glyphs. */
-export const inkCellBits = (stage: number): Int32Array => (withBlades(stage) ? cropIn : cropOut);
+export const inkCellBits = (stage: number, water = false): Int32Array =>
+  (water ? watered : bare)[withBlades(stage) ? 1 : 0]!;
 
 /** 0–1: how far the layer has faded in, this long after it first drew. */
 export const inkArrival = (ms: number): number => smooth(0, INK.arriveMs, ms);
@@ -225,7 +241,7 @@ function drawBlades(data: Uint8Array, stride: number, x0: number, w: number, h: 
 /** The layer's characters, built on its first draw; `deletePrograms` lets them go. */
 function inkAtlas(gl: GL, programs: Programs, font: string): WebGLTexture {
   if (programs.inkAtlas) return programs.inkAtlas;
-  const [w, h] = INK.slot;
+  const [w, h] = INK_SLOT;
   const atlas = buildGlyphAtlas(INK_GLYPHS, w, h, font);
   drawBlades(atlas.data, atlas.width, w, w, h);
   const texture = createTexture(gl, gl.R8, gl.RED, atlas.width, atlas.height, atlas.data);
@@ -280,6 +296,11 @@ export type InkFrame = {
   spread: number;
   /** 0–1: `inkStrength`, as far as the layer has arrived. */
   strength: number;
+  /** 0–1: how much of the sun the water throws back (passes.ts `Weather.sunGlint`, any quality). */
+  sunGlint: number;
+  /** What is out, and where it stands, for the boats' wakes. */
+  agents: readonly VisibleAgent[];
+  toCell: WaterFrame['toCell'];
   font: string;
 };
 
@@ -299,6 +320,10 @@ export function inkPass(
   const stage = frame.crop?.stage ?? -1;
   const sunward = sun && sun.altitude > 0 ? sunVector(sun) : null;
   const flat = sunward ? Math.hypot(sunward[0], sunward[1]) || 1 : 1;
+  const { char } = lattice;
+  const sky = waterSky(view, frame.daylight, frame.moon, frame.sunGlint, char[0]);
+  const atlas = inkAtlas(gl, programs, frame.font);
+  waterPass(gl, programs, targets, colors, tables, { ...frame, char, sky, atlas });
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, view.width, view.height);
   gl.useProgram(program.program);
@@ -313,7 +338,7 @@ export function inkPass(
       u_fade: lattice.fade,
       u_room: lattice.room,
       u_step: lattice.step,
-      u_char: lattice.char,
+      u_char: char,
       u_size: [view.width, view.height],
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
@@ -330,14 +355,11 @@ export function inkPass(
       u_accent: colors.accent,
       u_cropTint: frame.crop?.tint ?? [1, 1, 1],
       u_cropBlades: withBlades(stage),
-      u_glint: colors.waterGlint,
-      u_foam: colors.waterFoam,
       u_noonLift: colors.noonLift,
       u_ground: colors.ground,
       u_onDark: frame.onDark,
       u_crownSun: sunward ?? [-Math.SQRT1_2, -Math.SQRT1_2, 0.7],
       u_sunDir: sunward ? [sunward[0] / flat, sunward[1] / flat] : DEFAULT_SUN,
-      u_sunGlint: weather.sunGlint ?? 0,
       u_strength: frame.strength * (1 - INK.rain * Math.min(1, weather.rain)),
       u_veil: Math.min(1, weather.mist ?? 0) * INK.mist,
       u_glyphs: targets.glyphTex,
@@ -349,7 +371,7 @@ export function inkPass(
       u_overlay: targets.overlayTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
-      u_atlas: inkAtlas(gl, programs, frame.font),
+      u_atlas: atlas,
     },
     programs.fullUniforms,
   );
