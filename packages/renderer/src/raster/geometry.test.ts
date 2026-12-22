@@ -930,6 +930,33 @@ describe('buildTileGeometry', () => {
     }
   });
 
+  it('marks a building once, though neighboring tiles hold pieces of it', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const markers = (ring: number[][][], anchor?: { x: number; y: number }) => {
+      const [label_lng, label_lat] = anchor ? tileToLngLat(tile, anchor) : [];
+      const label = label_lng !== undefined && label_lat !== undefined && { label_lng, label_lat };
+      const market = feature(
+        3,
+        { id: 'osm:way/7', class: 'building_market', height: 6, ...label },
+        ring as [number, number][][],
+      );
+      const { points } = buildTileGeometry(
+        { buildings: layer([market]) },
+        createIdRegistry(),
+        tile,
+      );
+      return vertices(points).filter((v) => v.cls === classId('marker_market'));
+    };
+    // Its first piece has the mark, in the middle; the ones east and south of that have none.
+    expect(markers([square(4000, 100, 160)])).toMatchObject([{ x: 4080, y: 180 }]);
+    expect(markers([square(-96, 100, 160)])).toEqual([]);
+    expect(markers([square(100, -96, 160)])).toEqual([]);
+    expect(markers([square(4100, 100, 60)])).toEqual([]);
+    // Where its name is anchored, that tile has it, at the name.
+    expect(markers([square(-96, 100, 160)], { x: 40, y: 150 })).toMatchObject([{ x: 40, y: 150 }]);
+    expect(markers([square(4000, 100, 160)], { x: 4136, y: 150 })).toEqual([]);
+  });
+
   it('skips event pins, unknown classes, and place labels as cells', () => {
     const { fills, lines, points } = buildTileGeometry(
       {
@@ -1672,7 +1699,7 @@ describe('buildTileGeometry', () => {
     expect(tall.cy).toBeCloseTo(100);
   });
 
-  it('gives pitched roofs a surface and flag while leaving the obsolete ridge distance zero', () => {
+  it('gives pitched roofs a surface, a flag and their half width', () => {
     const gabled = feature(3, { id: 'osm:way/40', class: 'building', height: 6 }, [
       square(0, 0, 100),
     ]);
@@ -1689,7 +1716,10 @@ describe('buildTileGeometry', () => {
     const v = vertices(fills);
     const ridged = (i: number) => (v[i]!.flags! & Flags.ridged) !== 0;
     expect([0, 5, 10].map(ridged)).toEqual([true, false, false]);
-    expect([...fills.ridge].every((d) => d === 0)).toBe(true);
+    const reach = [...fills.ridge];
+    expect(reach[0]).toBeGreaterThan(0);
+    expect(reach.slice(0, 5)).toEqual(Array(5).fill(reach[0]));
+    expect(reach.slice(5).every((d) => d === 0)).toBe(true);
     expect([...fills.surface!.slice(0, 20)].some((d) => d !== 0)).toBe(true);
     expect([...fills.surface!.slice(20)].every((d) => d === 0)).toBe(true);
   });

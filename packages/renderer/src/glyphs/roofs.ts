@@ -1,5 +1,15 @@
 import { foldRoofAngle, roofAngleByte, type RoofSurface } from '../raster/roofs';
 
+/**
+ * What the cell pass (shaders/cell.ts) keeps of a pitched roof at each sample, for its drawing
+ * (shaders/drawings/roofs.ts). In the attributes' alpha, 0 for a flat one: whether it is pitched, on
+ * which end of the ridge the sample is, and how steep its ends are to its sides, 0 for a gable. Beside
+ * the class: how far across from the ridge, and past the hip it is, as the square root of a share of
+ * the half width, so that lines are exact close by; and that half width, up to `ROOF_HALF` m.
+ */
+export const RoofBit = { pitched: 128, front: 64, scale: 63 } as const;
+export const ROOF_HALF = 63.75;
+
 export const RoofCode = {
   none: 0,
   sidePos: 1,

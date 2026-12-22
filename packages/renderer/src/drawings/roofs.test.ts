@@ -1,25 +1,27 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
-import { classId, ROOF_PAINT_COUNT, roofClasses } from '../classes';
+import { classId, ROOF_PAINT_COUNT, roofClasses, type RenderClass } from '../classes';
 import type { Programs } from '../gpu-context';
 import { LETTERS } from '../shaders/ascii';
-import { Built, STAMPS, stampId, stampSheet, type Stamp } from '../shaders/drawings/roofs';
+import { Built } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import type { DrawingFrame } from './frame';
-import { airOf, drawRoofs, slabPaints, sunward } from './roofs';
+import { SHEET, stampSheet } from './furniture';
+import { airOf, drawRoofs, KITS, ROOF_STAMPS, slabPaints, sunward } from './roofs';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   setChangedUniforms: vi.fn(),
+  createTexture: () => 'texture',
 }));
 
 const drawArrays = vi.fn();
 const drawArraysInstanced = vi.fn();
 const gl = {
   TRIANGLES: 'triangles',
-  LINES: 'lines',
+  TRIANGLE_STRIP: 'strip',
   POINTS: 'points',
   useProgram: vi.fn(),
   bindVertexArray: vi.fn(),
@@ -39,7 +41,8 @@ const BOTH = ['ascii-roofs', 'ascii-walls'];
 const targets = {
   cols: 10,
   rows: 10,
-  sub: { classTex: 'class', attrTex: 'attr', idTex: 'id' },
+  sub: { classTex: 'crowned', attrTex: 'attr', idTex: 'id' },
+  subBase: { classTex: 'class', attrTex: 'attr', idTex: 'id' },
 } as unknown as CellTargets;
 /** A frame with one tile, its characters so many meters wide. */
 const frame = (zoom: number, across: number): DrawingFrame =>
@@ -75,37 +78,33 @@ const frame = (zoom: number, across: number): DrawingFrame =>
 
 beforeEach(() => vi.clearAllMocks());
 
-/** A stamp as the shader reads it back from the sheet (`stamped`). */
-function read(name: Stamp): string[] {
-  const { sheet, stamps } = stampSheet();
-  const [row, wide, tall] = stamps.slice(stampId(name) * 3) as unknown as [number, number, number];
-  return Array.from({ length: tall }, (_, y) =>
-    Array.from({ length: wide }, (__, x) => {
-      const glyph = (sheet[(row + y) * 2 + (x >> 2)]! >>> ((x & 3) * 8)) & 255;
-      return glyph === 255 ? '~' : LETTERS[glyph]!;
-    }).join(''),
+it('reads every stamp back whole from its sheet', () => {
+  const { texels, places } = stampSheet(ROOF_STAMPS);
+  Object.values(ROOF_STAMPS).forEach(([, , ...sizes], i) =>
+    sizes.forEach((art, size) => {
+      const [columns, rows, row] = places[size]!.slice(i * 3) as [number, number, number];
+      const read = Array.from({ length: rows }, (_, y) =>
+        Array.from({ length: columns }, (__, x) => {
+          const ink = texels[((row + y) * SHEET + x) * 4 + 3]!;
+          return ink ? LETTERS[ink & 127]! : ' ';
+        }).join(''),
+      );
+      // A middle dot is a blank that hides the roof.
+      const drawn = art.replaceAll('\u00b7', ' ').split('\n');
+      expect(read).toEqual(drawn.map((line) => line.padEnd(columns)));
+      // The shader looks no farther from the middle than this.
+      expect(columns).toBeLessThanOrEqual(8);
+      expect(rows).toBeLessThanOrEqual(5);
+    }),
   );
-}
-
-it('packs every stamp so that the shader reads it back whole', () => {
-  for (const [name, rows] of Object.entries(STAMPS) as [Stamp, readonly string[]][]) {
-    for (const row of rows) {
-      expect(row, name).toHaveLength(rows[0]!.length);
-      // Two words of four characters.
-      expect(row.length, name).toBeLessThanOrEqual(8);
-    }
-    expect(read(name)).toEqual(rows);
-  }
 });
 
-it('keeps the stamps in the order the shader counts them in', () => {
-  const things = ['tank', 'cooler', 'panels', 'hatch'] as const;
-  things.forEach((name, kind) => {
-    expect(stampId(name)).toBe(stampId('tank') + kind);
-    expect(stampId(`${name}Small`)).toBe(stampId('tankSmall') + kind);
-  });
-  for (const mark of ['cross', 'flag', 'aid', 'shop', 'train', 'statue'] as const)
-    expect(stampId(`${mark}Small`)).toBe(stampId(mark) + 1);
+it('has eight things of the sheet in each kit, to pick by three bits of a hash', () => {
+  const things = Object.keys(ROOF_STAMPS).filter((name) => !name.startsWith('marker_'));
+  for (const kit of Object.values(KITS)) {
+    expect(kit).toHaveLength(8);
+    for (const kind of kit) expect(things[kind]).toBeDefined();
+  }
 });
 
 it('takes the paints without a color for bare concrete, and leaves the rest tin', () => {
@@ -147,7 +146,7 @@ it('draws the roofs, then domes, walls and marks of each tile that has them', ()
     ['points', 0, 3],
     ['points', 0, 3],
   ]);
-  expect(drawArraysInstanced.mock.calls).toEqual([['lines', 0, 2, 7]]);
+  expect(drawArraysInstanced.mock.calls).toEqual([['strip', 0, 4, 7]]);
   const [, domes, walls, marks] = [
     drawArrays.mock.invocationCallOrder[0]!,
     drawArrays.mock.invocationCallOrder[1]!,
@@ -160,11 +159,12 @@ it('draws the roofs, then domes, walls and marks of each tile that has them', ()
 
 it('knows every class of building as one that stands', () => {
   drawRoofs(gl, programs(BOTH), targets, frame(20, 0.5));
-  const { u_built } = vi.mocked(setChangedUniforms).mock.calls[0]![1] as { u_built: Int32Array };
-  for (const name of [...roofClasses, 'building_part', 'building_woodwork'])
-    expect([Built.roof, Built.slab, Built.part], name).toContain(u_built[classId(name)]);
-  expect(u_built[classId('road_major')]).toBe(Built.street);
-  expect(u_built[classId('water_river')]).toBe(Built.none);
+  const { u_look } = vi.mocked(setChangedUniforms).mock.calls[0]![1] as { u_look: Float32Array };
+  const built = (name: RenderClass) => u_look[classId(name) * 4 + 3];
+  for (const name of [...roofClasses, 'building_part', 'building_woodwork'] as const)
+    expect([Built.roof, Built.slab, Built.part], name).toContain(built(name));
+  expect(built('road_major')).toBe(Built.street);
+  expect(built('water_river')).toBe(Built.none);
 });
 
 it('draws only the roofs from afar, and nothing from farther or before it has linked', () => {

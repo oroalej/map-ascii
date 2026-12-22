@@ -1,6 +1,7 @@
 /** Roofs, as ASCII drawings (drawings.ts, shaders/drawings/roofs.ts). */
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
-import { setChangedUniforms, type GL } from '../gpu';
+import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import { DEFAULT_SUN } from '../glyphs/select';
 import { isFar } from '../characters';
 import type { Sun } from '../life/sun';
@@ -10,14 +11,13 @@ import { roadPlace } from '../roads';
 import {
   Built,
   roofFragment,
-  stampId,
-  stampSheet,
   wallFragment,
   wallVertex,
-  type Stamp,
+  type Kits,
 } from '../shaders/drawings/roofs';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, type Drawing } from './frame';
+import { SHEET, stampSheet, type Stamp } from './furniture';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -34,20 +34,64 @@ build(roofClasses, Built.roof);
 build(['building_market', 'building_hospital', 'building_station'], Built.slab);
 build(['building_part', 'building_woodwork'], Built.part);
 
-/** What tells a building apart at its middle. */
-const MARKS: Partial<Record<RenderClass, Stamp>> = {
-  marker_religious: 'cross',
-  marker_school: 'flag',
-  marker_hospital: 'aid',
-  marker_market: 'shop',
-  marker_station: 'train',
-  monument: 'statue',
+/** What tells a building apart at its middle; a monument has its own (drawings/furniture.ts). */
+const MARKS = {
+  marker_religious: [
+    's',
+    '',
+    '···##···\n·######·\n···##···\n ··##·· \n ··##·· ',
+    '··#··\n·###·\n··#··\n ·#· ',
+    '+',
+  ],
+  marker_school: ['m', '#b>b', '|##>\n|##>\n|\n|', '|>\n|', 'P'],
+  marker_hospital: ['r', '|s-s', ".-----.\n|··#··|\n|·###·|\n|··#··|\n'-----'", '[+]', '+'],
+  marker_market: ['s', '$yVr', "/VVVV\\\n| $$ |\n'----'", '[$]', '$'],
+  marker_station: ['m', '[c]cokr', ".------.\n|[][][]|\n'oo--oo'", '[=]', '='],
+} satisfies Partial<Record<RenderClass, Stamp>>;
+/** What stands on roofs. */
+const ROOFTOP = {
+  tank: ['c', '', ".---.\n( O )\n'---'", '(O)', 'o'],
+  tanks: ['c', '=m', ".-. .-.\n(o)=(o)\n'-' '-'", '(o)(o)', '8'],
+  cooler: ['m', '%c', '+------+\n|(%)(%)|\n+------+', '[%%%]', '%'],
+  panels: ['b', '', ' /#/#/#/\n/#/#/#/', '/#/#/', '#'],
+  stairs: ['s', '=wnw', '._____.\n|=====|\n|_|n|_|', '[=n]', 'n'],
+  clothes: ['k', 'TrUbHyVs', 'o------o\n TUHVTU', '-TUH-', '~'],
+  aerial: ['m', '', '\\|/\n |\n/_\\', 'Y', "'"],
+  pots: ['g', '[w]w', '["*"*"*]', '["*"]', '"'],
+  vent: ['m', '', ".-.\n(@)\n'-'", '(@)', '@'],
+  glass: ['c', '|m-m+m', '+--+--+\n|//|//|\n+--+--+', '[//]', '/'],
+} satisfies Record<string, Stamp>;
+type Thing = keyof typeof ROOFTOP;
+const THINGS = Object.keys(ROOFTOP) as Thing[];
+const kit = (...names: Thing[]) => names.map((name) => THINGS.indexOf(name));
+/** What is on a house's slab, on a mall's, and on a slope; the oftener named, the more of it. */
+export const KITS: Kits = {
+  home: kit('tank', 'stairs', 'clothes', 'pots', 'tanks', 'clothes', 'aerial', 'panels'),
+  trade: kit('cooler', 'vent', 'cooler', 'tanks', 'glass', 'cooler', 'panels', 'stairs'),
+  slope: kit('glass', 'vent', 'glass', 'panels', 'vent', 'glass', 'aerial', 'panels'),
 };
+export const ROOF_STAMPS: Readonly<Record<string, Stamp>> = { ...ROOFTOP, ...MARKS };
+const { texels, places } = stampSheet(ROOF_STAMPS);
+/** By size, where the things are in the sheet; and each mark's large and small. */
+const things = places.map((all) => all.slice(0, THINGS.length * 3));
+const sizes = Object.keys(MARKS).flatMap((_, i) =>
+  [0, 1].flatMap((size) =>
+    places[size]!.slice((THINGS.length + i) * 3, (THINGS.length + i + 1) * 3),
+  ),
+);
 const STANDING = new Int32Array(MAX_CLASSES);
-for (const [name, stamp] of Object.entries(MARKS)) STANDING[classId(name)] = stampId(stamp) + 1;
+Object.keys(MARKS).forEach((name, i) => (STANDING[classId(name)] = i + 1));
 const DOMES = new Int32Array(MAX_CLASSES);
 DOMES[classId('building_part')] = -1;
-const { sheet, stamps } = stampSheet();
+const sheets = new WeakMap<Programs, WebGLTexture>();
+function sheetOf(gl: GL, programs: Programs): WebGLTexture {
+  let sheet = sheets.get(programs);
+  if (!sheet) {
+    sheet = createTexture(gl, gl.RGBA8, gl.RGBA, SHEET, texels.length / 4 / SHEET, texels);
+    sheets.set(programs, sheet);
+  }
+  return sheet;
+}
 
 /** Roof paints without a color are bare concrete: such a roof is a slab. A bit each, from 1. */
 export function slabPaints(roofs: ArrayLike<number>): number {
@@ -78,35 +122,50 @@ export function sunward(sun: Sun | null): readonly [number, number] {
   return [x / flat, y / flat];
 }
 
-export const drawRoofs: Drawing = (gl: GL, programs, targets, frame) => {
-  const { view, grid, lighting, theme } = frame;
+/** Each class's color, and what of `Built` it is. */
+const looks = new WeakMap<ArrayLike<number>, Float32Array>();
+function looksOf(colors: ArrayLike<number>): Float32Array {
+  let look = looks.get(colors);
+  if (!look) {
+    look = Float32Array.from({ length: MAX_CLASSES * 4 }, (_, i) =>
+      (i & 3) === 3 ? BUILT[i >> 2]! : (colors[(i >> 2) * 3 + (i & 3)] ?? 0),
+    );
+    looks.set(colors, look);
+  }
+  return look;
+}
+
+const WALL_VERTEX = wallVertex(Object.keys(MARKS).length);
+const roofSource = () => roofFragment(KITS, THINGS.length);
+export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
+  const { view, grid, lighting, theme, box, metersPerPx } = frame;
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
-  if (frame.box[0] * frame.metersPerPx > FARTHEST) return;
-  const roof = optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofFragment);
-  const wall = optionalProgram(gl, programs, 'ascii-walls', wallVertex, wallFragment);
+  const across = box[0] * metersPerPx;
+  if (across > FARTHEST) return;
+  const roof = optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofSource);
+  const wall = optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
   if (!roof || !wall) return;
+  const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
-    u_subAttr: targets.sub.attrTex,
-    u_subId: targets.sub.idTex,
+    u_subAttr: record.attrTex,
+    u_subId: record.idTex,
     u_glyphs: targets.glyphTex,
-    u_built: BUILT,
-    u_colors: theme.map.tables.colors,
+    u_stamps: sheetOf(gl, programs),
+    u_look: looksOf(theme.map.tables.colors),
     u_roofs: theme.uniforms.roofs,
     u_sun: sunward(frame.sun),
     u_air: airOf(frame.daylight),
     u_night: clamp01((0.6 - frame.daylight) / 0.5),
     u_slabs: slabPaints(theme.uniforms.roofs),
-    u_sheet: sheet,
-    u_stamps: stamps,
   };
   gl.useProgram(roof.program);
   setChangedUniforms(
     roof,
     {
       ...shared,
-      u_fixtures: targets.fixtureTex,
+      u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_meterOrigin: lighting.u_meterOrigin,
       u_meterStep: lighting.u_meterStep,
       u_far: far,
@@ -120,7 +179,7 @@ export const drawRoofs: Drawing = (gl: GL, programs, targets, frame) => {
   gl.useProgram(wall.program);
   setChangedUniforms(
     wall,
-    { ...shared, u_slots: frame.slots, u_awnings: theme.uniforms.awnings },
+    { ...shared, u_slots: frame.slots, u_sizes: sizes, u_awnings: theme.uniforms.awnings },
     programs.fullUniforms,
   );
   // The domes, then the walls round them, then what stands at the buildings' middles.
@@ -137,7 +196,7 @@ export const drawRoofs: Drawing = (gl: GL, programs, targets, frame) => {
       setChangedUniforms(wall, { u_place }, programs.fullUniforms);
       gl.bindVertexArray(records.vao);
       if (u_marks) gl.drawArrays(gl.POINTS, 0, records.count);
-      else gl.drawArraysInstanced(gl.LINES, 0, 2, records.count);
+      else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, records.count);
     }
   }
   gl.bindVertexArray(null);
