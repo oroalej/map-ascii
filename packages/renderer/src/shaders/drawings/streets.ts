@@ -327,23 +327,24 @@ uniform vec3 u_flags[3];       // the season's colors
 ${cellHashGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
+// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
+int drawn = -1;
+vec3 inked = vec3(0.0);
 void mark(int glyph, vec3 ink) {
-  if (glyph < 0) discard;
-  put(glyph, ink, seen);
+  drawn = glyph;
+  inked = ink;
 }
-void main() {
-  vec2 mid = middle();
-  look(mid);
+void draw(vec2 mid) {
   int shape = v_code.x;
   if (shape == ${Mark.stamp}) {
     vec4 stamp = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) - v_stamp.xy + ivec2(0, v_stamp.z), 0);
     int glyph = int(stamp.a * 255.0 + 0.5);
     if (glyph == 0) discard;
-    if (glyph < 128) put(glyph, clear(stamp.rgb), seen);
+    if (glyph < 128) mark(glyph, clear(stamp.rgb));
     else {
       // A lamp that is out, or blinks, leaves its street dark.
       float on = max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
-      put(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on), seen);
+      mark(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on));
     }
     return;
   }
@@ -363,37 +364,43 @@ void main() {
   bool along = x >= 0.0 && x < span;
   int line = along ? stroke(y, n) : -1;
   vec2 up = y < 0.0 ? -n : n;
-  if (shape == ${RoadShape.carriageway}) {
-    float d = inside(mid);
-    float side = length(vec2(x - clamp(x, 0.0, span), y));
-    int rank = (v_code.y >> ${ROAD_CODE.rank}) & 3, painting = (v_code.y >> ${ROAD_CODE.line}) & 3;
+  float d = inside(mid), side = length(vec2(x - clamp(x, 0.0, span), y)), s = v_paint.x * u_perMeter + x;
+  int rank = (v_code.y >> ${ROAD_CODE.rank}) & 3, painting = (v_code.y >> ${ROAD_CODE.line}) & 3;
+  bool street = shape == ${RoadShape.carriageway}, solid = painting == ${RoadLine.solid}, bars = shape == ${RoadShape.crosswalk};
+  // The other line of a shape: of its bays or its lanes, its bars, its rails, or across it. Rails
+  // are whole steps apart, so a tie always has the same room between them.
+  float bay = ${float(BAY[0])} * u_perMeter, pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
+  float lane = painting == ${RoadLine.lanes} ? wide / 3.0 : solid ? wide * 0.5 : 0.0;
+  float gauge = pace * max(floor(${float(GAUGE)} * u_perMeter / pace + 0.5), 1.0);
+  bool beside = shape == ${RoadShape.rail} || (street && side <= wide);
+  float step_ = bars ? pitch : bay;
+  int other = stroke(
+    beside ? abs(y) - (street ? lane : gauge) : bars || street ? (fract((bars ? y : s) / step_) - 0.5) * step_ : x - 0.5 * span,
+    beside ? up : bars ? n : dir);
+  if (street) {
     if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
       // An alley as narrow as a character is one line.
       if (side > wide + 0.7 * pace || d > wide + 2.0) discard;
       mark(max(line, ' '), quiet(vec3(0.62), 3.0));
       return;
     }
-    float s = v_paint.x * u_perMeter + x;
     if (side > wide) {
       if (d > -0.75 * pace) discard;
-      float bay = ${float(BAY[0])} * u_perMeter;
       // Ground nothing is mapped on, right by a street, is its sidewalk.
       if (rank > 0 && made == ${Ground.earth} && meters < ${float(BAND)} && side < wide + max(${float(WALK)} * u_perMeter, 1.75 * pace))
         mark(':', quiet(vec3(0.7, 0.63, 0.52), 4.0));
       else if (rank == 0 && made == ${Ground.parking} && along && bay > 3.5 * next && side < wide + ${float(BAY[1])} * u_perMeter)
-        mark(stroke((fract(s / bay) - 0.5) * bay, dir), paint * 0.6);
+        mark(other, paint * 0.6);
       else discard;
       return;
     }
     vec2 painted = v_paint.yz * u_perMeter;
-    bool solid = painting == ${RoadLine.solid};
     if (painting != ${RoadLine.none} && x >= painted.x && x <= painted.y && 2.0 * wide >= (steep ? 5.0 : 2.6) * pace) {
       float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
-      float lane = painting == ${RoadLine.lanes} ? wide / 3.0 : solid ? wide * 0.5 : 0.0;
       if (!solid) line = -1;
       else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2));
       if (line < 0 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
-        line = stroke(abs(y) - lane, up);
+        line = other;
         paint *= 0.8;
       }
       if (line >= 0) {
@@ -414,35 +421,31 @@ void main() {
     }
     float drain = (floor(s / u_perMeter / 28.0) * 28.0 + (y < 0.0 ? 9.0 : 21.0)) * u_perMeter - s + x;
     by = from(a + dir * drain + up * (wide - 0.9 * pace));
-    if (inside(mid) < 2.0 * pace && by.y == 0 && by.x >= 0 && by.x < (meters < 0.36 ? 3 : 1)) {
+    if (d < 2.0 * pace && by.y == 0 && by.x >= 0 && by.x < (meters < 0.36 ? 3 : 1)) {
       mark('#', iron * 0.7);
       return;
     }
     vec2 newer = vec2((patch_ * 47.0 + 14.0 + float(draw & 15u)) * u_perMeter - s, (float((draw >> 4) & 7u) / 7.0 - 0.5) * wide - y);
     if ((draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
     mark(':', quiet(vec3(0.3, 0.33, 0.42), 3.0) * 0.7);
-  } else if (shape == ${RoadShape.crosswalk}) {
+  } else if (bars) {
     if (x < -0.3 * next || x > span + 0.3 * next || abs(y) > wide) discard;
     // Bars along the street, one to every other column, or to each row.
-    float pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
-    int bar = steep || pitch > 1.7 * pace ? stroke((fract(y / pitch) - 0.5) * pitch, n) : 0;
+    int bar = steep || pitch > 1.7 * pace ? other : 0;
     mark(bar < 0 ? ' ' : steep ? bar : '=', paint * (meters > 0.7 ? 0.7 : 0.9));
   } else if (shape == ${RoadShape.stop}) {
-    if (abs(y) > wide || stroke(x - 0.5 * span, dir) < 0) discard;
+    if (abs(y) > wide || other < 0) discard;
     mark(steep ? '=' : '|', paint);
   } else if (shape == ${RoadShape.arrow}) {
     if (meters > 1.1) discard;
     mark(from(b) == ivec2(0) ? (steep ? (dir.y < 0.0 ? '^' : 'v') : dir.x < 0.0 ? '<' : '>') : x < span - 0.5 * next ? line : -1, paint * 0.85);
   } else if (shape == ${RoadShape.rail}) {
     vec3 steel = clear(vec3(0.75, 0.78, 0.85));
-    // Whole steps apart, so a tie always has the same room between them.
-    float gauge = pace * max(floor(${float(GAUGE)} * u_perMeter / pace + 0.5), 1.0);
-    int rail = stroke(abs(y) - gauge, up);
     ivec2 at = site();
     bool tie = steep ? meters > 0.4 || (at.y & 1) == 0 : at.x % 3 == 0;
     if (!along) discard;
     if (meters > 1.3) mark(line < 0 ? line : '#', steel * 0.8);
-    else if (rail >= 0) mark(rail, steel);
+    else if (other >= 0) mark(other, steel);
     else mark(abs(y) > gauge ? -1 : !tie ? ' ' : steep ? '-' : '|', clear(vec3(0.62, 0.45, 0.3)));
   } else if (line < 0) discard;
   else if (shape == ${Mark.fence})
@@ -453,19 +456,26 @@ void main() {
   else if (shape == ${Mark.wire}) {
     // A wire gives way to the kerb it crosses, and to one it runs beside.
     vec2 on_ = dir * 4.0 * u_box.x;
-    float beside = abs(inside(mid + on_) - inside(mid - on_)) < 2.0 * u_box.x ? 3.0 : 0.8;
-    mark(abs(inside(mid)) < beside * u_box.x ? -1 : line, quiet(vec3(0.36, 0.37, 0.42), 3.0));
+    float clear_ = abs(inside(mid + on_) - inside(mid - on_)) < 2.0 * u_box.x ? 3.0 : 0.8;
+    mark(abs(d) < clear_ * u_box.x ? -1 : line, quiet(vec3(0.36, 0.37, 0.42), 3.0));
   }
   else if (shape == ${Mark.string}) {
     if (meters > ${float(BAND)}) discard;
     // Every second or third character of the string has something hanging from it.
-    int step_ = steep ? site().y : site().x, hung = int(v_half.x + 0.5), each = steep || hung > ${Hung.pennants} || meters > 0.78 ? 2 : 3;
-    int which = step_ / each + int(v_paint.x);
+    int at = steep ? site().y : site().x, hung = int(v_half.x + 0.5), each = steep || hung > ${Hung.pennants} || meters > 0.78 ? 2 : 3;
+    int which = at / each + int(v_paint.x);
     vec3 flag = hung == ${Hung.warm} ? vec3(1.0, 0.82, 0.5) : u_flags[hung == ${Hung.feast} ? which & 1 : which % 3];
     bool bulb = hung >= ${Hung.warm};
-    if (step_ % each != 0) mark(line, quiet(vec3(hung == ${Hung.feast} ? 0.24 : 0.5), 3.4));
+    if (at % each != 0) mark(line, quiet(vec3(hung == ${Hung.feast} ? 0.24 : 0.5), 3.4));
     else mark(bulb || meters > 0.78 ? '*' : 'v', bulb ? mix(clear(flag), flag, u_lamps) : max(clear(flag), flag * 0.7));
   } else mark(line, clear(vec3(0.6, 0.62, 0.68)));
+}
+void main() {
+  vec2 mid = middle();
+  look(mid);
+  draw(mid);
+  if (drawn < 0) discard;
+  put(drawn, inked, seen);
 }
 `,
 );

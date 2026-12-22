@@ -38,17 +38,12 @@ uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform float u_perMeter;              // device px
 ${cellHashGlsl}
-// The ground's class there, or -1 off the screen.
+// The ground's class there; off the screen, what is at its edge.
 int groundAt(vec2 at) {
-  ivec2 size = textureSize(u_baseClass, 0);
-  ivec2 sub = ivec2(floor((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)));
-  if (any(lessThan(sub, ivec2(0))) || any(greaterThanEqual(sub, size))) return -1;
-  return int(texelFetch(u_baseClass, sub, 0).r * 255.0 + 0.5);
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  return int(texelFetch(u_baseClass, clamp(ivec2(sub), ivec2(0), textureSize(u_baseClass, 0) - 1), 0).r * 255.0 + 0.5);
 }
-float wooded(vec2 at) {
-  int ground = groundAt(at);
-  return ground >= 0 && u_wooded[ground] ? 1.0 : 0.0;
-}
+float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
 struct Tree { vec2 trunk; float radius; uint seed; int look; };
 Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;

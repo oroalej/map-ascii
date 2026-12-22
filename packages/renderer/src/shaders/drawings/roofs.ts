@@ -103,15 +103,11 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
   return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
 }
-// Puts a stamp's character, so far from the one at its middle; false where it has none.
-bool stamped(ivec3 stamp, ivec2 from, float light, vec4 seen) {
+// A stamp's character, so far from the one at its middle, and its color; 0 where it has none.
+vec4 stampAt(ivec3 stamp, ivec2 from) {
   ivec2 at = from + stamp.xy / 2;
-  if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, stamp.xy))) return false;
-  vec4 ink = texelFetch(u_stamps, ivec2(at.x, stamp.z + at.y), 0);
-  int glyph = int(ink.a * 255.0 + 0.5);
-  if (glyph == 0) return false;
-  put(glyph & 127, ink.rgb * u_air * light, seen);
-  return true;
+  bool on = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, stamp.xy));
+  return on ? texelFetch(u_stamps, ivec2(at.x, stamp.z + at.y), 0) : vec4(0.0);
 }
 `;
 
@@ -132,13 +128,17 @@ uniform bool u_far;            // a house is a character or two (characters.ts)
 uniform ivec3 u_things[${kinds}];  // each thing's columns, rows and first row in the sheet
 
 vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+// What is drawn here. A compiler writes a function out wherever it is called: put, only once.
+int glyph = -1;
+vec3 ink = vec3(0.0);
+
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
 // Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
 // What stands on a roof: one thing at most on each block of it, where all of it fits, on a slope on
 // the one face of it. Blocks lie along the walls.
-bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light, vec4 seen) {
+bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   float across = metersAcross();
   int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
   float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
@@ -161,12 +161,14 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light, vec4 seen
     ivec2 at = subOf(center + reach * cornerOf(i));
     if (texelFetch(u_subId, at, 0) != id || (!slab && faceOf(texelFetch(u_subClass, at, 0)) != faceOf(record))) return false;
   }
-  return stamped(stamp, ivec2(from), light, seen);
+  vec4 one = stampAt(stamp, ivec2(from));
+  if (one.a == 0.0) return false;
+  glyph = int(one.a * 255.0 + 0.5) & 127;
+  ink = one.rgb * u_air * light;
+  return true;
 }
-void main() {
-  vec2 mid = middle();
+void draw(vec2 mid, vec4 seen) {
   ivec2 sub = subOf(mid);
-  vec4 seen = sceneAt(mid, 2.5);
   vec4 record = texelFetch(u_subClass, sub, 0);
   vec4 attr = texelFetch(u_subAttr, sub, 0);
   float high = highAt(sub), across = metersAcross();
@@ -177,41 +179,43 @@ void main() {
 
   // The map is seen a little from the south east: whatever stands higher shows its wall there, more
   // of it the higher it is. It is a wall in the sun or not, with lamps behind its windows at night.
-  float along = length(u_box) / u_perMeter;
-  for (int i = 1; i < 4 && !u_far; i++) {
+  float along = length(u_box) / u_perMeter, rise = 0.0;
+  ivec2 of = sub;
+  for (int i = 1; i < 4 && !u_far && rise == 0.0; i++) {
     ivec2 to = subOf(mid - u_box * float(i));
     float more = highAt(to) - high;
     if (more < (high > 0.0 ? 1.6 : 0.6)) continue;
     if (float(i) > max(${CLOSE} / across, more * 0.16 / along + 0.5)) break;
-    vec4 paint = paintOf(to, seen);
-    bool window = more > 2.4 && (at.x & 1) == 0;
-    float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
-    if (window && u_night > 0.3 && (cellHash(at >> 1) & 7u) < 4u) put('"', vec3(1.0, 0.78, 0.36) * mix(0.3, 1.0, u_night), seen);
-    else if (window && across < 0.7) put('"', mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) * shade, seen);
-    else put('#', paint.rgb * paint.a * shade, seen);
-    return;
+    rise = more;
+    of = to;
   }
-  if (high == 0.0) {
+  if (rise == 0.0 && high == 0.0) {
     // Ground at a roof's edge is left bare, so each stands clear of what is round it.
     for (int i = 0; i < 4 && built == ${Built.ground} && across < ${CLOSE}; i++)
-      if (highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0) {
-        put(' ', vec3(0.0), seen);
-        return;
-      }
-    discard;
+      if (highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0) glyph = ' ';
+    return;
   }
-  vec4 paint = paintOf(sub, seen);
+  vec4 paint = paintOf(of, seen);
+  if (rise > 0.0) {
+    bool window = rise > 2.4 && (at.x & 1) == 0;
+    float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
+    bool lamp = window && u_night > 0.3 && (cellHash(at >> 1) & 7u) < 4u, pane = window && across < 0.7;
+    glyph = lamp || pane ? '"' : '#';
+    ink = lamp ? vec3(1.0, 0.78, 0.36) * mix(0.3, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
+    return;
+  }
   bool slab = slabAt(sub);
   float turn = attr.b * 3.14159265;
   vec2 ridge = vec2(cos(turn), sin(turn)), side = vec2(-ridge.y, ridge.x);
   mat2 walls = mat2(ridge, side);
   float half_ = record.b * ${ROOF_HALF};
   bool plain = 2.0 * half_ < ${PLAIN}.0 * across;
-  if (!u_far && (slab || !plain) && standing(mid, sub, walls, slab, paint.a, seen)) return;
+  if (!u_far && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
   if (slab) {
     if (u_far) {
-      put('#', paint.rgb * paint.a * 0.62, seen);
+      glyph = '#';
+      ink = paint.rgb * paint.a * 0.62;
       return;
     }
     // Panels, no two as light, with moss and damp in patches over them; and from close up the joints
@@ -221,11 +225,12 @@ void main() {
     vec2 meters = metersAt(mid), panel = meters * walls / pitch;
     ivec2 edge = subOf(mid + u_sun / max(abs(u_sun.x), abs(u_sun.y)) * u_box * 1.5);
     if (across < 0.7 && idAt(edge) != idAt(sub) && highAt(edge) <= high) {
-      put('/', paint.rgb * paint.a * 0.25, seen);
+      glyph = '/';
+      ink = paint.rgb * paint.a * 0.25;
       return;
     }
     vec2 off = (panel - floor(panel + 0.5)) * pitch * u_perMeter;
-    int glyph = wide ? -1 : stroke(off.x, ridge);
+    glyph = wide ? -1 : stroke(off.x, ridge);
     if (glyph < 0 && !wide) glyph = stroke(off.y, side);
     uint tone = cellHash(ivec2(floor(panel)) ^ ivec2(idAt(sub) & 4095u));
     float light = paint.a * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
@@ -235,7 +240,7 @@ void main() {
       paint.rgb = mix(paint.rgb, u_air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
     }
     if (glyph < 0) glyph = (tone & 4u) == 0u ? (wide ? '+' : ':') : (tone & 8u) == 0u ? (wide ? '=' : '.') : wide ? '+' : '-';
-    put(glyph, paint.rgb * light, seen);
+    ink = paint.rgb * light;
     return;
   }
 
@@ -249,13 +254,13 @@ void main() {
   bool sunny = lit > 0.0;
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
   float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
+  ink = paint.rgb * light;
   if (plain || u_far) {
-    put(u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-'), paint.rgb * light, seen);
+    glyph = u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-');
     return;
   }
   // The ridge, and the hips down from its ends, from how far off the record says they are.
   vec2 aside = mid - ((vec2(sub) + 0.5) / SUBS * u_cell - u_shift);
-  int glyph = -1;
   if (hip + abs(ac) < 0.0) {
     glyph = stroke(ac * half_ * u_perMeter + dot(aside, side), side);
     if (glyph == '-') glyph = '=';
@@ -266,7 +271,7 @@ void main() {
     glyph = stroke(hip * half_ * u_perMeter / size + dot(aside, n / size), n / size);
   }
   if (glyph >= 0) {
-    put(glyph, mix(paint.rgb, u_air, 0.6) * paint.a, seen);
+    ink = mix(paint.rgb, u_air, 0.6) * paint.a;
     return;
   }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
@@ -282,7 +287,14 @@ void main() {
   if (lean < 0.62) glyph = sunny ? '=' : '-';
   else if (!sunny && ((lean < 2.4 ? at.x + at.y : at.x) & 1) == 1) glyph = ' ';
   else glyph = lean > 2.4 ? '|' : run.x * run.y > 0.0 ? '\\' : '/';
-  put(glyph, paint.rgb * light, seen);
+  ink = paint.rgb * light;
+}
+void main() {
+  vec2 mid = middle();
+  vec4 seen = sceneAt(mid, 2.5);
+  draw(mid, seen);
+  if (glyph < 0) discard;
+  put(glyph, ink, seen);
 }
 `);
 
@@ -325,7 +337,8 @@ void main() {
     if (v_mark < 0) {
       gl_PointSize = ceil(30.0 * u_perMeter / u_box.x);
       if (v_high < 2.4 || int(a_more.w + 0.5) == ${RoofShape.flat}) v_mark = 0;
-    } else if (v_mark > 0) {
+    } else if (v_mark == 1 && v_high < 0.6) v_mark = 0;
+    else if (v_mark > 0) {
       // Clear of the building's name, or else in its middle; the small one where the large won't fit.
       bool placed = false;
       for (int size = 0; size < 2 && !placed; size++) {
@@ -377,7 +390,9 @@ void main() {
   if (sparked(seen)) discard;
   if (v_mark > 0) {
     ivec2 from = ivec2(floor(gl_FragCoord.xy) - floor((v_wall.xy + u_offset) / u_box));
-    if (!stamped(v_stamp, from, mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb))), seen)) discard;
+    vec4 one = stampAt(v_stamp, from);
+    if (one.a == 0.0) discard;
+    put(int(one.a * 255.0 + 0.5) & 127, one.rgb * u_air * mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb))), seen);
     return;
   }
   if (v_mark < 0) {
