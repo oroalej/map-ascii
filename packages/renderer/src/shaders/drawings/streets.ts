@@ -190,7 +190,7 @@ void main() {
   } else if (made == ${Ground.paving} || made == ${Ground.yard}) {
     // Laid in courses, while there is room for a stone or two; only their corners in a yard.
     bool laid = made == ${Ground.paving} && u_box.x < 1.3 * u_perMeter;
-    glyph = stagger % 4 == 0 ? (laid ? '|' : '+') : laid ? '_' : (at.x & 1) == 0 ? '.' : ' ';
+    glyph = stagger % 4 == 0 ? (laid ? '|' : ':') : laid ? '_' : (at.x & 1) == 0 ? '.' : ' ';
     ink = quiet(vec3(0.52, 0.43, 0.33), 3.8) * (0.7 + 0.4 * patchy) * tone;
   } else if (made == ${Ground.grass}) {
     // Blades stand thick in the lush patches, and in bloom here and there.
