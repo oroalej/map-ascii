@@ -1,7 +1,8 @@
 /**
- * The trees' CPU side (shaders/trees.ts): which looks a city's trees take, and the pass over the
- * tiles' tree records. Part of the surfaces' module (surfaces.ts), so it is outside the
- * startup download; until its program links, and without the layer, the cells draw the crowns.
+ * The trees' CPU side: which looks a city's trees take, where they stand, and the pass that takes the
+ * cells' crowns out of the scene again once trees draw themselves (drawings/trees.ts). Part of the
+ * surfaces' module (surfaces.ts), so it is outside the startup download; until then, and from
+ * afar, the cells draw the crowns.
  */
 import { bindFrame } from './scene';
 import { TREE_LOOKS, type TreeMix } from '@atlas/shared';
@@ -10,14 +11,12 @@ import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import { optionalProgram } from './optional-programs';
-import { sunVector, type FrameLighting, type Weather } from './passes';
+import { sunVector, type FrameLighting } from './passes';
 import type { Sun } from './life/sun';
-import { CROWN, CROWN_LAYERS, paintCrown } from './crowns';
 import type { ProgramInfo } from './program-info';
 import { COVERS, groundFills, roadPlace, type RoadLayers } from './roads';
-import { leafFragment, leafVertex } from './shaders/crowns';
 import { ROAD_LOOK, RoadCover } from './shaders/roads';
-import { TREE_CORNERS, treeFragment, treeVertex } from './shaders/trees';
+import { clearFragment, clearVertex, Grow } from './shaders/trees';
 
 /** How common each look is among trees the map gives no kind, unless the city's pack says. */
 export const TREE_MIX: TreeMix = {
@@ -36,9 +35,9 @@ const WOODED = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   Number(id === classId('trees') || id === classId('shrubs')),
 );
 
-/** Bushes keep to open ground, a plot of `apart` m each, once a meter is this many CSS px. */
+/** Bushes keep to open ground, a plot of `apart` m each, coming in as a meter gets this many CSS px. */
 const BUSHES = { apart: 4, from: [7, 11] } as const;
-const OPEN = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
+export const OPEN = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   Number(id === 0 || ['grass', 'park', 'planting'].some((name) => id === classId(name))),
 );
 
@@ -104,53 +103,20 @@ export const crownOver = (): Int32Array =>
           : 0,
   ));
 
-/**
- * The program, once it has linked and the trees' pictures are painted (crowns.ts), a look a frame.
- */
-export function treeProgram(gl: GL, programs: Programs): ProgramInfo | undefined {
-  const leaf = optionalProgram(gl, programs, 'leaves', leafVertex, leafFragment);
-  if (!leaf) return undefined;
-  if ((programs.crowns?.painted ?? 0) < CROWN_LAYERS) {
-    for (let i = 0; i < CROWN.variants; i++)
-      programs.crowns = paintCrown(gl, leaf, programs.crowns);
-    programs.waiting = true;
-  }
-  const trees = optionalProgram(gl, programs, 'trees', treeVertex, treeFragment);
-  return programs.crowns!.painted < CROWN_LAYERS ? undefined : trees;
-}
-export type TreeFrame = {
+/** What it takes to say where the trees stand (shaders/trees.ts `treePlaceGlsl`), in the view's px. */
+export type StandFrame = {
   view: View;
   grid: Grid;
   placement: GridPlacement;
   layers: RoadLayers;
-  theme: ThemeResources;
-  background: ArrayLike<number>;
   /** `lookShares` of the city's mix. */
   looks: readonly number[];
-  time: number;
-  moon: number;
-  wind: Weather['wind'];
   lighting: FrameLighting;
-  sun: Sun | null;
-  /** 0–1: how far the layer has come in. */
-  strength: number;
-  /** Drawn once the ground is back under the crowns, and before them (shadows.ts). */
-  under?: (() => void) | undefined;
-  /** Not once the crowns are characters of their own (drawings/trees.ts). */
-  crowns: boolean;
-  /** The legend has something in focus: the scene's alpha says where it is. */
-  focused: boolean;
 };
 
-/** What it takes to say where the trees stand (shaders/trees.ts `treePlaceGlsl`), in the view's px. */
-export type StandFrame = Pick<
-  TreeFrame,
-  'view' | 'grid' | 'placement' | 'layers' | 'looks' | 'lighting'
->;
-
 /**
- * The trees on screen: `uniforms` for the vertex shader, and a draw for each stand of them, of so
- * many `corners` a tree. `bushes` and `woods` draw nothing where there are none.
+ * The trees on screen: `uniforms` for the vertex shader, and a draw for each stand of them, a quad
+ * a tree. They draw nothing where there are none.
  */
 export function treeStands(
   gl: GL,
@@ -158,11 +124,22 @@ export function treeStands(
   program: ProgramInfo,
   targets: CellTargets,
   { view, grid, placement, layers, looks, lighting }: StandFrame,
-  corners: number,
 ) {
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
   const perMeter = step[0] > 0 ? view.cellDev.w / step[0] : 1;
   const cells: [number, number] = [targets.cols, targets.rows];
+  const [few, all] = BUSHES.from;
+  const come = clamp01((perMeter / view.dpr - few) / (all - few));
+  const records = (u_grow: number, kind: 'trees' | 'walls') => {
+    for (const { tile, mesh } of layers.tiles) {
+      const held = mesh[kind];
+      if (!held) continue;
+      const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
+      setChangedUniforms(program, { u_grow, u_place }, programs.fullUniforms);
+      gl.bindVertexArray(held.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, held.count);
+    }
+  };
   const scatter = (
     u_grow: number,
     { first, size }: ReturnType<typeof lattice>,
@@ -176,10 +153,9 @@ export function treeStands(
       programs.fullUniforms,
     );
     gl.bindVertexArray(programs.emptyVao);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, size[0] * size[1]);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, size[0] * size[1]);
   };
   return {
-    perMeter,
     uniforms: {
       u_least: LEAST * view.dpr,
       u_mix: looks,
@@ -190,25 +166,18 @@ export function treeStands(
       u_meterOrigin: origin,
       u_meterStep: step,
     },
-    mapped() {
-      for (const { tile, mesh } of layers.tiles) {
-        if (!mesh.trees) continue;
-        const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
-        setChangedUniforms(program, { u_grow: 0, u_place }, programs.fullUniforms);
-        gl.bindVertexArray(mesh.trees.vao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, mesh.trees.count);
-      }
-    },
-    bushes() {
-      const [few, all] = BUSHES.from;
-      const come = clamp01((perMeter / view.dpr - few) / (all - few));
-      if (come > 0)
-        scatter(2, lattice(origin, step, cells, BUSHES.apart), BUSHES.apart, come, OPEN);
+    mapped: () => records(Grow.mapped, 'trees'),
+    /** What grows low: bushes, and rows of plants along the houses' walls. */
+    low() {
+      if (come <= 0) return;
+      const plots = lattice(origin, step, cells, BUSHES.apart);
+      scatter(Grow.bushes, plots, BUSHES.apart, come, OPEN);
+      if (come > 0.5) records(Grow.walls, 'walls');
     },
     woods() {
       if (![...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) return;
       const woods = woodsLattice(origin, step, cells, perMeter, view.dpr);
-      scatter(1, woods, woods.apart, woods.come, WOODED);
+      scatter(Grow.woods, woods, woods.apart, woods.come, WOODED);
     },
   };
 }
@@ -223,81 +192,68 @@ export const lampGlow = ({ u_lampShow, u_daylight }: FrameLighting) =>
 export const sunOver = (sun: Sun | null): [number, number, number] =>
   sun && sun.altitude > 0 ? sunVector(sun) : [-Math.SQRT1_2, -Math.SQRT1_2, 0.7];
 
-/** Draw the trees over the frame. Leaves blending off, as the passes expect. */
-export function treePass(
+/** The clear pass's program. */
+export const clearProgram = (gl: GL, programs: Programs): ProgramInfo | undefined =>
+  optionalProgram(gl, programs, 'trees', clearVertex, clearFragment);
+
+export type ClearFrame = StandFrame & {
+  theme: ThemeResources;
+  background: ArrayLike<number>;
+  moon: number;
+  /** Whether streets are drawn over it (roads.ts), which run on under the crowns. */
+  streets: boolean;
+  /** The legend has something in focus: the scene's alpha says where it is. */
+  focused: boolean;
+};
+
+/**
+ * Put the ground back where the cells have drawn mapped crowns: trees draw themselves over the
+ * scene's characters, and what is under a crown shows through it.
+ */
+export function clearCrowns(
   gl: GL,
   programs: Programs,
-  program: ProgramInfo,
   targets: CellTargets,
-  frame: TreeFrame,
+  frame: ClearFrame,
 ): void {
+  const program = clearProgram(gl, programs);
+  if (!program) return;
   const { view, lighting, theme } = frame;
-  if (frame.strength <= 0) return frame.under?.();
   const { tables } = theme.map;
-  const { forms, hues } = programs.crowns!;
-  const stands = treeStands(gl, programs, program, targets, frame, TREE_CORNERS.length);
-  const begin = () => {
-    bindFrame(gl, view);
-    gl.useProgram(program.program);
-    setChangedUniforms(
-      program,
-      {
-        ...lighting,
-        ...stands.uniforms,
-        u_clear: false,
-        u_size: [view.width, view.height],
-        u_crown: classId('tree_crown'),
-        u_ground: groundFills(tables.fillColors, tables.fills),
-        u_over: crownOver(),
-        u_background: Array.from(frame.background).slice(0, 3),
-        u_road: programs.roads?.texture ?? targets.glyphTex,
-        u_hasRoad: !!programs.roads,
-        u_outside: ROAD_LOOK.outside * view.dpr,
-        u_scale: ROAD_LOOK.scale * view.dpr,
-        u_subClass: targets.sub.classTex,
-        u_subAttr: targets.sub.attrTex,
-        u_glyphs: targets.glyphTex,
-        u_shade: targets.shadeTex,
-        u_life: targets.lifeTex,
-        u_fixtures: targets.fixtureTex,
-        u_light: targets.lightTex,
-        u_forms: forms,
-        u_hues: hues,
-        u_height: view.height,
-        u_dpr: view.dpr,
-        u_sun: sunOver(frame.sun),
-        u_accent: theme.uniforms.accent,
-        u_noonLift: theme.uniforms.noonLift,
-        u_moon: frame.moon,
-        u_lamps: lampGlow(lighting),
-        u_time: frame.time,
-        u_wind: frame.wind?.strength ?? 0,
-        u_windDir: frame.wind?.dir ?? [1, 0],
-        u_strength: frame.strength,
-      },
-      programs.fullUniforms,
-    );
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-  };
-  begin();
-  // The ground first, under them all, so that no tree clears another's leaves away.
-  setChangedUniforms(program, { u_clear: true }, programs.fullUniforms);
-  // Trees that draw themselves say themselves whether they are in focus; the ground here is not.
-  if (!frame.crowns && frame.focused)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ZERO);
+  const stands = treeStands(gl, programs, program, targets, frame);
+  bindFrame(gl, view);
+  gl.useProgram(program.program);
+  setChangedUniforms(
+    program,
+    {
+      ...lighting,
+      ...stands.uniforms,
+      u_size: [view.width, view.height],
+      u_crown: classId('tree_crown'),
+      u_ground: groundFills(tables.fillColors, tables.fills),
+      u_over: crownOver(),
+      u_background: Array.from(frame.background).slice(0, 3),
+      u_road: programs.roads?.texture ?? targets.glyphTex,
+      u_hasRoad: frame.streets && !!programs.roads,
+      u_outside: ROAD_LOOK.outside * view.dpr,
+      u_scale: ROAD_LOOK.scale * view.dpr,
+      u_subClass: targets.sub.classTex,
+      u_subAttr: targets.sub.attrTex,
+      u_glyphs: targets.glyphTex,
+      u_shade: targets.shadeTex,
+      u_life: targets.lifeTex,
+      u_fixtures: targets.fixtureTex,
+      u_height: view.height,
+      u_dpr: view.dpr,
+      u_noonLift: theme.uniforms.noonLift,
+      u_moon: frame.moon,
+    },
+    programs.fullUniforms,
+  );
+  // Trees say themselves whether they are in focus; the ground here is not.
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ZERO, frame.focused ? gl.ZERO : gl.ONE);
   stands.mapped();
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-  setChangedUniforms(program, { u_clear: false }, programs.fullUniforms);
-  if (frame.crowns) stands.bushes();
-  if (frame.under) {
-    frame.under();
-    if (frame.crowns) begin();
-  }
-  if (frame.crowns) {
-    stands.woods();
-    stands.mapped();
-  }
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
 }

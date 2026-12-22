@@ -17,7 +17,7 @@ import { roofPass } from './roof-paint';
 import type { ThemeUniforms } from './theme-uniforms';
 import { waterPass, waterSky, type WaterFrame } from './water';
 
-export { lookShares, treePass, treeProgram } from './trees';
+export { clearCrowns, lookShares } from './trees';
 export { waterDrawn, wakesDrawn } from './water';
 
 export const SURFACES = {

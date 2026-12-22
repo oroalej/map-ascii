@@ -1,25 +1,70 @@
 /**
  * Trees, as ASCII drawings (drawings.ts): each one its own, by its kind and its seed, from a mark
- * for a crown of two characters to clumps, fronds and blossom (shaders/drawings/trees.ts). They
- * stand where the painted ones do (trees.ts `treeStands`), which leave their place to them.
+ * for a crown of two characters to clumps, fronds and blossom (shaders/drawings/trees.ts). Under
+ * them is what grows low: beds and crops, bushes, and rows of plants along the houses.
  */
 import type { CameraState } from '@atlas/shared';
-import { isFar } from '../characters';
+import { characterWidth, isFar } from '../characters';
 import { classId } from '../classes';
-import { setChangedUniforms } from '../gpu';
+import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { metersPerCssPx } from '../grid';
 import { optionalProgram } from '../optional-programs';
-import { bedFragment, inkTreeFragment, inkTreeVertex } from '../shaders/drawings/trees';
+import type { ProgramInfo } from '../program-info';
+import {
+  bedFragment,
+  inkTreeFragment,
+  inkTreeVertex,
+  kindUniforms,
+} from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { crownOver, lampGlow, sunOver, treeStands } from '../trees';
+import { clearProgram, crownOver, lampGlow, OPEN, sunOver, treeStands } from '../trees';
+import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
 
-const PROGRAM = 'ink-trees';
 const TREE = classId('tree');
+/** Up to this many m to a character a mapped tree is still a mark, after all else is ground. */
+const MARKS = 5;
+/** How many shapes a frame paints. */
+const PAINTED = 6;
 
-/** Whether they draw here, so that nothing has to paint the crowns under them. */
-export const treesDrawn = (programs: Programs, camera: CameraState): boolean =>
-  !isFar(camera) && !!programs.optional?.get(PROGRAM)?.info;
+/** What the trees are drawn from, and how many of its forms are painted. */
+type Foliage = { texture: WebGLTexture; painted: number };
+const foliage = new WeakMap<Programs, Foliage>();
+
+/** The shapes, some of them each time it is asked, until they are all there. */
+function paint(gl: GL, programs: Programs): boolean {
+  const { width, height, forms } = SHEET;
+  let held = foliage.get(programs);
+  if (held?.painted === forms) return true;
+  const put = ({ x, y, width, height, texels }: Part) =>
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, texels);
+  if (held) gl.bindTexture(gl.TEXTURE_2D, held.texture);
+  else {
+    held = { texture: createTexture(gl, gl.RGBA8, gl.RGBA, width, height), painted: 0 };
+    foliage.set(programs, held);
+    put(stampPart());
+  }
+  for (let i = 0; i < PAINTED && held.painted < forms; i++) put(formPart(held.painted++));
+  programs.waiting = true;
+  return false;
+}
+
+const PROGRAM = 'ink-trees';
+const inkProgram = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, PROGRAM, inkTreeVertex, inkTreeFragment);
+
+/**
+ * Whether trees draw themselves in this frame, rather than the cells their crowns. Asks for all
+ * it takes, so early in the frame: what compiles first is on the map first.
+ */
+export function treesReady(gl: GL, programs: Programs, camera: CameraState): boolean {
+  if (metersPerCssPx(camera) * characterWidth(camera.zoom) > MARKS) return false;
+  const linked = [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean);
+  // The shapes are painted while it compiles.
+  const painted = !!programs.optional?.has(PROGRAM) && paint(gl, programs);
+  return linked && painted;
+}
 
 const windOf = ({ weather: { wind }, time }: DrawingFrame) => ({
   u_time: time,
@@ -27,31 +72,16 @@ const windOf = ({ weather: { wind }, time }: DrawingFrame) => ({
   u_windDir: wind?.dir ?? [1, 0],
 });
 
-/** Fields, flower beds, hedges and the floor of a wood: under whoever walks there. */
-export const drawBeds: Drawing = (gl, programs, targets, frame) => {
-  if (isFar(frame.view.camera)) return;
-  const program = optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
-  if (!program) return;
-  gl.useProgram(program.program);
-  setChangedUniforms(
-    program,
-    { ...drawingUniforms(targets, frame), ...windOf(frame), u_life: targets.lifeTex },
-    programs.fullUniforms,
-  );
-  gl.bindVertexArray(programs.emptyVao);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-};
-
-export const drawTrees: Drawing = (gl, programs, targets, frame) => {
-  const { view, theme, lighting } = frame;
-  // From afar a tree is less than a character, and the ground's say where they are.
-  if (isFar(view.camera)) return;
-  const drawn = treesDrawn(programs, view.camera);
-  const program = optionalProgram(gl, programs, PROGRAM, inkTreeVertex, inkTreeFragment);
-  if (!program) return;
-  // One more frame, without the painted crowns.
-  if (!drawn) programs.waiting = true;
-  const stands = treeStands(gl, programs, program, targets, frame, 4);
+/** The trees' program with what a frame gives it, and where they stand. */
+function planted(
+  gl: GL,
+  programs: Programs,
+  program: ProgramInfo,
+  targets: CellTargets,
+  frame: DrawingFrame,
+) {
+  const { theme, lighting } = frame;
+  const stands = treeStands(gl, programs, program, targets, frame);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
@@ -59,24 +89,57 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
       ...lighting,
       ...drawingUniforms(targets, frame),
       ...stands.uniforms,
+      ...windOf(frame),
+      ...kindUniforms,
       u_slots: frame.slots,
+      u_forms: foliage.get(programs)!.texture,
       u_over: crownOver(),
       u_baseAttr: targets.subBase.attrTex,
       u_glyphs: targets.glyphTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
-      u_shade: targets.shadeTex,
       u_light: targets.lightTex,
       u_sun: sunOver(frame.sun),
       u_noonLift: theme.uniforms.noonLift,
       u_moon: frame.moon,
       u_lamps: lampGlow(lighting),
       u_held: ((frame.held[TREE >>> 5]! >>> (TREE & 31)) & 1) === 1,
-      ...windOf(frame),
+      // A plant of a meter is five characters across, or three, or one.
+      u_stamp: [0.36, 0.7].filter((most) => frame.box[0] * frame.metersPerPx > most).length,
+      u_litter: false,
     },
     programs.fullUniforms,
   );
-  stands.bushes();
-  stands.woods();
+  return stands;
+}
+
+/** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
+export const drawBeds: Drawing = (gl, programs, targets, frame) => {
+  if (isFar(frame.view.camera)) return;
+  const beds = optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
+  if (beds) {
+    gl.useProgram(beds.program);
+    setChangedUniforms(
+      beds,
+      { ...drawingUniforms(targets, frame), ...windOf(frame), u_life: targets.lifeTex },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(programs.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  const program = !frame.crowned && inkProgram(gl, programs);
+  if (!program) return;
+  const stands = planted(gl, programs, program, targets, frame);
+  setChangedUniforms(program, { u_litter: true, u_wooded: OPEN }, programs.fullUniforms);
+  stands.mapped();
+  setChangedUniforms(program, { u_litter: false }, programs.fullUniforms);
+  stands.low();
+};
+
+export const drawTrees: Drawing = (gl, programs, targets, frame) => {
+  const program = !frame.crowned && inkProgram(gl, programs);
+  if (!program) return;
+  const stands = planted(gl, programs, program, targets, frame);
+  if (!isFar(frame.view.camera)) stands.woods();
   stands.mapped();
 };

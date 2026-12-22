@@ -4,10 +4,11 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
-import { bedFragment, inkTreeFragment } from '../shaders/drawings/trees';
 import { letter } from '../shaders/drawings';
+import { bedFragment, inkTreeFragment } from '../shaders/drawings/trees';
+import { Grow } from '../shaders/trees';
 import type { DrawingFrame } from './frame';
-import { drawBeds, drawTrees, treesDrawn } from './trees';
+import { drawBeds, drawTrees, treesReady } from './trees';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -20,6 +21,12 @@ const gl = {
   bindVertexArray: vi.fn(),
   drawArrays: vi.fn(),
   drawArraysInstanced: vi.fn(),
+  createTexture: vi.fn(() => ({})),
+  bindTexture: vi.fn(),
+  pixelStorei: vi.fn(),
+  texImage2D: vi.fn(),
+  texSubImage2D: vi.fn(),
+  texParameteri: vi.fn(),
   TRIANGLES: 4,
   TRIANGLE_STRIP: 5,
 };
@@ -31,17 +38,23 @@ const targets = {
   subBase: { classTex: texture, attrTex: texture },
 } as unknown as CellTargets;
 const program = { program: {} };
-const programs = (linked = true) =>
-  ({
+const context = gl as unknown as GL;
+const camera = (zoom: number) => ({ lat: 13.6, lng: 123.2, zoom });
+/** Programs whose trees have what they are drawn from. */
+const programs = () => {
+  const out = {
     emptyVao: { empty: true },
-    optional: new Map(linked ? [['ink-trees', { info: program }]] : []),
-  }) as unknown as Programs;
+    optional: new Map([['ink-trees', {}]]),
+  } as unknown as Programs;
+  for (let i = 0; i < 20 && !treesReady(context, out, camera(20)); i++);
+  return out;
+};
 
 /** A frame at a zoom, over tiles with so many trees each. */
 const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFrame> = {}) => {
   const metersPerPx = (156543.03 * Math.cos((13.6 * Math.PI) / 180)) / 2 ** (zoom + 1);
   const view = {
-    camera: { lat: 13.6, lng: 123.2, zoom },
+    camera: camera(zoom),
     dpr: 1,
     cellDev: { w: 8, h: 14 },
     width: 800,
@@ -51,7 +64,7 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     region: [],
     tiles: counts.map((count) => ({
       tile: {},
-      mesh: count ? { trees: { vao: { count }, count } } : {},
+      mesh: count ? { trees: { vao: { count }, count }, walls: { vao: { count }, count: 9 } } : {},
     })),
   };
   return {
@@ -84,49 +97,67 @@ beforeEach(() => {
 });
 
 describe('trees', () => {
-  it('draws each tile’s trees over the bushes, a quad each', () => {
-    drawTrees(gl as unknown as GL, programs(), targets, frame(20, [3, 0, 7]));
-    const drawn = gl.drawArraysInstanced.mock.calls.map(([, , corners, count]: number[]) => [
-      corners,
-      count,
-    ]);
-    expect(drawn.slice(-2)).toEqual([
+  const counts = () => gl.drawArraysInstanced.mock.calls.map(([, , corners, count]: number[]) => [corners, count]); // prettier-ignore
+
+  it('draws each tile’s trees, a quad each', () => {
+    drawTrees(context, programs(), targets, frame(20, [3, 0, 7]));
+    expect(counts()).toEqual([
       [4, 3],
       [4, 7],
     ]);
-    // The bushes' lattice covers the screen.
-    expect(drawn).toHaveLength(3);
     expect(given().u_slots).toEqual([101, 47]);
+    expect(given().u_litter).toBe(false);
   });
 
-  it('leaves the map to the ground’s characters from afar, and until it has linked', () => {
-    drawTrees(gl as unknown as GL, programs(), targets, frame(15, [3]));
-    drawBeds(gl as unknown as GL, programs(), targets, frame(15, [3]));
-    expect(optionalProgram).not.toHaveBeenCalled();
-    vi.mocked(optionalProgram).mockReturnValue(undefined);
-    drawTrees(gl as unknown as GL, programs(false), targets, frame(20, [3]));
+  it('puts what lies and grows under them on the ground first', () => {
+    const grown: unknown[] = [];
+    vi.mocked(setChangedUniforms).mockImplementation((_, values) => {
+      if ('u_grow' in values || 'u_litter' in values) grown.push(values.u_grow ?? values.u_litter);
+    });
+    drawBeds(context, programs(), targets, frame(20, [3]));
+    // What fell from the trees, then the bushes' lattice, and rows along the walls.
+    expect(grown).toEqual([false, true, Grow.mapped, false, Grow.bushes, Grow.walls]);
+    expect(counts()).toEqual([
+      [4, 3],
+      [4, expect.any(Number)],
+      [4, 9],
+    ]);
+  });
+
+  it('leaves the map to the cells’ crowns where they are drawn', () => {
+    const crowned = frame(20, [3], { crowned: true });
+    drawTrees(context, programs(), targets, crowned);
+    drawBeds(context, programs(), targets, crowned);
     expect(gl.drawArraysInstanced).not.toHaveBeenCalled();
   });
 
-  it('says when nothing has to paint the crowns, and asks for the frame without them', () => {
-    const camera = (zoom: number) => ({ lat: 13.6, lng: 123.2, zoom });
-    expect(treesDrawn(programs(), camera(20))).toBe(true);
-    expect(treesDrawn(programs(), camera(15))).toBe(false);
-    expect(treesDrawn(programs(false), camera(20))).toBe(false);
-    const linking = programs(false);
-    drawTrees(gl as unknown as GL, linking, targets, frame(20, [3]));
-    expect(linking.waiting).toBe(true);
-    const linked = programs();
-    drawTrees(gl as unknown as GL, linked, targets, frame(20, [3]));
-    expect(linked.waiting).toBeUndefined();
+  it('is ready once all has linked and its shapes are painted, but not from afar', () => {
+    const out = { optional: new Map() } as unknown as Programs;
+    expect(treesReady(context, out, camera(15))).toBe(false);
+    expect(optionalProgram).not.toHaveBeenCalled();
+    // Nothing is painted before the program has been asked for.
+    expect(treesReady(context, out, camera(20))).toBe(false);
+    expect(gl.createTexture).not.toHaveBeenCalled();
+    out.optional!.set('ink-trees', {});
+    let frames = 0;
+    while (!treesReady(context, out, camera(20))) {
+      expect(out.waiting).toBe(true);
+      expect(++frames).toBeLessThan(20);
+    }
+    expect(frames).toBeGreaterThan(1);
+    gl.texSubImage2D.mockClear();
+    expect(treesReady(context, out, camera(20))).toBe(true);
+    expect(gl.texSubImage2D).not.toHaveBeenCalled();
+    vi.mocked(optionalProgram).mockReturnValue(undefined);
+    expect(treesReady(context, out, camera(20))).toBe(false);
   });
 
   it('knows by itself whether the legend holds the trees', () => {
     const held = new Uint32Array(2);
-    drawTrees(gl as unknown as GL, programs(), targets, frame(20, [3], { focused: true, held }));
+    drawTrees(context, programs(), targets, frame(20, [3], { focused: true, held }));
     expect(given().u_held).toBe(false);
     held[classId('tree') >>> 5]! |= 1 << (classId('tree') & 31);
-    drawTrees(gl as unknown as GL, programs(), targets, frame(20, [3], { focused: true, held }));
+    drawTrees(context, programs(), targets, frame(20, [3], { focused: true, held }));
     expect(given().u_held).toBe(true);
   });
 });
@@ -136,5 +167,5 @@ it('names its characters in the shader, and leaves none unresolved', () => {
     const code = shader.replace(/\/\/.*/g, '');
     expect(code).not.toMatch(/['"`\\]/);
   }
-  expect(inkTreeFragment).toContain(`? ${letter('(')} : ${letter(')')}`);
+  expect(inkTreeFragment).toContain(`${letter('(')} : ${letter(')')}`);
 });
