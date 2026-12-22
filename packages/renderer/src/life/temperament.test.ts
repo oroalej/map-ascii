@@ -169,9 +169,9 @@ it('builds acceleration in from a standstill', () => {
   m.v = 0;
   const gained: number[] = [];
   for (let i = 0; i < 20; i++) {
-    const before = m.v!;
+    const before = m.v;
     driveStep(life);
-    gained.push((m.v! - before) / pm / 0.1);
+    gained.push((m.v - before) / pm / 0.1);
   }
   expect(gained[0]).toBeLessThan(gained[8]! * 0.75);
   expect(Math.max(...gained)).toBeLessThanOrEqual(kinematicsOf('car').accel * 1.08 + 1e-6);
