@@ -136,9 +136,11 @@
   outline-offset: 2px;
 }
 
+/* A sample of the map's characters, at most five, in its bold. */
 .glyphs {
   flex: none;
-  width: 9ch;
+  width: 6ch;
+  font-weight: bold;
   white-space: pre;
   overflow: hidden;
 }
@@ -146,14 +148,6 @@
 .legendLabel {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Pictures of what is drawn pixel by pixel (people), the size of the glyphs beside them. */
-.icon {
-  width: 0.9em;
-  height: 0.9em;
-  margin-right: 0.2em;
-  vertical-align: -0.1em;
 }
 
 .bottomLeft {

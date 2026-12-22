@@ -8,6 +8,7 @@
  *   character whose own shape is nearest to it draws that edge.
  * - `asciiFragment` prints them.
  */
+import { FAR, LINES, RAMPS, Stuff } from '../characters';
 import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
@@ -15,33 +16,6 @@ import { SUB } from '../glyphs/select';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { cellHashGlsl } from './hash';
 
-/** What a cell is made of, in the order of `RAMPS`. */
-export const Stuff = {
-  earth: 0,
-  grass: 1,
-  tree: 2,
-  road: 3,
-  paving: 4,
-  roof: 5,
-  water: 6,
-  crop: 7,
-  thing: 8,
-  lane: 9,
-} as const;
-
-/** Each one's characters, from dark to light. */
-export const RAMPS: readonly (readonly string[])[] = [
-  [' ', '.', '.', ',', '`', ':', ';', '~', '+'],
-  ['.', ',', "'", '/', '"', 'v', '|', 'y', 'w', 'W'],
-  ['.', ':', 'c', 'o', 'a', '%', '&', '8', '@', '@'],
-  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
-  ['.', '.', ':', ':', '+', '+', 'x', '#', '#', '#'],
-  ['.', '-', '=', '=', '+', 'x', 'X', 'H', '#', '@'],
-  ['.', '-', '~', '-', '~', '~', '=', '~', '%', '#'],
-  ['.', ',', ':', 'i', 'i', 'Y', 'Y', 'T', '#', '#'],
-  ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
-  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
-];
 /** Any of these draws an edge. */
 export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
 /** Every character once, as the atlas holds them. */
@@ -102,12 +76,12 @@ void main() {
     float w = light * light + 0.001;
     sum += color * w;
     weight += w;
-    alive = alive || agentAt(u_far > 0.4 ? corner + 0.5 * u_box : at);
+    alive = alive || agentAt(u_far > ${FAR.from} ? corner + 0.5 * u_box : at);
   }
   vec2 mid = corner + 0.5 * u_box;
   int stuff = stuffAt(mid);
   // From afar a street is thinner than a character: one that crosses the box anywhere has it.
-  if (u_far > 0.4)
+  if (u_far > ${FAR.from})
     for (int i = 0; i < 6; i++) {
       int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
       if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
@@ -141,7 +115,7 @@ void main() {
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
   if (here == ${Stuff.road} && !narrow) light = mix(light, max(light, 0.7), u_far);
-  int glyph = ${LETTERS.indexOf('o')};
+  int glyph = ${LETTERS.indexOf(FAR.agent)};
   float gap = (high - low) * tone.x;
   bool border = dot(out_, out_) > 1.0;
   // A lane as narrow as a character has its two sides at once: it is one line, between them.
@@ -153,7 +127,7 @@ void main() {
   }
   // Even ground keeps to its own characters; what stands on it is drawn by its shape.
   float even = u_far + (stuff == ${Stuff.roof} || stuff == ${Stuff.thing} ? 0.2 : stuff == ${Stuff.tree} ? 0.42 : 0.5);
-  if (alive && u_far > 0.4) {
+  if (alive && u_far > ${FAR.from}) {
     light = 0.7;
   } else if (alive || (gap > even && !(border && stuff != ${Stuff.roof}))) {
     // An edge: the character shaped the most like it, sharpened as the eye does.
@@ -176,7 +150,7 @@ void main() {
   } else if (border && !(here == ${Stuff.roof} && u_far > 0.3)) {
     // Along the border: across the way out, by how a character's own stroke leans.
     float lean = abs(out_.x) / max(length(out_), 0.001);
-    glyph = lean > 0.92 ? ${LETTERS.indexOf('|')} : lean < 0.45 ? (out_.y > 0.0 ? ${LETTERS.indexOf('_')} : ${LETTERS.indexOf('-')}) : out_.x * out_.y > 0.0 ? ${LETTERS.indexOf('/')} : ${LETTERS.indexOf('\\')};
+    glyph = lean > 0.92 ? ${LETTERS.indexOf(LINES.upright)} : lean < 0.45 ? (out_.y > 0.0 ? ${LETTERS.indexOf(LINES.under)} : ${LETTERS.indexOf(LINES.over)}) : out_.x * out_.y > 0.0 ? ${LETTERS.indexOf(LINES.rising)} : ${LETTERS.indexOf(LINES.falling)};
     light = max(narrow ? light * (1.4 - u_far) : light * 1.4, 0.45 + (narrow ? -0.1 : 0.55) * u_far * float(here == ${Stuff.road}));
   } else {
     const int ramps[${RAMPS.length * LONGEST}] = ${ints(
@@ -191,9 +165,9 @@ void main() {
     // Paving is laid, so its characters repeat; everything else is scattered.
     float grain = stuff == ${Stuff.paving} ? ((site.x % 4 == 0) != (site.y % 2 == 0) ? 0.8 : 0.2) : die;
     float level = light * ${LONGEST}.0 + (grain - 0.5) * 1.6;
-    if (here == ${Stuff.road} && u_far > 0.4) glyph = ${LETTERS.indexOf('+')};
+    if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
     // A house is a block of its roof's color, all alike, so the streets show between them.
-    else if (here == ${Stuff.roof} && u_far > 0.4) glyph = ${LETTERS.indexOf('#')};
+    else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
     else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
   }
   // The character's ink carries the light, so its color is as full as that light allows.

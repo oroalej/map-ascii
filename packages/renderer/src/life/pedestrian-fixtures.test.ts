@@ -111,9 +111,6 @@ it('reports only visible lenses and gives them their own legend entry', () => {
   const entries = legendEntries('dark', 19, undefined, { fixtures: p.visibility });
   const entry = entries.find((e) => e.id === 'info:pedestrian-signals')!;
   expect(entry.label).toBe('Pedestrian signals (synced with traffic signals)');
-  expect(entry.icons).toHaveLength(2);
-  expect(entry.icons![0]!.pixels).not.toEqual(entry.icons![1]!.pixels);
-  expect(entry.icons![0]!.paint).not.toBe(entry.icons![1]!.paint);
 });
 
 it('retains reachable edge heads and rejects unreachable or nonfinite projected bases', () => {

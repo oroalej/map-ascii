@@ -67,8 +67,8 @@ export type ClassStyle = {
 };
 
 export type Theme = {
-  /** Legend ink is drawn on the same dark HUD panel in either map theme. */
-  folkloreLegend: { glyph: string; color: number };
+  /** What the legend shows folklore in: its panel is dark in either map theme. */
+  folkloreLegend: number;
   /** Hardware, housing, warm lamp, and red/amber/green lenses. */
   fixturePaints: readonly number[];
   awningPaints: readonly number[];
@@ -292,7 +292,7 @@ function makeTheme(background: number, c: Palette): Theme {
   if (c.birdPaints.length !== BIRD_SPECIES_ORDER.length) throw new Error('colors per bird species');
   return {
     background: rgb(background),
-    folkloreLegend: { glyph: '◌', color: 0xb9efff },
+    folkloreLegend: 0xb9efff,
     label: c.label,
     roofPaints: background > 0x7fffff ? LIGHT_ROOFS : DARK_ROOFS,
     ground: { color: c.ground, fill: background > 0x7fffff ? 0.3 : 0.27 },
@@ -420,8 +420,7 @@ function makeTheme(background: number, c: Palette): Theme {
       // The life layer (life/simulate.ts) picks among these itself: a vehicle by its heading on
       // screen (across, then up or down), a bird by its wing beat. Vehicles take their glyphs
       // and paints from life/vehicles.ts and `vehiclePaints`, and people their figures from
-      // life/people.ts, and birds theirs from life/birds.ts; these are the legend's (a bird's far
-      // out: wings spread, raised, and sitting).
+      // life/people.ts, and birds theirs from life/birds.ts. The legend takes these colors.
       life_vehicle: { kind: 'single', glyphs: ['▬', '▮'], color: c.vehicle },
       life_person: { kind: 'single', glyphs: ['☺'], color: c.person },
       life_boat: { kind: 'single', glyphs: ['◊'], color: c.boat },

@@ -39,7 +39,8 @@ ascii-atlas/
 │  │     ├─ label-stability.ts ordering + remembered slots
 │  │     ├─ label-layout.ts   slot geometry + collision checks
 │  │     ├─ picking.ts        pointer → cell, highlight states (id readback is in index.ts)
-│  │     ├─ legend.ts         legend entries from the theme and zoom bands
+│  │     ├─ characters.ts     the map's characters and colors by material, shared with the legend
+│  │     ├─ legend.ts         legend entries from those characters, the theme and zoom bands
 │  │     ├─ time.ts           year filtering + transition masks
 │  │     └─ theme.ts          glyph + color definitions per class
 │  ├─ data/                   pipeline (Node scripts + CLI tools)
@@ -141,12 +142,13 @@ The characters are the picture (SPEC.md §4): every pass below draws into a scen
 
 While the scene is drawn, `targets.overlayTex` is a blank texel: names are printed over the characters, not turned into them.
 
-**Characters** (`ascii.ts`, `shaders/ascii.ts`). `asciiPass` runs after folklore and before the street names, in two draws:
+**Characters** (`characters.ts`, `ascii.ts`, `shaders/ascii.ts`). `asciiPass` runs after folklore and before the street names, in two draws:
 - **Grid.** `asciiBox` sizes a character's box in whole device pixels, from the zoom and the pixel ratio alone; `ASCII.char` holds the size and its bounds. `asciiGrid` pins the boxes to the ground: it takes the screen's corner in world pixels from the cells' own grid and splits it into the box there (`base`) and the pixels into it (`offset`), so a pan moves both together and a box keeps its hash.
-- **Pick.** One texel a character, its color in RGB and its index in alpha. The shader reads the scene's mipmaps at six points of the box, its class at the middle and whether an agent is in it, and maps the class to a material (`Stuff`; the class table is in `ascii.ts`). In an even box, the light picks a character from the material's `RAMPS`, thin to dense, with a little dither from the box's hash. Where the light changes by enough, or an agent stands, it compares the six readings with every character of `SHAPES` and takes the nearest. On the border of a road, roof or water it takes the line character that runs along it. `ASCII.tone` and `ASCII.tint` set each material's contrast and color.
+- **Pick.** One texel a character, its color in RGB and its index in alpha. The shader reads the scene's mipmaps at six points of the box, its class at the middle and whether an agent is in it, and maps the class to a material (`Stuff`, by the class table `STUFFS`). In an even box, the light picks a character from the material's `RAMPS`, thin to dense, with a little dither from the box's hash. Where the light changes by enough, or an agent stands, it compares the six readings with every character of `SHAPES` and takes the nearest. On the border of a road, roof or water it takes the line character that runs along it. `ASCII.tone` and `ASCII.tint` set each material's contrast and color.
 - **Print.** One draw over the canvas: a pixel's box, its pick, and that character's ink over `ASCII.paper`. Names come last, from the overlay and the label atlas, with a dimmed box and a clear rim (`LABEL_BOX`).
 - **Letters.** `buildLetters` draws the characters on a 2D canvas at the exact box size, so they are printed pixel for pixel, and measures each one's ink in the six parts of its box for the shapes. It runs again when the box or the font changes. The picks and the letters go with the programs (`deletePrograms`).
 - **Boot.** Both programs link with the boot ones, so the first frame is characters already. Neither depends on a quality knob.
+- **Legend.** `characters.ts` holds what the passes and the legend share: `RAMPS`, `STUFFS`, the border lines (`LINES`), the marks used from afar (`FAR`) and `ASCII`. It has no GLSL, because the legend is in the `@atlas/renderer/hud` entry, which loads before the canvas. `legendEntries` takes its samples from those constants. `inked` gives a class color the tone and tint the pick shader gives it, and `isFar` tells, from the zoom and the latitude, when the marks for afar apply. Keep both in step with `pickFragment`.
 
 **Boot shaders** (`shaders/boot.ts`, `gpu-context.ts`). Six small programs (boot select, boot glyph, labels, cell, and the characters' print and pick) and the morph's link first. The glyph program is submitted only once those six are done, and nothing is waited on: the frame polls `COMPLETION_STATUS_KHR` through `Boot.poll()`, whose stages are `wait`, `grace`, `boot` and `full`. Nothing draws for the first `BOOT_GRACE_MS` (500 ms), which is long enough for a warm shader cache to skip boot. While booting, the `programs.select` and `programs.glyph` getters return the boot programs, which write the same `o_glyph` and `o_shade` layout, and the frame skips fireworks, folklore, bloom, hover, cues and quality samples. `setUniforms` (`program-info.ts`) ignores uniform names a program doesn't declare, so the passes have no boot path. Without `KHR_parallel_shader_compile`, each full program links synchronously, with a drawn boot frame before each. Context restore runs boot again.
 

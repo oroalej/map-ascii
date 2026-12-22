@@ -1,8 +1,8 @@
 /**
- * The legend (SPEC.md §5 HUD): what each glyph on screen means. It is built from the theme, the
- * zoom bands, and the classes the renderer reports on screen (the `classeschange` event), so it
- * always matches the map; nothing in it is written by hand except the class names
- * (`CLASS_LABELS`).
+ * The legend (SPEC.md §5 HUD): what the characters on screen mean. Its samples and colors come from
+ * the characters the map is printed with (characters.ts), and its entries from the zoom bands and
+ * the classes the renderer reports on screen (the `classeschange` event), so it always matches the
+ * map. Only the names (`CLASS_LABELS`) and the few shapes no ramp holds are written by hand.
  */
 import {
   bandVisibility,
@@ -24,23 +24,13 @@ import {
   type PartClass,
   type RenderClass,
 } from './classes';
+import { FAR, inked, isFar, LINES, RAMPS, Stuff, STUFFS } from './characters';
 import { LIFE_ZOOM, lifeClassFor, PALAY_PAINT, type AgentKind } from './life/config';
-import { FIGURE_MASTERS } from './life/people';
-import { PEDESTRIAN_MASTERS } from './life/pedestrian-glyphs';
-import { CAT_ICON } from './life/cats';
-import { DOG_ICON } from './life/dogs';
 import type { FixtureVisibility } from './life/fixtures';
 import type { SeasonState } from './index';
 import { fireworkShellCount } from './fireworks-layout';
-import { Paint, VEHICLES } from './life/vehicles';
-import {
-  CLASS_LABELS,
-  streetlightGlyph,
-  themes,
-  type ClassStyle,
-  type Theme,
-  type ThemeName,
-} from './theme';
+import { Paint } from './life/vehicles';
+import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
 
 export type LegendEntryId =
   | 'info:emoji'
@@ -58,15 +48,10 @@ export type LegendEntry = {
   /** The classes the entry covers (a marker and its building class share one). */
   classes: RenderClass[];
   label: string;
-  /** A few representative glyphs. */
+  /** A few of the characters the map draws it with. */
   glyphs: string;
-  /** CSS color. */
+  /** Their CSS color. */
   color: string;
-  /**
-   * Pictures to show instead of `glyphs`, for what is drawn pixel by pixel rather than from the
-   * font (people's figures, life/people.ts).
-   */
-  icons?: LegendIcon[];
 };
 
 /** Separate geographic features from animated agents and illustrative events by stable identity. */
@@ -83,147 +68,67 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     : 'Map';
 }
 
-/** A small pixel picture: rows of `#` (in `paint`), `o` (in `tone`), and `.` (empty). */
-export type LegendIcon = { pixels: readonly string[]; paint: string; tone: string };
+/** Each of a stuff's characters once, dark to light, without the darkest, which barely show. */
+function characters(stuff: number): string[] {
+  const all = [...new Set(RAMPS[stuff])];
+  return all.slice(Math.floor(all.length / 4));
+}
+/** What even ground of a stuff looks like. */
+const ground = (stuff: number) => characters(stuff).slice(0, 4).join('');
+/** What stands out in it. */
+const bright = (stuff: number, count = 3) => characters(stuff).slice(-count).join('');
 
-/** Representative glyphs for a style: a straight run for lines, the ramp for fills. */
-function sample(style: ClassStyle): string {
-  switch (style.kind) {
-    case 'road':
-      return style.glyphs[2]!.repeat(3); // the east–west run
-    case 'building':
-    case 'ramp':
-      return style.glyphs.join('');
-    case 'water':
-      return style.glyphs.slice(0, 2).join(''); // the animated pair, not the thin strokes
-    case 'diagonal':
-    case 'rows':
-    case 'scatter':
-      return [...new Set(style.glyphs.filter((g) => g.trim()))].join('');
-    case 'seating':
-      return style.glyphs.join('');
-    case 'planting':
-    case 'grass':
-      return style.glyphs.slice(0, 3).join(''); // at rest
-    case 'canopy':
-      return [...new Set(style.glyphs.slice(0, 4))].join(''); // crowns and foliage
-    case 'crop':
-      return style.glyphs.slice(0, 2).join(''); // at rest
-    case 'foliage':
-      return style.glyphs.slice(2).join(''); // the leaves on a mass, not its sparse rim
-    case 'single':
-    case 'variant':
-      return style.glyphs
-        .slice(style.kind === 'variant' ? 1 : 0, style.kind === 'variant' ? 7 : undefined)
-        .join(' ');
+/** Characters across a street, between its borders; one for the others. */
+const ACROSS: Partial<Record<RenderClass, number>> = { road_major: 3, road_mid: 2 };
+
+/** What a class of the ground looks like, near or `far`. */
+function groundGlyphs(cls: RenderClass, far: boolean): string {
+  const stuff = STUFFS[cls] ?? Stuff.earth;
+  if (stuff === Stuff.road || stuff === Stuff.lane) {
+    if (far) return `${LINES.over.repeat(2)}${FAR.road}${LINES.over.repeat(2)}`;
+    return `${LINES.upright}${ground(stuff).slice(0, ACROSS[cls] ?? 1)}${LINES.upright}`;
   }
+  return stuff === Stuff.roof && far ? FAR.roof.repeat(4) : ground(stuff);
 }
 
-const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
-const rgbCss = (rgb: readonly number[]) =>
-  css(rgb.reduce((hex, channel) => hex * 256 + Math.round(channel * 255), 0));
-
-/** A color darkened to `share` of itself, as the glyph shader shades a canopy's ribs. */
-const dim = (hex: number, share: number) =>
-  css(
-    [16, 8, 0].reduce(
-      (out, shift) => out | (Math.round(((hex >> shift) & 255) * share) << shift),
-      0,
-    ),
-  );
-
+/** One small thing: a head, a lamp, a pole. */
+const DOT = FAR.agent;
+/** What a character is too large to show the shape of. */
+const DOTS = `${DOT} ${DOT}`;
 /**
- * A vendor's cart as the map draws it in one cell (glyphs/atlas.ts `drawStall`): an awning in
- * stripes.
+ * What moves takes the characters shaped like it: near, a vehicle is a run of the densest ones, a
+ * bird its wings, and people and animals a character each. From afar each is one mark.
  */
-// prettier-ignore
-const STALL_ICON = [
-  '..........',
-  '.########.',
-  '.########.',
-  '..........',
-  '.########.',
-  '.########.',
-  '..........',
-  '.########.',
-  '.########.',
-  '..........',
-];
+const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
+  traffic: bright(Stuff.thing),
+  boats: bright(Stuff.thing),
+  trains: bright(Stuff.thing, 5),
+  birds: 'v ^',
+  vendors: `${bright(Stuff.thing)} ${DOT}`,
+};
+const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
 
-/**
- * People as the map draws them (life/people.ts): someone walking, in a shirt, their skin in the
- * theme's person color; and an umbrella from above, its ribs darker.
- */
-/** A figure as a legend draws it: two inks, its hair in the tone. */
-const legendFigure = (rows: readonly string[]) => rows.map((row) => row.replace(/h/g, 'o'));
-
-function peopleIcons(theme: Theme): LegendIcon[] {
-  const paint = (p: number) => theme.vehiclePaints[p]!;
-  const skin = css(theme.styles.life_person!.color);
-  return [
-    { pixels: legendFigure(FIGURE_MASTERS.adult[10]!), paint: css(paint(Paint.red)), tone: skin },
-    {
-      pixels: FIGURE_MASTERS.umbrella[10]!,
-      paint: css(paint(Paint.blue)),
-      tone: dim(paint(Paint.blue), 0.6),
-    },
-  ];
-}
+/** A color as the map's characters wear it. */
+const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;
 
 /**
  * Street vendors (life/simulate.ts `Stall`) aren't a map class of their own (their carts are
  * painted as vehicles), so they have an entry of their own beside the people's: a cart and the
  * vendor who stands by it.
  */
-function vendorsEntry(theme: Theme): LegendEntry {
-  const paint = (p: number) => theme.vehiclePaints[p]!;
-  const skin = css(theme.styles.life_person!.color);
-  return {
-    id: 'life:vendors',
-    classes: [],
-    label: 'Street vendors (simulated)',
-    glyphs: '',
-    color: css(paint(Paint.orange)),
-    icons: [
-      { pixels: STALL_ICON, paint: css(paint(Paint.orange)), tone: skin },
-      {
-        pixels: legendFigure(FIGURE_MASTERS.adult[10]!),
-        paint: css(paint(Paint.green)),
-        tone: skin,
-      },
-      {
-        pixels: legendFigure(FIGURE_MASTERS['pole-buckets'][10]!),
-        paint: css(paint(Paint.orange)),
-        tone: skin,
-      },
-    ],
-  };
-}
-
-/**
- * Streetlights (life/lights.ts) aren't a map class, so they have an entry of their own, in their
- * lamps' warm color (shaders/glyph.ts `LAMP`).
- */
-export const STREETLIGHTS_ENTRY: Readonly<LegendEntry> = {
-  id: 'info:streetlights',
+const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
+  id: 'life:vendors',
   classes: [],
-  label: 'Streetlights',
-  glyphs: streetlightGlyph,
-  color: '#ffc773',
-};
+  label: 'Street vendors (simulated)',
+  glyphs: movingGlyphs('vendors', far),
+  color: css(Stuff.thing, theme.vehiclePaints[Paint.orange]!),
+});
+
+/** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
+const LAMP = 0xffc773;
+const POOL = bright(Stuff.road) + [...bright(Stuff.road)].reverse().join('').slice(1);
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
-
-/** Match the map's hulls and outriggers rather than the old diamond placeholder. */
-function boatIcons(theme: Theme): LegendIcon[] {
-  return (['motorboat', 'banca'] as const).map((kind) => ({
-    pixels: VEHICLES[kind].plan.map((row) =>
-      row.replace(/[A-Z]/g, (c) => (c === 'R' || c === 'G' ? 'o' : '#')),
-    ),
-    paint: css(theme.vehiclePaints[Paint.cream]!),
-    tone: css(theme.vehiclePaints[Paint.orange]!),
-  }));
-}
 
 /** Markers show whenever the classes that carry them show; the landmark marker always. */
 const markerParents = new Map<RenderClass, AtlasClass[]>();
@@ -288,6 +193,7 @@ export function legendEntries(
     riceCalendar = false,
     fixtures,
     season,
+    lat = 0,
   }: {
     life?: boolean;
     emoji?: boolean;
@@ -302,9 +208,13 @@ export function legendEntries(
       utilities?: boolean;
     };
     season?: SeasonState | null;
+    /** The camera's: how much ground a character covers depends on it. */
+    lat?: number;
   } = {},
 ): LegendEntry[] {
   const theme = themes[themeName];
+  const far = isFar({ lng: 0, lat, zoom });
+  const thing = (hex: number) => css(Stuff.thing, hex);
   const onScreen = present && new Set(present);
   const byId = new Map<LegendEntryId, LegendEntry>();
   for (const [cls, style] of Object.entries(theme.styles) as [RenderClass, ClassStyle][]) {
@@ -324,23 +234,16 @@ export function legendEntries(
       canonical === 'farmland' && riceCalendar
         ? 'Farmland (illustrative rice stages)'
         : CLASS_LABELS[canonical];
-    const glyphs = sample(style);
     const existing = byId.get(id);
-    if (existing) {
-      existing.classes.push(...presentMembers);
-      if (!existing.glyphs.includes(glyphs)) existing.glyphs += ` ${glyphs}`;
-    } else {
-      const entry: LegendEntry = {
+    if (existing) existing.classes.push(...presentMembers);
+    else
+      byId.set(id, {
         id,
         classes: isCellClass(cls) ? presentMembers : [cls],
         label,
-        glyphs,
-        color: css(style.color),
-      };
-      if (cls === 'life_person') entry.icons = peopleIcons(theme);
-      if (cls === 'life_boat') entry.icons = boatIcons(theme);
-      byId.set(id, entry);
-    }
+        glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far),
+        color: css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
+      });
   }
   const entries = [...byId.values()];
   if ((!onScreen || onScreen.has('furniture')) && visibleAt('furniture', zoom))
@@ -348,27 +251,20 @@ export function legendEntries(
       id: 'info:shops',
       classes: [],
       label: 'Shops',
-      glyphs: '¤',
-      color: css(theme.awningPaints[0]!),
+      glyphs: ground(Stuff.thing),
+      color: thing(theme.awningPaints[0]!),
     });
   // Vendors show wherever people do, from the same zoom.
   const people = entries.findIndex((e) => e.id === 'life:people');
-  if (people >= 0) entries.splice(people + 1, 0, vendorsEntry(theme));
-  if (life && zoom >= 17.5) {
-    const paint = css(theme.vehiclePaints[Paint.orange]!);
+  if (people >= 0) entries.splice(people + 1, 0, vendorsEntry(theme, far));
+  if (life && zoom >= 17.5)
     entries.push({
       id: 'life:pets',
       classes: [],
       label: 'Cats and dogs (simulated)',
-      glyphs: '',
-      color: paint,
-      icons: [DOG_ICON, CAT_ICON].map((rows) => ({
-        pixels: rows,
-        paint,
-        tone: dim(theme.vehiclePaints[Paint.orange]!, 0.5),
-      })),
+      glyphs: movingGlyphs('pets', far),
+      color: thing(theme.vehiclePaints[Paint.orange]!),
     });
-  }
   if (
     life &&
     zoom >= 18 &&
@@ -378,8 +274,8 @@ export function legendEntries(
       id: 'info:fish',
       classes: [],
       label: 'Fish (simulated)',
-      glyphs: '◊ ( )',
-      color: css(theme.styles.water_river?.color ?? theme.label),
+      glyphs: `(${DOT})`,
+      color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
     });
   if (life && emoji && zoom >= EMOJI_ZOOM) {
     const pets = entries.findIndex((e) => e.id === 'life:pets');
@@ -388,7 +284,7 @@ export function legendEntries(
       classes: [],
       label: 'Moods (simulated)',
       glyphs: `${MOOD_GLYPHS.happy} ${MOOD_GLYPHS.sleeping}`,
-      color: css(theme.label),
+      color: thing(theme.label),
     });
   }
   if (life && folklore) {
@@ -404,8 +300,8 @@ export function legendEntries(
       id: 'info:folklore',
       classes: [],
       label: 'Folklore (simulated)',
-      glyphs: theme.folkloreLegend.glyph,
-      color: css(theme.folkloreLegend.color),
+      glyphs: ground(Stuff.thing),
+      color: thing(theme.folkloreLegend),
     });
   }
   if (
@@ -414,10 +310,11 @@ export function legendEntries(
       : lights && (!onScreen || litRoads.some((cls) => onScreen.has(cls)))
   ) {
     entries.push({
-      ...STREETLIGHTS_ENTRY,
+      id: 'info:streetlights',
       classes: [],
-      glyphs: zoom >= 18.5 ? '▪─▫' : streetlightGlyph,
-      color: lights ? STREETLIGHTS_ENTRY.color : css(theme.fixturePaints[0]!),
+      label: 'Streetlights',
+      glyphs: lights ? POOL : DOTS,
+      color: lights ? css(Stuff.road, LAMP) : thing(theme.fixturePaints[0]!),
     });
   }
   const roads =
@@ -428,8 +325,8 @@ export function legendEntries(
       id: 'info:crosswalks',
       classes: [],
       label: 'Crosswalks (mapped or simulated)',
-      glyphs: '═ ║',
-      color: css(theme.styles.road_mid!.color),
+      glyphs: bright(Stuff.road, 2).repeat(2),
+      color: css(Stuff.road, theme.styles.road_mid!.color),
     });
   if (roads && zoom >= ROAD_AREA_ZOOM)
     entries.push(
@@ -437,22 +334,22 @@ export function legendEntries(
         id: 'info:sidewalks',
         classes: [],
         label: sidewalksDerived ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
-        glyphs: '·',
-        color: css(theme.styles.path!.color),
+        glyphs: ground(Stuff.paving),
+        color: css(Stuff.paving, theme.styles.path!.color),
       },
       {
         id: 'info:stop-lines',
         classes: [],
         label: 'Stop lines',
-        glyphs: '─',
-        color: css(theme.styles.road_mid!.color),
+        glyphs: LINES.over.repeat(3),
+        color: css(Stuff.road, theme.styles.road_mid!.color),
       },
       {
         id: 'info:one-way',
         classes: [],
         label: 'One-way',
-        glyphs: '→',
-        color: css(theme.styles.road_mid!.color),
+        glyphs: `${LINES.over.repeat(2)}>`,
+        color: css(Stuff.road, theme.styles.road_mid!.color),
       },
     );
   if (fixtures ? fixtures.trafficSignals : roads && life && zoom >= 17)
@@ -460,59 +357,43 @@ export function legendEntries(
       id: 'info:traffic-signals',
       classes: [],
       label: 'Traffic signals (simulated phases)',
-      glyphs: zoom >= 18.5 ? '○○○' : '•',
-      color: css(theme.fixturePaints[5]!),
+      glyphs: DOT.repeat(zoom >= 18.5 ? 3 : 1),
+      color: thing(theme.fixturePaints[5]!),
     });
   if (fixtures?.pedestrianSignals)
     entries.push({
       id: 'info:pedestrian-signals',
       classes: [],
       label: 'Pedestrian signals (synced with traffic signals)',
-      glyphs: '',
-      color: css(theme.fixturePaints[5]!),
-      icons: [
-        {
-          pixels: PEDESTRIAN_MASTERS.stop,
-          paint: css(theme.fixturePaints[3]!),
-          tone: css(theme.fixturePaints[3]!),
-        },
-        {
-          pixels: PEDESTRIAN_MASTERS.walk,
-          paint: css(theme.fixturePaints[5]!),
-          tone: css(theme.fixturePaints[5]!),
-        },
-      ],
+      glyphs: DOT.repeat(2),
+      color: thing(theme.fixturePaints[5]!),
     });
   if (fixtures?.utilities)
     entries.push({
       id: 'info:utilities',
       classes: [],
       label: 'Utility poles and wires (illustrative)',
-      glyphs: zoom >= 19.5 ? '●╳∞' : '●─',
-      color: css(theme.fixturePaints[7]!),
+      glyphs: `${DOT}${LINES.over.repeat(2)}${DOT}`,
+      color: thing(theme.fixturePaints[7]!),
     });
   if (fixtures?.palay)
     entries.push({
       id: 'info:palay',
       classes: [],
       label: 'Drying palay (illustrative)',
-      glyphs: '▒',
-      color: rgbCss(PALAY_PAINT),
+      glyphs: bright(Stuff.earth),
+      color: css(
+        Stuff.earth,
+        PALAY_PAINT.reduce<number>((hex, channel) => hex * 256 + Math.round(channel * 255), 0),
+      ),
     });
   if (season?.labels.candles && fixtures?.seasonal?.candles)
     entries.push({
       id: 'info:season-candles',
       classes: [],
       label: season.labels.candles,
-      glyphs: '',
-      color: '#ffb347',
-      icons: [
-        {
-          pixels: ['..#..', '.###.', '..#..', '.ooo.', '.ooo.', '.ooo.'],
-          paint: '#ffb347',
-          tone: '#f2dfb0',
-        },
-      ],
+      glyphs: "' ' '",
+      color: thing(0xffb347),
     });
   for (const kind of ['visitors', 'congregations'] as const)
     if (season?.labels[kind] && life && bandVisibility(LIFE_ZOOM.person, zoom) > 0)
@@ -520,41 +401,40 @@ export function legendEntries(
         id: `info:season-${kind}`,
         classes: [],
         label: `${season.labels[kind]} (simulated)`,
-        glyphs: '',
-        color: css(theme.styles.life_person!.color),
-        icons: peopleIcons(theme),
+        glyphs: movingGlyphs('people', far),
+        color: thing(theme.styles.life_person!.color),
       });
   if (season?.labels.lanterns && fixtures?.seasonal?.lanterns)
     entries.push({
       id: 'info:season-lanterns',
       classes: [],
       label: season.labels.lanterns,
-      glyphs: '★',
-      color: css(theme.fixturePaints[9]!),
+      glyphs: '* *',
+      color: thing(theme.fixturePaints[9]!),
     });
   if (season?.labels.fireworks && fireworkShellCount(zoom))
     entries.push({
       id: 'info:season-fireworks',
       classes: [],
       label: `${season.labels.fireworks} (illustrative)`,
-      glyphs: '* + ·',
-      color: '#ffca46',
+      glyphs: '* + .',
+      color: thing(0xffca46),
     });
   if (season?.labels.installations && fixtures?.seasonal?.installations)
     entries.push({
       id: 'info:season-installations',
       classes: [],
       label: `${season.labels.installations} (illustrative)`,
-      glyphs: '\u2736\u2605',
-      color: css(theme.fixturePaints[9]!),
+      glyphs: '*&*',
+      color: thing(theme.fixturePaints[9]!),
     });
   if (season?.labels.bunting && fixtures?.seasonal?.bunting)
     entries.push({
       id: 'info:season-bunting',
       classes: [],
       label: season.labels.bunting,
-      glyphs: '▼▽',
-      color: css(theme.fixturePaints[8]!),
+      glyphs: 'VVV',
+      color: thing(theme.fixturePaints[8]!),
     });
   if (
     season?.labels.stalls &&
@@ -563,7 +443,7 @@ export function legendEntries(
     (!onScreen || onScreen.has('path') || onScreen.has('park'))
   )
     entries.push({
-      ...vendorsEntry(theme),
+      ...vendorsEntry(theme, far),
       id: 'info:season-stalls',
       label: `${season.labels.stalls} (simulated)`,
     });

@@ -21,7 +21,6 @@ const masters = frames.map((rows) => ({
   10: rows,
   20: doubled(rows),
 }));
-export const CAT_ICON = frames[0];
 export type CatGlyph = { frame: number; heading: Heading };
 // Rest/groom use one orientation in a cell, keeping the map atlas within its byte budget.
 export const catGlyph = (frame: number, heading: Heading) =>

@@ -4,7 +4,6 @@ import { cityTime, legendEntries, legendGroup } from '@atlas/renderer/hud';
 import {
   type Atlas,
   type FixtureVisibility,
-  type LegendIcon,
   type RenderClass,
   type WindChoice,
 } from '@atlas/renderer';
@@ -16,15 +15,7 @@ import {
   type RuntimeDialogueCatalog,
   type SubdivisionArea,
 } from '@atlas/shared';
-import {
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { areaAt, scaleBar } from '@/lib/geo';
 import { prefersReducedMotion, subscribeReducedMotion } from '@/lib/motion';
 import { scheduleAutomaticJson } from '@/lib/startup';
@@ -114,32 +105,6 @@ function useSubdivisionTracking(city: string) {
   }, [areas, center]);
 }
 
-/** A legend picture drawn pixel by pixel, one run of same-colored pixels per rect. */
-const PixelIcon = memo(function PixelIcon({ icon }: { icon: LegendIcon }) {
-  const { pixels, paint, tone } = icon;
-  const runs: { x: number; y: number; width: number; fill: string }[] = [];
-  pixels.forEach((row, y) => {
-    for (let x = 0; x < row.length;) {
-      const ink = row[x]!;
-      let end = x + 1;
-      while (row[end] === ink) end++;
-      if (ink !== '.') runs.push({ x, y, width: end - x, fill: ink === '#' ? paint : tone });
-      x = end;
-    }
-  });
-  return (
-    <svg
-      className={styles.icon}
-      viewBox={`0 0 ${pixels[0]?.length ?? 0} ${pixels.length}`}
-      shapeRendering="crispEdges"
-    >
-      {runs.map(({ x, y, width, fill }) => (
-        <rect key={`${x},${y}`} x={x} y={y} width={width} height={1} fill={fill} />
-      ))}
-    </svg>
-  );
-});
-
 function LegendControls({
   subdivisionLabel,
   sidewalksDerived,
@@ -153,6 +118,7 @@ function LegendControls({
 }) {
   // The legend changes only at band edges; round so it isn't rebuilt every frame of a zoom.
   const rounded = useAtlasStore((s) => round(s.camera?.zoom ?? 0, 0.05));
+  const lat = useAtlasStore((s) => Math.round(s.camera?.lat ?? 0));
   const theme = useAtlasStore((s) => s.theme);
   const atlas = useAtlasInstance((s) => s.atlas);
   const life = useLifeShown();
@@ -191,6 +157,7 @@ function LegendControls({
         emoji,
         folklore,
         riceCalendar: Boolean(climate?.crops?.rice),
+        lat,
       }),
     [
       theme,
@@ -204,6 +171,7 @@ function LegendControls({
       emoji,
       folklore,
       climate,
+      lat,
     ],
   );
   // Replacements start clean; cleanup touches only the instance it belongs to.
@@ -298,9 +266,7 @@ function LegendControls({
                         style={{ color: entry.color }}
                         aria-hidden="true"
                       >
-                        {entry.icons
-                          ? entry.icons.map((icon, i) => <PixelIcon key={i} icon={icon} />)
-                          : entry.glyphs}
+                        {entry.glyphs}
                       </span>
                       <span className={styles.legendLabel}>{displayLabel(entry)}</span>
                     </>
