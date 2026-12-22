@@ -27,6 +27,7 @@ import { INK_GLYPHS, INK_SLOT, inkFragment, inkVertex, Matter } from './shaders/
 import type { ThemeUniforms } from './theme-uniforms';
 import { waterPass, waterSky, type WaterFrame } from './water';
 
+export { lookShares, treePass, treeProgram } from './trees';
 export { waterDrawn, wakesDrawn } from './water';
 
 export const INK = {
@@ -56,8 +57,8 @@ export const INK = {
 /** How much of its own glyphs a class keeps under the ink: the rest is the characters' to show. */
 const KEEP: Partial<Record<keyof typeof Matter, number>> = {
   grass: 0.12,
-  crown: 0.4,
-  woods: 0.35,
+  crown: 0.6,
+  woods: 0.15,
   water: 0.3,
   roof: 0.25,
   crop: 0.25,
@@ -238,7 +239,7 @@ function drawBlades(data: Uint8Array, stride: number, x0: number, w: number, h: 
 }
 
 /** The layer's characters, built on its first draw; `deletePrograms` lets them go. */
-function inkAtlas(gl: GL, programs: Programs, font: string): WebGLTexture {
+export function inkAtlas(gl: GL, programs: Programs, font: string): WebGLTexture {
   if (programs.inkAtlas) return programs.inkAtlas;
   const [w, h] = INK_SLOT;
   const atlas = buildGlyphAtlas(INK_GLYPHS, w, h, font);

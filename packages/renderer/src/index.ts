@@ -2257,6 +2257,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The road layer's module (roads.ts), which comes and goes with the ink. */
   let roads: typeof RoadsModule | undefined;
   let roadsSince: number | undefined;
+  let treesSince: number | undefined;
+  let treeLooks: number[] | undefined;
   /** When the layer first drew on this context, ms; it fades in from there. */
   let inkSince: number | undefined;
   /** Its program, when this frame draws the layer. Off once the legend's focus on a class shows. */
@@ -2627,6 +2629,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
         const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
         if (roadInfo) roadsSince ??= now;
+        const treeInfo = roadInfo && ink!.treeProgram(gl, programs);
+        if (treeInfo) treesSince ??= now;
         const lineInfo = roadInfo && roads!.linesProgram(gl, programs);
         timed('fixtures', () => drawFixtures(cellsDrawn, time, wind, !lineInfo));
         const glyphStart = profiler?.time();
@@ -2692,6 +2696,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lighting,
             onDark: theme === themes.dark,
             background: theme.background,
+            trees: !!treeInfo,
             strength: roads!.roadStrength(camera.zoom) * arrived,
           };
           roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, frame);
@@ -2722,6 +2727,28 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             sunGlint: glint,
             agents: lifeAgents,
             toCell: placement?.toCell,
+            font,
+          });
+        }
+        if (treeInfo && placement) {
+          const arrived = reducedMotion ? 1 : ink!.inkArrival(now - treesSince!);
+          if (arrived < 1) drawDirty = true;
+          ink!.treePass(gl, programs, treeInfo, targets, {
+            view: v,
+            grid,
+            labelGrid,
+            placement,
+            layers: roadLayers!,
+            theme: themeRes,
+            background: theme.background,
+            looks: (treeLooks ??= ink!.lookShares(options.climate?.trees?.mix)),
+            time: reducedMotion ? 0 : time,
+            moon,
+            wind: weather.wind,
+            lighting,
+            onDark: theme === themes.dark,
+            sun,
+            strength: inkIn * arrived,
             font,
           });
         }
@@ -2914,6 +2941,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     programs = undefined;
     inkSince = undefined;
     roadsSince = undefined;
+    treesSince = undefined;
     dropGlyphs(false);
     targets = undefined;
     targetsGeneration++;

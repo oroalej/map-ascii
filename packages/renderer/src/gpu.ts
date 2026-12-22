@@ -3,6 +3,7 @@ import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info
 import { SUB } from './glyphs/select';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
 import { ROAD_STRIDE, type RoadMesh } from './raster/road-records';
+import { TREE_STRIDE } from './raster/tree-records';
 
 export type GL = WebGL2RenderingContext;
 
@@ -560,6 +561,15 @@ export type TileMesh = GroundMesh & {
   crowns: Mesh;
   region: GroundMesh & { roads?: RoadBuffer };
   roads?: RoadBuffer;
+  trees?: TreeBuffer;
+  woods?: true;
+};
+
+/** A tile's trees, an instance each (shaders/trees.ts). */
+export type TreeBuffer = {
+  vao: WebGLVertexArrayObject | null;
+  buffer: WebGLBuffer | null;
+  count: number;
 };
 
 /** A tile's road records, an instance each (shaders/roads.ts), and its tracks' (lines.ts). */
@@ -601,6 +611,24 @@ function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuff
     count,
     unitMeters,
   };
+}
+
+function uploadTrees(gl: GL, records: Float32Array): TreeBuffer {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+  for (const [index, size, at] of [
+    [0, 4, 0],
+    [1, 2, 16],
+  ] as const) {
+    gl.enableVertexAttribArray(index);
+    gl.vertexAttribPointer(index, size, gl.FLOAT, false, TREE_STRIDE * 4, at);
+    gl.vertexAttribDivisor(index, 1);
+  }
+  gl.bindVertexArray(null);
+  return { vao, buffer, count: records.length / TREE_STRIDE };
 }
 
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
@@ -669,6 +697,8 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
       ...(geometry.region.roads && { roads: uploadRoads(gl, geometry.region.roads) }),
     },
     ...(geometry.roads && { roads: uploadRoads(gl, geometry.roads) }),
+    ...(geometry.trees && { trees: uploadTrees(gl, geometry.trees) }),
+    ...(geometry.woods && { woods: geometry.woods }),
   };
 }
 
@@ -685,6 +715,10 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
   ]) {
     if (m.vao) gl.deleteVertexArray(m.vao);
     for (const b of m.buffers) gl.deleteBuffer(b);
+  }
+  if (mesh.trees) {
+    gl.deleteVertexArray(mesh.trees.vao);
+    gl.deleteBuffer(mesh.trees.buffer);
   }
   for (const roads of [mesh.roads, region.roads])
     if (roads) {

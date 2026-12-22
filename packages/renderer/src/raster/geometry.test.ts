@@ -1,3 +1,4 @@
+import { TREE_STRIDE } from './tree-records';
 import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
@@ -1283,6 +1284,20 @@ describe('buildTileGeometry', () => {
       ]);
     const build = (f: TileFeatureLike) =>
       buildTileGeometry({ poi: layer([f]) }, createIdRegistry(), tile);
+
+    it('records each tree for the tree layer, the same in every tile that has it', () => {
+      const { trees } = build(tree());
+      expect(trees).toHaveLength(TREE_STRIDE);
+      expect(Array.from(trees!.slice(0, 2))).toEqual([2000, 2000]);
+      expect(trees![2]).toBeCloseTo(units(4), 2);
+      expect(trees![3]).toBe(10);
+      expect(trees![5]).toBe(0);
+      expect(build(tree()).trees).toEqual(trees);
+      expect(build(tree()).woods).toBeUndefined();
+      expect(build(feature(3, { id: 'w', class: 'trees' }, [square(0, 0, 100)])).woods).toBe(true);
+      expect(build(tree({ variant: 'palm' })).trees![5]).toBe(1);
+      expect(build(tree({ id: 'osm:node/41' })).trees![4]).not.toBe(trees![4]);
+    });
 
     it('draws a crown of its diameter around the tree', () => {
       const { crowns, fills, points } = build(tree());

@@ -1869,6 +1869,10 @@
       "strength": "calm"
     },
     "source": "PAGASA, Climate of the Philippines: the northeast monsoon (amihan) blows about November to March, the southwest monsoon (habagat) about June to September, with easterly trade winds between them. https://www.pagasa.dost.gov.ph/information/climate-philippines",
+    "trees": {
+      "mix": { "dome": 5, "spreading": 3, "layered": 1.5, "flowering": 2, "palm": 2 },
+      "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
+    },
     "crops": {
       "rice": {
         "calendar": [

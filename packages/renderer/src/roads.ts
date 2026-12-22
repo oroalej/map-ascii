@@ -48,6 +48,8 @@ export function roadCovers(): Int32Array {
   return covers;
 }
 export const COVERS = roadCovers();
+/** The same once trees draw themselves over the streets (trees.ts). */
+const UNDER_TREES = COVERS.map((cover) => (cover === RoadCover.over ? 0 : cover));
 const ROAD_IDS = ROAD_CLASSES.map(classId);
 
 /**
@@ -207,6 +209,8 @@ export type RoadFrame = {
   lighting: FrameLighting;
   onDark: boolean;
   background: ArrayLike<number>;
+  /** Whether trees will be drawn over it (trees.ts), rather than left to the cells. */
+  trees: boolean;
   /** 0–1: how far the layer has come in. */
   strength: number;
 };
@@ -248,7 +252,7 @@ export function roadPass(
       u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
       u_labelCell: [view.labelDev.w, view.labelDev.h],
       u_ground: fillsOf.ground,
-      u_covers: COVERS,
+      u_covers: frame.trees ? UNDER_TREES : COVERS,
       u_roadClass: ROAD_IDS,
       u_background: Array.from(frame.background).slice(0, 3),
       u_paint: onDark ? [0.8, 0.79, 0.73] : [0.98, 0.97, 0.94],

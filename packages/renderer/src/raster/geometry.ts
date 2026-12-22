@@ -99,6 +99,7 @@ import {
 import { habitatOf } from '../life/birds';
 import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
+import { packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
   ID_BITS,
@@ -251,6 +252,10 @@ export type TileGeometry = GroundGeometry & {
    * trunk in tile units, how far it swings.
    */
   crowns: GeometryArrays & { indices: Uint32Array; surface: Float32Array };
+  /** The same trees, a record each (raster/tree-records.ts), for the tree layer (trees.ts). */
+  trees?: Float32Array;
+  /** Whether any of it is mapped woods, which the tree layer fills. */
+  woods?: true;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -894,6 +899,8 @@ export function buildTileGeometry(
   const regional = ground();
   const crowns = new Builder();
   const crownSurface: number[] = [];
+  const trees: TreeRecord[] = [];
+  let woods = false;
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
@@ -935,6 +942,7 @@ export function buildTileGeometry(
       const cls = classId(cellClassName(className, feature.properties.kind));
       if (cls === 0) continue;
       const isRegion = feature.properties.region === true;
+      if (className === 'trees' || className === 'shrubs') woods = true;
       const { fills, lines, points, roads } = isRegion ? regional : main;
       const featureId = String(feature.properties.id ?? `${name}/${f}`);
       const vendorRestricted =
@@ -1073,6 +1081,7 @@ export function buildTileGeometry(
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = crown / 2 / unitMeters;
+        trees.push([p.x, p.y, crownRadius, height, (treeSeed >>> 0) & 0xffffff, variant]);
         const ring = crownRing(p, crownRadius, treeSeed);
         // A conservative swept crown envelope: branches lean and flutter in any wind direction.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
@@ -1847,6 +1856,8 @@ export function buildTileGeometry(
       surface: Float32Array.from(crownSurface),
       surfaceSize: 4,
     },
+    ...(trees.length ? { trees: packTrees(trees) } : {}),
+    ...(woods ? { woods } : {}),
     region: finish(regional),
     labels,
     life: {
@@ -1888,6 +1899,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   );
   for (const roads of [geometry.roads, region.roads])
     if (roads) out.push(roads.records.buffer as ArrayBuffer);
+  if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

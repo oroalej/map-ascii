@@ -10,6 +10,20 @@ import {
 import { epochDay } from './seasons';
 import { Climate, CropCalendarSchema } from './schemas';
 
+it('takes a mix of tree looks, with a source and at least one weight', () => {
+  const parses = (trees: unknown) =>
+    Climate.safeParse({
+      wind: [],
+      default: { from: 90, strength: 'breeze' },
+      source: 'Synthetic',
+      trees,
+    }).success;
+  expect(parses({ mix: { palm: 2, dome: 1 }, source: 'Synthetic' })).toBe(true);
+  expect(parses({ mix: { palm: 2 } })).toBe(false);
+  expect(parses({ mix: { palm: 0 }, source: 'Synthetic' })).toBe(false);
+  expect(parses({ mix: { baobab: 1 }, source: 'Synthetic' })).toBe(false);
+});
+
 const rice = (calendar: CropCalendarEntry[]): ClimateConfig['crops'] => ({
   rice: { calendar, source: 'Synthetic calendar' },
 });

@@ -15,6 +15,12 @@ export const CROP_STAGES = [
   'harvested',
 ] as const;
 export type CropStage = (typeof CROP_STAGES)[number];
+
+/** How a tree can look from above. Each has its own outline, colors and leaves. */
+export const TREE_LOOKS = ['dome', 'spreading', 'layered', 'flowering', 'palm', 'needle'] as const;
+export type TreeLook = (typeof TREE_LOOKS)[number];
+/** How common each look is among trees whose kind the map doesn't know: weights, any scale. */
+export type TreeMix = Partial<Record<TreeLook, number>>;
 /** A city-calendar stage beginning on canonical MM-DD, until the next entry. */
 export type CropCalendarEntry = { from: string; stage: CropStage };
 export type CropCalendar = {
@@ -147,6 +153,8 @@ export type ClimateConfig = {
   crops?: { rice?: CropCalendar };
   /** Dawn mist over paddies and water; absent means none. */
   mist?: MistConfig;
+  /** Which trees the city grows; absent means the engine's own mix. */
+  trees?: { mix: TreeMix; source: string };
 };
 
 /** How much dawn mist a city gets through the year. */
