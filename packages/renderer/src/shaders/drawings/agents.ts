@@ -21,6 +21,8 @@ export const Flag = {
   left: 1 << 11,
   right: 1 << 12,
   candle: 1 << 13,
+  /** The ground is not cleared around it. */
+  bare: 1 << 18,
   /** The color of its beacon's two halves, two bits each: dark, red, blue or white. */
   beacon: 14,
 } as const;
@@ -75,7 +77,6 @@ void main() {
 
 export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
-uniform bool u_clear;          // clear the ground around them; the drawings themselves come after
 uniform float u_daylight;
 uniform vec3 u_noonLift;
 // Clouds and the moon's phase pass over them unnoticed.
@@ -93,7 +94,7 @@ vec3 beacon(int color) {
 void main() {
   vec2 drawn = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from, 0).rg * 255.0 + 0.5;
   int role = int(drawn.g);
-  if (role == ${Role.none} || (role == ${Role.clear}) != u_clear) discard;
+  if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0)) discard;
   vec4 seen = sceneAt(middle(), 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${Flag.upright}) == 0 && !shown(${subAt('middle()')}, v_flags & ${bits})) discard;

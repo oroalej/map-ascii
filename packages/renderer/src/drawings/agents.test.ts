@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
 import type * as GpuModule from '../gpu';
-import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
 import type { VisibleAgent } from '../life/simulate';
@@ -12,7 +12,9 @@ import { themes } from '../theme';
 import { agentsDrawn, drawAgents, drawBirds } from './agents';
 import type { DrawingFrame } from './frame';
 
-const raster = vi.hoisted(() => ({ current: null as null | { focus: Set<string> } }));
+const raster = vi.hoisted(() => ({
+  current: null as null | { focus: Set<string>; crowd?: { cells: object[] } },
+}));
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   setChangedUniforms: vi.fn(),
@@ -81,7 +83,7 @@ const car = (x: number, y: number, over: Partial<VisibleAgent> = {}) =>
   agent(x, y, { kind: 'vehicle', vehicle: 'car', paint: 3, ...over });
 
 let programs: Programs;
-const targets = { sub: {} } as CellTargets;
+const targets = { sub: {}, subBase: {} } as CellTargets;
 const draw = (frame: DrawingFrame, which = drawAgents) => {
   drawn = [];
   which(gl, programs, targets, frame);
@@ -102,12 +104,10 @@ it('draws nothing until its program has linked, and says so', () => {
   expect(agentsDrawn(programs)).toBe(true);
 });
 
-it('clears the ground around everyone first, then draws them', () => {
-  draw(frameOf([car(0, 0)]));
-  const clears = vi
-    .mocked(setChangedUniforms)
-    .mock.calls.map(([, values]) => (values as { u_clear: boolean }).u_clear);
-  expect(clears).toEqual([true, false]);
+it('draws everyone in one go, parked ones under those that move', () => {
+  const shown = draw(frameOf([car(0, 0), car(1, 1, { parked: true })]));
+  expect(drawn).toHaveLength(1);
+  expect(shown.map(({ flags }) => !!(flags & Flag.off))).toEqual([true, false]);
 });
 
 it('steps over the ground in whole characters, and slides along with it in a pan', () => {
@@ -134,6 +134,68 @@ it('puts people over vehicles, and the nearer of them last', () => {
   expect(shown.map(({ flags }) => !!(flags & Flag.upright))).toEqual([false, true, true, true]);
   const feet = shown.slice(1).map(({ row, rows }) => row + rows);
   expect(feet).toEqual([...feet].sort((a, b) => a - b));
+});
+
+it('leaves out whoever is nearly hidden by those in front', () => {
+  expect(draw(frameOf([agent(0, 0, {}), agent(0.05, 0.05, {})]))).toHaveLength(1);
+  expect(draw(frameOf([agent(0, 0, {}), agent(0, 3, {})]))).toHaveLength(2);
+});
+
+it('keeps the cars of a full lot apart', () => {
+  const lot = Array.from({ length: 12 }, (_, i) =>
+    car(0, i * 2.2, { parked: true, inspectionId: i, ahead: at(1, i * 2.2) }),
+  );
+  for (const zoom of [19, 20]) {
+    const shown = draw(frameOf(lot, { camera: { ...camera, zoom } })).sort((a, b) => a.row - b.row);
+    expect(shown.length).toBeGreaterThan(3);
+    // Each has a character of cleared ground round it, which two may share.
+    for (const [i, one] of shown.slice(1).entries())
+      expect(one.row + 1).toBeGreaterThanOrEqual(shown[i]!.row + shown[i]!.rows - 1);
+  }
+});
+
+it('spreads the drawings a zoom asks for over frames, and stays at rest once they are made', () => {
+  const street = Array.from({ length: 200 }, (_, i) => {
+    const turn = (i / 200) * 2 * Math.PI;
+    const [x, y] = [((i % 20) - 10) * 6, Math.floor(i / 20) * 4 - 20];
+    return car(x, y, {
+      ahead: at(x + Math.cos(turn), y + Math.sin(turn)),
+      vehicle: (['car', 'jeepney', 'bus', 'truck'] as const)[i % 4],
+    });
+  });
+  const wide = { width: 2200, height: 1900 };
+  const settle = (zoom: number) => {
+    let frames = 0;
+    do {
+      programs.waiting = false;
+      draw(frameOf(street, { ...wide, camera: { ...camera, zoom } }));
+      frames++;
+    } while (programs.waiting && frames < 100);
+    return frames;
+  };
+  expect(settle(21)).toBeGreaterThan(1);
+  expect(settle(21)).toBe(1);
+  const made = drawn[0]!.length;
+  // A step of the zoom keeps showing them all, at the size they had.
+  programs.waiting = false;
+  draw(frameOf(street, { ...wide, camera: { ...camera, zoom: 20.8 } }));
+  expect(programs.waiting).toBe(true);
+  expect(drawn[0]!.length).toBeGreaterThanOrEqual(made);
+  expect(settle(20.8)).toBeLessThan(100);
+});
+
+it('has one of a crowd to a patch of ground, so there is air between them', () => {
+  const cells = Array.from({ length: 900 }, (_, i) => ({
+    agent: { kind: 'person', lng: 0, lat: 0, paint: i % 5, flap: 0 },
+    col: 20 + (i % 30),
+    row: 10 + Math.floor(i / 30),
+  }));
+  raster.current = { focus: new Set(), crowd: { cells } };
+  const shown = draw(frameOf([]));
+  expect(shown.length).toBeGreaterThan(20);
+  expect(shown.length).toBeLessThan(cells.length / 6);
+  const places = new Set(shown.map(({ col, row }) => `${col} ${row}`));
+  expect(places.size).toBe(shown.length);
 });
 
 it('lights the lamps of what drives, and none of what is parked', () => {
@@ -175,4 +237,6 @@ it('draws a train as its cars, and a rope as a line of characters', () => {
   expect(shown.length).toBeGreaterThan(8);
   expect(new Set(shown.map(({ row }) => row)).size).toBe(1);
   expect(new Set(shown.map(({ col }) => col)).size).toBe(shown.length);
+  // Side by side, so none of them clears the ground round itself.
+  expect(shown.every(({ flags }) => flags & Flag.bare)).toBe(true);
 });

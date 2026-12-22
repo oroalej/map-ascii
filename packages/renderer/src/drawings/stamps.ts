@@ -171,7 +171,8 @@ export function craftStamp(
     col >= 0 && row >= 0 && col < cols && row < rows && !!parts[row * cols + col];
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
-  if (coarse[0]!.startsWith('T'))
+  // At a character or two its paint is all there is to see.
+  if (coarse[0]!.startsWith('T') && length > along * 2.2)
     for (const [end, role] of [
       [1, Role.head],
       [-1, Role.tail],
@@ -259,8 +260,8 @@ export type FigureName =
 /**
  * Drawn by hand: people, animals and stalls, upright and facing right; and what turns the way it
  * heads but is too small for its plan (`tricycle`, `motorcycle`), facing right, up, and between.
- * Each has its closest drawings first, then (after `=`) those from half as far again, and then its
- * mark from further away; `-` parts the steps it takes, or the ways it faces.
+ * Each has its closest drawings first, then (after each `=`) smaller ones, a mark of a character or
+ * two, and one character from far away; `-` parts the steps it takes, or the ways it faces.
  */
 const DRAWN = String.raw`
 # adult
@@ -278,6 +279,12 @@ const DRAWN = String.raw`
  o  :  s 
 (#) : ppp
 =
+o : s
+A : p
+-
+o : s
+H : p
+=
 i : p
 # gesture
  o/ :  ss
@@ -287,17 +294,30 @@ i : p
  o/ :  ss
 /#  : pp 
 =
+o/ : ss
+A  : p 
+=
 i : p
 # crowd
  o  :  s 
 /#\ : ppp
 / \ : l l
+-
+ o  :  s 
+/#\ : ppp
+| | : l l
+=
+ o  :  s 
+/#\ : ppp
+-
+ o  :  s 
+(#) : ppp
 =
 o : s
-H : p
+A : p
 -
 o : s
-A : p
+H : p
 =
 o : p
 # child
@@ -341,6 +361,9 @@ o : s
  o  :  s 
 =
 ^ : p
+! : p
+=
+^ : p
 # pole-buckets
    o    :    s   
 u-/#\-u : ttppptt
@@ -348,6 +371,9 @@ u-/#\-u : ttppptt
 =
   o   :   s  
 u/#\u : tpppt
+=
+uou : tst
+ A  :  p 
 =
 i : p
 # basket
@@ -357,6 +383,9 @@ i : p
 =
  o  :  s 
 /#U : ppt
+=
+o  : s 
+AU : pt
 =
 i : p
 # head-tray
@@ -369,6 +398,9 @@ i : p
  o  :  s 
 /#\ : ppp
 =
+= : t
+A : p
+=
 i : p
 # chest-tray
  o   :  s  
@@ -377,6 +409,9 @@ i : p
 =
  o  :  s 
 /#= : ppt
+=
+o  : s 
+A= : pt
 =
 i : p
 # dog
@@ -390,6 +425,8 @@ i : p
 =
 ~mo : ppp
 =
+m : p
+=
 , : p
 # cat
 ^.^~ : pspp
@@ -400,7 +437,7 @@ i : p
 =
 ^^ : pp
 =
-" : p
+, : p
 # carabao
   ______(_/ :   pppppphhh
  /######\oo :  ppppppppll
@@ -417,6 +454,8 @@ m@ : pp
 \_[#] : ttppp
   (O) :   www
 =
+=u : tp
+=
 u : p
 # cart
 .-=-=-. : papapap
@@ -428,11 +467,15 @@ u : p
 |_o_| : ttstt
 =
 /=\ : pap
+=
+T : p
 # peddled
 |##|= : ppptt
  oo   :  ww  
 =
 [#= : ppt
+=
+#u : pp
 =
 u : p
 # parasol
@@ -443,6 +486,9 @@ u : p
 =
 /^\ : pap
 [#= : ppt
+=
+^  : p 
+#u : pp
 =
 ^ : p
 # bird
@@ -472,6 +518,8 @@ o> : pb
 /A\ : aha
 [#] : rrr
 =
+/A\ : aha
+=
 A : a
 # flag
 |##> : tppp
@@ -480,6 +528,8 @@ A : a
 =
 |> : tp
 o  : s 
+=
+|> : tp
 =
 P : p
 # music
@@ -490,7 +540,10 @@ P : p
 o  : s 
 HO : pa
 =
-o : p
+o  : s 
+A& : pa
+=
+i : p
 # tricycle
  o=@==o* :  wpsppwH
 /#####:\ : prrrrrgp
@@ -544,11 +597,15 @@ o : w
  @o :  sw
 o'  : wp 
 =
-o@ : ps
+o@o : wpw
 -
-8 : p
+@ : p
+o : w
 -
-o@ : ps
+ @ :  p
+o' : wp
+=
+o : p
 # ball
 o : p
 `;
@@ -571,12 +628,12 @@ export const ARTS = Object.fromEntries(
 
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
- * how what heads up and to the right heads down and to the right).
+ * how what heads up and to the right heads down and to the right), and 4 more takes its rider off.
  */
 export function artStamp(drawing: Art, turn = 0): Stamp {
   const cols = Math.max(...drawing.map(([glyphs]) => glyphs.length));
-  const leftRight = turn === 1 || turn === 2,
-    upDown = turn > 1;
+  const leftRight = (turn + 1) & 2,
+    upDown = turn & 2;
   return framed(cols, drawing.length, (col, row) => {
     const [glyphs, roles] = drawing[upDown ? drawing.length - 1 - row : row]!;
     const at = leftRight ? cols - 1 - col : col;
@@ -585,6 +642,8 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     if (upDown) glyph = UP_DOWN[glyph] ?? glyph;
     const role = ROLES[roles[at] ?? ' '];
     if (role === undefined) throw new Error(`No role "${roles[at]}"`);
+    // Without its rider it is its seat, or from afar its other wheel.
+    if (turn > 3 && glyph === '@') return [Role.paint, role === Role.skin ? '=' : 'o'];
     return [role, glyph];
   });
 }

@@ -731,8 +731,9 @@ type Texels = {
   life: Uint8Array;
   /** What of it is uploaded while the agents are drawn in characters (`withoutBodies`). */
   ground?: Uint32Array<ArrayBuffer>;
-  /** The crowd last packed, and which groups the legend held: for drawings/agents.ts. */
+  /** The crowd last packed, smoke, and which groups the legend held: for drawings/agents.ts. */
   crowd?: ThrongPayload;
+  puffs?: Float64Array;
   focus?: ReadonlySet<LifeFocus>;
   crowdMask?: Uint32Array;
   crowdCells?: number[];
@@ -907,6 +908,7 @@ export function lifePass(
     : undefined;
   buffers.crowdPending = crowdPayload?.pending;
   buffers.crowd = crowdPayload;
+  buffers.puffs = puffs;
   buffers.focus = focus;
   if (crowdPayload?.cells.length) {
     buffers.crowdMask ??= new Uint32Array(cols * rows * 8);

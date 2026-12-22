@@ -189,7 +189,7 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     height: 1.5,
     ...PROCESSION_GEOMETRY.vehicles.car,
     speed: 1,
-    paints: [P.white, P.white, P.silver, P.graphite, P.red, P.blue, P.maroon, P.cream],
+    paints: [P.white, P.silver, P.graphite, P.red, P.blue, P.sky, P.maroon, P.yellow],
     mini: BAR,
     // Trunk, rear window, roof, windshield, hood.
     plan: ['TBGRRRRGGBBH', 'BBGRRRRGGBBB', 'BBGRRRRGGBBB', 'TBGRRRRGGBBH'],

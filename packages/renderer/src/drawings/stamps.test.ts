@@ -83,9 +83,9 @@ it('marks a craft far away with one character', () => {
 });
 
 it('has every drawing by hand in full, and says what each character of it is', () => {
-  expect(ARTS.adult).toHaveLength(3);
+  expect(ARTS.adult).toHaveLength(4);
   for (const name of ['tricycle', 'motorcycle'] as const)
-    for (const facings of ARTS[name]) expect(facings).toHaveLength(3);
+    for (const facings of ARTS[name].slice(0, 3)) expect(facings).toHaveLength(3);
   for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {
     const wide = art[0]![0].length;
     for (const line of art) {
@@ -96,6 +96,18 @@ it('has every drawing by hand in full, and says what each character of it is', (
     }
     for (const turn of [0, 1, 2, 3]) expectSound(artStamp(art, turn));
   }
+});
+
+it('takes the rider off a parked motorcycle', () => {
+  const heads = (turn: number) =>
+    ARTS.motorcycle.flatMap((facings) =>
+      facings.map((art) => {
+        const { cells } = artStamp(art, turn);
+        return cells.filter((role, i) => i % 2 === 1 && role === Role.skin).length;
+      }),
+    );
+  expect(heads(0).some(Boolean)).toBe(true);
+  expect(heads(4).some(Boolean)).toBe(false);
 });
 
 it('turns a drawing by hand, and what its characters lean to', () => {
