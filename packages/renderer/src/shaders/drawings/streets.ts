@@ -10,7 +10,7 @@
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { FixturePart as Part } from '../../life/fixtures';
-import { ROAD_CODE, RoadLine, RoadShape } from '../../raster/road-records';
+import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
@@ -43,17 +43,7 @@ const BAND = 1.25;
 const letters = (source: string) =>
   source.replace(/'(.)'/g, (_, character: string) => `${letter(character)}`);
 
-/** What both read of the ground, and how they light what they draw. */
-const placeGlsl = /* glsl */ `
-uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
-uniform sampler2D u_subAttr;
-uniform float u_outside;
-uniform float u_scale;
-uniform int u_made[${MAX_CLASSES}];
-uniform float u_lamps;         // 0-1: how far the streetlights are on
-${roadDistanceGlsl}
-vec4 seen;
-float light;
+const strokeGlsl = /* glsl */ `
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat, so it
 // never breaks or doubles: a flat one runs along the foot of a row, and a slant takes it to the next.
@@ -67,7 +57,20 @@ int stroke(float off, vec2 n) {
   if (at <= -0.5 || at > 0.5) return -1;
   return slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : slant;
 }
-vec4 strip(vec2 at) {
+`;
+
+/** What both read of the ground, and how they light what they draw. */
+const placeGlsl = /* glsl */ `
+uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
+uniform sampler2D u_subAttr;
+uniform float u_outside;
+uniform float u_scale;
+uniform int u_made[${MAX_CLASSES}];
+uniform float u_lamps;         // 0-1: how far the streetlights are on
+${roadDistanceGlsl}
+vec4 seen;
+float light;
+${strokeGlsl}vec4 strip(vec2 at) {
   vec2 all = u_size * ${SCENE}.0;
   return textureLod(u_road, vec2(at.x, all.y - at.y) / all, 0.0);
 }
@@ -476,6 +479,57 @@ void main() {
   draw(mid);
   if (drawn < 0) discard;
   put(drawn, inked, seen);
+}
+`,
+);
+
+/**
+ * Streets from afar (`isFar`): each a line a character wide down its middle, from its records.
+ * `u_ranks` says which of them, from the least to the most.
+ */
+export const farVertex = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec4 a_ends;
+layout(location = 1) in vec3 a_shape;
+uniform vec4 u_place;                  // tile units to canvas px: scale, offset
+uniform vec2 u_slots;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform ivec2 u_ranks;
+flat out vec4 v_ends;
+flat out int v_rank;
+void main() {
+  int code = int(a_shape.z + 0.5);
+  v_rank = (code >> ${ROAD_CODE.rank}) & 3;
+  v_ends = a_ends * u_place.xyxy + u_place.zwzw;
+  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 to = (mix(min(v_ends.xy, v_ends.zw) - u_box, max(v_ends.xy, v_ends.zw) + u_box, q) + u_offset) / u_box;
+  bool drawn = (code & 7) == ${RoadShape.carriageway} && v_rank >= u_ranks.x && v_rank <= u_ranks.y;
+  gl_Position = drawn ? vec4(to / u_slots * 2.0 - 1.0, 0.0, 1.0) : vec4(-9.0, -9.0, 0.0, 1.0);
+}
+`;
+export const farFragment = letters(
+  drawingGlsl +
+    strokeGlsl +
+    /* glsl */ `
+flat in vec4 v_ends;
+flat in int v_rank;
+void main() {
+  vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
+  float span = length(way);
+  if (span < 0.01) discard;
+  vec2 dir = way / span, n = vec2(-dir.y, dir.x), from = mid - v_ends.xy;
+  // A line has one character to a row where it is steep, to a column where it is flat: the one whose
+  // middle is on that part of the street.
+  bool steep = abs(n.x) * u_box.x >= abs(n.y) * u_box.y;
+  float t = steep ? from.y / way.y : from.x / way.x;
+  if (!(t >= 0.0 && t < 1.0)) discard;
+  int glyph = stroke(dot(from, n), n);
+  vec4 seen = sceneAt(mid, 2.0);
+  if (glyph < 0 || sparked(seen)) discard;
+  vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
+  put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
 `,
 );

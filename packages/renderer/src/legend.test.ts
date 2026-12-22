@@ -379,7 +379,7 @@ describe("the map's characters", () => {
   it('follows the map from afar: roofs are blocks, streets lines, and what moves one mark', () => {
     expect(new Set(glyphs('class:building', 16))).toEqual(new Set(FAR.roof));
     expect(glyphs('class:building', 19)).not.toContain(FAR.roof);
-    expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.over, FAR.road]));
+    expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.under, LINES.rising]));
     expect(glyphs('life:traffic', 16).replaceAll(' ', '')).toMatch(/^o+$/);
     expect(glyphs('life:traffic', 19)).not.toContain(FAR.agent);
     // A character covers less ground away from the equator, so houses open up sooner there.

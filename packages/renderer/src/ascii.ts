@@ -104,6 +104,8 @@ export type AsciiFrame = {
   rainColor: ArrayLike<number>;
   /** Whether the scene has the trees' crowns; not once they draw themselves (drawings/trees.ts). */
   crowned: boolean;
+  /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
+  lined: boolean;
   weather: Weather;
   time: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
@@ -169,6 +171,7 @@ export function asciiPass(
       u_wide: ramp(meters, ASCII.wide),
       u_focus: frame.focused,
       u_accent: frame.accent,
+      u_lined: frame.lined,
       u_stuff: stuffs,
       u_tone: ASCII.tone.flat(),
       u_tint: ASCII.tint.flat(),

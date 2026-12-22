@@ -42,6 +42,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
 uniform vec3 u_accent;
 uniform int u_stuff[${MAX_CLASSES}];
@@ -81,7 +82,7 @@ void main() {
   vec2 mid = corner + 0.5 * u_box;
   int stuff = stuffAt(mid);
   // From afar a street is thinner than a character: one that crosses the box anywhere has it.
-  if (u_far > ${FAR.from})
+  if (u_far > ${FAR.from} && !u_lined)
     for (int i = 0; i < 6; i++) {
       int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
       if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
@@ -109,7 +110,7 @@ void main() {
   float light = pow(clamp(mean * tone.x, 0.0, 1.0), tone.y);
   // From afar the main streets, the water and the colors of the roofs carry the picture.
   if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
-  if (here == ${Stuff.earth}) light *= 1.0 - 0.5 * u_far;
+  if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
@@ -162,6 +163,7 @@ void main() {
     else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
     else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
   }
+  if (u_lined && here == ${Stuff.road}) glyph = ${LETTERS.indexOf(' ')};
   // The character's ink carries the light, so its color is as full as that light allows.
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);

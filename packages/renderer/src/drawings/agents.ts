@@ -38,6 +38,11 @@ import { ARTS, artStamp, craftStamp, FACINGS, Role, type FigureName, type Stamp 
  * two, and are one: what `ARTS` has in turn.
  */
 const SIZES = [0.4, 0.7, 1.4];
+/**
+ * From how many meters a character those on foot are left out, and what is parked: a mark each would
+ * hide the houses and streets they stand between. Whoever is part of an event stays.
+ */
+const TINY = { foot: 5, parked: 9 };
 /** Numbers an instance: its place (2), its stamp (4), its two paints and its flags. */
 const STRIDE = 9;
 /** The stamps' texture. */
@@ -489,16 +494,24 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
+    if (wide > TINY.foot) return true;
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     return !late;
   }
   taken.fill(0);
   // Always in the same order, or who gives way to whom would change as the map pans.
   frame.agents
-    .filter((agent) => agent.parked)
+    .filter((agent) => agent.parked && wide <= TINY.parked)
     .sort((a, b) => (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
     .forEach(one);
-  for (const agent of frame.agents) if (!agent.parked && agent.kind !== 'bird') one(agent);
+  const afoot = (agent: VisibleAgent) => !['vehicle', 'boat', 'train'].includes(agent.kind);
+  for (const agent of frame.agents)
+    if (
+      !agent.parked &&
+      agent.kind !== 'bird' &&
+      (wide <= TINY.foot || agent.event || !afoot(agent))
+    )
+      one(agent);
 
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {

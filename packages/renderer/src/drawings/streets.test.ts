@@ -8,13 +8,21 @@ import { legendEntries } from '../legend';
 import { LampState } from '../life/lights';
 import { pedestrianState, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
-import { ROAD_STRIDE } from '../raster/road-records';
+import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
 import { From, Ground, groundFragment, Hung, Mark } from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
-import { drawFurniture, drawStreets, made, signaling, standing } from './streets';
+import {
+  drawFarStreets,
+  drawFurniture,
+  drawStreets,
+  made,
+  signaling,
+  standing,
+  streetsLined,
+} from './streets';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -264,6 +272,27 @@ it('leaves the streets and what stands there to their single marks from afar', (
   expect(optionalProgram).not.toHaveBeenCalled();
   drawStreets(gl, { ...programs(), roads: undefined }, targets, frame(19));
   expect(optionalProgram).not.toHaveBeenCalled();
+});
+
+it('draws the streets as lines from afar, the larger over the smaller, and fewer farther out', () => {
+  const ranks = (zoom: number) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawFarStreets(gl, programs(), targets, frame(zoom));
+    return vi
+      .mocked(setChangedUniforms)
+      .mock.calls.flatMap(([, values]) => ('u_ranks' in values ? [values.u_ranks] : []));
+  };
+  const large = [RoadRank.mid, RoadRank.major];
+  expect(ranks(19)).toEqual([]);
+  expect(ranks(16)).toEqual([[RoadRank.service, RoadRank.minor], large]);
+  expect(drawn()).toEqual([4, 4]);
+  expect(ranks(15)).toEqual([[RoadRank.minor, RoadRank.minor], large]);
+  // The ground leaves them out only once they are drawn.
+  const { camera } = frame(16).view;
+  expect(streetsLined(gl, programs(), camera)).toBe(true);
+  expect(streetsLined(gl, programs(), frame(19).view.camera)).toBe(false);
+  vi.mocked(optionalProgram).mockReturnValueOnce(undefined);
+  expect(streetsLined(gl, programs(), camera)).toBe(false);
 });
 
 it('sends the street hardware again only when it or a signal may have changed', () => {

@@ -120,6 +120,17 @@ it('draws nothing until its program has linked', () => {
   expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
 });
 
+it('leaves out who is too small to see from afar, first those on foot and then parked cars', () => {
+  const all = [
+    car(0, 0),
+    car(60, 0, { parked: true }),
+    agent(0, 60, {}),
+    agent(60, 60, { kind: 'dog' }),
+  ];
+  const left = (zoom: number) => draw(frameOf(all, { camera: { ...camera, zoom } })).length;
+  expect([18, 16, 15].map(left)).toEqual([4, 2, 1]);
+});
+
 it('draws everyone in one go, parked ones under those that move', () => {
   const shown = draw(frameOf([car(0, 0), car(1, 1, { parked: true })]));
   expect(drawn).toHaveLength(1);

@@ -10,13 +10,21 @@ import { isFar } from './characters';
 import { drawAgents, drawBirds, linkAgents } from './drawings/agents';
 import type { Drawing } from './drawings/frame';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
-import { drawFurniture, drawStreets, linkGround, linkMarks } from './drawings/streets';
+import {
+  drawFarStreets,
+  drawFurniture,
+  drawStreets,
+  linkGround,
+  linkLines,
+  linkMarks,
+} from './drawings/streets';
 import { drawBeds, drawTrees, linkBeds, linkTrees } from './drawings/trees';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
+export { streetsLined } from './drawings/streets';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
@@ -24,6 +32,7 @@ const DRAWINGS: readonly Drawing[] = [
   drawStreets,
   drawBeds,
   drawRoofs,
+  drawFarStreets,
   drawFurniture,
   drawAgents,
   drawTrees,
@@ -35,7 +44,7 @@ export const drawAll: Drawing = (gl, programs, targets, frame) => {
 };
 
 /** What there is to link, in the order it should come onto the map. */
-const FAR = [linkTrees, linkRoofs];
+const FAR = [linkLines, linkTrees, linkRoofs];
 const NEAR = [linkTrees, linkRoofs, linkAgents, linkWalls, linkMarks, linkBeds];
 const STREETS = [roadProgram, linkGround];
 

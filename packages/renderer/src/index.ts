@@ -2797,6 +2797,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           labelColor: themeRes.uniforms.label,
           rainColor: themeRes.uniforms.rain,
           crowned: crowns,
+          lined: !!(placement && roadLayers && drawings?.streetsLined(gl, programs, camera)),
           weather,
           time,
           focused: isFocused(focus),

@@ -2,6 +2,7 @@
  * Streets, sidewalks, paving and what stands on them, as ASCII drawings (drawings.ts): the ground
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
+import type { CameraState } from '@atlas/shared';
 import { isFar } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
@@ -19,11 +20,13 @@ import { LampState } from '../life/lights';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
-import { ROAD_STRIDE } from '../raster/road-records';
+import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
 import {
+  farFragment,
+  farVertex,
   From,
   Ground,
   groundFragment,
@@ -205,6 +208,9 @@ export const linkGround = (gl: GL, programs: Programs) =>
 export const linkMarks = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-marks', stampVertex, markFragment);
 
+export const linkLines = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-lines', farVertex, farFragment);
+
 /** Set up for the marks; what comes back draws records, whose units are a tile's. */
 function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
   const program = linkMarks(gl, programs);
@@ -279,4 +285,35 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     Object.assign(hardware, { clock: at, count: records.length / ROAD_STRIDE });
   }
   draw(From.records, hardware.tile!, hardware);
+};
+
+/** Whether the streets are drawn as lines, so the ground's characters leave them out. */
+export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
+  isFar(camera) && !!linkLines(gl, programs);
+
+/** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
+export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
+  const { view, grid, layers, placement, slots, metersPerPx, box } = frame;
+  const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
+  if (!program) return;
+  gl.useProgram(program.program);
+  setChangedUniforms(
+    program,
+    { ...drawingUniforms(targets, frame), u_slots: slots },
+    programs.fullUniforms,
+  );
+  // Farther out there is no room for the small ones.
+  const meters = metersPerPx * box[0];
+  const least = meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
+  for (const u_ranks of [
+    [least, RoadRank.minor],
+    [RoadRank.mid, RoadRank.major],
+  ])
+    for (const { tile, mesh } of layers.tiles) {
+      if (!mesh.roads?.count) continue;
+      const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
+      setChangedUniforms(program, { u_ranks, u_place }, programs.fullUniforms);
+      gl.bindVertexArray(mesh.roads.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.roads.count);
+    }
 };

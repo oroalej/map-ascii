@@ -75,8 +75,6 @@ function characters(stuff: number): string[] {
 }
 /** What even ground of a stuff looks like. */
 const ground = (stuff: number) => characters(stuff).slice(0, 4).join('');
-/** What stands out in it. */
-const bright = (stuff: number, count = 3) => characters(stuff).slice(-count).join('');
 
 /** A stretch of ground as it's drawn up close (shaders/drawings/streets.ts), where it is. */
 const lawn = `,'."`;
@@ -113,7 +111,7 @@ function groundGlyphs(cls: RenderClass, far: boolean): string {
   if (!far && drawn) return drawn;
   const stuff = STUFFS[cls] ?? Stuff.earth;
   if (stuff === Stuff.road || stuff === Stuff.lane)
-    return `${LINES.over.repeat(2)}${FAR.road}${LINES.over.repeat(2)}`;
+    return `${LINES.under.repeat(2)}${LINES.rising}${LINES.under.repeat(2)}`;
   return stuff === Stuff.roof && far ? FAR.roof.repeat(4) : ground(stuff);
 }
 
@@ -122,15 +120,17 @@ const DOT = FAR.agent;
 /** What a character is too large to show the shape of. */
 const DOTS = `${DOT} ${DOT}`;
 /**
- * What moves takes the characters shaped like it: near, a vehicle is a run of the densest ones, a
- * bird its wings, and people and animals a character each. From afar each is one mark.
+ * What moves is drawn from above (drawings/stamps.ts): a vehicle with its glass and roof, a head
+ * between two shoulders, a bird's wings, a dog from tail to nose. From afar each is one mark.
  */
 const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
-  traffic: bright(Stuff.thing),
-  boats: bright(Stuff.thing),
-  trains: bright(Stuff.thing, 5),
+  traffic: '[:#:]',
+  people: '(@)',
+  pets: '~=o',
+  boats: '<==>',
+  trains: '[===]',
   birds: 'v ^',
-  vendors: `${bright(Stuff.thing)} ${DOT}`,
+  vendors: '{*}@',
 };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
 
