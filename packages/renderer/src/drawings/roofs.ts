@@ -50,7 +50,7 @@ const MARKS = {
 } satisfies Partial<Record<RenderClass, Stamp>>;
 /** What stands on roofs. */
 const ROOFTOP = {
-  tank: ['c', '', ".---.\n( O )\n'---'", '(O)', 'o'],
+  tank: ['c', '', ".---.\n(·O·)\n'---'", '(O)', 'o'],
   tanks: ['c', '=m', ".-. .-.\n(o)=(o)\n'-' '-'", '(o)(o)', '8'],
   cooler: ['m', '%c', '+------+\n|(%)(%)|\n+------+', '[%%%]', '%'],
   panels: ['b', '', ' /#/#/#/\n/#/#/#/', '/#/#/', '#'],

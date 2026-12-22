@@ -98,8 +98,7 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   } else color = clamp(mix(vec3(dot(color, vec3(0.33))), color, 2.0), 0.0, 1.0);
   color *= u_air;
   float light = peakOf(seen.rgb);
-  // From afar it goes over to the scene's, as the farthest roofs are (shaders/ascii.ts).
-  color = mix(color, seen.rgb / max(light, 0.02), clamp(0.1 + 0.2 * u_night + (metersAcross() - 4.0) / 5.0, 0.0, 1.0));
+  color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
   return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
@@ -211,13 +210,14 @@ void main() {
   if (!u_far && (slab || !plain) && standing(mid, sub, walls, slab, paint.a, seen)) return;
 
   if (slab) {
-    if (across > ${CLOSE}) {
-      put(u_far ? '#' : ((at.x + at.y) & 1) == 0 ? '+' : '=', paint.rgb * paint.a * 0.62, seen);
+    if (u_far) {
+      put('#', paint.rgb * paint.a * 0.62, seen);
       return;
     }
-    // Panels between joints, no two as light, with moss and damp in patches over them, and the shadow
-    // of the wall round it.
-    float pitch = across > 0.6 ? 9.0 : 5.0;
+    // Panels, no two as light, with moss and damp in patches over them; and from close up the joints
+    // between them, and the shadow of the wall round it.
+    bool wide = across > ${CLOSE};
+    float pitch = wide ? 14.0 : across > 0.6 ? 9.0 : 5.0;
     vec2 meters = metersAt(mid), panel = meters * walls / pitch;
     ivec2 edge = subOf(mid + u_sun / max(abs(u_sun.x), abs(u_sun.y)) * u_box * 1.5);
     if (across < 0.7 && idAt(edge) != idAt(sub) && highAt(edge) <= high) {
@@ -225,15 +225,17 @@ void main() {
       return;
     }
     vec2 off = (panel - floor(panel + 0.5)) * pitch * u_perMeter;
-    int glyph = stroke(off.x, ridge);
-    if (glyph < 0) glyph = stroke(off.y, side);
+    int glyph = wide ? -1 : stroke(off.x, ridge);
+    if (glyph < 0 && !wide) glyph = stroke(off.y, side);
     uint tone = cellHash(ivec2(floor(panel)) ^ ivec2(idAt(sub) & 4095u));
-    float light = paint.a * (glyph >= 0 ? 0.62 : 0.34 + 0.2 * float(tone & 3u) / 3.0), damp = skyNoise(meters, 1600, 41u);
+    float light = paint.a * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
+    float damp = skyNoise(meters, wide ? 800 : 1600, 41u);
     if (glyph < 0 && damp > 0.6) {
-      glyph = damp > 0.72 || (die & 3u) == 0u ? '%' : ':';
-      paint.rgb = mix(paint.rgb, u_air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), 0.65);
+      glyph = wide || damp > 0.72 || (die & 3u) == 0u ? '%' : ':';
+      paint.rgb = mix(paint.rgb, u_air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
     }
-    put(glyph >= 0 ? glyph : (tone & 4u) == 0u ? ':' : (tone & 8u) == 0u ? '.' : '-', paint.rgb * light, seen);
+    if (glyph < 0) glyph = (tone & 4u) == 0u ? (wide ? '+' : ':') : (tone & 8u) == 0u ? (wide ? '=' : '.') : wide ? '+' : '-';
+    put(glyph, paint.rgb * light, seen);
     return;
   }
 
@@ -397,14 +399,16 @@ void main() {
   float off = dot(from, inward);
   int glyph = stroke(off, inward);
   if (glyph < 0 || t < -over || t > length(v_wall.zw - v_wall.xy) + over) discard;
-  // Not under a crown or a taller roof.
+  // Not under a crown or a taller roof,
   vec2 on = v_wall.xy + along * clamp(t, 0.0, length(v_wall.zw - v_wall.xy));
   ivec2 inside = subOf(on + inward * u_box.x * 0.45);
-  if (abs(highAt(inside) - v_high) > 0.6 || highAt(subOf(on - inward * u_box.x * 0.6)) > v_high + 0.6) discard;
+  // and between a landmark's parts only where one stands higher.
+  bool part = int(u_look[classOf(inside)].a) == ${Built.part};
+  if (abs(highAt(inside) - v_high) > 0.6 || highAt(subOf(on - inward * u_box.x * 0.6)) > v_high + (part ? -0.6 : 0.6)) discard;
   vec4 paint = paintOf(inside, seen);
   bool sunny = dot(inward, u_sun) < 0.0;
   // A slab has a wall round it; a landmark's parts, often one on another, a line each.
-  if (slabAt(inside) && int(u_look[classOf(inside)].a) != ${Built.part} && distance(v_wall.xy, v_wall.zw) > 5.0 * u_box.x) glyph = '#';
+  if (slabAt(inside) && !part) glyph = '#';
   vec3 color = mix(paint.rgb, u_air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // A shop's awning hangs over the street before it, in its trade's stripes.
   int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
