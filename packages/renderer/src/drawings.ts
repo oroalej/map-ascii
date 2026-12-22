@@ -8,11 +8,13 @@
 import { drawAgents } from './drawings/agents';
 import { drawRoofs } from './drawings/roofs';
 import { drawStreets } from './drawings/streets';
-import { drawTrees } from './drawings/trees';
+import { drawBeds, drawTrees } from './drawings/trees';
 import type { Drawing } from './drawings/frame';
 
+export { treesDrawn } from './drawings/trees';
+
 /** In the order they lie over each other. */
-const DRAWINGS: readonly Drawing[] = [drawStreets, drawRoofs, drawAgents, drawTrees];
+const DRAWINGS: readonly Drawing[] = [drawStreets, drawBeds, drawRoofs, drawAgents, drawTrees];
 
 export const drawAll: Drawing = (gl, programs, targets, frame) => {
   for (const draw of DRAWINGS) draw(gl, programs, targets, frame);

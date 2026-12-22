@@ -41,17 +41,20 @@ export const crownColorGlsl = (look: string) => /* glsl */ `
   color += pigment * vec3(0.5, 0.5, 0.35) * tone * tone * light;
 `;
 
-export const treeVertex = /* glsl */ `#version 300 es
+/**
+ * Where each instance's tree stands, how large it is and what it looks like: a tile's records, or
+ * with none, the woods and the bushes. The painted trees and the ASCII ones (shaders/drawings/trees.ts)
+ * both start from it. All its lengths are in the px of the view it is given.
+ */
+export const treePlaceGlsl = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_tree;   // trunk and radius, tile units; height, m
 layout(location = 1) in vec2 a_kind;   // seed; mapped kind
 
 uniform vec4 u_place;                  // tile units to device px: scale, offset
-uniform vec2 u_size;
 uniform float u_least;                 // the smallest radius drawn, device px
 uniform float u_mix[6];                // up to which share of the dice each look goes
-uniform bool u_clear;
 uniform int u_grow;                    // 0 mapped trees; with no records, 1 woods and 2 bushes
 uniform ivec3 u_lattice;               // its first column and row, and how many columns are drawn
 uniform float u_apart;                 // between its trees, m
@@ -60,9 +63,6 @@ uniform bool u_wooded[${MAX_CLASSES}];
 uniform sampler2D u_baseClass;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform float u_time;
-uniform float u_wind;
-uniform vec2 u_windDir;
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform float u_perMeter;              // device px
@@ -73,17 +73,11 @@ bool wooded(vec2 at) {
   if (any(lessThan(sub, ivec2(0))) || any(greaterThanEqual(sub, size))) return false;
   return u_wooded[int(texelFetch(u_baseClass, sub, 0).r * 255.0 + 0.5)];
 }
-out vec2 v_at;                         // from the trunk, in radii
-flat out float v_radius;               // device px
-flat out uint v_seed;
-flat out int v_look;
-flat out vec2 v_lean;                  // how far the wind bends its rim, in radii
-flat out vec4 v_turn;                  // its picture's turn; the picture; its size
-
-void main() {
+struct Tree { vec2 trunk; float radius; uint seed; int look; };
+Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
-  v_radius = max(a_tree.z * u_place.x, u_least);
-  v_seed = uint(a_kind.x + 0.5);
+  float radius = max(a_tree.z * u_place.x, u_least);
+  uint seed = uint(a_kind.x + 0.5);
   int kind = int(a_kind.y + 0.5);
   if (u_grow == 1) {
     // A site keeps its dice from one lattice level to the next.
@@ -98,13 +92,13 @@ void main() {
     bool fresh = (bits & 1) != 0;
     float share = fresh ? u_come : 2.0 - u_come;
     trunk = ((vec2(site) + (dice - 0.5) * 0.7 * (fresh ? 1.0 : share)) * u_apart - u_meterOrigin) / u_meterStep * u_cell - u_shift;
-    v_radius = u_apart * u_perMeter * (0.56 + 0.34 * float((h >> 16u) & 255u) / 255.0);
-    v_radius *= share;
+    radius = u_apart * u_perMeter * (0.56 + 0.34 * float((h >> 16u) & 255u) / 255.0);
+    radius *= share;
     // Smaller at the wood's edge, and none where it is something else.
-    vec2 e = vec2(v_radius * 0.6, 0.0);
+    vec2 e = vec2(radius * 0.6, 0.0);
     int within = int(wooded(trunk + e)) + int(wooded(trunk - e)) + int(wooded(trunk + e.yx)) + int(wooded(trunk - e.yx));
-    v_radius *= wooded(trunk) ? 0.6 + 0.1 * float(within) : 0.0;
-    v_seed = h & 0xffffffu;
+    radius *= wooded(trunk) ? 0.6 + 0.1 * float(within) : 0.0;
+    seed = h & 0xffffffu;
     kind = 0;
   } else if (u_grow == 2) {
     // A low bush here and there on open ground, more of them where the noise of it is high.
@@ -115,24 +109,48 @@ void main() {
     vec2 dice = vec2(float(h & 255u), float((h >> 8u) & 255u)) / 255.0;
     trunk = ((vec2(site) + 0.2 + 0.6 * dice) * u_apart - u_meterOrigin) / u_meterStep * u_cell - u_shift;
     float large = float((h >> 16u) & 255u) / 255.0;
-    v_radius = u_perMeter * (0.55 + 0.9 * large * large) * u_come;
-    vec2 e = vec2(v_radius * 1.3, 0.0);
+    radius = u_perMeter * (0.55 + 0.9 * large * large) * u_come;
+    vec2 e = vec2(radius * 1.3, 0.0);
     bool open_ = wooded(trunk + e) && wooded(trunk - e) && wooded(trunk + e.yx) && wooded(trunk - e.yx);
     float lush = float(patch_ & 255u) / 255.0;
-    if (!open_ || float(h >> 24u) / 255.0 > 0.03 + 0.5 * lush * lush * lush) v_radius = 0.0;
-    v_seed = h & 0xffffffu;
+    if (!open_ || float(h >> 24u) / 255.0 > 0.03 + 0.5 * lush * lush * lush) radius = 0.0;
+    seed = h & 0xffffffu;
     kind = 0;
   }
-  float dice = float(v_seed & 1023u) / 1024.0;
+  float dice = float(seed & 1023u) / 1024.0;
   int look = 0;
   for (int i = 0; i < 5; i++) if (dice >= u_mix[i]) look = i + 1;
   // Blossom and palms are rarer in the woods than in town. Where the map says what a tree is, that
   // comes first: a mapped broadleaf is any of the leafy looks.
-  if (u_grow == 1 && look > 2 && (v_seed >> 10u & 3u) > 0u) look = int(v_seed >> 12u) & 1;
-  if (u_grow == 2) look = int[8](0, 0, 1, 0, 2, 0, 1, 3)[int(v_seed >> 10u & 7u)];
+  if (u_grow == 1 && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u) & 1;
+  if (u_grow == 2) look = int[8](0, 0, 1, 0, 2, 0, 1, 3)[int(seed >> 10u & 7u)];
   else if (kind == 1) look = 4;
   else if (kind == 2) look = 5;
-  else if (kind == 3 && look > 3) look = int(v_seed >> 10u) & 1;
+  else if (kind == 3 && look > 3) look = int(seed >> 10u) & 1;
+  return Tree(trunk, radius, seed, look);
+}
+`;
+
+export const treeVertex = /* glsl */ `${treePlaceGlsl}
+uniform vec2 u_size;
+uniform bool u_clear;
+uniform float u_time;
+uniform float u_wind;
+uniform vec2 u_windDir;
+out vec2 v_at;                         // from the trunk, in radii
+flat out float v_radius;               // device px
+flat out uint v_seed;
+flat out int v_look;
+flat out vec2 v_lean;                  // how far the wind bends its rim, in radii
+flat out vec4 v_turn;                  // its picture's turn; the picture; its size
+
+void main() {
+  Tree tree = placeTree();
+  vec2 trunk = tree.trunk;
+  int look = tree.look;
+  v_radius = tree.radius;
+  v_seed = tree.seed;
+  float dice = float(v_seed & 1023u) / 1024.0;
   v_look = look;
   // Its own picture of that look, turned its own way.
   float turn = float(v_seed >> 6u & 255u) * 0.0245437;

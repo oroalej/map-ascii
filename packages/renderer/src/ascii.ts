@@ -102,6 +102,8 @@ export type AsciiFrame = {
   label: ThemeResources['label'];
   labelColor: ArrayLike<number>;
   rainColor: ArrayLike<number>;
+  /** Whether the scene has the trees' crowns; not once they draw themselves (drawings/trees.ts). */
+  crowned: boolean;
   weather: Weather;
   time: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
@@ -156,7 +158,7 @@ export function asciiPass(
     {
       u_scene: scene.texture,
       u_shapes: target.letters.shapes,
-      u_subClass: targets.sub.classTex,
+      u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
       u_life: targets.lifeTex,
       u_size: [scene.width, scene.height],
       u_box: box,
@@ -178,6 +180,7 @@ export function asciiPass(
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   frame.drawings?.({
     scene,
+    crowned: frame.crowned,
     box,
     slots,
     base,

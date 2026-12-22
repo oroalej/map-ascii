@@ -2642,6 +2642,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const glyphStart = profiler?.time();
         const cellBits =
           shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1, surfaces!.waterDrawn(programs));
+        // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
+        const crowns = !drawings?.treesDrawn(programs, camera);
         const scene = sceneTarget(gl, programs, v);
         const whole = coarseView(v, scene);
         const half = sceneView(v, scene),
@@ -2776,6 +2778,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             sun,
             strength: surfacesIn * arrived,
             under: drawShadows,
+            crowns,
+            focused: isFocused(focus),
           });
         }
         drawCables?.();
@@ -2821,6 +2825,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           label: themeRes.label,
           labelColor: themeRes.uniforms.label,
           rainColor: themeRes.uniforms.rain,
+          crowned: crowns,
           weather,
           time,
           focused: isFocused(focus),
@@ -2840,8 +2845,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   weather,
                   sun,
                   daylight,
+                  moon,
+                  looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
                   time: reducedMotion ? 0 : time,
                   focused: isFocused(focus),
+                  held: focus.mask,
                 }),
             }),
           font,
