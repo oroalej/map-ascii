@@ -10,6 +10,7 @@ import { EMPTY_FOLKLORE } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
 import { restoreAreas } from './areas';
+import type { LifeStages } from './stages';
 import {
   allocateLifeGeneration,
   retainOrdinary,
@@ -32,7 +33,7 @@ export function createConfiguredInlineHost(
     options.emojiObserver,
   );
   world.enableTaps();
-  configureLifeWorld(world, {
+  const config = {
     processions,
     seasons: simulationSeasons(options.cityLife?.seasons),
     shopSchedule: options.cityLife?.schedules?.shops,
@@ -41,14 +42,25 @@ export function createConfiguredInlineHost(
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
     emergency: options.emergency,
-  });
-  return createInlineHost(world, profiler);
+    staged: options.staged,
+  };
+  const stages = configureLifeWorld(world, config);
+  const host = createInlineHost(world, profiler, undefined, stages);
+  return {
+    ...host,
+    setEmergency(data) {
+      // Its stage may be still to come.
+      config.emergency = data;
+      host.setEmergency(data);
+    },
+  };
 }
 
 export function createInlineHost(
   world: LifeWorld,
   profiler?: FrameProfiler,
   preparationClock?: () => number,
+  stages?: LifeStages,
 ): LifeHost {
   let view: FrameView | undefined;
   const preparation = new LifePreparation(world, profiler, preparationClock);
@@ -95,6 +107,7 @@ export function createInlineHost(
         spawnMargin(input.step.cellMeters ?? 0, input.gust.cssCell.h / input.gust.cssCell.w),
       );
       preparation.commit();
+      stages?.step(input.step.dt, preparation.idle);
       const result = runLifeFrame(
         world,
         {

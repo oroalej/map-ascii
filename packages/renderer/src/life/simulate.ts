@@ -479,7 +479,7 @@ const LONGEST_ROAD_VEHICLE_M = Math.max(
  * How far any body of a non-train actor lies from the point that stands for it, m, generously:
  * its own length plus lane offsets and a corner curve.
  */
-const PEDDLER_ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
+const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 
 /**
  * The way someone faces partway through turning round (`Mover.turning`): from the facing they
@@ -9768,7 +9768,7 @@ export class LifeWorld {
         for (const actor of actors) {
           // A train's cars trail far behind the point that stands for it.
           const train = 'kind' in actor && !!actor.train;
-          if (!train && far(actor.x, actor.y, PEDDLER_ACTOR_REACH_M)) continue;
+          if (!train && far(actor.x, actor.y, ACTOR_REACH_M)) continue;
           add(actor, () =>
             this.owns(other, actor)
               ? other.groundBodies(actor).map((body) => ({
@@ -9782,7 +9782,7 @@ export class LifeWorld {
           );
         }
       for (const parked of other.parked) {
-        if (far(parked.x, parked.y, PEDDLER_ACTOR_REACH_M)) continue;
+        if (far(parked.x, parked.y, ACTOR_REACH_M)) continue;
         add(parked, () => {
           const spec = VEHICLES[parked.vehicle];
           return [
@@ -11329,15 +11329,24 @@ export class LifeWorld {
       body.width *= at.scale;
       return !current.blocked.hits([body]);
     });
+    // Posing a body is the costly part, and nearly every actor stands far from either.
+    const reach = ACTOR_REACH_M * o.scale;
+    const near = (index: PolygonIndex | undefined, at: Point) => {
+      if (!index?.polygons.length) return false;
+      const x = o.x + (at.x / life.perMeter) * o.scale,
+        y = o.y + (at.y / life.perMeter) * o.scale;
+      return index.near(x - reach, y - reach, x + reach, y + reach);
+    };
     life.reconcileSeasonalActors(
       (owner) => {
         const vehicle = 'kind' in owner && owner.kind === 'vehicle';
-        if (!terrain.seasonal.polygons.length && (!closure || !vehicle)) return false;
+        if (!near(terrain.seasonal, owner) && (!vehicle || !near(closure, owner))) return false;
         const bodies = life.groundBodies(owner, 0, this.groundSample);
         for (const body of bodies) transform(body);
         return terrain.seasonal.hits(bodies) || (!!closure && vehicle && closure.hits(bodies));
       },
       (p) => {
+        if (!near(terrain.seasonal, p) && !near(closure, p)) return false;
         const spec = VEHICLES[p.vehicle];
         const bodies = [
           transform({

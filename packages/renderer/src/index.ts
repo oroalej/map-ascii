@@ -596,6 +596,8 @@ const SUN_MS = 1000;
 const SIDE_MS = 100;
 /** After a zoom stops this long, its throttled side work runs once more. */
 const SETTLE_MS = 150;
+/** The simulation starts this long after the first tiles show, however busy the compiler still is. */
+const LIFE_START_MS = 8000;
 /** Smoothing for the timing stats: each new sample's weight. */
 const STATS_WEIGHT = 0.1;
 const smooth = (average: number, sample: number) =>
@@ -614,6 +616,8 @@ const smooth = (average: number, sample: number) =>
 export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): Atlas {
   const createdAt = performance.now();
   let readyMs: number | null = null;
+  /** The frame that was ready, on the draw loop's clock. */
+  let readyAt: number | undefined;
   let detailReadyMs: number | null = null;
   let drawableBuffers = false;
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
@@ -1247,11 +1251,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     dialogue: options.dialogue && dialogueChoices(options.dialogue),
     periods: options.dialogue?.periods,
   };
+  const hostOptions = { ...options, itemInspection, moments, staged: true };
   const host = deferredHost(
     () =>
       options.lifeWorker !== false && typeof Worker !== 'undefined'
-        ? createWorkerHost({ ...options, itemInspection, moments }, processions, profiler)
-        : createInlineHostLazy({ ...options, itemInspection, moments }, processions, profiler),
+        ? createWorkerHost(hostOptions, processions, profiler)
+        : createInlineHostLazy(hostOptions, processions, profiler),
     () => life.enabled && !reducedMotion && !lost && !destroyed,
     { processions, emergency: options.emergency },
   );
@@ -2247,6 +2252,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The ink layer's module (ink.ts), fetched after the first full frame; the map draws without. */
   let ink: typeof InkModule | undefined;
   let inkAsked = false;
+  /** Its download is over, one way or the other. */
+  let inkLoaded = false;
   /** The road layer's module (roads.ts), which comes and goes with the ink. */
   let roads: typeof RoadsModule | undefined;
   let roadsSince: number | undefined;
@@ -2261,10 +2268,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         Promise.all([import('./ink'), import('./roads')]).then(
           (modules) => {
             [ink, roads] = modules;
-            drawDirty = true;
+            inkLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
-          () => {},
+          () => (inkLoaded = true),
         );
       }
       return undefined;
@@ -2273,6 +2280,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return undefined;
     return ink.inkProgram(gl, programs);
   };
+  /**
+   * Whether the still map has all it asked for, so the simulation may start: its worker would take
+   * the cores that are compiling. After `LIFE_START_MS` it starts anyway.
+   */
+  const mapSettled = (now: number) =>
+    !!programs &&
+    ((!programs.boot && (knobs.ink <= 0 || inkLoaded) && !programs.waiting && !linking(programs)) ||
+      now - (readyAt ?? now) >= LIFE_START_MS);
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
     v: View,
@@ -2755,7 +2770,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;
           if (typeof performance.mark === 'function') performance.mark('atlas:ready');
-          scheduleHost();
+          readyAt = now;
           emit('ready', { firstTileFrame: readyMs });
         }
         if (drawableBuffers) programs.boot?.drewTiles();
@@ -2819,6 +2834,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       size: drawnCamera ? drawnSize : cssSize(),
       generation: targetsGeneration,
     });
+    if (readyMs !== null && !host.started && mapSettled(now)) scheduleHost();
     readClasses(now);
     // Deliver reads after drawing and issuing prioritized picks/class queries so a slow
     // frame cannot consume freshly confirmed speech before it is published.

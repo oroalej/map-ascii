@@ -257,6 +257,11 @@ export class LifePreparation {
     this.profiler?.preparationSlice(this.now() - start);
   }
 
+  /** Nothing is waiting, being built or about to join. */
+  get idle(): boolean {
+    return !this.queued.length && !this.running && !this.activation && !this.ready.size;
+  }
+
   /** Bounded diagnostics for tests; never exposes private instances or iterators. */
   stats() {
     return {

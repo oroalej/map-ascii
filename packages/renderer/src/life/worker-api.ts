@@ -30,6 +30,7 @@ import type { FolklorePacket } from './folklore';
 import type { LifeTap, TapReceipt } from './tap';
 import type { TapPointer } from './feed';
 import { restoreAreas } from './areas';
+import { LifeStages } from './stages';
 
 type Step = Parameters<LifeWorld['step']>;
 export type FrameInput = {
@@ -91,6 +92,8 @@ export type LifeInit = {
   shopSchedule?: ShopSchedule;
   itemInspection?: boolean;
   tapTargets?: boolean;
+  /** Bring the city's own additions in one at a time, after its tiles (stages.ts). */
+  staged?: boolean;
   /** Internal isolation switch; public emoji display preferences never reach it. */
   emojiObserver?: boolean;
   dialogue?: readonly DialogueChoice[];
@@ -101,6 +104,10 @@ export type LifeInit = {
 };
 export type SyncTile = Omit<LifeTile, 'life'> & { life?: LifeGeometry };
 
+/**
+ * Give a world its city. Staged, only what the tiles need at once: the parts of the stages it
+ * returns bring in the rest, read from `options` as each comes due.
+ */
 export function configureLifeWorld(
   world: LifeWorld,
   options: Pick<
@@ -113,15 +120,24 @@ export function configureLifeWorld(
     | 'emergency'
     | 'peddlers'
     | 'flyways'
+    | 'staged'
   >,
-) {
+): LifeStages {
   world.setProcessions(options.processions);
-  world.setSeasons(options.seasons ?? []);
   world.setShopSchedule(options.shopSchedule);
-  world.setPeddlers(options.peddlers);
-  world.setFlyways(options.flyways);
-  world.setFolklore(options.folklore);
-  world.configureEmergency(options.emergencyConfig, options.emergency);
+  const stages = new LifeStages([
+    () => world.setSeasons(options.seasons ?? []),
+    () => {
+      world.setPeddlers(options.peddlers);
+      world.setFlyways(options.flyways);
+    },
+    () => {
+      world.setFolklore(options.folklore);
+      world.configureEmergency(options.emergencyConfig, options.emergency);
+    },
+  ]);
+  if (!options.staged) while (!stages.done) stages.step(Infinity, true);
+  return stages;
 }
 
 /** Shared synchronous execution keeps the fallback's order and arguments identical. */
@@ -197,6 +213,8 @@ export function createLifeWorkerApi(
   let world: LifeWorld;
   let profiler: FrameProfiler | undefined;
   let preparation: LifePreparation;
+  let stages: LifeStages;
+  let config: LifeInit;
   let lastTerrain: object | undefined;
   let terrainSent = false;
   const geometries = new Map<string, LifeGeometry>();
@@ -209,7 +227,8 @@ export function createLifeWorkerApi(
       world = worldFactory(options, profiler);
       if (options.tapTargets) world.enableTaps();
       preparation = new LifePreparation(world, profiler, preparationClock);
-      configureLifeWorld(world, options);
+      config = { ...options };
+      stages = configureLifeWorld(world, config);
       geometries.clear();
       held.clear();
       lastTerrain = undefined;
@@ -245,6 +264,7 @@ export function createLifeWorkerApi(
         spawnMargin(input.step.cellMeters ?? 0, input.gust.cssCell.h / input.gust.cssCell.w),
       );
       preparation.commit();
+      stages.step(input.step.dt, preparation.idle);
       const { agents, ...frame } = runLifeFrame(world, input, profiler);
       for (const agent of agents) delete agent.consist;
       const result: FrameReply = { ...frame, packed: packAgents(agents) };
@@ -284,6 +304,8 @@ export function createLifeWorkerApi(
       world.setProcessions(routes);
     },
     setEmergency(data?: EmergencyData) {
+      // Its stage may be still to come.
+      config.emergency = data;
       world.setEmergency(data);
     },
     setLive(id: string | undefined, progress?: number, occurrence?: string) {

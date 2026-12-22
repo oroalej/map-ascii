@@ -535,7 +535,7 @@ it('works without performance.mark and cannot emit after destruction', () => {
   expect(ready).not.toHaveBeenCalled();
 });
 
-it('starts active Life on the turn after readiness and replays already loaded tiles', () => {
+it('starts active Life once the map has its programs and replays already loaded tiles', async () => {
   atlas.destroy();
   const create = vi.spyOn(Hosts, 'createInlineHostLazy');
   atlas = createAtlas(canvas, {
@@ -550,14 +550,42 @@ it('starts active Life on the turn after readiness and replays already loaded ti
   fixture.view = tile();
   fixture.arrive();
   draw(200);
-  expect(create).not.toHaveBeenCalled();
+  expect(atlas.getStats().readyMs).toBe(200);
+  // The character layers are still on their way, and then something compiles.
   draw(300);
+  await vi.dynamicImportSettled();
+  fixture.linking = true;
+  draw(400);
+  draw(500);
+  expect(create).not.toHaveBeenCalled();
+  fixture.linking = false;
+  draw(600);
+  draw(700);
   expect(create).toHaveBeenCalledOnce();
   const sync = vi.spyOn(create.mock.results[0]!.value, 'sync');
-  expect(atlas.getStats().readyMs).toBe(200);
-  draw(400);
+  draw(800);
   expect(create).toHaveBeenCalledOnce();
   expect(sync).not.toHaveBeenCalled(); // retained first tiles did not require a second arrival
+});
+it('starts Life in the end however long the programs take', () => {
+  atlas.destroy();
+  const create = vi.spyOn(Hosts, 'createInlineHostLazy');
+  fixture.linking = true;
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+  });
+  fixture.view = tile();
+  fixture.arrive();
+  draw(100);
+  draw(5000);
+  draw(5100);
+  expect(create).not.toHaveBeenCalled();
+  draw(8100);
+  draw(8200);
+  expect(create).toHaveBeenCalledOnce();
 });
 it('cancels scheduled Life construction when the context is lost or the atlas is destroyed', () => {
   atlas.destroy();

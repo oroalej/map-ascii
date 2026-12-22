@@ -230,6 +230,8 @@ export type LifeHostOptions = {
   emergency?: EmergencyData;
   itemInspection?: boolean;
   emojiObserver?: boolean;
+  /** Bring life in a part at a time (stages.ts). */
+  staged?: boolean;
   moments?: MomentOptions;
 };
 
@@ -303,6 +305,7 @@ export function createWorkerHost(
       itemInspection: options.itemInspection,
       tapTargets: true,
       emojiObserver: options.emojiObserver,
+      staged: options.staged,
       dialogue: options.moments?.dialogue,
       periods: options.moments?.periods,
       emergencyConfig: options.cityLife?.emergency,
