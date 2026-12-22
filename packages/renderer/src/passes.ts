@@ -2,7 +2,13 @@ import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
-import { throng, type ThrongFieldPool, type ThrongGuardFactory } from './life/throng';
+import {
+  throng,
+  type ThrongFieldPool,
+  type ThrongGuardFactory,
+  type ThrongPayload,
+} from './life/throng';
+import { LIFE_AGENT_MASK } from './life/turn-signals';
 import type { ProcessionRoute } from '@atlas/shared';
 import { project } from './camera';
 import { EMPTY_FOLKLORE, type FolklorePacket } from './life/folklore';
@@ -723,6 +729,11 @@ type Texels = {
   candles?: boolean;
   held?: { frame: object; inputs: readonly unknown[]; drawn: number };
   life: Uint8Array;
+  /** What of it is uploaded while the agents are drawn in characters (`withoutBodies`). */
+  ground?: Uint32Array<ArrayBuffer>;
+  /** The crowd last packed, and which groups the legend held: for drawings/agents.ts. */
+  crowd?: ThrongPayload;
+  focus?: ReadonlySet<LifeFocus>;
   crowdMask?: Uint32Array;
   crowdCells?: number[];
   crowdPending?: boolean;
@@ -791,6 +802,15 @@ export function sextantSplit({ w, h }: { w: number; h: number }): [number, numbe
   return [xs[1], ys[1], ys[2]];
 }
 
+/** The agents' texels without the agents: their shadows and wakes on the ground. */
+function withoutBodies(buffers: Texels): Uint8Array {
+  const { buffer, byteOffset, byteLength } = buffers.life;
+  const all = new Uint32Array(buffer, byteOffset, byteLength / 4);
+  const ground = (buffers.ground ??= new Uint32Array(all.length));
+  for (let i = 0; i < all.length; i++) ground[i] = (all[i]! >>> 16) & LIFE_AGENT_MASK ? 0 : all[i]!;
+  return new Uint8Array(ground.buffer);
+}
+
 /**
  * Put the agents on the cell grid (life/draw.ts), with the flying birds' shadows while the `sun`
  * is up, and upload them to the life texture. Returns how many landed on the grid.
@@ -825,6 +845,8 @@ export function lifePass(
   detail = false,
   /** Trail wakes behind moving boats (quality.ts `waterDetail`). */
   wakes = false,
+  /** Whether to paint the agents themselves; not once they are drawn in characters. */
+  bodies = true,
 ): number {
   const { cols, rows } = targets;
   const buffers = texels(targets);
@@ -856,6 +878,7 @@ export function lifePass(
         bounds?.bottom,
         detail,
         wakes,
+        bodies,
       ]
     : undefined;
   if (
@@ -883,6 +906,8 @@ export function lifePass(
       )
     : undefined;
   buffers.crowdPending = crowdPayload?.pending;
+  buffers.crowd = crowdPayload;
+  buffers.focus = focus;
   if (crowdPayload?.cells.length) {
     buffers.crowdMask ??= new Uint32Array(cols * rows * 8);
     buffers.crowdCells ??= [];
@@ -963,9 +988,11 @@ export function lifePass(
     crowdFirst = Math.min(crowdFirst, row);
     crowdEnd = Math.max(crowdEnd, row + 1);
   }
-  uploadCrowdMask(gl, targets, crowdEnd ? buffers.crowdMask : undefined, [crowdFirst, crowdEnd]);
-  uploadLife(gl, targets, lifeTexels);
-  uploadLifeParts(gl, targets, lifeParts?.texels, lifeParts && [lifeParts.first, lifeParts.end]);
+  const crowdMask = bodies && crowdEnd ? buffers.crowdMask : undefined;
+  uploadCrowdMask(gl, targets, crowdMask, [crowdFirst, crowdEnd]);
+  uploadLife(gl, targets, bodies ? lifeTexels : withoutBodies(buffers));
+  const parts = bodies ? lifeParts : undefined;
+  uploadLifeParts(gl, targets, parts?.texels, parts && [parts.first, parts.end]);
   if (heldFrame) buffers.held = { frame: heldFrame, inputs: inputs!, drawn };
   if (uploadStart !== undefined) profiler!.add('upload', profiler!.time() - uploadStart);
   return drawn;

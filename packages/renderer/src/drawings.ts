@@ -5,15 +5,17 @@
  * (surfaces.ts), after the first frame; until a drawing's program has linked, the ground's
  * characters stand for what it draws.
  */
-import { drawAgents } from './drawings/agents';
+import { drawAgents, drawBirds } from './drawings/agents';
 import { drawRoofs } from './drawings/roofs';
 import { drawStreets } from './drawings/streets';
 import { drawTrees } from './drawings/trees';
 import type { Drawing } from './drawings/frame';
 
 /** In the order they lie over each other. */
-const DRAWINGS: readonly Drawing[] = [drawStreets, drawRoofs, drawAgents, drawTrees];
+const DRAWINGS: readonly Drawing[] = [drawStreets, drawRoofs, drawAgents, drawTrees, drawBirds];
 
 export const drawAll: Drawing = (gl, programs, targets, frame) => {
   for (const draw of DRAWINGS) draw(gl, programs, targets, frame);
 };
+
+export { agentsDrawn } from './drawings/agents';

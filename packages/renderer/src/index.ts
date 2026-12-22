@@ -1,5 +1,5 @@
 import { CursorEffects } from './life/cursor-effects';
-import { asciiPass } from './ascii';
+import { asciiBox, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView } from './scene';
 import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
@@ -839,12 +839,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
+  /** Whoever is drawn in characters stands upright (drawings/agents.ts): the cue goes over their head. */
+  const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
+    if (!programs || !drawings?.agentsDrawn(programs)) return cues;
+    const up = asciiBox(camera.zoom, 1)[1];
+    return cues.map((cue) => ({ ...cue, point: [cue.point[0], cue.point[1] - up] }));
+  };
   const speech = new SpeechController(
     readback,
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       speechPoints = cues.map((c) => c.point);
-      emit('speechchange', cues);
+      emit('speechchange', overHead(cues));
     },
     () => performance.now(),
     cueReads,
@@ -852,7 +858,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const emoji = new EmojiController(
     readback,
     gl.COLOR_ATTACHMENT0,
-    (cues) => emit('emojichange', cues),
+    (cues) => emit('emojichange', overHead(cues)),
     () => performance.now(),
     cueReads,
     () => speechPoints,
@@ -1582,6 +1588,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       knobs.lifeDetail,
       // The water draws the wakes itself, once it can (water.ts).
       knobs.waterDetail && !(surfacesShow(view()) && surfaces!.wakesDrawn(programs!)),
+      !(drawings && programs && drawings.agentsDrawn(programs)),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
     lifeAgents = agents;

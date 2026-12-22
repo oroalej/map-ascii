@@ -1,0 +1,111 @@
+import { expect, it } from 'vitest';
+import { VEHICLES, type CraftType } from '../life/vehicles';
+import { LETTERS } from '../shaders/ascii';
+import { ARTS, artStamp, craftStamp, Role, type Art, type Stamp } from './stamps';
+
+const lines = ({ cols, rows, cells }: Stamp) =>
+  Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: cols }, (_, col) =>
+      String.fromCharCode(cells[(row * cols + col) * 2]! || 32),
+    ).join(''),
+  );
+const roleAt = ({ cols, cells }: Stamp, col: number, row: number) =>
+  cells[(row * cols + col) * 2 + 1]!;
+/** Sizes of a character on the ground, m, from the closest zoom to a far one. */
+const sizes = [
+  [0.29, 0.47],
+  [0.51, 0.87],
+  [1.02, 1.6],
+  [3.5, 5.8],
+] as const;
+const letters = new Set(LETTERS);
+const crafts = Object.keys(VEHICLES) as CraftType[];
+
+/** Only the map's characters, with a margin of nothing but cleared ground around them. */
+const expectSound = (stamp: Stamp) => {
+  const { cols, rows, cells } = stamp;
+  expect(cells.length).toBe(cols * rows * 2);
+  let drawn = 0;
+  const wrong: string[] = [];
+  for (let i = 0; i < cols * rows; i++) {
+    const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
+    const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
+    if (edge ? role > Role.clear : role > Role.beacon + 1) wrong.push(`${role} at ${i}`);
+    if (role && !letters.has(glyph)) wrong.push(glyph);
+    if (role > Role.clear) drawn++;
+  }
+  expect(wrong).toEqual([]);
+  expect(drawn).toBeGreaterThan(0);
+};
+
+it('draws every craft, turned any way, from its plan in the characters of the map', () => {
+  for (const craft of crafts)
+    for (const size of sizes)
+      for (const angle of [0, 0.4, 2.2, -1.57])
+        expectSound(craftStamp(craft, 0, angle, size, true));
+});
+
+it('draws a craft at its real size', () => {
+  for (const craft of ['car', 'jeepney', 'bus', 'truck'] as const) {
+    const [wide, tall] = sizes[0];
+    const { length, width } = VEHICLES[craft];
+    const across = craftStamp(craft, 0, 0, sizes[0]);
+    expect(across.cols - 2).toBe(Math.round(length / wide));
+    expect(across.rows - 2).toBe(Math.round(width / tall));
+    const up = craftStamp(craft, 0, -Math.PI / 2, sizes[0]);
+    expect(up.cols - 2).toBe(Math.round(width / wide));
+    expect(up.rows - 2).toBe(Math.round(length / tall));
+  }
+});
+
+it('has the lamps of a craft at its corners: white ahead, red behind', () => {
+  const right = craftStamp('bus', 0, 0, sizes[0]);
+  const [last, bottom] = [right.cols - 2, right.rows - 2];
+  expect([roleAt(right, last, 1), roleAt(right, last, bottom)]).toEqual([Role.head, Role.head + 1]);
+  expect([roleAt(right, 1, 1), roleAt(right, 1, bottom)]).toEqual([Role.tail, Role.tail + 1]);
+  // Turned round, its left is at the bottom.
+  const left = craftStamp('bus', 0, Math.PI, sizes[0]);
+  expect([roleAt(left, 1, bottom), roleAt(left, 1, 1)]).toEqual([Role.head, Role.head + 1]);
+});
+
+it('leaves foam behind a boat, and only behind it', () => {
+  const [still, moving] = [false, true].map((wake) => craftStamp('rowboat', 0, 0, sizes[0], wake));
+  expect(lines(still!).join('')).not.toContain('~');
+  const wake = lines(moving!).join('\n');
+  expect(wake).toContain('~');
+  for (const line of wake.split('\n'))
+    if (line.includes('~') && line.includes('>'))
+      expect(line.lastIndexOf('~')).toBeLessThan(line.indexOf('>'));
+});
+
+it('marks a craft far away with one character', () => {
+  expect(lines(craftStamp('car', 0, 0.7, sizes[3]))[1]!.trim()).toBe('o');
+});
+
+it('has every drawing by hand in full, and says what each character of it is', () => {
+  expect(ARTS.adult).toHaveLength(3);
+  for (const name of ['tricycle', 'motorcycle'] as const)
+    for (const facings of ARTS[name]) expect(facings).toHaveLength(3);
+  for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {
+    const wide = art[0]![0].length;
+    for (const line of art) {
+      expect(line).toHaveLength(2);
+      const [glyphs, roles] = line;
+      expect([glyphs.length, roles.length], glyphs).toEqual([wide, wide]);
+      expect([...roles].map((role) => role === ' ')).toEqual([...glyphs].map((g) => g === ' '));
+    }
+    for (const turn of [0, 1, 2, 3]) expectSound(artStamp(art, turn));
+  }
+});
+
+it('turns a drawing by hand, and what its characters lean to', () => {
+  const art: Art = [
+    ['/(>', 'ppp'],
+    [' _,', ' pp'],
+  ];
+  const turned = (turn: number) => lines(artStamp(art, turn)).slice(1, -1);
+  expect(turned(0)).toEqual([' /(> ', '  _, ']);
+  expect(turned(1)).toEqual([' <)\\ ', ' ,_  ']);
+  expect(turned(2)).toEqual([" '_  ", ' <)/ ']);
+  expect(turned(3)).toEqual(["  _' ", ' \\(> ']);
+});
