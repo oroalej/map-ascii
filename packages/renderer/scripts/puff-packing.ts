@@ -17,11 +17,13 @@ export function adaptPuffPacking(pack: typeof packLife, source: string): PuffPac
   const start = source.indexOf('export function packLife(');
   const end = source.indexOf('): number', start);
   if (start < 0 || end < start) throw new Error('Unrecognized packLife signature');
-  if (/\bmetadata\s*:/.test(source.slice(start, end)))
-    return (out, grid, agents, theme, glyphIndex, sun, glyphs, puffs) =>
-      pack(out, grid, agents, theme, glyphIndex, sun, glyphs, undefined, puffs);
-  // Historical graphs predate metadata: their eighth argument is puffs, or is ignored.
-  const legacy = pack as unknown as PuffPacking;
+  const signature = source.slice(start, end);
+  // Historical graphs take the puffs as their eighth argument, or after the metadata, or not at all.
+  const historical = pack as unknown as (...args: unknown[]) => number;
+  if (!/\bpuffs\b/.test(signature))
+    return (out, grid, agents, theme, glyphIndex, sun, glyphs) =>
+      pack(out, grid, agents, theme, glyphIndex, sun, glyphs);
+  const between = /\bmetadata\s*:/.test(signature) ? [undefined] : [];
   return (out, grid, agents, theme, glyphIndex, sun, glyphs, puffs) =>
-    legacy(out, grid, agents, theme, glyphIndex, sun, glyphs, puffs);
+    historical(out, grid, agents, theme, glyphIndex, sun, glyphs, ...between, puffs);
 }

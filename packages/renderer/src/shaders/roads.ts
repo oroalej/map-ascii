@@ -7,8 +7,8 @@
  *   Red is how far inside a road the pixel lies, so overlapping streets join into one outline with
  *   no seams; green is white paint, blue yellow paint, and alpha the street's rank.
  * - The composite turns that into kerbs, edge lines, asphalt and paint under the frame's own light.
- *   Inside a road it only darkens and paints what the glyph pass drew, so agents, their shadows,
- *   lamps and brake glow stay as they are.
+ *   Inside a road it only darkens and paints what the glyph pass drew, so shadows, lamps and brake
+ *   glow stay as they are.
  */
 import { MAX_CLASSES } from '../classes';
 import { EDGE_STATE, SUB } from '../glyphs/select';
@@ -17,7 +17,6 @@ import { FixturePart } from '../life/fixtures';
 import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
 import { LampState } from '../life/lights';
 import { SKY, skyNoiseGlsl } from '../life/sky';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellState } from '../picking';
 import { ROAD_CODE, ROAD_DESIGN, RoadLine, RoadShape } from '../raster/road-records';
 import { ambientGlsl, cloudUniformsGlsl, lampSwitchGlsl } from './glyph';
@@ -176,7 +175,6 @@ export const roadFragment = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp usampler2D;
 
 uniform sampler2D u_road;      // the strips
 uniform float u_outside;
@@ -206,8 +204,6 @@ uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
-uniform usampler2D u_crowdMask;
-uniform bool u_hasCrowdMask;
 uniform sampler2D u_light;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
@@ -262,23 +258,19 @@ void main() {
     || (verge && (isRoad(beside) || !(whole || isRoad(sampled))));
   if (gone) discard;
 
-  // One character per cell: the agent's or the hardware's, which keep the frame, or a shadow's,
-  // which darkens it.
+  // One character per cell: the hardware's, which keeps the frame, or a shadow's, which darkens it.
   vec4 life = texelFetch(u_life, cell, 0);
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
-  int lifeKind = int(life.b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
   int part = int(fixture.g * 255.0 + 0.5);
-  bool agent = lifeKind != 0;
   bool hardware = fixture.a > 0.0 && (part & 63) != ${FixturePart.shadow};
-  bool shadow = !agent && int(life.a * 255.0 + 0.5) == ${LIFE_GROUND_SHADOW};
+  bool shadow = int(life.a * 255.0 + 0.5) == ${LIFE_GROUND_SHADOW};
   int code = int(life.g * 255.0 + 0.5);
-  int glyph = hardware && !agent ? int(fixture.r * 255.0 + 0.5) + 256 * (part >> 6)
+  int glyph = hardware ? int(fixture.r * 255.0 + 0.5) + 256 * (part >> 6)
     : int(life.r * 255.0 + 0.5) + 256 * (code >> 6);
   ivec2 inCell = ivec2(grid - vec2(cell) * u_cell);
   float ink = texelFetch(u_atlas, ivec2(glyph % u_columns, glyph / u_columns) * ivec2(u_cell) + inCell, 0).r;
-  float taken = agent || hardware ? smoothstep(0.0, 0.5, ink) : 0.0;
+  float taken = hardware ? smoothstep(0.0, 0.5, ink) : 0.0;
   if ((part & 63) == ${FixturePart.bunting} && hardware) taken = 1.0;
-  if (u_hasCrowdMask && any(notEqual(texelFetch(u_crowdMask, ivec2(cell.x * 2, cell.y), 0) | texelFetch(u_crowdMask, ivec2(cell.x * 2 + 1, cell.y), 0), uvec4(0u)))) taken = 1.0;
 
   vec2 m = u_meterOrigin + inCells * u_meterStep;
   // Stains some 8 m across, finer wear of 2 m, and the clouds' two fields (life/sky.ts): one loop,

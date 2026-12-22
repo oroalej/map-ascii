@@ -6,24 +6,20 @@
  * brighter; highlighted and selected ones take the accent color, the selection with a slow
  * shimmer (SPEC.md §4 "Hover and selection").
  *
- * The life layer (SPEC.md §4 "Life layer") draws on top of the map: an agent shows where the
- * map class under it allows (life/config.ts `cellBits`). The time of day tints everything:
- * night dims the map toward blue, lights some building cells as windows,
- * and turns on vehicles' head- and taillights; dusk warms it. From dusk, streetlights along major
- * and secondary roads cast pools of light (life/lights.ts); some are out and some flicker. Zoomed
- * out, those roads read as a lit corridor instead.
- * Vehicles take their colors from their paint and the part each cell shows. The life texture
- * stores glyph, class, kind bits, and paint/part bytes. The light texture stores pool strength,
- * lamp state and seed, head, and ownership. Uniform names below describe these inputs;
- * documentation stays outside the GLSL string so it does not add to the shipped shader payload.
+ * Whoever moves is drawn later, in characters (drawings/agents.ts); their shadows and the boats'
+ * wakes fall on the map here, out of the life texture (glyph, foam, and which of them it is). The
+ * time of day tints everything: night dims the map toward blue and lights some building cells as
+ * windows; dusk warms it. From dusk, streetlights along major and secondary roads cast pools of
+ * light (life/lights.ts); some are out and some flicker. Zoomed out, those roads read as a lit
+ * corridor instead. The light texture stores pool strength, lamp state and seed, head, and
+ * ownership. Uniform names below describe these inputs; documentation stays outside the GLSL
+ * string so it does not add to the shipped shader payload.
  */
 import { WINDOW_GROUPS } from '@atlas/shared';
 import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
-import { BIRD_ACCENT_BIT, BIRD_SILHOUETTE_BIT, BIRD_SPECIES_ORDER } from '../life/birds';
 import {
   BIRD_SHADOW,
   CellBit,
-  EVENT_PERSON_BITS,
   GROUND_SHADOW,
   KEEP_SHIFT,
   LIFE_GROUND_SHADOW,
@@ -31,20 +27,13 @@ import {
   LIFE_WAKE,
   WINDOW_GROUP_OF,
 } from '../life/config';
-import { FOCUS_DIM, LIFE_FOCUS_BIT } from '../focus';
+import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
-import { CANDLE_BIT, FIGURE_HAIR_SPLIT, HAIR_COLORS, PersonPart } from '../life/people';
 import { LampState } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
-import { PAINT_COUNT, VehiclePart, WHEEL_PART } from '../life/vehicles';
-import { LIFE_AGENT_MASK, TURN_SIGNAL_BIT, TURN_SIGNAL_COLOR } from '../life/turn-signals';
-import { BEACON_BIT, BEACON_COLORS } from '../life/emergency';
-import { BRAKE_COLOR, BRAKE_LAMP, BRAKE_GLOW } from '../life/lamps';
-import { PartsFlag, SHADE_NIBBLE } from '../life/parts-layer';
-import { PUFF_COLOR, PUFF_AGE_MASK, PUFF_KIND_BIT } from '../life/puff-style';
+import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
 import {
-  BODY_LIGHT,
   CROWN_LIGHT,
   CROP_STAGE,
   EDGE_INK,
@@ -148,9 +137,9 @@ float switchedOn(int g) {
  */
 export const lampGlsl = /* glsl */ `
 ${lampSwitchGlsl}
-float effectTime(ivec2 cell, int channel) {
+float effectTime(ivec2 cell) {
   if (!u_hasEffectClocks) return u_lifeTime;
-  float token = texelFetch(u_effectClocks, cell, 0)[channel];
+  float token = texelFetch(u_effectClocks, cell, 0).r;
   if (token == ${float(ORDINARY_CLOCK)}) return u_lifeTime;
   return token <= ${float(HELD_CLOCK_BASE)} ? ${float(HELD_CLOCK_BASE)} - token : u_lifeTime - token;
 }
@@ -220,7 +209,6 @@ export function glyphFragmentFor({
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp usampler2D;
 
 uniform sampler2D u_glyphs;
 uniform sampler2D u_shade;
@@ -252,14 +240,9 @@ uniform bool u_shimmer;
 uniform float u_buntingWind;
 uniform vec2 u_buntingWindDir;
 ${cursorWindGlsl}
-${focus ? 'uniform bool u_focus;\nuniform bool u_focusLife;' : 'const bool u_focus = false;\nconst bool u_focusLife = false;'}
+${focus ? 'uniform bool u_focus;' : 'const bool u_focus = false;'}
 uniform uvec2 u_focusClasses;
 uniform sampler2D u_life;
-uniform highp usampler2D u_crowdMask;
-uniform bool u_hasCrowdMask;
-uniform sampler2D u_lifeParts;
-uniform bool u_hasLifeParts;
-uniform ivec3 u_sextantSplit;
 uniform sampler2D u_effectClocks;
 ${effectClocks ? 'uniform bool u_hasEffectClocks;' : 'const bool u_hasEffectClocks = false;'}
 uniform sampler2D u_subClass; // visible surfaces at the canopy's 2 x 3 edge samples
@@ -274,14 +257,7 @@ uniform int u_crownClass;
 uniform vec3 u_crownSun;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
-uniform int u_vehicle;
-uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods cover all non-bird Life
-uniform int u_boat;
-uniform int u_train;
-uniform int u_person;
-uniform int u_bird;
-uniform vec3 u_birdPaints[${BIRD_SPECIES_ORDER.length * 2}];
-uniform vec3 u_paints[${PAINT_COUNT}];
+uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
 ${
@@ -447,7 +423,7 @@ vec3 lampLevels(int own, float ownClock, int poolLamp, bool streak, vec2 at, ive
       if (t.a < 0.5 || (g & 7) == ${LampState.beam}) g = -1;
     }
     if (g < 0) continue;
-    float clock = k == -2 ? ownClock : (g & 7) == ${LampState.candle} ? effectTime(c, 1) : u_lifeTime;
+    float clock = k == -2 ? ownClock : (g & 7) == ${LampState.candle} ? effectTime(c) : u_lifeTime;
     float lit = lampOn(g, clock, p) * switchedOn(g);
     if (k == -2) levels.x = lit;
     else if (k == -1) levels.y = lit;
@@ -484,91 +460,9 @@ float groundMask(vec2 at) {
   return mix(top, bottom, f.y);
 }
 
-// A vehicle or boat cell's color: its paint, shaded by the part it shows (life/vehicles.ts). At
-// night, head- and taillights shine, and a one-glyph vehicle glows whole, unless it is parked.
-vec3 beaconColor(int code) {
-  return code == 0 ? vec3(${BEACON_COLORS[0].map(float).join(', ')})
-    : code == 1 ? vec3(${BEACON_COLORS[1].map(float).join(', ')})
-    : vec3(${BEACON_COLORS[2].map(float).join(', ')});
-}
-
 // How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
 float directSun() {
   return u_daylight * clamp((cloudShade - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
-}
-
-// What a cell's color is made of: a paint under the hour's light, and the share of it that shines
-// on its own instead. Each kind of agent picks these; main lights the paint, once for them all.
-vec3 pigment = vec3(0.0);
-vec3 shine = vec3(0.0);
-float shineShare = 0.0;
-// A one-glyph vehicle's lamps, over the rest.
-float miniGlow = 0.0;
-
-void vehiclePigment(int byte, bool brake, float light) {
-  int index = byte & 15;
-  int part = (byte >> 4) & 7;
-  // How much its lamps shine: at night, unless it is parked.
-  float lit = (byte & 128) != 0 ? 0.0 : lamps();
-  bool accent = part == ${VehiclePart.accent};
-  vec3 paint = u_paints[accent ? (index + 7) % ${PAINT_COUNT} : min(index, ${PAINT_COUNT - 1})];
-  if (part == ${VehiclePart.roof}) paint *= 0.8 * light;
-  else if (part == ${VehiclePart.glass}) paint = mix(paint, vec3(0.14, 0.2, 0.28), 0.75);
-  else if (part == ${VehiclePart.trim}) paint = mix(paint, vec3(0.12), 0.7);
-  else if (accent || part == ${VehiclePart.body}) paint *= light;
-  // Streetlights and their own lamps keep moving vehicles from sinking into the night.
-  pigment = paint;
-  shine = paint * 0.7;
-  shineShare = lit * 0.5;
-  if (part == ${VehiclePart.headlight}) {
-    pigment = mix(paint, vec3(1.0, 0.97, 0.86), 0.6);
-    shine = vec3(1.0, 0.93, 0.7);
-    shineShare = lit;
-  } else if (part == ${VehiclePart.taillight}) {
-    bool braking = brake && (byte & 128) == 0;
-    pigment = braking ? vec3(${BRAKE_COLOR.day.map(float).join(', ')}) : vec3(0.78, 0.14, 0.1);
-    shine = braking ? vec3(${BRAKE_COLOR.night.map(float).join(', ')}) * ${float(BRAKE_COLOR.glow)} : vec3(1.0, 0.22, 0.14);
-    shineShare = lit;
-  } else if (part == ${VehiclePart.mini}) miniGlow = lit * 0.7;
-}
-
-// A person's hair: their paint picks it from a small palette of real colors, so it stays theirs.
-vec3 hairColor(int index) {
-  int k = index % ${HAIR_COLORS.length};
-  ${HAIR_COLORS.slice(0, -1)
-    .map((c, i) => `if (k == ${i}) return vec3(${c.map(float).join(', ')});`)
-    .join('\n  ')}
-  return vec3(${HAIR_COLORS.at(-1)!.map(float).join(', ')});
-}
-
-// A person's color (life/people.ts): full ink is their paint (a shirt, an umbrella's canopy); the
-// tone ink is their skin (the theme's person color) or a canopy's ribs. No paint, the person color.
-void personPigment(int byte, float coverage) {
-  int index = byte & 15;
-  vec3 skin = u_colors[u_person];
-  vec3 paint = index < ${PAINT_COUNT} ? u_paints[min(index, ${PAINT_COUNT - 1})] : skin;
-  int part = (byte >> 4) & 7;
-  bool tone = coverage < 0.7;
-  // A stamped figure's cells say which ink they show (life/draw.ts stampFigure).
-  bool canopy = part == ${PersonPart.canopy};
-  if (part == ${PersonPart.puff}) {
-    pigment = (index & ${PUFF_KIND_BIT}) == 0 ? vec3(${PUFF_COLOR.diesel.map(float).join(', ')}) : vec3(${PUFF_COLOR.twoStroke.map(float).join(', ')});
-    shine = pigment * 0.65;
-    shineShare = lamps() * 0.7;
-  } else if (part == ${PersonPart.skin}) pigment = skin;
-  else if (part == ${PersonPart.rib} || (canopy && tone)) pigment = paint * 0.6;
-  else if (canopy) pigment = paint;
-  else if (part == ${PersonPart.hair} || coverage < ${float(FIGURE_HAIR_SPLIT)}) pigment = hairColor(index);
-  else pigment = tone ? skin : paint;
-}
-
-// A bird's color (life/birds.ts): its species' body, or its accent where a stamped cell says so
-// or a silhouette's tone ink is. A bird without a species (byte 255), the theme's bird color.
-void birdPigment(int byte, float coverage) {
-  int species = min(byte & 15, ${BIRD_SPECIES_ORDER.length - 1});
-  bool accent = (byte & ${BIRD_ACCENT_BIT}) != 0 ||
-    ((byte & ${BIRD_SILHOUETTE_BIT}) != 0 && coverage < 0.7);
-  pigment = byte == 255 ? u_colors[u_bird] : u_birdPaints[species * 2 + (accent ? 1 : 0)];
 }
 
 // Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
@@ -657,8 +551,7 @@ ${seasonal ? buntingMotionGlsl : ''}
 ${seasonal ? festivePulseGlsl : ''}
 ${seasonal ? carnivalMotionGlsl : ''}
 
-// Ground shadows fall on open ground and water, never over a roof or foliage. Same sampled
-// surface as an agent standing here (lifeAllowedAt).
+// Ground shadows fall on open ground and water, never over a roof or foliage.
 bool shadowFalls(int cls, int surface, float height) {
   if (cls == u_vehicleOccluders.x || surface == u_vehicleOccluders.y || surface == u_vehicleOccluders.z) return false;
   int bits = u_cellBits[surface];
@@ -689,7 +582,7 @@ vec3 fixtureLit(vec3 paint, bool pooled, vec3 least) {
   return max(color, least);
 }
 
-// Fixtures compose over agents and map ink, leaving the underlying glyph visible around them.
+// Fixtures compose over the map ink, leaving the underlying glyph visible around them.
 // Each part only picks its paints: the last lines light and draw them, once. open is whether a
 // shadow falls here, height the cell's, and lamp how bright the part's own lamp is (lampLevels).
 vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, float height, bool allowed, bool open, float lamp) {
@@ -881,59 +774,20 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
   return mix(under, color, ink * share);
 }
 
-${
-  field
-    ? `// Palay is ground: under an agent, not over it as other hardware is.
-bool groundFixture(vec4 fixture) {
-  int part = int(fixture.g * 255.0 + 0.5) & 63;
-  return fixture.a != 0.0 && (part == ${FixturePart.palay} || part == ${FixturePart.palayCover});
-}`
-    : ''
-}
-
-int maskBit(int mask, int cls) { return cls < 32 ? ((mask >> cls) & 1) : 0; }
-
 bool focusedClass(int cls) {
   return cls > 0 && cls < 64 && (u_focusClasses[cls >> 5] & (1u << uint(cls & 31))) != 0u;
 }
 float focusPulse() { return u_shimmer ? 0.75 + 0.25 * sin(u_time * 3.0) : 1.0; }
 
-// Shared by agent compositing and halo sampling, including canopy edge surfaces.
-bool lifeAllowedAt(vec4 life, int cls, int sampled, float coarseHeight, float sampledHeight) {
-  int bits = int(life.b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
-  if (bits == 0) return false;
-  int lifeClass = int(life.g * 255.0 + 0.5) & 63;
-  bool nonBird = lifeClass != u_bird;
-  bool sampleSurface = nonBird && cls != u_vehicleOccluders.x;
-  int surface = sampleSurface ? sampled : cls;
-  if (nonBird && (surface == u_vehicleOccluders.x || surface == u_vehicleOccluders.y || surface == u_vehicleOccluders.z)) return false;
-  bool grounds = (bits == ${CellBit.person} || bits == ${EVENT_PERSON_BITS}) && (u_cellBits[surface] & ${CellBit.grounds}) != 0 &&
-    (sampleSurface ? sampledHeight : coarseHeight) == 0.0;
-  return (u_cellBits[surface] & bits) != 0 || grounds;
-}
-
-// The glow around what is in focus: from each of the eight neighbors that is a member, or that
-// holds a focused agent both cells let show. sampled and the heights are this pixel's own surface.
-vec3 focusHalo(vec2 grid, ivec2 cell, int cls, int sampled, float height, float sampledHeight) {
+// The glow around what is in focus: from each of the eight neighbors that is a member.
+vec3 focusHalo(vec2 grid, ivec2 cell) {
   if (!u_focus) return vec3(0.0);
   float halo = 0.0;
   ivec2 size = textureSize(u_glyphs, 0);
   for (int i = 0; i < 9; i++) {
     ivec2 neighbor = cell + ivec2(i % 3, i / 3) - 1;
     if (i == 4 || any(lessThan(neighbor, ivec2(0))) || any(greaterThanEqual(neighbor, size))) continue;
-    int k = int(texelFetch(u_glyphs, neighbor, 0).g * 255.0 + 0.5) & 63;
-    bool match = focusedClass(k);
-    if (u_focusLife && !match) {
-      vec4 life = texelFetch(u_life, neighbor, 0);
-      if ((int(life.b * 255.0 + 0.5) & ${LIFE_FOCUS_BIT}) != 0) {
-        vec2 local = clamp(grid - vec2(neighbor) * u_cell, vec2(0.0), u_cell - 0.001);
-        ivec2 sub = ivec2(${SUB.cols}, ${SUB.rows});
-        ivec2 sampleAt = neighbor * sub + clamp(ivec2(local / u_cell * vec2(sub)), ivec2(0), sub - 1);
-        match = lifeAllowedAt(life, cls, sampled, height, sampledHeight) && lifeAllowedAt(life, k,
-          int(texelFetch(u_subClass, sampleAt, 0).r * 255.0 + 0.5), texelFetch(u_attr, neighbor, 0).r, texelFetch(u_subAttr, sampleAt, 0).r);
-      }
-    }
-    if (!match) continue;
+    if (!focusedClass(int(texelFetch(u_glyphs, neighbor, 0).g * 255.0 + 0.5) & 63)) continue;
     vec2 delta = max(max(vec2(neighbor) * u_cell - grid, grid - vec2(neighbor + 1) * u_cell), vec2(0.0));
     halo = max(halo, 1.0 - smoothstep(0.0, 1.0, length(delta / u_cell)));
   }
@@ -1153,7 +1007,7 @@ void main() {
   if (water) sunGlitter *= 1.0 - u_covered;
   vec3 glint = daylit(u_waterGlint);
   back = mix(back, glint, sunGlitter);
-  vec3 focusGlow = focusHalo(grid, cell, cls, sampled, attr.r, subAttr.r);
+  vec3 focusGlow = focusHalo(grid, cell);
   bool held = u_focus && focusedClass(bgClass);
   if (u_focus) back = held ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
   back += focusGlow;
@@ -1161,19 +1015,13 @@ void main() {
   bool fixtureAllowed = (fixture.a != 0.0 || u_signalGlow) && fixtureSurface(cls, attr.r);
   vec3 signalHalo = signalGlow(grid, cell, night, fixtureAllowed);
 
-  // Agents stand on top where the cell under them allows; people also on grounds (a church's
-  // or a school's) where no building stands (height 0).
   vec4 life = texelFetch(u_life, cell, 0);
-  int lifeFlags = int(life.b * 255.0 + 0.5);
-  int lifeBit = lifeFlags & ${LIFE_AGENT_MASK};
-  int lifeByte = int(life.a * 255.0 + 0.5);
+  int shadowByte = int(life.a * 255.0 + 0.5);
   int lifeCode = int(life.g * 255.0 + 0.5);
-  int lifeClass = lifeCode & 63;
   int lifeGlyph = int(life.r * 255.0 + 0.5) + 256 * (lifeCode >> 6);
   // A flying bird's shadow, or a ground shadow, as much of the cell as its sextants cover (a
   // bird's shadow in one cell has no glyph, and covers it whole). Ground shadows reach the map's
   // ink too, or the dark theme's faint fills wouldn't show them (life/ground-shadows.ts).
-  int shadowByte = lifeBit == 0 ? lifeByte : 0;
   float darkened = groundShadow();
   bool birdShadow = shadowByte == ${LIFE_SHADOW};
   if ((birdShadow || (shadowByte == ${LIFE_GROUND_SHADOW} && open)) &&
@@ -1184,23 +1032,13 @@ void main() {
   // A boat's wake, on water only (life/wakes.ts); any other cell ignores the texel.
   bool wakeCell = u_waterDepth && water && shadowByte == ${LIFE_WAKE};
   // A wake texel has no class: those bits hold its foam strength.
-  float wakeFoam = wakeCell ? float(lifeClass) / 63.0 : 0.0;
-  bool crowdCell=false,crowdInk=false;
-  if(u_hasCrowdMask) {
-    uvec4 a=texelFetch(u_crowdMask,ivec2(cell.x*2,cell.y),0),b=texelFetch(u_crowdMask,ivec2(cell.x*2+1,cell.y),0);
-    crowdCell=any(notEqual(a|b,uvec4(0u)));
-    ivec2 sampleAt=clamp(ivec2(vec2(inCell)/u_cell*16.0),ivec2(0),ivec2(15));
-    int bit=sampleAt.y*16+sampleAt.x,word=bit>>5;
-    uint value=(word<4?a:b)[word&3];crowdInk=(value&(1u<<uint(bit&31)))!=0u;
-  }
+  float wakeFoam = wakeCell ? float(lifeCode & 63) / 63.0 : 0.0;
   // Each kind of cell only picks its glyph, its ink and its paper; the last lines compose them
   // once. Windows' shader compiler inlines every call, so a copy per kind would triple its work.
-  bool agent = crowdCell ? crowdInk : lifeAllowedAt(life, cls, sampled, attr.r, subAttr.r);
-  bool drawn = agent || cls != 0;
-  int glyph = agent ? lifeGlyph : int(g.r * 255.0 + 0.5) + 256 * (int(g.g * 255.0 + 0.5) >> 6);
+  int glyph = int(g.r * 255.0 + 0.5) + 256 * (int(g.g * 255.0 + 0.5) >> 6);
   bool whole = awning > 0, windowLit = false;
-  if (water && !agent) {
-    // Fish only in rivers and ponds; rain splashes on any water, below boats and labels.
+  if (water) {
+    // Fish only in rivers and ponds; rain splashes on any water.
     int effect = waterEffect(cell, cls == u_fishWater.x || cls == u_fishWater.y);
     if (effect >= 0) glyph = u_waterGlyphs[effect];
     // Weak foam has no glyph of its own: it tints the water and keeps the water's glyph.
@@ -1208,70 +1046,11 @@ void main() {
     if (wakeGlyph != 0) glyph = wakeGlyph;
     whole = effect >= 0 || wakeGlyph != 0;
   }
-  float coverage = !drawn ? 0.0 : smoothed && !agent ? contour : atlasInk(glyph, inCell);
+  float coverage = cls == 0 ? 0.0 : smoothed ? contour : atlasInk(glyph, inCell);
 
-  // The sextant under this pixel names its own part (life/parts-layer.ts).
-  bool painted = lifeClass == u_vehicle || lifeClass == u_boat || lifeClass == u_train;
-  bool person = lifeClass == u_person;
-  bool puff = person && ((lifeByte >> 4) & 7) == ${PersonPart.puff};
-  bool bird = lifeClass == u_bird;
-  if (agent) {
-    int colorByte = lifeByte;
-    bool brake = (lifeByte & ${BRAKE_LAMP}) != 0;
-    float bodyLight = 1.0;
-    bool wheel = false;
-    if (u_hasLifeParts) {
-      vec4 parts = texelFetch(u_lifeParts, cell, 0);
-      int partFlags = int(parts.a * 255.0 + 0.5);
-      // The water drawn over the cells hides a boat's shadow, so its own cells go without.
-      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && open) back *= water ? mix(darkened, 1.0, u_covered) : darkened;
-      if ((partFlags & ${PartsFlag.valid}) != 0) {
-        float pair = inCell.y < u_sextantSplit.y ? parts.r : inCell.y < u_sextantSplit.z ? parts.g : parts.b;
-        int value = (int(pair * 255.0 + 0.5) >> (inCell.x < u_sextantSplit.x ? 0 : 4)) & 15;
-        if (bird) {
-          colorByte = (lifeByte & ~${BIRD_ACCENT_BIT}) | ((value & 1) != 0 ? ${BIRD_ACCENT_BIT} : 0);
-        } else {
-          colorByte = (lifeByte & 143) | ((value & 7) << 4);
-          wheel = painted && (value & 7) == ${WHEEL_PART};
-          brake = (partFlags & ${PartsFlag.brake}) != 0;
-          bodyLight = mix(1.0, (value & ${SHADE_NIBBLE}) != 0 ? ${float(BODY_LIGHT.shaded)} : ${float(BODY_LIGHT.lit)}, directSun());
-        }
-      }
-    }
-    if (wheel) pigment = vec3(0.09, 0.09, 0.1);
-    else if (painted) vehiclePigment(colorByte, brake, bodyLight);
-    else if (person) personPigment(colorByte, coverage);
-    else if (bird) birdPigment(colorByte, coverage);
-    else pigment = u_colors[lifeClass];
-  } else {
-    pigment = awning > 0 ? u_awningPaints[min(awning - 1, 7)] : pigmentAt(cls, tone, inkClass, inkAttr.r, inkPaint);
-  }
-  vec3 color = mix(daylit(pigment), shine, shineShare);
+  vec3 color = daylit(awning > 0 ? u_awningPaints[min(awning - 1, 7)] : pigmentAt(cls, tone, inkClass, inkAttr.r, inkPaint));
 
-  if (agent) {
-    color = mix(color, vec3(1.0, 0.95, 0.8), miniGlow);
-    bool turning = lifeClass == u_vehicle && (lifeFlags & ${TURN_SIGNAL_BIT}) != 0 && (lifeByte & 128) == 0;
-    vec3 turnColor = vec3(${TURN_SIGNAL_COLOR.map(float).join(', ')});
-    if (turning) color = turnColor;
-    // A figure's two inks are both solid (glyphs/atlas.ts drawFigure), and a bird's.
-    if ((person && !puff) || (bird && (lifeByte & ${BIRD_SILHOUETTE_BIT}) != 0)) {
-      coverage = coverage > 0.0 ? 1.0 : 0.0;
-    }
-    if (person && (lifeByte & ${CANDLE_BIT}) != 0) {
-      // A candle, from dusk: warm, each flickering on its own beat.
-      float beat = float(worldHash & 7u) + 3.0;
-      float flicker = u_shimmer ? 0.85 + 0.15 * sin(effectTime(cell, 0) * beat) : 1.0;
-      color = mix(color, vec3(1.0, 0.78, 0.4) * flicker, lamps());
-    }
-    color = lampLit(color, poolLight);
-    if (puff) color = mix(back, color, 1.0 - float(lifeByte & ${PUFF_AGE_MASK}) / ${float(PUFF_AGE_MASK)});
-    if (u_focus) {
-      held = (lifeFlags & ${LIFE_FOCUS_BIT}) != 0;
-      color = held ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
-      if (turning) color = turnColor;
-    }
-    if (lifeClass == u_vehicle && (lifeFlags & ${BEACON_BIT}) != 0) color = beaconColor(lifeByte & 3);
-  } else if (cls != 0) {
+  if (cls != 0) {
     if (awning == 0) color = toned(color, tone, night);
     if (cls == u_crownClass) {
       // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
@@ -1370,14 +1149,7 @@ void main() {
     }
     else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }
-  ${
-    field
-      ? `// Palay lies under an agent; other hardware stands over it.
-  bool grain = agent && groundFixture(fixture);
-  vec3 seen = fixtureOver(grain ? back : mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;
-  if (grain) seen = mix(seen, color, coverage);`
-      : `vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;`
-  }
+  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, open, levels.x) + signalHalo;
   // With something in focus, the scene is opaque only there: the characters are lit by that.
   o_color = vec4(${misted('rainOver(seen)')}, u_focus && !held ? 0.0 : 1.0);
 }

@@ -5,7 +5,7 @@
  * are a drawing of their own.
  */
 import { MAX_CLASSES } from '../classes';
-import { lifeFocusOf } from '../focus';
+import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { CellBit } from '../life/config';
@@ -191,7 +191,7 @@ function covered(
  * all of them are as they should be, or some have to wait for the next frame.
  */
 function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame, birds: boolean) {
-  const { placement, grid, view, box, offset, slots, metersPerPx, focused } = frame;
+  const { placement, grid, view, box, offset, slots, metersPerPx, focused, puffs = [] } = frame;
   const { paints: colors, birds: feathers } = frame.theme.uniforms;
   // Rounded, so a slow zoom doesn't draw everything again every frame.
   const wide = 2 ** (Math.round(Math.log2(box[0] * metersPerPx) * 12) / 12);
@@ -207,7 +207,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let late = false;
   const paints = Array.from({ length: PAINT_COUNT }, (_, i) => vivid(colors, i * 3));
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
-  const raster = lifeRaster(targets);
+  const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
   count = 0;
   let flags = 0;
 
@@ -393,7 +393,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   const one = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler, bird } = agent;
-    flags = focused && raster?.focus?.has(lifeFocusOf(agent)) ? Flag.held : 0;
+    flags = held(lifeFocusOf(agent));
     if (agent.line) {
       flags |= agent.line.layer?.bit ?? CellBit.boat;
       line(agent.line);
@@ -464,7 +464,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   for (const agent of frame.agents) if (!agent.parked && agent.kind !== 'bird') one(agent);
 
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
-  const puffs = raster?.puffs ?? [];
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size && puffs[at] !== -1) continue;
     const age = Math.min(1, Math.max(0, puffs[at + 3]!));
@@ -479,7 +478,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const { cols, rows } = CROWD[size]!;
   const [left, top] = frame.base as readonly [number, number];
   const patches = new Map<number, { apart: number; agent: VisibleAgent; x: number; y: number }>();
-  for (const { agent, col, row } of raster?.crowd?.cells ?? []) {
+  for (const { agent, col, row } of lifeRaster(targets)?.crowd?.cells ?? []) {
     const c = ((col + 0.5) * view.cellDev.w - grid.shiftX + offset[0]!) / box[0] + left,
       r = ((row + 0.5) * view.cellDev.h - grid.shiftY + offset[1]!) / box[1] + top;
     const down = Math.floor(r / rows);
@@ -490,9 +489,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const key = down * 65536 + along;
     if (apart < (patches.get(key)?.apart ?? Infinity)) patches.set(key, { apart, agent, x, y });
   }
-  const held = focused && raster?.focus?.has('people') ? Flag.held : 0;
   for (const { agent, x, y } of patches.values()) {
-    flags = CellBit.person | Flag.upright | (agent.candle ? Flag.candle : 0) | held;
+    flags = CellBit.person | Flag.upright | (agent.candle ? Flag.candle : 0) | held('people');
     const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
     const dice = sample(Math.floor(x), Math.floor(y), 7);
     if (dice > 0.93) continue;
@@ -517,14 +515,14 @@ const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   (LIFE_OCCLUDERS as readonly number[]).includes(id) ? 0 : (lifeCellBits[id] ?? 0),
 );
 
-/** Whether they are drawn here, so nobody has to paint them (passes.ts `lifePass`). */
-export const agentsDrawn = (programs: Programs): boolean =>
-  !!programs.optional?.get('agents')?.info;
+/** Their program, once it has linked. */
+export const linkAgents = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'agents', agentVertex, agentFragment);
 
 const draw =
   (birds: boolean): Drawing =>
   (gl, programs, targets, frame) => {
-    const info = optionalProgram(gl, programs, 'agents', agentVertex, agentFragment);
+    const info = linkAgents(gl, programs);
     if (!info) return;
     const sheet = sheetOf(gl, info);
     if (!layOut(gl, sheet, targets, frame, birds)) programs.waiting = true;

@@ -191,17 +191,6 @@ export function birdFit(cellsAcross: number): 'font' | 'cell' | 'stamp' {
   return cellsAcross >= 0.6 ? 'cell' : 'font';
 }
 
-/** A bird texel's last byte: set for a stamped cell of its accent. */
-export const BIRD_ACCENT_BIT = 16;
-/** Set for a one-cell silhouette, whose glyph holds both inks (the shader tells them apart). */
-export const BIRD_SILHOUETTE_BIT = 32;
-
-/** A bird texel's last byte: its species (bits 0–3), then `BIRD_ACCENT_BIT`, `BIRD_SILHOUETTE_BIT`. */
-export const birdByte = (species: BirdSpecies, accent = false, silhouette = false) =>
-  BIRD_SPECIES_ORDER.indexOf(species) |
-  (accent ? BIRD_ACCENT_BIT : 0) |
-  (silhouette ? BIRD_SILHOUETTE_BIT : 0);
-
 /*
  * Birds seen from above, heading up: `#` body, `o` accent, `.` empty. Each is left–right
  * symmetric. The 5-pixel masters are shared (at that size the species don't differ); each species

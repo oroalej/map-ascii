@@ -36,7 +36,6 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
   const setters = {
     u_focus: vi.fn(),
     u_focusClasses: vi.fn(),
-    u_focusLife: vi.fn(),
     u_pulse: vi.fn(),
   };
   const ordinary = { program: {} as WebGLProgram, uniformSetters: setters };
@@ -86,7 +85,6 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
   expect(useProgram).toHaveBeenLastCalledWith(focused.program);
   expect(setters.u_focus).toHaveBeenLastCalledWith(true);
   expect(setters.u_focusClasses).toHaveBeenLastCalledWith(new Uint32Array(2));
-  expect(setters.u_focusLife).toHaveBeenLastCalledWith(false);
   expect(setters.u_pulse).toHaveBeenLastCalledWith([
     classId('marker_landmark'),
     classId('marker_heritage'),

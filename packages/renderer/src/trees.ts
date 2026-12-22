@@ -258,7 +258,6 @@ export function treePass(
         u_subAttr: targets.sub.attrTex,
         u_glyphs: targets.glyphTex,
         u_shade: targets.shadeTex,
-        u_life: targets.lifeTex,
         u_fixtures: targets.fixtureTex,
         u_light: targets.lightTex,
         u_forms: forms,

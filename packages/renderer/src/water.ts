@@ -292,7 +292,6 @@ export function waterPass(
     {
       u_across: squares[0],
       u_field: field.texture,
-      u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
       u_light: targets.lightTex,
       u_lamps: lighting.u_lampShow * clamp01((1 - lighting.u_daylight - 0.25) / 0.55),

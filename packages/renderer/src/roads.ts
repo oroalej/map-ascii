@@ -277,8 +277,6 @@ export function roadPass(
       u_subAttr: targets.sub.attrTex,
       u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
-      u_crowdMask: targets.crowdMaskTex,
-      u_hasCrowdMask: !!targets.crowdMaskActive,
       u_noonLift: theme.uniforms.noonLift,
       u_moon: frame.moon,
       u_rain: weather.rain,

@@ -839,9 +839,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
-  /** Whoever is drawn in characters stands upright (drawings/agents.ts): the cue goes over their head. */
+  /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
   const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
-    if (!programs || !drawings?.agentsDrawn(programs)) return cues;
     const up = asciiBox(camera.zoom, 1)[1];
     return cues.map((cue) => ({ ...cue, point: [cue.point[0], cue.point[1] - up] }));
   };
@@ -1554,6 +1553,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       (emojiEnabled && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
+    // Whoever moves comes before what else is still to compile.
+    if (programs) drawings?.linkAgents(gl, programs);
     const guardLife = drawnLife;
     if (crowdEvent && !crowdPool && options.crowdWorkers !== false && typeof Worker !== 'undefined')
       crowdPool = createThrongPool(() => {
@@ -1570,25 +1571,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       knobs.shadows ? sun : null,
       profiler,
       drawnLife?.cellGuard(placement.toCell),
-      focus.life,
       drawnLife,
       trackSpeech ? speechSpeakers : undefined,
-      drawnLife?.puffs,
       crowdEvent && acceptedCrowd
         ? {
             event: crowdEvent,
             progress: acceptedCrowd.progress,
             quality: knobs.throng,
-            clock: drawnLife?.signalClock,
             guardFor: guardLife && ((toCell) => guardLife.cellGuard(toCell, true)),
             pool: crowdPool,
             bounds: coreCells(grid, cellDev(), view()),
           }
         : undefined,
-      knobs.lifeDetail,
       // The water draws the wakes itself, once it can (water.ts).
       knobs.waterDetail && !(surfacesShow(view()) && surfaces!.wakesDrawn(programs!)),
-      !(drawings && programs && drawings.agentsDrawn(programs)),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
     lifeAgents = agents;
@@ -2269,7 +2265,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let surfacesSince: number | undefined;
   /** Whether this frame draws them. Off once the legend's focus on a class shows. */
   const surfacesShow = (v: View): boolean => {
-    if (!programs || programs.boot || !knobs.surfaces) return false;
+    if (!programs || programs.boot) return false;
+    // Fetched even for a tier that goes without them: the drawings come with them, and nothing else
+    // draws whoever moves.
     if (!surfaces) {
       if (!surfacesAsked) {
         surfacesAsked = true;
@@ -2285,7 +2283,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return false;
     }
     return (
-      surfaces.surfaceStrength(v.camera.zoom) > 0 && !(isFocused(focus) && focusLinked(programs))
+      knobs.surfaces &&
+      surfaces.surfaceStrength(v.camera.zoom) > 0 &&
+      !(isFocused(focus) && focusLinked(programs))
     );
   };
   /**
@@ -2294,10 +2294,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const mapSettled = (now: number) =>
     !!programs &&
-    ((!programs.boot &&
-      (!knobs.surfaces || surfacesLoaded) &&
-      !programs.waiting &&
-      !linking(programs)) ||
+    ((!programs.boot && surfacesLoaded && !programs.waiting && !linking(programs)) ||
       now - (readyAt ?? now) >= LIFE_START_MS);
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
@@ -2847,6 +2844,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   placement: placement!,
                   layers: roadLayers!,
                   agents: lifeAgents,
+                  puffs: lifeActive() ? drawnLife?.puffs : undefined,
                   fixtures,
                   clock: {
                     at: lifeView()?.signalClock ?? 0,
@@ -2862,6 +2860,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   time: reducedMotion ? 0 : time,
                   focused: isFocused(focus),
                   held: focus.mask,
+                  heldLife: focus.life,
                 }),
             }),
           font,

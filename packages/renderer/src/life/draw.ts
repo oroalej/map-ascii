@@ -1,16 +1,17 @@
 /**
- * Agents → the life layer's texels (RGBA8 per cell: low glyph byte, packed glyph/class byte, agent kind bits,
- * and for vehicles their paint and part, for people their paint, part, and candle), which the
- * glyph pass draws over the map (shaders/glyph.ts). Pure, so it can be unit-tested.
+ * Which cells the agents stand on (RGBA8 per cell: low glyph byte, packed glyph/class byte, agent
+ * kind bits, and paint and part): what is under the pointer, who speaks where, who has no room, and
+ * where their shadows and wakes fall. Only the shadows and wakes reach the screen from here
+ * (passes.ts `lifePass`): the agents themselves are drawn in characters (drawings/agents.ts). Pure,
+ * so it can be unit-tested.
  */
 import { THRONG_HEADINGS, type ThrongInkScale, type ThrongPayload } from './throng';
 import { classId } from '../classes';
 import { PackingOutcome } from './diagnostics';
-import { LIFE_FOCUS_BIT, lifeFocusOf, type LifeFocus } from '../focus';
-import { BODY_LIGHT, MAX_GLYPHS, packGlyph } from '../glyphs/select';
+import { MAX_GLYPHS, packGlyph } from '../glyphs/select';
 import { drawProcedural, sextantSplits } from '../glyphs/atlas';
 import { sextantGlyphs, type Theme } from '../theme';
-import { birdByte, birdFit, birdGlyph, birdInk, BirdPose, BIRD_SPECIES } from './birds';
+import { birdFit, birdGlyph, birdInk, BirdPose, BIRD_SPECIES, BIRD_SPECIES_ORDER } from './birds';
 import {
   agentBit,
   BIRD_SHADOW,
@@ -25,7 +26,7 @@ import {
 } from './config';
 import { DOG_LENGTH_M, dogFit, dogGlyph, dogInk } from './dogs';
 import { CAT_LENGTH_M, catGlyph, catInk } from './cats';
-import { castGroundShadows } from './ground-shadows';
+import { Casters, castGroundShadows } from './ground-shadows';
 import { drawWakes } from './wakes';
 import { headingOf, type Heading } from './masters';
 import {
@@ -34,30 +35,13 @@ import {
   figureFit,
   figureGlyph,
   figureInk,
-  FLAP_PASSING,
-  hasPassingPose,
   PAINT_NONE,
-  passingGlyph,
   PersonPart,
   personByte,
   type PersonLook,
 } from './people';
 import type { LifeLineShape, VisibleAgent } from './simulate';
 import type { Sun } from './sun';
-import { hasTurnSignals, TURN_SIGNAL_BIT, type TurnSide } from './turn-signals';
-import { BEACON_BIT, type Beacon } from './emergency';
-import { BRAKE_LAMP } from './lamps';
-import { puffGlyph, EMPTY_PUFFS, PUFF_STRIDE } from './exhaust';
-import { lookOf } from './vehicle-plans';
-import {
-  PartsFlag,
-  PartsQueue,
-  partsTexel,
-  SHADE_NIBBLE,
-  withSextant,
-  type LifePartsTarget,
-} from './parts-layer';
-import { PUFF_AGE_MASK, PUFF_KIND_BIT } from './puff-style';
 import {
   placeCoarseGroup,
   placeCoarseLone,
@@ -66,13 +50,9 @@ import {
   type LonePlacement,
 } from './group-placement';
 import {
-  fineplanFor,
-  miniSector,
   PART_GLYPHS,
   planPart,
   stepGlyph,
-  planPartIn,
-  SILHOUETTE_MIN_CELLS,
   STAMP_MIN_CELLS,
   VehiclePart,
   VEHICLES,
@@ -112,13 +92,8 @@ export type SpeakerGrid = { members: Uint8Array; points: Map<number, [number, nu
  * A vehicle's or boat's paint (bits 0–3), part (4–6), and whether it is parked (bit 7: lamps
  * off), in the texel's last byte.
  */
-export const vehicleByte = (paint: number, part: VehiclePart, parked = false, brake = false) =>
-  ((part === VehiclePart.taillight
-    ? (paint & ~BRAKE_LAMP) | (brake && !parked ? BRAKE_LAMP : 0)
-    : paint) &
-    15) |
-  (part << 4) |
-  (parked ? 128 : 0);
+export const vehicleByte = (paint: number, part: VehiclePart, parked = false) =>
+  (paint & 15) | (part << 4) | (parked ? 128 : 0);
 
 /**
  * A vehicle drawn from its plan may hang over open ground at a narrow road's edge, but never
@@ -133,19 +108,14 @@ const STAMP_BITS: Readonly<Partial<Record<AgentKind, number>>> = {
 
 /** At most this many cells per vehicle (a bus at the closest zoom is well under). */
 const MAX_STAMP_CELLS = 20_000;
-/** The two middle sixths: what a thin vehicle's cell shows when no sixth falls inside it. */
-const FORCED_BITS = [2, 3] as const;
-const FORCED_SEXTANTS = 0b001100;
-const NO_TEXEL = [0, 0, 0, 0] as const;
 const COVERED_CART: VehicleSpec = {
   ...VEHICLES.cart,
   plan: VEHICLES.cart.plan.map((row) => row.replace(/[A-Z]/g, 'R')),
-  fine: VEHICLES.cart.fine?.map((plan) => plan.map((row) => row.replace(/[A-Z]/g, 'R'))),
 };
 
 /**
  * Each vehicle part's glyph index (`PART_GLYPHS`), and each sextant mask's (`sextantGlyphs`), which
- * draw a vehicle once the part layer colors its sixths (life/parts-layer.ts).
+ * draw shadows (life/ground-shadows.ts).
  */
 export type LifeGlyphs = { parts: Uint16Array; sextants: Uint16Array };
 
@@ -194,7 +164,6 @@ function commitMembers(
       groundCells[cell] = 1;
       if (drawingOwners) drawingOwners[cell] = drawingOwner;
       if (drawingSpeakers) drawingSpeakers.members[cell] = i + 1;
-      drawingClockCells?.push(cell);
     }
     if (member.point)
       drawingSpeakers?.points.set(drawingOwner, [member.point[0] + dx, member.point[1] + dy]);
@@ -293,32 +262,18 @@ let detailedStamp = false;
 let detailedPeopleStamp = false;
 let drawingOwners: Uint32Array | undefined;
 let drawingOwner = 0;
-let drawingFocus = 0;
-let drawingClockCells: number[] | undefined;
-let clockCells: number[] | undefined;
-const partsQueue = new PartsQueue();
-/** While packing with a part layer outside crowds, the sextant glyphs to draw vehicles with. */
-let layerSextants: Uint16Array | undefined;
-/** The sun on vehicles' bodies, while it is up. */
-let bodySun: Sun | undefined;
-/** Which of its close-up plans the agent being drawn shows (life/vehicle-plans.ts). */
-let drawingLook = 0;
-const litPart = (part: number) =>
-  part === VehiclePart.body || part === VehiclePart.roof || part === VehiclePart.accent;
+/** What casts a shadow this frame, and whether the sun is up for it. */
+const casters = new Casters();
+let sunny = false;
 
 export type LifePackMetadata = {
   /** Observe only the new rejection tier; never used to select a placement. */
   groupRetry?: (result: GroupPlacement) => void;
   loneRetry?: (result: LonePlacement) => void;
   owners?: Uint32Array;
-  focus?: ReadonlySet<LifeFocus>;
-  /** Only clocked candle writes; callers resolve final owners after all occlusion/rollback. */
-  clockCells?: number[];
   throng?: ThrongPayload;
   throngMask?: Uint32Array;
   throngCells?: number[];
-  /** Color vehicles sextant by sextant (life/parts-layer.ts); without it, one color per cell. */
-  parts?: LifePartsTarget;
   /** Trail wakes behind moving boats (life/wakes.ts, quality.ts `waterDetail`). */
   wakes?: boolean;
 };
@@ -333,10 +288,9 @@ function writeCell(
   byte: number,
 ) {
   [out[at], out[at + 1]] = packGlyph(glyph, cls);
-  out[at + 2] = bits | drawingFocus;
+  out[at + 2] = bits;
   out[at + 3] = byte;
   if (drawingOwners) drawingOwners[at / 4] = drawingOwner;
-  drawingClockCells?.push(at / 4);
 }
 /** Cells (texel offset / 4) held by ground agents already drawn this frame. */
 let groundCells = new Uint8Array(0);
@@ -413,7 +367,6 @@ export function packLife(
   sun?: Sun | null,
   glyphs: LifeGlyphs = buildLifeGlyphs(glyphIndex),
   metadata: LifePackMetadata = {},
-  puffs: Float64Array = EMPTY_PUFFS,
 ): number {
   const cells = grid.cols * grid.rows;
   if (grid.outcomes && grid.outcomes.length !== agents.length)
@@ -440,21 +393,16 @@ export function packLife(
   stampedVehicles.fill(0);
   drawingOwners?.fill(0);
   drawingOwner = 0;
-  drawingFocus = 0;
-  clockCells = metadata.clockCells;
-  if (clockCells) clockCells.length = 0;
-  drawingClockCells = undefined;
   journal = undefined;
   drawingSpeakers = grid.speakers;
   if (drawingSpeakers && (!drawingOwners || drawingSpeakers.members.length !== cells))
     throw new RangeError('Speaker packing requires matching owner and member grids');
   drawingSpeakers?.members.fill(0);
   drawingSpeakers?.points.clear();
-  partsQueue.reset();
-  layerSextants = metadata.parts && glyphs.sextants;
-  bodySun = sun && sun.altitude > 0 ? sun : undefined;
+  casters.count = 0;
+  sunny = !!sun && sun.altitude > 0;
   try {
-    if (sun && sun.altitude > 0) drawShadows(out, grid, agents, sun, theme, glyphIndex);
+    if (sun && sunny) drawShadows(out, grid, agents, sun, theme, glyphIndex);
     if (groundCells.length < cells) groundCells = new Uint8Array(cells);
     else groundCells.fill(0, 0, cells);
     let drawn = 0;
@@ -462,12 +410,8 @@ export function packLife(
     // vendor carts and ordinary movers follow in that order.
     // Owner indices still refer to the caller's original array.
     for (const priority of [-2, -1, 0, 1, 2, 3]) {
-      if (priority === 0 && metadata.throng) {
-        // A crowd keeps its one-color figures, whose ink is reused between cells.
-        layerSextants = undefined;
+      if (priority === 0 && metadata.throng)
         drawn += packThrong(out, grid, metadata.throng, theme, glyphIndex, glyphs, metadata);
-        layerSextants = metadata.parts && glyphs.sextants;
-      }
       for (let index = 0; index < agents.length; index++) {
         const agent = agents[index]!;
         const stage = agent.eventScenery
@@ -481,20 +425,13 @@ export function packLife(
                 : 3;
         if (stage !== priority) continue;
         drawingOwner = index + 1;
-        drawingClockCells =
-          agent.candle && agent.effectClock !== undefined ? clockCells : undefined;
-        drawingFocus = metadata.focus?.has(lifeFocusOf(agent)) ? LIFE_FOCUS_BIT : 0;
         drawingMember = 0;
         drawingMini = false;
-        const clockStart = clockCells?.length ?? 0;
         const ground = !agent.aboard && (agent.kind === 'vehicle' || isWalker(agent.kind));
         journal = ground ? beginJournal(groundJournal, cells) : undefined;
         detailedStamp = false;
         detailedPeopleStamp = false;
-        drawingLook = agent.inspectionId === undefined ? 0 : lookOf(agent.inspectionId);
-        const coreMark = partsQueue.coreCount,
-          softMark = partsQueue.softCount,
-          shadowMark = partsQueue.shadowCount;
+        const shadows = casters.count;
         const n = drawAgent(out, grid, agent, theme, glyphIndex, glyphs);
         const collision = journal?.denied ?? false;
         let cellDenied = false;
@@ -520,7 +457,7 @@ export function packLife(
         if (grid.denials) grid.denials[index] = (collision ? 1 : 0) | (cellDenied ? 2 : 0);
         if (!journal) drawn += n;
         else if (journal.denied) {
-          partsQueue.rollback(coreMark, softMark, shadowMark);
+          casters.count = shadows;
           if (journal.memberCount !== undefined)
             journal.members = capturedMembers(journal.memberCount);
           const eligible =
@@ -555,8 +492,6 @@ export function packLife(
               })
             : undefined;
           const point = drawingSpeakers?.points.get(drawingOwner);
-          const clocked = retry ? clockCells?.slice(clockStart) : undefined;
-          if (clockCells) clockCells.length = clockStart;
           drawingSpeakers?.points.delete(drawingOwner);
           for (let slot = 0; slot < before.size; slot++) {
             // Ownership and the speaker member are CPU state, never texture bytes.
@@ -594,7 +529,6 @@ export function packLife(
                 if (drawingSpeakers) drawingSpeakers.members[shifted / 4] = member;
               }
               if (point) drawingSpeakers?.points.set(drawingOwner, [point[0] + dx, point[1] + dy]);
-              if (clocked) for (const cell of clocked) clockCells!.push(cell + dy * grid.cols + dx);
               if (grid.outcomes) grid.outcomes[index] = PackingOutcome.drawn;
               drawn += n;
               placed = true;
@@ -697,32 +631,16 @@ export function packLife(
     }
     journal = undefined;
     drawingOwner = 0;
-    partsQueue.seal(out, drawingOwners, grid.cols, metadata.parts);
-    if (bodySun && metadata.parts)
-      castGroundShadows(
-        out,
-        metadata.parts,
-        grid,
-        partsQueue.shadows,
-        partsQueue.shadowCount,
-        bodySun,
-        glyphs.sextants,
-      );
+    if (sun && sunny) castGroundShadows(out, grid, casters, sun, glyphs.sextants);
     if (metadata.wakes) drawWakes(out, grid, agents, glyphIndex);
-    drawPuffs(out, grid, puffs, glyphIndex, stampedVehicles);
     return drawn;
   } finally {
     journal = undefined;
     drawingOwners = undefined;
-    drawingClockCells = clockCells = undefined;
     drawingOwner = 0;
-    drawingFocus = 0;
     drawingSpeakers = undefined;
     drawingMember = 0;
     drawingMini = false;
-    layerSextants = undefined;
-    bodySun = undefined;
-    drawingLook = 0;
   }
 }
 
@@ -880,8 +798,6 @@ function packThrong(
   const speakers = drawingSpeakers;
   drawingSpeakers = undefined;
   drawingOwner = 0;
-  drawingFocus = 0;
-  drawingClockCells = undefined;
   const reusable = crowdJournal;
   let prepared = 0;
   // A grid with a pan margin admits figures only where the screen draws from.
@@ -1037,37 +953,6 @@ function packThrong(
 }
 const FULL_CROWD_MASK = new Uint32Array(8).fill(0xffffffff);
 
-/** Decorative ink fills empty cells only after its detailed source was successfully admitted. */
-function drawPuffs(
-  out: Uint8Array,
-  grid: LifeGrid,
-  puffs: Float64Array,
-  glyphIndex: (g: string) => number,
-  stampedVehicles: Uint8Array,
-) {
-  for (let i = 0; i + PUFF_STRIDE <= puffs.length; i += PUFF_STRIDE) {
-    // An owner of -1 is smoke, drawn at any zoom rather than following a stamped vehicle.
-    const owner = puffs[i]!;
-    if (owner !== -1 && !stampedVehicles[owner]) continue;
-    const [x, y] = grid.toCell(puffs[i + 1]!, puffs[i + 2]!);
-    const col = Math.floor(x),
-      row = Math.floor(y);
-    if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) continue;
-    const at = (row * grid.cols + col) * 4;
-    if (out[at + 2] !== 0) continue;
-    const age = Math.max(0, Math.min(1, puffs[i + 3]!));
-    const glyph = glyphIndex(puffGlyph(age));
-    if (glyph <= 0 || glyph > MAX_GLYPHS) continue;
-    [out[at], out[at + 1]] = packGlyph(glyph, classId('life_person'));
-    out[at + 2] = CellBit.vehicle | CellBit.person;
-    out[at + 3] = personByte(
-      Math.min(PUFF_AGE_MASK, Math.floor(age * (PUFF_AGE_MASK + 1))) |
-        (puffs[i + 4] === 1 ? PUFF_KIND_BIT : 0),
-      PersonPart.puff,
-    );
-  }
-}
-
 /** Draw one agent for `packLife`; returns how many landed on the grid (each person in a group). */
 function drawAgent(
   out: Uint8Array,
@@ -1220,22 +1105,6 @@ function drawAgent(
     const across: [number, number] = [sideCol - col, sideRow - row];
     if (Math.hypot(...along) * spec.length >= STAMP_MIN_CELLS) {
       const bits = STAMP_BITS[agent.kind] ?? agentBit[agent.kind];
-      const indicator =
-        agent.kind === 'vehicle' &&
-        !agent.parked &&
-        hasTurnSignals(agent.vehicle) &&
-        (agent.lamps?.kind === 'hazard' ? agent.lamps.on : agent.turnSignal?.on) &&
-        Math.hypot(...across) * spec.width >= 2
-          ? {
-              sides:
-                agent.lamps?.kind === 'hazard'
-                  ? (['left', 'right'] as const)
-                  : [agent.turnSignal!.side],
-              glyph: parts[VehiclePart.headlight]!,
-            }
-          : undefined;
-      const brake =
-        agent.kind === 'vehicle' && hasTurnSignals(agent.vehicle) && agent.lamps?.kind === 'brake';
       const stamped = stamp(
         out,
         grid,
@@ -1248,13 +1117,9 @@ function drawAgent(
           parts[agent.kind === 'boat' ? VehiclePart.body : part]!,
           classId(cls),
           bits,
-          vehicleByte(agent.paint ?? 0, part, agent.parked, brake),
+          vehicleByte(agent.paint ?? 0, part, agent.parked),
         ],
-        indicator,
-        agent.kind === 'vehicle' && (!agent.parked || agent.vehicle === 'firetruck') && agent.beacon
-          ? { ...agent.beacon, glyph: parts[VehiclePart.headlight]! }
-          : undefined,
-        brake && !agent.parked,
+        true,
       );
       detailedStamp = stamped;
       if (stamped && agent.emoji && agent.kind === 'vehicle')
@@ -1286,20 +1151,9 @@ function drawAgent(
     const [aheadCol, aheadRow] = toCell(agent.ahead[0], agent.ahead[1]);
     const x = (aheadCol - col) * grid.cellWidth;
     const y = (aheadRow - row) * grid.cellHeight;
-    // Low quality keeps its two orientations (quality.ts `lifeDetail`).
-    variant =
-      layerSextants && mini.length === 4 ? miniSector(x, y) : Math.abs(x) >= Math.abs(y) ? 0 : 1;
+    variant = Math.abs(x) >= Math.abs(y) ? 0 : 1;
   }
-  const silhouette =
-    spec &&
-    layerSextants &&
-    agent.ahead &&
-    agent.side &&
-    !agent.glyph &&
-    (agent.kind === 'vehicle' || agent.kind === 'boat' || agent.kind === 'train')
-      ? silhouetteGlyph(grid, spec, [col, row], agent.ahead, agent.side, c, r, cls, agent)
-      : 0;
-  const index = silhouette || glyphIndex(mini[Math.min(variant, mini.length - 1)]!);
+  const index = glyphIndex(mini[Math.min(variant, mini.length - 1)]!);
   if (index <= 0 || index > MAX_GLYPHS) return people;
   const at = (r * cols + c) * 4;
   drawingMini = agent.kind === 'vehicle';
@@ -1312,93 +1166,9 @@ function drawAgent(
     agent.kind === 'vehicle' ? STAMP_BITS.vehicle! : agentBit[agent.kind],
     spec ? vehicleByte(agent.paint ?? 0, VehiclePart.mini, agent.parked) : 255,
   );
-  if (
-    agent.kind === 'vehicle' &&
-    (!agent.parked || agent.vehicle === 'firetruck') &&
-    agent.beacon?.half === 0
-  ) {
-    out[at + 2] = out[at + 2]! | BEACON_BIT;
-    out[at + 3] = (out[at + 3]! & ~3) | agent.beacon.colors[0];
-  }
   if (agent.emoji && agent.kind !== 'person')
     drawingSpeakers?.points.set(drawingOwner, [c + 0.5, r + 0.5]);
   return people + 1;
-}
-
-/**
- * Between one glyph and its plan (`SILHOUETTE_MIN_CELLS`), a vehicle's outline: the glyph its own
- * cell shows (0 outside that size range), and queued soft cells for the rest of it, all in its
- * one-glyph paint so it glows the same at night. It holds exactly the cell a glyph would.
- */
-function silhouetteGlyph(
-  grid: LifeGrid,
-  spec: VehicleSpec,
-  [cx, cy]: [number, number],
-  ahead: readonly [number, number],
-  side: readonly [number, number],
-  coreCol: number,
-  coreRow: number,
-  cls: string,
-  agent: VisibleAgent,
-): number {
-  const sextants = layerSextants!;
-  const { cols, rows, toCell } = grid;
-  const [aheadCol, aheadRow] = toCell(ahead[0], ahead[1]);
-  const [sideCol, sideRow] = toCell(side[0], side[1]);
-  const ax = aheadCol - cx,
-    ay = aheadRow - cy,
-    sx = sideCol - cx,
-    sy = sideRow - cy;
-  const cellsLong = Math.hypot(ax, ay) * spec.length;
-  if (cellsLong < SILHOUETTE_MIN_CELLS || cellsLong >= STAMP_MIN_CELLS) return 0;
-  const det = ax * sy - ay * sx;
-  if (Math.abs(det) < 1e-9) return 0;
-  const hl = spec.length / 2,
-    hw = spec.width / 2;
-  const extentX = Math.abs(ax) * hl + Math.abs(sx) * hw;
-  const extentY = Math.abs(ay) * hl + Math.abs(sy) * hw;
-  const c0 = Math.max(0, Math.floor(cx - extentX));
-  const c1 = Math.min(cols - 1, Math.floor(cx + extentX));
-  const r0 = Math.max(0, Math.floor(cy - extentY));
-  const r1 = Math.min(rows - 1, Math.floor(cy + extentY));
-  const byte = vehicleByte(agent.paint ?? 0, VehiclePart.mini, agent.parked);
-  const id = classId(cls);
-  const bits =
-    (agent.kind === 'vehicle' ? STAMP_BITS.vehicle! : agentBit[agent.kind]) | drawingFocus;
-  let core = 0;
-  for (let r = r0; r <= r1; r++)
-    for (let c = c0; c <= c1; c++) {
-      let mask = 0;
-      for (let bit = 0; bit < 6; bit++) {
-        const qx = c + ((bit & 1) + 0.5) / 2 - cx;
-        const qy = r + ((bit >> 1) + 0.5) / 3 - cy;
-        const forward = (qx * sy - qy * sx) / det;
-        const right = (ax * qy - ay * qx) / det;
-        if (Math.abs(forward) >= hl || Math.abs(right) >= hw) continue;
-        if (planPart(spec, forward / spec.length + 0.5, right / spec.width + 0.5) !== null)
-          mask |= 1 << bit;
-      }
-      if (c === coreCol && r === coreRow) {
-        core = mask;
-        continue;
-      }
-      const glyph = sextants[mask]!;
-      if (mask === 0 || glyph <= 0 || glyph > MAX_GLYPHS) continue;
-      const [low, high] = packGlyph(glyph, id);
-      partsQueue.addSoft(
-        (r * cols + c) * 4,
-        0,
-        (low | (high << 8) | (bits << 16) | (byte << 24)) >>> 0,
-        drawingOwner,
-      );
-    }
-  // A thin vehicle can fall between its own cell's sixths: the one nearest its center shows.
-  if (core === 0) {
-    const across = cx - coreCol >= 0.5 ? 1 : 0;
-    const down = Math.min(2, Math.max(0, Math.floor((cy - coreRow) * 3)));
-    core = 1 << (down * 2 + across);
-  }
-  return sextants[core]!;
 }
 
 /**
@@ -1487,7 +1257,7 @@ function drawPeople(
         memberCells[at + 1] = r;
         memberCells[at + 2] = index & 255;
         memberCells[at + 3] = (cls & 63) | ((index >> 8) << 6);
-        memberCells[at + 4] = bits | drawingFocus;
+        memberCells[at + 4] = bits;
         memberCells[at + 5] = byte;
         memberCounts[captured] = cell + 1;
       }
@@ -1507,38 +1277,29 @@ function drawPeople(
   const putBig = (look: PersonLook, c: number, r: number) => {
     const swap = look.figure === 'rower' && turned ? 1 : 0;
     const frame = (((look.flap & 1) as 0 | 1) ^ swap) as 0 | 1;
-    // Low quality keeps its two steps (quality.ts `lifeDetail`).
-    const passing =
-      layerSextants &&
-      look.flap & FLAP_PASSING &&
-      look.figure === 'adult' &&
-      !look.pose &&
-      !look.canopy;
     const pull = (stroke ^ swap) as 0 | 1;
     let any = false;
     for (const slice of [0, 1, 2, 3] as const) {
-      const glyph = passing
-        ? passingGlyph(across, slice)
-        : figureGlyph(
-            look.figure,
-            across,
-            frame,
-            { slice },
-            pull,
-            headingOf(fx, fy),
-            look.pose,
-            stageOf(look),
-          );
+      const glyph = figureGlyph(
+        look.figure,
+        across,
+        frame,
+        { slice },
+        pull,
+        headingOf(fx, fy),
+        look.pose,
+        stageOf(look),
+      );
       if (put(c + (slice & 1), r + (slice >> 1), glyph, byteOf(look))) any = true;
     }
     return any;
   };
   /** A large figure's shadow; people aboard a boat and crowds have none. */
   const castFigure = (look: PersonLook, cx: number, cy: number) => {
-    if (!layerSextants || !bodySun || agent.aboard || !agent.ahead) return;
+    if (!sunny || agent.aboard || !agent.ahead) return;
     if (cellsPerMeter < GROUND_SHADOW.figureCellsPerMeter) return;
     const half = (FIGURE_SIZE_M[look.figure] * GROUND_SHADOW.figureFootprint) / 2;
-    partsQueue.addShadow(
+    casters.add(
       cx,
       cy,
       along[0],
@@ -1730,12 +1491,6 @@ function stampFigure(
   options?: StampOptions,
 ): boolean {
   const frame = (look.flap & 1) as 0 | 1;
-  const passing =
-    !!layerSextants &&
-    (look.flap & FLAP_PASSING) !== 0 &&
-    hasPassingPose(look.figure) &&
-    !look.pose &&
-    !look.canopy;
   // A canopy's thin ribs show in a cell where they are a third of its ink.
   const toneShare = look.figure === 'umbrella' ? 1 / 3 : 1 / 2;
   return stampMaster(
@@ -1745,14 +1500,11 @@ function stampFigure(
     along,
     right,
     options?.size ?? FIGURE_SIZE_M[look.figure],
-    (u, v, detail) => figureInk(look.figure, frame, u, v, detail, stroke, look.pose, passing),
+    (u, v, detail) => figureInk(look.figure, frame, u, v, detail, stroke, look.pose),
     toneShare,
     glyphIndex,
     texel,
     options,
-    look.figure === 'umbrella'
-      ? [PersonPart.canopy, PersonPart.rib, PersonPart.rib]
-      : [PersonPart.figure, PersonPart.skin, PersonPart.hair],
   );
 }
 
@@ -1776,8 +1528,6 @@ function stampMaster(
   glyphIndex: (glyph: string) => number,
   texel: (tone: boolean) => [number, number, number],
   options?: Pick<StampOptions, 'underneath' | 'coverage'>,
-  /** With the part layer: the value each sixth takes for its ink, paint, tone and hair. */
-  inks?: readonly [number, number, number],
 ): boolean {
   const { cols, rows } = grid;
   const det = ax * sy - ay * sx;
@@ -1791,14 +1541,11 @@ function stampMaster(
   // How many sixths (2 across a cell, 3 down it) the master spans, the fewer way.
   const detail = 2 * half * Math.min(Math.hypot(2 * ax, 3 * ay), Math.hypot(2 * sx, 3 * sy));
   let any = false;
-  const layered = layerSextants && inks;
-  const coreMark = partsQueue.coreCount;
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       let mask = 0;
       let inked = 0;
       let tone = 0;
-      let rgb = 0;
       for (let bit = 0; bit < 6; bit++) {
         // The sixth's center, in meters forward and to the right of the master's center.
         const px = c + ((bit & 1) + 0.5) / 2 - cx;
@@ -1810,18 +1557,14 @@ function stampMaster(
         if (mark === '.') continue;
         mask |= 1 << bit;
         inked++;
-        // Without its sixths' own colors, hair reads as the skin it replaced.
+        // Hair reads as the skin it replaced.
         if (mark === 'o' || mark === 'h') tone++;
-        if (layered) rgb = withSextant(rgb, bit, inks[mark === 'o' ? 1 : mark === 'h' ? 2 : 0]);
       }
       if (mask === 0) continue;
       const at = (r * cols + c) * 4;
       const underMask = options?.underneath?.get(at) ?? 0;
       // Count only newly covered sixths; retain the canopy's actual rib samples.
       let added = underMask & ~mask;
-      if (layered)
-        for (let bit = 0; bit < 6; bit++)
-          if (added & (1 << bit)) rgb = withSextant(rgb, bit, inks[0]);
       while (added) {
         inked++;
         added &= added - 1;
@@ -1832,12 +1575,10 @@ function stampMaster(
       if (index <= 0 || index > MAX_GLYPHS) continue;
       rememberGroundCell(out, at);
       writeCell(out, at, index, cls, bits, byte);
-      if (layered) partsQueue.addCore(at, partsTexel(rgb, PartsFlag.valid));
       options?.coverage?.set(at, mask);
       any = true;
     }
   }
-  if (layered) partsQueue.settleCore(out, coreMark);
   return any;
 }
 
@@ -1879,10 +1620,7 @@ function drawBird(
       (u, v, detail) => birdInk(species, pose, u, v, detail),
       1 / 2,
       glyphIndex,
-      (tone) => [cls, bits, shadow ? LIFE_SHADOW : birdByte(species, tone)],
-      undefined,
-      // A bird's sixths: its body or its accent.
-      shadow ? undefined : [0, 1, 1],
+      () => [cls, bits, shadow ? LIFE_SHADOW : BIRD_SPECIES_ORDER.indexOf(species)],
     );
   }
   const c = Math.floor(col);
@@ -1906,7 +1644,7 @@ function drawBird(
   if (index <= 0 || index > MAX_GLYPHS) return false;
   const at = (r * cols + c) * 4;
   rememberGroundCell(out, at);
-  writeCell(out, at, index, cls, bits, birdByte(species, false, fit === 'cell'));
+  writeCell(out, at, index, cls, bits, BIRD_SPECIES_ORDER.indexOf(species));
   return true;
 }
 
@@ -1948,8 +1686,7 @@ function drawShadows(
 /**
  * Draw a dog (life/dogs.ts) or cat (life/cats.ts) at its real size, like a bird: in one cell
  * turned to its heading on screen and stepping with `flap`, and closest up stamped over the
- * cells it covers, in its coat's paint (the people's class, `personPigment`; its nose and ears
- * the darker ink). Returns whether it landed on the grid.
+ * cells it covers, in its coat's paint (the people's class; its nose and ears the darker ink). Returns whether it landed on the grid.
  */
 function drawPet(
   out: Uint8Array,
@@ -1993,8 +1730,6 @@ function drawPet(
       1 / 2,
       glyphIndex,
       (tone) => [cls, bits, personByte(paint, tone ? PersonPart.rib : PersonPart.canopy)],
-      undefined,
-      [PersonPart.canopy, PersonPart.rib, PersonPart.rib],
     );
   }
   const c = Math.floor(col);
@@ -2004,7 +1739,7 @@ function drawPet(
   if (index <= 0 || index > MAX_GLYPHS) return false;
   const at = (r * cols + c) * 4;
   rememberGroundCell(out, at);
-  // Drawn like a canopy: the full ink its paint, the tone ink darker (shaders/glyph.ts).
+  // Drawn like a canopy: the full ink its paint, the tone ink darker.
   writeCell(out, at, index, cls, bits, personByte(paint, PersonPart.canopy));
   return true;
 }
@@ -2013,27 +1748,19 @@ function drawPet(
  * Draw a vehicle from its plan: every cell whose center falls inside its footprint, which is
  * centered on `center` with `along` and `across` the screen vectors (in cells) of a meter
  * forward and a meter to the right. Returns whether any cell landed on the grid.
- *
- * With the part layer (life/parts-layer.ts), those same cells hold the agent, but each shows only
- * the sixths of it inside the true footprint, each sixth its own part. Cells whose center misses
- * but whose edge is reached become soft cells, drawn after every agent is admitted, wherever no
- * agent stands. What the agent occupies, and so what it collides with, doesn't change.
  */
 function stamp(
   out: Uint8Array,
   grid: LifeGrid,
-  center: [number, number],
-  along: [number, number],
-  across: [number, number],
+  [cx, cy]: [number, number],
+  [ax, ay]: [number, number],
+  [sx, sy]: [number, number],
   spec: VehicleSpec,
   texel: (part: VehiclePart) => [number, number, number, number],
-  indicator?: { sides: readonly TurnSide[]; glyph: number },
-  beacon?: Beacon & { glyph: number },
-  brake = false,
+  /** Whether it casts a shadow. */
+  shadow = false,
 ): boolean {
   const { cols, rows } = grid;
-  const [ax, ay] = along;
-  const [sx, sy] = across;
   const det = ax * sy - ay * sx;
   if (Math.abs(det) < 1e-9) return false;
   const length = spec.length;
@@ -2041,7 +1768,6 @@ function stamp(
   const width = Math.max(spec.width, 1 / Math.max(1e-9, Math.hypot(sx, sy)));
   const hl = length / 2;
   const hw = width / 2;
-  const [cx, cy] = center;
   const extentX = Math.abs(ax) * hl + Math.abs(sx) * hw;
   const extentY = Math.abs(ay) * hl + Math.abs(sy) * hw;
   const c0 = Math.max(0, Math.floor(cx - extentX));
@@ -2050,55 +1776,6 @@ function stamp(
   const r1 = Math.min(rows - 1, Math.floor(cy + extentY));
   if (c1 < c0 || r1 < r0 || (c1 - c0 + 1) * (r1 - r0 + 1) > MAX_STAMP_CELLS) return false;
   let any = false;
-  const sextants = layerSextants;
-  // Every sixth of the agent shares its class, kind bits, paint and whether it is parked.
-  const [, layerCls, layerBits, bodyByte] = sextants ? texel(VehiclePart.body) : NO_TEXEL;
-  const trueHw = spec.width / 2;
-  const coreMark = partsQueue.coreCount;
-  // Which cells it holds always follows the coarse plan; what they show may be finer.
-  const shownPlan = sextants
-    ? (fineplanFor(spec, drawingLook, Math.hypot(2 * ax, 3 * ay), Math.hypot(2 * sx, 3 * sy)) ??
-      spec.plan)
-    : spec.plan;
-  const flags = PartsFlag.valid | (brake ? PartsFlag.brake : 0);
-  // The sun's direction in the vehicle's own frame, on screen, where a meter is square.
-  let sunForward = 0;
-  let sunRight = 0;
-  let shadeEdge = -Infinity;
-  if (sextants && bodySun) {
-    const az = (bodySun.azimuth * Math.PI) / 180;
-    const toSunX = Math.sin(az);
-    const toSunY = -Math.cos(az);
-    const { cellWidth: w, cellHeight: h } = grid;
-    const alongPx = Math.hypot(ax * w, ay * h) || 1;
-    const acrossPx = Math.hypot(sx * w, sy * h) || 1;
-    sunForward = (toSunX * ax * w + toSunY * ay * h) / alongPx;
-    sunRight = (toSunX * sx * w + toSunY * sy * h) / acrossPx;
-    const height = Math.sin((bodySun.altitude * Math.PI) / 180);
-    shadeEdge = -(BODY_LIGHT.edgeLow + (BODY_LIGHT.edgeHigh - BODY_LIGHT.edgeLow) * height);
-  }
-  const barCells: { at: number; forward: number; right: number }[] | undefined = beacon
-    ? []
-    : undefined;
-  // Nearest existing cells to front/rear corners: never enlarge the vehicle's footprint.
-  const lamps = indicator
-    ? indicator.sides.flatMap((side) => [
-        {
-          at: -1,
-          score: Infinity,
-          forward: -length * 0.4,
-          side,
-          right: (side === 'left' ? -1 : 1) * spec.width * 0.4,
-        },
-        {
-          at: -1,
-          score: Infinity,
-          forward: length * 0.4,
-          side,
-          right: (side === 'left' ? -1 : 1) * spec.width * 0.4,
-        },
-      ])
-    : undefined;
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       // The cell's center in meters forward and to the right of the vehicle's center.
@@ -2106,113 +1783,24 @@ function stamp(
       const py = r + 0.5 - cy;
       const forward = (px * sy - py * sx) / det;
       const right = (ax * py - ay * px) / det;
-      const inside = Math.abs(forward) < hl && Math.abs(right) < hw;
-      const part = inside ? planPart(spec, forward / length + 0.5, right / width + 0.5) : null;
-      if (part === null && !sextants) continue;
-      let mask = 0;
-      let rgb = 0;
-      if (sextants) {
-        for (let bit = 0; bit < 6; bit++) {
-          const qx = c + ((bit & 1) + 0.5) / 2 - cx;
-          const qy = r + ((bit >> 1) + 0.5) / 3 - cy;
-          const sampleForward = (qx * sy - qy * sx) / det;
-          const sampleRight = (ax * qy - ay * qx) / det;
-          if (Math.abs(sampleForward) >= hl || Math.abs(sampleRight) >= trueHw) continue;
-          const shown = planPartIn(
-            shownPlan,
-            sampleForward / length + 0.5,
-            sampleRight / spec.width + 0.5,
-          );
-          if (shown === null) continue;
-          mask |= 1 << bit;
-          const shaded =
-            litPart(shown) &&
-            (sampleForward / hl) * sunForward + (sampleRight / trueHw) * sunRight < shadeEdge;
-          rgb = withSextant(rgb, bit, shaded ? shown | SHADE_NIBBLE : shown);
-        }
-        // A thin vehicle's own cell can miss every sixth: it still shows, without a gap.
-        if (part !== null && mask === 0) {
-          mask = FORCED_SEXTANTS;
-          for (const bit of FORCED_BITS) rgb = withSextant(rgb, bit, part);
-        }
-        if (mask === 0) continue;
-      }
-      if (part === null) {
-        const glyph = sextants![mask]!;
-        if (glyph <= 0 || glyph > MAX_GLYPHS) continue;
-        const [low, high] = packGlyph(glyph, layerCls);
-        partsQueue.addSoft(
-          (r * cols + c) * 4,
-          partsTexel(rgb, flags),
-          (low | (high << 8) | ((layerBits | drawingFocus) << 16) | ((bodyByte & 0x8f) << 24)) >>>
-            0,
-          drawingOwner,
-        );
-        continue;
-      }
-      const [glyph, cls, bits, byte] = sextants
-        ? [sextants[mask]!, layerCls, layerBits, (bodyByte & 0x8f) | (part << 4)]
-        : texel(part);
+      if (Math.abs(forward) >= hl || Math.abs(right) >= hw) continue;
+      const part = planPart(spec, forward / length + 0.5, right / width + 0.5);
+      if (part === null) continue;
+      const [glyph, cls, bits, byte] = texel(part);
       if (glyph <= 0 || glyph > MAX_GLYPHS) continue;
       const at = (r * cols + c) * 4;
       rememberGroundCell(out, at);
       writeCell(out, at, glyph, cls, bits, byte);
-      if (sextants) partsQueue.addCore(at, partsTexel(rgb, flags));
-      barCells?.push({ at, forward, right });
-      if (lamps)
-        for (const lamp of lamps) {
-          if (lamp.side === 'left' ? right >= 0 : right <= 0) continue;
-          // Keep front and rear lamps on their own half, even when viewport clipping hides one.
-          if (forward * lamp.forward <= 0) continue;
-          const score = (forward - lamp.forward) ** 2 + (right - lamp.right) ** 2;
-          if (score < lamp.score) {
-            lamp.at = at;
-            lamp.score = score;
-          }
-        }
       any = true;
     }
   }
-  if (lamps && indicator && indicator.glyph > 0 && indicator.glyph <= MAX_GLYPHS)
-    for (const lamp of lamps) {
-      if (lamp.at < 0) continue;
-      const cls = out[lamp.at + 1]! & 63;
-      // With sextants the lamp keeps the cell's own edge, so it can't widen the vehicle.
-      if (!sextants) [out[lamp.at], out[lamp.at + 1]] = packGlyph(indicator.glyph, cls);
-      out[lamp.at + 2] = out[lamp.at + 2]! | TURN_SIGNAL_BIT;
-    }
-  if (beacon && barCells?.length && beacon.glyph > 0 && beacon.glyph <= MAX_GLYPHS) {
-    const available = barCells.filter((cell) => !(out[cell.at + 2]! & TURN_SIGNAL_BIT));
-    const selected: number[] = [];
-    for (const half of [0, 1] as const) {
-      const candidates = available.filter(
-        (cell) => available.length === 1 || !selected.includes(cell.at),
-      );
-      const right = (half === 0 ? -1 : 1) * spec.width * 0.25;
-      candidates.sort(
-        (a, b) =>
-          (a.forward - length * 0.1) ** 2 +
-            (a.right - right) ** 2 -
-            ((b.forward - length * 0.1) ** 2 + (b.right - right) ** 2) || a.at - b.at,
-      );
-      if (candidates[0]) selected.push(candidates[0].at);
-    }
-    const at = selected[beacon.half] ?? selected[0];
-    if (at !== undefined) {
-      [out[at], out[at + 1]] = packGlyph(beacon.glyph, out[at + 1]! & 63);
-      out[at + 2] = out[at + 2]! | BEACON_BIT;
-      out[at + 3] = (out[at + 3]! & ~3) | beacon.colors[beacon.half];
-    }
-  }
-  if (sextants) {
-    partsQueue.settleCore(out, coreMark);
-    if (
-      any &&
-      bodySun &&
-      Math.hypot(ax, (ay * grid.cellHeight) / grid.cellWidth) >= GROUND_SHADOW.vehicleCellsPerMeter
-    )
-      partsQueue.addShadow(cx, cy, ax, ay, sx, sy, hl, trueHw, spec.height);
-  }
+  if (
+    any &&
+    shadow &&
+    sunny &&
+    Math.hypot(ax, (ay * grid.cellHeight) / grid.cellWidth) >= GROUND_SHADOW.vehicleCellsPerMeter
+  )
+    casters.add(cx, cy, ax, ay, sx, sy, hl, spec.width / 2, spec.height);
   return any;
 }
 

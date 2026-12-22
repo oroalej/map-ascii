@@ -8,7 +8,6 @@ import { SUB, WIND_SHIFT } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { skyNoiseGlsl } from '../life/sky';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellState } from '../picking';
 import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
@@ -23,7 +22,6 @@ uniform sampler2D u_shade;
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_subId;
-uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_light;
 uniform float u_height;
@@ -63,10 +61,9 @@ void main() {
   int raw = int(texelFetch(u_glyphs, cell, 0).b * 255.0 + 0.5);
   // A shop's awning hangs out over its wall (select.ts frontage): it keeps its own stripes.
   if (((raw >> ${WIND_SHIFT}) & 15) != 0) discard;
-  // People on the roof and street hardware stay clear of it.
+  // Street hardware stays clear of it.
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
-  if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
-      (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
+  if (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow}) discard;
 
   float theta = attr.b * 3.14159265;
   vec2 ridge = vec2(cos(theta), sin(theta));

@@ -12,7 +12,6 @@ import { SUB } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
 import { skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { ambientGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 
@@ -207,7 +206,6 @@ precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D u_field;
-uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_light;
 uniform vec2 u_size;
@@ -245,10 +243,9 @@ void main() {
   if (field.b < 0.02) discard;
   vec2 screen = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
   ivec2 cell = ivec2((screen + u_shift) / u_cell);
-  // Boats and street hardware stay clear of it.
+  // Street hardware stays clear of it.
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
-  if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0 ||
-      (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
+  if (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow}) discard;
 
   // How far out from the bank, from the field's blurred levels: four reads half a texel apart
   // hide the coarse texels' own facets.

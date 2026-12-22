@@ -2,24 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { TileLife, LifeWorld, type VisibleAgent } from './simulate';
 import { continuityMover, continuityTile, left, right, parent } from './testing/continuity';
 import { worldTiles } from './testing/scenarios';
-import { BRAKE, BRAKE_LAMP } from './lamps';
-import {
-  emitter,
-  PUFF,
-  stepEmitter,
-  PUFF_STRIDE,
-  puffGlyph,
-  stoppedFor,
-  PuffSelector,
-} from './exhaust';
-import { PUFF_AGE_MASK, PUFF_KIND_BIT } from './puff-style';
-import { classId } from '../classes';
-import { unpackGlyph } from '../glyphs/select';
-import { PersonPart, personByte } from './people';
+import { BRAKE } from './lamps';
+import { emitter, PUFF, stepEmitter, PUFF_STRIDE, stoppedFor, PuffSelector } from './exhaust';
 import { ensureVehicleEffects, vehicleEffects, vehicleEffectSnapshot } from './vehicle-effects';
 import { packLife, type LifeGrid } from './draw';
-import { Paint, VehiclePart } from './vehicles';
-import { blinkOn, SIGNAL_VEHICLES, TURN_SIGNAL_BIT } from './turn-signals';
+import { Paint } from './vehicles';
+import { blinkOn } from './turn-signals';
 import { themes } from '../theme';
 import { tileToLngLat } from '../raster/geometry';
 import type { Visit } from './interactions';
@@ -70,21 +58,10 @@ const car: VisibleAgent = {
   side: [40, 43],
   flap: 0,
 };
-const puff = (age = 0.2, kind = 0, x = 40, y = 40) => new Float64Array([0, x, y, age, kind]);
 const glyphIndex = (g: string) => (g.codePointAt(0)! % 1023) + 1;
-const packed = (agents: VisibleAgent[], customGrid = grid, puffs = new Float64Array(0)) => {
+const packed = (agents: VisibleAgent[], customGrid = grid) => {
   const out = new Uint8Array(customGrid.cols * customGrid.rows * 4);
-  const count = packLife(
-    out,
-    customGrid,
-    agents,
-    themes.dark,
-    glyphIndex,
-    undefined,
-    undefined,
-    undefined,
-    puffs,
-  );
+  const count = packLife(out, customGrid, agents, themes.dark, glyphIndex);
   return { out, count };
 };
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
@@ -632,155 +609,20 @@ describe('accepted vehicle effects', () => {
   });
 });
 
-describe('lamp and puff packing', () => {
-  it('uses a brake flag only on active motor taillights, independent of odd paint', () => {
-    const normal = packed([car]),
-      braking = packed([{ ...car, lamps: { kind: 'brake' } }]);
-    let tails = 0;
-    for (let at = 0; at < normal.out.length; at += 4) {
-      if (!normal.out[at + 2]) continue;
-      const part = (normal.out[at + 3]! >> 4) & 7;
-      if (part === VehiclePart.taillight) {
-        tails++;
-        expect(normal.out[at + 3]! & BRAKE_LAMP).toBe(0);
-        expect(braking.out[at + 3]! & BRAKE_LAMP).toBe(1);
-      } else expect(braking.out.slice(at, at + 4)).toEqual(normal.out.slice(at, at + 4));
-    }
-    expect(tails).toBeGreaterThan(0);
-    sameBytes(
-      packed([{ ...car, parked: true, lamps: { kind: 'brake' } }]).out,
-      packed([{ ...car, parked: true }]).out,
-    );
-  });
-  it.each(SIGNAL_VEHICLES)('packs all four hazard quadrants for %s at both headings', (vehicle) => {
-    for (const angle of [0, Math.PI, Math.PI / 4]) {
-      const dx = Math.cos(angle),
-        dy = Math.sin(angle);
-      const source = {
-        ...car,
-        vehicle,
-        ahead: [40 + 3 * dx, 40 + 3 * dy] as [number, number],
-        side: [40 - 3 * dy, 40 + 3 * dx] as [number, number],
-      };
-      const normal = packed([source]);
-      const hazard = packed([{ ...source, lamps: { kind: 'hazard', on: true } }]);
-      const permissions = new Uint8Array(grid.cols * grid.rows),
-        normalPermissions = new Uint8Array(permissions.length);
-      const corners = new Set<string>();
-      let lamps = 0;
-      for (let at = 0; at < hazard.out.length; at += 4) {
-        permissions[at / 4] = hazard.out[at + 2]! & ~TURN_SIGNAL_BIT;
-        normalPermissions[at / 4] = normal.out[at + 2]!;
-        if (!(hazard.out[at + 2]! & TURN_SIGNAL_BIT)) continue;
-        lamps++;
-        const x = ((at / 4) % grid.cols) + 0.5 - 40,
-          y = Math.floor(at / 4 / grid.cols) + 0.5 - 40;
-        corners.add(`${x * dx + y * dy > 0}/${-x * dy + y * dx > 0}`);
-      }
-      sameBytes(permissions, normalPermissions);
-      expect(lamps).toBe(4);
-      expect(corners.size).toBe(4);
-      sameBytes(packed([{ ...source, lamps: { kind: 'hazard', on: false } }]).out, normal.out);
-      sameBytes(
-        packed([{ ...source, parked: true, lamps: { kind: 'hazard', on: true } }]).out,
-        packed([{ ...source, parked: true }]).out,
-      );
-      const mini = { ...source, ahead: [40.01, 40] as [number, number] };
-      sameBytes(packed([{ ...mini, lamps: { kind: 'hazard', on: true } }]).out, packed([mini]).out);
-      const denied = packed([{ ...source, lamps: { kind: 'hazard', on: true } }], {
-        ...grid,
-        allowsGroundCell: () => false,
-      });
-      expect(denied.count).toBe(0);
-      expect(denied.out.every((b) => b === 0)).toBe(true);
-    }
-  });
-  it('packs a visible puff with the correct glyph, permission and age/kind bytes', () => {
-    for (const age of [0, 0.5, 1])
-      for (const kind of [0, 1]) {
-        const source = { ...car, vehicle: 'bus' as const };
-        const result = packed([source], grid, puff(age, kind, 5, 5));
-        const at = (5 * grid.cols + 5) * 4;
-        const decoded = unpackGlyph(result.out[at]!, result.out[at + 1]!);
-        expect(decoded.glyph).toBe(glyphIndex(puffGlyph(age)));
-        expect(decoded.cls).toBe(classId('life_person'));
-        expect(result.out[at + 2]).toBe(3);
-        expect(result.out[at + 3]).toBe(
-          personByte(
-            Math.min(PUFF_AGE_MASK, Math.floor(age * 8)) | (kind ? PUFF_KIND_BIT : 0),
-            PersonPart.puff,
-          ),
-        );
-        expect(result.count).toBe(packed([source]).count);
-      }
-  });
-  it('shares stamp admission with supplied and fallback masks across consecutive frames', () => {
-    const source = { ...car, vehicle: 'bus' as const };
-    const mask = new Uint8Array(2);
-    const packet = puff(0.2, 0, 5, 5);
-    for (const allowsGroundCell of [() => true, () => false, () => true]) {
-      const customGrid = { ...grid, allowsGroundCell };
-      const fallback = packed([source], customGrid, packet);
-      const supplied = packed([source], { ...customGrid, stampedVehicles: mask }, packet);
-      sameBytes(supplied.out, fallback.out);
-      expect(supplied.count).toBe(fallback.count);
-      expect(mask[0]).toBe(Number(allowsGroundCell()));
-      expect(supplied.out[(5 * grid.cols + 5) * 4 + 2]).toBe(allowsGroundCell() ? 3 : 0);
-    }
-    expect(packed([], { ...grid, stampedVehicles: mask }, packet).out.every((b) => b === 0)).toBe(
-      true,
-    );
-    expect(Array.from(mask)).toEqual([0, 0]);
-    expect(packed([], grid, packet).out.every((b) => b === 0)).toBe(true);
-    expect(() => packed([source], { ...grid, stampedVehicles: new Uint8Array(0) }, packet)).toThrow(
-      'Wrong stamped vehicle mask size',
-    );
-  });
-  it('never reserves, displaces or counts puff cells and requires a detailed accepted source', () => {
-    const alone = packed([car]);
-    const overlay = packed([car], grid, puff());
-    sameBytes(overlay.out, alone.out);
-    expect(overlay.count).toBe(alone.count);
-    const guards = vi.fn(() => false);
-    expect(
-      packed([car], { ...grid, allowsGroundCell: guards }, puff(0, 0, 5, 5)).out.every(
-        (b) => b === 0,
-      ),
-    ).toBe(true);
-    expect(guards).toHaveBeenCalled();
-    expect(packed([], grid, puff()).out.every((b) => b === 0)).toBe(true);
-    const mini = { ...car, ahead: [40.01, 40] as [number, number] };
-    sameBytes(packed([mini], grid, puff(0, 0, 5, 5)).out, packed([mini]).out);
-    const rotated = {
-      ...car,
-      ahead: [42, 42] as [number, number],
-      side: [38, 42] as [number, number],
-    };
-    expect(packed([rotated], grid, puff(0, 0, 5, 5)).out[(5 * grid.cols + 5) * 4 + 2]).toBe(3);
-    const offscreen = {
-      ...car,
-      lng: -100,
-      lat: -100,
-      ahead: [-97, -100] as [number, number],
-      side: [-100, -97] as [number, number],
-    };
-    expect(packed([offscreen], grid, puff()).out.every((b) => b === 0)).toBe(true);
-    const vendorOnly: VisibleAgent = {
-      ...car,
-      lng: -3,
-      lat: 40,
-      ahead: [-3, 43],
-      side: [0, 40],
-      people: [{ figure: 'adult', paint: 0, lateral: 1, back: 0, flap: 0 }],
-    };
-    const vendor = packed([vendorOnly]);
-    expect(vendor.count).toBeGreaterThan(0);
-    expect(vendor.out.some((_, at) => at % 4 === 2 && vendor.out[at] === 2)).toBe(true);
-    sameBytes(packed([vendorOnly], grid, puff(0, 0, 5, 5)).out, vendor.out);
-    const overlap = { ...car };
-    sameBytes(
-      packed([overlap, car], grid, new Float64Array([1, 5, 5, 0, 0])).out,
-      packed([overlap, car]).out,
-    );
-  });
+it('notes which vehicles stand there at their size, in a mask given or its own', () => {
+  const source = { ...car, vehicle: 'bus' as const };
+  const mask = new Uint8Array(2);
+  for (const allowed of [true, false, true]) {
+    const customGrid = { ...grid, allowsGroundCell: () => allowed };
+    const fallback = packed([source], customGrid);
+    const supplied = packed([source], { ...customGrid, stampedVehicles: mask });
+    sameBytes(supplied.out, fallback.out);
+    expect(supplied.count).toBe(fallback.count);
+    expect(mask[0]).toBe(Number(allowed));
+  }
+  packed([], { ...grid, stampedVehicles: mask });
+  expect(Array.from(mask)).toEqual([0, 0]);
+  expect(() => packed([source], { ...grid, stampedVehicles: new Uint8Array(0) })).toThrow(
+    'Wrong stamped vehicle mask size',
+  );
 });

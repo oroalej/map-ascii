@@ -55,7 +55,6 @@ export function roofPass(
       u_subClass: targets.sub.classTex,
       u_subAttr: targets.sub.attrTex,
       u_subId: targets.sub.idTex,
-      u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
       u_light: targets.lightTex,
       u_height: view.height,

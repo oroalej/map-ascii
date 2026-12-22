@@ -34,7 +34,7 @@ import { hauntUniforms, createHauntUniformScratch } from './folklore-pass';
  * on the grid every frame.
  */
 import { screenArea, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
-import { isFocused, normalizeFocus, type LifeFocus } from './focus';
+import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
 export { placeGrid, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
 import { setUniforms } from './program-info';
@@ -70,8 +70,6 @@ import {
   drawCrowns,
   drawGround,
   uploadLife,
-  uploadCrowdMask,
-  uploadLifeParts,
   uploadEffectClocks,
   uploadFixtures,
   uploadSignalLights,
@@ -103,9 +101,7 @@ import {
   type UtilityPackingScratch,
 } from './life/utilities';
 import { packLife, type LifeGrid } from './life/draw';
-import { createLifeParts, type LifePartsTarget } from './life/parts-layer';
-import { sextantSplits } from './glyphs/atlas';
-import { EffectClocks, ORDINARY_CLOCK, heldClock } from './life/effect-clocks';
+import { EffectClocks } from './life/effect-clocks';
 import type { FrameProfiler } from './profile';
 import {
   packBeams,
@@ -723,23 +719,18 @@ function rippleUniforms(ripples: Weather['ripples']) {
  */
 type Texels = {
   clocks?: EffectClocks;
-  clockCells?: number[];
   clockUpload?: number;
   clockCandidates?: boolean;
-  candles?: boolean;
   held?: { frame: object; inputs: readonly unknown[]; drawn: number };
   life: Uint8Array;
-  /** What of it is uploaded while the agents are drawn in characters (`withoutBodies`). */
+  /** What of it is uploaded, their shadows and wakes, and the rows that hold any (`uploadGround`). */
   ground?: Uint32Array<ArrayBuffer>;
-  /** The crowd last packed, smoke, and which groups the legend held: for drawings/agents.ts. */
+  groundRows: readonly [number, number];
+  /** The crowd last packed, for drawings/agents.ts. */
   crowd?: ThrongPayload;
-  puffs?: Float64Array;
-  focus?: ReadonlySet<LifeFocus>;
   crowdMask?: Uint32Array;
   crowdCells?: number[];
   crowdPending?: boolean;
-  /** The part layer's CPU copy, from the first frame that draws with it. */
-  lifeParts?: LifePartsTarget;
   owners: Uint32Array;
   revision: number;
   light: Uint8Array;
@@ -756,6 +747,7 @@ const texels = (targets: CellTargets): Texels => {
     const size = targets.cols * targets.rows * 4;
     found = {
       life: new Uint8Array(size),
+      groundRows: [targets.rows, 0],
       owners: new Uint32Array(size / 4),
       revision: 0,
       light: new Uint8Array(size),
@@ -797,24 +789,34 @@ export function labelCovers(targets: CellTargets, col: number, row: number): boo
   );
 }
 
-/** Where a cell's sextants divide, device px (glyphs/atlas.ts): the column, then two rows. */
-export function sextantSplit({ w, h }: { w: number; h: number }): [number, number, number] {
-  const { xs, ys } = sextantSplits(w, h);
-  return [xs[1], ys[1], ys[2]];
-}
-
-/** The agents' texels without the agents: their shadows and wakes on the ground. */
-function withoutBodies(buffers: Texels): Uint8Array {
-  const { buffer, byteOffset, byteLength } = buffers.life;
-  const all = new Uint32Array(buffer, byteOffset, byteLength / 4);
+/**
+ * Upload what whoever moves leaves on the ground, their shadows and wakes: only the rows that hold
+ * any, or did the last time.
+ */
+function uploadGround(gl: GL, targets: CellTargets, buffers: Texels) {
+  const { cols, rows } = targets;
+  const { buffer, byteOffset } = buffers.life;
+  const all = new Uint32Array(buffer, byteOffset, cols * rows);
   const ground = (buffers.ground ??= new Uint32Array(all.length));
-  for (let i = 0; i < all.length; i++) ground[i] = (all[i]! >>> 16) & LIFE_AGENT_MASK ? 0 : all[i]!;
-  return new Uint8Array(ground.buffer);
+  let [first, end] = [rows, 0];
+  for (let row = 0; row < rows; row++) {
+    let any = 0;
+    for (let i = row * cols; i < (row + 1) * cols; i++) {
+      const texel = all[i]!;
+      any |= ground[i] = (texel >>> 16) & LIFE_AGENT_MASK ? 0 : texel;
+    }
+    if (!any) continue;
+    first = Math.min(first, row);
+    end = row + 1;
+  }
+  const [from, to] = [Math.min(first, buffers.groundRows[0]), Math.max(end, buffers.groundRows[1])];
+  buffers.groundRows = [first, end];
+  if (from < to) uploadLife(gl, targets, new Uint8Array(ground.buffer), [from, to]);
 }
 
 /**
- * Put the agents on the cell grid (life/draw.ts), with the flying birds' shadows while the `sun`
- * is up, and upload them to the life texture. Returns how many landed on the grid.
+ * Put the agents on the cell grid (life/draw.ts), and upload their shadows while the `sun` is up,
+ * and their wakes. Returns how many landed on the grid.
  */
 export function lifePass(
   gl: GL,
@@ -827,27 +829,20 @@ export function lifePass(
   sun?: Sun | null,
   profiler?: FrameProfiler,
   allowsGroundCell?: LifeGrid['allowsGroundCell'],
-  focus?: ReadonlySet<LifeFocus>,
   /** Immutable paired agent/terrain frame; unchanged accepted worker frames may reuse it. */
   heldFrame?: object,
   speakers?: LifeGrid['speakers'],
-  puffs?: Float64Array,
   crowd?: {
     event: ProcessionRoute;
     progress: number;
     quality: number;
-    clock?: number;
     guardFor?: ThrongGuardFactory;
     pool?: ThrongFieldPool;
     /** Absolute cells crowds may use (`grid.ts` `coreCells`), when the grid has a pan margin. */
     bounds?: { left: number; top: number; right: number; bottom: number };
   },
-  /** Color agents sextant by sextant (quality.ts `lifeDetail`). */
-  detail = false,
   /** Trail wakes behind moving boats (quality.ts `waterDetail`). */
   wakes = false,
-  /** Whether to paint the agents themselves; not once they are drawn in characters. */
-  bodies = true,
 ): number {
   const { cols, rows } = targets;
   const buffers = texels(targets);
@@ -868,7 +863,6 @@ export function lifePass(
         view.cellDev.h,
         agents,
         sun,
-        focus,
         speakers,
         crowd?.event,
         crowd?.progress,
@@ -877,9 +871,7 @@ export function lifePass(
         bounds?.top,
         bounds?.right,
         bounds?.bottom,
-        detail,
         wakes,
-        bodies,
       ]
     : undefined;
   if (
@@ -908,8 +900,6 @@ export function lifePass(
     : undefined;
   buffers.crowdPending = crowdPayload?.pending;
   buffers.crowd = crowdPayload;
-  buffers.puffs = puffs;
-  buffers.focus = focus;
   if (crowdPayload?.cells.length) {
     buffers.crowdMask ??= new Uint32Array(cols * rows * 8);
     buffers.crowdCells ??= [];
@@ -917,22 +907,11 @@ export function lifePass(
 
   if (buffers.stampedVehicles.length < agents.length)
     buffers.stampedVehicles = new Uint8Array(agents.length);
-  if (detail) buffers.lifeParts ??= createLifeParts(cols * rows, rows);
-  const lifeParts = detail ? buffers.lifeParts : undefined;
   const packStart = profiler?.time();
-  buffers.candles = buffers.clockCandidates = !!crowdPayload?.cells.some((c) => c.agent.candle);
-  for (const agent of agents) {
-    if (!agent.candle) continue;
-    buffers.candles = true;
-    if (agent.effectClock !== undefined) {
-      buffers.clockCandidates = true;
-      break;
-    }
-  }
-  if (buffers.clockCandidates) {
-    buffers.clocks ??= new EffectClocks(cols * rows);
-    buffers.clockCells ??= [];
-  }
+  buffers.clockCandidates = agents.some(
+    ({ candle, effectClock }) => candle && effectClock !== undefined,
+  );
+  if (buffers.clockCandidates) buffers.clocks ??= new EffectClocks(cols * rows);
   const drawn = packLife(
     lifeTexels,
     {
@@ -953,15 +932,11 @@ export function lifePass(
     themeRes.map.lifeGlyphs,
     {
       owners: buffers.owners,
-      focus,
-      clockCells: buffers.clockCells,
       throng: crowdPayload,
       throngMask: buffers.crowdMask,
       throngCells: buffers.crowdCells,
-      parts: lifeParts,
       wakes,
     },
-    puffs,
   );
   buffers.crowdPending = !!(crowdPayload?.pending || crowdPayload?.stampPending);
   // Birds may overwrite crowd texels; their real owner clears the crowd permission mask.
@@ -970,31 +945,9 @@ export function lifePass(
       if (buffers.owners[i]) buffers.crowdMask.fill(0, i * 8, i * 8 + 8);
   buffers.stampedAgents = agents;
   buffers.revision++;
-  if (buffers.clocks) {
-    buffers.clocks.begin(0);
-    for (const cell of buffers.clockCells!) {
-      const agent = agents[buffers.owners[cell]! - 1];
-      if (agent?.candle) buffers.clocks.set(0, cell, agent.effectClock ?? ORDINARY_CLOCK);
-    }
-    for (const cell of buffers.crowdCells ?? [])
-      if (!buffers.owners[cell] && lifeTexels[cell * 4 + 3]! & 128)
-        buffers.clocks.set(0, cell, heldClock(crowd?.clock ?? 0));
-    buffers.clocks.finish(0);
-  }
   if (packStart !== undefined) profiler!.add('pack', profiler!.time() - packStart);
   const uploadStart = profiler?.time();
-  let crowdFirst = rows,
-    crowdEnd = 0;
-  for (const cell of buffers.crowdCells ?? []) {
-    const row = Math.floor(cell / cols);
-    crowdFirst = Math.min(crowdFirst, row);
-    crowdEnd = Math.max(crowdEnd, row + 1);
-  }
-  const crowdMask = bodies && crowdEnd ? buffers.crowdMask : undefined;
-  uploadCrowdMask(gl, targets, crowdMask, [crowdFirst, crowdEnd]);
-  uploadLife(gl, targets, bodies ? lifeTexels : withoutBodies(buffers));
-  const parts = bodies ? lifeParts : undefined;
-  uploadLifeParts(gl, targets, parts?.texels, parts && [parts.first, parts.end]);
+  uploadGround(gl, targets, buffers);
   if (heldFrame) buffers.held = { frame: heldFrame, inputs: inputs!, drawn };
   if (uploadStart !== undefined) profiler!.add('upload', profiler!.time() - uploadStart);
   return drawn;
@@ -1032,9 +985,9 @@ export function lightPass(
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;
   const clocks = buffers.clocks;
-  clocks?.begin(1);
+  clocks?.begin();
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
-  clocks?.finish(1);
+  clocks?.finish();
   uploadLights(gl, targets, lightTexels);
   effectClockPass(gl, targets);
 }
@@ -1052,7 +1005,6 @@ export function effectClockPass(gl: GL, targets: CellTargets) {
     if (targets.effectClockTex) uploadEffectClocks(gl, targets, undefined);
     if (buffers && !buffers.clockCandidates) {
       buffers.clocks = undefined;
-      buffers.clockCells = undefined;
       buffers.clockUpload = undefined;
     }
   }
@@ -1409,7 +1361,6 @@ export function glyphPass(
     u_buntingWindDir: weather.wind?.dir ?? [0, 0],
     ...cursorUniforms(reducedMotion ? undefined : weather.cursorWind),
     u_focus: focused,
-    u_focusLife: focus.life.size > 0,
     u_focusClasses: focus.mask,
     u_waterDetail: !!weather.detail && !reducedMotion,
     u_waterDepth: !!weather.waterFeatures,
@@ -1422,11 +1373,6 @@ export function glyphPass(
     u_fishWater: fishWater,
     u_waterGlyphs: themeRes.map.waterGlyphs,
     u_life: targets.lifeTex,
-    u_crowdMask: targets.crowdMaskTex,
-    u_hasCrowdMask: !!targets.crowdMaskActive,
-    u_lifeParts: targets.lifePartsTex,
-    u_hasLifeParts: !!targets.lifePartsActive,
-    u_sextantSplit: sextantSplit(cellDev),
     u_subClass: targets.sub.classTex,
     u_subAttr: targets.sub.attrTex,
     u_subId: targets.sub.idTex,
@@ -1446,15 +1392,8 @@ export function glyphPass(
     u_sunGlint: weather.sunGlint ?? 0,
     u_crownClass: classId('tree_crown'),
     u_crownSun: sun && sun.altitude > 0 ? sunVector(sun) : [-Math.SQRT1_2, -Math.SQRT1_2, 0.7],
-    u_vehicle: classId('life_vehicle'),
     u_vehicleOccluders: LIFE_OCCLUDERS,
-    u_boat: classId('life_boat'),
-    u_train: classId('life_train'),
-    u_person: classId('life_person'),
-    u_bird: classId('life_bird'),
-    u_paints: themeRes.uniforms.paints,
     u_awningPaints: themeRes.uniforms.awnings,
-    u_birdPaints: themeRes.uniforms.birds,
     u_rain: weather.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],

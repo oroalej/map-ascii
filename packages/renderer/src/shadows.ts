@@ -324,7 +324,6 @@ export function shadowPass(
       u_subClass: classTex,
       u_subAttr: attrTex,
       u_glyphs: targets.glyphTex,
-      u_life: targets.lifeTex,
       u_covers: frame.trees ? UNDER_TREES : COVERS,
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],

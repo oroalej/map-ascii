@@ -159,7 +159,6 @@ export function asciiPass(
       u_scene: scene.texture,
       u_shapes: target.letters.shapes,
       u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
-      u_life: targets.lifeTex,
       u_size: [scene.width, scene.height],
       u_box: box,
       u_offset: offset,

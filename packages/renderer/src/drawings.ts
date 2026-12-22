@@ -11,7 +11,7 @@ import { drawRoofs } from './drawings/roofs';
 import { drawFurniture, drawStreets } from './drawings/streets';
 import { drawBeds, drawTrees } from './drawings/trees';
 
-export { agentsDrawn } from './drawings/agents';
+export { linkAgents } from './drawings/agents';
 export { treesDrawn } from './drawings/trees';
 
 /** In the order they lie over each other. */

@@ -17,8 +17,6 @@ export type Knobs = {
   bloom: boolean;
   /** Water, roofs, streets, trees and shadows drawn over the cells (surfaces.ts, roads.ts). */
   surfaces: boolean;
-  /** Vehicles and figures colored sextant by sextant (life/parts-layer.ts). */
-  lifeDetail: boolean;
   maxDpr: number;
   /** The narrowest map cell in CSS px (density.ts `coarsened`): cell passes cost per cell. */
   minCell: number;
@@ -37,7 +35,6 @@ const high: Knobs = {
   morph: true,
   bloom: true,
   surfaces: true,
-  lifeDetail: true,
   /** High-DPI screens draw at most 2× (cell targets and the glyph pass scale with it). */
   maxDpr: 2,
   minCell: 3,
@@ -55,7 +52,6 @@ const effects: Knobs = {
   fish: false,
   beams: false,
   bloom: false,
-  lifeDetail: false,
   // Never sharper than the tier above it.
   maxDpr: 1.5,
   minCell: 5,

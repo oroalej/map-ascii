@@ -2,19 +2,17 @@ import type * as GpuModule from './gpu';
 import { expect, it, vi } from 'vitest';
 import { lifePass, lifeRaster, placeGrid, type View } from './passes';
 import { packLife } from './life/draw';
-import { uploadLife, uploadCrowdMask } from './gpu';
-import type { CellTargets, GL } from './gpu';
+import { uploadLife, type CellTargets, type GL } from './gpu';
 import type { ThemeResources } from './gpu-context';
 import { themes } from './theme';
 
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   uploadLife: vi.fn(),
-  uploadCrowdMask: vi.fn(),
 }));
 vi.mock('./life/draw', () => ({ packLife: vi.fn() }));
 
-it('uploads crowd-only masks, reuses a held frame, clears owned words and disables masks on Stop', () => {
+it('keeps the mask of a crowd over a held frame, and clears it where somebody else stands', () => {
   vi.clearAllMocks();
   vi.mocked(packLife).mockImplementation(
     (out, _grid, agents, _theme, _glyph, _sun, _glyphs, metadata) => {
@@ -81,33 +79,26 @@ it('uploads crowd-only masks, reuses a held frame, clears owned words and disabl
     null,
     undefined,
     undefined,
-    undefined,
     {},
-    undefined,
     undefined,
     { event, progress: 0.4, quality: 1 },
   ];
   lifePass(...args);
   while (lifeRaster(targets)!.crowdPending) lifePass(...args);
   expect(lifePass(...args)).toBe(1);
-  const uploaded = vi.mocked(uploadCrowdMask).mock.calls.at(-1)![2]!;
-  expect([...uploaded.slice(0, 8)]).toEqual(Array(8).fill(0xffffffff));
-  expect(lifeRaster(targets)!.owners[0]).toBe(0);
-  const calls = vi.mocked(uploadCrowdMask).mock.calls.length;
+  const raster = lifeRaster(targets)!;
+  const first = () => [...raster.crowdMask!.slice(0, 8)];
+  expect(first()).toEqual(Array(8).fill(0xffffffff));
+  expect(raster.owners[0]).toBe(0);
+  const { revision } = raster;
   lifePass(...args);
-  expect(uploadCrowdMask).toHaveBeenCalledTimes(calls);
+  expect(raster.revision).toBe(revision);
   args[6] = [{ kind: 'bird', lng: 0, lat: 0, flap: 0 }];
-  args[11] = {};
+  args[10] = {};
   lifePass(...args);
-  expect([...vi.mocked(uploadCrowdMask).mock.calls.at(-1)![2]!.slice(0, 8)]).toEqual(
-    Array(8).fill(0),
-  );
-  args[6] = [];
-  args[14] = undefined;
-  args[11] = {};
-  lifePass(...args);
-  expect(vi.mocked(uploadCrowdMask).mock.calls.at(-1)![2]).toBeUndefined();
-  expect(uploadLife).toHaveBeenCalled();
+  expect(first()).toEqual(Array(8).fill(0));
+  // Only shadows and wakes go to the GPU, and there were none.
+  expect(uploadLife).not.toHaveBeenCalled();
 });
 
 it.each(['geography', 'ink'] as const)(
@@ -175,9 +166,7 @@ it.each(['geography', 'ink'] as const)(
       null,
       undefined,
       undefined,
-      undefined,
       {},
-      undefined,
       undefined,
       { event, progress: 0.5, quality: 1 },
     ];
@@ -193,7 +182,7 @@ it.each(['geography', 'ink'] as const)(
   },
 );
 
-it('reuses held uploads, invalidates packing inputs, and clears the raster when Life stops', () => {
+it('reuses a held frame, invalidates packing inputs, and clears the raster when Life stops', () => {
   vi.mocked(packLife).mockImplementation(
     (out, _grid, agents, _theme, _glyph, _sun, _glyphs, metadata) => {
       out.fill(agents.length);
@@ -223,7 +212,6 @@ it('reuses held uploads, invalidates packing inputs, and clears the raster when 
     null,
     undefined,
     () => true,
-    new Set(['people']),
     {},
     { members: new Uint8Array(4), points: new Map() },
   ];
@@ -235,7 +223,6 @@ it('reuses held uploads, invalidates packing inputs, and clears the raster when 
     expect(lifePass(...args)).toBe(1);
   }
   expect(raster.revision).toBe(firstRevision);
-  expect(uploadLife).toHaveBeenCalledTimes(1);
   expect(raster.owners[0]).toBe(1);
   const withArg = <I extends number>(
     index: I,
@@ -246,15 +233,14 @@ it('reuses held uploads, invalidates packing inputs, and clears the raster when 
     return next;
   };
   const changed: Parameters<typeof lifePass>[] = [
-    withArg(11, {}),
-    withArg(12, { members: new Uint8Array(4), points: new Map() }),
+    withArg(10, {}),
+    withArg(11, { members: new Uint8Array(4), points: new Map() }),
     withArg(2, { ...resources }),
     withArg(3, themes.light),
     withArg(4, { ...view, dpr: 2 }),
     withArg(4, { ...view, camera: { ...view.camera, zoom: 19 } }),
     withArg(4, { ...view, cellDev: { w: 8, h: 16 } }),
     withArg(5, placeGrid(view, view.cellDev, 2, 2)),
-    withArg(10, new Set(['traffic'])),
     withArg(7, { altitude: 30, azimuth: 90 }),
   ];
   for (const next of changed) {
@@ -266,7 +252,7 @@ it('reuses held uploads, invalidates packing inputs, and clears the raster when 
   lifePass(...withArg(1, { ...targets }));
   expect(lifeRaster(targets)).toBe(raster);
   args[6] = [];
-  args[11] = undefined;
+  args[10] = undefined;
   expect(lifePass(...args)).toBe(0);
   expect(raster.life.every((byte) => byte === 0)).toBe(true);
   expect(raster.owners.every((owner) => owner === 0)).toBe(true);

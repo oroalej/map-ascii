@@ -7,7 +7,6 @@ export type LegendFocus = {
   life: readonly LifeFocus[];
   folklore?: boolean;
 };
-export const LIFE_FOCUS_BIT = 32;
 export const FOCUS_DIM = 0.5;
 /** Matches focusPulse() in the glyph shader, using elapsed renderer seconds. */
 export function focusPulse(time: number, shimmer: boolean): number {

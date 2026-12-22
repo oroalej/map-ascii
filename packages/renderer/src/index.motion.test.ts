@@ -85,6 +85,7 @@ const folkloreCapture = vi.hoisted(() => ({
 }));
 
 const vehicleBuffers = () => ({
+  groundRows: [0, 0] as const,
   stampedVehicles: new Uint8Array(0),
   beamCones: createConePackingScratch(),
   brakeCones: createConePackingScratch(),
@@ -367,7 +368,7 @@ describe('live motion preference', () => {
       vi
         .mocked(lifePass)
         .mock.calls.some(
-          (args) => args[6].length === 0 && args[14]?.event === event && args[14]?.progress === 0.4,
+          (args) => args[6].length === 0 && args[12]?.event === event && args[12]?.progress === 0.4,
         ),
     ).toBe(true);
   });
@@ -1394,7 +1395,6 @@ describe('live motion preference', () => {
         light: life,
         lamps: null,
         ...vehicleBuffers(),
-        candles: true,
       });
       return 1;
     });
@@ -1977,13 +1977,13 @@ describe('live motion preference', () => {
       { kind: 'person', lng: 0, lat: 0, flap: 0 },
     ]);
     draw(100);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]).toBeUndefined();
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]).toBeUndefined();
     atlas.setCamera({ lng: 0, lat: 0, zoom: 18 });
     draw(200);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]!.members).toBeInstanceOf(Uint8Array);
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]!.members).toBeInstanceOf(Uint8Array);
     atlas.setCamera({ lng: 0, lat: 0, zoom: 17 });
     draw(300);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]).toBeUndefined();
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]).toBeUndefined();
   });
 
   it('delivers GPU visibility replies after a slow drawing frame', async () => {
@@ -2836,7 +2836,7 @@ describe('label focus in the renderer frame', () => {
       ]);
       vi.mocked(lifePass).mockImplementation((...args) => {
         const targets = args[1],
-          speakers = args[12],
+          speakers = args[11],
           count = targets.cols * targets.rows;
         vi.mocked(lifeRaster).mockReturnValue({
           life: new Uint8Array(count * 4),

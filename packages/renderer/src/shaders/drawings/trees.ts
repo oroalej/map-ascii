@@ -6,11 +6,9 @@
  */
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
-import { CellBit } from '../../life/config';
 import { FixturePart } from '../../life/fixtures';
 import { LampState } from '../../life/lights';
 import { skyNoiseGlsl } from '../../life/sky';
-import { LIFE_AGENT_MASK } from '../../life/turn-signals';
 import { CellState } from '../../picking';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from '../glyph';
@@ -111,7 +109,6 @@ uniform int u_over[${MAX_CLASSES}];    // 1: a roof, over a crown that is no tal
 uniform sampler2D u_baseClass;         // the sub-cells without the crowns
 uniform sampler2D u_baseAttr;
 uniform sampler2D u_glyphs;
-uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_shade;
 uniform sampler2D u_light;
@@ -325,7 +322,6 @@ void main() {
   if (u_over[int(texelFetch(u_baseClass, sub, 0).r * 255.0 + 0.5)] == 1 && roof > 0.0 && v_high <= roof + 0.01) discard;
   int sign_ = int(under.g * 255.0 + 0.5) & 63;
   if (u_over[sign_] == 2) discard;
-  if ((int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) == ${CellBit.bird}) discard;
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
   int hung = int(fixture.g * 255.0 + 0.5) & 63;
   if (fixture.a > 0.0 && (hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight})) {
@@ -360,7 +356,6 @@ void main() {
 
 /** What grows in rows and beds, and the floor of a wood, over their own ground (`classAt`). */
 export const bedFragment = lettered(/* glsl */ `${drawingGlsl}
-uniform sampler2D u_life;
 uniform float u_time;
 uniform float u_wind;
 uniform vec2 u_windDir;
@@ -370,7 +365,6 @@ void main() {
   int cls = classAt(at);
   bool field = cls == ${classId('farmland')}, hedge = cls == ${classId('shrubs')}, bed = cls == ${classId('planting')};
   if (!field && !hedge && !bed && cls != ${classId('trees')}) discard;
-  if ((int(texelFetch(u_life, ivec2((at + u_shift) / u_cell), 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0) discard;
   // Its light and its color over a few characters, without the scene's own glyphs.
   vec4 seen = sceneAt(at, log2(u_box.x));
   if (sparked(seen)) discard;

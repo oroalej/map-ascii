@@ -9,11 +9,9 @@
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
 import { CROWN } from '../crowns';
-import { CellBit } from '../life/config';
 import { FixturePart } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { SKY, skyNoiseGlsl } from '../life/sky';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellState } from '../picking';
 import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
@@ -199,7 +197,6 @@ uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_glyphs;
 uniform sampler2D u_shade;
-uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 uniform sampler2D u_light;
 uniform highp sampler2DArray u_forms; // the pictures (crowns.ts): facing, tone, cover
@@ -245,13 +242,11 @@ void main() {
   int over = u_over[cls];
   bool gone = over == 1 && texelFetch(u_subAttr, sub, 0).r > 0.0;
   gone = gone || u_over[int(glyphs.g * 255.0 + 0.5) & 63] == 2;
-  // A crown hides whoever walks under it, but for birds, and all hardware but its own lights.
-  int agent = int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
+  // A crown hides all hardware but its own lights.
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
   int hung = int(fixture.g * 255.0 + 0.5) & 63;
   bool lights = hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight};
-  gone = gone || (crowned ? agent == ${CellBit.bird} : agent != 0)
-    || (fixture.a > 0.0 && (crowned ? lights : hung != ${FixturePart.shadow}));
+  gone = gone || (fixture.a > 0.0 && (crowned ? lights : hung != ${FixturePart.shadow}));
   if (gone) discard;
   vec2 shades = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).rg;
   cloudShade = cloudAt(inCells);

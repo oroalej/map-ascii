@@ -13,8 +13,6 @@
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
 import { SKY, skyNoiseGlsl } from '../life/sky';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
-import { CellBit } from '../life/config';
 import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { RoadCover } from './roads';
@@ -219,7 +217,6 @@ uniform sampler2D u_casts;     // what the first program drew
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
 uniform sampler2D u_glyphs;
-uniform sampler2D u_life;
 uniform int u_covers[${MAX_CLASSES}];
 uniform float u_height;
 uniform vec2 u_shift;
@@ -257,8 +254,7 @@ void main() {
   int cls = int(texelFetch(u_subClass, sub, 0).r * 255.0 + 0.5) & 63;
   int cover = u_covers[cls];
   float roof = cover == ${RoadCover.standing} ? texelFetch(u_subAttr, sub, 0).r * 255.0 : 0.0;
-  bool gone = cover == ${RoadCover.over} || u_covers[int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63] == ${RoadCover.cell}
-    || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) == ${CellBit.bird};
+  bool gone = cover == ${RoadCover.over} || u_covers[int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63] == ${RoadCover.cell};
   if (gone) discard;
   float shade = max(cast_.r, leaves * 0.92), foot = cast_.a;
   if (roof > 0.0) {

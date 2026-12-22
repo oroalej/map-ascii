@@ -27,7 +27,7 @@ const windOf = ({ weather: { wind }, time }: DrawingFrame) => ({
   u_windDir: wind?.dir ?? [1, 0],
 });
 
-/** Fields, flower beds, hedges and the floor of a wood: under whoever walks there. */
+/** Fields, flower beds, hedges and the floor of a wood: under everything that stands there. */
 export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   if (isFar(frame.view.camera)) return;
   const program = optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
@@ -35,7 +35,7 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
-    { ...drawingUniforms(targets, frame), ...windOf(frame), u_life: targets.lifeTex },
+    { ...drawingUniforms(targets, frame), ...windOf(frame) },
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
@@ -63,7 +63,6 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
       u_over: crownOver(),
       u_baseAttr: targets.subBase.attrTex,
       u_glyphs: targets.glyphTex,
-      u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
       u_shade: targets.shadeTex,
       u_light: targets.lightTex,

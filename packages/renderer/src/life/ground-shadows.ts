@@ -2,14 +2,27 @@
  * Shadows on the ground (SPEC.md §4 "Life layer"): each admitted vehicle's or large figure's
  * footprint, swept away from the sun by its height over the tangent of the sun's altitude, marked
  * sixth by sixth as `LIFE_GROUND_SHADOW` texels for the glyph shader to darken the ground under.
- * They fall after every agent is drawn: a rejected agent leaves none, and where an agent stands
- * the part layer notes the shadow under it instead, so the ground beside it stays dark.
+ * They fall once every agent has its cells: a rejected agent leaves none.
  */
 import { packGlyph } from '../glyphs/select';
 import { GROUND_SHADOW, LIFE_GROUND_SHADOW } from './config';
-import { PartsFlag, SHADOW_STRIDE, writeParts, type LifePartsTarget } from './parts-layer';
 import type { Sun } from './sun';
 import { LIFE_AGENT_MASK } from './turn-signals';
+
+/** Of each: its center, a meter forward, a meter right, half its length and width, its height. */
+const STRIDE = 9;
+/** What casts a shadow this frame; one is reused for every frame. */
+export class Casters {
+  data = new Float64Array(STRIDE * 64);
+  count = 0;
+  add(...caster: [number, number, number, number, number, number, number, number, number]) {
+    if ((this.count + 1) * STRIDE > this.data.length) {
+      const shorter = this.data;
+      (this.data = new Float64Array(shorter.length * 2)).set(shorter);
+    }
+    this.data.set(caster, this.count++ * STRIDE);
+  }
+}
 
 type ShadowGrid = { cols: number; rows: number; cellWidth: number; cellHeight: number };
 
@@ -22,10 +35,8 @@ export const shadowLength = (height: number, altitude: number) =>
 
 export function castGroundShadows(
   out: Uint8Array,
-  parts: LifePartsTarget | undefined,
   grid: ShadowGrid,
-  casters: Float64Array,
-  count: number,
+  { data: casters, count }: Casters,
   sun: Sun,
   sextants: Uint16Array,
 ) {
@@ -38,7 +49,7 @@ export function castGroundShadows(
   const awayY = Math.cos(az);
   const smallest = Math.min(w / 2, h / 3);
   for (let i = 0; i < count; i++) {
-    const slot = i * SHADOW_STRIDE;
+    const slot = i * STRIDE;
     const cx = casters[slot]!,
       cy = casters[slot + 1]!,
       ax = casters[slot + 2]!,
@@ -98,18 +109,7 @@ export function castGroundShadows(
         if (mask === 0) continue;
         const cell = r * cols + c;
         const at = cell * 4;
-        if ((out[at + 2]! & LIFE_AGENT_MASK) !== 0) {
-          if (parts) {
-            const value =
-              (parts.texels[at]! |
-                (parts.texels[at + 1]! << 8) |
-                (parts.texels[at + 2]! << 16) |
-                ((parts.texels[at + 3]! | PartsFlag.shadowUnder) << 24)) >>>
-              0;
-            writeParts(parts, at, value, cols);
-          }
-          continue;
-        }
+        if ((out[at + 2]! & LIFE_AGENT_MASK) !== 0) continue;
         const joined = shaded[cell]! | mask;
         shaded[cell] = joined;
         const glyph = sextants[joined]!;

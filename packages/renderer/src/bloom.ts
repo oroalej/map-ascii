@@ -95,7 +95,7 @@ void main() {
   if (light.a < 0.5) return;
   int g = int(light.g * 255.0 + 0.5);
   int state = g & 7;
-  float clock = state == ${LampState.candle} ? effectTime(cell, 1) : u_lifeTime;
+  float clock = state == ${LampState.candle} ? effectTime(cell) : u_lifeTime;
   float on = lampOn(g, clock, vec2(cell) + 0.5) * switchedOn(g) * u_lampShow;
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)

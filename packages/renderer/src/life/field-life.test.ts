@@ -15,8 +15,6 @@ import {
   Habitat,
   pickSpecies,
 } from './birds';
-import { packLife, type LifeGrid } from './draw';
-import { mapGlyphs, themes } from '../theme';
 import { activityLevels } from './config';
 import { LifeBuilder } from './geometry';
 import { LifeWorld, type VisibleAgent } from './simulate';
@@ -289,39 +287,6 @@ describe('straw smoke', () => {
 it('adds nothing without an active stage', () => {
   const none: HarvestNow = { drying: 0, spread: false, tractors: 0, ducks: 0, burning: false };
   expect(fieldLife(onStrips({ harvest: none }))).toEqual({ agents: [], puffs: [] });
-});
-
-describe('owner -1 puffs', () => {
-  const grid: LifeGrid = {
-    cols: 40,
-    rows: 20,
-    cellWidth: 5,
-    cellHeight: 9,
-    toCell: (x, y) => [x, y],
-  };
-  const glyphs = mapGlyphs(themes.dark);
-  const index = (glyph: string) => glyphs.indexOf(glyph) + 1;
-  const pack = (puffs: number[]) => {
-    const out = new Uint8Array(grid.cols * grid.rows * 4);
-    const stamped = { ...grid, stampedVehicles: new Uint8Array(4) };
-    packLife(
-      out,
-      stamped,
-      [],
-      themes.dark,
-      index,
-      undefined,
-      undefined,
-      undefined,
-      Float64Array.from(puffs),
-    );
-    return out;
-  };
-  it('draw with no stamped vehicle, as an exhaust puff of a real owner does not', () => {
-    const at = (10 * grid.cols + 5) * 4;
-    expect(pack([-1, 5, 10, 0.2, 1])[at + 3]).not.toBe(0);
-    expect(pack([0, 5, 10, 0.2, 1])[at + 3]).toBe(0);
-  });
 });
 
 describe('LifeWorld with a harvest', () => {

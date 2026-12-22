@@ -13,7 +13,6 @@ import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { RAIN } from '../life/wind';
 import { cellHashGlsl } from './hash';
 
@@ -35,7 +34,6 @@ precision highp sampler2D;
 uniform sampler2D u_scene;
 uniform sampler2D u_shapes;    // each character's ink in the six parts of its box
 uniform sampler2D u_subClass;
-uniform sampler2D u_life;
 uniform vec2 u_size;           // the scene, in its own px
 uniform vec2 u_box;            // a character's box, device px
 uniform vec2 u_offset;         // how far into the first one the screen's corner is
@@ -58,9 +56,6 @@ int stuffAt(vec2 at) {
   ivec2 subs = textureSize(u_subClass, 0) - 1;
   return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
 }
-bool agentAt(vec2 at) {
-  return (int(texelFetch(u_life, ivec2((at + u_shift) / u_cell), 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0;
-}
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   vec2 corner = vec2(slot) * u_box - u_offset;
@@ -68,8 +63,6 @@ void main() {
   float part[6];
   vec3 sum = vec3(0.0);
   float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0, veil = 1.0, held = 0.0;
-  // What moves is drawn by its shape, but from afar it is one mark where it stands.
-  bool alive = false;
   for (int i = 0; i < 6; i++) {
     vec2 at = corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0);
     vec4 seen = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod);
@@ -84,7 +77,6 @@ void main() {
     float w = light * light + 0.001;
     sum += color * w;
     weight += w;
-    alive = alive || agentAt(u_far > ${FAR.from} ? corner + 0.5 * u_box : at);
   }
   vec2 mid = corner + 0.5 * u_box;
   int stuff = stuffAt(mid);
@@ -96,13 +88,11 @@ void main() {
     }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
-  alive = alive && u_wide < 0.5;
   bool narrow = stuff == ${Stuff.lane};
   int here = ground(stuff);
-  if (alive) stuff = ${Stuff.thing};
   // Which way out of this stuff is, for the lines round roads and roofs.
   vec2 out_ = vec2(0.0), across = vec2(0.0);
-  bool outlined = !alive && (here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water});
+  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water};
   if (outlined)
     for (int i = 0; i < 12; i++) {
       float turn = float(i) * 0.5235988;
@@ -123,7 +113,7 @@ void main() {
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
   if (here == ${Stuff.road} && !narrow) light = mix(light, max(light, 0.7), u_far);
-  int glyph = ${LETTERS.indexOf(FAR.agent)};
+  int glyph = 0;
   float gap = (high - low) * tone.x;
   bool border = dot(out_, out_) > 1.0;
   // A lane as narrow as a character has its two sides at once: it is one line, between them.
@@ -135,22 +125,12 @@ void main() {
   }
   // Even ground keeps to its own characters; what stands on it is drawn by its shape.
   float even = u_far + (stuff == ${Stuff.roof} || stuff == ${Stuff.thing} ? 0.2 : stuff == ${Stuff.tree} ? 0.42 : 0.5);
-  if (alive && u_far > ${FAR.from}) {
-    light = 0.7;
-  } else if (alive || (gap > even && !(border && stuff != ${Stuff.roof}))) {
+  if (gap > even && !(border && stuff != ${Stuff.roof})) {
     // An edge: the character shaped the most like it, sharpened as the eye does.
     float best = 1e9;
     float top = min(high * tone.x * 1.1, 1.0);
-    vec4 first = vec4(part[0], part[1], part[2], part[3]) / max(high, 0.001);
-    vec2 last = vec2(part[4], part[5]) / max(high, 0.001);
-    if (alive) {
-      // What moves is small, so its darker parts are drawn darker: a windscreen, wheels, hair.
-      first = smoothstep(0.3, 0.95, first);
-      last = smoothstep(0.3, 0.95, last);
-    } else {
-      first = pow(first, vec4(1.7));
-      last = pow(last, vec2(1.7));
-    }
+    vec4 first = pow(vec4(part[0], part[1], part[2], part[3]) / max(high, 0.001), vec4(1.7));
+    vec2 last = pow(vec2(part[4], part[5]) / max(high, 0.001), vec2(1.7));
     // The shapes come first among the letters.
     for (int i = 0; i < ${SHAPES.length}; i++) {
       vec4 a = texelFetch(u_shapes, ivec2(i, 0), 0) - top * first;

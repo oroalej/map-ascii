@@ -190,21 +190,9 @@ export type CellTargets = {
   shadeTex: WebGLTexture;
   /** RGBA8 overlay on the label grid: 16-bit label glyph code, color index (labels.ts). */
   overlayTex: WebGLTexture;
-  /** RGBA8 life layer (passes.ts `lifePass`): glyph index, life class id, agent kind bit. */
+  /** RGBA8: the shadows and wakes of whoever moves (passes.ts `lifePass`), their sextants and foam. */
   lifeTex: WebGLTexture;
-  /** Always a valid integer sampler, even while inactive. */
-  crowdMaskTex: WebGLTexture;
-  crowdMaskCols: number;
-  crowdMaskRows: number;
-  crowdMaskActive?: boolean;
-  crowdMaskBand?: readonly [number, number];
-  /** Lazy RGBA8 part layer (life/parts-layer.ts): 1×1 until its first upload. */
-  lifePartsTex: WebGLTexture;
-  lifePartsCols: number;
-  lifePartsRows: number;
-  lifePartsActive?: boolean;
-  lifePartsBand?: readonly [number, number];
-  /** Lazy RG32F per-item candle clock tokens; never a render attachment. */
+  /** Lazy R32F per-item candle clock tokens; never a render attachment. */
   effectClockTex?: WebGLTexture;
   /** RGBA8 streetlights (passes.ts `lightPass`): pool of light, lamp state and seed, lamp head. */
   lightTex: WebGLTexture;
@@ -317,16 +305,6 @@ export function createCellTargets(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const overlayTex = createTexture(gl, gl.RGBA8, gl.RGBA, labelCols, labelRows);
   const lifeTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
-  const crowdMaskTex = createTexture(
-    gl,
-    gl.RGBA32UI,
-    gl.RGBA_INTEGER,
-    1,
-    1,
-    new Uint32Array(4),
-    gl.UNSIGNED_INT,
-  );
-  const lifePartsTex = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1);
   const lightTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
   // Filtered, so the pools fade smoothly across cells (the glyph pass reads the rest unfiltered).
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -357,14 +335,6 @@ export function createCellTargets(
     shadeTex,
     overlayTex,
     lifeTex,
-    crowdMaskTex,
-    crowdMaskCols: 1,
-    crowdMaskRows: 1,
-    crowdMaskActive: false,
-    lifePartsTex,
-    lifePartsCols: 1,
-    lifePartsRows: 1,
-    lifePartsActive: false,
     lightTex,
     fixtureTex,
     signalLightTex,
@@ -379,8 +349,6 @@ export function createCellTargets(
 
 export function deleteCellTargets(gl: GL, t: CellTargets) {
   if (t.effectClockTex) gl.deleteTexture(t.effectClockTex);
-  gl.deleteTexture(t.crowdMaskTex);
-  gl.deleteTexture(t.lifePartsTex);
   for (const tex of [
     t.classTex,
     t.attrTex,
@@ -420,89 +388,27 @@ export function uploadOverlay(gl: GL, t: CellTargets, texels: Uint8Array) {
   );
 }
 
-/** Replace the life layer's contents (RGBA8 texels from passes.ts `lifePass`). */
-export function uploadLife(gl: GL, t: CellTargets, texels: Uint8Array) {
+/** Replace rows `first` to `end` of the shadows and wakes (RGBA8 texels from passes.ts `lifePass`). */
+export function uploadLife(
+  gl: GL,
+  t: CellTargets,
+  texels: Uint8Array,
+  [first, end]: readonly [number, number] = [0, t.rows],
+) {
   gl.bindTexture(gl.TEXTURE_2D, t.lifeTex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, t.cols, t.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels);
-}
-
-/** The rows of the part layer that changed; without texels, the layer is off this frame. */
-export function uploadLifeParts(
-  gl: GL,
-  t: CellTargets,
-  texels?: Uint8Array,
-  band: readonly [number, number] = [0, t.rows],
-) {
-  t.lifePartsActive = !!texels;
-  if (!texels) return;
-  gl.bindTexture(gl.TEXTURE_2D, t.lifePartsTex);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  if (t.lifePartsCols !== t.cols || t.lifePartsRows !== t.rows) {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, t.cols, t.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
-    t.lifePartsCols = t.cols;
-    t.lifePartsRows = t.rows;
-  } else {
-    // Off frames leave the old sextants on the GPU; this frame's band clears those rows too.
-    const first = Math.min(band[0], t.lifePartsBand?.[0] ?? band[0]);
-    const end = Math.max(band[1], t.lifePartsBand?.[1] ?? band[1]);
-    if (end > first)
-      gl.texSubImage2D(
-        gl.TEXTURE_2D,
-        0,
-        0,
-        first,
-        t.cols,
-        end - first,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        texels.subarray(first * t.cols * 4, end * t.cols * 4),
-      );
-  }
-  t.lifePartsBand = band;
-}
-
-/** Eight words per cell encode conservative 16×16 permitted crowd coverage. */
-export function uploadCrowdMask(
-  gl: GL,
-  t: CellTargets,
-  values?: Uint32Array,
-  band: readonly [number, number] = [0, t.rows],
-) {
-  t.crowdMaskActive = !!values;
-  if (!values) return;
-  gl.bindTexture(gl.TEXTURE_2D, t.crowdMaskTex);
-  if (t.crowdMaskCols !== t.cols * 2 || t.crowdMaskRows !== t.rows) {
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA32UI,
-      t.cols * 2,
-      t.rows,
-      0,
-      gl.RGBA_INTEGER,
-      gl.UNSIGNED_INT,
-      values,
-    );
-    t.crowdMaskCols = t.cols * 2;
-    t.crowdMaskRows = t.rows;
-  } else {
-    // Inactive frames retain GPU coverage. Reactivation clears those old rows too.
-    const first = Math.min(band[0], t.crowdMaskBand?.[0] ?? band[0]);
-    const end = Math.max(band[1], t.crowdMaskBand?.[1] ?? band[1]);
-    gl.texSubImage2D(
-      gl.TEXTURE_2D,
-      0,
-      0,
-      first,
-      t.crowdMaskCols,
-      end - first,
-      gl.RGBA_INTEGER,
-      gl.UNSIGNED_INT,
-      values.subarray(first * t.cols * 8, end * t.cols * 8),
-    );
-  }
-  t.crowdMaskBand = band;
+  const rows = texels.subarray(first * t.cols * 4, end * t.cols * 4);
+  gl.texSubImage2D(
+    gl.TEXTURE_2D,
+    0,
+    0,
+    first,
+    t.cols,
+    end - first,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    rows,
+  );
 }
 
 /** Replace the streetlights' contents (RGBA8 texels from passes.ts `lightPass`). */
@@ -521,8 +427,8 @@ export function uploadEffectClocks(gl: GL, targets: CellTargets, values: Float32
   if (!targets.effectClockTex) {
     targets.effectClockTex = createTexture(
       gl,
-      gl.RG32F,
-      gl.RG,
+      gl.R32F,
+      gl.RED,
       targets.cols,
       targets.rows,
       values,
@@ -530,7 +436,7 @@ export function uploadEffectClocks(gl: GL, targets: CellTargets, values: Float32
     );
   } else {
     gl.bindTexture(gl.TEXTURE_2D, targets.effectClockTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targets.cols, targets.rows, gl.RG, gl.FLOAT, values);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targets.cols, targets.rows, gl.RED, gl.FLOAT, values);
   }
 }
 

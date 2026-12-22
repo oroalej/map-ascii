@@ -1,6 +1,6 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
-import { uploadLife, uploadLifeParts, type CellTargets, type GL } from '../gpu';
+import { uploadLife, type CellTargets, type GL } from '../gpu';
 import type { ThemeResources } from '../gpu-context';
 import { buildLifeGlyphs } from '../life/draw';
 import type { VisibleAgent } from '../life/simulate';
@@ -11,11 +11,8 @@ import { themes } from '../theme';
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   uploadLife: vi.fn(),
-  uploadLifeParts: vi.fn(),
-  uploadCrowdMask: vi.fn(),
 }));
 
-const targets = { cols: 128, rows: 96 } as CellTargets;
 const resources = {
   map: { atlas: { index: () => 1 }, lifeGlyphs: buildLifeGlyphs(() => 1) },
 } as unknown as ThemeResources;
@@ -33,53 +30,54 @@ const view: View = {
   width: 768,
   height: 1152,
 };
-const car: VisibleAgent = {
+const car = (row: number): VisibleAgent => ({
   kind: 'vehicle',
   vehicle: 'car',
   lng: 32,
-  lat: 48,
-  ahead: [33, 48],
-  side: [32, 49],
+  lat: row,
+  ahead: [33, row],
+  side: [32, row + 1],
   paint: 0,
   flap: 0,
-};
-/** The texels uploaded: how many hold an agent, and how many anything else (a shadow). */
-const upload = (bodies: boolean) => {
-  const none = undefined;
-  lifePass(
-    {} as GL,
-    targets,
-    resources,
-    themes.dark,
-    view,
-    placement,
-    [car],
-    { altitude: 40, azimuth: 120 },
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    true,
-    false,
-    bodies,
-  );
-  const texels = vi.mocked(uploadLife).mock.lastCall![2];
-  const counts = { agents: 0, ground: 0 };
-  for (let at = 0; at < texels.length; at += 4)
-    if (texels[at + 2]! & LIFE_AGENT_MASK) counts.agents++;
-    else if (texels[at] || texels[at + 1]) counts.ground++;
-  return counts;
-};
+});
+const COLS = 128;
+let targets: CellTargets;
+beforeEach(() => {
+  targets = { cols: COLS, rows: 96 } as CellTargets;
+  vi.clearAllMocks();
+});
+const pass = (agents: VisibleAgent[]) =>
+  lifePass({} as GL, targets, resources, themes.dark, view, placement, agents, {
+    altitude: 40,
+    azimuth: 120,
+  });
 
-it('leaves only their shadows on the ground of whoever is drawn in characters', () => {
-  const painted = upload(true);
-  expect(painted.agents).toBeGreaterThan(4);
-  expect(painted.ground).toBeGreaterThan(0);
-  expect(upload(false)).toEqual({ agents: 0, ground: painted.ground });
-  expect(vi.mocked(uploadLifeParts).mock.lastCall![2]).toBeUndefined();
+it('uploads the shadows of whoever moves, not them: they are drawn in characters', () => {
+  pass([car(48)]);
+  const texels = vi.mocked(uploadLife).mock.lastCall![2];
+  let shadows = 0;
+  for (let at = 0; at < texels.length; at += 4) {
+    expect(texels[at + 2]! & LIFE_AGENT_MASK).toBe(0);
+    if (texels[at]) shadows++;
+  }
+  expect(shadows).toBeGreaterThan(0);
   // What is under the pointer is still known (index.ts).
-  expect(lifeRaster(targets)!.owners.filter(Boolean)).toHaveLength(painted.agents);
+  expect(lifeRaster(targets)!.owners.filter(Boolean).length).toBeGreaterThan(4);
+});
+
+it('uploads only the rows that hold a shadow, or did', () => {
+  const rows = () => vi.mocked(uploadLife).mock.lastCall![3]!;
+  pass([car(20)]);
+  const [first, end] = rows();
+  expect(first).toBeGreaterThan(10);
+  expect(end).toBeLessThan(30);
+  pass([car(70)]);
+  expect(rows()[0]).toBe(first);
+  expect(rows()[1]).toBeGreaterThan(60);
+  pass([]);
+  expect(rows()[0]).toBeGreaterThan(60);
+  // Nothing there, and nothing left to clear.
+  const calls = vi.mocked(uploadLife).mock.calls.length;
+  pass([]);
+  expect(uploadLife).toHaveBeenCalledTimes(calls);
 });

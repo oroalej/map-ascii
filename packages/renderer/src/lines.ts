@@ -170,7 +170,6 @@ function linePass(
       u_light: targets.lightTex,
       u_subClass: targets.sub.classTex,
       u_subAttr: targets.sub.attrTex,
-      u_life: targets.lifeTex,
       u_fixtures: targets.fixtureTex,
     },
     programs.fullUniforms,

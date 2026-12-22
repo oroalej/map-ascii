@@ -1,22 +1,13 @@
 import { expect, it } from 'vitest';
-import {
-  classMask,
-  focusHighlights,
-  lifeFocusOf,
-  normalizeFocus,
-  LIFE_FOCUS_BIT,
-  focusPulse,
-} from './focus';
+import { classMask, focusHighlights, lifeFocusOf, normalizeFocus, focusPulse } from './focus';
 import { featureInfo } from './raster/geometry';
-import { LIFE_AGENT_MASK, TURN_SIGNAL_BIT } from './life/turn-signals';
+import { LIFE_AGENT_MASK } from './life/turn-signals';
 import { CellBit } from './life/config';
 import { legendEntries } from './legend';
 import type { VisibleAgent } from './life/simulate';
 
-it('keeps Life permissions separate from focus, indicators and static fixture bits', () => {
+it('keeps Life permissions separate from static fixture bits', () => {
   expect(LIFE_AGENT_MASK).toBe(79);
-  expect(LIFE_AGENT_MASK & LIFE_FOCUS_BIT).toBe(0);
-  expect(LIFE_AGENT_MASK & TURN_SIGNAL_BIT).toBe(0);
   expect(LIFE_AGENT_MASK & CellBit.streetlight).toBe(0);
 });
 

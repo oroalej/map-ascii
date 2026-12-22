@@ -519,7 +519,7 @@ float lampInk(ivec2 p) {
   int g = int(t.g * 255.0 + 0.5);
   bool brakeGlow = (g & 7) == ${LampState.beam} && (g >> 3) == ${BRAKE_GLOW.seed};
   if (t.a <= 0.5 || brakeGlow) return 0.0;
-  float clock = (g & 7) == ${LampState.candle} ? effectTime(p, 1) : u_lifeTime;
+  float clock = (g & 7) == ${LampState.candle} ? effectTime(p) : u_lifeTime;
   float lit = lampOn(g, clock, vec2(p) + 0.5) * switchedOn(g) * u_lampShow;
   // The filtered pool at the cell's own centre is its texel's.
   return clamp(t.r * lit * ${float(LIGHT_INK.lampGain)}, 0.0, 1.0);

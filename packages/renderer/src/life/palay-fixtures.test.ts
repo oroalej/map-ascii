@@ -250,14 +250,9 @@ describe('palay shader', () => {
     ['full', {}],
     ['without seasonal ornaments', { seasonal: false }],
     ['with nothing optional', { seasonal: false, focus: false, effectClocks: false }],
-  ])('draws both parts %s, under agents', (_, options) => {
+  ])('draws both parts %s', (_, options) => {
     const source = glyphFragmentFor(options);
     expect(source).toContain(`part == ${FixturePart.palay} || part == ${FixturePart.palayCover}`);
-    expect(source).toContain('bool groundFixture(vec4 fixture)');
-    // The agent mixes over the palay here, where other hardware composes over the agent.
-    expect(source).toMatch(
-      /bool grain = agent && groundFixture\(fixture\);\s+vec3 seen = fixtureOver\(grain \? back : mix\(back, color, coverage\), fixture[^\n]+\n\s+if \(grain\) seen = mix\(seen, color, coverage\);\s+[^\n]+\s+o_color = vec4\(mistOver\(rainOver\(seen/,
-    );
   });
 
   it('keeps under crowns and off roofs, which a fixture is never allowed', () => {

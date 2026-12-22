@@ -31,12 +31,7 @@ export type EmergencyState = Readonly<{
     radiusM: number;
   }>[];
 }>;
-export const BEACON_BIT = 16;
-export const BEACON_COLORS = [
-  [1, 0.08, 0.05],
-  [0.08, 0.35, 1],
-  [1, 1, 1],
-] as const;
+/** Red, blue or white. */
 export type BeaconColor = 0 | 1 | 2;
 export type Beacon = Readonly<{ half: 0 | 1; colors: readonly [BeaconColor, BeaconColor] }>;
 export const EMERGENCY = {

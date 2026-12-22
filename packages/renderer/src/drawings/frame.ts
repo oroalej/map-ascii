@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { LifeFocus } from '../focus';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import type { Grid, GridPlacement, View } from '../grid';
@@ -31,6 +32,8 @@ export type DrawingFrame = PickGrid & {
   /** The tiles' records: streets, tracks, walls and trees. */
   layers: RoadLayers;
   agents: readonly VisibleAgent[];
+  /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
+  puffs?: Float64Array | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };
@@ -44,8 +47,9 @@ export type DrawingFrame = PickGrid & {
   looks: readonly number[];
   time: number;
   focused: boolean;
-  /** The classes it has, a bit each (focus.ts `classMask`). */
+  /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
+  heldLife: ReadonlySet<LifeFocus>;
 };
 
 /** Draws into the picks, which are bound, one fragment a character. Leaves blending off. */

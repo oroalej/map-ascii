@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { LIFE_FOCUS_BIT } from '../../../packages/renderer/src/focus';
 import {
   classDepths,
   classId,
@@ -17,17 +16,18 @@ import {
   seeThroughMask,
   subcellAreas,
 } from '../../../packages/renderer/src/glyphs/select';
-import { cellBits, CellBit } from '../../../packages/renderer/src/life/config';
+import { cellBits } from '../../../packages/renderer/src/life/config';
 import { ORDINARY_CLOCK, heldClock } from '../../../packages/renderer/src/life/effect-clocks';
-import { VehiclePart } from '../../../packages/renderer/src/life/vehicles';
-import { PersonPart, personByte } from '../../../packages/renderer/src/life/people';
+import { LampState, lightByte } from '../../../packages/renderer/src/life/lights';
 import { cellFragment, cellVertex } from '../../../packages/renderer/src/shaders/cell';
 import { fullscreenVertex } from '../../../packages/renderer/src/shaders/fullscreen';
 import { glyphFragmentFor } from '../../../packages/renderer/src/shaders/glyph';
 import { selectFragment } from '../../../packages/renderer/src/shaders/select';
 import { mapGlyphs, sextantGlyphs, themes } from '../../../packages/renderer/src/theme';
 
-test('tree canopy overlap hides non-bird Life and compares roof heights', async ({ page }) => {
+test('tree canopies compare roof heights, and an inspected candle keeps its own clock', async ({
+  page,
+}) => {
   // Exercise the real shaders with controlled geometry, rather than city data or timing.
   const glyphs = [' ', ...mapGlyphs(themes.dark).filter((g) => g !== ' ')];
   const index = (g: string) => glyphs.indexOf(g);
@@ -66,21 +66,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
         return tex;
       };
       const blank = texture(cols, rows, new Uint8Array(cols * rows * 4));
-      const crowdMask = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, crowdMask);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA32UI,
-        1,
-        1,
-        0,
-        gl.RGBA_INTEGER,
-        gl.UNSIGNED_INT,
-        new Uint32Array(4),
-      );
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       const program = (vertex: string, fragment: string) => {
         const p = gl.createProgram();
         for (const [type, source] of [
@@ -117,16 +102,9 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
           const info = gl.getActiveUniform(p, i)!;
           const loc = gl.getUniformLocation(p, info.name);
           const value = values[info.name.replace(/\[0\]$/, '')];
-          if (info.type === gl.SAMPLER_2D || info.type === gl.UNSIGNED_INT_SAMPLER_2D) {
+          if (info.type === gl.SAMPLER_2D) {
             gl.activeTexture(gl.TEXTURE0 + unit);
-            gl.bindTexture(
-              gl.TEXTURE_2D,
-              value instanceof WebGLTexture
-                ? value
-                : info.type === gl.UNSIGNED_INT_SAMPLER_2D
-                  ? crowdMask
-                  : blank,
-            );
+            gl.bindTexture(gl.TEXTURE_2D, value instanceof WebGLTexture ? value : blank);
             gl.uniform1i(loc, unit++);
           } else if (value !== undefined) {
             const a = typeof value === 'number' ? [value] : (value as number[]);
@@ -141,7 +119,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
             else gl.uniform1iv(loc, a);
           }
         }
-        gl.uniform1i(gl.getUniformLocation(p, 'u_hasCrowdMask'), 0);
       };
       const raster = (w: number, h: number) => {
         const textures = [texture(w, h), texture(w, h), texture(w, h)];
@@ -307,23 +284,15 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
       });
       const atlasTex = texture(input.glyphs.length * cw, ch, atlas, 1);
       const tableTex = texture(input.maxVariants, input.maxClasses, new Uint8Array(input.table), 2);
-      const life = new Uint8Array(cols * rows * 4);
-      for (let x = 0; x < 6; x++)
-        life.set(
-          [
-            input.carGlyph & 255,
-            input.vehicle | ((input.carGlyph >> 8) << 6),
-            input.vehicleBit,
-            input.carPart << 4,
-          ],
-          (2 * cols + x) * 4,
-        );
-      const lifeTex = texture(cols, rows, life);
       const colors = new Array(input.maxClasses * 3).fill(0);
       for (const cls of input.occluders) colors[cls * 3 + 1] = 1;
       colors[input.roof * 3 + 2] = 1;
-      colors[input.person * 3] = 1;
-      colors[input.bird * 3] = 1;
+      // A candle's light over everything; it only shows when it is dark.
+      const lightTex = texture(
+        cols,
+        rows,
+        new Uint8Array(cols * rows * 4).map((_, i) => [200, input.candle, 0, 255][i & 3]!),
+      );
       const render = (
         zoom = 20,
         focused = false,
@@ -369,27 +338,20 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
           u_fillColors: colors,
           u_daylight: daylight,
           u_focus: focused ? 1 : 0,
-          u_focusLife: focused ? 1 : 0,
           u_lifeTime: lifeTime,
           u_shimmer: clocks ? 1 : 0,
           u_effectClocks: clocks ?? blank,
           u_hasEffectClocks: clocks ? 1 : 0,
-          u_light: blank,
+          u_light: lightTex,
+          u_lampShow: 1,
           u_focusClasses: [0, 0],
           u_accent: [0, 0.5, 1],
           u_crownClass: input.crown,
           u_crownSun: [0, 0, 1],
-          u_life: lifeTex,
           u_subClass: sub.textures[0]!,
           u_subAttr: sub.textures[1]!,
           u_cellBits: input.bits,
-          u_vehicle: input.vehicle,
-          u_person: input.person,
-          u_bird: input.bird,
-          u_boat: input.boat,
-          u_train: input.train,
           u_vehicleOccluders: input.occluders,
-          u_paints: [1, 0, 0, ...new Array<number>(45).fill(0)],
         });
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         const pixels = new Uint8Array(canvas.width * canvas.height * 4);
@@ -406,8 +368,8 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
       crowns();
       const classes = read(live),
         ids = read(live, 2);
-      const subStill = read(sub),
-        still = render();
+      const subStill = read(sub);
+      render();
       const selectedBytes = new Uint8Array(cols * rows * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, selectFbo);
       gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, selectedBytes);
@@ -417,96 +379,19 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
       gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, joined);
       const joinAt = (7 * cols + 2) * 4;
       const roadJoinGlyph = joined[joinAt]! + ((joined[joinAt + 1]! >> 6) << 8);
-      const saved = {
-        clearCar: pixel(still, 2, 2 * ch + 4),
-        edgeClear: pixel(still, cw + 1, 2 * ch + 4),
-        edgeCovered: pixel(still, cw + 4, 2 * ch + 4),
-        coveredCar: pixel(still, 2 * cw + 2, 2 * ch + 4),
-      };
       const upload = (tex: WebGLTexture, width: number, height: number, bytes: Uint8Array) => {
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
       };
-      const setAgent = (cls: number, bit: number, byte: number) => {
-        life.fill(0);
-        for (let x = 0; x < 6; x++)
-          life.set(
-            [input.carGlyph & 255, cls | ((input.carGlyph >> 8) << 6), bit | input.focusBit, byte],
-            (2 * cols + x) * 4,
-          );
-        upload(lifeTex, cols, rows, life);
-      };
       crowns(0, 0, true);
       const readIds = read(live, 2);
       const orderIndependent = ids.every((b, i) => b === readIds[i]);
-      let revealedRoad = false,
-        revealedCar = false,
-        revealedPerson = false;
+      let revealedRoad = false;
       for (const time of [0, 5, 10, 15, 20, 30, 45, 60]) {
         crowns(time, 1);
-        const moved = read(sub),
-          pixels = render();
-        setAgent(input.person, input.personBit, 0);
-        const people = render();
-        setAgent(input.vehicle, input.vehicleBit, input.carPart << 4);
-        for (let y = 0; y < sub.h; y++)
-          for (let x = 0; x < sub.w; x++) {
-            const at = (y * sub.w + x) * 4;
-            if (subStill[at] === input.crown && moved[at] === input.road) {
-              revealedRoad = true;
-              if (Math.floor(y / 3) === 2 && Math.floor(x / 2) < 6) {
-                const p = pixel(pixels, x * 3 + 1, y * 3 + 1);
-                if (p[0]! > 100 && p[1]! < 10) revealedCar = true;
-                const person = pixel(people, x * 3 + 1, y * 3 + 1);
-                if (person[0]! > 100 && person[1]! < 10) revealedPerson = true;
-              }
-            }
-          }
-      }
-      // Feed exact visible surfaces to the real select/glyph passes. This isolates Life
-      // compositing for every encoded agent class, including a boat beside a wooded bank.
-      const occlusion = [];
-      for (const occluder of input.occluders) {
-        for (const agent of input.agents) {
-          for (const [target, partial] of [
-            [live, false],
-            [sub, true],
-          ] as const) {
-            const surfaces = new Uint8Array(target.w * target.h * 4);
-            for (let y = 0; y < target.h; y++)
-              for (let x = 0; x < target.w; x++) {
-                const col = partial ? x / 2 : x;
-                surfaces[(y * target.w + x) * 4] =
-                  col >= (partial ? 1.5 : 1) && col < 6 ? occluder : agent.surface;
-              }
-            upload(target.textures[0]!, target.w, target.h, surfaces);
-            upload(target.textures[1]!, target.w, target.h, new Uint8Array(surfaces.length));
-          }
-          setAgent(0, 0, 0);
-          const withoutLife = render();
-          // One ground-agent focus case per occluder, plus the bird exception.
-          const checkFocus =
-            agent.name === 'vehicle' || (agent.name === 'bird' && occluder === input.crown);
-          const focusedWithoutLife = checkFocus ? render(20, true) : undefined;
-          setAgent(agent.cls, agent.bit, agent.byte);
-          const pixels = render();
-          const focusedPixels = checkFocus ? render(20, true) : undefined;
-          occlusion.push({
-            name: agent.name,
-            bird: agent.cls === input.bird,
-            occluder,
-            clear: pixel(pixels, 2, 2 * ch + 4),
-            edgeClear: pixel(pixels, cw + 1, 2 * ch + 4),
-            edgeCovered: pixel(pixels, cw + 4, 2 * ch + 4),
-            covered: pixel(pixels, 2 * cw + 2, 2 * ch + 4),
-            edgeWithoutLife: pixel(withoutLife, cw + 4, 2 * ch + 4),
-            coveredWithoutLife: pixel(withoutLife, 2 * cw + 2, 2 * ch + 4),
-            focusedCovered: focusedPixels && pixel(focusedPixels, 2 * cw + 2, 2 * ch + 4),
-            focusedWithoutLife:
-              focusedWithoutLife && pixel(focusedWithoutLife, 2 * cw + 2, 2 * ch + 4),
-            focusedClear: focusedPixels && pixel(focusedPixels, 2, 2 * ch + 4),
-          });
-        }
+        const moved = read(sub);
+        for (let at = 0; at < moved.length; at += 4)
+          if (subStill[at] === input.crown && moved[at] === input.road) revealedRoad = true;
       }
       // One real shader check: a held candle's clock stays fixed while another advances.
       for (const target of [live, sub]) {
@@ -515,14 +400,13 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
         upload(target.textures[0]!, target.w, target.h, surfaces);
         upload(target.textures[1]!, target.w, target.h, new Uint8Array(surfaces.length));
       }
-      setAgent(input.person, input.personBit, input.candleByte);
-      const clockTokens = new Float32Array(cols * rows * 2).fill(input.ordinaryClock);
+      const clockTokens = new Float32Array(cols * rows).fill(input.ordinaryClock);
       for (let row = 0; row < rows; row++)
         for (let col = 0; col < 2; col++)
-          clockTokens[(row * cols + col) * 2] = col === 0 ? input.heldFraction : input.heldZero;
+          clockTokens[row * cols + col] = col === 0 ? input.heldFraction : input.heldZero;
       const clocks = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, clocks);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, cols, rows, 0, gl.RG, gl.FLOAT, clockTokens);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, cols, rows, 0, gl.RED, gl.FLOAT, clockTokens);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       const early = render(20, false, 0, clocks, 0);
@@ -540,9 +424,9 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
         otherLate: pixel(late, 3 * cw + 2, 2 * ch + 4),
       };
       const releasePixels = (token: number, time: number) => {
-        for (let row = 0; row < rows; row++) clockTokens[row * cols * 2] = token;
+        for (let row = 0; row < rows; row++) clockTokens[row * cols] = token;
         gl.bindTexture(gl.TEXTURE_2D, clocks);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RG, gl.FLOAT, clockTokens);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RED, gl.FLOAT, clockTokens);
         return pixel(render(20, false, time, clocks, 0), 2, 2 * ch + 4);
       };
       const released = releasePixels(0.125, 0.375);
@@ -559,7 +443,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
         ],
         higherCrown: ids[(4 * cols + 4) * 4],
         orderIndependent,
-        ...saved,
         falseCurbGlyph: selectedBytes[(7 * cols + 2) * 4],
         crownEastGlyph:
           selectedBytes[(2 * cols + 2) * 4]! + ((selectedBytes[(2 * cols + 2) * 4 + 1]! >> 6) << 8),
@@ -568,9 +451,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
         lowerRoofEdgeClass: selectedBytes[(1 * cols + 8) * 4 + 1]! & 63,
         roadJoinGlyph,
         revealedRoad,
-        revealedCar,
-        revealedPerson,
-        occlusion,
         candleClocks,
         released,
         heldReference,
@@ -610,54 +490,7 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
       kinds: Array.from(tables.kinds),
       counts: Array.from(tables.counts),
       connects: Array.from(tables.connects),
-      vehicle: classId('life_vehicle'),
-      person: classId('life_person'),
-      bird: classId('life_bird'),
-      boat: classId('life_boat'),
-      train: classId('life_train'),
-      personBit: CellBit.person,
-      candleByte: personByte(0, PersonPart.canopy, true),
-      focusBit: LIFE_FOCUS_BIT,
-      agents: [
-        ...['walker', 'seated person', 'vendor attendant', 'cat', 'dog'].map((name) => ({
-          name,
-          cls: classId('life_person'),
-          bit: CellBit.person,
-          byte: personByte(0, PersonPart.canopy),
-          surface: classId('paving'),
-        })),
-        ...['vehicle', 'vendor cart'].map((name) => ({
-          name,
-          cls: classId('life_vehicle'),
-          bit: CellBit.vehicle,
-          byte: VehiclePart.body << 4,
-          surface: classId('road_mid'),
-        })),
-        {
-          name: 'train',
-          cls: classId('life_train'),
-          bit: CellBit.train,
-          byte: VehiclePart.body << 4,
-          surface: classId('rail'),
-        },
-        {
-          name: 'boat',
-          cls: classId('life_boat'),
-          bit: CellBit.boat,
-          byte: VehiclePart.body << 4,
-          surface: classId('water_river'),
-        },
-        {
-          name: 'bird',
-          cls: classId('life_bird'),
-          bit: CellBit.bird,
-          byte: 255,
-          surface: classId('paving'),
-        },
-      ],
-      vehicleBit: CellBit.vehicle,
-      carPart: VehiclePart.body,
-      carGlyph: index('█'),
+      candle: lightByte(LampState.candle, 0),
       occluders: [classId('tree'), classId('tree_crown'), classId('trees')],
     },
   );
@@ -675,15 +508,6 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
   expect(result.candleClocks.focusedLate).toEqual(result.candleClocks.focusedEarly);
   expect(result.released).toEqual(result.heldReference);
   expect(result.candleClocks.otherLate).not.toEqual(result.candleClocks.otherEarly);
-  for (const p of [result.clearCar, result.edgeClear]) {
-    expect(p[0]).toBeGreaterThan(100);
-    expect(p[1]).toBeLessThan(10);
-  }
-  for (const p of [result.edgeCovered, result.coveredCar]) {
-    // The crown's green, however dim its edge's ink, and none of the car's red.
-    expect(p[1]).toBeGreaterThan(60);
-    expect(p[0]).toBeLessThan(10);
-  }
   expect(result.falseCurbGlyph).toBe(0);
   // A crown's surface isn't read as flags: neither side of the trunk draws the path's sidewalk dot.
   const crownGlyphs = themes.dark.styles.tree_crown!.glyphs.map(index);
@@ -692,35 +516,4 @@ test('tree canopy overlap hides non-bird Life and compares roof heights', async 
   expect(result.lowerRoofEdgeClass).toBe(classId('tree_crown'));
   expect(result.roadJoinGlyph).toBe(index('┼'));
   expect(result.revealedRoad).toBe(true);
-  expect(result.revealedCar).toBe(true);
-  expect(result.revealedPerson).toBe(true);
-  for (const sample of result.occlusion) {
-    for (const p of [sample.clear, ...(sample.bird ? [sample.edgeCovered, sample.covered] : [])]) {
-      expect(p[0], `${sample.name}: visible against surface ${sample.occluder}`).toBeGreaterThan(
-        100,
-      );
-      expect(p[1]).toBeLessThan(10);
-    }
-    if (!sample.bird) {
-      if (sample.focusedCovered)
-        expect(
-          sample.focusedCovered,
-          `${sample.name}: focus must not leak through foliage`,
-        ).toEqual(sample.focusedWithoutLife);
-      expect(
-        sample.edgeCovered,
-        `${sample.name}: hidden at surface ${sample.occluder} edge`,
-      ).toEqual(sample.edgeWithoutLife);
-      expect(sample.covered, `${sample.name}: hidden by surface ${sample.occluder}`).toEqual(
-        sample.coveredWithoutLife,
-      );
-    }
-    if (sample.focusedClear) expect(sample.focusedClear).toEqual([0, 128, 255]);
-    if (sample.occluder !== classId('tree') || sample.bird) {
-      expect(sample.edgeClear[0], `${sample.name}: visible outside canopy edge`).toBeGreaterThan(
-        100,
-      );
-      expect(sample.edgeClear[1]).toBeLessThan(10);
-    }
-  }
 });

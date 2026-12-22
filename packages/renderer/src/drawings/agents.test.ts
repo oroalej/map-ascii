@@ -5,15 +5,16 @@ import type * as GpuModule from '../gpu';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
+import { PUFF_STRIDE } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
-import { agentsDrawn, drawAgents, drawBirds } from './agents';
+import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
 
 const raster = vi.hoisted(() => ({
-  current: null as null | { focus: Set<string>; crowd?: { cells: object[] } },
+  current: null as null | { crowd: { cells: object[] } },
 }));
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -44,7 +45,11 @@ const gl = new Proxy(
 ) as unknown as GL;
 
 const camera = { lat: 13.62, lng: 123.19, zoom: 21 };
-const frameOf = (agents: VisibleAgent[], over: Partial<View> = {}, focused = false) => {
+const frameOf = (
+  agents: VisibleAgent[],
+  over: Partial<View> = {},
+  more: Partial<DrawingFrame> = {},
+) => {
   const view: View = {
     camera,
     dpr: 1,
@@ -66,7 +71,9 @@ const frameOf = (agents: VisibleAgent[], over: Partial<View> = {}, focused = fal
     agents,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     daylight: 1,
-    focused,
+    focused: false,
+    heldLife: new Set(),
+    ...more,
   } as unknown as DrawingFrame;
 };
 /** So many meters east and south of the camera. */
@@ -96,12 +103,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.clearAllMocks());
 
-it('draws nothing until its program has linked, and says so', () => {
+it('draws nothing until its program has linked', () => {
   programs = { optional: new Map() } as unknown as Programs;
   expect(draw(frameOf([car(0, 0)]))).toEqual([]);
-  expect(agentsDrawn(programs)).toBe(false);
+  expect(linkAgents(gl, programs)).toBeUndefined();
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
-  expect(agentsDrawn(programs)).toBe(true);
+  expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
 });
 
 it('draws everyone in one go, parked ones under those that move', () => {
@@ -190,7 +197,7 @@ it('has one of a crowd to a patch of ground, so there is air between them', () =
     col: 20 + (i % 30),
     row: 10 + Math.floor(i / 30),
   }));
-  raster.current = { focus: new Set(), crowd: { cells } };
+  raster.current = { crowd: { cells } };
   const shown = draw(frameOf([]));
   expect(shown.length).toBeGreaterThan(20);
   expect(shown.length).toBeLessThan(cells.length / 6);
@@ -209,10 +216,33 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(braking & Flag.brake).toBe(Flag.brake);
 });
 
+it('flashes one half of a beacon and then the other, while it has one', () => {
+  const ambulance = (half?: 0 | 1) =>
+    draw(
+      frameOf([
+        car(0, 0, {
+          vehicle: 'ambulance',
+          ...(half !== undefined && { beacon: { colors: [0, 1], half } }),
+        }),
+      ]),
+    )[0]!.flags >> Flag.beacon;
+  expect([ambulance(), ambulance(0), ambulance(1)]).toEqual([0, 1, 2 << 2]);
+});
+
+it('draws the smoke of a fire from afar, and of a tailpipe only up close', () => {
+  const [lng, lat] = at(4, 0);
+  const puffs = Float64Array.from([-1, lng, lat, 0, 0, 0, lng, lat, 0, 0]);
+  const smoke = (zoom: number) =>
+    draw(frameOf([], { camera: { ...camera, zoom } }, { puffs })).length;
+  expect(puffs).toHaveLength(2 * PUFF_STRIDE);
+  expect([smoke(19), smoke(21)]).toEqual([1, 2]);
+});
+
 it('holds only what the legend has in focus', () => {
-  raster.current = { focus: new Set(['traffic']) };
   const held = (focused: boolean) =>
-    draw(frameOf([car(0, 0), agent(3, 0, {})], {}, focused)).map(({ flags }) => flags & Flag.held);
+    draw(
+      frameOf([car(0, 0), agent(3, 0, {})], {}, { focused, heldLife: new Set(['traffic']) }),
+    ).map(({ flags }) => flags & Flag.held);
   expect(held(true)).toEqual([Flag.held, 0]);
   expect(held(false)).toEqual([0, 0]);
 });

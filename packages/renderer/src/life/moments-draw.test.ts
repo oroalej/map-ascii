@@ -1,12 +1,10 @@
 import { expect, it } from 'vitest';
 import { classId } from '../classes';
 import { unpackGlyph } from '../glyphs/select';
-import { MINI_DIAGONALS } from './vehicles';
 import { mapGlyphs, sextantGlyphs, themes } from '../theme';
 import { CellBit } from './config';
 import { packLife, type LifeGrid } from './draw';
 import {
-  PASSING_GLYPHS,
   CANDLE_BIT,
   figureOf,
   PAINT_NONE,
@@ -256,7 +254,7 @@ it('keeps canopy stages after all existing map glyphs in both themes', () => {
 it('packs attentive and gesturing adults and children at one-cell, big and stamp sizes', () => {
   // Keep the original prefix and include the appended pedestrian heads.
   expect(mapGlyphs(themes.dark)).toHaveLength(
-    385 +
+    383 +
       SEASONAL_GLYPHS.length +
       ACCESS_GLYPHS.length +
       14 +
@@ -264,12 +262,10 @@ it('packs attentive and gesturing adults and children at one-cell, big and stamp
       PEDESTRIAN_GLYPHS.length +
       PROCESSION_GLYPHS.length +
       FOLKLORE_GLYPHS.length +
-      3 +
-      MINI_DIAGONALS.length +
-      PASSING_GLYPHS.length,
+      3,
   );
   expect(mapGlyphs(themes.light)).toHaveLength(
-    385 +
+    383 +
       SEASONAL_GLYPHS.length +
       ACCESS_GLYPHS.length +
       14 +
@@ -277,14 +273,12 @@ it('packs attentive and gesturing adults and children at one-cell, big and stamp
       PEDESTRIAN_GLYPHS.length +
       PROCESSION_GLYPHS.length +
       FOLKLORE_GLYPHS.length +
-      3 +
-      MINI_DIAGONALS.length +
-      PASSING_GLYPHS.length,
+      3,
   );
   for (const theme of Object.values(themes)) {
     const glyphs = mapGlyphs(theme);
-    expect(glyphs.slice(409, 409 + PEDESTRIAN_GLYPHS.length)).toEqual(PEDESTRIAN_GLYPHS);
-    expect(glyphs.slice(409 - CANDLE_GLYPHS.length, 409)).toEqual(CANDLE_GLYPHS);
+    expect(glyphs.slice(407, 407 + PEDESTRIAN_GLYPHS.length)).toEqual(PEDESTRIAN_GLYPHS);
+    expect(glyphs.slice(407 - CANDLE_GLYPHS.length, 407)).toEqual(CANDLE_GLYPHS);
   }
   for (const figure of ['adult', 'child'] as const)
     for (const pose of ['attentive', 'gesture'] as const)

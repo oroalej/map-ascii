@@ -131,11 +131,11 @@ it('retains reachable edge heads and rejects unreachable or nonfinite projected 
   ])
     expect(pack([{ ...ped, base: base as [number, number] }]).pedestrians).toHaveLength(1);
 });
-it('appends distinct procedural standing and walking symbols after candle slot 408 in both themes', () => {
+it('appends distinct procedural standing and walking symbols after the candle in both themes', () => {
   for (const theme of Object.values(themes)) {
     const chars = mapGlyphs(theme);
-    expect(chars.indexOf(PED_STOP)).toBe(409);
-    expect(chars.indexOf(PED_WALK)).toBe(410);
+    expect(chars.indexOf(PED_STOP)).toBe(407);
+    expect(chars.indexOf(PED_WALK)).toBe(408);
   }
   const bitmaps = [PED_STOP, PED_WALK].map((glyph) => {
     const data = new Uint8Array(11 * 17);

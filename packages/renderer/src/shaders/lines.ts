@@ -7,7 +7,6 @@
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
-import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { CellState } from '../picking';
 import { RoadShape } from '../raster/road-records';
 import { ambientGlsl } from './glyph';
@@ -122,7 +121,6 @@ uniform sampler2D u_shade;
 uniform sampler2D u_light;
 uniform sampler2D u_subClass;
 uniform sampler2D u_subAttr;
-uniform sampler2D u_life;
 uniform sampler2D u_fixtures;
 out vec4 o_color;              // premultiplied
 
@@ -150,8 +148,7 @@ void main() {
   if (rail) {
     vec4 fixture = texelFetch(u_fixtures, cell, 0);
     vec4 g = texelFetch(u_glyphs, cell, 0);
-    if (cover == ${RoadCover.cell} || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0
-      || (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
+    if (cover == ${RoadCover.cell} || (fixture.a > 0.0 && (int(fixture.g * 255.0 + 0.5) & 63) != ${FixturePart.shadow})) discard;
     shade = textureLod(u_shade, inCells / vec2(textureSize(u_shade, 0)), 0.0).r;
     float close = smoothstep(${LINE_LOOK.close.map(float).join(', ')}, px);
     // Ties keep a distance on screen; every other one comes in as they part.
