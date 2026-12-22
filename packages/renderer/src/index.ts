@@ -1586,8 +1586,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         : undefined,
       knobs.lifeDetail,
-      // The water draws the wakes itself, once it can (water.ts).
-      knobs.waterDetail && !(surfacesShow(view()) && surfaces!.wakesDrawn(programs!)),
+      knobs.waterDetail,
       !(drawings && programs && drawings.agentsDrawn(programs)),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
@@ -2643,8 +2642,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           : 0;
         timed('fixtures', () => drawFixtures(cellsDrawn));
         const glyphStart = profiler?.time();
-        const cellBits =
-          shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1, surfaces!.waterDrawn(programs));
+        const cellBits = shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1);
         const roadsIn = !roadInfo
           ? 0
           : reducedMotion
@@ -2726,9 +2724,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lighting,
             onDark: theme === themes.dark,
             strength: surfacesIn,
-            sunGlint: glint,
-            agents: lifeAgents,
-            toCell: placement?.toCell,
           });
         }
         let drawShadows: (() => void) | undefined;

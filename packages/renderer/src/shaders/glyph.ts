@@ -1058,8 +1058,7 @@ void main() {
     float stagger = float(worldHash & 255u) / 256.0;
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
     float roll = float(cellHash(world + ivec2(beat * 7919, beat * 104729)) & 1023u) / 1024.0;
-    // The water's own surface glints instead.
-    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6 * (1.0 - u_covered);
+    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;
     // By day the sun glitters in patches; a patch re-rolls every 8 s. A wash, so it also reads on paper.
     if (u_waterDepth && u_sunGlint > 0.0) {
       ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
@@ -1073,7 +1072,6 @@ void main() {
   }
   // A colour wash also reads on the light theme's paper, where additive red would clip white.
   back = (brakeGlow ? mix(back, brakeColor, pool * poolGlow()) : back) + glow;
-  if (water) sunGlitter *= 1.0 - u_covered;
   vec3 glint = daylit(u_waterGlint);
   back = mix(back, glint, sunGlitter);
   vec3 focusGlow = focusHalo(grid, cell, cls, sampled, attr.r, subAttr.r);

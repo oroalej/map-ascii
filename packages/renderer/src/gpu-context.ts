@@ -129,13 +129,6 @@ export type Programs = LinkQueue & {
   shadows?: ShadowTarget;
   /** The map's characters (ascii.ts). */
   ascii?: AsciiTarget;
-  /** The water's texture (water.ts), as large as the canvas needs. */
-  waterField?: {
-    width: number;
-    height: number;
-    texture: WebGLTexture;
-    framebuffer: WebGLFramebuffer | null;
-  };
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
   baseLinks?: BaseLinks;
   folklore?: FolkloreResources;
@@ -497,10 +490,6 @@ export function deletePrograms(gl: GL, p: Programs) {
         gl.deleteTexture(texture);
       gl.deleteFramebuffer(framebuffer);
     }
-    if (p.waterField) {
-      gl.deleteTexture(p.waterField.texture);
-      gl.deleteFramebuffer(p.waterField.framebuffer);
-    }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);
     const owned = new Set([
@@ -517,7 +506,6 @@ export function deletePrograms(gl: GL, p: Programs) {
   p.shadows = undefined;
   p.ascii = undefined;
   p.scene = undefined;
-  p.waterField = undefined;
   p.baseLinks?.finished.clear();
   p.glyphVariants?.clear();
 }
