@@ -294,7 +294,11 @@ void main() {
     int glyph = int(stamp.a * 255.0 + 0.5);
     if (glyph == 0) discard;
     if (glyph < 128) put(glyph, clear(stamp.rgb), seen);
-    else put(glyph - 128, mix(vec3(0.75), stamp.rgb, max(v_half.x, u_lamps)), seen);
+    else {
+      // A lamp that is out, or blinks, leaves its street dark.
+      float on = max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
+      put(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on), seen);
+    }
     return;
   }
   // Under roofs and trees there is nothing of the street to see.

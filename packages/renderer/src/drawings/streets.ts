@@ -37,7 +37,7 @@ import { SHEET, stampIndex, stampSheet, type StampKind } from './stamps';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
-  [Ground.earth, ['terrain']],
+  [Ground.earth, ['terrain', 'rail']],
   [Ground.grass, ['grass', 'park', 'planting']],
   [Ground.paving, ['paving']],
   [Ground.walk, ['path']],
