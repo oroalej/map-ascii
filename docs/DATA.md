@@ -190,7 +190,7 @@ City {                           // cities/<slug>/city.json
     } }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
     // Dawn mist (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
     mist?: { months: number[]; source: string };
-    // Which looks (SPEC.md §4 "Ink layer") trees of unknown kind take: weights, any scale, at least
+    // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: { mix: Partial<Record<'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle', number>>; source: string };
   };
