@@ -43,12 +43,14 @@ const lamp = (over: object = {}) =>
   }) as StreetFixture;
 const signal = { ...body, kind: 'signal', group: 'a', midBlock: false } as StreetFixture;
 
-it('draws each stamp in characters the map can print, at three sizes', () => {
+it('draws each stamp in characters the map can print, at three sizes and maybe from afar', () => {
   const { texels, places } = stampSheet();
   let rows = 0;
   Object.values(STAMPS).forEach(([ink, others, ...sizes], i) => {
+    // Nothing where it has no mark for that.
+    if (!sizes[3]) expect(places[3].slice(i * 3, i * 3 + 3)).toEqual([0, 0, 0]);
     sizes.forEach((art, size) => {
-      const lines = art.split('\n');
+      const lines = art!.split('\n');
       const [columns, height, first] = places[size]!.slice(i * 3, i * 3 + 3);
       expect([height, first]).toEqual([lines.length, rows]);
       expect(columns).toBeLessThanOrEqual(SHEET);
@@ -255,9 +257,9 @@ it('draws the ground, then walls, streets and tracks over it', () => {
   expect(from).toEqual([From.lines, From.records, From.records]);
 });
 
-it('leaves the streets to their single lines from afar, and small things sooner', () => {
+it('leaves the streets and what stands there to their single marks from afar', () => {
   drawStreets(gl, programs(), targets, frame(16));
-  drawFurniture(gl, programs(), targets, frame(17.5));
+  drawFurniture(gl, programs(), targets, frame(16));
   expect(calls.drawArrays).toBeUndefined();
   expect(optionalProgram).not.toHaveBeenCalled();
   drawStreets(gl, { ...programs(), roads: undefined }, targets, frame(19));

@@ -220,6 +220,8 @@ export const Mark = {
 /** What hangs from a string: the season's pennants, a feast's red and yellow, or bulbs. */
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 
+/** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
+export const NEAR = 1.5;
 /** From a track's middle to its rails, m. */
 const GAUGE = 0.53;
 /** How far a street's sidewalk reaches past its kerb, and a parking bay's width and depth, m. */
@@ -266,11 +268,12 @@ void main() {
   v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
   v_paint = a_paint;
   v_stamp = ivec3(0);
-  if (shape == ${RoadShape.corner}) return;
+  if (shape == ${RoadShape.corner} || (shape >= ${Mark.arm} && shape != ${Mark.stamp} && u_box.x > ${float(NEAR)} * u_perMeter)) return;
   vec2 to;
   if (shape == ${Mark.stamp}) {
     // It stands on the middle of its last row.
     vec3 size = u_places[kind];
+    if (size.x == 0.0) return;
     vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
     v_stamp = ivec3(first, size.z);
     to = first + q * size.xy;

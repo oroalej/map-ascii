@@ -15,10 +15,10 @@ export type ZoomBand = { min: number; max?: number };
 /** Static overhead hardware and seeded close-up ornament detail. */
 export const UTILITY_ZOOM: ZoomBand = { min: 18.5 };
 export const UTILITY_DETAIL_ZOOM: ZoomBand = { min: 19.5 };
-/** Seasonal ink fades independently of fixture admission; installation light pools start at 18. */
+/** From where each shows; installation light pools start at 18, and flags once a street has room for them. */
 export const SEASON_ZOOM = {
   lanterns: { min: 17 },
-  bunting: { min: 18 },
+  bunting: { min: 19 },
   installations: { min: 18 },
   installationLights: { min: 18 },
 } as const satisfies Record<string, ZoomBand>;

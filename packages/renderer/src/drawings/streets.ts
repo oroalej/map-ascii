@@ -31,6 +31,7 @@ import {
   Mark,
   markFragment,
   markVertex,
+  NEAR,
 } from '../shaders/drawings/streets';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
@@ -59,8 +60,8 @@ made[0] = Ground.earth;
 
 const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
-/** The most ground a character covers, m, for each size of the stamps; past the last, there are none. */
-const SIZES = [0.36, 0.78, 1.5];
+/** The most ground a character covers, m, for each size of the stamps; the last goes as far as streets do. */
+const SIZES = [0.36, 0.78, NEAR, Infinity];
 const sizeOf = ({ metersPerPx, box }: DrawingFrame) =>
   SIZES.findIndex((most) => metersPerPx * box[0] < most);
 
@@ -211,7 +212,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...shared(programs.roads, targets, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
-      u_places: places[Math.max(0, sizeOf(frame))],
+      u_places: places[sizeOf(frame)],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
     },
     programs.fullUniforms,
@@ -254,7 +255,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
 
 export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   const { layers, fixtures, clock, view } = frame;
-  const draw = sizeOf(frame) < 0 ? undefined : marks(gl, programs, targets, frame);
+  const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
