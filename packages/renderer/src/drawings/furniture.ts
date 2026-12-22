@@ -14,6 +14,7 @@ const INKS: Record<string, number> = {
   b: 0x5b8cff,
   r: 0xff5a4a,
   y: 0xffd24a,
+  g: 0x6cc95c, // leaves
   L: 0xffd88a, // a lamp
   R: 0xff4030,
   A: 0xffb520,
@@ -22,9 +23,10 @@ const INKS: Record<string, number> = {
 
 /**
  * Its ink, then what wears another (`~c`: its `~` are water); and it large, small and least. Only
- * what shines is worth a mark farther out than that.
+ * what shines is worth a mark farther out than that. A space leaves what is under it, a middle dot
+ * clears it.
  */
-type Stamp = readonly [
+export type Stamp = readonly [
   ink: string,
   others: string,
   large: string,
@@ -78,10 +80,10 @@ export const SHEET = 13;
  * The stamps under each other: each character's color, and in alpha which it is, 0 for none and past
  * 128 where it shines by itself; and where each one is, by size: columns, rows, and its first row.
  */
-export function stampSheet() {
+export function stampSheet(stamps: Readonly<Record<string, Stamp>> = STAMPS) {
   const texels: number[] = [];
   const places: [number[], number[], number[], number[]] = [[], [], [], []];
-  for (const [ink, others, large, small, least, far] of Object.values<Stamp>(STAMPS))
+  for (const [ink, others, large, small, least, far] of Object.values(stamps))
     [large, small, least, far].forEach((art, size) => {
       if (!art) return void places[size]!.push(0, 0, 0);
       const rows = art.split('\n');
@@ -92,6 +94,7 @@ export function stampSheet() {
         const by = at < 0 ? ink : others[at + 1]!;
         const color = INKS[by]!;
         if (character === ' ') texels.push(0, 0, 0, 0);
+        else if (character === '\u00b7') texels.push(0, 0, 0, 128);
         else
           texels.push(
             color >> 16,

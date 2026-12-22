@@ -8,8 +8,9 @@ import {
   variantCode,
   type RenderClass,
 } from '../classes';
-import { buildingRamp, doubleLine, sextantGlyphs, singleLine, themes } from '../theme';
+import { doubleLine, sextantGlyphs, singleLine, themes } from '../theme';
 import {
+  ARROW_ROW,
   buildGlyphTables,
   tableGlyph,
   buildingVariant,
@@ -22,19 +23,12 @@ import {
   OUTLINE_ZOOM,
   patternVariant,
   rampVariant,
-  RIDGE_VARIANT,
-  ROOF_ROW,
-  ridgeGlyphs,
-  ridgeVariant,
   rippleSpeed,
   RISING,
   ROAD_AREA_ZOOM,
   roadClasses,
   roadMask,
   roadVariant,
-  roofCode,
-  RoofCode,
-  roofVariant,
   seeThrough,
   seeThroughMask,
   selectGlyph,
@@ -328,7 +322,7 @@ describe('glyph tables', () => {
     const at = (mask: number) =>
       tableGlyph(tables.table, (SEXTANT_ROW + (mask >> 5)) * MAX_VARIANTS + (mask & 31));
     for (const mask of [1, 21, 31, 32, 42, 62]) expect(at(mask)).toBe(index(sextantGlyphs[mask]!));
-    expect(SEXTANT_ROW + 1).toBeLessThan(ROOF_ROW);
+    expect(SEXTANT_ROW + 1).toBeLessThan(ARROW_ROW);
   });
 });
 
@@ -509,7 +503,7 @@ function wallAt(rows: string[], style: WallStyle = 'single'): string | null {
 const mark = (rows: string[], x: number, y: number) =>
   rows.map((r, j) => (j === y ? r.slice(0, x) + '@' + r.slice(x + 1) : r));
 
-describe('building outlines', () => {
+describe('outlines', () => {
   it('draws the edges and corners of a rectangle, leaving the inside', () => {
     const box = ['......', '.####.', '.####.', '.####.', '......'];
     const at = (x: number, y: number) => wallAt(mark(box, x, y));
@@ -533,19 +527,13 @@ describe('building outlines', () => {
     expect(wallAt(['.....', '.@##.', '.###.', '.###.'], 'double')).toBe('╔');
   });
 
-  it('outlines landmarks from z17 and every building from z18', () => {
-    expect(wallStyle('building', true, 15, 16.9)).toBeNull();
-    expect(wallStyle('building', true, 15, OUTLINE_ZOOM.landmark)).toBe('double');
-    expect(wallStyle('diagonal', true, 0, 17.5)).toBe('single'); // a landmark plaza
-    expect(wallStyle('building', false, 6, 17.9)).toBeNull();
-    expect(wallStyle('building', false, 6, OUTLINE_ZOOM.building)).toBe('single');
-    expect(wallStyle('diagonal', false, 0, 19)).toBeNull();
-  });
-
-  it('never outlines grounds (building classes without a height)', () => {
-    expect(wallStyle('building', false, 0, 19)).toBeNull();
-    // A landmark campus is a ground too: its buildings would each sit inside a ring of wall.
-    expect(wallStyle('building', true, 0, 19)).toBeNull();
+  it('outlines the grounds of landmarks from z17, and seats and terraces from z18', () => {
+    expect(wallStyle('diagonal', true, 16.9)).toBeNull();
+    expect(wallStyle('diagonal', true, OUTLINE_ZOOM.landmark)).toBe('single');
+    expect(wallStyle('seating', false, OUTLINE_ZOOM.site)).toBe('single');
+    expect(wallStyle('diagonal', false, 19)).toBeNull();
+    // Buildings are drawn over the cells (drawings/roofs.ts).
+    expect(wallStyle('building', true, 19)).toBeNull();
   });
 
   it('looks through paths, statues, and markers', () => {
@@ -569,48 +557,10 @@ describe('building outlines', () => {
 
 describe('Place-level ground detail', () => {
   it('draws carriageways as strips from ROAD_AREA_ZOOM, with the other roads in one mask', () => {
-    expect(ROAD_AREA_ZOOM).toBeGreaterThanOrEqual(OUTLINE_ZOOM.building);
+    expect(ROAD_AREA_ZOOM).toBeGreaterThanOrEqual(OUTLINE_ZOOM.site);
     const mask = roadMask();
     for (const cls of roadClasses) expect(mask & (1 << classId(cls))).not.toBe(0);
     expect(mask & (1 << classId('path'))).toBe(0);
-  });
-
-  it('marks the cell a ridge line crosses, else the lit or shaded slope', () => {
-    expect(roofCode(0.4, 1)).toBe(RoofCode.ridge);
-    expect(roofCode(-0.5, 1)).toBe(RoofCode.ridge);
-    expect(roofCode(0.6, 1)).toBe(RoofCode.sidePos);
-    expect(roofCode(-3, 1)).toBe(RoofCode.sideNeg);
-  });
-
-  it('draws slopes ▓ (lit) and ▒ (shaded)', () => {
-    expect(buildingRamp[roofVariant(RoofCode.sidePos, 0, 1.8, [0, 1])!]).toBe('▓');
-    expect(buildingRamp[roofVariant(RoofCode.sideNeg, 0, 1.8, [0, 1])!]).toBe('▒');
-    expect(roofVariant(RoofCode.none, 0, 1.8)).toBeNull(); // no ridge: the height ramp stays
-  });
-
-  it('draws the ridge along its direction, judged in cell units', () => {
-    const glyph = (degrees: number) =>
-      ridgeGlyphs[ridgeVariant(Math.round((degrees / 180) * 255), 1.8) - RIDGE_VARIANT];
-    expect(glyph(0)).toBe('─');
-    expect(glyph(90)).toBe('│');
-    expect(glyph(179)).toBe('─');
-    // Cells are 1.8× taller than wide: a 30° ridge in the world runs at about 18° in cells.
-    expect(glyph(30)).toBe('─');
-    // Running corner to corner of a cell (about 61°), down-right is ╲ and down-left is ╱.
-    expect(glyph(61)).toBe('╲');
-    expect(glyph(119)).toBe('╱');
-    // Square cells: 45° is the diagonal.
-    expect(ridgeGlyphs[ridgeVariant(Math.round(0.25 * 255), 1) - RIDGE_VARIANT]).toBe('╲');
-  });
-
-  it('puts the ridge glyphs in the roof row', () => {
-    const glyphs = new Map<string, number>();
-    const index = (g: string) => {
-      if (!glyphs.has(g)) glyphs.set(g, glyphs.size + 1);
-      return glyphs.get(g)!;
-    };
-    const { table } = buildGlyphTables(themes.dark, index);
-    expect(tableGlyph(table, ROOF_ROW * MAX_VARIANTS + RIDGE_VARIANT + 2)).toBe(index('│'));
   });
 
   it('picks furniture glyphs by variant, falling back to a dot', () => {

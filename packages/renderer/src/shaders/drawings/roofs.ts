@@ -1,21 +1,22 @@
 /**
  * Roofs as ASCII drawings (drawings/roofs.ts), in two programs over the cells' own record of what
- * stands where (class, height, and which slope of which roof):
+ * stands where (class, height, and where on which roof: glyphs/roofs.ts `RoofBit`):
  *
- * - `roofFragment` runs once a character: the ridge and the hips as lines, sheets that run down each
- *   slope, close and bright on the one in the sun, and a bare slab but for what stands on it.
+ * - `roofFragment` runs once a character: the ridge and the hips as bright lines, sheets in rows down
+ *   each slope, the one in the sun bright and the other dark, some of them rusty; a slab in its panels,
+ *   and what stands on it; and the wall a building shows, or the shadow it casts, away from the sun.
  * - `wallVertex` and `wallFragment` draw each wall's top edge as a line one character wide, from the
  *   buildings' own corners (raster/wall-records.ts); and at the buildings' middles, from their points,
- *   what tells them apart: a cross, a flag, a dome's ribs.
+ *   what tells them apart: a cross, a flag, a dome's rings.
  */
 import { RoofShape } from '@atlas/shared';
-import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../../classes';
-import { RoofCode } from '../../glyphs/roofs';
+import { Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../../classes';
+import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
-import { SKY } from '../../life/sky';
+import { skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
+import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { drawingGlsl, letter } from '../drawings';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -23,254 +24,269 @@ import { drawingGlsl, letter } from '../drawings';
  */
 export const Built = { none: 0, roof: 1, slab: 2, part: 3, ground: 4, street: 5 } as const;
 
-/** Up to how many m a character covers a roof has its lines and sheets. */
+/** Up to how many m a character covers every building has its outline. */
 const CLOSE = 1.25;
-/**
- * Small drawings, a row a line; a space leaves what is under it, and a tilde clears it. The four
- * things a slab has stand together, large and then small; and a mark's small one is after its large.
- */
-export const STAMPS = {
-  tank: ['.---.', '( O )', "'---'"],
-  cooler: ['+---+', '|(%)|', '+---+'],
-  panels: ['+--+--+', '|##|##|', '+--+--+'],
-  hatch: ['.----.', '|=== |', "'----'"],
-  tankSmall: ['(O)'],
-  coolerSmall: ['[#]'],
-  panelsSmall: ['[=|=]'],
-  hatchSmall: ['[/]'],
-  cross: ['~~~##~~~', '~######~', '~~~##~~~', ' ~~##~~ ', ' ~~##~~ '],
-  crossSmall: ['~~#~~', '~###~', '~~#~~', ' ~#~ '],
-  flag: ['|##>', '|##>', '|   ', '|   '],
-  flagSmall: ['|>', '| '],
-  aid: ['+-----+', '|  |  |', '| -+- |', '|  |  |', '+-----+'],
-  aidSmall: ['[+]'],
-  shop: ['/VVVV\\', '| $$ |', "'----'"],
-  shopSmall: ['[$]'],
-  train: ['.------.', '|[][][]|', "'oo--oo'"],
-  trainSmall: ['[=]'],
-  statue: [' o ', '/|\\', '/_\\'],
-  statueSmall: ['A'],
-} as const satisfies Record<string, readonly string[]>;
-export type Stamp = keyof typeof STAMPS;
-const NAMES = Object.keys(STAMPS) as Stamp[];
-export const stampId = (name: Stamp): number => NAMES.indexOf(name);
-
-/** What a stamp leaves bare; 0 is what it leaves alone. */
-const CLEAR = 255;
-/** Every stamp's rows under each other, four characters to a word, and where each stamp is in them. */
-export function stampSheet(): { sheet: Uint32Array; stamps: Int32Array } {
-  const lines = NAMES.flatMap((name) => STAMPS[name] as readonly string[]);
-  const sheet = new Uint32Array(lines.length * 2);
-  lines.forEach((line, row) =>
-    [...line].forEach((character, i) => {
-      if (character !== ' ')
-        sheet[row * 2 + (i >> 2)]! |=
-          ((character === '~' ? CLEAR : letter(character)) << ((i & 3) * 8)) >>> 0;
-    }),
-  );
-  const stamps = new Int32Array(NAMES.length * 3);
-  let row = 0;
-  NAMES.forEach((name, i) => {
-    const drawn: readonly string[] = STAMPS[name];
-    stamps.set([row, drawn[0]!.length, drawn.length], i * 3);
-    row += drawn.length;
-  });
-  return { sheet, stamps };
-}
-const { sheet: SHEET } = stampSheet();
+/** A roof fewer characters across than this is only its two slopes. */
+const PLAIN = 11;
 
 /** Where a point of the screen is in the cells' record, and what stands there. */
 const builtGlsl = /* glsl */ `
 uniform sampler2D u_subAttr;
-uniform int u_built[${MAX_CLASSES}];
-uniform ivec3 u_stamps[${NAMES.length}];
+uniform vec4 u_look[${MAX_CLASSES}];   // a class's color, and what of ${'`Built`'} it is
+const vec2 SUBS = vec2(${SUB.cols}.0, ${SUB.rows}.0);
 ivec2 subOf(vec2 at) {
-  return clamp(ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subClass, 0) - 1);
+  return clamp(ivec2((at + u_shift) / u_cell * SUBS), ivec2(0), textureSize(u_subAttr, 0) - 1);
 }
 int classOf(ivec2 sub) { return int(texelFetch(u_subClass, sub, 0).r * 255.0 + 0.5); }
-// The four corners of a box around 0, by turns.
-vec2 cornerOf(int i) { return vec2(float(i & 1) * 2.0 - 1.0, float(i & 2) - 1.0); }
-bool up(int built) { return built > ${Built.none} && built < ${Built.ground}; }
-// Whether a roof of this height, m, is here.
-bool stands(vec2 at, float high) {
-  ivec2 sub = subOf(at);
-  int built = u_built[classOf(sub)];
-  return up(built) && abs(texelFetch(u_subAttr, sub, 0).r * 255.0 - high) < 0.6;
+// How high what stands here is, m: 0 on the ground.
+float highAt(ivec2 sub) {
+  float built = u_look[classOf(sub)].a;
+  return built > 0.5 && built < ${Built.ground}.0 - 0.5 ? texelFetch(u_subAttr, sub, 0).r * 255.0 : 0.0;
 }
+bool stands(vec2 at, float high) { return abs(highAt(subOf(at)) - high) < 0.6; }
+// The four corners of a box round 0, by turns.
+vec2 cornerOf(int i) { return vec2(float(i & 1) * 2.0 - 1.0, float(i & 2) - 1.0); }
 `;
 
 const paintGlsl = /* glsl */ `
 uniform sampler2D u_subId;
 uniform sampler2D u_glyphs;
-uniform vec3 u_colors[${MAX_CLASSES}];
+uniform sampler2D u_stamps;    // drawings/furniture.ts stampSheet
 uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
 uniform vec2 u_sun;            // the way to it over the ground, east and south
 uniform vec3 u_air;            // the color the hour gives everything
 uniform float u_night;
 uniform int u_slabs;           // which paints are bare concrete, a bit each
-uniform uvec2 u_sheet[${SHEET.length / 2}];
+${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
-// The character of a stamp, so far from the one at its middle; 0 where it has none.
-int stamped(int which, ivec2 from) {
-  ivec3 stamp = u_stamps[which];
-  ivec2 at = from + stamp.yz / 2;
-  if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, stamp.yz))) return 0;
-  uvec2 row = u_sheet[stamp.x + at.y];
-  return int((at.x < 4 ? row.x : row.y) >> uint((at.x & 3) * 8) & 255u);
-}
-// The character for a line that runs dir (in characters), at this height in its box: 0 the top.
-int stroke(vec2 dir, float high, float turn) {
-  float lean = abs(dir.y) / max(abs(dir.x), 0.001);
-  bool falls = dir.x * dir.y > 0.0;
-  if (lean < 0.28) return high < 0.72 ? ${letter('-')} : ${letter('_')};
-  if (lean < 0.8) return high < 0.34 ? (falls ? ${letter('`')} : ${letter("'")}) : high < 0.67 ? ${letter('-')} : ${letter('.')};
-  if (lean > 1.0 && turn < 0.5) return ${letter('|')};
-  return falls ? ${letter('\\')} : ${letter('/')};
+// The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
+// line, along n across it. One to a row where it is steep, one to a column where it is flat.
+int stroke(float off, vec2 n) {
+  vec2 s = n * u_box;
+  bool steep = abs(s.x) >= abs(s.y);
+  if (!steep) s = s.yx;
+  float at = -off / s.x, lean = -s.y / s.x, slope = abs(lean);
+  if (!steep && slope <= 0.68) return at <= -0.31 || at > 0.69 ? -1 : at > 0.19 ? '_' : '-';
+  if (at <= -0.5 || at > 0.5) return -1;
+  return steep && slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : lean > 0.0 ? '\\' : '/';
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+uint idAt(ivec2 sub) {
+  uvec3 id = uvec3(texelFetch(u_subId, sub, 0).rgb * 255.0 + 0.5);
+  return id.r | id.g << 8u | id.b << 16u;
+}
 // Which paint a roof has, from 1; 0 where its class says its color.
 int paintAt(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
 // Whether a roof is a bare slab, by its class, its record or its paint.
 bool slabAt(ivec2 sub) {
-  int built = u_built[classOf(sub)];
-  return built == ${Built.slab} || (built == ${Built.roof} &&
-    ((u_slabs >> paintAt(sub) & 1) == 1 || texelFetch(u_subAttr, sub, 0).a == 0.0));
+  int built = int(u_look[classOf(sub)].a);
+  return built != ${Built.roof} || (u_slabs >> paintAt(sub) & 1) == 1 || texelFetch(u_subAttr, sub, 0).a == 0.0;
 }
 // A roof's own color, as full as a character needs it, and how much light falls on it.
 vec4 paintOf(ivec2 sub, vec4 seen) {
   // Pointed at, or picked.
-  int state = int(texelFetch(u_glyphs, sub / ivec2(${SUB.cols}, ${SUB.rows}), 0).b * 255.0 + 0.5) & 3;
+  int state = int(texelFetch(u_glyphs, sub / ivec2(SUBS), 0).b * 255.0 + 0.5) & 3;
   if (state > ${CellState.hover}) return vec4(u_accent, 1.0);
   int paint = paintAt(sub);
-  int cls = classOf(sub);
-  vec3 color = paint > 0 && u_built[cls] == ${Built.roof} ? u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1] : u_colors[cls];
+  vec4 look = u_look[classOf(sub)];
+  vec3 color = paint > 0 && int(look.a) == ${Built.roof} ? u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1] : look.rgb;
   color /= peakOf(color);
-  color = clamp(mix(vec3(dot(color, vec3(0.33))), color, 1.9), 0.0, 1.0) * u_air;
+  if ((u_slabs >> paint & 1) == 1) {
+    // No two slabs are the same grey: limewash, moss, old paint.
+    float hue = float(cellHash(ivec2(idAt(sub), 7)) & 255u) / 40.6;
+    color = 0.8 + 0.2 * cos(hue + vec3(0.0, 2.1, 4.2));
+  } else color = clamp(mix(vec3(dot(color, vec3(0.33))), color, 2.0), 0.0, 1.0);
+  color *= u_air;
   float light = peakOf(seen.rgb);
-  // From afar it goes over to the scene's, as the farthest roofs are (shaders/ascii.ts).
-  color = mix(color, seen.rgb / max(light, 0.02), clamp(0.15 + 0.2 * u_night + (metersAcross() - 4.0) / 5.0, 0.0, 1.0));
+  color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
   return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
 }
+// Puts a stamp's character, so far from the one at its middle; false where it has none.
+bool stamped(ivec3 stamp, ivec2 from, float light, vec4 seen) {
+  ivec2 at = from + stamp.xy / 2;
+  if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, stamp.xy))) return false;
+  vec4 ink = texelFetch(u_stamps, ivec2(at.x, stamp.z + at.y), 0);
+  int glyph = int(ink.a * 255.0 + 0.5);
+  if (glyph == 0) return false;
+  put(glyph & 127, ink.rgb * u_air * light, seen);
+  return true;
+}
 `;
 
-export const roofFragment = /* glsl */ `${drawingGlsl}
-${cellHashGlsl}
+/** What stands on roofs, in the order the kits below count them (drawings/roofs.ts `ROOFTOP`). */
+export type Kits = Readonly<Record<'home' | 'trade' | 'slope', readonly number[]>>;
+/** Eight things to a word, by the hash's bits. */
+const packed = (kit: readonly number[]) =>
+  `${kit.reduce((bits, kind, i) => bits + kind * 16 ** i, 0)}u`;
+
+export const roofFragment = ({ home, trade, slope }: Kits, kinds: number) =>
+  letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
-uniform sampler2D u_fixtures;
+${skyNoiseGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform bool u_far;            // a house is a character or two (characters.ts)
+uniform ivec3 u_things[${kinds}];  // each thing's columns, rows and first row in the sheet
 
-vec4 attrAt(vec2 at) { return texelFetch(u_subAttr, subOf(at), 0); }
-bool lineAt(vec4 attr) { return attr.a * 255.0 > 2.5 && (attr.a * 255.0 < 3.5 || attr.a * 255.0 > 5.5); }
-vec2 along(vec4 attr) {
-  float turn = attr.b * 3.14159265;
-  return vec2(cos(turn), sin(turn)) / u_box;
-}
-// What stands on a roof: one thing at most on each block of ground, where all of it fits on the slab,
-// or on the one slope of it; there it is a skylight or panels, and seldom.
-int standing(vec2 mid, ivec2 sub, bool slab, out vec3 ink) {
+vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
+// Which face of its roof a record is on.
+bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
+
+// What stands on a roof: one thing at most on each block of it, where all of it fits, on a slope on
+// the one face of it. Blocks lie along the walls.
+bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light, vec4 seen) {
   float across = metersAcross();
-  // Each of these goes into the meters' wrap a whole number of times.
-  vec2 pitch = vec2(across > ${CLOSE} ? 16.0 : across > 0.62 ? 8.0 : 5.12);
-  vec2 block = floor((u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep) / pitch);
-  uint h = cellHash(ivec2(mod(block, ${SKY.wrap}.0 / pitch)));
-  if ((h & 7u) > (slab ? 4u : 0u) || (!slab && (paintAt(sub) == 0 || across > ${CLOSE}))) return 0;
+  int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
+  float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
+  vec2 meters = metersAt(mid);
+  vec2 block = floor(meters * walls / pitch);
+  uint h = cellHash(ivec2(block) ^ ivec2(idAt(sub) & 4095u, size));
+  if ((h & 15u) > (slab ? 13u : 3u)) return false;
   vec2 dice = vec2(float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0;
-  vec2 place = ((block + 0.5 + (dice - 0.5) * 0.25) * pitch - u_meterOrigin) / u_meterStep * u_cell - u_shift;
-  int kind = int((h >> 3u) & 3u) | (slab ? 0 : 2);
-  int which = kind + (across < 0.4 ? ${stampId('tank')} : ${stampId('tankSmall')});
+  vec2 place = mid + (walls * ((block + 0.4 + 0.2 * dice) * pitch) - meters) * u_perMeter;
+  int kind = int((!slab ? ${packed(slope)} : int(u_look[classOf(sub)].a) == ${Built.roof} ? ${packed(home)} : ${packed(trade)}) >> ((h >> 4u & 7u) * 4u) & 15u);
+  ivec3 stamp = u_things[kind];
   vec2 heart = floor((place + u_offset) / u_box);
-  int glyph = stamped(which, ivec2(gl_FragCoord.xy) - ivec2(heart));
-  if (glyph == 0) return 0;
-  vec2 center = (heart + 0.5) * u_box - u_offset;
-  vec2 reach = (vec2(u_stamps[which].yz) * 0.5 + vec2(1.0, 0.6)) * u_box;
-  vec4 id = texelFetch(u_subId, sub, 0), face = texelFetch(u_subAttr, sub, 0);
+  vec2 from = floor(gl_FragCoord.xy) - heart;
+  if (any(greaterThan(abs(from), vec2(5.0, 3.0)))) return false;
+  // Its shape is even or odd: its middle is where the character it is counted from says.
+  vec2 center = (heart + 0.5 * vec2(stamp.xy & 1)) * u_box - u_offset;
+  vec2 reach = (vec2(stamp.xy) * 0.5 + (size == 2 ? 0.0 : 0.55)) * u_box;
+  vec4 id = texelFetch(u_subId, sub, 0), record = texelFetch(u_subClass, sub, 0);
   for (int i = 0; i < 4; i++) {
     ivec2 at = subOf(center + reach * cornerOf(i));
-    if (texelFetch(u_subId, at, 0) != id || (!slab && texelFetch(u_subAttr, at, 0) != face)) return 0;
+    if (texelFetch(u_subId, at, 0) != id || (!slab && faceOf(texelFetch(u_subClass, at, 0)) != faceOf(record))) return false;
   }
-  ink = kind == 0 ? vec3(0.45, 0.8, 1.0) : kind == 1 ? vec3(0.85, 0.9, 0.95) : kind == 2 ? vec3(0.35, 0.5, 1.0) : vec3(0.95, 0.85, 0.65);
-  return glyph;
+  return stamped(stamp, ivec2(from), light, seen);
 }
 void main() {
   vec2 mid = middle();
   ivec2 sub = subOf(mid);
-  int built = u_built[classOf(sub)];
-  vec4 attr = texelFetch(u_subAttr, sub, 0);
   vec4 seen = sceneAt(mid, 2.5);
-  if (built == ${Built.none} || built == ${Built.street} || sparked(seen)) discard;
-  // Ground at a roof's edge is left bare, so each stands clear of what is round it.
-  if (attr.r == 0.0 || built == ${Built.ground}) {
-    bool beside = false;
-    for (int i = 0; i < 4 && !u_far; i++) {
-      vec2 at = mid + u_box * 0.5 * cornerOf(i);
-      beside = beside || (up(u_built[classAt(at)]) && texelFetch(u_subAttr, subOf(at), 0).r > 0.0);
-    }
-    // A church's or a school's grounds are of its class: they are only ground, not a roof.
-    if (!beside && (built == ${Built.ground} || texelFetch(u_fixtures, ivec2((mid + u_shift) / u_cell), 0).a > 0.0)) discard;
-    uint die = cellHash(site()) & 15u;
-    int bit = beside || die > 4u ? ${letter(' ')} : die > 1u ? ${letter('.')} : die > 0u ? ${letter(',')} : ${letter("'")};
-    put(bit, seen.rgb / max(peakOf(seen.rgb), 0.02) * (0.3 + 0.25 * peakOf(seen.rgb)), seen);
-    return;
-  }
-  vec4 paint = paintOf(sub, seen);
+  vec4 record = texelFetch(u_subClass, sub, 0);
+  vec4 attr = texelFetch(u_subAttr, sub, 0);
+  float high = highAt(sub), across = metersAcross();
+  int built = int(u_look[int(record.r * 255.0 + 0.5)].a);
+  if (sparked(seen) || (u_far && high == 0.0)) discard;
   ivec2 at = site();
-  int code = int(attr.a * 255.0 + 0.5);
-  bool near = metersAcross() < ${CLOSE};
-  bool slab = built == ${Built.part} || slabAt(sub);
-  vec3 ink;
-  int thing = u_far ? 0 : standing(mid, sub, slab, ink);
-  if (thing > 0) {
-    put(thing, ink * u_air * paint.a, seen);
+  uint die = cellHash(at);
+
+  // The map is seen a little from the south east: whatever stands higher shows its wall there, more
+  // of it the higher it is. It is a wall in the sun or not, with lamps behind its windows at night.
+  float along = length(u_box) / u_perMeter;
+  for (int i = 1; i < 4 && !u_far; i++) {
+    ivec2 to = subOf(mid - u_box * float(i));
+    float more = highAt(to) - high;
+    if (more < (high > 0.0 ? 1.6 : 0.6)) continue;
+    if (float(i) > max(${CLOSE} / across, more * 0.16 / along + 0.5)) break;
+    vec4 paint = paintOf(to, seen);
+    bool window = more > 2.4 && (at.x & 1) == 0;
+    float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
+    if (window && u_night > 0.3 && (cellHash(at >> 1) & 7u) < 4u) put('"', vec3(1.0, 0.78, 0.36) * mix(0.3, 1.0, u_night), seen);
+    else if (window && across < 0.7) put('"', mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) * shade, seen);
+    else put('#', paint.rgb * paint.a * shade, seen);
     return;
   }
-  if (slab) {
-    if (near) put(((at.x + at.y) & 1) == 0 ? ${letter('+')} : ${letter(' ')}, paint.rgb * paint.a * 0.42, seen);
-    else put(u_far ? ${letter('#')} : ${letter('+')}, paint.rgb * paint.a * 0.6, seen);
-    return;
-  }
-  // A ridge or a hip through this character: down its middle column if it lies, along its middle row
-  // if it stands.
-  for (int k = 0; k < 2 && near; k++) {
-    bool lies = k == 0;
-    bool before = true;
-    for (int i = -1; i < 8; i++) {
-      float far = (float(i) + 0.5) / 8.0;
-      vec4 here = attrAt(mid + (lies ? vec2(0.0, far - 0.5) : vec2(far - 0.5, 0.0)) * u_box);
-      vec2 dir = along(here);
-      bool on = lineAt(here);
-      if (on && !before && (abs(dir.x) >= abs(dir.y)) == lies) {
-        float shift = 0.5 * dir.x / dir.y;
-        put(stroke(dir, far, lies ? 1.0 : abs(floor(far + shift) - floor(far - shift))), mix(paint.rgb, vec3(1.0), 0.25) * paint.a, seen);
+  if (high == 0.0) {
+    // Ground at a roof's edge is left bare, so each stands clear of what is round it.
+    for (int i = 0; i < 4 && built == ${Built.ground} && across < ${CLOSE}; i++)
+      if (highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0) {
+        put(' ', vec3(0.0), seen);
         return;
       }
-      before = on;
-    }
+    discard;
   }
-  vec2 ridge = along(attr) * u_box;
-  vec2 down = code == ${RoofCode.endPos} || code == ${RoofCode.endNeg} ? ridge : vec2(-ridge.y, ridge.x);
-  float side = code == ${RoofCode.sideNeg} || code == ${RoofCode.endNeg} ? -1.0 : 1.0;
-  float lit = dot(down, u_sun) * side;
-  if (abs(lit) < 0.2) lit = 0.2 * side;
+  vec4 paint = paintOf(sub, seen);
+  bool slab = slabAt(sub);
+  float turn = attr.b * 3.14159265;
+  vec2 ridge = vec2(cos(turn), sin(turn)), side = vec2(-ridge.y, ridge.x);
+  mat2 walls = mat2(ridge, side);
+  float half_ = record.b * ${ROOF_HALF};
+  bool plain = 2.0 * half_ < ${PLAIN}.0 * across;
+  if (!u_far && (slab || !plain) && standing(mid, sub, walls, slab, paint.a, seen)) return;
+
+  if (slab) {
+    if (u_far) {
+      put('#', paint.rgb * paint.a * 0.62, seen);
+      return;
+    }
+    // Panels, no two as light, with moss and damp in patches over them; and from close up the joints
+    // between them, and the shadow of the wall round it.
+    bool wide = across > ${CLOSE};
+    float pitch = wide ? 14.0 : across > 0.6 ? 9.0 : 5.0;
+    vec2 meters = metersAt(mid), panel = meters * walls / pitch;
+    ivec2 edge = subOf(mid + u_sun / max(abs(u_sun.x), abs(u_sun.y)) * u_box * 1.5);
+    if (across < 0.7 && idAt(edge) != idAt(sub) && highAt(edge) <= high) {
+      put('/', paint.rgb * paint.a * 0.25, seen);
+      return;
+    }
+    vec2 off = (panel - floor(panel + 0.5)) * pitch * u_perMeter;
+    int glyph = wide ? -1 : stroke(off.x, ridge);
+    if (glyph < 0 && !wide) glyph = stroke(off.y, side);
+    uint tone = cellHash(ivec2(floor(panel)) ^ ivec2(idAt(sub) & 4095u));
+    float light = paint.a * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
+    float damp = skyNoise(meters, wide ? 800 : 1600, 41u);
+    if (glyph < 0 && damp > 0.6) {
+      glyph = wide || damp > 0.72 || (die & 3u) == 0u ? '%' : ':';
+      paint.rgb = mix(paint.rgb, u_air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
+    }
+    if (glyph < 0) glyph = (tone & 4u) == 0u ? (wide ? '+' : ':') : (tone & 8u) == 0u ? (wide ? '=' : '.') : wide ? '+' : '-';
+    put(glyph, paint.rgb * light, seen);
+    return;
+  }
+
+  // A small house is its two slopes, whatever its ends do.
+  float ac = unpacked(record.g), hip = unpacked(record.a);
+  int code = int(attr.a * 255.0 + 0.5);
+  float front = (code & ${RoofBit.front}) != 0 ? 1.0 : -1.0, upright = float(code & ${RoofBit.scale}) / ${RoofBit.scale}.0;
+  vec2 down = hip > 0.0 && !plain ? ridge * front : side * sign(ac);
+  float lit = dot(down, u_sun);
+  if (abs(lit) < 0.2) lit = 0.2 * (hip > 0.0 && !plain ? front : sign(ac));
   bool sunny = lit > 0.0;
-  // Sheets run down the slope, close together in the sun; from farther each side is one tone of its color.
+  if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
+  float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
+  if (plain || u_far) {
+    put(u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-'), paint.rgb * light, seen);
+    return;
+  }
+  // The ridge, and the hips down from its ends, from how far off the record says they are.
+  vec2 aside = mid - ((vec2(sub) + 0.5) / SUBS * u_cell - u_shift);
+  int glyph = -1;
+  if (hip + abs(ac) < 0.0) {
+    glyph = stroke(ac * half_ * u_perMeter + dot(aside, side), side);
+    if (glyph == '-') glyph = '=';
+  }
+  if (glyph < 0 && upright > 0.0) {
+    vec2 n = ridge * front * upright - side * sign(ac);
+    float size = length(n);
+    glyph = stroke(hip * half_ * u_perMeter / size + dot(aside, n / size), n / size);
+  }
+  if (glyph >= 0) {
+    put(glyph, mix(paint.rgb, u_air, 0.6) * paint.a, seen);
+    return;
+  }
+  // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
+  // rusted or is new.
+  float row = floor((abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter));
+  if (mod(row, 2.0) > 0.5) light *= 0.7;
+  float column = floor(dot(metersAt(mid), vec2(-down.y, down.x)) / 1.7);
+  uint sheet = cellHash(ivec2(column, int(row) + 64 * int(idAt(sub) & 63u) + (sunny ? 0 : 2048))) & 63u;
+  if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * u_air, 0.7) : mix(paint.rgb, u_air, 0.5);
+  // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);
-  int glyph;
-  if (!near) glyph = sunny || u_far ? ${letter('#')} : ${letter('=')};
-  else if (lean < 0.62) glyph = sunny ? ${letter('=')} : ${letter('-')};
-  else if (!sunny && ((lean < 2.4 ? at.x + at.y : at.x) & 1) == 1) glyph = ${letter(' ')};
-  else glyph = lean > 2.4 ? ${letter('|')} : run.x * run.y > 0.0 ? ${letter('\\')} : ${letter('/')};
-  float light = sunny ? 0.62 + 0.24 * lit : 0.46 + 0.1 * lit;
-  put(glyph, paint.rgb * paint.a * light, seen);
+  if (lean < 0.62) glyph = sunny ? '=' : '-';
+  else if (!sunny && ((lean < 2.4 ? at.x + at.y : at.x) & 1) == 1) glyph = ' ';
+  else glyph = lean > 2.4 ? '|' : run.x * run.y > 0.0 ? '\\' : '/';
+  put(glyph, paint.rgb * light, seen);
 }
-`;
+`);
 
-export const wallVertex = /* glsl */ `#version 300 es
+export const wallVertex = (marks: number) => /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -280,150 +296,132 @@ uniform sampler2D u_subClass;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform bool u_points;
-uniform int u_marks[${MAX_CLASSES}];  // the large stamp at the middle of each class, from 1; -1: a dome
+uniform int u_marks[${MAX_CLASSES}];  // the mark at the middle of each class, from 1; -1: a dome
+uniform ivec3 u_sizes[${marks * 2}];  // each mark in the sheet, large and small
 uniform vec4 u_place;                 // tile units to canvas px: scale, offset
 uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_slots;
 uniform float u_perMeter;
-flat out vec4 v_wall;                 // both ends, in characters
+flat out vec4 v_wall;                 // both ends, canvas px
 flat out float v_high;
 flat out int v_mark;
+flat out ivec3 v_stamp;
 ${builtGlsl}
 bool fits(vec2 middle, vec2 reach, float high) {
-  for (int i = 0; i < 4; i++)
-    if (!stands((middle + reach * cornerOf(i)) * u_box - u_offset, high)) return false;
+  for (int i = 0; i < 4; i++) if (!stands(middle + reach * cornerOf(i), high)) return false;
   return true;
 }
 void main() {
-  vec2 a = (a_who.xy * u_place.xy + u_place.zw + u_offset) / u_box;
-  vec2 b = (a_who.zw * u_place.xy + u_place.zw + u_offset) / u_box;
-  vec2 at = gl_VertexID == 0 ? a : b;
+  vec2 a = a_who.xy * u_place.xy + u_place.zw, b = a_who.zw * u_place.xy + u_place.zw, at;
   v_mark = 0;
-  v_high = a_more.x;
-  gl_PointSize = 1.0;
+  v_stamp = ivec3(0);
   if (u_points) {
     int cls = int(a_more.x + 0.5);
     v_mark = u_marks[cls];
     v_high = a_more.y;
     at = a;
+    gl_PointSize = 13.0;
     if (v_mark < 0) {
       gl_PointSize = ceil(30.0 * u_perMeter / u_box.x);
       if (v_high < 2.4 || int(a_more.w + 0.5) == ${RoofShape.flat}) v_mark = 0;
     } else if (v_mark > 0) {
-      gl_PointSize = 13.0;
       // Clear of the building's name, or else in its middle; the small one where the large won't fit.
       bool placed = false;
-      if (cls == ${classId('monument')}) {
-        placed = true;
-        if (u_box.x / u_perMeter > 0.7) v_mark++;
-      }
       for (int size = 0; size < 2 && !placed; size++) {
-        vec2 reach = vec2(u_stamps[v_mark - 1 + size].yz) * 0.5 + vec2(0.5, 0.0);
+        v_stamp = u_sizes[(v_mark - 1) * 2 + size];
+        vec2 reach = (vec2(v_stamp.xy) * 0.5 + vec2(0.5, 0.0)) * u_box;
         for (int i = 0; i < 4 && !placed; i++) {
-          vec2 to = at + vec2(0.0, (reach.y + 1.5) * float(i == 0 ? -1 : i == 1 ? 1 : i == 2 ? 2 : 0));
+          vec2 to = a + vec2(0.0, (reach.y + 1.5 * u_box.y) * float(i == 0 ? -1 : i == 1 ? 1 : i == 2 ? 2 : 0));
           if (fits(to, reach, v_high)) {
             placed = true;
             at = to;
-            v_mark += size;
           }
         }
       }
       if (!placed) v_mark = 0;
     }
-    // A point off the screen isn't drawn, though some of what is round it may be on it.
-    vec2 shown = clamp(at, vec2(0.0), u_slots);
     a = b = at;
+    // A point off the screen isn't drawn, though some of what is round it may be on it.
+    at = (at + u_offset) / u_box;
+    vec2 shown = clamp(at, vec2(0.0), u_slots);
     if (length(shown - at) < 0.5 * gl_PointSize) at = shown;
     if (v_mark == 0) at = vec2(-99.0) * u_slots;
-  } else if (u_box.x / u_perMeter > ${CLOSE} && length(b - a) < 7.0) {
+  } else {
+    v_high = a_more.x;
+    vec2 span = b - a;
+    float long_ = length(span);
+    vec2 along = span / max(long_, 0.01);
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
     // From farther only a large building has an outline; a house is what its roof is.
-    at = a = b;
-  } else if (abs(b.y - a.y) < 0.28 * abs(b.x - a.x)) {
-    // A line on the top of a character is drawn at the foot of the one over it: none lies higher than '-'.
-    a.y -= 0.22;
-    b.y -= 0.22;
-    at.y -= 0.22;
+    if (u_box.x / u_perMeter > ${CLOSE} && long_ < 7.0 * u_box.x) corner = vec2(0.0);
+    at = 0.5 * (a + b) + corner.x * along * (0.5 * long_ + u_box.y) + corner.y * vec2(-along.y, along.x) * u_box.y;
+    at = (at + u_offset) / u_box;
   }
   v_wall = vec4(a, b);
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
 
-export const wallFragment = /* glsl */ `${drawingGlsl}
-${cellHashGlsl}
+export const wallFragment = letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
 flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_mark;
+flat in ivec3 v_stamp;
 uniform vec3 u_awnings[8];     // each shop's paint, and the pale one between its stripes
 void main() {
   vec2 mid = middle();
   vec4 seen = sceneAt(mid, 2.5);
   if (sparked(seen)) discard;
-  float light = mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb)));
   if (v_mark > 0) {
-    int glyph = stamped(v_mark - 1, ivec2(floor(gl_FragCoord.xy) - floor(v_wall.xy)));
-    if (glyph == 0) discard;
-    put(glyph == ${CLEAR} ? ${letter(' ')} : glyph, vec3(1.0, 0.96, 0.82) * u_air * light, seen);
+    ivec2 from = ivec2(floor(gl_FragCoord.xy) - floor((v_wall.xy + u_offset) / u_box));
+    if (!stamped(v_stamp, from, mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb))), seen)) discard;
     return;
   }
   if (v_mark < 0) {
     // A dome or a spire: rings round its top, the sun on one side of it.
     if (!stands(mid, v_high)) discard;
     vec4 paint = paintOf(subOf(mid), seen);
-    vec2 out_ = (gl_FragCoord.xy - v_wall.xy) * u_box;
-    float lit = dot(normalize(out_ + 0.01), u_sun);
-    vec2 across = abs(out_.x) * u_box.y > abs(out_.y) * u_box.x ? vec2(u_box.x, 0.0) : vec2(0.0, u_box.y);
-    float apart = max(1.7 * u_perMeter, 2.0 * u_box.y);
-    float from = length(out_ - 0.5 * across) / apart, to = length(out_ + 0.5 * across) / apart;
-    float ring = max(floor(from), floor(to));
-    vec2 round_ = vec2(-out_.y, out_.x) / u_box;
-    if (floor(gl_FragCoord.xy) == floor(v_wall.xy)) put(${letter('+')}, vec3(1.0, 0.95, 0.7) * u_air * paint.a, seen);
-    else if (floor(from) != floor(to))
-      put(stroke(round_, (ring - from) / (to - from), step(abs(round_.y), 2.2 * abs(round_.x))), paint.rgb * paint.a * (0.78 + 0.22 * lit), seen);
-    else put(${letter(':')}, paint.rgb * paint.a * (0.42 + 0.26 * lit), seen);
+    vec2 out_ = mid - v_wall.xy;
+    float far = max(length(out_), 0.01), apart = max(1.7 * u_perMeter, 2.0 * u_box.y);
+    float lit = dot(out_ / far, u_sun);
+    int glyph = stroke(far - max(floor(far / apart + 0.5), 1.0) * apart, out_ / far);
+    if (all(lessThanEqual(abs(out_), 0.5 * u_box))) put('+', vec3(1.0, 0.95, 0.7) * u_air * paint.a, seen);
+    else if (glyph >= 0) put(glyph, paint.rgb * paint.a * (0.78 + 0.22 * lit), seen);
+    else put(':', paint.rgb * paint.a * (0.42 + 0.26 * lit), seen);
     return;
   }
-  vec2 span = v_wall.zw - v_wall.xy;
-  bool lies = abs(span.x) >= abs(span.y);
-  float t = lies ? (gl_FragCoord.x - v_wall.x) / span.x : (gl_FragCoord.y - v_wall.y) / span.y;
-  vec2 on = v_wall.xy + span * clamp(t, 0.0, 1.0);
-  vec2 along = normalize(span * u_box);
-  vec2 inward = vec2(-along.y, along.x);
-  bool level = abs(span.y) < 0.28 * abs(span.x);
-  vec2 px = (on + vec2(0.0, level ? 0.22 : 0.0)) * u_box - u_offset;
-  // Not under a crown or a taller roof.
-  vec2 inside = px + inward * u_box.x * 0.45;
-  if (!stands(inside, v_high)) discard;
-  ivec2 past = subOf(px - inward * u_box.x * 0.6);
-  int beyond = u_built[classOf(past)];
-  if (up(beyond) && texelFetch(u_subAttr, past, 0).r * 255.0 > v_high + 0.6) discard;
-  vec4 paint = paintOf(subOf(inside), seen);
-  float lean = lies ? 0.0 : 0.5 * span.x / span.y;
-  float turn = abs(floor(on.x + lean) - floor(on.x - lean));
-  int glyph = level ? (fract(on.y) < 0.5 ? ${letter('-')} : ${letter('_')}) : stroke(span, fract(on.y), turn);
+  vec2 along = normalize(v_wall.zw - v_wall.xy), inward = vec2(-along.y, along.x), from = mid - v_wall.xy;
+  bool lies = abs(inward.x) * u_box.x < abs(inward.y) * u_box.y;
+  float t = dot(from, along), over = 0.5 * (lies ? u_box.x * abs(along.x) : u_box.y * abs(along.y));
+  float off = dot(from, inward);
+  int glyph = stroke(off, inward);
+  if (glyph < 0 || t < -over || t > length(v_wall.zw - v_wall.xy) + over) discard;
+  // Not under a crown or a taller roof,
+  vec2 on = v_wall.xy + along * clamp(t, 0.0, length(v_wall.zw - v_wall.xy));
+  ivec2 inside = subOf(on + inward * u_box.x * 0.45);
+  // and between a landmark's parts only where one stands higher.
+  bool part = int(u_look[classOf(inside)].a) == ${Built.part};
+  if (abs(highAt(inside) - v_high) > 0.6 || highAt(subOf(on - inward * u_box.x * 0.6)) > v_high + (part ? -0.6 : 0.6)) discard;
+  vec4 paint = paintOf(inside, seen);
   bool sunny = dot(inward, u_sun) < 0.0;
-  // A slab has a wall round it.
-  if (slabAt(subOf(inside))) glyph = ${letter('#')};
-  vec3 color = mix(paint.rgb, u_air, sunny ? 0.35 : 0.12) * paint.a * (sunny ? 1.0 : 0.85);
-  // Windows light the wall under some of the eaves at night.
-  uint h = cellHash(site() >> 1);
-  if (u_night > 0.3 && (h & 7u) < 2u) color = mix(color, vec3(1.0, 0.78, 0.36), u_night);
+  // A slab has a wall round it; a landmark's parts, often one on another, a line each.
+  if (slabAt(inside) && !part) glyph = '#';
+  vec3 color = mix(paint.rgb, u_air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // A shop's awning hangs over the street before it, in its trade's stripes.
-  int flags = int(texelFetch(u_subAttr, subOf(inside), 0).g * 255.0 + 0.5);
+  int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
   if ((flags & ${Flags.frontage}) != 0 && metersAcross() < 0.85) {
     bool street = false;
-    for (int i = 1; i < 5; i++) street = street || u_built[classAt(px - inward * float(i) * 1.6 * u_perMeter)] == ${Built.street};
+    for (int i = 1; i < 5; i++) street = street || int(u_look[classAt(on - inward * float(i) * 1.6 * u_perMeter)].a) == ${Built.street};
     if (street) {
       ivec2 at = site();
       int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);
-      if (lies) glyph = inward.y < 0.0 ? ${letter('V')} : ${letter('^')};
-      else glyph = inward.x < 0.0 ? ${letter('>')} : ${letter('<')};
+      glyph = lies ? (inward.y < 0.0 ? 'V' : '^') : inward.x < 0.0 ? '>' : '<';
       color = u_awnings[trade + ((lies ? at.x >> 1 : at.y) & 1)] * u_air * paint.a;
     }
   }
   put(glyph, color, seen);
 }
-`;
+`);

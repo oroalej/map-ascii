@@ -35,13 +35,11 @@ import {
   FALLING,
   kindCodes,
   OUTLINE_ZOOM,
-  RIDGE_VARIANT,
+  ARROW_ROW,
   ARROW_VARIANT,
   RISING,
   ROAD_AREA_ZOOM,
-  RoofCode,
-  ROOF_ROW,
-  ROOF_ZOOM,
+  Dir,
   SEXTANT_ROW,
   SUB,
   WALL_DOUBLE_ROW,
@@ -57,7 +55,6 @@ import { cloudGlsl, cloudUniformsGlsl, lampGlsl } from './glyph';
 import { skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
 import { BRAKE_GLOW } from '../life/lamps';
-import { partyWallsGlsl } from './party-walls';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -85,7 +82,6 @@ uniform float u_wind;             // wind over grass: 1, or 0 with reduced motio
 uniform float u_zoom;
 uniform bool u_shadows;
 uniform float u_cellShade;        // 0-1: how much of it cells show, on ground and roofs (shadows.ts)
-uniform bool u_awnings;
 uniform int u_seeThrough;         // class ids outlines look through (bitmask)
 uniform int u_roadMask;           // carriageway class ids (bitmask)
 uniform bool u_pavingVisible;    // the cell pass can draw paving at the camera zoom
@@ -205,20 +201,15 @@ int fillClass(int cls) {
 
 // The wall row a feature's outline uses at this zoom, or -1 (glyphs/select.ts wallStyle).
 int wallRowFor(int kind, vec4 attr, int cls) {
-  if (cls == ${classId('paving')} && attr.b > 0.0 && u_zoom >= ${float(OUTLINE_ZOOM.building)}) return ${WALL_SINGLE_ROW};
+  if (cls == ${classId('paving')} && attr.b > 0.0 && u_zoom >= ${float(OUTLINE_ZOOM.site)}) return ${WALL_SINGLE_ROW};
   // Low stone edges keep an outline even when their height rounds to zero in the byte buffer.
-  if (kind == ${kindCodes.seating} && u_zoom >= ${float(OUTLINE_ZOOM.building)}) return ${WALL_SINGLE_ROW};
+  if (kind == ${kindCodes.seating} && u_zoom >= ${float(OUTLINE_ZOOM.site)}) return ${WALL_SINGLE_ROW};
   // Crown gb attributes encode the local surface, rather than feature flags.
   if (kind == ${kindCodes.foliage}) return -1;
   int flags = int(attr.g * 255.0 + 0.5);
   if ((flags & ${Flags.landmark}) != 0 && u_zoom >= ${float(OUTLINE_ZOOM.landmark)}) {
-    // A landmark ground (a campus: building class, no height) is no more outlined than any other.
+    // Buildings are outlined by their own drawing (drawings/roofs.ts).
     if (kind != ${kindCodes.building}) return ${WALL_SINGLE_ROW};
-    return attr.r > 0.0 ? ${WALL_DOUBLE_ROW} : -1;
-  }
-  // Grounds (no height) are never outlined.
-  if (kind == ${kindCodes.building} && attr.r > 0.0 && u_zoom >= ${float(OUTLINE_ZOOM.building)}) {
-    return ${WALL_SINGLE_ROW};
   }
   return -1;
 }
@@ -310,74 +301,27 @@ bool subcellEdge(ivec2 p, int cls, vec4 id) {
 // Wall mask (glyphs/select.ts wallMask): -1 inside the feature, else the N/E/S/W join bits.
 // A neighbor is outside if it is another feature, unless its class is see-through.
 // For curbs, "outside" means any class that is neither a carriageway nor see-through (curbs).
-// Wall modes: a feature's outline, or a carriageway's curbs.
-int awningSide(ivec2 p, vec4 id) {
-  for (int side = 0; side < 4; side++) {
-    ivec2 dir = sideStep(side);
-    if (idAt(p + dir) == id) continue;
-    for (int step = 1; step <= 3; step++) {
-      int c = classAt(p + dir * step);
-      if (maskBit(u_roadMask, c) != 0 || c == ${classId('path')}) return side;
-      if (u_kind[c] == ${kindCodes.building} || u_kind[c] == ${kindCodes.water}) break;
-    }
-  }
-  return -1;
-}
-
-const int OUTLINE = 0;
-const int CURBS = 1;
-
-${partyWallsGlsl}
-
-// The 3x3 first, then the rest of the 5x5, which only a party wall's contact needs.
-const ivec2 WALL_ORDER[25] = ivec2[25](
-  ${[1, 2]
-    .flatMap((ring) =>
-      Array.from({ length: 25 }, (_, i) => [(i % 5) - 2, Math.floor(i / 5) - 2] as const).filter(
-        ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < 2 === (ring === 1),
-      ),
-    )
-    .map(([x, y]) => `ivec2(${x}, ${y})`)
-    .join(', ')}
-);
-
-int wallMask(ivec2 p, int mode) {
-  int cls = groundClassAt(p);
-  vec4 attr = groundAttrAt(p);
+int wallMask(ivec2 p, bool curbs) {
   uint id = unpackId(groundIdAt(p));
-  int style = wallRowFor(u_kind[cls], attr, cls);
-  bool party = mode == OUTLINE && partyWalled(cls, attr, style);
-  bool contact = false;
-  int outside = 0;
-  int foreign = 0;
-  int members = 0;
-  uint ids[25];
   ivec2 last = textureSize(u_class, 0) - 1;
-  // One loop and one set of reads for every kind of wall: the ground's class under a crown, its
-  // attributes and its feature.
-  for (int i = 0; i < 25; i++) {
-    if (i == 9 && !contact) break;
-    ivec2 by = WALL_ORDER[i];
-    int at = (by.y + 2) * 5 + by.x + 2;
-    ivec2 q = clamp(p + by, ivec2(0), last);
+  // What is outside of the 3x3, a bit each: 1 NW, 2 N, 4 NE, 8 W, 32 E, 64 SW, 128 S, 256 SE.
+  int o = 0;
+  for (int i = 0; i < 9; i++) {
+    ivec2 q = clamp(p + ivec2(i % 3, i / 3) - 1, ivec2(0), last);
     int c = int(texelFetch(u_class, q, 0).r * 255.0 + 0.5);
     bool crown = c == ${classId('tree_crown')};
     if (crown) c = int(texelFetch(u_baseClass, q, 0).r * 255.0 + 0.5);
     vec4 a = crown ? texelFetch(u_baseAttr, q, 0) : texelFetch(u_attr, q, 0);
-    uint fid = unpackId(crown ? texelFetch(u_baseId, q, 0) : texelFetch(u_id, q, 0));
-    bool other = fid != id;
+    bool other = unpackId(crown ? texelFetch(u_baseId, q, 0) : texelFetch(u_id, q, 0)) != id;
     bool through = maskBit(u_seeThrough, c) == 1;
-    bool member = party && roofBuilding(c) && a.r == attr.r && wallRowFor(u_kind[c], a, c) == style;
     bool curb = (int(a.g * 255.0 + 0.5) & ${Flags.sidewalk}) != 0 || (maskBit(u_roadMask, c) == 0 && !through);
-    if (mode == CURBS ? curb : other && !through) outside |= 1 << at;
-    if (!member && !through) foreign |= 1 << at;
-    if (member) {
-      members |= 1 << at;
-      contact = contact || (other && i < 9 && (by.x == 0 || by.y == 0));
-    }
-    ids[at] = fid;
+    if (curbs ? curb : other && !through) o |= 1 << i;
   }
-  return contact ? partyWallMask(members, foreign, ids) : joinMask(outside, 12);
+  if ((o & 495) == 0) return -1;
+  return ((o & 2) == 0 && (o & 45) != 0 ? ${Dir.N} : 0)
+    | ((o & 32) == 0 && (o & 390) != 0 ? ${Dir.E} : 0)
+    | ((o & 128) == 0 && (o & 360) != 0 ? ${Dir.S} : 0)
+    | ((o & 8) == 0 && (o & 195) != 0 ? ${Dir.W} : 0);
 }
 
 int imod(int a, int n) {
@@ -575,10 +519,8 @@ void main() {
   bool road = maskBit(u_roadMask, cls) == 1;
   bool strip = road && u_zoom >= ${float(ROAD_AREA_ZOOM)};
   int wallRow = empty || strip ? -1 : wallRowFor(kind, attr, cls);
-  // On the fine steps the outline is a sub-cell rim, so only a shopfront's awning needs the mask.
-  bool shopfront = u_awnings && kind == ${kindCodes.building} && (flags & ${Flags.frontage}) != 0;
-  bool outlined = wallRow >= 0 && (!u_fine || shopfront);
-  int wall = !empty && (strip || outlined) ? wallMask(p, strip ? CURBS : OUTLINE) : -1;
+  // On the fine steps the outline is a sub-cell rim.
+  int wall = !empty && (strip || (wallRow >= 0 && !u_fine)) ? wallMask(p, strip) : -1;
 
   // An area's edge at a sixth of a cell. An empty cell may still hold part of one; its light is
   // the ground's. Crown edges come before road curbs and roof walls, including centers outside
@@ -586,9 +528,6 @@ void main() {
   bool edgeFirst = empty || road || isBuilding(cls) || (u_pavingVisible && !isArea(cls) && belowPavingOverride(cls, attr));
   bool edge = (edgeFirst || (isArea(cls) && (wall < 0 || u_fine))) && subcellEdge(p, empty ? 0 : cls, id);
 
-  // Outlines at close zoom (glyphs/select.ts wallStyle): a shopfront's awning, or the wall. On
-  // the fine steps the sub-cell rim above is the outline; the cell keeps its interior.
-  int side = !edge && !strip && wall >= 0 && shopfront ? awningSide(p, id) : -1;
   if (edge || empty) {
     // The sextant, or nothing.
   } else if (strip) {
@@ -609,17 +548,11 @@ void main() {
         float theta = float(variant & 63) * ${(2 * Math.PI) / 64};
         float angle = atan(sin(theta), cos(theta) / u_cellAspect);
         int bin = imod(int(floor(angle / ${Math.PI / 4} + 0.5)), 8);
-        g_at = ivec2(${ARROW_VARIANT} + bin, ${ROOF_ROW});
+        g_at = ivec2(${ARROW_VARIANT} + bin, ${ARROW_ROW});
       }
     }
-  } else if (side >= 0) {
-    int shape = side == 0 ? 3 : side == 1 ? 42 : side == 2 ? 48 : 21;
-    int shopKind = ((flags & ${Flags.frontageLow}) != 0 ? 1 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 2 : 0);
-    int code = 1 + shopKind * 2 + ((side == 0 || side == 2 ? w.x : w.y) & 1);
-    g_wind = code & 3;
-    g_tone = code >> 2;
-    g_at = ivec2(shape % 32, ${SEXTANT_ROW} + shape / 32);
-  } else if (wall >= 0 && !u_fine) {
+  } else if (wall >= 0) {
+    // An outline at close zoom (glyphs/select.ts wallStyle).
     g_at = ivec2(wall, wallRow);
   } else if (kind != ${kindCodes.foliage} && (flags & ${Flags.sidewalk}) != 0 && u_zoom >= ${float(ROAD_AREA_ZOOM)}) {
     // Crown gb attributes encode the local surface, rather than feature flags.
@@ -649,27 +582,6 @@ void main() {
     } else if (kind == ${kindCodes.building}) {
       float height = attr.r * 255.0;
       v = ${BUILDING_STEPS.map((limit, i) => `height < ${float(limit)} ? ${i} : `).join('')}${BUILDING_STEPS.length};
-      if (partySeam(p, cls, attr)) v = max(0, v - 1);
-      // Roofs from above (glyphs/select.ts roofVariant): the ridge, and lit and shaded slopes;
-      // flat roofs are solid. The ridge angle is in the variant byte.
-      if (height > 0.0 && u_zoom >= ${float(ROOF_ZOOM)}) {
-        int roof = int(attr.a * 255.0 + 0.5);
-        float theta = float(variant) / 255.0 * ${Math.PI};
-        vec2 along = vec2(cos(theta), sin(theta));
-        bool end = roof == ${RoofCode.endPos} || roof == ${RoofCode.endNeg};
-        if (roof == ${RoofCode.ridge} || roof == ${RoofCode.hipPos} || roof == ${RoofCode.hipNeg}) {
-          float phi = atan(along.y / u_cellAspect, along.x);
-          int bin = int(floor(phi / ${Math.PI / 4} + 0.5)) % 4;
-          v = ${RIDGE_VARIANT} + bin;
-          g_at.y = ${ROOF_ROW};
-        } else if (end || roof == ${RoofCode.sidePos} || roof == ${RoofCode.sideNeg}) {
-          // Without a ridge (flat roofs, landmark parts) the height ramp stays.
-          float lit = dot(end ? along : vec2(-along.y, along.x), sunDir());
-          if (roof == ${RoofCode.sideNeg} || roof == ${RoofCode.endNeg}) lit = -lit;
-          if (lit > 0.25) v = 2;
-          else if (lit < -0.25) v = 1;
-        }
-      }
     } else if (kind == ${kindCodes.variant}) {
       if (cls == ${classId('furniture')} && variant >= 9 && variant <= 11) {
         int code = 1 + (variant - 9) * 2;
@@ -742,8 +654,8 @@ export function stubbed(source: string, signature: string, body: string): string
 }
 
 /**
- * The select pass without its three costliest blocks to compile: shadows and contact shade,
- * party walls (buildings keep their own outlines), and water depth. Everything else, and every
+ * The select pass without its costliest blocks to compile: shadows and contact shade, and water
+ * depth. Everything else, and every
  * texel it writes, is the full shader's, so the same passes draw it. It links in a fraction of
  * the full program's time on ANGLE D3D11 and stands in for it until that one is ready
  * (gpu-context.ts).
@@ -752,8 +664,6 @@ export const selectLiteFragment = [
   ['vec2 shadowAmount(ivec2 p, float self)', 'return vec2(0.0);'],
   ['float contactShade(ivec2 p)', 'return 0.0;'],
   ['float waterDepthAt(ivec2 p)', 'return 0.0;'],
-  ['bool partyWalled(int cls, vec4 attr, int style)', 'return false;'],
-  ['bool partySeam(ivec2 p, int cls, vec4 attr)', 'return false;'],
 ].reduce(
   (source, [signature, body]) => stubbed(source, signature!, body!),
   selectFragment

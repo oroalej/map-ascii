@@ -514,7 +514,6 @@ export function selectPass(
   wind: WindNow,
   sun: Sun | null = null,
   shadows = true,
-  awnings = true,
   crop: CropPass | null = null,
   cursor?: CursorWind,
   /** The frame's lighting (`frameLighting`), shared with the glyph pass; grass ink follows it. */
@@ -537,7 +536,6 @@ export function selectPass(
     u_baseId: targets.base.idTex,
     u_shadows: shadows,
     u_cellShade: cellShade,
-    u_awnings: awnings,
     u_waterDepth: waterDepth,
     ...cropUniforms(crop),
     u_attr: targets.attrTex,

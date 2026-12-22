@@ -13,6 +13,10 @@ export const letter = (character: string): number => {
   return index;
 };
 
+/** A shader's source where a character in quotes is its number in the atlas. */
+export const letters = (source: string) =>
+  source.replace(/'(.)'/g, (_, character: string) => `${letter(character)}`);
+
 /** Every fragment shader of a drawing starts with this; `drawingUniforms` sets what it asks for. */
 export const drawingGlsl = /* glsl */ `#version 300 es
 precision highp float;

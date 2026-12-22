@@ -1064,12 +1064,12 @@ describe('live motion preference', () => {
     atlas.on('procession', (run) => reports.push(run));
     draw(10);
     const cropInPasses = () => {
-      expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toMatchObject({
+      expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({
         stage: CROP_STAGE.transplanted,
         progress: 0,
       });
       expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toEqual(
-        vi.mocked(selectPass).mock.calls.at(-1)![12],
+        vi.mocked(selectPass).mock.calls.at(-1)![11],
       );
     };
     cropInPasses();
@@ -1104,7 +1104,7 @@ describe('live motion preference', () => {
 
   it('clears crop pass state when the city has no crop calendar', () => {
     draw(10);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toBeNull();
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toBeNull();
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toBeNull();
   });
 
@@ -1138,15 +1138,15 @@ describe('live motion preference', () => {
     });
     await vi.dynamicImportSettled();
     draw(10);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]?.stage).toBe(CROP_STAGE.fallow);
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage).toBe(CROP_STAGE.fallow);
     date = new Date('2026-06-30T16:01:00Z');
     draw(1200);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toMatchObject({
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({
       stage: CROP_STAGE.growing,
       progress: 0,
     });
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toEqual(
-      vi.mocked(selectPass).mock.calls.at(-1)![12],
+      vi.mocked(selectPass).mock.calls.at(-1)![11],
     );
     const activity = visible.mock.calls.at(-1)![1];
     if (typeof activity === 'number') throw new Error('expected resolved activity');
@@ -1185,7 +1185,7 @@ describe('live motion preference', () => {
         },
       });
     };
-    const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![12]?.stage;
+    const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage;
     open('09-20');
     await vi.dynamicImportSettled();
     draw(10);
@@ -2536,7 +2536,7 @@ describe('live motion preference', () => {
       expect(o.select).toBeLessThan(o.fixtures);
       expect(o.fixtures).toBeLessThan(o.glyphs);
       // One lighting payload, the clouds the glyph pass gets.
-      const lighting = vi.mocked(selectPass).mock.calls.at(-1)![14]!;
+      const lighting = vi.mocked(selectPass).mock.calls.at(-1)![13]!;
       const glyphs = vi.mocked(glyphPass).mock.calls.at(-1)!;
       expect(glyphs[21]).toBe(lighting);
       expect(lighting.u_cloudCover).toBe(glyphs[11]!.cloudCover ?? 0);

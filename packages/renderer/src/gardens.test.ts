@@ -5,10 +5,9 @@ import { themes } from './theme';
 
 describe('raised garden rendering', () => {
   it('outlines sub-meter stone seating without treating it as a roof', () => {
-    expect(wallStyle('seating', false, 0.45, 18)).toBe('single');
-    expect(wallStyle('seating', false, 0, 18)).toBe('single');
-    expect(wallStyle('seating', false, 0, 17.9)).toBeNull();
-    expect(wallStyle('building', false, 0, 21)).toBeNull();
+    expect(wallStyle('seating', false, 18)).toBe('single');
+    expect(wallStyle('seating', false, 17.9)).toBeNull();
+    expect(wallStyle('building', false, 21)).toBeNull();
     const depth = classDepths();
     expect(depth[classId('seating')]).toBeLessThan(depth[classId('planting')]!);
     expect(depth[classId('shrubs')]).toBeLessThan(depth[classId('planting')]!);

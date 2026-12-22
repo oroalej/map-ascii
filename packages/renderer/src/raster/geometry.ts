@@ -50,6 +50,7 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
+  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
@@ -135,7 +136,7 @@ export type GeometryArrays = {
   meta: Uint8Array;
   /** Feature index (1-based; 0 = none) per vertex. */
   ids: Uint32Array;
-  /** Crown reach from the trunk in tile units; zero for roofs and other ground geometry. */
+  /** Crown reach from the trunk in tile units, or a pitched roof's half width in 1/8 m; else zero. */
   ridge: Int16Array;
 };
 
@@ -393,10 +394,9 @@ class Builder {
   ) {
     const roundedX = Math.round(x),
       roundedY = Math.round(y);
-    if (ridge) {
-      this.ridge ??= [];
-      this.ridge[this.count] = ridge;
-    }
+    // A roof has its half width there, for how large to draw it (shaders/cell.ts).
+    const reach = frame ? frame.halfWidth * ROOF_REACH : ridge;
+    if (reach) (this.ridge ??= [])[this.count] = reach;
     if (frame) {
       const offset = this.count * 4;
       if (!this.surface || this.surface.length < offset + 4) {
@@ -421,7 +421,7 @@ class Builder {
     const positions = new Int16Array(this.positions.length);
     for (let i = 0; i < positions.length; i++)
       positions[i] = Math.max(-32768, Math.min(32767, this.positions[i]!));
-    // Only crowns have nonzero ridge reach. Ground meshes need no temporary JS ridge array.
+    // Only crowns and pitched roofs have one: other meshes need no temporary JS array.
     const ridge = new Int16Array(this.count);
     if (this.ridge)
       for (let i = 0; i < ridge.length; i++)
@@ -671,6 +671,7 @@ export function roofRidge(
     ux,
     uy,
     unit: unitMeters,
+    halfWidth: box.halfWidth * unitMeters,
     ridgeHalf: parameters.ridgeHalf * unitMeters,
     endScale: parameters.endScale,
     angle: roofAngleByte(folded),
@@ -1732,7 +1733,18 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
-          addMarkers(center);
+          // One mark to a building: where its name or its shop is, in the tile that holds that, or in
+          // the middle of its first piece, if neighboring tiles have others.
+          const { label_lng, label_lat } = feature.properties;
+          const anchor =
+            tile && typeof label_lng === 'number' && typeof label_lat === 'number'
+              ? lngLatToTile(tile, label_lng, label_lat)
+              : shopPosition;
+          const first = {
+            x: Math.min(...largest.ring.map((q) => q.x)),
+            y: Math.min(...largest.ring.map((q) => q.y)),
+          };
+          if (inTileAt(anchor ?? first)) addMarkers(anchor ?? center);
           // A landmark is floodlit at night, over its whole footprint (life/lights.ts).
           if (!isRegion && landmark && inTileAt(center)) {
             const reach = Math.max(

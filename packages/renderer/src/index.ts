@@ -2625,7 +2625,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             knobs.groundWind ? wind : { ...wind, strength: 0 },
             sun,
             knobs.shadows,
-            true,
             cropPass,
             knobs.groundWind ? cursor : undefined,
             lighting,
@@ -2710,18 +2709,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           // Keep drawing until they have come in, whatever else stands still.
           if (!reducedMotion && surfaces!.surfaceArrival(now - surfacesSince!) < 1)
             drawDirty = true;
-          surfaces!.surfacePass(gl, programs, targets, themeRes.uniforms, themeRes.map.tables, {
-            view: half,
-            grid: halfGrid,
-            time: reducedMotion ? 0 : time,
-            daylight,
-            moon,
-            sun,
-            weather,
-            lighting,
-            onDark: theme === themes.dark,
-            strength: surfacesIn,
-          });
         }
         let drawShadows: (() => void) | undefined;
         if (shadowInfo && placement) {
