@@ -31,9 +31,15 @@ const fixture = vi.hoisted(() => ({
   morphProgram: undefined as object | undefined,
   morphRunning: true,
   bloomStrength: 0,
+  /** A pass went without its program, and whether anything still compiles. */
+  programs: undefined as { waiting?: boolean } | undefined,
+  linking: false,
   createMapGlyphs: vi.fn(() => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } })),
 }));
-vi.mock('./optional-programs', () => ({ optionalProgram: () => fixture.morphProgram }));
+vi.mock('./optional-programs', () => ({
+  optionalProgram: () => fixture.morphProgram,
+  linking: () => fixture.linking,
+}));
 vi.mock('./bloom', () => ({
   bloomStrength: vi.fn(() => fixture.bloomStrength),
   bloomPrograms: () => fixture.morphProgram && { extract: {}, blur: {}, add: {} },
@@ -51,7 +57,7 @@ vi.mock('./morph', () => ({
 }));
 vi.mock('./gpu-context', () => ({
   createPrograms: () => {
-    const programs: { streetText: { count: number }; boot?: object } = {
+    const programs: { streetText: { count: number }; boot?: object; waiting?: boolean } = {
       streetText: { count: 0 },
     };
     if (fixture.bootStages.length > 0)
@@ -62,10 +68,11 @@ vi.mock('./gpu-context', () => ({
         },
         drewTiles: fixture.drewTiles,
       };
+    fixture.programs = programs;
     return programs;
   },
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: fixture.createMapGlyphs,
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   deleteMapGlyphs: vi.fn(),
@@ -180,6 +187,7 @@ beforeEach(() => {
   fixture.morphProgram = undefined;
   fixture.morphRunning = true;
   fixture.bloomStrength = 0;
+  fixture.linking = false;
   time = 0;
   turns.clear();
   vi.spyOn(performance, 'now').mockImplementation(() => time);
@@ -294,6 +302,29 @@ it('draws boot frames while the full shaders compile, and marks each readiness o
   expect(ready).toHaveBeenCalledOnce();
   expect(detail).toHaveBeenCalledExactlyOnceWith({ firstDetailFrame: 500 });
   expect(atlas.getStats()).toMatchObject({ readyMs: 300, detailReadyMs: 500 });
+});
+it('draws again once the program a pass went without has linked, with nothing else moving', () => {
+  atlas.destroy();
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+    life: { enabled: false },
+    reducedMotion: true,
+  });
+  fixture.view = tile();
+  fixture.arrive();
+  draw(100);
+  fixture.programs!.waiting = fixture.linking = true;
+  vi.mocked(glyphPass).mockClear();
+  draw(5000);
+  expect(glyphPass).not.toHaveBeenCalled();
+  fixture.linking = false;
+  draw(5016);
+  expect(glyphPass).toHaveBeenCalledOnce();
+  draw(9000);
+  expect(glyphPass).toHaveBeenCalledOnce();
 });
 describe('the halo', () => {
   const start = (options: { quality?: 'low'; theme?: 'light' } = {}) => {

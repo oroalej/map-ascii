@@ -148,7 +148,12 @@ void hide() {
   v_glow = 0.0;
 }
 
+// A site with no character: its quad lands outside the view. One exit, which only a site with
+// nothing at all takes early; the rest just mark themselves gone, since ANGLE D3D11's compiler
+// flattens every return.
 void main() {
+  hide();
+  bool gone = false;
   int index = gl_VertexID >> 2;
   vec2 q = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
   ivec2 at = ivec2(index % u_sites.x, index / u_sites.x);
@@ -156,7 +161,7 @@ void main() {
   // The finest sites sit between the coarser ones and come in as the zoom closes on them.
   bool fresh = !u_whole && ((site.x | site.y) & 1) != 0;
   float come = fresh ? u_fade : 1.0;
-  if (come <= 0.02) { hide(); return; }
+  if (come <= 0.02) return;
   // A site keeps its dice from one lattice level to the next: halve it while both halves are whole.
   ivec2 root = site;
   for (int i = 0; i < 5; i++) {
@@ -178,23 +183,42 @@ void main() {
     spot = matter == ${Matter.water} ? vec2(spot.x, base.y) : base;
     subAt = clamp(ivec2(floor((spot + u_shift) / perSub)), ivec2(0), subSize - 1);
     cls = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
-    if (u_matter[cls] != matter) { hide(); return; }
+    if (u_matter[cls] != matter) matter = 0;
   }
-  if (matter == 0) { hide(); return; }
+  if (matter == 0) return;
   vec4 attr = texelFetch(u_subAttr, subAt, 0);
   vec2 inCells = (spot + u_shift) / u_cell;
   ivec2 cell = ivec2(floor(inCells));
   vec2 meters = u_meterOrigin + inCells * u_meterStep;
   vec3 shades = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).rgb;
   bool stands = matter == ${Matter.crown} || (matter == ${Matter.roof} && attr.r > 0.0);
+  int raw = int(texelFetch(u_glyphs, clamp(cell, ivec2(0), textureSize(u_glyphs, 0) - 1), 0).b * 255.0 + 0.5);
   float shade = stands ? shades.g : shades.r;
   cloudShade = cloudAt(inCells);
   float night = darkness();
 
   // The wind crosses the ground in gusts: a wave with ragged fronts, and the pointer's own breeze.
   // Roofs and water need none of it, nor the growth below.
-  bool grows = matter != ${Matter.water} && !(matter == ${Matter.roof} && attr.r > 0.0);
-  float ragged = grows ? skyNoise(meters, 512, 77u) : 0.0;
+  bool swells = matter == ${Matter.water};
+  bool roofed = matter == ${Matter.roof} && attr.r > 0.0;
+  bool grows = !swells && !roofed;
+  // Up to three fields of noise, by what the site carries: the ragged edge of a gust, lush patches
+  // about 20 m across and finer ones of about 4 m; or water's two swells, drifting row by row; or
+  // a roof's weathering. One loop, so that the noise is compiled once.
+  float flow = u_time * (0.9 + part(cellHash(ivec2(root.y, 31)), 0) * 1.3);
+  vec3 fields = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    if (i >= (grows ? 3 : swells ? 2 : 1)) break;
+    vec2 from = !swells ? meters : i == 0 ? meters * vec2(0.5, 1.6) + vec2(flow, u_time * 0.25)
+      : meters * vec2(0.6, 1.4) - vec2(u_time * 0.4, 0.0);
+    int size = grows ? (i == 0 ? 512 : i == 1 ? 380 : 1900) : swells ? (i == 0 ? 900 : 1700) : 2600;
+    int seed = grows ? (i == 0 ? 77 : i == 1 ? 3 : 9) : swells ? 21 + i : 41;
+    float field = skyNoise(from, size, uint(seed));
+    if (i == 0) fields.x = field;
+    else if (i == 1) fields.y = field;
+    else fields.z = field;
+  }
+  float ragged = grows ? fields.x : 0.0;
   float along = dot(meters, u_windDir);
   float gust = smoothstep(0.15, 1.0, 0.5 + 0.5 * sin(along * 0.16 - u_time * 1.35 + ragged * 7.0));
   vec2 windDir;
@@ -209,19 +233,18 @@ void main() {
   vec2 anchor = vec2(0.5, 0.5);            // where the spot sits in it
   float bright = 1.0;
   int glyph = 0;
-  v_glow = 0.0;
-  float lush = grows ? skyNoise(meters, 380, 3u) : 0.0;  // patches about 20 m across
-  float fine = grows ? skyNoise(meters, 1900, 9u) : 0.0; // and about 4 m
+  float lush = grows ? fields.y : 0.0;
+  float fine = fields.z;
   float die = part(k, 0);
 
   bool weeds = matter == ${Matter.bare} && lush * 0.55 + fine * 0.45 > 0.39;
-  bool yard = matter == ${Matter.roof} && attr.r <= 0.0;
+  bool yard = matter == ${Matter.roof} && !roofed;
   if (u_onDark && night > 0.35 && !fresh && die < 0.02 && (matter == ${Matter.grass} || matter == ${Matter.woods} || matter == ${Matter.crown} || weeds)) {
     // Fireflies: slow loops, each blinking on its own beat.
     float t = u_time * 0.6 + dice.x * 40.0;
     spot += vec2(sin(t) + sin(t * 0.37 + 1.0), cos(t * 0.83) + sin(t * 0.51)) * 9.0 * px * u_grow;
     float blink = u_shimmer ? smoothstep(0.1, 0.9, sin(u_time * (0.7 + dice.y) + dice.x * 6.283)) : 0.6;
-    if (blink <= 0.0) { hide(); return; }
+    gone = blink <= 0.0;
     v_glow = 1.0;
     matter = ${Matter.none};
     glyph = ${start.flower};
@@ -230,7 +253,7 @@ void main() {
     alpha = blink * night;
   } else if (matter == ${Matter.grass} || matter == ${Matter.crop} || weeds) {
     bool crop = matter == ${Matter.crop};
-    if (crop && !u_cropBlades) { hide(); return; }
+    gone = crop && !u_cropBlades;
     if (weeds) color = mix(u_ground, vec3(0.36, 0.54, 0.18), 0.8);
     else if (crop) color *= u_cropTint;
     // Deep where it is lush, straw where it is dry, and no two blades quite alike.
@@ -286,12 +309,8 @@ void main() {
     } else matter = ${Matter.crown};
   } else if (matter == ${Matter.water}) {
     // Crests drift on, row by row, showing where two slow swells meet.
-    float row = part(cellHash(ivec2(root.y, 31)), 0);
-    float flow = u_time * (0.9 + row * 1.3);
-    float swell = skyNoise(meters * vec2(0.5, 1.6) + vec2(flow, u_time * 0.25), 900, 21u);
-    float swell2 = skyNoise(meters * vec2(0.6, 1.4) - vec2(u_time * 0.4, 0.0), 1700, 22u);
-    float crest = smoothstep(0.34, 0.66, swell * 0.6 + swell2 * 0.4 + (die - 0.5) * 0.2);
-    if (crest <= 0.03) { hide(); return; }
+    float crest = smoothstep(0.34, 0.66, fields.x * 0.6 + fields.y * 0.4 + (die - 0.5) * 0.2);
+    gone = crest <= 0.03;
     spot.x += fract(flow * 0.35 + dice.x) * u_pitch.x;
     glyph = ${pick('water', 'part(k, 24)')};
     box = vec2(8.5, 10.0) * px * (0.6 + 0.4 * u_grow);
@@ -307,7 +326,7 @@ void main() {
     }
   } else if (yard) {
     // A school's or a church's grounds: worn earth and tufts, only tinged with the class's color.
-    if (die > 0.5) { hide(); return; }
+    gone = die > 0.5;
     color = mix(u_ground, color, 0.4);
     glyph = ${pick('grit', 'part(k, 24)')};
     box = vec2(6.5, 9.0) * px * (0.6 + 0.4 * u_grow);
@@ -315,8 +334,7 @@ void main() {
     turn = (dice.y - 0.5) * 0.8;
   } else if (matter == ${Matter.roof}) {
     // A shop's awning hangs out over its wall (select.ts frontage): it keeps its own stripes.
-    int raw = int(texelFetch(u_glyphs, clamp(cell, ivec2(0), textureSize(u_glyphs, 0) - 1), 0).b * 255.0 + 0.5);
-    if (((raw >> ${WIND_SHIFT}) & 15) != 0) { hide(); return; }
+    gone = ((raw >> ${WIND_SHIFT}) & 15) != 0;
     int paint = int(texelFetch(u_subId, subAt, 0).a * 255.0 + 0.5);
     if (paint > 0) color = u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1];
     // Slopes toward the sun take the heavy letters, slopes away the light ones.
@@ -326,14 +344,14 @@ void main() {
     if (roof == ${RoofCode.sideNeg} || roof == ${RoofCode.endNeg}) normal = -normal;
     float lit = roof == ${RoofCode.none} ? 0.12 : roof == ${RoofCode.ridge} ? 0.55 : dot(normal, u_sunDir);
     // Courses run along the ridge, and the odd sheet has weathered.
-    float weather = skyNoise(meters, 2600, 41u) * 0.6 + part(k, 8) * 0.4;
+    float weather = fields.x * 0.6 + part(k, 8) * 0.4;
     float level = clamp(0.5 + 0.42 * lit + (weather - 0.5) * 0.6, 0.0, 1.0) * mix(0.5, 1.0, shade);
     glyph = ${pick('roof', 'level')};
     bright = 0.6 + 1.15 * level;
     box = u_pitch * mix(2.0, 1.0, u_fade) * vec2(1.02, 1.0);
   } else {
     // Bare ground.
-    if (die > 0.3 + 0.35 * fine) { hide(); return; }
+    gone = die > 0.3 + 0.35 * fine;
     color = u_ground;
     glyph = ${pick('grit', 'part(k, 24)')};
     box = vec2(6.5, 9.0) * px * (0.6 + 0.4 * u_grow);
@@ -341,6 +359,7 @@ void main() {
     turn = (dice.y - 0.5) * 0.8;
   }
 
+  if (gone) return;
   if (v_glow == 0.0) {
     color = daylit(min(color * bright, vec3(1.0))) * shade;
     // Streetlights and shop light fall on it as on the ground under it.
@@ -354,7 +373,7 @@ void main() {
         color += (color * 1.6 + 0.12 * bright) * vec3(1.0, 0.78, 0.45) * pool * (stands && matter == ${Matter.roof} ? 0.5 : 1.0);
       }
     }
-    int state = int(texelFetch(u_glyphs, clamp(cell, ivec2(0), textureSize(u_glyphs, 0) - 1), 0).b * 255.0 + 0.5) & 3;
+    int state = raw & 3;
     if (state == ${CellState.hover}) color = min(color * 1.3, vec3(1.0));
     else if (state != ${CellState.none}) color = u_accent * (0.5 + 0.5 * bright);
   }

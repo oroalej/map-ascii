@@ -9,6 +9,7 @@ import { EMPTY_PUFFS } from './exhaust';
 import { EMPTY_FOLKLORE } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
+import { restoreAreas } from './areas';
 import {
   allocateLifeGeneration,
   retainOrdinary,
@@ -74,6 +75,7 @@ export function createInlineHost(
     },
     sync: (tiles, focus, context) => {
       if (disposed) return;
+      for (const { life } of tiles) restoreAreas(life);
       preparation.sync(tiles, focus, context);
       if (!tiles.length) view = undefined;
     },

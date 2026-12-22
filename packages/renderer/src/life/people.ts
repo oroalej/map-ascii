@@ -8,7 +8,7 @@
  * (life/draw.ts), but never smaller than `MIN_FIGURE_PX` on screen.
  * Each figure glyph has up to three inks: full for its paint (a shirt, a canopy), `FIGURE_TONE` for
  * its skin (the theme's person color) or a canopy's ribs, and `FIGURE_HAIR` for its hair, which the
- * glyph shader tells apart (shaders/glyph.ts `personColor`).
+ * glyph shader tells apart (shaders/glyph.ts `personPigment`).
  */
 import { doubled, inkAt, turnedPixels, type Heading } from './masters';
 import { Paint } from './vehicles';

@@ -11,7 +11,8 @@ const luminance = (hex: number) =>
 describe('sun glint', () => {
   it('needs the water detail, and a sun on it', () => {
     const source = glyphFragmentFor();
-    expect(source).toContain('if (u_waterDepth && u_sunGlint > 0.0 && (water || paddy)) {');
+    expect(source).toContain('if (u_waterDepth && u_sunGlint > 0.0) {');
+    expect(source).toContain('if (water || paddy) {');
     expect(source).toContain('u_sunGlint * directSun() * inPatch');
   });
 

@@ -91,53 +91,42 @@ function gpu() {
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.restoreAllMocks());
 describe('seasonal GPU fireworks', () => {
-  it.each(['cached', 'pending'])(
-    'consumes an idle %s program exactly once on first demand',
-    (kind) => {
-      const gl = gpu();
-      const programs = {} as Programs;
-      const program: ReturnType<typeof createProgram> = {
-        program: {},
-        uniformSetters: setters,
-      };
-      const finish = vi.fn(() => program);
-      if (kind === 'cached') programs.fireworksProgram = program;
-      else
-        programs.glyphWarmup = {
-          clocks: false,
-          seasonal: false,
-          fireworks: true,
-          field: false,
-          folklore: false,
-          cancel: vi.fn(),
-          pending: { key: 8, program: { ready: () => true, finish, cancel: vi.fn() } },
-        };
-      const grid = placeGrid(view, view.cellDev, 202, 92).grid;
-      for (const time of [2.6, 2.7])
-        fireworksPass(
-          gl as unknown as GL,
-          programs,
-          {} as CellTargets,
-          resources,
-          view,
-          grid,
-          grid,
-          config,
-          time,
-          false,
-          wind,
-          0,
-        );
-      expect(programs.fireworks?.program).toBe(program);
-      expect(programs.fireworksProgram).toBeUndefined();
-      expect(programs.glyphWarmup?.pending).toBeUndefined();
-      expect(finish).toHaveBeenCalledTimes(kind === 'pending' ? 1 : 0);
-      expect(createProgram).not.toHaveBeenCalled();
-      expect(gl.bufferData).toHaveBeenCalledOnce();
-      deleteFireworks(gl as unknown as GL, programs.fireworks!);
-      expect(gl.deleteProgram).toHaveBeenCalledExactlyOnceWith(program.program);
-    },
-  );
+  it('takes its program once it has linked', () => {
+    const gl = gpu();
+    const program: ReturnType<typeof createProgram> = {
+      program: {},
+      uniformSetters: setters,
+    };
+    const finish = vi.fn(() => program);
+    const programs = {
+      optional: new Map([
+        ['fireworks', { pending: { ready: () => true, finish, cancel: vi.fn() } }],
+      ]),
+    } as unknown as Programs;
+    const grid = placeGrid(view, view.cellDev, 202, 92).grid;
+    for (const time of [2.6, 2.7])
+      fireworksPass(
+        gl as unknown as GL,
+        programs,
+        {} as CellTargets,
+        resources,
+        view,
+        grid,
+        grid,
+        config,
+        time,
+        false,
+        wind,
+        0,
+      );
+    expect(programs.fireworks?.program).toBe(program);
+    expect(programs.optional!.size).toBe(0);
+    expect(finish).toHaveBeenCalledOnce();
+    expect(createProgram).not.toHaveBeenCalled();
+    expect(gl.bufferData).toHaveBeenCalledOnce();
+    deleteFireworks(gl as unknown as GL, programs.fireworks!);
+    expect(gl.deleteProgram).toHaveBeenCalledExactlyOnceWith(program.program);
+  });
   it('draws no fireworks without mapped residential sites', () => {
     const gl = gpu(),
       programs = {} as Programs;

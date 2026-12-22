@@ -170,12 +170,12 @@ describe('ground shadows', () => {
 
   it('falls only on open ground, darkening by its strength', () => {
     const shader = glyphFragmentFor();
-    expect(shader).toContain('bool shadowFalls(int cls, ivec2 subAt)');
+    expect(shader).toContain('bool shadowFalls(int cls, int surface, float height)');
     // Not over the occluders, nor a building's height on grounds.
     expect(shader).toMatch(
       /surface == u_vehicleOccluders\.y \|\| surface == u_vehicleOccluders\.z/,
     );
     expect(shader).toContain(`1.0 - ${GROUND_SHADOW.dark} * directSun()`);
-    expect(shader).toContain('else if (shadowFalls(cls, subAt))');
+    expect(shader).toContain(`shadowByte == ${LIFE_GROUND_SHADOW} && open`);
   });
 });

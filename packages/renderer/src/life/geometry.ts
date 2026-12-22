@@ -16,6 +16,7 @@ import { parseSeasonalTileRecord, type TileAddress } from '@atlas/shared';
 import { dryingStrips } from './palay';
 import type { TilePoint } from '../raster/geometry';
 import { Habitat } from './birds';
+import { areaTransferables, type PackedAreas } from './areas';
 
 /** Raw worker payloads remain transferable until a seasonal consumer needs validated records. */
 export type SeasonalPayload = Uint8Array | readonly SeasonalRecord[];
@@ -275,6 +276,8 @@ export type LifeGeometry = {
   navigationOnly?: Uint8Array;
   /** Lot boundaries and solid ground obstacles, including polygon holes. */
   areas?: LifeArea[];
+  /** `areas` as buffers, in place of it between threads (life/areas.ts). */
+  packedAreas?: PackedAreas;
   /** Interaction sites: x, y, kind (0 stop, 1 terminal, 2 shelter), mode bits, covered. */
   sites: Float32Array;
   /** Walking obstacles: polyline/polygon coordinates, start offsets and closed flags. */
@@ -1011,6 +1014,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
         ]
       : [],
   ),
+  ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),
   ...(g.graves ? [g.graves.buffer as ArrayBuffer] : []),

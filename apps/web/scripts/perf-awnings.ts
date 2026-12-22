@@ -373,8 +373,8 @@ try {
         party: partyMode,
         partySource: partyWallsGlsl,
         bypass: `${wallJoinGlsl}
-const bool partyCached3=false; uint partyIds[25]; bool partyThrough[25]; bool partyRoof[25];
-int partyWallMask(ivec2 p){return -2;} bool partySeam(ivec2 p,int cls,vec4 attr){return false;}`,
+bool roofBuilding(int cls){return false;} bool partyWalled(int cls,vec4 attr,int style){return false;}
+int partyWallMask(int members,int outside,uint ids[25]){return -1;} bool partySeam(ivec2 p,int cls,vec4 attr){return false;}`,
       },
     )});`,
   });

@@ -177,16 +177,15 @@ export function driftClouds(
 }
 
 export const skyNoiseGlsl = /* glsl */ `
-float skyValue(ivec2 cell, int size, uint seed) {
-  ivec2 p = ivec2((cell.x + size) % size, (cell.y + size) % size);
-  return float(cellHash(ivec2(p.x, int(uint(p.y) ^ seed))) >> 8u) / 16777216.0;
-}
 float skyNoise(vec2 meters, int size, uint seed) {
   vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * float(size);
   ivec2 c = ivec2(floor(p));
   vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(skyValue(c, size, seed), skyValue(c + ivec2(1, 0), size, seed), f.x),
-    mix(skyValue(c + ivec2(0, 1), size, seed), skyValue(c + ivec2(1), size, seed), f.x), f.y);
+  ivec4 x = (c.x + ivec4(0, 1, 0, 1) + size) % size;
+  ivec4 y = (c.y + ivec4(0, 0, 1, 1) + size) % size;
+  vec4 corner = cornerHash(x, ivec4(uvec4(y) ^ seed));
+  vec2 row = mix(corner.xz, corner.yw, f.x);
+  return mix(row.x, row.y, f.y);
 }
 float cloudShadow(vec2 meters, float cover, uint seed) {
   if (cover <= 0.0) return 0.0;

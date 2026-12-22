@@ -34,6 +34,7 @@ import {
 } from './lights';
 import { pedestrianState, signalState, type SignalOffsets } from './signals';
 import type { Sun } from './sun';
+import { boundsOf } from './occupancy';
 import {
   packSeasonalFixtures,
   isSeasonalFixture,
@@ -315,7 +316,19 @@ export function tileFixtures(tile: TileId, geo: LifeGeometry): LegacyStreetFixtu
     }
   }
   if (!vehicleBases) return out;
-  const access = RoadAccess.fromPrepared(carriageways(geo, perMeter), []);
+  // Only roads a pole may be tried on matter: indexing a whole tile's holds the frame up.
+  const reach = 14 * perMeter;
+  const centres = (geo.controlledCrossings ?? []).flatMap((c) => c.sides ?? []);
+  const access = RoadAccess.fromPrepared(
+    carriageways(geo, perMeter).filter((road) => {
+      const [x0, y0, x1, y1] = boundsOf(road[0]!);
+      return centres.some(
+        ({ centre: c }) =>
+          x0 <= c.x + reach && x1 >= c.x - reach && y0 <= c.y + reach && y1 >= c.y - reach,
+      );
+    }),
+    [],
+  );
   for (const crossing of geo.controlledCrossings ?? []) {
     if (!crossing.sides) continue;
     const control = lngLatToTile(tile, ...crossing.controller.at);

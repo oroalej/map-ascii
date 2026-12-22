@@ -1341,7 +1341,6 @@ export function glyphPass(
     focused,
     hasEffectClocks,
     fixturesOf.get(targets)?.seasonal === true,
-    true,
     fixturesOf.get(targets)?.palay === true || (weather.mist ?? 0) > 0,
   );
   gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot?.framebuffer ?? null);

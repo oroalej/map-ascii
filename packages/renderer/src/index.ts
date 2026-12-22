@@ -15,7 +15,6 @@ import {
   dialogueChoices,
   CROP_STAGES,
   cropDate,
-  PALAY_ZOOM,
   cropStageAt,
   dismissalNow,
   harvestAt,
@@ -71,7 +70,7 @@ import {
   deleteLabelGlyphs,
   deleteMapGlyphs,
   deletePrograms,
-  prewarmGlyphPrograms,
+  focusLinked,
   type BootStage,
   type LabelGlyphs,
   type MapGlyphs,
@@ -97,7 +96,7 @@ import {
   releaseMorph,
   type MorphSnapshot,
 } from './morph';
-import { optionalProgram } from './optional-programs';
+import { linking, optionalProgram } from './optional-programs';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { attachInput } from './input';
 import {
@@ -755,8 +754,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lightGapMs = 0;
   let lightStreak = 0;
   let lightBarredUntil = -Infinity;
-  /** Frames drawn since the map was created (shader warmup starts one link per frame). */
-  let drawnFrames = 0;
   /**
    * The camera moved since the last draw. It draws at the interactive rate (pacing.ts
    * `cameraDue`); input arriving in between only updates it, so the next draw takes the latest.
@@ -769,7 +766,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let drawnSize = { width: 1, height: 1 };
   let lastInput = -Infinity;
   const start = performance.now();
-  let lastPointerInput = start;
   const lifePause = new LifePause<FrameView>(start, life.enabled && !reducedMotion);
   const itemInspection = options.lifeHoverPause !== 'all';
   let inspected: { id: number; generation: number | undefined } | undefined;
@@ -1988,7 +1984,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     source.setFireworksActive(!!season?.fireworks && camera.zoom < FIREWORKS.hideZoom);
     seasonSnapshot = seasonState();
-    warmSeasonalPrograms();
     host.invalidateFrame();
     lifeAgents = [];
     cellDirty = true;
@@ -2226,41 +2221,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
 
   let raf = 0;
-  /**
-   * Parallel links compile off the main thread, so they warm from the first drawn frame on,
-   * input or not; a synchronous compile waits for a second without input.
-   */
-  const canWarmGlyphs = (parallel: boolean) =>
-    !destroyed &&
-    !lost &&
-    watch.watched() &&
-    (parallel
-      ? lastDraw !== -Infinity
-      : !flight && performance.now() - Math.max(lastInput, lastPointerInput) >= 1000);
-  const warmSeasonalPrograms = (clocks = false) => {
-    // One big link at a time: variants wait for the full select program too.
-    if (!programs || programs.boot || programs.lite || lost || destroyed) return;
-    const seasonal =
-      !!season &&
-      ((!!season.candles && bandVisibility(SEASON_ZOOM.installations, camera.zoom) > 0) ||
-        (!!season.lanterns && bandVisibility(SEASON_ZOOM.lanterns, camera.zoom) > 0) ||
-        (!!season.bunting && bandVisibility(SEASON_ZOOM.bunting, camera.zoom) > 0) ||
-        (!!season.installations?.length &&
-          bandVisibility(SEASON_ZOOM.installations, camera.zoom) > 0));
-    prewarmGlyphPrograms(
-      gl,
-      programs,
-      canWarmGlyphs,
-      clocks,
-      seasonal,
-      !!season?.fireworks && camera.zoom >= FIREWORKS.minZoom && camera.zoom < FIREWORKS.hideZoom,
-      !!options.cityLife?.folklore && lifeActive() && camera.zoom >= 15,
-      () => drawnFrames,
-      // Ready before the first strip is packed, and through the hours before dawn's mist.
-      (life.enabled && (activity.harvest?.drying ?? 0) > 0 && camera.zoom >= PALAY_ZOOM.min) ||
-        (!!options.climate?.mist && cityMinutes >= 3 * 60 && cityMinutes < 7 * 60),
-    );
-  };
   let glyphPrebuild = false;
   /** Near a step's edge, build the next step's glyphs while idle, not on the frame crossing it. */
   const prebuildGlyphs = () => {
@@ -2286,11 +2246,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The ink layer's module (ink.ts), fetched after the first full frame; the map draws without. */
   let ink: typeof InkModule | undefined;
   let inkAsked = false;
-  /** Asked for, and still linking: the frame loop watches it, as nothing else may draw again. */
-  let inkPending = false;
   /** When the layer first drew on this context, ms; it fades in from there. */
   let inkSince: number | undefined;
-  /** Its program, when this frame draws the layer. Off while the legend focuses on one class. */
+  /** Its program, when this frame draws the layer. Off once the legend's focus on a class shows. */
   const inkReady = (v: View) => {
     if (!programs || programs.boot || knobs.ink <= 0) return undefined;
     if (!ink) {
@@ -2307,12 +2265,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       return undefined;
     }
-    if (ink.inkStrength(v.camera.zoom) <= 0 || isFocused(focus)) return undefined;
-    // Not while the full select program links: two large programs never compile at once.
-    if (programs.lite) return undefined;
-    const program = ink.inkProgram(gl, programs);
-    inkPending = !program;
-    return program;
+    if (ink.inkStrength(v.camera.zoom) <= 0 || (isFocused(focus) && focusLinked(programs)))
+      return undefined;
+    return ink.inkProgram(gl, programs);
   };
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
@@ -2450,7 +2405,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     let bootStage: BootStage | undefined;
     if (programs.boot) {
-      bootStage = programs.boot.poll(now);
+      bootStage = programs.boot.poll(now, knobs.shadows);
       if (bootStage === 'wait') {
         profiler?.end();
         return;
@@ -2461,14 +2416,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         drawDirty = true;
         resetQualitySamples();
       }
-    } else if (programs.lite && programs.upgrade?.()) {
-      // Shadows, party walls and water depth arrive with the full select program.
+    } else if (
+      programs.lite &&
+      programs.upgrade?.(
+        (programs.weak ? quality.choice === 'high' : knobs.shadows) && now - lastInput >= 1000,
+      )
+    ) {
+      // Shadows, party walls and water depth arrive with the full select program. It waits for a
+      // moment without input, for a tier that shows them, and on a weak machine to be asked for.
       beginMorph(now);
       drawDirty = true;
       resetQualitySamples();
     }
-    if (inkPending && ink?.inkProgram(gl, programs)) {
-      inkPending = false;
+    // A pass went without its program: draw again once the compiler is free, as nothing else may.
+    if (programs.waiting && !linking(programs)) {
+      programs.waiting = false;
       drawDirty = true;
     }
     const animating = animationDue(now, frameAnchor, lastInput, {
@@ -2676,9 +2638,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // Keep drawing until it has gone, at every display frame.
             drawDirty = true;
           } else endMorph();
-        } else {
-          // Linked ahead of the first step crossing, and of the boot shaders' swap.
-          optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
         }
         if (inkInfo) {
           // Keep drawing until it has come in, whatever else stands still.
@@ -2752,7 +2711,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           detailReadyMs === null &&
           readyMs !== null &&
           !programs.boot &&
-          !programs.lite &&
+          (!programs.lite || programs.weak || !knobs.shadows) &&
           !destroyed &&
           !lost
         ) {
@@ -2769,7 +2728,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const previousDrawAt = lastDraw;
       lastDraw = now;
       frameAnchor = nextAnchor(now, frameAnchor, frameInterval(now, lastInput, framesLight));
-      drawnFrames++;
       drawnCamera = camera;
       drawnSize = cssSize();
       frameMs = smooth(frameMs, performance.now() - frameStart);
@@ -2814,7 +2772,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // frame cannot consume freshly confirmed speech before it is published.
     readback.poll();
     const raster = lifeRaster(targets);
-    if (lastDraw !== -Infinity) warmSeasonalPrograms(Boolean(raster?.candles));
     if (lastDraw !== -Infinity && !programs.boot) prebuildGlyphs();
     lifeHover.update(
       lifeHover.hasPointer &&
@@ -2854,7 +2811,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     reportCues('emoji', performance.now());
     profiler?.end();
   };
-  if (season) warmSeasonalPrograms();
   raf = requestAnimationFrame(frame);
 
   // A lost context (GPU reset, too many contexts, a backgrounded mobile tab) takes every GPU
@@ -2888,7 +2844,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cancelAnimationFrame(raf);
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
-    inkPending = false;
     inkSince = undefined;
     dropGlyphs(false);
     targets = undefined;
@@ -2913,7 +2868,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     resetQualitySamples();
     gpuRenderer = readGpuRenderer();
     programs = createPrograms(gl, options.fullUniforms, options.holdBootShaders);
-    if (season) warmSeasonalPrograms();
     gpuTimer = createGpuTimer();
     tileCache.resume();
     // `resize` rebuilds the theme resources and render targets.
@@ -2973,7 +2927,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       tapPointer = { revision: tapPointer.revision + 1, left };
     },
     hover: (point) => {
-      lastPointerInput = performance.now();
       if (point && !flight && lifeRunning()) {
         lifeHover.pointer(point);
         const at = dpr > 0 ? lifePointer(cssSize()) : undefined,

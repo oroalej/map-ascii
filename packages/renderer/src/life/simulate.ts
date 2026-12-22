@@ -21,7 +21,12 @@ import {
   type ParkingSlot,
 } from '@atlas/shared';
 import type { PeddlerConfig, PeddlerProp } from '@atlas/shared';
-import { PeddlerPopulation, type BodyBox, type PeddlerSignals } from './peddlers';
+import {
+  PEDDLER_ROUTE_WORK,
+  PeddlerPopulation,
+  type BodyBox,
+  type PeddlerSignals,
+} from './peddlers';
 import {
   CrossingReservations,
   CrossingWaits,
@@ -9806,6 +9811,7 @@ export class LifeWorld {
     this.peddlers.clear();
     this.peddlerConfig = config ?? [];
   }
+  private readonly peddlerRouteWork = { left: 0 };
   private stepPeddlers(dt: number, zoom: number | undefined, env: LifeEnv) {
     this.peddlerOrdinarySnapshot = undefined;
     if (!this.peddlerConfig.length) return;
@@ -9819,6 +9825,7 @@ export class LifeWorld {
         this.peddlers.delete(life);
       }
     this.peddlerWeather = env;
+    this.peddlerRouteWork.left = PEDDLER_ROUTE_WORK;
     if (zoom !== undefined && zoom < LIFE_ZOOM.person.min) {
       for (const population of this.peddlers.values()) population.hide();
       return;
@@ -9837,7 +9844,7 @@ export class LifeWorld {
             generation: this.peddlerGeneration,
             held: (owner) => this.inspection?.held(owner) ?? false,
             forget: (owner) => this.inspection?.forgetOwner(owner, this.clock),
-            safe: (from, to) => {
+            safe: (from, to, cleared) => {
               const terrain = this.groundTerrain;
               if (!terrain?.ref) return false;
               const indexes = [
@@ -9846,8 +9853,7 @@ export class LifeWorld {
                 terrain.seasonal,
                 terrain.roadAccess.roads,
                 this.vendorGroundIndex(terrain),
-              ].filter((index) => index.polygons.length);
-              if (!indexes.length) return true;
+              ];
               const frame = metricFrame(life, terrain.ref),
                 project = (body: Body): Body => ({
                   ...body,
@@ -9858,10 +9864,14 @@ export class LifeWorld {
                 });
               const start = from.map(project),
                 end = to.map(project);
-              return !start.some((body, i) =>
-                indexes.some((index) => index.sweptHits(body, end[i]!)),
-              );
+              return indexes.every((index, bit) => {
+                if (!index.polygons.length || (cleared && cleared.ground & (1 << bit))) return true;
+                if (start.some((body, i) => index.sweptHits(body, end[i]!))) return false;
+                if (cleared) cleared.ground |= 1 << bit;
+                return true;
+              });
             },
+            routeWork: this.peddlerRouteWork,
             ordinary: (near) => this.ordinaryPeddlerBodies(life, near),
           },
           this.peddlerConfig,

@@ -59,7 +59,7 @@ export function roofSlopeVariant(
 }
 
 /**
- * Roof surfaces on the fine cell steps (shaders/glyph.ts `roofTexture`). Pitched roofs show sheet
+ * Roof surfaces on the fine cell steps (shaders/glyph.ts `surfaceTexture`). Pitched roofs show sheet
  * seams running down the slope, `seam` m apart and never closer than `minDots` dither dots, each
  * keeping `seamLight` of the roof's light. Flat roofs show a concrete speckle (`speckle` of their
  * dots at `speckleLight`) and a parapet ring at `parapetLight` one cell in from the rim. The
@@ -85,7 +85,7 @@ export function onSeam(along: number, dotMeters: number): boolean {
 }
 
 /**
- * Ground surfaces on the fine cell steps (shaders/glyph.ts `groundTexture`): paving shows slab
+ * Ground surfaces on the fine cell steps (shaders/glyph.ts `surfaceTexture`): paving shows slab
  * joints `slab` m apart (never closer than `minDots` dots) at `jointLight`, and carriageways an
  * asphalt grain, `grain` of their dots at `grainLight`.
  */

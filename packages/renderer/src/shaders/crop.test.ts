@@ -13,17 +13,17 @@ it('generates stage codes and selection arithmetic from the CPU constants', () =
     `valueNoise(c, ${CROP.ripeScale}, ${CROP.ripeSeed}) > threshold`,
   );
   expect(vegetationGlsl).toContain(`: ${CropGlyph.water}`);
-  expect(selectFragment).toContain('if (u_cropStage >= 0)');
   expect(selectFragment).toContain(
     'cropCell(w, front.x, dir, u_cropStage, u_cropProgress, u_time, tone)',
   );
-  expect(selectFragment).toContain('v = min(cropVariant(w, front.x, dir), u_count[cls] - 1)');
-  expect(selectFragment).toContain('? windLevel(front.x, front.y) : 0');
+  expect(vegetationGlsl).toContain(`stage < 0 ? ${CROP.ripeAbove} : stage == CROP_GROWING`);
+  expect(selectFragment).toContain('u_cropStage < 0 || u_cropStage == CROP_GROWING');
 });
 it('uses the stage/tone pigment distinction for farmland ink, background and focus fill', () => {
   expect(glyphFragment).toContain('cls != u_farmlandClass || u_cropStage < 0');
   expect(glyphFragment).toContain('water ? u_cropWaterTint : u_cropTint');
   expect(glyphFragment).toContain('fillOf(bgClass, daylit(pigmentAt(bgClass');
-  expect(glyphFragment).toContain('toned(daylit(pigmentAt(cls, tone, subAt)), tone, night)');
-  expect(glyphFragment).toContain('member ? mix(fillOf(cls, daylit(pigmentAt(cls, tone, subAt)))');
+  expect(glyphFragment).toContain(': pigmentAt(cls, tone, sampled');
+  expect(glyphFragment).toContain('color = toned(color, tone, night)');
+  expect(glyphFragment).toContain('member ? mix(fill * shade + glow');
 });

@@ -57,12 +57,16 @@ void main() {
   if (variant == 3) opacity *= 0.8 + 0.2 * sin(star * 1.9 + dt * 5.0);
   vec3 color = variant == 3 ? vec3(1.0, 0.78, 0.28) : paint(seed + floor(star / 8.0));
   color = mix(color, vec3(1.0, 0.95, 0.78), (1.0 - smoothstep(0.0, 0.6, t)) * 0.5);
-  int code = u_codes[tail > 0.0 ? 0 : 1];
+  // Where its character is in u_codes. Read once, at the end: ANGLE D3D11's compiler works out
+  // every branch of a nested index at each read, a second of its time.
+  int code = 1;
   if (tail > 0.0) {
-    int direction = abs(cos(angle + curl)) > 0.85 ? 3 : (abs(sin(angle + curl)) > 0.85 ? 5 : (sin(angle + curl) * cos(angle + curl) > 0.0 ? 6 : 4));
-    code = u_codes[direction];
+    vec2 way = vec2(cos(angle + curl), sin(angle + curl));
+    code = way.x * way.y > 0.0 ? 6 : 4;
+    if (abs(way.y) > 0.85) code = 5;
+    if (abs(way.x) > 0.85) code = 3;
   }
-  if (variant == 1 && tail == 0.0) code = u_codes[2];
+  if (variant == 1 && tail == 0.0) code = 2;
   float scale = tail > 0.0 ? 1.5 : 2.6;
   vec2 inkCell = vec2(u_appearance[shell].y, u_appearance[shell].y * 1.8);
   vec2 quad = inkCell * scale;
@@ -74,7 +78,7 @@ void main() {
     quad = vec2(r * (0.24 + max(0.0, t) * 0.045));
     opacity = smoothstep(0.3, 1.5, t) * (1.0 - smoothstep(2.8, ${FIREWORKS.smokeLife.toFixed(1)}, t)) * 0.16;
     color = mix(vec3(0.53, 0.58, 0.65), color, 0.14);
-    code = u_codes[0];
+    code = 0;
   } else {
     if (age < rise) {
       // Seen from above, a rising shell approaches us: its glow grows at its world site,
@@ -85,7 +89,7 @@ void main() {
       quad = inkCell * scale;
       opacity = star < 1.0 && tail < 1.0 ? mix(0.3, 0.95, progress) : 0.0;
       color = vec3(1.0, 0.88, 0.52);
-      code = u_codes[2];
+      code = 2;
     }
     // Aerial glyph centers follow their continuous projection, independent of the ground grid.
   }
@@ -97,7 +101,7 @@ void main() {
   gl_Position = opacity < 0.002 ? vec4(2.0, 2.0, 0.0, 1.0) :
     vec4(screen.x / u_size.x * 2.0 - 1.0, 1.0 - screen.y / u_size.y * 2.0, 0.0, 1.0);
   v_uv = corner;
-  v_code = code;
+  v_code = u_codes[code];
   v_color = vec4(color, opacity);
   v_smoke = smoke ? 1.0 : 0.0;
   v_scale = scale;

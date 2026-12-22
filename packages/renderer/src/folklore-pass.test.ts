@@ -192,7 +192,7 @@ it('keeps haunt positions and meter radii consistent across pan, zoom and DPR an
     ).u_hauntCount,
   ).toBe(8);
 });
-it.each(['cached', 'pending', 'demand'] as const)(
+it.each(['pending', 'demand'] as const)(
   'draws folklore with %s preparation and owns each resource once',
   async (preparation) => {
     vi.mocked(createProgram).mockClear();
@@ -243,17 +243,10 @@ it.each(['cached', 'pending', 'demand'] as const)(
       },
       finish = vi.fn(() => prepared);
     vi.mocked(createProgram).mockReturnValue(prepared);
-    if (preparation === 'cached') p.folkloreProgram = prepared;
     if (preparation === 'pending')
-      p.glyphWarmup = {
-        clocks: false,
-        seasonal: false,
-        fireworks: false,
-        folklore: true,
-        field: false,
-        cancel: vi.fn(),
-        pending: { key: 16, program: { ready: () => true, finish, cancel: vi.fn() } },
-      };
+      p.optional = new Map([
+        ['folklore', { pending: { ready: () => true, finish, cancel: vi.fn() } }],
+      ]);
     folklorePass(gl, p, targets, theme, view, grid, []);
     expect(p.folklore).toBeUndefined();
     folklorePass(gl, p, targets, theme, view, grid, folkloreLayout(packet, view));
@@ -262,8 +255,7 @@ it.each(['cached', 'pending', 'demand'] as const)(
     const r = p.folklore!;
     expect(createProgram).toHaveBeenCalledTimes(preparation === 'demand' ? 1 : 0);
     expect(finish).toHaveBeenCalledTimes(preparation === 'pending' ? 1 : 0);
-    expect(p.folkloreProgram).toBeUndefined();
-    expect(p.glyphWarmup?.pending).toBeUndefined();
+    expect(p.optional?.size ?? 0).toBe(0);
     const data = r.data;
     for (const [focus, mode] of [
       [normalizeFocus({ classes: [], life: [], folklore: true }), 2],

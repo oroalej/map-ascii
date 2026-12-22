@@ -13,8 +13,9 @@ describe('mistOver', () => {
   ])('wraps every map output %s, leaving the labels alone', (_, options) => {
     const source = glyphFragmentFor(options);
     expect(source).toContain('vec3 mistOver(vec3 color, ivec2 cell, vec2 grid, int cls)');
-    // The agent, over the ground fixture or under other hardware; the empty cell; the map's ink.
-    expect(mistCalls(source)).toBe(3);
+    // Agents, the map's ink and empty cells all end in the one output, so the mist, the rain and
+    // the hardware over them compile once.
+    expect(mistCalls(source)).toBe(1);
     // Every map output goes through it; only labels and the background return without.
     const outputs = source.match(/o_color = vec4\((?!mistOver)[^\n]+/g) ?? [];
     for (const output of outputs) expect(output).not.toContain('rainOver');
@@ -46,7 +47,7 @@ describe('mistOver', () => {
       expect(plain).not.toContain(name);
     expect(plain).not.toContain(`part == ${FixturePart.palay}`);
     expect(glyphFragmentFor()).toContain(`part == ${FixturePart.palay}`);
-    // Neither variant adds a copy of the rain code beyond its three outputs.
+    // Neither variant adds a copy of the rain code beyond its one output.
     const rain = (source: string) => source.match(/rainOver\(/g)!.length;
     expect(rain(glyphFragmentFor())).toBe(rain(plain));
   });

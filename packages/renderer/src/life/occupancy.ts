@@ -66,6 +66,8 @@ export function boundsOf(points: readonly Point[]): [number, number, number, num
 
 /** Spatial-hash bin size, m. */
 const BIN_M = 12;
+/** Covers segmentCrossing's 1e-6 parametric tolerance on long edges, plus float rounding. */
+const BOUNDS_PAD_M = 0.01;
 /** The bins `points` span, padded by `pad` m, row by row. Keys are numeric (bins within ±32768). */
 export function binKeys(points: readonly Point[], pad = 0, out: number[] = []): number[] {
   let x0 = Infinity,
@@ -250,17 +252,52 @@ export function segmentCrossing(a: Point, b: Point, c: Point, d: Point): Point |
   return { x: a.x + t * ux, y: a.y + t * uy };
 }
 
+/** Whether two segments cross: `segmentCrossing` without its point, for the hot tests below. */
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const ux = b.x - a.x,
+    uy = b.y - a.y,
+    vx = d.x - c.x,
+    vy = d.y - c.y;
+  const cross = ux * vy - uy * vx;
+  if (Math.abs(cross) < 1e-8) return false;
+  const t = ((c.x - a.x) * vy - (c.y - a.y) * vx) / cross;
+  const s = ((c.x - a.x) * uy - (c.y - a.y) * ux) / cross;
+  return !(t < -1e-6 || t > 1 + 1e-6 || s < -1e-6 || s > 1 + 1e-6);
+}
+
 function crossesBoundary(corners: readonly Point[], polygon: Polygon): boolean {
-  for (let i = 0; i < corners.length; i++) {
-    for (const ring of polygon) {
-      for (let j = 1; j < ring.length; j++) {
-        if (
-          segmentCrossing(corners[i]!, corners[(i + 1) % corners.length]!, ring[j - 1]!, ring[j]!)
-        )
-          return true;
-      }
+  const [x0, y0, x1, y1] = boundsOf(corners);
+  const count = corners.length;
+  for (const ring of polygon)
+    for (let j = 1; j < ring.length; j++) {
+      const c = ring[j - 1]!,
+        d = ring[j]!;
+      // A footprint is small and a ring may be long: most of its edges pass nowhere near.
+      if (
+        (c.x > x1 + BOUNDS_PAD_M && d.x > x1 + BOUNDS_PAD_M) ||
+        (c.x < x0 - BOUNDS_PAD_M && d.x < x0 - BOUNDS_PAD_M) ||
+        (c.y > y1 + BOUNDS_PAD_M && d.y > y1 + BOUNDS_PAD_M) ||
+        (c.y < y0 - BOUNDS_PAD_M && d.y < y0 - BOUNDS_PAD_M)
+      )
+        continue;
+      for (let i = 0; i < count; i++)
+        if (segmentsCross(corners[i]!, corners[(i + 1) % count]!, c, d)) return true;
     }
-  }
+  return false;
+}
+
+/** Whether a vertex of the ring is inside the footprint. */
+function hasVertexInside(ring: readonly Point[], corners: readonly Point[]): boolean {
+  const [x0, y0, x1, y1] = boundsOf(corners);
+  for (const p of ring)
+    if (
+      p.x >= x0 - BOUNDS_PAD_M &&
+      p.x <= x1 + BOUNDS_PAD_M &&
+      p.y >= y0 - BOUNDS_PAD_M &&
+      p.y <= y1 + BOUNDS_PAD_M &&
+      insideRing(p, corners)
+    )
+      return true;
   return false;
 }
 
@@ -269,7 +306,7 @@ export function bodyInside(b: Body, polygon: Polygon, corners = bodyCorners(b)):
   return (
     corners.every((p) => pointInside(p, polygon)) &&
     !crossesBoundary(corners, polygon) &&
-    !polygon.some((ring, i) => i > 0 && ring.some((p) => insideRing(p, corners)))
+    !polygon.some((ring, i) => i > 0 && hasVertexInside(ring, corners))
   );
 }
 
@@ -277,7 +314,7 @@ export function bodyHitsPolygon(b: Body, polygon: Polygon, corners = bodyCorners
   return (
     corners.some((p) => pointInside(p, polygon)) ||
     crossesBoundary(corners, polygon) ||
-    polygon.some((ring) => ring.some((p) => insideRing(p, corners)))
+    polygon.some((ring) => hasVertexInside(ring, corners))
   );
 }
 
@@ -540,20 +577,31 @@ export class Occupancy {
   }
 }
 
+type IndexedPolygon = {
+  polygon: Polygon;
+  id: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** The last query that looked at it, so a polygon in several bins is tested once. */
+  seen: number;
+};
+
 /** Polygon holes remain usable; index only the bounds and check the actual shape on query. */
-// Covers segmentCrossing's 1e-6 parametric tolerance on long edges, plus float rounding.
-const BOUNDS_PAD_M = 0.01;
 export class PolygonIndex {
   private flat?: FlatPolygonIndex;
   readonly polygons: Polygon[] = [];
-  private bounds = new Map<Polygon, [number, number, number, number]>();
-  private bins = new Map<number, Set<Polygon>>();
+  private readonly entries: IndexedPolygon[] = [];
+  private bins = new Map<number, IndexedPolygon[]>();
   private readonly corners: Point[] = [];
   private readonly keys: number[] = [];
-  private readonly tested = new Set<Polygon>();
+  /** The query running now: an entry that carries it was already looked at (`seen`). */
+  private query = 0;
+  private readonly moved: Body = { x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 };
   /** Read-only diagnostics, kept off simulation and snapshot hot paths. */
   stats() {
-    const counts = new Map<Polygon, number>();
+    const counts = new Map<IndexedPolygon, number>();
     let items = 0;
     let maxBinsPerPolygon = 0;
     for (const bin of this.bins.values())
@@ -584,11 +632,15 @@ export class PolygonIndex {
         if ((++count & 127) === 0) yield;
       }
     this.polygons.push(polygon);
-    this.bounds.set(polygon, boundsOf(points));
-    const [x0, y0, x1, y1] = this.bounds.get(polygon)!;
+    const [x0, y0, x1, y1] = boundsOf(points);
+    const entry = { polygon, id: this.entries.length, x0, y0, x1, y1, seen: 0 };
+    this.entries.push(entry);
     for (let y = Math.floor(y0 / BIN_M); y <= Math.floor(y1 / BIN_M); y++)
       for (let x = Math.floor(x0 / BIN_M); x <= Math.floor(x1 / BIN_M); x++) {
-        put(this.bins, (x + 32768) * 65536 + (y + 32768), polygon);
+        const key = (x + 32768) * 65536 + (y + 32768);
+        const bin = this.bins.get(key);
+        if (bin) bin.push(entry);
+        else this.bins.set(key, [entry]);
         if ((++count & 127) === 0) yield;
       }
     yield;
@@ -598,14 +650,9 @@ export class PolygonIndex {
   }
   *toFlatSteps(): Generator<void, FlatPolygonIndex, void> {
     if (this.flat?.polygons.polys.length === this.polygons.length + 1) return this.flat;
-    const ids = new Map<Polygon, number>();
-    for (let i = 0; i < this.polygons.length; i++) {
-      ids.set(this.polygons[i]!, i);
-      if ((i & 255) === 0) yield;
-    }
     const bounds = new Float64Array(this.polygons.length * 4);
-    for (const [id, polygon] of this.polygons.entries()) {
-      bounds.set(this.bounds.get(polygon)!, id * 4);
+    for (const { id, x0, y0, x1, y1 } of this.entries) {
+      bounds.set([x0, y0, x1, y1], id * 4);
       if ((id & 255) === 0) yield;
     }
     const keys = new Float64Array([...this.bins.keys()].sort((a, b) => a - b));
@@ -613,8 +660,8 @@ export class PolygonIndex {
     const items: number[] = [];
     for (const [i, key] of keys.entries()) {
       starts[i] = items.length;
-      for (const polygon of this.bins.get(key)!) {
-        items.push(ids.get(polygon)!);
+      for (const { id } of this.bins.get(key)!) {
+        items.push(id);
         if ((items.length & 255) === 0) yield;
       }
     }
@@ -636,93 +683,112 @@ export class PolygonIndex {
       BOUNDS_PAD_M,
       this.keys,
     ))
-      for (const polygon of this.bins.get(key) ?? []) {
-        const [a0, b0, a1, b1] = this.bounds.get(polygon)!;
+      for (const entry of this.bins.get(key) ?? [])
         if (
-          a0 <= x1 + BOUNDS_PAD_M &&
-          a1 >= x0 - BOUNDS_PAD_M &&
-          b0 <= y1 + BOUNDS_PAD_M &&
-          b1 >= y0 - BOUNDS_PAD_M
+          entry.x0 <= x1 + BOUNDS_PAD_M &&
+          entry.x1 >= x0 - BOUNDS_PAD_M &&
+          entry.y0 <= y1 + BOUNDS_PAD_M &&
+          entry.y1 >= y0 - BOUNDS_PAD_M
         )
           return true;
-      }
     return false;
   }
-  /** Exact translated footprint, used only to prove rejected holding corridors. */
+  /** Exact translated footprint: whether the body meets any polygon on its way to `target`. */
   sweptHits(body: Body, target: Point): boolean {
-    const hull = bodyTranslationHull(body, target);
-    const tested = new Set<Polygon>();
-    for (const key of binKeys(hull))
-      for (const polygon of this.bins.get(key) ?? []) {
-        if (tested.has(polygon)) continue;
-        tested.add(polygon);
-        if (bodyHitsPolygon(body, polygon, hull)) return true;
+    // Most polygons are nowhere near the way there, so the hull is only built for one that is:
+    // first its bounds, then the strip the body sweeps across its motion.
+    const moved = this.moved;
+    Object.assign(moved, body);
+    moved.x = target.x;
+    moved.y = target.y;
+    const [ax0, ay0, ax1, ay1] = boundsOf(bodyCorners(body, this.corners));
+    const [bx0, by0, bx1, by1] = boundsOf(bodyCorners(moved, this.corners));
+    const x0 = Math.min(ax0, bx0) - BOUNDS_PAD_M,
+      y0 = Math.min(ay0, by0) - BOUNDS_PAD_M,
+      x1 = Math.max(ax1, bx1) + BOUNDS_PAD_M,
+      y1 = Math.max(ay1, by1) + BOUNDS_PAD_M;
+    const distance = Math.hypot(target.x - body.x, target.y - body.y);
+    // Across the motion; a body that stays put has no strip narrower than its bounds.
+    const nx = distance > 0 ? -(target.y - body.y) / distance : 0,
+      ny = distance > 0 ? (target.x - body.x) / distance : 0;
+    const across = body.x * nx + body.y * ny,
+      halfStrip = distance > 0 ? reach(body, nx, ny) + BOUNDS_PAD_M : Infinity;
+    const outsideStrip = (left: number, top: number, right: number, bottom: number) =>
+      Math.abs(((left + right) / 2) * nx + ((top + bottom) / 2) * ny - across) >
+      halfStrip + (Math.abs(nx) * (right - left) + Math.abs(ny) * (bottom - top)) / 2;
+    const query = ++this.query;
+    let hull: Point[] | undefined;
+    for (let y = Math.floor(y0 / BIN_M); y <= Math.floor(y1 / BIN_M); y++)
+      for (let x = Math.floor(x0 / BIN_M); x <= Math.floor(x1 / BIN_M); x++) {
+        const bin = this.bins.get((x + 32768) * 65536 + (y + 32768));
+        if (!bin || outsideStrip(x * BIN_M, y * BIN_M, (x + 1) * BIN_M, (y + 1) * BIN_M)) continue;
+        for (const entry of bin) {
+          if (entry.seen === query) continue;
+          entry.seen = query;
+          if (
+            entry.x0 > x1 ||
+            entry.x1 < x0 ||
+            entry.y0 > y1 ||
+            entry.y1 < y0 ||
+            outsideStrip(entry.x0, entry.y0, entry.x1, entry.y1)
+          )
+            continue;
+          hull ??= bodyTranslationHull(body, target);
+          if (bodyHitsPolygon(body, entry.polygon, hull)) return true;
+        }
       }
     return false;
   }
   /** Every complete body must fit one indexed polygon, including its boundaries and holes. */
   contains(bodies: readonly Body[]): boolean {
-    const tested = this.tested;
-    try {
-      for (const body of bodies) {
-        tested.clear();
-        const corners = bodyCorners(body, this.corners),
-          [x0, y0, x1, y1] = boundsOf(corners);
-        let inside = false;
-        search: for (const key of binKeys(corners, 0, this.keys))
-          for (const polygon of this.bins.get(key) ?? []) {
-            if (tested.has(polygon)) continue;
-            tested.add(polygon);
-            const [a0, b0, a1, b1] = this.bounds.get(polygon)!;
-            if (
-              a0 > x0 + BOUNDS_PAD_M ||
-              a1 < x1 - BOUNDS_PAD_M ||
-              b0 > y0 + BOUNDS_PAD_M ||
-              b1 < y1 - BOUNDS_PAD_M
-            )
-              continue;
-            if (bodyInside(body, polygon, corners)) {
-              inside = true;
-              break search;
-            }
+    for (const body of bodies) {
+      const query = ++this.query;
+      const corners = bodyCorners(body, this.corners),
+        [x0, y0, x1, y1] = boundsOf(corners);
+      let inside = false;
+      search: for (const key of binKeys(corners, 0, this.keys))
+        for (const entry of this.bins.get(key) ?? []) {
+          if (entry.seen === query) continue;
+          entry.seen = query;
+          if (
+            entry.x0 > x0 + BOUNDS_PAD_M ||
+            entry.x1 < x1 - BOUNDS_PAD_M ||
+            entry.y0 > y0 + BOUNDS_PAD_M ||
+            entry.y1 < y1 - BOUNDS_PAD_M
+          )
+            continue;
+          if (bodyInside(body, entry.polygon, corners)) {
+            inside = true;
+            break search;
           }
-        if (!inside) return false;
-      }
-      return true;
-    } finally {
-      tested.clear();
+        }
+      if (!inside) return false;
     }
+    return true;
   }
   hits(bodies: readonly Body[]): boolean {
-    const tested = this.tested;
-    try {
-      for (const b of bodies) {
-        tested.clear();
-        const corners = bodyCorners(b, this.corners);
-        const [x0, y0, x1, y1] = boundsOf(corners);
-        for (const key of binKeys(corners, 0, this.keys))
-          for (const polygon of this.bins.get(key) ?? []) {
-            if (tested.has(polygon)) continue;
-            tested.add(polygon);
-            const [a0, b0, a1, b1] = this.bounds.get(polygon)!;
-            if (
-              a0 > x1 + BOUNDS_PAD_M ||
-              a1 < x0 - BOUNDS_PAD_M ||
-              b0 > y1 + BOUNDS_PAD_M ||
-              b1 < y0 - BOUNDS_PAD_M
-            )
-              continue;
-            if (bodyHitsPolygon(b, polygon, corners)) return true;
-          }
-      }
-      return false;
-    } finally {
-      tested.clear();
+    for (const b of bodies) {
+      const query = ++this.query;
+      const corners = bodyCorners(b, this.corners);
+      const [x0, y0, x1, y1] = boundsOf(corners);
+      for (const key of binKeys(corners, 0, this.keys))
+        for (const entry of this.bins.get(key) ?? []) {
+          if (entry.seen === query) continue;
+          entry.seen = query;
+          if (
+            entry.x0 > x1 + BOUNDS_PAD_M ||
+            entry.x1 < x0 - BOUNDS_PAD_M ||
+            entry.y0 > y1 + BOUNDS_PAD_M ||
+            entry.y1 < y0 - BOUNDS_PAD_M
+          )
+            continue;
+          if (bodyHitsPolygon(b, entry.polygon, corners)) return true;
+        }
     }
+    return false;
   }
 }
 
-/** Exact swept convex footprint of a fixed-orientation translation. */
 function bodyTranslationHull(body: Body, target: Point): Point[] {
   const points = [...bodyCorners(body), ...bodyCorners({ ...body, ...target })].sort(
     (a, b) => a.x - b.x || a.y - b.y,
@@ -754,8 +820,12 @@ export class FrozenPolygonIndex {
   private readonly polygons: (Polygon | undefined)[] = [];
   private readonly corners: Point[] = [];
   private readonly keys: number[] = [];
-  private readonly tested = new Set<number>();
-  constructor(private readonly flat: FlatPolygonIndex) {}
+  /** The last query that looked at each polygon, and the one running now. */
+  private readonly seen: Uint32Array;
+  private query = 0;
+  constructor(private readonly flat: FlatPolygonIndex) {
+    this.seen = new Uint32Array(flat.bounds.length / 4);
+  }
 
   /** The transferred bins themselves, for passing on to another worker. */
   toFlat(): FlatPolygonIndex {
@@ -778,41 +848,36 @@ export class FrozenPolygonIndex {
   }
 
   hits(bodies: readonly Body[]): boolean {
-    const tested = this.tested;
     const { keys, starts, items, bounds } = this.flat;
-    try {
-      for (const b of bodies) {
-        tested.clear();
-        const corners = bodyCorners(b, this.corners);
-        const [x0, y0, x1, y1] = boundsOf(corners);
-        for (const key of binKeys(corners, 0, this.keys)) {
-          let lo = 0,
-            hi = keys.length;
-          while (lo < hi) {
-            const mid = Math.floor((lo + hi) / 2);
-            if (keys[mid]! < key) lo = mid + 1;
-            else hi = mid;
-          }
-          if (keys[lo] !== key) continue;
-          for (let i = starts[lo]!; i < starts[lo + 1]!; i++) {
-            const id = items[i]!;
-            if (tested.has(id)) continue;
-            tested.add(id);
-            const offset = id * 4;
-            if (
-              bounds[offset]! > x1 + BOUNDS_PAD_M ||
-              bounds[offset + 2]! < x0 - BOUNDS_PAD_M ||
-              bounds[offset + 1]! > y1 + BOUNDS_PAD_M ||
-              bounds[offset + 3]! < y0 - BOUNDS_PAD_M
-            )
-              continue;
-            if (bodyHitsPolygon(b, this.polygon(id), corners)) return true;
-          }
+    for (const b of bodies) {
+      const query = ++this.query;
+      const corners = bodyCorners(b, this.corners);
+      const [x0, y0, x1, y1] = boundsOf(corners);
+      for (const key of binKeys(corners, 0, this.keys)) {
+        let lo = 0,
+          hi = keys.length;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (keys[mid]! < key) lo = mid + 1;
+          else hi = mid;
+        }
+        if (keys[lo] !== key) continue;
+        for (let i = starts[lo]!; i < starts[lo + 1]!; i++) {
+          const id = items[i]!;
+          if (this.seen[id] === query) continue;
+          this.seen[id] = query;
+          const offset = id * 4;
+          if (
+            bounds[offset]! > x1 + BOUNDS_PAD_M ||
+            bounds[offset + 2]! < x0 - BOUNDS_PAD_M ||
+            bounds[offset + 1]! > y1 + BOUNDS_PAD_M ||
+            bounds[offset + 3]! < y0 - BOUNDS_PAD_M
+          )
+            continue;
+          if (bodyHitsPolygon(b, this.polygon(id), corners)) return true;
         }
       }
-      return false;
-    } finally {
-      tested.clear();
     }
+    return false;
   }
 }

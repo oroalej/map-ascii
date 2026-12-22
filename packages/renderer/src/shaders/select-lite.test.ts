@@ -28,7 +28,9 @@ describe('stubbed', () => {
 describe('selectLiteFragment', () => {
   it('is the full shader with its costly functions emptied', () => {
     expect(selectLiteFragment.length).toBeLessThan(selectFragment.length);
-    expect(selectLiteFragment).toContain('int partyWallMask(ivec2 p) { return -2; }');
+    expect(selectLiteFragment).toContain(
+      'bool partyWalled(int cls, vec4 attr, int style) { return false; }',
+    );
     expect(selectLiteFragment).toContain('const bool u_shadows = false;');
   });
 });

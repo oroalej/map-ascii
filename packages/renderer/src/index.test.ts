@@ -19,7 +19,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   deleteMapGlyphs: vi.fn(),

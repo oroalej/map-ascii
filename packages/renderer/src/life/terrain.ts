@@ -9,6 +9,7 @@ import {
   type Polygon,
 } from './occupancy';
 import { complete } from './cooperate';
+import { areasOf } from './areas';
 
 /** The same rectangular segment footprint used by the road rasterizer. */
 export function stripRing(a: Point, b: Point, halfWidth: number): Point[] {
@@ -30,7 +31,9 @@ export function carriageways(geo: LifeGeometry, perMeter: number): Polygon[] {
   return complete(carriagewaySteps(geo, perMeter));
 }
 function* carriagewaySteps(geo: LifeGeometry, perMeter: number): Generator<void, Polygon[], void> {
-  const retained = geo.areas?.filter((a) => a.kind === 'carriageway').map((a) => a.rings);
+  const retained = areasOf(geo)
+    ?.filter((a) => a.kind === 'carriageway')
+    .map((a) => a.rings);
   if (retained?.length) return retained;
   const roads: Polygon[] = [];
   for (let line = 0; line < geo.kinds.length; line++) {

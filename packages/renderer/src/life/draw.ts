@@ -1948,7 +1948,7 @@ function drawShadows(
 /**
  * Draw a dog (life/dogs.ts) or cat (life/cats.ts) at its real size, like a bird: in one cell
  * turned to its heading on screen and stepping with `flap`, and closest up stamped over the
- * cells it covers, in its coat's paint (the people's class, `personColor`; its nose and ears
+ * cells it covers, in its coat's paint (the people's class, `personPigment`; its nose and ears
  * the darker ink). Returns whether it landed on the grid.
  */
 function drawPet(

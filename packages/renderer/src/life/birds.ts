@@ -6,7 +6,7 @@
  * into the glyph atlas, glyphs/atlas.ts, at Private Use code points), and closest up stamped over
  * as many cells as it covers (life/draw.ts). Each silhouette has two inks: full for the body and
  * `FIGURE_TONE` for the accent (a beak, a cap, a throat), in the species' colors (theme.ts
- * `birdPaints`, shaders/glyph.ts `birdColor`).
+ * `birdPaints`, shaders/glyph.ts `birdPigment`).
  */
 import { doubled, Heading, inkAt, turnedPixels } from './masters';
 

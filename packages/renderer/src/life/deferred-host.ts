@@ -1,9 +1,12 @@
 import type { EmergencyData, ProcessionRoute } from '@atlas/shared';
 import type { LifeHost } from './host';
 
-/** A bounded latest-state facade: observation and frame requests never start the simulation. */
+/**
+ * A bounded latest-state facade: observation and frame requests never start the simulation.
+ * `create` starts it with the routes known by then, so they cross to the worker once.
+ */
 export function deferredHost(
-  create: () => LifeHost,
+  create: (processions: readonly ProcessionRoute[]) => LifeHost,
   active: () => boolean,
   initial: {
     processions: readonly ProcessionRoute[];
@@ -19,9 +22,8 @@ export function deferredHost(
   const start = () => {
     if (disposed || !active()) return undefined;
     if (!host) {
-      host = create();
-      host.setProcessions(routes);
-      host.setEmergency(emergency);
+      host = create(routes);
+      if (emergency !== initial.emergency) host.setEmergency(emergency);
       if (tiles) host.sync(...tiles);
       host.setLive(...live);
     }

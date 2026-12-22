@@ -64,7 +64,6 @@ import type { TileMesh } from './gpu';
 import { Readback } from './readback';
 import { SpeechController } from './life/speech';
 import { LifeHoverController } from './life/hover';
-import { prewarmGlyphPrograms } from './gpu-context';
 import * as FireworkSites from './fireworks-sites';
 import { fireworksPass } from './fireworks-pass';
 import { createConePackingScratch } from './life/lights';
@@ -105,7 +104,7 @@ const labelFixture = vi.hoisted(() => ({
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 2 } }),
   deleteMapGlyphs: vi.fn(),
@@ -1281,14 +1280,6 @@ describe('live motion preference', () => {
       { z: 16, x: 32768, y: 32768 },
     ]);
     atlas.setLife({ season: 'new-year' });
-    expect(vi.mocked(prewarmGlyphPrograms).mock.calls.at(-1)?.slice(3)).toEqual([
-      false,
-      false,
-      true,
-      false,
-      expect.any(Function),
-      false,
-    ]);
     draw(200);
     expect(compile).toHaveBeenCalledTimes(1);
     expect(labelFixture.residentialRequests).toHaveBeenLastCalledWith(true, [
@@ -1393,17 +1384,6 @@ describe('live motion preference', () => {
     });
     draw(100);
     draw(150);
-    expect(prewarmGlyphPrograms).toHaveBeenLastCalledWith(
-      gl,
-      expect.anything(),
-      expect.any(Function),
-      true,
-      false,
-      false,
-      false,
-      expect.any(Function),
-      false,
-    );
     expect(lightPass).not.toHaveBeenCalled();
     expect(effectClockPass).toHaveBeenLastCalledWith(gl, expect.anything());
   });
