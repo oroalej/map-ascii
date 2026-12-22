@@ -1,5 +1,5 @@
 import { seasonContains } from '@atlas/shared';
-import { lngLatToTile, tileToLngLat } from '../raster/geometry';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { FOLKLORE, type RuntimeFolklore } from './folklore-config';
 import {
   FolkloreGeometry,

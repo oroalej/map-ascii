@@ -104,6 +104,44 @@ float cloudAt(vec2 at) {
 `;
 
 /**
+ * The part of `lampGlsl` a streetlight needs, for the passes that care for no other lamp
+ * (shaders/roads.ts): `lamps`, `switchedOn` and a faulty lamp's stutter. Needs `cellHashGlsl`,
+ * u_daylight and u_time.
+ */
+export const lampSwitchGlsl = /* glsl */ `float lamps() {
+  return smoothstep(0.25, 0.8, 1.0 - u_daylight);
+}
+
+// A faulty lamp: humming, then off and on.
+float lampStutter(int seed) {
+  float slow = u_time * 0.8 + float(seed) * 0.37;
+  uint spell = cellHash(ivec2(int(floor(slow)), seed + 101));
+  // Humming: a faint waver.
+  if ((spell & 3u) != 0u) return 0.9 + 0.1 * sin(u_time * 23.0 + float(seed));
+  // Stuttering: off and on in quick, uneven snaps.
+  uint tick = cellHash(ivec2(int(floor(u_time * 13.0)), seed + 202));
+  return (tick & 255u) < 120u ? 0.06 : 1.0;
+}
+
+float switchedOn(int g) {
+  int state = g & 7;
+  // Headlight beams and candles shine with the vehicles' own lamps; floodlights come on early.
+  // Shops and carts, open while their lights are needed, light up with the dusk.
+  if (
+    state == ${LampState.beam} ||
+    state == ${LampState.candle} ||
+    state == ${LampState.shop} ||
+    state == ${LampState.bulb}
+  ) {
+    return lamps();
+  }
+  if (state == ${LampState.flood}) return smoothstep(0.2, 0.3, 1.0 - u_daylight);
+  float at = 0.3 + 0.3 * float(g >> 3) / 31.0;
+  return smoothstep(at, at + 0.04, 1.0 - u_daylight);
+}
+`;
+
+/**
  * Lamps over the grid (life/lights.ts), shared by the select pass (grass ink under a pool) and
  * the glyph pass (colour): `lamps` fades streetlights in through dusk, `effectTime` reads a
  * candle's own clock, `lampOn` is a lamp's flicker, haunting or candle flare, and `switchedOn`
@@ -111,10 +149,7 @@ float cloudAt(vec2 at) {
  * u_time, u_lifeTime, u_shimmer, u_effectClocks, u_hasEffectClocks and the haunts).
  */
 export const lampGlsl = /* glsl */ `
-float lamps() {
-  return smoothstep(0.25, 0.8, 1.0 - u_daylight);
-}
-
+${lampSwitchGlsl}
 float effectTime(ivec2 cell, int channel) {
   if (!u_hasEffectClocks) return u_lifeTime;
   float token = texelFetch(u_effectClocks, cell, 0)[channel];
@@ -143,33 +178,8 @@ float lampOn(int g, float time, vec2 sampleCell) {
     return flare>0.0 ? flicker*(1.0+flare) : flicker;
   }
   if (state != ${LampState.flicker} || !u_shimmer) return 1.0; // working, a beam, a flood, or still
-  int seed = g >> 3;
-  float slow = u_time * 0.8 + float(seed) * 0.37;
-  uint spell = cellHash(ivec2(int(floor(slow)), seed + 101));
-  // Humming: a faint waver.
-  if ((spell & 3u) != 0u) return 0.9 + 0.1 * sin(u_time * 23.0 + float(seed));
-  // Stuttering: off and on in quick, uneven snaps.
-  uint tick = cellHash(ivec2(int(floor(u_time * 13.0)), seed + 202));
-  return (tick & 255u) < 120u ? 0.06 : 1.0;
-}
-
-float switchedOn(int g) {
-  int state = g & 7;
-  // Headlight beams and candles shine with the vehicles' own lamps; floodlights come on early.
-  // Shops and carts, open while their lights are needed, light up with the dusk.
-  if (
-    state == ${LampState.beam} ||
-    state == ${LampState.candle} ||
-    state == ${LampState.shop} ||
-    state == ${LampState.bulb}
-  ) {
-    return lamps();
-  }
-  if (state == ${LampState.flood}) return smoothstep(0.2, 0.3, 1.0 - u_daylight);
-  float at = 0.3 + 0.3 * float(g >> 3) / 31.0;
-  return smoothstep(at, at + 0.04, 1.0 - u_daylight);
-}
-`;
+  return lampStutter(g >> 3);
+}`;
 
 /**
  * Lighting helpers: darkness starts after twilight, daylit warms dusk and cools moonlit nights,

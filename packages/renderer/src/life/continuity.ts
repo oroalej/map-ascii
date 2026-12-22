@@ -4,7 +4,7 @@ import { frameBetween } from './frames';
 import { VEHICLES } from './vehicles';
 import type { Mover, TileLife } from './simulate';
 import type { ContinuityRejection } from './diagnostics';
-import { EXTENT } from '../raster/geometry';
+import { EXTENT } from '../raster/tile-space';
 import { copyVehicleEffects } from './vehicle-effects';
 
 export type AdoptionOptions = {

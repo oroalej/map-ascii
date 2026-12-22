@@ -192,6 +192,7 @@ import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './li
 import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
 import type * as InkModule from './ink';
+import type * as RoadsModule from './roads';
 import {
   FIREWORKS,
   clearRequestedFireworks,
@@ -227,13 +228,8 @@ import {
   watchVisibility,
 } from './pacing';
 import { MAX_HIGHLIGHT, Picker, type PickResult } from './picking';
-import {
-  EXTENT,
-  metersPerUnit,
-  tileToLngLat,
-  type FeatureInfo,
-  type TileLabel,
-} from './raster/geometry';
+import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
+import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
@@ -805,6 +801,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let placement: GridPlacement | undefined;
   /** The tiles the last cell pass drew, whose tree crowns the crown pass draws over it. */
   let crownTiles: TileDraw[] = [];
+  /** What the last cell pass drew, for the road layer's strips. */
+  let roadLayers: RoadsModule.RoadLayers | undefined;
   const readback = new Readback(gl);
   const cursorEffects = new CursorEffects();
   const cursorRipplesEnabled = () => camera.zoom >= 18 && knobs.waterDetail;
@@ -1142,6 +1140,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // The region's own features first, from their coarser tiles (DATA.md §2 step 05).
     const region = layer(regionTiles);
     crownTiles = layer(tiles);
+    roadLayers = { region, tiles: crownTiles };
     drawableBuffers = region.length > 0 || crownTiles.length > 0;
     timed('cellPass', () =>
       cellPass(gl, programs!, targets!, v, placement!, { region, tiles: crownTiles }),
@@ -2246,6 +2245,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The ink layer's module (ink.ts), fetched after the first full frame; the map draws without. */
   let ink: typeof InkModule | undefined;
   let inkAsked = false;
+  /** The road layer's module (roads.ts), which comes and goes with the ink. */
+  let roads: typeof RoadsModule | undefined;
+  let roadsSince: number | undefined;
   /** When the layer first drew on this context, ms; it fades in from there. */
   let inkSince: number | undefined;
   /** Its program, when this frame draws the layer. Off once the legend's focus on a class shows. */
@@ -2254,9 +2256,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!ink) {
       if (!inkAsked) {
         inkAsked = true;
-        import('./ink').then(
-          (module) => {
-            ink = module;
+        Promise.all([import('./ink'), import('./roads')]).then(
+          (modules) => {
+            [ink, roads] = modules;
             drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2607,6 +2609,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ? ink.inkStrength(camera.zoom) *
               (reducedMotion ? 1 : ink.inkArrival(now - (inkSince ?? now)))
             : 0;
+        // Streets in ribbons (roads.ts), under the ink. It arrives as the ink does.
+        const roadInfo = inkInfo && roads && roadLayers && roads.roadPrograms(gl, programs);
+        if (roadInfo) roadsSince ??= now;
+        const inkBits = inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1);
         lastGlyphPass = {
           view: v,
           grid,
@@ -2622,7 +2628,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               : undefined,
           flare,
           lighting,
-          ink: inkInfo && { strength: inkIn, cellBits: ink!.inkCellBits(cropPass?.stage ?? -1) },
+          ink: inkBits && {
+            strength: inkIn,
+            cellBits: roadInfo ? roads!.roadCellBits(inkBits) : inkBits,
+          },
         };
         drawGlyphPass(lastGlyphPass);
         if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
@@ -2638,6 +2647,33 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // Keep drawing until it has gone, at every display frame.
             drawDirty = true;
           } else endMorph();
+        }
+        if (roadInfo && placement) {
+          const arrived = reducedMotion ? 1 : ink!.inkArrival(now - roadsSince!);
+          if (arrived < 1) drawDirty = true;
+          const strips = roads!.roadStripPass(
+            gl,
+            programs,
+            roadInfo.strips,
+            targets,
+            v,
+            grid,
+            placement,
+            roadLayers!,
+          );
+          roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, {
+            view: v,
+            grid,
+            labelGrid,
+            metersPerPx: metersPerCssPx(camera) / dpr,
+            time: reducedMotion ? 0 : time,
+            moon,
+            weather,
+            lighting,
+            onDark: theme === themes.dark,
+            background: theme.background,
+            strength: roads!.roadStrength(camera.zoom) * arrived,
+          });
         }
         if (inkInfo) {
           // Keep drawing until it has come in, whatever else stands still.
@@ -2845,6 +2881,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
     inkSince = undefined;
+    roadsSince = undefined;
     dropGlyphs(false);
     targets = undefined;
     targetsGeneration++;

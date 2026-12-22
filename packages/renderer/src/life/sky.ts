@@ -1,7 +1,7 @@
 import { utilitySeed, type BBox } from '@atlas/shared';
 import { project, TILE_SIZE } from '../camera';
 import { cellHash } from '../glyphs/select';
-import { MERCATOR_METERS } from '../raster/geometry';
+import { MERCATOR_METERS } from '../raster/tile-space';
 import type { WindNow } from './wind';
 
 /** Shared CPU/shader constants. The octave lattices tile the fixed meter wrap. */

@@ -8,7 +8,7 @@ import {
   type PeddlerHours,
   type PeddlerProp,
 } from '@atlas/shared';
-import { EXTENT, tileToLngLat, lngLatToTile, sidewalkLine } from '../raster/geometry';
+import { EXTENT, tileToLngLat, lngLatToTile, sidewalkLine } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { LifeLine, SITE_STRIDE, type LifeGeometry } from './geometry';
 import {

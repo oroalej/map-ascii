@@ -1,5 +1,5 @@
 import type { TileId } from '../tiles';
-import { tileToLngLat } from '../raster/geometry';
+import { tileToLngLat } from '../raster/tile-space';
 import type { Body } from './occupancy';
 import { isWalker } from './config';
 import type { VisibleAgent } from './simulate';

@@ -1,4 +1,4 @@
-import { EXTENT } from '../raster/geometry';
+import { EXTENT } from '../raster/tile-space';
 import { TRAIN, TRAIN_FOLLOW, kinematicsOf } from './config';
 import { frameBetween, metricFrame } from './frames';
 import { approach, type MotionLimit } from './motion';

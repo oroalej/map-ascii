@@ -21,7 +21,7 @@ import {
   metersPerUnit,
   tileToLngLat,
   lngLatToTile,
-} from '../raster/geometry';
+} from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { SIGNAL_STRIDE, type LifeGeometry } from './geometry';
 import {

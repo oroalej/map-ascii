@@ -1,5 +1,5 @@
 import type { SignalArm, SignalLayout } from '@atlas/shared';
-import { hashString, lngLatToTile, metersPerUnit } from '../raster/geometry';
+import { hashString, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { TILE_QUANTIZATION_TOLERANCE, type LifeGeometry } from './geometry';
 

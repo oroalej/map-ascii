@@ -2,6 +2,7 @@
 import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info';
 import { SUB } from './glyphs/select';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
+import { ROAD_STRIDE, type RoadMesh } from './raster/road-records';
 
 export type GL = WebGL2RenderingContext;
 
@@ -557,8 +558,34 @@ type GroundMesh = { fills: Mesh; lines: Mesh; points: Mesh };
 /** A tile's geometry on the GPU; `region` holds its region-only features. */
 export type TileMesh = GroundMesh & {
   crowns: Mesh;
-  region: GroundMesh;
+  region: GroundMesh & { roads?: RoadBuffer };
+  roads?: RoadBuffer;
 };
+
+/** A tile's road records, an instance each (shaders/roads.ts). */
+export type RoadBuffer = {
+  vao: WebGLVertexArrayObject | null;
+  buffer: WebGLBuffer | null;
+  count: number;
+  unitMeters: number;
+};
+
+function uploadRoads(gl: GL, { records, unitMeters }: RoadMesh): RoadBuffer {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+  // From and to; half widths and code; along, paint from and paint to.
+  [4, 3, 3].reduce((at, size, index) => {
+    gl.enableVertexAttribArray(index);
+    gl.vertexAttribPointer(index, size, gl.FLOAT, false, ROAD_STRIDE * 4, at);
+    gl.vertexAttribDivisor(index, 1);
+    return at + size * 4;
+  }, 0);
+  gl.bindVertexArray(null);
+  return { vao, buffer, count: records.length / ROAD_STRIDE, unitMeters };
+}
 
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
   const count = indices ? indices.length : arrays.ids.length;
@@ -621,7 +648,11 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
   return {
     ...uploadGround(gl, geometry),
     crowns: uploadMesh(gl, geometry.crowns, geometry.crowns.indices),
-    region: uploadGround(gl, geometry.region),
+    region: {
+      ...uploadGround(gl, geometry.region),
+      ...(geometry.region.roads && { roads: uploadRoads(gl, geometry.region.roads) }),
+    },
+    ...(geometry.roads && { roads: uploadRoads(gl, geometry.roads) }),
   };
 }
 
@@ -639,6 +670,11 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     if (m.vao) gl.deleteVertexArray(m.vao);
     for (const b of m.buffers) gl.deleteBuffer(b);
   }
+  for (const roads of [mesh.roads, region.roads])
+    if (roads) {
+      gl.deleteVertexArray(roads.vao);
+      gl.deleteBuffer(roads.buffer);
+    }
 }
 
 /** Draw a tile's tree crowns. */

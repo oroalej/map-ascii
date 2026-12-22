@@ -1,3 +1,4 @@
+import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
 import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
@@ -34,6 +35,7 @@ import {
   type TileFeatureLike,
   type TileLayerLike,
   type TilePoint,
+  transferables,
 } from './geometry';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
@@ -1151,8 +1153,6 @@ describe('buildTileGeometry', () => {
     const { fills, lines } = buildTileGeometry({ roads: layer([road]) }, createIdRegistry(), tile);
     expect(lines.positions.length / 2).toBe(2); // the 1-cell line is still there for low zoom
     const strip = vertices(fills);
-    expect(strip).toHaveLength(4);
-    expect(fills.indices.length).toBe(6);
     expect(strip.every((v) => v.flags === Flags.corridor && v.cls === classId('road_mid'))).toBe(
       true,
     );
@@ -1160,7 +1160,22 @@ describe('buildTileGeometry', () => {
     const half = 10 / 2 / perUnit;
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(2 * half, -0.5);
     const xs = strip.map((v) => v.x!);
-    expect(Math.min(...xs)).toBeCloseTo(100 - half, -0.5); // square cap past the end
+    expect(Math.min(...xs)).toBeCloseTo(100 - half, -0.5); // a round end
+  });
+
+  it('gives the road layer its records, and none in tiles too coarse for it', () => {
+    const road = feature(2, { id: 'osm:way/20', class: 'road_mid', width: 10 }, [
+      [
+        [100, 100],
+        [300, 100],
+      ],
+    ]);
+    const built = (z: number) =>
+      buildTileGeometry({ roads: layer([road]) }, createIdRegistry(), { z, x: 1, y: 1 }, 16);
+    const near = built(16);
+    expect(near.roads!.records).toHaveLength(ROAD_STRIDE);
+    expect(transferables(near)).toContain(near.roads!.records.buffer);
+    expect(built(13).roads).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {

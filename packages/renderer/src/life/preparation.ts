@@ -1,5 +1,5 @@
 import type { FrameProfiler } from '../profile';
-import { EXTENT, lngLatToTile } from '../raster/geometry';
+import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
 import { overlaps } from './frames';
 import type { LifeWorld, LifeTile, TileLife } from './simulate';

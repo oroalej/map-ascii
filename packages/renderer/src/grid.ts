@@ -1,7 +1,7 @@
 import type { CameraState } from '@atlas/shared';
 import type { TileId } from './tiles';
 import { project, unproject, TILE_SIZE } from './camera';
-import { EXTENT, MERCATOR_METERS } from './raster/geometry';
+import { EXTENT, MERCATOR_METERS } from './raster/tile-space';
 
 /** Meters per CSS pixel at the camera's center. */
 export const metersPerCssPx = (camera: CameraState) =>

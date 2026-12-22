@@ -31,6 +31,7 @@ import { labelVertex, labelFragment } from './shaders/labels';
 import { labelCharacters, mapGlyphs, type Theme } from './theme';
 import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
+import type { RoadTarget } from './roads';
 import type { ThemeUniforms } from './theme-uniforms';
 import { deleteFireworks, type FireworksResources } from './fireworks-pass';
 
@@ -108,6 +109,8 @@ export type Programs = LinkQueue & {
   inkAtlas?: WebGLTexture;
   /** Its quads: the indices of as many sites as it has yet drawn. */
   inkQuads?: { vao: WebGLVertexArrayObject | null; indices: WebGLBuffer | null; sites: number };
+  /** The road layer's strips (roads.ts), as large as the canvas. */
+  roads?: RoadTarget;
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
   baseLinks?: BaseLinks;
   folklore?: FolkloreResources;
@@ -442,6 +445,10 @@ export function deletePrograms(gl: GL, p: Programs) {
       gl.deleteVertexArray(p.inkQuads.vao);
       gl.deleteBuffer(p.inkQuads.indices);
     }
+    if (p.roads) {
+      gl.deleteFramebuffer(p.roads.framebuffer);
+      gl.deleteTexture(p.roads.texture);
+    }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);
     const owned = new Set([
@@ -455,6 +462,7 @@ export function deletePrograms(gl: GL, p: Programs) {
   }
   p.inkAtlas = undefined;
   p.inkQuads = undefined;
+  p.roads = undefined;
   p.baseLinks?.finished.clear();
   p.glyphVariants?.clear();
 }

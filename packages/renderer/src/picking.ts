@@ -5,7 +5,7 @@
 import type { CameraState } from '@atlas/shared';
 import type { Size } from './camera';
 import type { Readback } from './readback';
-import { featureIndex, unpackId } from './raster/geometry';
+import { featureIndex, unpackId } from './raster/tile-space';
 import { cellAt } from './grid';
 
 /** The grid placement the glyph pass uses: device pixels from the screen to the grid. */

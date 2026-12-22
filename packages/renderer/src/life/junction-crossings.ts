@@ -1,7 +1,7 @@
 import type { Arm, Junction, JunctionTable, Movement } from './junctions';
 import type { TileLife } from './simulate';
 import { metricFrame } from './frames';
-import { EXTENT } from '../raster/geometry';
+import { EXTENT } from '../raster/tile-space';
 import { COS30, DEFAULT_ROAD_WIDTH_M, JUNCTION, PEDESTRIAN } from './config';
 import { reach } from './occupancy';
 import { transformCrossing, type PedestrianCrossing, type PedestrianView } from './pedestrians';

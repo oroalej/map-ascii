@@ -97,6 +97,16 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
+import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { RoadBuilder, roadRank } from './roads';
+import {
+  hashString,
+  ID_BITS,
+  insidePolygon,
+  ringCentroid,
+  sidewalkLine,
+  type TilePoint,
+} from './tile-space';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
 
 const CROWN_SWEEP_FACTOR =
@@ -105,13 +115,7 @@ const CROWN_SWEEP_FACTOR =
     (1 + WIND_VARIATION.breathe) *
     Math.hypot(SWAY.bend, SWAY.flutter * 0.8);
 
-export {
-  TILE_EXTENT as EXTENT,
-  MERCATOR_METERS,
-  metersPerUnit,
-  tileToLngLat,
-  lngLatToTile,
-} from '@atlas/shared';
+export * from './tile-space';
 
 /** Layers the renderer doesn't draw yet: event pins arrive with the timeline (Phase 4). */
 export const skippedLayers: ReadonlySet<string> = new Set(['events']);
@@ -252,38 +256,14 @@ export type TileGeometry = GroundGeometry & {
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
    * view's own tiles.
    */
-  region: GroundGeometry;
+  region: GroundGeometry & { roads?: RoadMesh };
+  /** Streets as smooth ribbons and their paint (raster/roads.ts); none in coarse tiles. */
+  roads?: RoadMesh;
   labels: TileLabel[];
   /** Lines and places for the life layer's agents (life/geometry.ts). */
   life: LifeGeometry;
 };
 
-/** Structural subset of `@mapbox/vector-tile`, so tests can pass plain objects. */
-export type TilePoint = { x: number; y: number };
-
-/** Offset a mapped sidewalk's continuous center line, including its bends. */
-export function sidewalkLine(line: readonly TilePoint[], offset: number): TilePoint[] {
-  const points = line.filter((p, i) => i === 0 || p.x !== line[i - 1]!.x || p.y !== line[i - 1]!.y);
-  if (points.length < 2) return points.map((p) => ({ ...p }));
-  const normal = (a: TilePoint, b: TilePoint) => {
-    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length };
-  };
-  return points.flatMap((p, i) => {
-    const before = normal(points[Math.max(0, i - 1)]!, points[Math.max(1, i)]!);
-    const after = normal(
-      points[Math.min(i, points.length - 2)]!,
-      points[Math.min(i + 1, points.length - 1)]!,
-    );
-    const x = before.x + after.x,
-      y = before.y + after.y;
-    const dot = x * after.x + y * after.y;
-    const scale = dot > 0 ? offset / dot : Infinity;
-    if (dot > 0 && Math.hypot(x * scale, y * scale) <= 2 * Math.abs(offset))
-      return [{ x: p.x + x * scale, y: p.y + y * scale }];
-    return [before, after].map((n) => ({ x: p.x + n.x * offset, y: p.y + n.y * offset }));
-  });
-}
 export type TileFeatureLike = {
   type: 0 | 1 | 2 | 3;
   properties: Record<string, string | number | boolean>;
@@ -364,20 +344,13 @@ export function createIdRegistry() {
 }
 export type IdRegistry = ReturnType<typeof createIdRegistry>;
 
-/** Pack a feature index into RGBA bytes (the id buffer's layout) and back. */
+/** Pack a feature index into RGBA bytes (the id buffer's layout); `unpackId` is its inverse. */
 export const packId = (i: number): [number, number, number, number] => [
   i & 255,
   (i >>> 8) & 255,
   (i >>> 16) & 255,
   (i >>> 24) & 255,
 ];
-export const unpackId = ([r, g, b, a]: ArrayLike<number> & Iterable<number>): number =>
-  ((r ?? 0) | ((g ?? 0) << 8) | ((b ?? 0) << 16) | ((a ?? 0) << 24)) >>> 0;
-
-/** An id buffer texel's feature index, without the paint a roof's vertices carry above it. */
-export const ID_BITS = 24;
-export const featureIndex = (id: number): number => id & ((1 << ID_BITS) - 1);
-
 /**
  * A plain building's vertices also carry a paint number (theme.ts `roofPaints`) in the id's top
  * byte, so a street of houses isn't one color. It comes from the feature's own id: the same house
@@ -487,27 +460,6 @@ export function classifyRings(rings: readonly TilePoint[][]): TilePoint[][][] {
   return polygons;
 }
 
-/** Area-weighted centroid of a ring, or its vertex average when it has no area. */
-export function ringCentroid(ring: readonly TilePoint[]): TilePoint {
-  let a = 0;
-  let cx = 0;
-  let cy = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const p = ring[j]!;
-    const q = ring[i]!;
-    const cross = p.x * q.y - q.x * p.y;
-    a += cross;
-    cx += (p.x + q.x) * cross;
-    cy += (p.y + q.y) * cross;
-  }
-  if (a !== 0) return { x: cx / (3 * a), y: cy / (3 * a) };
-  const n = Math.max(1, ring.length);
-  return {
-    x: ring.reduce((s, p) => s + p.x, 0) / n,
-    y: ring.reduce((s, p) => s + p.y, 0) / n,
-  };
-}
-
 const isBuilding = (cls: string) => cls.startsWith('building');
 /** The kind of shop that lights up before dawn (`schedules.bakery`). */
 const EARLY_SHOP_KIND = 'shop=bakery';
@@ -517,13 +469,6 @@ const EARLY_SHOP_KIND = 'shop=bakery';
 /** Sides of the polygon a tree's crown is drawn as. */
 export const CROWN_SIDES = 24;
 const CROWN_CIRCUMSCRIPTION = 1 / Math.cos(Math.PI / CROWN_SIDES);
-
-/** A 32-bit FNV-1a hash of a string: a feature's seed, the same in every tile. */
-export function hashString(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
 
 /** Mulberry32: a small seeded generator of numbers in [0, 1). */
 function random(seed: number): () => number {
@@ -763,21 +708,6 @@ export function principalAxis(ring: readonly TilePoint[]) {
   return { cx, cy, ux: Math.cos(theta), uy: Math.sin(theta), theta };
 }
 
-/** Whether `p` is inside a polygon (its outer ring, less its holes), evenâ€“odd. */
-export function insidePolygon(polygon: readonly (readonly TilePoint[])[], p: TilePoint): boolean {
-  let inside = false;
-  for (const ring of polygon) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i]!;
-      const b = ring[j]!;
-      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
-}
-
 /** A parking lot's stalls: this far apart along a row, and rows this far apart, m. */
 export const STALL = { width: 2.7, row: 8 } as const;
 
@@ -819,6 +749,8 @@ export function parkingStalls(
   return out;
 }
 
+const roadClasses = new Set<string>(['road_major', 'road_mid', 'road_minor']);
+
 /** Which tile is being built; the worker passes it for real-world sizes and positions. */
 export type TileAddress = { z: number; x: number; y: number };
 
@@ -846,6 +778,13 @@ function addStrip(
     vertex(p);
   }
   fills.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+
+/** Add a polygon every point of which its first one sees. */
+function addFan(fills: Builder, points: readonly TilePoint[], vertex: (p: TilePoint) => void) {
+  const base = fills.count;
+  points.forEach(vertex);
+  for (let i = 2; i < points.length; i++) fills.indices.push(base, base + i - 1, base + i);
 }
 
 /** Side of the way in downward-positive tile Y: left is (dy, -dx). */
@@ -926,7 +865,15 @@ export function buildTileGeometry(
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
   const strips = drawnAt(ROAD_AREA_ZOOM);
   const ridges = drawnAt(ROOF_ZOOM);
-  const ground = () => ({ fills: new Builder(), lines: new Builder(), points: new Builder() });
+  const ribbons = drawnAt(ROAD_RIBBON_ZOOM);
+  const ground = () => ({
+    fills: new Builder(),
+    lines: new Builder(),
+    points: new Builder(),
+    roads: new RoadBuilder(),
+  });
+  /** What each street's cells carry: class, flags and feature id. */
+  const roadCells: [number, number, number][] = [];
   const main = ground();
   const regional = ground();
   const crowns = new Builder();
@@ -972,7 +919,7 @@ export function buildTileGeometry(
       const cls = classId(cellClassName(className, feature.properties.kind));
       if (cls === 0) continue;
       const isRegion = feature.properties.region === true;
-      const { fills, lines, points } = isRegion ? regional : main;
+      const { fills, lines, points, roads } = isRegion ? regional : main;
       const featureId = String(feature.properties.id ?? `${name}/${f}`);
       const vendorRestricted =
         feature.properties.vendor_restricted === true || vendorAccessRestricted(feature.properties);
@@ -1213,6 +1160,12 @@ export function buildTileGeometry(
                   String(feature.properties[stop ? 'stop_road' : 'arrow_road'] ?? 'road_minor'),
                 );
                 const width = Number(feature.properties[stop ? 'stop_width' : 'arrow_width'] ?? 3);
+                roads.mark({
+                  shape: stop ? RoadShape.stop : RoadShape.arrow,
+                  at: p,
+                  bearing,
+                  width,
+                });
                 addMarkingQuad(
                   fills,
                   p,
@@ -1288,6 +1241,12 @@ export function buildTileGeometry(
                 const a = { x: p.x - Math.sin(theta) * reach, y: p.y + Math.cos(theta) * reach };
                 const b = { x: p.x + Math.sin(theta) * reach, y: p.y - Math.cos(theta) * reach };
                 const road = classId(String(feature.properties.crossing_road ?? 'road_minor'));
+                roads.mark({
+                  shape: RoadShape.crosswalk,
+                  at: p,
+                  bearing,
+                  width: Number(feature.properties.crossing_width ?? 6),
+                });
                 addStrip(
                   fills,
                   a,
@@ -1392,6 +1351,16 @@ export function buildTileGeometry(
             });
           }
         }
+        const carriageway = roadClasses.has(className) && unitMeters !== undefined && width > 0;
+        if (carriageway && ribbons)
+          for (const line of rings)
+            roads.line({
+              points: line,
+              width,
+              rank: roadRank(className, feature.properties.kind),
+              tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
+              oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
+            });
         for (const line of rings) {
           // Every vertex's cell too: GL_LINES drops a segment that never leaves one cell's
           // center diamond, so a line of many short segments (a meandering river at City
@@ -1403,9 +1372,10 @@ export function buildTileGeometry(
             lines.vertex(a.x, a.y, cls, height, flags, id);
             lines.vertex(b.x, b.y, cls, height, flags, id);
             if (strips && unitMeters && width > 0) {
-              addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
-                fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
-              );
+              if (!carriageway)
+                addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
+                  fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
+                );
               const sidewalk = feature.properties.sidewalk;
               for (const side of ['left', 'right'] as const) {
                 if (sidewalk !== 'both' && sidewalk !== side) continue;
@@ -1827,7 +1797,21 @@ export function buildTileGeometry(
     life.addLamps(placeTileLamps(litLines, unitMeters, EXTENT, origin));
   }
 
-  const finish = (g: ReturnType<typeof ground>): GroundGeometry => ({
+  const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
+  for (const g of unitMeters && ribbons ? [main, regional] : []) {
+    const mesh = g.roads.finish(unitMeters!, EXTENT);
+    if (mesh.records.length === 0) continue;
+    roadsOf.set(g, mesh);
+    // The cells' streets, in the same shape.
+    if (strips)
+      g.roads.outlines(unitMeters!, (polygon, tag) => {
+        const [cls, flags, id] = roadCells[tag]!;
+        addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id));
+      });
+  }
+
+  const finish = (g: ReturnType<typeof ground>): GroundGeometry & { roads?: RoadMesh } => ({
+    ...(roadsOf.get(g) ? { roads: roadsOf.get(g) } : {}),
     fills: { ...g.fills.finish(), indices: Uint32Array.from(g.fills.indices) },
     lines: g.lines.finish(),
     points: g.points.finish(),
@@ -1880,6 +1864,8 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
     region.fills.indices.buffer as ArrayBuffer,
     ...lifeTransferables(geometry.life),
   );
+  for (const roads of [geometry.roads, region.roads])
+    if (roads) out.push(roads.records.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

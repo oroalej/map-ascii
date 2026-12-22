@@ -1,4 +1,4 @@
-import { EXTENT } from '../raster/geometry';
+import { EXTENT } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { frameBetween, masked } from './frames';
 import type { Mover, TileLife } from './simulate';

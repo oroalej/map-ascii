@@ -8,7 +8,7 @@ import {
   metersPerUnit,
   ringCentroid,
   tileToLngLat,
-} from '../raster/geometry';
+} from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { inTile, type LifeGeometry } from './geometry';
 import { bodyInside, boundsOf, PolygonIndex, type Point } from './occupancy';
