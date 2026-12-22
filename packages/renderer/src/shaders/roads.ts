@@ -186,7 +186,6 @@ uniform float u_dpr;
 uniform float u_height;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform ivec2 u_origin;
 uniform vec2 u_labelShift;
 uniform vec2 u_labelCell;
 uniform vec4 u_ground[${MAX_CLASSES}];  // each class's fill pigment, and its share
@@ -200,7 +199,11 @@ uniform vec3 u_accent;
 uniform float u_lift;          // 0-1: far out, streets stand out from the ground by themselves
 uniform float u_strength;
 uniform float u_veil;
-uniform ivec4 u_grit;          // grit characters in the map's atlas
+uniform sampler2D u_surface;   // characters, tone, ironwork and kerb paint (shaders/road-letters.ts)
+uniform bool u_hasSurface;
+uniform vec3 u_stuff[4];       // what a street is made of, by rank
+uniform vec3 u_marks[4];       // its characters' color
+uniform vec3 u_bands[2];       // a painted kerb's
 uniform int u_columns;
 uniform sampler2D u_atlas;
 uniform sampler2D u_glyphs;
@@ -267,8 +270,8 @@ void main() {
   gone = gone || any(greaterThan(texelFetch(u_overlay, ivec2((screen + u_labelShift) / u_labelCell), 0).rg, vec2(0.0)));
   if (gone) discard;
 
-  // One character per cell: the agent's or the hardware's, which keep the frame, a shadow's, which
-  // darkens it, or else a little grit in the asphalt.
+  // One character per cell: the agent's or the hardware's, which keep the frame, or a shadow's,
+  // which darkens it.
   vec4 life = texelFetch(u_life, cell, 0);
   vec4 fixture = texelFetch(u_fixtures, cell, 0);
   int lifeKind = int(life.b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
@@ -276,11 +279,8 @@ void main() {
   bool agent = lifeKind != 0;
   bool hardware = fixture.a > 0.0 && (part & 63) != ${FixturePart.shadow};
   bool shadow = !agent && int(life.a * 255.0 + 0.5) == ${LIFE_GROUND_SHADOW};
-  uint dice = cellHash(u_origin + cell);
-  bool grit = !agent && !hardware && !shadow;
   int code = int(life.g * 255.0 + 0.5);
   int glyph = hardware && !agent ? int(fixture.r * 255.0 + 0.5) + 256 * (part >> 6)
-    : grit ? ((dice & 3u) == 0u ? u_grit[int(dice >> 8u) & 3] : 0)
     : int(life.r * 255.0 + 0.5) + 256 * (code >> 6);
   ivec2 inCell = ivec2(grid - vec2(cell) * u_cell);
   float ink = texelFetch(u_atlas, ivec2(glyph % u_columns, glyph / u_columns) * ivec2(u_cell) + inCell, 0).r;
@@ -338,11 +338,16 @@ void main() {
   float tracks = max(1.0 - abs(inside - 1.0) / 0.45, 1.0 - abs(inside - 2.5) / 0.45);
   float worn = 1.0 - close * (0.1 * max(tracks, 0.0) + 0.22 * smoothstep(0.42, 0.75, wear.x) * wear.y * 1.6 + 0.09 * wear.y);
   worn *= 1.0 - 0.38 * (1.0 - smoothstep(0.0, max(0.7 * u_perMeter, 2.0 * u_dpr), d));
-  // Chippings catch the light, or have come out.
-  float chip = grit ? ink * close : 0.0;
-  bool pale = (dice & 64u) != 0u;
-  worn *= 1.0 - (pale ? 0.0 : 0.4) * chip;
-  vec3 dust = daylit(u_kerb) * shade * (0.035 * close * (1.0 - wear.x * 0.8) + (pale ? 0.16 : 0.0) * chip);
+  // The material in its own color, its slabs, patches and cracks, and its characters.
+  vec4 top_ = u_hasSurface && !verge ? texelFetch(u_surface, ivec2(gl_FragCoord.xy), 0) : vec4(0.0, 0.5, 0.0, 0.0);
+  float tone = clamp(top_.g * 2.0, 0.0, 2.0);
+  int made = max(rank, 0);
+  vec3 stuff = mix(u_stuff[made], vec3(0.4, 0.41, 0.42), top_.b);
+  vec3 marks = u_marks[made] * (0.72 + 0.5 * wear.x);
+  float written = top_.r * mix(0.85, 0.9, u_lift);
+  vec3 dust = (daylit(stuff) * shade + stuff * glow) * (0.55 + 0.1 * u_lift) * tone * (1.0 - 0.35 * wear.x * wear.y);
+  vec3 letters = (daylit(marks) * shade + marks * glow * 1.4) * (0.5 + 0.5 * tone);
+  worn *= mix(1.0, min(tone, 1.0) * 0.8, u_hasSurface ? 1.0 : 0.0);
 
   // Paint: what the strips drew, and lines along the edges of the main streets.
   float inset = covered(d - max(0.3 * u_perMeter, 1.2 * u_dpr));
@@ -355,8 +360,13 @@ void main() {
 
   // The kerb, lit along its street side.
   float stone = verge ? 0.0 : 1.0 - covered(d);
+  // Painted by turns where traffic passes, and chipped.
+  bool banded = top_.a > 0.25;
+  vec3 band = u_bands[top_.a > 0.75 ? 1 : 0];
   float cap = 0.62 + 0.3 * covered(d + kerb * 0.5) + 0.2 * (wear.y - 0.5);
-  vec3 top = mix(pigment, u_kerb * cap, stone);
+  vec3 top = mix(pigment, mix(u_kerb, band, banded ? close * (0.55 + 0.45 * flaked) : 0.0) * cap, stone);
+  // The road's characters press through its paint.
+  top *= 1.0 - 0.4 * top_.r * (1.0 - stone);
   float topShare = mix(painted, mix(0.85, 0.6, u_lift), stone);
   vec3 lit = daylit(top) * shade + (top * 1.3 + 0.1) * glow;
 
@@ -364,8 +374,8 @@ void main() {
   if (state != ${CellState.none}) { lit = mix(lit, u_accent, 0.45); surface = mix(surface, u_accent, 0.12); }
   // The frame's own street stays under it all where the cell is street and nothing else.
   bool keeps = whole && !verge && stone <= 0.0 && u_lift <= 0.0;
-  float body = verge ? 1.0 : worn * (1.0 - topShare);
-  vec3 add = verge ? surface : lit * topShare + (keeps ? dust * body : (surface + dust) * body);
+  float body = verge ? 1.0 : worn * (1.0 - topShare) * (1.0 - written);
+  vec3 add = verge ? surface : lit * topShare + letters * written * (1.0 - topShare) + (keeps ? dust : surface + dust) * body;
   // At the kerb's outer side it fades into the ground.
   float share_ = (verge ? 1.0 : shape) * (1.0 - taken) * u_strength;
   o_color = vec4(add * share_, 1.0 - share_ + (keeps ? body * share_ : 0.0));

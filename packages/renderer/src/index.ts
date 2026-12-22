@@ -2685,11 +2685,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement,
             roadLayers!,
           );
+          const metersPerPx = metersPerCssPx(camera) / dpr;
+          const surface = roads!.surfacePass(
+            gl,
+            programs,
+            targets,
+            v,
+            grid,
+            placement,
+            roadLayers!,
+            strips.texture,
+            metersPerPx,
+            font,
+          );
           const frame = {
             view: v,
             grid,
             labelGrid,
-            metersPerPx: metersPerCssPx(camera) / dpr,
+            metersPerPx,
             time: reducedMotion ? 0 : time,
             moon,
             weather,
@@ -2697,6 +2710,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             onDark: theme === themes.dark,
             background: theme.background,
             trees: !!treeInfo,
+            surface: surface?.texture,
             strength: roads!.roadStrength(camera.zoom) * arrived,
           };
           roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, frame);

@@ -74,15 +74,17 @@ export function lookShares(mix: TreeMix = TREE_MIX): number[] {
 }
 
 /** What a crown goes under: buildings and markers, but not its own trunk's sign. */
-const OVER = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
-  id === classId('tree') || id === classId('tree_crown')
-    ? 0
-    : COVERS[id] === RoadCover.standing
-      ? 1
-      : COVERS[id] === RoadCover.cell
-        ? 2
-        : 0,
-);
+let over: Int32Array | undefined;
+const crownOver = (): Int32Array =>
+  (over ??= COVERS.map((cover, id) =>
+    id === classId('tree') || cover === RoadCover.over
+      ? 0
+      : cover === RoadCover.standing
+        ? 1
+        : cover === RoadCover.cell
+          ? 2
+          : 0,
+  ));
 
 export const treeProgram = (gl: GL, programs: Programs): ProgramInfo | undefined =>
   optionalProgram(gl, programs, 'trees', treeVertex, treeFragment);
@@ -145,7 +147,7 @@ export function treePass(
       u_wooded: WOODED,
       u_crown: classId('tree_crown'),
       u_ground: groundFills(tables.fillColors, tables.fills),
-      u_over: OVER,
+      u_over: crownOver(),
       u_background: Array.from(frame.background).slice(0, 3),
       u_road: programs.roads?.texture ?? atlas,
       u_hasRoad: !!programs.roads,

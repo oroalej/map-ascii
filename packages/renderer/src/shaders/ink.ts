@@ -59,6 +59,8 @@ export const INK_SETS = {
   broad: ['o', '&', '6', 'O'],
   bloom: ['*', 'o', '&', '*'],
   frond: ['V', 'V', 'Y', 'V'],
+  /** A street's surface, smooth to coarse (shaders/road-letters.ts). */
+  road: ['.', '-', ':', '=', '+', 'x', 'o', '%', '#'],
 } as const;
 /** A character's slot in the atlas, device px: twice the largest one drawn from it, for the mipmaps. */
 export const INK_SLOT = [20, 28] as const;

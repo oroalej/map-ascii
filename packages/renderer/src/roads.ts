@@ -20,6 +20,7 @@ import {
   roadStripVertex,
 } from './shaders/roads';
 
+export { surfacePass } from './road-letters';
 export { cablePass, linesProgram, railPass } from './lines';
 
 export const ROADS = {
@@ -29,9 +30,29 @@ export const ROADS = {
   lift: [18.2, 16.8],
   /** How much of its paint thick mist hides. */
   mist: 0.75,
-  /** Asphalt's grit, as characters; any the map's font set lacks is left out. */
-  grit: ['·', '.', ',', '`'],
 } as const;
+
+/**
+ * What streets are made of by rank, and the color of the characters in it: gravel, concrete, and
+ * two of asphalt. Picked by rank for looks (SPEC.md §4): it says nothing about the real surface.
+ */
+const STUFF = [
+  [0.41, 0.37, 0.32],
+  [0.55, 0.51, 0.44],
+  [0.33, 0.38, 0.46],
+  [0.3, 0.3, 0.4],
+];
+const MARKS = [
+  [0.76, 0.64, 0.5],
+  [0.86, 0.78, 0.62],
+  [0.48, 0.78, 0.95],
+  [1, 0.68, 0.3],
+];
+/** A painted kerb's two bands, dark and bright. */
+const BANDS = [
+  [0.13, 0.13, 0.14],
+  [0.95, 0.74, 0.16],
+];
 
 const ROAD_CLASSES: readonly RenderClass[] = ['road_minor', 'road_minor', 'road_mid', 'road_major'];
 
@@ -211,6 +232,8 @@ export type RoadFrame = {
   background: ArrayLike<number>;
   /** Whether trees will be drawn over it (trees.ts), rather than left to the cells. */
   trees: boolean;
+  /** The streets' characters and slabs, once they draw (road-letters.ts). */
+  surface?: WebGLTexture;
   /** 0–1: how far the layer has come in. */
   strength: number;
 };
@@ -248,7 +271,6 @@ export function roadPass(
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
-      u_origin: [grid.originCol, grid.originRow],
       u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
       u_labelCell: [view.labelDev.w, view.labelDev.h],
       u_ground: fillsOf.ground,
@@ -262,7 +284,11 @@ export function roadPass(
       u_lift: roadLift(view.camera.zoom),
       u_strength: frame.strength,
       u_veil: Math.min(1, weather.mist ?? 0) * ROADS.mist,
-      u_grit: ROADS.grit.map(atlas.index),
+      u_surface: frame.surface ?? target.texture,
+      u_hasSurface: !!frame.surface,
+      u_stuff: STUFF.flat(),
+      u_marks: (onDark ? MARKS : STUFF).flat(),
+      u_bands: BANDS.flat(),
       u_columns: atlas.columns,
       u_atlas: atlasTex,
       u_glyphs: targets.glyphTex,

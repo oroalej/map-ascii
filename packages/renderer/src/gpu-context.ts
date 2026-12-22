@@ -33,6 +33,7 @@ import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
 import type { CableBuffer } from './lines';
 import type { RoadTarget } from './roads';
+import type { SurfaceTarget } from './road-letters';
 import type { ThemeUniforms } from './theme-uniforms';
 import { deleteFireworks, type FireworksResources } from './fireworks-pass';
 
@@ -112,6 +113,8 @@ export type Programs = LinkQueue & {
   inkQuads?: { vao: WebGLVertexArrayObject | null; indices: WebGLBuffer | null; sites: number };
   /** The road layer's strips (roads.ts), as large as the canvas. */
   roads?: RoadTarget;
+  /** The streets' characters and slabs (road-letters.ts). */
+  roadSurface?: SurfaceTarget;
   /** The utility cables over the streets (lines.ts). */
   cables?: CableBuffer;
   /** The water's texture (water.ts), as large as the canvas needs. */
@@ -459,6 +462,11 @@ export function deletePrograms(gl: GL, p: Programs) {
       gl.deleteFramebuffer(p.roads.framebuffer);
       gl.deleteTexture(p.roads.texture);
     }
+    if (p.roadSurface) {
+      gl.deleteFramebuffer(p.roadSurface.framebuffer);
+      gl.deleteRenderbuffer(p.roadSurface.depth);
+      gl.deleteTexture(p.roadSurface.texture);
+    }
     if (p.cables) {
       gl.deleteVertexArray(p.cables.vao);
       gl.deleteBuffer(p.cables.buffer);
@@ -481,6 +489,7 @@ export function deletePrograms(gl: GL, p: Programs) {
   p.inkAtlas = undefined;
   p.inkQuads = undefined;
   p.roads = undefined;
+  p.roadSurface = undefined;
   p.cables = undefined;
   p.waterField = undefined;
   p.baseLinks?.finished.clear();
