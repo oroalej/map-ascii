@@ -268,7 +268,8 @@ describe('inactive walkers', () => {
       expect(m).toEqual(before);
       expect(guard).not.toHaveBeenCalled();
 
-      for (let i = 0; i < 20; i++)
+      // Long enough for a cat to hold still a moment after its rest.
+      for (let i = 0; i < 40; i++)
         life.step(
           0.1,
           undefined,
