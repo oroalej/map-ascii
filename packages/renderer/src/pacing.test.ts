@@ -15,6 +15,8 @@ import {
   STEP_PACE,
   stepDue,
   stepInterval,
+  STILL_FRAME_MS,
+  stillDue,
   watchVisibility,
 } from './pacing';
 
@@ -91,6 +93,15 @@ describe('animationDue', () => {
     expect(animationDue(1000, 0, 999, { reducedMotion: true, watched: true })).toBe(false);
     expect(animationDue(1000, 0, 999, { reducedMotion: false, watched: false })).toBe(false);
   });
+});
+
+it('draws what stands still less often where that takes long, but not too seldom', () => {
+  const due = (costMs: number) =>
+    Array.from({ length: 100 }, (_, i) => i * 10).find((at) => stillDue(at, 0, costMs));
+  expect(due(0)).toBe(STILL_FRAME_MS);
+  expect(due(16)).toBe(STILL_FRAME_MS);
+  expect(due(80)).toBe(240);
+  expect(due(5000)).toBe(500);
 });
 
 describe('watchVisibility', () => {

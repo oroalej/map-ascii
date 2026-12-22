@@ -6,8 +6,10 @@ import { placeGrid, type View } from './grid';
 import { surfaceCellBits } from './surfaces';
 import { KEEP_SHIFT } from './life/config';
 import { EXTENT } from './raster/geometry';
+import { lngLatToTile } from './raster/tile-space';
 import {
   groundFills,
+  layersInView,
   roadCellBits,
   roadCovers,
   roadPlace,
@@ -75,6 +77,26 @@ it('puts a tile’s corner where the cells do', () => {
   const [x, y] = [(fx - tile.x) * EXTENT, (fy - tile.y) * EXTENT];
   expect(Math.abs(x * place[0] + place[2] - 320)).toBeLessThanOrEqual(1);
   expect(Math.abs(y * place[1] + place[3] - 200)).toBeLessThanOrEqual(1);
+});
+
+it('leaves out the tiles that have nothing on screen', () => {
+  const v = view();
+  const [cols, rows] = [900, 500];
+  const placement = placeGrid(v, v.cellDev, cols, rows, { cols: 300, rows: 200 });
+  const { x, y } = lngLatToTile({ z: 16, x: 0, y: 0 }, v.camera.lng, v.camera.lat);
+  const [atX, atY] = [Math.floor(x / EXTENT), Math.floor(y / EXTENT)];
+  const around = [-1, 0, 1].flatMap((dy) =>
+    [-1, 0, 1].map((dx) => ({ tile: { z: 16, x: atX + dx, y: atY + dy } })),
+  );
+  const layers = { region: around, tiles: around } as unknown as RoadLayers;
+  const shown = layersInView(layers, placement, { cols, rows }, v, placement.grid);
+  expect(shown.region).toEqual(shown.tiles);
+  expect(shown.tiles).toContain(around[4]);
+  expect(shown.tiles.length).toBeLessThan(5);
+  // Farther out, all of them are in view.
+  const far = view({ zoom: 15 });
+  const wide = placeGrid(far, far.cellDev, cols, rows);
+  expect(layersInView(layers, wide, { cols, rows }, far, wide.grid).tiles).toHaveLength(9);
 });
 
 it('lights the streets by what they are made of, and nothing else', () => {

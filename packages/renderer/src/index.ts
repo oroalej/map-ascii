@@ -1,6 +1,6 @@
 import { CursorEffects } from './life/cursor-effects';
 import { asciiBox, asciiPass } from './ascii';
-import { coarseView, sceneGrid, sceneTarget, sceneView } from './scene';
+import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
 import { spawnMargin } from './life/births';
@@ -228,6 +228,7 @@ import {
   lightFrames,
   nextAnchor,
   stepDue,
+  stillDue,
   watchVisibility,
 } from './pacing';
 import { MAX_HIGHLIGHT, Picker, type PickResult } from './picking';
@@ -2372,8 +2373,39 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (linked !== drawingsLinked) drawDirty = true;
     drawingsLinked = linked;
   };
+  /** Of `roadLayers`, the tiles on screen: the same object for as long as nothing has moved. */
+  let shownLayers: { of: unknown[]; layers: RoadsModule.RoadLayers | undefined } | undefined;
+  const layersShown = () => {
+    const of = [roadLayers, placement, camera, roads];
+    if (!shownLayers || of.some((part, i) => part !== shownLayers!.of[i]))
+      shownLayers = {
+        of,
+        layers:
+          roadLayers && placement && roads
+            ? roads.layersInView(roadLayers, placement, targets!, view(), grid)
+            : roadLayers,
+      };
+    return shownLayers.layers;
+  };
+  /** The last picture of what stands still (`fresh`), and what whoever moves over it needs of it. */
+  let still:
+    | {
+        at: number;
+        scene: SceneTarget;
+        lighting: FrameLighting;
+        crowned: boolean;
+        lined: boolean;
+      }
+    | undefined;
+  /** How long the display takes with such a picture (smoothed), and whether it is at one. */
+  let stillCostMs = 0,
+    stillPending = false;
   const frame = (now: number) => {
     if (destroyed || lost) return;
+    if (stillPending) {
+      stillPending = false;
+      stillCostMs = smooth(stillCostMs, now - lastDraw);
+    }
     lifePause.tick(now, lifeRunning());
     profiler?.begin(now);
     raf = requestAnimationFrame(frame);
@@ -2506,6 +2538,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       const v = view();
+      // Between two pictures of what stands still, only whoever moves is drawn again.
+      const fresh =
+        !still ||
+        drawDirty ||
+        cellsDrawn ||
+        !!morph ||
+        !!requestedFireworks ||
+        drawnCamera !== camera ||
+        !programs.ascii ||
+        stillDue(now, still.at, stillCostMs);
       if (!cellsDrawn) {
         const relabeled = names.relabel(
           gl,
@@ -2541,7 +2583,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (wind.strength > 0 || !!cursor) &&
         hasCrowns(crownTiles) &&
         bandVisibility(CLASS_ZOOM.tree, camera.zoom) > 0;
-      if (placement && (cellsDrawn || cursorCrownDirty || (swaying && animating))) {
+      if (fresh && placement && (cellsDrawn || cursorCrownDirty || (swaying && animating))) {
         const crownStart = performance.now();
         timed('crowns', () =>
           crownPass(
@@ -2558,14 +2600,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         );
         crownPassMs = smooth(crownPassMs, performance.now() - crownStart);
       }
-      cursorCrownActive = !!cursor && knobs.crownSway;
-      cursorCrownDirty = false;
+      if (fresh) {
+        cursorCrownActive = !!cursor && knobs.crownSway;
+        cursorCrownDirty = false;
+      }
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.
       const lifeStart = performance.now();
       timed('lifePass', () => drawLife(now, wind));
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
-      timed('lights', () => drawLights(cellsDrawn));
+      if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
         rain: currentRain(),
         wind,
@@ -2596,199 +2640,236 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Tiles and cells keep coming; the screen waits for the full shaders or the grace to end.
         drawDirty = true;
       } else {
-        const lighting = frameLighting(
-          programs,
-          targets,
-          v,
-          grid,
-          reducedMotion,
-          daylight,
-          weather,
-          lampShow(),
-          lifePause.time,
-          folklorePacket,
-          flare,
-        );
-        const shown = surfacesShow(v);
-        if (shown) surfacesSince ??= now;
-        // The streets' own shapes and light (roads.ts).
-        const roadInfo = shown && roads && roadLayers && roads.roadProgram(gl, programs);
-        if (roadInfo) roadsSince ??= now;
-        // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
-        const crowns = !(placement && roadLayers && drawings?.treesReady(gl, programs, camera));
-        // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
-        const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
-        if (shadowInfo) shadowsSince ??= now;
-        const shadowsIn = shadowInfo
-          ? roads!.shadowStrength(camera.zoom) *
-            (reducedMotion ? 1 : surfaces!.surfaceArrival(now - shadowsSince!))
-          : 0;
-        timed('select', () =>
-          selectPass(
-            gl,
-            programs!,
-            targets!,
-            themeRes!,
+        if (fresh) {
+          const lighting = frameLighting(
+            programs,
+            targets,
             v,
             grid,
-            reducedMotion ? 0 : time,
-            highlights(),
-            knobs.groundWind ? wind : { ...wind, strength: 0 },
-            sun,
-            knobs.shadows,
-            cropPass,
-            knobs.groundWind ? cursor : undefined,
-            lighting,
-            knobs.waterDetail,
-            1 - shadowsIn,
-          ),
-        );
-        const surfacesIn = shown
-          ? surfaces!.surfaceStrength(camera.zoom) *
-            (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
-          : 0;
-        timed('fixtures', () => drawFixtures(cellsDrawn));
-        const glyphStart = profiler?.time();
-        const cellBits = shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1);
-        const roadsIn = !roadInfo
-          ? 0
-          : reducedMotion
-            ? 1
-            : surfaces!.surfaceArrival(now - roadsSince!);
-        const scene = sceneTarget(gl, programs, v);
-        const whole = coarseView(v, scene);
-        const half = sceneView(v, scene),
-          halfGrid = sceneGrid(grid);
-        lastGlyphPass = {
-          view: whole,
-          grid,
-          time,
-          weather,
-          lampShow: lampShow(),
-          lifeTime: lifePause.time,
-          folklore: folklorePacket,
-          carnival:
-            placement && carnivalBoosts
-              ? carnivalBoosts.uniforms(time, placement.toCell)
-              : undefined,
-          flare,
-          lighting,
-          cover: cellBits
-            ? {
-                strength: surfacesIn,
-                cellBits: roadInfo ? roads!.roadCellBits(cellBits) : cellBits,
-                ...(roadInfo &&
-                  roads!.streetFills(
-                    themeRes.map.tables,
-                    theme.background,
-                    roads!.roadStrength(camera.zoom) * roadsIn,
-                  )),
-              }
-            : undefined,
-        };
-        drawGlyphPass(lastGlyphPass);
-        if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
-        drawDirty = false;
-        if (morph) {
-          const program = optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
-          if (
-            program &&
-            !reducedMotion &&
-            watch.watched() &&
-            morphPass(gl, programs, program, morph, half, halfGrid, now)
-          ) {
-            // Keep drawing until it has gone, at every display frame.
-            drawDirty = true;
-          } else endMorph();
-        }
-        if (roadInfo && placement) {
-          if (roadsIn < 1) drawDirty = true;
-          roads!.roadStripPass(
-            gl,
-            programs,
-            roadInfo,
-            targets,
-            half,
-            halfGrid,
-            placement,
-            roadLayers!,
-          );
-        }
-        if (shown) {
-          // Keep drawing until they have come in, whatever else stands still.
-          if (!reducedMotion && surfaces!.surfaceArrival(now - surfacesSince!) < 1)
-            drawDirty = true;
-        }
-        let drawShadows: (() => void) | undefined;
-        if (shadowInfo && placement) {
-          if (!reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1) drawDirty = true;
-          const shadowFrame = {
-            view: half,
-            grid: halfGrid,
-            placement,
-            layers: roadLayers!,
-            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
-            sun,
-            time: reducedMotion ? 0 : time,
-            weather,
-            lighting,
-            onDark: theme === themes.dark,
-            trees: !crowns,
-            strength: shadowsIn,
-          };
-          drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
-        }
-        // The ground first, and then the shadows on it: also the ones under the crowns.
-        if (!crowns)
-          surfaces!.clearCrowns(gl, programs, targets, {
-            view: half,
-            grid: halfGrid,
-            placement: placement!,
-            layers: roadLayers!,
-            theme: themeRes,
-            background: theme.background,
-            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
-            moon,
-            lighting,
-            streets: !!roadInfo,
-            focused: isFocused(focus),
-          });
-        drawShadows?.();
-        // The boot shaders stand in for everything that needs a full program.
-        if (!programs.boot) {
-          const glow = bloomFrame(whole, targets, weather.rain, lighting, time);
-          fireworksPass(
-            gl,
-            programs,
-            themeRes,
-            whole,
-            grid,
-            season?.fireworks,
-            time,
             reducedMotion,
-            wind,
             daylight,
-            fireworkSites,
-            requestedFireworks,
-            glow && {
-              framebuffer: glow.target.lit.framebuffer,
-              viewport: sparkViewport(glow.target, whole, grid),
-              rows: glow.target.rows,
-            },
+            weather,
+            lampShow(),
+            lifePause.time,
+            folklorePacket,
+            flare,
           );
-          requestedFireworks = undefined;
-          if (glow)
-            bloomCompositePass(
+          const shown = surfacesShow(v);
+          if (shown) surfacesSince ??= now;
+          // The streets' own shapes and light (roads.ts).
+          const roadInfo = shown && roads && roadLayers && roads.roadProgram(gl, programs);
+          if (roadInfo) roadsSince ??= now;
+          // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
+          const crowns = !(placement && roadLayers && drawings?.treesReady(gl, programs, camera));
+          // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
+          const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
+          if (shadowInfo) shadowsSince ??= now;
+          const shadowsIn = shadowInfo
+            ? roads!.shadowStrength(camera.zoom) *
+              (reducedMotion ? 1 : surfaces!.surfaceArrival(now - shadowsSince!))
+            : 0;
+          timed('select', () =>
+            selectPass(
+              gl,
+              programs!,
+              targets!,
+              themeRes!,
+              v,
+              grid,
+              reducedMotion ? 0 : time,
+              highlights(),
+              knobs.groundWind ? wind : { ...wind, strength: 0 },
+              sun,
+              knobs.shadows,
+              cropPass,
+              knobs.groundWind ? cursor : undefined,
+              lighting,
+              knobs.waterDetail,
+              1 - shadowsIn,
+            ),
+          );
+          const surfacesIn = shown
+            ? surfaces!.surfaceStrength(camera.zoom) *
+              (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
+            : 0;
+          timed('fixtures', () => drawFixtures(cellsDrawn));
+          const glyphStart = profiler?.time();
+          const cellBits = shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1);
+          const roadsIn = !roadInfo
+            ? 0
+            : reducedMotion
+              ? 1
+              : surfaces!.surfaceArrival(now - roadsSince!);
+          const scene = sceneTarget(gl, programs, v);
+          const whole = coarseView(v, scene);
+          const half = sceneView(v, scene),
+            halfGrid = sceneGrid(grid);
+          lastGlyphPass = {
+            view: whole,
+            grid,
+            time,
+            weather,
+            lampShow: lampShow(),
+            lifeTime: lifePause.time,
+            folklore: folklorePacket,
+            carnival:
+              placement && carnivalBoosts
+                ? carnivalBoosts.uniforms(time, placement.toCell)
+                : undefined,
+            flare,
+            lighting,
+            cover: cellBits
+              ? {
+                  strength: surfacesIn,
+                  cellBits: roadInfo ? roads!.roadCellBits(cellBits) : cellBits,
+                  ...(roadInfo &&
+                    roads!.streetFills(
+                      themeRes.map.tables,
+                      theme.background,
+                      roads!.roadStrength(camera.zoom) * roadsIn,
+                    )),
+                }
+              : undefined,
+          };
+          drawGlyphPass(lastGlyphPass);
+          if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
+          drawDirty = false;
+          if (morph) {
+            const program = optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
+            if (
+              program &&
+              !reducedMotion &&
+              watch.watched() &&
+              morphPass(gl, programs, program, morph, half, halfGrid, now)
+            ) {
+              // Keep drawing until it has gone, at every display frame.
+              drawDirty = true;
+            } else endMorph();
+          }
+          if (roadInfo && placement) {
+            if (roadsIn < 1) drawDirty = true;
+            roads!.roadStripPass(
               gl,
               programs,
-              glow.programs,
-              glow.target,
+              roadInfo,
+              targets,
               half,
               halfGrid,
-              glow.strength,
+              placement,
+              layersShown()!,
             );
-          folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
+          }
+          if (shown) {
+            // Keep drawing until they have come in, whatever else stands still.
+            if (!reducedMotion && surfaces!.surfaceArrival(now - surfacesSince!) < 1)
+              drawDirty = true;
+          }
+          let drawShadows: (() => void) | undefined;
+          if (shadowInfo && placement) {
+            if (!reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1)
+              drawDirty = true;
+            const shadowFrame = {
+              view: half,
+              grid: halfGrid,
+              placement,
+              layers: layersShown()!,
+              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              sun,
+              time: reducedMotion ? 0 : time,
+              weather,
+              lighting,
+              onDark: theme === themes.dark,
+              trees: !crowns,
+              strength: shadowsIn,
+            };
+            drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
+          }
+          // The ground first, and then the shadows on it: also the ones under the crowns.
+          if (!crowns)
+            surfaces!.clearCrowns(gl, programs, targets, {
+              view: half,
+              grid: halfGrid,
+              placement: placement!,
+              layers: layersShown()!,
+              theme: themeRes,
+              background: theme.background,
+              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              moon,
+              lighting,
+              streets: !!roadInfo,
+              focused: isFocused(focus),
+            });
+          drawShadows?.();
+          // The boot shaders stand in for everything that needs a full program.
+          if (!programs.boot) {
+            const glow = bloomFrame(whole, targets, weather.rain, lighting, time);
+            fireworksPass(
+              gl,
+              programs,
+              themeRes,
+              whole,
+              grid,
+              season?.fireworks,
+              time,
+              reducedMotion,
+              wind,
+              daylight,
+              fireworkSites,
+              requestedFireworks,
+              glow && {
+                framebuffer: glow.target.lit.framebuffer,
+                viewport: sparkViewport(glow.target, whole, grid),
+                rows: glow.target.rows,
+              },
+            );
+            requestedFireworks = undefined;
+            if (glow)
+              bloomCompositePass(
+                gl,
+                programs,
+                glow.programs,
+                glow.target,
+                half,
+                halfGrid,
+                glow.strength,
+              );
+            folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
+          }
+          still = {
+            at: now,
+            scene,
+            lighting,
+            crowned: crowns,
+            lined: !!(placement && roadLayers && drawings?.streetsLined(gl, programs, camera)),
+          };
         }
+        const { scene, lighting, crowned, lined } = still!;
+        const drawn = drawings &&
+          placement &&
+          roadLayers && {
+            view: v,
+            grid,
+            placement: placement,
+            layers: layersShown()!,
+            agents: lifeAgents,
+            puffs: lifeActive() ? drawnLife?.puffs : undefined,
+            fixtures,
+            clock: {
+              at: lifeView()?.signalClock ?? 0,
+              offsets: lifeView()?.signalOffsets,
+            },
+            theme: themeRes,
+            lighting,
+            weather,
+            sun,
+            daylight,
+            moon,
+            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+            time: reducedMotion ? 0 : time,
+            focused: isFocused(focus),
+            held: focus.mask,
+            heldLife: focus.life,
+          };
         asciiPass(gl, programs, scene, targets, {
           view: v,
           grid,
@@ -2796,43 +2877,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           label: themeRes.label,
           labelColor: themeRes.uniforms.label,
           rainColor: themeRes.uniforms.rain,
-          crowned: crowns,
-          lined: !!(placement && roadLayers && drawings?.streetsLined(gl, programs, camera)),
+          crowned,
+          lined,
+          fresh,
           weather,
           time,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
-          ...(placement &&
-            roadLayers && {
-              drawings: (at) =>
-                drawings?.drawAll(gl, programs!, targets!, {
-                  ...at,
-                  view: v,
-                  grid,
-                  placement: placement!,
-                  layers: roadLayers!,
-                  agents: lifeAgents,
-                  puffs: lifeActive() ? drawnLife?.puffs : undefined,
-                  fixtures,
-                  clock: {
-                    at: lifeView()?.signalClock ?? 0,
-                    offsets: lifeView()?.signalOffsets,
-                  },
-                  theme: themeRes!,
-                  lighting,
-                  weather,
-                  sun,
-                  daylight,
-                  moon,
-                  looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
-                  time: reducedMotion ? 0 : time,
-                  focused: isFocused(focus),
-                  held: focus.mask,
-                  heldLife: focus.life,
-                }),
-            }),
+          ...(drawn && {
+            drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
+            drawMoving: (at) => drawings!.drawMoving(gl, programs!, targets!, { ...drawn, ...at }),
+          }),
           font,
         });
+        stillPending = fresh;
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;

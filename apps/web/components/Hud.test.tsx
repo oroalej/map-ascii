@@ -424,7 +424,7 @@ it("shows the map's characters beside each entry, turning with the zoom and the 
   act(() => instance.emit('classeschange', ['building', 'road_major']));
   expect(sample('Building').textContent).toBe('####');
   expect(sample('Building').style.color).not.toBe('');
-  expect(sample('Major road').textContent).toBe('--+--');
+  expect(sample('Major road').textContent).toBe('__/__');
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 60, zoom: 17 } }));
   expect(sample('Building').textContent).not.toBe('####');
   expect(sample('Major road').textContent).toMatch(/^\|.+\|$/);

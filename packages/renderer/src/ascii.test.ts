@@ -189,6 +189,7 @@ const setup = () => {
       label: { atlasTex: 'label atlas', atlas: { columns: 16 } },
       labelColor: [1, 1, 1],
       weather: { rain: 0, wind: null },
+      fresh: true,
       font,
       ...more,
     } as unknown as AsciiFrame);
@@ -215,6 +216,7 @@ it('picks one texel a character off screen, then prints them on the canvas', () 
   const { slots, box, offset } = asciiGrid(v, gridFor(v));
   expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
   expect(calls.viewport!.mock.calls).toEqual([
+    [0, 0, ...slots],
     [0, 0, ...slots],
     [0, 0, v.width, v.height],
   ]);
@@ -254,17 +256,29 @@ it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();
   const { slots, box } = asciiGrid(v, gridFor(v));
-  const drawings = vi.fn(() => {
+  const drawGround = vi.fn(() => {
     // The ground is picked, and its picks are still what is drawn into.
     expect(calls.useProgram!.mock.calls).toEqual([['pick']]);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual(['FRAMEBUFFER', programs.ascii!.ground]);
+  });
+  // Then whoever moves, on a copy of it, so the next frame needs only the copy again.
+  const drawMoving = vi.fn(() => {
+    expect(calls.blitFramebuffer).toHaveBeenCalled();
     expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
       'FRAMEBUFFER',
       programs.ascii!.framebuffer,
     ]);
   });
-  pass(v, 'Mono', { drawings });
-  expect(drawings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ slots, box }));
+  pass(v, 'Mono', { drawGround, drawMoving });
+  const at: unknown = expect.objectContaining({ slots, box });
+  expect(drawGround).toHaveBeenCalledExactlyOnceWith(at);
+  expect(drawMoving).toHaveBeenCalledExactlyOnceWith(at);
   expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
+  pass(v, 'Mono', { drawGround, drawMoving, fresh: false });
+  expect(drawGround).toHaveBeenCalledOnce();
+  expect(drawMoving).toHaveBeenCalledTimes(2);
+  expect(calls.useProgram!.mock.calls.slice(2)).toEqual([['print']]);
+  expect(calls.generateMipmap).toHaveBeenCalledOnce();
 });
 
 it('knows what every class of the ground is made of', () => {
@@ -300,25 +314,25 @@ it('makes its textures again only for another size, zoom or font', () => {
   const made = () => calls.createTexture!.mock.calls.length;
   const freed = () => calls.deleteTexture!.mock.calls.map(([texture]) => texture as unknown);
   pass(view());
-  // The picks, the characters and their shapes.
-  expect(made()).toBe(3);
-  const { picks, framebuffer, letters } = programs.ascii!;
+  // The picks of the ground and of everything, the characters and their shapes.
+  expect(made()).toBe(4);
+  const { picks, ground, framebuffer, letters } = programs.ascii!;
   pass(view());
   pass(panned(view(), 40, 7));
-  expect(made()).toBe(3);
+  expect(made()).toBe(4);
 
   // A larger canvas takes more characters, and the same ones.
   calls.deleteTexture!.mockClear();
   pass(view({ width: 900 }));
-  expect(made()).toBe(4);
+  expect(made()).toBe(6);
   expect(programs.ascii!.letters).toBe(letters);
-  expect(freed()).toEqual([picks]);
-  expect(calls.deleteFramebuffer).toHaveBeenCalledExactlyOnceWith(framebuffer);
+  expect(freed()).toEqual([expect.anything(), picks]);
+  expect(calls.deleteFramebuffer!.mock.calls).toEqual([[ground], [framebuffer]]);
 
   // Another font draws them again.
   calls.deleteTexture!.mockClear();
   pass(view({ width: 900 }), 'Other');
-  expect(made()).toBe(6);
+  expect(made()).toBe(8);
   expect(freed()).toEqual([letters!.ink, letters!.shapes]);
 
   // So does another size.

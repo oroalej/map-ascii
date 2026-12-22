@@ -28,19 +28,35 @@ export { streetsLined } from './drawings/streets';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
-const DRAWINGS: readonly Drawing[] = [
+const GROUND: readonly Drawing[] = [
   drawStreets,
   drawBeds,
   drawRoofs,
   drawFarStreets,
   drawFurniture,
-  drawAgents,
-  drawTrees,
-  drawBirds,
 ];
 
-export const drawAll: Drawing = (gl, programs, targets, frame) => {
-  for (const draw of DRAWINGS) draw(gl, programs, targets, frame);
+/**
+ * All that stands where it is. The trees are over whoever moves, who is drawn after them and more
+ * often (ascii.ts): they mark their characters in the stencil, and the rest keep off those.
+ */
+export const drawGround: Drawing = (gl, programs, targets, frame) => {
+  for (const draw of GROUND) draw(gl, programs, targets, frame);
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.ALWAYS, 1, 1);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+  drawTrees(gl, programs, targets, frame);
+  gl.disable(gl.STENCIL_TEST);
+};
+
+/** Whoever moves, under the trees, and the birds over them. */
+export const drawMoving: Drawing = (gl, programs, targets, frame) => {
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.EQUAL, 0, 1);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  drawAgents(gl, programs, targets, frame);
+  gl.disable(gl.STENCIL_TEST);
+  drawBirds(gl, programs, targets, frame);
 };
 
 /** What there is to link, in the order it should come onto the map. */

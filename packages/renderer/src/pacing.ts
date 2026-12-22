@@ -15,6 +15,14 @@ export const ACTIVE_FRAME_MS = 1000 / 60;
  * period, so an exact interval would skip every other 60 Hz tick (33 ms, then 50 ms).
  */
 export const PACING_SLACK_MS = 4;
+/**
+ * How often what stands still is drawn again while the camera rests: its wind, waves and lights go
+ * by whole characters, which no one sees change faster. Whoever moves is drawn every frame.
+ */
+export const STILL_FRAME_MS = 100;
+/** The most of a slow machine's time it may take, and how old it may get there, ms. */
+const STILL_SHARE = 1 / 3,
+  STILL_MOST_MS = 500;
 /** How long after input the loop keeps drawing at the interactive rate. */
 export const ACTIVE_MS = 500;
 
@@ -58,6 +66,10 @@ export const frameInterval = (now: number, lastInput: number, light = false) =>
  */
 const due = (now: number, anchor: number, interval: number) =>
   now - anchor >= interval - PACING_SLACK_MS;
+
+/** Whether what stands still is to be drawn again at `now`, when that takes `costMs`. */
+export const stillDue = (now: number, drawnAt: number, costMs: number) =>
+  due(now, drawnAt, Math.min(STILL_MOST_MS, Math.max(STILL_FRAME_MS, costMs / STILL_SHARE)));
 
 /**
  * The anchor after drawing at `now`. A frame drawn late keeps the ideal phase, so the next one

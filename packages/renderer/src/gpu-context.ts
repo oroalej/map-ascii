@@ -481,10 +481,9 @@ export function deletePrograms(gl: GL, p: Programs) {
     }
     if (p.scene) releaseScene(gl, p.scene);
     if (p.ascii) {
-      const { picks, framebuffer, letters } = p.ascii;
-      for (const texture of [picks, letters?.ink ?? null, letters?.shapes ?? null])
-        gl.deleteTexture(texture);
-      gl.deleteFramebuffer(framebuffer);
+      const { release, letters } = p.ascii;
+      release();
+      for (const texture of [letters?.ink, letters?.shapes]) gl.deleteTexture(texture ?? null);
     }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);

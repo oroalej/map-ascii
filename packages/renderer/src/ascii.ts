@@ -43,10 +43,15 @@ export function asciiGrid(
 const stuffs = new Int32Array(MAX_CLASSES);
 for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
 
+type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
 type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };
 export type AsciiTarget = {
-  picks: WebGLTexture;
+  /** What stands still, and that with whoever moves over it. */
+  ground: WebGLFramebuffer;
   framebuffer: WebGLFramebuffer;
+  picks: WebGLTexture;
+  /** Takes it all off the GPU. */
+  release: () => void;
   slots: [number, number];
   letters?: Letters;
 };
@@ -111,10 +116,48 @@ export type AsciiFrame = {
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
   accent: ArrayLike<number>;
-  /** Puts the ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
-  drawings?: (grid: PickGrid) => void;
+  /**
+   * Whether what stands still is picked and drawn anew, or kept from the last time, with the same
+   * camera. Whoever moves is drawn every time.
+   */
+  fresh: boolean;
+  /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
+  drawGround?: (grid: PickGrid) => void;
+  drawMoving?: (grid: PickGrid) => void;
   font: string;
 };
+
+/** The characters of what stands still, and of everything; both know where the trees are. */
+function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
+  const stencil = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, ...slots);
+  const [ground, all] = [0, 1].map(() => {
+    const picks = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picks, 0);
+    gl.framebufferRenderbuffer(
+      gl.FRAMEBUFFER,
+      gl.DEPTH_STENCIL_ATTACHMENT,
+      gl.RENDERBUFFER,
+      stencil,
+    );
+    return { picks, framebuffer };
+  }) as [Picks, Picks];
+  return {
+    ...all,
+    ground: ground.framebuffer,
+    slots,
+    release: () => {
+      for (const { picks, framebuffer } of [ground, all]) {
+        gl.deleteTexture(picks);
+        gl.deleteFramebuffer(framebuffer);
+      }
+      gl.deleteRenderbuffer(stencil);
+    },
+  };
+}
 
 /** Turn the scene into characters, on the canvas, and set the names over them. */
 export function asciiPass(
@@ -133,54 +176,15 @@ export function asciiPass(
   const ground = base.map((at) => at & 4095);
   let target = programs.ascii;
   if (target?.slots.join() !== slots.join()) {
-    if (target) {
-      gl.deleteTexture(target.picks);
-      gl.deleteFramebuffer(target.framebuffer);
-    }
-    const picks = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
-    const framebuffer = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picks, 0);
-    target = programs.ascii = { picks, framebuffer, slots, letters: target?.letters };
+    target?.release();
+    target = programs.ascii = { ...createPicks(gl, slots), letters: target?.letters };
   }
   if (target.letters?.size !== `${box[0]}/${box[1]}/${font}`) {
     gl.deleteTexture(target.letters?.ink ?? null);
     gl.deleteTexture(target.letters?.shapes ?? null);
     target.letters = buildLetters(gl, box, font);
   }
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, scene.texture);
-  gl.generateMipmap(gl.TEXTURE_2D);
-
-  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-  gl.viewport(0, 0, ...slots);
-  gl.useProgram(pick.program);
-  setChangedUniforms(
-    pick,
-    {
-      u_scene: scene.texture,
-      u_shapes: target.letters.shapes,
-      u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
-      u_size: [scene.width, scene.height],
-      u_box: box,
-      u_offset: offset,
-      u_base: ground,
-      u_shift: [grid.shiftX, grid.shiftY],
-      u_cell: [view.cellDev.w, view.cellDev.h],
-      u_far: ramp(meters, ASCII.far),
-      u_wide: ramp(meters, ASCII.wide),
-      u_focus: frame.focused,
-      u_accent: frame.accent,
-      u_lined: frame.lined,
-      u_stuff: stuffs,
-      u_tone: ASCII.tone.flat(),
-      u_tint: ASCII.tint.flat(),
-    },
-    programs.fullUniforms,
-  );
-  gl.bindVertexArray(programs.emptyVao);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  frame.drawings?.({
+  const at: PickGrid = {
     scene,
     crowned: frame.crowned,
     box,
@@ -188,7 +192,49 @@ export function asciiPass(
     base,
     offset,
     metersPerPx: metersPerCssPx(view.camera) / dpr,
-  });
+  };
+  if (frame.fresh) {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, scene.texture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.ground);
+    gl.viewport(0, 0, ...slots);
+    gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+    gl.useProgram(pick.program);
+    setChangedUniforms(
+      pick,
+      {
+        u_scene: scene.texture,
+        u_shapes: target.letters.shapes,
+        u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
+        u_size: [scene.width, scene.height],
+        u_box: box,
+        u_offset: offset,
+        u_base: ground,
+        u_shift: [grid.shiftX, grid.shiftY],
+        u_cell: [view.cellDev.w, view.cellDev.h],
+        u_far: ramp(meters, ASCII.far),
+        u_wide: ramp(meters, ASCII.wide),
+        u_focus: frame.focused,
+        u_accent: frame.accent,
+        u_lined: frame.lined,
+        u_stuff: stuffs,
+        u_tone: ASCII.tone.flat(),
+        u_tint: ASCII.tint.flat(),
+      },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(programs.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    frame.drawGround?.(at);
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
+  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  gl.viewport(0, 0, ...slots);
+  frame.drawMoving?.(at);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);

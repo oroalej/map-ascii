@@ -4,14 +4,16 @@
  * and gives the scene's streets the light of what they are made of. Loaded with the surfaces
  * (surfaces.ts), after the first frame, so it is outside the startup download.
  */
+import type { TileId } from './tiles';
 import type { ProgramInfo } from './program-info';
 import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } from './classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs } from './gpu-context';
-import type { Grid, GridPlacement, View } from './grid';
+import { metersPerCssPx, type Grid, type GridPlacement, type View } from './grid';
 import { KEEP_SHIFT } from './life/config';
 import type { GlyphTables } from './glyphs/select';
 import { optionalProgram } from './optional-programs';
+import { EXTENT } from './raster/tile-space';
 import type { GlyphCover, TileDraw } from './passes';
 import { ROAD_LOOK, RoadCover, roadStripFragment, roadStripVertex } from './shaders/roads';
 
@@ -155,6 +157,30 @@ export function releaseRoads(gl: GL, target: RoadTarget): void {
 /** The strips' program, once it has linked. */
 export const roadProgram = (gl: GL, programs: Programs): ProgramInfo | undefined =>
   optionalProgram(gl, programs, 'road-strips', roadStripVertex, roadStripFragment);
+
+/** How far outside its tile something may reach: a crown, or a shadow at its longest, m. */
+const REACH = 60;
+
+/** The tiles that have anything on screen; the cells' own window is larger (grid.ts). */
+export function layersInView(
+  layers: RoadLayers,
+  placement: GridPlacement,
+  targets: Pick<CellTargets, 'cols' | 'rows'>,
+  view: View,
+  grid: Grid,
+): RoadLayers {
+  const reach = (REACH / metersPerCssPx(view.camera)) * view.dpr;
+  const shown = ({ tile }: { tile: TileId }) => {
+    const [w, h, x, y] = roadPlace(placement.tileMatrix(tile), targets, view, grid);
+    return (
+      x < view.width + reach &&
+      y < view.height + reach &&
+      x + w * EXTENT > -reach &&
+      y + h * EXTENT > -reach
+    );
+  };
+  return { region: layers.region.filter(shown), tiles: layers.tiles.filter(shown) };
+}
 
 /** Draw every road record into the target, unless it already holds this view of these tiles. */
 export function roadStripPass(

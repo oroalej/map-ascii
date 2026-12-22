@@ -1,5 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import {
   createAtlas as createRenderer,
   type Atlas,
@@ -27,6 +36,7 @@ import type { FluvialRoute, ClimateConfig } from '@atlas/shared';
 import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
+import { asciiPass } from './ascii';
 import {
   cellPass,
   crownPass,
@@ -136,7 +146,13 @@ vi.mock('./scene', async (load) => {
   };
 });
 vi.mock('./ascii', () => ({ asciiPass: vi.fn() }));
-vi.mock('./drawings', () => ({ linkDrawings: () => 0, treesReady: () => false, drawAll: vi.fn() }));
+vi.mock('./drawings', () => ({
+  linkDrawings: () => 0,
+  treesReady: () => false,
+  streetsLined: () => false,
+  drawGround: vi.fn(),
+  drawMoving: vi.fn(),
+}));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (
@@ -815,6 +831,32 @@ describe('live motion preference', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it('draws what stands still less often than whoever moves, unless the map does', async () => {
+    const freshness: boolean[] = [];
+    vi.mocked(asciiPass).mockImplementation((_gl, programs, _scene, _targets, { fresh }) => {
+      programs.ascii ??= {} as never;
+      freshness.push(fresh);
+    });
+    onTestFinished(() => void vi.mocked(asciiPass).mockReset());
+    // The drawings are fetched after the first frame.
+    draw(1000);
+    await vi.dynamicImportSettled();
+    let at = 1000;
+    for (let i = 0; i < 90; i++) draw((at += 33));
+    vi.mocked(selectPass).mockClear();
+    freshness.length = 0;
+    for (let i = 0; i < 12; i++) draw((at += 33));
+    expect(freshness.join()).toContain('true,false,false,true');
+    expect(selectPass).toHaveBeenCalledTimes(freshness.filter(Boolean).length);
+    // A map that moves is drawn whole every time.
+    freshness.length = 0;
+    for (let i = 1; i < 5; i++) {
+      atlas.setCamera({ lat: 0, lng: i / 1e4, zoom: 18 });
+      draw((at += 33));
+    }
+    expect(freshness).toEqual([true, true, true, true]);
+  });
+
   it('delivers pointer departure after a long pause, zero-time frame and busy rejection', async () => {
     const original = InlineHosts.createConfiguredInlineHost;
     const requests: FrameInput[] = [];
