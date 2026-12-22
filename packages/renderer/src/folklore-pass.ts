@@ -1,4 +1,5 @@
 import { setUniforms, type ProgramInfo } from './program-info';
+import { bindFrame, coarse } from './scene';
 import { project } from './camera';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, type GL, type CellTargets } from './gpu';
@@ -142,7 +143,7 @@ export type FolkloreResources = {
   sheetRequested?: boolean;
 };
 function createFolklore(gl: GL, programs: Programs): FolkloreResources | undefined {
-  const program = effectProgram(gl, programs, 16, folkloreVertex, folkloreFragment);
+  const program = effectProgram(gl, programs, 16, folkloreVertex, coarse(folkloreFragment));
   if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();
@@ -213,8 +214,7 @@ export function folklorePass(
     data[offset + 6] = ghost ? 0 : q.sprite.kind === 'lower-half' ? 2 : 1;
     data[offset + 7] = q.turn;
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(r.program.program);
   setUniforms(r.program, {

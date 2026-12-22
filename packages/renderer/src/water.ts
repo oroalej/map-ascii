@@ -3,6 +3,7 @@
  * into it, and the passes. Part of the ink layer's module (ink.ts), so it is outside the startup
  * download and draws where that layer does.
  */
+import { bindFrame } from './scene';
 import { project } from './camera';
 import { classId } from './classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
@@ -305,8 +306,7 @@ export function waterPass(
   gl.bindTexture(gl.TEXTURE_2D, field.texture);
   gl.generateMipmap(gl.TEXTURE_2D);
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(linked.surface.program);
   const color = (id: number) => Array.from(tables.colors.slice(id * 3, id * 3 + 3));
   // Deep water with a little of the class's own color, which the map's glyphs wear bright.

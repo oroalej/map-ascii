@@ -4,6 +4,8 @@
  * on the cell size, density.ts), and the cell-grid render targets. Each group is created and
  * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (index.ts).
  */
+import { coarse, releaseScene, type SceneTarget } from './scene';
+import { asciiFragment, pickFragment } from './shaders/ascii';
 import { FINE_CELL_WIDTH } from './density';
 import type { ProgramInfo } from './program-info';
 import {
@@ -33,6 +35,7 @@ import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
 import type { CableBuffer } from './lines';
 import type { RoadTarget } from './roads';
+import type { AsciiTarget } from './ascii';
 import type { ShadowTarget } from './shadows';
 import type { CrownPictures } from './crowns';
 import type { SurfaceTarget } from './road-letters';
@@ -88,7 +91,18 @@ export type Boot = {
   drewTiles(): void;
 };
 
-type BaseName = 'labels' | 'cell' | 'select' | 'selectLite' | 'glyph' | 'bootSelect' | 'bootGlyph';
+type BaseName =
+  | 'pick'
+  | 'print'
+  | 'labels'
+  | 'cell'
+  | 'select'
+  | 'selectLite'
+  | 'glyph'
+  | 'bootSelect'
+  | 'bootGlyph';
+/** The first to link: with them the map draws. */
+const SMALL = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'] as const;
 type BaseLinks = {
   pending: Map<BaseName, PendingProgram>;
   finished: Map<BaseName, ProgramInfo>;
@@ -121,6 +135,9 @@ export type Programs = LinkQueue & {
   roadSurface?: SurfaceTarget;
   /** What buildings and trees cast (shadows.ts), as large as the canvas. */
   shadows?: ShadowTarget;
+  /** The map's characters (ascii.ts). */
+  ascii?: AsciiTarget;
+  plainAtlas?: Map<number, WebGLTexture>;
   /** The utility cables over the streets (lines.ts). */
   cables?: CableBuffer;
   /** The water's texture (water.ts), as large as the canvas needs. */
@@ -136,6 +153,11 @@ export type Programs = LinkQueue & {
   folkloreUniforms?: ReturnType<typeof createHauntUniformScratch>;
   /** Lazy seasonal effect; recreated normally after context loss. */
   fireworks?: FireworksResources;
+  /** The characters are picked, then printed (ascii.ts). */
+  pick: ProgramInfo;
+  print: ProgramInfo;
+  /** What they are picked from (scene.ts). */
+  scene?: SceneTarget;
   labels: ProgramInfo;
   streetText: StreetTextMesh;
   cell: ProgramInfo;
@@ -170,15 +192,19 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
   // The small programs go first: drivers can work through links one at a time.
   const sources = {
     bootSelect: [fullscreenVertex, bootSelectFragment],
-    bootGlyph: [fullscreenVertex, bootGlyphFragment],
+    bootGlyph: [fullscreenVertex, coarse(bootGlyphFragment)],
     labels: [labelVertex, labelFragment],
     cell: [cellVertex, cellFragment],
     select: [fullscreenVertex, selectFragment],
     selectLite: [fullscreenVertex, selectLiteFragment],
     glyph: [
       fullscreenVertex,
-      glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+      coarse(
+        glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+      ),
     ],
+    pick: [fullscreenVertex, pickFragment],
+    print: [fullscreenVertex, asciiFragment],
   } as const;
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
   const variants = new Map<number, ProgramInfo>();
@@ -245,7 +271,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
   };
   const boot = (programs: Programs): Boot => ({
     poll(now, full = true) {
-      const small = (['bootSelect', 'bootGlyph', 'labels', 'cell'] as const).map(linked);
+      const small = SMALL.map(linked);
       if (!small.every(Boolean)) return 'wait';
       if (!holdBoot) {
         // One large link at a time, so the driver's compiler never has more than one core: once
@@ -312,7 +338,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     },
   });
   try {
-    for (const name of ['bootSelect', 'bootGlyph', 'labels', 'cell'] as const) submit(name);
+    for (const name of SMALL) submit(name);
     // The full programs are submitted from `poll`: with parallel compile on the first frame,
     // without it once a boot frame is on screen.
     emptyVao = gl.createVertexArray();
@@ -323,6 +349,12 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       baseLinks: links,
       get labels() {
         return finish('labels');
+      },
+      get pick() {
+        return finish('pick');
+      },
+      get print() {
+        return finish('print');
       },
       get cell() {
         return finish('cell');
@@ -393,7 +425,7 @@ export function glyphProgram(
   if (have) return have;
   const name = `glyph:${key}`;
   const linked = optionalProgram(gl, programs, name, fullscreenVertex, () =>
-    glyphFragmentFor({ focus, effectClocks, seasonal, field }),
+    coarse(glyphFragmentFor({ focus, effectClocks, seasonal, field })),
   );
   if (!linked) return standIn(programs, variants, key);
   // `glyphVariants` owns it from here.
@@ -479,6 +511,14 @@ export function deletePrograms(gl: GL, p: Programs) {
       gl.deleteTexture(p.shadows.texture);
       gl.deleteTexture(p.shadows.leaves);
     }
+    for (const texture of p.plainAtlas?.values() ?? []) gl.deleteTexture(texture);
+    if (p.scene) releaseScene(gl, p.scene);
+    if (p.ascii) {
+      const { picks, framebuffer, letters } = p.ascii;
+      for (const texture of [picks, letters?.ink ?? null, letters?.shapes ?? null])
+        gl.deleteTexture(texture);
+      gl.deleteFramebuffer(framebuffer);
+    }
     if (p.cables) {
       gl.deleteVertexArray(p.cables.vao);
       gl.deleteBuffer(p.cables.buffer);
@@ -504,6 +544,9 @@ export function deletePrograms(gl: GL, p: Programs) {
   p.roads = undefined;
   p.roadSurface = undefined;
   p.shadows = undefined;
+  p.ascii = undefined;
+  p.scene = undefined;
+  p.plainAtlas = undefined;
   p.cables = undefined;
   p.waterField = undefined;
   p.baseLinks?.finished.clear();

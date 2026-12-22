@@ -3,6 +3,7 @@
  * into a screen-size target when the view changes, and lays it over each frame. Loaded with the
  * ink layer, after the first frame, so it is outside the startup download.
  */
+import { bindFrame } from './scene';
 import type { ProgramInfo } from './program-info';
 import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } from './classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
@@ -257,8 +258,7 @@ export function roadPass(
   const { atlas, atlasTex, tables } = theme.map;
   if (fillsOf?.from !== tables.fillColors)
     fillsOf = { from: tables.fillColors, ground: groundFills(tables.fillColors, tables.fills) };
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,

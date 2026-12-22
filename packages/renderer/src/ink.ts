@@ -302,7 +302,18 @@ export type InkFrame = {
   agents: readonly VisibleAgent[];
   toCell: WaterFrame['toCell'];
   font: string;
+  /** Leave the characters out: the whole frame becomes them (ascii.ts). */
+  plain: boolean;
 };
+
+/** One even tone in place of the characters. */
+function plainAtlas(gl: GL, programs: Programs, tone: number): WebGLTexture {
+  const plain = (programs.plainAtlas ??= new Map());
+  let texture = plain.get(tone);
+  if (!texture)
+    plain.set(tone, (texture = createTexture(gl, gl.R8, gl.RED, 1, 1, Uint8Array.of(tone))));
+  return texture;
+}
 
 /** Draw the layer over the glyph pass's frame. Leaves blending off, as the passes expect. */
 export function inkPass(
@@ -323,7 +334,8 @@ export function inkPass(
   const { char } = lattice;
   const sky = waterSky(view, frame.daylight, frame.moon, frame.sunGlint, char[0]);
   const atlas = inkAtlas(gl, programs, frame.font);
-  waterPass(gl, programs, targets, colors, tables, { ...frame, char, sky, atlas });
+  const solid = (tone: number) => (frame.plain ? plainAtlas(gl, programs, tone) : atlas);
+  waterPass(gl, programs, targets, colors, tables, { ...frame, char, sky, atlas: solid(50) });
   const sunDir: [number, number] = sunward
     ? [sunward[0] / flat, sunward[1] / flat]
     : [...DEFAULT_SUN];
@@ -332,11 +344,12 @@ export function inkPass(
   roofPass(gl, programs, targets, colors, tables, {
     ...frame,
     char,
-    atlas,
+    atlas: solid(255),
     matter,
     sunDir,
     strength,
   });
+  if (frame.plain) return;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, view.width, view.height);
   gl.useProgram(program.program);

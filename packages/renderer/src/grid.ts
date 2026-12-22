@@ -23,6 +23,8 @@ export type View = {
   /** Canvas size in device pixels. */
   width: number;
   height: number;
+  /** What is drawn into, when it isn't the canvas (scene.ts). */
+  frame?: { framebuffer: WebGLFramebuffer | null; width: number; height: number };
 };
 
 /**

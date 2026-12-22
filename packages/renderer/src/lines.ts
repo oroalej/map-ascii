@@ -3,6 +3,7 @@
  * cables, which the cells could only draw in steps. Part of the road layer's module (roads.ts), so
  * outside the startup download.
  */
+import { bindFrame } from './scene';
 import {
   bandVisibility,
   offsetUtility,
@@ -141,8 +142,7 @@ function linePass(
   const { view, grid, labelGrid, weather, lighting } = frame;
   const { dpr } = view;
   const rail = classId('rail') * 3;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,

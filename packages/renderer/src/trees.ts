@@ -3,6 +3,7 @@
  * tiles' tree records. Part of the ink layer's module (ink.ts), so it is outside the startup
  * download; until its program links, and without the layer, the cells draw the crowns.
  */
+import { bindFrame } from './scene';
 import { TREE_LOOKS, type TreeMix } from '@atlas/shared';
 import { classId, MAX_CLASSES } from './classes';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
@@ -167,8 +168,7 @@ export function treePass(
   const [few, all] = BUSHES.from;
   const bushy = clamp01((perMeter / view.dpr - few) / (all - few));
   const begin = () => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, view.width, view.height);
+    bindFrame(gl, view);
     gl.useProgram(program.program);
     setChangedUniforms(
       program,

@@ -1,4 +1,6 @@
 import { CursorEffects } from './life/cursor-effects';
+import { asciiPass } from './ascii';
+import { coarseView, sceneGrid, sceneTarget, sceneView } from './scene';
 import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
 import { spawnMargin } from './life/births';
@@ -2358,8 +2360,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gl,
       now,
       last.view.camera,
-      last.view.width,
-      last.view.height,
+      last.view.frame?.width ?? last.view.width,
+      last.view.frame?.height ?? last.view.height,
       targets.labelCols,
       targets.labelRows,
     );
@@ -2645,8 +2647,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const glyphStart = profiler?.time();
         const inkBits =
           inkInfo && ink!.inkCellBits(cropPass?.stage ?? -1, ink!.waterDrawn(programs));
+        const names = targets.overlayTex;
+        const scene = sceneTarget(gl, programs, v);
+        const whole = coarseView(v, scene);
+        const half = sceneView(v, scene),
+          halfGrid = sceneGrid(grid),
+          halfLabels = sceneGrid(labelGrid);
+        targets.overlayTex = scene.blank;
         lastGlyphPass = {
-          view: v,
+          view: whole,
           grid,
           labelGrid,
           time,
@@ -2674,7 +2683,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             program &&
             !reducedMotion &&
             watch.watched() &&
-            morphPass(gl, programs, program, morph, targets.overlayTex, v, grid, labelGrid, now)
+            morphPass(
+              gl,
+              programs,
+              program,
+              morph,
+              targets.overlayTex,
+              half,
+              halfGrid,
+              halfLabels,
+              now,
+            )
           ) {
             // Keep drawing until it has gone, at every display frame.
             drawDirty = true;
@@ -2689,28 +2708,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             programs,
             roadInfo.strips,
             targets,
-            v,
-            grid,
+            half,
+            halfGrid,
             placement,
             roadLayers!,
           );
-          const metersPerPx = metersPerCssPx(camera) / dpr;
-          const surface = roads!.surfacePass(
-            gl,
-            programs,
-            targets,
-            v,
-            grid,
-            placement,
-            roadLayers!,
-            strips.texture,
-            metersPerPx,
-            font,
-          );
+          const metersPerPx = metersPerCssPx(camera) / half.dpr;
           const frame = {
-            view: v,
-            grid,
-            labelGrid,
+            view: half,
+            grid: halfGrid,
+            labelGrid: halfLabels,
             metersPerPx,
             time: reducedMotion ? 0 : time,
             moon,
@@ -2719,7 +2726,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             onDark: theme === themes.dark,
             background: theme.background,
             trees: !!treeInfo,
-            surface: surface?.texture,
             strength: roads!.roadStrength(camera.zoom) * arrived,
           };
           roads!.roadPass(gl, programs, roadInfo.composite, strips, targets, themeRes, frame);
@@ -2734,9 +2740,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           // Keep drawing until it has come in, whatever else stands still.
           if (!reducedMotion && ink!.inkArrival(now - inkSince!) < 1) drawDirty = true;
           ink!.inkPass(gl, programs, inkInfo, targets, themeRes.uniforms, themeRes.map.tables, {
-            view: v,
-            grid,
-            labelGrid,
+            view: half,
+            grid: halfGrid,
+            labelGrid: halfLabels,
             time: reducedMotion ? 0 : time,
             daylight,
             moon,
@@ -2751,15 +2757,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             toCell: placement?.toCell,
             font,
+            plain: true,
           });
         }
         let drawShadows: (() => void) | undefined;
         if (shadowInfo && placement) {
           if (!reducedMotion && ink!.inkArrival(now - shadowsSince!) < 1) drawDirty = true;
           const shadowFrame = {
-            view: v,
-            grid,
-            labelGrid,
+            view: half,
+            grid: halfGrid,
+            labelGrid: halfLabels,
             placement,
             layers: roadLayers!,
             looks: (treeLooks ??= ink!.lookShares(options.climate?.trees?.mix)),
@@ -2779,9 +2786,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const arrived = reducedMotion ? 1 : ink!.inkArrival(now - treesSince!);
           if (arrived < 1) drawDirty = true;
           ink!.treePass(gl, programs, treeInfo, targets, {
-            view: v,
-            grid,
-            labelGrid,
+            view: half,
+            grid: halfGrid,
+            labelGrid: halfLabels,
             placement,
             layers: roadLayers!,
             theme: themeRes,
@@ -2801,13 +2808,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         drawCables?.();
         // The boot shaders stand in for everything that needs a full program.
         if (!programs.boot) {
-          const glow = bloomFrame(v, targets, weather.rain, lighting, time);
+          const glow = bloomFrame(whole, targets, weather.rain, lighting, time);
           fireworksPass(
             gl,
             programs,
             targets,
             themeRes,
-            v,
+            whole,
             grid,
             labelGrid,
             season?.fireworks,
@@ -2819,19 +2826,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             requestedFireworks,
             glow && {
               framebuffer: glow.target.lit.framebuffer,
-              viewport: sparkViewport(glow.target, v, grid),
+              viewport: sparkViewport(glow.target, whole, grid),
               rows: glow.target.rows,
             },
           );
           requestedFireworks = undefined;
           if (glow)
-            bloomCompositePass(gl, programs, glow.programs, glow.target, v, grid, glow.strength);
+            bloomCompositePass(
+              gl,
+              programs,
+              glow.programs,
+              glow.target,
+              half,
+              halfGrid,
+              glow.strength,
+            );
           folklorePass(
             gl,
             programs,
             targets,
             themeRes,
-            v,
+            whole,
             labelGrid,
             folkloreQuads,
             focus,
@@ -2839,6 +2854,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             reducedMotion,
           );
         }
+        targets.overlayTex = names;
+        asciiPass(gl, programs, scene, targets, {
+          view: v,
+          grid,
+          labelGrid,
+          label: themeRes.label,
+          labelColor: themeRes.uniforms.label,
+          font,
+        });
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;

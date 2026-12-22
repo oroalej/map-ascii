@@ -1,4 +1,5 @@
 import type { FireworksConfig } from '@atlas/shared';
+import { bindFrame, coarse } from './scene';
 import { setUniforms, type ProgramInfo } from './program-info';
 import type { CellTargets, GL } from './gpu';
 import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
@@ -32,7 +33,7 @@ export type FireworksResources = {
 
 /** Created lazily for a pack that opts in; one static upload for the entire context lifetime. */
 function createFireworks(gl: GL, programs: Programs): FireworksResources | undefined {
-  const program = effectProgram(gl, programs, 8, fireworksVertex, fireworksFragment);
+  const program = effectProgram(gl, programs, 8, fireworksVertex, coarse(fireworksFragment));
   if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();
@@ -113,8 +114,7 @@ export function fireworksPass(
   );
   if (!count) return;
   const windScale = view.dpr * fireworkScale(view.camera.zoom);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(resources.program.program);
   setUniforms(resources.program, {

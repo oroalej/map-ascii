@@ -3,6 +3,7 @@
  * screen-size target when the view or the sun has moved, and lays it over each frame. Loaded with
  * the road layer; until its programs link, and without it, the cells draw the shadows (`cellShade`).
  */
+import { bindFrame } from './scene';
 import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import {
@@ -329,8 +330,7 @@ export function shadowPass(
   );
   const [fallX, fallY] = shadowFall(sun);
   const turn = Math.round(Math.atan2(fallX, -fallY) / SHADOWS.turn) * SHADOWS.turn;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(composite.program);
   setChangedUniforms(
     composite,

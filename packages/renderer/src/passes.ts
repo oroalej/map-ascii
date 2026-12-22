@@ -1,4 +1,5 @@
 import { FINE_CELL_WIDTH } from './density';
+import { bindFrame } from './scene';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
 import { throng, type ThrongFieldPool, type ThrongGuardFactory } from './life/throng';
@@ -1352,8 +1353,8 @@ export function glyphPass(
     fixturesOf.get(targets)?.seasonal === true,
     fixturesOf.get(targets)?.palay === true || (weather.mist ?? 0) > 0,
   );
-  gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot?.framebuffer ?? null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
+  if (snapshot) gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot.framebuffer);
   gl.useProgram(program.program);
   const glyphUniforms: Record<string, unknown> = {
     u_glyphs: targets.glyphTex,

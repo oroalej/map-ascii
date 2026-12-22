@@ -2,6 +2,7 @@
  * The roof letters' CPU side (shaders/roof-letters.ts): how large they are at a zoom, and the pass.
  * Part of the ink layer's module (ink.ts), so it is outside the startup download.
  */
+import { bindFrame } from './scene';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { GlyphTables } from './glyphs/select';
 import type { Programs } from './gpu-context';
@@ -75,8 +76,7 @@ export function roofPass(
   const metersPerPx = lighting.u_meterStep[0] / view.cellDev.w;
   if (!program || !(metersPerPx > 0)) return;
   const { wide, next } = roofType(frame.char[0] * ROOF_LETTERS.size, metersPerPx);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,

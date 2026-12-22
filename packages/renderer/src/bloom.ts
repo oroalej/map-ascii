@@ -5,6 +5,7 @@
  * bloom. Three small programs at cell resolution, kept apart from the big select and glyph ones so
  * they add nothing to the cold compile. Off by day and on the lower quality tiers.
  */
+import { bindFrame } from './scene';
 import { BRAKE_COLOR, BRAKE_GLOW } from './life/lamps';
 import { LampState } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
@@ -272,8 +273,7 @@ export function bloomCompositePass(
   );
   drawFullscreen(gl, programs);
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(bloom.add.program);
   setChangedUniforms(
     bloom.add,

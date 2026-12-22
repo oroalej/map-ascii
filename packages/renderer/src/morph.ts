@@ -4,6 +4,7 @@
  * is drawn once more without its labels into a texture, and that image follows the camera over the
  * new map, cell by cell going out in a scattered order like the band fades (shaders/cell.ts).
  */
+import { bindFrame } from './scene';
 import { project } from './camera';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -130,8 +131,7 @@ export function morphPass(
     { width: view.width / view.dpr, height: view.height / view.dpr },
     view.dpr,
   );
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,

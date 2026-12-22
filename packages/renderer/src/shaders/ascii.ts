@@ -1,0 +1,213 @@
+/**
+ * The map as characters (ascii.ts). Everything the other passes draw is only what the characters are
+ * chosen from: this layer reads that scene cell by cell, and what reaches the screen is one character
+ * to a cell on near-black, nothing under it. Two programs:
+ *
+ * - `pickFragment` draws one texel a cell. Where the scene is even, the ground's own characters say
+ *   what it is, from thin to dense as it gets lighter. Where an edge runs through the cell, the
+ *   character whose own shape is nearest to it draws that edge.
+ * - `asciiFragment` prints them.
+ */
+import { MAX_CLASSES } from '../classes';
+import { LABEL_BOX } from '../labels';
+import { SCENE } from '../scene';
+import { SUB } from '../glyphs/select';
+import { LIFE_AGENT_MASK } from '../life/turn-signals';
+import { cellHashGlsl } from './hash';
+
+/** What a cell is made of, in the order of `RAMPS`. */
+export const Stuff = {
+  earth: 0,
+  grass: 1,
+  tree: 2,
+  road: 3,
+  paving: 4,
+  roof: 5,
+  water: 6,
+  crop: 7,
+  thing: 8,
+} as const;
+
+/** Each one's characters, from dark to light. */
+export const RAMPS: readonly (readonly string[])[] = [
+  ['.', '.', ',', '`', ':', ';', '~', '+'],
+  ['.', ',', "'", '/', '"', 'v', '|', 'y', 'w', 'W'],
+  ['.', ':', 'c', 'o', 'a', '%', '&', '8', '@', '@'],
+  ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
+  ['.', '.', ':', ':', '+', '+', 'x', '#', '#', '#'],
+  ['.', '-', '=', '=', '+', 'x', 'X', 'H', '#', '@'],
+  ['.', '-', '~', '-', '~', '~', '=', '~', '%', '#'],
+  ['.', ',', ':', 'i', 'i', 'Y', 'Y', 'T', '#', '#'],
+  ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
+];
+/** Any of these draws an edge. */
+export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
+/** Every character once, as the atlas holds them. */
+export const LETTERS = [...new Set([' ', ...RAMPS.flat(), ...SHAPES])];
+const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
+
+const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
+
+export const pickFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_scene;
+uniform sampler2D u_shapes;    // each character's ink in the six parts of its box
+uniform sampler2D u_subClass;
+uniform sampler2D u_life;
+uniform vec2 u_size;           // the scene, in its own px
+uniform vec2 u_box;            // a character's box, device px
+uniform vec2 u_offset;         // how far into the first one the screen's corner is
+uniform ivec2 u_base;          // which one on the ground that is
+uniform vec2 u_shift;
+uniform vec2 u_cell;
+uniform int u_stuff[${MAX_CLASSES}];
+uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
+uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+out vec4 o_pick;               // color, and which character
+${cellHashGlsl}
+int stuffAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  ivec2 subs = textureSize(u_subClass, 0) - 1;
+  return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+}
+void main() {
+  ivec2 slot = ivec2(gl_FragCoord.xy);
+  vec2 corner = vec2(slot) * u_box - u_offset;
+  float lod = max(log2(u_box.x * 0.5 / ${SCENE}.0) - 0.3, 0.0);
+  float part[6];
+  vec3 sum = vec3(0.0);
+  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0;
+  int votes = 0;
+  bool alive = false;
+  for (int i = 0; i < 6; i++) {
+    vec2 at = corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0);
+    vec3 color = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod).rgb;
+    float light = max(dot(color, vec3(0.32, 0.55, 0.13)), 0.7 * max(color.r, max(color.g, color.b)));
+    part[i] = light;
+    low = min(low, light);
+    high = max(high, light);
+    mean += light / 6.0;
+    float w = light * light + 0.001;
+    sum += color * w;
+    weight += w;
+    ivec2 cell = ivec2((at + u_shift) / u_cell);
+    alive = alive || (int(texelFetch(u_life, cell, 0).b * 255.0 + 0.5) & ${LIFE_AGENT_MASK}) != 0;
+  }
+  vec2 mid = corner + 0.5 * u_box;
+  int here = stuffAt(mid);
+  int stuff = alive ? ${Stuff.thing} : here;
+  // Which way out of this stuff is, for the lines round roads and roofs.
+  vec2 out_ = vec2(0.0);
+  bool lined = !alive && (here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water});
+  if (lined)
+    for (int i = 0; i < 12; i++) {
+      float turn = float(i) * 0.5235988;
+      vec2 way = vec2(cos(turn), sin(turn));
+      if (stuffAt(mid + way * u_box.x * 1.15) != here) out_ += way;
+    }
+  vec3 tone = u_tone[stuff];
+  vec3 color = sum / weight;
+  ivec2 ground = (u_base + slot) & 4095;
+  float die = float(cellHash(ground) & 255u) / 255.0;
+  float light = pow(clamp(mean * tone.x, 0.0, 1.0), tone.y);
+  int glyph = 0;
+  float gap = (high - low) * tone.x;
+  if (alive || gap > 0.2) {
+    // An edge: the character shaped the most like it, sharpened as the eye does.
+    float best = 1e9;
+    float top = min(high * tone.x * 1.1, 1.0);
+    const int shapes[${SHAPES.length}] = ${ints(SHAPES.map((c) => LETTERS.indexOf(c)))};
+    for (int i = 0; i < ${SHAPES.length}; i++) {
+      vec4 a = texelFetch(u_shapes, ivec2(shapes[i], 0), 0), b = texelFetch(u_shapes, ivec2(shapes[i], 1), 0);
+      float off = 0.0;
+      for (int k = 0; k < 6; k++) {
+        float want = top * pow(part[k] / max(high, 0.001), 1.7);
+        float has = k < 4 ? a[k] : b[k - 4];
+        off += (want - has) * (want - has);
+      }
+      if (off < best) { best = off; glyph = shapes[i]; }
+    }
+    light = max(light, 0.75 * top);
+  } else if (dot(out_, out_) > 1.0) {
+    // Along the border: across the way out, by how a character's own stroke leans.
+    float lean = abs(out_.x) / max(length(out_), 0.001);
+    glyph = lean > 0.92 ? ${LETTERS.indexOf('|')} : lean < 0.45 ? (out_.y > 0.0 ? ${LETTERS.indexOf('_')} : ${LETTERS.indexOf('-')}) : out_.x * out_.y > 0.0 ? ${LETTERS.indexOf('/')} : ${LETTERS.indexOf('\\')};
+    light = max(light * 1.4, 0.45);
+  } else {
+    const int ramps[${RAMPS.length * LONGEST}] = ${ints(
+      RAMPS.flatMap((ramp) =>
+        Array.from({ length: LONGEST }, (_, i) =>
+          LETTERS.indexOf(
+            ramp[Math.min(ramp.length - 1, Math.floor((i * ramp.length) / LONGEST))]!,
+          ),
+        ),
+      ),
+    )};
+    // Paving is laid, so its characters repeat; everything else is scattered.
+    float grain = stuff == ${Stuff.paving} ? ((ground.x % 4 == 0) != (ground.y % 2 == 0) ? 0.8 : 0.2) : die;
+    float level = light * ${LONGEST}.0 + (grain - 0.5) * 1.6;
+    glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
+  }
+  // The character's ink carries the light, so its color is as full as that light allows.
+  float peak = max(color.r, max(color.g, color.b));
+  vec3 hue = color / max(peak, 0.001);
+  hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
+  hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
+  o_pick = vec4(hue * (0.4 + 0.6 * light), float(glyph) / 255.0);
+}
+`;
+
+export const asciiFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_picks;
+uniform sampler2D u_letters;
+uniform sampler2D u_overlay;
+uniform float u_height;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform vec2 u_labelShift;
+uniform vec2 u_labelCell;
+uniform vec3 u_paper;
+uniform int u_columns;
+uniform sampler2D u_labels;
+uniform int u_labelColumns;
+uniform vec3 u_labelColor;
+uniform float u_dpr;
+out vec4 o_color;
+// A name's ink here, and whether one is.
+vec2 labelInk(vec2 at) {
+  ivec2 cell = ivec2(floor(at / u_labelCell));
+  vec4 over = texelFetch(u_overlay, cell, 0);
+  int code = int(over.r * 255.0 + 0.5) + 256 * int(over.g * 255.0 + 0.5);
+  if (code == 0) return vec2(0.0);
+  uint index = uint(code - 1), columns = uint(u_labelColumns);
+  ivec2 slot = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
+  return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
+}
+void main() {
+  vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
+  ivec2 at = ivec2(floor(screen + u_offset));
+  ivec2 box = ivec2(u_box);
+  vec4 pick = texelFetch(u_picks, at / box, 0);
+  int glyph = int(pick.a * 255.0 + 0.5);
+  float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
+  vec3 color = mix(u_paper, pick.rgb, ink);
+  // A name dims the characters behind it, and keeps them off its own strokes.
+  vec2 on = screen + u_labelShift;
+  vec2 label = labelInk(on);
+  if (label.y > 0.0) {
+    float rim = label.x;
+    for (int i = 0; i < 8; i++) {
+      float angle = float(i) * 0.7853982;
+      rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
+    }
+    color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rim), u_labelColor, label.x);
+  }
+  o_color = vec4(color, 1.0);
+}
+`;
