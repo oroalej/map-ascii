@@ -2,7 +2,6 @@ import { labelCandidate } from './label-candidates';
 import { gridContains, shiftGrid, windowCells, windowMargin } from './grid';
 import { project, unproject } from './camera';
 import { expect, it, vi } from 'vitest';
-import { buntingWindResponse } from './life/bunting-motion';
 import {
   glyphPass,
   fixturePass,
@@ -19,7 +18,7 @@ import {
   type View,
   type Weather,
 } from './passes';
-import * as twgl from 'twgl.js';
+import * as programInfo from './program-info';
 import { classId, classVisibility, groundFlags } from './classes';
 import type { CellTargets, GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
@@ -28,7 +27,6 @@ import type { TileLabel } from './raster/geometry';
 import { LabelRank } from './labels';
 import { themes } from './theme';
 import { themeUniforms } from './theme-uniforms';
-import { LampState } from './life/lights';
 import { normalizeFocus } from './focus';
 import { SHADOW } from './glyphs/select';
 
@@ -36,7 +34,6 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
   const setters = {
     u_focus: vi.fn(),
     u_focusClasses: vi.fn(),
-    u_focusLife: vi.fn(),
     u_pulse: vi.fn(),
   };
   const ordinary = { program: {} as WebGLProgram, uniformSetters: setters };
@@ -72,7 +69,7 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       reducedMotion,
       1,
@@ -86,7 +83,6 @@ it('dims map cells for folklore-only focus and restores the ordinary glyph progr
   expect(useProgram).toHaveBeenLastCalledWith(focused.program);
   expect(setters.u_focus).toHaveBeenLastCalledWith(true);
   expect(setters.u_focusClasses).toHaveBeenLastCalledWith(new Uint32Array(2));
-  expect(setters.u_focusLife).toHaveBeenLastCalledWith(false);
   expect(setters.u_pulse).toHaveBeenLastCalledWith([
     classId('marker_landmark'),
     classId('marker_heritage'),
@@ -147,7 +143,7 @@ it('sets cloud coordinates, seed and detail explicitly and resets to clear defau
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       true,
       1,
@@ -183,65 +179,6 @@ it('sets cloud coordinates, seed and detail explicitly and resets to clear defau
     expect(setters[names[i]!]!).toHaveBeenLastCalledWith(value);
 });
 
-it('supplies wind-driven bunting independently of Life and stills it for Calm or reduced motion', () => {
-  const strength = vi.fn(),
-    direction = vi.fn(),
-    shimmer = vi.fn();
-  const programs = {
-    glyph: {
-      program: {},
-      uniformSetters: { u_buntingWind: strength, u_buntingWindDir: direction, u_shimmer: shimmer },
-    },
-    emptyVao: null,
-  } as unknown as Programs;
-  const gl = {
-    bindFramebuffer: vi.fn(),
-    viewport: vi.fn(),
-    useProgram: vi.fn(),
-    bindVertexArray: vi.fn(),
-    drawArrays: vi.fn(),
-  } as unknown as GL;
-  const resources = {
-    map: { atlas: { columns: 16, index: () => 1 }, tables: {} },
-    label: { cellDev: view.labelDev, atlas: { columns: 16 } },
-    uniforms: themeUniforms(themes.dark),
-  } as unknown as ThemeResources;
-  const grid = placeGrid(view, view.cellDev, 80, 34).grid;
-  const draw = (
-    wind: { strength: number; dir: [number, number]; from: number } | null,
-    reduced = false,
-  ) =>
-    glyphPass(
-      gl,
-      programs,
-      { sub: {} } as CellTargets,
-      resources,
-      themes.dark,
-      view,
-      grid,
-      grid,
-      7,
-      reduced,
-      1,
-      { rain: 0, wind },
-    );
-  draw({ strength: 0.7, dir: [-1, 0], from: 90 });
-  expect(strength).toHaveBeenLastCalledWith(buntingWindResponse(0.7));
-  expect(direction).toHaveBeenLastCalledWith([-1, 0]);
-  expect(shimmer).toHaveBeenLastCalledWith(true);
-  draw({ strength: 1.5, dir: [0, 1], from: 0 });
-  expect(strength).toHaveBeenLastCalledWith(1);
-  expect(direction).toHaveBeenLastCalledWith([0, 1]);
-  draw({ strength: 0.325, dir: [0, 1], from: 0 });
-  expect(strength).toHaveBeenLastCalledWith(0);
-  draw({ strength: 1.5, dir: [0, 1], from: 0 }, true);
-  expect(strength).toHaveBeenLastCalledWith(0);
-  expect(shimmer).toHaveBeenLastCalledWith(false);
-  draw(null);
-  expect(strength).toHaveBeenLastCalledWith(0);
-  expect(direction).toHaveBeenLastCalledWith([0, 0]);
-});
-
 it('selects the seasonal shader from cached fixture inputs and returns to the ordinary shader', () => {
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
@@ -274,7 +211,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
     signalLightTex: {},
   } as CellTargets;
   const placement = placeGrid(view, view.cellDev, 80, 34);
-  const uniforms = vi.spyOn(twgl, 'setUniforms');
+  const uniforms = vi.spyOn(programInfo, 'setUniforms');
   const draw = () =>
     glyphPass(
       gl,
@@ -284,7 +221,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
       themes.dark,
       view,
       placement.grid,
-      placement.grid,
+      undefined,
       0,
       true,
       1,
@@ -299,7 +236,7 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
       resources,
       view,
       placement,
-      [{ kind: 'season-bunting', id: 'row', from: [123, 13], to: [123.001, 13], seed: 1 }],
+      [{ kind: 'season-candle', at: [123, 13], seed: 1 }],
       0,
       true,
     );
@@ -317,10 +254,10 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
 });
 it.each([
   { zoom: 15, index: 1, margin: false, expected: false },
-  { zoom: 16.5, index: 1, margin: false, expected: false },
-  { zoom: 17, index: 0, margin: false, expected: false },
-  { zoom: 17, index: 1, margin: false, expected: true },
-  { zoom: 17, index: 1, margin: true, expected: true },
+  { zoom: 17.5, index: 1, margin: false, expected: false },
+  { zoom: 18, index: 0, margin: false, expected: false },
+  { zoom: 18, index: 1, margin: false, expected: true },
+  { zoom: 18, index: 1, margin: true, expected: true },
 ])('selects seasonal shaders from written ink: %j', ({ zoom, index, margin, expected }) => {
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
@@ -365,23 +302,15 @@ it.each([
       placement,
       [
         {
-          kind: 'season-lantern',
-          lamp: {
-            kind: 'streetlight',
-            base: [20, 0],
-            tip: [20, margin ? 32 : 20],
-            forward: [20, 1],
-            right: [21, 0],
-            roadCenter: [20, 0],
-            seed: 1,
-            state: LampState.working,
-          },
+          kind: 'season-candle',
+          at: [20, margin ? 32 : 20],
+          seed: 1,
         },
       ],
       0,
       true,
     );
-    if (margin) expect(visible.seasonal?.lanterns).toBe(false);
+    if (margin) expect(visible.seasonal?.candles).toBe(false);
     glyphPass(
       gl,
       programs,
@@ -390,7 +319,7 @@ it.each([
       themes.dark,
       current,
       placement.grid,
-      placement.grid,
+      undefined,
       0,
       true,
       1,
@@ -402,7 +331,7 @@ it.each([
 });
 
 it('uploads the complete ground array to both base and crown draws', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = Object.fromEntries(
     [
       'enable',
@@ -427,7 +356,7 @@ it('uploads the complete ground array to both base and crown draws', () => {
     cellPass(gl, programs, targets, view, placement, { region: [], tiles: [] });
     crownPass(gl, programs, targets, view, placement, [], 0, { from: 0, strength: 0, dir: [1, 0] });
     const groundUploads = uniforms.mock.calls
-      .map(([, values]) => (values as Record<string, unknown>).u_ground)
+      .map(([, values]) => values.u_ground)
       .filter((ground): ground is Int32Array => ground instanceof Int32Array);
     expect(groundUploads).toHaveLength(2);
     for (const ground of groundUploads) {
@@ -442,7 +371,7 @@ it('uploads the complete ground array to both base and crown draws', () => {
 });
 
 it('allows paving edge sampling only where the cell pass can rasterize paving', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
@@ -483,7 +412,7 @@ it('allows paving edge sampling only where the cell pass can rasterize paving', 
 });
 
 it('selects only the cells on screen and one more around them in a margin window', () => {
-  vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
@@ -728,7 +657,7 @@ it('reuses a label upload per target, clearing old glyphs and collisions without
 });
 
 it('draws the glyphs and the cell light together, resetting the sun each pass', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     COLOR_ATTACHMENT0: 0x8ce0,
     COLOR_ATTACHMENT1: 0x8ce1,
@@ -796,7 +725,7 @@ it('steps toward the sun and across it in cells', () => {
 });
 
 it('binds the cell light to every glyph program', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const choose = vi.spyOn(gpuContext, 'glyphProgram');
   const gl = Object.fromEntries(
     ['bindFramebuffer', 'viewport', 'useProgram', 'bindVertexArray', 'drawArrays'].map((k) => [
@@ -836,7 +765,7 @@ it('binds the cell light to every glyph program', () => {
         themes.dark,
         view,
         grid,
-        grid,
+        undefined,
         0,
         true,
         1,
@@ -846,7 +775,7 @@ it('binds the cell light to every glyph program', () => {
         null,
         focus,
       );
-      const fields = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+      const fields = uniforms.mock.calls.at(-1)![1];
       expect(fields.u_shade).toBe(shadeTex);
       expect(fields.u_standing).toEqual(new Uint32Array(2));
     }
@@ -860,7 +789,7 @@ it('binds the cell light to every glyph program', () => {
 });
 
 it('lights grass with the frame lighting the glyph pass gets, and a clear noon without it', () => {
-  const uniforms = vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = Object.fromEntries(
     [
       'bindFramebuffer',
@@ -921,14 +850,13 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       { from: 0, strength: 0, dir: [1, 0] },
       null,
       true,
-      true,
       null,
       undefined,
       light,
     );
   try {
     select(lighting);
-    const lit = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+    const lit = uniforms.mock.calls.at(-1)![1];
     expect(lit).toMatchObject({
       u_daylight: 0.3,
       u_lampShow: 0.8,
@@ -953,7 +881,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       5,
       false,
       0.3,
@@ -969,7 +897,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       undefined,
       lighting,
     );
-    const drawn = uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+    const drawn = uniforms.mock.calls.at(-1)![1];
     for (const [name, value] of Object.entries(lighting)) expect(drawn[name]).toBe(value);
     // Without it: a clear noon, no lamps, still valid samplers.
     select();
@@ -988,11 +916,10 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
   }
 });
 
-it('draws into a given target with a given overlay, so the morph keeps a frame without labels', () => {
-  const setOverlay = vi.fn();
+it('draws into a given target, for the morph to keep the frame', () => {
   const bindFramebuffer = vi.fn();
   const programs = {
-    glyph: { program: {}, uniformSetters: { u_overlay: setOverlay } },
+    glyph: { program: {}, uniformSetters: {} },
     emptyVao: null,
   } as unknown as Programs;
   const gl = {
@@ -1008,10 +935,9 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
     label: { cellDev: view.labelDev, atlas: { columns: 16 } },
     uniforms: themeUniforms(themes.dark),
   } as unknown as ThemeResources;
-  const labels = { name: 'labels' } as WebGLTexture;
-  const targets = { sub: {}, overlayTex: labels } as unknown as CellTargets;
+  const targets = { sub: {} } as unknown as CellTargets;
   const grid = placeGrid(view, view.cellDev, 80, 34).grid;
-  const draw = (snapshot?: { framebuffer: WebGLFramebuffer; overlay: WebGLTexture }) =>
+  const draw = (snapshot?: WebGLFramebuffer) =>
     glyphPass(
       gl,
       programs,
@@ -1020,7 +946,7 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
       themes.dark,
       view,
       grid,
-      grid,
+      undefined,
       0,
       false,
       1,
@@ -1039,10 +965,7 @@ it('draws into a given target with a given overlay, so the morph keeps a frame w
     );
   draw();
   expect(bindFramebuffer).toHaveBeenLastCalledWith(1, null);
-  expect(setOverlay).toHaveBeenLastCalledWith(labels);
   const framebuffer = { name: 'snapshot' } as WebGLFramebuffer;
-  const overlay = { name: 'blank' } as WebGLTexture;
-  draw({ framebuffer, overlay });
+  draw(framebuffer);
   expect(bindFramebuffer).toHaveBeenLastCalledWith(1, framebuffer);
-  expect(setOverlay).toHaveBeenLastCalledWith(overlay);
 });

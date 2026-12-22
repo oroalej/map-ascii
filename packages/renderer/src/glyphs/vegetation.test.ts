@@ -753,7 +753,7 @@ describe('grass ink in the light', () => {
     expect(glyphFragment).toContain(cloudGlsl);
     const ink = selectFragment.slice(selectFragment.indexOf('float lampInk('));
     expect(ink).toContain('switchedOn(g)');
-    expect(ink).toContain('effectTime(p, 1)');
+    expect(ink).toContain('effectTime(p)');
     expect(ink).toContain('lampOn(g, clock');
   });
 });

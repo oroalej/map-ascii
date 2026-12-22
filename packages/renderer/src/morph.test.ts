@@ -12,7 +12,6 @@ import {
   morphProgress,
   releaseMorph,
 } from './morph';
-import type * as twgl from 'twgl.js';
 
 const size = { width: 800, height: 600 };
 const camera = { lng: 123.18, lat: 13.62, zoom: 16.5 };
@@ -103,32 +102,27 @@ const grid: Grid = { originCol: 3, originRow: 4, shiftX: 1, shiftY: 2 };
 const program = {
   program: {},
   uniformSetters: {},
-} as unknown as twgl.ProgramInfo;
+};
 const programs = { emptyVao: {} } as unknown as Programs;
 
 describe('the snapshot', () => {
-  it('sizes its texture to the canvas and its blank overlay to the label grid, then releases both', () => {
+  it('sizes its texture to the canvas, then releases it', () => {
     const spy = spies();
     const context = spy as unknown as GL;
-    const morph = createMorphSnapshot(context, 100, camera, 800, 600, 80, 34);
+    const morph = createMorphSnapshot(context, 100, camera, 800, 600);
     const sizes = spy.texImage2D.mock.calls.map((call) => [call[3], call[4]]);
-    expect(sizes).toEqual([
-      [800, 600],
-      [80, 34],
-    ]);
+    expect(sizes).toEqual([[800, 600]]);
     expect(spy.framebufferTexture2D).toHaveBeenCalledWith(1, 2, 3, morph.texture, 0);
     releaseMorph(context, morph);
-    expect(spy.deleteTexture).toHaveBeenCalledTimes(2);
+    expect(spy.deleteTexture).toHaveBeenCalledOnce();
     expect(spy.deleteFramebuffer).toHaveBeenCalledOnce();
   });
 
   it('runs for MORPH_MS, then reports it has gone without drawing', () => {
     const spy = spies();
     const context = spy as unknown as GL;
-    const morph = createMorphSnapshot(context, 100, camera, 800, 600, 80, 34);
-    const overlay = {} as WebGLTexture;
-    const at = (now: number) =>
-      morphPass(context, programs, program, morph, overlay, view(), grid, grid, now);
+    const morph = createMorphSnapshot(context, 100, camera, 800, 600);
+    const at = (now: number) => morphPass(context, programs, program, morph, view(), grid, now);
     expect(morphProgress(morph, 100)).toBe(0);
     expect(morphProgress(morph, 100 + MORPH_MS / 2)).toBe(0.5);
     expect(at(100)).toBe(true);
@@ -141,16 +135,12 @@ describe('the snapshot', () => {
   it('gives up when the canvas changed size', () => {
     const spy = spies();
     const context = spy as unknown as GL;
-    const morph = createMorphSnapshot(context, 0, camera, 800, 600, 80, 34);
-    const overlay = {} as WebGLTexture;
-    expect(
-      morphPass(context, programs, program, morph, overlay, view({ width: 900 }), grid, grid, 1),
-    ).toBe(false);
+    const morph = createMorphSnapshot(context, 0, camera, 800, 600);
+    expect(morphPass(context, programs, program, morph, view({ width: 900 }), grid, 1)).toBe(false);
     expect(spy.drawArrays).not.toHaveBeenCalled();
   });
 
-  it('keeps labels out of the dissolve and goes out in the world-anchored cell order', () => {
-    expect(morphFragment).toContain('u_overlay');
+  it('goes out in the world-anchored cell order', () => {
     expect(morphFragment).toContain('cellHash(u_origin + cell)');
     expect(morphFragment.length).toBeLessThan(2000);
   });

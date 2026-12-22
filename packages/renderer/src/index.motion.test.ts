@@ -1,5 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import {
   createAtlas as createRenderer,
   type Atlas,
@@ -9,7 +18,8 @@ import {
 
 // Motion fixtures explicitly start active Life; startup deferral is covered in index.ready.test.
 function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
-  const atlas = createRenderer(canvas, options);
+  // A step request on every drawn frame, unless a test paces them itself.
+  const atlas = createRenderer(canvas, { stepPace: false, ...options });
   if (options.life?.enabled !== false && !options.reducedMotion) {
     atlas.setLife({ enabled: false });
     atlas.setLife({ enabled: true });
@@ -26,6 +36,7 @@ import type { FluvialRoute, ClimateConfig } from '@atlas/shared';
 import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
+import { asciiPass } from './ascii';
 import {
   cellPass,
   crownPass,
@@ -51,6 +62,7 @@ import type * as Hosts from './life/host';
 import * as InlineHosts from './life/inline-host';
 import type { FrameInput } from './life/worker-api';
 import type * as PassesModule from './passes';
+import type * as SceneModule from './scene';
 import type * as PacingModule from './pacing';
 import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
@@ -63,7 +75,6 @@ import type { TileMesh } from './gpu';
 import { Readback } from './readback';
 import { SpeechController } from './life/speech';
 import { LifeHoverController } from './life/hover';
-import { prewarmGlyphPrograms } from './gpu-context';
 import * as FireworkSites from './fireworks-sites';
 import { fireworksPass } from './fireworks-pass';
 import { createConePackingScratch } from './life/lights';
@@ -71,6 +82,7 @@ import { cityTime, atCityMinutes } from './life/clock';
 import type * as FolklorePassModule from './folklore-pass';
 import type { FolkloreQuad } from './folklore-pass';
 import { folklorePass } from './folklore-pass';
+import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { solarPosition } from './life/sun';
@@ -84,6 +96,7 @@ const folkloreCapture = vi.hoisted(() => ({
 }));
 
 const vehicleBuffers = () => ({
+  groundRows: [0, 0] as const,
   stampedVehicles: new Uint8Array(0),
   beamCones: createConePackingScratch(),
   brakeCones: createConePackingScratch(),
@@ -104,7 +117,7 @@ const labelFixture = vi.hoisted(() => ({
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 2 } }),
   deleteMapGlyphs: vi.fn(),
@@ -114,10 +127,40 @@ vi.mock('./fireworks-pass', () => ({ fireworksPass: vi.fn(), deleteFireworks: vi
 vi.mock('./folklore-pass', async (load) => ({
   ...(await load<typeof FolklorePassModule>()),
   folklorePass: vi.fn<typeof FolklorePassModule.folklorePass>(
-    (_gl, _programs, _targets, _theme, _view, _grid, quads) => {
+    (_gl, _programs, _theme, _view, quads) => {
       folkloreCapture.quads = quads;
     },
   ),
+}));
+// The scene keeps its size and views; only its texture and the characters need a GPU.
+vi.mock('./scene', async (load) => {
+  const actual = await load<typeof SceneModule>();
+  return {
+    ...actual,
+    sceneTarget: (_gl: unknown, _programs: unknown, view: { width: number; height: number }) => ({
+      width: Math.ceil(view.width / actual.SCENE),
+      height: Math.ceil(view.height / actual.SCENE),
+      texture: 'scene',
+      framebuffer: 'scene fbo',
+      blank: 'no labels',
+    }),
+  };
+});
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
+vi.mock('./drawings', () => ({
+  linkDrawings: () => 0,
+  treesReady: () => false,
+  streetsLined: () => false,
+  drawGround: vi.fn(),
+  drawMoving: vi.fn(),
+}));
+// Without a program for them, as while they compile: a case that has one draws the streets' strips.
+vi.mock('./roads', async (load) => ({
+  ...(await load<object>()),
+  roadProgram: vi.fn(),
+  shadowPrograms: vi.fn(),
+  roadStripPass: vi.fn(),
+  releaseRoads: vi.fn(),
 }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -351,7 +394,7 @@ describe('live motion preference', () => {
       vi
         .mocked(lifePass)
         .mock.calls.some(
-          (args) => args[6].length === 0 && args[14]?.event === event && args[14]?.progress === 0.4,
+          (args) => args[6].length === 0 && args[12]?.event === event && args[12]?.progress === 0.4,
         ),
     ).toBe(true);
   });
@@ -631,19 +674,19 @@ describe('live motion preference', () => {
     atlas.setFocus({ classes: [], life: [], folklore: true });
     draw(200);
     const spiritDraw = () => vi.mocked(folklorePass).mock.calls.at(-1)!;
-    expect(spiritDraw()[7]!.folklore).toBe(true);
-    const firstPulse = focusPulse(spiritDraw()[8]!, !spiritDraw()[9]);
-    expect(spiritDraw()[8]).toBe(vi.mocked(glyphPass).mock.calls.at(-1)![8]);
+    expect(spiritDraw()[5]!.folklore).toBe(true);
+    const firstPulse = focusPulse(spiritDraw()[6]!, !spiritDraw()[7]);
+    expect(spiritDraw()[6]).toBe(vi.mocked(glyphPass).mock.calls.at(-1)![8]);
     draw(300);
-    expect(focusPulse(spiritDraw()[8]!, !spiritDraw()[9])).not.toBe(firstPulse);
+    expect(focusPulse(spiritDraw()[6]!, !spiritDraw()[7])).not.toBe(firstPulse);
     atlas.setFocus({ classes: [], life: ['people'] });
     draw(400);
-    expect([...spiritDraw()[7]!.life]).toEqual(['people']);
-    expect(spiritDraw()[7]!.folklore).toBe(false);
+    expect([...spiritDraw()[5]!.life]).toEqual(['people']);
+    expect(spiritDraw()[5]!.folklore).toBe(false);
     atlas.setFocus(null);
     draw(500);
-    expect(spiritDraw()[7]).toMatchObject({ folklore: false, mask: new Uint32Array(2) });
-    expect(spiritDraw()[7]!.life.size).toBe(0);
+    expect(spiritDraw()[5]).toMatchObject({ folklore: false, mask: new Uint32Array(2) });
+    expect(spiritDraw()[5]!.life.size).toBe(0);
     const draws = vi.mocked(folklorePass).mock.calls.length;
     visibility.watched = false;
     visibility.changed!(false);
@@ -661,7 +704,7 @@ describe('live motion preference', () => {
     atlas.setReducedMotion(true);
     expect(changed).toHaveBeenLastCalledWith(false);
     draw(900);
-    expect(spiritDraw()[9]).toBe(true);
+    expect(spiritDraw()[7]).toBe(true);
   });
   it('emits fixture changes when only pedestrian head visibility changes', () => {
     const changed = vi.fn();
@@ -797,6 +840,32 @@ describe('live motion preference', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it('draws what stands still less often than whoever moves, unless the map does', async () => {
+    const freshness: boolean[] = [];
+    vi.mocked(asciiPass).mockImplementation((_gl, programs, _scene, _targets, { fresh }) => {
+      programs.ascii ??= {} as never;
+      freshness.push(fresh);
+    });
+    onTestFinished(() => void vi.mocked(asciiPass).mockReset());
+    // The drawings are fetched after the first frame.
+    draw(1000);
+    await vi.dynamicImportSettled();
+    let at = 1000;
+    for (let i = 0; i < 90; i++) draw((at += 33));
+    vi.mocked(selectPass).mockClear();
+    freshness.length = 0;
+    for (let i = 0; i < 12; i++) draw((at += 33));
+    expect(freshness.join()).toContain('true,false,false,true');
+    expect(selectPass).toHaveBeenCalledTimes(freshness.filter(Boolean).length);
+    // A map that moves is drawn whole every time.
+    freshness.length = 0;
+    for (let i = 1; i < 5; i++) {
+      atlas.setCamera({ lat: 0, lng: i / 1e4, zoom: 18 });
+      draw((at += 33));
+    }
+    expect(freshness).toEqual([true, true, true, true]);
+  });
+
   it('delivers pointer departure after a long pause, zero-time frame and busy rejection', async () => {
     const original = InlineHosts.createConfiguredInlineHost;
     const requests: FrameInput[] = [];
@@ -878,13 +947,13 @@ describe('live motion preference', () => {
     input.intents!.tap([200, 150], 'touch');
     expect(capture.mock.calls.at(-1)![1].firework).toBe(true);
     draw(140);
-    const requests = vi.mocked(fireworksPass).mock.calls.at(-1)![13];
+    const requests = vi.mocked(fireworksPass).mock.calls.at(-1)![11];
     expect(requests).toHaveLength(1);
     expect(Number.isFinite(requests![0]!.time)).toBe(true);
     expect(requests![0]!.at[0]).toBeCloseTo(0, 10);
     expect(requests![0]!.at[1]).toBeCloseTo(0, 10);
     draw(180);
-    expect(vi.mocked(fireworksPass).mock.calls.at(-1)![13]).toBeUndefined();
+    expect(vi.mocked(fireworksPass).mock.calls.at(-1)![11]).toBeUndefined();
     atlas.setLife({ time: 720 });
     draw(220);
     input.intents!.tap([200, 150], 'touch');
@@ -1047,12 +1116,12 @@ describe('live motion preference', () => {
     atlas.on('procession', (run) => reports.push(run));
     draw(10);
     const cropInPasses = () => {
-      expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toMatchObject({
+      expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({
         stage: CROP_STAGE.transplanted,
         progress: 0,
       });
       expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toEqual(
-        vi.mocked(selectPass).mock.calls.at(-1)![12],
+        vi.mocked(selectPass).mock.calls.at(-1)![11],
       );
     };
     cropInPasses();
@@ -1087,7 +1156,7 @@ describe('live motion preference', () => {
 
   it('clears crop pass state when the city has no crop calendar', () => {
     draw(10);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toBeNull();
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toBeNull();
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toBeNull();
   });
 
@@ -1121,15 +1190,15 @@ describe('live motion preference', () => {
     });
     await vi.dynamicImportSettled();
     draw(10);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]?.stage).toBe(CROP_STAGE.fallow);
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage).toBe(CROP_STAGE.fallow);
     date = new Date('2026-06-30T16:01:00Z');
     draw(1200);
-    expect(vi.mocked(selectPass).mock.calls.at(-1)![12]).toMatchObject({
+    expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({
       stage: CROP_STAGE.growing,
       progress: 0,
     });
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toEqual(
-      vi.mocked(selectPass).mock.calls.at(-1)![12],
+      vi.mocked(selectPass).mock.calls.at(-1)![11],
     );
     const activity = visible.mock.calls.at(-1)![1];
     if (typeof activity === 'number') throw new Error('expected resolved activity');
@@ -1168,7 +1237,7 @@ describe('live motion preference', () => {
         },
       });
     };
-    const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![12]?.stage;
+    const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage;
     open('09-20');
     await vi.dynamicImportSettled();
     draw(10);
@@ -1280,14 +1349,6 @@ describe('live motion preference', () => {
       { z: 16, x: 32768, y: 32768 },
     ]);
     atlas.setLife({ season: 'new-year' });
-    expect(vi.mocked(prewarmGlyphPrograms).mock.calls.at(-1)?.slice(3)).toEqual([
-      false,
-      false,
-      true,
-      false,
-      expect.any(Function),
-      false,
-    ]);
     draw(200);
     expect(compile).toHaveBeenCalledTimes(1);
     expect(labelFixture.residentialRequests).toHaveBeenLastCalledWith(true, [
@@ -1330,7 +1391,7 @@ describe('live motion preference', () => {
     atlas = createAtlas(canvas, {
       tilesUrl: '/test.pmtiles',
       bounds: [-1, -1, 1, 1],
-      initialCamera: { lng: 0, lat: 0, zoom: 17.5 },
+      initialCamera: { lng: 0, lat: 0, zoom: 18.5 },
       year: 2026,
       life: { season: 'feast' },
       cityLife: {
@@ -1353,10 +1414,10 @@ describe('live motion preference', () => {
         .some((f) => f.kind === 'season-bunting');
     draw(100);
     expect(hasBunting()).toBe(false);
-    atlas.setCamera({ zoom: 17.75 });
+    atlas.setCamera({ zoom: 18.75 });
     draw(200);
     expect(hasBunting()).toBe(true);
-    atlas.setCamera({ zoom: 17.5 });
+    atlas.setCamera({ zoom: 18.5 });
     draw(300);
     expect(hasBunting()).toBe(false);
   });
@@ -1386,23 +1447,11 @@ describe('live motion preference', () => {
         light: life,
         lamps: null,
         ...vehicleBuffers(),
-        candles: true,
       });
       return 1;
     });
     draw(100);
     draw(150);
-    expect(prewarmGlyphPrograms).toHaveBeenLastCalledWith(
-      gl,
-      expect.anything(),
-      expect.any(Function),
-      true,
-      false,
-      false,
-      false,
-      expect.any(Function),
-      false,
-    );
     expect(lightPass).not.toHaveBeenCalled();
     expect(effectClockPass).toHaveBeenLastCalledWith(gl, expect.anything());
   });
@@ -1980,13 +2029,13 @@ describe('live motion preference', () => {
       { kind: 'person', lng: 0, lat: 0, flap: 0 },
     ]);
     draw(100);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]).toBeUndefined();
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]).toBeUndefined();
     atlas.setCamera({ lng: 0, lat: 0, zoom: 18 });
     draw(200);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]!.members).toBeInstanceOf(Uint8Array);
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]!.members).toBeInstanceOf(Uint8Array);
     atlas.setCamera({ lng: 0, lat: 0, zoom: 17 });
     draw(300);
-    expect(vi.mocked(lifePass).mock.calls.at(-1)![12]).toBeUndefined();
+    expect(vi.mocked(lifePass).mock.calls.at(-1)![11]).toBeUndefined();
   });
 
   it('delivers GPU visibility replies after a slow drawing frame', async () => {
@@ -2539,7 +2588,7 @@ describe('live motion preference', () => {
       expect(o.select).toBeLessThan(o.fixtures);
       expect(o.fixtures).toBeLessThan(o.glyphs);
       // One lighting payload, the clouds the glyph pass gets.
-      const lighting = vi.mocked(selectPass).mock.calls.at(-1)![14]!;
+      const lighting = vi.mocked(selectPass).mock.calls.at(-1)![13]!;
       const glyphs = vi.mocked(glyphPass).mock.calls.at(-1)!;
       expect(glyphs[21]).toBe(lighting);
       expect(lighting.u_cloudCover).toBe(glyphs[11]!.cloudCover ?? 0);
@@ -2581,20 +2630,6 @@ describe('live motion preference', () => {
     inOrder();
     expect(vi.mocked(lifePass).mock.calls.at(-1)![6]).toEqual([]);
     expect(vi.mocked(lightPass).mock.calls.at(-1)![5]).toEqual([]);
-  });
-
-  it('drives flag motion from renderer time with Life off and freezes it with reduced motion', () => {
-    atlas.setLife({ enabled: false, wind: 'breeze' });
-    draw(100);
-    const first = vi.mocked(fixturePass).mock.calls.at(-1)!;
-    expect(first[6]).toBe(0);
-    expect(first[8]!.time).toBeCloseTo(0.1);
-    expect(first[8]!.strength).toBeGreaterThan(0);
-    draw(1100);
-    expect(vi.mocked(fixturePass).mock.calls.at(-1)![8]!.time).toBeCloseTo(1.1);
-    atlas.setReducedMotion(true);
-    draw(1200);
-    expect(vi.mocked(fixturePass).mock.calls.at(-1)![8]!.strength).toBe(0);
   });
 
   it('rebuilds cached palettes on a theme change', () => {
@@ -2839,7 +2874,7 @@ describe('label focus in the renderer frame', () => {
       ]);
       vi.mocked(lifePass).mockImplementation((...args) => {
         const targets = args[1],
-          speakers = args[12],
+          speakers = args[11],
           count = targets.cols * targets.rows;
         vi.mocked(lifeRaster).mockReturnValue({
           life: new Uint8Array(count * 4),
@@ -2985,6 +3020,19 @@ describe('label focus in the renderer frame', () => {
     draw(11);
     expect(labels).not.toHaveBeenCalled();
   });
+  it('moves the strips of the streets with the map while the legend has something in focus', async () => {
+    vi.mocked(roadProgram).mockReturnValue({} as never);
+    onTestFinished(() => void vi.mocked(roadProgram).mockReset());
+    // They are fetched after the first frame.
+    draw(50);
+    await vi.dynamicImportSettled();
+    atlas.setFocus({ classes: ['road_mid'], life: [] });
+    draw(100);
+    vi.mocked(roadStripPass).mockClear();
+    atlas.setCamera({ lng: 0.0001 });
+    draw(150);
+    expect(roadStripPass).toHaveBeenCalledOnce();
+  });
   it('keeps ordinary due crown animation but adds none for an intervening focus frame', () => {
     draw(10);
     atlas.setReducedMotion(false);
@@ -3014,6 +3062,52 @@ describe('label focus in the renderer frame', () => {
     expect(vi.mocked(crownPass).mock.calls[0]![8]).toBeUndefined();
     draw(752);
     expect(crownPass).toHaveBeenCalledOnce();
+  });
+
+  it('spaces step requests out by zoom, rests after a slow step and carries the time', async () => {
+    atlas.destroy();
+    let took = 0;
+    const request = vi.fn<(input: FrameInput) => boolean>(() => true);
+    vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockReturnValue({
+      invalidateFrame() {},
+      invalidateFolklore() {},
+      sync() {},
+      clearTiles() {},
+      request,
+      tookMs: () => took,
+      latest: () => undefined,
+      setProcessions() {},
+      setEmergency() {},
+      setLive() {},
+      play: () => false,
+      stop() {},
+      dispose() {},
+    });
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 18 },
+      year: 2026,
+      lifeWorker: false,
+      stepPace: true,
+    });
+    await vi.dynamicImportSettled();
+    draw(1000);
+    request.mockClear();
+    // 30 fps idle frames: at zoom 18 a step every other frame (66 ms).
+    for (let at = 1033; at <= 1400; at += 33) draw(at);
+    const quick = request.mock.calls.length;
+    expect(quick).toBeGreaterThanOrEqual(5);
+    expect(quick).toBeLessThanOrEqual(6);
+    // The skipped frame's time is carried, never dropped.
+    expect(request.mock.calls.at(-1)![0].step.dt).toBeCloseTo(0.066, 2);
+    // A 45 ms step earns a 45 ms rest: one step in three frames.
+    took = 45;
+    request.mockClear();
+    for (let at = 1433; at <= 2000; at += 33) draw(at);
+    expect(request.mock.calls.length).toBeGreaterThanOrEqual(5);
+    expect(request.mock.calls.length).toBeLessThanOrEqual(7);
+    expect(request.mock.calls.at(-1)![0].step.dt).toBeCloseTo(0.099, 2);
   });
 
   it('paces idle hover gusts and ripples at the ordinary animation cadence', () => {

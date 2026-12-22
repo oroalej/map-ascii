@@ -9,6 +9,8 @@ import { EMPTY_PUFFS } from './exhaust';
 import { EMPTY_FOLKLORE } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
+import { restoreAreas } from './areas';
+import type { LifeStages } from './stages';
 import {
   allocateLifeGeneration,
   retainOrdinary,
@@ -31,7 +33,7 @@ export function createConfiguredInlineHost(
     options.emojiObserver,
   );
   world.enableTaps();
-  configureLifeWorld(world, {
+  const config = {
     processions,
     seasons: simulationSeasons(options.cityLife?.seasons),
     shopSchedule: options.cityLife?.schedules?.shops,
@@ -40,19 +42,31 @@ export function createConfiguredInlineHost(
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
     emergency: options.emergency,
-  });
-  return createInlineHost(world, profiler);
+    staged: options.staged,
+  };
+  const stages = configureLifeWorld(world, config);
+  const host = createInlineHost(world, profiler, undefined, stages);
+  return {
+    ...host,
+    setEmergency(data) {
+      // Its stage may be still to come.
+      config.emergency = data;
+      host.setEmergency(data);
+    },
+  };
 }
 
 export function createInlineHost(
   world: LifeWorld,
   profiler?: FrameProfiler,
   preparationClock?: () => number,
+  stages?: LifeStages,
 ): LifeHost {
   let view: FrameView | undefined;
   const preparation = new LifePreparation(world, profiler, preparationClock);
   let disposed = false;
   let acceptedPost: number | undefined;
+  let tookMs = 0;
   let generation = allocateLifeGeneration();
   let liveIdentity: { id?: string; occurrence?: string } = {};
   return {
@@ -73,6 +87,7 @@ export function createInlineHost(
     },
     sync: (tiles, focus, context) => {
       if (disposed) return;
+      for (const { life } of tiles) restoreAreas(life);
       preparation.sync(tiles, focus, context);
       if (!tiles.length) view = undefined;
     },
@@ -85,12 +100,14 @@ export function createInlineHost(
     },
     request(input) {
       if (disposed) return false;
+      const asked = performance.now();
       acceptedPost = profiler?.time();
       preparation.camera(
         input.step.bounds,
         spawnMargin(input.step.cellMeters ?? 0, input.gust.cssCell.h / input.gust.cssCell.w),
       );
       preparation.commit();
+      stages?.step(input.step.dt, preparation.idle);
       const result = runLifeFrame(
         world,
         {
@@ -123,8 +140,10 @@ export function createInlineHost(
           ),
       };
       preparation.schedule();
+      tookMs = performance.now() - asked;
       return true;
     },
+    tookMs: () => tookMs,
     latest: () => {
       if (acceptedPost !== undefined)
         profiler!.gauge('acceptedFrameAge', profiler!.time() - acceptedPost);

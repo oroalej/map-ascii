@@ -15,7 +15,7 @@ import {
   lngLatToTile,
   metersPerUnit,
   tileToLngLat,
-} from '../raster/geometry';
+} from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import {
   LifeLine,
@@ -451,7 +451,14 @@ export function createSeasonalFixtureCache() {
 }
 
 const surfaceOrderCache = new WeakMap<readonly SeasonalFixture[], readonly SeasonalFixture[]>();
-/** Add decorations after all existing hardware; reserved flag envelopes remain untouched. */
+/** Drawn in characters from their records (drawings/streets.ts): the cells only tell what is in view. */
+const DRAWN: ReadonlySet<number> = new Set([
+  SeasonalPart.festiveTree,
+  SeasonalPart.festiveWire,
+  SeasonalPart.buildingWire,
+  SeasonalPart.accessSurface,
+]);
+/** Add decorations after all existing hardware. */
 export function packSeasonalFixtures(
   out: Uint8Array,
   grid: FixtureGrid,
@@ -477,6 +484,7 @@ export function packSeasonalFixtures(
     const c = Math.floor(x),
       r = Math.floor(y);
     if (!Number.isFinite(x + y) || c < 0 || r < 0 || c >= grid.cols || r >= grid.rows) return false;
+    if (DRAWN.has(part)) return inView(c, r);
     const cell = r * grid.cols + c,
       at = cell * 4,
       motion = isCarnivalMotionPart(part),
@@ -493,8 +501,9 @@ export function packSeasonalFixtures(
     out[at + 3] = alpha;
     owners[cell] = -3;
     written?.();
-    return !grid.visible || grid.visible(c, r, sight);
+    return inView(c, r);
   };
+  const inView = (c: number, r: number) => !grid.visible || grid.visible(c, r, sight);
   /** What the fixture being written reports when visible (`FixtureSight`). */
   let sight: number = FixtureSight.installations;
   // Lay paving below decorations, independently of buffered tile/record ordering.
@@ -551,72 +560,22 @@ export function packSeasonalFixtures(
     }
     if (fixture.kind === 'season-lantern') {
       sight = FixtureSight.lanterns;
-      const { lamp } = fixture;
-      const at = grid.toCell(...lamp.tip),
-        base = grid.toCell(...lamp.base),
-        forward = grid.toCell(...lamp.forward);
-      const dx = forward[0] - base[0],
-        dy = forward[1] - base[1],
-        length = Math.hypot(dx, dy) || 1;
-      for (let n = 1; n <= 10; n++) {
-        const x = at[0] + (dx / length) * n,
-          y = at[1] + (dy / length) * n;
-        const cell = Math.floor(y) * grid.cols + Math.floor(x);
-        if (
-          Math.floor(x) < 0 ||
-          Math.floor(x) >= grid.cols ||
-          Math.floor(y) < 0 ||
-          Math.floor(y) >= grid.rows
-        )
-          continue;
-        if (owners[cell] !== -1 || out[cell * 4 + 3]) continue;
-        visibility.lanterns =
-          write(
-            x,
-            y,
-            SeasonalGlyph.parol,
-            SeasonalPart.lantern,
-            lightByte(LampState.candle, lamp.seed),
-            alpha,
-          ) || visibility.lanterns;
-        break;
-      }
+      const [c, r] = grid.toCell(...fixture.lamp.tip).map(Math.floor) as Point;
+      if (c >= 0 && r >= 0 && c < grid.cols && r < grid.rows && inView(c, r))
+        visibility.lanterns = true;
     } else {
       sight = FixtureSight.bunting;
       const row = rows?.get(fixture);
       if (!row) continue;
       const clipped = clipUtilityLine(row.from, row.to, grid.cols, grid.rows);
       if (!clipped) continue;
-      const dense = fixture.style === 'red-yellow-rectangles';
-      const [a, b]: [Point, Point] = dense ? [row.from, row.to] : clipped,
+      const [a, b] = clipped,
         spanX = b[0] - a[0],
         spanY = b[1] - a[1];
       const count = Math.max(1, Math.ceil(Math.max(Math.abs(spanX), Math.abs(spanY))));
-      const axis = Math.abs(spanX) >= Math.abs(spanY) ? 0 : 1;
-      const delta = axis === 0 ? spanX : spanY;
-      const start =
-        dense && delta ? Math.max(0, Math.ceil(((clipped[0][axis] - a[axis]) / delta) * count)) : 0;
-      const end =
-        dense && delta
-          ? Math.min(count, Math.floor(((clipped[1][axis] - a[axis]) / delta) * count))
-          : count;
-      for (let n = start; n <= end; n++)
-        visibility.bunting =
-          write(
-            a[0] + (spanX * n) / count,
-            a[1] + (spanY * n) / count,
-            dense
-              ? (n + fixture.seed) & 1
-                ? SeasonalGlyph.rectangleRight
-                : SeasonalGlyph.rectangleLeft
-              : (n + fixture.seed) & 1
-                ? SeasonalGlyph.triangleRight
-                : SeasonalGlyph.triangleLeft,
-            SeasonalPart.bunting,
-            ((fixture.seed & 31) << 3) |
-              (dense ? (n + fixture.seed) & 1 : (Math.floor(n / 2) + fixture.seed) % 3),
-            alpha,
-          ) || visibility.bunting;
+      for (let n = 0; n <= count; n++)
+        if (inView(Math.floor(a[0] + (spanX * n) / count), Math.floor(a[1] + (spanY * n) / count)))
+          visibility.bunting = true;
     }
   }
   return visibility;

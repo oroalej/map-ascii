@@ -28,7 +28,6 @@ import {
   PuffSelector,
   PUFF_STRIDE,
   stepEmitter,
-  puffGlyph,
   type PuffKind,
   spawnPuff,
   stoppedFor,
@@ -178,9 +177,6 @@ describe('puff ring', () => {
     expect(store.snapshot(3)).toEqual([]);
     store.advance(3, 1, undefined, 2);
     expect(store.snapshot(3)).toEqual([]);
-  });
-  it('uses the diminishing glyph ramp', () => {
-    expect([0, 0.4, 0.9].map(puffGlyph)).toEqual(['°', '∘', '·']);
   });
   it('freezes particle age while its tile is retired', () => {
     const store = new PuffStore();

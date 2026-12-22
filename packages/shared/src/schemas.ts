@@ -17,6 +17,7 @@ import {
   cropDate,
   type CropCalendar,
   type ClimateConfig,
+  TREE_LOOKS,
 } from './climate';
 import {
   DEFAULT_RHYTHM,
@@ -1442,6 +1443,16 @@ export const Climate = z
     source: z.string().min(1),
     crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
     mist: MistSchema.optional(),
+    trees: z
+      .strictObject({
+        mix: z
+          .partialRecord(z.enum(TREE_LOOKS), z.number().min(0))
+          .refine((mix) => Object.values(mix).some((weight) => weight > 0), {
+            message: 'needs a look with a weight above 0',
+          }),
+        source: z.string().min(1),
+      })
+      .optional(),
   })
   .superRefine((climate, ctx) => {
     const seen = new Set<number>();

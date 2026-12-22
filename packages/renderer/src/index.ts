@@ -1,4 +1,6 @@
 import { CursorEffects } from './life/cursor-effects';
+import { asciiBox, asciiPass } from './ascii';
+import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
 import { spawnMargin } from './life/births';
@@ -15,7 +17,6 @@ import {
   dialogueChoices,
   CROP_STAGES,
   cropDate,
-  PALAY_ZOOM,
   cropStageAt,
   dismissalNow,
   harvestAt,
@@ -56,7 +57,9 @@ import { createCellTargets, deleteCellTargets, type CellTargets } from './gpu';
 import {
   cellStep,
   coarsened,
+  floored,
   DEFAULT_CELLS,
+  LIFE_CELLS,
   DEFAULT_LABEL_CELL,
   detailZoom,
   stepCell,
@@ -69,7 +72,7 @@ import {
   deleteLabelGlyphs,
   deleteMapGlyphs,
   deletePrograms,
-  prewarmGlyphPrograms,
+  focusLinked,
   type BootStage,
   type LabelGlyphs,
   type MapGlyphs,
@@ -95,7 +98,7 @@ import {
   releaseMorph,
   type MorphSnapshot,
 } from './morph';
-import { optionalProgram } from './optional-programs';
+import { linking, optionalProgram } from './optional-programs';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { attachInput } from './input';
 import {
@@ -117,6 +120,7 @@ import {
   placeGrid,
   selectPass,
   type FrameLighting,
+  type GlyphCover,
   type Grid,
   type GridPlacement,
   type TileDraw,
@@ -150,7 +154,7 @@ import { captureTap } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
-import { focusHighlights, normalizeFocus, type LegendFocus } from './focus';
+import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
   activityChanged,
@@ -189,6 +193,9 @@ import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
 import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
+import type * as SurfacesModule from './surfaces';
+import type * as RoadsModule from './roads';
+import type * as DrawingsModule from './drawings';
 import {
   FIREWORKS,
   clearRequestedFireworks,
@@ -218,18 +225,18 @@ import {
   cameraDue,
   frameInterval,
   LIGHT_FRAME_GUARD,
+  LIVELY_FRAME_MS,
   lightFrames,
   nextAnchor,
+  stepDue,
+  STILL_FRAME_MS,
+  stillCost,
+  stillDue,
   watchVisibility,
 } from './pacing';
 import { MAX_HIGHLIGHT, Picker, type PickResult } from './picking';
-import {
-  EXTENT,
-  metersPerUnit,
-  tileToLngLat,
-  type FeatureInfo,
-  type TileLabel,
-} from './raster/geometry';
+import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
+import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
@@ -250,13 +257,7 @@ const EMPTY_LIFE_CELLS = new Uint8Array(0);
 
 export { CLASS_LABELS, type ThemeName } from './theme';
 export { DEFAULT_CELLS, type CellSchedule } from './density';
-export {
-  legendEntries,
-  legendGroup,
-  type LegendEntry,
-  type LegendEntryId,
-  type LegendIcon,
-} from './legend';
+export { legendEntries, legendGroup, type LegendEntry, type LegendEntryId } from './legend';
 export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
@@ -316,6 +317,11 @@ export type AtlasOptions = {
   emoji?: boolean;
   /** Static city-pack utility policy; omitted means disabled. */
   utilities?: { derive: boolean };
+  /**
+   * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
+   * False asks for a step on every drawn frame. Default: true.
+   */
+  stepPace?: boolean;
   /** Drawing quality, independent of simulation and view state. Default: Auto. */
   quality?: QualityChoice;
   /** Where Auto begins, usually the tier from this device's last `qualitychange`. Default: 0. */
@@ -568,7 +574,6 @@ const GLYPH_PREBUILD_ZOOM = 0.5;
 type GlyphPassInput = {
   view: View;
   grid: Grid;
-  labelGrid: Grid;
   time: number;
   weather: Weather;
   lampShow: number;
@@ -577,6 +582,8 @@ type GlyphPassInput = {
   carnival: Parameters<typeof glyphPass>[19];
   flare: Parameters<typeof glyphPass>[20];
   lighting: FrameLighting;
+  /** What the surfaces leave of each class's own glyphs, when they drew (surfaces.ts). */
+  cover?: GlyphCover;
 };
 
 const sameCamera = (a: CameraState, b: CameraState) =>
@@ -589,6 +596,8 @@ const SUN_MS = 1000;
 const SIDE_MS = 100;
 /** After a zoom stops this long, its throttled side work runs once more. */
 const SETTLE_MS = 150;
+/** The simulation starts this long after the first tiles show, however busy the compiler still is. */
+const LIFE_START_MS = 8000;
 /** Smoothing for the timing stats: each new sample's weight. */
 const STATS_WEIGHT = 0.1;
 const smooth = (average: number, sample: number) =>
@@ -607,6 +616,8 @@ const smooth = (average: number, sample: number) =>
 export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): Atlas {
   const createdAt = performance.now();
   let readyMs: number | null = null;
+  /** The frame that was ready, on the draw loop's clock. */
+  let readyAt: number | undefined;
   let detailReadyMs: number | null = null;
   let drawableBuffers = false;
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
@@ -632,6 +643,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const fullSchedule = options.cells ?? DEFAULT_CELLS;
   // Lower quality tiers stop at a coarser cell; the steps they keep hold their indices.
   let schedule = coarsened(fullSchedule, knobs.minCell);
+  const lifeSchedule = floored(LIFE_CELLS, Math.min(...fullSchedule.steps.map((s) => s.width)));
+  const lifeCell = () => stepCell(lifeSchedule, cellStep(lifeSchedule, camera.zoom));
   const labelCss = options.labelCell ?? DEFAULT_LABEL_CELL;
   const baseMinZoom = options.minZoom ?? MIN_ZOOM;
   const limits: CameraLimits = {
@@ -741,8 +754,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lightGapMs = 0;
   let lightStreak = 0;
   let lightBarredUntil = -Infinity;
-  /** Frames drawn since the map was created (shader warmup starts one link per frame). */
-  let drawnFrames = 0;
   /**
    * The camera moved since the last draw. It draws at the interactive rate (pacing.ts
    * `cameraDue`); input arriving in between only updates it, so the next draw takes the latest.
@@ -755,7 +766,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let drawnSize = { width: 1, height: 1 };
   let lastInput = -Infinity;
   const start = performance.now();
-  let lastPointerInput = start;
   const lifePause = new LifePause<FrameView>(start, life.enabled && !reducedMotion);
   const itemInspection = options.lifeHoverPause !== 'all';
   let inspected: { id: number; generation: number | undefined } | undefined;
@@ -795,6 +805,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let placement: GridPlacement | undefined;
   /** The tiles the last cell pass drew, whose tree crowns the crown pass draws over it. */
   let crownTiles: TileDraw[] = [];
+  /** What the last cell pass drew, for the road layer's strips. */
+  let roadLayers: RoadsModule.RoadLayers | undefined;
   const readback = new Readback(gl);
   const cursorEffects = new CursorEffects();
   const cursorRipplesEnabled = () => camera.zoom >= 18 && knobs.waterDetail;
@@ -831,12 +843,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
+  /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
+  const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
+    const up = asciiBox(camera.zoom, 1)[1];
+    return cues.map((cue) => ({ ...cue, point: [cue.point[0], cue.point[1] - up] }));
+  };
   const speech = new SpeechController(
     readback,
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       speechPoints = cues.map((c) => c.point);
-      emit('speechchange', cues);
+      emit('speechchange', overHead(cues));
     },
     () => performance.now(),
     cueReads,
@@ -844,7 +861,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const emoji = new EmojiController(
     readback,
     gl.COLOR_ATTACHMENT0,
-    (cues) => emit('emojichange', cues),
+    (cues) => emit('emojichange', overHead(cues)),
     () => performance.now(),
     cueReads,
     () => speechPoints,
@@ -1132,6 +1149,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // The region's own features first, from their coarser tiles (DATA.md §2 step 05).
     const region = layer(regionTiles);
     crownTiles = layer(tiles);
+    roadLayers = { region, tiles: crownTiles };
     drawableBuffers = region.length > 0 || crownTiles.length > 0;
     timed('cellPass', () =>
       cellPass(gl, programs!, targets!, v, placement!, { region, tiles: crownTiles }),
@@ -1238,11 +1256,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     dialogue: options.dialogue && dialogueChoices(options.dialogue),
     periods: options.dialogue?.periods,
   };
+  const hostOptions = { ...options, itemInspection, moments, staged: true };
   const host = deferredHost(
     () =>
       options.lifeWorker !== false && typeof Worker !== 'undefined'
-        ? createWorkerHost({ ...options, itemInspection, moments }, processions, profiler)
-        : createInlineHostLazy({ ...options, itemInspection, moments }, processions, profiler),
+        ? createWorkerHost(hostOptions, processions, profiler)
+        : createInlineHostLazy(hostOptions, processions, profiler),
     () => life.enabled && !reducedMotion && !lost && !destroyed,
     { processions, emergency: options.emergency },
   );
@@ -1386,6 +1405,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   /** The agents last drawn, whose headlights throw beams at night (`drawLights`). */
   let lifeAgents: VisibleAgent[] = [];
+  /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
+  let stepAskedAt = -Infinity;
   const drawLife = (at: number, wind: WindNow) => {
     if (!targets || !themeRes || !placement) return;
     let agents: VisibleAgent[] = [];
@@ -1393,8 +1414,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // How hard the wind blows in a tree's crown at a place, on the grid's cells (select pass);
       // `wind` is the frame's, taken at this same `at`.
       const time = (at - start) / 1000;
-      // Wind reactions and clearance use the CSS schedule, never a rounded drawing DPR.
-      const cssCell = stepCell(schedule, step ?? 0);
+      // Wind reactions and clearance use a schedule of their own, never the cells drawn.
+      const cssCell = lifeCell();
+      const drawnCell = stepCell(schedule, step ?? 0);
       const size = cssSize();
       const pointer = lifePointer(size);
       if (flight) clearTaps();
@@ -1405,11 +1427,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           lifeHover.pointerPoint,
           pointer,
           at,
-          { w: cssCell.width, h: cssCell.height },
+          { w: drawnCell.width, h: drawnCell.height },
           cursorRipplesEnabled(),
         );
       const accepted =
         !lifePause.inspecting &&
+        (options.stepPace === false ||
+          stepDue(at, stepAskedAt, camera.zoom, host.tookMs?.() ?? 0, at - lastDraw)) &&
         host.request({
           ...(itemInspection
             ? {
@@ -1472,6 +1496,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ],
         });
       if (accepted) {
+        stepAskedAt = at;
         // Zero-time requests do not visit flock pointer logic; retain activity for the next step.
         if (stepDelta > 0) acceptedPointerRevision = tapPointer.revision;
         lifePause.accept();
@@ -1548,22 +1573,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       knobs.shadows ? sun : null,
       profiler,
       drawnLife?.cellGuard(placement.toCell),
-      focus.life,
       drawnLife,
       trackSpeech ? speechSpeakers : undefined,
-      drawnLife?.puffs,
       crowdEvent && acceptedCrowd
         ? {
             event: crowdEvent,
             progress: acceptedCrowd.progress,
             quality: knobs.throng,
-            clock: drawnLife?.signalClock,
             guardFor: guardLife && ((toCell) => guardLife.cellGuard(toCell, true)),
             pool: crowdPool,
             bounds: coreCells(grid, cellDev(), view()),
           }
         : undefined,
-      knobs.lifeDetail,
       knobs.waterDetail,
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
@@ -1874,7 +1895,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { drying: harvest.drying, covered: !harvest.spread, hour: Math.floor(cityMinutes / 60) }
       : undefined;
   };
-  const drawFixtures = (cellsDrawn: boolean, time: number, wind: WindNow) => {
+  const drawFixtures = (cellsDrawn: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
       gl,
@@ -1885,9 +1906,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fixtures,
       lifeView()?.signalClock ?? 0,
       cellsDrawn,
-      { time, strength: wind.strength },
       lifeView()?.signalOffsets,
-      knobs.shadows ? sun : null,
       palayState(),
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
@@ -1968,7 +1987,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     source.setFireworksActive(!!season?.fireworks && camera.zoom < FIREWORKS.hideZoom);
     seasonSnapshot = seasonState();
-    warmSeasonalPrograms();
     host.invalidateFrame();
     lifeAgents = [];
     cellDirty = true;
@@ -2206,40 +2224,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
 
   let raf = 0;
-  /**
-   * Parallel links compile off the main thread, so they warm from the first drawn frame on,
-   * input or not; a synchronous compile waits for a second without input.
-   */
-  const canWarmGlyphs = (parallel: boolean) =>
-    !destroyed &&
-    !lost &&
-    watch.watched() &&
-    (parallel
-      ? lastDraw !== -Infinity
-      : !flight && performance.now() - Math.max(lastInput, lastPointerInput) >= 1000);
-  const warmSeasonalPrograms = (clocks = false) => {
-    if (!programs || programs.boot || lost || destroyed) return;
-    const seasonal =
-      !!season &&
-      ((!!season.candles && bandVisibility(SEASON_ZOOM.installations, camera.zoom) > 0) ||
-        (!!season.lanterns && bandVisibility(SEASON_ZOOM.lanterns, camera.zoom) > 0) ||
-        (!!season.bunting && bandVisibility(SEASON_ZOOM.bunting, camera.zoom) > 0) ||
-        (!!season.installations?.length &&
-          bandVisibility(SEASON_ZOOM.installations, camera.zoom) > 0));
-    prewarmGlyphPrograms(
-      gl,
-      programs,
-      canWarmGlyphs,
-      clocks,
-      seasonal,
-      !!season?.fireworks && camera.zoom >= FIREWORKS.minZoom && camera.zoom < FIREWORKS.hideZoom,
-      !!options.cityLife?.folklore && lifeActive() && camera.zoom >= 15,
-      () => drawnFrames,
-      // Ready before the first strip is packed, and through the hours before dawn's mist.
-      (life.enabled && (activity.harvest?.drying ?? 0) > 0 && camera.zoom >= PALAY_ZOOM.min) ||
-        (!!options.climate?.mist && cityMinutes >= 3 * 60 && cityMinutes < 7 * 60),
-    );
-  };
   let glyphPrebuild = false;
   /** Near a step's edge, build the next step's glyphs while idle, not on the frame crossing it. */
   const prebuildGlyphs = () => {
@@ -2262,6 +2246,57 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (bloomTarget && !gl.isContextLost()) releaseBloom(gl, bloomTarget);
     bloomTarget = undefined;
   };
+  /** The surfaces' module (surfaces.ts), fetched after the first full frame; the map draws without. */
+  let surfaces: typeof SurfacesModule | undefined;
+  let surfacesAsked = false;
+  /** Its download is over, one way or the other. */
+  let surfacesLoaded = false;
+  /** The road layer's module (roads.ts), which comes and goes with them. */
+  let roads: typeof RoadsModule | undefined;
+  /** The ASCII drawings over the ground's characters (drawings.ts). */
+  let drawings: typeof DrawingsModule | undefined;
+  /** How many of their programs have linked, for the view. */
+  let drawingsLinked = 0;
+  let roadsSince: number | undefined;
+  let shadowsSince: number | undefined;
+  let treeLooks: number[] | undefined;
+  /** When they first drew on this context, ms; they fade in from there. */
+  let surfacesSince: number | undefined;
+  /** Whether this frame draws them. Off once the legend's focus on a class shows. */
+  const surfacesShow = (v: View): boolean => {
+    // They come after the first frame, while the full shaders compile: theirs are to be next.
+    if (!programs || (programs.boot && readyMs === null)) return false;
+    // Fetched even for a tier that goes without them: the drawings come with them, and nothing else
+    // draws whoever moves.
+    if (!surfaces) {
+      if (!surfacesAsked) {
+        surfacesAsked = true;
+        Promise.all([import('./surfaces'), import('./roads'), import('./drawings')]).then(
+          (modules) => {
+            [surfaces, roads, drawings] = modules;
+            surfacesLoaded = drawDirty = true;
+          },
+          // Offline or a stale deploy: the cells alone still make the map.
+          () => (surfacesLoaded = true),
+        );
+      }
+      return false;
+    }
+    return (
+      !programs.boot &&
+      knobs.surfaces &&
+      surfaces.surfaceStrength(v.camera.zoom) > 0 &&
+      !(isFocused(focus) && focusLinked(programs))
+    );
+  };
+  /**
+   * Whether the still map has all it asked for, so the simulation may start: its worker would take
+   * the cores that are compiling. After `LIFE_START_MS` it starts anyway.
+   */
+  const mapSettled = (now: number) =>
+    !!programs &&
+    ((!programs.boot && surfacesLoaded && !programs.waiting && !linking(programs)) ||
+      now - (readyAt ?? now) >= LIFE_START_MS);
   /** The lights drawn into their halo's target, when there is a halo to draw this frame. */
   const bloomFrame = (
     v: View,
@@ -2287,7 +2322,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     bloomExtractPass(gl, programs, linked, bloomTarget, frameTargets.lightTex, lighting, time);
     return { programs: linked, target: bloomTarget, strength };
   };
-  const drawGlyphPass = (input: GlyphPassInput, snapshot?: Parameters<typeof glyphPass>[22]) =>
+  const drawGlyphPass = (input: GlyphPassInput, snapshot?: WebGLFramebuffer) =>
     glyphPass(
       gl,
       programs!,
@@ -2296,7 +2331,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       theme,
       input.view,
       input.grid,
-      input.labelGrid,
+      input.cover,
       input.time,
       reducedMotion,
       daylight,
@@ -2317,7 +2352,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (morph && !gl.isContextLost()) releaseMorph(gl, morph);
     morph = undefined;
   };
-  /** Before the map changes: keep the last frame, without labels, to dissolve from (morph.ts). */
+  /** Before the map changes: keep the last frame to dissolve from (morph.ts). */
   const beginMorph = (now: number) => {
     endMorph();
     const last = lastGlyphPass;
@@ -2328,15 +2363,57 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gl,
       now,
       last.view.camera,
-      last.view.width,
-      last.view.height,
-      targets.labelCols,
-      targets.labelRows,
+      last.view.frame?.width ?? last.view.width,
+      last.view.frame?.height ?? last.view.height,
     );
-    drawGlyphPass(last, { framebuffer: morph.framebuffer, overlay: morph.blankOverlay });
+    drawGlyphPass(last, morph.framebuffer);
   };
+  /** Before anything else asks for a program, and with a frame for each that has linked. */
+  const linkDrawings = () => {
+    if (!drawings || !programs) return;
+    const streets = knobs.surfaces && surfaces!.surfaceStrength(camera.zoom) > 0;
+    const linked = drawings.linkDrawings(gl, programs, camera, streets);
+    if (linked !== drawingsLinked) drawDirty = true;
+    drawingsLinked = linked;
+  };
+  /** How far beside its cells a person's drawing reaches (drawings/agents.ts), in cells. */
+  const drawingReach = (): [number, number] => {
+    const [wide, tall] = asciiBox(camera.zoom, dpr);
+    return [(1.5 * wide) / cellDev().w, tall / cellDev().h];
+  };
+  /** Of `roadLayers`, the tiles on screen: the same object for as long as nothing has moved. */
+  let shownLayers: { of: unknown[]; layers: RoadsModule.RoadLayers | undefined } | undefined;
+  const layersShown = () => {
+    const of = [roadLayers, placement, camera, roads];
+    if (!shownLayers || of.some((part, i) => part !== shownLayers!.of[i]))
+      shownLayers = {
+        of,
+        layers:
+          roadLayers && placement && roads
+            ? roads.layersInView(roadLayers, placement, targets!, view(), grid)
+            : roadLayers,
+      };
+    return shownLayers.layers;
+  };
+  /** The last picture of what stands still (`fresh`), and what whoever moves over it needs of it. */
+  let still:
+    | {
+        at: number;
+        scene: SceneTarget;
+        lighting: FrameLighting;
+        crowned: boolean;
+        lined: boolean;
+      }
+    | undefined;
+  /** How long the display takes with such a picture (smoothed), and whether it is at one. */
+  let stillCostMs = 0,
+    stillPending = false;
   const frame = (now: number) => {
     if (destroyed || lost) return;
+    if (stillPending) {
+      stillPending = false;
+      stillCostMs = smooth(stillCostMs, stillCost(now, lastDraw));
+    }
     lifePause.tick(now, lifeRunning());
     profiler?.begin(now);
     raf = requestAnimationFrame(frame);
@@ -2395,19 +2472,37 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       profiler?.end();
       return;
     }
+    if (!programs.boot) linkDrawings();
     let bootStage: BootStage | undefined;
     if (programs.boot) {
-      bootStage = programs.boot.poll(now);
+      bootStage = programs.boot.poll(now, knobs.shadows);
       if (bootStage === 'wait') {
         profiler?.end();
         return;
       }
       if (bootStage === 'full') {
+        linkDrawings();
         beginMorph(now);
         programs.boot?.commit();
         drawDirty = true;
         resetQualitySamples();
       }
+    } else if (
+      programs.lite &&
+      programs.upgrade?.(
+        (programs.weak ? quality.choice === 'high' : knobs.shadows) && now - lastInput >= 1000,
+      )
+    ) {
+      // Shadows and water depth arrive with the full select program. It waits for a
+      // moment without input, for a tier that shows them, and on a weak machine to be asked for.
+      beginMorph(now);
+      drawDirty = true;
+      resetQualitySamples();
+    }
+    // A pass went without its program: draw again once the compiler is free, as nothing else may.
+    if (programs.waiting && !linking(programs)) {
+      programs.waiting = false;
+      drawDirty = true;
     }
     const animating = animationDue(now, frameAnchor, lastInput, {
       reducedMotion,
@@ -2451,6 +2546,23 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       const v = view();
+      // Between two pictures of what stands still, only whoever moves is drawn again.
+      const fresh =
+        !still ||
+        drawDirty ||
+        cellsDrawn ||
+        !!morph ||
+        !!requestedFireworks ||
+        drawnCamera !== camera ||
+        !programs.ascii ||
+        stillDue(
+          now,
+          still.at,
+          stillCostMs,
+          folkloreQuads.length || (season?.fireworks && camera.zoom < FIREWORKS.hideZoom)
+            ? LIVELY_FRAME_MS
+            : STILL_FRAME_MS,
+        );
       if (!cellsDrawn) {
         const relabeled = names.relabel(
           gl,
@@ -2486,7 +2598,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (wind.strength > 0 || !!cursor) &&
         hasCrowns(crownTiles) &&
         bandVisibility(CLASS_ZOOM.tree, camera.zoom) > 0;
-      if (placement && (cellsDrawn || cursorCrownDirty || (swaying && animating))) {
+      if (fresh && placement && (cellsDrawn || cursorCrownDirty || (swaying && animating))) {
         const crownStart = performance.now();
         timed('crowns', () =>
           crownPass(
@@ -2503,14 +2615,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         );
         crownPassMs = smooth(crownPassMs, performance.now() - crownStart);
       }
-      cursorCrownActive = !!cursor && knobs.crownSway;
-      cursorCrownDirty = false;
+      if (fresh) {
+        cursorCrownActive = !!cursor && knobs.crownSway;
+        cursorCrownDirty = false;
+      }
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.
       const lifeStart = performance.now();
       timed('lifePass', () => drawLife(now, wind));
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
-      timed('lights', () => drawLights(cellsDrawn));
+      if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
         rain: currentRain(),
         wind,
@@ -2532,8 +2646,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           knobs.clouds &&
           sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / MIST.fineCells / SKY.detailPixels,
         windowShare,
-        waterFeatures: knobs.waterDetail,
-        sunGlint: knobs.waterDetail ? glint : 0,
+        waterFeatures: knobs.waterDetail && !programs.lite,
+        sunGlint: knobs.waterDetail && !programs.lite ? glint : 0,
       };
       const flare =
         placement && candleFlare ? candleFlare.uniforms(time, placement.toCell) : undefined;
@@ -2541,124 +2655,286 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Tiles and cells keep coming; the screen waits for the full shaders or the grace to end.
         drawDirty = true;
       } else {
-        const lighting = frameLighting(
-          programs,
-          targets,
-          v,
-          grid,
-          reducedMotion,
-          daylight,
-          weather,
-          lampShow(),
-          lifePause.time,
-          folklorePacket,
-          flare,
-        );
-        timed('select', () =>
-          selectPass(
-            gl,
-            programs!,
-            targets!,
-            themeRes!,
+        if (fresh) {
+          const lighting = frameLighting(
+            programs,
+            targets,
             v,
             grid,
-            reducedMotion ? 0 : time,
-            highlights(),
-            knobs.groundWind ? wind : { ...wind, strength: 0 },
-            sun,
-            knobs.shadows,
-            true,
-            cropPass,
-            knobs.groundWind ? cursor : undefined,
+            reducedMotion,
+            daylight,
+            weather,
+            lampShow(),
+            lifePause.time,
+            folklorePacket,
+            flare,
+          );
+          const shown = surfacesShow(v);
+          if (shown) surfacesSince ??= now;
+          // The streets' own shapes and light (roads.ts).
+          const roadInfo = shown && roads && roadLayers && roads.roadProgram(gl, programs);
+          if (roadInfo) roadsSince ??= now;
+          // Once trees are drawn as characters, nothing else draws their crowns (drawings/trees.ts).
+          const crowns = !(placement && roadLayers && drawings?.treesReady(gl, programs, camera));
+          // Shadows in their own shapes (shadows.ts), as far as they have taken over from the cells'.
+          const shadowInfo = roadInfo && knobs.shadows && roads!.shadowPrograms(gl, programs);
+          if (shadowInfo) shadowsSince ??= now;
+          const shadowsIn = shadowInfo
+            ? roads!.shadowStrength(camera.zoom) *
+              (reducedMotion ? 1 : surfaces!.surfaceArrival(now - shadowsSince!))
+            : 0;
+          timed('select', () =>
+            selectPass(
+              gl,
+              programs!,
+              targets!,
+              themeRes!,
+              v,
+              grid,
+              reducedMotion ? 0 : time,
+              highlights(),
+              knobs.groundWind ? wind : { ...wind, strength: 0 },
+              sun,
+              knobs.shadows,
+              cropPass,
+              knobs.groundWind ? cursor : undefined,
+              lighting,
+              knobs.waterDetail,
+              1 - shadowsIn,
+            ),
+          );
+          const surfacesIn = shown
+            ? surfaces!.surfaceStrength(camera.zoom) *
+              (reducedMotion ? 1 : surfaces!.surfaceArrival(now - surfacesSince!))
+            : 0;
+          timed('fixtures', () => drawFixtures(cellsDrawn));
+          const glyphStart = profiler?.time();
+          const cellBits = shown && surfaces!.surfaceCellBits(cropPass?.stage ?? -1);
+          const roadsIn = !roadInfo
+            ? 0
+            : reducedMotion
+              ? 1
+              : surfaces!.surfaceArrival(now - roadsSince!);
+          const scene = sceneTarget(gl, programs, v);
+          const whole = coarseView(v, scene);
+          const half = sceneView(v, scene),
+            halfGrid = sceneGrid(grid);
+          lastGlyphPass = {
+            view: whole,
+            grid,
+            time,
+            weather,
+            lampShow: lampShow(),
+            lifeTime: lifePause.time,
+            folklore: folklorePacket,
+            carnival:
+              placement && carnivalBoosts
+                ? carnivalBoosts.uniforms(time, placement.toCell)
+                : undefined,
+            flare,
             lighting,
-            knobs.waterDetail,
-          ),
-        );
-        timed('fixtures', () => drawFixtures(cellsDrawn, time, wind));
-        const glyphStart = profiler?.time();
-        lastGlyphPass = {
+            cover: cellBits
+              ? {
+                  strength: surfacesIn,
+                  cellBits: roadInfo ? roads!.roadCellBits(cellBits) : cellBits,
+                  ...(roadInfo &&
+                    roads!.streetFills(
+                      themeRes.map.tables,
+                      theme.background,
+                      roads!.roadStrength(camera.zoom) * roadsIn,
+                    )),
+                }
+              : undefined,
+          };
+          drawGlyphPass(lastGlyphPass);
+          if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
+          drawDirty = false;
+          if (morph) {
+            const program = optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
+            if (
+              program &&
+              !reducedMotion &&
+              watch.watched() &&
+              morphPass(gl, programs, program, morph, half, halfGrid, now)
+            ) {
+              // Keep drawing until it has gone, at every display frame.
+              drawDirty = true;
+            } else endMorph();
+          }
+          // The characters read the strips also while the legend has something in focus, but not in
+          // a tier without them: then the ground has the streets' own.
+          if (!knobs.surfaces && programs.roads) {
+            roads!.releaseRoads(gl, programs.roads);
+            programs.roads = undefined;
+          }
+          const stripInfo =
+            roadInfo ||
+            (knobs.surfaces &&
+              !programs.boot &&
+              surfaces &&
+              surfaces.surfaceStrength(camera.zoom) > 0 &&
+              roads!.roadProgram(gl, programs));
+          if (stripInfo && placement && roadLayers) {
+            if (roadsIn < 1 && roadInfo) drawDirty = true;
+            roads!.roadStripPass(
+              gl,
+              programs,
+              stripInfo,
+              targets,
+              half,
+              halfGrid,
+              placement,
+              layersShown()!,
+            );
+          }
+          if (shown) {
+            // Keep drawing until they have come in, whatever else stands still.
+            if (!reducedMotion && surfaces!.surfaceArrival(now - surfacesSince!) < 1)
+              drawDirty = true;
+          }
+          let drawShadows: (() => void) | undefined;
+          if (shadowInfo && placement) {
+            if (!reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1)
+              drawDirty = true;
+            const shadowFrame = {
+              view: half,
+              grid: halfGrid,
+              placement,
+              layers: layersShown()!,
+              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              sun,
+              time: reducedMotion ? 0 : time,
+              weather,
+              lighting,
+              onDark: theme === themes.dark,
+              trees: !crowns,
+              strength: shadowsIn,
+            };
+            drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
+          }
+          // The ground first, and then the shadows on it: also the ones under the crowns.
+          if (!crowns)
+            surfaces!.clearCrowns(gl, programs, targets, {
+              view: half,
+              grid: halfGrid,
+              placement: placement!,
+              layers: layersShown()!,
+              theme: themeRes,
+              background: theme.background,
+              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              moon,
+              lighting,
+              streets: !!roadInfo,
+              focused: isFocused(focus),
+            });
+          drawShadows?.();
+          // The boot shaders stand in for everything that needs a full program.
+          if (!programs.boot) {
+            const glow = bloomFrame(whole, targets, weather.rain, lighting, time);
+            fireworksPass(
+              gl,
+              programs,
+              themeRes,
+              whole,
+              grid,
+              season?.fireworks,
+              time,
+              reducedMotion,
+              wind,
+              daylight,
+              fireworkSites,
+              requestedFireworks,
+              glow && {
+                framebuffer: glow.target.lit.framebuffer,
+                viewport: sparkViewport(glow.target, whole, grid),
+                rows: glow.target.rows,
+              },
+            );
+            requestedFireworks = undefined;
+            if (glow)
+              bloomCompositePass(
+                gl,
+                programs,
+                glow.programs,
+                glow.target,
+                half,
+                halfGrid,
+                glow.strength,
+              );
+            folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
+          }
+          still = {
+            at: now,
+            scene,
+            lighting,
+            crowned: crowns,
+            lined: !!(placement && roadLayers && drawings?.streetsLined(gl, programs, camera)),
+          };
+        }
+        const { scene, lighting, crowned, lined } = still!;
+        const drawn = drawings &&
+          placement &&
+          roadLayers && {
+            view: v,
+            grid,
+            placement: placement,
+            layers: layersShown()!,
+            agents: lifeAgents,
+            puffs: lifeActive() ? drawnLife?.puffs : undefined,
+            fixtures,
+            clock: {
+              at: lifeView()?.signalClock ?? 0,
+              offsets: lifeView()?.signalOffsets,
+            },
+            theme: themeRes,
+            lighting,
+            weather,
+            sun,
+            daylight,
+            moon,
+            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+            time: reducedMotion ? 0 : time,
+            focused: isFocused(focus),
+            held: focus.mask,
+            heldLife: focus.life,
+          };
+        asciiPass(gl, programs, scene, targets, {
           view: v,
           grid,
           labelGrid,
-          time,
+          label: themeRes.label,
+          labelColor: themeRes.uniforms.label,
+          rainColor: themeRes.uniforms.rain,
+          crowned,
+          lined,
+          fresh,
           weather,
-          lampShow: lampShow(),
-          lifeTime: lifePause.time,
-          folklore: folklorePacket,
-          carnival:
-            placement && carnivalBoosts
-              ? carnivalBoosts.uniforms(time, placement.toCell)
-              : undefined,
-          flare,
-          lighting,
-        };
-        drawGlyphPass(lastGlyphPass);
-        if (glyphStart !== undefined) profiler!.add('glyph', profiler!.time() - glyphStart);
-        drawDirty = false;
-        if (morph) {
-          const program = optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
-          if (
-            program &&
-            !reducedMotion &&
-            watch.watched() &&
-            morphPass(gl, programs, program, morph, targets.overlayTex, v, grid, labelGrid, now)
-          ) {
-            // Keep drawing until it has gone, at every display frame.
-            drawDirty = true;
-          } else endMorph();
-        } else {
-          // Linked ahead of the first step crossing, and of the boot shaders' swap.
-          optionalProgram(gl, programs, 'morph', fullscreenVertex, morphFragment);
-        }
-        // The boot shaders stand in for everything that needs a full program.
-        if (!programs.boot) {
-          const glow = bloomFrame(v, targets, weather.rain, lighting, time);
-          fireworksPass(
-            gl,
-            programs,
-            targets,
-            themeRes,
-            v,
-            grid,
-            labelGrid,
-            season?.fireworks,
-            time,
-            reducedMotion,
-            wind,
-            daylight,
-            fireworkSites,
-            requestedFireworks,
-            glow && {
-              framebuffer: glow.target.lit.framebuffer,
-              viewport: sparkViewport(glow.target, v, grid),
-              rows: glow.target.rows,
-            },
-          );
-          requestedFireworks = undefined;
-          if (glow)
-            bloomCompositePass(gl, programs, glow.programs, glow.target, v, grid, glow.strength);
-          folklorePass(
-            gl,
-            programs,
-            targets,
-            themeRes,
-            v,
-            labelGrid,
-            folkloreQuads,
-            focus,
-            time,
-            reducedMotion,
-          );
-        }
+          time,
+          focused: isFocused(focus),
+          accent: themeRes.uniforms.accent,
+          ...(drawn && {
+            drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
+            drawMoving: (at) => drawings!.drawMoving(gl, programs!, targets!, { ...drawn, ...at }),
+          }),
+          font,
+        });
+        stillPending = fresh;
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;
           if (typeof performance.mark === 'function') performance.mark('atlas:ready');
-          scheduleHost();
+          readyAt = now;
           emit('ready', { firstTileFrame: readyMs });
         }
         if (drawableBuffers) programs.boot?.drewTiles();
-        if (detailReadyMs === null && readyMs !== null && !programs.boot && !destroyed && !lost) {
+        if (
+          detailReadyMs === null &&
+          readyMs !== null &&
+          !programs.boot &&
+          (!programs.lite || programs.weak || !knobs.shadows) &&
+          !destroyed &&
+          !lost
+        ) {
           detailReadyMs = performance.now() - createdAt;
           if (typeof performance.mark === 'function') performance.mark('atlas:detail');
           emit('detailready', { firstDetailFrame: detailReadyMs });
@@ -2672,7 +2948,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const previousDrawAt = lastDraw;
       lastDraw = now;
       frameAnchor = nextAnchor(now, frameAnchor, frameInterval(now, lastInput, framesLight));
-      drawnFrames++;
       drawnCamera = camera;
       drawnSize = cssSize();
       frameMs = smooth(frameMs, performance.now() - frameStart);
@@ -2689,7 +2964,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       framesLight =
         now >= lightBarredUntil &&
         lightFrames(framesLight, frameMs + (gpuTimer.milliseconds ?? frameMs));
-      if (!qualityWarmupDraw) previousDraw = { at: now, cpuMs: performance.now() - frameStart };
+      // Only whole pictures say what the tier costs: the rest are only whoever moves.
+      if (!qualityWarmupDraw && fresh)
+        previousDraw = { at: now, cpuMs: performance.now() - frameStart };
       qualityWarmupDraw = false;
       profiler?.draw(performance.now() - frameStart, agentsDrawn);
       drawTimes.push(now);
@@ -2712,12 +2989,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       size: drawnCamera ? drawnSize : cssSize(),
       generation: targetsGeneration,
     });
+    if (readyMs !== null && !host.started && mapSettled(now)) scheduleHost();
     readClasses(now);
     // Deliver reads after drawing and issuing prioritized picks/class queries so a slow
     // frame cannot consume freshly confirmed speech before it is published.
     readback.poll();
     const raster = lifeRaster(targets);
-    if (lastDraw !== -Infinity) warmSeasonalPrograms(Boolean(raster?.candles));
     if (lastDraw !== -Infinity && !programs.boot) prebuildGlyphs();
     lifeHover.update(
       lifeHover.hasPointer &&
@@ -2736,6 +3013,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               cellHeight: cellDev().h,
             },
             dpr,
+            reach: drawingReach(),
             geometry: `${targetsGeneration}/${speechGeometry}/${(drawnCamera ?? camera).lng}/${(drawnCamera ?? camera).lat}/${(drawnCamera ?? camera).zoom}/${grid.originCol}/${grid.originRow}/${grid.shiftX}/${grid.shiftY}/${dpr}/${cellDev().w}/${cellDev().h}`,
             revision: raster?.revision ?? 0,
             owners: raster?.owners ?? EMPTY_OWNERS,
@@ -2757,7 +3035,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     reportCues('emoji', performance.now());
     profiler?.end();
   };
-  if (season) warmSeasonalPrograms();
   raf = requestAnimationFrame(frame);
 
   // A lost context (GPU reset, too many contexts, a backgrounded mobile tab) takes every GPU
@@ -2791,6 +3068,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cancelAnimationFrame(raf);
     if (programs) deletePrograms(gl, programs);
     programs = undefined;
+    surfacesSince = undefined;
+    stillPending = false;
+    stillCostMs = 0;
+    roadsSince = undefined;
+    shadowsSince = undefined;
     dropGlyphs(false);
     targets = undefined;
     targetsGeneration++;
@@ -2814,7 +3096,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     resetQualitySamples();
     gpuRenderer = readGpuRenderer();
     programs = createPrograms(gl, options.fullUniforms, options.holdBootShaders);
-    if (season) warmSeasonalPrograms();
     gpuTimer = createGpuTimer();
     tileCache.resume();
     // `resize` rebuilds the theme resources and render targets.
@@ -2874,7 +3155,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       tapPointer = { revision: tapPointer.revision + 1, left };
     },
     hover: (point) => {
-      lastPointerInput = performance.now();
       if (point && !flight && lifeRunning()) {
         lifeHover.pointer(point);
         const at = dpr > 0 ? lifePointer(cssSize()) : undefined,
@@ -2933,7 +3213,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           at: [at[0]!, at[1]!],
           pointer: pointerType,
           pointerRevision: tapPointer.revision,
-          cellMeters: metersPerCssPx(camera) * stepCell(schedule, step ?? 0).width,
+          cellMeters: metersPerCssPx(camera) * lifeCell().width,
           ...(signal && { signal }),
           ...(carnival && { carnival }),
           ...(candle && { candle }),
@@ -2948,6 +3228,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             cellHeight: cellDev().h,
           },
           dpr,
+          reach: drawingReach(),
           geometry: `${geometry}`,
           owners: raster.owners,
           crowdMask: raster.crowdMask,

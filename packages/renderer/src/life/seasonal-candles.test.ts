@@ -45,7 +45,7 @@ describe('seasonal memorial candles', () => {
     expect(moved?.radius[0]).toBeCloseTo(flare.uniforms(11, project)!.radius[0]! * 2);
     expect(flare.uniforms(13, project)).toBeUndefined();
     const source = glyphFragmentFor();
-    expect(source).toContain('if(flame) color *= 1.0+candleFlareAt');
+    expect(source).toContain('(1.0 + candleFlareAt(info, vec2(cell) + 0.5) * (1.0 - darkness()))');
     expect(source).toContain('return flare>0.0 ? flicker*(1.0+flare) : flicker');
   });
   it('limits the burial surface exception to candles in the active shader variant', () => {
@@ -53,7 +53,7 @@ describe('seasonal memorial candles', () => {
     expect(source).toContain(
       `bool burialCandle = part == ${FixturePart.candle} && cls == ${classId('building_part')}`,
     );
-    expect(source).toContain('if (!burialCandle &&');
+    expect(source).toContain('allowed = burialCandle || (foliage &&');
     expect(glyphFragmentFor({ seasonal: false })).not.toContain('burialCandle');
   });
   it('shares stable owned grave selection across neighboring tile groupings', () => {

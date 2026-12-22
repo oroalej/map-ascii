@@ -8,7 +8,7 @@ import {
   type PeddlerHours,
   type PeddlerProp,
 } from '@atlas/shared';
-import { EXTENT, tileToLngLat, lngLatToTile, sidewalkLine } from '../raster/geometry';
+import { EXTENT, tileToLngLat, lngLatToTile, sidewalkLine } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { LifeLine, SITE_STRIDE, type LifeGeometry } from './geometry';
 import {
@@ -37,6 +37,12 @@ import type { LifeEnv, VisibleAgent } from './simulate';
 import { PeddlerCaller } from './peddler-calls';
 import { PeddlerEmojiObserver, type EmojiObservation } from './emoji';
 import { PUFF } from './exhaust';
+
+/**
+ * Stretches of line tested per step while new tiles' vendor routes are worked out. A view's
+ * worth takes seconds of work: at once, it held every agent still while the map started.
+ */
+export const PEDDLER_ROUTE_WORK = 600;
 
 export type PeddlerSignals = Pick<
   LifeEnv,
@@ -148,15 +154,31 @@ type Slot = {
   births: number;
   owner?: PeddlerOwner;
 };
+/**
+ * What a longer sweep along the same line was already found clear of, so a part of it need not
+ * ask again. `safe` adds to it.
+ */
+export type SweepCleared = {
+  /** The tile's own obstacles. */
+  own: boolean;
+  /** A bit per index of the ground `PeddlerContext.safe` reads, in its own order. */
+  ground: number;
+};
 export type PeddlerContext = {
   tile: TileId;
   geo: LifeGeometry;
   perMeter: number;
   seed: number;
   /** Metric swept static clearance, including uncut carriageways and neighboring tiles. */
-  safe: (from: readonly Body[], to: readonly Body[]) => boolean;
+  safe: (from: readonly Body[], to: readonly Body[], cleared?: SweepCleared) => boolean;
+  /**
+   * What is left of this step for working out new routes, in stretches tested; shared by every
+   * tile, and spent as they go. Without it a tile's routes are worked out at once.
+   */
+  routeWork?: { left: number };
   /** Read-only ordinary queries; peddlers cannot alter ordinary reservations. */
-  ordinary: () => readonly Body[];
+  /** With `near` (metres, this tile's frame), bodies that cannot reach that box may be left out. */
+  ordinary: (near?: BodyBox) => readonly Body[];
   held?: (owner: PeddlerOwner) => boolean;
   forget?: (owner: PeddlerOwner) => void;
   generation?: number;
@@ -205,10 +227,25 @@ function clipSegment(
   ];
 }
 
+/** A box in metres. */
+export type BodyBox = { x0: number; y0: number; x1: number; y1: number };
+/** Everything `bodies` can touch, with room for the 0.1 m clearance of an overlap test. */
+function bodyBox(bodies: readonly Body[]): BodyBox {
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const b of bodies) {
+    const reach = (b.length + b.width) / 2 + 0.5;
+    box.x0 = Math.min(box.x0, b.x - reach);
+    box.y0 = Math.min(box.y0, b.y - reach);
+    box.x1 = Math.max(box.x1, b.x + reach);
+    box.y1 = Math.max(box.y1, b.y + reach);
+  }
+  return box;
+}
+
 export class PeddlerPopulation {
   readonly slots: Slot[];
   private readonly routes = new Map<PeddlerConfig, Route[]>();
-  private ordinaryBodies: readonly Body[] = [];
+  private readonly building = new Map<PeddlerConfig, Generator<void, Route[], void>>();
   private readonly obstacles = new PolygonIndex();
   private readonly streetIds?: Set<number>;
   private readonly restrictedLineIds: ReadonlySet<number>;
@@ -274,7 +311,15 @@ export class PeddlerPopulation {
     }
     slot.owner = undefined;
   }
-  private safe(config: PeddlerConfig, a: Point, b: Point, hx: number, hy: number, site?: Point) {
+  private safe(
+    config: PeddlerConfig,
+    a: Point,
+    b: Point,
+    hx: number,
+    hy: number,
+    site?: Point,
+    cleared?: SweepCleared,
+  ) {
     const from = peddlerBodies(config.prop, a, hx, hy),
       to = peddlerBodies(config.prop, b, hx, hy);
     if (
@@ -287,15 +332,36 @@ export class PeddlerPopulation {
       )
     )
       return false;
-    return (
-      (!this.obstacles.polygons.length ||
-        !from.some((body, i) => this.obstacles.sweptHits(body, to[i]!))) &&
-      this.context.safe(from, to)
-    );
+    if (!cleared?.own) {
+      if (
+        this.obstacles.polygons.length &&
+        from.some((body, i) => this.obstacles.sweptHits(body, to[i]!))
+      )
+        return false;
+      if (cleared) cleared.own = true;
+    }
+    return this.context.safe(from, to, cleared);
   }
-  private routesFor(config: PeddlerConfig): Route[] {
+  /** The configured routes, or undefined while this step's share of the work ran out first. */
+  private routesFor(config: PeddlerConfig): Route[] | undefined {
     const cached = this.routes.get(config);
     if (cached) return cached;
+    let work = this.building.get(config);
+    if (!work) this.building.set(config, (work = this.routeSteps(config)));
+    const budget = this.context.routeWork;
+    for (;;) {
+      if (budget && budget.left <= 0) return undefined;
+      const result = work.next();
+      if (result.done) {
+        this.building.delete(config);
+        this.routes.set(config, result.value);
+        return result.value;
+      }
+      if (budget) budget.left--;
+    }
+  }
+  /** Yields after each stretch it tests: a tile's worth is far too much for one step. */
+  private *routeSteps(config: PeddlerConfig): Generator<void, Route[], void> {
     const { geo, perMeter } = this.context,
       routes: Route[] = [];
     const sites: (Point | undefined)[] = config.near ? [] : [undefined];
@@ -306,20 +372,29 @@ export class PeddlerPopulation {
     const radial = isPeddlerCart(config.prop)
       ? Math.hypot(peddlerCartOffset(config.prop) + VEHICLES[config.prop].length / 2, 0.5)
       : Math.max(1, FIGURE_SIZE_M[config.prop]) / Math.SQRT2;
-    const add = (
-      a: Point,
-      b: Point,
-      line: number,
-      site: Point | undefined,
-      exitA: boolean,
-      exitB: boolean,
-      depth = 0,
-    ) => {
+    type Stretch = {
+      a: Point;
+      b: Point;
+      line: number;
+      site: Point | undefined;
+      exitA: boolean;
+      exitB: boolean;
+      depth: number;
+      // What the stretch this is half of was clear of, each way: a half sweeps a part of its ground.
+      there: SweepCleared;
+      back: SweepCleared;
+    };
+    const stretches: Stretch[] = [];
+    // The longest clear stretches of a line: one that is blocked is halved, its near half first.
+    const test = ({ a, b, line, site, exitA, exitB, depth, there, back }: Stretch) => {
       const length = Math.hypot(b.x - a.x, b.y - a.y);
       if (length < 0.1) return;
       const hx = (b.x - a.x) / length,
         hy = (b.y - a.y) / length;
-      if (this.safe(config, a, b, hx, hy, site) && this.safe(config, b, a, -hx, -hy, site)) {
+      if (
+        this.safe(config, a, b, hx, hy, site, there) &&
+        this.safe(config, b, a, -hx, -hy, site, back)
+      ) {
         // A straight corridor can fit the cart while trapping its turnaround beside a road.
         for (const point of [a, b]) {
           const envelope = turnaroundBody(config.prop, point);
@@ -329,9 +404,12 @@ export class PeddlerPopulation {
         return;
       }
       if (depth >= 12 || length < 2) return;
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      add(a, mid, line, site, exitA, false, depth + 1);
-      add(mid, b, line, site, false, exitB, depth + 1);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        half = { line, site, depth: depth + 1 };
+      stretches.push(
+        { ...half, a: mid, b, exitA: false, exitB, there, back },
+        { ...half, a, b: mid, exitA, exitB: false, there: { ...there }, back: { ...back } },
+      );
     };
     const candidates: { points: Point[]; line: number; width: number }[] = [];
     for (let line = 0; line < geo.kinds.length; line++) {
@@ -382,15 +460,22 @@ export class PeddlerPopulation {
             site,
             (config.near?.reach ?? Infinity) - radial,
           );
-          if (clip)
-            add(
-              clip[0],
-              clip[1],
-              line,
-              site,
-              v === 0 || Math.hypot(clip[0].x - a.x, clip[0].y - a.y) > 1e-6,
-              v + 2 === points.length || Math.hypot(clip[1].x - b.x, clip[1].y - b.y) > 1e-6,
-            );
+          if (!clip) continue;
+          stretches.push({
+            a: clip[0],
+            b: clip[1],
+            line,
+            site,
+            exitA: v === 0 || Math.hypot(clip[0].x - a.x, clip[0].y - a.y) > 1e-6,
+            exitB: v + 2 === points.length || Math.hypot(clip[1].x - b.x, clip[1].y - b.y) > 1e-6,
+            depth: 0,
+            there: { own: false, ground: 0 },
+            back: { own: false, ground: 0 },
+          });
+          for (let next = stretches.pop(); next; next = stretches.pop()) {
+            test(next);
+            yield;
+          }
         }
       }
     }
@@ -432,7 +517,6 @@ export class PeddlerPopulation {
           routes[index]!.exitDistance = routes[queue[read]!]!.exitDistance + 1;
           queue.push(index);
         }
-    this.routes.set(config, routes);
     return routes;
   }
   private fits(owner: PeddlerOwner, target: Point, hx = owner.hx, hy = owner.hy) {
@@ -440,7 +524,7 @@ export class PeddlerPopulation {
     const from = peddlerBodies(owner.config.prop, owner, hx, hy),
       to = peddlerBodies(owner.config.prop, target, hx, hy);
     for (const bodies of [
-      this.ordinaryBodies,
+      this.context.ordinary(bodyBox([...from, ...to])),
       ...this.owners
         .filter((p) => p !== owner)
         .map((p) => peddlerBodies(p.config.prop, p, p.hx, p.hy)),
@@ -456,7 +540,7 @@ export class PeddlerPopulation {
         !this.context.safe([envelope], [envelope]) ||
         this.obstacles.hits([envelope]) ||
         [
-          ...this.ordinaryBodies,
+          ...this.context.ordinary(bodyBox([envelope])),
           ...this.owners
             .filter((p) => p !== owner)
             .flatMap((p) => peddlerBodies(p.config.prop, p, p.hx, p.hy)),
@@ -478,7 +562,7 @@ export class PeddlerPopulation {
         covers.push({ x: geo.perches[i]! / perMeter, y: geo.perches[i + 1]! / perMeter });
     }
     const reach = kind === 'shelter' ? RUN.shelter.reach : HEAT.reach;
-    const routes = this.routesFor(owner.config),
+    const routes = this.routesFor(owner.config) ?? [],
       queue = [{ route: owner.route, at: owner.distance, cost: 0, legs: [] as Leg[] }];
     const seen = new Map<Route, Map<number, number>>();
     let best: { cost: number; legs: Leg[] } | undefined;
@@ -665,10 +749,8 @@ export class PeddlerPopulation {
           env.rain < DIALOGUE_WEATHER.heavyRain &&
           ordinaryPopulation < MAX_TILE_AGENTS,
       )
-    ) {
-      this.ordinaryBodies = [];
+    )
       return;
-    }
     const pointer = env.pointer && lngLatToTile(this.context.tile, ...env.pointer.lngLat);
     const hovered = (owner: PeddlerOwner) =>
       !!pointer &&
@@ -685,7 +767,6 @@ export class PeddlerPopulation {
       });
       return lng >= bounds[0] && lng <= bounds[2] && lat >= bounds[1] && lat <= bounds[3];
     };
-    this.ordinaryBodies = this.context.ordinary();
     for (const slot of this.slots) {
       const window = peddlerWindow(slot.config, env.minutes),
         share = peddlerShare(slot.config, env);
@@ -696,7 +777,9 @@ export class PeddlerPopulation {
         env.rain < DIALOGUE_WEATHER.heavyRain &&
         count + ordinaryPopulation < MAX_TILE_AGENTS
       ) {
-        const routes = this.routesFor(slot.config).filter((route) => route.exitA || route.exitB),
+        const known = this.routesFor(slot.config);
+        if (!known) continue;
+        const routes = known.filter((route) => route.exitA || route.exitB),
           rng = random(slot.seed ^ Math.imul(++slot.births, 0x85ebca6b));
         const first = Math.floor(rng() * routes.length);
         for (let trial = 0; trial < Math.min(8, routes.length); trial++) {
@@ -815,7 +898,7 @@ export class PeddlerPopulation {
         count--;
         continue;
       }
-      const next = this.routesFor(owner.config).flatMap((route) => {
+      const next = (this.routesFor(owner.config) ?? []).flatMap((route) => {
         const atA = Math.hypot(route.a.x - owner.x, route.a.y - owner.y) < 0.02,
           atB = Math.hypot(route.b.x - owner.x, route.b.y - owner.y) < 0.02;
         if (!atA && !atB) return [];

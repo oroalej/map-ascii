@@ -3,6 +3,7 @@ import {
   decodeEmergency,
   encodeEmergency,
   isEmergencyData,
+  isEmergencyShape,
   type EmergencyNetwork,
 } from './emergency-network';
 import { CityEmergency } from './schemas';
@@ -65,5 +66,19 @@ describe('emergency wire format', () => {
       expect(isEmergencyData(bad)).toBe(false);
     expect(isEmergencyData(null)).toBe(false);
     expect(isEmergencyData({})).toBe(false);
+  });
+  it('checks the outer shape alone without decoding it', () => {
+    const packed = encodeEmergency(network);
+    expect(isEmergencyShape(packed)).toBe(true);
+    expect(isEmergencyShape({ ...packed, nodes: 'invalid!' })).toBe(true);
+    for (const bad of [
+      null,
+      {},
+      { ...packed, version: 2 },
+      { ...packed, origin: [0] },
+      { ...packed, nodes: 1 },
+      { ...packed, targets: [1] },
+    ])
+      expect(isEmergencyShape(bad)).toBe(false);
   });
 });

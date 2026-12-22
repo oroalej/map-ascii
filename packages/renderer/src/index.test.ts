@@ -4,6 +4,7 @@ import { createAtlas, type Atlas } from './index';
 
 import type * as GpuModule from './gpu';
 import type * as PassesModule from './passes';
+import type * as SceneModule from './scene';
 import type * as FolklorePassModule from './folklore-pass';
 import type * as PacingModule from './pacing';
 import { LifeBuilder } from './life/geometry';
@@ -19,12 +20,27 @@ const fixture = vi.hoisted(() => ({
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   deleteMapGlyphs: vi.fn(),
   deleteLabelGlyphs: vi.fn(),
 }));
+// The scene keeps its size and views; only its texture and the characters need a GPU.
+vi.mock('./scene', async (load) => {
+  const actual = await load<typeof SceneModule>();
+  return {
+    ...actual,
+    sceneTarget: (_gl: unknown, _programs: unknown, view: { width: number; height: number }) => ({
+      width: Math.ceil(view.width / actual.SCENE),
+      height: Math.ceil(view.height / actual.SCENE),
+      texture: 'scene',
+      framebuffer: 'scene fbo',
+      blank: 'no labels',
+    }),
+  };
+});
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (

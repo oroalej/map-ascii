@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { EmergencyData, ProcessionRoute } from '@atlas/shared';
 import type { LifeHost } from './host';
 import { deferredHost } from './deferred-host';
 
@@ -18,7 +18,7 @@ function fixture() {
     invalidateFrame: vi.fn(),
     invalidateFolklore: vi.fn(),
   } satisfies LifeHost;
-  const create = vi.fn(() => host);
+  const create = vi.fn((_routes: readonly ProcessionRoute[]) => host);
   let active = true;
   const route = { id: 'fixture' } as ProcessionRoute;
   const deferred = deferredHost(create, () => active, { processions: [route] });
@@ -35,7 +35,6 @@ it('coalesces state without spawning and replays the first tiles before the firs
   const { host, create, deferred } = fixture();
   deferred.sync([], [1, 2]);
   deferred.sync([], [3, 4]);
-  deferred.setEmergency();
   deferred.invalidateFrame();
   deferred.invalidateFolklore();
   expect(deferred.latest()).toBeUndefined();
@@ -46,8 +45,22 @@ it('coalesces state without spawning and replays the first tiles before the firs
   expect(create).toHaveBeenCalledOnce();
   expect(host.sync).toHaveBeenCalledExactlyOnceWith([], [3, 4]);
   expect(host.setLive).toHaveBeenCalledWith(undefined);
-  expect(host.setEmergency).toHaveBeenCalledWith(undefined);
+  // `create` starts it with these already.
+  expect(create).toHaveBeenCalledWith([expect.objectContaining({ id: 'fixture' })]);
+  expect(host.setProcessions).not.toHaveBeenCalled();
+  expect(host.setEmergency).not.toHaveBeenCalled();
   expect(deferred.request({} as Parameters<LifeHost['request']>[0])).toBe(true);
+});
+it('replays only what changed since it was built', () => {
+  const { host, create, deferred } = fixture();
+  const next = [{ id: 'next' } as ProcessionRoute],
+    emergency = { version: 1 } as EmergencyData;
+  deferred.setProcessions(next);
+  deferred.setEmergency(emergency);
+  deferred.start();
+  expect(create).toHaveBeenCalledExactlyOnceWith(next);
+  expect(host.setProcessions).not.toHaveBeenCalled();
+  expect(host.setEmergency).toHaveBeenCalledExactlyOnceWith(emergency);
 });
 it('clear and stop remove superseded pending state and ordinary calls do not spawn', () => {
   const { host, create, deferred } = fixture();

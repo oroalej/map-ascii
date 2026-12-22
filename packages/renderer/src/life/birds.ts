@@ -6,7 +6,7 @@
  * into the glyph atlas, glyphs/atlas.ts, at Private Use code points), and closest up stamped over
  * as many cells as it covers (life/draw.ts). Each silhouette has two inks: full for the body and
  * `FIGURE_TONE` for the accent (a beak, a cap, a throat), in the species' colors (theme.ts
- * `birdPaints`, shaders/glyph.ts `birdColor`).
+ * `birdPaints`, shaders/glyph.ts `birdPigment`).
  */
 import { doubled, Heading, inkAt, turnedPixels } from './masters';
 
@@ -190,17 +190,6 @@ export function birdFit(cellsAcross: number): 'font' | 'cell' | 'stamp' {
   if (cellsAcross >= 1.5) return 'stamp';
   return cellsAcross >= 0.6 ? 'cell' : 'font';
 }
-
-/** A bird texel's last byte: set for a stamped cell of its accent. */
-export const BIRD_ACCENT_BIT = 16;
-/** Set for a one-cell silhouette, whose glyph holds both inks (the shader tells them apart). */
-export const BIRD_SILHOUETTE_BIT = 32;
-
-/** A bird texel's last byte: its species (bits 0–3), then `BIRD_ACCENT_BIT`, `BIRD_SILHOUETTE_BIT`. */
-export const birdByte = (species: BirdSpecies, accent = false, silhouette = false) =>
-  BIRD_SPECIES_ORDER.indexOf(species) |
-  (accent ? BIRD_ACCENT_BIT : 0) |
-  (silhouette ? BIRD_SILHOUETTE_BIT : 0);
 
 /*
  * Birds seen from above, heading up: `#` body, `o` accent, `.` empty. Each is left–right

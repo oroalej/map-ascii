@@ -50,6 +50,7 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
+  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
@@ -60,6 +61,8 @@ import {
   Marking,
   markingByte,
   markerFor,
+  PAINTED_CLASSES,
+  ROOF_PAINT_COUNT,
   TREE_KINDS,
   variantCode,
   type RenderClass,
@@ -95,6 +98,20 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
+import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { RoadBuilder, roadRank } from './roads';
+import { packTrees, type TreeRecord } from './tree-records';
+import {
+  hashString,
+  ID_BITS,
+  insidePolygon,
+  placeOn,
+  ringCentroid,
+  sidewalkLine,
+  signedArea,
+  type TilePoint,
+} from './tile-space';
+import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
 
 const CROWN_SWEEP_FACTOR =
@@ -103,13 +120,7 @@ const CROWN_SWEEP_FACTOR =
     (1 + WIND_VARIATION.breathe) *
     Math.hypot(SWAY.bend, SWAY.flutter * 0.8);
 
-export {
-  TILE_EXTENT as EXTENT,
-  MERCATOR_METERS,
-  metersPerUnit,
-  tileToLngLat,
-  lngLatToTile,
-} from '@atlas/shared';
+export * from './tile-space';
 
 /** Layers the renderer doesn't draw yet: event pins arrive with the timeline (Phase 4). */
 export const skippedLayers: ReadonlySet<string> = new Set(['events']);
@@ -126,7 +137,7 @@ export type GeometryArrays = {
   meta: Uint8Array;
   /** Feature index (1-based; 0 = none) per vertex. */
   ids: Uint32Array;
-  /** Crown reach from the trunk in tile units; zero for roofs and other ground geometry. */
+  /** Crown reach from the trunk in tile units, or a pitched roof's half width in 1/8 m; else zero. */
   ridge: Int16Array;
 };
 
@@ -245,43 +256,25 @@ export type TileGeometry = GroundGeometry & {
    * trunk in tile units, how far it swings.
    */
   crowns: GeometryArrays & { indices: Uint32Array; surface: Float32Array };
+  /** The same trees, a record each (raster/tree-records.ts), for the tree layer (trees.ts). */
+  trees?: Float32Array;
+  /** The buildings' walls (raster/wall-records.ts), for the shadow layer (shadows.ts). */
+  walls?: Int16Array;
+  /** Whether any of it is mapped woods, which the tree layer fills. */
+  woods?: true;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
    * view's own tiles.
    */
-  region: GroundGeometry;
+  region: GroundGeometry & { roads?: RoadMesh };
+  /** Streets as smooth ribbons and their paint (raster/roads.ts); none in coarse tiles. */
+  roads?: RoadMesh;
   labels: TileLabel[];
   /** Lines and places for the life layer's agents (life/geometry.ts). */
   life: LifeGeometry;
 };
 
-/** Structural subset of `@mapbox/vector-tile`, so tests can pass plain objects. */
-export type TilePoint = { x: number; y: number };
-
-/** Offset a mapped sidewalk's continuous center line, including its bends. */
-export function sidewalkLine(line: readonly TilePoint[], offset: number): TilePoint[] {
-  const points = line.filter((p, i) => i === 0 || p.x !== line[i - 1]!.x || p.y !== line[i - 1]!.y);
-  if (points.length < 2) return points.map((p) => ({ ...p }));
-  const normal = (a: TilePoint, b: TilePoint) => {
-    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length };
-  };
-  return points.flatMap((p, i) => {
-    const before = normal(points[Math.max(0, i - 1)]!, points[Math.max(1, i)]!);
-    const after = normal(
-      points[Math.min(i, points.length - 2)]!,
-      points[Math.min(i + 1, points.length - 1)]!,
-    );
-    const x = before.x + after.x,
-      y = before.y + after.y;
-    const dot = x * after.x + y * after.y;
-    const scale = dot > 0 ? offset / dot : Infinity;
-    if (dot > 0 && Math.hypot(x * scale, y * scale) <= 2 * Math.abs(offset))
-      return [{ x: p.x + x * scale, y: p.y + y * scale }];
-    return [before, after].map((n) => ({ x: p.x + n.x * offset, y: p.y + n.y * offset }));
-  });
-}
 export type TileFeatureLike = {
   type: 0 | 1 | 2 | 3;
   properties: Record<string, string | number | boolean>;
@@ -362,15 +355,20 @@ export function createIdRegistry() {
 }
 export type IdRegistry = ReturnType<typeof createIdRegistry>;
 
-/** Pack a feature index into RGBA bytes (the id buffer's layout) and back. */
+/** Pack a feature index into RGBA bytes (the id buffer's layout); `unpackId` is its inverse. */
 export const packId = (i: number): [number, number, number, number] => [
   i & 255,
   (i >>> 8) & 255,
   (i >>> 16) & 255,
   (i >>> 24) & 255,
 ];
-export const unpackId = ([r, g, b, a]: ArrayLike<number> & Iterable<number>): number =>
-  ((r ?? 0) | ((g ?? 0) << 8) | ((b ?? 0) << 16) | ((a ?? 0) << 24)) >>> 0;
+/**
+ * A plain building's vertices also carry a paint number (theme.ts `roofPaints`) in the id's top
+ * byte, so a street of houses isn't one color. It comes from the feature's own id: the same house
+ * keeps its paint in every tile, zoom and visit. It is an impression, not survey data.
+ */
+export const paintedId = (index: number, featureId: string): number =>
+  (index | ((1 + ((hashString(featureId) >>> 7) % ROOF_PAINT_COUNT)) << ID_BITS)) >>> 0;
 
 class Builder {
   surface: Float32Array | undefined;
@@ -397,10 +395,9 @@ class Builder {
   ) {
     const roundedX = Math.round(x),
       roundedY = Math.round(y);
-    if (ridge) {
-      this.ridge ??= [];
-      this.ridge[this.count] = ridge;
-    }
+    // A roof has its half width there, for how large to draw it (shaders/cell.ts).
+    const reach = frame ? frame.halfWidth * ROOF_REACH : ridge;
+    if (reach) (this.ridge ??= [])[this.count] = reach;
     if (frame) {
       const offset = this.count * 4;
       if (!this.surface || this.surface.length < offset + 4) {
@@ -425,7 +422,7 @@ class Builder {
     const positions = new Int16Array(this.positions.length);
     for (let i = 0; i < positions.length; i++)
       positions[i] = Math.max(-32768, Math.min(32767, this.positions[i]!));
-    // Only crowns have nonzero ridge reach. Ground meshes need no temporary JS ridge array.
+    // Only crowns and pitched roofs have one: other meshes need no temporary JS array.
     const ridge = new Int16Array(this.count);
     if (this.ridge)
       for (let i = 0; i < ridge.length; i++)
@@ -438,17 +435,6 @@ class Builder {
       ridge,
     };
   }
-}
-
-/** Shoelace sum; the sign tells ring orientation (as in `@mapbox/vector-tile`). */
-export function signedArea(ring: readonly TilePoint[]): number {
-  let sum = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const p1 = ring[i]!;
-    const p2 = ring[j]!;
-    sum += (p2.x - p1.x) * (p1.y + p2.y);
-  }
-  return sum;
 }
 
 /**
@@ -473,27 +459,6 @@ export function classifyRings(rings: readonly TilePoint[][]): TilePoint[][][] {
   return polygons;
 }
 
-/** Area-weighted centroid of a ring, or its vertex average when it has no area. */
-export function ringCentroid(ring: readonly TilePoint[]): TilePoint {
-  let a = 0;
-  let cx = 0;
-  let cy = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const p = ring[j]!;
-    const q = ring[i]!;
-    const cross = p.x * q.y - q.x * p.y;
-    a += cross;
-    cx += (p.x + q.x) * cross;
-    cy += (p.y + q.y) * cross;
-  }
-  if (a !== 0) return { x: cx / (3 * a), y: cy / (3 * a) };
-  const n = Math.max(1, ring.length);
-  return {
-    x: ring.reduce((s, p) => s + p.x, 0) / n,
-    y: ring.reduce((s, p) => s + p.y, 0) / n,
-  };
-}
-
 const isBuilding = (cls: string) => cls.startsWith('building');
 /** The kind of shop that lights up before dawn (`schedules.bakery`). */
 const EARLY_SHOP_KIND = 'shop=bakery';
@@ -503,13 +468,6 @@ const EARLY_SHOP_KIND = 'shop=bakery';
 /** Sides of the polygon a tree's crown is drawn as. */
 export const CROWN_SIDES = 24;
 const CROWN_CIRCUMSCRIPTION = 1 / Math.cos(Math.PI / CROWN_SIDES);
-
-/** A 32-bit FNV-1a hash of a string: a feature's seed, the same in every tile. */
-export function hashString(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
 
 /** Mulberry32: a small seeded generator of numbers in [0, 1). */
 function random(seed: number): () => number {
@@ -714,10 +672,27 @@ export function roofRidge(
     ux,
     uy,
     unit: unitMeters,
+    halfWidth: box.halfWidth * unitMeters,
     ridgeHalf: parameters.ridgeHalf * unitMeters,
     endScale: parameters.endScale,
     angle: roofAngleByte(folded),
   };
+}
+
+/** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
+export function wallAngle(ring: readonly TilePoint[]): number {
+  let longest = 0,
+    angle = 0;
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!,
+      b = ring[i]!;
+    const cut = (p: number, q: number) => p === q && (p <= 0 || p >= EXTENT);
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length <= longest || cut(a.x, b.x) || cut(a.y, b.y)) continue;
+    longest = length;
+    angle = Math.atan2(b.y - a.y, b.x - a.x);
+  }
+  return roofAngleByte(angle);
 }
 
 /**
@@ -747,21 +722,6 @@ export function principalAxis(ring: readonly TilePoint[]) {
   }
   const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
   return { cx, cy, ux: Math.cos(theta), uy: Math.sin(theta), theta };
-}
-
-/** Whether `p` is inside a polygon (its outer ring, less its holes), evenâ€“odd. */
-export function insidePolygon(polygon: readonly (readonly TilePoint[])[], p: TilePoint): boolean {
-  let inside = false;
-  for (const ring of polygon) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i]!;
-      const b = ring[j]!;
-      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
 }
 
 /** A parking lot's stalls: this far apart along a row, and rows this far apart, m. */
@@ -805,6 +765,8 @@ export function parkingStalls(
   return out;
 }
 
+const roadClasses = new Set<string>(['road_major', 'road_mid', 'road_minor']);
+
 /** Which tile is being built; the worker passes it for real-world sizes and positions. */
 export type TileAddress = { z: number; x: number; y: number };
 
@@ -832,6 +794,13 @@ function addStrip(
     vertex(p);
   }
   fills.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+
+/** Add a polygon every point of which its first one sees. */
+function addFan(fills: Builder, points: readonly TilePoint[], vertex: (p: TilePoint) => void) {
+  const base = fills.count;
+  points.forEach(vertex);
+  for (let i = 2; i < points.length; i++) fills.indices.push(base, base + i - 1, base + i);
 }
 
 /** Side of the way in downward-positive tile Y: left is (dy, -dx). */
@@ -912,11 +881,22 @@ export function buildTileGeometry(
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
   const strips = drawnAt(ROAD_AREA_ZOOM);
   const ridges = drawnAt(ROOF_ZOOM);
-  const ground = () => ({ fills: new Builder(), lines: new Builder(), points: new Builder() });
+  const ribbons = drawnAt(ROAD_RIBBON_ZOOM);
+  const ground = () => ({
+    fills: new Builder(),
+    lines: new Builder(),
+    points: new Builder(),
+    roads: new RoadBuilder(),
+  });
+  /** What each street's cells carry: class, flags and feature id. */
+  const roadCells: [number, number, number][] = [];
   const main = ground();
   const regional = ground();
   const crowns = new Builder();
   const crownSurface: number[] = [];
+  const trees: TreeRecord[] = [];
+  const walls: number[] = [];
+  let woods = false;
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
@@ -958,7 +938,8 @@ export function buildTileGeometry(
       const cls = classId(cellClassName(className, feature.properties.kind));
       if (cls === 0) continue;
       const isRegion = feature.properties.region === true;
-      const { fills, lines, points } = isRegion ? regional : main;
+      if (className === 'trees' || className === 'shrubs') woods = true;
+      const { fills, lines, points, roads } = isRegion ? regional : main;
       const featureId = String(feature.properties.id ?? `${name}/${f}`);
       const vendorRestricted =
         feature.properties.vendor_restricted === true || vendorAccessRestricted(feature.properties);
@@ -1069,10 +1050,15 @@ export function buildTileGeometry(
         );
       }
 
+      // What the id buffer holds; everything off the GPU keeps the plain index.
+      const meshId =
+        PAINTED_CLASSES.has(cellClassName(className, feature.properties.kind)) && height > 0
+          ? paintedId(id, featureId)
+          : id;
       const addPoint = (p: TilePoint, klass: number) =>
-        points.vertex(p.x, p.y, klass, height, flags, id, variant);
-      const addMarkers = (p: TilePoint) => {
-        if (marker) addPoint(p, classId(marker));
+        points.vertex(p.x, p.y, klass, height, flags, meshId, variant);
+      const addMarkers = (p: TilePoint, cross = true) => {
+        if (marker && (cross || marker !== 'marker_religious')) addPoint(p, classId(marker));
         // Only curated landmarks and heritage sites draw the ◆ (pipeline `notable`); records that
         // just carry site details keep their own class marker, if any.
         if (landmark && feature.properties.notable === true)
@@ -1091,6 +1077,7 @@ export function buildTileGeometry(
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = crown / 2 / unitMeters;
+        trees.push([p.x, p.y, crownRadius, height, (treeSeed >>> 0) & 0xffffff, variant]);
         const ring = crownRing(p, crownRadius, treeSeed);
         // A conservative swept crown envelope: branches lean and flutter in any wind direction.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
@@ -1194,6 +1181,12 @@ export function buildTileGeometry(
                   String(feature.properties[stop ? 'stop_road' : 'arrow_road'] ?? 'road_minor'),
                 );
                 const width = Number(feature.properties[stop ? 'stop_width' : 'arrow_width'] ?? 3);
+                roads.mark({
+                  shape: stop ? RoadShape.stop : RoadShape.arrow,
+                  at: p,
+                  bearing,
+                  width,
+                });
                 addMarkingQuad(
                   fills,
                   p,
@@ -1269,6 +1262,12 @@ export function buildTileGeometry(
                 const a = { x: p.x - Math.sin(theta) * reach, y: p.y + Math.cos(theta) * reach };
                 const b = { x: p.x + Math.sin(theta) * reach, y: p.y - Math.cos(theta) * reach };
                 const road = classId(String(feature.properties.crossing_road ?? 'road_minor'));
+                roads.mark({
+                  shape: RoadShape.crosswalk,
+                  at: p,
+                  bearing,
+                  width: Number(feature.properties.crossing_width ?? 6),
+                });
                 addStrip(
                   fills,
                   a,
@@ -1373,6 +1372,17 @@ export function buildTileGeometry(
             });
           }
         }
+        if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
+        const carriageway = roadClasses.has(className) && unitMeters !== undefined && width > 0;
+        if (carriageway && ribbons)
+          for (const line of rings)
+            roads.line({
+              points: line,
+              width,
+              rank: roadRank(className, feature.properties.kind),
+              tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
+              oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
+            });
         for (const line of rings) {
           // Every vertex's cell too: GL_LINES drops a segment that never leaves one cell's
           // center diamond, so a line of many short segments (a meandering river at City
@@ -1384,9 +1394,10 @@ export function buildTileGeometry(
             lines.vertex(a.x, a.y, cls, height, flags, id);
             lines.vertex(b.x, b.y, cls, height, flags, id);
             if (strips && unitMeters && width > 0) {
-              addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
-                fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
-              );
+              if (!carriageway)
+                addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
+                  fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
+                );
               const sidewalk = feature.properties.sidewalk;
               for (const side of ['left', 'right'] as const) {
                 if (sidewalk !== 'both' && sidewalk !== side) continue;
@@ -1505,7 +1516,7 @@ export function buildTileGeometry(
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
-        let largest: { ring: TilePoint[]; area: number } | undefined;
+        let largest: { ring: TilePoint[]; polygon: TilePoint[][]; area: number } | undefined;
         const plan =
           ridges && tile && isRoofBuilding(className) && height > 0 && variant !== RoofShape.flat
             ? parseRoofPlan(feature.properties.roof_plan)
@@ -1553,6 +1564,8 @@ export function buildTileGeometry(
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         for (const { polygon, points, triangles, pieces: partition } of polygons) {
+          if (ribbons && !isRegion && isBuilding(className) && height > 0)
+            for (const n of wallRecords(polygon, height, EXTENT)) walls.push(n);
           if (
             fireworks &&
             !isRegion &&
@@ -1601,6 +1614,11 @@ export function buildTileGeometry(
             variant !== RoofShape.flat
               ? roofRidge(polygon[0]!, variant, unitMeters ?? 1)
               : undefined;
+          // A flat roof has no ridge, but its letters still run along its walls.
+          const facing =
+            ridges && !ridge && isRoofBuilding(className) && height > 0
+              ? wallAngle(polygon[0]!)
+              : variant;
           const pieces = usePlan ? partition : undefined;
           if (pieces && plan && planOrigin && tile) {
             const frames = new Map<(typeof pieces)[number]['leaf'], RoofSurfaceFrame>();
@@ -1618,7 +1636,7 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  id,
+                  meshId,
                   frame.angle,
                   0,
                   frame,
@@ -1635,13 +1653,13 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  id,
+                  meshId,
                   ridge.angle,
                   0,
                   ridge,
                 );
               } else {
-                fills.vertex(p.x, p.y, cls, height, flags, id, variant);
+                fills.vertex(p.x, p.y, cls, height, flags, meshId, facing);
               }
             }
             for (const i of triangles) fills.indices.push(base + i);
@@ -1704,7 +1722,7 @@ export function buildTileGeometry(
             for (const { p, hx, hy } of parkingStalls(polygon, unitMeters)) life.spot(p, hx, hy);
           }
           const area = Math.abs(signedArea(outer));
-          if (!largest || area > largest.area) largest = { ring: outer, area };
+          if (!largest || area > largest.area) largest = { ring: outer, polygon, area };
         }
         if (largest) {
           const center = ringCentroid(largest.ring);
@@ -1716,7 +1734,32 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
-          addMarkers(center);
+          // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
+          // that, or else in the middle of its first piece, if neighboring tiles have others.
+          const { label_lng, label_lat } = feature.properties;
+          const anchor =
+            tile && typeof label_lng === 'number' && typeof label_lat === 'number'
+              ? lngLatToTile(tile, label_lng, label_lat)
+              : shopPosition;
+          const [xs, ys] = [largest.ring.map((q) => q.x), largest.ring.map((q) => q.y)];
+          const [west, north] = [Math.min(...xs), Math.min(...ys)];
+          // Whether the building is also in the tile that holds the anchor, as far as this one sees.
+          const reaches = (at: number, from: number, to: number) =>
+            at < 0 ? from < 0 : at < EXTENT ? to > 0 && from < EXTENT : to > EXTENT;
+          const mark =
+            anchor &&
+            reaches(anchor.x, west, Math.max(...xs)) &&
+            reaches(anchor.y, north, Math.max(...ys))
+              ? anchor
+              : { x: west, y: north };
+          if (inTileAt(mark))
+            addMarkers(
+              anchor && polygons.some(({ polygon }) => insidePolygon(polygon, anchor))
+                ? anchor
+                : placeOn(largest.polygon),
+              // A cross is on a church, not in its grounds.
+              isRegion || height > 0,
+            );
           // A landmark is floodlit at night, over its whole footprint (life/lights.ts).
           if (!isRegion && landmark && inTileAt(center)) {
             const reach = Math.max(
@@ -1808,7 +1851,21 @@ export function buildTileGeometry(
     life.addLamps(placeTileLamps(litLines, unitMeters, EXTENT, origin));
   }
 
-  const finish = (g: ReturnType<typeof ground>): GroundGeometry => ({
+  const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
+  for (const g of unitMeters && ribbons ? [main, regional] : []) {
+    const mesh = g.roads.finish(unitMeters!, EXTENT);
+    if (mesh.records.length === 0) continue;
+    roadsOf.set(g, mesh);
+    // The cells' streets, in the same shape.
+    if (strips)
+      g.roads.outlines(unitMeters!, (polygon, tag) => {
+        const [cls, flags, id] = roadCells[tag]!;
+        addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id));
+      });
+  }
+
+  const finish = (g: ReturnType<typeof ground>): GroundGeometry & { roads?: RoadMesh } => ({
+    ...(roadsOf.get(g) ? { roads: roadsOf.get(g) } : {}),
     fills: { ...g.fills.finish(), indices: Uint32Array.from(g.fills.indices) },
     lines: g.lines.finish(),
     points: g.points.finish(),
@@ -1822,6 +1879,9 @@ export function buildTileGeometry(
       surface: Float32Array.from(crownSurface),
       surfaceSize: 4,
     },
+    ...(trees.length ? { trees: packTrees(trees) } : {}),
+    ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
+    ...(woods ? { woods } : {}),
     region: finish(regional),
     labels,
     life: {
@@ -1861,6 +1921,10 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
     region.fills.indices.buffer as ArrayBuffer,
     ...lifeTransferables(geometry.life),
   );
+  for (const roads of [geometry.roads, region.roads])
+    if (roads) out.push(roads.records.buffer as ArrayBuffer);
+  if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
+  if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

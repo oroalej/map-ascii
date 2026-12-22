@@ -6,7 +6,6 @@ import { GROUND_SHADOW, LIFE_GROUND_SHADOW, LIFE_SHADOW } from './config';
 import { PackingOutcome } from './diagnostics';
 import { buildLifeGlyphs, packLife, type LifeGrid } from './draw';
 import { shadowLength } from './ground-shadows';
-import { createLifeParts, PartsFlag } from './parts-layer';
 import { personGlyphs } from './people';
 import type { VisibleAgent } from './simulate';
 import type { Sun } from './sun';
@@ -44,16 +43,14 @@ const car = (x: number, y: number, extra: Partial<VisibleAgent> = {}) =>
     ...extra,
   }) as VisibleAgent;
 
-function pack(agents: VisibleAgent[], sun: Sun | null, withLayer = true) {
+function pack(agents: VisibleAgent[], sun: Sun | null) {
   const out = new Uint8Array(COLS * ROWS * 4);
   const owners = new Uint32Array(COLS * ROWS);
   const outcomes = new Uint8Array(agents.length);
-  const parts = withLayer ? createLifeParts(COLS * ROWS, ROWS) : undefined;
   packLife(out, { ...grid, outcomes }, agents, themes.dark, glyphIndex, sun, lifeGlyphs, {
     owners,
-    parts,
   });
-  return { out, owners, outcomes, parts };
+  return { out, owners, outcomes };
 }
 const shadowCells = (out: Uint8Array) => {
   const cells: [number, number][] = [];
@@ -93,11 +90,9 @@ describe('ground shadows', () => {
     expect(furthest).toBeGreaterThanOrEqual(Math.floor(40 - reach));
   });
 
-  it('is gone at night, without the sun, and without the layer', () => {
+  it('is gone at night and without the sun', () => {
     expect(shadowCells(pack([car(40, 30)], { azimuth: 90, altitude: -3 }).out)).toEqual([]);
     expect(shadowCells(pack([car(40, 30)], null).out)).toEqual([]);
-    const plain = pack([car(40, 30)], { azimuth: 90, altitude: 30 }, false);
-    expect(shadowCells(plain.out)).toEqual([]);
   });
 
   it('leaves no shadow behind a rejected agent', () => {
@@ -108,25 +103,18 @@ describe('ground shadows', () => {
     expect(both.outcomes[1]).toBe(PackingOutcome.collision);
     const alone = pack([first], sun);
     expect([...both.out]).toEqual([...alone.out]);
-    expect([...both.parts!.texels]).toEqual([...alone.parts!.texels]);
   });
 
-  it('notes the shadow under another agent instead of covering it', () => {
+  it('never covers another agent', () => {
     const sun = { azimuth: 90, altitude: 20 };
     const near = car(40, 30);
     // A second car right in the first's shadow, to the west.
     const west = car(40 - (VEHICLES.car.length + 1) * SCALE, 30);
     const alone = pack([west], sun);
     const together = pack([west, near], sun);
-    let flagged = 0;
-    for (let cell = 0; cell < COLS * ROWS; cell++) {
-      if (!(alone.out[cell * 4 + 2]! & LIFE_AGENT_MASK)) continue;
-      expect(unpackGlyph(together.out[cell * 4]!, together.out[cell * 4 + 1]!).glyph).toBe(
-        unpackGlyph(alone.out[cell * 4]!, alone.out[cell * 4 + 1]!).glyph,
-      );
-      if (together.parts!.texels[cell * 4 + 3]! & PartsFlag.shadowUnder) flagged++;
-    }
-    expect(flagged).toBeGreaterThan(0);
+    for (let at = 0; at < alone.out.length; at += 4)
+      if (alone.out[at + 2]! & LIFE_AGENT_MASK)
+        expect(together.out.slice(at, at + 4)).toEqual(alone.out.slice(at, at + 4));
   });
 
   it('owns nothing, so taps and hover pass through', () => {
@@ -170,12 +158,12 @@ describe('ground shadows', () => {
 
   it('falls only on open ground, darkening by its strength', () => {
     const shader = glyphFragmentFor();
-    expect(shader).toContain('bool shadowFalls(int cls, ivec2 subAt)');
+    expect(shader).toContain('bool shadowFalls(int cls, int surface, float height)');
     // Not over the occluders, nor a building's height on grounds.
     expect(shader).toMatch(
       /surface == u_vehicleOccluders\.y \|\| surface == u_vehicleOccluders\.z/,
     );
     expect(shader).toContain(`1.0 - ${GROUND_SHADOW.dark} * directSun()`);
-    expect(shader).toContain('else if (shadowFalls(cls, subAt))');
+    expect(shader).toContain(`shadowByte == ${LIFE_GROUND_SHADOW} && open`);
   });
 });

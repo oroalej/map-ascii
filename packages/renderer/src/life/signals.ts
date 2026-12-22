@@ -1,5 +1,5 @@
 import type { TileId } from '../tiles';
-import { EXTENT, MERCATOR_METERS } from '../raster/geometry';
+import { EXTENT, MERCATOR_METERS } from '../raster/tile-space';
 import { signalApproaches, signalJunctionKey, type SignalApproach } from './signal-approaches';
 import { COS20, SIGNAL, kinematicsOf } from './config';
 import { approach, type MotionLimit } from './motion';

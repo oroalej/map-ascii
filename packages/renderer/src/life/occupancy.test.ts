@@ -338,6 +338,45 @@ describe('ground footprints', () => {
     expect(terrain.hits([box(12, 0)])).toBe(true);
     expect(terrain.hits([box(50, 0)])).toBe(false);
   });
+  it('finds what testing every polygon finds, standing and sweeping', () => {
+    let seed = 7;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    const index = new PolygonIndex();
+    // Long slabs at any angle and small lots, some across several bins.
+    for (let i = 0; i < 60; i++) {
+      const angle = random() * Math.PI;
+      const corners = bodyCorners({
+        x: random() * 120,
+        y: random() * 120,
+        hx: Math.cos(angle),
+        hy: Math.sin(angle),
+        length: i % 3 ? 1 + random() * 6 : 20 + random() * 40,
+        width: 0.5 + random() * 4,
+      });
+      index.add([[...corners, corners[0]!]]);
+    }
+    let hits = 0;
+    for (let i = 0; i < 1500; i++) {
+      const angle = random() * Math.PI * 2,
+        hx = Math.cos(angle),
+        hy = Math.sin(angle);
+      const body = { ...box(random() * 120, random() * 120, 1 + random() * 3, 1), hx, hy };
+      expect(index.hits([body])).toBe(index.polygons.some((p) => bodyHitsPolygon(body, p)));
+      // Driven straight ahead, what it sweeps is one longer body.
+      const far = i % 5 ? random() * 60 : 0;
+      const swept = {
+        ...body,
+        x: body.x + (hx * far) / 2,
+        y: body.y + (hy * far) / 2,
+        length: body.length + far,
+      };
+      const expected = index.polygons.some((p) => bodyHitsPolygon(swept, p));
+      expect(index.sweptHits(body, { x: body.x + hx * far, y: body.y + hy * far })).toBe(expected);
+      hits += Number(expected);
+    }
+    expect(hits).toBeGreaterThan(100);
+    expect(hits).toBeLessThan(1400);
+  });
 });
 
 function clippedReference(

@@ -14,6 +14,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
+import { packAreas } from './life/areas';
 
 // The package compiles with the DOM lib, where `self` is a Window; this file runs in a worker.
 const scope = self as unknown as {
@@ -86,6 +87,7 @@ async function handle(request: WorkerRequest) {
     harvest,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
+  packAreas(geometry.life);
   const decodeMs = performance.now() - start;
   scope.postMessage(
     { type: 'tile', key, geometry, newFeatures: registry.takeNew(), decodeMs },

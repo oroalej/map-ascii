@@ -8,7 +8,7 @@ import {
   metersPerUnit,
   ringCentroid,
   tileToLngLat,
-} from '../raster/geometry';
+} from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { inTile, type LifeGeometry } from './geometry';
 import { bodyInside, boundsOf, PolygonIndex, type Point } from './occupancy';
@@ -16,6 +16,7 @@ import { prepareRoadTerrain, transformPolygon } from './terrain';
 import { LampState, type VisibleLamp } from './lights';
 import { project } from '../camera';
 import type { SeasonalFixture } from './seasonal';
+import { areasOf } from './areas';
 
 type MemorialAnchor = Point & { seed: number; memorial?: string };
 export type CandleFixture = { kind: 'season-candle'; at: [number, number]; seed: number };
@@ -48,7 +49,7 @@ function anchors(tile: TileId, geo: LifeGeometry): readonly MemorialAnchor[] {
     const unit = metersPerUnit(tile);
     const metric = (rings: readonly (readonly Point[])[]) => transformPolygon(rings, 0, 0, unit);
     const unsafe = new PolygonIndex();
-    for (const area of geo.areas ?? [])
+    for (const area of areasOf(geo) ?? [])
       if (
         area.kind === 'blocked' ||
         area.kind === 'vehicle-blocked' ||

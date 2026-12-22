@@ -4,8 +4,10 @@
  * on the cell size, density.ts), and the cell-grid render targets. Each group is created and
  * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (index.ts).
  */
+import { coarse, releaseScene, type SceneTarget } from './scene';
+import { asciiFragment, pickFragment } from './shaders/ascii';
 import { FINE_CELL_WIDTH } from './density';
-import type * as twgl from 'twgl.js';
+import type { ProgramInfo } from './program-info';
 import {
   deleteFolklore,
   type FolkloreResources,
@@ -15,20 +17,27 @@ import { MAX_CLASSES } from './classes';
 import { buildGlyphAtlas, type GlyphAtlas } from './glyphs/atlas';
 import { buildGlyphTables, MAX_GLYPHS, MAX_VARIANTS, type GlyphTables } from './glyphs/select';
 import { createProgram, createTexture, prepareProgram, type GL, type PendingProgram } from './gpu';
-import { deleteOptionalPrograms, type OptionalLinks } from './optional-programs';
+import { morphFragment } from './morph';
+import {
+  deleteOptionalPrograms,
+  linking,
+  optionalProgram,
+  type LinkQueue,
+} from './optional-programs';
 import { bootGlyphFragment, bootSelectFragment } from './shaders/boot';
 import { cellFragment, cellVertex } from './shaders/cell';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { glyphFragmentFor } from './shaders/glyph';
-import { selectFragment } from './shaders/select';
+import { selectFragment, selectLiteFragment } from './shaders/select';
 import { labelVertex, labelFragment } from './shaders/labels';
 import { labelCharacters, mapGlyphs, type Theme } from './theme';
 import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
+import type { RoadTarget } from './roads';
+import type { AsciiTarget } from './ascii';
+import type { ShadowTarget } from './shadows';
 import type { ThemeUniforms } from './theme-uniforms';
 import { deleteFireworks, type FireworksResources } from './fireworks-pass';
-import { fireworksFragment, fireworksVertex } from './shaders/fireworks';
-import { folkloreFragment, folkloreVertex } from './shaders/folklore';
 
 /** The rotated street names' quads (labels.ts `rotatedLabelVertices`), rebuilt with placement. */
 export type StreetTextMesh = {
@@ -59,58 +68,82 @@ export type ShaderTiming = {
 export type BootStage = 'wait' | 'grace' | 'boot' | 'full';
 /** Long enough for a warm shader cache to skip the boot shaders; unnoticeable on a cold one. */
 export const BOOT_GRACE_MS = 500;
+/**
+ * How long the glyph program, the first of the large ones, may take to link. Slower than this, the
+ * machine is weak: the full select program is about twice the work, so it would hold a core for
+ * 8 s or more of the visit, only to add shadows and water depth, which the lower
+ * quality tiers such a machine settles on mostly drop. It keeps the lite select. A desktop of 2018
+ * takes two to three seconds.
+ */
+export const SLOW_LINK_MS = 4000;
 export type Boot = {
-  /** Once per frame, before drawing. Never waits on a link. */
-  poll(now: number): BootStage;
+  /**
+   * Once per frame, before drawing. Never waits on a link. `full` is whether this quality shows
+   * what the full select program adds.
+   */
+  poll(now: number, full?: boolean): BootStage;
   /** After `poll` said `full`: drop the boot programs. Until now they are still the ones drawn. */
   commit(): void;
-  /** A boot frame with tiles was drawn. Without parallel compile, the next poll links the rest. */
+  /** A boot frame with tiles was drawn. Without parallel compile, the next poll links one more. */
   drewTiles(): void;
 };
 
-type BaseName = 'labels' | 'cell' | 'select' | 'glyph' | 'bootSelect' | 'bootGlyph';
+type BaseName =
+  | 'pick'
+  | 'print'
+  | 'labels'
+  | 'cell'
+  | 'select'
+  | 'selectLite'
+  | 'glyph'
+  | 'bootSelect'
+  | 'bootGlyph';
+/** The first to link: with them the map draws. */
+const SMALL = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'] as const;
 type BaseLinks = {
   pending: Map<BaseName, PendingProgram>;
-  finished: Map<BaseName, twgl.ProgramInfo>;
+  finished: Map<BaseName, ProgramInfo>;
 };
 
-export type Programs = {
+export type Programs = LinkQueue & {
   /** Present until the full programs are in use; the `select` and `glyph` getters draw boot. */
   boot?: Boot;
-  /** Small programs for optional passes (optional-programs.ts). */
-  optional?: OptionalLinks;
-  /** Base program compile times, for the device report (ARCHITECTURE.md §8 "Device baseline"). */
-  timings?: ShaderTiming[];
+  /**
+   * The lite select program is drawing (shaders/select.ts `selectLiteFragment`): no shadows
+   * or water depth yet.
+   */
+  lite?: boolean;
+  /** The glyph program took longer than `SLOW_LINK_MS`: `lite` is all this machine gets unasked. */
+  weak?: boolean;
+  /**
+   * While `lite`: once per frame. True when the full select program has just taken over. It is
+   * submitted by the first call with `wanted` that finds nothing else compiling.
+   */
+  upgrade?(wanted?: boolean): boolean;
+  /** The road layer's strips (roads.ts), as large as the canvas. */
+  roads?: RoadTarget;
+  /** What buildings and trees cast (shadows.ts), as large as the canvas. */
+  shadows?: ShadowTarget;
+  /** The map's characters (ascii.ts). */
+  ascii?: AsciiTarget;
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
   baseLinks?: BaseLinks;
   folklore?: FolkloreResources;
-  folkloreProgram?: twgl.ProgramInfo;
   folkloreUniforms?: ReturnType<typeof createHauntUniformScratch>;
   /** Lazy seasonal effect; recreated normally after context loss. */
   fireworks?: FireworksResources;
-  /** An idle-linked program is consumed once when the effect creates its buffers. */
-  fireworksProgram?: twgl.ProgramInfo;
-  labels: twgl.ProgramInfo;
+  /** The characters are picked, then printed (ascii.ts). */
+  pick: ProgramInfo;
+  print: ProgramInfo;
+  /** What they are picked from (scene.ts). */
+  scene?: SceneTarget;
+  labels: ProgramInfo;
   streetText: StreetTextMesh;
-  cell: twgl.ProgramInfo;
-  select: twgl.ProgramInfo;
-  glyph: twgl.ProgramInfo;
-  /** At most eight variants; seasonal features compile only when their fixtures are needed. */
-  glyphVariants?: Map<number, twgl.ProgramInfo>;
-  glyphWarmup?: {
-    clocks: boolean;
-    seasonal: boolean;
-    fireworks: boolean;
-    folklore: boolean;
-    field: boolean;
-    pending?: { key: number; program: PendingProgram };
-    /** The rendered frame whose turn started the last parallel link. */
-    started?: number;
-    cancel(): void;
-  };
-  glyphWarmupFailed?: boolean;
-  /** Main-thread ms spent compiling or finishing a glyph variant on first demand, until read. */
-  demandWaitMs?: number;
+  cell: ProgramInfo;
+  select: ProgramInfo;
+  glyph: ProgramInfo;
+  /** The minimal glyph program (0) and the variants frames have asked for, by feature bits. */
+  glyphVariants?: Map<number, ProgramInfo>;
   /** For the full-screen passes, which have no vertex attributes. */
   emptyVao: WebGLVertexArrayObject;
   /** Upload every select and glyph uniform each draw (`AtlasOptions.fullUniforms`). */
@@ -138,17 +171,22 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
   // The small programs go first: drivers can work through links one at a time.
   const sources = {
     bootSelect: [fullscreenVertex, bootSelectFragment],
-    bootGlyph: [fullscreenVertex, bootGlyphFragment],
+    bootGlyph: [fullscreenVertex, coarse(bootGlyphFragment)],
     labels: [labelVertex, labelFragment],
     cell: [cellVertex, cellFragment],
     select: [fullscreenVertex, selectFragment],
+    selectLite: [fullscreenVertex, selectLiteFragment],
     glyph: [
       fullscreenVertex,
-      glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+      coarse(
+        glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+      ),
     ],
+    pick: [fullscreenVertex, pickFragment],
+    print: [fullscreenVertex, asciiFragment],
   } as const;
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
-  const variants = new Map<number, twgl.ProgramInfo>();
+  const variants = new Map<number, ProgramInfo>();
   let emptyVao: WebGLVertexArrayObject | null = null;
   const timingOf = (name: BaseName) => timings.find((t) => t.name === name);
   const finish = (name: BaseName) => {
@@ -198,6 +236,8 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     return true;
   };
   let drewBootTiles = false;
+  let glyphWaitMs = 0;
+  let lastPoll = 0;
   let bootFailed = false;
   const dropBootPrograms = () => {
     for (const name of ['bootSelect', 'bootGlyph'] as const) {
@@ -209,24 +249,54 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     }
   };
   const boot = (programs: Programs): Boot => ({
-    poll(now) {
+    poll(now, full = true) {
+      const small = SMALL.map(linked);
+      if (!small.every(Boolean)) return 'wait';
       if (!holdBoot) {
-        if (!parallel && drewBootTiles && !links.finished.has('select')) {
-          submit('select');
-          submit('glyph');
-        }
-        // Both polled, so each one's own finish time is recorded.
-        const select = linked('select');
-        const glyph = linked('glyph');
-        if (select && glyph) {
-          finish('select');
+        // One large link at a time, so the driver's compiler never has more than one core: once
+        // the small ones are done, the glyph program, then the lite select (the full one follows
+        // in `upgrade`). They start with the first frames, not with the program set: a set that is
+        // disposed at once (React's development double mount) never starts them, and a background
+        // tab starts them only when it is shown. Without parallel compile each one blocks, so the
+        // boot shaders draw a frame before each.
+        const next = (name: BaseName) => {
+          if (timingOf(name) || !(parallel || drewBootTiles || bootFailed)) return;
+          drewBootTiles = false;
+          submit(name);
+        };
+        next('glyph');
+        const cold = links.finished.has('bootSelect') || now - created >= BOOT_GRACE_MS;
+        if (linked('glyph')) {
           finish('glyph');
-          return 'full';
+          programs.weak ??= (parallel ? glyphWaitMs : timingOf('glyph')!.readyMs!) > SLOW_LINK_MS;
+          const lite = programs.weak || !full;
+          const first = parallel || lite ? 'selectLite' : 'select';
+          next(first);
+          if (linked(first)) {
+            if (first === 'selectLite') {
+              if (!cold && !lite && !timingOf('select')) submit('select');
+              if (linked('select')) {
+                // A warm cache: the lite program is never drawn.
+                links.pending.get('selectLite')?.cancel();
+                links.pending.delete('selectLite');
+              } else if (!cold && !lite) {
+                // Nothing drawn yet, and a warm cache finishes about now.
+                return 'grace';
+              } else {
+                finish('selectLite');
+                programs.lite = true;
+              }
+            }
+            if (!programs.lite) finish('select');
+            return 'full';
+          }
+        } else {
+          // A hidden tab isn't polled: count no more than a second for a gap.
+          glyphWaitMs += Math.min(now - (lastPoll || now), 1000);
+          lastPoll = now;
         }
       }
       if (bootFailed) return 'wait';
-      const small = (['bootSelect', 'bootGlyph', 'labels', 'cell'] as const).map(linked);
-      if (!small.every(Boolean)) return 'wait';
       if (!holdBoot && now - created < BOOT_GRACE_MS) return 'grace';
       try {
         finish('bootSelect');
@@ -247,32 +317,51 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     },
   });
   try {
-    for (const name of ['bootSelect', 'bootGlyph', 'labels', 'cell'] as const) submit(name);
-    // Without parallel compile, the full programs link once a boot frame is on screen.
-    if (parallel && !holdBoot) {
-      submit('select');
-      submit('glyph');
-    }
+    for (const name of SMALL) submit(name);
+    // The full programs are submitted from `poll`: with parallel compile on the first frame,
+    // without it once a boot frame is on screen.
     emptyVao = gl.createVertexArray();
     if (!emptyVao) throw new Error('ASCII Atlas: cannot allocate vertex array');
     const programs: Programs = {
       timings,
+      timingsStart: created,
       baseLinks: links,
       get labels() {
         return finish('labels');
+      },
+      get pick() {
+        return finish('pick');
+      },
+      get print() {
+        return finish('print');
       },
       get cell() {
         return finish('cell');
       },
       get select() {
-        return finish(programs.boot ? 'bootSelect' : 'select');
+        if (programs.boot) return finish('bootSelect');
+        return finish(programs.lite ? 'selectLite' : 'select');
+      },
+      upgrade(wanted = false) {
+        if (!programs.lite) return false;
+        if (wanted && !timingOf('select') && !linking(programs)) submit('select');
+        if (!linked('select')) return false;
+        finish('select');
+        programs.lite = false;
+        const lite = links.finished.get('selectLite');
+        links.finished.delete('selectLite');
+        if (lite) gl.deleteProgram(lite.program);
+        return true;
       },
       get glyph() {
         return finish(programs.boot ? 'bootGlyph' : 'glyph');
       },
       streetText: { vao, buffer, count: 0 },
       glyphVariants: variants,
-      optional: new Map(),
+      // Small, and used at the swap to the full programs, so it links with the boot programs.
+      optional: new Map([
+        ['morph', { pending: prepareProgram(gl, fullscreenVertex, morphFragment) }],
+      ]),
       emptyVao,
       fullUniforms,
     };
@@ -290,14 +379,17 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
   }
 }
 
+/**
+ * The glyph program for what this frame shows. A variant compiles only once a frame wants it
+ * (`focus` when the legend is first used), and no frame waits for it: until it has linked, the
+ * nearest linked variant draws.
+ */
 export function glyphProgram(
   gl: GL,
   programs: Programs,
   focus: boolean,
   effectClocks: boolean,
   seasonal = false,
-  /** False for warmup's own synchronous compile, which no frame is waiting on. */
-  demand = true,
   /** Palay or mist is on screen. */
   field = false,
 ) {
@@ -308,201 +400,106 @@ export function glyphProgram(
   const key =
     Number(focus) | (Number(effectClocks) << 1) | (Number(seasonal) << 2) | (Number(field) << 5);
   if (key === 0) return programs.glyph;
-  let program = variants.get(key);
-  if (!program) {
-    const start = performance.now();
-    const pending = programs.glyphWarmup?.pending;
-    if (pending?.key === key) {
-      program = pending.program.finish();
-      programs.glyphWarmup!.pending = undefined;
-    } else
-      program = createProgram(
-        gl,
-        fullscreenVertex,
-        glyphFragmentFor({ focus, effectClocks, seasonal, field }),
-      );
-    variants.set(key, program);
-    if (demand) programs.demandWaitMs = (programs.demandWaitMs ?? 0) + performance.now() - start;
+  const have = variants.get(key);
+  if (have) return have;
+  const name = `glyph:${key}`;
+  const linked = optionalProgram(gl, programs, name, fullscreenVertex, () =>
+    coarse(glyphFragmentFor({ focus, effectClocks, seasonal, field })),
+  );
+  if (!linked) return standIn(programs, variants, key);
+  // `glyphVariants` owns it from here.
+  programs.optional!.delete(name);
+  variants.set(key, linked);
+  // One more frame: whether the surfaces draw in this one was already chosen (`focusLinked`).
+  programs.waiting = true;
+  return linked;
+}
+
+/** Whether a frame that dims all but one class can draw it yet (`glyphProgram` `focus`). */
+export const focusLinked = ({ glyphVariants }: Programs) =>
+  !glyphVariants || [...glyphVariants.keys()].some((key) => (key & 1) !== 0);
+
+const bits = (n: number) => {
+  let count = 0;
+  for (; n; n &= n - 1) count++;
+  return count;
+};
+
+/**
+ * The linked variant nearest to `key`: one with every asked feature and the fewest others, since
+ * uniforms switch the others off; failing that, the one missing the fewest.
+ */
+function standIn(programs: Programs, variants: Map<number, ProgramInfo>, key: number) {
+  let best = programs.glyph;
+  let score = -Infinity;
+  for (const [have, program] of variants) {
+    const missing = bits(key & ~have);
+    const extra = bits(have & ~key);
+    const s = missing === 0 ? 100 - extra : -missing;
+    if (s > score) {
+      score = s;
+      best = program;
+    }
   }
-  return program;
+  return best;
 }
 
 /**
- * One owned idle task and at most one pending link; startup retains the minimal shader.
- * `canWarm(parallel)` gates each turn: with `KHR_parallel_shader_compile` the caller may allow
- * warming during interaction, since links compile off the main thread and finish only once
- * ready; without it, a turn compiles synchronously. With `frame` (the rendered frame count),
- * at most one parallel link starts per rendered frame.
+ * The fireworks (key 8) or folklore (key 16) program, once linked. The pass never waits for it:
+ * until then this returns undefined and the pass skips its frame.
  */
-export function prewarmGlyphPrograms(
+export function effectProgram(
   gl: GL,
   programs: Programs,
-  canWarm: (parallel: boolean) => boolean,
-  effectClocks = true,
-  seasonal = false,
-  fireworks = false,
-  folklore = false,
-  frame?: () => number,
-  field = false,
-) {
-  const variants = programs.glyphVariants;
-  if (!variants || programs.glyphWarmupFailed) return;
-  const keys = (
-    clocks: boolean,
-    seasonal: boolean,
-    fireworks: boolean,
-    folklore: boolean,
-    field: boolean,
-  ) => [
-    ...(folklore ? [16] : []),
-    ...(fireworks ? [8] : []),
-    ...(seasonal ? (clocks ? [4, 5, 6, 7] : [4, 5]) : []),
-    ...(field ? (clocks ? [32, 33, 34, 35] : [32, 33]) : []),
-    ...(clocks ? [1, 2, 3] : [1]),
-  ];
-  const has = (key: number) =>
-    key === 16
-      ? !!(programs.folklore || programs.folkloreProgram)
-      : key === 8
-        ? !!(programs.fireworks || programs.fireworksProgram)
-        : variants.has(key);
-  if (programs.glyphWarmup) {
-    const warmup = programs.glyphWarmup;
-    warmup.clocks ||= effectClocks;
-    warmup.seasonal = seasonal;
-    warmup.fireworks = fireworks;
-    warmup.folklore = folklore;
-    warmup.field = field;
-    if (
-      warmup.pending &&
-      !keys(warmup.clocks, seasonal, fireworks, folklore, field).includes(warmup.pending.key)
-    ) {
-      warmup.pending.program.cancel();
-      warmup.pending = undefined;
-    }
-    return;
-  }
-  if (keys(effectClocks, seasonal, fireworks, folklore, field).every(has)) return;
-  let cancelled = false;
-  let cancelTask: (() => void) | undefined;
-  const warmup: NonNullable<Programs['glyphWarmup']> = {
-    clocks: effectClocks,
-    seasonal,
-    fireworks,
-    folklore,
-    field,
-    cancel: () => {
-      if (cancelled) return;
-      cancelled = true;
-      cancelTask?.();
-      warmup.pending?.program.cancel();
-      warmup.pending = undefined;
-      programs.glyphWarmup = undefined;
-    },
-  };
-  const queue = () => {
-    if (typeof requestIdleCallback === 'function') {
-      const id = requestIdleCallback(step);
-      cancelTask = () => cancelIdleCallback(id);
-    } else {
-      const id = setTimeout(step, 100);
-      cancelTask = () => clearTimeout(id);
-    }
-  };
-  const step = () => {
-    cancelTask = undefined;
-    if (cancelled) return;
-    if (gl.isContextLost()) {
-      warmup.cancel();
-      return;
-    }
-    const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
-    if (!canWarm(parallel)) {
-      queue();
-      return;
-    }
-    try {
-      const pending = warmup.pending;
-      if (pending) {
-        if (pending.program.ready()) {
-          const program = pending.program.finish();
-          if (pending.key === 16) programs.folkloreProgram = program;
-          else if (pending.key === 8) programs.fireworksProgram = program;
-          else variants.set(pending.key, program);
-          warmup.pending = undefined;
-        }
-      } else {
-        const key = keys(
-          warmup.clocks,
-          warmup.seasonal,
-          warmup.fireworks,
-          warmup.folklore,
-          warmup.field,
-        ).find((key) => !has(key));
-        if (key === undefined) {
-          programs.glyphWarmup = undefined;
-          return;
-        }
-        const rendered = frame?.();
-        if (parallel && rendered !== undefined && rendered === warmup.started) {
-          queue();
-          return;
-        }
-        const focus = (key & 1) !== 0,
-          effectClocks = (key & 2) !== 0;
-        const seasonal = (key & 4) !== 0;
-        const field = (key & 32) !== 0;
-        if (parallel) {
-          warmup.started = rendered;
-          warmup.pending = {
-            key,
-            program: prepareProgram(
-              gl,
-              key === 16 ? folkloreVertex : key === 8 ? fireworksVertex : fullscreenVertex,
-              key === 16
-                ? folkloreFragment
-                : key === 8
-                  ? fireworksFragment
-                  : glyphFragmentFor({ focus, effectClocks, seasonal, field }),
-            ),
-          };
-        } else if (key === 16)
-          programs.folkloreProgram = createProgram(gl, folkloreVertex, folkloreFragment);
-        else if (key === 8)
-          programs.fireworksProgram = createProgram(gl, fireworksVertex, fireworksFragment);
-        else glyphProgram(gl, programs, focus, effectClocks, seasonal, false, field);
-      }
-      queue();
-    } catch {
-      // A failed optional warmup leaves the existing demand path and its error reporting intact.
-      warmup.cancel();
-      programs.glyphWarmupFailed = true;
-    }
-  };
-  programs.glyphWarmup = warmup;
-  queue();
+  key: 8 | 16,
+  vertex: string,
+  fragment: string,
+): ProgramInfo | undefined {
+  // A manually supplied program set has no queue.
+  if (!programs.optional) return createProgram(gl, vertex, fragment);
+  const name = key === 16 ? 'folklore' : 'fireworks';
+  const program = optionalProgram(gl, programs, name, vertex, fragment);
+  // The effect's own resources own it from here.
+  if (program) programs.optional.delete(name);
+  return program;
 }
 
 export function deletePrograms(gl: GL, p: Programs) {
   p.boot = undefined;
   deleteOptionalPrograms(gl, p.optional);
-  p.glyphWarmup?.cancel();
   for (const pending of p.baseLinks?.pending.values() ?? []) pending.cancel();
   p.baseLinks?.pending.clear();
   if (!gl.isContextLost()) {
+    if (p.roads) {
+      gl.deleteFramebuffer(p.roads.framebuffer);
+      gl.deleteTexture(p.roads.texture);
+    }
+    if (p.shadows) {
+      gl.deleteFramebuffer(p.shadows.framebuffer);
+      gl.deleteTexture(p.shadows.texture);
+      gl.deleteTexture(p.shadows.leaves);
+    }
+    if (p.scene) releaseScene(gl, p.scene);
+    if (p.ascii) {
+      const { release, letters } = p.ascii;
+      release();
+      for (const texture of [letters?.ink, letters?.shapes]) gl.deleteTexture(texture ?? null);
+    }
     if (p.folklore) deleteFolklore(gl, p.folklore);
     if (p.fireworks) deleteFireworks(gl, p.fireworks);
     const owned = new Set([
       ...(p.baseLinks ? p.baseLinks.finished.values() : [p.labels, p.cell, p.select, p.glyph]),
       ...(p.glyphVariants?.values() ?? []),
-      ...(p.fireworksProgram ? [p.fireworksProgram] : []),
-      ...(p.folkloreProgram ? [p.folkloreProgram] : []),
     ]);
     for (const info of owned) gl.deleteProgram(info.program);
     gl.deleteVertexArray(p.streetText.vao);
     gl.deleteBuffer(p.streetText.buffer);
     gl.deleteVertexArray(p.emptyVao);
   }
+  p.roads = undefined;
+  p.shadows = undefined;
+  p.ascii = undefined;
+  p.scene = undefined;
   p.baseLinks?.finished.clear();
   p.glyphVariants?.clear();
 }

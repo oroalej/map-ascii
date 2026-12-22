@@ -1,0 +1,272 @@
+/**
+ * The map as characters: the last thing drawn. Everything before it is the scene the characters are
+ * picked from (shaders/ascii.ts), and none of it is left on the screen: each cell of one even grid
+ * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
+ * characters along instead of picking new ones.
+ */
+import { ASCII, characterWidth, ramp, STUFFS } from './characters';
+import { classId, MAX_CLASSES } from './classes';
+import type { PickGrid } from './drawings/frame';
+import { context2d } from './glyphs/atlas';
+import { metersPerCssPx, type Grid, type View } from './grid';
+import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
+import type { Programs, ThemeResources } from './gpu-context';
+import { rainGlyphIndex } from './life/wind';
+import type { Weather } from './passes';
+import type { SceneTarget } from './scene';
+import { rainGlyphs } from './theme';
+import { LETTERS } from './shaders/ascii';
+
+/** One character's box, in whole device px, so its strokes stay sharp. */
+export function asciiBox(zoom: number, dpr: number): [number, number] {
+  const wide = characterWidth(zoom) * dpr;
+  return [Math.round(wide), Math.round(wide * ASCII.tall)];
+}
+
+/**
+ * The characters over the screen, pinned to the ground like the cells (`grid`): the box of one,
+ * how many it takes (`slots`), which one on the ground the screen's top left is in (`base`), and
+ * how many px into it (`offset`).
+ */
+export function asciiGrid(
+  { camera, dpr, cellDev, width, height }: View,
+  { originCol, originRow, shiftX, shiftY }: Grid,
+) {
+  const box = asciiBox(camera.zoom, dpr);
+  const slots: [number, number] = [Math.ceil(width / box[0]) + 1, Math.ceil(height / box[1]) + 1];
+  const corner = [originCol * cellDev.w + shiftX, originRow * cellDev.h + shiftY];
+  const base = corner.map((at, i) => Math.floor(at / box[i]!));
+  const offset = corner.map((at, i) => at - base[i]! * box[i]!);
+  return { box, slots, base, offset };
+}
+
+const stuffs = new Int32Array(MAX_CLASSES);
+for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
+
+type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
+type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };
+export type AsciiTarget = {
+  /** What stands still, and that with whoever moves over it. */
+  ground: WebGLFramebuffer;
+  framebuffer: WebGLFramebuffer;
+  picks: WebGLTexture;
+  /** Takes it all off the GPU. */
+  release: () => void;
+  slots: [number, number];
+  letters?: Letters;
+};
+
+function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): Letters {
+  const { columns } = ASCII;
+  const [width, height] = [columns * w, Math.ceil(LETTERS.length / columns) * h];
+  const ctx = context2d(width, height);
+  ctx.font = `bold ${Math.floor(Math.min(h * 0.86, w / 0.58))}px ${font}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  LETTERS.forEach((letter, i) => {
+    const [x, y] = [(i % columns) * w, Math.floor(i / columns) * h];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillText(letter, x + w / 2, y + h / 2 + 0.5);
+    ctx.restore();
+  });
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const ink = Uint8Array.from({ length: width * height }, (_, i) => pixels[i * 4 + 3]!);
+  // How much ink is in each half of each third of each box.
+  const parts = LETTERS.map((_, i) => {
+    const sums = new Float32Array(6);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const part = Math.floor((y * 3) / h) * 2 + Math.floor((x * 2) / w);
+        sums[part]! += ink[(Math.floor(i / columns) * h + y) * width + (i % columns) * w + x]!;
+      }
+    return sums;
+  });
+  const most = Math.max(...parts.map((sums) => Math.max(...sums)));
+  const shapes = new Uint8Array(LETTERS.length * 8);
+  parts.forEach((sums, i) =>
+    sums.forEach((sum, k) => {
+      shapes[(k < 4 ? i : LETTERS.length + i) * 4 + (k & 3)] = Math.round((sum / most) * 255);
+    }),
+  );
+  return {
+    size: `${w}/${h}/${font}`,
+    ink: createTexture(gl, gl.R8, gl.RED, width, height, ink),
+    shapes: createTexture(gl, gl.RGBA8, gl.RGBA, LETTERS.length, 2, shapes),
+  };
+}
+
+export type AsciiFrame = {
+  /** The canvas's own view and grids, not the scene's. */
+  view: View;
+  grid: Grid;
+  labelGrid: Grid;
+  label: ThemeResources['label'];
+  labelColor: ArrayLike<number>;
+  rainColor: ArrayLike<number>;
+  /** Whether the scene has the trees' crowns; not once they draw themselves (drawings/trees.ts). */
+  crowned: boolean;
+  /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
+  lined: boolean;
+  weather: Weather;
+  time: number;
+  /** Whether the legend has anything in focus, and the color of what it has. */
+  focused: boolean;
+  accent: ArrayLike<number>;
+  /**
+   * Whether what stands still is picked and drawn anew, or kept from the last time, with the same
+   * camera. Whoever moves is drawn every time.
+   */
+  fresh: boolean;
+  /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
+  drawGround?: (grid: PickGrid) => void;
+  drawMoving?: (grid: PickGrid) => void;
+  font: string;
+};
+
+/** The characters of what stands still, and of everything; both know where the trees are. */
+function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
+  const stencil = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, ...slots);
+  const [ground, all] = [0, 1].map(() => {
+    const picks = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picks, 0);
+    gl.framebufferRenderbuffer(
+      gl.FRAMEBUFFER,
+      gl.DEPTH_STENCIL_ATTACHMENT,
+      gl.RENDERBUFFER,
+      stencil,
+    );
+    return { picks, framebuffer };
+  }) as [Picks, Picks];
+  return {
+    ...all,
+    ground: ground.framebuffer,
+    slots,
+    release: () => {
+      for (const { picks, framebuffer } of [ground, all]) {
+        gl.deleteTexture(picks);
+        gl.deleteFramebuffer(framebuffer);
+      }
+      gl.deleteRenderbuffer(stencil);
+    },
+  };
+}
+
+/** Turn the scene into characters, on the canvas, and set the names over them. */
+export function asciiPass(
+  gl: GL,
+  programs: Programs,
+  scene: SceneTarget,
+  targets: CellTargets,
+  frame: AsciiFrame,
+): void {
+  const { view, grid, labelGrid, label, font, weather } = frame;
+  const { pick, print } = programs;
+  const slant = weather.wind?.dir ?? [0, 0];
+  const { width, height, dpr } = view;
+  const { box, slots, base, offset } = asciiGrid(view, grid);
+  const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
+  const ground = base.map((at) => at & 4095);
+  let target = programs.ascii;
+  if (target?.slots.join() !== slots.join()) {
+    target?.release();
+    target = programs.ascii = { ...createPicks(gl, slots), letters: target?.letters };
+  }
+  if (target.letters?.size !== `${box[0]}/${box[1]}/${font}`) {
+    gl.deleteTexture(target.letters?.ink ?? null);
+    gl.deleteTexture(target.letters?.shapes ?? null);
+    target.letters = buildLetters(gl, box, font);
+  }
+  const at: PickGrid = {
+    scene,
+    crowned: frame.crowned,
+    box,
+    slots,
+    base,
+    offset,
+    metersPerPx: metersPerCssPx(view.camera) / dpr,
+  };
+  if (frame.fresh) {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, scene.texture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.ground);
+    gl.viewport(0, 0, ...slots);
+    gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+    gl.useProgram(pick.program);
+    setChangedUniforms(
+      pick,
+      {
+        u_scene: scene.texture,
+        u_shapes: target.letters.shapes,
+        u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
+        u_size: [scene.width, scene.height],
+        u_box: box,
+        u_offset: offset,
+        u_base: ground,
+        u_shift: [grid.shiftX, grid.shiftY],
+        u_cell: [view.cellDev.w, view.cellDev.h],
+        u_far: ramp(meters, ASCII.far),
+        u_wide: ramp(meters, ASCII.wide),
+        u_focus: frame.focused,
+        u_accent: frame.accent,
+        u_lined: frame.lined,
+        u_stuff: stuffs,
+        u_tone: ASCII.tone.flat(),
+        u_tint: ASCII.tint.flat(),
+      },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(programs.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    frame.drawGround?.(at);
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
+  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  gl.viewport(0, 0, ...slots);
+  frame.drawMoving?.(at);
+  gl.bindVertexArray(programs.emptyVao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, width, height);
+  gl.useProgram(print.program);
+  setChangedUniforms(
+    print,
+    {
+      u_picks: target.picks,
+      u_scene: scene.texture,
+      u_size: [scene.width, scene.height],
+      u_letters: target.letters.ink,
+      u_overlay: targets.overlayTex,
+      u_height: height,
+      u_box: box,
+      u_offset: offset,
+      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
+      u_labelCell: [view.labelDev.w, view.labelDev.h],
+      u_paper: ASCII.paper,
+      u_columns: ASCII.columns,
+      u_labels: label.atlasTex,
+      u_labelColumns: label.atlas.columns,
+      u_labelColor: frame.labelColor,
+      u_base: ground,
+      u_time: frame.time,
+      u_rain: weather.rain,
+      u_rainSlant: slant[0],
+      u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
+      u_rainColor: frame.rainColor,
+      u_dpr: dpr,
+    },
+    programs.fullUniforms,
+  );
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+}

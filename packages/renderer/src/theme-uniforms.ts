@@ -11,6 +11,7 @@ export function themeUniforms(theme: Theme) {
   return {
     label,
     accent: rgb(theme.accent),
+    roofs: theme.roofPaints.flatMap(rgb),
     rain: label.map((c, i) => c * [0.82, 0.9, 1][i]!),
     paints: theme.vehiclePaints.flatMap(rgb),
     fixtures: theme.fixturePaints.flatMap(rgb),
@@ -19,6 +20,8 @@ export function themeUniforms(theme: Theme) {
     mistCool: rgb(theme.mist[0]),
     mistWarm: rgb(theme.mist[1]),
     waterBank: rgb(theme.waterBank),
+    // Over 1, so a shader that is never told it draws colours as they are.
+    noonLift: theme.noon.map((c) => c - 1),
     waterDeep: rgb(theme.waterDeep),
     waterGlint: rgb(theme.waterGlint),
     waterFoam: rgb(theme.waterFoam),

@@ -3,7 +3,6 @@ import { frameBetween } from './frames';
 import { lngLatToTile, tileToLngLat } from '@atlas/shared';
 import type { TileId } from '../tiles';
 import { gustStrength, type MetricGust } from './pointer';
-import { type PUFF_COLOR, PUFF_GLYPHS } from './puff-style';
 import { hasTurnSignals, type SIGNAL_VEHICLES } from './turn-signals';
 
 export const PUFF = {
@@ -19,7 +18,7 @@ export const PUFF = {
 /** Reply-owned packet: final actor index, position, age and kind. */
 export const PUFF_STRIDE = 5;
 export const EMPTY_PUFFS = new Float64Array(0);
-export type PuffKind = keyof typeof PUFF_COLOR;
+export type PuffKind = 'diesel' | 'twoStroke';
 export type Puff = {
   sourceId: number;
   x: number;
@@ -358,6 +357,3 @@ export class PuffSelector {
     return packet;
   }
 }
-
-export const puffGlyph = (age: number) =>
-  PUFF_GLYPHS[Math.min(2, Math.floor(Math.max(0, age) * 3))]!;

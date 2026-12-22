@@ -1,0 +1,360 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
+import { ASCII, RAMPS, Stuff } from './characters';
+import { project, unproject } from './camera';
+import { classId, markerClasses, priority } from './classes';
+import type * as GpuModule from './gpu';
+import { setChangedUniforms, type CellTargets, type GL } from './gpu';
+import { deletePrograms, type Programs } from './gpu-context';
+import { placeGrid, type View } from './grid';
+import type { SceneTarget } from './scene';
+import { LETTERS, SHAPES } from './shaders/ascii';
+
+vi.mock('./gpu', async (load) => ({
+  ...(await load<typeof GpuModule>()),
+  setChangedUniforms: vi.fn(),
+}));
+
+const view = (over: Partial<View> = {}): View => ({
+  camera: { lat: 13.62, lng: 123.19, zoom: 17.4 },
+  dpr: 2,
+  cellDev: { w: 7, h: 11 },
+  labelDev: { w: 18, h: 36 },
+  detailZoom: 18,
+  width: 641,
+  height: 399,
+  ...over,
+});
+const gridFor = (v: View) => placeGrid(v, v.cellDev, 200, 80).grid;
+/** The view after a pan of so many device px. */
+const panned = (v: View, x: number, y: number): View => {
+  const { lng, lat, zoom } = v.camera;
+  const [left, top] = project(lng, lat, zoom);
+  const [east, south] = unproject(left + x / v.dpr, top + y / v.dpr, zoom);
+  return { ...v, camera: { lng: east, lat: south, zoom } };
+};
+
+it('gives a character a box of whole px, that grows with zoom between its bounds', () => {
+  const zooms = Array.from({ length: 45 }, (_, i) => i / 2);
+  const { width, zoom: from, most } = ASCII.char;
+  for (const dpr of [1, 1.5, 2, 3]) {
+    const boxes = zooms.map((zoom) => asciiBox(zoom, dpr));
+    for (const box of boxes) for (const side of box) expect(Number.isInteger(side)).toBe(true);
+    for (const side of [0, 1] as const) {
+      const sizes = boxes.map((box) => box[side]);
+      expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    }
+    expect(boxes[0]).toEqual(asciiBox(from, dpr));
+    expect(boxes[0]![0]).toBe(Math.round(width * dpr));
+    expect(boxes.at(-1)![0]).toBe(Math.round(most * dpr));
+    for (const [w, h] of boxes) expect(h).toBeGreaterThan(w);
+  }
+  expect(asciiBox(22, 2)[0]).toBeGreaterThan(asciiBox(0, 2)[0]);
+});
+
+it('keeps a character as large on a dense screen, to the nearest px', () => {
+  for (const zoom of [12, 16.5, 18, 20])
+    for (const dpr of [2, 3])
+      asciiBox(zoom, dpr).forEach((side, i) =>
+        // Half a px of its own rounding, and half a CSS px of the other's.
+        expect(Math.abs(side - asciiBox(zoom, 1)[i]! * dpr)).toBeLessThanOrEqual(0.5 + dpr / 2),
+      );
+});
+
+it('covers the screen with characters', () => {
+  for (const [width, height] of [
+    [641, 399],
+    [640, 400],
+    [3, 2],
+  ] as const) {
+    const v = view({ width, height });
+    const { box, slots, offset } = asciiGrid(v, gridFor(v));
+    [width, height].forEach((size, i) => {
+      expect(offset[i]).toBeGreaterThanOrEqual(0);
+      expect(offset[i]).toBeLessThan(box[i]!);
+      expect(slots[i]! * box[i]!).toBeGreaterThanOrEqual(size + offset[i]!);
+    });
+  }
+});
+
+it('keeps each character on its own piece of ground through a pan', () => {
+  const v = view();
+  const { box, base, offset } = asciiGrid(v, gridFor(v));
+  for (const [x, y] of [
+    [1, 0],
+    [0, -1],
+    [5, 3],
+    [box[0], 0],
+    [-200, 1301],
+  ] as const) {
+    const moved = panned(v, x, y);
+    const after = asciiGrid(moved, gridFor(moved));
+    expect(after.box).toEqual(box);
+    [x, y].forEach((by, i) => {
+      const [was, now] = [
+        base[i]! * box[i]! + offset[i]!,
+        after.base[i]! * box[i]! + after.offset[i]!,
+      ];
+      expect(now - was).toBe(by);
+    });
+  }
+  // The cells' own window may start elsewhere: the ground under the screen is the same.
+  expect(asciiGrid(v, placeGrid(v, v.cellDev, 300, 120, { cols: 9, rows: 4 }).grid)).toEqual(
+    asciiGrid(v, gridFor(v)),
+  );
+});
+
+it('holds each character once, few enough for a byte, with the blank first', () => {
+  expect(new Set(LETTERS).size).toBe(LETTERS.length);
+  expect(LETTERS.length).toBeLessThanOrEqual(256);
+  // What nothing was picked for prints nothing.
+  expect(LETTERS[0]).toBe(' ');
+  for (const letter of [...RAMPS.flat(), ...SHAPES]) {
+    expect(letter).toHaveLength(1);
+    expect(LETTERS).toContain(letter);
+  }
+  expect(new Set(SHAPES).size).toBe(SHAPES.length);
+});
+
+it('gives every material characters, a tone and a tint', () => {
+  const materials = Object.values(Stuff);
+  expect([...materials].sort((a, b) => a - b)).toEqual(RAMPS.map((_, i) => i));
+  for (const ramp of RAMPS) expect(new Set(ramp).size).toBeGreaterThan(2);
+  for (const list of [ASCII.tone, ASCII.tint]) expect(list).toHaveLength(RAMPS.length);
+});
+
+const inked = 3;
+let gl: GL;
+let calls: Record<string, ReturnType<typeof vi.fn>>;
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls = {};
+  // Every GL constant is its own name, and everything it makes is an object of its own.
+  gl = new Proxy(
+    {},
+    {
+      get: (_, key: string) =>
+        /^[A-Z]/.test(key)
+          ? key
+          : (calls[key] ??= vi.fn(() => (key === 'isContextLost' ? false : { made: key }))),
+    },
+  ) as unknown as GL;
+  const context = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    rect() {},
+    clip() {},
+    fillText() {},
+    // One texel in `inked` has ink.
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({
+      data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) =>
+        i % (inked * 4) === 3 ? 255 : 0,
+      ),
+    }),
+  };
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      getContext = () => context;
+    },
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const setup = () => {
+  const program = (name: string) => ({ program: name, uniformSetters: {} });
+  const programs = {
+    pick: program('pick'),
+    print: program('print'),
+    emptyVao: 'vao',
+    streetText: {},
+    glyphVariants: new Map(),
+  } as unknown as Programs;
+  for (const name of ['labels', 'cell', 'select', 'glyph'] as const) programs[name] = programs.pick;
+  const scene = { width: 321, height: 200, texture: 'scene' } as unknown as SceneTarget;
+  const targets = {
+    sub: { classTex: 'classes' },
+    subBase: { classTex: 'classes without crowns' },
+    lifeTex: 'life',
+    overlayTex: 'names',
+  } as unknown as CellTargets;
+  const pass = (v: View, font = 'Mono', more: Partial<AsciiFrame> = {}) =>
+    asciiPass(gl, programs, scene, targets, {
+      view: v,
+      grid: gridFor(v),
+      labelGrid: placeGrid(v, v.labelDev, 80, 30).grid,
+      label: { atlasTex: 'label atlas', atlas: { columns: 16 } },
+      labelColor: [1, 1, 1],
+      weather: { rain: 0, wind: null },
+      fresh: true,
+      font,
+      ...more,
+    } as unknown as AsciiFrame);
+  return { programs, pass };
+};
+/** What the last pass gave each program. */
+const uniforms = () => {
+  const [pick, print] = vi.mocked(setChangedUniforms).mock.calls.slice(-2);
+  return { pick: pick![1], print: print![1] };
+};
+
+it('reads the ground without the crowns once trees draw themselves', () => {
+  const { pass } = setup();
+  pass(view(), 'Mono', { crowned: true });
+  expect(uniforms().pick.u_subClass).toBe('classes');
+  pass(view(), 'Mono', { crowned: false });
+  expect(uniforms().pick.u_subClass).toBe('classes without crowns');
+});
+
+it('picks one texel a character off screen, then prints them on the canvas', () => {
+  const { programs, pass } = setup();
+  const v = view();
+  pass(v);
+  const { slots, box, offset } = asciiGrid(v, gridFor(v));
+  expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
+  expect(calls.viewport!.mock.calls).toEqual([
+    [0, 0, ...slots],
+    [0, 0, ...slots],
+    [0, 0, v.width, v.height],
+  ]);
+  expect(calls.bindFramebuffer!.mock.calls.slice(-2)).toEqual([
+    ['FRAMEBUFFER', programs.ascii!.framebuffer],
+    ['FRAMEBUFFER', null],
+  ]);
+  expect(calls.drawArrays).toHaveBeenCalledTimes(2);
+  const { pick, print } = uniforms();
+  expect(pick).toMatchObject({ u_scene: 'scene', u_box: box, u_offset: offset });
+  expect(print).toMatchObject({
+    u_picks: programs.ascii!.picks,
+    u_overlay: 'names',
+    u_box: box,
+    u_offset: offset,
+  });
+  // Both know the characters in the same order.
+  expect(pick.u_shapes).toBe(programs.ascii!.letters!.shapes);
+  expect(print.u_letters).toBe(programs.ascii!.letters!.ink);
+});
+
+it('lets rain fall as characters that lean with the wind', () => {
+  const { pass } = setup();
+  const rainy = (dir: [number, number]) => {
+    pass(view(), 'Mono', {
+      weather: { rain: 1, wind: { dir, strength: 1, from: 0 } },
+      time: 12,
+    });
+    const { print } = uniforms();
+    expect(print).toMatchObject({ u_rain: 1, u_time: 12, u_rainSlant: dir[0] });
+    return LETTERS[print.u_rainGlyph as number];
+  };
+  expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
+});
+
+it("draws over the ground's characters before they are printed", () => {
+  const { programs, pass } = setup();
+  const v = view();
+  const { slots, box } = asciiGrid(v, gridFor(v));
+  const drawGround = vi.fn(() => {
+    // The ground is picked, and its picks are still what is drawn into.
+    expect(calls.useProgram!.mock.calls).toEqual([['pick']]);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual(['FRAMEBUFFER', programs.ascii!.ground]);
+  });
+  // Then whoever moves, on a copy of it, so the next frame needs only the copy again.
+  const drawMoving = vi.fn(() => {
+    expect(calls.blitFramebuffer).toHaveBeenCalled();
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
+      'FRAMEBUFFER',
+      programs.ascii!.framebuffer,
+    ]);
+  });
+  pass(v, 'Mono', { drawGround, drawMoving });
+  const at: unknown = expect.objectContaining({ slots, box });
+  expect(drawGround).toHaveBeenCalledExactlyOnceWith(at);
+  expect(drawMoving).toHaveBeenCalledExactlyOnceWith(at);
+  expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
+  pass(v, 'Mono', { drawGround, drawMoving, fresh: false });
+  expect(drawGround).toHaveBeenCalledOnce();
+  expect(drawMoving).toHaveBeenCalledTimes(2);
+  expect(calls.useProgram!.mock.calls.slice(2)).toEqual([['print']]);
+  expect(calls.generateMipmap).toHaveBeenCalledOnce();
+});
+
+it('knows what every class of the ground is made of', () => {
+  setup().pass(view());
+  const { u_stuff } = uniforms().pick as { u_stuff: Int32Array };
+  expect(u_stuff[0]).toBe(Stuff.earth);
+  // Bare ground, and what is drawn over the ground rather than being it.
+  const plain = new Set<string>([
+    ...['terrain', 'admin_city', 'admin_subdivision', 'coastline'],
+    ...markerClasses,
+  ]);
+  for (const name of priority.flat())
+    if (!plain.has(name))
+      expect(u_stuff[classId(name)], `${name} has no material`).not.toBe(Stuff.earth);
+  // Every material is somewhere on the map.
+  expect(new Set(u_stuff)).toEqual(new Set(Object.values(Stuff)));
+});
+
+it('measures each character’s ink in the six parts of its box', () => {
+  setup().pass(view());
+  const upload = calls.texImage2D!.mock.calls.find(([, , , width]) => width === LETTERS.length)!;
+  const shapes = upload[8] as Uint8Array;
+  expect(upload[4]).toBe(2);
+  expect(shapes).toHaveLength(LETTERS.length * 2 * 4);
+  // Four parts in the first row and two in the second; ink everywhere, so none is empty.
+  const parts = Array.from(shapes).filter((_, i) => i < LETTERS.length * 4 || i % 4 < 2);
+  expect(Math.min(...parts)).toBeGreaterThan(0);
+  expect(Math.max(...parts)).toBe(255);
+});
+
+it('makes its textures again only for another size, zoom or font', () => {
+  const { programs, pass } = setup();
+  const made = () => calls.createTexture!.mock.calls.length;
+  const freed = () => calls.deleteTexture!.mock.calls.map(([texture]) => texture as unknown);
+  pass(view());
+  // The picks of the ground and of everything, the characters and their shapes.
+  expect(made()).toBe(4);
+  const { picks, ground, framebuffer, letters } = programs.ascii!;
+  pass(view());
+  pass(panned(view(), 40, 7));
+  expect(made()).toBe(4);
+
+  // A larger canvas takes more characters, and the same ones.
+  calls.deleteTexture!.mockClear();
+  pass(view({ width: 900 }));
+  expect(made()).toBe(6);
+  expect(programs.ascii!.letters).toBe(letters);
+  expect(freed()).toEqual([expect.anything(), picks]);
+  expect(calls.deleteFramebuffer!.mock.calls).toEqual([[ground], [framebuffer]]);
+
+  // Another font draws them again.
+  calls.deleteTexture!.mockClear();
+  pass(view({ width: 900 }), 'Other');
+  expect(made()).toBe(8);
+  expect(freed()).toEqual([letters!.ink, letters!.shapes]);
+
+  // So does another size.
+  const other = programs.ascii!.letters!;
+  calls.deleteTexture!.mockClear();
+  pass(view({ width: 900, dpr: 1 }));
+  expect(freed()).toEqual(expect.arrayContaining([other.ink, other.shapes]));
+  expect(programs.ascii!.letters).not.toBe(other);
+});
+
+it('goes with the programs', () => {
+  const { programs, pass } = setup();
+  pass(view());
+  const { picks, framebuffer, letters } = programs.ascii!;
+  const texture = { made: 'scene' };
+  programs.scene = { texture, framebuffer: {} } as unknown as SceneTarget;
+  calls.deleteTexture!.mockClear();
+  deletePrograms(gl, programs);
+  const freed = calls.deleteTexture!.mock.calls.map(([gone]) => gone as unknown);
+  for (const gone of [picks, letters!.ink, letters!.shapes, texture])
+    expect(freed.filter((one) => one === gone)).toHaveLength(1);
+  expect(calls.deleteFramebuffer).toHaveBeenCalledWith(framebuffer);
+  expect(programs.ascii).toBeUndefined();
+  expect(programs.scene).toBeUndefined();
+});

@@ -30,11 +30,6 @@ export const VehiclePart = {
   accent: 6,
   mini: 7,
 } as const;
-/**
- * Dark rubber, in a close-up plan only: inside the part layer (life/parts-layer.ts) the slot `mini`
- * has in a life texel is free, since a one-glyph vehicle never has sextants.
- */
-export const WHEEL_PART = VehiclePart.mini;
 export type VehiclePart = (typeof VehiclePart)[keyof typeof VehiclePart];
 
 /** The glyph each part is drawn with. The color does most of the work. */
@@ -59,7 +54,6 @@ const planLetters: Readonly<Record<string, VehiclePart>> = {
   D: VehiclePart.trim,
   A: VehiclePart.accent,
   L: VehiclePart.trim,
-  W: WHEEL_PART,
 };
 
 /**
@@ -100,7 +94,7 @@ export type VehicleSpec = {
   /** Paints it may have, each equally likely. */
   paints: readonly number[];
   /** One glyph when small: across the screen, up or down, then rising and falling if it has them. */
-  mini: readonly [string, string] | readonly [string, string, string, string];
+  mini: readonly [string, string];
   /**
    * Seen from above, front to the right: one string per row across the vehicle, its left side
    * first. Letters are parts (`planLetters`).
@@ -112,24 +106,8 @@ export type VehicleSpec = {
 
 const P = Paint;
 
-/**
- * A long vehicle in one glyph on a diagonal road, rising and falling on screen (glyphs/atlas.ts).
- * Private Use code points after folklore's; `BAR` is the whole set, in `miniSector`'s order.
- */
-export const MINI_DIAGONALS = ['\uE430', '\uE431'] as const;
-const BAR = ['▬', '▮', ...MINI_DIAGONALS] as const;
-
-/**
- * Which of a four-glyph `mini` faces a heading of (`x`, `y`) device px, `y` down the screen:
- * across (0), up or down (1), rising (2) or falling (3), each within 22.5° of its own axis.
- */
-export function miniSector(x: number, y: number): 0 | 1 | 2 | 3 {
-  const ax = Math.abs(x);
-  const ay = Math.abs(y);
-  if (ay <= ax * Math.SQRT2 - ax) return 0;
-  if (ax <= ay * Math.SQRT2 - ay) return 1;
-  return x * y < 0 ? 2 : 3;
-}
+/** A long vehicle in one glyph: across the screen, and up or down it. */
+const BAR = ['▬', '▮'] as const;
 
 /** Boat paints never use these: they vanish on water. */
 export const BOAT_PAINTS_AVOID: readonly number[] = [P.blue, P.sky, P.teal, P.green];
@@ -189,7 +167,7 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     height: 1.5,
     ...PROCESSION_GEOMETRY.vehicles.car,
     speed: 1,
-    paints: [P.white, P.white, P.silver, P.graphite, P.red, P.blue, P.maroon, P.cream],
+    paints: [P.white, P.silver, P.graphite, P.red, P.blue, P.sky, P.maroon, P.yellow],
     mini: BAR,
     // Trunk, rear window, roof, windshield, hood.
     plan: ['TBGRRRRGGBBH', 'BBGRRRRGGBBB', 'BBGRRRRGGBBB', 'TBGRRRRGGBBH'],
@@ -495,45 +473,14 @@ export function vehicleGlyphs(): string[] {
 }
 
 /** The part at (`u` along from the back, `v` across from the left), both 0–1, or null. */
-export const planPart = (spec: VehicleSpec, u: number, v: number): VehiclePart | null =>
-  planPartIn(spec.plan, u, v);
-
-export function planPartIn(plan: readonly string[], u: number, v: number): VehiclePart | null {
+export function planPart({ plan }: VehicleSpec, u: number, v: number): VehiclePart | null {
   const row = plan[Math.min(plan.length - 1, Math.max(0, Math.floor(v * plan.length)))]!;
   const letter = row[Math.min(row.length - 1, Math.max(0, Math.floor(u * row.length)))]!;
   return planLetters[letter] ?? null;
 }
 
-/** A close-up plan takes over once each of its letters covers this many sextants, the fewer way. */
-export const FINE_PLAN_SEXTANTS = 0.9;
-
-/**
- * The close-up plan a craft shows when a meter along it covers `sextantsAlong` sextants and a meter
- * across `sextantsAcross`, or none while it wouldn't be resolved. `look` picks between its plans.
- */
-export function fineplanFor(
-  spec: VehicleSpec,
-  look: number,
-  sextantsAlong: number,
-  sextantsAcross: number,
-): readonly string[] | undefined {
-  const { fine } = spec;
-  if (!fine) return undefined;
-  const plan = fine[look % fine.length]!;
-  return (sextantsAlong * spec.length) / plan[0]!.length >= FINE_PLAN_SEXTANTS &&
-    (sextantsAcross * spec.width) / plan.length >= FINE_PLAN_SEXTANTS
-    ? plan
-    : undefined;
-}
-
 /** Once a vehicle is this many cells long on screen, it is drawn from its plan. */
 export const STAMP_MIN_CELLS = 2;
-/**
- * From this many cells long until `STAMP_MIN_CELLS`, a one-glyph vehicle already shows its true
- * outline in sextants, so its size changes smoothly. It still counts as one glyph for everything
- * else: its cell, its lamps and whatever anchors to it.
- */
-export const SILHOUETTE_MIN_CELLS = 1.25;
 
 /** What a traffic mix is set for: road classes, rivers, and parked vehicles. */
 export type MixKey = TrafficRoad | 'river' | 'canal' | 'parked';

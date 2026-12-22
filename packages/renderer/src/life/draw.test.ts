@@ -4,15 +4,20 @@ import { classId } from '../classes';
 import { unpackGlyph } from '../glyphs/select';
 import { drawProcedural } from '../glyphs/atlas';
 import { sextantGlyphs, themes } from '../theme';
-import { BirdHeading, BirdPose, birdByte, birdGlyph, birdGlyphs, BIRD_SPECIES } from './birds';
+import {
+  BirdHeading,
+  BirdPose,
+  birdGlyph,
+  birdGlyphs,
+  BIRD_SPECIES,
+  BIRD_SPECIES_ORDER,
+} from './birds';
 import { agentBit, CellBit, LIFE_SHADOW } from './config';
 import { PackingOutcome } from './diagnostics';
 import { lifeVisibleOnSurface } from './surface-visibility';
 import { catGlyphs } from './cats';
 import { DOG_LENGTH_M, dogGlyph, dogGlyphs } from './dogs';
 import { Heading } from './masters';
-import { LIFE_FOCUS_BIT } from '../focus';
-import { LIFE_AGENT_MASK, TURN_SIGNAL_BIT } from './turn-signals';
 import { buildLifeGlyphs, packLife, vehicleByte, type LifeGrid } from './draw';
 import {
   CANDLE_BIT,
@@ -105,7 +110,7 @@ describe('packLife', () => {
         ),
       ).toBe(false);
   });
-  it('translates a small speaking group rigidly, retaining bytes, members, focus and candle clocks', () => {
+  it('translates a small speaking group rigidly, retaining bytes and members', () => {
     const a: VisibleAgent = {
       kind: 'person',
       lng: 2.5,
@@ -129,19 +134,15 @@ describe('packLife', () => {
     const isolated = new Uint8Array(200),
       translated = isolated.slice();
     const speakers = { members: new Uint8Array(50), points: new Map<number, [number, number]>() };
-    const owners = new Uint32Array(50),
-      clocked: number[] = [];
+    const owners = new Uint32Array(50);
     packLife(isolated, { ...grid, speakers }, [a], themes.dark, glyphIndex, null, undefined, {
       owners,
-      focus: new Set(['people']),
-      clockCells: clocked,
     });
     const originalCells = [...owners.entries()]
       .filter(([, owner]) => owner === 1)
       .map(([cell]) => cell);
     const point = speakers.points.get(1)!;
     const members = speakers.members.slice();
-    const originalClocks = clocked.slice();
     expect(
       packLife(
         translated,
@@ -155,7 +156,7 @@ describe('packLife', () => {
         glyphIndex,
         null,
         undefined,
-        { owners, focus: new Set(['people']), clockCells: clocked },
+        { owners },
       ),
     ).toBe(3);
     for (const cell of originalCells) {
@@ -167,7 +168,6 @@ describe('packLife', () => {
       expect(speakers.members[shifted]).toBe(members[cell]);
     }
     expect(speakers.points.get(2)).toEqual([point[0], point[1] - 1]);
-    expect(clocked).toEqual(originalClocks.map((cell) => cell - grid.cols));
     // No room: every failed candidate leaves the original blocker and metadata intact.
     expect(
       packLife(
@@ -178,12 +178,11 @@ describe('packLife', () => {
         glyphIndex,
         null,
         undefined,
-        { owners, clockCells: clocked },
+        { owners },
       ),
     ).toBe(1);
     expect(speakers.points.has(2)).toBe(false);
     expect(speakers.members.every((member) => member === 0)).toBe(true);
-    expect(clocked).toEqual([]);
     expect([...owners].filter(Boolean)).toEqual([1]);
   });
   it('draws two miniature cars sharing a cell when an adjacent cell is available', () => {
@@ -221,8 +220,7 @@ describe('packLife', () => {
       members: new Uint8Array(owners.length),
       points: new Map<number, [number, number]>(),
     };
-    const clocks: number[] = [];
-    const metadata = { owners, clockCells: clocks, focus: new Set(['people'] as const) };
+    const metadata = { owners };
     expect(
       packLife(
         original,
@@ -238,8 +236,7 @@ describe('packLife', () => {
     const cells = [...owners.entries()].filter(([, owner]) => owner).map(([cell]) => cell);
     expect(cells).toHaveLength(9);
     const members = speakers.members.slice(),
-      point = speakers.points.get(1)!,
-      beforeClocks = clocks.slice();
+      point = speakers.points.get(1)!;
     const shift = g.cols + 1,
       permitted = new Set(cells.map((cell) => cell + shift));
     expect(
@@ -264,7 +261,6 @@ describe('packLife', () => {
       expect(speakers.members[cell + shift]).toBe(members[cell]);
     }
     expect(speakers.points.get(1)).toEqual([point[0] + 1, point[1] + 1]);
-    expect(clocks).toEqual(beforeClocks.map((cell) => cell + shift));
     expect(
       packLife(
         out,
@@ -280,7 +276,6 @@ describe('packLife', () => {
     expect(out.every((byte) => byte === 0)).toBe(true);
     expect(owners.every((owner) => owner === 0)).toBe(true);
     expect(speakers.points.size).toBe(0);
-    expect(clocks).toEqual([]);
   });
   it('reserves fixed cart cells before passing people in either input order', () => {
     const vendor: VisibleAgent = { kind: 'person', vehicle: 'cart', lng: 2.5, lat: 2.5, flap: 0 };
@@ -337,45 +332,6 @@ describe('packLife', () => {
       PackingOutcome.cellGuard,
       PackingOutcome.outside,
     ]);
-  });
-  it('marks complete detailed stamps while preserving ownership, permissions and indicators', () => {
-    const big = { ...grid, cols: 40, rows: 30 };
-    const agents: VisibleAgent[] = [
-      {
-        kind: 'vehicle',
-        vehicle: 'car',
-        lng: 20,
-        lat: 15,
-        ahead: [22, 15],
-        side: [20, 17],
-        flap: 0,
-        turnSignal: { side: 'left', on: true },
-      },
-    ];
-    const ordinary = new Uint8Array(big.cols * big.rows * 4),
-      focused = ordinary.slice();
-    const owners = new Uint32Array(big.cols * big.rows);
-    packLife(ordinary, big, agents, themes.dark, glyphIndex);
-    packLife(focused, big, agents, themes.dark, glyphIndex, null, undefined, {
-      owners,
-      focus: new Set(['traffic']),
-    });
-    let count = 0,
-      indicators = 0;
-    for (let at = 0; at < ordinary.length; at += 4) {
-      if ((ordinary[at + 2]! & LIFE_AGENT_MASK) === 0) {
-        expect(owners[at / 4]).toBe(0);
-        continue;
-      }
-      count++;
-      expect(owners[at / 4]).toBe(1);
-      expect(focused[at + 2]).toBe(ordinary[at + 2]! | LIFE_FOCUS_BIT);
-      if (focused[at + 2]! & TURN_SIGNAL_BIT) indicators++;
-      focused[at + 2]! &= ~LIFE_FOCUS_BIT;
-    }
-    expect(count).toBeGreaterThan(4);
-    expect(indicators).toBeGreaterThan(0);
-    expect(focused).toEqual(ordinary);
   });
   it('keeps original array ownership through parked-first writes and rollback', () => {
     const agents: VisibleAgent[] = [
@@ -592,7 +548,7 @@ describe('packLife birds', () => {
       glyphIndex(birdGlyph(BirdPose.spread, BirdHeading.left)),
       classId('life_bird'),
       agentBit.bird,
-      birdByte('egret', false, true),
+      BIRD_SPECIES_ORDER.indexOf('egret'),
     ]);
   });
 
@@ -603,14 +559,12 @@ describe('packLife birds', () => {
     expect(egret.drawn).toBe(1);
     expect(inked(egret.out)).toBeGreaterThan(inked(maya.out));
     expect(inked(maya.out)).toBeGreaterThan(1);
-    // In sextants, some of them the egret's bill.
+    // In sextants.
     const texels = [];
     for (let i = 0; i < egret.out.length; i += 4) {
       if (egret.out[i + 2]) texels.push(Array.from(egret.out.subarray(i, i + 4)));
     }
     expect(texels.every((t) => sextantGlyphs.includes(glyphs[packedGlyph(t)]!))).toBe(true);
-    expect(texels.some(([, , , byte]) => byte === birdByte('egret', true))).toBe(true);
-    expect(texels.some(([, , , byte]) => byte === birdByte('egret'))).toBe(true);
   });
 });
 
@@ -797,13 +751,7 @@ describe('packLife vehicles', () => {
       expect(tails.length).toBeGreaterThan(0);
       expect(heads.every((c) => forward(c) > 5)).toBe(true);
       expect(tails.every((c) => forward(c) < -5)).toBe(true);
-      expect(
-        found.every(
-          (c) =>
-            (c.texel[3]! & 15) ===
-            (part(c.texel) === VehiclePart.taillight ? Paint.red & ~1 : Paint.red),
-        ),
-      ).toBe(true);
+      expect(found.every((c) => (c.texel[3]! & 15) === Paint.red)).toBe(true);
     }
   });
 });
@@ -1062,9 +1010,7 @@ describe('packLife people', () => {
         plain = out.slice();
       const owners = new Uint32Array(g.cols * g.rows),
         members = new Uint8Array(owners.length),
-        points = new Map<number, [number, number]>(),
-        clocks: number[] = [];
-      const focus = new Set(['people'] as const);
+        points = new Map<number, [number, number]>();
       expect(
         packLife(
           original,
@@ -1074,7 +1020,7 @@ describe('packLife people', () => {
           glyphIndex,
           null,
           undefined,
-          { owners, focus, clockCells: clocks },
+          { owners },
         ),
       ).toBe(1);
       const originalPoint = points.get(1)!;
@@ -1097,8 +1043,6 @@ describe('packLife people', () => {
           undefined,
           {
             owners,
-            focus,
-            clockCells: clocks,
             loneRetry: (result) => {
               calls++;
               expect(result.offset).toEqual([-2, 0]);
@@ -1110,7 +1054,6 @@ describe('packLife people', () => {
       expect(calls).toBe(1);
       expect([...owners].filter(Boolean)).toHaveLength(scale === 3 ? 4 : 1);
       expect(points.get(1)).toEqual([originalPoint[0] - 2, originalPoint[1]]);
-      expect(new Set(clocks)).toEqual(new Set(expected.keys()));
       for (const [cell, bytes] of expected) {
         expect(out.slice(cell * 4, cell * 4 + 4)).toEqual(bytes);
         expect(owners[cell]).toBe(1);
@@ -1138,8 +1081,6 @@ describe('packLife people', () => {
           themes.dark,
           glyphIndex,
           null,
-          undefined,
-          { focus },
         ),
       ).toBe(1);
       expect(plain).toEqual(out);
@@ -1153,14 +1094,13 @@ describe('packLife people', () => {
           glyphIndex,
           null,
           undefined,
-          { owners, focus, clockCells: clocks },
+          { owners },
         ),
       ).toBe(0);
       expect(out.every((byte) => byte === 0)).toBe(true);
       expect(owners.every((owner) => owner === 0)).toBe(true);
       expect(members.every((member) => member === 0)).toBe(true);
       expect(points.size).toBe(0);
-      expect(clocks).toEqual([]);
       packLife(
         out,
         { ...g, speakers: { members, points } },
@@ -1169,7 +1109,7 @@ describe('packLife people', () => {
         glyphIndex,
         null,
         undefined,
-        { owners, clockCells: clocks },
+        { owners },
       );
       expect(out.every((byte) => byte === 0)).toBe(true);
       expect(points.size).toBe(0);
@@ -1419,8 +1359,7 @@ describe('packLife people', () => {
       plain = out.slice(),
       owners = new Uint32Array(g.cols * g.rows),
       members = new Uint8Array(owners.length),
-      points = new Map<number, [number, number]>(),
-      clocks: number[] = [];
+      points = new Map<number, [number, number]>();
     const allowsGroundCell = (_agent: VisibleAgent, col: number) => col === 17 || col === 18;
     let retries = 0;
     expect(
@@ -1434,8 +1373,6 @@ describe('packLife people', () => {
         undefined,
         {
           owners,
-          clockCells: clocks,
-          focus: new Set(['people']),
           groupRetry: (result) => {
             retries++;
             expect(result.offsets).toEqual([
@@ -1447,29 +1384,16 @@ describe('packLife people', () => {
       ),
     ).toBe(2);
     expect(
-      packLife(
-        plain,
-        { ...g, allowsGroundCell },
-        [agent],
-        themes.dark,
-        glyphIndex,
-        null,
-        undefined,
-        { focus: new Set(['people']) },
-      ),
+      packLife(plain, { ...g, allowsGroundCell }, [agent], themes.dark, glyphIndex, null),
     ).toBe(2);
     expect(plain).toEqual(out);
     expect(retries).toBe(1);
     expect([...members].filter((m) => m === 1)).toHaveLength(4);
     expect([...members].filter((m) => m === 2)).toHaveLength(4);
     expect([...owners].filter(Boolean)).toHaveLength(8);
-    expect(new Set(clocks)).toEqual(
-      new Set([...owners.entries()].filter(([, owner]) => owner).map(([at]) => at)),
-    );
     expect(points.get(1)).toEqual([18, 19]);
     for (let i = 0; i < owners.length; i++)
       if (owners[i]) {
-        expect(out[i * 4 + 2]! & LIFE_FOCUS_BIT).toBe(LIFE_FOCUS_BIT);
         expect(i % g.cols === 17 || i % g.cols === 18).toBe(true);
         expect(out[i * 4 + 3]).toBe(
           personByte(members[i] === 1 ? Paint.red : 3, PersonPart.figure, true),
@@ -1626,7 +1550,6 @@ describe('packLife people', () => {
         members: new Uint8Array(owners.length),
         points: new Map<number, [number, number]>(),
       };
-      const clocks: number[] = [];
       const valid = (_agent: VisibleAgent, c: number, r: number) => {
         expect(Number.isInteger(c) && Number.isInteger(r)).toBe(true);
         return true;
@@ -1640,7 +1563,7 @@ describe('packLife people', () => {
           glyphIndex,
           null,
           undefined,
-          { owners, clockCells: clocks },
+          { owners },
         ),
       ).toBe(3);
       expect(
@@ -1651,9 +1574,6 @@ describe('packLife people', () => {
       expect([...speakers.members].filter((m) => m === 2)).toHaveLength(4);
       expect([...speakers.members].filter((m) => m === 3)).toHaveLength(1);
       expect([...owners].filter(Boolean)).toHaveLength(9);
-      expect(new Set(clocks)).toEqual(
-        new Set([...owners.entries()].filter(([, owner]) => owner).map(([cell]) => cell)),
-      );
       const child = speakers.members.findIndex((member) => member === 3);
       expect(speakers.points.get(1)).toEqual([
         (child % g.cols) + 0.5,
@@ -1685,14 +1605,13 @@ describe('packLife people', () => {
           glyphIndex,
           null,
           undefined,
-          { owners, clockCells: clocks },
+          { owners },
         ),
       ).toBe(0);
       expect(out.every((byte) => byte === 0)).toBe(true);
       expect(owners.every((owner) => owner === 0)).toBe(true);
       expect(speakers.members.every((member) => member === 0)).toBe(true);
       expect(speakers.points.size).toBe(0);
-      expect(clocks).toEqual([]);
     }
   });
 

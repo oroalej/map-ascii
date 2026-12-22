@@ -11,7 +11,7 @@ import { localMetricProjection, PROCESSION_GEOMETRY, type ProcessionRoute } from
 import type { GridPlacement } from '../grid';
 import type { TileId } from '../tiles';
 import { project, unproject, TILE_SIZE } from '../camera';
-import { MERCATOR_METERS } from '../raster/geometry';
+import { MERCATOR_METERS } from '../raster/tile-space';
 import type { VisibleAgent } from './simulate';
 import {
   eventGroundBounds,

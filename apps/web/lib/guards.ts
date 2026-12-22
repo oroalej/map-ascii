@@ -4,7 +4,7 @@
  * hand-edited file, and keep zod out of the browser bundle (ARCHITECTURE.md §8 initial JS).
  */
 import {
-  isEmergencyData,
+  isEmergencyShape,
   CAMERA_RANGES,
   PROCESSION_LIMITS,
   processionActorCount,
@@ -24,7 +24,8 @@ import {
   type SearchIndexFile,
   type SubdivisionArea,
 } from '@atlas/shared';
-export const isCityEmergency = isEmergencyData;
+/** Decoding it costs the page a long task, so that check is the Life worker's. */
+export const isCityEmergency = isEmergencyShape;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

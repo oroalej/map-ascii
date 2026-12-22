@@ -5,7 +5,7 @@
 import type { CameraState } from '@atlas/shared';
 import type { Size } from './camera';
 import type { Readback } from './readback';
-import { unpackId } from './raster/geometry';
+import { featureIndex, unpackId } from './raster/tile-space';
 import { cellAt } from './grid';
 
 /** The grid placement the glyph pass uses: device pixels from the screen to the grid. */
@@ -122,7 +122,7 @@ export class Picker {
       { x: col, y: row, width: 1, height: 1 },
       (data) => {
         if (generation !== this.generation()) return;
-        this.onResult({ point, click, index: unpackId(data), camera, size });
+        this.onResult({ point, click, index: featureIndex(unpackId(data)), camera, size });
       },
     );
   }

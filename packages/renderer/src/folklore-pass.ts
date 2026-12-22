@@ -1,8 +1,9 @@
-import * as twgl from 'twgl.js';
+import { setUniforms, type ProgramInfo } from './program-info';
+import { bindFrame } from './scene';
 import { project } from './camera';
 import { metersPerCssPx, type Grid, type View } from './grid';
-import { createProgram, createTexture, type GL, type CellTargets } from './gpu';
-import type { Programs, ThemeResources } from './gpu-context';
+import { createTexture, type GL } from './gpu';
+import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
 import { folkloreMinimumZoom, type FolklorePacket, type FolkloreSprite } from './life/folklore';
 import { FOLKLORE_GLYPHS } from './life/folklore-glyphs';
 import { FOLKLORE } from './life/folklore-config';
@@ -132,7 +133,7 @@ export function hauntUniforms(
   return scratch;
 }
 export type FolkloreResources = {
-  program: twgl.ProgramInfo;
+  program: ProgramInfo;
   vao: WebGLVertexArrayObject | null;
   buffer: WebGLBuffer | null;
   data: Float32Array;
@@ -141,15 +142,9 @@ export type FolkloreResources = {
   sheet?: { width: number; height: number; data: Uint8Array };
   sheetRequested?: boolean;
 };
-function createFolklore(gl: GL, programs: Programs): FolkloreResources {
-  const pending = programs.glyphWarmup?.pending;
-  let program = programs.folkloreProgram;
-  if (!program && pending?.key === 16) {
-    program = pending.program.finish();
-    programs.glyphWarmup!.pending = undefined;
-  }
-  program ??= createProgram(gl, folkloreVertex, folkloreFragment);
-  programs.folkloreProgram = undefined;
+function createFolklore(gl: GL, programs: Programs): FolkloreResources | undefined {
+  const program = effectProgram(gl, programs, 16, folkloreVertex, folkloreFragment);
+  if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();
   gl.bindVertexArray(vao);
@@ -171,10 +166,8 @@ export function deleteFolklore(gl: GL, r: FolkloreResources) {
 export function folklorePass(
   gl: GL,
   programs: Programs,
-  targets: CellTargets,
   theme: ThemeResources,
   view: View,
-  labelGrid: Grid,
   quads: readonly FolkloreQuad[],
   focus = normalizeFocus(null),
   time = 0,
@@ -182,6 +175,8 @@ export function folklorePass(
 ) {
   if (!quads.length) return;
   const r = (programs.folklore ??= createFolklore(gl, programs));
+  // Still linking: the manananggal appears a moment later instead of holding the frame.
+  if (!r) return;
   if (!r.sprites && quads.some((q) => q.sprite.kind !== 'ghost')) {
     if (r.sheet) {
       const { width, height, data } = r.sheet;
@@ -217,20 +212,15 @@ export function folklorePass(
     data[offset + 6] = ghost ? 0 : q.sprite.kind === 'lower-half' ? 2 : 1;
     data[offset + 7] = q.turn;
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(r.program.program);
-  twgl.setUniforms(r.program, {
+  setUniforms(r.program, {
     u_size: [view.width, view.height],
     u_atlas: theme.map.atlasTex,
     u_sprites: r.sprites ?? theme.map.atlasTex,
     u_columns: theme.map.atlas.columns,
     u_cell: [view.cellDev.w, view.cellDev.h],
-    u_overlay: targets.overlayTex,
-    u_labelCell: [view.labelDev.w, view.labelDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-    u_height: view.height,
     u_accent: theme.uniforms.accent,
     u_focusMode: focus.folklore
       ? 2
@@ -240,7 +230,13 @@ export function folklorePass(
     u_pulse: focusPulse(time, !reducedMotion),
   });
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  // In focus, the scene is opaque where the figures are (shaders/glyph.ts).
+  gl.blendFuncSeparate(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA,
+    focus.folklore ? gl.ONE : gl.ZERO,
+    gl.ONE,
+  );
   gl.bindVertexArray(r.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, r.buffer);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);

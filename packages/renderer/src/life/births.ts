@@ -4,7 +4,7 @@ import { metricFrame } from './frames';
 import { bodiesOverlap } from './occupancy';
 import type { ContinuityCounter, ContinuityRejection } from './diagnostics';
 import type { WorldGroundGuard } from './simulate';
-import { lngLatToTile } from '../raster/geometry';
+import { lngLatToTile } from '../raster/tile-space';
 import { bodyCorners, type Body } from './occupancy';
 import type { LngLatBounds } from './procession';
 import type { Mover, TileLife } from './simulate';

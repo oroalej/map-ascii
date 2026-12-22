@@ -11,7 +11,8 @@ const luminance = (hex: number) =>
 describe('sun glint', () => {
   it('needs the water detail, and a sun on it', () => {
     const source = glyphFragmentFor();
-    expect(source).toContain('if (u_waterDepth && u_sunGlint > 0.0 && (water || paddy)) {');
+    expect(source).toContain('if (u_waterDepth && u_sunGlint > 0.0) {');
+    expect(source).toContain('if (water || paddy) {');
     expect(source).toContain('u_sunGlint * directSun() * inPatch');
   });
 
@@ -40,7 +41,7 @@ describe('wakes', () => {
     expect(source).toContain(
       `bool wakeCell = u_waterDepth && water && shadowByte == ${LIFE_WAKE};`,
     );
-    expect(source).toContain('float wakeFoam = wakeCell ? float(lifeClass) / 63.0 : 0.0;');
+    expect(source).toContain('float wakeFoam = wakeCell ? float(lifeCode & 63) / 63.0 : 0.0;');
     expect(source).toContain('if (wakeGlyph != 0) glyph = wakeGlyph;');
     expect(source).toContain('vec3 foam = u_waterFoam');
     expect(source).toContain('back = mix(back, foam * shade, wakeFoam');

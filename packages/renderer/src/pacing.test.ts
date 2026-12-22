@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_STEP_S } from './life/config';
 import {
   ACTIVE_FRAME_MS,
   ACTIVE_MS,
@@ -7,10 +8,17 @@ import {
   cameraDue,
   frameInterval,
   LIGHT_FRAME_MS,
+  LIVELY_FRAME_MS,
   lightFrames,
   IDLE_FRAME_MS,
   nextAnchor,
   PACING_SLACK_MS,
+  STEP_PACE,
+  stepDue,
+  stepInterval,
+  STILL_FRAME_MS,
+  stillCost,
+  stillDue,
   watchVisibility,
 } from './pacing';
 
@@ -89,6 +97,18 @@ describe('animationDue', () => {
   });
 });
 
+it('draws what stands still less often where that takes long, but not too seldom', () => {
+  const due = (costMs: number) =>
+    Array.from({ length: 100 }, (_, i) => i * 10).find((at) => stillDue(at, 0, costMs));
+  expect(due(0)).toBe(STILL_FRAME_MS);
+  expect(due(16)).toBe(STILL_FRAME_MS);
+  expect(due(80)).toBe(240);
+  expect(due(5000)).toBe(500);
+  // Nothing that flies waits as long, and a pause is not a cost.
+  expect(stillDue(50, 0, 0, LIVELY_FRAME_MS)).toBe(true);
+  expect(stillCost(60_000, 0)).toBe(500);
+});
+
 describe('watchVisibility', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -140,5 +160,36 @@ describe('light frames', () => {
     expect(lightFrames(false, between)).toBe(false);
     expect(lightFrames(true, between)).toBe(true);
     expect(lightFrames(true, LIGHT_FRAME_MS.leave + 1)).toBe(false);
+  });
+});
+
+describe('step pacing', () => {
+  it('does not wait for a frame that comes too late for a step to make up for', () => {
+    // 60 ms apart: at the second frame it would be 120 ms, of which a step takes 100.
+    expect(stepDue(60, 0, 17, 5)).toBe(false);
+    expect(stepDue(60, 0, 17, 5, 60)).toBe(true);
+    expect(stepDue(33, 0, 17, 5, 33)).toBe(false);
+  });
+
+  it('steps less often on wider views, where agents cross fewer pixels a second', () => {
+    expect(stepInterval(20.5, 0)).toBe(40);
+    expect(stepInterval(19.2, 0)).toBe(50);
+    expect(stepInterval(18, 0)).toBe(66);
+    expect(stepInterval(15, 0)).toBe(66);
+  });
+  it('rests for as long as the last step took, under the simulation clamp', () => {
+    expect(stepInterval(20.5, 10)).toBe(40);
+    expect(stepInterval(20.5, 30)).toBe(60);
+    expect(stepInterval(18, 40)).toBe(80);
+    expect(stepInterval(18, 70)).toBe(STEP_PACE.maxMs);
+    // Paced time is never lost: the longest gap stays within one simulated step.
+    expect(STEP_PACE.maxMs).toBeLessThan(MAX_STEP_S * 1000);
+  });
+  it('is due once the gap has passed, give or take a frame of jitter', () => {
+    expect(stepDue(1000, -Infinity, 18, 0)).toBe(true);
+    expect(stepDue(1040, 1000, 18, 0)).toBe(false);
+    expect(stepDue(1066 - PACING_SLACK_MS, 1000, 18, 0)).toBe(true);
+    expect(stepDue(1066, 1000, 18, 45)).toBe(false);
+    expect(stepDue(1090, 1000, 18, 45)).toBe(true);
   });
 });

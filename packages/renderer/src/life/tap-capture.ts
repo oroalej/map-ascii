@@ -1,8 +1,8 @@
-import { pointerCell } from '../picking';
 import { cellAt } from '../grid';
-import { SUB, unpackGlyph } from '../glyphs/select';
+import { unpackGlyph } from '../glyphs/select';
 import { folkloreHit } from '../folklore-pass';
-import { agentAt, describeAgent } from './describe';
+import { describeAgent } from './describe';
+import { pointedAgent } from './pointed';
 import { LIFE_AGENT_MASK } from './turn-signals';
 import { readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
 import type { Readback } from '../readback';
@@ -35,11 +35,9 @@ export function captureTap(
     if (current()) done({ ...tap, folklore: folklore.id });
     return;
   }
-  const [col, row] = pointerCell(point, f.dpr, f.grid);
-  const agent = agentAt(f.owners, f.targets.cols, f.targets.rows, f.agents, [col, row]);
-  const [x, y] = cellAt(point, f.dpr, f.grid);
-  const sx = Math.min(SUB.cols - 1, Math.floor((x - col) * SUB.cols));
-  const sy = Math.min(SUB.rows - 1, Math.floor((y - row) * SUB.rows));
+  // Whoever is in the pointed cell first, then its crowd and fixtures, then whose drawing is there.
+  const own = pointedAgent(point, { ...f, reach: undefined });
+  const { col, row, sx, sy } = own;
   const fixture = () => {
     if (!tap.signal && !tap.carnival && !tap.candle) {
       if (current()) done(tap);
@@ -65,7 +63,9 @@ export function captureTap(
       },
     );
   };
-  if (!agent || !describeAgent(agent)) {
+  let pointed = own;
+  if (!own.agent || !describeAgent(own.agent)) {
+    const [x, y] = cellAt(point, f.dpr, f.grid);
     const mx = Math.floor((x - col) * THRONG_MASK_SIDE);
     const my = Math.floor((y - row) * THRONG_MASK_SIDE);
     const bit = my * THRONG_MASK_SIDE + mx;
@@ -92,19 +92,23 @@ export function captureTap(
       );
       return;
     }
+    if (!own.agent && !tap.signal && !tap.carnival && !tap.candle) pointed = pointedAgent(point, f);
+  }
+  const { agent } = pointed;
+  if (!agent || !describeAgent(agent)) {
     fixture();
     return;
   }
-  const offset = (row * f.targets.cols + col) * 4;
+  const offset = (pointed.row * f.targets.cols + pointed.col) * 4;
   readLifeSurface(
     reads,
     attachment,
     f.targets,
     {
-      col,
-      row,
-      sx,
-      sy,
+      col: pointed.col,
+      row: pointed.row,
+      sx: pointed.sx,
+      sy: pointed.sy,
       cls: unpackGlyph(f.life[offset]!, f.life[offset + 1]!).cls,
       flags: f.life[offset + 2]! & LIFE_AGENT_MASK,
     },

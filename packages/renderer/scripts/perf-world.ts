@@ -26,8 +26,6 @@ import { metersPerCssPx } from '../src/grid';
 import { DEFAULT_CELLS, cellStep, stepCell } from '../src/density';
 import { viewportFor } from '../src/camera';
 import { withoutDecorations } from './decorations';
-import { classId } from '../src/classes';
-import { PersonPart } from '../src/life/people';
 import { City } from '@atlas/shared/schemas';
 import { activityLevels } from '../src/life/config';
 import type * as Snapshot from '../src/life/terrain-snapshot';
@@ -559,16 +557,7 @@ try {
             glyphs,
             b.world.visiblePuffs,
           );
-          if (!observedCues.puff)
-            for (let at = 0; at < nextPixels.length; at += 4)
-              if (
-                (nextPixels[at + 1]! & 63) === classId('life_person') &&
-                ((nextPixels[at + 3]! >> 4) & 7) === PersonPart.puff &&
-                nextPixels[at + 2]
-              ) {
-                observedCues.puff = true;
-                break;
-              }
+          observedCues.puff ||= b.world.visiblePuffs.length > 0;
           if (!allowDiff && !allowDecorativeDiff)
             deepStrictEqual(nextPixels, oldPixels, `${name}: packed frame ${frame}`);
         }

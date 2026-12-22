@@ -1,7 +1,14 @@
 import { FINE_CELL_WIDTH } from './density';
+import { bindFrame } from './scene';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
-import { throng, type ThrongFieldPool, type ThrongGuardFactory } from './life/throng';
+import {
+  throng,
+  type ThrongFieldPool,
+  type ThrongGuardFactory,
+  type ThrongPayload,
+} from './life/throng';
+import { LIFE_AGENT_MASK } from './life/turn-signals';
 import type { ProcessionRoute } from '@atlas/shared';
 import { project } from './camera';
 import { EMPTY_FOLKLORE, type FolklorePacket } from './life/folklore';
@@ -27,10 +34,10 @@ import { hauntUniforms, createHauntUniformScratch } from './folklore-pass';
  * on the grid every frame.
  */
 import { screenArea, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
-import { normalizeFocus, type LifeFocus } from './focus';
+import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
 export { placeGrid, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
-import * as twgl from 'twgl.js';
+import { setUniforms } from './program-info';
 import {
   bandVisibility,
   CLASS_ZOOM,
@@ -63,8 +70,6 @@ import {
   drawCrowns,
   drawGround,
   uploadLife,
-  uploadCrowdMask,
-  uploadLifeParts,
   uploadEffectClocks,
   uploadFixtures,
   uploadSignalLights,
@@ -90,15 +95,8 @@ import { labelIntersectsArea, type Box, type LabelLayout } from './label-layout'
 import type { LabelMemory, LabelMemoryEntry, LabelOrderKey } from './label-stability';
 import { cellBits, windowShareUniform } from './life/config';
 import { LIFE_OCCLUDERS } from './life/surface-visibility';
-import {
-  createUtilityPackingScratch,
-  utilityViewportVisibility,
-  type UtilityPackingScratch,
-} from './life/utilities';
 import { packLife, type LifeGrid } from './life/draw';
-import { createLifeParts, type LifePartsTarget } from './life/parts-layer';
-import { sextantSplits } from './glyphs/atlas';
-import { EffectClocks, ORDINARY_CLOCK, heldClock } from './life/effect-clocks';
+import { EffectClocks } from './life/effect-clocks';
 import type { FrameProfiler } from './profile';
 import {
   packBeams,
@@ -111,22 +109,16 @@ import {
 } from './life/lights';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
-import { rainGlyphIndex, type WindNow } from './life/wind';
-import { buntingWindResponse } from './life/bunting-motion';
-import { rainGlyphs, sextantGlyphs, type Theme } from './theme';
+import type { WindNow } from './life/wind';
+import type { Theme } from './theme';
 import {
-  fixtureShadowKey,
   packFixtures,
   createFixturePackingScratch,
   type FixturePackingScratch,
   packSignalLights,
   updateFixtureSignals,
-  FixtureSignalChange,
-  updateFixtureFlags,
-  type FixtureMotion,
   type PackedFixtures,
   type StreetFixture,
-  updatePedestrianVisibility,
   type FixtureVisibility,
   type PalayState,
   FixtureSight,
@@ -145,7 +137,7 @@ const fishWater = [classId('water_river'), classId('water_area')];
 const seeThrough = seeThroughMask();
 const roads = roadMask();
 const areas = subcellAreas();
-const lifeCellBits = cellBits();
+export const lifeCellBits = cellBits();
 
 /** A tile to draw and its mesh. */
 export type TileDraw = { tile: TileId; mesh: TileMesh };
@@ -308,7 +300,7 @@ export function cellPass(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
   gl.useProgram(program.program);
-  twgl.setUniforms(program, {
+  setUniforms(program, {
     u_depth: depths,
     u_ground: grounds,
     u_groundDepth: groundsDepth,
@@ -326,7 +318,7 @@ export function cellPass(
   const regionMatrices = layers.region.map(({ tile }) => placement.tileMatrix(tile));
   const drawFlat = () => {
     layers.region.forEach(({ mesh }, i) => {
-      twgl.setUniforms(program, {
+      setUniforms(program, {
         u_matrix: regionMatrices[i]!,
         u_surfaceScale:
           mesh.region.fills.surfaceScale !== undefined
@@ -336,7 +328,7 @@ export function cellPass(
       drawGround(gl, mesh.region);
     });
     layers.tiles.forEach(({ mesh }, i) => {
-      twgl.setUniforms(program, {
+      setUniforms(program, {
         u_matrix: matrices[i]!,
         u_surfaceScale:
           mesh.fills.surfaceScale !== undefined ? [mesh.fills.surfaceScale, 1 / 32767] : [1, 1],
@@ -349,7 +341,7 @@ export function cellPass(
     gl.viewport(0, 0, width, height);
     for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]);
     gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
-    twgl.setUniforms(program, { u_sub: sub });
+    setUniforms(program, { u_sub: sub });
   };
 
   // Everything but the tree crowns, which the crown pass adds (and moves) over this base.
@@ -388,7 +380,7 @@ export function crownPass(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
   gl.useProgram(program.program);
-  twgl.setUniforms(program, {
+  setUniforms(program, {
     u_depth: depths,
     u_ground: grounds,
     u_groundDepth: groundsDepth,
@@ -411,13 +403,13 @@ export function crownPass(
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, width, height);
     const underlying = fbo === targets.cellFbo ? base : subBase;
-    twgl.setUniforms(program, {
+    setUniforms(program, {
       u_sub: sample,
       u_crownBaseClass: underlying.classTex,
       u_crownBaseAttr: underlying.attrTex,
     });
     for (const { mesh, matrix } of drawn) {
-      twgl.setUniforms(program, { u_matrix: matrix });
+      setUniforms(program, { u_matrix: matrix });
       drawCrowns(gl, mesh);
     }
   };
@@ -522,13 +514,14 @@ export function selectPass(
   wind: WindNow,
   sun: Sun | null = null,
   shadows = true,
-  awnings = true,
   crop: CropPass | null = null,
   cursor?: CursorWind,
   /** The frame's lighting (`frameLighting`), shared with the glyph pass; grass ink follows it. */
   lighting: FrameLighting = NOON,
   /** Whether water reads its depth (quality.ts `waterDetail`). */
   waterDepth = false,
+  /** 0–1: how much of the ground's and the roofs' shade is left to the cells (shadows.ts). */
+  cellShade = 1,
 ) {
   const { tables } = themeRes.map;
   gl.bindFramebuffer(gl.FRAMEBUFFER, targets.glyphFbo);
@@ -542,7 +535,7 @@ export function selectPass(
     u_baseAttr: targets.base.attrTex,
     u_baseId: targets.base.idTex,
     u_shadows: shadows,
-    u_awnings: awnings,
+    u_cellShade: cellShade,
     u_waterDepth: waterDepth,
     ...cropUniforms(crop),
     u_attr: targets.attrTex,
@@ -638,6 +631,17 @@ export function frameLighting(
     u_cloudOffset: weather.cloudOffset ?? [0, 0],
   };
 }
+/** What the glyph pass makes of the surfaces (surfaces.ts) that will be drawn over it this frame. */
+export type GlyphCover = {
+  /** 0–1: how far they have come in. */
+  strength: number;
+  /** `cellBits`, with the share of its own glyphs each class keeps in the top bits (`KEEP_SHIFT`). */
+  cellBits: Int32Array;
+  /** The classes' fills with the streets lit up (roads.ts `streetFills`); absent: the theme's. */
+  fillColors?: Float32Array;
+  fills?: Float32Array;
+};
+
 export type FrameLighting = ReturnType<typeof frameLighting>;
 
 /** A clear noon with no lamps: open grass keeps its resting ink (glyphs/select.ts LIGHT_INK). */
@@ -661,7 +665,7 @@ const NOON: FrameLighting = {
 };
 
 /** The way toward the sun in world cells' axes (x east, y south) and its altitude's tangent. */
-function sunVector(sun: Sun | null): [number, number, number] {
+export function sunVector(sun: Sun | null): [number, number, number] {
   const az = ((sun?.azimuth ?? 0) * Math.PI) / 180;
   const tan = sun ? Math.tan((Math.max(sun.altitude, 1) * Math.PI) / 180) : 0;
   return [Math.sin(az), -Math.cos(az), tan];
@@ -705,17 +709,18 @@ function rippleUniforms(ripples: Weather['ripples']) {
  */
 type Texels = {
   clocks?: EffectClocks;
-  clockCells?: number[];
   clockUpload?: number;
   clockCandidates?: boolean;
-  candles?: boolean;
   held?: { frame: object; inputs: readonly unknown[]; drawn: number };
   life: Uint8Array;
+  /** What of it is uploaded, their shadows and wakes, and the rows that hold any (`uploadGround`). */
+  ground?: Uint32Array<ArrayBuffer>;
+  groundRows: readonly [number, number];
+  /** The crowd last packed, for drawings/agents.ts. */
+  crowd?: ThrongPayload;
   crowdMask?: Uint32Array;
   crowdCells?: number[];
   crowdPending?: boolean;
-  /** The part layer's CPU copy, from the first frame that draws with it. */
-  lifeParts?: LifePartsTarget;
   owners: Uint32Array;
   revision: number;
   light: Uint8Array;
@@ -732,6 +737,7 @@ const texels = (targets: CellTargets): Texels => {
     const size = targets.cols * targets.rows * 4;
     found = {
       life: new Uint8Array(size),
+      groundRows: [targets.rows, 0],
       owners: new Uint32Array(size / 4),
       revision: 0,
       light: new Uint8Array(size),
@@ -773,15 +779,34 @@ export function labelCovers(targets: CellTargets, col: number, row: number): boo
   );
 }
 
-/** Where a cell's sextants divide, device px (glyphs/atlas.ts): the column, then two rows. */
-export function sextantSplit({ w, h }: { w: number; h: number }): [number, number, number] {
-  const { xs, ys } = sextantSplits(w, h);
-  return [xs[1], ys[1], ys[2]];
+/**
+ * Upload what whoever moves leaves on the ground, their shadows and wakes: only the rows that hold
+ * any, or did the last time.
+ */
+function uploadGround(gl: GL, targets: CellTargets, buffers: Texels) {
+  const { cols, rows } = targets;
+  const { buffer, byteOffset } = buffers.life;
+  const all = new Uint32Array(buffer, byteOffset, cols * rows);
+  const ground = (buffers.ground ??= new Uint32Array(all.length));
+  let [first, end] = [rows, 0];
+  for (let row = 0; row < rows; row++) {
+    let any = 0;
+    for (let i = row * cols; i < (row + 1) * cols; i++) {
+      const texel = all[i]!;
+      any |= ground[i] = (texel >>> 16) & LIFE_AGENT_MASK ? 0 : texel;
+    }
+    if (!any) continue;
+    first = Math.min(first, row);
+    end = row + 1;
+  }
+  const [from, to] = [Math.min(first, buffers.groundRows[0]), Math.max(end, buffers.groundRows[1])];
+  buffers.groundRows = [first, end];
+  if (from < to) uploadLife(gl, targets, new Uint8Array(ground.buffer), [from, to]);
 }
 
 /**
- * Put the agents on the cell grid (life/draw.ts), with the flying birds' shadows while the `sun`
- * is up, and upload them to the life texture. Returns how many landed on the grid.
+ * Put the agents on the cell grid (life/draw.ts), and upload their shadows while the `sun` is up,
+ * and their wakes. Returns how many landed on the grid.
  */
 export function lifePass(
   gl: GL,
@@ -794,23 +819,18 @@ export function lifePass(
   sun?: Sun | null,
   profiler?: FrameProfiler,
   allowsGroundCell?: LifeGrid['allowsGroundCell'],
-  focus?: ReadonlySet<LifeFocus>,
   /** Immutable paired agent/terrain frame; unchanged accepted worker frames may reuse it. */
   heldFrame?: object,
   speakers?: LifeGrid['speakers'],
-  puffs?: Float64Array,
   crowd?: {
     event: ProcessionRoute;
     progress: number;
     quality: number;
-    clock?: number;
     guardFor?: ThrongGuardFactory;
     pool?: ThrongFieldPool;
     /** Absolute cells crowds may use (`grid.ts` `coreCells`), when the grid has a pan margin. */
     bounds?: { left: number; top: number; right: number; bottom: number };
   },
-  /** Color agents sextant by sextant (quality.ts `lifeDetail`). */
-  detail = false,
   /** Trail wakes behind moving boats (quality.ts `waterDetail`). */
   wakes = false,
 ): number {
@@ -833,7 +853,6 @@ export function lifePass(
         view.cellDev.h,
         agents,
         sun,
-        focus,
         speakers,
         crowd?.event,
         crowd?.progress,
@@ -842,7 +861,6 @@ export function lifePass(
         bounds?.top,
         bounds?.right,
         bounds?.bottom,
-        detail,
         wakes,
       ]
     : undefined;
@@ -871,6 +889,7 @@ export function lifePass(
       )
     : undefined;
   buffers.crowdPending = crowdPayload?.pending;
+  buffers.crowd = crowdPayload;
   if (crowdPayload?.cells.length) {
     buffers.crowdMask ??= new Uint32Array(cols * rows * 8);
     buffers.crowdCells ??= [];
@@ -878,22 +897,11 @@ export function lifePass(
 
   if (buffers.stampedVehicles.length < agents.length)
     buffers.stampedVehicles = new Uint8Array(agents.length);
-  if (detail) buffers.lifeParts ??= createLifeParts(cols * rows, rows);
-  const lifeParts = detail ? buffers.lifeParts : undefined;
   const packStart = profiler?.time();
-  buffers.candles = buffers.clockCandidates = !!crowdPayload?.cells.some((c) => c.agent.candle);
-  for (const agent of agents) {
-    if (!agent.candle) continue;
-    buffers.candles = true;
-    if (agent.effectClock !== undefined) {
-      buffers.clockCandidates = true;
-      break;
-    }
-  }
-  if (buffers.clockCandidates) {
-    buffers.clocks ??= new EffectClocks(cols * rows);
-    buffers.clockCells ??= [];
-  }
+  buffers.clockCandidates = agents.some(
+    ({ candle, effectClock }) => candle && effectClock !== undefined,
+  );
+  if (buffers.clockCandidates) buffers.clocks ??= new EffectClocks(cols * rows);
   const drawn = packLife(
     lifeTexels,
     {
@@ -914,15 +922,11 @@ export function lifePass(
     themeRes.map.lifeGlyphs,
     {
       owners: buffers.owners,
-      focus,
-      clockCells: buffers.clockCells,
       throng: crowdPayload,
       throngMask: buffers.crowdMask,
       throngCells: buffers.crowdCells,
-      parts: lifeParts,
       wakes,
     },
-    puffs,
   );
   buffers.crowdPending = !!(crowdPayload?.pending || crowdPayload?.stampPending);
   // Birds may overwrite crowd texels; their real owner clears the crowd permission mask.
@@ -931,29 +935,9 @@ export function lifePass(
       if (buffers.owners[i]) buffers.crowdMask.fill(0, i * 8, i * 8 + 8);
   buffers.stampedAgents = agents;
   buffers.revision++;
-  if (buffers.clocks) {
-    buffers.clocks.begin(0);
-    for (const cell of buffers.clockCells!) {
-      const agent = agents[buffers.owners[cell]! - 1];
-      if (agent?.candle) buffers.clocks.set(0, cell, agent.effectClock ?? ORDINARY_CLOCK);
-    }
-    for (const cell of buffers.crowdCells ?? [])
-      if (!buffers.owners[cell] && lifeTexels[cell * 4 + 3]! & 128)
-        buffers.clocks.set(0, cell, heldClock(crowd?.clock ?? 0));
-    buffers.clocks.finish(0);
-  }
   if (packStart !== undefined) profiler!.add('pack', profiler!.time() - packStart);
   const uploadStart = profiler?.time();
-  let crowdFirst = rows,
-    crowdEnd = 0;
-  for (const cell of buffers.crowdCells ?? []) {
-    const row = Math.floor(cell / cols);
-    crowdFirst = Math.min(crowdFirst, row);
-    crowdEnd = Math.max(crowdEnd, row + 1);
-  }
-  uploadCrowdMask(gl, targets, crowdEnd ? buffers.crowdMask : undefined, [crowdFirst, crowdEnd]);
-  uploadLife(gl, targets, lifeTexels);
-  uploadLifeParts(gl, targets, lifeParts?.texels, lifeParts && [lifeParts.first, lifeParts.end]);
+  uploadGround(gl, targets, buffers);
   if (heldFrame) buffers.held = { frame: heldFrame, inputs: inputs!, drawn };
   if (uploadStart !== undefined) profiler!.add('upload', profiler!.time() - uploadStart);
   return drawn;
@@ -991,9 +975,9 @@ export function lightPass(
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;
   const clocks = buffers.clocks;
-  clocks?.begin(1);
+  clocks?.begin();
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
-  clocks?.finish(1);
+  clocks?.finish();
   uploadLights(gl, targets, lightTexels);
   effectClockPass(gl, targets);
 }
@@ -1011,7 +995,6 @@ export function effectClockPass(gl: GL, targets: CellTargets) {
     if (targets.effectClockTex) uploadEffectClocks(gl, targets, undefined);
     if (buffers && !buffers.clockCandidates) {
       buffers.clocks = undefined;
-      buffers.clockCells = undefined;
       buffers.clockUpload = undefined;
     }
   }
@@ -1048,8 +1031,6 @@ const DEFAULT_WINDOW_SHARES = windowShareUniform(windowShares(0));
 const fixturesOf = new WeakMap<
   CellTargets,
   {
-    /** Which sun its hardware shadows were packed for (life/fixtures.ts `fixtureShadowKey`). */
-    shadowKey: string;
     packed: PackedFixtures;
     fixtures: readonly StreetFixture[];
     atlas: ThemeResources['map']['atlas'];
@@ -1059,14 +1040,15 @@ const fixturesOf = new WeakMap<
     cellHeight: number;
     lightTexels: Uint8Array;
     lightScores: Float32Array;
-    utilityScratch: UtilityPackingScratch;
-    fixtureScratch: FixturePackingScratch;
+    cols: number;
+    rows: number;
+    scratch: FixturePackingScratch;
     seasonal: boolean;
     /** Palay was packed, so the shader needs it. */
     palay: boolean;
     viewport: ReturnType<typeof screenArea>;
     /** Per cell, what a fixture written there reports when visible (`FixtureSight` bits). */
-    sight: Uint8Array;
+    sight: Uint16Array;
     palayKey: string;
   }
 >();
@@ -1074,7 +1056,7 @@ const fixturesOf = new WeakMap<
 /** Fixture visibility for `viewport`, from the sight bits recorded while packing. */
 function updateFixtureSight(
   visibility: FixtureVisibility,
-  sight: Uint8Array,
+  sight: Uint16Array,
   cols: number,
   rows: number,
   viewport: ReturnType<typeof screenArea>,
@@ -1085,6 +1067,9 @@ function updateFixtureSight(
       bits |= sight[r * cols + c]!;
   visibility.streetlights = (bits & FixtureSight.streetlights) !== 0;
   visibility.trafficSignals = (bits & FixtureSight.trafficSignals) !== 0;
+  visibility.utilities = (bits & FixtureSight.utilities) !== 0;
+  if (bits & FixtureSight.pedestrianSignals) visibility.pedestrianSignals = true;
+  else delete visibility.pedestrianSignals;
   if ('palay' in visibility) visibility.palay = (bits & FixtureSight.palay) !== 0;
   const seasonal = visibility.seasonal;
   if (seasonal)
@@ -1102,18 +1087,12 @@ export function fixturePass(
   fixtures: readonly StreetFixture[],
   clock: number,
   repack: boolean,
-  motion: FixtureMotion = { time: 0, strength: 0 },
   signalOffsets?: SignalOffsets,
-  /** The sun for hardware's shadows, while it's up and quality allows them. */
-  sun?: Sun | null,
   /** The harvest's palay; absent with Life off or outside the drying season. */
   palay?: PalayState,
 ): FixtureVisibility {
   let cache = fixturesOf.get(targets);
-  let changed = false;
-  let lightsChanged = false;
   const viewport = screenArea(view, placement.grid, view.cellDev);
-  const shadowKey = fixtureShadowKey(sun, view.camera.zoom);
   // Only a change of state packs again, not every frame; rows only turn where rows show.
   const palayKey = palay
     ? `${Math.round(palay.drying * 256)}/${palay.covered}/${view.camera.zoom >= PALAY_ROWS_ZOOM ? palay.hour : 0}`
@@ -1121,10 +1100,9 @@ export function fixturePass(
   if (
     repack ||
     !cache ||
-    cache.shadowKey !== shadowKey ||
     cache.palayKey !== palayKey ||
-    cache.packed.cloth.cols !== targets.cols ||
-    cache.packed.cloth.rows !== targets.rows ||
+    cache.cols !== targets.cols ||
+    cache.rows !== targets.rows ||
     cache.fixtures !== fixtures ||
     cache.atlas !== resources.map.atlas ||
     cache.zoom !== view.camera.zoom ||
@@ -1133,10 +1111,9 @@ export function fixturePass(
     cache.cellHeight !== view.cellDev.h
   ) {
     const area = viewport;
-    const utilityScratch = cache?.utilityScratch ?? createUtilityPackingScratch();
-    const fixtureScratch = cache?.fixtureScratch ?? createFixturePackingScratch();
+    const scratch = cache?.scratch ?? createFixturePackingScratch();
     const cells = targets.cols * targets.rows;
-    const sight = cache?.sight.length === cells ? cache.sight.fill(0) : new Uint8Array(cells);
+    const sight = cache?.sight.length === cells ? cache.sight.fill(0) : new Uint16Array(cells);
     const cols = targets.cols;
     // Only what can reach the window is projected (life/fixtures.ts `cullFixtures`).
     const a = placement.fromCell?.(0, 0),
@@ -1184,15 +1161,13 @@ export function fixturePass(
       view.camera.zoom,
       (glyph) => resources.map.atlas.index(glyph),
       clock,
-      motion,
-      utilityScratch,
-      fixtureScratch,
+      scratch,
       signalOffsets,
-      shadowKey && sun ? { sun, sextants: sextantGlyphs } : undefined,
       palay,
     );
     cache = {
-      shadowKey,
+      cols: targets.cols,
+      rows: targets.rows,
       palayKey,
       packed,
       fixtures,
@@ -1209,26 +1184,13 @@ export function fixturePass(
         cache?.lightScores.length === targets.cols * targets.rows
           ? cache.lightScores
           : new Float32Array(targets.cols * targets.rows),
-      utilityScratch,
-      fixtureScratch,
+      scratch,
       seasonal: (packed.seasonalCells ?? 0) > 0,
       palay: (packed.palayCells ?? 0) > 0,
       viewport,
       sight,
     };
     fixturesOf.set(targets, cache);
-    changed = true;
-    lightsChanged = true;
-  } else {
-    const phases = updateFixtureSignals(cache.packed, clock, signalOffsets);
-    changed = phases !== 0;
-    lightsChanged = (phases & FixtureSignalChange.vehicle) !== 0;
-  }
-  const flagsChanged = updateFixtureFlags(cache.packed, motion);
-  if (changed || flagsChanged) {
-    uploadFixtures(gl, targets, cache.packed.texels);
-  }
-  if (lightsChanged) {
     packSignalLights(
       cache.lightTexels,
       cache.packed,
@@ -1241,26 +1203,16 @@ export function fixturePass(
       },
       cache.lightScores,
     );
+    uploadFixtures(gl, targets, cache.packed.texels);
     uploadSignalLights(gl, targets, cache.lightTexels);
-  }
+  } else if (updateFixtureSignals(cache.packed, clock, signalOffsets))
+    uploadFixtures(gl, targets, cache.packed.texels);
   if (
     viewport.left !== cache.viewport.left ||
     viewport.right !== cache.viewport.right ||
     viewport.top !== cache.viewport.top ||
     viewport.bottom !== cache.viewport.bottom
   ) {
-    cache.packed.visibility.utilities = utilityViewportVisibility(
-      cache.packed.utilityCells,
-      targets.cols,
-      (c, r) =>
-        c >= viewport.left && c <= viewport.right && r >= viewport.top && r <= viewport.bottom,
-    );
-    updatePedestrianVisibility(
-      cache.packed,
-      targets.cols,
-      (c, r) =>
-        c >= viewport.left && c <= viewport.right && r >= viewport.top && r <= viewport.bottom,
-    );
     // An in-margin pan moves the viewport over the packed window without packing it again.
     updateFixtureSight(cache.packed.visibility, cache.sight, targets.cols, targets.rows, viewport);
     cache.viewport = viewport;
@@ -1278,8 +1230,8 @@ const standingOf = (kinds: Int32Array | undefined) => {
 };
 
 /**
- * Draw the glyphs at full resolution: the map, the life layer's agents over it, and the
- * overlay's labels on top, all lit for the time of day (`daylight`, 0 night – 1 day).
+ * Draw the glyphs at full resolution: the map, and the life layer's agents over it, all lit for
+ * the time of day (`daylight`, 0 night – 1 day).
  * `lampShow` is how far the streetlights (`lightPass`) have faded in at this zoom, 0–1.
  */
 export function glyphPass(
@@ -1290,7 +1242,7 @@ export function glyphPass(
   theme: Theme,
   view: View,
   grid: Grid,
-  labelGrid: Grid,
+  cover: GlyphCover | undefined,
   time: number,
   reducedMotion: boolean,
   daylight: number,
@@ -1318,14 +1270,12 @@ export function glyphPass(
     folklore,
     candleFlare,
   ),
-  /** Draw elsewhere, without labels: the morph's snapshot of the last frame (morph.ts). */
-  snapshot?: { framebuffer: WebGLFramebuffer; overlay: WebGLTexture },
+  /** Draw into this instead: the morph's snapshot of the last frame (morph.ts). */
+  snapshot?: WebGLFramebuffer,
 ) {
   const { atlas, tables } = themeRes.map;
-  const label = themeRes.label;
   const { cellDev } = view;
-  const focused =
-    focus.folklore || focus.mask[0] !== 0 || focus.mask[1] !== 0 || focus.life.size > 0;
+  const focused = isFocused(focus);
   const hasEffectClocks = targets.effectClockTex !== undefined;
   const program = glyphProgram(
     gl,
@@ -1333,11 +1283,10 @@ export function glyphPass(
     focused,
     hasEffectClocks,
     fixturesOf.get(targets)?.seasonal === true,
-    true,
     fixturesOf.get(targets)?.palay === true || (weather.mist ?? 0) > 0,
   );
-  gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot?.framebuffer ?? null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
+  if (snapshot) gl.bindFramebuffer(gl.FRAMEBUFFER, snapshot);
   gl.useProgram(program.program);
   const glyphUniforms: Record<string, unknown> = {
     u_glyphs: targets.glyphTex,
@@ -1348,49 +1297,38 @@ export function glyphPass(
     u_shift: [grid.shiftX, grid.shiftY],
     u_height: view.height,
     u_columns: atlas.columns,
-    u_labelAtlas: label.atlasTex,
-    u_labelCell: [label.cellDev.w, label.cellDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-    u_labelColumns: label.atlas.columns,
     u_colors: tables.colors,
     ...cropUniforms(crop),
-    u_fillColors: tables.fillColors,
-    u_fills: tables.fills,
+    u_fillColors: cover?.fillColors ?? tables.fillColors,
+    u_fills: cover?.fills ?? tables.fills,
     u_background: theme.background.slice(0, 3),
     u_time: time,
     u_rippleCount: reducedMotion ? 0 : (weather.ripples?.length ?? 0),
     u_ripples: rippleUniforms(weather.ripples),
     u_pulse: reducedMotion ? [-1, -1] : [classId('marker_landmark'), classId('marker_heritage')],
     ...lighting,
-    u_overlay: snapshot?.overlay ?? targets.overlayTex,
-    u_labelColor: themeRes.uniforms.label,
     u_accent: themeRes.uniforms.accent,
     u_carnivalCount: reducedMotion ? 0 : (carnival?.count ?? 0),
     ...(carnival && { u_carnivalCenters: carnival.centers, u_carnivalAxes: carnival.axes }),
-    u_buntingWind: buntingWindResponse(weather.wind?.strength ?? 0, reducedMotion),
-    u_buntingWindDir: weather.wind?.dir ?? [0, 0],
     ...cursorUniforms(reducedMotion ? undefined : weather.cursorWind),
     u_focus: focused,
-    u_focusLife: focus.life.size > 0,
     u_focusClasses: focus.mask,
     u_waterDetail: !!weather.detail && !reducedMotion,
     u_waterDepth: !!weather.waterFeatures,
     u_waterBank: themeRes.uniforms.waterBank,
     u_waterDeep: themeRes.uniforms.waterDeep,
+    u_noonLift: themeRes.uniforms.noonLift,
     u_waterGlint: themeRes.uniforms.waterGlint,
     u_waterFoam: themeRes.uniforms.waterFoam,
     u_fish: !!weather.fish && !reducedMotion,
     u_fishWater: fishWater,
     u_waterGlyphs: themeRes.map.waterGlyphs,
     u_life: targets.lifeTex,
-    u_crowdMask: targets.crowdMaskTex,
-    u_hasCrowdMask: !!targets.crowdMaskActive,
-    u_lifeParts: targets.lifePartsTex,
-    u_hasLifeParts: !!targets.lifePartsActive,
-    u_sextantSplit: sextantSplit(cellDev),
     u_subClass: targets.sub.classTex,
     u_subAttr: targets.sub.attrTex,
-    u_cellBits: lifeCellBits,
+    u_subId: targets.sub.idTex,
+    u_roofs: themeRes.uniforms.roofs,
+    u_cellBits: cover?.cellBits ?? lifeCellBits,
     u_windowShare: weather.windowShare ?? DEFAULT_WINDOW_SHARES,
     u_origin: [grid.originCol, grid.originRow],
     u_attr: targets.attrTex,
@@ -1400,24 +1338,14 @@ export function glyphPass(
     u_signalLight: targets.signalLightTex,
     u_dpr: view.dpr,
     u_dither: view.cellDev.w / view.dpr < FINE_CELL_WIDTH ? Math.max(1, Math.floor(view.dpr)) : 0,
+    u_covered: cover?.strength ?? 0,
     u_moon: moon,
     u_sunGlint: weather.sunGlint ?? 0,
     u_crownClass: classId('tree_crown'),
     u_crownSun: sun && sun.altitude > 0 ? sunVector(sun) : [-Math.SQRT1_2, -Math.SQRT1_2, 0.7],
-    u_vehicle: classId('life_vehicle'),
     u_vehicleOccluders: LIFE_OCCLUDERS,
-    u_boat: classId('life_boat'),
-    u_train: classId('life_train'),
-    u_person: classId('life_person'),
-    u_bird: classId('life_bird'),
-    u_paints: themeRes.uniforms.paints,
     u_awningPaints: themeRes.uniforms.awnings,
-    u_birdPaints: themeRes.uniforms.birds,
     u_rain: weather.rain,
-    u_rainSlant: weather.wind?.dir[0] ?? 0,
-    u_rainGlyph: atlas.index(rainGlyphs[weather.wind ? rainGlyphIndex(weather.wind.dir) : 0]!),
-    // The label color, a little blue: pale drops on the dark theme, dark ones on the light.
-    u_rainColor: themeRes.uniforms.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],
     u_mistDetail: weather.mistDetail ?? false,
@@ -1444,7 +1372,7 @@ export function streetTextPass(
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, view.width, view.height);
   gl.useProgram(programs.labels.program);
-  twgl.setUniforms(programs.labels, {
+  setUniforms(programs.labels, {
     u_size: [view.width, view.height],
     u_shift: [grid.shiftX, grid.shiftY],
     u_cell: [themeRes.label.cellDev.w, themeRes.label.cellDev.h],

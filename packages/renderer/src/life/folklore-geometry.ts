@@ -1,6 +1,6 @@
 import earcut from 'earcut';
 import type { FolkloreSiteKind } from '@atlas/shared';
-import { EXTENT, insidePolygon, type TilePoint } from '../raster/geometry';
+import { EXTENT, insidePolygon, type TilePoint } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { frameBetween } from './frames';
 import {

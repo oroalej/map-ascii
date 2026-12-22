@@ -3,14 +3,16 @@ import { roofFrame, type RoofPlan } from '@atlas/shared';
 import {
   buildTileGeometry,
   createIdRegistry,
+  featureIndex,
+  ID_BITS,
   lngLatToTile,
+  paintedId,
   tileToLngLat,
   transferables,
   type TileFeatureLike,
 } from './geometry';
-import { classId, Flags, variantCode } from '../classes';
+import { classId, Flags, ROOF_PAINT_COUNT, variantCode } from '../classes';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
-import { roofSurfaceCode } from '../glyphs/roofs';
 
 const tile = { z: 16, x: 55193, y: 30264 };
 const origin = tileToLngLat(tile, { x: 4080, y: 2000 });
@@ -72,7 +74,7 @@ it('keeps both wing axes, exact triangulated coverage and unchanged Life/selecti
     split = build([building(JSON.stringify(plan))]);
   expect(split.life).toEqual(normal.life);
   expect(split.points).toEqual(normal.points);
-  expect(new Set(split.fills.ids)).toEqual(new Set([1]));
+  expect(new Set(Array.from(split.fills.ids, featureIndex))).toEqual(new Set([1]));
   const angles = new Set(Array.from(split.fills.meta).filter((_, i) => i % 4 === 3));
   expect(angles).toEqual(new Set([0, 128]));
   const { positions, indices } = split.fills;
@@ -105,7 +107,7 @@ it('keeps mixed fill surfaces aligned and excludes parts, timber, flat roofs and
   expect(fills.surface).toHaveLength(fills.ids.length * 4);
   for (let i = 0; i < fills.ids.length; i++) {
     const ridged = (fills.meta[i * 4 + 2]! & Flags.ridged) !== 0;
-    expect(ridged).toBe(fills.ids[i] === 2);
+    expect(ridged).toBe(featureIndex(fills.ids[i]!) === 2);
     if (!ridged) expect(Array.from(fills.surface!.slice(i * 4, i * 4 + 4))).toEqual([0, 0, 0, 0]);
   }
   expect(build([features[0]!]).fills.surface).toBeUndefined();
@@ -130,7 +132,7 @@ it('transfers each roof/crown buffer once and falls back on invalid or old plans
   expect(buffers.every((buffer) => buffer.byteLength === 0)).toBe(true);
 });
 
-it('packs physical roof faces without changing classification away from derivative boundaries', () => {
+it('packs physical roof faces to within a step of the buffer', () => {
   for (const shape of [RoofShape.gabled, RoofShape.hipped, RoofShape.pyramidal]) {
     const samples: RoofSurface[] = [];
     for (const x of [-4, -2, 0, 2, 4])
@@ -143,7 +145,6 @@ it('packs physical roof faces without changing classification away from derivati
         packed.surface.slice(i * 4, i * 4 + 4),
         (v, j) => v * (j === 3 ? 1 / 32767 : packed.surfaceScale!),
       ) as RoofSurface;
-      expect(roofSurfaceCode(decoded, 0.2, 0.2)).toBe(roofSurfaceCode(sample, 0.2, 0.2));
       decoded.forEach((v, j) =>
         expect(Math.abs(v - sample[j]!)).toBeLessThan(j === 3 ? 1 / 32767 : 1 / 128 + 0.00001),
       );
@@ -230,4 +231,25 @@ it('classifies mapped roof shapes without interpreting timber or landmark parts 
   ] as const)
     expect(variantCode('building', value)).toBe(expected);
   expect(variantCode('furniture', undefined)).toBe(0);
+});
+it('paints each house from its own id, the same in every tile, and leaves other classes plain', () => {
+  const paintOf = (feature: TileFeatureLike, x = tile.x) => {
+    const geo = buildTileGeometry(
+      { buildings: { extent: 4096, length: 1, feature: () => feature } },
+      createIdRegistry(),
+      { ...tile, x },
+      16,
+    );
+    const paints = new Set(Array.from(geo.fills.ids, (id) => id >>> ID_BITS));
+    expect(paints.size).toBe(1);
+    return [...paints][0]!;
+  };
+  const houses = Array.from({ length: 60 }, (_, i) => building(undefined, { id: `osm:way/${i}` }));
+  const paints = houses.map((house) => paintOf(house));
+  expect(Math.min(...paints)).toBeGreaterThanOrEqual(1);
+  expect(Math.max(...paints)).toBeLessThanOrEqual(ROOF_PAINT_COUNT);
+  expect(new Set(paints).size).toBeGreaterThan(6);
+  expect(houses.map((house) => paintOf(house, tile.x + 1))).toEqual(paints);
+  expect(paintOf(building(undefined, { class: 'building_school' }))).toBe(0);
+  expect(featureIndex(paintedId((1 << ID_BITS) - 1, 'a'))).toBe((1 << ID_BITS) - 1);
 });

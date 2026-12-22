@@ -1,7 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { prepareProgram, type GL } from './gpu';
-import { deleteOptionalPrograms, optionalProgram, type OptionalLinks } from './optional-programs';
-import type * as twgl from 'twgl.js';
+import {
+  deleteOptionalPrograms,
+  linking,
+  optionalProgram,
+  type LinkQueue,
+  type OptionalLinks,
+} from './optional-programs';
+import type { ProgramInfo } from './program-info';
 
 vi.mock('./gpu', () => ({ prepareProgram: vi.fn() }));
 
@@ -10,7 +16,7 @@ const gl = {
   isContextLost: vi.fn(() => false),
 };
 const context = gl as unknown as GL;
-const info = { program: {} } as twgl.ProgramInfo;
+const info = { program: {} } as ProgramInfo;
 const link = (ready = true) => ({
   ready: vi.fn(() => ready),
   finish: vi.fn(() => info),
@@ -52,13 +58,39 @@ it('stays off after a failed link or a failed submission, without throwing', () 
     throw new Error('allocation');
   });
   expect(optionalProgram(context, programs, 'bloom', 'v', 'f')).toBeUndefined();
+  expect(optionalProgram(context, programs, 'bloom', 'v', 'f')).toBeUndefined();
+  expect(prepareProgram).toHaveBeenCalledTimes(2);
+});
+
+it('compiles one program at a time, behind the base programs too', () => {
+  const base = link(false);
+  const first = link(false);
+  vi.mocked(prepareProgram).mockReturnValueOnce(first).mockReturnValueOnce(link());
+  const programs: LinkQueue = {
+    optional: new Map() as OptionalLinks,
+    baseLinks: { pending: new Map([['select', base]]) },
+  };
+  const ask = (name: string) => optionalProgram(context, programs, name, 'v', () => name);
+  ask('ink');
+  expect(prepareProgram).not.toHaveBeenCalled();
+  expect(programs.waiting).toBe(true);
+  expect(linking(programs)).toBe(true);
+  base.ready.mockReturnValue(true);
+  expect(linking(programs)).toBe(false);
+  ask('ink');
+  ask('bloom');
+  expect(vi.mocked(prepareProgram).mock.calls.map((call) => call[2])).toEqual(['ink']);
+  first.ready.mockReturnValue(true);
+  ask('bloom');
+  expect(vi.mocked(prepareProgram).mock.calls.map((call) => call[2])).toEqual(['ink', 'bloom']);
 });
 
 it('deletes linked programs, cancels pending ones, and touches no GL handle after loss', () => {
   const pending = link(false);
   const linked = link();
-  vi.mocked(prepareProgram).mockReturnValueOnce(pending).mockReturnValueOnce(linked);
+  vi.mocked(prepareProgram).mockReturnValueOnce(linked).mockReturnValueOnce(pending);
   const programs = { optional: new Map() as OptionalLinks };
+  optionalProgram(context, programs, 'linked', 'v', 'f');
   optionalProgram(context, programs, 'pending', 'v', 'f');
   optionalProgram(context, programs, 'linked', 'v', 'f');
   deleteOptionalPrograms(context, programs.optional);

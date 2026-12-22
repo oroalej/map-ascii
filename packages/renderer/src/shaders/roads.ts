@@ -1,0 +1,108 @@
+/**
+ * The streets' strips (roads.ts): every road record (raster/roads.ts) drawn into a screen-size
+ * target, blended by MAX, so overlapping streets join into one outline with no seams. Red is how far
+ * inside a street the pixel lies, and alpha the street's rank. The streets' own characters are drawn
+ * from it (drawings/streets.ts).
+ */
+import { ROAD_CODE, RoadShape } from '../raster/road-records';
+
+export const ROAD_LOOK = {
+  /** The strips' reach past a road's edge, CSS px: enough for the characters of its kerb. */
+  outside: 10,
+  /** Half of the distance scale's range lies within this of a road's far side, CSS px. */
+  scale: 24,
+  /** Least half width by rank, CSS px, where the real one is thinner. */
+  least: [0.9, 1.4, 2, 2.6],
+  /** Middle paint: dash and gap, m. */
+  dash: [3, 4.5],
+} as const;
+
+/** Distance inside a road (device px, negative outside) as a 0-1 channel; finest at the edge. */
+export const roadDistanceGlsl = /* glsl */ `
+float packInside(float d) { d += u_outside; return d <= 0.0 ? 0.0 : d / (d + u_scale); }
+float unpackInside(float r) { return r * u_scale / (1.0 - min(r, 0.998)) - u_outside; }
+`;
+
+export const roadStripVertex = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec4 a_ends;   // tile units
+layout(location = 1) in vec3 a_shape;  // half width at each end in m, code
+uniform vec4 u_place;                  // tile units to device px: scale, offset
+uniform vec2 u_size;
+uniform float u_perMeter;              // device px
+uniform vec4 u_least;
+uniform float u_outside;
+out vec2 v_at;                         // device px along the record and across it
+flat out float v_length;
+flat out vec2 v_half;
+flat out ivec2 v_code;                 // shape, and rank
+
+void main() {
+  int code = int(a_shape.z + 0.5);
+  int shape = code & 7, rank = (code >> ${ROAD_CODE.rank}) & 3;
+  // What is painted on a street has characters of its own.
+  gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
+  if (shape > ${RoadShape.corner}) return;
+  vec2 a = a_ends.xy * u_place.xy + u_place.zw, b = a_ends.zw * u_place.xy + u_place.zw;
+  float span = length(b - a);
+  vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
+  vec2 wide = a_shape.xy * u_perMeter;
+  if (shape == ${RoadShape.carriageway}) wide = max(wide, vec2(u_least[rank]));
+  float across = max(wide.x, wide.y) + u_outside, past = across;
+  if (shape == ${RoadShape.corner}) {
+    // It reaches past its own point into the street, for the distance to follow its arc.
+    past = max(u_outside, 1.5 * u_perMeter);
+    float slope = wide.x / max(span, 1e-3);
+    across = max(across, (span + past) * sqrt(max(0.0, 1.0 - slope * slope)));
+  }
+  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_at = vec2(mix(-past, span + past, q.x), mix(-across, across, q.y));
+  v_length = span;
+  v_half = wide;
+  v_code = ivec2(shape, rank);
+  vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
+  gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
+}
+`;
+
+export const roadStripFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 v_at;
+flat in float v_length;
+flat in vec2 v_half;
+flat in ivec2 v_code;
+uniform float u_perMeter;
+uniform float u_outside;
+uniform float u_scale;
+out vec4 o_road;
+${roadDistanceGlsl}
+
+void main() {
+  float x = v_at.x, y = abs(v_at.y), d = -1e4;
+  float wide = mix(v_half.x, v_half.y, clamp(x / max(v_length, 1e-3), 0.0, 1.0));
+  if (v_code.x == ${RoadShape.carriageway}) d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
+  else {
+    // The sector the arc covers, seen from its middle; beside it the streets' own edges are nearer.
+    float slope = wide / v_length, flat_ = sqrt(max(0.0, 1.0 - slope * slope));
+    float away = length(vec2(v_length - x, y));
+    if (y * slope <= (v_length - x) * flat_ && away < v_length + 1.5 * u_perMeter) d = away - wide;
+  }
+  float inside = packInside(d);
+  if (inside <= 0.0) discard;
+  // The greater street's rank wins where two overlap; none in its margin.
+  o_road = vec4(inside, 0.0, 0.0, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
+}
+`;
+
+/** What each class does to a shadow that falls on it (roads.ts `roadCovers`). */
+export const RoadCover = {
+  none: 0,
+  /** A crown: hides it at each sub-cell sample of it. */
+  over: 1,
+  /** Hides it where it stands (a building's grounds don't). */
+  standing: 2,
+  /** A marker or street hardware: hides it in its whole cell. */
+  cell: 3,
+} as const;

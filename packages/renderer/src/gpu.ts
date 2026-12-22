@@ -1,18 +1,19 @@
 /** Small WebGL2 helpers: programs, textures, framebuffers, and per-tile meshes. */
-import * as twgl from 'twgl.js';
+import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info';
 import { SUB } from './glyphs/select';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
+import { ROAD_STRIDE, type RoadMesh } from './raster/road-records';
+import { TREE_STRIDE } from './raster/tree-records';
+import { WALL_STRIDE } from './raster/wall-records';
 
 export type GL = WebGL2RenderingContext;
 
-export function createProgram(gl: GL, vertex: string, fragment: string): twgl.ProgramInfo {
-  return twgl.createProgramInfo(gl, [vertex, fragment], (message: string) => {
-    throw new Error(`ASCII Atlas shader error: ${message}`);
-  });
+export function createProgram(gl: GL, vertex: string, fragment: string): ProgramInfo {
+  return prepareProgram(gl, vertex, fragment).finish();
 }
 
 /** The numbers last uploaded to each program; a new variant or restored context starts empty. */
-const uploadedUniforms = new WeakMap<twgl.ProgramInfo, Map<string, unknown>>();
+const uploadedUniforms = new WeakMap<ProgramInfo, Map<string, unknown>>();
 const isNumeric = (value: unknown) => typeof value === 'number' || typeof value === 'boolean';
 const numericList = (value: unknown): ArrayLike<unknown> | undefined =>
   Array.isArray(value) ? value : ArrayBuffer.isView(value) ? (value as Uint8Array) : undefined;
@@ -27,19 +28,19 @@ function sameUniform(uploaded: unknown, value: unknown) {
 }
 
 /**
- * `twgl.setUniforms` for a program drawn every frame, skipping numbers and numeric lists that
+ * `setUniforms` for a program drawn every frame, skipping numbers and numeric lists that
  * haven't changed. A uniform keeps its value in its program, and each program's uniforms are set
  * only here. Everything else (textures above all, whose units other passes rebind) always goes
  * through. `uploadAll` is for harnesses that override values as they're uploaded
  * (`AtlasOptions.fullUniforms`), which need an upload to intercept on every draw.
  */
 export function setChangedUniforms(
-  program: twgl.ProgramInfo,
+  program: ProgramInfo,
   values: Record<string, unknown>,
   uploadAll = false,
 ) {
   if (uploadAll) {
-    twgl.setUniforms(program, values);
+    setUniforms(program, values);
     return;
   }
   let uploaded = uploadedUniforms.get(program);
@@ -58,14 +59,17 @@ export function setChangedUniforms(
       else uploaded.delete(name);
     }
   }
-  twgl.setUniforms(program, changed);
+  setUniforms(program, changed);
 }
 
 export type PendingProgram = {
   ready(): boolean;
-  finish(): twgl.ProgramInfo;
+  finish(): ProgramInfo;
   cancel(): void;
 };
+
+/** How often a cancelled link is checked for completion before its program is deleted. */
+const CANCEL_POLL_MS = 250;
 
 /** Link without querying status until parallel compilation completes (or input needs it). */
 export function prepareProgram(gl: GL, vertex: string, fragment: string): PendingProgram {
@@ -73,19 +77,31 @@ export function prepareProgram(gl: GL, vertex: string, fragment: string): Pendin
   const program = gl.createProgram();
   if (!program) throw new Error('ASCII Atlas: cannot allocate shader program');
   const shaders: WebGLShader[] = [];
-  let info: twgl.ProgramInfo | undefined;
+  let info: ProgramInfo | undefined;
   let cancelled = false;
   const deleteShaders = () => {
     for (const shader of shaders) gl.deleteShader(shader);
     shaders.length = 0;
   };
-  const cancel = () => {
+  const cancel = (linked = false) => {
     if (cancelled || info) return;
     cancelled = true;
-    if (!gl.isContextLost()) {
-      deleteShaders();
+    if (gl.isContextLost()) return;
+    deleteShaders();
+    if (linked) {
       gl.deleteProgram(program);
+      return;
     }
+    // Deleting a program whose link is still running holds the browser's whole GPU process until
+    // that compile ends (7 s measured for the lite select on ANGLE Direct3D11): every tab stalls.
+    // So the program is dropped only once its link has completed.
+    const drop = () => {
+      if (gl.isContextLost()) return;
+      if (!extension || gl.getProgramParameter(program, extension.COMPLETION_STATUS_KHR))
+        gl.deleteProgram(program);
+      else setTimeout(drop, CANCEL_POLL_MS);
+    };
+    drop();
   };
   try {
     for (const [type, source] of [
@@ -121,15 +137,16 @@ export function prepareProgram(gl: GL, vertex: string, fragment: string): Pendin
           ];
           throw new Error(`ASCII Atlas shader error: ${details.filter(Boolean).join('\n')}`);
         }
-        info = twgl.createProgramInfoFromProgram(gl, program);
+        info = createProgramInfo(gl, program);
         deleteShaders();
         return info;
       } catch (error) {
-        cancel();
+        // The status query above waited for the link, so nothing is compiling any more.
+        cancel(true);
         throw error;
       }
     },
-    cancel,
+    cancel: () => cancel(),
   };
 }
 
@@ -173,21 +190,9 @@ export type CellTargets = {
   shadeTex: WebGLTexture;
   /** RGBA8 overlay on the label grid: 16-bit label glyph code, color index (labels.ts). */
   overlayTex: WebGLTexture;
-  /** RGBA8 life layer (passes.ts `lifePass`): glyph index, life class id, agent kind bit. */
+  /** RGBA8: the shadows and wakes of whoever moves (passes.ts `lifePass`), their sextants and foam. */
   lifeTex: WebGLTexture;
-  /** Always a valid integer sampler, even while inactive. */
-  crowdMaskTex: WebGLTexture;
-  crowdMaskCols: number;
-  crowdMaskRows: number;
-  crowdMaskActive?: boolean;
-  crowdMaskBand?: readonly [number, number];
-  /** Lazy RGBA8 part layer (life/parts-layer.ts): 1×1 until its first upload. */
-  lifePartsTex: WebGLTexture;
-  lifePartsCols: number;
-  lifePartsRows: number;
-  lifePartsActive?: boolean;
-  lifePartsBand?: readonly [number, number];
-  /** Lazy RG32F per-item candle clock tokens; never a render attachment. */
+  /** Lazy R32F per-item candle clock tokens; never a render attachment. */
   effectClockTex?: WebGLTexture;
   /** RGBA8 streetlights (passes.ts `lightPass`): pool of light, lamp state and seed, lamp head. */
   lightTex: WebGLTexture;
@@ -300,16 +305,6 @@ export function createCellTargets(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const overlayTex = createTexture(gl, gl.RGBA8, gl.RGBA, labelCols, labelRows);
   const lifeTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
-  const crowdMaskTex = createTexture(
-    gl,
-    gl.RGBA32UI,
-    gl.RGBA_INTEGER,
-    1,
-    1,
-    new Uint32Array(4),
-    gl.UNSIGNED_INT,
-  );
-  const lifePartsTex = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1);
   const lightTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
   // Filtered, so the pools fade smoothly across cells (the glyph pass reads the rest unfiltered).
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -340,14 +335,6 @@ export function createCellTargets(
     shadeTex,
     overlayTex,
     lifeTex,
-    crowdMaskTex,
-    crowdMaskCols: 1,
-    crowdMaskRows: 1,
-    crowdMaskActive: false,
-    lifePartsTex,
-    lifePartsCols: 1,
-    lifePartsRows: 1,
-    lifePartsActive: false,
     lightTex,
     fixtureTex,
     signalLightTex,
@@ -362,8 +349,6 @@ export function createCellTargets(
 
 export function deleteCellTargets(gl: GL, t: CellTargets) {
   if (t.effectClockTex) gl.deleteTexture(t.effectClockTex);
-  gl.deleteTexture(t.crowdMaskTex);
-  gl.deleteTexture(t.lifePartsTex);
   for (const tex of [
     t.classTex,
     t.attrTex,
@@ -403,89 +388,27 @@ export function uploadOverlay(gl: GL, t: CellTargets, texels: Uint8Array) {
   );
 }
 
-/** Replace the life layer's contents (RGBA8 texels from passes.ts `lifePass`). */
-export function uploadLife(gl: GL, t: CellTargets, texels: Uint8Array) {
+/** Replace rows `first` to `end` of the shadows and wakes (RGBA8 texels from passes.ts `lifePass`). */
+export function uploadLife(
+  gl: GL,
+  t: CellTargets,
+  texels: Uint8Array,
+  [first, end]: readonly [number, number] = [0, t.rows],
+) {
   gl.bindTexture(gl.TEXTURE_2D, t.lifeTex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, t.cols, t.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels);
-}
-
-/** The rows of the part layer that changed; without texels, the layer is off this frame. */
-export function uploadLifeParts(
-  gl: GL,
-  t: CellTargets,
-  texels?: Uint8Array,
-  band: readonly [number, number] = [0, t.rows],
-) {
-  t.lifePartsActive = !!texels;
-  if (!texels) return;
-  gl.bindTexture(gl.TEXTURE_2D, t.lifePartsTex);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  if (t.lifePartsCols !== t.cols || t.lifePartsRows !== t.rows) {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, t.cols, t.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
-    t.lifePartsCols = t.cols;
-    t.lifePartsRows = t.rows;
-  } else {
-    // Off frames leave the old sextants on the GPU; this frame's band clears those rows too.
-    const first = Math.min(band[0], t.lifePartsBand?.[0] ?? band[0]);
-    const end = Math.max(band[1], t.lifePartsBand?.[1] ?? band[1]);
-    if (end > first)
-      gl.texSubImage2D(
-        gl.TEXTURE_2D,
-        0,
-        0,
-        first,
-        t.cols,
-        end - first,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        texels.subarray(first * t.cols * 4, end * t.cols * 4),
-      );
-  }
-  t.lifePartsBand = band;
-}
-
-/** Eight words per cell encode conservative 16×16 permitted crowd coverage. */
-export function uploadCrowdMask(
-  gl: GL,
-  t: CellTargets,
-  values?: Uint32Array,
-  band: readonly [number, number] = [0, t.rows],
-) {
-  t.crowdMaskActive = !!values;
-  if (!values) return;
-  gl.bindTexture(gl.TEXTURE_2D, t.crowdMaskTex);
-  if (t.crowdMaskCols !== t.cols * 2 || t.crowdMaskRows !== t.rows) {
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA32UI,
-      t.cols * 2,
-      t.rows,
-      0,
-      gl.RGBA_INTEGER,
-      gl.UNSIGNED_INT,
-      values,
-    );
-    t.crowdMaskCols = t.cols * 2;
-    t.crowdMaskRows = t.rows;
-  } else {
-    // Inactive frames retain GPU coverage. Reactivation clears those old rows too.
-    const first = Math.min(band[0], t.crowdMaskBand?.[0] ?? band[0]);
-    const end = Math.max(band[1], t.crowdMaskBand?.[1] ?? band[1]);
-    gl.texSubImage2D(
-      gl.TEXTURE_2D,
-      0,
-      0,
-      first,
-      t.crowdMaskCols,
-      end - first,
-      gl.RGBA_INTEGER,
-      gl.UNSIGNED_INT,
-      values.subarray(first * t.cols * 8, end * t.cols * 8),
-    );
-  }
-  t.crowdMaskBand = band;
+  const rows = texels.subarray(first * t.cols * 4, end * t.cols * 4);
+  gl.texSubImage2D(
+    gl.TEXTURE_2D,
+    0,
+    0,
+    first,
+    t.cols,
+    end - first,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    rows,
+  );
 }
 
 /** Replace the streetlights' contents (RGBA8 texels from passes.ts `lightPass`). */
@@ -504,8 +427,8 @@ export function uploadEffectClocks(gl: GL, targets: CellTargets, values: Float32
   if (!targets.effectClockTex) {
     targets.effectClockTex = createTexture(
       gl,
-      gl.RG32F,
-      gl.RG,
+      gl.R32F,
+      gl.RED,
       targets.cols,
       targets.rows,
       values,
@@ -513,7 +436,7 @@ export function uploadEffectClocks(gl: GL, targets: CellTargets, values: Float32
     );
   } else {
     gl.bindTexture(gl.TEXTURE_2D, targets.effectClockTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targets.cols, targets.rows, gl.RG, gl.FLOAT, values);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targets.cols, targets.rows, gl.RED, gl.FLOAT, values);
   }
 }
 
@@ -531,11 +454,13 @@ export function uploadSignalLights(gl: GL, t: CellTargets, texels: Uint8Array) {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, t.cols, t.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels);
 }
 
-type Mesh = {
+export type Mesh = {
   vao: WebGLVertexArrayObject | null;
   buffers: WebGLBuffer[];
   count: number;
   surfaceScale?: number;
+  /** The same buffers, an instance for each line or point (drawings/streets.ts). */
+  instances?: WebGLVertexArrayObject | null;
 };
 
 type GroundMesh = { fills: Mesh; lines: Mesh; points: Mesh };
@@ -543,8 +468,82 @@ type GroundMesh = { fills: Mesh; lines: Mesh; points: Mesh };
 /** A tile's geometry on the GPU; `region` holds its region-only features. */
 export type TileMesh = GroundMesh & {
   crowns: Mesh;
-  region: GroundMesh;
+  region: GroundMesh & { roads?: RoadBuffer };
+  roads?: RoadBuffer;
+  trees?: RecordBuffer;
+  /** Its buildings' walls, an instance each (shaders/shadows.ts). */
+  walls?: RecordBuffer;
+  woods?: true;
 };
+
+/** A tile's trees or walls, an instance each (shaders/trees.ts, shaders/shadows.ts). */
+export type RecordBuffer = {
+  vao: WebGLVertexArrayObject | null;
+  buffer: WebGLBuffer | null;
+  count: number;
+};
+
+/** A tile's road records, an instance each (shaders/roads.ts), and its tracks'. */
+export type RoadBuffer = {
+  vao: WebGLVertexArrayObject | null;
+  rails?: { vao: WebGLVertexArrayObject | null; count: number };
+  buffer: WebGLBuffer | null;
+  count: number;
+  unitMeters: number;
+};
+
+/** A vertex array over the bound buffer's road records, from the given one on. */
+export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  // From and to; half widths and code; along, paint from and paint to.
+  [4, 3, 3].reduce(
+    (at, size, index) => {
+      gl.enableVertexAttribArray(index);
+      gl.vertexAttribPointer(index, size, gl.FLOAT, false, ROAD_STRIDE * 4, at);
+      gl.vertexAttribDivisor(index, 1);
+      return at + size * 4;
+    },
+    first * ROAD_STRIDE * 4,
+  );
+  gl.bindVertexArray(null);
+  return vao;
+}
+
+function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuffer {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+  const count = records.length / ROAD_STRIDE - rails;
+  return {
+    vao: roadRecords(gl),
+    ...(rails && { rails: { vao: roadRecords(gl, count), count: rails } }),
+    buffer,
+    count,
+    unitMeters,
+  };
+}
+
+/** Records of a vec4, then a vec2, an instance each. */
+function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: number): RecordBuffer {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+  const bytes = records.BYTES_PER_ELEMENT;
+  const type = records instanceof Int16Array ? gl.SHORT : gl.FLOAT;
+  for (const [index, size, at] of [
+    [0, 4, 0],
+    [1, 2, 4],
+  ] as const) {
+    gl.enableVertexAttribArray(index);
+    gl.vertexAttribPointer(index, size, type, false, stride * bytes, at * bytes);
+    gl.vertexAttribDivisor(index, 1);
+  }
+  gl.bindVertexArray(null);
+  return { vao, buffer, count: records.length / stride };
+}
 
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
   const count = indices ? indices.length : arrays.ids.length;
@@ -607,7 +606,14 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
   return {
     ...uploadGround(gl, geometry),
     crowns: uploadMesh(gl, geometry.crowns, geometry.crowns.indices),
-    region: uploadGround(gl, geometry.region),
+    region: {
+      ...uploadGround(gl, geometry.region),
+      ...(geometry.region.roads && { roads: uploadRoads(gl, geometry.region.roads) }),
+    },
+    ...(geometry.roads && { roads: uploadRoads(gl, geometry.roads) }),
+    ...(geometry.trees && { trees: uploadRecords(gl, geometry.trees, TREE_STRIDE) }),
+    ...(geometry.walls && { walls: uploadRecords(gl, geometry.walls, WALL_STRIDE) }),
+    ...(geometry.woods && { woods: geometry.woods }),
   };
 }
 
@@ -623,8 +629,20 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     region.points,
   ]) {
     if (m.vao) gl.deleteVertexArray(m.vao);
+    if (m.instances) gl.deleteVertexArray(m.instances);
     for (const b of m.buffers) gl.deleteBuffer(b);
   }
+  for (const records of [mesh.trees, mesh.walls])
+    if (records) {
+      gl.deleteVertexArray(records.vao);
+      gl.deleteBuffer(records.buffer);
+    }
+  for (const roads of [mesh.roads, region.roads])
+    if (roads) {
+      gl.deleteVertexArray(roads.vao);
+      if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
+      gl.deleteBuffer(roads.buffer);
+    }
 }
 
 /** Draw a tile's tree crowns. */

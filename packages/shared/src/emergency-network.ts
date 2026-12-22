@@ -279,22 +279,30 @@ export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
   return { nodes, edges, targets, source: data.source };
 }
 
-export function isEmergencyData(value: unknown): value is EmergencyData {
+/**
+ * The network's outer shape, without decoding it: enough for the page, which only passes it on to
+ * the Life worker. The worker decodes it and drops a malformed one (`isEmergencyData`).
+ */
+export function isEmergencyShape(value: unknown): value is EmergencyData {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Partial<EmergencyData>;
-  if (
-    !Array.isArray(record.origin) ||
-    record.origin.length !== 2 ||
-    typeof record.nodes !== 'string' ||
-    typeof record.edges !== 'string' ||
-    typeof record.geometry !== 'string' ||
-    typeof record.source !== 'string' ||
-    !Array.isArray(record.targets) ||
-    !record.targets.every(Array.isArray)
-  )
-    return false;
+  return (
+    record.version === 1 &&
+    Array.isArray(record.origin) &&
+    record.origin.length === 2 &&
+    typeof record.nodes === 'string' &&
+    typeof record.edges === 'string' &&
+    typeof record.geometry === 'string' &&
+    typeof record.source === 'string' &&
+    Array.isArray(record.targets) &&
+    record.targets.every(Array.isArray)
+  );
+}
+
+export function isEmergencyData(value: unknown): value is EmergencyData {
+  if (!isEmergencyShape(value)) return false;
   try {
-    decodeEmergency(record as EmergencyData);
+    decodeEmergency(value);
     return true;
   } catch {
     return false;

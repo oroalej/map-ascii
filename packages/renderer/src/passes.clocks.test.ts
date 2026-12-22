@@ -15,7 +15,7 @@ vi.mock('./gpu', async (load) => ({
   }),
 }));
 
-it('uploads only changed final tokens and preserves idle pools until lighting clears them', () => {
+it("keeps an inspected candle's own time until its light is gone, uploading only what changed", () => {
   const gl = {} as Gpu.GL;
   const targets = { cols: 8, rows: 8 } as Gpu.CellTargets;
   const view: View = {
@@ -44,36 +44,24 @@ it('uploads only changed final tokens and preserves idle pools until lighting cl
   const pack = (agents: VisibleAgent[]) =>
     lifePass(gl, targets, resources, themes.dark, view, placement, agents);
   pack([{ ...candle, effectClock: undefined }]);
-  expect(lifeRaster(targets)!.candles).toBe(true);
   expect(lifeRaster(targets)!.clocks).toBeUndefined();
   pack([candle]);
-  effectClockPass(gl, targets);
   const clocks = lifeRaster(targets)!.clocks!;
-  expect(clocks.active).toBe(true);
-  expect(clocks.values.some((value, at) => at % 2 === 0 && value === -2)).toBe(true);
-  const revision = lifeRaster(targets)!.revision;
-  pack([candle]);
-  effectClockPass(gl, targets);
-  expect(lifeRaster(targets)!.revision).toBeGreaterThan(revision);
-  expect(uploadEffectClocks).toHaveBeenCalledTimes(1);
+  expect(clocks.active).toBe(false);
   lightPass(gl, targets, view, placement, [], [candle], true);
-  const pools = clocks.values.filter((_value, at) => at % 2 === 1);
-  expect(pools.some((value) => value === -2)).toBe(true);
+  expect(clocks.active).toBe(true);
+  expect([...clocks.values]).toContain(-2);
+  expect(uploadEffectClocks).toHaveBeenCalledTimes(1);
+  // Repacking an identical light map causes no clock upload.
+  pack([candle]);
+  lightPass(gl, targets, view, placement, [], [candle], true);
+  expect(uploadEffectClocks).toHaveBeenCalledTimes(1);
+  // In daylight the pools stay as they were.
   pack([{ ...candle, lng: 4.5 }]);
   effectClockPass(gl, targets);
-  expect(clocks.values.filter((_value, at) => at % 2 === 1)).toEqual(pools);
-  const uploads = vi.mocked(uploadEffectClocks).mock.calls.length;
-  // Repacking an identical light map causes no clock upload.
-  lightPass(gl, targets, view, placement, [], [candle], true);
-  expect(uploadEffectClocks).toHaveBeenCalledTimes(uploads);
-  lightPass(gl, targets, view, placement, [], [], true); // Beams/quality disabled.
-  expect(clocks.values.filter((_value, at) => at % 2 === 1).every((value) => value === -1)).toBe(
-    true,
-  );
-  expect(clocks.active).toBe(true); // Ink still owns R.
+  expect(uploadEffectClocks).toHaveBeenCalledTimes(1);
   pack([]);
-  expect(lifeRaster(targets)!.candles).toBe(false);
-  effectClockPass(gl, targets);
+  lightPass(gl, targets, view, placement, [], [], true);
   expect(targets.effectClockTex).toBeUndefined();
   expect(lifeRaster(targets)!.clocks).toBeUndefined();
   expect(uploadEffectClocks).toHaveBeenLastCalledWith(gl, targets, undefined);

@@ -15,8 +15,8 @@ export type Knobs = {
   morph: boolean;
   /** The lights' halo at night (bloom.ts). */
   bloom: boolean;
-  /** Vehicles and figures colored sextant by sextant (life/parts-layer.ts). */
-  lifeDetail: boolean;
+  /** Water, roofs, streets, trees and shadows drawn over the cells (surfaces.ts, roads.ts). */
+  surfaces: boolean;
   maxDpr: number;
   /** The narrowest map cell in CSS px (density.ts `coarsened`): cell passes cost per cell. */
   minCell: number;
@@ -34,7 +34,7 @@ const high: Knobs = {
   beams: true,
   morph: true,
   bloom: true,
-  lifeDetail: true,
+  surfaces: true,
   /** High-DPI screens draw at most 2× (cell targets and the glyph pass scale with it). */
   maxDpr: 2,
   minCell: 3,
@@ -52,7 +52,6 @@ const effects: Knobs = {
   fish: false,
   beams: false,
   bloom: false,
-  lifeDetail: false,
   // Never sharper than the tier above it.
   maxDpr: 1.5,
   minCell: 5,
@@ -64,7 +63,10 @@ export const TIERS = [
     knobs: { ...high, crowd: 0.6, throng: 0.7, maxAgents: 700, maxDpr: 1.5, minCell: 4 },
   },
   { name: 'effects', knobs: effects },
-  { name: 'pixels', knobs: { ...effects, crowd: 0.3, morph: false, maxDpr: 1.25 } },
+  {
+    name: 'pixels',
+    knobs: { ...effects, crowd: 0.3, morph: false, surfaces: false, maxDpr: 1.25 },
+  },
 ] as const;
 export type QualityState = {
   choice: QualityChoice;

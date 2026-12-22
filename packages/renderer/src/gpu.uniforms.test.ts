@@ -1,11 +1,10 @@
-import * as twgl from 'twgl.js';
+import * as programInfo from './program-info';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setChangedUniforms } from './gpu';
 
-const program = () => ({}) as twgl.ProgramInfo;
-const spy = () => vi.spyOn(twgl, 'setUniforms').mockImplementation(() => {});
-const lastUpload = (uniforms: ReturnType<typeof spy>) =>
-  uniforms.mock.calls.at(-1)![1] as Record<string, unknown>;
+const program = () => ({}) as programInfo.ProgramInfo;
+const spy = () => vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
+const lastUpload = (uniforms: ReturnType<typeof spy>) => uniforms.mock.calls.at(-1)![1];
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -41,18 +41,16 @@ int floorDiv(int a, int n) {
   return (a - vmod(a, n)) / n;
 }
 
-float latticeValue(int x, int y, int seed) {
-  return float(cellHash(ivec2(x + seed * 7919, y - seed * 104729)) >> 8u) / 16777216.0;
-}
-
 float valueNoise(ivec2 c, int scale, int seed) {
-  int ix = floorDiv(c.x, scale);
-  int iy = floorDiv(c.y, scale);
-  vec2 f = vec2(vmod(c.x, scale), vmod(c.y, scale)) / float(scale);
+  // floorDiv of both, on a whole number of scales that keeps them positive: an unsigned division
+  // needs no sign handling, which each call would otherwise inline.
+  int lift = (1 << 30) / scale;
+  ivec2 at = ivec2(uvec2(c + lift * scale) / uint(scale)) - lift;
+  vec2 f = vec2(c - at * scale) / float(scale);
   vec2 s = f * f * (3.0 - 2.0 * f);
-  float top = mix(latticeValue(ix, iy, seed), latticeValue(ix + 1, iy, seed), s.x);
-  float bottom = mix(latticeValue(ix, iy + 1, seed), latticeValue(ix + 1, iy + 1, seed), s.x);
-  return mix(top, bottom, s.y);
+  vec4 corner = cornerHash(at.x + seed * 7919 + ivec4(0, 1, 0, 1), at.y - seed * 104729 + ivec4(0, 0, 1, 1));
+  vec2 row = mix(corner.xz, corner.yw, s.x);
+  return mix(row.x, row.y, s.y);
 }
 
 // x: the gust, y: the wake behind its crest. Most cells are in neither, and skip the patch noise.
@@ -69,22 +67,14 @@ vec2 windFront(ivec2 c, float time) {
   float k = time * ${float(WIND.drift)};
   int k0 = int(floor(k));
   float kf = smoothstep(0.0, 1.0, k - float(k0));
-  float a = valueNoise(c, ${WIND.patchScale}, 1 + k0);
-  float b = valueNoise(c, ${WIND.patchScale}, 2 + k0);
-  float gustPatch = smoothstep(0.35, 0.65, mix(a, b, kf));
+  vec2 patches;
+  for (int i = 0; i < 2; i++) patches[i] = valueNoise(c, ${WIND.patchScale}, 1 + i + k0);
+  float gustPatch = smoothstep(0.35, 0.65, mix(patches.x, patches.y, kf));
   return vec2(band, behind) * gustPatch;
-}
-
-float windGust(ivec2 c, float time) {
-  return windFront(c, time).x;
 }
 
 vec2 treeFront(ivec2 c, float time) {
   return windFront(c, time - ${float(TREE_WIND.lag)});
-}
-
-float treeGust(ivec2 c, float time) {
-  return treeFront(c, time).x;
 }
 
 // 0 still, 1 stirring or settling, 2 leaning, 3 flat (glyphs/select.ts windLevel).
@@ -109,8 +99,16 @@ int restingGrass(float score, float light) {
 }
 
 // A grass cell's glyph, and its tone (glyphs/select.ts grassCell); light is its density light.
-int grassVariant(ivec2 c, float gust, vec2 dir, float light, out int tone) {
-  float lush = valueNoise(c, ${GRASS.lushScale}, ${GRASS.lushSeed});
+// A planted bed is grass with bare patches (plantingVariant), on its own noise.
+int grassVariant(ivec2 c, float gust, vec2 dir, float light, bool planted, out int tone) {
+  float lush = 0.0;
+  for (int i = planted ? 0 : 1; i < 2; i++) {
+    lush = valueNoise(c, i == 0 ? ${PLANTING.scale} : ${GRASS.lushScale}, i == 0 ? ${PLANTING.seed} : ${GRASS.lushSeed});
+    if (i == 0 && lush < ${float(PLANTING.bareBelow)}) {
+      tone = ${Tone.none};
+      return ${PLANTING.bareGlyph};
+    }
+  }
   uint h = cellHash(c);
   tone = (lush < ${float(GRASS.dryBelow)}
       || (lush < ${float(GRASS.speckBelow)} && float((h >> 16u) & 255u) < ${float(GRASS.speck * 256)}))
@@ -124,14 +122,6 @@ int grassVariant(ivec2 c, float gust, vec2 dir, float light, out int tone) {
   return restingGrass(score, light);
 }
 
-int plantingVariant(ivec2 c, float gust, vec2 dir, float light, out int tone) {
-  if (valueNoise(c, ${PLANTING.scale}, ${PLANTING.seed}) < ${float(PLANTING.bareBelow)}) {
-    tone = ${Tone.none};
-    return ${PLANTING.bareGlyph};
-  }
-  return grassVariant(c, gust, dir, light, tone);
-}
-
 int cropVariant(ivec2 c, float gust, vec2 dir) {
   int row = vmod(c.y, 2);
   if (gust < ${float(GUST_STEPS[0])}) return row;
@@ -139,24 +129,20 @@ int cropVariant(ivec2 c, float gust, vec2 dir) {
   return dir.x >= 0.0 ? ${CropGlyph.leanRight} : ${CropGlyph.leanLeft};
 }
 
-// Broad patches of a field ripen (glyphs/select.ts cropTone).
-int cropTone(ivec2 c) {
-  return valueNoise(c, ${CROP.ripeScale}, ${CROP.ripeSeed}) > ${float(CROP.ripeAbove)}
-    ? ${Tone.dry} : ${Tone.none};
-}
-
 ${Object.entries(CROP_STAGE)
   .filter(([, value]) => Number.isInteger(value))
   .map(([name, value]) => `const int CROP_${name.toUpperCase()} = ${value};`)
   .join('\n')}
 
+// A field cell's glyph and tone (glyphs/select.ts cropCell). Broad patches ripen; without a stage
+// (below 0) they are always as ripe as each other (cropTone).
 int cropCell(ivec2 c, float gust, vec2 dir, int stage, float progress, float time, out int tone) {
   float p = clamp(progress, 0.0, 1.0);
   uint h = cellHash(c) >> 8u;
   bool row = vmod(c.y, 2) == 0;
-  if (stage == CROP_GROWING || stage == CROP_RIPE) {
+  if (stage < 0 || stage == CROP_GROWING || stage == CROP_RIPE) {
     float eased = p * p * (3.0 - 2.0 * p);
-    float threshold = stage == CROP_GROWING
+    float threshold = stage < 0 ? ${float(CROP.ripeAbove)} : stage == CROP_GROWING
       ? ${float(CROP.ripeAbove)} + (${float(CROP_STAGE.ripeStart)} - ${float(CROP.ripeAbove)}) * eased
       : ${float(CROP_STAGE.ripeStart)} * (1.0 - eased);
     tone = valueNoise(c, ${CROP.ripeScale}, ${CROP.ripeSeed}) > threshold ? ${Tone.dry} : ${Tone.none};

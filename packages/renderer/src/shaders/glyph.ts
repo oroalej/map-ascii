@@ -6,45 +6,34 @@
  * brighter; highlighted and selected ones take the accent color, the selection with a slow
  * shimmer (SPEC.md §4 "Hover and selection").
  *
- * The life layer (SPEC.md §4 "Life layer") draws on top of the map: an agent shows where the
- * map class under it allows (life/config.ts `cellBits`). The time of day tints everything:
- * night dims the map toward blue, lights some building cells as windows,
- * and turns on vehicles' head- and taillights; dusk warms it. From dusk, streetlights along major
- * and secondary roads cast pools of light (life/lights.ts); some are out and some flicker. Zoomed
- * out, those roads read as a lit corridor instead.
- * Vehicles take their colors from their paint and the part each cell shows. The life texture
- * stores glyph, class, kind bits, and paint/part bytes; the overlay stores 16-bit label codes
- * (0 absent, 1 blank). The light texture stores pool strength, lamp state and seed, head, and
- * ownership. Uniform names below describe these inputs; documentation stays outside the
- * GLSL string so it does not add to the shipped shader payload.
+ * Whoever moves is drawn later, in characters (drawings/agents.ts); their shadows and the boats'
+ * wakes fall on the map here, out of the life texture (glyph, foam, and which of them it is). The
+ * time of day tints everything: night dims the map toward blue and lights some building cells as
+ * windows; dusk warms it. From dusk, streetlights along major and secondary roads cast pools of
+ * light (life/lights.ts); some are out and some flicker. Zoomed out, those roads read as a lit
+ * corridor instead. The light texture stores pool strength, lamp state and seed, head, and
+ * ownership. Uniform names below describe these inputs; documentation stays outside the GLSL
+ * string so it does not add to the shipped shader payload.
  */
 import { WINDOW_GROUPS } from '@atlas/shared';
-import { classId, Flags, MAX_CLASSES } from '../classes';
-import { BIRD_ACCENT_BIT, BIRD_SILHOUETTE_BIT, BIRD_SPECIES_ORDER } from '../life/birds';
+import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
 import {
   BIRD_SHADOW,
   CellBit,
-  EVENT_PERSON_BITS,
   GROUND_SHADOW,
+  KEEP_SHIFT,
   LIFE_GROUND_SHADOW,
   LIFE_SHADOW,
   LIFE_WAKE,
   WINDOW_GROUP_OF,
 } from '../life/config';
-import { FOCUS_DIM, LIFE_FOCUS_BIT } from '../focus';
+import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
-import { CANDLE_BIT, FIGURE_HAIR_SPLIT, HAIR_COLORS, PersonPart } from '../life/people';
 import { LampState } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
-import { PAINT_COUNT, VehiclePart, WHEEL_PART } from '../life/vehicles';
-import { LIFE_AGENT_MASK, TURN_SIGNAL_BIT, TURN_SIGNAL_COLOR } from '../life/turn-signals';
-import { BEACON_BIT, BEACON_COLORS } from '../life/emergency';
-import { BRAKE_COLOR, BRAKE_LAMP, BRAKE_GLOW } from '../life/lamps';
-import { PartsFlag, SHADE_NIBBLE } from '../life/parts-layer';
-import { PUFF_COLOR, PUFF_AGE_MASK, PUFF_KIND_BIT } from '../life/puff-style';
+import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
 import {
-  BODY_LIGHT,
   CROWN_LIGHT,
   CROP_STAGE,
   EDGE_INK,
@@ -60,13 +49,11 @@ import {
   WIND_SHIFT,
 } from '../glyphs/select';
 import { CellState } from '../picking';
-import { GROUND_TEXTURE, ROOF_TEXTURE, RoofCode } from '../glyphs/roofs';
-import { LABEL_BOX } from '../labels';
+import { GROUND_TEXTURE } from '../glyphs/roofs';
 import { RAIN } from '../life/wind';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
-import { buntingMotionGlsl } from '../life/bunting-motion';
 import { cursorWindGlsl } from '../life/cursor-wind';
 import { festivePulseGlsl } from '../life/seasonal-installations';
 import { carnivalMotionGlsl } from '../life/carnival-motion';
@@ -103,46 +90,16 @@ float cloudAt(vec2 at) {
 `;
 
 /**
- * Lamps over the grid (life/lights.ts), shared by the select pass (grass ink under a pool) and
- * the glyph pass (colour): `lamps` fades streetlights in through dusk, `effectTime` reads a
- * candle's own clock, `lampOn` is a lamp's flicker, haunting or candle flare, and `switchedOn`
- * whether its kind is on yet. Needs `cellHashGlsl` and the uniforms they read (u_daylight,
- * u_time, u_lifeTime, u_shimmer, u_effectClocks, u_hasEffectClocks and the haunts).
+ * The part of `lampGlsl` a streetlight needs, for the passes that care for no other lamp
+ * (shaders/roads.ts): `lamps`, `switchedOn` and a faulty lamp's stutter. Needs `cellHashGlsl`,
+ * u_daylight and u_time.
  */
-export const lampGlsl = /* glsl */ `
-float lamps() {
+export const lampSwitchGlsl = /* glsl */ `float lamps() {
   return smoothstep(0.25, 0.8, 1.0 - u_daylight);
 }
 
-float effectTime(ivec2 cell, int channel) {
-  if (!u_hasEffectClocks) return u_lifeTime;
-  float token = texelFetch(u_effectClocks, cell, 0)[channel];
-  if (token == ${float(ORDINARY_CLOCK)}) return u_lifeTime;
-  return token <= ${float(HELD_CLOCK_BASE)} ? ${float(HELD_CLOCK_BASE)} - token : u_lifeTime - token;
-}
-
-${hauntLampGlsl}
-${candleFlareGlsl}
-float lampOn(int g, float time, vec2 sampleCell) {
-  int state = g & 7;
-  if (state == ${LampState.dead}) return 0.0;
-  if(u_shimmer && u_hauntCount>0 && (state==${LampState.working} || state==${LampState.flicker} || state==${LampState.candle})) {
-    vec2 world=u_hauntOrigin+sampleCell*u_hauntCell;
-    for(int i=0;i<8;i++) {
-      if(i>=u_hauntCount)break;
-      if(distance(world,u_haunts[i].xy)<u_haunts[i].z) {
-        return hauntLamp(time, g);
-      }
-    }
-  }
-  if (state == ${LampState.candle}) {
-    float beat = 5.0 + float(g >> 3) * 0.23;
-    float flicker = u_shimmer ? 0.8 + 0.2 * sin(time * beat + float(g >> 3)) : 1.0;
-    float flare = candleFlareAt(g,sampleCell);
-    return flare>0.0 ? flicker*(1.0+flare) : flicker;
-  }
-  if (state != ${LampState.flicker} || !u_shimmer) return 1.0; // working, a beam, a flood, or still
-  int seed = g >> 3;
+// A faulty lamp: humming, then off and on.
+float lampStutter(int seed) {
   float slow = u_time * 0.8 + float(seed) * 0.37;
   uint spell = cellHash(ivec2(int(floor(slow)), seed + 101));
   // Humming: a faint waver.
@@ -171,14 +128,73 @@ float switchedOn(int g) {
 `;
 
 /**
+ * Lamps over the grid (life/lights.ts), shared by the select pass (grass ink under a pool) and
+ * the glyph pass (colour): `lamps` fades streetlights in through dusk, `effectTime` reads a
+ * candle's own clock, `lampOn` is a lamp's flicker, haunting or candle flare, and `switchedOn`
+ * whether its kind is on yet. Needs `cellHashGlsl` and the uniforms they read (u_daylight,
+ * u_time, u_lifeTime, u_shimmer, u_effectClocks, u_hasEffectClocks and the haunts).
+ */
+export const lampGlsl = /* glsl */ `
+${lampSwitchGlsl}
+float effectTime(ivec2 cell) {
+  if (!u_hasEffectClocks) return u_lifeTime;
+  float token = texelFetch(u_effectClocks, cell, 0).r;
+  if (token == ${float(ORDINARY_CLOCK)}) return u_lifeTime;
+  return token <= ${float(HELD_CLOCK_BASE)} ? ${float(HELD_CLOCK_BASE)} - token : u_lifeTime - token;
+}
+
+${hauntLampGlsl}
+${candleFlareGlsl}
+float lampOn(int g, float time, vec2 sampleCell) {
+  int state = g & 7;
+  if (state == ${LampState.dead}) return 0.0;
+  if(u_shimmer && u_hauntCount>0 && (state==${LampState.working} || state==${LampState.flicker} || state==${LampState.candle})) {
+    vec2 world=u_hauntOrigin+sampleCell*u_hauntCell;
+    for(int i=0;i<8;i++) {
+      if(i>=u_hauntCount)break;
+      if(distance(world,u_haunts[i].xy)<u_haunts[i].z) {
+        return hauntLamp(time, g);
+      }
+    }
+  }
+  if (state == ${LampState.candle}) {
+    float beat = 5.0 + float(g >> 3) * 0.23;
+    float flicker = u_shimmer ? 0.8 + 0.2 * sin(time * beat + float(g >> 3)) : 1.0;
+    float flare = candleFlareAt(g,sampleCell);
+    return flare>0.0 ? flicker*(1.0+flare) : flicker;
+  }
+  if (state != ${LampState.flicker} || !u_shimmer) return 1.0; // working, a beam, a flood, or still
+  return lampStutter(g >> 3);
+}`;
+
+/**
  * Lighting helpers: darkness starts after twilight, daylit warms dusk and cools moonlit nights,
  * toned brightens foliage only by day, and fillOf tints each class's background. Lamps fade in
  * through dusk; dead lamps stay off and each flickering lamp has a seeded stutter, while candle
  * light wavers gently. Reduced motion holds these steady. switchedOn staggers streetlights by
- * their seed and brings floodlights on early. reflection traces rippled, fading streaks below
+ * their seed and brings floodlights on early. lampLevels also traces rippled, fading streaks below
  * bank lamps, excluding vehicle beams. Wet roads strengthen their pools; roofs and water take
  * a fainter wash than open ground.
  */
+/**
+ * How dark it is, and a colour under the hour's light: shared by the glyph pass and the surfaces
+ * over it (surfaces.ts), so all dim and warm together. By day the sun lifts every colour by
+ * u_noonLift, so noon is not merely the absence of night. Needs u_daylight, u_moon, u_noonLift and `cloudShade`.
+ */
+export const ambientGlsl = /* glsl */ `
+float darkness() {
+  return smoothstep(0.3, 1.0, 1.0 - u_daylight);
+}
+
+vec3 daylit(vec3 color) {
+  float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
+  color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
+  color = min(color * (1.0 + u_noonLift * smoothstep(0.35, 0.9, u_daylight)), vec3(1.0));
+  vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
+  return mix(color, color * tint, darkness() * (0.85 - 0.2 * u_moon)) * cloudShade;
+}
+`;
+
 /** Compile inactive features away instead of branching through them at every pixel. */
 export function glyphFragmentFor({
   focus = true,
@@ -192,7 +208,6 @@ export function glyphFragmentFor({
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp usampler2D;
 
 uniform sampler2D u_glyphs;
 uniform sampler2D u_shade;
@@ -219,29 +234,18 @@ uniform int u_hauntCount;
 uniform vec2 u_hauntOrigin;
 uniform vec2 u_hauntCell;
 uniform ivec2 u_pulse;
-uniform sampler2D u_overlay;
-uniform sampler2D u_labelAtlas;
-uniform vec2 u_labelCell;
-uniform vec2 u_labelShift;
-uniform int u_labelColumns;
-uniform vec3 u_labelColor;
 uniform vec3 u_accent;
 uniform bool u_shimmer;
-uniform float u_buntingWind;
-uniform vec2 u_buntingWindDir;
 ${cursorWindGlsl}
-${focus ? 'uniform bool u_focus;\nuniform bool u_focusLife;' : 'const bool u_focus = false;\nconst bool u_focusLife = false;'}
+${focus ? 'uniform bool u_focus;' : 'const bool u_focus = false;'}
 uniform uvec2 u_focusClasses;
 uniform sampler2D u_life;
-uniform highp usampler2D u_crowdMask;
-uniform bool u_hasCrowdMask;
-uniform sampler2D u_lifeParts;
-uniform bool u_hasLifeParts;
-uniform ivec3 u_sextantSplit;
 uniform sampler2D u_effectClocks;
 ${effectClocks ? 'uniform bool u_hasEffectClocks;' : 'const bool u_hasEffectClocks = false;'}
 uniform sampler2D u_subClass; // visible surfaces at the canopy's 2 x 3 edge samples
 uniform sampler2D u_subAttr;
+uniform sampler2D u_subId;
+uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
 uniform int u_cellBits[${MAX_CLASSES}];
 uniform float u_windowShare[${WINDOW_GROUPS.length}]; // life/config.ts windowShareUniform
 uniform ivec2 u_origin;
@@ -249,19 +253,10 @@ uniform sampler2D u_attr;
 uniform int u_crownClass;
 uniform vec3 u_crownSun;
 uniform float u_daylight;
-uniform int u_vehicle;
-uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods cover all non-bird Life
-uniform int u_boat;
-uniform int u_train;
-uniform int u_person;
-uniform int u_bird;
-uniform vec3 u_birdPaints[${BIRD_SPECIES_ORDER.length * 2}];
-uniform vec3 u_paints[${PAINT_COUNT}];
+uniform vec3 u_noonLift;
+uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
 ${
   field
     ? `uniform float u_mist;
@@ -291,16 +286,21 @@ uniform float u_dpr;
 // Device px per dither dot on the fine cell steps (density.ts), else 0: there every pixel is
 // either ink or background, and partial coverage becomes an ordered pattern of dots.
 uniform float u_dither;
+// 0-1: how far the surfaces drawn over these cells (surfaces.ts) have come in. Each class keeps only
+// a share of its own glyphs under them, and light falls smoothly.
+uniform float u_covered;
+// This pixel's threshold (main): 4x4 ordered dither, a hex digit per dot.
+float ditherAt = 0.0;
 float ditherThreshold(vec2 at) {
-  ivec2 p = ivec2(floor(at / max(u_dither, 1.0))) & 3;
-  int bayer[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-  return (float(bayer[p.y * 4 + p.x]) + 0.5) / 16.0;
+  uvec2 p = uvec2(ivec2(floor(at / max(u_dither, 1.0))) & 3);
+  uint row = p.y == 0u ? 0xa280u : p.y == 1u ? 0x6e4cu : p.y == 2u ? 0x91b3u : 0x5d7fu;
+  return (float((row >> (p.x * 4u)) & 15u) + 0.5) / 16.0;
 }
 // Light on the fine steps: a few flat levels, stippled between, so a shadow's edge and a lamp's
 // falloff are textures of dots, not smooth gradients.
-float stippled(float light, vec2 at) {
-  if (u_dither <= 0.0) return light;
-  return min(1.0, floor(light * ${float(DITHER_LEVELS)} + ditherThreshold(at)) / ${float(DITHER_LEVELS)});
+float stippled(float light) {
+  if (u_dither <= 0.0 || u_covered > 0.0) return light;
+  return min(1.0, floor(light * ${float(DITHER_LEVELS)} + ditherAt) / ${float(DITHER_LEVELS)});
 }
 uniform float u_moon;
 ${cloudUniformsGlsl}
@@ -311,6 +311,15 @@ ${cellHashGlsl}
 ${waterEffectGlsl}
 ${skyNoiseGlsl}
 
+// A glyph's ink at a pixel of its cell. Unsigned, so one division gives both its column and row.
+ivec2 atlasSlot(int glyph) {
+  uint at = uint(glyph), columns = uint(u_columns);
+  return ivec2(at % columns, at / columns) * ivec2(u_cell);
+}
+float atlasInk(int glyph, ivec2 inCell) {
+  return texelFetch(u_atlas, atlasSlot(glyph) + inCell, 0).r;
+}
+
 // Ambient material only: light emission is composed afterwards, as before.
 float cloudShade = 1.0;
 ${cloudGlsl}
@@ -318,9 +327,7 @@ float cloudFactor(vec2 grid) {
   return cloudAt(grid / u_cell);
 }
 
-float darkness() {
-  return smoothstep(0.3, 1.0, 1.0 - u_daylight);
-}
+${ambientGlsl}
 
 // Whether a farmland cell of this tone is standing water at this crop stage.
 bool paddyWater(int tone) {
@@ -335,13 +342,6 @@ vec3 cropPigment(int cls, int tone) {
   return color * (water ? u_cropWaterTint : u_cropTint);
 }
 
-vec3 daylit(vec3 color) {
-  float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
-  color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
-  vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
-  return mix(color, color * tint, darkness() * (0.85 - 0.2 * u_moon)) * cloudShade;
-}
-
 vec3 toned(vec3 color, int tone, float night) {
   if (tone == ${Tone.shade}) return color * ${float(TONE.shade)};
   if (tone == ${Tone.light}) return mix(color, vec3(cloudShade), ${float(TONE.light)} * (1.0 - night));
@@ -350,9 +350,9 @@ vec3 toned(vec3 color, int tone, float night) {
 }
 
 // Water moved toward its bank or its deep by depth, none at 0.5 (glyphs/select.ts waterTone).
-vec3 waterToned(vec3 color, float depth, float amount) {
-  color = mix(color, daylit(u_waterBank), clamp(1.0 - 2.0 * depth, 0.0, 1.0) * ${float(WATER_DEPTH.bank)} * amount);
-  return mix(color, daylit(u_waterDeep), clamp(2.0 * depth - 1.0, 0.0, 1.0) * ${float(WATER_DEPTH.deep)} * amount);
+vec3 waterToned(vec3 color, vec3 bank, vec3 deep, float depth, float amount) {
+  color = mix(color, bank, clamp(1.0 - 2.0 * depth, 0.0, 1.0) * ${float(WATER_DEPTH.bank)} * amount);
+  return mix(color, deep, clamp(2.0 * depth - 1.0, 0.0, 1.0) * ${float(WATER_DEPTH.deep)} * amount);
 }
 
 // The share of this class's cells lit as windows at full night (life/config.ts WINDOW_GROUP_OF).
@@ -383,37 +383,52 @@ float poolGlow() {
   return 0.6 * (1.0 + 0.6 * u_rain);
 }
 
-// The streetlight pool over the cell being drawn, for rain falling through it (rainOver).
-float rainLight = 0.0;
+// The streetlight pool over the cell being drawn.
+float poolLight = 0.0;
 
-float reflection(vec2 at, ivec2 cell) {
-  ivec2 size = textureSize(u_light, 0);
-  // Most water has no lamp above it: look at every third cell up the streak before tracing it
-  // (the smallest pool, with its claimed rim, is four cells across).
-  ivec2 c = ivec2(floor(at));
+// Whether a lamp near enough above a water cell leaves a streak on it. Most water has none: look
+// at every third cell up the streak before tracing it (the smallest pool, with its claimed rim,
+// is four cells across).
+bool reflects(ivec2 cell) {
+  ivec2 last = textureSize(u_light, 0) - 1;
   float claimed = 0.0;
   for (int k = 0; k <= 9; k += 3) {
-    claimed += texelFetch(u_light, clamp(c - ivec2(0, k), ivec2(0), size - 1), 0).a;
+    claimed += texelFetch(u_light, clamp(cell - ivec2(0, k), ivec2(0), last), 0).a;
   }
-  if (claimed < 0.5) return 0.0;
+  return claimed >= 0.5;
+}
+
+// How bright each lamp this pixel needs is: x the one drawn in its cell (own) at ownClock, y the
+// one whose pool covers the cell (poolLamp), and z the strongest reflection on water, traced up
+// the streak from at. Lamps are bytes, -1 for none. One loop, so that lampOn is compiled once.
+vec3 lampLevels(int own, float ownClock, int poolLamp, bool streak, vec2 at, ivec2 cell) {
+  ivec2 size = textureSize(u_light, 0);
   float row = float(u_origin.y + cell.y);
   if (u_shimmer) at.x += sin(u_time * 1.7 + row * 0.9) * 0.35;
-  float best = 0.0;
-  for (int k = 0; k <= 10; k++) {
-    vec2 p = at - vec2(0.0, float(k));
-    if (p.y < 0.0) break;
-    vec4 t = texelFetch(u_light, clamp(ivec2(floor(p)), ivec2(0), size - 1), 0);
-    if (t.a < 0.5) continue;
-    int g = int(t.g * 255.0 + 0.5);
-    // Beams don't reach across the water; lamps, floods, and candles do.
-    if ((g & 7) == ${LampState.beam}) continue;
-    ivec2 candleCell = clamp(ivec2(floor(p)), ivec2(0), size - 1);
-    float clock = (g & 7) == ${LampState.candle} ? effectTime(candleCell, 1) : u_lifeTime;
-    float s = texture(u_light, p / vec2(size)).r * lampOn(g, clock, p) * switchedOn(g);
-    best = max(best, s * (1.0 - float(k) / 12.0));
+  vec3 levels = vec3(0.0);
+  for (int k = -2; k <= 10; k++) {
+    int g = k == -2 ? own : poolLamp;
+    vec2 p = vec2(cell) + 0.5;
+    ivec2 c = cell;
+    if (k >= 0) {
+      p = at - vec2(0.0, float(k));
+      if (!streak || p.y < 0.0) break;
+      c = clamp(ivec2(floor(p)), ivec2(0), size - 1);
+      vec4 t = texelFetch(u_light, c, 0);
+      g = int(t.g * 255.0 + 0.5);
+      // Beams don't reach across the water; lamps, floods, and candles do.
+      if (t.a < 0.5 || (g & 7) == ${LampState.beam}) g = -1;
+    }
+    if (g < 0) continue;
+    float clock = k == -2 ? ownClock : (g & 7) == ${LampState.candle} ? effectTime(c) : u_lifeTime;
+    float lit = lampOn(g, clock, p) * switchedOn(g);
+    if (k == -2) levels.x = lit;
+    else if (k == -1) levels.y = lit;
+    else levels.z = max(levels.z, textureLod(u_light, p / vec2(size), 0.0).r * lit * (1.0 - float(k) / 12.0));
   }
   float ripple = u_shimmer ? 0.55 + 0.45 * sin(row * 2.1 + u_time * 2.3) : 0.8;
-  return best * ripple * u_lampShow;
+  levels.z *= ripple * u_lampShow;
+  return levels;
 }
 
 // The color of the light over the cell being drawn: warm sodium, whiter for a floodlight.
@@ -442,104 +457,14 @@ float groundMask(vec2 at) {
   return mix(top, bottom, f.y);
 }
 
-// A vehicle or boat cell's color: its paint, shaded by the part it shows (life/vehicles.ts). At
-// night, head- and taillights shine, and a one-glyph vehicle glows whole, unless it is parked.
-vec3 beaconColor(int code) {
-  return code == 0 ? vec3(${BEACON_COLORS[0].map(float).join(', ')})
-    : code == 1 ? vec3(${BEACON_COLORS[1].map(float).join(', ')})
-    : vec3(${BEACON_COLORS[2].map(float).join(', ')});
-}
-
 // How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
 float directSun() {
   return u_daylight * clamp((cloudShade - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
 }
 
-vec3 vehicleColor(int byte, bool brake, float light, float night) {
-  int index = byte & 15;
-  int part = (byte >> 4) & 7;
-  // How much its lamps shine: at night, unless it is parked.
-  float lit = (byte & 128) != 0 ? 0.0 : lamps();
-  vec3 paint = u_paints[min(index, ${PAINT_COUNT - 1})];
-  if (part == ${VehiclePart.roof}) paint *= 0.8 * light;
-  else if (part == ${VehiclePart.glass}) paint = mix(paint, vec3(0.14, 0.2, 0.28), 0.75);
-  else if (part == ${VehiclePart.trim}) paint = mix(paint, vec3(0.12), 0.7);
-  else if (part == ${VehiclePart.accent}) paint = u_paints[(index + 7) % ${PAINT_COUNT}] * light;
-  else if (part == ${VehiclePart.body}) paint *= light;
-  // Streetlights and their own lamps keep moving vehicles from sinking into the night.
-  vec3 color = mix(daylit(paint), paint * 0.7, lit * 0.5);
-  if (part == ${VehiclePart.headlight}) {
-    return mix(daylit(mix(paint, vec3(1.0, 0.97, 0.86), 0.6)), vec3(1.0, 0.93, 0.7), lit);
-  }
-  if (part == ${VehiclePart.taillight}) {
-    if (brake && (byte & 128) == 0)
-      return mix(daylit(vec3(${BRAKE_COLOR.day.map(float).join(', ')})),
-        vec3(${BRAKE_COLOR.night.map(float).join(', ')}) * ${float(BRAKE_COLOR.glow)}, lit);
-    return mix(daylit(vec3(0.78, 0.14, 0.1)), vec3(1.0, 0.22, 0.14), lit);
-  }
-  if (part == ${VehiclePart.mini}) return mix(color, vec3(1.0, 0.95, 0.8), lit * 0.7);
-  return color;
-}
-
-// A person's hair: their paint picks it from a small palette of real colors, so it stays theirs.
-vec3 hairColor(int index) {
-  int k = index % ${HAIR_COLORS.length};
-  ${HAIR_COLORS.slice(0, -1)
-    .map((c, i) => `if (k == ${i}) return vec3(${c.map(float).join(', ')});`)
-    .join('\n  ')}
-  return vec3(${HAIR_COLORS.at(-1)!.map(float).join(', ')});
-}
-
-// A person's color (life/people.ts): full ink is their paint (a shirt, an umbrella's canopy); the
-// tone ink is their skin (the theme's person color) or a canopy's ribs. No paint, the person color.
-vec3 personColor(int byte, float coverage) {
-  int index = byte & 15;
-  vec3 paint = index < ${PAINT_COUNT} ? u_paints[min(index, ${PAINT_COUNT - 1})] : u_colors[u_person];
-  int part = (byte >> 4) & 7;
-  // A stamped figure's cells say which ink they show (life/draw.ts stampFigure).
-  if (part == ${PersonPart.puff}) {
-    vec3 smoke = (index & ${PUFF_KIND_BIT}) == 0 ? vec3(${PUFF_COLOR.diesel.map(float).join(', ')}) : vec3(${PUFF_COLOR.twoStroke.map(float).join(', ')});
-    return mix(daylit(smoke), smoke * 0.65, lamps() * 0.7);
-  }
-  if (part == ${PersonPart.skin}) return daylit(u_colors[u_person]);
-  if (part == ${PersonPart.rib}) return daylit(paint * 0.6);
-  if (part == ${PersonPart.hair}) return daylit(hairColor(index));
-  bool tone = coverage < 0.7;
-  if (part == ${PersonPart.canopy}) return daylit(tone ? paint * 0.6 : paint);
-  if (coverage < ${float(FIGURE_HAIR_SPLIT)}) return daylit(hairColor(index));
-  return daylit(tone ? u_colors[u_person] : paint);
-}
-
-// A bird's color (life/birds.ts): its species' body, or its accent where a stamped cell says so
-// or a silhouette's tone ink is. A bird without a species (byte 255), the theme's bird color.
-vec3 birdColor(int byte, float coverage) {
-  if (byte == 255) return daylit(u_colors[u_bird]);
-  int species = min(byte & 15, ${BIRD_SPECIES_ORDER.length - 1});
-  bool accent = (byte & ${BIRD_ACCENT_BIT}) != 0 ||
-    ((byte & ${BIRD_SILHOUETTE_BIT}) != 0 && coverage < 0.7);
-  return daylit(u_birdPaints[species * 2 + (accent ? 1 : 0)]);
-}
-
-int imodRain(int a, int n) {
-  return ((a % n) + n) % n;
-}
-
-// Rain over the map (life/wind.ts rainDrop): the map dims, and drops fall down the screen,
-// drifting with the wind. Drops falling through a streetlight's pool glint warm.
-vec3 rainOver(vec3 color, ivec2 cell, ivec2 inCell) {
-  if (u_rain <= 0.0) return color;
-  color = mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
-  ivec2 w = u_origin + cell;
-  int row = imodRain(w.y, ${RAIN.wrap});
-  int column = w.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5));
-  uint h = cellHash(ivec2(column, 7919));
-  if (float((h >> 8u) & 255u) >= ${float(RAIN.density)} * u_rain * 256.0) return color;
-  float along = float(row) - u_time * ${float(RAIN.speed)} + float(h & 1023u);
-  if (mod(along, ${float(RAIN.spacing)}) >= ${float(RAIN.length)}) return color;
-  ivec2 slot = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * ivec2(u_cell);
-  float ink = texelFetch(u_atlas, slot + inCell, 0).r;
-  vec3 drop = mix(u_rainColor, vec3(1.0, 0.9, 0.7), min(1.0, rainLight * 1.5));
-  return mix(color, drop, min(1.0, ink * ${float(RAIN.ink)} * u_rain * (1.0 + rainLight)));
+// Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
+vec3 rainOver(vec3 color) {
+  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
 }
 
 ${
@@ -578,10 +503,10 @@ vec3 mistOver(vec3 color, ivec2 cell, vec2 grid, int cls) {
     : ''
 }
 
-bool fixtureSurface(int cls, ivec2 cell) {
+bool fixtureSurface(int cls, float height) {
   if (cls == u_vehicleOccluders.x || cls == u_vehicleOccluders.y || cls == u_vehicleOccluders.z) return false;
   return (u_cellBits[cls] & ${CellBit.person}) != 0 ||
-    ((u_cellBits[cls] & ${CellBit.grounds}) != 0 && texelFetch(u_attr, cell, 0).r == 0.0);
+    ((u_cellBits[cls] & ${CellBit.grounds}) != 0 && height == 0.0);
 }
 
 // A short colored approach ray and nighttime halo. The cached lookup names one source;
@@ -597,11 +522,9 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   if (fixture.a == 0.0) return vec3(0.0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   int phase = int(fixture.b * 255.0 + 0.5);
-  bool emitting = part == ${FixturePart.signal} ||
-    (part >= ${FixturePart.red} && part <= ${FixturePart.green} && part - ${FixturePart.red} == phase);
-  if (!emitting) return vec3(0.0);
+  if (part != ${FixturePart.signal}) return vec3(0.0);
   int cls = int(texelFetch(u_glyphs, source, 0).g * 255.0 + 0.5) & 63;
-  if (!fixtureSurface(cls, source)) return vec3(0.0);
+  if (!fixtureSurface(cls, texelFetch(u_attr, source, 0).r)) return vec3(0.0);
   float angle = floor(lookup.b * 255.0 + 0.5) * 6.28318530718 / 256.0;
   vec2 direction = vec2(cos(angle), sin(angle));
   vec2 delta = (grid - (vec2(source) + 0.5) * u_cell) / u_dpr;
@@ -619,169 +542,138 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   return u_fixturePaints[3 + min(phase, 2)] * (beam + halo) * fixture.a;
 }
 
-${seasonal ? buntingMotionGlsl : ''}
 ${seasonal ? festivePulseGlsl : ''}
 ${seasonal ? carnivalMotionGlsl : ''}
 
-// Ground shadows fall on open ground and water, never over a roof or foliage. Same sampled
-// surface as an agent standing here (lifeAllowed).
-bool shadowFalls(int cls, ivec2 subAt) {
-  if (cls == u_vehicleOccluders.x) return false;
-  int surface = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
-  if (surface == u_vehicleOccluders.y || surface == u_vehicleOccluders.z) return false;
+// Ground shadows fall on open ground and water, never over a roof or foliage.
+bool shadowFalls(int cls, int surface, float height) {
+  if (cls == u_vehicleOccluders.x || surface == u_vehicleOccluders.y || surface == u_vehicleOccluders.z) return false;
   int bits = u_cellBits[surface];
-  if ((bits & ${CellBit.person | CellBit.vehicle | CellBit.boat | CellBit.train}) != 0) return true;
-  return (bits & ${CellBit.grounds}) != 0 && texelFetch(u_subAttr, subAt, 0).r == 0.0;
+  return (bits & ${CellBit.person | CellBit.vehicle | CellBit.boat | CellBit.train}) != 0 ||
+    ((bits & ${CellBit.grounds}) != 0 && height == 0.0);
+}
+
+// A class's color where this pixel is: a plain building's own roof paint (raster/geometry.ts
+// paintedId), and earth, only tinged with the class, on grounds without a building. The sample
+// under the pixel: its class, its height and its paint.
+vec3 pigmentAt(int cls, int tone, int sampled, float height, int paint) {
+  vec3 color = cropPigment(cls, tone);
+  // A wall's glyph spreads past its footprint; there, it keeps the wall's color.
+  if ((u_cellBits[cls] & ${CellBit.grounds}) == 0 || sampled != cls) return color;
+  if (height == 0.0) return mix(u_colors[0], color, 0.28);
+  return paint > 0 ? u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1] : color;
 }
 
 float groundShadow() {
   return 1.0 - ${float(GROUND_SHADOW.dark)} * directSun();
 }
 
-// The sub-cell sample this pixel is reading (main), for what a shadow falls on.
-ivec2 pixelSub;
+// A paint on street hardware: under the hour's light, in the pool over it, and never darker than
+// its own glow.
+vec3 fixtureLit(vec3 paint, vec3 least) {
+  return max(lampLit(daylit(paint), poolLight), least);
+}
 
-// Fixtures compose over agents and map ink, leaving the underlying glyph visible around them.
-vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, bool allowed, vec3 halo) {
-  if (fixture.a == 0.0) return under + halo;
+// What the season and the harvest lay out, and the lamps and signals as far out as they are one
+// cell; the rest of the street's hardware is drawn in characters (drawings/streets.ts). Each part
+// only picks its paints: the last lines light and draw them, once. height is the cell's, and lamp
+// how bright the part's own lamp is (lampLevels).
+vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, float height, bool allowed, float lamp) {
+  if (fixture.a == 0.0) return under;
   int packed = int(fixture.g * 255.0 + 0.5);
   int part = packed & 63;
-  if (part == ${FixturePart.shadow}) {
-    // Hardware's shadow (life/fixtures.ts): it darkens what's there, and draws no ink.
-    int shadowCode = int(fixture.r * 255.0 + 0.5) + 256 * (packed >> 6);
-    ivec2 shadowAt = ivec2(shadowCode % u_columns, shadowCode / u_columns) * ivec2(u_cell);
-    int shadowClass = int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63;
-    bool shaded = texelFetch(u_atlas, shadowAt + inCell, 0).r > 0.0 && shadowFalls(shadowClass, pixelSub);
-    return (shaded ? under * groundShadow() : under) + halo;
-  }
-  ${
-    seasonal
-      ? /* glsl */ `
-  bool roofMounted = part == ${FixturePart.buildingLight} || part == ${FixturePart.buildingWire};
-  if (roofMounted) {
-    // Only explicitly mounted strings may draw above a standing building.
-    int cls = int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63;
-    if ((u_cellBits[cls] & ${CellBit.window}) == 0 || texelFetch(u_attr, cell, 0).r == 0.0) return under + halo;
-  } else if (!allowed) {
-    // Crown-mounted bulbs sit on the foliage; ordinary hardware stays beneath it.
-    int cls = int(texelFetch(u_glyphs, cell, 0).g * 255.0 + 0.5) & 63;
-    bool foliage = cls == u_vehicleOccluders.x || cls == u_vehicleOccluders.y || cls == u_vehicleOccluders.z;
-    bool burialCandle = part == ${FixturePart.candle} && cls == ${classId('building_part')};
-    if (!burialCandle && ((part != ${FixturePart.festiveLight} && part != ${FixturePart.carnivalLight}) || !foliage)) return under + halo;
-  }`
-      : 'if (!allowed) return under + halo;'
-  }
   int glyph = int(fixture.r * 255.0 + 0.5) + 256 * (packed >> 6);
   int info = int(fixture.b * 255.0 + 0.5);
-  ivec2 at = ivec2(glyph % u_columns, glyph / u_columns) * ivec2(u_cell);
   ${
     seasonal
-      ? /* glsl */ `bool rideMotion = part >= ${FixturePart.carouselMotion} && part <= ${FixturePart.bumperMotion};
-  float buntingFold = 1.0;
-  float ink = part == ${FixturePart.bunting} ? buntingInk(at, inCell, cell, info >> 3, buntingFold) :
-    rideMotion ? 1.0 : texelFetch(u_atlas, at + inCell, 0).r;`
-      : 'float ink = texelFetch(u_atlas, at + inCell, 0).r;'
+      ? /* glsl */ `if (part == ${FixturePart.buildingLight}) {
+    // Only explicitly mounted strings may draw above a standing building.
+    allowed = (u_cellBits[cls] & ${CellBit.window}) != 0 && height != 0.0;
+  } else if (!allowed) {
+    // Crown-mounted bulbs sit on the foliage; ordinary hardware stays beneath it.
+    bool foliage = cls == u_vehicleOccluders.x || cls == u_vehicleOccluders.y || cls == u_vehicleOccluders.z;
+    bool burialCandle = part == ${FixturePart.candle} && cls == ${classId('building_part')};
+    allowed = burialCandle || (foliage && (part == ${FixturePart.festiveLight} || part == ${FixturePart.carnivalLight}));
   }
-  vec3 color = lampLit(daylit(u_fixturePaints[0]), rainLight);
-  if (part >= ${FixturePart.flagBlue} && part <= ${FixturePart.flagGold}) {
-    vec3 paint = part == ${FixturePart.flagBlue} ? vec3(0.04, 0.22, 0.70) :
-      part == ${FixturePart.flagRed} ? vec3(0.82, 0.08, 0.16) :
-      part == ${FixturePart.flagGold} ? vec3(1.0, 0.78, 0.12) : vec3(0.96, 0.96, 0.93);
-    float fold = 0.68 + 0.32 * float(info) / 255.0;
-    if (u_shimmer) fold *= 0.97 + 0.03 * sin(u_time * 1.6 + float(info) * 0.045);
-    color = lampLit(daylit(paint * fold), rainLight);
-    if (part == ${FixturePart.flagGold})
-      under = mix(under, daylit(vec3(0.96, 0.96, 0.93) * fold), fixture.a);
+  bool rideMotion = part >= ${FixturePart.carouselMotion} && part <= ${FixturePart.bumperMotion};
+  float ink = rideMotion ? 1.0 : atlasInk(glyph, inCell);`
+      : 'float ink = atlasInk(glyph, inCell);'
   }
-  if (part == ${FixturePart.flagMast}) color = daylit(vec3(0.92, 0.94, 0.96));
-  if (part == ${FixturePart.flagPlinth}) color = daylit(vec3(0.70, 0.73, 0.75));
-  if (part == ${FixturePart.flagFoot}) color = daylit(vec3(0.43, 0.39, 0.33));
-  if (part == ${FixturePart.casing}) color = daylit(u_fixturePaints[1]);
+  float share = allowed ? fixture.a : 0.0;
+  // The part's paint, never darker than its own glow, and how much of it shines.
+  vec3 paint = u_fixturePaints[0];
+  vec3 least = vec3(0.0);
+  vec3 glow = vec3(0.0);
+  float glowShare = 0.0;
+  // A wash over the ground behind the ink, of a paint of its own.
+  vec3 wash = vec3(0.0);
+  vec3 washLeast = vec3(0.0);
+  float washLight = 1.0;
+  float washShare = 0.0;
   if (part == ${FixturePart.lamp}) {
-    float lit = lampOn(info, u_lifeTime, vec2(cell)+0.5) * switchedOn(info);
-    color = mix(color, u_fixturePaints[2], lit);
+    glow = u_fixturePaints[2];
+    glowShare = lamp;
   }
-  if (part >= ${FixturePart.red} && part <= ${FixturePart.green}) {
-    int lens = part - ${FixturePart.red};
-    color = u_fixturePaints[3 + lens] * (info == lens ? 1.0 : 0.35);
-    under = mix(under, daylit(u_fixturePaints[1]), fixture.a * 0.85);
+  if (part == ${FixturePart.signal}) {
+    glow = u_fixturePaints[3 + min(info, 2)];
+    glowShare = 1.0;
   }
-  if (part == ${FixturePart.pedestrianStop} || part == ${FixturePart.pedestrianWalk}) {
-    bool stop = part == ${FixturePart.pedestrianStop};
-    bool lensActive = stop ? info == 0 : info == 1 || info == 2;
-    color = u_fixturePaints[stop ? 3 : 5] * (lensActive ? 1.0 : 0.35);
-    under = mix(under, daylit(u_fixturePaints[1]), fixture.a * 0.85);
-  }
-  if (part == ${FixturePart.signal}) color = u_fixturePaints[3 + min(info, 2)];
-  if (part >= ${FixturePart.utilityCap} && part <= ${FixturePart.transformer})
-    color = lampLit(daylit(u_fixturePaints[6]), rainLight);
-  if (part == ${FixturePart.cable} || part == ${FixturePart.tangle})
-    color = max(daylit(u_fixturePaints[7]), u_fixturePaints[7] * 0.5);
   ${
     seasonal
-      ? /* glsl */ `if (part == ${FixturePart.lantern}) {
-    float lit = lampOn(info, u_time, vec2(cell)+0.5) * switchedOn(info);
-    color = mix(lampLit(daylit(u_fixturePaints[9]), rainLight), u_fixturePaints[2], lit);
-  }
-  if (part == ${FixturePart.candle}) {
-    float lit = lampOn(info, u_time, vec2(cell)+0.5) * switchedOn(info);
+      ? /* glsl */ `if (part == ${FixturePart.candle}) {
     bool flame = float(inCell.y) / u_cell.y < 0.4;
-    vec3 wax = lampLit(daylit(vec3(0.95, 0.88, 0.69)), rainLight);
     vec3 amber = vec3(1.0, 0.64, 0.16);
-    color = flame ? amber * mix(1.0, lit, darkness()) : mix(wax, amber * 0.7 * lit, darkness());
-    if(flame) color *= 1.0+candleFlareAt(info,vec2(cell)+0.5)*(1.0-darkness());
-  }
-  if (part == ${FixturePart.bunting}) {
-    color = lampLit(daylit(u_fixturePaints[8 + min(info & 7, 2)] * buntingFold), rainLight);
-  }
-  if (part == ${FixturePart.festiveTree}) {
-    color = lampLit(daylit(vec3(0.08, 0.42, 0.22) * (0.65 + 0.35 * float(info) / 255.0)), rainLight);
+    paint = vec3(0.95, 0.88, 0.69);
+    glow = amber * 0.7 * lamp;
+    glowShare = darkness();
+    if (flame) {
+      glow = amber * mix(1.0, lamp, darkness()) * (1.0 + candleFlareAt(info, vec2(cell) + 0.5) * (1.0 - darkness()));
+      glowShare = 1.0;
+    }
   }
   if (part == ${FixturePart.carnivalRoof}) {
-    int tint = info & 7;
-    vec3 paint = carnivalPaint(tint);
+    paint = carnivalPaint(info & 7);
     // Local ride illumination keeps saturated paint readable at night.
-    color = max(lampLit(daylit(paint), rainLight), paint * 0.84);
+    least = paint * 0.84;
   }
   if (part == ${FixturePart.carnivalGround}) {
-    vec3 paint = info == 1 ? vec3(0.64, 0.44, 0.24) : info == 2 ? vec3(0.07, 0.38, 0.43) :
+    paint = info == 1 ? vec3(0.64, 0.44, 0.24) : info == 2 ? vec3(0.07, 0.38, 0.43) :
       info == 3 ? vec3(0.26, 0.12, 0.42) : vec3(0.16, 0.23, 0.24);
-    color = max(lampLit(daylit(paint), rainLight), paint * 0.75);
-    // A faint continuous floor connects the ASCII texture and delineates the aisle.
-    under = mix(under, color * 0.34, fixture.a);
+    least = paint * 0.75;
   }
-  if (part == ${FixturePart.accessSurface}) {
-    int style = info & 3, role = info >> 2;
-    vec3 paint = style == 0 ? vec3(0.38, 0.36, 0.31) : vec3(0.14, 0.16, 0.18);
-    vec3 ground = max(lampLit(daylit(paint), rainLight), paint * 0.28);
-    under = mix(under, ground * 0.22, fixture.a);
-    if (role == 1) paint = vec3(0.49, 0.48, 0.43);
-    if (role == 2) paint = vec3(0.24, 0.23, 0.20);
-    if (role == 3) paint = vec3(0.78, 0.80, 0.77);
-    color = max(lampLit(daylit(paint), rainLight), paint * (role == 3 ? 0.65 : 0.35));
+  if (part == ${FixturePart.carnivalFrame}) {
+    paint = vec3(0.61, 0.76, 0.78);
+    least = vec3(0.43, 0.54, 0.55);
   }
-  if (part == ${FixturePart.carnivalFrame}) color = max(lampLit(daylit(vec3(0.61, 0.76, 0.78)), rainLight), vec3(0.43, 0.54, 0.55));
+  bool rideFloor = false;
   if (rideMotion) {
     int local = (glyph << 8) | info;
     vec2 uv = vec2(float(local & 511), float((local >> 9) & 511)) / 255.5 - 1.0;
     vec4 surface = carnivalSurface(part, uv, u_shimmer ? carnivalTime(part, vec2(cell)+0.5, u_time) : 0.0);
-    color = max(lampLit(daylit(surface.rgb), rainLight), surface.rgb * 0.84);
-    if (surface.a < 0.5) {
-      under = mix(under, color * 0.34, fixture.a);
-      ink = (inCell.x + inCell.y) % 4 == 0 ? 1.0 : 0.0;
-    }
+    paint = surface.rgb;
+    least = paint * 0.84;
+    rideFloor = surface.a < 0.5;
+    if (rideFloor) ink = (inCell.x + inCell.y) % 4 == 0 ? 1.0 : 0.0;
   }
-  if (part == ${FixturePart.festiveWire} || part == ${FixturePart.buildingWire}) color = daylit(u_fixturePaints[7]);
+  if (part == ${FixturePart.carnivalGround} || rideFloor) {
+    // A faint continuous floor connects the ASCII texture and delineates the aisle.
+    wash = paint;
+    washLeast = least;
+    washLight = 0.34;
+    washShare = 1.0;
+  }
   if (part == ${FixturePart.festiveLight} || part == ${FixturePart.festiveOrnament} || part == ${FixturePart.buildingLight} || part == ${FixturePart.carnivalLight}) {
     int tint = info & 7;
-    vec3 paint = tint == 1 ? vec3(1.0, 0.22, 0.17) : tint == 2 ? vec3(0.26, 0.95, 0.42) :
+    vec3 bulb = tint == 1 ? vec3(1.0, 0.22, 0.17) : tint == 2 ? vec3(0.26, 0.95, 0.42) :
       tint == 3 ? vec3(1.0, 0.28, 0.63) : tint == 4 ? vec3(0.70, 0.38, 1.0) :
       tint == 5 ? vec3(1.0, 0.97, 0.86) : vec3(1.0, 0.77, 0.32);
-    color = mix(lampLit(daylit(paint * 0.78), rainLight), paint * festivePulse(info >> 3), darkness());
-    if (part == ${FixturePart.carnivalLight}) {
+    paint = bulb * 0.78;
+    glow = bulb * festivePulse(info >> 3);
+    glowShare = darkness();
+    if (part == ${FixturePart.carnivalLight} && allowed) {
       vec2 local = (vec2(inCell) + 0.5) / u_cell - 0.5;
-      float glow = (1.0 - smoothstep(0.0, 0.65, length(local))) * darkness();
-      under = max(under, vec3(0.04, 0.055, 0.06)) + paint * glow * 0.16;
+      float halo = (1.0 - smoothstep(0.0, 0.65, length(local))) * darkness();
+      under = max(under, vec3(0.04, 0.055, 0.06)) + bulb * halo * 0.16;
     }
   }
   `
@@ -791,181 +683,92 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, bool allowe
     field
       ? `if (part == ${FixturePart.palay} || part == ${FixturePart.palayCover}) {
     // Golden grain, or the blue tarp over its heap, with a wash so it reads from far out.
-    vec3 paint = part == ${FixturePart.palay} ? vec3(${PALAY_PAINT.map(float).join(', ')}) : vec3(${PALAY_COVER_PAINT.map(float).join(', ')});
-    color = lampLit(daylit(paint * (0.82 + 0.18 * float(info) / 255.0)), rainLight);
-    under = mix(under, color * 0.55, fixture.a);
+    paint = (part == ${FixturePart.palay} ? vec3(${PALAY_PAINT.map(float).join(', ')}) : vec3(${PALAY_COVER_PAINT.map(float).join(', ')})) *
+      (0.82 + 0.18 * float(info) / 255.0);
+    wash = paint;
+    washLight = 0.55;
+    washShare = 1.0;
   }`
       : ''
   }
-  if (u_focus && !(part >= ${FixturePart.red} && part <= ${FixturePart.green}) && part != ${FixturePart.signal}) color *= ${float(FOCUS_DIM)};
-  return mix(under, color, ink * fixture.a) + halo;
+  vec3 color = mix(fixtureLit(paint, least), glow, glowShare);
+  under = mix(under, fixtureLit(wash, washLeast) * washLight, share * washShare);
+  if (u_focus && part != ${FixturePart.signal}) color *= ${float(FOCUS_DIM)};
+  return mix(under, color, ink * share);
 }
-
-${
-  field
-    ? `// Palay is ground: under an agent, not over it as other hardware is.
-bool groundFixture(vec4 fixture) {
-  int part = int(fixture.g * 255.0 + 0.5) & 63;
-  return fixture.a != 0.0 && (part == ${FixturePart.palay} || part == ${FixturePart.palayCover});
-}`
-    : ''
-}
-
-int maskBit(int mask, int cls) { return cls < 32 ? ((mask >> cls) & 1) : 0; }
 
 bool focusedClass(int cls) {
   return cls > 0 && cls < 64 && (u_focusClasses[cls >> 5] & (1u << uint(cls & 31))) != 0u;
 }
 float focusPulse() { return u_shimmer ? 0.75 + 0.25 * sin(u_time * 3.0) : 1.0; }
 
-// Shared by agent compositing and halo sampling, including canopy edge surfaces.
-bool lifeAllowedAt(vec4 life, int cls, int sampled, float coarseHeight, float sampledHeight) {
-  int bits = int(life.b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
-  if (bits == 0) return false;
-  int lifeClass = int(life.g * 255.0 + 0.5) & 63;
-  bool nonBird = lifeClass != u_bird;
-  bool sampleSurface = nonBird && cls != u_vehicleOccluders.x;
-  int surface = sampleSurface ? sampled : cls;
-  if (nonBird && (surface == u_vehicleOccluders.x || surface == u_vehicleOccluders.y || surface == u_vehicleOccluders.z)) return false;
-  bool grounds = (bits == ${CellBit.person} || bits == ${EVENT_PERSON_BITS}) && (u_cellBits[surface] & ${CellBit.grounds}) != 0 &&
-    (sampleSurface ? sampledHeight : coarseHeight) == 0.0;
-  return (u_cellBits[surface] & bits) != 0 || grounds;
-}
-
-bool lifeAllowed(vec4 life, int cls, ivec2 cell, ivec2 subAt) {
-  int bits = int(life.b * 255.0 + 0.5) & ${LIFE_AGENT_MASK};
-  if (bits == 0) return false;
-  bool sampleSurface = (int(life.g * 255.0 + 0.5) & 63) != u_bird && cls != u_vehicleOccluders.x;
-  int surface = sampleSurface ? int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5) : cls;
-  float height = 0.0;
-  if ((bits == ${CellBit.person} || bits == ${EVENT_PERSON_BITS}) && (u_cellBits[surface] & ${CellBit.grounds}) != 0)
-    height = (sampleSurface ? texelFetch(u_subAttr, subAt, 0) : texelFetch(u_attr, cell, 0)).r;
-  return lifeAllowedAt(life, cls, surface, height, height);
-}
-
-vec3 focusHalo(vec2 grid, ivec2 cell, int cls, ivec2 subAt) {
+// The glow around what is in focus: from each of the eight neighbors that is a member.
+vec3 focusHalo(vec2 grid, ivec2 cell) {
   if (!u_focus) return vec3(0.0);
   float halo = 0.0;
   ivec2 size = textureSize(u_glyphs, 0);
-  int receivingSurface = 0;
-  float receivingHeight = 0.0, receivingSubHeight = 0.0;
-  if (u_focusLife) {
-    receivingSurface = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
-    receivingHeight = texelFetch(u_attr, cell, 0).r;
-    receivingSubHeight = texelFetch(u_subAttr, subAt, 0).r;
-  }
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    if (x == 0 && y == 0) continue;
-    ivec2 neighbor = cell + ivec2(x, y);
-    if (any(lessThan(neighbor, ivec2(0))) || any(greaterThanEqual(neighbor, size))) continue;
-    vec4 g = texelFetch(u_glyphs, neighbor, 0);
-    int k = int(g.g * 255.0 + 0.5) & 63;
-    bool match = focusedClass(k);
-    if (u_focusLife) {
-      vec4 life = texelFetch(u_life, neighbor, 0);
-      if ((int(life.b * 255.0 + 0.5) & ${LIFE_FOCUS_BIT}) != 0) {
-        vec2 local = clamp(grid - vec2(neighbor) * u_cell, vec2(0.0), u_cell - 0.001);
-        ivec2 sub = ivec2(${SUB.cols}, ${SUB.rows});
-        ivec2 sampleAt = neighbor * sub + clamp(ivec2(local / u_cell * vec2(sub)), ivec2(0), sub - 1);
-        match = match || (lifeAllowed(life, k, neighbor, sampleAt) &&
-          lifeAllowedAt(life, cls, receivingSurface, receivingHeight, receivingSubHeight));
-      }
-    }
-    if (!match) continue;
+  for (int i = 0; i < 9; i++) {
+    ivec2 neighbor = cell + ivec2(i % 3, i / 3) - 1;
+    if (i == 4 || any(lessThan(neighbor, ivec2(0))) || any(greaterThanEqual(neighbor, size))) continue;
+    if (!focusedClass(int(texelFetch(u_glyphs, neighbor, 0).g * 255.0 + 0.5) & 63)) continue;
     vec2 delta = max(max(vec2(neighbor) * u_cell - grid, grid - vec2(neighbor + 1) * u_cell), vec2(0.0));
-    float distance = length(delta / u_cell);
-    halo = max(halo, 1.0 - smoothstep(0.0, 1.0, distance));
+    halo = max(halo, 1.0 - smoothstep(0.0, 1.0, length(delta / u_cell)));
   }
   return u_accent * halo * 0.18 * focusPulse();
 }
 
-// A label's ink at a pixel of its own coarser grid (density.ts): x the ink, y 1 inside a label's
-// box (its text cells and their one-cell margin).
-vec2 labelInk(vec2 labelGrid) {
-  ivec2 labelCell = ivec2(floor(labelGrid / u_labelCell));
-  vec4 over = texelFetch(u_overlay, labelCell, 0);
-  int code = int(over.r * 255.0 + 0.5) + 256 * int(over.g * 255.0 + 0.5);
-  if (code == 0) return vec2(0.0);
-  int index = code - 1;
-  ivec2 at = ivec2(index % u_labelColumns, index / u_labelColumns) * ivec2(u_labelCell);
-  ivec2 inLabel = ivec2(labelGrid - vec2(labelCell) * u_labelCell);
-  return vec2(texelFetch(u_labelAtlas, at + inLabel, 0).r, 1.0);
-}
-
-// A roof's surface on the fine steps (glyphs/roofs.ts ROOF_TEXTURE, onSeam): the share of its
-// light a pixel keeps. attr is the cell's (r height, b ridge angle, a roof code).
-float roofTexture(vec4 attr, ivec2 cell, vec2 grid) {
-  if (attr.r <= 0.0 || u_meterStep.x <= 0.0) return 1.0;
-  vec2 dotM = max(u_dither, 1.0) / u_cell * u_meterStep;
-  vec2 m = u_meterOrigin + grid / u_cell * u_meterStep;
-  int roof = int(attr.a * 255.0 + 0.5);
-  bool side = roof == ${RoofCode.sidePos} || roof == ${RoofCode.sideNeg};
-  bool end = roof == ${RoofCode.endPos} || roof == ${RoofCode.endNeg};
-  if (side || end) {
-    // Seams run down the slope: across the ridge on its sides, along it on a hip's ends.
-    float theta = attr.b * ${float(Math.PI)};
-    vec2 ridge = vec2(cos(theta), sin(theta));
-    float along = dot(m, side ? ridge : vec2(-ridge.y, ridge.x));
-    float pitch = max(${float(ROOF_TEXTURE.seam)}, ${float(ROOF_TEXTURE.minDots)} * dotM.x);
-    return along - floor(along / pitch) * pitch < dotM.x ? ${float(ROOF_TEXTURE.seamLight)} : 1.0;
-  }
-  if (roof != ${RoofCode.none}) return 1.0;
-  // A flat roof: a parapet where the next cell is another height, and a concrete speckle.
-  for (int i = 0; i < 4; i++) {
-    ivec2 d = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1);
-    if (texelFetch(u_attr, cell + d, 0).r != attr.r) return ${float(ROOF_TEXTURE.parapetLight)};
-  }
-  uint h = cellHash(ivec2(floor(m / dotM)));
-  return float(h & 1023u) / 1024.0 < ${float(ROOF_TEXTURE.speckle)} ? ${float(ROOF_TEXTURE.speckleLight)} : 1.0;
-}
-
-// Open ground on the fine steps (glyphs/roofs.ts GROUND_TEXTURE): the share of its light a pixel
-// of paving or carriageway keeps.
+// The ground's texture on the fine steps, the share of its light a pixel keeps: paving's joints or
+// a carriageway's grain (glyphs/roofs.ts GROUND_TEXTURE).
 float groundTexture(int cls, vec2 grid) {
-  if (u_meterStep.x <= 0.0) return 1.0;
+  bool paving = cls == ${classId('paving')};
+  if (u_meterStep.x <= 0.0 || !(paving || cls == ${classId('road_major')} || cls == ${classId('road_mid')} || cls == ${classId('road_minor')})) return 1.0;
   vec2 dotM = max(u_dither, 1.0) / u_cell * u_meterStep;
   vec2 m = u_meterOrigin + grid / u_cell * u_meterStep;
-  if (cls == ${classId('paving')}) {
+  if (paving) {
     vec2 slab = max(vec2(${float(GROUND_TEXTURE.slab)}), ${float(GROUND_TEXTURE.minDots)} * dotM);
     vec2 inSlab = m - floor(m / slab) * slab;
     return inSlab.x < dotM.x || inSlab.y < dotM.y ? ${float(GROUND_TEXTURE.jointLight)} : 1.0;
   }
-  if (cls == ${classId('road_major')} || cls == ${classId('road_mid')} || cls == ${classId('road_minor')}) {
-    uint h = cellHash(ivec2(floor(m / dotM)));
-    return float(h & 1023u) / 1024.0 < ${float(GROUND_TEXTURE.grain)} ? ${float(GROUND_TEXTURE.grainLight)} : 1.0;
-  }
-  return 1.0;
+  float grain = float(cellHash(ivec2(floor(m / dotM))) & 1023u) / 1024.0;
+  return grain < ${float(GROUND_TEXTURE.grain)} ? ${float(GROUND_TEXTURE.grainLight)} : 1.0;
 }
 
-void mapMain();
+// Where an area's edge runs through a cell, its samples are only a sixth of a cell each. This draws
+// the smooth line between them instead of their steps: every pixel weighs the 3 x 3 samples around
+// it (a quadratic B-spline), and the area is where those of its class win. Returns how much of the
+// pixel it covers, and the best samples of the area (nearest.xy) and of what lies beside it (.zw).
+float smoothEdge(vec2 grid, int cls, out ivec4 nearest) {
+  vec2 sub = vec2(${SUB.cols}.0, ${SUB.rows}.0) / u_cell;
+  vec2 at = grid * sub;
+  ivec2 centre = ivec2(at);
+  vec2 f = at - vec2(centre);
+  ivec2 last = textureSize(u_subClass, 0) - 1;
+  vec2 before = 0.5 * (1.0 - f) * (1.0 - f), after = 0.5 * f * f, middle = 1.0 - before - after;
+  float inside = 0.0;
+  vec2 best = vec2(-1.0);
+  nearest = ivec4(centre, centre);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = clamp(centre + ivec2(x, y), ivec2(0), last);
+    float weight = (x < 0 ? before.x : x > 0 ? after.x : middle.x) * (y < 0 ? before.y : y > 0 ? after.y : middle.y);
+    vec2 ours = int(texelFetch(u_subClass, q, 0).r * 255.0 + 0.5) == cls ? vec2(weight, -2.0) : vec2(-2.0, weight);
+    inside += max(ours.x, 0.0);
+    if (ours.x > best.x) nearest.xy = q;
+    if (ours.y > best.y) nearest.zw = q;
+    best = max(best, ours);
+  }
+  // Across a straight edge the vote climbs by about 0.7 a sample, so this is one pixel wide.
+  return clamp((inside - 0.5) / (0.35 * (sub.x + sub.y)) + 0.5, 0.0, 1.0);
+}
 
-// Labels sit on top of the finished map. Their box dims the map instead of hiding it, and only
-// a rim around each stroke is solid background, so the ground stays readable under a name.
 void main() {
-  mapMain();
-  vec2 labelGrid = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y) + u_labelShift;
-  vec2 label = labelInk(labelGrid);
-  if (label.y == 0.0) return;
-  float rim = 0.0;
-  float reach = ${float(LABEL_BOX.rim)} * u_dpr;
-  for (int i = 0; i < 8; i++) {
-    float angle = float(i) * ${float(Math.PI / 4)};
-    rim = max(rim, labelInk(labelGrid + reach * vec2(cos(angle), sin(angle))).x);
-  }
-  vec3 under = mix(o_color.rgb * ${float(LABEL_BOX.dim)}, u_background, rim);
-  o_color = vec4(mix(under, u_labelColor, label.x), 1.0);
-}
-
-void mapMain() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   vec2 grid = screen + u_shift;
   ivec2 cell = ivec2(floor(grid / u_cell));
   ivec2 inCell = ivec2(grid - vec2(cell) * u_cell);
   ivec2 sub = ivec2(${SUB.cols}, ${SUB.rows});
   ivec2 subAt = cell * sub + clamp(ivec2(vec2(inCell) / u_cell * vec2(sub)), ivec2(0), sub - 1);
-  pixelSub = subAt;
 
-
+  ditherAt = ditherThreshold(grid);
   cloudShade = cloudFactor(grid);
   vec4 g = texelFetch(u_glyphs, cell, 0);
   int cls = int(g.g * 255.0 + 0.5) & 63;
@@ -977,25 +780,54 @@ void mapMain() {
   int state = rawState & ${EDGE_STATE - 1};
   int bgClass = int(g.a * 255.0 + 0.5);
   float night = darkness();
+  // What this cell and this pixel's sample of it hold, read once for everything below.
+  int bits = u_cellBits[cls];
+  vec4 attr = texelFetch(u_attr, cell, 0);
+  int sampled = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
+  vec4 subAttr = texelFetch(u_subAttr, subAt, 0);
+  // An edge's own samples for its ink and for its paper: beside the smooth line, they need not be
+  // the one under the pixel. A line between two features of one class keeps its sextants.
+  int inkClass = sampled, paperClass = sampled;
+  vec4 inkAttr = subAttr;
+  float paperHeight = subAttr.r;
+  ivec4 nearest = ivec4(subAt, subAt);
+  bool smoothed = edge && bgClass != cls;
+  float contour = 0.0;
+  if (smoothed) {
+    contour = smoothEdge(grid, cls, nearest);
+    inkClass = int(texelFetch(u_subClass, nearest.xy, 0).r * 255.0 + 0.5);
+    paperClass = int(texelFetch(u_subClass, nearest.zw, 0).r * 255.0 + 0.5);
+    inkAttr = texelFetch(u_subAttr, nearest.xy, 0);
+    paperHeight = texelFetch(u_subAttr, nearest.zw, 0).r;
+  }
+  int inkPaint = (u_cellBits[inkClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.xy, 0).a * 255.0 + 0.5) : 0;
+  int paperPaint = (u_cellBits[paperClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.zw, 0).a * 255.0 + 0.5) : 0;
+  bool open = shadowFalls(cls, sampled, subAttr.r);
+  uint worldHash = cellHash(u_origin + cell);
+  bool own = bgClass == cls;
   // The cell's background: its fill class's color, faint (theme.ts ClassStyle.fill).
-  vec3 back = fillOf(bgClass, daylit(cropPigment(bgClass, bgClass == cls ? tone : ${Tone.light})));
+  vec3 fill = fillOf(bgClass, daylit(pigmentAt(bgClass, own ? tone : ${Tone.light}, paperClass, paperHeight, paperPaint)));
+  vec3 back = fill;
   // Shadows and contact shade (glyphs/select.ts shadeTexel, pixelStands, pixelLight), one sample:
   // standing things read their own light at their cell's centre, crisp; the ground reads the
   // ground's light filtered at the pixel. On a sub-cell edge only the standing samples stand.
   bool standing = (rawState & ${STANDING_STATE}) != 0;
   if (standing && edge) {
-    int sampled = int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
-    standing = sampled == u_crownClass || (sampled > 0 && sampled < 64 &&
-      (u_standing[sampled >> 5] & (1u << uint(sampled & 31))) != 0u &&
-      texelFetch(u_subAttr, subAt, 0).r > 0.0);
+    int here = smoothed && contour < 0.5 ? paperClass : inkClass;
+    standing = here == u_crownClass || (here > 0 && here < 64 &&
+      (u_standing[here >> 5] & (1u << uint(here & 31))) != 0u && (smoothed && contour < 0.5 ? paperHeight : inkAttr.r) > 0.0);
   }
   vec2 shadeAt = standing ? vec2(cell) + 0.5 : grid / u_cell;
-  vec3 shadeTexel = texture(u_shade, shadeAt / vec2(textureSize(u_shade, 0))).rgb;
-  float shade = stippled(standing ? shadeTexel.g : shadeTexel.r, grid);
+  vec3 shadeTexel = textureLod(u_shade, shadeAt / vec2(textureSize(u_shade, 0)), 0.0).rgb;
+  float shade = stippled(standing ? shadeTexel.g : shadeTexel.r);
   // Highlights keep their own color, as the feature's fill does below.
   bool waterTones = u_waterDepth && state == ${CellState.none};
-  if (waterTones && (u_cellBits[bgClass] & ${CellBit.boat}) != 0) back = waterToned(back, shadeTexel.b, 1.0);
+  vec3 bank = daylit(u_waterBank), deep = daylit(u_waterDeep);
+  if (waterTones && (u_cellBits[bgClass] & ${CellBit.boat}) != 0) back = waterToned(back, bank, deep, shadeTexel.b, 1.0);
   back *= shade;
+
+  vec4 fixture = texelFetch(u_fixtures, cell, 0);
+  int fixturePart = fixture.a == 0.0 ? 0 : int(fixture.g * 255.0 + 0.5) & 63;
 
   // Streetlights (life/lights.ts): a pool of light on the ground around each lamp, once it has
   // switched on. The pool is read filtered, so it fades smoothly across cells; which lamp it
@@ -1006,9 +838,20 @@ void mapMain() {
   if (lampsNow > 0.0) light = texelFetch(u_light, cell, 0);
   int lampG = int(light.g * 255.0 + 0.5);
   bool brakeGlow = (lampG & 7) == ${LampState.beam} && (lampG >> 3) == ${BRAKE_GLOW.seed};
-  float lampClock = (lampG & 7) == ${LampState.candle} ? effectTime(cell, 1) : u_lifeTime;
-  float lampLight = lampsNow > 0.0 ? lampOn(lampG, lampClock, vec2(cell)+0.5) * switchedOn(lampG) * u_lampShow : 0.0;
-  bool ground = (u_cellBits[cls] & ${CellBit.person}) != 0;
+  bool water = (bits & ${CellBit.boat}) != 0;
+  // On water, the lamps along the bank reflect. A fixture's own lamp keeps the life clock; candles,
+  // the map's.
+  ${
+    seasonal
+      ? /* glsl */ `bool ownLamp = fixturePart == ${FixturePart.lamp} || fixturePart == ${FixturePart.candle};
+  float ownClock = fixturePart == ${FixturePart.lamp} ? u_lifeTime : u_time;`
+      : /* glsl */ `bool ownLamp = fixturePart == ${FixturePart.lamp};
+  float ownClock = u_lifeTime;`
+  }
+  vec3 levels = lampLevels(ownLamp ? int(fixture.b * 255.0 + 0.5) : -1, ownClock, lampsNow > 0.0 ? lampG : -1,
+    water && lampsNow > 0.0 && reflects(cell), grid / u_cell, cell);
+  float lampLight = levels.y * u_lampShow;
+  float refl = levels.z;
   bool flood = (lampG & 7) == ${LampState.flood};
   // Floodlights and candles light wherever they are; streetlights light the ground.
   bool shop = (lampG & 7) == ${LampState.shop};
@@ -1025,266 +868,184 @@ void mapMain() {
       if (brakeGlow) {
         // Like ground agents, the glow uses the visible subcell surface beneath canopy edges;
         // trunks remain occluders. Only road pixels receive the red spill.
-        int surface = cls == u_vehicleOccluders.x ? cls :
-          int(texelFetch(u_subClass, subAt, 0).r * 255.0 + 0.5);
+        int surface = cls == u_vehicleOccluders.x ? cls : sampled;
         if ((u_cellBits[surface] & ${CellBit.vehicle}) != 0) pool = poolR * lampLight;
       } else {
         pool = poolR * lampLight * (everywhere ? 1.0 : groundMask(grid / u_cell));
       }
     }
   }
-  // Road spill never recolors fixture ink or rain streaks.
-  pool = stippled(pool, grid);
-  rainLight = brakeGlow ? 0.0 : pool;
-  // On water, the lamps along the bank reflect.
-  bool water = (u_cellBits[cls] & ${CellBit.boat}) != 0;
-  float refl = water && lampsNow > 0.0 ? reflection(grid / u_cell, cell) : 0.0;
+  // Road spill never recolors fixture ink.
+  pool = stippled(pool);
+  poolLight = brakeGlow ? 0.0 : pool;
   vec3 glow = (brakeGlow ? vec3(0.0) : poolColor * pool * poolGlow()) + LAMP * refl * 0.9;
-  // Under the moon, water glints linger on staggered beats (still with reduced motion).
-  if (water && u_moon > 0.0 && night > 0.0) {
-    ivec2 world = u_origin + cell;
-    // Each cell re-rolls its glint on its own 2 s beat, so glints linger and don't all jump at once.
-    float stagger = float(cellHash(world) & 255u) / 256.0;
-    int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
-    uint h = cellHash(world + ivec2(beat * 7919, beat * 104729));
-    if (float(h & 1023u) / 1024.0 < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;
-  }
-  // By day the sun glitters on water in patches, on the same kind of staggered beat; a patch
-  // re-rolls every 8 s. A wash, so it also reads on paper. Still with reduced motion, like the moon.
+  // Glints on water. Each cell re-rolls its own on a staggered 2 s beat, so they linger and don't
+  // all jump at once; with reduced motion they hold still.
   float sunGlitter = 0.0;
   bool paddy = cls == u_farmlandClass && u_cropStage >= 0 && paddyWater(tone);
-  if (u_waterDepth && u_sunGlint > 0.0 && (water || paddy)) {
+  if (water || paddy) {
     ivec2 world = u_origin + cell;
-    ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
-    float blockStagger = float(cellHash(block) & 255u) / 256.0;
-    int blockBeat = u_shimmer ? int(floor(u_time * 0.125 + blockStagger)) : 0;
-    uint patchHash = cellHash(block + ivec2(blockBeat * 7919, blockBeat * 104729));
-    float inPatch = smoothstep(0.45, 0.85, float(patchHash & 255u) / 255.0) * ${float(GLINT.patchGain)};
-    float stagger = float(cellHash(world) & 255u) / 256.0;
+    float stagger = float(worldHash & 255u) / 256.0;
     int beat = u_shimmer ? int(floor(u_time * 0.5 + stagger)) : 0;
-    uint h = cellHash(world + ivec2(beat * 7919, beat * 104729));
-    float share = (water ? ${float(GLINT.water)} : ${float(GLINT.paddy)}) * u_sunGlint * directSun() * inPatch;
-    if (float(h & 1023u) / 1024.0 < share) sunGlitter = ${float(GLINT.wash)};
+    float roll = float(cellHash(world + ivec2(beat * 7919, beat * 104729)) & 1023u) / 1024.0;
+    if (water && u_moon > 0.0 && night > 0.0 && roll < 0.04 * u_moon * night) glow += vec3(0.55, 0.6, 0.72) * 0.6;
+    // By day the sun glitters in patches; a patch re-rolls every 8 s. A wash, so it also reads on paper.
+    if (u_waterDepth && u_sunGlint > 0.0) {
+      ivec2 block = ivec2(floor(vec2(world) / vec2(${GLINT.block[0]}.0, ${GLINT.block[1]}.0)));
+      float blockStagger = float(cellHash(block) & 255u) / 256.0;
+      int blockBeat = u_shimmer ? int(floor(u_time * 0.125 + blockStagger)) : 0;
+      uint patchHash = cellHash(block + ivec2(blockBeat * 7919, blockBeat * 104729));
+      float inPatch = smoothstep(0.45, 0.85, float(patchHash & 255u) / 255.0) * ${float(GLINT.patchGain)};
+      float share = (water ? ${float(GLINT.water)} : ${float(GLINT.paddy)}) * u_sunGlint * directSun() * inPatch;
+      if (roll < share) sunGlitter = ${float(GLINT.wash)};
+    }
   }
   // A colour wash also reads on the light theme's paper, where additive red would clip white.
   back = (brakeGlow ? mix(back, brakeColor, pool * poolGlow()) : back) + glow;
-  back = mix(back, daylit(u_waterGlint), sunGlitter);
-  vec3 focusGlow = focusHalo(grid, cell, cls, subAt);
-  if (u_focus) back = focusedClass(bgClass) ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
+  vec3 glint = daylit(u_waterGlint);
+  back = mix(back, glint, sunGlitter);
+  vec3 focusGlow = focusHalo(grid, cell);
+  bool held = u_focus && focusedClass(bgClass);
+  if (u_focus) back = held ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
   back += focusGlow;
-  vec4 fixture = texelFetch(u_fixtures, cell, 0);
-  // Only a fixture's ink or a signal's glow asks; other cells skip fixtureSurface's height read.
-  bool fixtureAllowed = (fixture.a != 0.0 || u_signalGlow) && fixtureSurface(cls, cell);
+  // Only a fixture's ink or a signal's glow asks for the surface under them.
+  bool fixtureAllowed = (fixture.a != 0.0 || u_signalGlow) && fixtureSurface(cls, attr.r);
   vec3 signalHalo = signalGlow(grid, cell, night, fixtureAllowed);
 
-  // Agents stand on top where the cell under them allows; people also on grounds (a church's
-  // or a school's) where no building stands (height 0).
   vec4 life = texelFetch(u_life, cell, 0);
-  int lifeFlags = int(life.b * 255.0 + 0.5);
-  int lifeBit = lifeFlags & ${LIFE_AGENT_MASK};
+  int shadowByte = int(life.a * 255.0 + 0.5);
+  int lifeCode = int(life.g * 255.0 + 0.5);
+  int lifeGlyph = int(life.r * 255.0 + 0.5) + 256 * (lifeCode >> 6);
   // A flying bird's shadow, or a ground shadow, as much of the cell as its sextants cover (a
   // bird's shadow in one cell has no glyph, and covers it whole). Ground shadows reach the map's
   // ink too, or the dark theme's faint fills wouldn't show them (life/ground-shadows.ts).
-  int shadowByte = lifeBit == 0 ? int(life.a * 255.0 + 0.5) : 0;
-  if (shadowByte == ${LIFE_SHADOW} || shadowByte == ${LIFE_GROUND_SHADOW}) {
-    int shadowGlyph = int(life.r * 255.0 + 0.5) + 256 * (int(life.g * 255.0 + 0.5) >> 6);
-    ivec2 shadowSlot = ivec2(shadowGlyph % u_columns, shadowGlyph / u_columns) * ivec2(u_cell);
-    if (shadowGlyph == 0 || texelFetch(u_atlas, shadowSlot + inCell, 0).r > 0.0) {
-      if (shadowByte == ${LIFE_SHADOW}) back *= ${(1 - BIRD_SHADOW.dark).toFixed(3)};
-      else if (shadowFalls(cls, subAt)) {
-        float darkened = groundShadow();
-        back *= darkened;
-        shade *= darkened;
-      }
-    }
+  float darkened = groundShadow();
+  bool birdShadow = shadowByte == ${LIFE_SHADOW};
+  if ((birdShadow || (shadowByte == ${LIFE_GROUND_SHADOW} && open)) &&
+      (lifeGlyph == 0 || atlasInk(lifeGlyph, inCell) > 0.0)) {
+    back *= birdShadow ? ${(1 - BIRD_SHADOW.dark).toFixed(3)} : darkened;
+    if (!birdShadow) shade *= darkened;
   }
   // A boat's wake, on water only (life/wakes.ts); any other cell ignores the texel.
   bool wakeCell = u_waterDepth && water && shadowByte == ${LIFE_WAKE};
-  int lifeClass = int(life.g * 255.0 + 0.5) & 63;
   // A wake texel has no class: those bits hold its foam strength.
-  float wakeFoam = wakeCell ? float(lifeClass) / 63.0 : 0.0;
-  bool crowdCell=false,crowdInk=false;
-  if(u_hasCrowdMask) {
-    uvec4 a=texelFetch(u_crowdMask,ivec2(cell.x*2,cell.y),0),b=texelFetch(u_crowdMask,ivec2(cell.x*2+1,cell.y),0);
-    crowdCell=any(notEqual(a,uvec4(0u)))||any(notEqual(b,uvec4(0u)));
-    ivec2 sampleAt=clamp(ivec2(vec2(inCell)/u_cell*16.0),ivec2(0),ivec2(15));
-    int bit=sampleAt.y*16+sampleAt.x,word=bit>>5;
-    uint value=word<4?a[word]:b[word-4];crowdInk=(value&(1u<<uint(bit&31)))!=0u;
-  }
-  if (crowdCell ? crowdInk : lifeAllowed(life, cls, cell, subAt)) {
-    int lifeGlyph = int(life.r * 255.0 + 0.5) + 256 * (int(life.g * 255.0 + 0.5) >> 6);
-    ivec2 slot = ivec2(lifeGlyph % u_columns, lifeGlyph / u_columns) * ivec2(u_cell);
-    float coverage = texelFetch(u_atlas, slot + inCell, 0).r;
-    int lifeByte = int(life.a * 255.0 + 0.5);
-    bool painted = lifeClass == u_vehicle || lifeClass == u_boat || lifeClass == u_train;
-    bool person = lifeClass == u_person;
-    bool puff = person && ((lifeByte >> 4) & 7) == ${PersonPart.puff};
-    bool bird = lifeClass == u_bird;
-    // The sextant under this pixel names its own part (life/parts-layer.ts).
-    int colorByte = lifeByte;
-    bool brake = (lifeByte & ${BRAKE_LAMP}) != 0;
-    float bodyLight = 1.0;
-    bool wheel = false;
-    if (u_hasLifeParts) {
-      vec4 parts = texelFetch(u_lifeParts, cell, 0);
-      int partFlags = int(parts.a * 255.0 + 0.5);
-      if ((partFlags & ${PartsFlag.shadowUnder}) != 0 && shadowFalls(cls, subAt)) back *= groundShadow();
-      if ((partFlags & ${PartsFlag.valid}) != 0) {
-        int sextant = (inCell.y < u_sextantSplit.y ? 0 : inCell.y < u_sextantSplit.z ? 2 : 4) +
-          (inCell.x < u_sextantSplit.x ? 0 : 1);
-        int value = (int(parts[sextant >> 1] * 255.0 + 0.5) >> ((sextant & 1) * 4)) & 15;
-        if (bird) {
-          colorByte = (lifeByte & ~${BIRD_ACCENT_BIT}) | ((value & 1) != 0 ? ${BIRD_ACCENT_BIT} : 0);
-        } else {
-          colorByte = (lifeByte & 143) | ((value & 7) << 4);
-          wheel = painted && (value & 7) == ${WHEEL_PART};
-          brake = (partFlags & ${PartsFlag.brake}) != 0;
-          bodyLight = mix(1.0, (value & ${SHADE_NIBBLE}) != 0 ? ${float(BODY_LIGHT.shaded)} : ${float(BODY_LIGHT.lit)}, directSun());
-        }
-      }
-    }
-    vec3 color = wheel ? daylit(vec3(0.09, 0.09, 0.1))
-      : painted ? vehicleColor(colorByte, brake, bodyLight, night)
-      : person ? personColor(colorByte, coverage)
-      : bird ? birdColor(colorByte, coverage) : daylit(u_colors[lifeClass]);
-    if (lifeClass == u_vehicle && (lifeFlags & ${TURN_SIGNAL_BIT}) != 0 && (lifeByte & 128) == 0)
-      color = vec3(${TURN_SIGNAL_COLOR.map(float).join(', ')});
-    // A figure's two inks are both solid (glyphs/atlas.ts drawFigure), and a bird's.
-    if ((person && !puff) || (bird && (lifeByte & ${BIRD_SILHOUETTE_BIT}) != 0)) {
-      coverage = coverage > 0.0 ? 1.0 : 0.0;
-    }
-    if (person && (lifeByte & ${CANDLE_BIT}) != 0) {
-      // A candle, from dusk: warm, each flickering on its own beat.
-      float beat = float(cellHash(u_origin + cell) & 7u) + 3.0;
-      float flicker = u_shimmer ? 0.85 + 0.15 * sin(effectTime(cell, 0) * beat) : 1.0;
-      color = mix(color, vec3(1.0, 0.78, 0.4) * flicker, lamps());
-    }
-    color = lampLit(color, brakeGlow ? 0.0 : pool);
-    if (puff) color = mix(back, color, 1.0 - float(lifeByte & ${PUFF_AGE_MASK}) / ${float(PUFF_AGE_MASK)});
-    if (u_focus) {
-      color = (lifeFlags & ${LIFE_FOCUS_BIT}) != 0 ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
-      if (lifeClass == u_vehicle && (lifeFlags & ${TURN_SIGNAL_BIT}) != 0 && (lifeByte & 128) == 0) color = vec3(${TURN_SIGNAL_COLOR.map(float).join(', ')});
-    }
-    if (lifeClass == u_vehicle && (lifeFlags & ${BEACON_BIT}) != 0) color = beaconColor(lifeByte & 3);
-    ${
-      field
-        ? `bool ground = groundFixture(fixture);
-    vec3 drawn = fixtureOver(ground ? back : mix(back, color, coverage), fixture, inCell, cell, fixtureAllowed, signalHalo);
-    o_color = vec4(${misted('rainOver(ground ? mix(drawn, color, coverage) : drawn, cell, inCell)')}, 1.0);`
-        : `o_color = vec4(rainOver(fixtureOver(mix(back, color, coverage), fixture, inCell, cell, fixtureAllowed, signalHalo), cell, inCell), 1.0);`
-    }
-    return;
-  }
-
-  if (cls == 0) {
-    o_color = vec4(${misted('rainOver(fixtureOver(back, fixture, inCell, cell, fixtureAllowed, signalHalo), cell, inCell)')}, 1.0);
-    return;
-  }
+  float wakeFoam = wakeCell ? float(lifeCode & 63) / 63.0 : 0.0;
+  // Each kind of cell only picks its glyph, its ink and its paper; the last lines compose them
+  // once. Windows' shader compiler inlines every call, so a copy per kind would triple its work.
   int glyph = int(g.r * 255.0 + 0.5) + 256 * (int(g.g * 255.0 + 0.5) >> 6);
+  bool whole = awning > 0, windowLit = false;
   if (water) {
-    // Fish only in rivers and ponds; rain splashes on any water, below boats and labels.
+    // Fish only in rivers and ponds; rain splashes on any water.
     int effect = waterEffect(cell, cls == u_fishWater.x || cls == u_fishWater.y);
     if (effect >= 0) glyph = u_waterGlyphs[effect];
     // Weak foam has no glyph of its own: it tints the water and keeps the water's glyph.
-    int wakeGlyph = wakeCell ? int(life.r * 255.0 + 0.5) + 256 * (int(life.g * 255.0 + 0.5) >> 6) : 0;
+    int wakeGlyph = wakeCell ? lifeGlyph : 0;
     if (wakeGlyph != 0) glyph = wakeGlyph;
+    whole = effect >= 0 || wakeGlyph != 0;
   }
-  ivec2 slot = ivec2(glyph % u_columns, glyph / u_columns) * ivec2(u_cell);
-  float coverage = texelFetch(u_atlas, slot + inCell, 0).r;
-  vec3 color = awning > 0 ? daylit(u_awningPaints[min(awning - 1, 7)]) : toned(daylit(cropPigment(cls, tone)), tone, night);
-  if (cls == u_crownClass) {
-    // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
-    vec4 surface = edge ? texelFetch(u_subAttr, subAt, 0) : texelFetch(u_attr, cell, 0);
-    vec2 local = surface.gb * 2.0 - 1.0;
-    int layer = int(surface.a * 255.0 + 0.5);
-    vec3 normal = normalize(vec3(local * ${float(CROWN_LIGHT.tilt)},
-      sqrt(max(${float(CROWN_LIGHT.minZ)}, 1.0 - dot(local, local)))));
-    float light = clamp(
-      ${float(CROWN_LIGHT.base)} + ${float(CROWN_LIGHT.gain)} * dot(normal, normalize(u_crownSun)),
-      ${float(CROWN_LIGHT.min)}, ${float(CROWN_LIGHT.max)});
-    light *= 1.0 - ${float(CROWN_LIGHT.rim)} * smoothstep(${float(CROWN_LIGHT.rimFrom)}, 1.0, length(local));
-    light *= ${CROWN_LIGHT.tiers
-      .slice(0, -1)
-      .map((value, tier) => `(layer & 3) == ${tier} ? ${float(value)} : `)
-      .join('')}${float(CROWN_LIGHT.tiers.at(-1)!)};
-    light *= ${CROWN_LIGHT.tints
-      .slice(0, -1)
-      .map((value, tint) => `(layer >> 2) == ${tint} ? ${float(value)} : `)
-      .join('')}${float(CROWN_LIGHT.tints.at(-1)!)};
-    light = min(light, ${float(CROWN_LIGHT.max)});
-    color *= light;
-    back *= light;
-  }
-  if (cls == u_pulse.x || cls == u_pulse.y) color *= 0.7 + 0.3 * sin(u_time * 3.0);
-  int bits = u_cellBits[cls];
-  // Zoomed out, major and secondary roads glow as a lit corridor; it hands over to the streetlights.
-  if ((bits & ${CellBit.streetlight}) != 0) {
-    color = mix(color, LAMP, lamps() * 0.4 * (1.0 - u_lampShow));
-  }
-  color = lampLit(color, pool + refl);
-  // A floodlit landmark glows itself, from early dusk (life/lights.ts floods).
-  float floodOn = smoothstep(0.2, 0.3, 1.0 - u_daylight) * u_lampShow;
-  if (floodOn > 0.0 && cls != u_crownClass) {
-    int landmarkFlags = int(texelFetch(u_attr, cell, 0).g * 255.0 + 0.5);
-    if ((landmarkFlags & ${Flags.landmark}) != 0) color = mix(color, LAMP_WHITE, 0.3 * floodOn);
-  }
-  if ((bits & ${CellBit.window}) != 0 && night > 0.0) {
-    // More windows light up as the night deepens; each flickers a little on its own beat. The
-    // world cell's hash picks them, so they stay put as the map pans.
-    uint h = cellHash(u_origin + cell);
-    if (float((h >> 4u) & 255u) / 255.0 < night * windowShare(cls)) {
-      float beat = float((h >> 12u) & 7u) + 1.0;
-      float flicker = u_shimmer ? 0.88 + 0.12 * sin(u_time * beat * 0.7) : 1.0;
-      color = mix(color, vec3(1.0, 0.82, 0.48) * flicker, 0.85);
+  float coverage = cls == 0 ? 0.0 : smoothed ? contour : atlasInk(glyph, inCell);
+
+  vec3 color = daylit(awning > 0 ? u_awningPaints[min(awning - 1, 7)] : pigmentAt(cls, tone, inkClass, inkAttr.r, inkPaint));
+
+  if (cls != 0) {
+    if (awning == 0) color = toned(color, tone, night);
+    if (cls == u_crownClass) {
+      // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
+      vec4 surface = edge ? inkAttr : attr;
+      vec2 local = surface.gb * 2.0 - 1.0;
+      int layer = int(surface.a * 255.0 + 0.5);
+      vec3 normal = normalize(vec3(local * ${float(CROWN_LIGHT.tilt)},
+        sqrt(max(${float(CROWN_LIGHT.minZ)}, 1.0 - dot(local, local)))));
+      float light = clamp(
+        ${float(CROWN_LIGHT.base)} + ${float(CROWN_LIGHT.gain)} * dot(normal, normalize(u_crownSun)),
+        ${float(CROWN_LIGHT.min)}, ${float(CROWN_LIGHT.max)});
+      light *= 1.0 - ${float(CROWN_LIGHT.rim)} * smoothstep(${float(CROWN_LIGHT.rimFrom)}, 1.0, length(local));
+      light *= ${CROWN_LIGHT.tiers
+        .slice(0, -1)
+        .map((value, tier) => `(layer & 3) == ${tier} ? ${float(value)} : `)
+        .join('')}${float(CROWN_LIGHT.tiers.at(-1)!)};
+      light *= ${CROWN_LIGHT.tints
+        .slice(0, -1)
+        .map((value, tint) => `(layer >> 2) == ${tint} ? ${float(value)} : `)
+        .join('')}${float(CROWN_LIGHT.tints.at(-1)!)};
+      light = min(light, ${float(CROWN_LIGHT.max)});
+      color *= light;
+      back *= light;
     }
-  }
-  // Blades caught by a gust show their pale sides, more as it strengthens (glyphs/select.ts
-  // WIND_LIGHT by wind level).
-  if (awning == 0 && windLevel > 0) {
-    color = mix(color, vec3(cloudShade), windLevel == 3 ? ${float(WIND_LIGHT[3])}
-      : windLevel == 2 ? ${float(WIND_LIGHT[2])} : ${float(WIND_LIGHT[1])});
-  }
-  if (state == ${CellState.hover}) {
-    color = mix(color, vec3(1.0), 0.45);
-  } else if (state == ${CellState.highlight}) {
-    color = u_accent;
-  } else if (state == ${CellState.selected}) {
-    color = u_accent;
-    if (u_shimmer) color *= 0.78 + 0.22 * sin(u_time * 2.5 - float(cell.x + cell.y) * 0.35);
-  }
-  // The feature's own fill takes its highlight too, so a selected footprint lights up whole.
-  // (Its streetlight pool too, which that just replaced.)
-  if (!edge && bgClass == cls) {
-    vec3 fill = fillOf(cls, color);
-    if (waterTones && water) fill = waterToned(fill, shadeTexel.b, 1.0);
-    fill *= shade;
-    back = mix((brakeGlow ? mix(fill, brakeColor, pool * poolGlow()) : fill) + glow, daylit(u_waterGlint), sunGlitter);
-  }
-  // A sub-cell edge draws the feature's part in a tone between its fill and its glyphs, so the
-  // shape reads as one area with a crisp rim.
-  if (waterTones && water) color = waterToned(color, shadeTexel.b, ${float(WATER_DEPTH.ink)});
-  // Foam dims with the night here; cloud shades it below, along with the ink.
-  if (wakeCell) {
+    if (cls == u_pulse.x || cls == u_pulse.y) color *= 0.7 + 0.3 * sin(u_time * 3.0);
+    // Zoomed out, major and secondary roads glow as a lit corridor; it hands over to the streetlights.
+    if ((bits & ${CellBit.streetlight}) != 0) {
+      color = mix(color, LAMP, lamps() * 0.4 * (1.0 - u_lampShow));
+    }
+    color = lampLit(color, pool + refl);
+    // A floodlit landmark glows itself, from early dusk (life/lights.ts floods).
+    float floodOn = smoothstep(0.2, 0.3, 1.0 - u_daylight) * u_lampShow;
+    if (floodOn > 0.0 && cls != u_crownClass && (int(attr.g * 255.0 + 0.5) & ${Flags.landmark}) != 0)
+      color = mix(color, LAMP_WHITE, 0.3 * floodOn);
+    if ((bits & ${CellBit.window}) != 0 && night > 0.0) {
+      // More windows light up as the night deepens; each flickers a little on its own beat. The
+      // world cell's hash picks them, so they stay put as the map pans.
+      if (float((worldHash >> 4u) & 255u) / 255.0 < night * windowShare(cls)) {
+        windowLit = true;
+        float beat = float((worldHash >> 12u) & 7u) + 1.0;
+        float flicker = u_shimmer ? 0.88 + 0.12 * sin(u_time * beat * 0.7) : 1.0;
+        color = mix(color, vec3(1.0, 0.82, 0.48) * flicker, 0.85);
+      }
+    }
+    // Blades caught by a gust show their pale sides, more as it strengthens (glyphs/select.ts
+    // WIND_LIGHT by wind level).
+    if (awning == 0 && windLevel > 0) {
+      color = mix(color, vec3(cloudShade), windLevel == 3 ? ${float(WIND_LIGHT[3])}
+        : windLevel == 2 ? ${float(WIND_LIGHT[2])} : ${float(WIND_LIGHT[1])});
+    }
+    if (state == ${CellState.hover}) {
+      color = mix(color, vec3(1.0), 0.45);
+    } else if (state != ${CellState.none}) {
+      color = u_accent;
+      if (state == ${CellState.selected} && u_shimmer) color *= 0.78 + 0.22 * sin(u_time * 2.5 - float(cell.x + cell.y) * 0.35);
+    }
+    // The feature's own fill takes its highlight too, so a selected footprint lights up whole.
+    // (Its streetlight pool too, which that just replaced.)
+    vec3 surfaceInk = color;
+    if (waterTones && water) color = waterToned(color, bank, deep, shadeTexel.b, ${float(WATER_DEPTH.ink)});
+    // Foam dims with the night here; cloud shades it below, along with the ink.
     vec3 foam = u_waterFoam * (1.0 - 0.6 * night);
-    color = mix(color, foam, clamp(0.1 + wakeFoam * 1.6, 0.0, 1.0));
-    back = mix(back, foam * shade, wakeFoam * 0.55);
+    if (wakeCell) color = mix(color, foam, clamp(0.1 + wakeFoam * 1.6, 0.0, 1.0));
+    vec3 inkFill = fillOf(cls, edge ? color : surfaceInk);
+    if (edge) {
+      // A sub-cell edge draws the feature's part in a tone between its fill and its glyphs, so the
+      // shape reads as one area with a crisp rim.
+      // Under the surfaces that tone thins as the area's glyphs do, so the rim matches its inside.
+      color = mix(inkFill, color, ${EDGE_INK} * mix(1.0, float(bits >> ${KEEP_SHIFT}) / 127.0, u_covered));
+    } else if (own) {
+      if (waterTones && water) inkFill = waterToned(inkFill, bank, deep, shadeTexel.b, 1.0);
+      inkFill *= shade;
+      back = mix((brakeGlow ? mix(inkFill, brakeColor, pool * poolGlow()) : inkFill) + glow, glint, sunGlitter);
+    }
+    if (wakeCell) back = mix(back, foam * shade, wakeFoam * 0.55);
+    color *= shade;
+    if (u_focus) {
+      // A highlighted feature is a member of the focused entry (index.ts focusHighlights).
+      held = focusedClass(cls) || state == ${CellState.highlight};
+      color = held ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
+      if (!edge && own) back = (held ? mix(fill * shade + glow, u_accent, 0.25 * focusPulse()) : (fill * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;
+    }
+    if (u_dither > 0.0 && !edge) {
+      back *= groundTexture(cls, grid);
+    }
+    if (u_covered > 0.0) {
+      // Under the surfaces a class keeps only a share of its own glyphs; what stands out of the
+      // surface (a fish, a splash, a wake, a shop's sign) stays whole, and a lit window nearly so.
+      float keep = float(bits >> ${KEEP_SHIFT}) / 127.0;
+      if (whole || edge) keep = 1.0;
+      else if (windowLit) keep = max(keep, 0.7);
+      coverage *= mix(1.0, keep, u_covered);
+    }
+    else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }
-  if (edge) color = mix(fillOf(cls, color), color, ${EDGE_INK});
-  color *= shade;
-  if (u_focus) {
-    // A highlighted feature is a member of the focused entry (index.ts focusHighlights).
-    bool member = focusedClass(cls) || state == ${CellState.highlight};
-    color = member ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
-    if (!edge && bgClass == cls) back = (member ? mix(fillOf(cls, daylit(cropPigment(cls, tone))) * shade + glow, u_accent, 0.25 * focusPulse()) : (fillOf(cls, daylit(cropPigment(cls, tone))) * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;
-  }
-  if (u_dither > 0.0 && !edge && awning == 0 && (u_cellBits[cls] & ${CellBit.grounds}) != 0) {
-    float roofLight = roofTexture(texelFetch(u_attr, cell, 0), cell, grid);
-    color *= roofLight;
-    back *= roofLight;
-  }
-  if (u_dither > 0.0 && !edge) back *= groundTexture(cls, grid);
-  if (u_dither > 0.0) coverage = step(ditherThreshold(grid), coverage);
-  o_color = vec4(${misted('rainOver(fixtureOver(mix(back, color, coverage), fixture, inCell, cell, fixtureAllowed, signalHalo), cell, inCell)')}, 1.0);
+  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, levels.x) + signalHalo;
+  // With something in focus, the scene is opaque only there: the characters are lit by that.
+  o_color = vec4(${misted('rainOver(seen)')}, u_focus && !held ? 0.0 : 1.0);
 }
 `;
 }

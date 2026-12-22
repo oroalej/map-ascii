@@ -1,7 +1,8 @@
 import type { FireworksConfig } from '@atlas/shared';
-import * as twgl from 'twgl.js';
-import { createProgram, type CellTargets, type GL } from './gpu';
-import type { Programs, ThemeResources } from './gpu-context';
+import { bindFrame, coarse } from './scene';
+import { setUniforms, type ProgramInfo } from './program-info';
+import type { GL } from './gpu';
+import { effectProgram, type Programs, type ThemeResources } from './gpu-context';
 import type { Grid, View } from './grid';
 import type { WindNow } from './life/wind';
 import { NO_FIREWORK_SITES, type FireworkSiteSampler } from './fireworks-sites';
@@ -21,7 +22,7 @@ import {
 import { fireworksFragment, fireworksVertex } from './shaders/fireworks';
 
 export type FireworksResources = {
-  program: twgl.ProgramInfo;
+  program: ProgramInfo;
   vao: WebGLVertexArrayObject | null;
   buffer: WebGLBuffer | null;
   shells: Float32Array;
@@ -31,15 +32,9 @@ export type FireworksResources = {
 };
 
 /** Created lazily for a pack that opts in; one static upload for the entire context lifetime. */
-function createFireworks(gl: GL, programs: Programs): FireworksResources {
-  const pending = programs.glyphWarmup?.pending;
-  let program = programs.fireworksProgram;
-  if (!program && pending?.key === 8) {
-    program = pending.program.finish();
-    programs.glyphWarmup!.pending = undefined;
-  }
-  program ??= createProgram(gl, fireworksVertex, fireworksFragment);
-  programs.fireworksProgram = undefined;
+function createFireworks(gl: GL, programs: Programs): FireworksResources | undefined {
+  const program = effectProgram(gl, programs, 8, fireworksVertex, coarse(fireworksFragment));
+  if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();
   gl.bindVertexArray(vao);
@@ -65,15 +60,13 @@ export function deleteFireworks(gl: GL, resources: FireworksResources) {
   gl.deleteBuffer(resources.buffer);
 }
 
-/** Atmospheric ASCII shells above the map; labels/halos stay readable and picking is untouched. */
+/** Atmospheric ASCII shells above the map; picking is untouched. */
 export function fireworksPass(
   gl: GL,
   programs: Programs,
-  targets: CellTargets,
   theme: ThemeResources,
   view: View,
   grid: Grid,
-  labelGrid: Grid,
   config: FireworksConfig | undefined,
   time: number,
   reduced: boolean,
@@ -99,6 +92,8 @@ export function fireworksPass(
   )
     return;
   const resources = (programs.fireworks ??= createFireworks(gl, programs));
+  // Still linking: the display starts a moment later instead of holding the frame.
+  if (!resources) return;
   if (resources.config !== config) {
     if (resources.config) clearRequestedFireworks(resources.display);
     resources.variants.fill(0);
@@ -117,11 +112,10 @@ export function fireworksPass(
   );
   if (!count) return;
   const windScale = view.dpr * fireworkScale(view.camera.zoom);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, view.width, view.height);
+  bindFrame(gl, view);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(resources.program.program);
-  twgl.setUniforms(resources.program, {
+  setUniforms(resources.program, {
     u_shells: resources.shells,
     u_size: [view.width, view.height],
     u_cell: [view.cellDev.w, view.cellDev.h],
@@ -135,31 +129,25 @@ export function fireworksPass(
     u_atlas: theme.map.atlasTex,
     u_columns: theme.map.atlas.columns,
     u_codes: ['·', '*', '+', '─', '╱', '│', '╲'].map((glyph) => theme.map.atlas.index(glyph)),
-    u_overlay: targets.overlayTex,
-    u_labelCell: [view.labelDev.w, view.labelDev.h],
-    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
     u_height: view.height,
     u_daylight: daylight,
   });
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   gl.bindVertexArray(resources.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, resources.buffer);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.smoke);
+  // The scene is opaque but for the sparks: they are the characters `*`, `+` and `.` (ascii.ts).
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, FIREWORKS.shells * FIREWORKS.smoke * 16);
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.stars * FIREWORKS.tails);
   if (bloom) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, bloom.framebuffer);
     gl.viewport(...bloom.viewport);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    // The fragment finds its label from gl_FragCoord, here in the target's cells.
-    const { w, h } = view.cellDev;
-    twgl.setUniforms(resources.program, {
-      u_labelCell: [view.labelDev.w / w, view.labelDev.h / h],
-      u_labelShift: [(labelGrid.shiftX - grid.shiftX) / w, (labelGrid.shiftY - grid.shiftY) / h],
-      u_height: bloom.rows,
-    });
+    // Its pixels are the target's cells.
+    setUniforms(resources.program, { u_height: bloom.rows });
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count * FIREWORKS.stars * FIREWORKS.tails);
   }
   gl.bindVertexArray(null);

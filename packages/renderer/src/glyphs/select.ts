@@ -23,8 +23,6 @@ import {
   type GlyphKind,
   type Theme,
 } from '../theme';
-import { RoofCode, roofSlopeVariant, roofSurfaceCode } from './roofs';
-export { RoofCode, roofSlopeVariant, roofSurfaceCode } from './roofs';
 
 /** Numeric kind codes shared with the select shader. 0 means "not drawn". */
 export const kindCodes: Record<GlyphKind, number> = {
@@ -64,21 +62,6 @@ export const tableGlyph = (table: Uint8Array, entry: number) =>
 
 /** Connectivity bits, with north toward the top of the screen. */
 export const Dir = { N: 1, E: 2, S: 4, W: 8 } as const;
-/** First outside side with mapped street/path adjacency within three cells, N/E/S/W order. */
-export function awningSide(
-  outside: readonly boolean[],
-  streetAt: (side: number, distance: number) => boolean,
-  blockedAt: (side: number, distance: number) => boolean = () => false,
-): number {
-  for (let side = 0; side < 4; side++)
-    if (outside[side])
-      for (let distance = 1; distance <= 3; distance++) {
-        if (streetAt(side, distance)) return side;
-        if (blockedAt(side, distance)) break;
-      }
-  return -1;
-}
-export const awningCode = (kind: number, parity: number) => 1 + kind * 2 + (parity & 1);
 /** Stripe orientation and fine-scale alternation, matching the select shader. */
 export function crossingGlyph(bearingByte: number, cellMeters: number, parity: number): string {
   if (cellMeters < 1.2 && parity & 1) return ' ';
@@ -93,19 +76,14 @@ export const FALLING = 17; // ╲ (neighbor to the NW or SE)
  * Outlines at close zoom (SPEC.md §2 Place level): curated landmarks get walls from
  * `landmark`, every other building from `building`.
  */
-export const OUTLINE_ZOOM = { landmark: 17, building: 18 } as const;
+export const OUTLINE_ZOOM = { landmark: 17, site: 18 } as const;
 
 /** Glyph-table rows past the classes that hold the wall glyphs (indexed by wall mask). */
 export const WALL_SINGLE_ROW = MAX_CLASSES - 2;
 export const WALL_DOUBLE_ROW = MAX_CLASSES - 1;
-/**
- * Glyph-table row for roof ridges `─ ╲ │ ╱` (variants 4–7, so a ridge variant never collides
- * with the lit ▓ and shaded ▒ slopes, variants 1–2 of the building's own row).
- */
-export const ROOF_ROW = MAX_CLASSES - 3;
-export const RIDGE_VARIANT = 4;
+/** Glyph-table row and first variant of the roads' painted arrows. */
+export const ARROW_ROW = MAX_CLASSES - 3;
 export const ARROW_VARIANT = 8;
-export const ridgeGlyphs = ['─', '╲', '│', '╱'] as const;
 
 /** Bearing is clockwise from north; compensate for the cell grid's taller characters. */
 export function arrowVariant(bearing: number, aspect: number): number {
@@ -364,7 +342,9 @@ export const pixelStands = (
  * filtered across cells. On ground the two are the same; under a roof or crown, red is that
  * cell's light as ground (shaded by the building's own height and walls), so filtering toward a
  * sunlit roof never lifts the shade at its foot. `heightAt` and `neighbours` are as for
- * `shadowAmount` and `contactShade`.
+ * `shadowAmount` and `contactShade`. `cellShade` is how much of it the cells draw, 0–1, once the
+ * shadow layer does the rest (shadows.ts); a crown (`leafy`) keeps its own light, which that layer
+ * never touches.
  */
 export function shadeTexel(
   selfHeight: number,
@@ -372,11 +352,15 @@ export function shadeTexel(
   neighbours: readonly number[],
   sunTan: number,
   stepMeters: number,
+  cellShade = 1,
+  leafy = false,
 ): { ground: number; own: number } {
+  const left = (light: number, share: number) => 1 - (1 - light) * share;
   const contact = contactShade(0, neighbours);
-  const ground = cellLight(shadowAmount(0, heightAt, sunTan, stepMeters), contact);
+  const ground = left(cellLight(shadowAmount(0, heightAt, sunTan, stepMeters), contact), cellShade);
   if (selfHeight <= 0) return { ground, own: ground };
-  return { ground, own: cellLight(shadowAmount(selfHeight, heightAt, sunTan, stepMeters), 0) };
+  const own = cellLight(shadowAmount(selfHeight, heightAt, sunTan, stepMeters), 0);
+  return { ground, own: left(own, leafy ? 1 : cellShade) };
 }
 
 /**
@@ -538,66 +522,21 @@ export function subcellEdge(
   return { fg, mask, bg };
 }
 
-/** Roof code per cell (the attribute buffer's alpha): which slope, or the ridge. */
-
-/**
- * A pitched-roof cell: on the ridge if the ridge line passes through it (|distance| within half
- * the distance's change across one cell), else the lit or shaded slope. The cell shader does
- * the same with `fwidth`.
- */
-export function roofCode(distance: number, changePerCell: number): number {
-  return roofSurfaceCode([0, distance, 1, 0], changePerCell, changePerCell);
-}
-
-/**
- * Which of `─ ╲ │ ╱` draws a ridge at `angleByte` (0–255 over 0–180°, y down), judged in cell
- * units (`aspect` = cell height ÷ width), since the diagonals run corner to corner of a cell.
- */
-export function ridgeVariant(angleByte: number, aspect: number): number {
-  const theta = (angleByte / 255) * Math.PI;
-  const phi = Math.atan2(Math.sin(theta) / aspect, Math.cos(theta)); // 0..π
-  const bin = Math.round(phi / (Math.PI / 4)) % 4;
-  return RIDGE_VARIANT + bin;
-}
-
-/**
- * A roof cell's glyph variant in the building row (lit ▓, shaded ▒, ridge by angle), or null
- * where there is no ridge (flat roofs, landmark parts) and the height ramp stays.
- */
-export function roofVariant(
-  code: number,
-  angleByte: number,
-  aspect: number,
-  sun: readonly [number, number] = DEFAULT_SUN,
-): number | null {
-  if (code === RoofCode.none) return null;
-  if (code === RoofCode.ridge || code === RoofCode.hipPos || code === RoofCode.hipNeg)
-    return ridgeVariant(angleByte, aspect);
-  return roofSlopeVariant(code, angleByte, sun);
-}
-
 export type WallStyle = 'single' | 'double';
 
 /**
- * Which wall set a cell uses, if any, from its kind, landmark flag, height, and the zoom.
- * Grounds (building classes without a height, e.g. a campus) are never outlined: everything
- * inside them would get a ring of wall around it.
+ * Which wall set a cell uses, if any, from its kind, landmark flag and the zoom. Buildings have
+ * none: their own drawing outlines them (drawings/roofs.ts), and a ground that shares their classes
+ * (a campus) would ring everything inside it.
  */
 export function wallStyle(
   kind: GlyphKind,
   landmark: boolean,
-  height: number,
   zoom: number,
   terrace = false,
 ): WallStyle | null {
-  if (terrace && zoom >= OUTLINE_ZOOM.building) return 'single';
-  if (kind === 'seating' && zoom >= OUTLINE_ZOOM.building) return 'single';
-  if (landmark && zoom >= OUTLINE_ZOOM.landmark) {
-    if (kind !== 'building') return 'single';
-    return height > 0 ? 'double' : null;
-  }
-  if (kind === 'building' && height > 0 && zoom >= OUTLINE_ZOOM.building) return 'single';
-  return null;
+  if ((terrace || kind === 'seating') && zoom >= OUTLINE_ZOOM.site) return 'single';
+  return landmark && kind !== 'building' && zoom >= OUTLINE_ZOOM.landmark ? 'single' : null;
 }
 
 /**
@@ -703,8 +642,8 @@ const connectsTo: Partial<Record<RenderClass, readonly RenderClass[]>> = {
  */
 export const ROAD_AREA_ZOOM = 18;
 
-/** From this zoom, pitched roofs show their ridge and lit/shaded slopes (flat roofs stay solid). */
-export const ROOF_ZOOM = 19;
+/** From this zoom, meshes hold how pitched roofs lie, for their drawing (drawings/roofs.ts). */
+export const ROOF_ZOOM = 18;
 
 export const connects = (cls: RenderClass, neighbor: RenderClass | null): boolean =>
   neighbor !== null && (connectsTo[cls]?.includes(neighbor) ?? false);
@@ -1281,14 +1220,6 @@ export const CROWN_LIGHT = {
   tints: [0.92, 1, 1.06],
 } as const;
 
-/**
- * Sunlight on a vehicle's body, roof and accent: a sixth away from the sun takes `shaded`, the rest
- * `lit`, each eased out with the daylight. The shaded side starts `edgeLow` past the middle (in
- * half-footprints, along the sun's direction) with the sun on the horizon, and only `edgeHigh` past
- * it, just the far rim, overhead.
- */
-export const BODY_LIGHT = { lit: 1.08, shaded: 0.7, edgeLow: 0.05, edgeHigh: 0.8 } as const;
-
 /** `CROWN_LIGHT` at mass-local (`x`, `y`) in -1–1, toward `sun`: the glyph shader's lighting. */
 export function crownLight(
   x: number,
@@ -1626,7 +1557,7 @@ export type GlyphTables = {
   colors: Float32Array;
   /** Background pigments; default to each class's glyph color. */
   fillColors: Float32Array;
-  /** Background fill strength per class id (theme.ts `ClassStyle.fill`, 0 = none). */
+  /** Background fill strength per class id (theme.ts `ClassStyle.fill`, or the ground's). */
   fills: Float32Array;
 };
 
@@ -1650,6 +1581,10 @@ export function buildGlyphTables(theme: Theme, atlasIndex: (glyph: string) => nu
   const colors = new Float32Array(MAX_CLASSES * 3);
   const fillColors = new Float32Array(MAX_CLASSES * 3);
   const fills = new Float32Array(MAX_CLASSES);
+  // Class 0, empty cells: bare ground rather than a hole in the map.
+  for (let i = 0; i < 3; i++)
+    colors[i] = fillColors[i] = ((theme.ground.color >> (16 - 8 * i)) & 0xff) / 255;
+  fills[0] = theme.ground.fill;
 
   for (const cls of renderClasses) {
     const id = classId(cls);
@@ -1665,16 +1600,15 @@ export function buildGlyphTables(theme: Theme, atlasIndex: (glyph: string) => nu
     colors[id * 3] = ((style.color >> 16) & 0xff) / 255;
     colors[id * 3 + 1] = ((style.color >> 8) & 0xff) / 255;
     colors[id * 3 + 2] = (style.color & 0xff) / 255;
-    const fillColor = style.fillColor ?? style.color;
+    // A class with no fill of its own, such as a street's outline, lies on the bare ground.
+    const own = style.fill !== undefined;
+    const fillColor = own ? (style.fillColor ?? style.color) : theme.ground.color;
     fillColors[id * 3] = ((fillColor >> 16) & 0xff) / 255;
     fillColors[id * 3 + 1] = ((fillColor >> 8) & 0xff) / 255;
     fillColors[id * 3 + 2] = (fillColor & 0xff) / 255;
-    fills[id] = style.fill ?? 0;
+    fills[id] = style.fill ?? theme.ground.fill;
   }
-  ridgeGlyphs.forEach((glyph, i) => {
-    setGlyph(ROOF_ROW * MAX_VARIANTS + RIDGE_VARIANT + i, glyph);
-  });
-  arrowGlyphs.forEach((glyph, i) => setGlyph(ROOF_ROW * MAX_VARIANTS + ARROW_VARIANT + i, glyph));
+  arrowGlyphs.forEach((glyph, i) => setGlyph(ARROW_ROW * MAX_VARIANTS + ARROW_VARIANT + i, glyph));
   for (let mask = 0; mask < 16; mask++) {
     setGlyph(WALL_SINGLE_ROW * MAX_VARIANTS + mask, wallGlyph('single', mask));
     setGlyph(WALL_DOUBLE_ROW * MAX_VARIANTS + mask, wallGlyph('double', mask));

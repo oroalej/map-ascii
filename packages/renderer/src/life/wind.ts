@@ -82,7 +82,7 @@ export const stillWind = (base: PrevailingWind): WindNow => ({
 /**
  * Rain (SPEC.md §4, with a storm): drops fall `speed` cells a second, `length` cells long, one
  * every `spacing` cells down a column; `density` of the columns carry rain at full strength.
- * They draw at `ink` over the map, which dims by `dim`. Their glyph leans with the wind.
+ * Each is a character as bright as `ink`; the map dims by `dim`. The character leans with the wind.
  */
 export const RAIN = {
   speed: 16,
@@ -104,7 +104,7 @@ export const rainGlyphIndex = (dir: WindDir): number => (dir[0] > 0.3 ? 1 : dir[
 
 /**
  * Whether a drop covers world cell (`x`, `y`) at `time` in rain of strength `rain`: the CPU twin
- * of the glyph pass. A drop drifts sideways `slant / 2` columns per row (the wind's x).
+ * of the character pass. A drop drifts sideways `slant / 2` columns per row (the wind's x).
  */
 export function rainDrop(x: number, y: number, time: number, rain: number, slant = 0): boolean {
   if (rain <= 0) return false;

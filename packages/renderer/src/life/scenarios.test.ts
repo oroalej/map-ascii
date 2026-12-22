@@ -68,7 +68,8 @@ describe('collision storage isolation', () => {
     const p = new PolygonIndex();
     p.add([corners]);
     expect(p.hits(out)).toBe(true);
-    expect((p as unknown as { tested: Set<unknown> }).tested.size).toBe(0);
+    // Each query looks at a polygon anew, whatever the last one saw.
+    expect(p.hits(out)).toBe(true);
     const second = new Occupancy();
     expect(second.conflicts({}, out)).toBe(0);
     expect(bodiesOverlap(out[0]!, out[0]!)).toBe(true);

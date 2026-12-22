@@ -1,8 +1,8 @@
-import { beforeEach, expect, it, vi } from 'vitest';
-import * as twgl from 'twgl.js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as programInfo from './program-info';
 import { prepareProgram, type GL } from './gpu';
 
-vi.mock('twgl.js', () => ({ createProgramInfoFromProgram: vi.fn() }));
+vi.mock('./program-info', () => ({ createProgramInfo: vi.fn() }));
 
 function context() {
   const gl = {
@@ -26,11 +26,31 @@ function context() {
   return { gl, context: gl as unknown as GL };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+it('drops a cancelled link at once when it has already completed, and never after context loss', () => {
+  const { gl, context: ctx } = context();
+  gl.getProgramParameter.mockReturnValue(true);
+  prepareProgram(ctx, 'vertex', 'fragment').cancel();
+  expect(gl.deleteProgram).toHaveBeenCalledOnce();
+  const lost = context();
+  const pending = prepareProgram(lost.context, 'vertex', 'fragment');
+  pending.cancel();
+  lost.gl.isContextLost.mockReturnValue(true);
+  vi.advanceTimersByTime(250);
+  expect(lost.gl.deleteProgram).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it('defers blocking link/introspection queries until completion and transfers ownership once', () => {
   const { gl, context: ctx } = context();
-  vi.mocked(twgl.createProgramInfoFromProgram).mockReturnValue({ program: {} } as twgl.ProgramInfo);
+  vi.mocked(programInfo.createProgramInfo).mockReturnValue({
+    program: {},
+  } as programInfo.ProgramInfo);
   const pending = prepareProgram(ctx, 'vertex', 'fragment');
   expect(gl.getProgramParameter).not.toHaveBeenCalled();
   expect(pending.ready()).toBe(false);
@@ -40,7 +60,7 @@ it('defers blocking link/introspection queries until completion and transfers ow
   const info = pending.finish();
   expect(pending.finish()).toBe(info);
   pending.cancel();
-  expect(twgl.createProgramInfoFromProgram).toHaveBeenCalledOnce();
+  expect(programInfo.createProgramInfo).toHaveBeenCalledOnce();
   expect(gl.deleteShader).toHaveBeenCalledTimes(2);
   expect(gl.deleteProgram).not.toHaveBeenCalled();
 });
@@ -53,7 +73,14 @@ it('releases partially linked resources once when cancelled or compilation fails
   expect(pending.ready()).toBe(false);
   expect(() => pending.finish()).toThrow('cancelled');
   expect(cancelled.gl.deleteShader).toHaveBeenCalledTimes(2);
+  // Still linking: deleting it now would hold the GPU process until the compile ends.
+  expect(cancelled.gl.deleteProgram).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  expect(cancelled.gl.deleteProgram).not.toHaveBeenCalled();
+  cancelled.gl.getProgramParameter.mockReturnValue(true);
+  vi.advanceTimersByTime(250);
   expect(cancelled.gl.deleteProgram).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
   const failed = context();
   failed.gl.getProgramParameter.mockReturnValue(false);
   const bad = prepareProgram(failed.context, 'vertex', 'fragment');

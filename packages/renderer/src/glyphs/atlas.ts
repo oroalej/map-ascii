@@ -3,7 +3,6 @@
  * a single-channel coverage texture. Box-drawing and block characters are drawn as shapes so
  * lines join exactly across cells whatever the font's metrics; everything else uses the font.
  */
-import { PED_STOP, PED_WALK, PEDESTRIAN_MASTERS } from '../life/pedestrian-glyphs';
 import { ProcessionGlyph, PROCESSION_GLYPHS } from '../life/procession-glyphs';
 import { birdOf, birdPixels, type BirdGlyph } from '../life/birds';
 import { DOG_SCALE, dogOf, dogPixels, MIN_DOG_PX } from '../life/dogs';
@@ -17,7 +16,7 @@ import {
   MIN_FIGURE_PX,
   type FigureGlyph,
 } from '../life/people';
-import { MINI_DIAGONALS, PEDDLER_GLYPHS, STALL_GLYPH, VEHICLES, planPart } from '../life/vehicles';
+import { PEDDLER_GLYPHS, STALL_GLYPH, VEHICLES, planPart } from '../life/vehicles';
 import { CANDLE_GLYPHS, SEASONAL_GLYPHS, SeasonalGlyph } from '../life/seasonal-glyphs';
 import { sextantGlyphs } from '../theme';
 import { FOLKLORE_GLYPHS, GHOST_GLYPHS } from '../life/folklore-glyphs';
@@ -238,7 +237,7 @@ function drawSextant(slot: Slot, mask: number) {
 
 /**
  * A person's figure (life/people.ts), pixel for pixel: paint at full coverage, tone at
- * `FIGURE_TONE`, which the glyph shader tells apart. A 2×2 figure is laid out over four slots
+ * `FIGURE_TONE`. A 2×2 figure is laid out over four slots
  * and this slot gets its `slice` of it. The figure is square, centered in its cell (or cells); a
  * one-cell figure is its `scale` of the cell's width, but no narrower than `MIN_FIGURE_PX`.
  */
@@ -303,24 +302,6 @@ function drawPet(slot: Slot, pixels: (box: number) => (x: number, y: number) => 
   }
 }
 
-/**
- * A long vehicle on a diagonal (life/vehicles.ts `MINI_DIAGONALS`): a bar at 45° on screen, as long
- * and as thick as `▬` looks, so it doesn't change weight as the road turns.
- */
-function drawMiniDiagonal(slot: Slot, rising: boolean) {
-  const { w, h } = slot;
-  const half = w * 0.55;
-  const thick = Math.max(0.75, w * 0.17);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const dx = x + 0.5 - w / 2;
-      const dy = y + 0.5 - h / 2;
-      const along = (rising ? dx - dy : dx + dy) * Math.SQRT1_2;
-      const across = (rising ? dx + dy : dx - dy) * Math.SQRT1_2;
-      if (Math.abs(along) <= half && Math.abs(across) <= thick) fill(slot, x, y, x + 1, y + 1);
-    }
-}
-
 /** A vendor's cart (life/vehicles.ts `STALL_GLYPH`): a square awning in stripes. */
 function drawStall(slot: Slot) {
   const { w, h } = slot;
@@ -373,24 +354,11 @@ function drawSeasonal(slot: Slot, glyph: string) {
                 [0.23, 0.59],
                 [0.23, 0.32],
               ]
-            : glyph === SeasonalGlyph.parol
-              ? Array.from({ length: 10 }, (_, i) => {
-                  const angle = (i * Math.PI) / 5 - Math.PI / 2,
-                    radius = i % 2 ? 0.21 : 0.48;
-                  return [0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius];
-                })
-              : glyph === SeasonalGlyph.rectangleLeft || glyph === SeasonalGlyph.rectangleRight
-                ? [
-                    [0.08, 0.22],
-                    [0.92, 0.22],
-                    [glyph === SeasonalGlyph.rectangleLeft ? 0.82 : 0.92, 0.87],
-                    [glyph === SeasonalGlyph.rectangleLeft ? 0.08 : 0.18, 0.87],
-                  ]
-                : [
-                    [0.05, 0.25],
-                    [0.95, 0.25],
-                    [glyph === SeasonalGlyph.triangleLeft ? 0.35 : 0.65, 0.85],
-                  ];
+            : Array.from({ length: 10 }, (_, i) => {
+                const angle = (i * Math.PI) / 5 - Math.PI / 2,
+                  radius = i % 2 ? 0.21 : 0.48;
+                return [0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius];
+              });
   for (let y = 0; y < slot.h; y++)
     for (let x = 0; x < slot.w; x++) {
       let coverage = 0;
@@ -414,20 +382,6 @@ function drawSeasonal(slot: Slot, glyph: string) {
     }
 }
 
-function drawPedestrian(slot: Slot, walking: boolean) {
-  const rows = PEDESTRIAN_MASTERS[walking ? 'walk' : 'stop'];
-  for (let y = 0; y < rows.length; y++)
-    for (let x = 0; x < rows[y]!.length; x++)
-      if (rows[y]![x] === '#')
-        fill(
-          slot,
-          Math.floor((x * slot.w) / 7),
-          Math.floor((y * slot.h) / 11),
-          Math.ceil(((x + 1) * slot.w) / 7),
-          Math.ceil(((y + 1) * slot.h) / 11),
-        );
-}
-
 /**
  * Draw a glyph as shapes into `slot` if it is a box-drawing or block character, a person's
  * figure, a bird, a dog, or a vendor's cart.
@@ -446,10 +400,7 @@ export function drawProcedural(slot: Slot, glyph: string): boolean {
   else if (birdOf(glyph)) drawBird(slot, birdOf(glyph)!);
   else if (dogOf(glyph)) drawPet(slot, (box) => dogPixels(dogOf(glyph)!, box));
   else if (catOf(glyph)) drawPet(slot, (box) => catPixels(catOf(glyph)!, box));
-  else if (glyph === PED_STOP || glyph === PED_WALK) drawPedestrian(slot, glyph === PED_WALK);
   else if (glyph === STALL_GLYPH) drawStall(slot);
-  else if ((MINI_DIAGONALS as readonly string[]).includes(glyph))
-    drawMiniDiagonal(slot, glyph === MINI_DIAGONALS[0]);
   else if ((PEDDLER_GLYPHS as readonly string[]).includes(glyph)) {
     const craft = (['box-cart', 'fry-cart', 'flatbed-cart'] as const)[
       PEDDLER_GLYPHS.indexOf(glyph as (typeof PEDDLER_GLYPHS)[number])
@@ -531,7 +482,7 @@ const ATLAS_COLUMNS = 16;
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-function context2d(width: number, height: number): Context2D {
+export function context2d(width: number, height: number): Context2D {
   // Call the literal 2D overload before joining HTML/Offscreen canvas types.
   const ctx: Context2D | null =
     typeof OffscreenCanvas === 'undefined'

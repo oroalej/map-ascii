@@ -14,7 +14,7 @@ import {
 import { frontClearance, PEDESTRIAN, type Kinematics } from './config';
 import { stopBefore, stoppingReach } from './motion';
 import { LifeLine, type LifeGeometry } from './geometry';
-import { EXTENT, MERCATOR_METERS } from '../raster/geometry';
+import { EXTENT, MERCATOR_METERS } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import type { SignalControl } from './signals';
 

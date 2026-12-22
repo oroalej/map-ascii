@@ -1,3 +1,6 @@
+import { TREE_STRIDE } from './tree-records';
+import { WALL_STRIDE } from './wall-records';
+import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
 import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
@@ -25,6 +28,7 @@ import {
   pointsAlong,
   longestRun,
   roofRidge,
+  wallAngle,
   streetLabel,
   tileToLngLat,
   ringCentroid,
@@ -34,6 +38,7 @@ import {
   type TileFeatureLike,
   type TileLayerLike,
   type TilePoint,
+  transferables,
 } from './geometry';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
@@ -925,6 +930,54 @@ describe('buildTileGeometry', () => {
     }
   });
 
+  it('puts a cross on a church, and none in its grounds', () => {
+    const marks = (cls: string, height = 0) => {
+      const place = feature(3, { id: 'osm:way/8', class: cls, height }, [square(100, 100, 160)]);
+      const { points } = buildTileGeometry({ buildings: layer([place]) }, createIdRegistry());
+      return vertices(points).map((v) => v.cls);
+    };
+    expect(marks('building_religious', 12)).toContain(classId('marker_religious'));
+    expect(marks('building_religious')).not.toContain(classId('marker_religious'));
+    expect(marks('building_school')).toContain(classId('marker_school'));
+  });
+
+  it('marks a building once, though neighboring tiles hold pieces of it', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const markers = (ring: number[][][], anchor?: { x: number; y: number }) => {
+      const [label_lng, label_lat] = anchor ? tileToLngLat(tile, anchor) : [];
+      const label = label_lng !== undefined && label_lat !== undefined && { label_lng, label_lat };
+      const market = feature(
+        3,
+        { id: 'osm:way/7', class: 'building_market', height: 6, ...label },
+        ring as [number, number][][],
+      );
+      const { points } = buildTileGeometry(
+        { buildings: layer([market]) },
+        createIdRegistry(),
+        tile,
+      );
+      return vertices(points).filter((v) => v.cls === classId('marker_market'));
+    };
+    // Its first piece has the mark, in the middle; the ones east and south of that have none.
+    expect(markers([square(4000, 100, 160)])).toMatchObject([{ x: 4080, y: 180 }]);
+    expect(markers([square(-96, 100, 160)])).toEqual([]);
+    expect(markers([square(100, -96, 160)])).toEqual([]);
+    expect(markers([square(4100, 100, 60)])).toEqual([]);
+    // Where its name is anchored, that tile has it, at the name.
+    expect(markers([square(-96, 100, 160)], { x: 40, y: 150 })).toMatchObject([{ x: 40, y: 150 }]);
+    expect(markers([square(4000, 100, 160)], { x: 4136, y: 150 })).toEqual([]);
+    // A name beside the building is not where its mark is: that stays on the roof, in its middle, or
+    // where a roof with a court in it is widest.
+    expect(markers([square(100, 100, 160)], { x: 60, y: 60 })).toMatchObject([{ x: 180, y: 180 }]);
+    const court = [square(100, 100, 160), square(130, 120, 110).reverse()];
+    expect(markers(court, { x: 60, y: 60 })).toMatchObject([{ x: 115, y: 180 }]);
+    expect(markers([square(4000, 100, 160)], { x: 4136, y: 400 })).toEqual([]);
+    expect(markers([square(-96, 100, 160)], { x: 40, y: 400 })).toMatchObject([{ x: -16, y: 180 }]);
+    expect(markers([square(4000, 100, 60)], { x: 4136, y: 130 })).toMatchObject([
+      { x: 4030, y: 130 },
+    ]);
+  });
+
   it('skips event pins, unknown classes, and place labels as cells', () => {
     const { fills, lines, points } = buildTileGeometry(
       {
@@ -1151,8 +1204,6 @@ describe('buildTileGeometry', () => {
     const { fills, lines } = buildTileGeometry({ roads: layer([road]) }, createIdRegistry(), tile);
     expect(lines.positions.length / 2).toBe(2); // the 1-cell line is still there for low zoom
     const strip = vertices(fills);
-    expect(strip).toHaveLength(4);
-    expect(fills.indices.length).toBe(6);
     expect(strip.every((v) => v.flags === Flags.corridor && v.cls === classId('road_mid'))).toBe(
       true,
     );
@@ -1160,7 +1211,22 @@ describe('buildTileGeometry', () => {
     const half = 10 / 2 / perUnit;
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(2 * half, -0.5);
     const xs = strip.map((v) => v.x!);
-    expect(Math.min(...xs)).toBeCloseTo(100 - half, -0.5); // square cap past the end
+    expect(Math.min(...xs)).toBeCloseTo(100 - half, -0.5); // a round end
+  });
+
+  it('gives the road layer its records, and none in tiles too coarse for it', () => {
+    const road = feature(2, { id: 'osm:way/20', class: 'road_mid', width: 10 }, [
+      [
+        [100, 100],
+        [300, 100],
+      ],
+    ]);
+    const built = (z: number) =>
+      buildTileGeometry({ roads: layer([road]) }, createIdRegistry(), { z, x: 1, y: 1 }, 16);
+    const near = built(16);
+    expect(near.roads!.records).toHaveLength(ROAD_STRIDE);
+    expect(transferables(near)).toContain(near.roads!.records.buffer);
+    expect(built(13).roads).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {
@@ -1258,6 +1324,24 @@ describe('buildTileGeometry', () => {
     expect([...life.flagpoles!]).toEqual([100, 200, 1]);
   });
 
+  it('records the walls of what stands, for the shadow layer', () => {
+    const build = (props: Record<string, unknown>, z = 16) =>
+      buildTileGeometry(
+        { buildings: layer([feature(3, { id: 'osm:way/9', ...props }, [square(100, 100, 50)])]) },
+        createIdRegistry(),
+        { z, x: 0, y: 0 },
+        16,
+      );
+    const house = build({ class: 'building', height: 7.4 });
+    expect(house.walls).toHaveLength(4 * WALL_STRIDE);
+    // As high as the cells hold it, or a roof would lie in its own shadow.
+    expect(house.walls![4]).toBe(7);
+    expect(transferables(house)).toContain(house.walls!.buffer);
+    expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
+    expect(build({ class: 'grass' }).walls).toBeUndefined();
+    expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();
+  });
+
   describe('trees', () => {
     const tile = { z: 16, x: 55_194, y: 30_268 };
     const units = (meters: number) => meters / metersPerUnit(tile);
@@ -1267,6 +1351,20 @@ describe('buildTileGeometry', () => {
       ]);
     const build = (f: TileFeatureLike) =>
       buildTileGeometry({ poi: layer([f]) }, createIdRegistry(), tile);
+
+    it('records each tree for the tree layer, the same in every tile that has it', () => {
+      const { trees } = build(tree());
+      expect(trees).toHaveLength(TREE_STRIDE);
+      expect(Array.from(trees!.slice(0, 2))).toEqual([2000, 2000]);
+      expect(trees![2]).toBeCloseTo(units(4), 2);
+      expect(trees![3]).toBe(10);
+      expect(trees![5]).toBe(0);
+      expect(build(tree()).trees).toEqual(trees);
+      expect(build(tree()).woods).toBeUndefined();
+      expect(build(feature(3, { id: 'w', class: 'trees' }, [square(0, 0, 100)])).woods).toBe(true);
+      expect(build(tree({ variant: 'palm' })).trees![5]).toBe(1);
+      expect(build(tree({ id: 'osm:node/41' })).trees![4]).not.toBe(trees![4]);
+    });
 
     it('draws a crown of its diameter around the tree', () => {
       const { crowns, fills, points } = build(tree());
@@ -1571,6 +1669,24 @@ describe('buildTileGeometry', () => {
     });
   });
 
+  it('sets a flat roof by its longest wall, not by where a tile cut it', () => {
+    const ring = [
+      { x: 100, y: 100 },
+      { x: 400, y: 200 },
+      { x: 350, y: 350 },
+      { x: 50, y: 250 },
+      { x: 100, y: 100 },
+    ];
+    expect((wallAngle(ring) / 255) * Math.PI).toBeCloseTo(Math.atan2(100, 300), 1);
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+      { x: 0, y: 900 },
+      { x: 0, y: 0 },
+    ];
+    expect((wallAngle(cut) / 255) * Math.PI).toBeCloseTo(Math.atan2(800, -100), 1);
+  });
+
   it('centers a pitched roof frame on the long axis, with south-positive across distance', () => {
     const pts = (ring: [number, number][]) => ring.map(([x, y]) => ({ x, y }));
     // A 200 × 60 rectangle: the ridge runs east-west through y = 30.
@@ -1604,7 +1720,7 @@ describe('buildTileGeometry', () => {
     expect(tall.cy).toBeCloseTo(100);
   });
 
-  it('gives pitched roofs a surface and flag while leaving the obsolete ridge distance zero', () => {
+  it('gives pitched roofs a surface, a flag and their half width', () => {
     const gabled = feature(3, { id: 'osm:way/40', class: 'building', height: 6 }, [
       square(0, 0, 100),
     ]);
@@ -1621,7 +1737,10 @@ describe('buildTileGeometry', () => {
     const v = vertices(fills);
     const ridged = (i: number) => (v[i]!.flags! & Flags.ridged) !== 0;
     expect([0, 5, 10].map(ridged)).toEqual([true, false, false]);
-    expect([...fills.ridge].every((d) => d === 0)).toBe(true);
+    const reach = [...fills.ridge];
+    expect(reach[0]).toBeGreaterThan(0);
+    expect(reach.slice(0, 5)).toEqual(Array(5).fill(reach[0]));
+    expect(reach.slice(5).every((d) => d === 0)).toBe(true);
     expect([...fills.surface!.slice(0, 20)].some((d) => d !== 0)).toBe(true);
     expect([...fills.surface!.slice(20)].every((d) => d === 0)).toBe(true);
   });

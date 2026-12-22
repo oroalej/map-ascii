@@ -54,9 +54,6 @@ const pack = (
     0,
     undefined,
     undefined,
-    undefined,
-    undefined,
-    undefined,
     palay ?? undefined,
   );
 const cells = (texels: Uint8Array) => {
@@ -207,8 +204,6 @@ describe('fixturePass with palay', () => {
         0,
         false,
         undefined,
-        undefined,
-        null,
         state,
       );
     expect(pass(OUT).palay).toBe(true);
@@ -250,22 +245,17 @@ describe('palay shader', () => {
     ['full', {}],
     ['without seasonal ornaments', { seasonal: false }],
     ['with nothing optional', { seasonal: false, focus: false, effectClocks: false }],
-  ])('draws both parts %s, under agents', (_, options) => {
+  ])('draws both parts %s', (_, options) => {
     const source = glyphFragmentFor(options);
     expect(source).toContain(`part == ${FixturePart.palay} || part == ${FixturePart.palayCover}`);
-    expect(source).toContain('bool groundFixture(vec4 fixture)');
-    // The agent mixes over the palay here, where other hardware composes over the agent.
-    expect(source).toMatch(
-      /bool ground = groundFixture\(fixture\);\s+vec3 drawn = fixtureOver\(ground \? back : mix\(back, color, coverage\), fixture[^\n]+\n\s+o_color = vec4\(mistOver\(rainOver\(ground \? mix\(drawn, color, coverage\) : drawn/,
-    );
   });
 
   it('keeps under crowns and off roofs, which a fixture is never allowed', () => {
     const source = glyphFragmentFor({ seasonal: false });
-    expect(source).toContain('if (!allowed) return under + halo;');
-    expect(source.indexOf('if (!allowed) return under + halo;')).toBeLessThan(
-      source.indexOf(`part == ${FixturePart.palay} ||`),
-    );
+    // Both its ink and its wash take the share, which is nothing where it isn't allowed.
+    expect(source).toContain('float share = allowed ? fixture.a : 0.0;');
+    expect(source).toContain('washLight, share * washShare)');
+    expect(source).toContain('return mix(under, color, ink * share);');
   });
 
   it('claims parts nothing else uses', () => {

@@ -21,7 +21,12 @@ import {
   type ParkingSlot,
 } from '@atlas/shared';
 import type { PeddlerConfig, PeddlerProp } from '@atlas/shared';
-import { PeddlerPopulation, type PeddlerSignals } from './peddlers';
+import {
+  PEDDLER_ROUTE_WORK,
+  PeddlerPopulation,
+  type BodyBox,
+  type PeddlerSignals,
+} from './peddlers';
 import {
   CrossingReservations,
   CrossingWaits,
@@ -104,7 +109,7 @@ import {
   type LifeViewContext,
   type PendingSeed,
 } from './births';
-import type { FrameProfiler } from '../profile';
+import type { FrameProfiler, ProfileStage } from '../profile';
 import {
   bandVisibility,
   VEHICLE_TYPES,
@@ -121,7 +126,7 @@ import {
   MERCATOR_METERS,
   metersPerUnit,
   tileToLngLat,
-} from '../raster/geometry';
+} from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import {
   activityLevels,
@@ -470,6 +475,11 @@ const VEHICLE_KINDS = Object.keys(VEHICLES) as CraftType[];
 const LONGEST_ROAD_VEHICLE_M = Math.max(
   ...VEHICLE_TYPES.map((type) => VEHICLES[type as CraftType].length),
 );
+/**
+ * How far any body of a non-train actor lies from the point that stands for it, m, generously:
+ * its own length plus lane offsets and a corner curve.
+ */
+const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 
 /**
  * The way someone faces partway through turning round (`Mover.turning`): from the facing they
@@ -9706,62 +9716,87 @@ export class LifeWorld {
     this.vendorGrounds.set(terrain, index);
     return index;
   }
+  /** Per step: each actor's bodies in the reference tile's metres, worked out on first use. */
   private peddlerOrdinarySnapshot?: {
     ref: TileLife;
-    sources: { life: TileLife; bodies: Body[] }[];
+    bodies: Map<object, Body[]>;
   };
-  private ordinaryPeddlerBodies(life: TileLife): Body[] {
-    let snapshot = this.peddlerOrdinarySnapshot;
-    if (!snapshot) {
-      const ref = this.groundTerrain?.ref ?? life;
-      snapshot = { ref, sources: [] };
-      for (const other of this.tiles.values()) {
-        const frame = metricFrame(other, ref),
-          bodies: Body[] = [];
-        for (const actors of [other.movers, other.gatherers, other.stalls])
-          for (const actor of actors) {
-            if (!this.owns(other, actor)) continue;
-            for (const body of other.groundBodies(actor))
-              bodies.push({
-                ...body,
-                x: frame.x + body.x * frame.scale,
-                y: frame.y + body.y * frame.scale,
-                length: body.length * frame.scale,
-                width: body.width * frame.scale,
-              });
-          }
-        for (const parked of other.parked) {
-          const spec = VEHICLES[parked.vehicle];
-          bodies.push({
-            x: frame.x + (parked.x / other.perMeter) * frame.scale,
-            y: frame.y + (parked.y / other.perMeter) * frame.scale,
-            hx: parked.hx,
-            hy: parked.hy,
-            length: spec.length * frame.scale,
-            width: spec.width * frame.scale,
-          });
-        }
-        snapshot.sources.push({ life: other, bodies });
-      }
-      this.peddlerOrdinarySnapshot = snapshot;
-    }
+  /**
+   * Ordinary bodies a peddler of `life` could touch, in its metres. With `near`, only actors
+   * that can reach that box are posed: posing every mover of every tile each step cost more
+   * than the rest of the peddlers together.
+   */
+  private ordinaryPeddlerBodies(life: TileLife, near?: BodyBox): Body[] {
+    const snapshot = (this.peddlerOrdinarySnapshot ??= {
+      ref: this.groundTerrain?.ref ?? life,
+      bodies: new Map<object, Body[]>(),
+    });
     const frame = metricFrame(snapshot.ref, life),
       bodies: Body[] = [];
-    for (const source of snapshot.sources) {
-      const neighbor = metricFrame(source.life, life);
+    for (const other of this.tiles.values()) {
+      const neighbor = metricFrame(other, life);
       if (
         Math.abs(neighbor.x) > EXTENT / life.perMeter + 20 ||
         Math.abs(neighbor.y) > EXTENT / life.perMeter + 20
       )
         continue;
-      for (const body of source.bodies)
-        bodies.push({
-          ...body,
-          x: frame.x + body.x * frame.scale,
-          y: frame.y + body.y * frame.scale,
-          length: body.length * frame.scale,
-          width: body.width * frame.scale,
+      const toRef = metricFrame(other, snapshot.ref);
+      const far = (x: number, y: number, reach: number) => {
+        if (!near) return false;
+        const lx = neighbor.x + (x / other.perMeter) * neighbor.scale,
+          ly = neighbor.y + (y / other.perMeter) * neighbor.scale;
+        return (
+          lx < near.x0 - reach ||
+          lx > near.x1 + reach ||
+          ly < near.y0 - reach ||
+          ly > near.y1 + reach
+        );
+      };
+      const add = (key: object, build: () => Body[]) => {
+        let own = snapshot.bodies.get(key);
+        if (!own) snapshot.bodies.set(key, (own = build()));
+        for (const body of own)
+          bodies.push({
+            ...body,
+            x: frame.x + body.x * frame.scale,
+            y: frame.y + body.y * frame.scale,
+            length: body.length * frame.scale,
+            width: body.width * frame.scale,
+          });
+      };
+      for (const actors of [other.movers, other.gatherers, other.stalls])
+        for (const actor of actors) {
+          // A train's cars trail far behind the point that stands for it.
+          const train = 'kind' in actor && !!actor.train;
+          if (!train && far(actor.x, actor.y, ACTOR_REACH_M)) continue;
+          add(actor, () =>
+            this.owns(other, actor)
+              ? other.groundBodies(actor).map((body) => ({
+                  ...body,
+                  x: toRef.x + body.x * toRef.scale,
+                  y: toRef.y + body.y * toRef.scale,
+                  length: body.length * toRef.scale,
+                  width: body.width * toRef.scale,
+                }))
+              : [],
+          );
+        }
+      for (const parked of other.parked) {
+        if (far(parked.x, parked.y, ACTOR_REACH_M)) continue;
+        add(parked, () => {
+          const spec = VEHICLES[parked.vehicle];
+          return [
+            {
+              x: toRef.x + (parked.x / other.perMeter) * toRef.scale,
+              y: toRef.y + (parked.y / other.perMeter) * toRef.scale,
+              hx: parked.hx,
+              hy: parked.hy,
+              length: spec.length * toRef.scale,
+              width: spec.width * toRef.scale,
+            },
+          ];
         });
+      }
     }
     return bodies;
   }
@@ -9776,6 +9811,7 @@ export class LifeWorld {
     this.peddlers.clear();
     this.peddlerConfig = config ?? [];
   }
+  private readonly peddlerRouteWork = { left: 0 };
   private stepPeddlers(dt: number, zoom: number | undefined, env: LifeEnv) {
     this.peddlerOrdinarySnapshot = undefined;
     if (!this.peddlerConfig.length) return;
@@ -9789,6 +9825,7 @@ export class LifeWorld {
         this.peddlers.delete(life);
       }
     this.peddlerWeather = env;
+    this.peddlerRouteWork.left = PEDDLER_ROUTE_WORK;
     if (zoom !== undefined && zoom < LIFE_ZOOM.person.min) {
       for (const population of this.peddlers.values()) population.hide();
       return;
@@ -9807,7 +9844,7 @@ export class LifeWorld {
             generation: this.peddlerGeneration,
             held: (owner) => this.inspection?.held(owner) ?? false,
             forget: (owner) => this.inspection?.forgetOwner(owner, this.clock),
-            safe: (from, to) => {
+            safe: (from, to, cleared) => {
               const terrain = this.groundTerrain;
               if (!terrain?.ref) return false;
               const indexes = [
@@ -9816,8 +9853,7 @@ export class LifeWorld {
                 terrain.seasonal,
                 terrain.roadAccess.roads,
                 this.vendorGroundIndex(terrain),
-              ].filter((index) => index.polygons.length);
-              if (!indexes.length) return true;
+              ];
               const frame = metricFrame(life, terrain.ref),
                 project = (body: Body): Body => ({
                   ...body,
@@ -9828,11 +9864,15 @@ export class LifeWorld {
                 });
               const start = from.map(project),
                 end = to.map(project);
-              return !start.some((body, i) =>
-                indexes.some((index) => index.sweptHits(body, end[i]!)),
-              );
+              return indexes.every((index, bit) => {
+                if (!index.polygons.length || (cleared && cleared.ground & (1 << bit))) return true;
+                if (start.some((body, i) => index.sweptHits(body, end[i]!))) return false;
+                if (cleared) cleared.ground |= 1 << bit;
+                return true;
+              });
             },
-            ordinary: () => this.ordinaryPeddlerBodies(life),
+            routeWork: this.peddlerRouteWork,
+            ordinary: (near) => this.ordinaryPeddlerBodies(life, near),
           },
           this.peddlerConfig,
           {
@@ -11289,15 +11329,24 @@ export class LifeWorld {
       body.width *= at.scale;
       return !current.blocked.hits([body]);
     });
+    // Posing a body is the costly part, and nearly every actor stands far from either.
+    const reach = ACTOR_REACH_M * o.scale;
+    const near = (index: PolygonIndex | undefined, at: Point) => {
+      if (!index?.polygons.length) return false;
+      const x = o.x + (at.x / life.perMeter) * o.scale,
+        y = o.y + (at.y / life.perMeter) * o.scale;
+      return index.near(x - reach, y - reach, x + reach, y + reach);
+    };
     life.reconcileSeasonalActors(
       (owner) => {
         const vehicle = 'kind' in owner && owner.kind === 'vehicle';
-        if (!terrain.seasonal.polygons.length && (!closure || !vehicle)) return false;
+        if (!near(terrain.seasonal, owner) && (!vehicle || !near(closure, owner))) return false;
         const bodies = life.groundBodies(owner, 0, this.groundSample);
         for (const body of bodies) transform(body);
         return terrain.seasonal.hits(bodies) || (!!closure && vehicle && closure.hits(bodies));
       },
       (p) => {
+        if (!near(terrain.seasonal, p) && !near(closure, p)) return false;
         const spec = VEHICLES[p.vehicle];
         const bodies = [
           transform({
@@ -12576,6 +12625,15 @@ export class LifeWorld {
     this.syncSeason(weather?.season);
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
     const clamped = Math.min(MAX_STEP_S, Math.max(0, dt));
+    // Profiling splits the step into its sections (profile.ts `step*` stages).
+    const profiler = this.profiler;
+    let sectionStart = profiler?.time() ?? 0;
+    const section = (stage: ProfileStage) => {
+      if (!profiler) return;
+      const at = profiler.time();
+      profiler.add(stage, at - sectionStart);
+      sectionStart = at;
+    };
     // Timed playback follows accepted viewer time, while physical movement keeps its safe step.
     // Otherwise a slow drawing frame stretches the scheduled event and its displayed clock.
     if (this.played?.timing) this.played.elapsed += Math.max(0, dt);
@@ -12724,6 +12782,7 @@ export class LifeWorld {
       this.clearSeamRecovery(m);
       return true;
     };
+    section('stepSetup');
     for (const tile of this.tiles.values()) {
       const near = this.activityNear(tile, bounds, STEP_MARGIN_M * tile.perMeter);
       const active = (m: Mover) =>
@@ -12762,6 +12821,7 @@ export class LifeWorld {
         env.diagnostics?.recovery(m, 'seam');
       }
     }
+    section('stepEligibility');
     for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!);
     this.junctionTraffic.begin(this.tiles.values().next().value!);
     for (const tile of this.tiles.values())
@@ -12826,6 +12886,7 @@ export class LifeWorld {
       history.queued = history.seconds >= SEAMS.rejectedSeconds;
       if (history.queued) this.queuedSeams.set(m, life);
     };
+    section('stepTraffic');
     for (const source of this.tiles.values())
       for (const m of source.movers) {
         if (
@@ -12906,6 +12967,7 @@ export class LifeWorld {
           });
         }
       }
+    section('stepSeams');
     for (const tile of this.tiles.values()) {
       const inTile = gustAt
         ? (x: number, y: number) => gustAt(...tileToLngLat(tile.tile, { x, y }))
@@ -12953,6 +13015,7 @@ export class LifeWorld {
         },
       );
     }
+    section('stepTiles');
     // All original owners have stepped once. New owners start stepping on the next frame.
     const effectOwners = intents.length ? new Map<Mover, TileLife>() : undefined;
     for (const { source, target, m, before, boundary } of intents) {
@@ -13047,6 +13110,7 @@ export class LifeWorld {
         }
       }
     }
+    section('stepTransfers');
     if (!shows || shows('train')) this.stepArrivals(clamped);
     this.retireStalled();
     this.admitBirths(clamped);
@@ -13079,7 +13143,9 @@ export class LifeWorld {
     this.retainCrossingClaims();
     this.crossingReservations.resolve();
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
+    section('stepTail');
     this.stepPeddlers(clamped, zoom, env);
+    section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
         for (const m of life.movers) {

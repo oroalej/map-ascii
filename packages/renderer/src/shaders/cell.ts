@@ -16,9 +16,11 @@ import {
   PavingVariant,
   pavingOverrideDepth,
 } from '../classes';
-import { CROWN_MASS, ROAD_AREA_ZOOM, RoofCode } from '../glyphs/select';
+import { ROOF_HALF, RoofBit } from '../glyphs/roofs';
+import { CROWN_MASS, ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
+import { ROOF_REACH } from '../raster/roofs';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 
 /** Matches the strength used by raster geometry's reserved crown sweep. */
@@ -31,7 +33,7 @@ export const cellVertex = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec4 a_meta; // class, height, flags, variant
 layout(location = 2) in uint a_id;
-layout(location = 3) in float a_ridge; // crowns: reach from the trunk; zero on ground geometry
+layout(location = 3) in float a_ridge; // crowns: reach from the trunk; pitched roofs: half their width
 layout(location = 4) in vec4 a_surface; // crowns: x, y, tier, tint; roofs: along, across, ridgeHalf, endScale
 
 uniform mat4 u_matrix; // tile units -> cell-grid clip space (affine: the map is flat)
@@ -54,6 +56,7 @@ flat out float v_vis;
 out vec4 v_surface;
 flat out int v_crown;
 flat out float v_layer; // crowns: the attribute alpha (glyphs/select.ts crownLayer)
+flat out float v_half; // roofs: ridge to eaves, m
 
 // Features' depths fall in [0.2, 1); anything past 1 is clipped.
 const float SPLIT = 0.2;
@@ -112,6 +115,7 @@ void main() {
   v_vis = mass ? vis * massFade : vis;
   v_surface = crown ? a_surface : a_surface * vec4(vec3(u_surfaceScale.x), u_surfaceScale.y);
   v_crown = crown ? 1 : 0;
+  v_half = a_ridge / ${ROOF_REACH}.0;
   float tier = mass ? a_surface.z : ${float(CROWN_MASS.top)} - floor(${float(CROWN_MASS.top)} * massFade + 0.5);
   v_layer = crown ? tier + 4.0 * floor(a_surface.w + 0.5) : 0.0;
 }
@@ -127,6 +131,7 @@ flat in float v_vis;
 in vec4 v_surface;
 flat in int v_crown;
 flat in float v_layer;
+flat in float v_half;
 
 uniform ivec2 u_origin; // world cell of texel (0, 0)
 uniform ivec2 u_sub;    // samples per cell: 1 x 1, or SUB for the sub-cell targets
@@ -162,30 +167,17 @@ void main() {
     if (float(h >> 8u) / 16777216.0 >= v_vis) discard;
   }
   o_class = vec4(v_meta.x / 255.0, 0.0, 0.0, 1.0);
-  // Pitched roofs: physical along/across distances and end parameters select the face,
-  // ridge or hip crossing this cell, with derivative widths at either sampling resolution.
+  // Where on a pitched roof this is (glyphs/roofs.ts): what the roofs are drawn from.
   float roof = 0.0;
-  float angle = v_meta.w;
-  int flags = int(v_meta.z + 0.5);
-  if ((flags & ${Flags.ridged}) != 0) {
-    float along = v_surface.x, across = v_surface.y;
-    float halfRidge = v_surface.z, scale = v_surface.w;
-    float end = scale * (abs(along) - halfRidge), side = abs(across);
-    float ridgeWidth = 0.5 * fwidth(across), hipWidth = 0.5 * fwidth(end - side);
-    if (scale > 0.0 && end > side + hipWidth) {
-      roof = along > 0.0 ? ${RoofCode.endPos}.0 : ${RoofCode.endNeg}.0;
-    } else if (scale > 0.0 && abs(end - side) <= hipWidth && (end > 0.0 || halfRidge == 0.0)) {
-      bool positive = along * across >= 0.0;
-      roof = positive ? ${RoofCode.hipPos}.0 : ${RoofCode.hipNeg}.0;
-      float theta = v_meta.w / 255.0 * ${Math.PI} + (positive ? 1.0 : -1.0) * atan(scale);
-      angle = floor(mod(theta + ${Math.PI}, ${Math.PI}) / ${Math.PI} * 255.0 + 0.5);
-    } else if ((scale == 0.0 || (halfRidge > 0.0 && end <= 0.0)) && side <= ridgeWidth) {
-      roof = ${RoofCode.ridge}.0;
-    } else {
-      roof = across > 0.0 ? ${RoofCode.sidePos}.0 : ${RoofCode.sideNeg}.0;
-    }
+  if ((int(v_meta.z + 0.5) & ${Flags.ridged}) != 0) {
+    float reach = clamp(v_half, 0.25, ${float(ROOF_HALF)}), across = v_surface.y / reach, scale = v_surface.w;
+    float end = scale > 0.0 ? scale * (abs(v_surface.x) - v_surface.z) / reach : -2.0;
+    vec2 place = vec2(across, end - abs(across));
+    place = 0.5 + 0.5 * sign(place) * sqrt(min(abs(place), 1.0));
+    o_class.gba = vec3(place.x, reach / ${float(ROOF_HALF)}, place.y);
+    roof = float(${RoofBit.pitched} + (v_surface.x > 0.0 ? ${RoofBit.front} : 0) + int(scale * ${RoofBit.scale}.0 + 0.5));
   }
-  o_attr = vec4(v_meta.y / 255.0, v_meta.z / 255.0, angle / 255.0, roof / 255.0);
+  o_attr = vec4(v_meta.y / 255.0, v_meta.z / 255.0, v_meta.w / 255.0, roof / 255.0);
   // Crown cells don't need building flags/roof variants. Carry their local surface and layer.
   if (v_crown == 1) {
     o_attr.gb = v_surface.xy * 0.5 + 0.5;

@@ -28,10 +28,6 @@ uniform sampler2D u_atlas;
 uniform sampler2D u_sprites;
 uniform int u_columns;
 uniform vec2 u_cell;
-uniform sampler2D u_overlay;
-uniform vec2 u_labelCell;
-uniform vec2 u_labelShift;
-uniform float u_height;
 uniform vec3 u_accent;
 uniform int u_focusMode;
 uniform float u_pulse;
@@ -43,11 +39,6 @@ vec4 spriteFrame(int frame, vec2 uv) {
   return texture(u_sprites, (vec2(frame % SPRITE_COLUMNS, frame / SPRITE_COLUMNS) + uv) / SPRITE_GRID);
 }
 void main() {
-  ivec2 label = ivec2(floor(
-    (vec2(gl_FragCoord.x, u_height - gl_FragCoord.y) + u_labelShift) / u_labelCell
-  ));
-  vec4 cover = texelFetch(u_overlay, label, 0);
-  if (cover.r > 0.0 || cover.g > 0.0 || cover.b > 0.0) discard;
   int code = int(v_style.x + 0.5);
   float halo = pow(max(0.0, 1.0 - length((v_uv - 0.5) * 2.0)), 2.0);
   vec3 color;

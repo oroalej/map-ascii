@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
-import { peddlerBodies } from './peddlers';
+import { peddlerBodies, PeddlerPopulation } from './peddlers';
 import { PolygonIndex } from './occupancy';
 import { LifeWorld } from './simulate';
 import { EXTENT, tileToLngLat } from '../raster/geometry';
@@ -143,5 +143,44 @@ describe('street-only peddler placement', () => {
     const { population } = peddlerFixture([config], b.finish());
     population.step(1, peddlerWeather, 0);
     expect(population.owners).toHaveLength(0);
+  });
+
+  it('works out the same routes a few stretches at a time', () => {
+    // A blocked middle halves the line again and again.
+    const blocks = [ring(1000 + 20 * pm, 1480, 3, 9), ring(1000 + 61 * pm, 1490, 5, 7)];
+    const routes = (left?: number) => {
+      const { geo } = peddlerFixture();
+      const blocked = new PolygonIndex();
+      for (const block of blocks) blocked.add([block.map((p) => ({ x: p.x / pm, y: p.y / pm }))]);
+      const routeWork = left === undefined ? undefined : { left };
+      const population = new PeddlerPopulation(
+        {
+          tile: peddlerTile,
+          geo,
+          perMeter: pm,
+          seed: 42,
+          safe: (from, to) => !from.some((body, i) => blocked.sweptHits(body, to[i]!)),
+          ...(routeWork && { routeWork }),
+          ordinary: () => [],
+        },
+        [peddlerConfig],
+      );
+      let steps = 0;
+      const seen: string[] = [];
+      while (!population.owners.length && steps < 500) {
+        if (routeWork) routeWork.left = left!;
+        population.step(0.1, peddlerWeather, 0);
+        steps++;
+      }
+      for (const { route } of population.owners)
+        seen.push(JSON.stringify([route.a, route.b, route.exitDistance]));
+      return { steps, seen };
+    };
+    const whole = routes(),
+      sliced = routes(2);
+    expect(whole.steps).toBe(1);
+    expect(whole.seen.length).toBeGreaterThan(0);
+    expect(sliced.steps).toBeGreaterThan(3);
+    expect(sliced.seen).toEqual(whole.seen);
   });
 });

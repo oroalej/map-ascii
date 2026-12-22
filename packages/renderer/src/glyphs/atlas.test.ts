@@ -1,4 +1,3 @@
-import { PEDESTRIAN_GLYPHS } from '../life/pedestrian-glyphs';
 import { MAX_GLYPHS } from './select';
 import { describe, expect, it } from 'vitest';
 import { PROCESSION_GLYPHS } from '../life/procession-glyphs';
@@ -17,15 +16,12 @@ import {
   sextantGlyphs,
   singleLine,
   singleWall,
-  streetlightGlyph,
   themes,
 } from '../theme';
 import { birdGlyphs } from '../life/birds';
 import { dogGlyphs } from '../life/dogs';
 import { catGlyphs } from '../life/cats';
-import { PUFF_GLYPHS } from '../life/puff-style';
 import {
-  PASSING_GLYPHS,
   FIGURE_HAIR,
   FIGURE_TONE,
   figureGlyph,
@@ -34,7 +30,7 @@ import {
   MIN_FIGURE_PX,
   personGlyphs,
 } from '../life/people';
-import { MINI_DIAGONALS, STALL_GLYPH, vehicleGlyphs } from '../life/vehicles';
+import { STALL_GLYPH, vehicleGlyphs } from '../life/vehicles';
 import { buildGlyphAtlas, drawProcedural, fineTone, shadeCoverage } from './atlas';
 
 const W = 10;
@@ -319,12 +315,10 @@ describe('glyph set', () => {
   const peddlerGlyphs = ['\uE0C9', '\uE0CA', '\uE0CB'];
   it('appends distinct procedural carts after the complete previous atlas', () => {
     for (const theme of Object.values(themes)) {
-      expect(mapGlyphs(theme).slice(415)).toEqual([
+      expect(mapGlyphs(theme).slice(398)).toEqual([
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS.slice(4),
         ...peddlerGlyphs,
-        ...MINI_DIAGONALS,
-        ...PASSING_GLYPHS,
       ]);
       for (const glyph of peddlerGlyphs) {
         expect(draw(glyph).drawn).toBe(true);
@@ -340,25 +334,20 @@ describe('glyph set', () => {
       const glyphs = mapGlyphs(theme);
       expect(
         createHash('sha256')
-          .update(JSON.stringify(glyphs.slice(0, 415)))
+          .update(JSON.stringify(glyphs.slice(0, 398)))
           .digest('hex'),
-      ).toBe('35aa289039b8d6935914eaa68161933bdac91f51b6afaeb09d03509683ddf96c');
-      expect(glyphs.slice(415)).toEqual([
+      ).toBe('0394c30506f42cd4181cb1c413132e1d5b4239378228560e71f42f691af6608b');
+      expect(glyphs.slice(398)).toEqual([
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS.slice(4),
         ...peddlerGlyphs,
-        ...MINI_DIAGONALS,
-        ...PASSING_GLYPHS,
       ]);
-      expect(glyphs.slice(408, 409 + PEDESTRIAN_GLYPHS.length)).toEqual([
-        ...CANDLE_GLYPHS,
-        ...PEDESTRIAN_GLYPHS,
-      ]);
+      expect(glyphs.slice(393, 394)).toEqual(CANDLE_GLYPHS);
       expect(
         createHash('sha256')
-          .update(JSON.stringify(glyphs.slice(0, 408)))
+          .update(JSON.stringify(glyphs.slice(0, 393)))
           .digest('hex'),
-      ).toBe('16ed7be0bf44a29753e324bbc1b56c503efd4d087d13e5bd67c71481ffe16a9b');
+      ).toBe('18f60a60e02b34497541c180c97b102aa2fdbaa5c4a49b20d85a530749b478a4');
     }
   });
   it('fits every map glyph (styles, walls, sextants) in the 1024 slots the glyph table holds', () => {
@@ -367,12 +356,10 @@ describe('glyph set', () => {
       const expected = new Set([
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS,
-        ...PUFF_GLYPHS,
         ...fixtureGlyphs,
         ...arrowGlyphs,
         ...SEASONAL_GLYPHS,
         ...CANDLE_GLYPHS,
-        ...PEDESTRIAN_GLYPHS,
         ...ACCESS_GLYPHS,
         ...Object.values(theme.styles).flatMap((s) => [...s.glyphs]),
         ...singleWall,
@@ -381,33 +368,20 @@ describe('glyph set', () => {
         ...rainGlyphs,
         ...vehicleGlyphs(),
         ...personGlyphs(),
-        ...PASSING_GLYPHS,
         ...birdGlyphs(),
         ...dogGlyphs(),
         ...catGlyphs(),
-        streetlightGlyph,
-        '\u2584',
-        '\u263c',
-        '\u2605',
       ]);
       expect(new Set(glyphs)).toEqual(expected);
       // Index 0 of the atlas is blank, so the glyphs take indices 1 on.
       expect(glyphs.length).toBeLessThanOrEqual(MAX_GLYPHS);
       expect(
-        glyphs.slice(
-          -PROCESSION_GLYPHS.length -
-            FOLKLORE_GLYPHS.length -
-            peddlerGlyphs.length -
-            MINI_DIAGONALS.length -
-            PASSING_GLYPHS.length,
-        ),
+        glyphs.slice(-PROCESSION_GLYPHS.length - FOLKLORE_GLYPHS.length - peddlerGlyphs.length),
       ).toEqual([
         ...PROCESSION_GLYPHS.slice(0, 4),
         ...FOLKLORE_GLYPHS,
         ...PROCESSION_GLYPHS.slice(4),
         ...peddlerGlyphs,
-        ...MINI_DIAGONALS,
-        ...PASSING_GLYPHS,
       ]);
       for (const glyph of [...PROCESSION_GLYPHS, ...FOLKLORE_GLYPHS.slice(0, GHOST_GLYPHS)]) {
         const rendered = draw(glyph);
@@ -418,36 +392,6 @@ describe('glyph set', () => {
           ),
         ).toBe(true);
       }
-    }
-  });
-
-  it('appends rising and falling small vehicles, leaving the atlas before them unchanged', () => {
-    for (const theme of Object.values(themes)) {
-      const glyphs = mapGlyphs(theme);
-      expect(
-        glyphs.slice(0, 442).some((g) => (MINI_DIAGONALS as readonly string[]).includes(g)),
-      ).toBe(false);
-      expect(glyphs.slice(442, 444)).toEqual([...MINI_DIAGONALS]);
-      for (const glyph of MINI_DIAGONALS) expect(draw(glyph).drawn).toBe(true);
-      // Each leans its own way: a rising bar inks the top right, a falling one the top left.
-      const corner = (glyph: string, right: boolean) => {
-        const { at } = draw(glyph);
-        const start = right ? W - 3 : 0;
-        let ink = 0;
-        for (let y = 0; y < H / 2; y++)
-          for (let x = start; x < start + 3; x++) if (at(x, y) > 0) ink++;
-        return ink;
-      };
-      expect(corner(MINI_DIAGONALS[0], true)).toBeGreaterThan(corner(MINI_DIAGONALS[0], false));
-      expect(corner(MINI_DIAGONALS[1], false)).toBeGreaterThan(corner(MINI_DIAGONALS[1], true));
-    }
-  });
-
-  it('appends passing poses after the small vehicles, leaving the atlas before them unchanged', () => {
-    for (const theme of Object.values(themes)) {
-      const glyphs = mapGlyphs(theme);
-      expect(glyphs.slice(444, 452)).toEqual([...PASSING_GLYPHS]);
-      for (const glyph of PASSING_GLYPHS) expect(draw(glyph).drawn).toBe(true);
     }
   });
 

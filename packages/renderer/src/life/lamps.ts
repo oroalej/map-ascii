@@ -3,7 +3,6 @@ import type { CraftType } from './vehicles';
 
 /** Acceleration/velocity in SI units; hold in simulation seconds. */
 export const BRAKE = { on: 0.8, hold: 0.3, stopped: 0.3 } as const;
-export const BRAKE_LAMP = 1;
 export const BRAKE_COLOR = { day: [1, 0.2, 0.12], night: [1, 0.32, 0.2], glow: 1.4 } as const;
 /** Rear road glow in metres; seed 1 distinguishes it from ordinary headlight beams. */
 export const BRAKE_GLOW = { length: 4, spread: 0.5, strength: 0.3, minCells: 1, seed: 1 } as const;

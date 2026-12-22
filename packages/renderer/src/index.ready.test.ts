@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlas, type Atlas } from './index';
 import type * as GpuModule from './gpu';
 import type * as PassesModule from './passes';
+import type * as SceneModule from './scene';
 import type * as FolkloreModule from './folklore-pass';
 import type * as PacingModule from './pacing';
 import { LifeBuilder } from './life/geometry';
 import type { LoadedTile } from './tile-cache';
 import { cellPass, glyphPass, streetTextPass } from './passes';
 import { fireworksPass } from './fireworks-pass';
+import { asciiPass } from './ascii';
 import { createMorphSnapshot, morphPass, releaseMorph } from './morph';
 import {
   bloomCompositePass,
@@ -31,9 +33,15 @@ const fixture = vi.hoisted(() => ({
   morphProgram: undefined as object | undefined,
   morphRunning: true,
   bloomStrength: 0,
+  /** A pass went without its program, and whether anything still compiles. */
+  programs: undefined as { waiting?: boolean } | undefined,
+  linking: false,
   createMapGlyphs: vi.fn(() => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } })),
 }));
-vi.mock('./optional-programs', () => ({ optionalProgram: () => fixture.morphProgram }));
+vi.mock('./optional-programs', () => ({
+  optionalProgram: () => fixture.morphProgram,
+  linking: () => fixture.linking,
+}));
 vi.mock('./bloom', () => ({
   bloomStrength: vi.fn(() => fixture.bloomStrength),
   bloomPrograms: () => fixture.morphProgram && { extract: {}, blur: {}, add: {} },
@@ -45,13 +53,13 @@ vi.mock('./bloom', () => ({
 }));
 vi.mock('./morph', () => ({
   morphFragment: '',
-  createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo', blankOverlay: 'blank' })),
+  createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo' })),
   morphPass: vi.fn(() => fixture.morphRunning),
   releaseMorph: vi.fn(),
 }));
 vi.mock('./gpu-context', () => ({
   createPrograms: () => {
-    const programs: { streetText: { count: number }; boot?: object } = {
+    const programs: { streetText: { count: number }; boot?: object; waiting?: boolean } = {
       streetText: { count: 0 },
     };
     if (fixture.bootStages.length > 0)
@@ -62,15 +70,30 @@ vi.mock('./gpu-context', () => ({
         },
         drewTiles: fixture.drewTiles,
       };
+    fixture.programs = programs;
     return programs;
   },
   deletePrograms: vi.fn(),
-  prewarmGlyphPrograms: vi.fn(),
+  focusLinked: () => true,
   createMapGlyphs: fixture.createMapGlyphs,
   createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
   deleteMapGlyphs: vi.fn(),
   deleteLabelGlyphs: vi.fn(),
 }));
+// The scene keeps its size and views; only its texture and the characters need a GPU.
+vi.mock('./scene', async (load) => {
+  const actual = await load<typeof SceneModule>();
+  return {
+    ...actual,
+    sceneTarget: (_gl: unknown, _programs: unknown, view: { width: number; height: number }) => ({
+      width: Math.ceil(view.width / actual.SCENE),
+      height: Math.ceil(view.height / actual.SCENE),
+      texture: 'scene',
+      framebuffer: 'scene fbo',
+    }),
+  };
+});
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createCellTargets: (
@@ -180,6 +203,7 @@ beforeEach(() => {
   fixture.morphProgram = undefined;
   fixture.morphRunning = true;
   fixture.bloomStrength = 0;
+  fixture.linking = false;
   time = 0;
   turns.clear();
   vi.spyOn(performance, 'now').mockImplementation(() => time);
@@ -295,6 +319,52 @@ it('draws boot frames while the full shaders compile, and marks each readiness o
   expect(detail).toHaveBeenCalledExactlyOnceWith({ firstDetailFrame: 500 });
   expect(atlas.getStats()).toMatchObject({ readyMs: 300, detailReadyMs: 500 });
 });
+it('draws again once the program a pass went without has linked, with nothing else moving', () => {
+  atlas.destroy();
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+    life: { enabled: false },
+    reducedMotion: true,
+  });
+  fixture.view = tile();
+  fixture.arrive();
+  draw(100);
+  fixture.programs!.waiting = fixture.linking = true;
+  vi.mocked(glyphPass).mockClear();
+  draw(5000);
+  expect(glyphPass).not.toHaveBeenCalled();
+  fixture.linking = false;
+  draw(5016);
+  expect(glyphPass).toHaveBeenCalledOnce();
+  draw(9000);
+  expect(glyphPass).toHaveBeenCalledOnce();
+});
+it('draws every pass into the scene, then prints the characters and the names', () => {
+  fixture.morphProgram = { program: {} };
+  fixture.bloomStrength = 0.8;
+  fixture.view = tile();
+  fixture.arrive();
+  draw(100);
+
+  const [, , scene, , { view }] = vi.mocked(asciiPass).mock.calls[0]!;
+  const { width, height, frame } = view;
+  // The characters go to the canvas itself, at its own size.
+  expect(frame).toBeUndefined();
+  const inScene = { framebuffer: scene.framebuffer, width: scene.width, height: scene.height };
+  const glyphs = vi.mocked(glyphPass).mock.calls[0]![5];
+  expect(glyphs).toMatchObject({ width, height, frame: inScene });
+  expect(vi.mocked(fireworksPass).mock.calls[0]![3]).toBe(glyphs);
+  const glow = vi.mocked(bloomCompositePass).mock.calls[0]![4];
+  expect(glow).toMatchObject({ width: scene.width, height: scene.height, frame: inScene });
+
+  const at = (pass: unknown) => vi.mocked(pass as () => void).mock.invocationCallOrder[0]!;
+  expect(at(bloomCompositePass)).toBeLessThan(at(asciiPass));
+  expect(at(asciiPass)).toBeLessThan(at(streetTextPass));
+  expect(vi.mocked(streetTextPass).mock.calls[0]![4]).toBe(view);
+});
 describe('the halo', () => {
   const start = (options: { quality?: 'low'; theme?: 'light' } = {}) => {
     atlas.destroy();
@@ -312,7 +382,7 @@ describe('the halo', () => {
     fixture.arrive();
   };
 
-  it('draws the lights, lets fireworks add their sparks, then adds it to the canvas', () => {
+  it('draws the lights, lets fireworks add their sparks, then adds it to the scene', () => {
     fixture.bloomStrength = 0.8;
     start();
     draw(100);
@@ -324,7 +394,7 @@ describe('the halo', () => {
     expect(extract).toBeLessThan(fireworks);
     expect(fireworks).toBeLessThan(composite);
     expect(composite).toBeLessThan(text);
-    expect(vi.mocked(fireworksPass).mock.calls[0]![14]).toEqual({
+    expect(vi.mocked(fireworksPass).mock.calls[0]![12]).toEqual({
       framebuffer: 'lit',
       viewport: [0, 0, 1, 1],
       rows: 0,
@@ -337,7 +407,7 @@ describe('the halo', () => {
     draw(100);
     expect(createBloomTarget).not.toHaveBeenCalled();
     expect(bloomExtractPass).not.toHaveBeenCalled();
-    expect(vi.mocked(fireworksPass).mock.calls[0]![14]).toBeUndefined();
+    expect(vi.mocked(fireworksPass).mock.calls[0]![12]).toBeUndefined();
     fixture.bloomStrength = 0.8;
     atlas.setCamera({ zoom: 18.1 });
     draw(200);
@@ -393,8 +463,8 @@ describe('the dissolve', () => {
     expect(createMorphSnapshot).toHaveBeenCalledOnce();
     const passes = vi.mocked(glyphPass).mock.calls;
     expect(passes).toHaveLength(2);
-    // The old frame first, into the snapshot without labels; then the new one to the canvas.
-    expect(passes[0]![22]).toEqual({ framebuffer: 'snapshot fbo', overlay: 'blank' });
+    // The old frame first, into the snapshot without labels; then the new one.
+    expect(passes[0]![22]).toBe('snapshot fbo');
     expect(passes[1]![22]).toBeUndefined();
     expect(morphPass).toHaveBeenCalledOnce();
     // Still running: the next display frame draws without input.
@@ -504,7 +574,7 @@ it('works without performance.mark and cannot emit after destruction', () => {
   expect(ready).not.toHaveBeenCalled();
 });
 
-it('starts active Life on the turn after readiness and replays already loaded tiles', () => {
+it('starts active Life once the map has its programs and replays already loaded tiles', async () => {
   atlas.destroy();
   const create = vi.spyOn(Hosts, 'createInlineHostLazy');
   atlas = createAtlas(canvas, {
@@ -519,14 +589,42 @@ it('starts active Life on the turn after readiness and replays already loaded ti
   fixture.view = tile();
   fixture.arrive();
   draw(200);
-  expect(create).not.toHaveBeenCalled();
+  expect(atlas.getStats().readyMs).toBe(200);
+  // The character layers are still on their way, and then something compiles.
   draw(300);
+  await vi.dynamicImportSettled();
+  fixture.linking = true;
+  draw(400);
+  draw(500);
+  expect(create).not.toHaveBeenCalled();
+  fixture.linking = false;
+  draw(600);
+  draw(700);
   expect(create).toHaveBeenCalledOnce();
   const sync = vi.spyOn(create.mock.results[0]!.value, 'sync');
-  expect(atlas.getStats().readyMs).toBe(200);
-  draw(400);
+  draw(800);
   expect(create).toHaveBeenCalledOnce();
   expect(sync).not.toHaveBeenCalled(); // retained first tiles did not require a second arrival
+});
+it('starts Life in the end however long the programs take', () => {
+  atlas.destroy();
+  const create = vi.spyOn(Hosts, 'createInlineHostLazy');
+  fixture.linking = true;
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+  });
+  fixture.view = tile();
+  fixture.arrive();
+  draw(100);
+  draw(5000);
+  draw(5100);
+  expect(create).not.toHaveBeenCalled();
+  draw(8100);
+  draw(8200);
+  expect(create).toHaveBeenCalledOnce();
 });
 it('cancels scheduled Life construction when the context is lost or the atlas is destroyed', () => {
   atlas.destroy();

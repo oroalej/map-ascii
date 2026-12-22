@@ -1,0 +1,268 @@
+/**
+ * The map as characters (ascii.ts). Everything the other passes draw is only what the characters are
+ * chosen from: this layer reads that scene cell by cell, and what reaches the screen is one character
+ * to a cell on near-black, nothing under it. Two programs:
+ *
+ * - `pickFragment` draws one texel a cell. Where the scene is even, the ground's own characters say
+ *   what it is, from thin to dense as it gets lighter. Where an edge runs through the cell, the
+ *   character whose own shape is nearest to it draws that edge.
+ * - `asciiFragment` prints them.
+ */
+import { FAR, LINES, RAMPS, Stuff } from '../characters';
+import { MAX_CLASSES } from '../classes';
+import { LABEL_BOX } from '../labels';
+import { SCENE } from '../scene';
+import { SUB } from '../glyphs/select';
+import { RAIN } from '../life/wind';
+import { cellHashGlsl } from './hash';
+
+/** Any of these draws an edge. */
+export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
+/** Printable ASCII, as the atlas holds it: the shapes first, so the shader counts along. */
+export const LETTERS = [
+  ...new Set([...SHAPES, ...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i))]),
+];
+const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
+
+const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
+
+export const pickFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_scene;
+uniform sampler2D u_shapes;    // each character's ink in the six parts of its box
+uniform sampler2D u_subClass;
+uniform vec2 u_size;           // the scene, in its own px
+uniform vec2 u_box;            // a character's box, device px
+uniform vec2 u_offset;         // how far into the first one the screen's corner is
+uniform ivec2 u_base;          // which one on the ground that is
+uniform vec2 u_shift;
+uniform vec2 u_cell;
+uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
+uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
+uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
+uniform vec3 u_accent;
+uniform int u_stuff[${MAX_CLASSES}];
+uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
+uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+out vec4 o_pick;               // color, and which character
+${cellHashGlsl}
+// Streets and lanes run into each other without a line between them.
+int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
+int stuffAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  ivec2 subs = textureSize(u_subClass, 0) - 1;
+  return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+}
+void main() {
+  ivec2 slot = ivec2(gl_FragCoord.xy);
+  vec2 corner = vec2(slot) * u_box - u_offset;
+  float lod = max(log2(u_box.x * 0.5 / ${SCENE}.0) - 0.3, 0.0);
+  float part[6];
+  vec3 sum = vec3(0.0);
+  float weight = 0.0, low = 9.0, high = 0.0, mean = 0.0, veil = 1.0, held = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec2 at = corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0);
+    vec4 seen = textureLod(u_scene, vec2(at.x / ${SCENE}.0, u_size.y - at.y / ${SCENE}.0) / u_size, lod);
+    vec3 color = seen.rgb;
+    veil = min(veil, seen.a);
+    held = max(held, seen.a);
+    float light = max(dot(color, vec3(0.32, 0.55, 0.13)), 0.7 * max(color.r, max(color.g, color.b)));
+    part[i] = light;
+    low = min(low, light);
+    high = max(high, light);
+    mean += light / 6.0;
+    float w = light * light + 0.001;
+    sum += color * w;
+    weight += w;
+  }
+  vec2 mid = corner + 0.5 * u_box;
+  int stuff = stuffAt(mid);
+  // From afar a street is thinner than a character: one that crosses the box anywhere has it.
+  if (u_far > ${FAR.from} && !u_lined)
+    for (int i = 0; i < 6; i++) {
+      int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
+      if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
+    }
+  // Farther still, a character is a whole block: its houses, not the lanes between them.
+  if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
+  bool narrow = stuff == ${Stuff.lane};
+  int here = ground(stuff);
+  // Which way out of this stuff is, for the lines round roads and roofs.
+  vec2 out_ = vec2(0.0), across = vec2(0.0);
+  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water};
+  if (outlined)
+    for (int i = 0; i < 12; i++) {
+      float turn = float(i) * 0.5235988;
+      vec2 way = vec2(cos(turn), sin(turn));
+      if (ground(stuffAt(mid + way * u_box.x * 1.15)) != here) {
+        out_ += way;
+        across += vec2(way.x * way.x - way.y * way.y, 2.0 * way.x * way.y);
+      }
+    }
+  vec3 tone = u_tone[stuff];
+  vec3 color = sum / weight;
+  ivec2 site = (u_base + slot) & 4095;
+  float die = float(cellHash(site) & 255u) / 255.0;
+  float light = pow(clamp(mean * tone.x, 0.0, 1.0), tone.y);
+  // From afar the main streets, the water and the colors of the roofs carry the picture.
+  if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
+  if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
+  if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
+  if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
+  int glyph = 0;
+  float gap = (high - low) * tone.x;
+  bool border = dot(out_, out_) > 1.0;
+  // A lane as narrow as a character has its two sides at once: it is one line, between them.
+  bool lane = here == ${Stuff.road} && !border && length(across) > 1.5;
+  if (lane) {
+    float turn = 0.5 * atan(across.y, across.x);
+    out_ = 6.0 * vec2(cos(turn), sin(turn));
+    border = true;
+  }
+  // Even ground keeps to its own characters; what stands on it is drawn by its shape.
+  float even = u_far + (stuff == ${Stuff.roof} || stuff == ${Stuff.thing} ? 0.2 : stuff == ${Stuff.tree} ? 0.42 : 0.5);
+  if (gap > even && !(border && stuff != ${Stuff.roof})) {
+    // An edge: the character shaped the most like it, sharpened as the eye does.
+    float best = 1e9;
+    float top = min(high * tone.x * 1.1, 1.0);
+    vec4 first = pow(vec4(part[0], part[1], part[2], part[3]) / max(high, 0.001), vec4(1.7));
+    vec2 last = pow(vec2(part[4], part[5]) / max(high, 0.001), vec2(1.7));
+    // The shapes come first among the letters.
+    for (int i = 0; i < ${SHAPES.length}; i++) {
+      vec4 a = texelFetch(u_shapes, ivec2(i, 0), 0) - top * first;
+      vec2 b = texelFetch(u_shapes, ivec2(i, 1), 0).xy - top * last;
+      float off = dot(a, a) + dot(b, b);
+      if (off < best) { best = off; glyph = i; }
+    }
+    light = max(light, 0.75 * top);
+  } else if (border && !(here == ${Stuff.roof} && u_far > 0.3)) {
+    // Along the border: across the way out, by how a character's own stroke leans.
+    float lean = abs(out_.x) / max(length(out_), 0.001);
+    glyph = lean > 0.92 ? ${LETTERS.indexOf(LINES.upright)} : lean < 0.45 ? (out_.y > 0.0 ? ${LETTERS.indexOf(LINES.under)} : ${LETTERS.indexOf(LINES.over)}) : out_.x * out_.y > 0.0 ? ${LETTERS.indexOf(LINES.rising)} : ${LETTERS.indexOf(LINES.falling)};
+    light = max(narrow ? light * (1.4 - u_far) : light * 1.4, 0.45 + (narrow ? -0.1 : 0.55) * u_far * float(here == ${Stuff.road}));
+  } else {
+    const int ramps[${RAMPS.length * LONGEST}] = ${ints(
+      RAMPS.flatMap((ramp) =>
+        Array.from({ length: LONGEST }, (_, i) =>
+          LETTERS.indexOf(
+            ramp[Math.min(ramp.length - 1, Math.floor((i * ramp.length) / LONGEST))]!,
+          ),
+        ),
+      ),
+    )};
+    // Paving is laid, so its characters repeat; everything else is scattered.
+    float grain = stuff == ${Stuff.paving} ? ((site.x % 4 == 0) != (site.y % 2 == 0) ? 0.8 : 0.2) : die;
+    float level = light * ${LONGEST}.0 + (grain - 0.5) * 1.6;
+    if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
+    // A house is a block of its roof's color, all alike, so the streets show between them.
+    else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
+    else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
+  }
+  if (u_lined && here == ${Stuff.road}) glyph = ${LETTERS.indexOf(' ')};
+  // The character's ink carries the light, so its color is as full as that light allows.
+  float peak = max(color.r, max(color.g, color.b));
+  vec3 hue = color / max(peak, 0.001);
+  hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
+  hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
+  // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
+  if (u_focus) {
+    if (held > 0.4) hue = u_accent;
+    light = held > 0.4 ? max(light, 0.7) : light * 0.35;
+  } else if (veil < 0.9) {
+    glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
+    light = 1.0;
+  }
+  o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
+}
+`;
+
+export const asciiFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_picks;
+uniform sampler2D u_scene;
+uniform vec2 u_size;
+uniform sampler2D u_letters;
+uniform sampler2D u_overlay;
+uniform float u_height;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform vec2 u_labelShift;
+uniform vec2 u_labelCell;
+uniform vec3 u_paper;
+uniform int u_columns;
+uniform sampler2D u_labels;
+uniform int u_labelColumns;
+uniform vec3 u_labelColor;
+uniform float u_dpr;
+uniform ivec2 u_base;
+uniform float u_time;
+uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
+uniform float u_rainSlant;
+uniform int u_rainGlyph;
+uniform vec3 u_rainColor;
+out vec4 o_color;
+${cellHashGlsl}
+// A name's ink here, and whether one is.
+vec2 labelInk(vec2 at) {
+  ivec2 cell = ivec2(floor(at / u_labelCell));
+  vec4 over = texelFetch(u_overlay, cell, 0);
+  int code = int(over.r * 255.0 + 0.5) + 256 * int(over.g * 255.0 + 0.5);
+  if (code == 0) return vec2(0.0);
+  uint index = uint(code - 1), columns = uint(u_labelColumns);
+  ivec2 slot = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
+  return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
+}
+float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+// The pick's color at one of its strokes: as the scene there differs from the box as a whole.
+vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
+  vec2 all = u_size * ${SCENE}.0;
+  vec3 near = textureLod(u_scene, vec2(screen.x, all.y - screen.y) / all, 0.0).rgb;
+  vec3 whole = textureLod(u_scene, vec2(middle.x, all.y - middle.y) / all, 2.0).rgb;
+  float light = max(peakOf(near), 0.02), mean = max(peakOf(whole), 0.02);
+  vec3 tint = clamp(near / light / max(whole / mean, 0.05), 0.4, 2.5);
+  return min(picked * tint * clamp(light / mean, 0.45, 1.6), vec3(1.0));
+}
+void main() {
+  vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
+  ivec2 at = ivec2(floor(screen + u_offset));
+  ivec2 box = ivec2(u_box);
+  vec4 pick = texelFetch(u_picks, at / box, 0);
+  int glyph = int(pick.a * 255.0 + 0.5);
+  // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
+  // color of what is under them, so a character carries more than one.
+  if (glyph >= 128) glyph -= 128;
+  else pick.rgb = stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset);
+  if (u_rain > 0.0) {
+    // A drop falls down the screen in front of everything, drifting with the wind.
+    ivec2 site = (u_base + at / box) & 4095;
+    int row = site.y % ${RAIN.wrap};
+    uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
+    float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
+    if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
+      glyph = u_rainGlyph;
+      pick.rgb = u_rainColor * ${float(RAIN.ink)};
+    }
+  }
+  float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
+  vec3 color = mix(u_paper, pick.rgb, ink);
+  // A name dims the characters behind it, and keeps them off its own strokes.
+  vec2 on = screen + u_labelShift;
+  vec2 label = labelInk(on);
+  if (label.y > 0.0) {
+    float rim = label.x;
+    for (int i = 0; i < 8; i++) {
+      float angle = float(i) * 0.7853982;
+      rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
+    }
+    color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rim), u_labelColor, label.x);
+  }
+  o_color = vec4(color, 1.0);
+}
+`;

@@ -101,14 +101,9 @@ uniform vec3 u_colors[${MAX_CLASSES}];
 uniform vec3 u_fillColors[${MAX_CLASSES}];
 uniform float u_fills[${MAX_CLASSES}];
 uniform vec3 u_background;
-uniform sampler2D u_overlay;
-uniform sampler2D u_labelAtlas;
-uniform vec2 u_labelCell;
-uniform vec2 u_labelShift;
-uniform int u_labelColumns;
-uniform vec3 u_labelColor;
 uniform float u_daylight;
 uniform float u_moon;
+uniform vec3 u_noonLift;
 
 out vec4 o_color;
 
@@ -116,23 +111,13 @@ vec3 daylit(vec3 color) {
   float night = smoothstep(0.3, 1.0, 1.0 - u_daylight);
   float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
   color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
+  color = min(color * (1.0 + u_noonLift * smoothstep(0.35, 0.9, u_daylight)), vec3(1.0));
   vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
   return mix(color, color * tint, night * (0.85 - 0.2 * u_moon));
 }
 
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
-  vec2 labelGrid = screen + u_labelShift;
-  ivec2 labelCell = ivec2(floor(labelGrid / u_labelCell));
-  vec4 over = texelFetch(u_overlay, labelCell, 0);
-  int code = int(over.r * 255.0 + 0.5) + 256 * int(over.g * 255.0 + 0.5);
-  if (code > 0) {
-    int index = code - 1;
-    ivec2 at = ivec2(index % u_labelColumns, index / u_labelColumns) * ivec2(u_labelCell);
-    ivec2 inLabel = ivec2(labelGrid - vec2(labelCell) * u_labelCell);
-    o_color = vec4(mix(u_background, u_labelColor, texelFetch(u_labelAtlas, at + inLabel, 0).r), 1.0);
-    return;
-  }
   vec2 grid = screen + u_shift;
   ivec2 cell = ivec2(floor(grid / u_cell));
   ivec2 inCell = ivec2(grid - vec2(cell) * u_cell);

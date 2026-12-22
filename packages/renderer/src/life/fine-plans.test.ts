@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { unpackGlyph } from '../glyphs/select';
 import { drawProcedural } from '../glyphs/atlas';
-import { glyphFragmentFor } from '../shaders/glyph';
-import { mapGlyphs, sextantGlyphs, themes } from '../theme';
 import { MAX_GLYPHS } from '../glyphs/select';
-import { agentBit, CellBit } from './config';
-import { buildLifeGlyphs, packLife, type LifeGrid } from './draw';
-import { packAgents, unpackAgents } from './agent-frame';
-import { createLifeParts, PartsFlag, sextantOf } from './parts-layer';
+import { mapGlyphs, themes } from '../theme';
+import { craftStamp } from '../drawings/stamps';
 import {
-  FLAP_PASSING,
-  passingGlyph,
-  PASSING_GLYPHS,
   walkFlap,
   FIGURE_HAIR,
   FIGURE_MASTERS,
@@ -19,67 +11,11 @@ import {
   figureInk,
   figurePixels,
   FIGURE_TONE,
-  PersonPart,
 } from './people';
-import type { VisibleAgent } from './simulate';
 import { FINE_PLANS, lookOf } from './vehicle-plans';
-import {
-  fineplanFor,
-  FINE_PLAN_SEXTANTS,
-  Paint,
-  PART_GLYPHS,
-  VehiclePart,
-  VEHICLES,
-  WHEEL_PART,
-  type CraftType,
-} from './vehicles';
+import { VEHICLES, type CraftType } from './vehicles';
 
 const LETTERS = /^[BRGHTDALW.]+$/;
-const glyphs = [...new Set([' ', ...Object.values(PART_GLYPHS), ...sextantGlyphs])];
-const glyphIndex = (g: string) => Math.max(0, glyphs.indexOf(g));
-const lifeGlyphs = buildLifeGlyphs(glyphIndex);
-const COLS = 120;
-const ROWS = 80;
-const grid = (): LifeGrid => ({
-  cols: COLS,
-  rows: ROWS,
-  cellWidth: 5,
-  cellHeight: 9,
-  toCell: (lng, lat) => [lng, lat],
-});
-
-const craftAt = (vehicle: CraftType, scale: number, extra: Partial<VisibleAgent> = {}) =>
-  ({
-    kind: 'vehicle',
-    vehicle,
-    lng: 60.2,
-    lat: 40.2,
-    paint: Paint.red,
-    flap: 0,
-    ahead: [60.2 + scale, 40.2],
-    side: [60.2, 40.2 + (scale * 5) / 9],
-    ...extra,
-  }) as VisibleAgent;
-
-function drawn(agent: VisibleAgent) {
-  const out = new Uint8Array(COLS * ROWS * 4);
-  const parts = createLifeParts(COLS * ROWS, ROWS);
-  packLife(out, grid(), [agent], themes.dark, glyphIndex, null, lifeGlyphs, { parts });
-  const values = new Set<number>();
-  const layout: string[] = [];
-  for (let cell = 0; cell < COLS * ROWS; cell++) {
-    if (!out[cell * 4 + 2]) continue;
-    const rgb =
-      parts.texels[cell * 4]! |
-      (parts.texels[cell * 4 + 1]! << 8) |
-      (parts.texels[cell * 4 + 2]! << 16);
-    const glyph = glyphs[unpackGlyph(out[cell * 4]!, out[cell * 4 + 1]!).glyph]!;
-    const mask = sextantGlyphs.indexOf(glyph);
-    for (let s = 0; s < 6; s++) if (mask & (1 << s)) values.add(sextantOf(rgb, s) & 7);
-    layout.push(`${cell}:${glyph}:${rgb}`);
-  }
-  return { out, parts, values, layout: layout.join() };
-}
 
 describe('close-up plans', () => {
   it('gives every craft a rectangular plan of known letters, about twice as fine', () => {
@@ -98,47 +34,6 @@ describe('close-up plans', () => {
     }
     expect(Object.keys(FINE_PLANS).sort()).toEqual(Object.keys(VEHICLES).sort());
   });
-
-  it('takes over only when each letter is resolved', () => {
-    const { car } = VEHICLES;
-    const fine = car.fine![0]!;
-    const along = (fine[0]!.length * FINE_PLAN_SEXTANTS) / car.length;
-    const across = (fine.length * FINE_PLAN_SEXTANTS) / car.width;
-    expect(fineplanFor(car, 0, along * 1.01, across * 1.01)).toBe(fine);
-    expect(fineplanFor(car, 0, along * 0.99, across * 1.01)).toBeUndefined();
-    expect(fineplanFor(car, 0, along * 1.01, across * 0.99)).toBeUndefined();
-    // Around z19 a car stays on its coarse plan, and draws no wheels.
-    expect(drawn(craftAt('car', 1.4)).values.has(WHEEL_PART)).toBe(false);
-    // Around z21 it has wheels of dark rubber.
-    expect(drawn(craftAt('car', 5.5)).values.has(WHEEL_PART)).toBe(true);
-  });
-
-  it('holds the same cells whichever plan it shows, and whichever look', () => {
-    const held = (extra: Partial<VisibleAgent>) => {
-      const allowed: number[] = [];
-      const out = new Uint8Array(COLS * ROWS * 4);
-      const parts = createLifeParts(COLS * ROWS, ROWS);
-      packLife(
-        out,
-        {
-          ...grid(),
-          allowsGroundCell: (_agent, col, row) => {
-            allowed.push(row * COLS + col);
-            return true;
-          },
-        },
-        [craftAt('car', 5.5, extra)],
-        themes.dark,
-        glyphIndex,
-        null,
-        lifeGlyphs,
-        { parts },
-      );
-      return allowed.join();
-    };
-    const plain = held({});
-    for (let id = 1; id < 40; id++) expect(held({ inspectionId: id })).toBe(plain);
-  });
 });
 
 describe('individual looks', () => {
@@ -153,33 +48,17 @@ describe('individual looks', () => {
   });
 
   it('varies cars, trucks, jeepneys and motorcycles from their identity', () => {
-    for (const [craft, scale, count] of [
-      ['car', 5.5, 4],
-      ['truck', 5.5, 3],
-      ['jeepney', 5.5, 2],
-      ['motorcycle', 5.5, 2],
+    for (const [craft, count] of [
+      ['car', 4],
+      ['truck', 3],
+      ['jeepney', 2],
+      ['motorcycle', 2],
     ] as const) {
       const looks = new Set<string>();
       for (let id = 1; id < 200; id++)
-        looks.add(drawn(craftAt(craft, scale, { inspectionId: id })).layout);
+        looks.add(craftStamp(craft, lookOf(id), 0, [0.1, 0.1]).cells.join());
       expect(looks.size, craft).toBe(count);
     }
-  });
-
-  it('shows one look for an agent across frames and over the worker frame', () => {
-    const agent = craftAt('car', 5.5, { inspectionId: 77 });
-    const first = drawn(agent).layout;
-    expect(drawn({ ...agent }).layout).toBe(first);
-    const [unpacked] = unpackAgents(packAgents([agent]));
-    expect(unpacked!.inspectionId).toBe(77);
-    expect(drawn(unpacked!).layout).toBe(first);
-    // Moving doesn't change it.
-    expect(lookOf(77)).toBe(lookOf(77));
-  });
-
-  it('falls back to the plain plan without an identity', () => {
-    const plain = drawn(craftAt('car', 5.5)).layout;
-    expect(drawn(craftAt('car', 5.5, { inspectionId: undefined })).layout).toBe(plain);
   });
 });
 
@@ -227,100 +106,18 @@ describe('figures in close-up', () => {
     expect(pixel(9, 9)).toBe('h');
   });
 
-  it('colors one stamped cell with a shirt and skin together', () => {
-    const scale = 7;
-    const agent = {
-      kind: 'person',
-      lng: 60.2,
-      lat: 40.2,
-      paint: Paint.red,
-      flap: 0,
-      ahead: [60.2 + scale, 40.2],
-    } as VisibleAgent;
-    const { values, parts, out } = drawn(agent);
-    expect(values.has(PersonPart.figure)).toBe(true);
-    expect(values.has(PersonPart.skin) || values.has(PersonPart.hair)).toBe(true);
-    let mixed = 0;
-    for (let cell = 0; cell < COLS * ROWS; cell++) {
-      if (!out[cell * 4 + 2]) continue;
-      expect(parts.texels[cell * 4 + 3]! & PartsFlag.valid).toBe(PartsFlag.valid);
-      const rgb =
-        parts.texels[cell * 4]! |
-        (parts.texels[cell * 4 + 1]! << 8) |
-        (parts.texels[cell * 4 + 2]! << 16);
-      const glyph = glyphs[unpackGlyph(out[cell * 4]!, out[cell * 4 + 1]!).glyph]!;
-      const mask = sextantGlyphs.indexOf(glyph);
-      const seen = new Set<number>();
-      for (let s = 0; s < 6; s++) if (mask & (1 << s)) seen.add(sextantOf(rgb, s));
-      if (seen.size > 1) mixed++;
-    }
-    expect(mixed).toBeGreaterThan(0);
-  });
-
-  it('keeps hair as skin without the layer', () => {
-    const agent = {
-      kind: 'person',
-      lng: 60.2,
-      lat: 40.2,
-      paint: Paint.red,
-      flap: 0,
-      ahead: [60.2 + 7, 40.2],
-    } as VisibleAgent;
-    const out = new Uint8Array(COLS * ROWS * 4);
-    packLife(out, grid(), [agent], themes.dark, glyphIndex, null, lifeGlyphs);
-    let any = false;
-    for (let cell = 0; cell < COLS * ROWS; cell++) {
-      if (out[cell * 4 + 2] === 0) continue;
-      any = true;
-      expect((out[cell * 4 + 3]! >> 4) & 7).not.toBe(PersonPart.hair);
-    }
-    expect(any).toBe(true);
-  });
-
   it('reads the same ink through figureInk as the master holds', () => {
     expect(figureInk('adult', 0, 0.5, 0.5, 10)).toBe('h');
   });
-
-  it('keeps stamped pets and birds in the layer, with bits unchanged', () => {
-    const dog = {
-      kind: 'dog',
-      lng: 60.2,
-      lat: 40.2,
-      paint: Paint.cream,
-      flap: 0,
-      ahead: [60.2 + 12, 40.2],
-    } as VisibleAgent;
-    const { parts, out } = drawn(dog);
-    expect(parts.end).toBeGreaterThan(parts.first);
-    for (let cell = 0; cell < COLS * ROWS; cell++)
-      if (out[cell * 4 + 2]) expect(out[cell * 4 + 2]).toBe(agentBit.dog);
-    expect(agentBit.dog).toBe(CellBit.person);
-  });
 });
 
-describe('the atlas and the shader', () => {
-  it('stays within the glyph table in both themes', () => {
-    for (const theme of Object.values(themes))
-      expect(mapGlyphs(theme).length).toBeLessThanOrEqual(MAX_GLYPHS);
-  });
-
-  it('colors a wheel only from the part layer', () => {
-    const shader = glyphFragmentFor();
-    expect(shader).toContain(`wheel = painted && (value & 7) == ${WHEEL_PART}`);
-    expect(shader).toContain('vec3 hairColor(int index)');
-    expect(VehiclePart.mini).toBe(WHEEL_PART);
-  });
+it('stays within the glyph table in both themes', () => {
+  for (const theme of Object.values(themes))
+    expect(mapGlyphs(theme).length).toBeLessThanOrEqual(MAX_GLYPHS);
 });
 
 describe('walk cycle', () => {
   const stride = 0.7;
-  const glyphsWithWalk = [...glyphs, ...PASSING_GLYPHS];
-  const walkIndex = (g: string) => {
-    const known = glyphsWithWalk.indexOf(g);
-    if (known >= 0) return known;
-    glyphsWithWalk.push(g);
-    return glyphsWithWalk.length - 1;
-  };
 
   it('goes through four phases, flipping feet where it always did', () => {
     const phases: number[] = [];
@@ -334,65 +131,5 @@ describe('walk cycle', () => {
       const started = (Math.floor(walked / stride) + 1) & 1;
       expect(walkFlap(walked, stride, 1) & 1).toBe(started);
     }
-  });
-
-  const walker = (scale: number, flap: number): VisibleAgent => ({
-    kind: 'person',
-    lng: 60.5,
-    lat: 40.5,
-    paint: Paint.red,
-    flap: 0,
-    ahead: [60.5 + scale, 40.5],
-    people: [{ figure: 'adult', paint: Paint.red, lateral: 0, back: 0, flap }],
-  });
-  const pack = (agent: VisibleAgent, withLayer = true) => {
-    const out = new Uint8Array(COLS * ROWS * 4);
-    const parts = withLayer ? createLifeParts(COLS * ROWS, ROWS) : undefined;
-    packLife(out, grid(), [agent], themes.dark, walkIndex, null, buildLifeGlyphs(walkIndex), {
-      parts,
-    });
-    return out;
-  };
-
-  it('keeps the one-cell figures on their two steps', () => {
-    const scale = 1.5;
-    for (const frame of [0, 1])
-      expect([...pack(walker(scale, frame | FLAP_PASSING))]).toEqual([
-        ...pack(walker(scale, frame)),
-      ]);
-  });
-
-  it('draws passing poses at 2×2 and stamped, only with the layer', () => {
-    const big = 3.5;
-    expect([...pack(walker(big, FLAP_PASSING))]).not.toEqual([...pack(walker(big, 0))]);
-    const cellGlyph = (out: Uint8Array) => {
-      const found = new Set<string>();
-      for (let i = 0; i < COLS * ROWS; i++)
-        if (out[i * 4 + 2])
-          found.add(glyphsWithWalk[unpackGlyph(out[i * 4]!, out[i * 4 + 1]!).glyph]!);
-      return found;
-    };
-    const glyphSet = cellGlyph(pack(walker(big, FLAP_PASSING)));
-    expect(glyphSet.has(passingGlyph(true, 0))).toBe(true);
-    // Low keeps two steps.
-    expect([...pack(walker(big, FLAP_PASSING), false)]).toEqual([...pack(walker(big, 0), false)]);
-    const stamped = 7;
-    expect([...pack(walker(stamped, FLAP_PASSING))]).not.toEqual([...pack(walker(stamped, 0))]);
-  });
-
-  it('keeps posed figures still', () => {
-    const withPose = (agent: VisibleAgent): VisibleAgent => ({
-      ...agent,
-      people: [{ ...agent.people![0]!, pose: 'attentive' }],
-    });
-    const posed = withPose(walker(3.5, FLAP_PASSING));
-    const still = withPose(walker(3.5, 0));
-    expect([...pack(posed)]).toEqual([...pack(still)]);
-  });
-
-  it('has passing masters at every size of a walker, without a stray arm', () => {
-    expect(figureInk('adult', 0, 0.5, 0.5, 10, 0, undefined, true)).toBe('h');
-    expect(figureInk('adult', 0, 0.85, 0.05, 10, 0, undefined, true)).toBe('.');
-    expect(figureInk('adult', 0, 0.85, 0.05, 10, 0, undefined, false)).toBe('o');
   });
 });

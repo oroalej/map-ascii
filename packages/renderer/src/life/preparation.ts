@@ -1,5 +1,5 @@
 import type { FrameProfiler } from '../profile';
-import { EXTENT, lngLatToTile } from '../raster/geometry';
+import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
 import { overlaps } from './frames';
 import type { LifeWorld, LifeTile, TileLife } from './simulate';
@@ -255,6 +255,11 @@ export class LifePreparation {
       }
     } while (this.now() - start < PREPARATION.sliceMs);
     this.profiler?.preparationSlice(this.now() - start);
+  }
+
+  /** Nothing is waiting, being built or about to join. */
+  get idle(): boolean {
+    return !this.queued.length && !this.running && !this.activation && !this.ready.size;
   }
 
   /** Bounded diagnostics for tests; never exposes private instances or iterators. */

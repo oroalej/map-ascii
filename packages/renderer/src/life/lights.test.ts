@@ -31,7 +31,9 @@ it('flare uniforms and the candle pool share their five-bit seed without repacki
   expect(lamps[0]!.state).toBe(LampState.candle);
   const shader = glyphFragmentFor();
   expect(shader).toContain('float flare = candleFlareAt(g,sampleCell)');
-  expect(shader).toContain('lampOn(lampG, lampClock, vec2(cell)+0.5)');
+  // One call site: ANGLE D3D11 inlines every call, and this one is the shader's dearest.
+  expect(shader.match(/lampOn\(/g)).toHaveLength(2);
+  expect(shader).toContain('lampOn(g, clock, p) * switchedOn(g)');
   expect(shader).toContain('(g>>3)!=int(u_candleFlare.w+0.5)');
   expect(flare.uniforms(3, () => [0, 0])).toBeUndefined();
 });

@@ -1,0 +1,79 @@
+/** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { LifeFocus } from '../focus';
+import type { CellTargets, GL } from '../gpu';
+import type { Programs, ThemeResources } from '../gpu-context';
+import type { Grid, GridPlacement, View } from '../grid';
+import type { StreetFixture } from '../life/fixtures';
+import type { SignalOffsets } from '../life/signals';
+import type { VisibleAgent } from '../life/simulate';
+import type { Sun } from '../life/sun';
+import type { FrameLighting, Weather } from '../passes';
+import type { RoadLayers } from '../roads';
+import type { SceneTarget } from '../scene';
+
+/** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
+export type PickGrid = {
+  scene: SceneTarget;
+  /** Whether the trees' crowns are in the scene and its classes, or left to drawings/trees.ts. */
+  crowned: boolean;
+  box: readonly [number, number];
+  slots: readonly [number, number];
+  base: readonly number[];
+  offset: readonly number[];
+  /** Ground meters in a canvas px. */
+  metersPerPx: number;
+};
+
+export type DrawingFrame = PickGrid & {
+  /** The canvas's own, not the scene's. */
+  view: View;
+  grid: Grid;
+  placement: GridPlacement;
+  /** The tiles' records: streets, tracks, walls and trees. */
+  layers: RoadLayers;
+  agents: readonly VisibleAgent[];
+  /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
+  puffs?: Float64Array | undefined;
+  /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
+  fixtures: readonly StreetFixture[];
+  clock: { at: number; offsets?: SignalOffsets | undefined };
+  theme: ThemeResources;
+  lighting: FrameLighting;
+  weather: Weather;
+  sun: Sun | null;
+  daylight: number;
+  moon: number;
+  /** Which looks the city's trees take (trees.ts `lookShares`). */
+  looks: readonly number[];
+  time: number;
+  focused: boolean;
+  /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
+  held: Uint32Array;
+  heldLife: ReadonlySet<LifeFocus>;
+};
+
+/** Draws into the picks, which are bound, one fragment a character. Leaves blending off. */
+export type Drawing = (
+  gl: GL,
+  programs: Programs,
+  targets: CellTargets,
+  frame: DrawingFrame,
+) => void;
+
+/** What `drawingGlsl` asks for. */
+export function drawingUniforms(targets: CellTargets, frame: DrawingFrame) {
+  const { view, grid, scene } = frame;
+  return {
+    u_scene: scene.texture,
+    u_subClass: (frame.crowned ? targets.sub : targets.subBase).classTex,
+    u_size: [scene.width, scene.height],
+    u_box: frame.box,
+    u_offset: frame.offset,
+    u_base: frame.base.map((at) => at & 4095),
+    u_shift: [grid.shiftX, grid.shiftY],
+    u_cell: [view.cellDev.w, view.cellDev.h],
+    u_perMeter: 1 / frame.metersPerPx,
+    u_focus: frame.focused,
+    u_accent: frame.theme.uniforms.accent,
+  };
+}

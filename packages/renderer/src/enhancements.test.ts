@@ -2,7 +2,6 @@ import { uprightStreetAngle } from './label-layout';
 import { describe, expect, it } from 'vitest';
 import { createOverlay, placeLabels, rotatedLabelVertices, resetOverlay } from './labels';
 import { CROWN_LIGHT, crownLight } from './glyphs/select';
-import { legendEntries } from './legend';
 
 describe('rotated street names', () => {
   const candidate = {
@@ -87,18 +86,4 @@ it('lights a crown by its masses, dark in the crevices, and never above the map'
             expect(light).toBeLessThanOrEqual(CROWN_LIGHT.max);
             expect(light).toBeGreaterThan(0.1);
           }
-});
-
-it('shows solid boat hulls and outriggers in the legend in both themes', () => {
-  for (const theme of ['dark', 'light'] as const) {
-    const boats = legendEntries(theme, 18, undefined, { life: true }).find((e) =>
-      e.classes.includes('life_boat'),
-    )!;
-    expect(boats.icons).toHaveLength(2);
-    for (const icon of boats.icons!) {
-      expect(icon.pixels.join('')).toMatch(/^[#o.]+$/);
-      expect(new Set(icon.pixels.map((r) => r.length)).size).toBe(1);
-      expect(icon.pixels.join('')).toContain('#');
-    }
-  }
 });

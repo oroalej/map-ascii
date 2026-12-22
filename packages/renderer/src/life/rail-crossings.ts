@@ -4,7 +4,7 @@
  * while a train is near (`train-motion.ts` `crossingStates` says when).
  */
 import { TILE_EXTENT as EXTENT, type TileAddress, type ZoomBand } from '@atlas/shared';
-import { tileToLngLat } from '../raster/geometry';
+import { tileToLngLat } from '../raster/tile-space';
 import { CellBit, lifeClassFor } from './config';
 import { LifeLine, type LifeGeometry } from './geometry';
 import type { Arm } from './junctions';

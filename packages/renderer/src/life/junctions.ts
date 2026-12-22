@@ -1,4 +1,4 @@
-import { EXTENT, MERCATOR_METERS, lngLatToTile } from '../raster/geometry';
+import { EXTENT, MERCATOR_METERS, lngLatToTile } from '../raster/tile-space';
 import { signalApproaches, signalJunctionKey } from './signal-approaches';
 import type { TileId } from '../tiles';
 import { COS20, COS30, JUNCTION } from './config';
