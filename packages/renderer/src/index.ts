@@ -195,6 +195,7 @@ import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass
 import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
+import type * as DrawingsModule from './drawings';
 import {
   FIREWORKS,
   clearRequestedFireworks,
@@ -2251,6 +2252,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let surfacesLoaded = false;
   /** The road layer's module (roads.ts), which comes and goes with them. */
   let roads: typeof RoadsModule | undefined;
+  /** The ASCII drawings over the ground's characters (drawings.ts). */
+  let drawings: typeof DrawingsModule | undefined;
   let roadsSince: number | undefined;
   let treesSince: number | undefined;
   let shadowsSince: number | undefined;
@@ -2263,9 +2266,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!surfaces) {
       if (!surfacesAsked) {
         surfacesAsked = true;
-        Promise.all([import('./surfaces'), import('./roads')]).then(
+        Promise.all([import('./surfaces'), import('./roads'), import('./drawings')]).then(
           (modules) => {
-            [surfaces, roads] = modules;
+            [surfaces, roads, drawings] = modules;
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2822,6 +2825,25 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           time,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
+          ...(placement &&
+            roadLayers && {
+              drawings: (at) =>
+                drawings?.drawAll(gl, programs!, targets!, {
+                  ...at,
+                  view: v,
+                  grid,
+                  placement: placement!,
+                  layers: roadLayers!,
+                  agents: lifeAgents,
+                  theme: themeRes!,
+                  lighting,
+                  weather,
+                  sun,
+                  daylight,
+                  time: reducedMotion ? 0 : time,
+                  focused: isFocused(focus),
+                }),
+            }),
           font,
         });
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);

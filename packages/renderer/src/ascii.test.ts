@@ -234,11 +234,29 @@ it('lets rain fall as characters that lean with the wind', () => {
       weather: { rain: 1, wind: { dir, strength: 1, from: 0 } },
       time: 12,
     });
-    const { pick } = uniforms();
-    expect(pick).toMatchObject({ u_rain: 1, u_time: 12, u_rainSlant: dir[0] });
-    return LETTERS[pick.u_rainGlyph as number];
+    const { print } = uniforms();
+    expect(print).toMatchObject({ u_rain: 1, u_time: 12, u_rainSlant: dir[0] });
+    return LETTERS[print.u_rainGlyph as number];
   };
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
+});
+
+it("draws over the ground's characters before they are printed", () => {
+  const { programs, pass } = setup();
+  const v = view();
+  const { slots, box } = asciiGrid(v, gridFor(v));
+  pass(v, 'Mono', {
+    drawings: (at) => {
+      expect(at).toMatchObject({ slots, box });
+      expect(calls.useProgram!.mock.calls).toEqual([['pick']]);
+      expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
+        'FRAMEBUFFER',
+        programs.ascii!.framebuffer,
+      ]);
+    },
+  });
+  expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
+  expect.assertions(3);
 });
 
 it('knows what every class of the ground is made of', () => {

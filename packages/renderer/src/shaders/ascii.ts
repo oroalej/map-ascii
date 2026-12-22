@@ -19,8 +19,10 @@ import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
 export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
-/** Every character once, as the atlas holds them: the shapes first, so the shader counts along. */
-export const LETTERS = [...new Set([...SHAPES, ...RAMPS.flat()])];
+/** Printable ASCII, as the atlas holds it: the shapes first, so the shader counts along. */
+export const LETTERS = [
+  ...new Set([...SHAPES, ...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i))]),
+];
 const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -44,11 +46,6 @@ uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
 uniform vec3 u_accent;
-uniform float u_time;
-uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
@@ -198,17 +195,6 @@ void main() {
     glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
     light = 1.0;
   }
-  if (u_rain > 0.0) {
-    // A drop falls down the screen in front of everything, drifting with the wind.
-    int row = site.y % ${RAIN.wrap};
-    uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
-    float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
-    if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
-      glyph = u_rainGlyph;
-      hue = u_rainColor;
-      light = ${float(RAIN.ink)};
-    }
-  }
   o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
 }
 `;
@@ -218,6 +204,8 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 uniform sampler2D u_picks;
+uniform sampler2D u_scene;
+uniform vec2 u_size;
 uniform sampler2D u_letters;
 uniform sampler2D u_overlay;
 uniform float u_height;
@@ -231,7 +219,14 @@ uniform sampler2D u_labels;
 uniform int u_labelColumns;
 uniform vec3 u_labelColor;
 uniform float u_dpr;
+uniform ivec2 u_base;
+uniform float u_time;
+uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
+uniform float u_rainSlant;
+uniform int u_rainGlyph;
+uniform vec3 u_rainColor;
 out vec4 o_color;
+${cellHashGlsl}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
   ivec2 cell = ivec2(floor(at / u_labelCell));
@@ -242,12 +237,37 @@ vec2 labelInk(vec2 at) {
   ivec2 slot = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
   return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
 }
+float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+// The pick's color at one of its strokes: as the scene there differs from the box as a whole.
+vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
+  vec2 all = u_size * ${SCENE}.0;
+  vec3 near = textureLod(u_scene, vec2(screen.x, all.y - screen.y) / all, 0.0).rgb;
+  vec3 whole = textureLod(u_scene, vec2(middle.x, all.y - middle.y) / all, 2.0).rgb;
+  float light = max(peakOf(near), 0.02), mean = max(peakOf(whole), 0.02);
+  vec3 tint = clamp(near / light / max(whole / mean, 0.05), 0.4, 2.5);
+  return min(picked * tint * clamp(light / mean, 0.45, 1.6), vec3(1.0));
+}
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   ivec2 at = ivec2(floor(screen + u_offset));
   ivec2 box = ivec2(u_box);
   vec4 pick = texelFetch(u_picks, at / box, 0);
   int glyph = int(pick.a * 255.0 + 0.5);
+  // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
+  // color of what is under them, so a character carries more than one.
+  if (glyph >= 128) glyph -= 128;
+  else pick.rgb = stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset);
+  if (u_rain > 0.0) {
+    // A drop falls down the screen in front of everything, drifting with the wind.
+    ivec2 site = (u_base + at / box) & 4095;
+    int row = site.y % ${RAIN.wrap};
+    uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
+    float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
+    if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
+      glyph = u_rainGlyph;
+      pick.rgb = u_rainColor * ${float(RAIN.ink)};
+    }
+  }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
   vec3 color = mix(u_paper, pick.rgb, ink);
   // A name dims the characters behind it, and keeps them off its own strokes.

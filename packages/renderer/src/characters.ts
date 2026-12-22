@@ -44,7 +44,7 @@ export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
 
 export const ASCII = {
   /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */
-  char: { width: 7, zoom: 16, grow: 0.45, most: 9 },
+  char: { width: 5.6, zoom: 16, grow: 0.4, most: 7.6 },
   /** From where houses and lanes are too small for an outline, to where none has one: m a character. */
   far: [2.6, 4.4],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */

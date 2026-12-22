@@ -6,6 +6,7 @@
  */
 import { ASCII, characterWidth, ramp, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
+import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
@@ -106,6 +107,8 @@ export type AsciiFrame = {
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
   accent: ArrayLike<number>;
+  /** Puts the ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
+  drawings?: (grid: PickGrid) => void;
   font: string;
 };
 
@@ -123,6 +126,7 @@ export function asciiPass(
   const { width, height, dpr } = view;
   const { box, slots, base, offset } = asciiGrid(view, grid);
   const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
+  const ground = base.map((at) => at & 4095);
   let target = programs.ascii;
   if (target?.slots.join() !== slots.join()) {
     if (target) {
@@ -157,18 +161,13 @@ export function asciiPass(
       u_size: [scene.width, scene.height],
       u_box: box,
       u_offset: offset,
-      u_base: base.map((at) => at & 4095),
+      u_base: ground,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
       u_far: ramp(meters, ASCII.far),
       u_wide: ramp(meters, ASCII.wide),
       u_focus: frame.focused,
       u_accent: frame.accent,
-      u_time: frame.time,
-      u_rain: weather.rain,
-      u_rainSlant: slant[0],
-      u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
-      u_rainColor: frame.rainColor,
       u_stuff: stuffs,
       u_tone: ASCII.tone.flat(),
       u_tint: ASCII.tint.flat(),
@@ -177,6 +176,15 @@ export function asciiPass(
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  frame.drawings?.({
+    scene,
+    box,
+    slots,
+    base,
+    offset,
+    metersPerPx: metersPerCssPx(view.camera) / dpr,
+  });
+  gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);
   gl.useProgram(print.program);
@@ -184,6 +192,8 @@ export function asciiPass(
     print,
     {
       u_picks: target.picks,
+      u_scene: scene.texture,
+      u_size: [scene.width, scene.height],
       u_letters: target.letters.ink,
       u_overlay: targets.overlayTex,
       u_height: height,
@@ -196,6 +206,12 @@ export function asciiPass(
       u_labels: label.atlasTex,
       u_labelColumns: label.atlas.columns,
       u_labelColor: frame.labelColor,
+      u_base: ground,
+      u_time: frame.time,
+      u_rain: weather.rain,
+      u_rainSlant: slant[0],
+      u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
+      u_rainColor: frame.rainColor,
       u_dpr: dpr,
     },
     programs.fullUniforms,

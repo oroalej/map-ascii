@@ -1,0 +1,19 @@
+/**
+ * The ASCII drawings: streets, roofs, whoever moves, and trees, each drawn in characters of its own
+ * over the ones the ground was given (ascii.ts). They write into the same picks, one texel a
+ * character, so even a large screen is a few ten thousand fragments. Loaded with the surfaces
+ * (surfaces.ts), after the first frame; until a drawing's program has linked, the ground's
+ * characters stand for what it draws.
+ */
+import { drawAgents } from './drawings/agents';
+import { drawRoofs } from './drawings/roofs';
+import { drawStreets } from './drawings/streets';
+import { drawTrees } from './drawings/trees';
+import type { Drawing } from './drawings/frame';
+
+/** In the order they lie over each other. */
+const DRAWINGS: readonly Drawing[] = [drawStreets, drawRoofs, drawAgents, drawTrees];
+
+export const drawAll: Drawing = (gl, programs, targets, frame) => {
+  for (const draw of DRAWINGS) draw(gl, programs, targets, frame);
+};
