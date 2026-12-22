@@ -8,7 +8,7 @@ import { letter } from '../shaders/drawings';
 import { bedFragment, inkTreeFragment } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
 import type { DrawingFrame } from './frame';
-import { drawBeds, drawTrees, treesReady } from './trees';
+import { drawBeds, drawTrees, linkTrees, treesReady } from './trees';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -46,7 +46,7 @@ const programs = () => {
     emptyVao: { empty: true },
     optional: new Map([['ink-trees', {}]]),
   } as unknown as Programs;
-  for (let i = 0; i < 20 && !treesReady(context, out, camera(20)); i++);
+  for (let i = 0; i < 20 && !linkTrees(context, out, camera(20)); i++);
   return out;
 };
 
@@ -133,23 +133,23 @@ describe('trees', () => {
 
   it('is ready once all has linked and its shapes are painted, but not from afar', () => {
     const out = { optional: new Map() } as unknown as Programs;
+    expect(linkTrees(context, out, camera(15))).toBe(true);
     expect(treesReady(context, out, camera(15))).toBe(false);
     expect(optionalProgram).not.toHaveBeenCalled();
-    // Nothing is painted before the program has been asked for.
+    // The shapes are painted while the programs still compile, some at a time.
+    vi.mocked(optionalProgram).mockReturnValue(undefined);
+    for (let i = 0; i < 20; i++) expect(linkTrees(context, out, camera(20))).toBe(false);
+    expect(gl.texSubImage2D.mock.calls.length).toBeGreaterThan(20);
     expect(treesReady(context, out, camera(20))).toBe(false);
-    expect(gl.createTexture).not.toHaveBeenCalled();
-    out.optional!.set('ink-trees', {});
-    let frames = 0;
-    while (!treesReady(context, out, camera(20))) {
-      expect(out.waiting).toBe(true);
-      expect(++frames).toBeLessThan(20);
-    }
-    expect(frames).toBeGreaterThan(1);
     gl.texSubImage2D.mockClear();
+    vi.mocked(optionalProgram).mockReturnValue({} as never);
+    expect(linkTrees(context, out, camera(20))).toBe(true);
     expect(treesReady(context, out, camera(20))).toBe(true);
     expect(gl.texSubImage2D).not.toHaveBeenCalled();
-    vi.mocked(optionalProgram).mockReturnValue(undefined);
-    expect(treesReady(context, out, camera(20))).toBe(false);
+    // Until then, the cells' crowns stand.
+    expect(treesReady(context, { optional: new Map() } as unknown as Programs, camera(20))).toBe(
+      false,
+    );
   });
 
   it('knows by itself whether the legend holds the trees', () => {

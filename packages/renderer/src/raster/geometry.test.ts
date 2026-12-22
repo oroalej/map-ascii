@@ -930,6 +930,17 @@ describe('buildTileGeometry', () => {
     }
   });
 
+  it('puts a cross on a church, and none in its grounds', () => {
+    const marks = (cls: string, height = 0) => {
+      const place = feature(3, { id: 'osm:way/8', class: cls, height }, [square(100, 100, 160)]);
+      const { points } = buildTileGeometry({ buildings: layer([place]) }, createIdRegistry());
+      return vertices(points).map((v) => v.cls);
+    };
+    expect(marks('building_religious', 12)).toContain(classId('marker_religious'));
+    expect(marks('building_religious')).not.toContain(classId('marker_religious'));
+    expect(marks('building_school')).toContain(classId('marker_school'));
+  });
+
   it('marks a building once, though neighboring tiles hold pieces of it', () => {
     const tile = { z: 16, x: 55192, y: 30266 };
     const markers = (ring: number[][][], anchor?: { x: number; y: number }) => {
@@ -955,6 +966,16 @@ describe('buildTileGeometry', () => {
     // Where its name is anchored, that tile has it, at the name.
     expect(markers([square(-96, 100, 160)], { x: 40, y: 150 })).toMatchObject([{ x: 40, y: 150 }]);
     expect(markers([square(4000, 100, 160)], { x: 4136, y: 150 })).toEqual([]);
+    // A name beside the building is not where its mark is: that stays on the roof, in its middle, or
+    // where a roof with a court in it is widest.
+    expect(markers([square(100, 100, 160)], { x: 60, y: 60 })).toMatchObject([{ x: 180, y: 180 }]);
+    const court = [square(100, 100, 160), square(130, 120, 110).reverse()];
+    expect(markers(court, { x: 60, y: 60 })).toMatchObject([{ x: 115, y: 180 }]);
+    expect(markers([square(4000, 100, 160)], { x: 4136, y: 400 })).toEqual([]);
+    expect(markers([square(-96, 100, 160)], { x: 40, y: 400 })).toMatchObject([{ x: -16, y: 180 }]);
+    expect(markers([square(4000, 100, 60)], { x: 4136, y: 130 })).toMatchObject([
+      { x: 4030, y: 130 },
+    ]);
   });
 
   it('skips event pins, unknown classes, and place labels as cells', () => {

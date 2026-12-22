@@ -97,3 +97,25 @@ export function insidePolygon(polygon: readonly (readonly TilePoint[])[], p: Til
   }
   return inside;
 }
+
+/** A place on a polygon: its outer ring's centroid, or in the widest part of the line across there. */
+export function placeOn(polygon: readonly (readonly TilePoint[])[]): TilePoint {
+  const center = ringCentroid(polygon[0]!);
+  if (insidePolygon(polygon, center)) return center;
+  const { y } = center;
+  const edges = polygon
+    .flatMap((ring) =>
+      ring.flatMap((b, i) => {
+        const a = ring.at(i - 1)!;
+        return a.y > y !== b.y > y ? [a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)] : [];
+      }),
+    )
+    .sort((a, b) => a - b);
+  let widest = 0;
+  let { x } = center;
+  for (let i = 1; i < edges.length; i += 2) {
+    const wide = edges[i]! - edges[i - 1]!;
+    if (wide > widest) [widest, x] = [wide, edges[i]! - wide / 2];
+  }
+  return { x, y };
+}

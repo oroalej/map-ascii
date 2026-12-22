@@ -34,7 +34,10 @@ build(roofClasses, Built.roof);
 build(['building_market', 'building_hospital', 'building_station'], Built.slab);
 build(['building_part', 'building_woodwork'], Built.part);
 
-/** What tells a building apart at its middle; a monument has its own (drawings/furniture.ts). */
+/**
+ * What tells a building apart at its middle; a monument has its own (drawings/furniture.ts). The
+ * first is a church's cross, which only a roof can have.
+ */
 const MARKS = {
   marker_religious: [
     's',
@@ -137,15 +140,18 @@ function looksOf(colors: ArrayLike<number>): Float32Array {
 
 const WALL_VERTEX = wallVertex(Object.keys(MARKS).length);
 const roofSource = () => roofFragment(KITS, THINGS.length);
+export const linkRoofs = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofSource);
+export const linkWalls = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
 export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, lighting, theme, box, metersPerPx } = frame;
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
   if (across > FARTHEST) return;
-  const roof = optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofSource);
-  const wall = optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
-  if (!roof || !wall) return;
+  const roof = linkRoofs(gl, programs);
+  if (!roof) return;
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
@@ -174,7 +180,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (far) return gl.bindVertexArray(null);
+  const wall = !far && linkWalls(gl, programs);
+  if (!wall) return gl.bindVertexArray(null);
 
   gl.useProgram(wall.program);
   setChangedUniforms(

@@ -116,7 +116,7 @@ void main() {
     if (u_grow == ${Grow.bushes}) {
       // By a house it is tended, and in pots; elsewhere it comes up by itself.
       vec2 e = vec2(2.2, 0.7) * u_perMeter;
-      bool house = u_over[max(groundAt(trunk + e), 0)] == 1 || u_over[max(groundAt(trunk - e), 0)] == 1;
+      bool house = u_over[groundAt(trunk + e)] == 1 || u_over[groundAt(trunk - e)] == 1;
       int one = int(sort & 15u);
       way = ${Way.stamp};
       form = u_low[house && one < ${TENDED.length} ? one + ${WILD.length} : one] + u_stamp;
@@ -251,6 +251,7 @@ void main() {
   float grain = float(speck & 255u) / 255.0, light = 0.5, bloom = 0.0, wood = 0.0;
   bool leaves = false;
   vec2 sun = u_sun.xy;
+  vec3 shine = vec3(0.0);
   if (way == ${Way.small} || way == ${Way.stamp}) {
     slot += ivec2(4, 5);
     if (u_litter || slot.x < 0 || slot.x > 7 || slot.y < 0 || slot.y > 5) discard;
@@ -297,8 +298,11 @@ void main() {
     vec2 n = facing(form);
     float off = (form.r - 0.5) * radius;
     glyph = stroke(leafy ? n / max(length(n), 0.01) : n, off, leafy);
-    // Outside it, one character off on the side away from the sun.
-    bool shaded = leafy && off > 0.0 && formAt(v_form.y, p + sign(sun) * step(0.38, abs(sun)) * u_box / radius).r < 0.5;
+    // Toward the sun from here: outside it, one character on; inside, as far as what stands higher
+    // shades its leaves.
+    bool outside = off > 0.0 && (u_litter || glyph < 0);
+    vec4 sunward = formAt(v_form.y, p + (outside ? sign(sun) * step(0.38, abs(sun)) * u_box / radius : sun * max(0.13, 0.8 * u_box.x / radius)));
+    bool shaded = outside && sunward.r < 0.5;
     if (u_litter) {
       // It stands off the ground in a ring of shade, and leaves have fallen about it.
       if (!leafy) discard;
@@ -313,9 +317,7 @@ void main() {
       if (glyph >= 0 || off < 0.0) {
         leaves = glyph < 0;
         glyph = max(glyph, 0);
-        // In the shade of what stands higher toward the sun.
-        float shade = formAt(v_form.y, p + sun * max(0.13, 0.8 * u_box.x / radius)).a - form.a;
-        light = 0.5 + 0.5 * dot(n, sun) + 0.35 * (form.a - 0.5) - clamp(shade * 5.0, 0.0, 0.55) + (grain - 0.5) * 0.22;
+        light = 0.5 + 0.5 * dot(n, sun) + 0.35 * (form.a - 0.5) - clamp((sunward.a - form.a) * 5.0, 0.0, 0.55) + (grain - 0.5) * 0.22;
       } else if (shaded) glyph = ' ';
     } else {
       int along = glyphOf(form);
@@ -343,11 +345,7 @@ void main() {
     if (!u_litter && fixture.a > 0.0 && (hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight})) {
       // Its own lights hang in it.
       vec2 heart = (vec2(cell) + 0.5) * u_cell - u_shift;
-      if (all(lessThanEqual(abs(at - heart), 0.5 * u_box))) {
-        vec3 shine = sceneAt(heart, 0.0).rgb;
-        put('*', shine / max(max(shine.r, max(shine.g, shine.b)), 0.2), seen);
-        return;
-      }
+      if (all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
     }
   }
 
@@ -365,10 +363,14 @@ void main() {
   if (u_lamps > 0.0) {
     int lamp = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5) & 7;
     if (lamp != ${LampState.beam} && lamp != ${LampState.dead})
-      color *= 1.0 + vec3(2.4, 1.7, 0.9) * texture(u_light, inCells / vec2(textureSize(u_light, 0))).r * u_lamps;
+      color *= 1.0 + vec3(2.4, 1.7, 0.9) * textureLod(u_light, inCells / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
   }
   int state = int(under.b * 255.0 + 0.5) & 3;
   if (state != ${CellState.none} && (sign_ == ${classId('tree')} || sign_ == ${classId('tree_crown')})) color = mix(color, u_accent, state == ${CellState.hover} ? 0.25 : 0.5);
+  if (shine.r > 0.0) {
+    glyph = '*';
+    color = shine / max(max(shine.r, max(shine.g, shine.b)), 0.2);
+  }
   // The scene has no mapped crowns to say so.
   if (u_grow == ${Grow.mapped}) seen.a = float(u_held);
   // Brighter than a character can be, it keeps its hue.
