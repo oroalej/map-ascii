@@ -1501,6 +1501,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   const lifeActive = () => life.enabled && !reducedMotion;
   const lifeRunning = () => lifeActive() && !lost && watch.watched();
+  /** Whether a hold and a quick drag do anything here (SPEC.md §4 "Holds"). */
+  const handsOn = () => !!touch && lifeRunning() && !flight && camera.zoom >= touch.TOUCH_ZOOM;
   let lifeInputs: LifeTile[] = [];
   /** Whether the life texture holds agents (so turning the layer off clears it once). */
   let lifeShown = false;
@@ -3496,7 +3498,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             owners: raster?.owners ?? EMPTY_OWNERS,
             life: raster?.life ?? EMPTY_LIFE_CELLS,
             agents: lifeAgents,
-            holds: !!touch && camera.zoom >= touch.TOUCH_ZOOM,
+            holds: handsOn(),
             folklore: folkloreQuads,
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
@@ -3796,8 +3798,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   /** A quick drag lets the wind loose along its way, and whatever lies there flies (touch/gust.ts). */
   const blow = ({ from, to, speed }: Flick) => {
-    if (!touch || !targets || !placement || !lifeRunning() || flight) return;
-    if (camera.zoom < touch.TOUCH_ZOOM) return;
+    if (!touch || !targets || !placement || !handsOn()) return;
     const at = performance.now();
     const { zoom } = camera;
     const roll = gusts!.blow(groundAt(from), groundAt(to), speed, zoom, at);
@@ -3931,7 +3932,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     flick: blow,
     press: (point, pointerType) => {
       dropHold();
-      if (!touch || !lifeRunning() || flight || camera.zoom < touch.TOUCH_ZOOM) return;
+      if (!touch || !handsOn()) return;
       holdGeneration = drawnLife?.generation;
       return (hold = new touch.Hold(point, pointerType, holdMap));
     },
