@@ -5,7 +5,30 @@
  *
  * One appears, moves or goes only while no vehicle is near enough to be shifted by it, or while
  * nobody sees it, so none ever jumps sideways: until then both ways wait before it (`placed`).
+ *
+ * Whose turn it is depends on where everyone is now, counted again each step: whoever is lifted out,
+ * turned round, handed to another tile or born meanwhile can't upset it.
  */
+import { TILE_EXTENT as EXTENT, VEHICLE_TYPES } from '@atlas/shared';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import { FOLLOW, kinematicsOf, laneOffset, ROAD_AVOID } from './config';
+import type { LifeDiagnostics } from './diagnostics';
+import { isUrgent } from './emergency';
+import { inTile, LifeLine } from './geometry';
+import type { Arm } from './junctions';
+import {
+  bendAt,
+  bendClears,
+  bendSlope,
+  laneBend,
+  LANE_BEND,
+  type LaneSpec,
+  type LaneTerrain,
+} from './lane-clearance';
+import { approach, type MotionLimit } from './motion';
+import { bodyHitsPolygon, type Body, type Polygon } from './occupancy';
+import type { Mover, TileLife } from './simulate';
+import { VEHICLES, type CraftType } from './vehicles';
 
 export type Narrow = {
   /** Stable for as long as it is the same one, and unlike any other owner's. */
@@ -27,35 +50,991 @@ export type Narrow = {
 
 /** How one is doing, for whoever draws it and the flaggers beside it. */
 export type NarrowState = {
-  /** Whether it is in the way by now; before that there is nothing to draw, and nobody is stopped. */
+  /** Whether it is in the way by now; before that there is nothing to draw. */
   placed: boolean;
+  /** Whether it can be: it never is where `narrowFits` says no, or where a vehicle can't get past. */
+  fits: boolean;
+  /** Whether the two ways take turns at all: not where nobody has to cross the center line. */
+  shared: boolean;
   /** Whose turn it is: along `heading` (1), against it (-1), or neither while the last ones clear it. */
   turn: 1 | -1 | 0;
   /** How many wait on either side: those along `heading`, then those against it. */
   waiting: readonly [number, number];
-  /** Where the first of them stops, m from the middle along the street: before it and after it. */
+  /**
+   * Where the first of them stops, m from the middle along the street, both positive: before it for
+   * those along `heading`, and after it for those against it.
+   */
   stops: readonly [number, number];
 };
+
+type Way = 1 | -1;
 
 export const NARROWS = {
   /** How fast they go past it, m/s. */
   pace: 4,
   turns: { least: 8, most: 25 },
+  /** A street is the one meant if its center line runs this near, m, and so much the same way (cosine). */
+  match: { metres: 2, heading: 0.966 },
+  /** So far before a stop, m, a vehicle looks out for whose turn it is, and is reckoned with. */
+  look: 60,
+  /** A turn ends early once nobody of that way is this near the stop, m, and someone waits opposite. */
+  gap: 30,
+  /** Slower than this someone stands, m/s. */
+  standing: 1,
+  /** Between whoever waits and whoever comes out past them, m. */
+  clear: 1,
+  /** How far past its stop a vehicle still counts as waiting there, m. */
+  past: 0.25,
+  /** Whoever would have to brake this much harder than usual to stop goes on, with so much slack, m. */
+  hardBrake: 1.6,
+  hardMargin: 1,
+  /** Nobody drives in unless there is this much room behind the last one standing beyond it, m. */
+  keepClear: { look: 15, room: 3 },
+  /** Nobody overtakes or slips past a queue from so far before a stop, m. */
+  calm: 45,
+  /** Room to the edge of the road that nobody fits through, m: it is taken along, and this much more. */
+  edge: { gap: 1.1, more: 1.5 },
+  /** Both ways are held so long for it to empty, s, then let through again for as long as `rest`. */
+  patience: { hold: 45, rest: 20 },
+  /** A tile this new, s, has shown nobody who could be missed yet. */
+  unseen: 0.25,
+  /**
+   * Where one fits (`narrowFits`), m: how far its stops keep from a junction, lights, rails or the
+   * end of the line, from a dead end, where vehicles turn round, and from the edge of the tile.
+   */
+  site: { room: 12, deadEnd: 30, tile: 25, bend: 0.985 },
+  /** Beside the shift over its slope, how much longer the way round is than that, m. */
+  ramp: 7,
 } as const;
+
+/** The kinds that drive on streets, one of each size. */
+const CRAFTS: readonly CraftType[] = (
+  [...VEHICLE_TYPES, 'ambulance', 'police', 'firetruck', 'garbagetruck'] as readonly CraftType[]
+).filter(
+  (kind, i, all) =>
+    all.findIndex(
+      (other) =>
+        VEHICLES[other].length === VEHICLES[kind].length &&
+        VEHICLES[other].width === VEHICLES[kind].width &&
+        VEHICLES[other].curb === VEHICLES[kind].curb,
+    ) === i,
+);
+
+/** What is settled about one by the street it stands in. */
+type Shape = {
+  /** Whether every kind of vehicle gets past it. */
+  fits: boolean;
+  shared: boolean;
+  /** Where each way's first one stops, m from the middle, for `heading` and against it. */
+  stops: [number, number];
+};
+
+/** One of them in the street of one loaded tile. */
+type Site = {
+  run: Run;
+  life: TileLife;
+  line: number;
+  /** Its middle: tile units along the line, and tile metres. */
+  along: number;
+  x: number;
+  y: number;
+  /** Which way the line runs, seen along `heading`. */
+  sign: Way;
+  polygon: Polygon;
+  obstacle: LaneTerrain;
+  suits: boolean;
+  shape?: Shape;
+};
+
+/** One of them, whichever tiles are loaded. */
+type Run = {
+  narrow: Narrow;
+  /** It isn't wanted any more, or not there. */
+  leaving: boolean;
+  placed: boolean;
+  /** Since when both ways are held for it to empty; until when not, after that took too long. */
+  holding?: number;
+  rest: number;
+  turn: Way | 0;
+  /** Whose turn it was, and who goes next, while it empties. */
+  last: Way | 0;
+  next: Way | 0;
+  since: number;
+  /** Since when someone of either way wants to go. */
+  asked: [number | undefined, number | undefined];
+  waiting: [number, number];
+  sites: Map<TileLife, Site | null>;
+  live?: Site;
+};
+
+/** One of a site's vehicles, by where it is on its own way: m past the middle, or to its stop. */
+type Passer = { m: Mover; t: number; half: number; v: number; ahead: number };
+type Traffic = Record<'coming' | 'inside' | 'past', [Passer[], Passer[]]>;
+
+/** What narrows need of the world they are in. */
+export type NarrowWorld = {
+  clock: number;
+  tiles: readonly TileLife[];
+  owns(life: TileLife, p: { x: number; y: number }): boolean;
+  /** Whether vehicles show at all now, and whether this one is among those out and about. */
+  shown: boolean;
+  out(life: TileLife, m: Mover): boolean;
+  /** Whether a body, in tile metres, is out of everyone's sight. */
+  unseen(life: TileLife, body: Body): boolean;
+  /** Take a vehicle that nobody sees off the street, unless something keeps it there. */
+  drop(life: TileLife, m: Mover): void;
+};
+
+const side = (way: Way) => (way === 1 ? 0 : 1);
+const lengthOf = (m: Mover) => (m.vehicle ? VEHICLES[m.vehicle].length : 4);
+const exitOf = (m: Mover) => m.routing?.plan?.exit ?? m.next;
+
+const same = (a: Narrow, b: Narrow) =>
+  a.length === b.length &&
+  a.at[0] === b.at[0] &&
+  a.at[1] === b.at[1] &&
+  a.heading[0] === b.heading[0] &&
+  a.heading[1] === b.heading[1] &&
+  a.across[0] === b.across[0] &&
+  a.across[1] === b.across[1];
+
+/** How wide half a road is for driving, m, and which offset each craft's lanes have. */
+const halfRoad = (life: TileLife, line: number) => {
+  const { span } = life.directionalLanes(line);
+  return life.geo.oneway?.[line] ? span / 2 : span;
+};
+
+/** Every way a vehicle comes by along a line: its kind, its direction and the lane it prefers. */
+function* passers(life: TileLife, line: number) {
+  const oneway = life.geo.oneway?.[line] ?? 0,
+    lanes = life.directionalLanes(line).count;
+  for (const dir of [1, -1] as const) {
+    if (oneway && oneway !== dir) continue;
+    for (const vehicle of CRAFTS)
+      for (let k = 0; k < (VEHICLES[vehicle].curb ? 1 : lanes); k++)
+        yield { vehicle, dir, preference: (k + 0.5) / lanes };
+  }
+}
+
+/** The street a narrow is meant for in a loaded tile, and where on it. */
+function findRoad(life: TileLife, { at, heading }: Pick<Narrow, 'at' | 'heading'>) {
+  const p = lngLatToTile(life.tile, at[0], at[1]);
+  if (!inTile(p)) return;
+  const { geo, perMeter } = life;
+  const c = geo.coords;
+  let nearest = NARROWS.match.metres * perMeter,
+    found: { line: number; along: number; x: number; y: number; sign: Way } | undefined;
+  for (let line = 0; line < geo.kinds.length; line++) {
+    if (geo.kinds[line]! > LifeLine.roadMinor || geo.navigationOnly?.[line]) continue;
+    let start = 0;
+    for (let v = geo.starts[line]!; v < geo.starts[line + 1]! - 1; v++) {
+      const ax = c[v * 2]!,
+        ay = c[v * 2 + 1]!,
+        dx = c[v * 2 + 2]! - ax,
+        dy = c[v * 2 + 3]! - ay,
+        length = Math.hypot(dx, dy);
+      if (!length) continue;
+      const d = Math.max(0, Math.min(length, ((p.x - ax) * dx + (p.y - ay) * dy) / length)),
+        x = ax + (dx / length) * d,
+        y = ay + (dy / length) * d,
+        gap = Math.hypot(p.x - x, p.y - y),
+        along = (dx * heading[0] + dy * heading[1]) / length;
+      if (gap <= nearest && Math.abs(along) >= NARROWS.match.heading) {
+        nearest = gap;
+        found = { line, along: start + d, x, y, sign: along > 0 ? 1 : -1 };
+      }
+      start += length;
+    }
+  }
+  return found;
+}
+
+/** `across`, out past the edge of the road where nobody fits through beside it. */
+function widened(life: TileLife, line: number, [from, to]: Narrow['across']): [number, number] {
+  const edge = halfRoad(life, line) + ROAD_AVOID.shoulder,
+    { gap, more } = NARROWS.edge;
+  return [
+    from < -edge + gap ? Math.min(from, -edge - more) : from,
+    to > edge - gap ? Math.max(to, edge + more) : to,
+  ];
+}
+
+/** How far a narrow's stops may be from its middle, m: a little more than `shapeOf` finds. */
+function reachOf(
+  life: TileLife,
+  line: number,
+  sign: Way,
+  narrow: Pick<Narrow, 'length' | 'across'>,
+) {
+  const [from, to] = widened(life, line, narrow.across),
+    half = halfRoad(life, line),
+    oneway = life.geo.oneway?.[line] ?? 0;
+  let most = 0;
+  for (const { vehicle, dir, preference } of passers(life, line)) {
+    const { width, curb } = VEHICLES[vehicle],
+      base = laneOffset(2 * half, width, preference, curb, oneway),
+      // Across it as this one sees it.
+      [a, b] = dir * sign === 1 ? [from, to] : [-to, -from],
+      [left, right] = [base - width / 2, base + width / 2];
+    if (right <= a || left >= b) continue;
+    const edge = half + ROAD_AVOID.shoulder;
+    const shifts = [
+      ...(a + edge >= width ? [right - a] : []),
+      ...(edge - b >= width ? [b - left] : []),
+    ];
+    if (!shifts.length) return;
+    most = Math.max(most, Math.min(...shifts));
+  }
+  return narrow.length / 2 + (most ? most / LANE_BEND.slope + NARROWS.ramp : NARROWS.ramp);
+}
+
+/**
+ * Whether one may stand there, as far as a street of a loaded tile tells: it is one straight piece
+ * of a single road from a queue's length before it to a queue's length after it, all in one tile of
+ * the deepest zoom, with no junction, lights, rails, crossing, stop or parked vehicle in between, and
+ * wide enough for a bus to get past. Nobody on foot is ever in the way of that: they only step onto
+ * a road at a crossing. It costs little, so a caller can try many places.
+ */
+export function narrowFits(
+  life: TileLife,
+  narrow: Pick<Narrow, 'at' | 'heading' | 'length' | 'across'>,
+): boolean {
+  const road = findRoad(life, narrow);
+  return !!road && suits(life, road, narrow) && !parkedIn(life, ringOf(life, road, narrow));
+}
+
+/** Whether the widest two can pass each other on a road, as whoever waits and whoever comes out do. */
+function meet(life: TileLife, line: number) {
+  if (life.geo.oneway?.[line]) return true;
+  const widest = Math.max(...CRAFTS.map((kind) => VEHICLES[kind].width));
+  return 2 * laneOffset(2 * halfRoad(life, line), widest, 0) - widest >= FOLLOW.roadGap;
+}
+
+function suits(
+  life: TileLife,
+  { line, along, sign }: NonNullable<ReturnType<typeof findRoad>>,
+  narrow: Pick<Narrow, 'heading' | 'length' | 'across'>,
+): boolean {
+  const { geo, perMeter: pm } = life,
+    { site } = NARROWS,
+    reach = reachOf(life, line, sign, narrow);
+  if (reach === undefined || !meet(life, line)) return false;
+  const length = life.lineLength(line);
+  for (const [room, atStart] of [
+    [along, true],
+    [length - along, false],
+  ] as const)
+    if (room < (reach + (life.continuesRoad(line, atStart) ? site.room : site.deadEnd)) * pm)
+      return false;
+  const clear = (reach + site.room) * pm;
+  if (
+    life.junctionIndex.near(line, along, clear) ||
+    life.signals.near(line, along, clear) ||
+    life.railCrossings.near(line, along, clear)
+  )
+    return false;
+  let start = 0,
+    middle = { x: 0, y: 0 };
+  const ends: { x: number; y: number }[] = [];
+  const c = geo.coords;
+  for (let v = geo.starts[line]!; v < geo.starts[line + 1]! - 1; v++) {
+    const ax = c[v * 2]!,
+      ay = c[v * 2 + 1]!,
+      dx = c[v * 2 + 2]! - ax,
+      dy = c[v * 2 + 3]! - ay,
+      l = Math.hypot(dx, dy);
+    if (!l) continue;
+    const at = (s: number) => ({ x: ax + (dx / l) * (s - start), y: ay + (dy / l) * (s - start) });
+    const on = (s: number) => s >= start && s < start + l;
+    if (start < along + reach * pm && start + l > along - reach * pm)
+      if (Math.abs(dx * narrow.heading[0] + dy * narrow.heading[1]) / l < site.bend) return false;
+    if (on(along)) middle = at(along);
+    for (const s of [along - (reach + site.tile) * pm, along + (reach + site.tile) * pm])
+      if (on(Math.max(0, Math.min(length - 1e-6, s)))) ends.push(at(s));
+    start += l;
+  }
+  // The deepest tiles nest in all others, so it is in one tile at every zoom.
+  const scale = 2 ** (DEEPEST_TILE - life.tile.z) / EXTENT;
+  const tile = (p: { x: number; y: number }) =>
+    `${Math.floor(p.x * scale)}/${Math.floor(p.y * scale)}`;
+  if (ends.some((p) => tile(p) !== tile(middle))) return false;
+  return (
+    !life.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, reach) &&
+    !life.scenes.sites.some(
+      (s) =>
+        s.modes &&
+        s.road === line &&
+        Math.abs((s.x - middle.x) * narrow.heading[0] + (s.y - middle.y) * narrow.heading[1]) <
+          (reach + 8) * pm,
+    )
+  );
+}
+
+/** The deepest zoom of the tiles that anyone lives in. */
+const DEEPEST_TILE = 16;
+
+/** Its outline in tile metres. */
+function ringOf(
+  life: TileLife,
+  { line, x, y }: { line: number; x: number; y: number },
+  { heading: [hx, hy], length, across }: Pick<Narrow, 'heading' | 'length' | 'across'>,
+): Polygon {
+  const [from, to] = widened(life, line, across),
+    pm = life.perMeter;
+  const corner = (ahead: number, right: number) => ({
+    x: x / pm + hx * ahead - hy * right,
+    y: y / pm + hy * ahead + hx * right,
+  });
+  const [back, front] = [-length / 2, length / 2];
+  return [
+    [
+      corner(back, from),
+      corner(front, from),
+      corner(front, to),
+      corner(back, to),
+      corner(back, from),
+    ],
+  ];
+}
+
+const parkedIn = (life: TileLife, polygon: Polygon) =>
+  life.parked.some((p) => bodyHitsPolygon(parkedBody(life, p), polygon));
+const parkedBody = (life: TileLife, p: TileLife['parked'][number]): Body => ({
+  x: p.x / life.perMeter,
+  y: p.y / life.perMeter,
+  hx: p.hx,
+  hy: p.hy,
+  length: VEHICLES[p.vehicle].length,
+  width: VEHICLES[p.vehicle].width,
+});
+
+const obstacleOf = (polygon: Polygon): LaneTerrain => {
+  const xs = polygon[0]!.map((p) => p.x),
+    ys = polygon[0]!.map((p) => p.y);
+  const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return {
+    near: (ax, ay, bx, by) => ax <= x1 && bx >= x0 && ay <= y1 && by >= y0,
+    hits: (body) => bodyHitsPolygon(body, polygon),
+  };
+};
+
+/** What a lane does to get round a narrow, on top of what it did before. */
+function roundBend(
+  lane: LaneSpec,
+  under: Float32Array | undefined,
+  { obstacle }: Site,
+  terrain: LaneTerrain,
+) {
+  return laneBend({ ...lane, round: { under } }, both(obstacle, terrain));
+}
+/** What stands in the way for a while, and all that always does: only near the first of them. */
+const both = (obstacle: LaneTerrain, terrain: LaneTerrain): LaneTerrain => ({
+  near: (x0, y0, x1, y1) => obstacle.near(x0, y0, x1, y1),
+  hits: (body) => obstacle.hits(body) || terrain.hits(body),
+});
+const sum = (under: Float32Array | undefined, more: Float32Array) =>
+  under ? more.map((shift, i) => shift + under[i]!) : more;
+
+/**
+ * Where each way has to stop, from how every kind of vehicle really gets past: short enough of it
+ * that nobody waiting there is bent at all, or in the way of whoever comes out.
+ */
+function shapeOf(site: Site): Shape | undefined {
+  const { life, line, along, sign } = site,
+    { perMeter: pm } = life;
+  const end = site.run.narrow.length / 2 + NARROWS.clear;
+  const stops: [number, number] = [end, end];
+  let shared = false,
+    fits = true;
+  for (const { vehicle, dir, preference } of passers(life, line)) {
+    const { lane, bend: under, terrain } = life.laneOn(vehicle, line, dir, preference);
+    if (!terrain) return;
+    const middle = (dir === 1 ? along : life.lineLength(line) - along) / pm,
+      more = roundBend(lane, under, site, terrain),
+      bend = more ? sum(under, more) : under,
+      half = lane.length / 2,
+      way = side((sign * dir) as Way);
+    let from = -1,
+      to = -1;
+    more?.forEach((shift, i) => {
+      if (Math.abs(shift) <= 1e-6) return;
+      if (from < 0) from = i;
+      to = i;
+    });
+    const around = [middle - end - half, middle + end + half] as const;
+    fits &&=
+      bendClears(
+        lane,
+        bend,
+        both(site.obstacle, terrain),
+        from < 0 ? around[0] : Math.min(around[0], from),
+        from < 0 ? around[1] : Math.max(around[1], to),
+      ) &&
+      // All of the way round is on this one line.
+      (!more || (from !== 0 && to !== more.length - 1));
+    if (from < 0) continue;
+    // Its nose where the bend is still a sample off: the way it heads looks one sample on.
+    stops[way] = Math.max(stops[way], middle - (from - 2) - half);
+    if (life.geo.oneway?.[line]) continue;
+    // Beyond its own lane and over the middle it is in the way of whoever comes against it.
+    const limit = Math.min(0, lane.base - lane.width / 2) - 0.05;
+    for (let i = from; i <= to; i++) {
+      const s = i * LANE_BEND.sampleM,
+        slope = bendSlope(bend!, s),
+        norm = Math.hypot(1, slope),
+        center = lane.base + bendAt(bend!, s) - lane.width / 2 / norm,
+        swing = (half * slope) / norm;
+      if (Math.min(center + swing, center - swing) >= limit) continue;
+      shared = true;
+      const front = center + swing < limit ? half : -half;
+      stops[1 - way] = Math.max(stops[1 - way]!, s + front - middle + NARROWS.clear);
+    }
+  }
+  return { fits, shared, stops };
+}
+
+/** What a vehicle has to heed: its stop, if it isn't its turn, and where it slows down, tile units. */
+type Limit = { stop?: number; pace?: number };
+
+/** What stands in the streets of one tile, for the vehicles there; a tile without any has none. */
+export class TileNarrows {
+  readonly limits = new Map<Mover, Limit>();
+  private readonly byLine = new Map<number, Site[]>();
+  private readonly bends = new Map<string, Float32Array | undefined>();
+
+  constructor(private readonly life: TileLife) {}
+
+  get empty() {
+    return !this.byLine.size;
+  }
+  add(site: Site) {
+    const on = this.byLine.get(site.line);
+    if (on) on.push(site);
+    else this.byLine.set(site.line, [site]);
+    this.rebend();
+  }
+  remove(site: Site) {
+    const on = this.byLine.get(site.line)!.filter((other) => other !== site);
+    if (on.length) this.byLine.set(site.line, on);
+    else this.byLine.delete(site.line);
+    this.rebend();
+  }
+  /** Something came or went, so lanes run differently. */
+  rebend() {
+    this.bends.clear();
+  }
+  /** The same, but for what is there for good: whoever isn't placed yet looks again. */
+  reground() {
+    this.rebend();
+    for (const sites of this.byLine.values())
+      for (const site of sites) if (!site.run.placed) site.shape = undefined;
+  }
+
+  /** How a lane runs that bends like that without them. */
+  bend(
+    vehicle: CraftType,
+    line: number,
+    dir: Way,
+    preference: number,
+    under: Float32Array | undefined,
+  ): Float32Array | undefined {
+    const sites = this.byLine.get(line);
+    if (!sites?.some((site) => site.run.placed)) return under;
+    const lanes = VEHICLES[vehicle].curb ? 1 : this.life.directionalLanes(line).count;
+    const key = `${line}/${dir}/${vehicle}/${Math.min(lanes - 1, Math.floor(preference * lanes))}`;
+    if (this.bends.has(key)) return this.bends.get(key);
+    const { lane, terrain } = this.life.laneOn(vehicle, line, dir, preference);
+    let bend = under;
+    for (const site of sites) {
+      const more = site.run.placed && terrain && roundBend(lane, bend, site, terrain);
+      if (more) bend = sum(bend, more);
+    }
+    this.bends.set(key, bend);
+    return bend;
+  }
+
+  /** Those along a line that matter to the traffic there, and how far before each a place is, m. */
+  private *along(line: number, along: number, dir: Way) {
+    for (const site of this.byLine.get(line) ?? []) {
+      const { run, shape } = site;
+      if (!shape || !(run.placed || run.holding !== undefined)) continue;
+      const way = side((site.sign * dir) as Way);
+      yield {
+        site,
+        way,
+        ahead: -shape.stops[way] - (dir * (along - site.along)) / this.life.perMeter,
+        /** Between its two stops, m. */
+        across: shape.stops[0] + shape.stops[1],
+      };
+    }
+  }
+  /** The same for a vehicle: how far its nose is from each stop, and how much further its tail. */
+  private *before(m: Mover) {
+    const length = lengthOf(m);
+    for (const at of this.along(m.line, this.life.alongLine(m), m.dir))
+      yield { ...at, ahead: at.ahead - length / 2, over: at.across + length };
+  }
+
+  /** Whether a vehicle is between the stops, or partly. */
+  inside(m: Mover): boolean {
+    if (!this.byLine.has(m.line)) return false;
+    for (const { ahead, over } of this.before(m))
+      if (ahead < -NARROWS.past && ahead > -over) return true;
+    return false;
+  }
+  /** Whether a vehicle has one yet to pass on its line. */
+  ahead(m: Mover): boolean {
+    if (!this.byLine.has(m.line)) return false;
+    for (const { ahead, over } of this.before(m)) if (ahead > -over) return true;
+    return false;
+  }
+  /** Road left for whoever would change lanes or slip past a queue, m. */
+  room(m: Mover): number {
+    if (!this.byLine.has(m.line)) return Infinity;
+    let room = Infinity;
+    for (const { ahead, over } of this.before(m))
+      if (ahead > -over) room = Math.min(room, Math.max(0, ahead - NARROWS.calm));
+    return room;
+  }
+  /** Whether a point `along` a road, tile units, is between the stops or this near them. */
+  near(line: number, along: number, reach: number): boolean {
+    for (const { ahead, across } of this.along(line, along, 1))
+      if (ahead < reach / this.life.perMeter && ahead > -across - reach / this.life.perMeter)
+        return true;
+    return false;
+  }
+
+  /**
+   * Whether `m` must wait short of a junction, because the stop just beyond this exit is taken or
+   * holds it where it would stand in the box.
+   */
+  entryBlocked(m: Mover, exit: Arm, radius: number): boolean {
+    if (!this.byLine.has(exit.line)) return false;
+    const { perMeter: pm } = this.life;
+    for (const { site, way, ahead } of this.along(exit.line, exit.along, exit.out))
+      if (ahead >= 0 && ahead < radius / pm + lengthOf(m) + FOLLOW.minGap && !open(site.run, way))
+        return true;
+    return false;
+  }
+
+  /** Slow down and wait, as `Narrows.step` has it. Returns whether it stands held at a stop. */
+  vehicleLimit(m: Mover, dt: number, out: MotionLimit, diagnostics?: LifeDiagnostics): boolean {
+    const limit = this.limits.get(m);
+    if (!limit) return false;
+    const { perMeter: pm } = this.life,
+      brake = kinematicsOf(m.vehicle).brake * pm;
+    if (limit.pace !== undefined)
+      out.target = Math.min(out.target, approach(limit.pace, NARROWS.pace * pm, brake));
+    if (limit.stop === undefined) return false;
+    out.target = Math.min(out.target, approach(limit.stop, 0, brake));
+    out.cap = Math.min(out.cap, Math.max(0, limit.stop) / dt);
+    if (!this.holds(m)) return false;
+    diagnostics?.hold(m, 'narrow');
+    return true;
+  }
+  /** Whether it waits at a stop, which is nothing to turn round for. */
+  holds(m: Mover): boolean {
+    return (this.limits.get(m)?.stop ?? Infinity) <= 0.5 * this.life.perMeter;
+  }
+}
+
+/** Whether one way may drive in. */
+const open = (run: Run, way: number) =>
+  run.holding === undefined &&
+  (!run.placed || !run.live?.shape?.shared || (run.turn !== 0 && side(run.turn) === way));
 
 export class Narrows {
   private readonly owners = new Map<string, readonly Narrow[]>();
+  private readonly runs = new Map<string, Run>();
+  /** Changes whenever what stands in the way does. */
+  version = 0;
 
-  /** All that `owner` has in the way now, instead of what it had: call it again whenever that changes. */
+  /** Whether there is anything to do for them at all. */
+  get size() {
+    return this.runs.size;
+  }
+
+  /**
+   * All that `owner` has in the way now, instead of what it had: call it again whenever that changes,
+   * or each step, which costs nothing while it stays the same.
+   */
   set(owner: string, narrows: readonly Narrow[]) {
-    if (narrows.length) this.owners.set(owner, narrows);
+    const had = this.owners.get(owner) ?? [];
+    if (
+      had.length === narrows.length &&
+      narrows.every(
+        (n, i) =>
+          had[i]!.id === n.id &&
+          same(had[i]!, n) &&
+          had[i]!.turns?.least === n.turns?.least &&
+          had[i]!.turns?.most === n.turns?.most,
+      )
+    )
+      return;
+    // Its own copies: a caller may go on using the same array.
+    if (narrows.length)
+      this.owners.set(
+        owner,
+        narrows.map((n) => ({ ...n, turns: n.turns && { ...n.turns } })),
+      );
     else this.owners.delete(owner);
+    for (const [id, run] of this.runs) {
+      const wanted = this.wanted(id);
+      run.leaving = !wanted || !same(wanted, run.narrow);
+      if (!run.leaving) run.narrow = wanted!;
+    }
+    for (const { id } of narrows) if (!this.runs.has(id)) this.start(id);
   }
+
+  /** How one is doing; undefined where no loaded tile has its street. */
   get(id: string): NarrowState | undefined {
-    void id;
-    return undefined;
+    const run = this.runs.get(id),
+      shape = run?.live?.shape;
+    if (!run || !shape) return;
+    return {
+      placed: run.placed,
+      fits: run.live!.suits && shape.fits,
+      shared: shape.shared,
+      turn: run.turn,
+      waiting: [...run.waiting],
+      stops: [...shape.stops],
+    };
   }
+
+  /** Nobody has anything in the way any more; what stands there goes as it would otherwise. */
   clear() {
     this.owners.clear();
+    for (const run of this.runs.values()) run.leaving = true;
   }
+
+  private wanted(id: string): Narrow | undefined {
+    for (const narrows of this.owners.values()) {
+      const found = narrows.find((n) => n.id === id);
+      if (found) return found;
+    }
+  }
+  private start(id: string) {
+    const narrow = this.wanted(id);
+    if (!narrow) return;
+    this.runs.set(id, {
+      narrow,
+      leaving: false,
+      placed: false,
+      rest: 0,
+      turn: 0,
+      last: 0,
+      next: 0,
+      since: 0,
+      asked: [undefined, undefined],
+      waiting: [0, 0],
+      sites: new Map(),
+    });
+  }
+
+  /** The outlines of all that stand in a street now, [lng, lat], for vehicles to keep out of. */
+  *rings(): Generator<[number, number][], void, void> {
+    for (const { placed, live } of this.runs.values())
+      if (placed && live)
+        yield live.polygon[0]!.map(({ x, y }) =>
+          tileToLngLat(live.life.tile, {
+            x: x * live.life.perMeter,
+            y: y * live.life.perMeter,
+          }),
+        );
+  }
+
+  /**
+   * Find their streets in the tiles there are now. A tile that comes in, `fresh`, brings vehicles of
+   * its own that know nothing of what stands there; nobody has seen them yet, so they make way.
+   */
+  attach(world: NarrowWorld, fresh?: (life: TileLife) => boolean) {
+    const { tiles } = world;
+    for (const run of this.runs.values()) {
+      for (const [life, site] of run.sites)
+        if (!tiles.includes(life)) {
+          if (site) this.detach(site);
+          run.sites.delete(life);
+        }
+      let live: Site | undefined;
+      for (const life of tiles) {
+        let site = run.sites.get(life);
+        if (site === undefined) {
+          const road = findRoad(life, run.narrow);
+          if (road) {
+            const polygon = ringOf(life, road, run.narrow);
+            site = {
+              ...road,
+              run,
+              life,
+              polygon,
+              obstacle: obstacleOf(polygon),
+              suits: suits(life, road, run.narrow),
+            };
+          } else site = null;
+          run.sites.set(life, site);
+          if (site) {
+            (life.narrows ??= new TileNarrows(life)).add(site);
+            if (run.placed && fresh?.(life)) {
+              site.shape = shapeOf(site);
+              this.empty(site, world);
+            }
+          }
+        }
+        if (site && world.owns(life, { x: site.x, y: site.y })) live = site;
+      }
+      if (live !== run.live) {
+        run.live = live;
+        if (run.placed) this.version++;
+      }
+      if (live) live.shape ??= shapeOf(live);
+    }
+  }
+  private detach(site: Site) {
+    const narrows = site.life.narrows!;
+    narrows.remove(site);
+    if (narrows.empty) site.life.narrows = undefined;
+  }
+
+  /** Whose turn it is and who waits, from where everyone is now; and whatever may come or go does. */
+  step(world: NarrowWorld) {
+    this.attach(world);
+    for (const life of world.tiles) life.narrows?.limits.clear();
+    for (const [id, run] of this.runs) {
+      const { live: site } = run;
+      if (site?.shape) this.stepOne(run, site, site.shape, world);
+      else run.waiting = [0, 0];
+      // Nobody is there to be moved aside by its going, or it has gone.
+      if (run.leaving && !(run.placed && site)) this.end(id, run);
+    }
+  }
+
+  private end(id: string, run: Run) {
+    if (run.placed) this.version++;
+    this.runs.delete(id);
+    for (const site of run.sites.values()) if (site) this.detach(site);
+    // It may stand elsewhere from now on.
+    this.start(id);
+  }
+
+  private stepOne(run: Run, site: Site, shape: Shape, world: NarrowWorld) {
+    const { clock } = world;
+    if (run.placed && !run.leaving) run.holding = undefined;
+    else if (!this.mayChange(run, site, shape, world)) {
+      // It couldn't stand there anyway, so nobody waits for it.
+      run.holding = undefined;
+      run.waiting = [0, 0];
+      return;
+    }
+    let traffic = this.survey(site, shape, world);
+    if (!run.placed || run.leaving) {
+      const unseen = !world.shown || world.unseen(site.life, zoneOf(site, shape));
+      if (unseen && !run.leaving) {
+        this.empty(site, world);
+        traffic = this.survey(site, shape, world);
+      }
+      if ((unseen && run.leaving) || emptied(traffic)) {
+        this.version++;
+        run.placed = !run.leaving;
+        run.holding = undefined;
+        run.turn = run.last = run.next = 0;
+        for (const at of run.sites.values()) at?.life.narrows!.rebend();
+        if (run.leaving) return;
+      } else if (run.holding === undefined) {
+        if (clock >= run.rest) run.holding = clock;
+      } else if (clock - run.holding > NARROWS.patience.hold) {
+        // Something in there won't move on: let the others go for a while.
+        run.holding = undefined;
+        run.rest = clock + NARROWS.patience.rest;
+      }
+      if (run.holding !== undefined && run.turn) {
+        run.last = run.turn;
+        run.turn = run.next = 0;
+      }
+    }
+    // Nobody moves while vehicles are hidden, and then nothing changes about whose turn it is.
+    if (!world.shown) return;
+    if (run.placed && shape.shared && run.holding === undefined)
+      this.takeTurns(run, traffic, shape, clock);
+    this.limit(run, site, shape, traffic);
+  }
+
+  /** Whether it could come or go where it is, once nobody is there. */
+  private mayChange(run: Run, site: Site, shape: Shape, world: NarrowWorld): boolean {
+    if (run.leaving) return true;
+    if (!site.suits || !shape.fits) return false;
+    // Two are never so close that the queue for one stands in the other.
+    for (const other of this.runs.values()) {
+      const at = other.live;
+      if (other === run || !at?.shape || at.life !== site.life || at.line !== site.line) continue;
+      if (!other.placed && other.holding === undefined) continue;
+      const apart = Math.abs(at.along - site.along) / site.life.perMeter;
+      if (apart < Math.max(...at.shape.stops) + Math.max(...shape.stops) + NARROWS.site.room)
+        return false;
+    }
+    if (!parkedIn(site.life, site.polygon)) return true;
+    // Whoever is parked there stays for good, unless nobody sees them go.
+    if (world.shown && !world.unseen(site.life, zoneOf(site, shape))) return false;
+    dropParked(site);
+    return true;
+  }
+
+  /** Take whoever is between the stops off the street, and whoever is parked in the way. */
+  private empty(site: Site, world: NarrowWorld) {
+    if (!site.shape) return;
+    dropParked(site);
+    const { inside } = this.survey(site, site.shape, world, true);
+    for (const { m } of [...inside[0], ...inside[1]]) world.drop(site.life, m);
+  }
+
+  /** Where all vehicles by it are, nearest its middle first. With `all`, even those not out now. */
+  private survey(site: Site, { stops }: Shape, world: NarrowWorld, all = false): Traffic {
+    const { life, line, sign } = site,
+      { perMeter: pm } = life;
+    const traffic: Traffic = { coming: [[], []], inside: [[], []], past: [[], []] };
+    const hidden: Mover[] = [];
+    for (const m of life.movers) {
+      if (m.kind !== 'vehicle' || !m.vehicle) continue;
+      const half = lengthOf(m) / 2,
+        v = (m.v ?? m.speed) / pm;
+      let dir = m.dir,
+        t: number;
+      if (m.line === line) t = (dir * (life.alongLine(m) - site.along)) / pm;
+      else {
+        // On its way in from another line.
+        const exit = exitOf(m);
+        if (exit === undefined || exit < 0 || exit >> 1 !== line) continue;
+        const along = life.alongLine(m),
+          left = (m.dir === 1 ? life.lineLength(m.line) - along : along) / pm;
+        if (left > NARROWS.look) continue;
+        dir = exit & 1 ? -1 : 1;
+        const vertex = life.geo.starts[m.line + (m.dir === 1 ? 1 : 0)]! - (m.dir === 1 ? 1 : 0);
+        t = (dir * (life.directedExit(exit, vertex).along - site.along)) / pm - left;
+      }
+      const way = side((sign * dir) as Way),
+        ahead = -stops[way] - t - half;
+      const where =
+        ahead >= -NARROWS.past ? 'coming' : t - half < stops[1 - way]! ? 'inside' : 'past';
+      if (where === 'coming' && ahead > NARROWS.look) continue;
+      if (!world.owns(life, m)) continue;
+      if (!all && !world.out(life, m)) {
+        // One that shows again later might then face someone in there.
+        if (where === 'inside' && world.shown) hidden.push(m);
+        continue;
+      }
+      traffic[where][way].push({ m, t, half, v, ahead });
+    }
+    for (const m of hidden) world.drop(life, m);
+    for (const ways of Object.values(traffic))
+      for (const way of ways) way.sort((a, b) => b.t - a.t);
+    return traffic;
+  }
+
+  private takeTurns(run: Run, traffic: Traffic, shape: Shape, clock: number) {
+    const { least, most } = run.narrow.turns ?? NARROWS.turns;
+    const { coming, inside } = traffic;
+    // Whoever couldn't go on beyond it doesn't need the turn.
+    const wants = [0, 1].map(
+      (way) =>
+        coming[way]!.length > 0 &&
+        coming[way]![0]!.ahead < NARROWS.gap &&
+        !beyondFull(coming[way]![0]!, traffic, way, shape),
+    );
+    for (const way of [0, 1])
+      if (!wants[way]) run.asked[way] = undefined;
+      else run.asked[way] ??= clock;
+    const urgent = [0, 1].map((way) => coming[way]!.some(({ m }) => isUrgent(m)));
+    if (run.turn) {
+      const own = side(run.turn),
+        other = 1 - own,
+        age = clock - run.since;
+      if (
+        (urgent[other] && !urgent[own] && !inside[own].some(({ m }) => isUrgent(m))) ||
+        (wants[other] && !urgent[own] && (age >= most || (age >= least && !wants[own])))
+      ) {
+        run.last = run.turn;
+        run.next = -run.turn as Way;
+        run.turn = 0;
+      }
+    }
+    if (run.turn) return;
+    // Whoever can't stop any more still goes, and is waited for like those who are in already.
+    const { last } = run;
+    if (inside[0].length + inside[1].length) return;
+    if (last && !coming[side(last)].every(canStop)) return;
+    let next = run.next;
+    if (!next) {
+      const [a, b] = run.asked;
+      if (urgent[0] !== urgent[1]) next = urgent[0] ? 1 : -1;
+      else if (a !== undefined || b !== undefined)
+        next = (b ?? Infinity) < (a ?? Infinity) ? -1 : 1;
+    }
+    if (!next) return;
+    run.turn = next;
+    run.next = run.last = 0;
+    run.since = clock;
+    run.asked[side(next)] = undefined;
+  }
+
+  /** Tell everyone near how far to go and how fast. */
+  private limit(run: Run, site: Site, shape: Shape, traffic: Traffic) {
+    const { limits } = site.life.narrows!,
+      { perMeter: pm } = site.life;
+    const set = (m: Mover, stop: number | undefined, pace: number | undefined) => {
+      const had = limits.get(m);
+      limits.set(m, {
+        stop: least(had?.stop, stop === undefined ? undefined : stop * pm),
+        pace: least(had?.pace, pace === undefined ? undefined : pace * pm),
+      });
+    };
+    for (const way of [0, 1] as const) {
+      const goes = open(run, way),
+        // Before it is there, anyone passes; then those who can't stop when their turn ends.
+        late = !run.placed || (run.turn === 0 && run.last !== 0 && side(run.last) === way);
+      let waiting = 0;
+      traffic.coming[way].forEach((p, i) => {
+        const held = goes ? i === 0 && beyondFull(p, traffic, way, shape) : !late || canStop(p);
+        set(p.m, held ? p.ahead : undefined, run.placed ? Math.max(0, p.ahead) : undefined);
+        if (p.v < NARROWS.standing && (!goes || held || i > 0)) waiting++;
+      });
+      run.waiting[way] = waiting;
+      if (run.placed) for (const { m } of traffic.inside[way]) set(m, undefined, 0);
+    }
+  }
+}
+
+const least = (a: number | undefined, b: number | undefined) =>
+  a === undefined ? b : b === undefined ? a : Math.min(a, b);
+
+/** Whether a vehicle can stop before its line without standing on the brake. */
+const canStop = ({ m, v, ahead }: Passer) =>
+  (v * v) / (2 * kinematicsOf(m.vehicle).brake * NARROWS.hardBrake) <= ahead + NARROWS.hardMargin;
+const emptied = ({ coming, inside }: Traffic) =>
+  !inside[0].length && !inside[1].length && coming.every((way) => way.every(canStop));
+
+/** Whether someone standing beyond it would keep a vehicle from getting out again. */
+function beyondFull({ ahead, half }: Passer, traffic: Traffic, way: number, { stops }: Shape) {
+  if (ahead > NARROWS.keepClear.look) return false;
+  const out = stops[1 - way]! + 2 * half + NARROWS.keepClear.room;
+  return (['inside', 'past'] as const).some((where) =>
+    traffic[where][way]!.some((p) => p.v < NARROWS.standing && p.t - p.half < out),
+  );
+}
+
+/** All that is between the stops, and the longest vehicles partly there. */
+const zoneOf = ({ life, x, y, run }: Site, { stops: [before, after] }: Shape): Body => {
+  const [hx, hy] = run.narrow.heading,
+    middle = (after - before) / 2;
+  return {
+    x: x / life.perMeter + hx * middle,
+    y: y / life.perMeter + hy * middle,
+    hx,
+    hy,
+    length: before + after + 2 * Math.max(...CRAFTS.map((kind) => VEHICLES[kind].length)),
+    width: 2 * Math.max(...run.narrow.across.map(Math.abs)) + 2 * NARROWS.edge.more,
+  };
+};
+
+function dropParked({ life, polygon }: Site) {
+  for (let i = life.parked.length - 1; i >= 0; i--)
+    if (bodyHitsPolygon(parkedBody(life, life.parked[i]!), polygon)) life.parked.splice(i, 1);
 }
