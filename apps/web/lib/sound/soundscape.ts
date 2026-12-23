@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
@@ -8,7 +8,10 @@ import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
 import { answer, landmarkSound, moodSound, type Answer } from './taps';
-import { nearness, offset, ramp } from './view';
+import { carryOf } from './carry';
+import { Flights } from './flights';
+import { closeness, fade, hearFrom, nearness } from './view';
+import { Walkers } from './walkers';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -21,6 +24,8 @@ const BURST_GAP_MS = { near: 700, far: 2500 };
 const TAP_GAIN = 1.6;
 /** Bubbles that show at once: more are seen, not heard. */
 const MOODS_A_TICK = 2;
+/** Drivers who honk of their own accord are heard only this long after another, in ms. */
+const HONK_GAP_MS = 10_000;
 /** Whoever was clicked has answered: their bubble is silent for this long. */
 const ANSWERED_MS = 3000;
 /** A school bell may ring this long after its time, min. */
@@ -108,21 +113,36 @@ export function startSoundscape(
     }
     burst = new Set(s.bursts.map(({ id }) => id));
   };
-  const vary = (rate: number) => rate * (0.96 + 0.08 * Math.random());
-  const reply = ({ name, rate = 1 }: Answer, at: { lng: number; lat: number }, s: Surroundings) =>
-    void player.answer(name, { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) }, vary(rate));
-  const say = ({ name, rate = 1 }: Answer, { gain, pan }: Level) =>
-    player.play(name, { gain: SHOT_GAIN[name] * gain, pan }, 0, vary(rate));
+  /** Every vehicle keeps its own horn, and its pitch. Whoever has a throat is never quite the same. */
+  const hornOf = (agent: SoundingAgent) =>
+    agent.kind === 'vehicle' ? agent.inspectionId : undefined;
+  const vary = (rate: number, who?: number) =>
+    rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
+  const reply = (
+    { name, rate = 1 }: Answer,
+    at: { lng: number; lat: number },
+    s: Surroundings,
+    who?: number,
+  ) =>
+    void player.answer(
+      name,
+      { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) },
+      // A bell is cast to its note.
+      name === 'bell' ? rate : vary(rate, who),
+      who,
+    );
+  const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
+    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
-    0.7 * Math.min(1, Math.max(-1, offset(s.bounds, lng, lat)[0]));
+    0.7 * hearFrom(s, { lng, lat }).pan;
   const answered = new Map<number, number>();
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
-    const sound = answer(tap, local, s.rain);
+    const sound = answer(tap, local, s);
     if (!sound) return;
     const id = tap.kind === 'agent' ? tap.agent.inspectionId : undefined;
     if (id !== undefined) answered.set(id, performance.now());
-    reply(sound, tap, s);
+    reply(sound, tap, s, tap.kind === 'agent' ? hornOf(tap.agent) : undefined);
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);
@@ -130,6 +150,9 @@ export function startSoundscape(
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
+  const walkers = new Walkers();
+  const flights = new Flights();
+  let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
     const showing = new Set<string>();
@@ -141,11 +164,15 @@ export function startSoundscape(
       showing.add(agent.emoji.id);
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;
-      const gain =
-        nearness(s.zoom) * ramp(1.5, 0.3, Math.hypot(...offset(s.bounds, agent.lng, agent.lat)));
+      const near = closeness(hearFrom(s, agent), carryOf(sound.name));
+      const gain = nearness(s.zoom) * fade(near);
       if (gain < 0.05) continue;
+      if (agent.kind === 'vehicle') {
+        if (now - lastHonk < HONK_GAP_MS) continue;
+        lastHonk = now;
+      }
       played++;
-      say(sound, { gain, pan: panOf(s, agent) });
+      say(sound, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
     }
     moods = showing;
   };
@@ -154,13 +181,15 @@ export function startSoundscape(
   const playSchoolBell = (s: Surroundings) => {
     const school = life?.schedules?.school;
     const time =
+      !s.past &&
+      !s.replay &&
       school?.weekdays.includes(s.weekday) &&
       [school.in, school.out].find((at) => {
         const since = s.minutes - minutesOf(at);
         return since >= 0 && since < SCHOOL_BELL_MINUTES;
       });
     if (!time) schoolRung = undefined;
-    else if (time !== schoolRung && s.zoom >= 16 && (s.cover.building_school ?? 0) > 0.01) {
+    else if (time !== schoolRung && s.zoom >= 16 && (s.nearby.building_school?.share ?? 0) > 0.01) {
       schoolRung = time;
       player.play('schoolBell', { gain: SHOT_GAIN.schoolBell * nearness(s.zoom), pan: 0 });
     }
@@ -181,12 +210,24 @@ export function startSoundscape(
     const heard = crowds(s, local);
     player.setLoops(loopLevels(s, local, heard, now / 1000), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
+    for (const { name, level, delay, rate, take } of walkers.step(
+      s,
+      now / 1000,
+      TICK_MS / 1000,
+      local,
+    ))
+      player.play(name, level, delay, rate, take);
+    for (const { name, level, delay, rate } of flights.step(s, now / 1000, answered))
+      player.play(name, level, delay, rate);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
-    for (const { delay, ...level } of bells?.step(s, now, TICK_MS) ?? [])
-      player.play('bell', level, delay);
-    for (const { name, perMinute, pan, gain } of calls(s, local, heard)) {
+    for (const { delay, rate, ...level } of (!s.past &&
+      !s.replay &&
+      bells?.step(s, now, TICK_MS)) ||
+      [])
+      player.play('bell', level, delay, rate);
+    for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
       lastCall = now;
@@ -195,6 +236,7 @@ export function startSoundscape(
         {
           gain: gain * (0.6 + 0.4 * Math.random()),
           pan: pan === null ? 1.4 * Math.random() - 0.7 : 0.7 * pan,
+          ...(near !== undefined && { near }),
         },
         0,
         0.93 + 0.14 * Math.random(),
@@ -204,8 +246,8 @@ export function startSoundscape(
   const unlock = () => void player.resume();
   const gestures = ['pointerup', 'click', 'keydown'] as const;
   for (const gesture of gestures) window.addEventListener(gesture, unlock);
+  // The first tick waits its turn: an error in it here would leave nobody able to stop the rest.
   const timer = window.setInterval(tick, TICK_MS);
-  tick();
   return () => {
     stopped = true;
     offInteract();

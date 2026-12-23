@@ -54,10 +54,11 @@ import {
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
-  classSides,
+  classesNearby,
   density,
   fireworkBursts,
   fixturePlaces,
+  groundUnder,
   type Interaction,
   type Surroundings,
 } from './surroundings';
@@ -160,6 +161,7 @@ import {
   skyGrid,
   type Meters,
 } from './life/sky';
+import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { stepWetness, type Wetness } from './life/rain';
 import { showerAt, showerChance, type Shower } from './life/showers';
@@ -280,7 +282,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
-export type { Interaction, SoundingAgent, Surroundings } from './surroundings';
+export type { Interaction, SoundingAgent, Surroundings, Underfoot } from './surroundings';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -944,7 +946,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let gpuTimer = createGpuTimer();
 
   const cellDev = () => themeRes?.map.cellDev ?? { w: 1, h: 1 };
-  const cssSize = () => ({ width: canvas.width / dpr, height: canvas.height / dpr });
+  /** The canvas in CSS pixels. Until the first frame sizes it (`resize`), its place on the page. */
+  const cssSize = () =>
+    dpr > 0
+      ? { width: canvas.width / dpr, height: canvas.height / dpr }
+      : { width: Math.max(1, canvas.clientWidth), height: Math.max(1, canvas.clientHeight) };
   const view = (): View => ({
     camera,
     dpr,
@@ -1288,10 +1294,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastClassRead = -Infinity;
   let presentKey = '';
   let classShares: Surroundings['cover'] = {};
-  let classPlaces: Surroundings['side'] = {};
+  /** What lies around the middle of the last read, worked out when it is first asked for. */
+  let classesAround: () => Surroundings['nearby'] = () => ({});
+  let underfoot: Surroundings['underfoot'] = () => undefined;
 
   const readClasses = (now: number) => {
-    if (!classesStale || !targets || now - lastClassRead < CLASS_READ_MS) return;
+    if (!classesStale || !targets || !placement || now - lastClassRead < CLASS_READ_MS) return;
     classesStale = false;
     lastClassRead = now;
     const area = screenArea(view(), grid);
@@ -1301,6 +1309,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const height = Math.min(targets.rows, area.bottom) - top;
     if (width <= 0 || height <= 0) return;
     const generation = targetsGeneration;
+    const { toCell } = placement;
+    const { w, h } = cellDev();
+    const perPixel = metersPerCssPx(camera) / dpr;
+    const cellMeters = { w: w * perPixel, h: h * perPixel };
     readback.request(
       targets.cellFbo,
       gl.COLOR_ATTACHMENT0,
@@ -1312,7 +1324,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
         const tally = classTally(texels);
         classShares = classCover(tally);
-        classPlaces = classSides(texels, width);
+        let around: Surroundings['nearby'] | undefined;
+        classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
+        underfoot = (lng, lat) => {
+          const [col, row] = toCell(lng, lat);
+          return groundUnder(texels, width, cellMeters, [col - left, row - top]);
+        };
         const classes = classesIn(tally);
         const key = classes.join(',');
         if (key === presentKey) return;
@@ -1324,6 +1341,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   // The life layer (life/simulate.ts): agents for the tiles on screen, stepped every drawn frame.
   let processions = options.processions ?? [];
+  /** The event under way, for sound. */
+  const eventNow = (): Pick<Surroundings, 'event' | 'replay' | 'formation'> => {
+    const run = lifeActive() ? lifeView()?.procession : undefined;
+    const route = run && processions.find((p) => p.id === run.id);
+    return {
+      event: route?.kind,
+      replay: !!route && !run?.live,
+      formation: route && run ? formationPlaces(route, run.progress) : [],
+    };
+  };
   const moments = {
     dialogue: options.dialogue && dialogueChoices(options.dialogue),
     periods: options.dialogue?.periods,
@@ -3617,6 +3644,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       month: cityMonth,
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
+      wet: wetness?.wet ?? 0,
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
@@ -3630,7 +3658,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         !reducedMotion &&
         prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
       agents: lifeActive() ? lifeAgents : [],
-      event: processions.find((p) => lifeActive() && p.id === lifeView()?.procession?.id)?.kind,
+      ...eventNow(),
       bursts:
         programs?.fireworks && season?.fireworks && !reducedMotion
           ? fireworkBursts(
@@ -3646,7 +3674,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
       ],
       cover: classShares,
-      side: classPlaces,
+      nearby: classesAround(),
+      underfoot,
+      past: inPast(),
       shops: density(
         viewBounds(),
         shops.map(({ lamp }) => lamp),
