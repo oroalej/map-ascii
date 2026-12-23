@@ -103,6 +103,16 @@ it('follows a mapped sidewalk along its middle, and no other path', () => {
     [60, 22, 90, 22],
   ]);
   expect(walks(Flags.corridor)).toEqual([]);
+  // The pad has a place on each of its triangles, all within it.
+  const pads = of(
+    TileMark.pad,
+    tileMarks({ points: NONE, fills: ground(Flags.corridor | Flags.sidewalk) }),
+  );
+  expect(pads).toHaveLength(3);
+  for (const [ax, ay, bx, by] of pads) {
+    expect([bx, by]).toEqual([ax, ay]);
+    expect(ax! > 0 && ax! < 6 && ay! > 0 && ay! < 6).toBe(true);
+  }
 });
 
 it("keeps a shop's walls, where its awnings hang, and no other's", () => {

@@ -37,7 +37,8 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
  * `details`: that what only has a drawing of its own shows at all, which a low tier goes without:
  * there the map's cells still make lamps, signals and paint, but no poles or pennants. `standing` and
  * `kerbs`: that a character covers little enough ground for what stands in the streets, and for their
- * kerbs and what hangs over them. `sidewalks` are mapped, and `verges` drawn where nothing is.
+ * kerbs and what hangs over them. `sidewalks` are mapped, and `verges` derived: drawn where nothing
+ * is, and at the ends of crosswalks.
  */
 export type Seen =
   | LifeFocus
@@ -161,6 +162,7 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.arrow]: ['one-way', FITS.arrows, (cls) => !covered(cls)],
   [TileMark.sidewalk]: ['sidewalks', Infinity, lies(Ground.walk)],
   [TileMark.verge]: ['verges', FITS.kerbs, lies(Ground.earth)],
+  [TileMark.pad]: ['verges', Infinity, lies(Ground.walk)],
   [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
 };
@@ -192,8 +194,8 @@ function findMarks(
     for (let i = 0; i < marks.length; i += MARK_STRIDE) {
       const kind = marks[i]!;
       const [name, most, shows] = MARKS[kind]!;
-      // Without a drawing of its own, furniture shows as the cell it is in, from however far.
-      const cells = !streets && kind === TileMark.furniture;
+      // Without drawings of their own, these show as the cells they are in, from however far.
+      const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
       if (kind === TileMark.verge ? !streets : kind === TileMark.hedge && !hedges) continue;
       const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
@@ -209,10 +211,9 @@ function findMarks(
       const before = (x: number, y: number) => (meters: number) =>
         at([x + out[0] * meters, y + out[1] * meters]);
       if (kind === TileMark.hedge) {
-        // The ground before its middle says whether there is a row at all.
+        // The ground before its middle says whether there is a row at all; off the screen, nobody knows.
         const [x, y] = [0, 1].map((k) => (ends[0][k]! + ends[1][k]!) / 2) as [number, number];
-        const middle = before(x, y)(HEDGE.open);
-        if (middle !== undefined && !open(middle)) continue;
+        if (!open(before(x, y)(HEDGE.open))) continue;
       }
       const [[x0, y0], [x1, y1]] = line;
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / STRIDE);
@@ -287,22 +288,35 @@ function fishShow({ bounds, read, fish }: LookFrame): boolean {
 }
 
 const street = lies(Ground.street);
-/** What rain stands on. A yard is left out, since its class may as well be the roof over it. */
 const paved = lies(Ground.street, Ground.paving, Ground.walk, Ground.parking);
+/** Whether rain stands on a cell of the read: on paving, and on the grounds of a school or a church. */
+function holdsRain({ texels, left, top, width }: ClassRead, col: number, row: number): boolean {
+  const at = 4 * ((row - top) * width + col - left);
+  const cls = texels[at]!;
+  // The same class is the roof, which tells by its slope (shaders/cell.ts).
+  return paved(cls) || (!!(groundBits[cls]! & CellBit.grounds) && !texels[at + 2]);
+}
+/** How far apart puddles are looked for, m: they are a few meters large. */
+const APART = 0.6;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; // prettier-ignore
+/** How wet the streets of a read were when no water stood there: there is none until they are wetter. */
+const dry = new WeakMap<ClassRead, number>();
 /** Whether water stands on the streets. */
 function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boolean {
-  if (!read.ground || !streets || wet <= 0) return false;
+  if (!read.ground || !streets || wet <= (dry.get(read) ?? 0)) return false;
   const { meterOrigin: from, meterStep: step } = read.ground;
   // As the ground's shader has it: fewer where a street is only a band.
   const least = meters > FITS.kerbs ? 0.05 : 0;
-  for (let row = read.top; row < read.top + read.height; row += STRIDE)
-    for (let col = read.left; col < read.left + read.width; col += STRIDE) {
-      const cls = classAt(read, col, row);
-      if (!paved(cls)) continue;
+  const [across, down] = step.map((m) => Math.max(STRIDE, Math.round(APART / Math.abs(m)))) as [
+    number,
+    number,
+  ];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      if (!holdsRain(read, col, row)) continue;
       // More stands by the kerbs.
       const kerb =
-        street(cls) &&
+        street(classAt(read, col, row)) &&
         SIDES.some(([x, y]) => {
           const beside = classAt(read, col + x, row + y);
           return beside !== undefined && !street(beside);
@@ -310,6 +324,7 @@ function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boo
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
       if (puddleAt(at, kerb ? 0.5 : 1, wet) > least) return true;
     }
+  dry.set(read, wet);
   return false;
 }
 

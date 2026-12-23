@@ -157,10 +157,10 @@ it('finds the paint and the furniture on screen, each from where there is room f
   );
   const names = ['crosswalks', 'stop-lines', 'one-way', 'furniture'];
   expect(seen(frame('road_mid', { tiles: all }))).toEqual(names);
-  // On a low tier the cells make them, and furniture from farther away than a drawing would.
+  // On a low tier the cells make them, some from farther away than a drawing would.
   const low = { tiles: all, streets: false };
   expect(seen(frame('road_mid', low))).toEqual(names);
-  expect(seen(frame('road_mid', low, [], 18))).toContain('furniture');
+  expect(seen(frame('road_mid', low, [], 18))).toEqual(names);
   expect(lookAround(frame('road_mid', { tiles: all }, [], 16))).toEqual({
     seen: [],
     installations: [],
@@ -190,6 +190,10 @@ it('tells a sidewalk that is drawn from one that has no room, and from a path', 
   expect(seen(frame('path', mapped, [], 18))).toEqual(['sidewalks']);
   // Something else lies over it.
   expect(seen(frame('building', mapped, [], 18))).toEqual([]);
+  // The end of a crosswalk is one nobody has mapped, and shows from as far as those.
+  const pad = { tiles: tiles(mark(TileMark.pad, [30, 28])) };
+  expect(seen(frame('path', pad, [], 18))).toEqual(['verges']);
+  expect(seen(frame('road_mid', pad, [], 18))).toEqual([]);
   expect(seen(frame('path'))).toEqual([]);
 });
 
@@ -258,6 +262,10 @@ it('finds flowers and shrubs where the ground is open and near enough to grow th
   expect(grows('paving', row, yard, 19)).toBe(false);
   // The ground is open at its end only.
   expect(grows('paving', row, [[21, 30, 'grass']])).toBe(false);
+  // Nobody knows what is before its middle, off the screen.
+  const past = { tiles: tiles(mark(TileMark.hedge, [50, 30.5], [80, 30.5])) };
+  const lawn = [54, 55, 56, 57, 58, 59].flatMap((x) => [29, 30].map((y) => [x, y, 'grass'] as const)); // prettier-ignore
+  expect(grows('paving', past, lawn)).toBe(false);
   // Before the ground is known nothing is claimed.
   const { read } = frame('park');
   expect(grows('park', { read: { ...read, ground: undefined } })).toBe(false);
@@ -349,8 +357,17 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   }
   for (const cls of ['park', 'terrain', 'water_river', 'building_part'] as const)
     expect(seen(frame(cls, { wet: 1 })), cls).toEqual([]);
+  // A school's class is its yard, and the roofs in it, whose slopes the class buffer keeps in blue.
+  const school = frame('building_school', { wet: 1 });
+  expect(seen(school)).toEqual(['puddles']);
+  const texels = school.read.texels.map((value, i) => (i % 4 === 2 ? 20 : value));
+  expect(seen({ ...school, read: { ...school.read, texels } })).toEqual([]);
   expect(seen(frame('road_mid', { wet: 1, streets: false }))).toEqual([]);
   expect(seen(frame('road_mid', { wet: 1 }, [], 15))).toEqual([]);
+  // On the same ground again: none while it dries, and there once it rains.
+  const drying = frame('road_mid', { wet: 0.02 });
+  for (const wet of [0.02, 0.01, 0.02]) expect(seen({ ...drying, wet }), `${wet}`).toEqual([]);
+  expect(seen({ ...drying, wet: 1 })).toEqual(['puddles']);
   const narrow = Array.from({ length: (SIZE * SIZE) / 2 }, (_, i) => {
     return [2 * (i % 30) + 1, Math.floor(i / 30), 'park'] as const;
   });

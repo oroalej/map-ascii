@@ -34,6 +34,8 @@ export const TileMark = {
   awning: 8,
   /** A meter before a wall: a row of plants grows there if the ground is open. */
   hedge: 9,
+  /** On the end of a crosswalk, which is drawn as sidewalk whether or not one is mapped there. */
+  pad: 10,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -55,13 +57,20 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
       out.push(TileMark.furniture, x, y, x, y);
     }
   // A stretch of sidewalk has four corners, two at each end, in two triangles (raster/geometry.ts
-  // `addSideStrip`). The pads at crossings are cut to any shape, and are passed by.
+  // `addSideStrip`). The pads at crossings are cut to any shape: a place on each of their triangles.
   const walk = classId('path');
   const { indices } = fills;
-  for (let at = 0; at + 6 <= indices.length; at += 3) {
+  for (let at = 0; at < indices.length; at += 3) {
     const i = indices[at]!;
     if (fills.meta[i * 4] !== walk || !(fills.meta[i * 4 + 2]! & Flags.sidewalk)) continue;
-    if (!STRIP.every((corner, k) => indices[at + k] === i + corner)) continue;
+    if (!STRIP.every((corner, k) => indices[at + k] === i + corner)) {
+      const [x, y] = [0, 1].map(
+        (by) =>
+          [0, 1, 2].reduce((sum, k) => sum + fills.positions[indices[at + k]! * 2 + by]!, 0) / 3,
+      ) as [number, number];
+      out.push(TileMark.pad, x, y, x, y);
+      continue;
+    }
     const [ax, ay, bx, by, cx, cy, dx, dy] = fills.positions.subarray(i * 2, i * 2 + 8);
     out.push(TileMark.sidewalk, (ax! + bx!) / 2, (ay! + by!) / 2, (cx! + dx!) / 2, (cy! + dy!) / 2); // prettier-ignore
     at += 3;
