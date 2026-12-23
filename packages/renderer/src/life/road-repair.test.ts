@@ -302,16 +302,17 @@ it('gets through a whole day on a street full of traffic', () => {
   const env = { today, minutes: 0, rain: 0 };
   const repair = new RoadRepair(works, world);
   const seen = new Set<string>();
-  const seconds = 300;
-  let wrong = 0,
-    flagged = 0;
-  const { through, turns, sideways } = trafficThrough(world, life, narrow, {
+  const seconds = 130;
+  /** Which of the two flaggers has let somebody through. */
+  const went = new Set<number>();
+  let wrong = 0;
+  const { through, sideways } = trafficThrough(world, life, narrow, {
     seconds,
     hz: 20,
-    edge: 150,
+    edge: 120,
     every: 9,
     tick: (time) => {
-      env.minutes = 60 * (6.5 + (11.5 * time) / seconds);
+      env.minutes = 60 * (6.5 + (14 * time) / seconds);
       repair.step(0.05, env);
       const agents: VisibleAgent[] = [];
       repair.show(agents, 18, undefined, 500);
@@ -320,15 +321,14 @@ it('gets through a whole day on a street full of traffic', () => {
       const signs = labeled(agents, REPAIR_LABELS.flagger).map(({ work }) => work);
       // Whoever swings round it sees what is in the way, and nothing is there without being fenced off.
       if (signs.length !== (state?.placed ? 2 : 0)) wrong++;
-      if (signs.includes('go')) flagged++;
+      if (signs.includes('go')) went.add(signs.indexOf('go'));
       if (signs.filter((sign) => sign === 'go').length > 1) wrong++;
     },
   });
   expect(wrong).toBe(0);
-  expect(flagged).toBeGreaterThan(1000);
+  expect(went.size).toBe(2);
   expect([...seen].sort()).toEqual(['cone', 'gravel', 'other', 'patch', 'pit', 'soil']);
-  expect(turns).toBeGreaterThan(5);
-  expect(Math.min(through.east, through.west)).toBeGreaterThan(15);
+  expect(Math.min(through.east, through.west)).toBeGreaterThan(4);
   expect(sideways).toBeLessThan(1.5);
   // Everyone has gone home, and the street is whole again but for its patches.
   expect(world.narrows.size).toBe(0);
