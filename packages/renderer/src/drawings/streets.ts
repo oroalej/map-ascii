@@ -19,7 +19,7 @@ import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { isSeasonalFixture } from '../life/seasonal';
-import { pedestrianState, signalState } from '../life/signals';
+import { pedestrianState, signalLight, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -36,14 +36,13 @@ import {
   markFragment,
   markVertex,
   Moves,
-  NEAR,
 } from '../shaders/drawings/streets';
 import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { LOOKS, SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
+import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
@@ -66,11 +65,6 @@ made[0] = Ground.earth;
 
 const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
-/** The most ground a character covers, m, for each size of the stamps; the last goes as far as streets do. */
-const SIZES = [0.36, 0.78, NEAR, Infinity];
-const sizeOf = ({ metersPerPx, box }: DrawingFrame) =>
-  SIZES.findIndex((most) => metersPerPx * box[0] < most);
-
 /** What both programs read: the streets' strips, and how far the streetlights are on. */
 function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFrame) {
   const { view, lighting, daylight } = frame;
@@ -169,12 +163,12 @@ export function signaling(
   for (const fixture of fixtures)
     if (fixture.kind === 'signal') {
       const { seed, group, midBlock } = fixture;
-      stand(signalState(seed, at, midBlock, offsets)[group], fixture.base, 1);
+      stand(signalLight(signalState(seed, at, midBlock, offsets), group), fixture.base, 1);
     } else if (fixture.kind === 'pedestrian-signal') {
       const { seed, group, midBlock } = fixture;
       const state = pedestrianState(seed, at, midBlock, group, offsets);
-      // The walking figure blinks once a second while the crossing clears.
-      if (state !== 'flash' || !(Math.floor(at * 2) % 2))
+      // The walking figure blinks once a second while the crossing clears, and a broken one is out.
+      if (state !== 'dark' && (state !== 'flash' || !(Math.floor(at * 2) % 2)))
         stand(state === 'dont' ? 'wait' : 'walk', fixture.base, 1);
     }
   return records;
@@ -243,7 +237,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...windUniforms(frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
-      u_places: places[sizeOf(frame)],
+      u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
     },
     programs.fullUniforms,
@@ -301,8 +295,8 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   if (!draw) return;
   for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
-  // Signals change by the half second at most.
-  const at = Math.floor(clock.at * 2);
+  // Signals change by the half second at most, unless a click has set them to another time.
+  const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const anew = !hardware.tile || hardware.fixtures !== fixtures;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);

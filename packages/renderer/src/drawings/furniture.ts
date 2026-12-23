@@ -2,6 +2,7 @@
  * What stands in the streets, each a few characters: drawn large, small, or as one mark, by how much
  * ground a character covers.
  */
+import { FITS } from '../characters';
 import { letter } from '../shaders/drawings';
 
 /** 0xRRGGBB by the letter for it; the capitals shine by themselves. */
@@ -108,6 +109,11 @@ const FIRS = Array.from({ length: 3 * BULBS.length }, (_, step): Stamp => {
   ];
 });
 
+/** The most ground a character covers, m, for each size; the last goes as far as streets do. */
+const SIZES = [0.36, 0.78, FITS.standing, Infinity];
+/** Which size they are drawn in where one covers so many `meters`: 0 is large, and 3 a mark. */
+export const stampSize = (meters: number) => SIZES.findIndex((most) => meters < most);
+
 /** Each stands on the middle of its last row. The first ones are in the order of `markVertex`. */
 export const STAMPS = {
   statue: ['s', "-m|m.m'm", ".---.\n|(@)|\n'---'", '[@]', '@'],
@@ -123,6 +129,8 @@ export const STAMPS = {
   red: signal('R', 0),
   amber: signal('A', 1),
   green: signal('G', 2),
+  // Between two blinks of one that is broken.
+  dark: ['k', '', ".-.\n|.|\n|.|\n|.|\n'|'\n |", '[.]\n |', '.'],
   walk: walker('G'),
   wait: walker('R'),
   parol: PAROLS[0]!,

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { hashString, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { LifeBuilder, LifeLine } from './geometry';
-import { signalState, SignalPresses, pedestrianState } from './signals';
+import {
+  FAULT,
+  isBroken,
+  pedestrianState,
+  signalIdentity,
+  signalLight,
+  SignalPresses,
+  signalState,
+} from './signals';
 import { SIGNAL } from './config';
 import { TileLife, LifeWorld, type Mover } from './simulate';
 import { completeScenarioState, worldTiles } from './testing/scenarios';
@@ -66,20 +74,69 @@ describe('signals', () => {
         const presses = new SignalPresses(),
           before = signalState(0, clock, midBlock);
         expect(presses.snapshot()).toBeUndefined();
-        expect(presses.press(0, midBlock, clock)).toBe(true);
+        const open = before.a === 'green' || before.b === 'green';
+        expect(presses.press(0, midBlock, clock)).toBe(open ? 'changed' : 'busy');
         const after = signalState(0, clock, midBlock, presses.offsets);
-        if (before.a === 'green' || before.b === 'green') {
+        if (open) {
           expect(after.a === 'amber' || after.b === 'amber').toBe(true);
           expect(after.left).toBe(SIGNAL.amber);
           const end = signalState(0, clock + SIGNAL.amber, midBlock, presses.offsets);
           expect(end).toMatchObject({ a: 'red', b: 'red', left: SIGNAL.allRed });
           expect(pedestrianState(0, clock, midBlock, 'a', presses.offsets)).toBe('dont');
         } else expect(after).toEqual(before);
-        expect(presses.press(0, midBlock, clock + 4.99)).toBe(false);
-        expect(presses.press(0, midBlock, clock + 5)).toBe(true);
+        if (!open || midBlock) continue;
+        // The other street's green comes as soon as it safely can, and may end as soon as it is on.
+        expect(presses.press(0, midBlock, clock + 4.99)).toBe('busy');
+        expect(presses.press(0, midBlock, clock + 5)).toBe('changed');
       }
     },
   );
+  it('breaks a controller by five clicks in a row, and has it come back by itself', () => {
+    const presses = new SignalPresses(),
+      key = signalIdentity(0, false),
+      { a } = signalState(0, 0);
+    expect(a).toBe('green');
+    const wents = [0, 0.4, 0.8, 1.2, 1.6].map((at) => presses.press(0, false, at));
+    expect(wents).toEqual(['changed', 'busy', 'busy', 'busy', 'broke']);
+    expect([...presses.broken]).toEqual([key]);
+    const until = presses.offsets[key]!.broken!;
+    expect(until - 1.6).toBeGreaterThan(FAULT.seconds - 0.5);
+    expect(until - 1.6).toBeLessThanOrEqual(FAULT.seconds);
+    // More clicks don't keep it broken.
+    expect(presses.press(0, false, 5)).toBe('busy');
+    expect(presses.offsets[key]!.broken).toBe(until);
+    const at = (clock: number) => signalState(0, clock, false, presses.offsets);
+    const heads = (clock: number) => (['a', 'b'] as const).map((g) => signalLight(at(clock), g));
+    for (let clock = 1.6; clock < until; clock += 0.5) {
+      expect(at(clock)).toMatchObject({ a: 'blink', b: 'blink', walkA: false, walkB: false });
+      const [one, other] = heads(clock);
+      expect(other).toBe(one);
+      expect(heads(clock + 0.5)[0]).toBe(clock + 0.5 >= until || one === 'dark' ? 'amber' : 'dark');
+      for (const group of ['a', 'b'] as const)
+        expect(pedestrianState(0, clock, false, group, presses.offsets)).toBe('dark');
+    }
+    expect(presses.mend(until - 0.01)).toEqual([]);
+    expect(presses.mend(until)).toEqual([key]);
+    expect(presses.mend(until)).toEqual([]);
+    expect(isBroken(presses.offsets[key], until)).toBe(false);
+    // Nobody goes until whoever is still out there is over, and then it starts from its first green.
+    const back = until + SIGNAL.amber + FAULT.red;
+    expect(at(until)).toMatchObject({ a: 'amber', b: 'amber' });
+    expect(at(back - 0.01)).toMatchObject({ a: 'red', b: 'red', walkA: false, walkB: false });
+    expect(at(back)).toMatchObject({ a: 'green', b: 'red', walkA: true });
+    expect(at(back).left).toBeCloseTo(SIGNAL.greenA[0], 5);
+    expect(presses.press(0, false, back)).toBe('changed');
+  });
+  it('takes five clicks within a few seconds for that, on one controller', () => {
+    const slow = new SignalPresses();
+    for (let i = 0; i < 12; i++) expect(slow.press(0, false, i * 1.6)).not.toBe('broke');
+    const two = new SignalPresses();
+    for (let i = 0; i < 4; i++)
+      for (const midBlock of [false, true])
+        expect(two.press(0, midBlock, i * 0.1)).not.toBe('broke');
+    expect(two.press(0, true, 1)).toBe('broke');
+    expect(isBroken(two.offsets[signalIdentity(0, false)], 1)).toBe(false);
+  });
   it('catches only moving, stoppable vehicles before the pressed approach stop line', () => {
     const life = new TileLife(tile, geography(), 1),
       m = car(),
@@ -95,6 +152,11 @@ describe('signals', () => {
     m.v = 0;
     expect(life.signals.caught(m, signal.seed, false, clock)).toBe(false);
     m.v = pm;
+    // The street that had red already is not caught by that.
+    m.line = 1;
+    m.from = life.geo.starts[1]!;
+    expect(life.signals.caught(m, signal.seed, false, clock)).toBe(false);
+    m.line = m.from = 0;
     m.d = 2200;
     expect(life.signals.caught(m, signal.seed, false, clock)).toBe(false);
   });

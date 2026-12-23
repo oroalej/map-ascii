@@ -72,6 +72,8 @@ import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
 import type * as GpuModule from './gpu';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
+import { metersPerUnit } from './raster/tile-space';
+import type { Interaction } from './surroundings';
 import { LabelRank } from './labels';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { LifeBuilder, LifeLine } from './life/geometry';
@@ -1519,7 +1521,7 @@ describe('live motion preference', () => {
     /** What is on the ground there. */
     let under: FeatureInfo | null;
     /** One lamp on the map, by night. */
-    const night = async (more: Partial<AtlasOptions> = {}) => {
+    const night = async (more: Partial<AtlasOptions> = {}, builder = new LifeBuilder()) => {
       under = null;
       atlas.destroy();
       labelFixture.enabled = true;
@@ -1529,7 +1531,7 @@ describe('live motion preference', () => {
       labelFixture.loaded = {
         mesh: { crowns: { count: 0 } },
         labels: [],
-        life: { ...new LifeBuilder().finish(), lamps: Float32Array.from(lamps) },
+        life: { ...builder.finish(), lamps: Float32Array.from(lamps) },
       } as unknown as LoadedTile;
       onTestFinished(() => void (labelFixture.loaded = undefined));
       atlas = createAtlas(canvas, {
@@ -1724,6 +1726,118 @@ describe('live motion preference', () => {
       run(80);
       expect(atlas.getSurroundings().dark).toBe(false);
       expect(heard).not.toHaveBeenCalled();
+    });
+
+    describe('and the traffic lights there', () => {
+      /** Where the one stands that is on screen: 50 units each way are 8 m and 6.5 m, and a few more. */
+      const light: [number, number] = [300, 250];
+      const corner = async (more: Partial<AtlasOptions> = {}) => {
+        const builder = new LifeBuilder();
+        const [wide, tall] = [8, 6.5].map((m) => m / metersPerUnit({ z: 16, x: 0, y: 1 << 15 }));
+        builder.signal({ x: 50 + wide!, y: 50 + tall! }, 8, 90, 0, true, undefined, { seed: 0 });
+        const heard = await night(more, builder);
+        // Clicks go by the frames the simulation has drawn.
+        vi.spyOn(LifeWorld.prototype, 'visible').mockRestore();
+        run(400);
+        return heard;
+      };
+      const signals = (heard: ReturnType<typeof vi.fn>) =>
+        (heard.mock.calls as [Interaction][]).flatMap(([what]) =>
+          what.kind === 'signal' ? [what.went] : [],
+        );
+
+      it('answer a click close to them at once, and a moment later from their junction', async () => {
+        const heard = await corner();
+        const add = vi.spyOn(TouchModule.Touches.prototype, 'add');
+        const beside: [number, number] = [light[0] + 20, light[1]];
+        expect(input.intents!.poking!(beside, 'mouse')).toBe(true);
+        tap(beside);
+        expect(add.mock.lastCall![0]).toMatchObject([{ key: 'signal', layer: 'over' }]);
+        expect(heard).not.toHaveBeenCalled();
+        run(400);
+        expect(heard.mock.calls).toMatchObject([[{ kind: 'signal', went: 'changed' }]]);
+        // It is heard from where the light is.
+        const { lng, lat } = heard.mock.lastCall![0] as Record<'lng' | 'lat', number>;
+        atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo(light[i]!, -0.5));
+        // A finger may be further off.
+        const off: [number, number] = [light[0] + 30, light[1]];
+        expect(['mouse', 'touch'].map((by) => input.intents!.poking!(off, by))).toEqual([
+          false,
+          true,
+        ]);
+      });
+
+      it('break down by five clicks, blink in view, and are back by themselves', async () => {
+        const heard = await corner();
+        expect(atlas.getSurroundings().faults).toEqual([]);
+        for (let i = 0; i < 6; i++) {
+          tap(light);
+          run(200);
+        }
+        expect(signals(heard)).toEqual(['changed', 'busy', 'busy', 'busy', 'broke', 'busy']);
+        const { faults } = atlas.getSurroundings();
+        expect(faults).toHaveLength(1);
+        const [x, y] = atlas.project([faults[0]!.lng, faults[0]!.lat]);
+        expect(Math.hypot(x - light[0], y - light[1])).toBeLessThan(3);
+        run(23_000);
+        expect(atlas.getSurroundings().faults).toHaveLength(1);
+        heard.mockClear();
+        run(5000);
+        expect(signals(heard)).toEqual(['mended']);
+        expect(atlas.getSurroundings().faults).toEqual([]);
+      });
+
+      it('leave a click to whoever is there, to a landmark and to a nearer streetlight', async () => {
+        const heard = await corner({ interactive: ({ id }) => id === 'feature/7' });
+        const queued = vi.spyOn(TapQueue.prototype, 'add');
+        vi.mocked(TapCapture.captureTap).mockImplementationOnce(
+          (_point, tap, _frame, _reads, _attachment, _current, done) => {
+            done({ ...tap, agent: 0 });
+            return true;
+          },
+        );
+        tap(light);
+        expect(queued.mock.lastCall![0]).toMatchObject({ agent: 0 });
+        queued.mockClear();
+        atlas.setCamera({ lng: 0 });
+        run(3000);
+        under = { id: 'feature/7', class: 'building' };
+        tap(light);
+        expect(queued).not.toHaveBeenCalled();
+        under = null;
+        tap();
+        expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'lamp' });
+        run(400);
+        expect(signals(heard)).toEqual([]);
+        tap(light);
+        run(400);
+        expect(signals(heard)).toEqual(['changed']);
+      });
+
+      it.each([
+        ['with the map at rest', { reducedMotion: true }],
+        ['without Life', { life: { time: 1320, enabled: false } }],
+      ])('stand still for a click %s', async (_when, more) => {
+        const heard = await corner(more);
+        expect(input.intents!.poking!(light, 'mouse')).toBe(false);
+        tap(light);
+        run(400);
+        expect(signals(heard)).toEqual([]);
+      });
+
+      it('have the pointer say that they can be clicked', async () => {
+        await corner({ interactive: () => false });
+        const street: [number, number] = [200, 150];
+        const hover = (point: [number, number]) => {
+          input.intents!.hover(point);
+          const size = { width: 400, height: 300 };
+          labelFixture.reply!({ point, click: false, index: 0, camera: atlas.getCamera(), size });
+          return canvas.style.cursor;
+        };
+        expect([light, street, light].map(hover)).toEqual(['pointer', '', 'pointer']);
+        input.intents!.hover(null);
+        expect(canvas.style.cursor).toBe('');
+      });
     });
   });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {

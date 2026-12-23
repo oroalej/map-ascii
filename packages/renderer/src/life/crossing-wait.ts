@@ -271,9 +271,18 @@ export class CrossingWaits {
       (c) => c.id === record.id && c.seed === record.controller.seed,
     );
   }
+  /** Without lights people go when the traffic lets them, as over any other crossing. */
   private walk(record: Record, clock: number) {
     const c = record.controller;
-    return pedestrianState(c.seed, clock, c.midBlock, c.walk, this.signalOffsets) === 'walk';
+    const state = pedestrianState(c.seed, clock, c.midBlock, c.walk, this.signalOffsets);
+    return state === 'walk' || state === 'dark';
+  }
+  /** Whether someone who waited at a curb of one controller may walk now. */
+  mayGo(owner: GroundAgent, seed: number, midBlock: boolean, clock: number): boolean {
+    const id = walker(owner) && owner.crossingWait?.waiting?.id;
+    const record = id ? this.byId.get(id) : undefined;
+    if (record?.controller.seed !== seed || record.controller.midBlock !== midBlock) return false;
+    return this.walk(record, clock);
   }
   private entry(before: Body, after: Body, side: CrossingSide): boolean {
     if (this.front(before, side) > 1e-6 || this.front(after, side) <= 1e-6) return false;

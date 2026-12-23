@@ -342,7 +342,8 @@ import { MomentHost, type MomentOptions } from './moments-host';
 import { assignEventCues, eventCheers } from './event-cues';
 import { DialogueMemory } from './dialogue';
 import { crossingBarriers, RAIL_CROSSING, RailCrossings } from './rail-crossings';
-import { SignalControl, SignalPresses, signalState, type SignalOffsets } from './signals';
+import { SignalControl, type SignalOffsets, type SignalWent } from './signals';
+import { SignalTaps, type SignalStreets } from './signal-taps';
 import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
 import { fillet, filletLength, curvePose, type Pose, type Curve } from './curves';
 import { swingFrom, swingPose, type Swing } from './swing';
@@ -5719,6 +5720,13 @@ export class TileLife {
     const m = this.junctionMover;
     this.junctionCrossings.holdAhead(movement, this.junctionControlled(movement));
     this.junctionRoom = availableRoom ?? this.junctionTraffic.room(m, movement, this);
+    // Without lights whoever is first at each line takes turns, and nobody behind them books theirs.
+    if (
+      this.signals.junctionOut(movement) &&
+      !isUrgent(m) &&
+      !this.junctionTraffic.atLine(m, movement, this, this.junctionTable)
+    )
+      return false;
     return (
       this.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
       !this.railCrossings.entryBlocked(
@@ -10180,41 +10188,33 @@ type GroundTerrain = {
   ref?: TileLife;
 };
 export class LifeWorld {
-  private signalPresses?: SignalPresses;
+  /** The traffic lights visitors have clicked (life/signal-taps.ts). */
+  private signalTaps?: SignalTaps;
   get signalOffsets(): SignalOffsets | undefined {
-    return this.signalPresses?.snapshot();
+    return this.signalTaps?.offsets;
   }
-  private tapSignal(tap: LifeTap) {
-    if (!tap.signal) return false;
-    for (const life of this.tiles.values()) {
-      const signal = life.signals.signals.find(
-        (s) => s.seed === tap.signal!.seed && s.a < 0 === tap.signal!.midBlock,
-      );
-      if (!signal) continue;
-      const midBlock = signal.a < 0;
-      const presses = (this.signalPresses ??= new SignalPresses());
-      const before = signalState(signal.seed, this.clock, midBlock, presses.offsets);
-      if (presses.press(signal.seed, midBlock, this.clock)) {
-        let count = 0;
-        for (const tile of this.tiles.values()) {
-          tile.signals.offsets = presses.offsets;
-          tile.crossingWaits.signalOffsets = presses.offsets;
-          for (const m of tile.movers)
-            if (
-              (before.a === 'green' || before.b === 'green') &&
-              count < 4 &&
-              m.kind === 'vehicle' &&
-              this.owns(tile, m) &&
-              tile.signals.caught(m, signal.seed, midBlock, this.clock)
-            ) {
-              tile.requestEmoji(m, 'driver', 'angry', this.emojiClock);
-              count++;
-            }
-        }
-      }
-      return true;
-    }
-    return false;
+  private signalStreets(): SignalStreets {
+    const { clock, emojiClock } = this;
+    return {
+      clock,
+      emojiClock,
+      tiles: () => this.tiles.values(),
+      shown: (life, owner) => this.standsFree(life, owner),
+      temper: (owner, from) => this.patience.poke(owner, emojiClock, from),
+      people: (at, reach, moods) => this.tapPeople({ at }, reach, moods.length, moods),
+    };
+  }
+  private tapSignal({ signal }: LifeTap): SignalWent | undefined {
+    return signal && (this.signalTaps ??= new SignalTaps()).tap(signal, this.signalStreets());
+  }
+  /** Whether someone is there to be seen, and nobody has a hand on them. */
+  private standsFree(life: TileLife, owner: Mover | Gatherer | Flock) {
+    return (
+      this.owns(life, owner) &&
+      !this.inspection?.held(owner) &&
+      !this.keepsStill(owner) &&
+      (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd))
+    );
   }
   private barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
@@ -10869,11 +10869,7 @@ export class LifeWorld {
         emojiClock: this.emojiClock,
         zoom,
         cellMeters,
-        free: (owner) =>
-          this.owns(life, owner) &&
-          !this.inspection?.held(owner) &&
-          !this.keepsStill(owner) &&
-          (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd)),
+        free: (owner) => this.standsFree(life, owner),
       });
     }
   }
@@ -11790,7 +11786,7 @@ export class LifeWorld {
   clearTiles() {
     this.eventTaps?.clear();
     this.eventTaps = undefined;
-    this.signalPresses = undefined;
+    this.signalTaps = undefined;
     this.barkUntil = undefined;
     this.called.clear();
     this.petting.clear();
@@ -11937,10 +11933,7 @@ export class LifeWorld {
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
           fresh.crossingWaits.registry = this.crossingReservations;
           fresh.crossingWaits.shared = true;
-          if (this.signalPresses) {
-            fresh.signals.offsets = this.signalPresses.offsets;
-            fresh.crossingWaits.signalOffsets = this.signalPresses.offsets;
-          }
+          this.signalTaps?.adopt(fresh);
           this.tiles.set(key, fresh);
           if (saved)
             for (const m of fresh.movers)
@@ -13869,6 +13862,7 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
+    if (this.signalTaps?.busy) this.signalTaps.step(this.signalStreets());
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.resolveHold(acts?.hold);

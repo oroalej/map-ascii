@@ -325,6 +325,8 @@ export class PedestrianCrossings {
   private readonly foundCrossings = new Map<PedestrianCrossing, number>();
   private readonly limitCandidates = new Map<string, PedestrianCrossing>();
   private readonly usedHolds = new Set<PedestrianHold>();
+  /** Controlled ones whose lights have broken down. */
+  private readonly unlit: PedestrianCrossing[] = [];
   private curbX = 0;
   private curbY = 0;
   private towardX = 0;
@@ -459,14 +461,41 @@ export class PedestrianCrossings {
         let associated = lines.get(line);
         if (!associated) lines.set(line, (associated = []));
         associated.push(crossing);
-        if (controlled) continue;
-        for (const key of binKeys(polygon[0]!)) {
-          let entries = this.index.get(key);
-          if (!entries) this.index.set(key, (entries = []));
-          entries.push(crossing);
-        }
+        if (!controlled) this.bin(crossing);
       }
     }
+  }
+  private bin(crossing: PedestrianCrossing) {
+    for (const key of binKeys(crossing.polygon[0]!)) {
+      let entries = this.index.get(key);
+      if (!entries) this.index.set(key, (entries = []));
+      entries.push(crossing);
+    }
+  }
+  /** While its lights are out a crossing is one without any, where whoever drives has to wait. */
+  unlight(signals: SignalControl) {
+    for (const c of this.unlit) {
+      c.controlled = true;
+      const maps = [[this.lines, [c.line]] as const, [this.index, binKeys(c.polygon[0]!)] as const];
+      for (const [map, keys] of maps)
+        for (const key of keys) {
+          const left = map.get(key)!.filter((other) => other !== c);
+          if (left.length) map.set(key, left);
+          else map.delete(key);
+        }
+    }
+    this.unlit.length = 0;
+    if (!signals.broken?.size) return;
+    for (const list of this.controlledLines.values())
+      for (const c of list) {
+        if (!signals.crossingOut({ x: c.body.x * this.pm, y: c.body.y * this.pm })) continue;
+        c.controlled = false;
+        this.unlit.push(c);
+        const beside = this.lines.get(c.line);
+        if (beside) beside.push(c);
+        else this.lines.set(c.line, [c]);
+        this.bin(c);
+      }
   }
   private derive(
     polygon: Polygon,
