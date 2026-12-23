@@ -8,11 +8,14 @@ import {
   cameraDue,
   followDue,
   frameInterval,
+  LIGHT_FRAME_GUARD,
   LIGHT_FRAME_MS,
+  LightPace,
   LIVELY_FRAME_MS,
   lightFrames,
   IDLE_FRAME_MS,
   nextAnchor,
+  outpacesIdle,
   PACING_SLACK_MS,
   STEP_PACE,
   stepDue,
@@ -86,6 +89,16 @@ describe('animationDue', () => {
     expect(busy.gap).toBeLessThanOrEqual(maxGap);
     const camera = pace(hz, true, (now, anchor) => cameraDue(now, anchor, watching));
     expect(camera.fps).toBe(busy.fps);
+  });
+
+  it.each([
+    [60, 60],
+    [90, 60],
+    [100, 66.7],
+    [120, 60],
+  ])('moves a following camera with every frame at %d Hz', (hz, fps) => {
+    const ride = pace(hz, true, (now, anchor) => followDue(now, anchor, 5, ACTIVE_FRAME_MS));
+    expect(Math.abs(ride.fps - fps)).toBeLessThanOrEqual(1);
   });
 
   it('keeps the phase after a late frame and restarts it after an early or very late one', () => {
@@ -171,6 +184,52 @@ describe('light frames', () => {
     expect(lightFrames(false, between)).toBe(false);
     expect(lightFrames(true, between)).toBe(true);
     expect(lightFrames(true, LIGHT_FRAME_MS.leave + 1)).toBe(false);
+  });
+
+  /** When the rate changes over a minute whose frames come `gapMs` apart while they are light. */
+  const changes = (gapMs: number, stillMs = 10, cpuMs = 2) => {
+    const pace = new LightPace();
+    const at: number[] = [];
+    let was = false;
+    for (let now = 0; now < 60_000; now += was ? gapMs : IDLE_FRAME_MS) {
+      const light = pace.drew(now, { cpuMs, gapMs: was ? gapMs : undefined, stillMs });
+      if (light !== was) at.push(now);
+      was = light;
+    }
+    return at;
+  };
+
+  it('stays at a rate the display keeps, and tries one it does not ever less often', () => {
+    expect(changes(ACTIVE_FRAME_MS)).toEqual([0]);
+    const [first, ...rest] = changes(2 * ACTIVE_FRAME_MS);
+    const tries = rest.filter((_, i) => i % 2 === 1);
+    expect(first).toBe(0);
+    expect(tries).toHaveLength(2);
+    expect(tries[0]! / 1000).toBeCloseTo(LIGHT_FRAME_GUARD.retry / 1000, 0);
+    expect(tries[1]! / 1000).toBeCloseTo((3 * LIGHT_FRAME_GUARD.retry) / 1000, 0);
+  });
+
+  it('starts over with its tries after a hitch in what went well', () => {
+    const pace = new LightPace();
+    const hitch = (at: number) => pace.drew(at, { cpuMs: 2, gapMs: 200, stillMs: 10 });
+    const after = (at: number) => pace.drew(at, { cpuMs: 2, stillMs: 10 });
+    for (const at of [0, 100_000, 200_000]) {
+      expect(after(at)).toBe(true);
+      expect(hitch(at + 50_000)).toBe(false);
+      expect(after(at + 50_000 + LIGHT_FRAME_GUARD.retry)).toBe(true);
+    }
+  });
+
+  it('is out where what stands still misses a tick, or whoever moves costs too much', () => {
+    expect(changes(ACTIVE_FRAME_MS, 2 * ACTIVE_FRAME_MS)).toEqual([]);
+    expect(changes(ACTIVE_FRAME_MS, 10, LIGHT_FRAME_MS.leave)).toEqual([]);
+    expect(new LightPace().drew(0, { cpuMs: 2, gpuMs: 12, stillMs: 10 })).toBe(false);
+  });
+
+  it('shows only for whoever gets a px on between two idle frames', () => {
+    expect(outpacesIdle(8, 0.1)).toBe(true);
+    expect(outpacesIdle(1.2, 0.1)).toBe(false);
+    expect(outpacesIdle(0, 0.1)).toBe(false);
   });
 });
 

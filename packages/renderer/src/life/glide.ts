@@ -97,6 +97,10 @@ const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Sta
   if (far * METERS_PER_DEGREE < GLIDE.hopMps * GLIDE.maxLagS) return { ...view, agents };
 };
 
+/** Whether two lists have the same agents, one after the other, wherever they are by now. */
+export const sameOrder = (a: readonly VisibleAgent[], b: readonly VisibleAgent[]) =>
+  a.length === b.length && a.every((agent, i) => keyOf(agent) === keyOf(b[i]!));
+
 export class Glide {
   /** The answers from the last one reached on, and the clock: seconds of Life, less the stalls. */
   private answers: { view: FrameView; at: number }[] = [];
@@ -120,6 +124,12 @@ export class Glide {
   private parts: Part[] = [];
   /** How many degrees north a degree east is worth. */
   private wide = 1;
+  private pace = 0;
+
+  /** How fast the fastest of them goes, meters a second. */
+  get fastest() {
+    return this.pace;
+  }
 
   /** The answer the picture has reached: as it came but for whom `hold` keeps, and never changed. */
   get view(): FrameView | undefined {
@@ -137,6 +147,7 @@ export class Glide {
   clear() {
     this.answers.length = this.stays.length = 0;
     this.latest = this.held = undefined;
+    this.pace = 0;
     this.show([]);
   }
 
@@ -267,14 +278,18 @@ export class Glide {
     if (this.poses.length < from.length * STRIDE)
       this.poses = new Float64Array(from.length * STRIDE * 2);
     this.shown = from.slice();
+    let most = 0;
     for (let i = 0; i < from.length; i++) {
       const agent = from[i]!;
       const next = find(agent);
       if (!next) continue;
       if (next.kind !== agent.kind || next.vehicle !== agent.vehicle) continue;
-      if (Math.hypot((next.lng - agent.lng) * this.wide, next.lat - agent.lat) > reach) continue;
+      const far = Math.hypot((next.lng - agent.lng) * this.wide, next.lat - agent.lat);
+      if (far > reach) continue;
+      most = Math.max(most, far);
       this.shown[i] = this.set(agent, next) ?? agent;
     }
+    this.pace = (most * METERS_PER_DEGREE) / gap;
   }
 
   /** A copy of `agent` to move towards `next`, if it has anywhere to go. */

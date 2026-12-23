@@ -230,7 +230,7 @@ import { NO_FIREWORK_SITES, residentialFireworkSites } from './fireworks-sites';
 import { createInlineHostLazy, createWorkerHost, type FrameView } from './life/host';
 import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
-import { Glide } from './life/glide';
+import { Glide, sameOrder } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
@@ -256,14 +256,17 @@ import {
   type WindNow,
 } from './life/wind';
 import {
+  ACTIVE_MS,
   animationDue,
   cameraDue,
   followDue,
+  followInterval,
   frameInterval,
-  LIGHT_FRAME_GUARD,
+  LightPace,
   LIVELY_FRAME_MS,
-  lightFrames,
   nextAnchor,
+  outpacesIdle,
+  smooth,
   stepDue,
   STILL_FRAME_MS,
   stillCost,
@@ -676,10 +679,6 @@ const SETTLE_MS = 150;
 const CUES_REST_MS = 150;
 /** The simulation starts this long after the first tiles show, however busy the compiler still is. */
 const LIFE_START_MS = 8000;
-/** Smoothing for the timing stats: each new sample's weight. */
-const STATS_WEIGHT = 0.1;
-const smooth = (average: number, sample: number) =>
-  average === 0 ? sample : average + (sample - average) * STATS_WEIGHT;
 
 /**
  * Create the ASCII atlas on a canvas (ARCHITECTURE.md §3). Each frame:
@@ -846,14 +845,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastDraw = -Infinity;
   /** The ideal time of the last drawn frame, which pacing keeps to (pacing.ts `nextAnchor`). */
   let frameAnchor = -Infinity;
-  /** Whether drawn frames are cheap enough to animate at the interactive rate while idle. */
+  /** Whether the idle animation keeps the interactive rate: frames are cheap, and it shows. */
   let framesLight = false;
-  /** What such a frame costs the CPU, ms (smoothed): one that draws only whoever moves. */
-  let lightMs = 0;
-  /** The smoothed gap between light frames, and until when a missed rate bars another try. */
-  let lightGapMs = 0;
-  let lightStreak = 0;
-  let lightBarredUntil = -Infinity;
+  const lightPace = new LightPace();
   /**
    * The camera moved since the last draw. It draws at the interactive rate (pacing.ts
    * `cameraDue`); input arriving in between only updates it, so the next draw takes the latest.
@@ -1658,6 +1652,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The agents last drawn, where they were drawn, and as the cells have them, in the same order. */
   let lifeAgents: VisibleAgent[] = [],
     packedAgents: VisibleAgent[] = [];
+  /** The answer's agents that the cells were packed for. */
+  let packedFor: VisibleAgent[] | undefined;
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
   /**
@@ -1666,7 +1662,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const easeLife = () => {
     if (carried) glide.forget(carried.id);
-    glide.hold(hold?.still ?? inspected?.id);
+    glide.hold(hold?.still ?? inspected?.id ?? hand?.petting);
     if (!lifePause.inspecting) glide.accept(host.latest(), lifePause.time);
     if (!ride || !rideWaits) glide.advance(lifePause.time);
   };
@@ -1837,11 +1833,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
-      hand?.answer(drawnLife?.hold);
+      // The hand hears of it at once too: the picture may have them a little later (Hand.look).
+      hand?.answer(latest?.hold);
       agents = drawnLife?.agents ?? [];
       eased = glide.agents;
-      // Whoever comes to their door is in no answer: this one is both lists.
-      if (outageCrowd || currentOutage()) agents = eased = inOutage(eased, at);
+      // Whoever is in the hand is drawn by itself, and leaves no light or shadow behind.
+      const inHand = carried?.id;
+      if (inHand !== undefined && eased.some(({ inspectionId }) => inspectionId === inHand)) {
+        const others = ({ inspectionId }: VisibleAgent) => inspectionId !== inHand;
+        agents = agents.filter(others);
+        eased = eased.filter(others);
+      }
+      // Whoever comes to their door is in no answer: the cells take them on with the next one.
+      const answered = agents;
+      if (outageCrowd || currentOutage()) {
+        eased = inOutage(eased, at);
+        agents = packedFor === answered && sameOrder(eased, packedAgents) ? packedAgents : eased;
+      }
+      packedFor = answered;
       folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
@@ -2553,8 +2562,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   // Following someone (SPEC.md §3 "Following").
   let ride: Ride | null = null;
-  /** When the camera last looked for them, may move again, last moved, and was last reported. */
+  /**
+   * When the camera last looked for them, and ideally would have (pacing.ts `nextAnchor`); when it
+   * may move again, last moved, and was last reported.
+   */
   let rideAt = 0,
+    rideAnchor = 0,
     rideHeldUntil = 0,
     rideMovedAt = -Infinity,
     rideReportedAt = -Infinity;
@@ -2576,7 +2589,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const startRide = (agent: VisibleAgent) => {
     if (ride?.is(agent)) return;
     ride = new Ride(agent, drawnLife?.generation, camera, limits.maxZoom);
-    rideAt = performance.now();
+    rideAt = rideAnchor = performance.now();
     pull = { x: 0, y: 0, at: -Infinity };
     // Whoever the mouse is on is held still: nobody is during a ride. And nothing under it lights
     // up, as the map slides away beneath.
@@ -2593,14 +2606,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     rideWaits = false;
     if (!ride) return;
     if (!lifeRunning() || hold?.busy || hand?.full) {
-      rideAt = now;
+      rideAt = rideAnchor = now;
       return;
     }
     if (now < rideHeldUntil) return;
-    rideWaits = !followDue(now, rideAt, stillCostMs, frameInterval(now, lastInput, framesLight));
+    const frameEvery = frameInterval(now, lastInput, framesLight);
+    rideWaits = !followDue(now, rideAnchor, stillCostMs, frameEvery);
     if (rideWaits || !cameraDue(now, frameAnchor, { reducedMotion, watched: true })) return;
     const dt = Math.max(0, now - rideAt) / 1000;
     rideAt = now;
+    rideAnchor = nextAnchor(now, rideAnchor, followInterval(stillCostMs, frameEvery));
     // Where they are drawn next, so they stand still in the middle.
     easeLife();
     if (!ride.see(glide.agents, glide.view?.generation, dt)) {
@@ -2937,6 +2952,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** How long the display takes with such a picture (smoothed), and whether it is at one. */
   let stillCostMs = 0,
     stillPending = false;
+  /** Whether the last frame kept to the interactive rate by itself. */
+  let lightRan = false;
   const frame = (now: number) => {
     if (destroyed || lost) return;
     if (stillPending) {
@@ -3524,21 +3541,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawnCamera = camera;
       drawnSize = cssSize();
       frameMs = smooth(frameMs, performance.now() - frameStart);
-      // What stands still is drawn again as often at either rate, so it doesn't count.
-      if (!drewWhole) lightMs = smooth(lightMs, performance.now() - frameStart);
-      // Without a GPU timer the GPU is taken to cost what the CPU does; the gap between frames
-      // then shows whether the display really keeps up.
-      if (framesLight && animating && !cellsDrawn) {
+      const lightRun = framesLight && animating && !cellsDrawn;
+      const light = lightPace.drew(now, {
+        // What stands still is drawn again as often at either rate, so it doesn't count.
+        cpuMs: drewWhole ? undefined : performance.now() - frameStart,
+        gpuMs: gpuTimer.milliseconds,
         // The first light frame follows an idle-rate gap, which says nothing.
-        if (lightStreak++ > 0) lightGapMs = smooth(lightGapMs, now - previousDrawAt);
-        if (lightGapMs > LIGHT_FRAME_GUARD.missed) lightBarredUntil = now + LIGHT_FRAME_GUARD.retry;
-      } else {
-        lightStreak = 0;
-        lightGapMs = 0;
-      }
+        gapMs: lightRun && lightRan ? now - previousDrawAt : undefined,
+        stillMs: stillCostMs,
+      });
+      lightRan = lightRun;
       framesLight =
-        now >= lightBarredUntil &&
-        lightFrames(framesLight, lightMs + (gpuTimer.milliseconds ?? lightMs));
+        light &&
+        (now - rideMovedAt < ACTIVE_MS ||
+          touching.some(({ draw }) => draw) ||
+          wetness.rain > 0 ||
+          outpacesIdle(glide.fastest, metersPerCssPx(camera) / dpr));
       // Only whole pictures say what the tier costs: the rest are only whoever moves.
       if (!qualityWarmupDraw && fresh)
         previousDraw = { at: now, cpuMs: performance.now() - frameStart };
@@ -3771,7 +3789,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     groundAt,
     generation: () => drawnLife?.generation,
     zoom: () => camera.zoom,
-    find: (id) => lifeAgents.find(({ inspectionId }) => inspectionId === id),
+    find: (id) => lifeView()?.agents.find(({ inspectionId }) => inspectionId === id),
+    shown: (id) => glide.agents.some(({ inspectionId }) => inspectionId === id),
     drop: dropHold,
     stir: (stirred, at) => touches!.add(stirred, at),
     heard: (what) => emit('interact', what),
@@ -3854,7 +3873,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
       return agent && describeAgent(agent) ? agent : null;
     },
-    find: handMap.find,
+    find: (id) => lifeAgents.find(({ inspectionId }) => inspectionId === id),
     seen(agent, done) {
       const shown = shownFrame(),
         mine = hold;

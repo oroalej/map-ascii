@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLIDE, Glide } from './glide';
+import { GLIDE, Glide, sameOrder } from './glide';
 import type { FrameView } from './host';
 import type { VisibleAgent } from './simulate';
 
@@ -295,6 +295,18 @@ describe('Glide', () => {
     expect(east(glide.agents[0]!)).toBeCloseTo(5, 6);
   });
 
+  it('knows how fast the fastest goes', () => {
+    const { glide, on } = between(
+      [agent(1, 0), agent(2, 0), agent(3, 0)],
+      [agent(1, 0.1), agent(2, 0.5), agent(3, 90)],
+    );
+    on(0.5);
+    // Whoever jumped didn't drive.
+    expect(glide.fastest).toBeCloseTo(10, 6);
+    glide.accept(undefined, 1);
+    expect(glide.fastest).toBe(0);
+  });
+
   it('shows another season, city or event at once', () => {
     const { glide, on } = between([agent(1, 0)], [agent(1, 1)]);
     on(0.5);
@@ -309,4 +321,11 @@ describe('Glide', () => {
     expect(glide.view).toBeUndefined();
     expect(glide.agents).toEqual([]);
   });
+});
+
+it('tells whether two lists have the same agents in the same order', () => {
+  const list = [agent(1, 0), agent(2, 0)];
+  expect(sameOrder(list, [agent(1, 5), agent(2, 6)])).toBe(true);
+  expect(sameOrder(list, [agent(2, 0), agent(1, 0)])).toBe(false);
+  expect(sameOrder(list, [agent(1, 0)])).toBe(false);
 });
