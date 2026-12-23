@@ -87,10 +87,15 @@ export class Underfoot {
   /** How deep the water stands in a hollow of the paving, on streets this `wet`: dry from 0 down. */
   puddle(east: number, south: number, wet: number): number {
     const ground = this.at(east, south);
-    if (!this.read.ground || (ground !== 'paved' && ground !== 'street')) return -1;
-    const { meterOrigin: from, meterStep: step } = this.read.ground;
+    if (ground !== 'paved' && ground !== 'street') return -1;
     // As the look around does (in-view.ts `puddlesShow`): more stands by the kerbs.
     const kerb = ground === 'street' && this.near(east, south, SITES.kerb, (g) => g !== 'street');
+    return this.hollow(east, south, wet, kerb);
+  }
+  /** The same whatever the cell there is taken for, by a kerb or not. */
+  hollow(east: number, south: number, wet: number, kerb: boolean): number {
+    if (!this.read.ground) return -1;
+    const { meterOrigin: from, meterStep: step } = this.read.ground;
     const [x, y] = [0, 1].map(
       (i) => from[i]! + (this.from[i]! + [east, south][i]! * this.per[i]!) * step[i]!,
     ) as [number, number];
@@ -123,19 +128,26 @@ export type Site = {
   home: Home;
 };
 
-/** Whether what is there now still suits it; undefined where nothing is known. */
+/**
+ * Whether what is there now still suits it; undefined where nothing is known. As the map is zoomed,
+ * the cells of a kerb are other ones, so a puddle is one for as long as there is water in it.
+ */
 export function suits(site: Site, read: ClassRead, wet: number): boolean | undefined {
   const under = new Underfoot(read, [site.lng, site.lat]);
   const ground = under.at(0, 0);
   if (ground === undefined) return undefined;
-  if (site.home === 'puddle') return under.puddle(0, 0, wet) > SITES.deep;
+  if (site.home === 'puddle') return ground !== 'none' && under.hollow(0, 0, wet, true) > 0;
   return ground === 'field' || ground === 'soft' || ground === 'water';
 }
 
-/** The places on screen where there would be a frog, those that show from furthest first. */
+/**
+ * The places on screen where there would be a frog, those that show from furthest first. One that
+ * `lives` there stays where it is for as long as that suits it.
+ */
 export function sitesIn(
   { read, bounds: [west, south, east, north], wide, tall, crowd }: WildScene,
   wet: number,
+  lives?: ReadonlyMap<number, { site: Site }>,
 ): Site[] {
   if (!read) return [];
   const [x0, y0] = project(west, north, SITES.zoom),
@@ -161,6 +173,12 @@ export function sitesIn(
       const seed = cellHash(col, row);
       const rank = sample(seed, 0, 1);
       if (rank >= least) continue;
+      const key = row * 2 ** 23 + col;
+      const own = lives?.get(key)?.site;
+      if (own && rank < shares[own.home] && suits(own, read, wet)) {
+        found.push({ ...own, late: rank / shares[own.home] });
+        continue;
+      }
       for (let i = 0; i < SITES.tries; i++) {
         const [x, y] = [col, row].map(
           (at, k) => at + SITES.rim + (1 - 2 * SITES.rim) * sample(seed, i, 2 + k),
@@ -170,7 +188,7 @@ export function sitesIn(
         if (!home || rank >= shares[home]) continue;
         const [lng, lat] = unproject(x, y, SITES.zoom);
         found.push({
-          key: row * 2 ** 23 + col,
+          key,
           seed,
           lng,
           lat,

@@ -264,3 +264,21 @@ it('is a small squat thing with two eyes at any size, and never an `o`', () => {
   // Sitting or calling, with its throat and with one arc or two.
   for (const seen of shapes.values()) expect(seen.size).toBeGreaterThan(2);
 });
+
+it('has those who sat out in the rain call soon after it', () => {
+  let most = 0;
+  for (const minutes of [1.5, 2, 2.5]) {
+    const game = play(field, { size: [280, 158], wide: 1, middle: [600, 0], sunAltitude: NIGHT });
+    game.run(60 * minutes, {}, 1);
+    const bold = new Set([...game.croaks.values()].map(({ id }) => id));
+    const over = game.scene.clock;
+    game.croaks.clear();
+    game.run(60);
+    for (const one of bold) {
+      const calls = [...game.croaks.values()].filter(({ id }) => id === one).map(({ at }) => at);
+      most = Math.max(most, Math.min(...calls) - over);
+    }
+  }
+  expect(most).toBeGreaterThan(0);
+  expect(most).toBeLessThan(20);
+});

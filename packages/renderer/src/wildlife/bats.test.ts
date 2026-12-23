@@ -64,7 +64,6 @@ const scene = (at: number, over: Partial<WildScene> = {}): WildScene => ({
   minutes: 18 * 60,
   rain: 0,
   wet: 0,
-  past: false,
   crowd: 1,
   ...over,
 });
@@ -261,6 +260,27 @@ it('circles the lamps, close by for the most part', () => {
   offs.sort((a, b) => a - b);
   expect(offs[offs.length >> 1]).toBeLessThan(5);
   expect(offs.at(-1)).toBeLessThan(15);
+});
+
+it('keeps off a cursor at its lamp without a jump, whichever way it turns', () => {
+  const [{ lamp }] = HAUNTS as [(typeof HAUNTS)[number]];
+  const [x, y] = to(lamp.tip);
+  const near = (cursor?: LngLat) => {
+    let [close, fled] = [0, 0];
+    play(new Bats(), [0, 20], (at) => atNight(at, { cursor }), (is, was) => {
+      for (const [bat, at] of is) {
+        const before = was.get(bat);
+        if (before) expect(Math.hypot(at.x - before.x, at.y - before.y) * 30).toBeLessThan(35);
+        if (Math.hypot(at.x - x, at.y - y) < 3) close++;
+        if (at.flees) fled++;
+      }
+    }); // prettier-ignore
+    return { close, fled };
+  };
+  const [calm, shy] = [near(), near(from([x, y]))];
+  expect(calm.close).toBeGreaterThan(40);
+  expect(shy.close).toBeLessThan(calm.close / 4);
+  expect(shy.fled).toBeGreaterThan(40);
 });
 
 it('leaves a lamp that goes out, and comes back once it is lit', () => {

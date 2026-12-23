@@ -61,7 +61,6 @@ export function sceneOn(
     minutes: 12 * 60,
     rain: 0,
     wet: 0,
-    past: false,
     crowd: 1,
     ...more,
   };

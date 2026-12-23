@@ -1532,9 +1532,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lit: lampsShown,
       sunAltitude: emojiSunAltitude ?? 90,
       minutes: cityMinutes,
-      rain: rainOnLife(),
+      rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
-      past: inPast(),
       crowd: knobs.crowd,
     });
   };
@@ -2737,6 +2736,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The wild animals, and the way the cursor cleared through the mist (wildlife/). */
   let wildlife: Wildlife | undefined;
   let mistTrail: MistTrail | undefined;
+  /** Some of the mist lies on water in view, as last looked for. */
+  let mistShows = false;
   const loadWildlife = () =>
     void import('./wildlife').then(
       (wild) => {
@@ -2778,7 +2779,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             gusts = new touch.RollingGust();
             power = new modules[4].Power();
             clouds = new touch.LittleClouds();
-            lookout = drawings.createLookout((view) => emit('inviewchange', view));
+            lookout = drawings.createLookout((view) => {
+              mistShows = view.seen.includes('mist');
+              emit('inviewchange', view);
+            });
             surfacesLoaded = drawDirty = true;
             loadWildlife();
           },
@@ -3141,7 +3145,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             rolling ||
             (season?.fireworks && camera.zoom < FIREWORKS.hideZoom) ||
             touching.some(({ shake }) => shake) ||
-            (mist > 0 && mistTrail?.lively(now))
+            (mist > 0 && mistShows && mistTrail?.lively(now))
             ? LIVELY_FRAME_MS
             : STILL_FRAME_MS,
         );
@@ -3178,7 +3182,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
       if (mist > 0 && !reducedMotion)
-        mistTrail?.move(mouse && !flight ? groundAt(mouse) : undefined, now, camera.zoom);
+        mistTrail?.move(mouse && !flight && !ride ? groundAt(mouse) : undefined, now, camera.zoom);
       // Tree crowns go over the cells, and sway every frame while the wind blows through them.
       const swaying =
         knobs.crownSway &&
@@ -4086,6 +4090,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lamp = lampAt(point, pointerType);
       tapFollowed = tapFactual = false;
       wildlife?.poke(at);
+      // The press took it off the map (input.ts), but a mouse is still there.
+      if (pointerType === 'mouse') mouse = point;
       if (!reducedMotion) mistTrail?.clearing(at, performance.now(), camera.zoom);
       picker.click(point);
       if (!eligible || !target || !source || !shown) {

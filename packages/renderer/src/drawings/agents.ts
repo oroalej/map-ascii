@@ -720,6 +720,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
     flags |= Flag.whole;
+    // The margin round whoever leads an animal would wipe it out where it is a single character.
+    if (beside && size === 4) flags |= Flag.bare;
     const looks: readonly PersonLook[] = agent.people ?? [
       { figure: 'adult', paint: agent.paint ?? PAINT_NONE, lateral: 0, back: 0, flap: agent.flap },
     ];
@@ -843,10 +845,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { species, pose } = agent.bird ?? { species: 'maya', pose: agent.flap };
     const at = Math.max(0, BIRD_SPECIES_ORDER.indexOf(species)) * 6;
     const { flap } = BIRD_SPECIES[species];
-    // Down to a mark, the margin round an egret would wipe out the animal it goes with.
+    // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
+    // round a bat those it flies with.
     const { flees, flutters } = agent.bird ?? {};
-    if (species === 'egret' && size > 1 && (pose === BirdPose.perched || flees || flutters))
-      flags |= Flag.bare;
+    const close =
+      species === 'bat' ||
+      (species === 'egret' && (pose === BirdPose.perched || flees || flutters));
+    if (close && size > 1) flags |= Flag.bare;
     let name: FigureName = species === 'duck' ? 'pigeon' : species;
     let step: number = pose;
     if (pose === BirdPose.perched) {
@@ -921,17 +926,19 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         flags &= ~(Flag.left | Flag.right);
         if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
       }
+      const at = count * STRIDE;
       figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
-      // An egret on its back, unless it is a single character.
-      if (agent.rider && size < 4) {
+      // An egret on its back, unless it is a single character: from where that is drawn, or the two
+      // would step at different times.
+      if (agent.rider && size < 4 && count * STRIDE > at) {
         const { lng, lat, flap } = agent;
         const { drawSeed, back } = agent.rider;
         flags |= Flag.bare;
         riding = true;
         birdLook(
           { kind: 'bird', lng, lat, flap, drawSeed, bird: RIDER },
-          x - fx * back,
-          y - fy * back,
+          (list[at]! + list[at + 4]! / 2) * box[0] - offset[0]! - fx * back,
+          (list[at + 1]! + list[at + 5]! / 2) * box[1] - offset[1]! - fy * back,
         );
         riding = false;
       }

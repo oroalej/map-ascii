@@ -19,14 +19,16 @@ export class Wildlife {
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
 
-  /** The frame's agents, with the wild ones after them. */
+  /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */
   update(scene: WildScene): VisibleAgent[] {
-    const agents = [...scene.agents];
+    let { agents } = scene;
     const touches: LiveTouch[] = [];
     for (const troop of this.troops) {
       const wild = troop.update(scene);
-      wild.changed?.forEach((agent, i) => (agents[i] = agent));
-      if (wild.added) agents.push(...wild.added);
+      const { changed, added } = wild;
+      if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
+      changed?.forEach((agent, i) => (agents[i] = agent));
+      if (added?.length) agents.push(...added);
       if (wild.touches) touches.push(...wild.touches);
     }
     this.touches = touches;

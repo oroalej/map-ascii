@@ -787,6 +787,32 @@ it('keeps the carabao whole under an egret that is only a mark', () => {
     expect([21, 19].map((zoom) => !!bird(zoom, near))).toEqual([false, true]);
 });
 
+it('keeps an egret at one place on a carabao that walks', () => {
+  for (const zoom of [20, 19.5, 19]) {
+    const places = new Set<string>();
+    for (let east = 0; east < 6; east += 0.07) {
+      const one = agent(east, 0.4 * east, {
+        ...{ vehicle: 'carabao', inspectionId: 71302, people: [] },
+        rider: { drawSeed: -8, back: 0.3 },
+      });
+      const [animal, egret] = draw(frameOf([one], { camera: { ...camera, zoom } })).slice(-2);
+      places.add([egret!.col - animal!.col, egret!.row - animal!.row].join());
+    }
+    expect(places.size, `${zoom}`).toBe(1);
+  }
+});
+
+it('shows every bat of a stream, close together as they fly', () => {
+  const bats = [0, 1, 2].map((i) =>
+    agent(1.1 * i, 0, { kind: 'bird', drawSeed: -20 - i, bird: { species: 'bat', pose: 0 } }),
+  );
+  const flags = (zoom: number) =>
+    draw(frameOf(bats, { camera: { ...camera, zoom } }), drawBirds).map(
+      (one) => !!(one.flags & Flag.bare),
+    );
+  expect(flags(18)).toEqual([true, true, true]);
+});
+
 it('has an egret step along while it walks, and beat its wings hard as it takes off', () => {
   const perched = { species: 'egret', pose: 2 } as const;
   const sheets = (seconds: number, move: number, bird: VisibleAgent['bird']) => {

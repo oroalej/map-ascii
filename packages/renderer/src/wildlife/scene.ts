@@ -22,7 +22,7 @@ export type WildScene = {
   wide: number;
   tall: number;
   /** Whoever Life shows, in the order they are drawn and clicked in. */
-  agents: readonly VisibleAgent[];
+  agents: VisibleAgent[];
   /** Where on the ground the visitor's cursor is, if anywhere. */
   cursor?: LngLat | undefined;
   tiles: readonly LifeTile[];
@@ -37,8 +37,6 @@ export type WildScene = {
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
-  /** The map shows a year before today's. */
-  past: boolean;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
 };

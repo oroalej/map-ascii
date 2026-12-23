@@ -30,7 +30,7 @@ const WAY = {
   awayMs: 500,
   leap: 250,
   /** With more points than this its oldest end closes sooner: so many s a second for each of them. */
-  easy: 9,
+  easy: 32,
   rush: 1.5,
 } as const;
 
@@ -103,11 +103,6 @@ export class MistTrail {
       const [x, y] = grid.toCell(...at);
       return [x, y, Math.max(0, now - born) / 1000, first ? -reach : reach];
     });
-  }
-  clear() {
-    this.spots = [];
-    this.rounds = [];
-    this.held = false;
   }
 
   /** Time goes by: what has closed is forgotten. */

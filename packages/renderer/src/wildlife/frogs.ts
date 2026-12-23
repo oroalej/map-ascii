@@ -190,7 +190,17 @@ export class Frogs implements Troop {
     const night = ramp(scene.sunAltitude, ...FROGS.dusk);
     this.damp = Math.max(wet, this.damp - (rain > 0.1 ? 0 : dt / between(FROGS.damp, night)));
     const pours = rain > FROGS.pours;
-    if (pours !== this.pours) [this.pours, this.turned] = [pours, clock];
+    if (pours !== this.pours) {
+      [this.pours, this.turned] = [pours, clock];
+      // Those who sat out in it have waited for this.
+      if (!pours)
+        for (const frog of this.frogs.values())
+          if (!frog.left) {
+            frog.free = 0;
+            const soon = clock + between(CALLS.first, own(frog.site, 8, frog.bouts));
+            frog.next = Math.min(frog.next, soon);
+          }
+    }
     const poked = this.poked;
     this.poked = undefined;
     const shows = wide <= FROGS.wide && (this.damp > 0 || night > 0.5);
@@ -266,7 +276,7 @@ export class Frogs implements Troop {
     const wet = scene.wet && Math.ceil(scene.wet * 16) / 16;
     if (!read || (read === this.read && wet === this.wet)) return;
     [this.read, this.wet] = [read, wet];
-    const sites = new Map(sitesIn(scene, wet).map((site) => [site.key, site]));
+    const sites = new Map(sitesIn(scene, wet, this.frogs).map((site) => [site.key, site]));
     for (const [key, frog] of this.frogs) {
       const found = sites.delete(key);
       const suited = suits(frog.site, read, wet);

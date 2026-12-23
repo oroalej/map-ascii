@@ -11,15 +11,9 @@ import { drawSeedOf, sample } from '../life/exhaust';
 import type { LegacyStreetFixture, StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import type { VisibleAgent } from '../life/simulate';
-import {
-  between,
-  ramp,
-  ROOST,
-  roostsIn,
-  smooth,
-  type Roost,
-  type RoostInView,
-} from './roost-trees';
+import { ramp } from '../life/sky';
+import { between } from '../touch/ink';
+import { ROOST, roostsIn, smooth, type Roost, type RoostInView } from './roost-trees';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 export const BATS = {
@@ -111,8 +105,8 @@ type Bat = {
   drawSeed: number;
   /** Two waves each way that never meet: how fast they go, radians a second, and where they start. */
   waves: readonly number[];
-  /** How far it is off its way for the cursor, m to its left, and to which side it goes round it. */
-  aside: number;
+  /** How far it is off its way for the cursor, m east and north, and to which side it goes round it. */
+  push: [number, number];
   side: number;
 };
 function batOf(seed: number, ordinal: number): Bat {
@@ -123,7 +117,7 @@ function batOf(seed: number, ordinal: number): Bat {
     waves: Array.from({ length: 8 }, (_, i) =>
       i & 1 ? TAU * sample(own, i, 32) : between(i & 2 ? [4.6, 7] : [1.7, 3.1], sample(own, i, 32)),
     ),
-    aside: 0,
+    push: [0, 0],
     side: 0,
   };
 }
@@ -411,9 +405,10 @@ export class Bats implements Troop {
     const share = out ? hunting(minutes, sunAltitude) * scene.crowd : 0;
     const [west, south, east, north] = bounds;
     // The lamps just out of view keep theirs, so that they come and go over its edge.
-    const [dx, dy] = [0.04 * (east - west), 0.04 * (north - south)];
-    const inView = ([lng, lat]: LngLat) =>
-      lng > west - dx && lng < east + dx && lat > south - dy && lat < north + dy;
+    const { off } = BATS;
+    const [w, s] = localMetricProjection([west, south]).from([-off, -off]);
+    const [e, n] = localMetricProjection([east, north]).from([off, off]);
+    const inView = ([lng, lat]: LngLat) => lng > w && lng < e && lat > s && lat < n;
     const burning = new Set<number>();
     for (const haunt of this.haunts.all) {
       const { key, lamp } = haunt;
@@ -446,10 +441,11 @@ export class Bats implements Troop {
         if (bat.here <= 0) continue;
         hunterAt(bat, time, here);
         hunterAt(bat, time + AHEAD, next);
-        const [x, y] = [next.x - here.x, next.y - here.y];
-        const long = Math.hypot(x, y) || 1;
-        [here.east, here.north] = [x / long, y / long];
-        this.swerve(bat, mouse);
+        // Its way turns all the time, so it keeps off the cursor whichever side that is on.
+        const [x, y] = mouse ? [here.x - mouse[0], here.y - mouse[1]] : [0, 0];
+        const far = Math.hypot(x, y) || 1;
+        const by = Math.max(0, this.shy - far) / far;
+        this.shove(bat, x * by, y * by);
         this.add(bat, flat.from, bounds, HUNTER_LABEL);
       }
       if (!lit && bats.every((bat) => bat.here <= 0)) crews.delete(key);
@@ -458,10 +454,10 @@ export class Bats implements Troop {
 
   /**
    * Has a bat that is `here` fly round the cursor, on the side it is on: the more to its side the
-   * nearer it gets, and back on its way behind it. It takes a moment to do either.
+   * nearer it gets, and back on its way behind it.
    */
   private swerve(bat: Bat, mouse: readonly number[] | undefined) {
-    const { here, shy, dt } = this;
+    const { here, shy } = this;
     let aim = 0;
     if (mouse) {
       const [x, y] = [here.x - mouse[0]!, here.y - mouse[1]!];
@@ -472,9 +468,17 @@ export class Bats implements Troop {
         aim = bat.side * Math.max(0, shy * (1 - along * along) - bat.side * left);
       }
     }
-    const step = (aim - bat.aside) * (1 - Math.exp(-(aim ? 8 : 3) * dt));
-    bat.aside += Math.min(BATS.swerve * dt, Math.max(-BATS.swerve * dt, step));
-    if (!aim && Math.abs(bat.aside) < 0.1) bat.side = 0;
+    this.shove(bat, -here.north * aim, here.east * aim);
+    if (!aim && Math.hypot(...bat.push) < 0.1) bat.side = 0;
+  }
+  /** Has a bat go so far off its way, m east and north, or back on it: it takes a moment to do either. */
+  private shove({ push }: Bat, x: number, y: number) {
+    const { dt } = this;
+    const soon = 1 - Math.exp(-(x || y ? 8 : 3) * dt);
+    const [dx, dy] = [(x - push[0]) * soon, (y - push[1]) * soon];
+    const most = Math.min(1, (BATS.swerve * dt) / (Math.hypot(dx, dy) || 1));
+    push[0] += dx * most;
+    push[1] += dy * most;
   }
 
   /** Adds one that is `here`, if it is in view; it faces where it is `next`. */
@@ -485,8 +489,8 @@ export class Bats implements Troop {
     label: string,
   ): boolean {
     const { here, next } = this;
-    const x = here.x - here.north * bat.aside,
-      y = here.y + here.east * bat.aside;
+    const x = here.x + bat.push[0],
+      y = here.y + bat.push[1];
     const at = from([x, y]);
     const [lng, lat] = at;
     if (lng < west || lng > east || lat < south || lat > north) return false;
@@ -502,7 +506,7 @@ export class Bats implements Troop {
       bird: {
         species: 'bat',
         pose: flap ? BirdPose.raised : BirdPose.spread,
-        ...(Math.abs(bat.aside) > 0.5 && { flees: true }),
+        ...(Math.hypot(...bat.push) > 0.5 && { flees: true }),
       },
       drawSeed: bat.drawSeed,
       fieldLabel: label,

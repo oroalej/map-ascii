@@ -53,7 +53,7 @@ const THICKEST = '=';
 /** The way the visitor's cursor clears: how it opens, and closes again behind it. */
 export const TRAIL = {
   /** Points at most, for the shader. */
-  most: 14,
+  most: 40,
   /** Never narrower than so many characters to a side. */
   least: 3,
   /** It opens from this share of its width to all of it, in s. */

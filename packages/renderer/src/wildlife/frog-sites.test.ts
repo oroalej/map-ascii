@@ -72,6 +72,21 @@ it('has them on fields, at the edge of fresh water, and by the kerb in the puddl
   expect(look('water_sea', 0)).toEqual([]);
 });
 
+it('keeps one in its puddle as the cells round it change with the zoom', () => {
+  const street: Land = (x) => (Math.abs(x) < 4 ? 'road_minor' : 'paving');
+  const look = (wide: number, land = street) => sceneOn(land, { size: [60, 60], wide });
+  const lives = sitesIn(look(0.4), 1).filter(({ home }) => home === 'puddle');
+  expect(lives.length).toBeGreaterThan(0);
+  // The kerb is a cell further off now, and there is a little less water.
+  const now = look(0.3, (x) => (Math.abs(x) < 5.5 ? 'road_minor' : 'paving'));
+  const known = new Map(lives.map((site) => [site.key, { site }]));
+  expect(places(sitesIn(now, 0.95, known))).toEqual(expect.arrayContaining(places(lives)));
+  for (const site of lives) {
+    expect(suits(site, now.read!, 0.95)).toBe(true);
+    expect(suits(site, now.read!, 0)).toBe(false);
+  }
+});
+
 it('lets one stay for as long as its ground is what it was', () => {
   const scene = sceneOn(field);
   const [site] = sitesIn(scene, 0);

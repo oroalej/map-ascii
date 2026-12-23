@@ -15,7 +15,9 @@ import { Habitat } from '../life/birds';
 import { sample } from '../life/exhaust';
 import { LAMP_STRIDE, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
+import { ramp } from '../life/sky';
 import type { TilePoint } from '../raster/tile-space';
+import { between } from '../touch/ink';
 import type { LngLat } from './scene';
 
 export const ROOST = {
@@ -66,11 +68,7 @@ export type Roost = {
 };
 
 const TAU = 2 * Math.PI;
-export const ramp = (at: number, from: number, to: number) =>
-  Math.min(1, Math.max(0, (at - from) / (to - from)));
 export const smooth = (at: number) => at * at * (3 - 2 * at);
-export const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
 
 type Crown = TilePoint & { reach: number };
 /**
