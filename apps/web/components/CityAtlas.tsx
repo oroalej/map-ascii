@@ -11,6 +11,7 @@ import type { MetaState } from '@/lib/city-meta';
 import { useLandmarks } from '@/state/useLandmarks';
 import { useAtlasStore } from '@/state/store';
 import { useAtlasEvents } from '@/state/useAtlasEvents';
+import { isPastId } from '@/lib/timeline';
 import { usePastShown } from '@/state/timeline';
 import { useTimeline } from '@/state/useTimeline';
 import { useTourPlayer } from '@/state/useTourPlayer';
@@ -218,7 +219,8 @@ export function CityAtlas({
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />
-        ) : (
+        ) : isPastId(selection.id) ? null : (
+          // The timeline has the dialogs of its own moments and places.
           <LandmarkFacts
             city={slug}
             subdivisionLabel={subdivisionLabel}

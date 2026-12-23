@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   popoverAnchorVisible,
   popoverArrowOffset,
@@ -13,15 +13,19 @@ import {
 import { TOOLTIP_INSET } from '@/lib/tooltip';
 import { usePlayStore } from '@/state/play';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
-import { LandmarkDetails, type LandmarkDetailsProps } from './LandmarkDetails';
 import { focusFacts, publishFactsVisible } from './facts-visibility';
 import styles from './LandmarkFacts.module.css';
 
+/** What a facts dialog's shell needs, whatever it tells about. */
+export type FactsShellProps = { headingId: string; sequence: number; children: ReactNode };
+
+/** The shell on a desktop: a popover beside the place, wherever the map moves it. */
 export function LandmarkPopover({
   anchor,
   sequence,
-  ...body
-}: LandmarkDetailsProps & { anchor: readonly [number, number] | null; sequence: number }) {
+  headingId,
+  children,
+}: FactsShellProps & { anchor: readonly [number, number] | null }) {
   const atlas = useAtlasInstance((s) => s.atlas);
   const canvas = useAtlasInstance((s) => s.canvas);
   const ref = useRef<HTMLDivElement>(null);
@@ -148,10 +152,10 @@ export function LandmarkPopover({
       className={styles.popover}
       role="dialog"
       aria-modal="false"
-      aria-labelledby={body.headingId}
+      aria-labelledby={headingId}
       data-speech-obstacle
     >
-      <LandmarkDetails {...body} />
+      {children}
     </div>
   );
 }

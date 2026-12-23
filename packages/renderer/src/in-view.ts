@@ -7,9 +7,9 @@
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { FITS, isFar } from './characters';
+import { FITS, isFar, TINY } from './characters';
 import { classId } from './classes';
-import { groundBits, TINY } from './drawings/agents';
+import { groundBits } from './drawings/agents';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
@@ -18,6 +18,7 @@ import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
+import { mistAt } from './life/mist';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
@@ -52,6 +53,8 @@ export type Seen =
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'frogs'
+  | 'mist'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -89,6 +92,8 @@ export type LookFrame = {
   bounds: LngLatBounds;
   read: ClassRead;
   agents: readonly VisibleAgent[];
+  /** Whom an old year's everyday life shows there (surroundings.ts `groupsInView`). */
+  everyday?: readonly LifeFocus[];
   /** Whoever the visitor carries, over everything else (carry.ts). */
   carried?: VisibleAgent;
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
@@ -106,6 +111,11 @@ export type LookFrame = {
   wet: number | undefined;
   /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
   showers?: readonly Cloudburst[];
+  /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
+  frogs?: boolean;
+  /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
+  mist?: number;
+  mistOffset?: Meters;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -393,6 +403,28 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   return false;
 }
 
+const water = lies(Ground.water);
+/**
+ * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
+ * times at most, for a view that is all water.
+ */
+const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
+/** Whether any of the dawn's mist lies on the water, and thick enough that one takes it for mist. */
+function mistShows({ read, streets, mist = 0, mistOffset = [0, 0] }: LookFrame): boolean {
+  if (mist <= 0 || !streets || !read.ground) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  const [across, down] = [read.width, read.height].map((size, i) =>
+    Math.ceil(Math.max(LYING.apart[i]! / Math.abs(step[i]!), size / LYING.most[i]!)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      if (!water(classAt(read, col, row))) continue;
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (mistAt(at, mistOffset, mist) > 0.2) return true;
+    }
+  return false;
+}
+
 /** Whether some of a line is within the bounds. */
 const crosses = ([west, south, east, north]: LngLatBounds, a: Point, b: Point) =>
   !!clipUtilityLine(
@@ -441,6 +473,7 @@ export function lookAround(frame: LookFrame): InView {
   const meters = (metersPerCssPx(camera) * asciiBox(camera.zoom, dpr)[0]) / dpr;
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
+  for (const group of frame.everyday ?? []) seen.add(group);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried)) seen.add(name);
   for (const agent of agents) {
@@ -469,7 +502,9 @@ export function lookAround(frame: LookFrame): InView {
   if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
+  if (frame.frogs) seen.add('frogs');
   if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters) };
@@ -482,7 +517,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'fireworks',
+  'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

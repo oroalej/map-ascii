@@ -623,7 +623,7 @@ describe('who is in the way', () => {
     const session = begin('person');
     play(session, 0.05);
     const [drawn, latest] = [3, 5].map((x) => [near(x, 0, { kind: 'vehicle', vehicle: 'car' })]);
-    session.step((now += 1000 / 60), camera, drawn!, latest!);
+    session.step((now += 1000 / 60), camera, drawn!, latest);
     const { neighbors } = vi.mocked(stepAvatar).mock.calls.at(-1)![2];
     expect(neighbors.map(({ body }) => Math.round(body.x))).toEqual([3, 5]);
   });

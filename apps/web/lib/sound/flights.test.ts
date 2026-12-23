@@ -74,8 +74,66 @@ it('is quieter for birds that go by themselves, and for those far off, unless po
 it('leaves the crying to a bird that has just answered a click', () => {
   const flights = new Flights();
   flights.step(scene({ agents: flock(SITS) }), 0);
-  const heard = flights.step(scene({ agents: flock(FLEES) }), 0.25, new Set([3]));
+  expect(flights.answers(0.1)).toBe(true);
+  const heard = flights.step(scene({ agents: flock(FLEES) }), 0.25);
   expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['wingsSmall']));
+});
+
+it('lets no bird answer a click when one of its flock has just cried', () => {
+  const flights = new Flights();
+  flights.step(scene({ agents: flock(SITS) }), 0);
+  expect(flights.step(scene({ agents: flock(FLEES) }), 0.25).at(-1)!.name).toBe('chirp');
+  expect(flights.answers(0.4)).toBe(false);
+  expect(flights.answers(2)).toBe(true);
+});
+
+it('has an egret complain once in a while, and leaves bats that set out by themselves alone', () => {
+  const [, off] = looks({}, flock(SITS, 3, 'egret'), flock(FLEES, 3, 'egret'));
+  expect(off!.map(({ name }) => name)).not.toContain('egretCroak');
+  vi.mocked(Math.random).mockReturnValue(0.2);
+  const [, cross] = looks({}, flock(SITS, 3, 'egret'), flock(FLEES, 3, 'egret'));
+  expect(cross!.filter(({ name }) => name === 'egretCroak')).toHaveLength(1);
+  const [, streaming] = looks({}, flock(SITS, 30, 'bat'), flock(FLIES, 30, 'bat'));
+  expect(streaming).toEqual([]);
+});
+
+it('hears bats that are shooed flap off, and one of them scold', () => {
+  const stream = (doing: Doing) => flock(doing, 4, 'bat');
+  const [passing, shooed, swerving] = looks({}, stream(FLIES), stream(FLEES), stream(FLEES));
+  expect(passing).toEqual([]);
+  expect(shooed!.map(({ name }) => name)).toEqual([
+    ...Array.from({ length: 4 }, () => 'batFlurry'),
+    'batScold',
+  ]);
+  expect(swerving).toEqual([]);
+  // One that was never seen before is heard all the same, but not after nobody looked for a while.
+  expect(looks({}, [], stream(FLEES))[1]).toHaveLength(5);
+  expect(looks({}, stream(FLEES))[0]).toEqual([]);
+  // It never leaves, so it is heard again and again for as long as someone is after it.
+  const chased = looks({}, ...Array.from({ length: 28 }, () => [bird(1, FLEES, 0, 'bat')]));
+  expect(chased.flat().filter(({ name }) => name === 'batFlurry')).toHaveLength(3);
+  // Off to the side of the view as well: that is where the cursor is.
+  const [, aside] = looks({}, [bird(1, FLIES, 60, 'bat')], [bird(1, FLEES, 60, 'bat')]);
+  expect(aside).toHaveLength(2);
+});
+
+it('hears an egret flutter after its carabao softly, and not every time', () => {
+  const egret = (doing: Doing, fieldLabel?: string): SoundingAgent[] => [
+    { ...bird(1, doing, 0, 'egret'), ...(fieldLabel && { fieldLabel }) },
+  ];
+  const [, off] = looks({}, egret(SITS), egret(FLIES));
+  const hops = [SITS, FLIES, SITS, FLIES, SITS, FLIES].map((doing) => egret(doing, 'with it'));
+  const heard = looks({}, ...hops).flat();
+  expect(heard).toHaveLength(1);
+  expect(heard[0]!.level.gain).toBeLessThan(off![0]!.level.gain);
+  expect(heard[0]!.rate).toBeGreaterThan(off![0]!.rate);
+});
+
+it('hears an egret that is scared off a carabao', () => {
+  const { bird: _, ...on } = bird(9, SITS, 0, 'egret');
+  const carabao: SoundingAgent = { ...on, kind: 'person', rider: { drawSeed: 1, back: 0.3 } };
+  const [, off] = looks({}, [carabao], [bird(1, FLEES, 0, 'egret')]);
+  expect(off!.map(({ name }) => name)).toEqual(['wingsBroad']);
 });
 
 it('makes nothing of what happened while nobody was looking', () => {

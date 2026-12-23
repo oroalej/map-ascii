@@ -17,7 +17,8 @@ export const TIME_CHOICES: readonly TimeChoice[] = [
 ];
 /** Each fixed choice's local time, in minutes past midnight. */
 export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
-  dawn: 5 * 60 + 30,
+  // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
+  dawn: 6 * 60,
   morning: 8 * 60,
   noon: 12 * 60,
   dusk: 18 * 60,

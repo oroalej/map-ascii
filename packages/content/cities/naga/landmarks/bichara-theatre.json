@@ -30,14 +30,26 @@
       "title": "Google Maps satellite",
       "url": "https://www.google.com/maps/@13.62269,123.18425,20z/data=!3m1!1e3",
       "note": "Public satellite reference inspected October 8, 2026 with the frozen OSM outlines. The large corner roof occupies way/23671040. Imagery date is unknown; no age is inferred and no bitmap ships."
+    },
+    {
+      "title": "Romano 2022, Mula Gitnang Silangan Hanggang Lupaing Bikol, Katipunan 9:1",
+      "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1204&context=katipunan",
+      "note": "Opened December 23, 2026. Pages 25 and 27: opened in 1923 by Emily Panayotti-Bichara, a Palestinian born in Bethlehem, and Victor Bichara, a Lebanese; in 2022 the first hall was still open. The city's newsletter calls both Lebanese."
+    },
+    {
+      "title": "Bicol Mail 2024: Century-old theatre to be declared heritage site",
+      "url": "https://www.bicolmail.net/single-post/century-old-theatre-to-be-declared-heritage-site",
+      "note": "Opened December 23, 2026. Open since 1923; has the cinema closed in 2014, against Romano 2022 and the city's newsletter of 2023, so no closing year is given."
     }
   ],
   "facts": [
     {
       "text": {
-        "en": "The Lebanese couple Victor Bichara and Emily Panayotti opened movie houses in Naga in the 1920s, a turning point for the city's cinema business."
+        "en": "Victor Bichara, a Lebanese, and his wife Emily Panayotti, a Palestinian, opened their cinema in Naga in 1923, a turning point for the city's cinema business."
       },
-      "source": 2
+      "source": 5,
+      "year": 1923,
+      "certainty": "exact"
     },
     {
       "text": {
@@ -49,7 +61,7 @@
     },
     {
       "text": {
-        "en": "By 2023 the Bichara Theatre had become the Bichara Mall, likely the last of downtown's old movie houses still showing films."
+        "en": "By 2023 the Bichara Theatre had become the Bichara Mall. Accounts differ on when it showed its last film."
       },
       "source": 2,
       "year": 2023,

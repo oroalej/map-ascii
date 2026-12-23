@@ -64,6 +64,19 @@ it('takes the camera and the keys from whatever else has them', () => {
   expect(document.activeElement).toBe(canvas);
 });
 
+it('pauses a timeline that would fly off to its next moment, and lets the years go by', () => {
+  const start = (visiting: boolean) => {
+    useTimelineStore.setState({ visiting });
+    useAtlasStore.setState({ playing: true });
+    playControls.start('person');
+    return useAtlasStore.getState().playing;
+  };
+  expect(start(true)).toBe(false);
+  playControls.stop();
+  expect(start(false)).toBe(true);
+  useTimelineStore.setState({ visiting: true });
+});
+
 it('starts a new one off the ground, and leaves the same one be', () => {
   playControls.start('bird');
   usePlayStore.setState({ perched: true });

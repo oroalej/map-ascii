@@ -49,7 +49,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -71,7 +71,9 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:emoji' ||
     entry.id === 'info:folklore' ||
     entry.id === 'info:fish' ||
+    entry.id === 'info:frogs' ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:mist' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -168,8 +170,12 @@ const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
 /** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
 const LAMP = 0xffc773;
 const POOL = ':(*):';
+/** A frog's green (wildlife/frog-look.ts). */
+const FROG = 0x8fdc4c;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
+const MIST = '#99a6b5';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -362,8 +368,16 @@ export function legendEntries(
       id: 'info:fish',
       classes: [],
       label: 'Fish (simulated)',
-      glyphs: '><>',
+      glyphs: '~0>',
       color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
+    });
+  if (life && inView && has('frogs'))
+    simulated({
+      id: 'info:frogs',
+      classes: [],
+      label: 'Frogs (simulated)',
+      glyphs: '{&:',
+      color: thing(FROG),
     });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({
@@ -388,6 +402,14 @@ export function legendEntries(
       label: 'Puddles (simulated)',
       glyphs: '-~~-',
       color: PUDDLE,
+    });
+  if (inView && has('mist'))
+    simulated({
+      id: 'info:mist',
+      classes: [],
+      label: 'Mist (simulated)',
+      glyphs: '(-~=)',
+      color: MIST,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.

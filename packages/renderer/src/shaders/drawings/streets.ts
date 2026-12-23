@@ -8,16 +8,16 @@
  *   sidewalks beside the streets, parking bays, tracks, fences and footpaths; and the small things
  *   that stand on the ground, each as a few characters of its own (drawings/furniture.ts).
  */
-import { utilitySeed } from '@atlas/shared';
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
 import { gustGlsl } from '../../life/gusts';
+import { BANKS, mistGlsl } from '../../life/mist';
 import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
-import { SKY, skyNoiseGlsl } from '../../life/sky';
+import { skyNoiseGlsl } from '../../life/sky';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
@@ -51,8 +51,6 @@ const BAND = FITS.kerbs;
 
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
-/** Wisps of mist some 14 m long: lattice cells in the sky's wrap. */
-const WISPS = Math.round(SKY.wrap / 14);
 
 /** A character in quotes is its number in the atlas. */
 const letters = (source: string) =>
@@ -121,10 +119,8 @@ uniform float u_rain;          // 0-1: how hard it rains, and how wet the street
 uniform float u_wet;
 uniform bool u_fish;
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
-uniform vec2 u_mistOffset;
 ${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival, candles and drying rice are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -168,7 +164,9 @@ int leaping(vec2 mid, ivec2 at) {
   if (madeAt(mid - leap.xy * u_box) != ${Ground.water}) return -1;
   float since = leap.z - ${float(LEAPS.out)};
   if (since > 0.0 && since < ${float(LEAPS.ring)}) ring(leap.xy, since * ${float(RINGS.fish)});
-  return since > 0.0 || leap.y != 0.0 || abs(leap.x) > 1.0 ? -1 : (leap.x == 0.0) == (leap.w > 0.0) ? '<' : '>';
+  // From above: its tail, its back and its head.
+  float ahead = leap.x * leap.w;
+  return since > 0.0 || leap.y != 0.0 || abs(ahead) > 1.0 ? -1 : ahead < 0.0 ? '~' : ahead == 0.0 ? '0' : leap.w > 0.0 ? '>' : '<';
 }
 // Waves are short runs in rows, which the wind carries, each at a pace of its own: 0-1, one to a run.
 float runAt(ivec2 at) {
@@ -178,9 +176,11 @@ float runAt(ivec2 at) {
   float along = float(at.x) - carried.x * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u);
   return float(cellHash(ivec2(int(floor(along / 5.0)), row)) & 255u) / 255.0;
 }
-// How thick the dawn's mist lies on the water, in long wisps.
-float mistAt(vec2 meters) {
-  return u_mist > 0.0 ? skyNoise((meters - u_mistOffset) * vec2(1.0, 3.0), ${WISPS}, ${utilitySeed('mist:wisp')}u) + 0.5 * u_mist - 1.0 : -1.0;
+// Whether there is water within a character or two.
+bool ashore(vec2 at) {
+  vec2 x = vec2(2.0 * u_box.x, 0.0), y = vec2(0.0, 1.4 * u_box.y);
+  return madeAt(at + x) == ${Ground.water} || madeAt(at - x) == ${Ground.water} ||
+    madeAt(at + y) == ${Ground.water} || madeAt(at - y) == ${Ground.water};
 }
 // Whether a lamp near by lies in the water here: broken into streaks, that shimmer in their turn.
 bool mirrored(ivec2 at) {
@@ -231,6 +231,9 @@ void main() {
       return;
     }
   }
+  ivec2 at = site();
+  // The dawn's mist: only once here, for whatever is drawn below.
+  int veil = u_mist > 0.0 && d <= 0.0 ? mistPart(at, mid, meters) : -1;
   if (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.court})) {
     // Where it ends within the box is its shore, or a court's line; the way out of it is across that.
     vec2 past = vec2(0.0);
@@ -242,12 +245,13 @@ void main() {
     }
     if (dot(past, past) > 1.0) {
       float lean = abs(past.y) / (abs(past.x) + 0.0001);
+      // Mist over a shore only veils its line, or the water would lose its shape.
+      float veiled = made == ${Ground.water} && veil >= 0 ? 0.8 * min(misted, 1.0) : 0.0;
       put(lean < 0.45 ? '|' : lean > 2.6 ? (past.y > 0.0 ? '_' : '-') : past.x * past.y > 0.0 ? '/' : '\\',
-        clear(vec3(0.85, 0.82, 0.7)), seen);
+        mix(clear(vec3(0.85, 0.82, 0.7)), 0.8 * mistInk(), veiled), seen);
       return;
     }
   }
-  ivec2 at = site();
   uint hash = cellHash(at);
   float dice = float(hash & 1023u) / 1023.0, tone = 0.8 + 0.4 * float((hash >> 10) & 255u) / 255.0;
   bool odd = (at.y & 1) == 1;
@@ -282,10 +286,6 @@ void main() {
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
     glyph = rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough ? '~' : run < 0.75 ? '-' : ' ';
     ink = mix(clear(mix(vec3(0.2, 0.62, 1.0), own, 0.35)) * (glyph == '-' ? 0.7 : 1.1), vec3(0.1, 0.45, 0.95), 0.6 * rough);
-    if (mistAt(meters) > 0.3 * (0.5 - dice)) {
-      glyph = dice < 0.35 ? '.' : dice < 0.8 ? '-' : ' ';
-      ink = vec3(0.5, 0.54, 0.58);
-    }
   } else if (made == ${Ground.walk}) {
     glyph = ':';
     ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
@@ -325,6 +325,13 @@ void main() {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
   }
+  // Mist lies on the water, and where it is thick some of it spills over the shore.
+  if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
+  if (veil >= 0) {
+    glyph = veil;
+    ink = mistInk() * (water ? 1.0 : 0.8);
+    blades = false;
+  }
   if (blades && glyph != ' ' && push > 0.05) {
     // Some stand stiffer than others, so a gust is bent blades among the upright, never a solid block.
     float soft = float(hash >> 22u & 255u) / 255.0;
@@ -334,7 +341,7 @@ void main() {
   if (u_lamps > 0.0 && (water || puddle > 0.0) && mirrored(at)) {
     // On a road an equals sign would be paint.
     glyph = water && dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
-    ink = vec3(1.0, 0.68, 0.28) * u_lamps;
+    ink = vec3(1.0, 0.68, 0.28) * u_lamps * (veil < 0 ? 1.0 : 1.0 - 0.6 * min(misted, 1.0));
   }
   int part = fish < 0 ? ringPart(opened.xy, opened.z) : fish;
   if (part >= 0) {

@@ -59,6 +59,8 @@ export const playControls = {
   /** The visitor chose who to be: whatever else has the camera or the arrow keys lets go. */
   start: (kind: PlayKind) => {
     tourControls.grab();
+    // A timeline that visits its moments would fly off with the camera.
+    if (useTimelineStore.getState().visiting) useAtlasStore.setState({ playing: false });
     useAtlasInstance.getState().atlas?.stopFollowing();
     if (useAtlasStore.getState().selectedId !== null) selectPlace(null);
     if (!typingInField()) mapCanvas()?.focus({ preventScroll: true });

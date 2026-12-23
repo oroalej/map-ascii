@@ -7,6 +7,7 @@ import { useSmallScreen } from '@/lib/screen';
 import { useAtlasStore } from '@/state/store';
 import { useUiStore } from '@/state/ui';
 import { useSelectedDetails } from '@/state/useSelectedDetails';
+import { LandmarkDetails } from './LandmarkDetails';
 import { LandmarkPopover } from './LandmarkPopover';
 import { LandmarkSheet } from './LandmarkSheet';
 
@@ -65,18 +66,23 @@ export function LandmarkFacts({
     (small && touring && selection.origin === 'programmatic')
   )
     return null;
-  const body = {
-    landmark,
-    dishes,
-    drawing: pieces.find((a) => a.osm_id === id),
-    subdivisionLabel,
-    details,
+  const shell = {
     headingId,
     sequence,
+    children: (
+      <LandmarkDetails
+        landmark={landmark}
+        dishes={dishes}
+        drawing={pieces.find((a) => a.osm_id === id)}
+        subdivisionLabel={subdivisionLabel}
+        details={details}
+        headingId={headingId}
+      />
+    ),
   };
   return small ? (
-    <LandmarkSheet key={sequence} {...body} />
+    <LandmarkSheet key={sequence} {...shell} />
   ) : (
-    <LandmarkPopover key={sequence} {...body} anchor={anchor} />
+    <LandmarkPopover key={sequence} {...shell} anchor={anchor} />
   );
 }

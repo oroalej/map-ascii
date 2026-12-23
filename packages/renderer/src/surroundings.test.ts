@@ -8,6 +8,8 @@ import {
   fireworkBursts,
   fixturePlaces,
   groundUnder,
+  groupsInView,
+  soundingActs,
 } from './surroundings';
 
 it('shares the view out by class, empty cells included', () => {
@@ -101,4 +103,67 @@ it('places a carnival of many rides once, at its carousel', () => {
   // A tree without power plays nothing.
   const dark = { ...fixtures[3]!, out: true } as StreetFixture;
   expect(fixturePlaces([dark])).toEqual([]);
+});
+
+it('tells what a scene is showing, where, and for how long already', () => {
+  const acts = [
+    { kind: 'fire', at: [1, 2], radius: 30, to: 5 },
+    {
+      kind: 'boats',
+      craft: 'banca',
+      count: 1,
+      path: [
+        [3, 0],
+        [4, 0],
+        [5, 0],
+      ],
+      from: 4,
+    },
+    { kind: 'storm', winds: [{ from: 0, toward: 90, strength: 1 }], from: 6 },
+  ] as const;
+  const at = (time: number) =>
+    soundingActs({ of: { still: 0, acts }, time, everyday: false }, [9, 9], 5);
+  expect(at(4.5)).toEqual([
+    { kind: 'fire', lng: 1, lat: 2, time: 4.5 },
+    { kind: 'boats', lng: 4, lat: 0, time: 0.5 },
+  ]);
+  // A storm is wherever one looks.
+  expect(at(6).map(({ kind, lng }) => [kind, lng])).toEqual([
+    ['boats', 4],
+    ['storm', 9],
+  ]);
+});
+
+it('hears of everyday life only what is drawn from so far up, each time it comes round', () => {
+  const acts = [
+    { kind: 'crowd', at: [1, 2], radius: 5, who: 'child', count: 3 },
+    { kind: 'boats', path: [[3, 0], [4, 0]], craft: 'banca', count: 1, from: 10, to: 14, again: 60 }, // prettier-ignore
+  ] as const;
+  const kinds = (time: number, wide: number) =>
+    soundingActs({ of: { still: 0, acts }, time, everyday: true }, [9, 9], wide).map(
+      ({ kind, time: at }) => [kind, at],
+    );
+  expect(kinds(12, 2)).toEqual([
+    ['crowd', 12],
+    ['boats', 2],
+  ]);
+  expect(kinds(20, 2)).toEqual([['crowd', 20]]);
+  expect(kinds(72, 2)[1]).toEqual(['boats', 2]);
+  expect(kinds(72, 9)).toEqual([['boats', 2]]);
+});
+
+it('tells the legend who of an old year is on screen, and nobody of a story', () => {
+  const acts = [
+    { kind: 'boats', path: [[0, 0], [1, 1], [2, 2]], craft: 'banca', count: 2 }, // prettier-ignore
+    { kind: 'animals', of: 'dog', at: [1, 1], radius: 5, count: 1 },
+    { kind: 'animals', of: 'pig', at: [1, 1], radius: 5, count: 1 },
+    { kind: 'strollers', path: [[8, 8], [9, 9]], who: ['villager'], count: 2 }, // prettier-ignore
+  ] as const;
+  const seen = (everyday: boolean, wide: number, bounds: [number, number, number, number]) =>
+    groupsInView({ of: { still: 0, acts }, time: 1, everyday }, bounds, wide);
+  expect(seen(true, 1, [0, 0, 5, 5])).toEqual(['boats', 'pets']);
+  expect(seen(true, 1, [5, 5, 10, 10])).toEqual(['people']);
+  // From high up only the boats are drawn.
+  expect(seen(true, 9, [0, 0, 10, 10])).toEqual(['boats']);
+  expect(seen(false, 1, [0, 0, 10, 10])).toEqual([]);
 });

@@ -18,6 +18,7 @@ import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
+import { mistUniforms } from '../life/mist';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
@@ -275,8 +276,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),
-      u_mist: weather.mist ?? 0,
-      u_mistOffset: weather.mistOffset ?? [0, 0],
+      ...mistUniforms(weather, frame.daylight),
     },
     programs.fullUniforms,
   );

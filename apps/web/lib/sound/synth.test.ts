@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SHOT_GAIN } from './mix';
 import { MARCH_TEMPO } from './parade';
-import { LOOP_NAMES, SHOT_NAMES, SOUND_RATE, synthesize, type SoundName } from './synth';
+import {
+  LOOP_NAMES,
+  SHOT_NAMES,
+  SOUND_RATE,
+  synthesize,
+  type ShotName,
+  type SoundName,
+} from './synth';
 import { takesOf } from './takes';
 
 const NAMES: readonly SoundName[] = [...LOOP_NAMES, ...SHOT_NAMES];
@@ -197,6 +205,49 @@ describe('synthesize', () => {
     // Feathers, not hiss.
     for (const [name, take] of all(['wingsSmall', 'wingsPigeon', 'wingsBroad']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(2200);
+  });
+
+  it('croaks low and round, pips a little higher, and hisses at nobody', () => {
+    const register = (name: SoundName) =>
+      sounds.get(name)!.map((x) => pitchOfEnergy(x)) as readonly number[];
+    expect(Math.max(...register('frogCroak'))).toBeLessThan(800);
+    expect(Math.min(...register('frogPip'))).toBeGreaterThan(1.5 * register('frogCroak')[0]!);
+    expect(Math.max(...register('frogPip'))).toBeLessThan(1700);
+    // Whoever shoos a bat hears it at once.
+    for (const [name, take] of all(['batFlurry', 'batScold']))
+      expect(rms(sound(name, take).slice(0, 0.1 * SOUND_RATE)), `${name} ${take}`).toBeGreaterThan(
+        0.05,
+      );
+    for (const name of ['frogHop', 'egretCroak', 'wingsBat'] as const)
+      expect(Math.max(...register(name)), name).toBeLessThan(1000);
+    // Every croak swells: none starts with a knock.
+    for (const [name, take] of all(['frogCroak', 'frogPip']))
+      expect(peak(sound(name, take).slice(0, 0.012 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
+  it('keeps bats under every other animal, until they are shooed', () => {
+    /** The loudest tenth of a second of it, as loud as it is played. */
+    const loudest = (name: ShotName) => {
+      const n = Math.round(SOUND_RATE / 10);
+      return Math.max(
+        ...sounds
+          .get(name)!
+          .flatMap((x) =>
+            Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+              rms(x.slice(i * n, i * n + n)),
+            ),
+          )
+          .map((level) => level * SHOT_GAIN[name]),
+      );
+    };
+    const bats = Math.max(loudest('wingsBat'), loudest('batChirp'));
+    for (const name of ['frogCroak', 'frogPip', 'wingsSmall', 'egretCroak', 'chirp'] as const)
+      expect(loudest(name), name).toBeGreaterThan(bats);
+    // Shooed they are heard, about as well as a sparrow.
+    expect(loudest('batFlurry')).toBeGreaterThan(1.5 * bats);
+    expect(loudest('batFlurry')).toBeLessThan(1.3 * loudest('wingsSmall'));
+    expect(loudest('batScold')).toBeGreaterThan(2 * loudest('batChirp'));
+    expect(loudest('batScold')).toBeLessThan(loudest('chirp'));
   });
 
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
