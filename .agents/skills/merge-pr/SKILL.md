@@ -17,7 +17,7 @@ Invoking `$merge-pr` authorizes these actions, for that branch only:
 - fixing failing CI on its branch (gate 4) and running `$review-pr` on commits pushed after the caller's review (gate 2)
 - creating and removing a detached work tree for those commits when the branch's worktree can't be used
 - commenting on its PR with the conflict decisions that merge made
-- merging its PR into `main`, which deploys to production through Vercel
+- merging its PR into `main`, which goes live with the next daily deploy (`docs/DEPLOYMENT.md`)
 - deleting its task scratch in `.plans/` and its `pr<N>-review-fixes/` folder
 - stopping processes started from its worktree (a leftover `serve` or `dev` server, a watcher) before removing it
 - deleting its local branch and its worktree folder
