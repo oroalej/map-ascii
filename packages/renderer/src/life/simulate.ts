@@ -24,7 +24,8 @@ import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } f
 import { Buyers, type Buying } from './buyers';
 import { Narrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
-import { Branches, type FallenBranch } from './branches';
+import { Branches, neighborsOf, type FallenBranch } from './branches';
+import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import type { Flood } from './flood';
 import {
@@ -6524,8 +6525,18 @@ export class TileLife {
 
   /** Whether a curb is clear of junctions, lights, crossings, road ends and parked vehicles. */
   private curbside({ road: line, along, x, y }: CurbSpot): boolean {
+    const pm = this.perMeter;
+    return (
+      this.quietStreet(line, along, HAILING.clear) &&
+      !this.parked.some(
+        (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
+      )
+    );
+  }
+  /** Whether a street is clear of junctions, lights, crossings and its ends for so many m each way. */
+  quietStreet(line: number, along: number, clear: number): boolean {
     const pm = this.perMeter,
-      reach = HAILING.clear * pm,
+      reach = clear * pm,
       room = [along, this.lineLength(line) - along] as const;
     if (Math.min(...room) < reach) return false;
     for (const i of [0, 1] as const)
@@ -6535,10 +6546,7 @@ export class TileLife {
       !this.junctionIndex.near(line, along, reach) &&
       !this.signals.near(line, along, reach) &&
       !this.railCrossings.near(line, along, reach) &&
-      !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, HAILING.clear) &&
-      !this.parked.some(
-        (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
-      )
+      !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, clear)
     );
   }
 
@@ -11476,7 +11484,16 @@ export class LifeWorld {
   private works?: StreetWorks;
   /** The crew that mends a line after a storm, and the branches it brings down. */
   readonly repair = new LineRepair(this);
-  private readonly branches = new Branches(this);
+  private readonly branches = new Branches({
+    tiles: () => this.tiles.values(),
+    owns: (life, at) => inTile(at) && this.owns(life, at),
+    ground: (life) => groundFor(life, this.groundTerrain, this.standsAbout(life)),
+    open: (life, at) => this.openGround(life, at),
+    empty: ({ movers, perMeter: pm }, at, reach) =>
+      movers.every((m) => Math.hypot(m.x / pm - at.x, m.y / pm - at.y) > reach),
+    narrows: this.narrows,
+    neighbors: () => neighborsOf(this),
+  });
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
@@ -11567,13 +11584,7 @@ export class LifeWorld {
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
     open: (life, at) => this.openGround(life, at),
-    fixed: (life) => [
-      ...life.parked.map((p) => {
-        const { length, width } = VEHICLES[p.vehicle];
-        return { ...p, x: p.x / life.perMeter, y: p.y / life.perMeter, length, width };
-      }),
-      ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
-    ],
+    fixed: (life) => this.standsAbout(life),
     free: (life, m) =>
       m.group?.length === 1 &&
       !m.vehicle &&
@@ -11602,6 +11613,17 @@ export class LifeWorld {
     },
     dismiss: (m) => this.dismiss(m),
   });
+  /** The parked cars and the stalls of a tile, in its meters. */
+  private standsAbout(life: TileLife): Body[] {
+    const { perMeter } = life;
+    return [
+      ...life.parked.map((p) => {
+        const { length, width } = VEHICLES[p.vehicle];
+        return { ...p, x: p.x / perMeter, y: p.y / perMeter, length, width };
+      }),
+      ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
+    ];
+  }
   /** Where in a tile, in its meters, someone could stand: on no street, track, wall or water. */
   private openGround(life: TileLife, at: Point): boolean {
     const terrain = this.groundTerrain,
