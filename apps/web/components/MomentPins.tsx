@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { momentsAt, stopIndex } from '@/lib/timeline';
+import { usePlayStore } from '@/state/play';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import styles from './MomentPins.module.css';
@@ -26,6 +27,8 @@ export function MomentPins() {
     let frame: number | null = null;
     const place = () => {
       frame = null;
+      // Playing moves the camera with every frame, but `camerachange` comes only now and then.
+      if (usePlayStore.getState().kind !== null) schedule();
       const { left, top, width, height } = canvas.getBoundingClientRect();
       const taken: [number, number][] = [];
       [...(root.current?.children ?? [])].forEach((child, i) => {
@@ -46,11 +49,13 @@ export function MomentPins() {
       frame ??= requestAnimationFrame(place);
     };
     const off = atlas.on('camerachange', schedule);
+    const offPlay = usePlayStore.subscribe(schedule);
     window.addEventListener('resize', schedule);
     place();
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       off();
+      offPlay();
       window.removeEventListener('resize', schedule);
     };
   }, [atlas, canvas, history, index]);

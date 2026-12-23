@@ -5,6 +5,8 @@ export const SMALL_SCREEN = '(max-width: 640px)';
 export const WIDE_SCREEN = '(min-width: 1024px)';
 /** No room for the menu above the open timeline. */
 export const LOW_SCREEN = '(max-height: 512px)';
+/** The open timeline, with whoever plays above it, would reach the middle, where they are. */
+export const SHORT_SCREEN = '(max-height: 800px)';
 /** Fingers first, rather than a mouse and keys. */
 export const TOUCH_SCREEN = '(pointer: coarse)';
 function useMedia(query: string) {
@@ -25,4 +27,5 @@ function useMedia(query: string) {
 export const useSmallScreen = () => useMedia(SMALL_SCREEN);
 export const useWideScreen = () => useMedia(WIDE_SCREEN);
 export const useLowScreen = () => useMedia(LOW_SCREEN);
+export const useShortScreen = () => useMedia(SHORT_SCREEN);
 export const useTouchScreen = () => useMedia(TOUCH_SCREEN);

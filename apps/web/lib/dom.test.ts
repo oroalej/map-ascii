@@ -18,6 +18,7 @@ it.each([
   ['select', undefined, true],
   ['input', 'range', false],
   ['input', 'radio', false],
+  ['input', 'checkbox', false],
   ['button', 'button', false],
 ] as const)('tells whether letters type in a focused %s %s', (tag, type, typing) => {
   focus(tag, type);
@@ -25,9 +26,11 @@ it.each([
   expect(Boolean(typingInField())).toBe(typing);
 });
 
-it('leaves Space to a focused button, and to a radio button that it would choose', () => {
+it('leaves Space to a focused button or checkbox, and to a radio button that it would choose', () => {
   expect(spacePresses()).toBe(false);
   focus('button', 'button');
+  expect(spacePresses()).toBe(true);
+  focus('input', 'checkbox');
   expect(spacePresses()).toBe(true);
   focus('input', 'radio');
   expect(spacePresses()).toBe(true);

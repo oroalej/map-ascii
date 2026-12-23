@@ -1496,7 +1496,7 @@ function lying(one: number, { box, offset, turned }: DrawingFrame, own: Sheet['o
   const [col, row] = [list[one * STRIDE]!, list[one * STRIDE + 1]!];
   const stamp: Stamp = drawn[one]!;
   if (turned && flagsOf(one) & Flag.yours) return turned.lay(stamp, col, row, { box, offset, own });
-  return { stamp, col: Math.round(col), row: Math.round(row) };
+  return { stamp, col: Math.round(col), row: Math.round(row), under: undefined };
 }
 const flagsOf = (one: number) => list[one * STRIDE + 9]!;
 /**
@@ -1699,10 +1699,14 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], frame: DrawingF
   });
   const starts: number[] = [];
   const behind = hide(movers, box, slots, starts);
-  // What `hide` found of a drawing that is turned is by where that lies, and not by its own characters.
-  front.forEach(
-    (one, i) => (list[one * STRIDE + 12] = flagsOf(one) & Flag.yours ? -1 : starts[i]!),
-  );
+  front.forEach((one, i) => {
+    const start = (list[one * STRIDE + 12] = starts[i]!);
+    if (start < 0 || !(flagsOf(one) & Flag.yours)) return;
+    // What `hide` found of a drawing that is turned is by where that lies.
+    const { stamp, under } = lying(one, frame, sheet.own);
+    const part = behind.subarray(start, start + stamp.cols * stamp.rows);
+    if (under) part.set(under(part));
+  });
   const places: [number, number][] = [];
   const rows = pack(
     all.map((one) => drawn[one]!),

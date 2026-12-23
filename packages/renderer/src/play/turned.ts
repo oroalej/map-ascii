@@ -93,7 +93,18 @@ export const lay: TurnedDrawing['lay'] = (stamp, col, row, { box, offset, own })
       const at = (down * cols + from) * 2;
       laid.set(cells.subarray(at, at + 2), (r * lies.cols + c) * 2);
     }
-  return { stamp: { ...lies, cells: laid }, col: left, row: top };
+  const under = (hidden: Uint8Array) =>
+    Uint8Array.from(hidden, (_, i) => {
+      if (i >= cols * rows) return 0;
+      const [atX, atY] = [
+        (col + (i % cols) + 0.5) * w - midX,
+        (row + Math.floor(i / cols) + 0.5) * h - midY,
+      ];
+      const c = Math.floor((midX + atX * cos - atY * sin) / w) - left,
+        r = Math.floor((midY + atX * sin + atY * cos) / h) - top;
+      return hidden[r * lies.cols + c]!;
+    });
+  return { stamp: { ...lies, cells: laid }, col: left, row: top, under };
 };
 
 export class TurnedView {

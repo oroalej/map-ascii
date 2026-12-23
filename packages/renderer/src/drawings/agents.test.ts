@@ -872,11 +872,12 @@ it('has the visitor drive over other cars, and past people as any car does', () 
 
 it('faces the visitor up for a view that is turned, whichever way they head', () => {
   const laid: number[][] = [];
+  const under = vi.fn((hidden: Uint8Array) => hidden);
   const turned = {
     glide: { program: 'turned', uniformSetters: {} } as unknown as ProgramInfo,
     lay: vi.fn<TurnedDrawing['lay']>((stamp, col, row, { own }) => {
       laid.push([...own]);
-      return { stamp, col: Math.round(col), row: Math.round(row) };
+      return { stamp, col: Math.round(col), row: Math.round(row), under };
     }),
   };
   for (const [who, all] of [
@@ -900,13 +901,19 @@ it('faces the visitor up for a view that is turned, whichever way they head', ()
         expect((col + cols / 2) * frame.box[0] - frame.offset[0]!).toBeCloseTo(450, 0);
         expect((row + rows / 2) * frame.box[1] - frame.offset[1]!).toBeCloseTo(350, 0);
       }
-      // What hides a part of them would be by the ground's characters, which theirs are not on.
       expect(startsAt[from]).toBe(-1);
       expect(own).toHaveLength(drawn[0]!.length - 1);
       return stampOf(from).join();
     });
     expect(new Set(sheets).size, who).toBe(1);
   }
+  // A bird over them hides what it covers, and that is by where they lie once they are turned.
+  expect(under).not.toHaveBeenCalled();
+  draw({ ...asYou(agent(0, 0, {}), [egret(0, 0)]), turned });
+  expect(startsAt[drawn[0]!.findIndex(({ flags }) => flags & Flag.yours)]).toBeGreaterThanOrEqual(
+    0,
+  );
+  expect(under.mock.lastCall![0].some(Boolean)).toBe(true);
   // Nobody else is turned, and nor are they in a view that is not.
   expect(draw(asYou(car(0, 0))).some(({ flags }) => flags & Flag.yours)).toBe(false);
   const frame = { ...asYou(car(0, 0)), turned };

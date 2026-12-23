@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Atlas } from '@atlas/renderer';
-import { LOW_SCREEN } from '@/lib/screen';
+import { SHORT_SCREEN } from '@/lib/screen';
 import { middleOf, PRESENT_YEAR } from '@/lib/timeline';
 import { usePlayStore } from '@/state/play';
 import { selectPlace } from '@/state/selection';
@@ -12,7 +12,7 @@ import { useUiStore } from '@/state/ui';
 import { historyFixture } from './history-fixtures.test-utils';
 import { Timeline } from './Timeline';
 
-let container: HTMLDivElement, root: Root, small: boolean, low: boolean, width: number;
+let container: HTMLDivElement, root: Root, small: boolean, short: boolean, width: number;
 const render = () => act(() => root.render(createElement(Timeline)));
 const slider = () => container.querySelector<HTMLInputElement>('input[type="range"]')!;
 /** The numbers on the map, and what is left of the bar. */
@@ -23,10 +23,10 @@ const tickLabels = () =>
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  small = low = false;
+  small = short = false;
   width = 900;
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === LOW_SCREEN ? low : small,
+    matches: query === SHORT_SCREEN ? short : small,
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -119,8 +119,8 @@ it('lifts the panels above it, and leaves phones only the year beside an open sh
   expect(slider()).not.toBeNull();
 });
 
-it('makes way on low screens while the visitor is someone in the city', () => {
-  low = true;
+it('makes way on short screens while the visitor is someone in the city', () => {
+  short = true;
   useAtlasStore.setState({ year: 1845 });
   render();
   expect(height()).toBe('148px');
@@ -131,7 +131,7 @@ it('makes way on low screens while the visitor is someone in the city', () => {
   expect(slider()).not.toBeNull();
   act(() => root.unmount());
   root = createRoot(container);
-  low = false;
+  short = false;
   usePlayStore.setState({ kind: 'person' });
   render();
   expect(slider()).not.toBeNull();
@@ -222,20 +222,27 @@ it('tells about an old place, and leads to what happened there and back', () => 
 });
 
 it('numbers the events on the map, side by side where they share a place', () => {
-  vi.stubGlobal('requestAnimationFrame', () => 1);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
   vi.stubGlobal('cancelAnimationFrame', () => {});
   const canvas = document.createElement('canvas');
   vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
-  const atlas = { on: () => () => {}, project: () => [100, 50] } as unknown as Atlas;
+  let at = 100;
+  const atlas = { on: () => () => {}, project: () => [at, 50] } as unknown as Atlas;
   useAtlasInstance.setState({ atlas, canvas });
   render();
   act(() => timelineControls.toStop(1));
   const pins = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"] > button')];
   expect(pins.map((pin) => pin.textContent)).toEqual(['[1]', '[2]']);
-  expect(pins.map((pin) => /translate\((\d+)px/.exec(pin.style.transform)![1])).toEqual([
-    '100',
-    '128',
-  ]);
+  const across = () => pins.map((pin) => /translate\((\d+)px/.exec(pin.style.transform)![1]);
+  expect(across()).toEqual(['100', '128']);
+  // With whoever plays the map moves at every frame, but says so only now and then.
+  act(() => usePlayStore.setState({ kind: 'person' }));
+  for (at of [110, 120]) {
+    frames.splice(0).forEach((run) => run(0));
+    expect(across()[0]).toBe(String(at));
+  }
+  act(() => usePlayStore.setState({ kind: null }));
   act(() => useAtlasStore.setState({ tour: { id: 'walk', step: 0, paused: false } }));
   expect(container.querySelector('[aria-hidden="true"] > button')).toBeNull();
   act(() => useAtlasInstance.setState({ atlas: null, canvas: null }));

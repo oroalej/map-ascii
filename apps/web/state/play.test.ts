@@ -68,7 +68,9 @@ it('pauses a timeline that would fly off to its next moment, and lets the years 
   const start = (visiting: boolean) => {
     useTimelineStore.setState({ visiting });
     useAtlasStore.setState({ playing: true });
+    useTimelineStore.setState({ flying: true });
     playControls.start('person');
+    expect(useTimelineStore.getState().flying).toBe(false);
     return useAtlasStore.getState().playing;
   };
   expect(start(true)).toBe(false);

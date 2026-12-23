@@ -29,10 +29,14 @@ export type CueFrame = LifeSurfaceFrame & {
   toCell: (lng: number, lat: number) => [number, number];
   /** The `inspectionId` of whoever the visitor carries: they are not drawn where the frame has them. */
   carried?: number;
+  /** The canvas in CSS pixels, and where on it a point is, if the view is turned (play/turned.ts). */
   size: { width: number; height: number };
+  toScreen?: ((point: readonly [number, number]) => readonly [number, number]) | undefined;
 };
 type Candidate<C> = {
   key: string;
+  /** How far it is from the middle of the map, squared. */
+  away: number;
   cue: CueInView<C>;
   col: number;
   row: number;
@@ -109,11 +113,13 @@ export class CueController<C extends { id: string }> {
         (cx * grid.cellWidth - grid.shiftX) / dpr,
         (cy * grid.cellHeight - grid.shiftY) / dpr,
       ];
+      const { width, height } = frame.size;
+      const [across, down] = frame.toScreen?.(point) ?? point;
       if (
-        point[0] < 8 ||
-        point[1] < 8 ||
-        point[0] > frame.size.width - 8 ||
-        point[1] > frame.size.height - 8 ||
+        across < 8 ||
+        down < 8 ||
+        across > width - 8 ||
+        down > height - 8 ||
         frame.labelsCover(point)
       )
         continue;
@@ -142,6 +148,7 @@ export class CueController<C extends { id: string }> {
         at = (row * targets.cols + col) * 4;
       out.push({
         key: `${frame.geometry}/${this.config.key(cue)}`,
+        away: (across - width / 2) ** 2 + (down - height / 2) ** 2,
         cue: { ...cue, point },
         col,
         row,
@@ -149,10 +156,6 @@ export class CueController<C extends { id: string }> {
         flags: frame.life[at + 2]!,
       });
     }
-    // Prefer the map's center, leaving room around edge controls and attribution.
-    const distance = (entry: Candidate<C>) =>
-      (entry.cue.point[0] - frame.size.width / 2) ** 2 +
-      (entry.cue.point[1] - frame.size.height / 2) ** 2;
     const groups = this.groups(out).filter((group) => {
       const pair = this.config.group?.(group[0]!.cue);
       return !pair || (group.length === 2 && pairCounts?.get(pair) === 2);
@@ -162,11 +165,10 @@ export class CueController<C extends { id: string }> {
       for (const group of groups)
         if (group.length > 1) group.sort((a, b) => order(a.cue) - order(b.cue));
     const first = (group: Candidate<C>[]) => Number(!!this.config.first?.(group[0]!.cue));
+    // Prefer the map's center, leaving room around edge controls and attribution.
     groups.sort(
       (a, b) =>
-        first(b) - first(a) ||
-        distance(a[0]!) - distance(b[0]!) ||
-        a[0]!.cue.id.localeCompare(b[0]!.cue.id),
+        first(b) - first(a) || a[0]!.away - b[0]!.away || a[0]!.cue.id.localeCompare(b[0]!.cue.id),
     );
     const selected: Candidate<C>[] = [],
       cap = frame.size.width <= 640 ? 4 : 6;

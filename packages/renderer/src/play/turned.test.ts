@@ -87,20 +87,31 @@ const stamp: Stamp = {
 const laid = (degrees: number, col = 4, row = 3, box: readonly [number, number] = [10, 10]) => {
   const middle = [(col + 1) * box[0] - 3, (row + 1.5) * box[1] - 4] as const;
   const own = [Math.cos(degrees * DEGREE), Math.sin(degrees * DEGREE), ...middle] as const;
-  const { stamp: to, ...at } = lay(stamp, col, row, { box, offset: [3, 4], own });
+  const { stamp: to, under, ...at } = lay(stamp, col, row, { box, offset: [3, 4], own });
   const rows = Array.from({ length: to.rows }, (_, r) =>
     Array.from({ length: to.cols }, (_, c) => to.cells[(r * to.cols + c) * 2]! || '.').join(''),
   );
-  return { ...at, rows };
+  /** What is to be seen of the drawing itself with those of its characters on the ground hidden. */
+  const without = (hidden: string) => {
+    const part = under(Uint8Array.from([...rows.join('')], (one) => +hidden.includes(one)));
+    return [...'123456'].filter((_, i) => !part[i]).join('');
+  };
+  return { ...at, rows, without };
 };
 
 it('lays a drawing that is turned among the characters of the ground', () => {
-  expect(laid(0)).toEqual({ col: 4, row: 3, rows: ['12', '34', '56'] });
+  expect(laid(0)).toMatchObject({ col: 4, row: 3, rows: ['12', '34', '56'] });
   // Heading east, their front (1 2) is on the right: the left hand is up.
   const { rows } = laid(90, 4, 3.5);
   expect(rows.join('').replaceAll('.', '')).toBe('531642');
   // Halfway round the middle, their front is down.
   expect(laid(180).rows.join('').replaceAll('.', '')).toBe('654321');
+});
+
+it('knows which of its own characters are hidden, from those of the ground', () => {
+  expect(laid(0).without('25')).toBe('1346');
+  expect(laid(90, 4, 3.5).without('25')).toBe('1346');
+  expect(laid(180).without('1')).toBe('23456');
 });
 
 it('covers about as much of the ground turned as not, round the same middle', () => {

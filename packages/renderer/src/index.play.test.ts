@@ -614,6 +614,67 @@ describe('a view that is turned', () => {
     expect(y).toBeCloseTo(BOARD / 2, 0);
   });
 
+  it('keeps them on the canvas up to the edge of the map', async () => {
+    await turn(0);
+    const north = 40 / 111_320;
+    await start({ bounds: [-1, -1, 1, north] });
+    await play('person');
+    atlas.steer({ ...AHEAD, fast: true });
+    run(8);
+    const { lng, lat } = agents().at(-1)!;
+    expect(lat).toBeCloseTo(north, 5);
+    const [x, y] = atlas.project([lng, lat]);
+    expect(Math.abs(x - 200)).toBeLessThan(20);
+    expect(Math.abs(y - 150)).toBeLessThan(75);
+    // Once they are nobody, the map comes back to fill the canvas, but not at a jump.
+    let last = atlas.getCamera().lat,
+      most = 0;
+    atlas.play(null);
+    for (let i = 0; i < 300; i++) {
+      run(1 / 60);
+      const { lat: now } = atlas.getCamera();
+      most = Math.max(most, last - now);
+      last = now;
+    }
+    expect(atlas.project([lng, north])[1]).toBeCloseTo(0, 0);
+    expect(most * 111_320).toBeLessThan(2);
+  });
+
+  it('goes to the same place near the edge as without them', async () => {
+    await turn(EAST_UP);
+    // 220 px from the edge: the canvas reaches 200 from its middle, and the board 251.
+    const target = { lng: -0.99882, lat: 0, zoom: 17 };
+    await start();
+    atlas.flyTo(target);
+    run(8);
+    expect(atlas.getCamera().lng).toBeCloseTo(target.lng, 6);
+    for (const go of [() => atlas.flyTo(target), () => atlas.setCamera(target)]) {
+      atlas.setCamera({ lng: 0, lat: 0, zoom: 20.5 });
+      await play('person');
+      run(1);
+      go();
+      run(8);
+      expect(atlas.getSurroundings().turned).toBeUndefined();
+      expect(atlas.getCamera().lng).toBeCloseTo(target.lng, 6);
+    }
+  });
+
+  it('says so all the way back to north, and has nobody picked up on the way', async () => {
+    await turn(EAST_UP);
+    await start();
+    await play('person');
+    run(2);
+    let shown: readonly number[] = [];
+    atlas.on('camerachange', () => (shown = eastward()));
+    await play(null);
+    expect(shown[1]).toBeLessThan(0);
+    expect(fake.intents!.press!([200, 150], 'mouse')).toBeUndefined();
+    run(3);
+    expect(shown[0]).toBeGreaterThan(0);
+    expect(shown).toEqual(eastward());
+    expect(fake.intents!.press!([200, 150], 'mouse')).toBeDefined();
+  });
+
   it('is over at once with a lost context, or when motion is reduced', async () => {
     await turn(EAST_UP);
     await start();

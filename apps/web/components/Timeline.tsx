@@ -2,7 +2,7 @@
 
 import type { HistoryStop } from '@atlas/shared';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { useLowScreen, useSmallScreen } from '@/lib/screen';
+import { useShortScreen, useSmallScreen } from '@/lib/screen';
 import {
   fitted,
   gapsAfter,
@@ -31,13 +31,13 @@ const GAP_TEXT = 'no map yet';
 /** The year timeline (SPEC.md §7), open along the bottom of the map. */
 export function Timeline() {
   const small = useSmallScreen();
-  const low = useLowScreen();
+  const short = useShortScreen();
   const factsVisible = useUiStore((s) => s.factsVisible);
   const touring = useAtlasStore((s) => s.tour !== null);
   const playing = usePlayStore((s) => s.kind !== null);
   // The tour card and the facts sheet take the bottom of the screen on phones, and the pad and the
-  // chip of whoever plays (PlayLayer.tsx) on low screens.
-  const covered = (small && (touring || factsVisible)) || (low && playing);
+  // chip of whoever plays (PlayLayer.tsx) on short ones.
+  const covered = (small && (touring || factsVisible)) || (short && playing);
   return (
     <>
       {!touring && (

@@ -27,10 +27,13 @@ export function PlayLayer() {
   const small = useSmallScreen();
   const touch = useTouchScreen();
 
-  // The menu, which starts open on wide screens, would lie over the pad.
+  const timelineOpen = useAtlasStore((s) => s.timelineOpen);
+
+  // The menu, which starts open on wide screens and comes back when the timeline closes, would lie
+  // over the pad.
   useEffect(() => {
     if (touch && kind) menuControls.hide();
-  }, [touch, kind]);
+  }, [touch, kind, timelineOpen]);
 
   // That someone went out of sight is told in the same place (FollowChip.tsx).
   useEffect(() => useUiStore.setState({ following: null }), []);

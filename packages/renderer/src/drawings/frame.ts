@@ -77,13 +77,14 @@ export type TurnedDrawing = {
   /**
    * How a drawing at (`col`, `row`) lies among the ground's characters once it is turned (`own`,
    * drawings/agents.ts): what of them it covers, as a drawing of its own, and from which one on.
+   * `under` tells which of the first one's characters are hidden, from which of that one's are.
    */
   lay: (
     stamp: Stamp,
     col: number,
     row: number,
     at: Pick<PickGrid, 'box' | 'offset'> & { own: readonly [number, number, number, number] },
-  ) => { stamp: Stamp; col: number; row: number };
+  ) => { stamp: Stamp; col: number; row: number; under: (hidden: Uint8Array) => Uint8Array };
 };
 
 /** Draws into the picks, which are bound, one fragment a character. Leaves blending off. */

@@ -6,6 +6,7 @@ import { SMALL_SCREEN, TOUCH_SCREEN } from '@/lib/screen';
 import { useMenuStore } from '@/state/menu';
 import { usePlayStore } from '@/state/play';
 import { initialAtlasState, useAtlasStore } from '@/state/store';
+import { timelineControls } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { PlayLayer } from './PlayLayer';
 
@@ -120,6 +121,15 @@ it('says it once, however often it is drawn', async () => {
   });
   expect(said).not.toHaveBeenCalled();
   observer.disconnect();
+});
+
+it('keeps the menu from the pad, also once the timeline closes', () => {
+  media.touch = true;
+  useAtlasStore.setState({ timelineOpen: true });
+  mount('person');
+  expect(useMenuStore.getState().open).toBe(false);
+  act(() => timelineControls.close());
+  expect(useMenuStore.getState().open).toBe(false);
 });
 
 it('stops with the focus back on the map, also from the keyboard', () => {

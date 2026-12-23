@@ -24,6 +24,7 @@ import {
   epochDay,
   occurrence as dateOccurrence,
   windowShares,
+  localMetricProjection,
   stopFor,
   type CityHistory,
   type HistoryScene,
@@ -716,6 +717,8 @@ const SIDE_MS = 100;
 const SETTLE_MS = 150;
 /** Bubbles rest while the camera moves, and this long after. */
 const CUES_REST_MS = 150;
+/** How fast the view comes back inside the bounds once nobody is played any more, s. */
+const COME_INSIDE_S = 0.35;
 /** The simulation starts this long after the first tiles show, however busy the compiler still is. */
 const LIFE_START_MS = 8000;
 /** The hour of a story, and of a year before the map's own, minutes past midnight. */
@@ -994,19 +997,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
-  /**
-   * Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. In a turned view
-   * some are past the canvas's edge.
-   */
+  /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
   const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
-    const up = asciiBox(camera.zoom, 1)[1],
-      { width, height } = canvasSize();
-    const raised = cues.map((cue) => {
+    const up = asciiBox(camera.zoom, 1)[1];
+    return cues.map((cue) => {
       const [x, y] = toCanvas(cue.point);
       return { ...cue, point: [x, y - up] as const };
     });
-    if (!turned) return raised;
-    return raised.filter(({ point: [x, y] }) => x >= 0 && x <= width && y >= 0 && y <= height);
   };
   const speech = new SpeechController(
     readback,
@@ -1060,6 +1057,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The board in CSS pixels. */
   const cssSize = () =>
     turned ? { width: board.width / dpr, height: board.height / dpr } : canvasSize();
+  /**
+   * What the camera keeps inside the bounds (`clampCamera`): the canvas, or only its middle while the
+   * visitor plays, who may go right up to them and stays in view.
+   */
+  const keptInside = () => (play || !dpr ? undefined : canvasSize());
   /** The way that is up on the canvas, radians clockwise from north. */
   const bearing = () => turned?.bearing ?? 0;
   /** What of the board is on the canvas, for sound. */
@@ -1157,9 +1159,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lifeHover.clear();
     }
     // Zooming out stops where the bounds fill the view (SPEC.md §3).
-    const size = cssSize();
-    limits.minZoom = Math.min(limits.maxZoom, Math.max(baseMinZoom, fitZoom(limits.bounds, size)));
-    const clamped = clampCamera(camera, limits, size);
+    const least = fitZoom(limits.bounds, canvasSize());
+    limits.minZoom = Math.min(limits.maxZoom, Math.max(baseMinZoom, least));
+    const clamped = clampCamera(camera, limits, keptInside());
     if (!sameCamera(clamped, camera)) {
       clearLifePointer();
       camera = clamped;
@@ -1706,9 +1708,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   const lifeActive = () => life.enabled && !reducedMotion;
   const lifeRunning = () => lifeActive() && !lost && watch.watched();
-  /** Whether a hold and a quick drag do anything here (SPEC.md §4 "Holds"): not to whoever plays. */
+  /**
+   * Whether a hold and a quick drag do anything here (SPEC.md §4 "Holds"): not to whoever plays, nor
+   * while the map turns back to north from under them.
+   */
   const handsOn = () =>
-    !!touch && lifeRunning() && !flight && !play && camera.zoom >= touch.TOUCH_ZOOM;
+    !!touch && lifeRunning() && !flight && !play && !turned && camera.zoom >= touch.TOUCH_ZOOM;
   let lifeInputs: LifeTile[] = [];
   /** Whether the life texture holds agents (so turning the layer off clears it once). */
   let lifeShown = false;
@@ -1812,6 +1817,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     packedOthers: VisibleAgent[] = [];
   /** Those of them on screen: none while a story keeps today's city away. */
   const agentsShown = () => (playbill.story?.quiet ? [] : lifeAgents);
+  /** With whoever the visitor plays, as they are by now. */
+  const withVisitor = () => (play ? play.shown(agentsShown()) : agentsShown());
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
   /**
@@ -2125,7 +2132,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         grid: { shiftX: grid.shiftX, shiftY: grid.shiftY, cellWidth: cell.w, cellHeight: cell.h },
         toCell: placement.toCell,
         carried: carried?.id,
-        size: cssSize(),
+        size: canvasSize(),
+        toScreen: turned && toCanvas,
         labelsCover: (point) =>
           turned
             ? labelOver(point)
@@ -2794,7 +2802,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * and a slow machine moves it less often than it draws (pacing.ts `followInterval`).
    */
   const rideTo = (next: CameraState, now: number) => {
-    const to = clampCamera(next, limits, cssSize());
+    const to = clampCamera(next, limits, keptInside());
     if (!sameCamera(to, camera)) {
       camera = to;
       cellDirty = true;
@@ -2924,11 +2932,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const moving = !held && !session.looking && rideMovedAt >= session.followedAt;
     if (!rideDue(now, moving)) return;
     easeLife();
-    session.step(now, camera, glide.agents, lifeView()?.agents ?? []);
+    // Nobody is in the way who is not to be seen.
+    const alone = playbill.story?.quiet;
+    session.step(now, camera, alone ? [] : glide.agents, alone ? [] : lifeView()?.agents);
     // Whoever hears of what they did may have ended it.
     if (play !== session || held) return;
     rideTo(session.follow(now, camera, dpr || 1), now);
     turnMap(now);
+  };
+  /** Once they are nobody again, ease what they saw past the bounds away; whether that is done. */
+  const comeInside = (dt: number) => {
+    const { lng, lat } = clampCamera(camera, limits, keptInside());
+    const [dx, dy] = localMetricProjection([camera.lng, camera.lat]).to([lng, lat]);
+    if (Math.hypot(dx, dy) < metersPerCssPx(camera)) return true;
+    const share = 1 - Math.exp(-dt / COME_INSIDE_S);
+    camera = {
+      ...camera,
+      lng: camera.lng + (lng - camera.lng) * share,
+      lat: camera.lat + (lat - camera.lat) * share,
+    };
+    cellDirty = true;
+    return false;
   };
   /** Turn the map after the way they head, or once they are nobody again, back to north. */
   const turnMap = (now: number) => {
@@ -2937,10 +2961,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!turned) return;
     const before = turned.bearing;
     if (play) turned.turn(play.heading, dt);
-    else if (turned.home(dt) || !lifeRunning()) {
-      endTurned();
-      resize();
-      return;
+    else {
+      // The page hears of each place that moves, for what it keeps over the map.
+      cameraMoved = true;
+      const inside = !!flight || comeInside(dt);
+      if ((turned.home(dt) && inside) || !lifeRunning()) {
+        endTurned();
+        resize();
+        return;
+      }
     }
     if (turned.bearing === before) return;
     turnDirty = cameraPending = true;
@@ -2969,7 +2998,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     clearTaps();
     clearLifePointer();
     const now = performance.now();
-    flight = startFlight(camera, target, limits, cssSize(), {
+    flight = startFlight(camera, target, limits, canvasSize(), {
       reducedMotion,
       duration: opts.duration,
       now,
@@ -2979,7 +3008,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   const advanceFlight = (now: number) => {
     if (!flight) return;
-    const step = stepFlight(flight, now, limits, cssSize());
+    const step = stepFlight(flight, now, limits, canvasSize());
     camera = step.camera;
     cellDirty = true;
     cameraPending = true;
@@ -3854,7 +3883,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             grid,
             placement: placement,
             layers: layersShown()!,
-            agents: play ? play.shown(agentsShown()) : agentsShown(),
+            agents: withVisitor(),
             followed: play?.agent ?? ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() && !playing?.of.quiet ? drawnLife?.puffs : undefined,
             touches: wildlife?.touches.length ? [...touching, ...wildlife.touches] : touching,
@@ -4142,7 +4171,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     clearLifePointer();
     speech.clear();
     emoji.clear();
-    camera = clampCamera(next, limits, dpr > 0 ? cssSize() : undefined);
+    camera = clampCamera(next, limits, keptInside());
     cellDirty = true;
     cameraPending = true;
     lastInput = performance.now();
@@ -4638,7 +4667,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       flight = null;
       endRide();
       // Where it is already: nobody is taken away from who they are.
-      if ((play || playWanted) && sameCamera(clampCamera(next, limits, cssSize()), camera)) return;
+      if ((play || playWanted) && sameCamera(clampCamera(next, limits, keptInside()), camera))
+        return;
       endPlay();
       dropHold();
       applyCamera(next);
@@ -4745,7 +4775,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         !reducedMotion &&
         prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
-      agents: lifeActive() ? agentsShown() : [],
+      agents: lifeActive() ? withVisitor() : [],
       ...eventNow(),
       bursts:
         programs?.fireworks && season?.fireworks && !reducedMotion

@@ -107,6 +107,18 @@ describe('speech visibility', () => {
       [108, 180],
     ]);
   });
+  it('leaves out whoever a turned view has off the canvas', () => {
+    const f = fixture();
+    const shown = (toScreen: SpeechFrame['toScreen']) => {
+      f.controller.clear();
+      f.readback.request.mockClear();
+      f.controller.update({ ...f.frame, toScreen }, 0);
+      return f.readback.request.mock.calls.length > 0;
+    };
+    expect(shown(undefined)).toBe(true);
+    expect(shown(([x, y]) => [x - 200, y])).toBe(false);
+    expect(shown(([x, y]) => [y, x])).toBe(true);
+  });
   it('removes a departed cue even when its reply completes between redraw and update', () => {
     const f = fixture();
     f.controller.update(f.frame, 0);
