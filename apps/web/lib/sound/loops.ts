@@ -12,7 +12,6 @@ import {
   nth,
   puff,
   pulses,
-  radiate,
   type Rand,
   resonate,
   SOUND_RATE,
@@ -25,6 +24,7 @@ import {
 import { MUSIC } from './music';
 import { BREEZE_LOOPS } from './breeze';
 import { DEVOTION_LOOPS } from './devotion';
+import { ENGINE_LOOPS } from './engines';
 import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
@@ -93,16 +93,12 @@ export const LOOPS: Record<LoopName, Build> = {
     return roar.map((v, i) => v * (0.7 + 0.5 * near[i]!) + tires[i]! * (0.05 + 0.06 * far[i]!));
   },
 
-  // Tires on a wet street: they throw the film of water up in a wide hiss, wave after wave.
+  // Tires on a wet street: a soft wash that comes and goes.
   wetRoad(rand) {
-    const n = buffer(5).length;
+    const n = buffer(6).length;
     const pass = swell(n, 5, rand);
-    const spray = filter(filter(noise(n, rand), 'high', 1100, 0.6), 'low', 6500, 0.6);
-    const film = filter(noise(n, rand), 'band', 750, 0.8);
-    const flicker = swell(n, 60, rand);
-    return spray.map(
-      (v, i) => (v * (0.8 + 0.3 * flicker[i]!) + film[i]! * 0.5) * (0.35 + 0.65 * pass[i]! ** 2),
-    );
+    const film = filter(filter(noise(n, rand), 'band', 620, 0.6), 'low', 1400, 0.6);
+    return film.map((v, i) => v * (0.15 + 0.85 * pass[i]! ** 2));
   },
 
   // Steady rain: far drops merge into a hiss; near ones tick on leaves and roofs or plink in puddles.
@@ -224,212 +220,6 @@ export const LOOPS: Record<LoopName, Build> = {
         rasp: 0.2,
       });
     return out;
-  },
-
-  // A tricycle: a small single-cylinder motorcycle straining under its sidecar. Each explosion pops
-  // through a thin short exhaust, and the sidecar's sheet metal rattles along. Another is an old
-  // two-stroke, twice as quick and buzzing; the third a newer, heavier one that hardly rattles.
-  tricycle(rand, take) {
-    const n = buffer(4).length;
-    const { fires, puffs, size, loose, treble } = nth(
-      [
-        {
-          fires: 188,
-          puffs: { jitter: 0.07, hiss: 0.9, wobble: 0.4 },
-          size: 1,
-          loose: 0.16,
-          treble: 5000,
-        },
-        {
-          fires: 316,
-          puffs: { jitter: 0.1, hiss: 0.6, wobble: 0.7 },
-          size: 1.3,
-          loose: 0.22,
-          treble: 6000,
-        },
-        {
-          fires: 152,
-          puffs: { jitter: 0.04, hiss: 0.7, wobble: 0.3 },
-          size: 0.76,
-          loose: 0.06,
-          treble: 3600,
-        },
-      ],
-      take,
-    );
-    const out = resonate(
-      pulses(n, fires, 0.0028 / size, rand, puffs),
-      [
-        [150 * size, 2.5, 1],
-        [430 * size, 3.5, 1],
-        [820 * size, 4, 0.8],
-        [1450 * size, 4, 0.5],
-        [2500 * size, 3, 0.25],
-      ],
-      0.25,
-    );
-    const bumps = swell(n, 11, rand);
-    for (let k = 0; k < fires; k++) {
-      // Loose panels hit after some of the explosions, harder over bumps.
-      if (rand() < 0.35) continue;
-      const time = ((k + 0.5 * rand()) / fires) * 4;
-      const g = loose * rand() * (0.15 + bumps[Math.floor((k / fires) * n)]! ** 2);
-      for (const f of [1870, 3130, 4270])
-        strike(out, time, f * between(rand, 0.97, 1.03), 0.004, g * between(rand, 0.3, 1));
-    }
-    return radiate(out, treble, 230 * size);
-  },
-
-  // A lone motorcycle: the same engine revving freely through a proper muffler, so smoother. A
-  // scooter hums evenly under the whirr of its belt; a big single thumps through an open pipe.
-  motorcycle(rand, take) {
-    const n = buffer(4).length;
-    const { fires, puffs, size, whirr, treble } = nth(
-      [
-        {
-          fires: 372,
-          puffs: { jitter: 0.02, hiss: 0.45, wobble: 0.9 },
-          size: 1,
-          whirr: 0.035,
-          treble: 3600,
-        },
-        {
-          fires: 296,
-          puffs: { jitter: 0.01, hiss: 0.3, wobble: 0.3 },
-          size: 1.2,
-          whirr: 0.11,
-          treble: 3000,
-        },
-        {
-          fires: 196,
-          puffs: { jitter: 0.035, hiss: 0.8, wobble: 1.1 },
-          size: 0.7,
-          whirr: 0.02,
-          treble: 4600,
-        },
-      ],
-      take,
-    );
-    const out = resonate(
-      pulses(n, fires, 0.0022 / size, rand, { ...puffs, pattern: [1, 0.8] }),
-      [
-        [190 * size, 2, 1],
-        [380 * size, 3, 0.7],
-        [700 * size, 3, 0.7],
-        [1250 * size, 3, 0.45],
-      ],
-      0.25,
-    );
-    // Chain and cooling-fin whirr.
-    mix(out, filter(noise(n, rand), 'band', 2600, 0.8), whirr);
-    return radiate(out, treble, 260 * size);
-  },
-
-  // A passing car: mostly tyre hush around 900 Hz over a faint four-cylinder hum. An older van has
-  // a gruffer engine that is heard over its tyres.
-  car(rand, take) {
-    const n = buffer(5).length;
-    const { hush, fires, size, engine } = nth(
-      [
-        { hush: 850, fires: 380, size: 1, engine: 0.22 },
-        { hush: 620, fires: 270, size: 1.5, engine: 0.62 },
-      ],
-      take,
-    );
-    const tyres = filter(filter(noise(n, rand), 'band', hush, 0.6), 'low', 2200);
-    const road = filter(noise(n, rand), 'band', 160, 0.7);
-    const texture = swell(n, 30, rand);
-    const hum = resonate(
-      pulses(n, fires, 0.004, rand, { jitter: 0.012, hiss: 0.1, pattern: [1, 0.85, 0.95, 0.88] }),
-      [
-        [76 * size, 2, 1],
-        [160 * size, 2, 0.5],
-      ],
-    );
-    const out = tyres.map((v, i) => v * (0.85 + 0.3 * texture[i]!) + road[i]! * 0.9);
-    return filter(mix(out, hum, engine), 'high', 45);
-  },
-
-  // A jeepney or bus diesel: slow uneven firing, and on every injection the block rings like a
-  // hammered pot (the clatter). An old one lopes along on one weak cylinder and clatters most; a
-  // third pulls harder, so faster and more even, with its fan roaring.
-  diesel(rand, take) {
-    const n = buffer(4).length;
-    const { fires, pattern, jitter, size, clatter, fan } = nth(
-      [
-        {
-          fires: 124,
-          pattern: [1, 0.78, 0.94, 0.7],
-          jitter: 0.03,
-          size: 1,
-          clatter: 0.24,
-          fan: 0.07,
-        },
-        {
-          fires: 96,
-          pattern: [1, 0.4, 0.95, 0.75],
-          jitter: 0.06,
-          size: 0.85,
-          clatter: 0.36,
-          fan: 0.04,
-        },
-        {
-          fires: 176,
-          pattern: [1, 0.9, 0.96, 0.86],
-          jitter: 0.015,
-          size: 1.25,
-          clatter: 0.13,
-          fan: 0.13,
-        },
-      ],
-      take,
-    );
-    const out = resonate(
-      pulses(n, fires, 0.006, rand, { jitter, hiss: 0.5, pattern }),
-      [
-        [62 * size, 2, 1.2],
-        [125 * size, 2.5, 1],
-        [270 * size, 3, 0.7],
-        [520 * size, 3, 0.4],
-      ],
-      0.1,
-    );
-    for (let k = 0; k < fires; k++) {
-      const time = ((k + 0.93 + 0.05 * rand()) / fires) * 4;
-      const g = clatter * pattern[k % 4]! * between(rand, 0.5, 1.1);
-      for (const f of [1180, 1730, 2480, 3350])
-        strike(out, time, f * between(rand, 0.96, 1.04), 0.0035, g * between(rand, 0.35, 1));
-    }
-    // Radiator fan and intake.
-    mix(out, filter(noise(n, rand), 'band', 700, 0.5), fan);
-    return radiate(out, 4200, 130);
-  },
-
-  // A pump boat: a single-cylinder engine with an open pipe, putt-putting over its own wash.
-  // A smaller one runs lighter and faster.
-  motorboat(rand, take) {
-    const n = buffer(4).length;
-    const { fires, size } = nth(
-      [
-        { fires: 84, size: 1 },
-        { fires: 132, size: 1.35 },
-      ],
-      take,
-    );
-    const out = resonate(
-      pulses(n, fires, 0.005 / size, rand, { jitter: 0.05, hiss: 0.9, wobble: 0.2 }),
-      [
-        [105 * size, 2.5, 1.2],
-        [310 * size, 3.5, 1],
-        [560 * size, 4, 0.7],
-        [1050 * size, 4, 0.35],
-      ],
-      0.25,
-    );
-    const wash = filter(noise(n, rand), 'band', 900, 0.5);
-    const surge = swell(n, 8, rand);
-    for (let i = 0; i < n; i++) out[i]! += wash[i]! * (0.03 + 0.06 * surge[i]!);
-    return radiate(out, 3500, 190);
   },
 
   // Paddling: the blade dips with a soft plop, pulls a swirl of water, and lifts out dripping.
@@ -723,6 +513,7 @@ export const LOOPS: Record<LoopName, Build> = {
   ...MUSIC,
   ...WATER,
   ...PLACE_LOOPS,
+  ...ENGINE_LOOPS,
   ...VEHICLE_LOOPS,
   ...PARADE_LOOPS,
   ...DEVOTION_LOOPS,

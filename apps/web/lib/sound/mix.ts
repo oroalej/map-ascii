@@ -27,16 +27,16 @@ const LOOP_GAIN: Record<LoopName, number> = {
   water: 0.45,
   crickets: 0.1,
   frogs: 0.16,
-  tricycle: 0.34,
-  motorcycle: 0.32,
-  car: 0.22,
-  diesel: 0.38,
-  motorboat: 0.45,
+  tricycle: 0.3,
+  motorcycle: 0.28,
+  car: 0.3,
+  diesel: 0.32,
+  motorboat: 0.34,
   paddle: 0.4,
-  train: 0.95,
+  train: 0.7,
   crowd: 0.16,
-  siren: 0.3,
-  yelp: 0.24,
+  siren: 0.18,
+  yelp: 0.14,
   sizzle: 0.14,
   crossingBell: 0.2,
   tinRoof: 0.4,
@@ -45,8 +45,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   carnival: 0.24,
   musicBox: 0.16,
   drums: 0.6,
-  cityHum: 0.3,
-  wetRoad: 0.16,
+  cityHum: 0.16,
+  wetRoad: 0.09,
   stream: 0.4,
   waves: 0.5,
   pond: 0.2,
@@ -57,9 +57,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   mall: 0.18,
   hymn: 0.3,
   videoke: 0.2,
-  fireSiren: 0.36,
-  bus: 0.5,
-  truck: 0.4,
+  fireSiren: 0.2,
+  bus: 0.34,
+  truck: 0.34,
   bicycle: 0.08,
   march: 0.42,
   marching: 0.24,
@@ -77,23 +77,23 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   chirp: 0.12,
   coo: 0.22,
   quack: 0.25,
-  jeepHorn: 0.22,
-  tricycleHorn: 0.16,
+  jeepHorn: 0.13,
+  tricycleHorn: 0.1,
   bikeBell: 0.16,
   vendorBell: 0.2,
   takatak: 0.3,
-  trainHorn: 0.4,
+  trainHorn: 0.28,
   moo: 0.4,
   bounce: 0.4,
   burst: 0.5,
   thunder: 0.9,
   gecko: 0.3,
   schoolBell: 0.16,
-  airBrake: 0.12,
+  airBrake: 0.07,
   twitter: 0.1,
   ghost: 0.25,
-  carHorn: 0.26,
-  truckHorn: 0.34,
+  carHorn: 0.15,
+  truckHorn: 0.2,
   ambulanceCall: 0.12,
   policeWhoop: 0.14,
   fireHorn: 0.2,
@@ -155,15 +155,15 @@ const CALLS_A_MINUTE = {
   chirp: 2,
   coo: 1.5,
   quack: 3,
-  jeepHorn: 0.8,
-  tricycleHorn: 0.7,
-  bikeBell: 1.2,
+  jeepHorn: 0.15,
+  tricycleHorn: 0.12,
+  bikeBell: 0.6,
   vendorBell: 5,
   takatak: 5,
   trainHorn: 1.5,
   moo: 1.5,
   bounce: 14,
-  airBrake: 0.8,
+  airBrake: 0.3,
   twitter: 2,
   ghost: 3,
 } as const satisfies Partial<Record<ShotName, number>>;
@@ -212,6 +212,8 @@ const ROOFS = [
   'building_station',
 ] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
+/** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
+const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat']);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const BLADES = ['grass', 'park', 'shrubs', 'planting', 'farmland'] as const;
 const GREEN = [...TREES, ...BLADES] as const;
@@ -302,6 +304,10 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
     let crowd = out.get(name);
     if (!crowd) out.set(name, (crowd = { power: 0, pan: 0, near: 0 }));
+    if (ENGINES.has(name)) {
+      if (power > crowd.power) Object.assign(crowd, { power, pan: from.pan, near });
+      return;
+    }
     const part = power / (crowd.power + power);
     crowd.pan += (from.pan - crowd.pan) * part;
     crowd.near += (near - crowd.near) * part;
@@ -360,6 +366,14 @@ export function loopLevels(
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
     if (name in LOOP_GAIN) set(name as LoopName, level, pan, close);
+  }
+  // Together the engines are no louder than the one that is passing.
+  const running = [...out].filter(([name]) => ENGINES.has(name));
+  const total = Math.hypot(...running.map(([, { gain }]) => gain));
+  for (const [name, level] of running) {
+    const gain = level.gain ** 2 / total;
+    if (gain > AUDIBLE) out.set(name, { ...level, gain });
+    else out.delete(name);
   }
   const green = share(s, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);

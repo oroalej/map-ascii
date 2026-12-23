@@ -30,14 +30,14 @@ it('hears a vehicle from its side, louder up close and at the center', () => {
 it('groups engines, and leaves out what is parked or adrift', () => {
   const agents = [
     agent('jeepney', 0.5),
-    agent('jeepney', -0.5),
+    agent('jeepney', -0.3),
     agent('bus'),
     { ...agent('car'), parked: true },
     agent('bicycle'),
     { ...agent('motorboat'), kind: 'boat' as const },
   ];
   const heard = crowds(scene({ agents }));
-  expect(heard.get('diesel')!.pan).toBeCloseTo(0);
+  expect(heard.get('diesel')!.pan).toBeCloseTo(-0.3);
   expect([...heard.keys()].sort()).toEqual([
     'airBrake',
     'bicycle',
@@ -49,6 +49,18 @@ it('groups engines, and leaves out what is parked or adrift', () => {
   expect(
     gain('paddle', scene({ agents: [{ ...agent('banca'), kind: 'boat', wake: 0.5 }] })),
   ).toBeGreaterThan(0);
+});
+
+it('hears the vehicle that passes, never a street full of engines', () => {
+  const engines = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
+  const together = (agents: SoundingAgent[]) =>
+    Math.hypot(...engines.map((name) => gain(name, scene({ agents }))));
+  const one = together([agent('jeepney')]);
+  expect(together(Array.from({ length: 20 }, () => agent('jeepney')))).toBeCloseTo(one);
+  const jam = (['jeepney', 'tricycle', 'motorcycle', 'car', 'bus', 'truck'] as const).flatMap(
+    (vehicle) => [agent(vehicle), agent(vehicle, 0.1)],
+  );
+  expect(together(jam)).toBeLessThan(1.05 * one);
 });
 
 it('needs a crowd for a murmur', () => {
@@ -226,9 +238,9 @@ it('grows louder and clearer on the way there', () => {
     loopLevels(scene({ agents: [agent('jeepney')], ...viewFrom(18, meters) })).get('diesel')!;
   expect(at(0).gain).toBeGreaterThan(1.3 * at(40).gain);
   expect(at(0).gain).toBeGreaterThan(2.5 * at(80).gain);
-  expect(at(80).gain).toBeGreaterThan(2.5 * at(120).gain);
+  expect(at(80).gain).toBeGreaterThan(2 * at(95).gain);
   expect(at(0).near!).toBeGreaterThan(at(80).near!);
-  expect(at(80).near!).toBeGreaterThan(at(120).near!);
+  expect(at(80).near!).toBeGreaterThan(at(95).near!);
   // So do the horns, the animals and whoever walks by.
   const call = (vehicle: SoundingAgent['vehicle'], kind: SoundingAgent['kind'], meters: number) =>
     calls(scene({ agents: [{ ...agent(vehicle), kind }], ...viewFrom(18, meters) }))[0]!;

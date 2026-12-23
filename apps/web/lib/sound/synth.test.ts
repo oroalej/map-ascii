@@ -150,6 +150,20 @@ describe('synthesize', () => {
     expect(register('rain')).toBeGreaterThan(2 * register('water'));
   });
 
+  it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
+    const engines = [
+      'tricycle',
+      'motorcycle',
+      'car',
+      'diesel',
+      'bus',
+      'truck',
+      'motorboat',
+    ] as const;
+    for (const [name, take] of all(engines))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
   it('rings the basketball at the note of the air inside it', () => {
     const ring = (f: number) => level(sound('bounce'), f, 0.03, 0.08);
     expect(ring(950)).toBeGreaterThan(4 * ring(1230));
