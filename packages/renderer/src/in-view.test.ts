@@ -460,20 +460,24 @@ it('sees the fog over fields and what lies between them, also from afar, and non
     over: Parameters<typeof frame>[2] = [],
     zoom?: number,
     fog = 0.75,
+    streets = true,
   ) =>
     Array.from({ length: 6 }, (_, i) =>
-      seen(frame(cls, { ...dawn, fog, fogOffset: [i * 977, i * 1433] }, over, zoom)).includes(
-        'mist',
-      ),
+      seen(
+        frame(cls, { ...dawn, fog, fogOffset: [i * 977, i * 1433], streets }, over, zoom),
+      ).includes('mist'),
     );
   expect(at('farmland')).toContain(true);
-  expect(at('farmland', [], 16)).toContain(true);
+  // From afar it needs no drawings of the streets.
+  for (const streets of [true, false])
+    expect(at('farmland', [], 16, 0.75, streets)).toContain(true);
   const strip = (cls: RenderClass) => Array.from({ length: SIZE }, (_, y) => [30, y, cls] as const);
   expect(at('park', strip('farmland'))).toContain(true);
   expect(at('park', strip('water_river'))).toContain(true);
   for (const none of [
     at('park'),
     at('farmland', [], 18, 0),
+    at('farmland', [], 20, 0.75, false),
     at('farmland', [], 14),
     // The river has its mist, and streets stay clear.
     at('water_river'),

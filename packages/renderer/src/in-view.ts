@@ -447,9 +447,10 @@ function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
  */
 function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
   const { lay, left, reach } = fogFrom(characterMeters(camera));
-  const mist = isFar(camera) ? 0 : (frame.mist ?? 0),
+  const far = isFar(camera);
+  const mist = far ? 0 : (frame.mist ?? 0),
     fog = (frame.fog ?? 0) * left;
-  if ((mist <= 0 && fog <= 0) || !streets || !read.ground) return false;
+  if ((mist <= 0 && fog <= 0) || !(streets || far) || !read.ground) return false;
   const { mistOffset = [0, 0], fogOffset = [0, 0] } = frame;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>

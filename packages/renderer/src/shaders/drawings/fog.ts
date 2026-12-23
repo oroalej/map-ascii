@@ -54,9 +54,10 @@ void main() {
   low = lowAt(mid);
   if (low == 0.0) discard;
   if (!u_afar) {
-    // As far as the characters of a kerb go, or of a street that is a band.
+    // As far as the characters of a kerb go; or, where a street is a band, those of an alley, whose
+    // one line (streets.ts) can lie beside it.
     bool band = u_box.x > ${float(BAND)} * u_perMeter;
-    if (inside(mid) > (band ? -0.2 * u_box.x : -0.65 * u_box.y)) discard;
+    if (inside(mid) > (band ? -0.4 : -0.65) * u_box.y) discard;
   }
   if (hung(mid) >= 0) discard;
   look(mid);

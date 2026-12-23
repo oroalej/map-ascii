@@ -191,6 +191,23 @@ describe('dawn mist', () => {
     expect(morningMist(Array<number>(12).fill(1), evening, 0, 7, false, FOG)).toBe(0);
   });
 
+  it('thins out by noon where the sun stays too low to burn it off', () => {
+    const at = (minutes: number, altitude: number, band?: typeof FOG) =>
+      morningMist(Array<number>(12).fill(1), { month: 12, day: 20_000, minutes }, altitude, 7, false, band); // prettier-ignore
+    // A winter's day at 51 degrees north, whose sun climbs to 15.
+    const day = (band?: typeof FOG) =>
+      Array.from({ length: 13 }, (_, i) => at(540 + 15 * i, 4 + (11 * i) / 12, band));
+    for (const amounts of [day(FOG), day()])
+      for (const [i, amount] of amounts.slice(1).entries()) {
+        expect(amount).toBeLessThanOrEqual(amounts[i]!);
+        expect(amounts[i]! - amount).toBeLessThan(0.2);
+      }
+    expect(day(FOG)[6]).toBeGreaterThan(0.2);
+    expect(day(FOG)[12]).toBe(0);
+    // Until nine it goes by the sun alone.
+    expect(at(540, 10, FOG)).toBe(at(400, 10, FOG));
+  });
+
   it('creeps over the fields by the clock, so everyone sees it in the same place', () => {
     const at = 1_798_000_000,
       dir = [0.6, -0.8] as const;

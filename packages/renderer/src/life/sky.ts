@@ -85,6 +85,11 @@ export const FOG = {
   /** How fast it creeps along with the season's wind, m/s. */
   creep: 0.2,
 } as const;
+/**
+ * When both lift by the clock, minutes: a winter sun far from the equator never climbs to `gone`.
+ * Nearer to it they are gone before that.
+ */
+const LIFTS = [9 * 60, 12 * 60] as const;
 /** The sun altitudes between which one of the two comes and goes. */
 type Morning = Readonly<Record<'start' | 'full' | 'hold' | 'gone', number>>;
 
@@ -220,9 +225,11 @@ export function morningMist(
   storm: boolean,
   band?: Morning,
 ): number {
-  if (!months || moment.minutes >= 12 * 60) return 0;
+  const [from, noon] = LIFTS;
+  if (!months || moment.minutes >= noon) return 0;
   const dayHash = utilitySeed(`mist:${moment.day}`, seed) / 0x100000000;
-  return mistAmount(altitude, months[moment.month - 1] ?? 0, dayHash, storm, band);
+  const amount = mistAmount(altitude, months[moment.month - 1] ?? 0, dayHash, storm, band);
+  return amount * (1 - smoothstep(from, noon, moment.minutes));
 }
 
 /**

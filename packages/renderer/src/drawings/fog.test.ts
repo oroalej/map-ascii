@@ -22,7 +22,7 @@ const gl = {
   drawArrays,
 } as unknown as GL;
 const programs = { roads: { texture: 'strips' }, emptyVao: 'empty' } as unknown as Programs;
-const targets = { sub: {}, subBase: {}, fixtureTex: 'fixtures' } as unknown as CellTargets;
+const targets = { sub: {}, subBase: {}, fixtureTex: 'fixtures', glyphTex: 'glyphs' } as unknown as CellTargets; // prettier-ignore
 const foggy: DrawingFrame['weather'] = {
   rain: 0,
   wind: null,
@@ -92,6 +92,10 @@ it('is there from afar too, where it thins and looks no farther for low ground',
   expect(given().u_mist).toBeGreaterThan(0);
   expect(given().u_mist).toBeLessThan(0.6);
   expect(given().u_share).toBeGreaterThan(fogFrom(1).lay.share);
+  // It is the same whether or not the visitor came from near by, where the strips are made.
+  drawFog(gl, { ...programs, roads: undefined }, targets, frame(16));
+  expect(drawArrays).toHaveBeenCalledTimes(3);
+  expect(given()).toMatchObject({ u_afar: true, u_mist: 0.6, u_road: 'glyphs' });
 });
 
 it('asks for nothing in its shader that it is not given, and names no character it leaves open', () => {
