@@ -249,6 +249,7 @@ import {
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
 import type { HoldReceipt, LifeHold, VisitorActs } from './hold';
+import type { Fowl } from '../touch/brood';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -10112,6 +10113,8 @@ export type VisibleAgent = {
   };
   /** A kite in the air (life/kites.ts): how hard the wind pulls at it, 0-1. */
   kite?: { pull: number };
+  /** A chicken beside a house (touch/chickens.ts), and what it does. */
+  fowl?: Fowl;
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */

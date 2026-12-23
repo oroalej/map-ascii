@@ -33,6 +33,7 @@ import { lifeCellBits, lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import type { Fowl } from '../touch/brood';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
 import {
   ARTS,
@@ -198,6 +199,14 @@ const SITS: Partial<Record<BirdSpecies, FigureName>> = {
   duck: 'duck-sits',
 };
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
+/** Roosters are russet with golden hackles, hens brown, reddish or white, and chicks yellow. */
+const FOWL = {
+  rooster: [0xc05a2c, 0xa8442a, 0x8c5a3a],
+  hen: [0xb07a48, 0x9c5a34, 0xf0e8da, 0xc89a5c],
+  chick: [0xffdc4c],
+  hackles: 0xf0b040,
+  comb: 0xff4436,
+} as const;
 /** A slow walker takes this long to be seen to move, s. */
 const HALT = 0.6;
 /** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
@@ -854,6 +863,23 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     figure(name, step, x, y, vivid(feathers, at), vivid(feathers, at + 3));
   };
 
+  /** A chicken beside a house (touch/chickens.ts): to the left or to the right, as it faces. */
+  const fowlLook = (agent: VisibleAgent, { who, does }: Fowl, x: number, y: number) => {
+    const coats = FOWL[who];
+    const coat = coats[Math.floor(ownOf(idOf(agent), 26) * coats.length)]!;
+    let name: FigureName = who,
+      step = 0;
+    if (does === 'walks') step = beat(agent, 4);
+    else if (does === 'scratches') step = whim(agent, 0.5) < 0.6 ? beat(agent, 6) : 0;
+    else if (who === 'chick') step = whim(agent, 1.5) < 0.4 ? 1 : 0;
+    // Now and then a rooster lifts its head to listen.
+    else if (does === 'sleeps') [name, step] = [`${who}-sleeps`, +(whim(agent, 0.25) < 0.12)];
+    else if (does === 'pecks') [name, step] = [`${who}-pecks`, +(whim(agent, 2.5) < 0.55)];
+    else if (does === 'crows' && who === 'rooster')
+      [name, step] = ['rooster-crows', beat(agent, 6)];
+    figure(name, step, x, y, coat, who === 'hen' ? coat : FOWL.hackles, fx < 0 ? 1 : 0, FOWL.comb);
+  };
+
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
     const { paint = 0, lamps, turnSignal, beacon } = agent;
     const id = idOf(agent);
@@ -1001,7 +1027,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const paint = paintOf(agent.paint);
     if (kind === 'bird') {
       flags |= CellBit.bird;
-      birdLook(agent, x, y);
+      if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
+      else birdLook(agent, x, y);
       return;
     }
     // Whoever is aboard has the boat right around them.

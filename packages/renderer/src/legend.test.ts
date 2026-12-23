@@ -529,6 +529,20 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:puddles');
   });
 
+  it('lists chickens once there are some, with Life on', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map(({ label, focus }) => ({ label, focus }));
+    const chickens = { classes: [], life: ['chickens'] };
+    expect(of(true, 'chickens')).toEqual([{ label: 'Chickens (illustrative)', focus: chickens }]);
+    expect(of(true)).toEqual([]);
+    expect(of(false, 'chickens')).toEqual([]);
+    // Before anything has looked, they are not promised.
+    const ids = legendEntries('dark', 20, ['road_mid'], { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('life:chickens');
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(

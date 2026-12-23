@@ -145,6 +145,7 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   boats: '<==>',
   trains: '[===]',
   birds: 'v ^',
+  chickens: '\\#^ .',
   vendors: '{*}@',
 };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
@@ -352,6 +353,14 @@ export function legendEntries(
       glyphs: movingGlyphs('pets', far),
       color: thing(theme.vehiclePaints[Paint.orange]!),
     });
+  if (life && inView && has('chickens'))
+    entries.push({
+      id: 'life:chickens',
+      classes: [],
+      label: 'Chickens (illustrative)',
+      glyphs: movingGlyphs('chickens', far),
+      color: thing(theme.vehiclePaints[Paint.red]!),
+    });
   /** Adds an entry after everyone who moves. */
   const simulated = (entry: LegendEntry) => {
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
@@ -544,6 +553,7 @@ export function legendEntries(
     const life = entry.classes.flatMap((cls) => (lifeGroups[cls] ? [lifeGroups[cls]] : []));
     if (entry.id === 'life:vendors') life.push('vendors');
     if (entry.id === 'life:pets') life.push('pets');
+    if (entry.id === 'life:chickens') life.push('chickens');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

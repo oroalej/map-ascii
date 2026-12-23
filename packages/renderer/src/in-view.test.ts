@@ -461,6 +461,7 @@ it('sees moods, and a shell only while some of it is over the canvas', () => {
 it.each([
   ['boats', { agents: [agent(30, 30, 'boat')] }],
   ['birds', { agents: [agent(30, 30, 'bird')] }],
+  ['chickens', { agents: [agent(30, 30, 'bird', { fowl: { who: 'hen', does: 'pecks' } })] }],
   ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
   ['moods', { moods: true }],
   ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
