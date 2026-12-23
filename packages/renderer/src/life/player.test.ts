@@ -1,3 +1,4 @@
+import type { VehicleType } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import type { PlayerPresence } from '../play/types';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/geometry';
@@ -313,16 +314,22 @@ describe('traffic and the visitor', () => {
     }
   });
 
-  it('is about back in its lane where the road ends behind them', () => {
-    // Still out on the wrong side, it would stand nose to nose with whoever turns in.
+  /** A narrow road from the west that ends at one from north to south, and a vehicle on it. */
+  function sideRoad(metres: number, vehicle: VehicleType) {
     const b = new LifeBuilder();
     b.line([point(-280, 0), point(0, 0)], LifeLine.roadMid, 6);
     b.line([point(0, -250), point(0, 0), point(0, 250)], LifeLine.roadMid, 6);
     const world = new LifeWorld(undefined, undefined, { enabled: false });
     world.sync([{ key: 'street', tile, life: b.finish() }]);
     const life = empty(worldTiles(world).get('street')!);
-    const car = { ...street().car(0), ...point(-60, 0), d: 220 * pm };
+    const car = { ...street().car(0), vehicle, ...point(-metres, 0), d: (280 - metres) * pm };
     life.movers.push(car);
+    return { world, life, car };
+  }
+
+  it('is about back in its lane where the road ends behind them', () => {
+    // Still out on the wrong side, it would stand nose to nose with whoever turns in.
+    const { world, life, car } = sideRoad(60, 'car');
     stepWorld(world);
     const player = presence(-30, laneOf(life, car));
     let out = 0,
@@ -335,6 +342,34 @@ describe('traffic and the visitor', () => {
     expect(car.line).toBe(1);
     expect(most).toBeGreaterThan(1.2);
     expect(out).toBeLessThan(0.6);
+  });
+
+  it('gets round a corner right behind them, though others wait there', () => {
+    // It has no way back to its lane before the corner, and those it meets there have to back up.
+    const { world, life, car } = sideRoad(40, 'jeepney');
+    for (const y of [30, 44, 58, 72, 86])
+      life.movers.push({
+        ...car,
+        vehicle: 'car',
+        ...point(0, y),
+        line: 1,
+        from: life.geo.starts[1]! + 2,
+        dir: -1,
+        d: (250 - y) * pm,
+        hx: 0,
+        hy: -1,
+      });
+    stepWorld(world);
+    const player = presence(-10, laneOf(life, car));
+    const gone = () => (car.line === 1 ? Math.abs(car.y - point(0, 0).y) / pm : 0);
+    let t = 0,
+      met = 0;
+    for (; t < 60 && gone() < 14; t += 0.05) {
+      stepWorld(world, player);
+      if (car.line === 1) met = Math.max(met, Math.abs(car.roadShift ?? 0));
+    }
+    expect(met).toBeGreaterThan(1);
+    expect(t).toBeLessThan(45);
   });
 
   it('comes back to its lane without a jump when they leave', () => {

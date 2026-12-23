@@ -6322,15 +6322,25 @@ export class TileLife {
 
   /**
    * Out round the visitor, a vehicle has met someone who can't make way for it. It gives them the
-   * road back, and so does whoever queues behind it.
+   * road back, and so does whoever queues behind it. Halfway round a turn it has none to give:
+   * there it stays, and whoever waits in front of it backs up instead.
    */
   private giveWay(m: Mover) {
-    this.movers.forEach((other, i) => {
-      if (!this.eligible[i] || other.kind !== 'vehicle') return;
-      if (other.line !== m.line || other.dir !== m.dir) return;
-      const behind = ((m.x - other.x) * m.hx + (m.y - other.y) * m.hy) / this.perMeter;
-      if (behind >= 0 && behind < PLAYER.queueM) other.roadBackoff ??= 2 * ROAD_AVOID.room;
-    });
+    const queue = (dir: number, room: number) => {
+      let any = false;
+      this.movers.forEach((other, i) => {
+        if (!this.eligible[i] || other.kind !== 'vehicle') return;
+        if (other.line !== m.line || other.dir !== dir) return;
+        const ahead = ((other.x - m.x) * m.hx + (other.y - m.y) * m.hy) / this.perMeter;
+        const away = dir === m.dir ? -ahead : ahead;
+        if (away < 0 || away >= PLAYER.queueM) return;
+        other.roadBackoff ??= room;
+        any = true;
+      });
+      return any;
+    };
+    if (!this.onCornerArc(m, m) || !queue(-m.dir, ROAD_AVOID.room))
+      queue(m.dir, 2 * ROAD_AVOID.room);
     // Back in its own lane it waits there, until its way out is clear.
     this.blockedRestoration.delete(m);
     m.roadSteering = m.guardWait = undefined;
@@ -8441,6 +8451,13 @@ export class TileLife {
           !backing &&
           this.motionFits(m, before, distance, dt, !!guard, fitsGround, rejected, motionTrial);
         const forwardTerrainRejected = terrainRejected;
+        // Out for the visitor and on its way back to its lane: who stops it then is ahead of it, not
+        // beside it, so it goes on coming back.
+        const out = Math.sign(before.roadShift ?? 0) || -1,
+          comesBack =
+            this.goingRound.has(m) &&
+            before.roadSteering !== out &&
+            Math.abs(before.roadShift ?? 0) > 0.25;
         if (!fits && m.kind === 'vehicle' && guard?.eventDenied?.(m)) {
           // A live street closure is deliberate. Stop at its checked edge
           // instead of creeping sideways or entering blocked-road recovery.
@@ -8473,7 +8490,7 @@ export class TileLife {
           if (!fits && !backing && m.kind === 'vehicle') {
             // Keep the checked bypass until its complete footprint has departed
             // this rejection. Recentering then uses the ordinary swept guard.
-            this.keepShift(m, before);
+            if (!comesBack || terrainRejected) this.keepShift(m, before);
           }
           const ordinary = fits ? { ...m } : undefined,
             ordinaryMoved = moved;
@@ -8596,7 +8613,7 @@ export class TileLife {
             !intentionalHold &&
             this.scenes.transferable(m)
           ) {
-            const side = before.roadSteering ?? (Math.sign(before.roadShift ?? 0) || -1);
+            const side = comesBack ? -out : (before.roadSteering ?? out);
             // Only fixed ground calls for reversing; other traffic gets waited out.
             tries = backing
               ? [[0, -1]]
@@ -8661,7 +8678,7 @@ export class TileLife {
               ))
             ) {
               if (walking && share === 1) m.laneHeld = (before.walked ?? 0) + WALK_LANE.holdM;
-              if (!walking && side) m.roadSteering = side as 1 | -1;
+              if (!walking && side && (side === out || !comesBack)) m.roadSteering = side as 1 | -1;
               if (!walking && share! < 0)
                 this.commitBackoff(m, before, -moved / this.perMeter, fitsGround);
               break;
@@ -9243,8 +9260,8 @@ export class TileLife {
     if (!slow) return true;
     m.roadSteering = shift < 0 ? -1 : 1;
     this.goingRound.add(m);
-    // It comes back to its lane once all of it is past them.
-    const front = reach(body, hx, hy);
+    // It comes back to its lane once all of it is past them, or it would meet others at a bend.
+    const front = reach(body, hx, hy) - VEHICLES[m.vehicle!].length / 2;
     this.keepShift(m, {
       ...m,
       hx,
