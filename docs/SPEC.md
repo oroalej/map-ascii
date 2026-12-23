@@ -266,6 +266,12 @@ The menu lists the shown Season's events by their short labels, in occurrence or
 
 **A gust**, from z17. A quick drag pans as always, and once let go it leaves a gust behind (`touch/gust.ts`): a front of wind that sets off where the drag began and rolls along it, on past its end, for about three seconds, harder after a faster drag. A new one can start every 1.2 seconds. Grass, crowns, flags, beds, washing and water lean as it passes. It carries leaves off trees, blades off lawns, straw off fields, dust and scraps of paper off streets (no paper in a past year) and drops off water, and nothing off a roof. Now and then, by day and in the dry, a loose kite lifts off a lawn, hangs over the front with its tail behind it, and sinks again; there is never more than one. Birds in trees and on the ground fly up, and smoke drifts along. Someone who wears a hat and walks with the wind may lose it, at most three in a gust: it hops ahead and they run after it until they have it back. The others stand for a moment with a hand to their head, but nobody stops on a carriageway, and whoever talks, waits, works or is served carries on. With reduced motion or Life off there is no gust.
 
+**Flashlight**, after dark, from z17. The mouse carries a round of light: 16 m from its middle to its rim, but at least 90 and at most 190 CSS px. It comes on with the dusk, and between z16.5 and z17. Each character in it has the color it has by day again, a touch warmer, brightest around the middle and dimmer by steps over the last three characters to an uneven rim, and bare ground shows its grain as `.` and `:`. It lights streets, roofs, crowns, vehicles, people, animals, falling rain and a block without power alike. What shines by itself keeps its own color: lamps, lit windows, signals and headlights. Names and bubbles stay as they are. With Life on it is a moment behind the mouse, as if held in a hand, and once it has been still for two seconds three moths flutter in it, a character each. It goes out in a fraction of a second when the mouse leaves the map. It works with Life off too, right under the mouse, and with reduced motion, where it is there or not at once and nothing comes to it. A finger carries none, and there is none while the legend has something in focus. It is on by default; `F` and the menu switch it (§5). What it does to whom it falls on is illustrative:
+
+- **Cats.** One it falls on hops, shows 🙀, and stares into it with shining eyes: for six seconds at most, or until the light has been gone for a moment. Then it goes on with what it did, and minds no light for 20 seconds. When the light goes fast near it, it runs instead. One on a street or a crossing takes no notice, and neither does one that is fond of the visitor. A slow hand can still pet it ("Holds", above).
+- **Dogs.** Their eyes shine as well, and one that keeps still looks into the light. Nothing else changes for them.
+- **People.** Someone who has had it on them for two seconds minds: annoyed 🙄, or sleepy 😪 between 22:00 and 5:00, and with a hand to their eyes where there is room to stand. That is one of them every 8 seconds at most, and never someone in an event, at worship, in a talk, at a crossing or being served.
+
 ### Crossings and signals
 
 Signal heads and vehicle gates follow legal incoming approaches after city road-direction corrections. Outgoing-only arms have no head or stop line. Explicitly linked, offset junctions share one phase clock and reservation zone; their internal connector has no extra stop. Vehicles reserve a legal route and room beyond the final exit before entry, and finish clearing after a phase change. The existing alternating street phases and simulated timing remain unchanged.
@@ -365,11 +371,13 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 | Hold on a lit streetlight at night, from z17 | Brownout: its block loses power for 40 seconds (§4 "Holds") |
 | Hold anywhere else, from z17 | A little rain cloud; a drag lets go of it (§4 "Holds") |
 | Hover landmark with facts | Highlight and tooltip with the name |
+| Move the mouse after dark, from z17 | Carry a light along (§4 "Flashlight") |
 | `/` | Focus search |
 | `+` / `-` | Zoom |
 | `M` | Open or close the menu |
 | `T` | Open or close the tours list |
 | `Y` | Toggle timeline |
+| `F` | Switch the flashlight, from z17 with a mouse |
 | `Space` | Pause/resume tour or timeline playback |
 | `Esc` | Stop following; otherwise close facts, cancel fly and clear legend focus together |
 
@@ -394,8 +402,8 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 - Every choice is on show and takes one click, apart from the speech translation:
   - *Sky and season*: Time (live, 05:30, 08:00, 12:00, 18:00 or 22:00, in the city's local time), Wind, Season for packs with seasons, and Events (§4). Season offers Today, which names the active season when there is one, and the pack's titles.
   - *Simulated life*: toggles for Life, Sound, Speech and Emoji, and a drop-down list for the speech translation (§4).
-  - *Map*: Quality (§8), Coordinates, and "Copy link to this view".
-- A control that can't be used is listed, disabled, with its reason: Time while an event is replayed, Wind and Life with reduced motion, events with Life off, and Speech and Emoji with Life off or below z18. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji.
+  - *Map*: Quality (§8), Coordinates, Flashlight (§4), and "Copy link to this view".
+- A control that can't be used is listed, disabled, with its reason: Time while an event is replayed, Wind and Life with reduced motion, events with Life off, Speech and Emoji with Life off or below z18, and Flashlight below z17 or without a mouse. Flashlight can be switched by day, for the night to come. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji.
 - The menu starts open on screens at least 1024 CSS pixels wide and closed on narrower ones. The browser remembers it as last left, except on phones (640 CSS pixels or below), where it always starts closed.
 - It stays open while the map is used, except that on screens at most 480 CSS pixels high it closes for the timeline. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
 - The tours list takes the menu's place while it is open. It closes with `Esc` or a press elsewhere.
