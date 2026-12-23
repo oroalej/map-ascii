@@ -49,9 +49,9 @@ describe("Naga's harvest scene", () => {
     expect(scene(9, 20, 22 * 60).spread).toBe(false);
   });
 
-  it('burns straw on an afternoon in the early harvest', () => {
+  it('burns straw by day in the early harvest', () => {
     expect(scene(10, 1, 16 * 60).burning).toBe(true);
-    expect(scene(10, 1, 9 * 60).burning).toBe(false);
+    expect(scene(10, 1, 7 * 60).burning).toBe(false);
     expect(scene(11, 5, 16 * 60).burning).toBe(false);
   });
 
