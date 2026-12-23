@@ -246,7 +246,8 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     fixtures: [lamp()],
     clock: { at: 0 },
     theme: { uniforms: { fixtures: [] } },
-    lighting: { u_lampShow: 1 },
+    lighting: { u_lampShow: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    weather: { rain: 0, wind: null },
     daylight: 1,
     time: 0,
     ...over,
@@ -263,6 +264,40 @@ it('draws the ground, then walls, streets and tracks over it', () => {
     .mocked(setChangedUniforms)
     .mock.calls.flatMap(([, values]) => ('u_from' in values ? [values.u_from] : []));
   expect(from).toEqual([From.lines, From.records, From.records]);
+});
+
+it('gives the ground the wind, the rain and what they leave behind', () => {
+  const given = (over: Partial<DrawingFrame> = {}) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawStreets(gl, programs(), targets, frame(19, over));
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  };
+  // Nothing moves, and no fish leaps, while the time stands still.
+  const still = given({ weather: { rain: 0, wind: null, fish: true } });
+  expect(still).toMatchObject({ u_wind: 0, u_rain: 0, u_wet: 0, u_mist: 0, u_fish: false });
+  expect(still.u_ripples).toEqual(new Array(12).fill(0));
+  const weather: DrawingFrame['weather'] = {
+    wind: { from: 45, dir: [-0.7, 0.7], strength: 0.7 },
+    gustOffset: [5, 6],
+    rain: 0.5,
+    wet: 0.8,
+    fish: true,
+    ripples: [[3, 4, 0.5]],
+    mist: 0.4,
+    mistOffset: [7, 8],
+  };
+  const stirred = given({ weather, time: 9 });
+  expect(stirred).toMatchObject({ u_wind: 0.7, u_gustOffset: [5, 6], u_rain: 0.5, u_wet: 0.8 });
+  expect(stirred).toMatchObject({ u_time: 9, u_fish: true, u_mist: 0.4, u_mistOffset: [7, 8] });
+  expect(stirred).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
+  expect((stirred.u_ripples as number[]).slice(0, 4)).toEqual([3, 4, 0.5, 0]);
+});
+
+it('asks for nothing in the ground shader that it is not given', () => {
+  drawStreets(gl, programs(), targets, frame(19));
+  const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  const asked = [...groundFragment.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
+  expect(asked.filter((name) => !(name in given))).toEqual([]);
 });
 
 it('leaves the streets and what stands there to their single marks from afar', () => {

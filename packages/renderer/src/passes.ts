@@ -694,7 +694,7 @@ export function sunUniforms(view: View, sun: Sun | null) {
 const RIPPLE_SLOTS = 4;
 const rippleScratch = new Array<number>(RIPPLE_SLOTS * 3).fill(0);
 /** Flat `u_ripples`, in a buffer reused between frames; empty slots hold zeros. */
-function rippleUniforms(ripples: Weather['ripples']) {
+export function rippleUniforms(ripples: Weather['ripples']) {
   for (let i = 0; i < RIPPLE_SLOTS; i++) {
     const ripple = ripples?.[i];
     for (let j = 0; j < 3; j++) rippleScratch[i * 3 + j] = ripple?.[j] ?? 0;

@@ -36,10 +36,11 @@ import {
   markVertex,
   NEAR,
 } from '../shaders/drawings/streets';
+import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
-import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
@@ -237,7 +238,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
 }
 
 export const drawStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, layers, time } = frame;
+  const { view, layers, weather } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
@@ -245,7 +246,17 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
-    { ...shared(programs.roads, targets, frame), u_time: time, u_fixtures: targets.fixtureTex },
+    {
+      ...shared(programs.roads, targets, frame),
+      ...windUniforms(frame),
+      u_fixtures: targets.fixtureTex,
+      u_rain: weather.rain,
+      u_wet: weather.wet ?? 0,
+      u_fish: !!weather.fish && frame.time > 0,
+      u_ripples: rippleUniforms(weather.ripples),
+      u_mist: weather.mist ?? 0,
+      u_mistOffset: weather.mistOffset ?? [0, 0],
+    },
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
