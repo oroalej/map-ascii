@@ -76,6 +76,8 @@ Ambient sound (2026-12-23): `life.sounds` rings bells at the pack's five Catholi
 - **Parking.** The curves are the project's impression. The [Ateneo de Naga campus policy](https://sites.google.com/gbox.adnu.edu.ph/handbook/appendix-o) limiting parking to class hours is the one local hint.
 - **Dismissal.** Students leave from `schedules.school.out`, itself illustrative: [DepEd sets no single dismissal time](https://philstar.com/headlines/2024/09/20/2386592/deped-issues-guidelines-flexible-teaching-schedules/amp). The city's [Oplan Disiplina](https://www2.naga.gov.ph/naga-to-strictly-enforce-oplan-disiplina/) names school zones and tricycles as traffic concerns, without hours.
 - **Level crossings.** The merged data has 17 rail-road crossings, including Almeda Highway and Roxas Avenue. Their barriers and queues are simulated, not a survey of what stands at each.
+- **Trains.** The map's trains are decorative and follow no timetable. As of 2026-12-14, [Wikipedia](https://en.wikipedia.org/wiki/PNR_Bicol_Commuter) lists the Sipocot–Naga commuter line as running and Naga–Legazpi as suspended since 10 November 2025, after a typhoon damaged a bridge; no timetable was found.
+- **Waving.** People come out to wave where houses stand close to the track (`life.waving`): try 13.62186, 123.19412 by the crossing east of the center, 13.61652, 123.18367, or the street called Tabing Relis ("beside the rails") at 13.62240, 123.18972. Who waves, and when, is illustrative.
 
 Harvest and dawn mist (2026-11-05): `climate.crops.rice.harvest` and `climate.mist` are documented for the Philippines, not for Naga. Nothing local was found on road drying, duck herding or straw burning, and only machine turnovers show hand tractors reaching Camarines Sur.
 
