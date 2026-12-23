@@ -122,19 +122,20 @@ export function readPatch(
 }
 
 /**
- * Reads the ground round a click. `done` is called once, in a later frame: with nothing where nothing
- * answers a click, or the read was dropped.
+ * Reads the ground round a click. `done` is called once, in a later frame: with no ground where nothing
+ * answers a click, or the read was dropped, and with the feature there all the same.
  */
 export function readGround(
   reads: Pick<Readback, 'request'>,
   at: readonly [number, number],
   frame: GroundFrame,
-  done: (ground: TouchedGround | undefined) => void,
+  done: (ground: TouchedGround | undefined, feature: FeatureInfo | null) => void,
 ) {
   readPatch(reads, at, frame, [TOUCH_REACH_M, TOUCH_REACH_M], (patch) => {
     const kind = patch?.kindAt(0, 0);
+    const feature = patch?.featureAt(0, 0) ?? null;
     if (!patch || !kind) {
-      done(undefined);
+      done(undefined, feature);
       return;
     }
     const { kindAt, featureAt, readAt } = patch;
@@ -143,13 +144,7 @@ export function readGround(
       return feature?.parentId ?? feature?.id;
     };
     const own = idAt(0, 0);
-    done({
-      kind,
-      at,
-      feature: featureAt(0, 0),
-      kindAt,
-      sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
-      readAt,
-    });
+    const sameAt = (east: number, south: number) => own !== undefined && idAt(east, south) === own;
+    done({ kind, at, feature, kindAt, sameAt, readAt }, feature);
   });
 }

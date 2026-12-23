@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachInput, flicked, HOLD, type Flick, type Grip, type Press } from './input';
+import { Hold } from './touch/hold';
 
-type Sent = { x?: number; y?: number; id?: number; type?: string; buttons?: number };
+type Sent = {
+  x?: number;
+  y?: number;
+  id?: number;
+  type?: string;
+  button?: number;
+  buttons?: number;
+};
 let detach: () => void;
 let canvas: HTMLCanvasElement;
 let time = 0;
@@ -22,12 +30,12 @@ const grip = { move: vi.fn(), end: vi.fn() };
 const send = (
   name: string,
   ms = 0,
-  { x = 0, y = 0, id = 1, type = 'touch', buttons }: Sent = {},
+  { x = 0, y = 0, id = 1, type = 'touch', button = 0, buttons }: Sent = {},
 ) => {
   time += ms;
   vi.advanceTimersByTime(ms);
   const event = new Event(name, { cancelable: true });
-  Object.assign(event, { pointerId: id, pointerType: type, button: 0, clientX: x, clientY: y, buttons }); // prettier-ignore
+  Object.assign(event, { pointerId: id, pointerType: type, button, clientX: x, clientY: y, buttons }); // prettier-ignore
   Object.defineProperty(event, 'timeStamp', { value: time });
   canvas.dispatchEvent(event);
   return event;
@@ -134,6 +142,29 @@ describe('a hold', () => {
     expect(intents.flick).not.toHaveBeenCalled();
   });
 
+  it('gives the rest of the drag back to the map when it has nothing to carry any more', () => {
+    const lifting = new Hold([0, 0], 'touch', {
+      whoAt: () => null,
+      find: () => undefined,
+      seen: () => {},
+      groundAt: () => [0, 0],
+      groundAct: () => 'rain',
+      take: () => grip,
+    });
+    intents.press.mockReturnValue(lifting);
+    send('pointerdown');
+    send('pointermove', HOLD.ms);
+    send('pointermove', 20, { x: 80 });
+    expect(grip.move).toHaveBeenLastCalledWith([80, 0]);
+    lifting.drop();
+    expect(intents.pan).not.toHaveBeenCalled();
+    send('pointermove', 20, { x: 95 });
+    send('pointermove', 20, { x: 120 });
+    expect(panned()).toBe(40);
+    send('pointerup', 400, { x: 120 });
+    expect(intents.tap).not.toHaveBeenCalled();
+  });
+
   it('lets go for a drag when it only stays there', () => {
     hold({ end: grip.end });
     send('pointermove', 20, { x: 8 });
@@ -164,9 +195,31 @@ describe('a hold', () => {
     send('pointerdown');
     expect(send('contextmenu').defaultPrevented).toBe(true);
     send('pointerup');
-    send('pointerdown', 0, { type: 'mouse' });
+    // Whichever button of the mouse it is, it is no finger any more.
+    send('pointerdown', 0, { type: 'mouse', button: 2 });
     expect(send('contextmenu').defaultPrevented).toBe(false);
   });
+
+  it.each([
+    ['before', 0],
+    ['after', HOLD.ms],
+  ])(
+    'ends with the menu of a mouse, opened %s it takes hold, as nobody tells of its end',
+    (_when, ms) => {
+      on.holds.mockReturnValue(grip);
+      send('pointerdown', 0, { type: 'mouse' });
+      vi.advanceTimersByTime(ms);
+      expect(send('contextmenu').defaultPrevented).toBe(false);
+      expect([on.over.mock.calls, grip.end.mock.calls]).toEqual(ms ? [[], [[true]]] : [[[]], []]);
+      vi.clearAllMocks();
+      vi.advanceTimersByTime(2000);
+      send('pointermove', 0, { type: 'mouse', x: 60, buttons: 0 });
+      expect(intents.hover).toHaveBeenCalledWith([60, 0]);
+      send('pointerup', 0, { type: 'mouse', x: 60 });
+      const nothing = [on.waits, on.holds, grip.end, grip.move, intents.pan, intents.tap];
+      expect(nothing.flatMap(({ mock }) => mock.calls as unknown[])).toEqual([]);
+    },
+  );
 });
 
 describe('a quick drag', () => {

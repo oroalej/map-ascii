@@ -24,7 +24,7 @@ function read(
 ) {
   const rects: ReadRect[] = [];
   const answers: (() => void)[] = [];
-  const done = vi.fn<(ground: TouchedGround | undefined) => void>();
+  const done = vi.fn<(ground: TouchedGround | undefined, feature: FeatureInfo | null) => void>();
   reading(
     {
       request(_fbo, attachment, rect, data, retired) {
@@ -72,7 +72,9 @@ it('takes the parts of a building for the building, and a campus for ground', ()
   const { ground } = read((x) => (x < 24 ? ['building', 1] : ['building_part', 2]));
   expect(ground).toMatchObject({ kind: 'building', feature: HOUSE });
   expect(ground!.sameAt(3, 0)).toBe(true);
-  expect(read(() => ['building_school', 3]).ground).toBeUndefined();
+  // It is told of all the same, for whoever asks what a click was on.
+  const campus = read(() => ['building_school', 3]);
+  expect(campus.done.mock.calls).toEqual([[undefined, CAMPUS]]);
 });
 
 it('stays inside what is drawn, and answers once also when a read is lost', () => {
@@ -84,9 +86,9 @@ it('stays inside what is drawn, and answers once also when a read is lost', () =
     expect(y + height).toBeLessThanOrEqual(HEIGHT);
   }
   const lost = read(() => ['grass', 0], [10, 10], 102);
-  expect(lost.done.mock.calls).toEqual([[undefined]]);
-  expect(read(() => ['grass', 0], [-90, 10]).done.mock.calls).toEqual([[undefined]]);
-  expect(read(() => ['road_minor', 0]).done.mock.calls).toEqual([[undefined]]);
+  expect(lost.done.mock.calls).toEqual([[undefined, null]]);
+  expect(read(() => ['grass', 0], [-90, 10]).done.mock.calls).toEqual([[undefined, null]]);
+  expect(read(() => ['road_minor', 0]).done.mock.calls).toEqual([[undefined, null]]);
 });
 
 it('reads as much round a place as is asked, whether or not anything there answers a click', () => {

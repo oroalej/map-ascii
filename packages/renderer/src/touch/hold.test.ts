@@ -129,7 +129,8 @@ it('lets go once, whoever ends it', () => {
   held.move!([1, 1]);
   hold.drop();
   held.end(false);
-  held.move!([2, 2]);
+  // Nothing is led any more: the drag is the map's.
+  expect(held.move).toBeUndefined();
   expect(grip.end.mock.calls).toEqual([[true]]);
   expect(grip.move).toHaveBeenCalledOnce();
   expect(hold.busy).toBe(false);
