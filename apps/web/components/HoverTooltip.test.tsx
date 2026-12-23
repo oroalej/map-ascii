@@ -94,3 +94,19 @@ it('remeasures long labels and responds to element and visual viewport changes',
   act(() => root.unmount());
   useUiStore.setState({ lifeHover: null });
 });
+
+it('hints that a followable agent can be clicked', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div'),
+    root = createRoot(container);
+  useUiStore.setState({
+    hover: null,
+    lifeHover: { label: 'Jeepney (simulated)', point: [3, 4], followable: true },
+  });
+  act(() => root.render(createElement(HoverTooltip)));
+  expect(container.textContent).toBe('Jeepney (simulated) · click to follow');
+  act(() => useUiStore.setState({ lifeHover: { label: 'Bird (simulated)', point: [3, 4] } }));
+  expect(container.textContent).toBe('Bird (simulated)');
+  act(() => root.unmount());
+  useUiStore.setState({ lifeHover: null });
+});

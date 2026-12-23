@@ -1,13 +1,15 @@
 import { unpackGlyph } from '../glyphs/select';
 import type { Readback } from '../readback';
 import { describeAgent, describeFolklore } from './describe';
+import { followable } from '../follow';
 import { pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
 import { canReadLifeSurface, readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
 
-export type LifeHover = { label: string; point: [number, number] } | { label: null; point: null };
+export type LifeHover =
+  { label: string; point: [number, number]; followable?: true } | { label: null; point: null };
 const HOVER_VALIDITY_MS = 250;
 const HOVER_RENEW_MS = HOVER_VALIDITY_MS / 2;
 const HOVER_MAX_VALIDITY_MS = 1000;
@@ -86,15 +88,20 @@ export class LifeHoverController {
     this.inspect(active);
   }
 
-  private publish(label: string | null) {
+  private publish(label: string | null, agent?: VisibleAgent) {
     const point = label && this.point ? ([...this.point] as [number, number]) : null;
+    const follow = label !== null && !!agent && followable(agent);
     if (
       label === this.output.label &&
+      follow === (this.output.label !== null && !!this.output.followable) &&
       point?.[0] === this.output.point?.[0] &&
       point?.[1] === this.output.point?.[1]
     )
       return;
-    this.output = label && point ? { label, point } : { label: null, point: null };
+    this.output =
+      label && point
+        ? { label, point, ...(follow && { followable: true }) }
+        : { label: null, point: null };
     this.emit(this.output);
   }
 
@@ -180,8 +187,9 @@ export class LifeHoverController {
       held.identity === c.identity &&
       now - held.at < validity;
     this.setInspection(holding && !['bird', 'cat', 'dog'].includes(c.agent.kind), c.agent);
-    if (this.confirmed?.key === c.key) this.publish(this.confirmed.visible ? c.label : null);
-    else this.publish(holding ? held.label : null);
+    if (this.confirmed?.key === c.key)
+      this.publish(this.confirmed.visible ? c.label : null, c.agent);
+    else this.publish(holding ? held.label : null, c.agent);
     if (this.pending) return;
     if (
       this.confirmed?.key === c.key &&

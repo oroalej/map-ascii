@@ -33,3 +33,24 @@ it('distinguishes new mouse hover and leave from a press clearing hover, retaini
   expect(intents.pointerActivity).toHaveBeenCalledTimes(2);
   detach();
 });
+
+it('tells the pan of a pinch from a drag', () => {
+  const canvas = document.createElement('canvas');
+  canvas.setPointerCapture = vi.fn();
+  const pan = vi.fn();
+  const zoom = vi.fn();
+  const detach = attachInput(canvas, { pan, zoom, hover: vi.fn(), tap: vi.fn() });
+  const send = (type: string, pointerId: number, clientX: number) => {
+    const event = new Event(type);
+    Object.assign(event, { pointerId, pointerType: 'touch', button: 0, clientX, clientY: 0 });
+    canvas.dispatchEvent(event);
+  };
+  send('pointerdown', 1, 0);
+  send('pointermove', 1, 10);
+  expect(pan).toHaveBeenLastCalledWith(10, 0, false);
+  send('pointerdown', 2, 100);
+  send('pointermove', 2, 120);
+  expect(pan).toHaveBeenLastCalledWith(10, 0, true);
+  expect(zoom).toHaveBeenCalledOnce();
+  detach();
+});

@@ -117,6 +117,8 @@ type Sheet = {
   slots: Map<string, Slot>;
   next: { x: number; y: number; tallest: number };
 };
+/** The brackets round whom the camera follows. */
+const FOLLOWED = 0xffd35c;
 /** Goes with the program, and so with the context. */
 const sheets = new WeakMap<ProgramInfo, Sheet>();
 const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
@@ -492,9 +494,28 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     else if (kind === 'dog' || kind === 'cat') figure(kind, agent.flap, x, y, paint);
     else people(agent, x, y);
   };
+  /** Brackets round whom the camera follows, clear of what is drawn of them. */
+  const bracket = (agent: VisibleAgent) => {
+    // Laid out once more, for its size only.
+    const from = count;
+    one(agent);
+    let left = Infinity,
+      right = -Infinity;
+    for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
+      left = Math.min(left, list[at]!);
+      right = Math.max(right, list[at]! + list[at + 4]!);
+    }
+    count = from;
+    if (left > right) return;
+    const y = pxOf(agent.lng, agent.lat)[1];
+    flags = agent.kind === 'bird' ? CellBit.bird : CellBit.person | Flag.whole;
+    mark('[', (left - 0.5) * box[0] - offset[0]!, y, FOLLOWED);
+    mark(']', (right + 0.5) * box[0] - offset[0]!, y, FOLLOWED);
+  };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
+    if (frame.followed?.kind === 'bird') bracket(frame.followed);
     return !late;
   }
   taken.fill(0);
@@ -549,6 +570,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     face(agent);
     figure(standing(), paint, px, py, paintOf(paint));
   }
+  if (frame.followed && frame.followed.kind !== 'bird') bracket(frame.followed);
   return !late;
 }
 

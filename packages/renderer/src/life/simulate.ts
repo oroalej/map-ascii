@@ -13806,6 +13806,7 @@ export class LifeWorld {
         }
     const inspection = this.inspection;
     inspection?.begin(this.clock);
+    const share = (owner: object) => inspection?.crowd(owner, crowd) ?? crowd;
     // Choose the plain fallback once, outside the per-actor loop.
     const normalPush: (owner: object, agent: VisibleAgent) => number = inspection
       ? (owner, agent) => {
@@ -13921,7 +13922,7 @@ export class LifeWorld {
       const inView = viewIn(tile, bounds, VIEW_MARGIN_M * perMeter);
       for (const m of life.movers) {
         if (!this.owns(life, m)) continue;
-        if (!shows(m.kind) || !life.visibleMover(m, levels, crowd)) continue;
+        if (!shows(m.kind) || !life.visibleMover(m, levels, share(m))) continue;
         if (scene instanceof ProcessionScene && m.kind === 'boat') continue;
         if (m.x < 0 || m.x >= EXTENT || m.y < 0 || m.y >= EXTENT) continue;
         if (m.train) {
@@ -14091,7 +14092,7 @@ export class LifeWorld {
       if (shows('person')) {
         for (const s of life.seasonalStalls.length ? life.allStalls() : life.stalls) {
           if (!this.owns(life, s)) continue;
-          if (!vendorAttendance(s, levels, crowd) || !inTile(s)) continue;
+          if (!vendorAttendance(s, levels, share(s)) || !inTile(s)) continue;
           if (!inView(s.x, s.y)) continue;
           const [lng, lat] = tileToLngLat(tile, s);
           const speech = life.momentHost.scenes.speech(s);
@@ -14125,7 +14126,7 @@ export class LifeWorld {
       if (shows('person')) {
         for (const g of life.gatherers) {
           if (!this.owns(life, g)) continue;
-          if (g.rank >= gathererShare(g, levels) * crowd || !inView(g.x, g.y)) continue;
+          if (g.rank >= gathererShare(g, levels) * share(g) || !inView(g.x, g.y)) continue;
           const w = g.walker;
           const figure = g.behavior === 'sit' ? 'seated' : w.figure;
           const still = g.pause > 0 || g.behavior === 'sit';
