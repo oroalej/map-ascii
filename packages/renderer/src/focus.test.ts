@@ -55,6 +55,7 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, people: [crew], work: 'dig' })).toBe('works');
   expect(lifeFocusOf({ ...base, people: [crew] })).toBe('works');
   expect(lifeFocusOf({ ...base, people: [crew], inspectionId: 7 })).toBe('people');
+  expect(lifeFocusOf({ ...base, people: [crew], builds: true })).toBe('construction');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'roller' })).toBe('works');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'garbagetruck' })).toBe('traffic');
   // A tow rope is the boats'; the barrier over a level crossing is the road's.

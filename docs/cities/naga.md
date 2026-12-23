@@ -565,10 +565,11 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 ## Street works
 
-The pack's `life.works` has a garbage round from 05:00 to 11:00 and road repairs from 07:00 to 17:00 (SPEC §4 "Street works"). Both are illustrative simulations, not the city's collection schedule or a record of real projects.
+The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
 
 - **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
 With `share` 0.42 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 63% of days, two on 33% and none on 4%, never three (120 days from December 24, 2026, in the simulation).
 
@@ -586,3 +587,14 @@ For owner review in `pnpm dev`, one place for each day, in today's city. The Tim
 | December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
 | January 1, 2027 | `/naga?lat=13.62375&lng=123.18789&z=19` |
 | January 2 | `/naga?lat=13.62505&lng=123.18864&z=19` |
+
+With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones, at 10:00:
+
+| Where | From the center | Until January 5, 2027 |
+| --- | --- | --- |
+| `/naga?lat=13.62891&lng=123.17922&z=19.5` | 0.8 km | begins January 3: stakes, then the pit on January 5 |
+| `/naga?lat=13.61648&lng=123.18290&z=19.5` | 0.9 km | first floor on December 24, second from December 29, third from January 4 |
+| `/naga?lat=13.63293&lng=123.18495&z=19.5` | 1.0 km | second floor on December 24, third from December 29, rafters on January 3, roof from January 5 |
+| `/naga?lat=13.62059&lng=123.19441&z=19.5` | 1.1 km | pit December 24–27, columns on December 28, first floor from December 30 |
+| `/naga?lat=13.62607&lng=123.17395&z=19.5` | 1.2 km | last floor on December 24, rafters, roof from December 27, finished December 29 – January 2 |
+| `/naga?lat=13.62480&lng=123.19914&z=19.5` | 1.5 km | rafters on December 24, roof, finished December 27–31 |

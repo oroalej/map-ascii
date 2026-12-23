@@ -19,7 +19,7 @@ import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 export type ServiceOrder = {
   /** Stable for as long as it is the same job; one vehicle to an id. */
   id: string;
-  craft: ServiceCraft;
+  craft: ServiceCraft | 'truck';
   paint: number;
   /** Decides whatever is left to chance about it. */
   seed: number;
@@ -37,6 +37,8 @@ export type ServiceStop = {
   at: readonly [number, number];
   /** How long it stands there, s. `Infinity`: until `release`. */
   seconds: number;
+  /** How far from there it may stop at most, m, if it isn't `SERVICE.reach`. */
+  within?: number;
 };
 
 /** A vehicle at its job. */
@@ -564,9 +566,9 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at }: ServiceStop): Curb[] {
+  private goalsFor(job: Job, { at, within = SERVICE.reach }: ServiceStop): Curb[] {
     return this.roads
-      .curbsNear(at, SERVICE.reach, VEHICLES[job.order.craft].width)
+      .curbsNear(at, within, VEHICLES[job.order.craft].width)
       .filter(({ street, spot }) => !this.taken(job, street.life, spot));
   }
 
@@ -717,7 +719,11 @@ export class ServiceVehicles {
     return;
   }
 
-  private wayTo(job: Driving, goals: Curb[], { at }: ServiceStop): Way | undefined {
+  private wayTo(
+    job: Driving,
+    goals: Curb[],
+    { at, within = SERVICE.reach }: ServiceStop,
+  ): Way | undefined {
     const { life, mover: m } = job,
       from = this.roads.placeOf(life, m),
       // What it needs to come over to the curb.
@@ -735,7 +741,7 @@ export class ServiceVehicles {
         goal = way && goals.find(({ street }) => street === way.streets.at(-1)!.street);
       if (!goal || this.roads.roomAt(goal)) return way;
       // Another curb of that street then, or none of them.
-      const other = this.roads.curbBy(goal.street, at, SERVICE.reach);
+      const other = this.roads.curbBy(goal.street, at, within);
       if (other) Object.assign(goal, other);
       else goals.splice(goals.indexOf(goal), 1);
     }

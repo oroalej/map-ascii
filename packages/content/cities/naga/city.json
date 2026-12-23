@@ -587,6 +587,10 @@
             "note": "\"A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan\": it shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, how many there are, the short turns, the crew and its tools are illustrative; none of them is a real project."
           }
         ]
+      },
+      "construction": {
+        "hours": { "from": 7, "to": 17 },
+        "share": 0.25
       }
     },
     "windows": {
