@@ -24,6 +24,7 @@ const box = (x: number, y: number, size: number) => [
 ];
 const history: CityHistory = {
   stops: [],
+  moments: [],
   mapFrom: 2016,
   keep: ['water_area', 'water_river'],
   features: [
