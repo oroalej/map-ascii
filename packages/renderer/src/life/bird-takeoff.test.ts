@@ -110,6 +110,17 @@ describe('individual pointer takeoffs', () => {
     },
   );
 
+  it('has birds on the ground take off before a gust that rolls by, and not in a breeze', () => {
+    const wind = { dir: [1, 0], strength: 1.2, radiusM: 6 } as const;
+    const stays = (x: number, roll?: number) => {
+      const f = sitting(true);
+      const gust = { ...wind, lngLat: birdLngLat(x, 0), ...(roll && { roll }) };
+      f.step(undefined, 1 / 60, 19, {}, undefined, gust);
+      return f.flock.landed;
+    };
+    expect([stays(50, 1), stays(60, 1), stays(50)]).toEqual([false, true, true]);
+  });
+
   it.each([true, false])('finishes takeoff within one second (keep pointer=%s)', (keep) => {
     expect(BIRD_TAKEOFF.stagger + BIRD_TAKEOFF.seconds[1]).toBeLessThan(1);
     const f = sitting();

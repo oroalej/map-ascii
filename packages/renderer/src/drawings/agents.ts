@@ -13,6 +13,7 @@ import { CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
+import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
@@ -388,6 +389,13 @@ const IDLE = {
   /** Of `seated`: rests (0), swings a foot (1), eats (2), fans (3). */
   seated: [0, 0, 0, 1, 1, 2, 3],
 };
+/** Which of them has a hand to their head. */
+const HOLDS_ON = 3;
+/**
+ * A hat on the wind: how far ahead of whoever runs after it it gets, m and at least so many
+ * characters, how many times it hops on its way, and how high, characters.
+ */
+const HAT = { farM: 3, far: 2.5, hops: 3, high: 1 } as const;
 /** What a step goes back and forth with: hands that clap, wave or fan. */
 const THERE: Partial<Record<number, number>> = { 4: 10, 8: 9 };
 const SEATED_THERE: typeof THERE = { 1: 0, 2: 0, 3: 4 };
@@ -576,6 +584,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let aside = 0;
   /** The same for whoever is dizzy, and a vehicle that swings from the visitor's hand. */
   let spin = 0;
+  /** In the visitor's gust (life/blown.ts): how far through its flight their hat is; they hold on. */
+  let hatAt: number | undefined, braced: boolean | undefined;
   /**
    * One drawn by hand, turned the way it heads, or as `turn` says; `step` picks among its steps, and
    * `worn` (`WORN`) goes over it.
@@ -654,7 +664,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       figure('hang', kicks, x, y, paintOf(paint), legs, 0, crown, 0, size + +child);
       return;
     }
-    const [head, pack] = [ownOf(who, 2), ownOf(who, 3)];
+    const hat = headwear(name, kind, who);
+    const pack = ownOf(who, 3);
     // Never the color of the shirt.
     let which = Math.floor(ownOf(who, 1) * CAPS.length);
     if (CAPS[which] === paint) which = (which + 1) % CAPS.length;
@@ -662,10 +673,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (kind === 'elder') {
       crown = GRAY;
       worn |= WORN.cane;
-    } else if (!child && head < (load ? 0.4 : 0.08)) {
-      crown = STRAW;
-      worn |= load === WORN['head-tray'] ? 0 : WORN.hat;
-    } else if (kind === 'worker' || head < 0.25) crown = cap;
+    } else if (hat && hatAt === undefined) {
+      crown = hat === 'straw' ? STRAW : cap;
+      if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
+    }
     if (kind === 'worker') worn |= WORN.bag;
     else if (!load && !seated && !aboard)
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
@@ -674,7 +685,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       step = aboard ? stroke : flap;
     const waits = rest > WAITS;
     if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
-    else if (!aboard && (pose || crowd || waits)) {
+    else if (braced) {
+      drawn = child ? 'child-idle' : 'idle';
+      step = load ? 0 : HOLDS_ON;
+    } else if (!aboard && (pose || crowd || waits)) {
       drawn = child ? 'child-idle' : 'idle';
       step = actOf(who, time, crowd ? IDLE.crowd : IDLE[pose ?? 'alone']);
       if (load) step = step > 2 ? 0 : step;
@@ -691,6 +705,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (size > 1) worn &= TELLING;
     figure(drawn, step, x, y, paintOf(paint), legs, 0, crown, worn);
     aside = 0;
+    if (!hat || hatAt === undefined) return;
+    // It hops along ahead of them, until they have it again.
+    const before = flags;
+    const far = Math.max(HAT.farM, HAT.far * wide) * Math.sin(Math.PI * hatAt);
+    const up = HAT.high * Math.abs(Math.sin(HAT.hops * Math.PI * hatAt)) * box[1];
+    mark('O', x + fx * far, y + fy * far - up, hat === 'straw' ? STRAW : cap);
+    flags = before;
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
     flags |= Flag.whole;
@@ -715,10 +736,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         ? Math.sign(look.lateral) * apart(rx, ry, STALL_ROOM[size]!)
         : look.lateral * across;
       const back = look.back * along;
-      // Without a name of their own, their shirt tells them apart.
-      const who = (idOf(agent) ?? agent.candleSeed ?? look.paint) * 8 + i;
+      const who = whoIs(agent, look, i);
+      hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
+      braced = agent.brace;
       person(look, x + rx * right - fx * back, y + ry * right - fy * back, who, rest, agent.stroke);
     });
+    hatAt = braced = undefined;
   };
 
   /** One character, right on the ground: with a margin, those of a rope would rub each other out. */
@@ -1044,9 +1067,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
-    // Laid out once more, for its size only: without the drops its wheels throw up.
+    // Laid out once more, for its size only: without the drops its wheels throw up, or a hat ahead.
     const from = count;
-    one({ ...agent, speed: 0 });
+    one({ ...agent, speed: 0, hat: undefined });
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {

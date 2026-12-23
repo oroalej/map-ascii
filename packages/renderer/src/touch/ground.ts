@@ -1,6 +1,6 @@
 /** What lies where the visitor clicked, read back from the cells' own classes and features. */
 import type { FeatureInfo } from '../raster/geometry';
-import { classId, roofClasses, type RenderClass } from '../classes';
+import { classId, renderClasses, roofClasses, type RenderClass } from '../classes';
 import { SUB } from '../glyphs/select';
 import type { CellTargets } from '../gpu';
 import { featureIndex, unpackId } from '../raster/tile-space';
@@ -25,17 +25,22 @@ const kindOf = new Map<number, GroundKind>(
 export const TOUCH_REACH_M = 24;
 const SAMPLES = 160;
 
-export type TouchedGround = {
+/** What lies so many meters east and south of the middle of what was read. */
+export type Patch = {
+  /** Undefined past what was read, as is the class. */
+  kindAt: (east: number, south: number) => GroundKind | undefined;
+  classAt: (east: number, south: number) => RenderClass | undefined;
+  featureAt: (east: number, south: number) => FeatureInfo | null;
+  /** Whether anything was read there. */
+  readAt: (east: number, south: number) => boolean;
+};
+export type TouchedGround = Pick<Patch, 'kindAt' | 'readAt'> & {
   kind: GroundKind;
   at: readonly [number, number];
   /** What is there: a tree, a stretch of water, a building or a part of one. */
   feature: FeatureInfo | null;
-  /** What lies so many meters east and south of the click; undefined past what was read. */
-  kindAt: (east: number, south: number) => GroundKind | undefined;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
   sameAt: (east: number, south: number) => boolean;
-  /** Whether anything was read there. */
-  readAt: (east: number, south: number) => boolean;
 };
 
 export type GroundFrame = {
@@ -50,18 +55,20 @@ export type GroundFrame = {
 };
 
 /**
- * Reads the ground round `at`. `done` is called once, in a later frame: with nothing where nothing
- * answers a click, or the read was dropped.
+ * Reads the ground `reachM` meters each way across and down from `at`, up to `most` samples. `done`
+ * is called once, in a later frame: with nothing if it is not in view, or the read was dropped.
  */
-export function readGround(
+export function readPatch(
   reads: Pick<Readback, 'request'>,
   at: readonly [number, number],
-  { targets: { sub }, cell, cellMeters, attachments, featureAt }: GroundFrame,
-  done: (ground: TouchedGround | undefined) => void,
+  { targets: { sub }, cell, cellMeters, attachments, featureAt: featureOf }: GroundFrame,
+  reachM: readonly [number, number],
+  done: (patch: Patch | undefined) => void,
+  most = SAMPLES,
 ) {
   const perMeter = [SUB.cols / cellMeters[0], SUB.rows / cellMeters[1]] as const;
   const middle = [cell[0] * SUB.cols, cell[1] * SUB.rows] as const;
-  const reach = perMeter.map((per) => Math.min(SAMPLES, Math.ceil(per * TOUCH_REACH_M)));
+  const reach = perMeter.map((per, i) => Math.min(most, Math.ceil(per * reachM[i]!)));
   const [x, y] = [
     Math.max(0, Math.floor(middle[0]) - reach[0]!),
     Math.max(0, Math.floor(middle[1]) - reach[1]!),
@@ -88,32 +95,18 @@ export function readGround(
       ];
       return col < 0 || row < 0 || col >= width || row >= height ? -1 : (row * width + col) * 4;
     };
-    const found = (east: number, south: number) => {
+    const featureAt = (east: number, south: number) => {
       const texel = texelAt(east, south);
-      return texel < 0 ? null : featureAt(featureIndex(unpackId(ids.subarray(texel, texel + 4))));
+      return texel < 0 ? null : featureOf(featureIndex(unpackId(ids.subarray(texel, texel + 4))));
     };
-    const kindAt = (east: number, south: number) => {
-      const kind = kindOf.get(classes[texelAt(east, south)] ?? 0);
-      // Without a height it is a campus or a churchyard, which is ground.
-      return kind === 'building' && !found(east, south)?.height ? undefined : kind;
-    };
-    const kind = kindAt(0, 0);
-    if (!kind) {
-      done(undefined);
-      return;
-    }
-    const idAt = (east: number, south: number) => {
-      const feature = found(east, south);
-      return feature?.parentId ?? feature?.id;
-    };
-    const feature = found(0, 0);
-    const own = feature?.parentId ?? feature?.id;
     done({
-      kind,
-      at,
-      feature,
-      kindAt,
-      sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
+      kindAt(east, south) {
+        const kind = kindOf.get(classes[texelAt(east, south)] ?? 0);
+        // Without a height it is a campus or a churchyard, which is ground.
+        return kind === 'building' && !featureAt(east, south)?.height ? undefined : kind;
+      },
+      classAt: (east, south) => renderClasses[(classes[texelAt(east, south)] ?? 0) - 1],
+      featureAt,
       readAt: (east, south) => texelAt(east, south) >= 0,
     });
   };
@@ -126,4 +119,37 @@ export function readGround(
       settled,
     ),
   );
+}
+
+/**
+ * Reads the ground round a click. `done` is called once, in a later frame: with nothing where nothing
+ * answers a click, or the read was dropped.
+ */
+export function readGround(
+  reads: Pick<Readback, 'request'>,
+  at: readonly [number, number],
+  frame: GroundFrame,
+  done: (ground: TouchedGround | undefined) => void,
+) {
+  readPatch(reads, at, frame, [TOUCH_REACH_M, TOUCH_REACH_M], (patch) => {
+    const kind = patch?.kindAt(0, 0);
+    if (!patch || !kind) {
+      done(undefined);
+      return;
+    }
+    const { kindAt, featureAt, readAt } = patch;
+    const idAt = (east: number, south: number) => {
+      const feature = featureAt(east, south);
+      return feature?.parentId ?? feature?.id;
+    };
+    const own = idAt(0, 0);
+    done({
+      kind,
+      at,
+      feature: featureAt(0, 0),
+      kindAt,
+      sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
+      readAt,
+    });
+  });
 }

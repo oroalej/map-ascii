@@ -1194,6 +1194,71 @@ describe('live motion preference', () => {
       expect(shown.mock.lastCall![0]).toEqual([]);
     });
   });
+  describe('a quick drag', () => {
+    const drag = { from: [60, 150], to: [260, 150], speed: 2 } as const;
+    const flick = () => input.intents!.flick!({ ...drag, from: [...drag.from], to: [...drag.to] });
+    const ready = async () => {
+      const frames: FrameInput[] = [];
+      const createInline = InlineHosts.createConfiguredInlineHost;
+      vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockImplementation((...args) => {
+        const host = createInline(...args),
+          request = host.request.bind(host);
+        host.request = (frame) => (frames.push(frame), request(frame));
+        return host;
+      });
+      vi.spyOn(TouchModule, 'readWay').mockImplementation((_reads, _roll, _frame, done) =>
+        done(undefined),
+      );
+      const carry = vi
+        .spyOn(TouchModule, 'carry')
+        .mockReturnValue({ touches: [], trees: 0.4, blades: 0.1 });
+      await usePauseMode('item');
+      draw(100);
+      await vi.dynamicImportSettled();
+      draw(200);
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      return { frames, carry, heard, gust: () => frames.at(-1)!.step.gust };
+    };
+    const drawnWind = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cursorWind;
+
+    it('lets a gust loose that rolls by itself over the map and whoever is there', async () => {
+      const { frames, carry, heard, gust } = await ready();
+      expect([gust(), drawnWind()]).toEqual([undefined, undefined]);
+      flick();
+      expect(heard.mock.calls).toEqual([
+        [expect.objectContaining({ kind: 'gust', trees: 0.4, blades: 0.1, again: 0 })],
+      ]);
+      expect(carry.mock.lastCall![2]).toMatchObject({ zoom: 18, past: false, kite: false });
+      draw(500);
+      const early = gust()!;
+      expect(early.dir[0]).toBeCloseTo(1);
+      expect(early.roll).toBeDefined();
+      expect(frames.at(-1)!.step).not.toHaveProperty('pointer');
+      expect(drawnWind()).toMatchObject({ roll: true, strength: early.strength });
+      draw(1500);
+      expect(gust()!.lngLat[0]).toBeGreaterThan(early.lngLat[0]);
+      expect(gust()!.roll).toBe(early.roll);
+      draw(3500);
+      expect([gust(), drawnWind()]).toEqual([undefined, undefined]);
+    });
+
+    it.each([
+      ['with reduced motion', () => atlas.setReducedMotion(true)],
+      ['with Life off', () => atlas.setLife({ enabled: false })],
+      ['from far out', () => atlas.setCamera({ zoom: 16 })],
+    ])('makes no wind %s', async (_name, quiet) => {
+      const { frames, heard } = await ready();
+      quiet();
+      draw(300);
+      const sent = frames.length;
+      flick();
+      draw(500);
+      expect(heard).not.toHaveBeenCalled();
+      expect(frames.slice(sent).some(({ step }) => step.gust)).toBe(false);
+      expect(vi.mocked(glyphPass).mock.calls.at(-1)?.[11]?.cursorWind).toBeUndefined();
+    });
+  });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {
     atlas.destroy();
     atlas = createAtlas(canvas, {

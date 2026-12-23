@@ -131,6 +131,23 @@ it('answers for trees, water and grass', () => {
   expect(touch('grass')).toEqual(['swish']);
 });
 
+it('blows softly, through leaves and grass where there are any, and quieter gust upon gust', () => {
+  const gust = (trees: number, blades: number, again = 0) =>
+    answer({ kind: 'gust', trees, blades, again, ...at });
+  expect(names(gust(0, 0))).toEqual(['whoosh']);
+  expect(names(gust(0.4, 0))).toEqual(['whoosh', 'shake']);
+  expect(names(gust(0, 0.6))).toEqual(['whoosh', 'swish']);
+  expect(names(gust(0.3, 0.3))).toEqual(['whoosh', 'shake', 'swish']);
+  // The leaves only once it gets to them, and never as loud as it is itself.
+  const [air, leaves] = gust(0.4, 0);
+  expect(leaves!.after).toBeGreaterThan(0);
+  expect(leaves!.gain).toBeLessThan(air!.gain!);
+  const loud = [0, 1, 2, 9].map((again) => gust(0, 0, again)[0]!.gain!);
+  expect([...loud].sort((a, b) => b - a)).toEqual(loud);
+  expect(loud[2]).toBeLessThan(loud[0]!);
+  expect(loud[3]).toBeGreaterThan(0.2);
+});
+
 it('hears who comes to the window as they look, when they are there', () => {
   const house = (id: string, parentId?: string) =>
     ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;

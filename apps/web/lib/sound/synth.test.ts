@@ -171,6 +171,11 @@ describe('synthesize', () => {
     expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepGravel'));
   });
 
+  it("keeps the visitor's gust to moving air, without a hiss", () => {
+    for (const [name, take] of all(['whoosh']))
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(800);
+  });
+
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
     const engines = [
       'tricycle',

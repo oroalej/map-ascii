@@ -9,6 +9,7 @@ import type { CarriedLook } from '../carry';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE, puffLook } from '../life/exhaust';
+import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
@@ -476,6 +477,53 @@ it('holds only what the legend has in focus', () => {
     ).map(({ flags }) => flags & Flag.held);
   expect(held(true)).toEqual([Flag.held, 0]);
   expect(held(false)).toEqual([0, 0]);
+});
+
+it('has a hat fly ahead of whoever lost it, bareheaded until they have it back', () => {
+  const look = { figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 0 } as const;
+  const hatted = Array.from({ length: 200 }, (_, id) => id).find(
+    (id) => headwear('adult', undefined, id * 8) === 'straw',
+  )!;
+  const lay = (over: Partial<VisibleAgent> = {}, id = hatted) => {
+    stamps.length = 0;
+    const frame = frameOf([agent(0, 0, { inspectionId: id, people: [look], ...over })]);
+    const shown = [...draw(frame)].sort((a, b) => (a.flags & Flag.bare) - (b.flags & Flag.bare));
+    return { shown, box: frame.box, metersPerPx: frame.metersPerPx };
+  };
+  const { shown: worn } = lay();
+  const { shown, box, metersPerPx } = lay({ hat: { of: 0, at: 0.5 } });
+  expect([worn.length, shown.length]).toEqual([1, 2]);
+  const [body, hat] = shown;
+  expect(hat!.flags & Flag.bare).toBeTruthy();
+  expect(body!.flags).toBe(worn[0]!.flags);
+  // Two drawings that had not been made before: them without the hat that was on them, and the hat.
+  expect(stamps).toHaveLength(2);
+  expect(stamps.some((stamp) => stamp.split(',')[2 * 4] === String(letter('O')))).toBe(true);
+  const ahead = hat!.col + hat!.cols / 2 - (body!.col + body!.cols / 2);
+  expect(ahead * box[0] * metersPerPx).toBeGreaterThan(2);
+  expect(hat!.row).toBeLessThan(body!.row + body!.rows / 2);
+  // It starts from their head and ends there, and another member's is not theirs.
+  const early = lay({ hat: { of: 0, at: 0.02 } }).shown[1]!;
+  expect(early.col).toBeLessThan(hat!.col);
+  expect(lay({ hat: { of: 1, at: 0.5 } }).shown).toHaveLength(1);
+  const bare = Array.from({ length: 200 }, (_, id) => id).find(
+    (id) => !headwear('adult', undefined, id * 8),
+  )!;
+  expect(lay({ hat: { of: 0, at: 0.5 } }, bare).shown).toHaveLength(1);
+});
+
+it('has whoever holds on to their head raise a hand to it at once', () => {
+  const look = { figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 1 } as const;
+  const lay = (over: Partial<VisibleAgent>) => {
+    draw(frameOf([agent(0, 0, { inspectionId: 1, people: [look], ...over })]));
+    return [...stampsAt];
+  };
+  const walking = lay({});
+  const holding = lay({ brace: true });
+  expect(holding).not.toEqual(walking);
+  // In a gust everyone does the same, at any time.
+  expect(lay({ brace: true, people: [{ ...look, flap: 3 }] })).toEqual(holding);
+  expect(lay({})).toEqual(walking);
 });
 
 it('leaves birds to be drawn over the trees', () => {

@@ -212,6 +212,31 @@ export const TOUCH_SHOTS = {
     return filter(out, 'low', 3800, 0.55, false);
   },
 
+  // The visitor's gust goes by: air alone, that swells and rises, and sinks as it leaves.
+  whoosh(rand, take) {
+    const { pitch, swell } = nth(
+      [
+        { pitch: [0, 260, 0.4, 720, 1, 280], swell: [0, 0, 0.18, 0.35, 0.42, 1, 0.7, 0.4, 1, 0] },
+        // It draws breath twice.
+        {
+          pitch: [0, 240, 0.28, 560, 0.42, 420, 0.62, 800, 1, 300],
+          swell: [0, 0, 0.28, 0.65, 0.42, 0.45, 0.62, 1, 0.8, 0.35, 1, 0],
+        },
+      ],
+      take,
+    );
+    const out = buffer(1.9);
+    const n = out.length;
+    const air = filter(noise(n, rand), 'band', pitch, 0.7, false);
+    // Without its top it is wind; with it, a hiss.
+    filter(air, 'low', 1000, 0.6, false);
+    mix(
+      out,
+      air.map((v, i) => v * at(swell, i / n)),
+    );
+    return out;
+  },
+
   // Knuckles on a wooden door, and the room behind it.
   knock(rand, take) {
     const hits = nth(KNOCKS, take);
