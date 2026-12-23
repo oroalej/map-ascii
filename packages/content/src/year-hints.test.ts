@@ -9,7 +9,7 @@ it("has something to say of each of Naga's months, and says what its sources do"
   const hints = Array.from({ length: 12 }, (_, i) => monthHint(climate, i + 1));
   for (const hint of hints) expect(hint).toBeTruthy();
   const of = (month: number) => hints[month - 1];
-  expect(of(3)).toContain('Kakawate');
+  expect(of(3)).toMatch(/kakawate in flower/i);
   expect(of(4)).toContain('Rivers low');
   expect(of(5)).toMatch(/^Fire trees, narra .* in flower\. Grass dry in patches\./);
   expect(of(6)).toContain('Banaba');

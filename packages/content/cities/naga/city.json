@@ -1942,11 +1942,11 @@
           "share": 0.4,
           "flowers": {
             "color": "#ffd21f",
-            "months": [0, 0.12, 0.4, 0.85, 0.9, 0.2, 0, 0, 0, 0, 0, 0],
+            "months": [0, 0.15, 0.75, 1, 0.6, 0.15, 0, 0, 0, 0, 0, 0],
             "carpet": 1
           },
-          "leaves": [0.55, 0.35, 0.7, 1, 1, 1, 1, 1, 1, 1, 1, 0.85],
-          "source": "Flowers mostly February to May in the Philippines, in bursts, and drops its leaves where rain is seasonal: World Agroforestry, Pterocarpus indicus. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Pterocarpus_indicus.PDF ; April to May: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; the bare spell from December to February follows one observed tree. https://thecurlycook.blogspot.com/2014/03/tree-stories-part-3.html ; The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among 651 trees to be cut in Naga. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
+          "leaves": [0.95, 0.75, 0.65, 0.85, 1, 1, 1, 1, 1, 1, 1, 1],
+          "source": "Flowers mostly February to May in the Philippines and drops its leaves where rain is seasonal: World Agroforestry, Pterocarpus indicus. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Pterocarpus_indicus.PDF ; most in March and April: SunStar, 15 January 2010. https://www.sunstar.com.ph/more-articles/save-our-national-tree ; in bursts, whole avenues together, for a day at a time: The Freeman, 13 June 2011. https://philstar.com/cebu-news/2011/06/13/695428/native-tree-month-narra . Sources disagree on when it is bare, and in a city without a true dry season it may stay green, so its thinner crowns in February and March are illustrative. On Naga's roads: a letter in the Bicol Mail, 26 April 2018. https://www.bicolmail.net/single-post/2018/04/26/to-cut-or-not-the-trees ; 33 of 146 roadside trees in Barangay Del Rosario: Ateneo de Naga tree census, 2019. https://shanebimeda.github.io/Trees_in_the_City_Project/ ."
         },
         {
           "name": "Talisay",
@@ -1977,11 +1977,11 @@
           "share": 0.35,
           "flowers": {
             "color": "#ff8cc6",
-            "months": [0.1, 0.85, 0.95, 0.15, 0, 0, 0, 0, 0, 0, 0, 0],
+            "months": [0.1, 0.5, 0.65, 0.25, 0, 0, 0, 0, 0, 0, 0, 0],
             "carpet": 0.6
           },
-          "leaves": [0.2, 0.1, 0.25, 0.85, 1, 1, 1, 1, 1, 1, 0.85, 0.4],
-          "source": "Sheds its leaves around December and flowers in February and March: StuartXchange, Kakawati. https://stuartxchange.com/Kakawati ; its places and shares are illustrative."
+          "leaves": [0.5, 0.35, 0.4, 0.85, 1, 1, 1, 1, 1, 1, 0.95, 0.7],
+          "source": "Sheds its leaves around December and flowers in February and March in southern Tagalog: StuartXchange, Kakawati. https://stuartxchange.com/Kakawati ; where there is no marked dry season, as in Naga, it can stay green and flower at any time: World Agroforestry, Gliricidia sepium. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Gliricidia_sepium.PDF . So its bloom is drawn weaker here, and its places and shares are illustrative."
         },
         {
           "name": "Golden shower",
@@ -2003,7 +2003,7 @@
       "source": "Naga has no true dry season, but rain falls short of what the sun takes up from February to April: monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April and double by May: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most at the end of April."
     },
     "rivers": {
-      "level": [0.6, 0, -0.5, -1, -0.8, -0.4, 0, 0.1, 0.3, 0.7, 0.9, 1],
+      "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
       "source": "Low from February to May and highest in the rains of October to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
     "crops": {
