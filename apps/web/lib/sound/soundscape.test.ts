@@ -85,6 +85,21 @@ it('waits for a click, plays what is in view, rests unwatched, and ends when sto
   expect(context.state).toBe('closed');
 });
 
+it('can still be stopped, and plays on, when the map fails to answer at first', () => {
+  atlas.getSurroundings.mockImplementationOnce(() => {
+    throw new Error('not drawn yet');
+  });
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  expect(() => vi.advanceTimersByTime(250)).toThrow('not drawn yet');
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(1);
+  stop();
+  vi.advanceTimersByTime(250);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(handlers.size).toBe(0);
+});
+
 it('rings a listed church from its place in the search index, made in the worker', async () => {
   const wanted: string[] = [];
   let reply: ((event: { data: unknown }) => void) | undefined;
