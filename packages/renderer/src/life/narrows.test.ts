@@ -86,7 +86,7 @@ describe('a street with one lane in the way', () => {
   it('works the same at any frame rate, for vehicles of all sizes, on any side of the street', () => {
     const streets: [number, Partial<Narrow>, { width?: number }][] = [
       [10, { across: [-4, -0.3] }, { width: 8 }],
-      [45, { heading: [-1, 0] }, {}],
+      [30, { heading: [-1, 0] }, {}],
     ];
     for (const [hz, more, geo] of streets) {
       const { world, life } = streetWorld(streetGeometry(geo));

@@ -98,7 +98,7 @@ describe('the garbage round', () => {
     t.until(
       () => run.made === 1,
       120,
-      0.05,
+      0.1,
       () => {
         const agents = drawn(),
           sacks = agents.filter((a) => a.works?.kind === 'sack');
@@ -217,11 +217,23 @@ describe('the garbage round', () => {
   });
 
   it('heads for doors in view, and stops at those it comes by before that', () => {
-    const aims = vi.spyOn(t.world.service, 'curbInView');
-    t.until(() => runs[0]?.made === 1, 120);
-    const { x, y } = aims.mock.results[0]!.value as Point,
-      there = t.where(runs[0]!)!;
-    expect(dist(there, { x, y })).toBeGreaterThan(ROUND.onTheWay / 2);
+    const { service } = t.world,
+      first = service.curbInView.bind(service),
+      far: Point[] = [];
+    // Once it is there, the next one it gets to first is a good way off.
+    vi.spyOn(service, 'curbInView').mockImplementation((craft, skips, run) => {
+      const here = run && t.where(run);
+      if (!here) return first(craft, skips);
+      const spot = first(craft, (spot) => skips(spot) || dist(spot, here) < 200, run);
+      if (spot) far.push(spot);
+      return spot && { ...spot, ahead: 0 };
+    });
+    vi.spyOn(service, 'spotAhead').mockReturnValueOnce(undefined);
+    const again = vi.spyOn(service, 'askAgain');
+    t.until(() => again.mock.calls.length > 0, 200, 0.1);
+    const { made } = runs[0]!;
+    t.until(() => runs[0]!.made > made, 60, 0.1);
+    expect(dist(t.where(runs[0]!)!, far.at(-1)!)).toBeGreaterThan(ROUND.onTheWay / 2);
     expect(who('neighbor').length).toBeGreaterThan(0);
   });
 

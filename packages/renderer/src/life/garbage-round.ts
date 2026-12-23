@@ -118,9 +118,10 @@ type Stop = {
 };
 type Truck = {
   run: ServiceRun;
-  /** Seconds until it looks again, and with no stop to go to. */
+  /** Seconds until it looks again, and with no stop to go to, by now and when it last aimed at one. */
   wait: number;
   aimless: number;
+  aimed: number;
   done?: boolean;
   /** It is a long way to the next one from here. */
   away?: boolean;
@@ -188,7 +189,7 @@ export class GarbageRound {
       paint: PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!,
       next: (run) => this.where(run),
     });
-    this.truck = { run, wait: 0, aimless: 0 };
+    this.truck = { run, wait: 0, aimless: 0, aimed: 0 };
   }
   private start(seed: number) {
     const [least, most] = ROUND.stops;
@@ -211,7 +212,7 @@ export class GarbageRound {
       return 'on';
     }
     stop.told = true;
-    truck.aimless = 0;
+    truck.aimless = truck.aimed = 0;
     return { at: stop.spot.at, seconds: Infinity, within: ROUND.there };
   }
 
@@ -224,6 +225,7 @@ export class GarbageRound {
       if (stop) this.stand(run, stop, body, run.standing, dt, today);
       return;
     }
+    if (!stop?.told) truck.aimless += dt;
     if (!stop) {
       if (!truck.done) this.look(truck, dt);
     } else if (!stop.told) {
@@ -330,7 +332,10 @@ export class GarbageRound {
     const { service } = this.world;
     const spot = service.spotAhead(truck.run, ...ROUND.ahead, (spot) => this.beenAt(spot));
     if (spot) this.stop = this.stopAt(spot);
-    else if ((truck.aimless += ROUND.looks) % ROUND.aims === 0) this.aim(truck);
+    else if (truck.aimless - truck.aimed > ROUND.aims) {
+      truck.aimed = truck.aimless;
+      this.aim(truck);
+    }
   }
 
   /** Whose turn it is to bring something out today, by their doors. */

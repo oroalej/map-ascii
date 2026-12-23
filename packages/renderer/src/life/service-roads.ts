@@ -45,6 +45,8 @@ export const SERVICE_ROADS = Object.freeze({
   narrow: 45,
   /** Along a street, curbs are looked for so far apart, m. */
   step: 3,
+  /** The same for all those in view (`curbsIn`). */
+  apart: 12,
   /**
    * Whether something fixed is in the way of it along the streets is looked at every so many m: a
    * body that swings round a corner touches one for less than a meter. So near a corner, m, it is the
@@ -102,6 +104,8 @@ type Trials = {
   curbs: Map<string, boolean>;
 };
 
+const within = (x: number, y: number, { x0, y0, x1, y1 }: Rect) =>
+  x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const curbKey = ({ street, at }: Place) => `${street.code}/${at.toFixed(1)}`;
 const roadWidth = (life: TileLife, line: number) => life.geo.widths[line] || DEFAULT_ROAD_WIDTH_M;
 /** Something as big as whatever may be sent. */
@@ -657,40 +661,61 @@ export class ServiceRoads {
   waysIn(edge: (life: TileLife) => Rect, width: number): Place[] {
     const found: Place[] = [];
     for (const life of this.lives) {
-      const { kinds, starts, coords, oneway } = life.geo,
-        rect = edge(life);
-      const outside = ({ x, y }: Point) => x < rect.x0 || x > rect.x1 || y < rect.y0 || y > rect.y1;
-      for (let line = 0; line < kinds.length; line++) {
-        if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
-        if (roadWidth(life, line) < width) continue;
+      const rect = edge(life);
+      for (const { street, box } of this.streetsIn(life, rect, width)) {
         // Most streets are nowhere near the edge.
-        let x0 = Infinity,
-          y0 = Infinity,
-          x1 = -Infinity,
-          y1 = -Infinity;
-        for (let v = starts[line]!; v < starts[line + 1]!; v++) {
-          const x = coords[v * 2]! / life.perMeter,
-            y = coords[v * 2 + 1]! / life.perMeter;
-          x0 = Math.min(x0, x);
-          y0 = Math.min(y0, y);
-          x1 = Math.max(x1, x);
-          y1 = Math.max(y1, y);
-        }
-        if (x1 < rect.x0 || x0 > rect.x1 || y1 < rect.y0 || y0 > rect.y1) continue;
-        if (x0 >= rect.x0 && x1 <= rect.x1 && y0 >= rect.y0 && y1 <= rect.y1) continue;
-        for (const code of [line * 2, line * 2 + 1]) {
-          if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
-          const street = this.street(life, code);
-          let out = false;
-          for (let at = 0; at <= street.length; at += SERVICE_ROADS.look) {
-            const now = outside(this.pointAt(street, at));
-            if (out && !now) found.push({ street, at: at - SERVICE_ROADS.look });
-            out = now;
-          }
+        if (within(box.x0, box.y0, rect) && within(box.x1, box.y1, rect)) continue;
+        let out = false;
+        for (let at = 0; at <= street.length; at += SERVICE_ROADS.look) {
+          const { x, y } = this.pointAt(street, at),
+            now = !within(x, y, rect);
+          if (out && !now) found.push({ street, at: at - SERVICE_ROADS.look });
+          out = now;
         }
       }
     }
     return found;
+  }
+  /**
+   * The curbs in a part of each tile, all along its streets, and how far each is from a place in the
+   * city. As with `curbsNear`, a vehicle may not fit in there.
+   */
+  curbsIn(part: (life: TileLife) => Rect, from: LngLat, width: number): Curb[] {
+    const found: Curb[] = [];
+    for (const life of this.lives) {
+      const rect = part(life),
+        p = lngLatToTile(life.tile, ...from);
+      for (const { street } of this.streetsIn(life, rect, width))
+        for (let at = SERVICE_ROADS.before; at <= street.length; at += SERVICE_ROADS.apart) {
+          const { x, y } = this.pointAt(street, at),
+            spot = within(x, y, rect) && this.legalAt(street, at);
+          if (!spot) continue;
+          const off = Math.hypot(spot.x - p.x, spot.y - p.y) / life.perMeter;
+          found.push({ street, at, spot, off });
+        }
+    }
+    return found;
+  }
+  /** The streets in a part of a tile that are wide enough, each way they are driven, and their boxes. */
+  private *streetsIn(life: TileLife, rect: Rect, width: number) {
+    const { kinds, starts, coords, oneway } = life.geo;
+    for (let line = 0; line < kinds.length; line++) {
+      if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
+      if (roadWidth(life, line) < width) continue;
+      const box: Rect = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (let v = starts[line]!; v < starts[line + 1]!; v++) {
+        const x = coords[v * 2]! / life.perMeter,
+          y = coords[v * 2 + 1]! / life.perMeter;
+        box.x0 = Math.min(box.x0, x);
+        box.y0 = Math.min(box.y0, y);
+        box.x1 = Math.max(box.x1, x);
+        box.y1 = Math.max(box.y1, y);
+      }
+      if (box.x1 < rect.x0 || box.x0 > rect.x1 || box.y1 < rect.y0 || box.y0 > rect.y1) continue;
+      for (const code of [line * 2, line * 2 + 1])
+        if (!oneway?.[line] || oneway[line] === (code & 1 ? -1 : 1))
+          yield { street: this.street(life, code), box };
+    }
   }
 
   /**
