@@ -1,5 +1,5 @@
 import { renderClasses, type RenderClass } from './classes';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { HistoryPosition, HistoryScene, ProcessionRoute, SceneActKind } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
 import type { LngLatBounds } from './life/procession';
@@ -29,6 +29,8 @@ export type Surroundings = {
   event?: ProcessionRoute['kind'] | undefined;
   /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
   bursts: readonly { id: number; x: number; age: number }[];
+  /** What a scene of the timeline is showing now; empty while none plays. */
+  scene: readonly SoundingAct[];
   /** Loaded places that make a sound of their own, in view or not. */
   places: readonly SoundingPlace[];
   /** The share (0-1) of the view's cells each class covers. */
@@ -69,6 +71,42 @@ export type SoundingPlace = {
   lng: number;
   lat: number;
 };
+
+/** Something that happens in a scene: where, and how many seconds ago it began. */
+export type SoundingAct = { kind: SceneActKind; lng: number; lat: number; time: number };
+
+/** The acts that are on `time` s after a scene began. A storm is wherever `middle` is. */
+export function soundingActs(
+  { acts }: HistoryScene,
+  time: number,
+  middle: HistoryPosition,
+): SoundingAct[] {
+  return acts.flatMap((act) => {
+    const { kind, from = 0, to = Infinity } = act;
+    if (time < from || time >= to) return [];
+    const [lng, lat] = placeOf(act) ?? middle;
+    return [{ kind, lng, lat, time: time - from }];
+  });
+}
+/** Where an act is: its middle, or halfway along its path. */
+function placeOf(act: HistoryScene['acts'][number]): HistoryPosition | undefined {
+  if ('at' in act) return act.at;
+  const line =
+    'path' in act
+      ? act.path
+      : 'line' in act
+        ? act.line
+        : 'along' in act
+          ? act.along
+          : 'ring' in act
+            ? act.ring
+            : 'spots' in act
+              ? act.spots
+              : 'shooters' in act
+                ? act.shooters
+                : undefined;
+  return line?.[line.length >> 1];
+}
 
 let placedFor: readonly StreetFixture[] | undefined;
 let placed: SoundingPlace[] = [];

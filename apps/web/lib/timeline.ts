@@ -42,6 +42,7 @@ export const momentsAt = (history: CityHistory, index: number): readonly History
 
 /** Whether a selection is a moment or an old place, which only exist on the timeline. */
 export const isPastId = (id: string | null) => /^(moment|history)\//.test(id ?? '');
+export const isMomentId = (id: string | null) => /^moment\//.test(id ?? '');
 
 /** An old place with an information dialog. Water has none: there is too much of it to click. */
 export const hasPage = (feature: HistoryFeature) =>
@@ -73,9 +74,12 @@ export function middleOf({ type, coordinates }: HistoryGeometry): HistoryPositio
   return [middle(0), middle(1)];
 }
 
-/** How long playback stays with a story: long enough to read it. */
-export const storyMs = ({ title, text }: Pick<HistoryMoment, 'title' | 'text'>) =>
-  Math.min(16_000, 3000 + (title.length + text.length) * 38);
+/** How long playback stays with a story: enough to read it, and to see what happens on the map. */
+export const storyMs = ({ title, text, scene }: Pick<HistoryMoment, 'title' | 'text' | 'scene'>) =>
+  Math.max(
+    Math.min(16_000, 3000 + (title.length + text.length) * 38),
+    scene ? scene.still * 1000 + 3000 : 0,
+  );
 
 /** CSS px around the world at zoom 0: the renderer's 512-px tiles. */
 const WORLD = 512;
@@ -90,21 +94,6 @@ export function cameraFor(
   const perPixel = lngPerPixel(zoom);
   const flat = Math.cos((lat * Math.PI) / 180);
   return { lng: lng + left * perPixel, lat: lat - up * perPixel * flat, zoom };
-}
-
-/** Room left for a place whose outline isn't known here, and the least and most for one that is. */
-const BESIDE = { unknown: 110, least: 50, most: 240 };
-
-/** Where a moment's dialog points, east of the building it is about rather than on top of it. */
-export function besideMoment(history: CityHistory, moment: HistoryMoment): HistoryPosition {
-  const [lng, lat] = moment.at;
-  const outline = history.features.find((f) => f.id === moment.feature)?.geometry;
-  const perPixel = lngPerPixel(moment.zoom);
-  const east =
-    outline?.type === 'Polygon'
-      ? (Math.max(...outline.coordinates[0]!.map((p) => p[0])) - lng) / perPixel
-      : BESIDE.unknown;
-  return [lng + Math.min(BESIDE.most, Math.max(BESIDE.least, east)) * perPixel, lat];
 }
 
 /** Whether the camera already stands there, so a flight would show nothing. */

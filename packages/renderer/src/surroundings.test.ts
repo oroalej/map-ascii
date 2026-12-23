@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest';
 import { classId, classTally } from './classes';
 import type { StreetFixture } from './life/fixtures';
-import { classCover, classSides, density, fireworkBursts, fixturePlaces } from './surroundings';
+import {
+  classCover,
+  classSides,
+  density,
+  fireworkBursts,
+  fixturePlaces,
+  soundingActs,
+} from './surroundings';
 
 it('shares the view out by class, empty cells included', () => {
   const ids = [classId('water_river'), classId('water_river'), classId('building'), 0];
@@ -47,4 +54,32 @@ it('places a carnival of many rides once, at its carousel', () => {
     { kind: 'christmas-tree', lng: 4, lat: 4 },
   ]);
   expect(fixturePlaces(fixtures)).toBe(fixturePlaces(fixtures));
+});
+
+it('tells what a scene is showing, where, and for how long already', () => {
+  const acts = [
+    { kind: 'fire', at: [1, 2], radius: 30, to: 5 },
+    {
+      kind: 'boats',
+      craft: 'banca',
+      count: 1,
+      path: [
+        [3, 0],
+        [4, 0],
+        [5, 0],
+      ],
+      from: 4,
+    },
+    { kind: 'storm', strength: 1, toward: 90, from: 6 },
+  ] as const;
+  const at = (time: number) => soundingActs({ still: 0, acts }, time, [9, 9]);
+  expect(at(4.5)).toEqual([
+    { kind: 'fire', lng: 1, lat: 2, time: 4.5 },
+    { kind: 'boats', lng: 4, lat: 0, time: 0.5 },
+  ]);
+  // A storm is wherever one looks.
+  expect(at(6).map(({ kind, lng }) => [kind, lng])).toEqual([
+    ['boats', 4],
+    ['storm', 9],
+  ]);
 });

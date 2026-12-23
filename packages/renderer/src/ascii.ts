@@ -124,6 +124,8 @@ export type AsciiFrame = {
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
   drawGround?: (grid: PickGrid) => void;
   drawMoving?: (grid: PickGrid) => void;
+  /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
+  shake?: readonly [number, number];
   font: string;
 };
 
@@ -231,7 +233,19 @@ export function asciiPass(
   }
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
-  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  const [aside, down] = frame.shake ?? [0, 0];
+  const [cols, rows] = slots;
+  gl.blitFramebuffer(0, 0, cols, rows, 0, 0, cols, rows, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  // What has no ground to come from keeps what it had, so no edge of the screen goes blank.
+  if (aside || down)
+    gl.blitFramebuffer(
+      ...[Math.max(0, -aside), Math.max(0, -down)],
+      ...[cols - Math.max(0, aside), rows - Math.max(0, down)],
+      ...[Math.max(0, aside), Math.max(0, down)],
+      ...[cols + Math.min(0, aside), rows + Math.min(0, down)],
+      gl.COLOR_BUFFER_BIT,
+      gl.NEAREST,
+    );
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);
   frame.drawMoving?.(at);

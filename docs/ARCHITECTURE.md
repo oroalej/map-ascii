@@ -52,7 +52,7 @@ ascii-atlas/
 │  │     ├─ landmarks/*.json
 │  │     ├─ events/*.json
 │  │     ├─ name-history/*.json
-│  │     ├─ history/{timeline,moments,built-up,first-seen}.json
+│  │     ├─ history/{timeline,moments,scenes,built-up,first-seen}.json
 │  │     ├─ tours/*.json
 │  │     ├─ plans/*.json, art/*.json   landmark plan-view parts, front-view art
 │  │     ├─ landcover/*.json   trees, grass, parking OSM doesn't map yet, traced from imagery (dropped as OSM catches up)
@@ -457,6 +457,7 @@ The rules live in `glyphs/select.ts` and mirror the shader logic, so they can be
 - **Marks.** Over a roof's paint, the id buffer's top byte holds `PastBit`: nothing of today stands on that roof, and a guess has every other character dimmed.
 - **What stays in the present.** Before `mapFrom` the renderer drops the season, live processions, the emergency crews, speech and moods.
 - **Moments are the app's.** The renderer only knows the features. A moment (`moment/<slug>`) and an old place (`history/<slug>`) are selections like any other, through `selectPlace`, so the URL, Back, Esc and clicking away need nothing new; `useAtlasEvents` hands the renderer the feature a moment is about. `state/timeline.ts` keeps where playback stands and whether the camera is on its way, and `useTimeline` holds a story from `flyend`. A selection that doesn't belong to the year on the map is let go.
+- **Scenes** (`scenes.ts`, `scenes/`). `setScene` plays a moment's scene over the map, and the app gives it one while the story is open and the camera is there. The chunk loads with the first scene. Each frame, `play` asks every act that is on (`scenes/acts/<kind>.ts`) to put its characters on a `Stage`: plain arrays of one entry per character on screen, so an act runs, and is tested, without a GPU. An act is a pure function of its data and the seconds since it began: any second can be drawn by itself, which is also how reduced motion shows one picture. Three textures go up, and three passes write them into the ASCII pass's picks: light and dark onto the characters of the map, then the scene's characters below the crowns of trees, then those above. So a scene stays one character per cell. A character can be limited to roofs, land or water by the class under it. An act may also bend the map's own wind (a storm) or shift the ground by whole characters (a quake). Places are drawn in meters and anchored to the ground, so panning doesn't change the picture. The scene's clock stands still while it can't be drawn. While one plays, only streets keep their names unless it asks for `names`, and with `quiet` nobody of the simulated life is drawn. A new kind needs its type and schema in `packages/shared` and one file in `acts/`. `getSurroundings().scene` lists the acts that are on, for sound.
 - **Not built.** `name_history` by year, and imagery underlays.
 
 ## 6. App state (Zustand)

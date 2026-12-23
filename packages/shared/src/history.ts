@@ -4,6 +4,7 @@
  * and `history/first-seen.json`; `@atlas/content` checks both and compiles this. No zod here: the
  * browser only checks the shape (`isCityHistory`).
  */
+import type { HistoryScene } from './history-scene';
 import type { AtlasClass } from './schemas';
 
 export type HistorySource = { title: string; url?: string; note?: string };
@@ -42,6 +43,8 @@ export type HistoryMoment = HistoryView & {
   text: string;
   /** The feature it is about, highlighted while the story is open. */
   feature?: string;
+  /** What plays on the map meanwhile. */
+  scene?: HistoryScene;
   sources: readonly HistorySource[];
 };
 

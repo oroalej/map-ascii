@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pointInPolygon } from '@atlas/shared';
-import { historyMoments, historyTimeline } from '@atlas/shared/schemas';
+import { historyMoments, HistoryScenes, historyTimeline } from '@atlas/shared/schemas';
 
 const file = Object.values(
   import.meta.glob('../cities/naga/history/timeline.json', { eager: true, import: 'default' }),
@@ -10,6 +10,12 @@ const { stops, features, settlements } = timeline;
 const { moments } = historyMoments(['fil', 'bcl']).parse(
   Object.values(
     import.meta.glob('../cities/naga/history/moments.json', { eager: true, import: 'default' }),
+  )[0],
+);
+
+const { scenes } = HistoryScenes.parse(
+  Object.values(
+    import.meta.glob('../cities/naga/history/scenes.json', { eager: true, import: 'default' }),
   )[0],
 );
 
@@ -177,8 +183,14 @@ describe('the moments the Naga timeline visits', () => {
     }
   });
 
+  it('plays a scene for every story, and keeps Play at none of them for long', () => {
+    expect(Object.keys(scenes).sort()).toEqual(moments.map(({ id }) => id).sort());
+    // Play stays 3 s past `still`, the time by which a scene has shown what it is about.
+    for (const [id, { still }] of Object.entries(scenes)) expect(still, id).toBeLessThanOrEqual(20);
+  });
+
   it('points the camera at the place a story is about', () => {
-    const far = moments.flatMap(({ id, feature, at }) => {
+    const far = moments.flatMap(({ id, feature, at, zoom }) => {
       const place = features.find((f) => f.id === feature);
       if (!place) return [];
       const points = (
@@ -192,7 +204,9 @@ describe('the moments the Naga timeline visits', () => {
         ...points.map(([lng, lat]) => Math.hypot((lng - at[0]) * 0.972, lat - at[1]) * 111_320),
       );
       const inside = polygonsOf(place.geometry).some((polygon) => pointInPolygon(at, polygon));
-      return inside || nearest < 120 ? [] : [`${id}: ${Math.round(nearest)} m from ${feature}`];
+      // Within 120 m, or near enough to be in a picture as wide as this: 300 px from its middle.
+      const near = Math.max(120, (300 * 0.972 * 111_320 * 360) / (512 * 2 ** zoom));
+      return inside || nearest < near ? [] : [`${id}: ${Math.round(nearest)} m from ${feature}`];
     });
     expect(far).toEqual([]);
   });

@@ -35,6 +35,7 @@ const atlas = {
   setHighlighted: vi.fn(),
   setHistory: vi.fn(),
   setYear: vi.fn(),
+  setScene: vi.fn(),
   stopProcession: vi.fn(),
 };
 const emit = <K extends keyof AtlasEventMap>(event: K, payload: AtlasEventMap[K]) =>
@@ -232,6 +233,19 @@ it('pauses for a visitor who moves the map or closes a story, and goes on from t
   expect(store()).toMatchObject({ playing: true, selectedId: flood!.id });
   // Playing is one entry for Back, however many stories it opens.
   expect(push).not.toHaveBeenCalled();
+});
+
+it('plays what happened once the visitor is there, until they leave the story', async () => {
+  await open('?lat=1&lng=2&z=17&year=1573');
+  drawn();
+  act(() => timelineControls.toMoment(flood!.id));
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
+  arrived();
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
+  drawn();
+  expect(atlas.setScene).toHaveBeenLastCalledWith(flood!.scene);
+  press('Escape');
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
 });
 
 it('goes to a moment of any year, and lets it go in a year it does not belong to', async () => {

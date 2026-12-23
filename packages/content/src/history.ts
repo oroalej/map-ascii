@@ -1,3 +1,4 @@
+import { runtimeScene } from '@atlas/shared/schemas';
 import type { BuiltUpGround, CityHistory, HistoryMoment, HistorySource } from '@atlas/shared';
 import type { CityPack } from './validate';
 
@@ -16,7 +17,7 @@ const span = ({ start_year, end_year }: { start_year: number; end_year?: number 
  */
 export function runtimeHistory(pack: CityPack): CityHistory | undefined {
   if (!pack.history) return undefined;
-  const { timeline, moments, builtUp, firstSeen } = pack.history;
+  const { timeline, moments, scenes, builtUp, firstSeen } = pack.history;
   return {
     stops: timeline.stops.map(({ year, label, title, note, approximate, view, sources }) => ({
       year,
@@ -27,7 +28,10 @@ export function runtimeHistory(pack: CityPack): CityHistory | undefined {
       ...(view && { view }),
       sources: sources.map(({ title, url }) => ({ title, ...(url && { url }) })),
     })),
-    moments: (moments?.moments ?? []).map(momentOf),
+    moments: (moments?.moments ?? []).map((moment) => ({
+      ...momentOf(moment),
+      ...(scenes?.scenes[moment.id] && { scene: runtimeScene(scenes.scenes[moment.id]!) }),
+    })),
     mapFrom: timeline.map_from,
     keep: timeline.keep,
     ...(timeline.countryside && { countryside: true }),

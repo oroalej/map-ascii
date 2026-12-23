@@ -168,10 +168,12 @@ it('lists the events of the shown stop and opens the story of each', () => {
   expect(dialog()!.textContent).toContain('Map of 1840s · 1 of 2');
   expect(dialog()!.textContent).toContain('About 1840circa');
   expect(dialog()!.textContent).toContain(flood!.text);
+  expect(dialog()!.textContent).toContain('is an illustration of this story');
   expect(dialog()!.querySelector('details')!.textContent).toContain('Tells of the flood.');
   expect(button('Previous').disabled).toBe(true);
   click(button('Next: The church burns'));
   expect(dialog()!.querySelector('h2')!.textContent).toBe('The church burns');
+  expect(dialog()!.textContent).not.toContain('is an illustration of this story');
   // While the camera is on its way there is nothing to read yet.
   act(() => useTimelineStore.setState({ flying: true }));
   expect(dialog()).toBeNull();

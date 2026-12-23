@@ -1,16 +1,18 @@
 'use client';
 
 import type { CityHistory, HistoryFeature, HistoryMoment, HistorySource } from '@atlas/shared';
-import { useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { useSmallScreen } from '@/lib/screen';
-import { besideMoment, middleOf, momentsAt, pastEntry, stopIndex, stopLabel } from '@/lib/timeline';
+import { middleOf, momentsAt, pastEntry, stopIndex, stopLabel } from '@/lib/timeline';
 import { selectPlace } from '@/state/selection';
 import { useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { useUiStore, type SelectionOrigin } from '@/state/ui';
-import { LandmarkPopover } from './LandmarkPopover';
+import { focusFacts, publishFactsVisible } from './facts-visibility';
+import { LandmarkPopover, type FactsShellProps } from './LandmarkPopover';
 import { LandmarkSheet } from './LandmarkSheet';
 import details from './LandmarkDetails.module.css';
+import shells from './LandmarkFacts.module.css';
 import styles from './HistoryFacts.module.css';
 
 /** A button pressed from the keyboard sends focus on to what it opens. */
@@ -34,9 +36,8 @@ export function HistoryFacts() {
   const anchor = useMemo(() => {
     if (clicked && clicked.id === id && clicked.sequence === selection?.sequence)
       return clicked.lngLat;
-    if (!history || !entry) return null;
-    return entry.moment ? besideMoment(history, entry.moment) : middleOf(entry.place.geometry);
-  }, [clicked, id, selection, history, entry]);
+    return entry?.place ? middleOf(entry.place.geometry) : null;
+  }, [clicked, id, selection, entry]);
   // A story opens once the camera is there.
   if (!history || !entry || selection?.id !== id || (entry.moment && flying)) return null;
   const shell = {
@@ -48,10 +49,30 @@ export function HistoryFacts() {
       <Place history={history} place={entry.place} headingId={headingId} />
     ),
   };
-  return small ? (
-    <LandmarkSheet key={shell.sequence} {...shell} />
-  ) : (
-    <LandmarkPopover key={shell.sequence} {...shell} anchor={anchor} />
+  if (small) return <LandmarkSheet key={shell.sequence} {...shell} />;
+  if (entry.moment) return <StoryPanel key={shell.sequence} {...shell} />;
+  return <LandmarkPopover key={shell.sequence} {...shell} anchor={anchor} />;
+}
+
+/** The shell of a story on a desktop: it stays on the right, clear of what plays on the map. */
+function StoryPanel({ headingId, sequence, children }: FactsShellProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    publishFactsVisible(sequence, true);
+    if (ref.current) focusFacts(ref.current, sequence);
+    return () => publishFactsVisible(sequence, false);
+  }, [sequence]);
+  return (
+    <div
+      ref={ref}
+      className={shells.story}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={headingId}
+      data-speech-obstacle
+    >
+      {children}
+    </div>
   );
 }
 
@@ -122,6 +143,9 @@ function Moment({
         {moment.circa && <span className={details.badge}>circa</span>}
       </p>
       <p className={styles.text}>{moment.text}</p>
+      {moment.scene && (
+        <p className={details.meta}>What moves on the map is an illustration of this story.</p>
+      )}
       {place && (
         <p className={styles.text}>
           <button

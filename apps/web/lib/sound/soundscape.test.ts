@@ -57,6 +57,7 @@ beforeEach(() => {
     weekday: 1,
     month: 6,
     bursts: [],
+    scene: [],
     places: [],
     sunAltitude: 60,
     rain: 1,

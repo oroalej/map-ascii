@@ -14,6 +14,7 @@ import {
   dialogueCatalog,
   FirstSeen,
   historyMoments,
+  HistoryScenes,
   historyTimeline,
   momentIssues,
   TilesLock,
@@ -58,12 +59,13 @@ export type CityPack = {
   dialogue?: DialogueCatalog;
   tilesLock?: TilesLock;
   /**
-   * The year timeline (`history/`): the sourced past, the events and buildings it visits, the
-   * ground satellites measured as built-up, and when buildings were first seen.
+   * The year timeline (`history/`): the sourced past, the events and buildings it visits, what
+   * plays on the map at them, the ground satellites measured as built-up, and when buildings were first seen.
    */
   history?: {
     timeline: HistoryTimeline;
     moments?: HistoryMoments;
+    scenes?: HistoryScenes;
     builtUp?: BuiltUp;
     firstSeen?: FirstSeen;
   };
@@ -288,6 +290,13 @@ export async function loadCityPacks(
     if (timeline && moments)
       for (const message of momentIssues(timeline, moments))
         errors.push({ file: toFile(momentsPath), message });
+    const scenesPath = join(dir, 'history', 'scenes.json');
+    const scenes = (await exists(scenesPath))
+      ? await readValid(scenesPath, HistoryScenes, toFile(scenesPath), errors)
+      : undefined;
+    for (const id of Object.keys(scenes?.scenes ?? {}))
+      if (!moments?.moments.some((moment) => moment.id === id))
+        errors.push({ file: toFile(scenesPath), message: `${id}: there is no such moment` });
     const builtUpPath = join(dir, 'history', 'built-up.json');
     const builtUp = (await exists(builtUpPath))
       ? await readValid(builtUpPath, BuiltUp, toFile(builtUpPath), errors)
@@ -313,6 +322,7 @@ export async function loadCityPacks(
           history: {
             timeline,
             ...(moments && { moments }),
+            ...(scenes && { scenes }),
             ...(builtUp && { builtUp }),
             ...(firstSeen && { firstSeen }),
           },

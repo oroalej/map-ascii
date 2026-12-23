@@ -26,6 +26,7 @@ export const OVERVIEW_MS = 4000;
 /**
  * Run the city's timeline (SPEC.md §7) against the live atlas:
  * - the year in the store, wherever it came from, drives the renderer's;
+ * - what happened at the open moment plays on the map;
  * - playback moves on once the map has shown a stop, or the story of a moment, for a while;
  * - moving the camera, or selecting something else, pauses a playback that visits the moments;
  * - a moment or an old place is let go in a year it doesn't belong to;
@@ -39,6 +40,7 @@ export function useTimeline(city: string, hasHistory: boolean) {
   const visit = useTimelineStore((s) => s.visit);
   const playing = useAtlasStore((s) => s.playing);
   const year = useAtlasStore((s) => s.year);
+  const selectedId = useAtlasStore((s) => s.selectedId);
   const past = usePastShown();
 
   useEffect(() => {
@@ -102,6 +104,10 @@ export function useTimeline(city: string, hasHistory: boolean) {
       useUiStore.setState({ oldPlaces: new Set() });
     };
   }, [atlas, history]);
+
+  // It starts once the visitor is there, and ends when they leave the story.
+  const scene = history?.moments.find((moment) => moment.id === selectedId)?.scene;
+  useEffect(() => atlas?.setScene((!waiting && scene) || null), [atlas, scene, waiting]);
 
   useEffect(() => {
     if (!playing || waiting || !history) return;

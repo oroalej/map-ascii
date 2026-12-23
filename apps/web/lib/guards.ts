@@ -213,12 +213,20 @@ function isBuiltUp(v: unknown): v is BuiltUpGround {
 
 const isPosition = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNumber);
 const isView = (v: unknown) => isRecord(v) && isPosition(v.at) && isNumber(v.zoom);
+/** Its acts are checked in full when the pack is (`HistoryScenes`). */
+const isScene = (v: unknown) =>
+  isRecord(v) &&
+  isNumber(v.still) &&
+  optional(v.night, isNumber) &&
+  Array.isArray(v.acts) &&
+  v.acts.every((act) => isRecord(act) && isText(act.kind));
 const isMoment = (v: unknown) =>
   isRecord(v) &&
   isView(v) &&
   [v.id, v.when, v.title, v.text].every(isText) &&
   year(v.stop) &&
   optional(v.feature, isText) &&
+  optional(v.scene, isScene) &&
   sources(v.sources);
 
 const GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPolygon'];

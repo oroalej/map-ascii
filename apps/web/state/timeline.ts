@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { loadHistory } from '@/lib/content';
 import { SMALL_SCREEN } from '@/lib/screen';
 import { cameraFor, isPastId, isThere, momentsAt, PRESENT_YEAR, stopIndex } from '@/lib/timeline';
+import { menuControls } from './menu';
 import { selectPlace } from './selection';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { tourControls } from './tour';
@@ -73,8 +74,8 @@ export function currentMoment(history: CityHistory) {
 const SHEET_UP = 0.18;
 /** On phones the whole town needs a view from further away. */
 const PHONE_ZOOM_OUT = 0.7;
-/** Elsewhere a moment moves left, to share the middle with its dialog (px). */
-const DIALOG_LEFT = 220;
+/** Elsewhere the story stands on the right, and a moment in the middle of what is left (px). */
+const STORY_LEFT = 248;
 
 /** The camera for a view in the part of the screen that the timeline and the dialog leave free. */
 function framed({ at, zoom }: HistoryView, story: boolean) {
@@ -83,7 +84,7 @@ function framed({ at, zoom }: HistoryView, story: boolean) {
   if (!story) return cameraFor({ at, zoom: phone ? zoom - PHONE_ZOOM_OUT : zoom }, { up: bar / 2 });
   return cameraFor(
     { at, zoom },
-    phone ? { up: window.innerHeight * SHEET_UP } : { up: bar / 2, left: DIALOG_LEFT },
+    phone ? { up: window.innerHeight * SHEET_UP } : { up: bar / 2, left: STORY_LEFT },
   );
 }
 
@@ -216,6 +217,8 @@ export const timelineControls = {
     timelineControls.toPresent();
     if (isPastId(selectedId)) selectPlace(null);
     useAtlasStore.setState({ timelineOpen: false });
+    // It made way for a story (MapMenu.tsx).
+    menuControls.load();
   },
 };
 

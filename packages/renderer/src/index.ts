@@ -26,6 +26,7 @@ import {
   windowShares,
   stopFor,
   type CityHistory,
+  type HistoryScene,
   type ShopHours,
 } from '@atlas/shared';
 import { sameReferenceMembers } from './cache-inputs';
@@ -58,6 +59,7 @@ import {
   density,
   fireworkBursts,
   fixturePlaces,
+  soundingActs,
   type Interaction,
   type Surroundings,
 } from './surroundings';
@@ -209,6 +211,7 @@ import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
+import type * as ScenesModule from './scenes';
 import {
   FIREWORKS,
   clearRequestedFireworks,
@@ -277,7 +280,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
-export type { Interaction, SoundingAgent, Surroundings } from './surroundings';
+export type { Interaction, SoundingAct, SoundingAgent, Surroundings } from './surroundings';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -580,6 +583,11 @@ export type Atlas = {
    * its picture until the new one can be drawn; with `animate`, one then dissolves into the other.
    */
   setYear(year: number, opts?: { animate?: boolean }): void;
+  /**
+   * Play what happened at a moment on the map, from its start (SPEC.md §7), until another scene or
+   * null. The one that is playing goes on.
+   */
+  setScene(scene: HistoryScene | null): void;
   setTheme(theme: ThemeName): void;
   /** Select a feature by id (accent color and shimmer), or clear the selection. */
   setSelected(featureId: string | null): void;
@@ -638,6 +646,14 @@ const SIDE_MS = 100;
 const SETTLE_MS = 150;
 /** The simulation starts this long after the first tiles show, however busy the compiler still is. */
 const LIFE_START_MS = 8000;
+/** What keeps its name while a scene plays. */
+const STREET_RANKS: ReadonlySet<LabelRank> = new Set([
+  LabelRank.roadMajor,
+  LabelRank.street,
+  LabelRank.streetMinor,
+]);
+/** A scene goes on where it was after frames that took longer than this, ms, or a hidden tab. */
+const SCENE_STEP_MS = 250;
 /** Smoothing for the timing stats: each new sample's weight. */
 const STATS_WEIGHT = 0.1;
 const smooth = (average: number, sample: number) =>
@@ -1185,12 +1201,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       syncFixtures(tiles);
     });
     const labels: LabelSource[] = [];
+    // The names of places would stand on what plays there.
+    const covered = scene && !scene.of.names;
     const layer = (ids: readonly TileId[]): TileDraw[] => {
       const out: TileDraw[] = [];
       for (const tile of ids) {
         const loaded = tileCache.get(tile);
         if (!loaded) continue;
-        labels.push({ labels: loaded.labels, zoom: tile.z });
+        labels.push({
+          labels: covered
+            ? loaded.labels.filter(({ rank }) => STREET_RANKS.has(rank))
+            : loaded.labels,
+          zoom: tile.z,
+        });
         out.push({ tile, mesh: loaded.mesh });
       }
       return out;
@@ -1659,6 +1682,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs?.boot ||
       (kind === 'speech' ? !speechEnabled || !options.dialogue : !emojiEnabled) ||
       inPast() ||
+      // Nobody of today speaks over a story.
+      scene ||
       now - Math.max(lastInput, rideMovedAt) < 150 ||
       !lifeActive() ||
       !watch.watched() ||
@@ -2393,6 +2418,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let surfacesLoaded = false;
   /** The road layer's module (roads.ts), which comes and goes with them. */
   let roads: typeof RoadsModule | undefined;
+  /** What plays on the map (scenes.ts), how long it has, s, and when that was last told, ms. */
+  let scenes: typeof ScenesModule | undefined;
+  let scene: { of: HistoryScene; time: number; at?: number } | undefined;
+  /** The scene at this frame, once it can be drawn: only then its time runs, and only in view. */
+  const sceneNow = (now: number) => {
+    if (!scene || !scenes || !drawings || !programs || !scenes.sceneReady(gl, programs)) return;
+    if (scene.at !== undefined) scene.time += Math.min(SCENE_STEP_MS, now - scene.at) / 1000;
+    scene.at = now;
+    return { of: scene.of, time: reducedMotion ? scene.of.still : scene.time };
+  };
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
   /** How many of their programs have linked, for the view. */
@@ -2765,7 +2800,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         labelsForReport = undefined;
         labelVisibilityDirty = false;
       }
-      const wind = worldWind(time);
+      const playing = sceneNow(now);
+      const stormy = playing && !reducedMotion && scenes!.windOf(playing.of, playing.time);
+      const wind = stormy || worldWind(time);
       if (watch.watched() && !reducedMotion)
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
@@ -3059,9 +3096,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             grid,
             placement: placement,
             layers: layersShown()!,
-            agents: lifeAgents,
+            agents: playing?.of.quiet ? [] : lifeAgents,
             followed: ride?.find(lifeAgents)?.agent,
-            puffs: lifeActive() ? drawnLife?.puffs : undefined,
+            puffs: lifeActive() && !playing?.of.quiet ? drawnLife?.puffs : undefined,
             fixtures,
             clock: {
               at: lifeView()?.signalClock ?? 0,
@@ -3095,7 +3132,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           accent: themeRes.uniforms.accent,
           ...(drawn && {
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
-            drawMoving: (at) => drawings!.drawMoving(gl, programs!, targets!, { ...drawn, ...at }),
+            drawMoving: (at) => {
+              const all = { ...drawn, ...at };
+              drawings!.drawMoving(gl, programs!, targets!, all);
+              if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
+            },
+            ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),
           }),
           font,
         });
@@ -3182,6 +3224,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         !programs.boot &&
         (lifeShown || folkloreQuads.length > 0) &&
         lifeActive() &&
+        !scene?.of.quiet &&
         !flight &&
         watch.watched()
         ? {
@@ -3371,6 +3414,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     tap: (point, pointerType) => {
       const eligible =
         lifeActive() &&
+        !scene?.of.quiet &&
         !flight &&
         !lost &&
         targets &&
@@ -3588,6 +3632,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               canvas.width,
             )
           : [],
+      scene:
+        scene?.at !== undefined && !reducedMotion
+          ? soundingActs(scene.of, scene.time, [camera.lng, camera.lat])
+          : [],
       places: [
         ...fixturePlaces(fixtures),
         ...folklorePacket.sprites
@@ -3687,6 +3735,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     setYear(next, opts) {
       year = next;
       chooseEra(opts?.animate === true);
+    },
+    setScene(next) {
+      if (scene?.of === (next ?? undefined)) return;
+      scene = next ? { of: next, time: 0 } : undefined;
+      drawDirty = true;
+      // Names come and go with it.
+      cellsFor = null;
+      if (next && !scenes)
+        // Offline or a stale deploy: the story goes without its scene.
+        import('./scenes').then(
+          (module) => {
+            scenes = module;
+            drawDirty = true;
+          },
+          () => {},
+        );
     },
     setTheme(name) {
       clearLifePointer();

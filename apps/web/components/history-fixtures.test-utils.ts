@@ -32,7 +32,12 @@ export const historyFixture: CityHistory = {
     stop(2025, 'Today', { sources: [] }),
   ],
   moments: [
-    moment('flood', 1845, { title: 'The river floods', when: 'About 1840', circa: true }),
+    moment('flood', 1845, {
+      title: 'The river floods',
+      when: 'About 1840',
+      circa: true,
+      scene: { still: 3, acts: [{ kind: 'shower', of: 'petals', at: [1, 2], radius: 40 }] },
+    }),
     moment('church-burns', 1845, { title: 'The church burns', feature: 'history/church' }),
     moment('mall', 2025, { title: 'A mall opens', feature: 'osm:way/1' }),
   ],

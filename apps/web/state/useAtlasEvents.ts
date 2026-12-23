@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
-import { isPastId } from '@/lib/timeline';
+import { isMomentId, isPastId } from '@/lib/timeline';
 import { timelineControls, useTimelineStore } from './timeline';
 import { tourControls } from './tour';
 
@@ -26,7 +26,7 @@ export function useAtlasEvents() {
     useUiStore.setState({ lifeHover: null, hover: null, following: null, ready: false });
     if (!atlas) return;
     const mapSelection = (id: string | null) => {
-      if (id?.startsWith('moment/'))
+      if (isMomentId(id))
         return (
           useTimelineStore.getState().history?.moments.find((m) => m.id === id)?.feature ?? null
         );
