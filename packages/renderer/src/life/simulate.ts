@@ -11145,7 +11145,7 @@ export class LifeWorld {
         // They call for whoever asks, and only find it funny.
         const mood = HAILED[this.patience.poke(owner, clock)]!;
         owner.hailed = mood;
-        if (!life.scenes.raining && this.buyers.call(life, owner, this.effectCellMeters)) {
+        if (!life.scenes.raining && this.buyers.call(life, owner)) {
           // In the dark a dog has something to say about it, once the call has died away.
           const dark = (this.peddlerWeather?.sunAltitude ?? 0) < 0;
           const near = dark && this.dogNear(target.agent, 120);

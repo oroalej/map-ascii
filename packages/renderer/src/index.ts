@@ -3731,7 +3731,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       framesLight =
         light &&
         (now - rideMovedAt < ACTIVE_MS ||
-          touching.some(({ draw }) => draw) ||
+          // Moths and fireflies, which stay, are slow.
+          touching.some(({ draw, seconds }) => draw && seconds < Infinity) ||
           wetness.rain > 0 ||
           outpacesIdle(
             Math.max(posed().fastest, wildlife?.fastest ?? 0),

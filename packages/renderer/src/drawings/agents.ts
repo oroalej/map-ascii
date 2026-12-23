@@ -192,6 +192,14 @@ const STALL_ROOM = [
   [3, 2],
   [2, 1],
 ] as const;
+/** And how far ahead of its vendor the middle of a cart is, or it would cover them. */
+const CART_ROOM = [
+  [5.5, 3],
+  [3.5, 2],
+  [2, 1],
+  [1, 1],
+  [1, 1],
+] as const;
 /** What a procession carries (life/procession-glyphs.ts). */
 const PROPS: Readonly<Record<string, FigureName>> = {
   [ProcessionGlyph.andas]: 'andas',
@@ -1360,7 +1368,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     flags |= Flag.whole;
     if (peddler && isPeddlerCart(peddler.prop)) {
-      const ahead = peddlerCartOffset(peddler.prop);
+      const far = Math.hypot(fx, fy) || 1;
+      const [cols, rows] = CART_ROOM[size]!;
+      const ahead = Math.max(
+        peddlerCartOffset(peddler.prop),
+        Math.min((cols * wide * far) / Math.abs(fx), (rows * tall * far) / Math.abs(fy)),
+      );
       body = true;
       const [cx, cy] = [x + fx * ahead, y + fy * ahead];
       figure(peddler.prop, 0, cx, cy, paint, CREAM, 0, SERVED.cone[1]);

@@ -1533,6 +1533,21 @@ describe('live motion preference', () => {
     const beam = () => vi.mocked(asciiPass).mock.lastCall![4].light;
     const day = { life: { time: 720 } };
 
+    it('asks for no more pictures than usual once it lies still, for all its moths', async () => {
+      await open();
+      vi.mocked(asciiPass).mockImplementation(
+        (_gl, programs) => void (programs.ascii ??= {} as never),
+      );
+      onTestFinished(() => void vi.mocked(asciiPass).mockReset());
+      const seconds = (n: number) => {
+        for (const end = at + n * 1000; at < end;) draw((at += 1000 / 60));
+      };
+      point([200, 150]);
+      seconds(6);
+      expect(beam()).toBeDefined();
+      expect(atlas.getStats().fps).toBeLessThan(35);
+    });
+
     it('follows the mouse by night, and the simulation knows where it is', async () => {
       const { steps, heard } = await open();
       run(200);

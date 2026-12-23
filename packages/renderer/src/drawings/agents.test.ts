@@ -1157,6 +1157,21 @@ it('gives a vendor on foot no bag of their own, selling or not', () => {
     }
 });
 
+it('shows whoever pushes a cart behind it, whichever way it goes and however large it is', () => {
+  glide();
+  for (const prop of ['box-cart', 'fry-cart', 'flatbed-cart'] as const)
+    for (const zoom of [21, 20.6, 20, 19.5, 18.5])
+      for (let turn = 0; turn < 24; turn++) {
+        const [x, y] = [Math.cos((turn * Math.PI) / 12), Math.sin((turn * Math.PI) / 12)];
+        const seller = agent(0.13 * turn, 0, {
+          ...{ ahead: at(0.13 * turn + x, y), side: at(0.13 * turn - y, x) },
+          peddler: { id: 'x', label: 'X', prop, parasol: 0, lamp: 0 },
+        });
+        const shown = draw(frameOf([seller], { camera: { ...camera, zoom } }));
+        expect(shown, `${prop} ${zoom} ${turn}`).toHaveLength(2);
+      }
+});
+
 it('dresses people differently, and each always the same', () => {
   const dress = (inspectionId: number) => looks({ ...person(), inspectionId }, 0)[0];
   const [first, again] = [0, 1].map(() => Array.from({ length: 40 }, (_, i) => dress(73000 + i)));

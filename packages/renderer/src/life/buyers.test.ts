@@ -6,7 +6,7 @@ import { BULB } from './config';
 import type { FreeGround } from './free-ground';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
-import { bodiesOverlap } from './occupancy';
+import { bodiesOverlap, type Point } from './occupancy';
 import { peddlerBodies, type PeddlerOwner, type PeddlerPopulation } from './peddlers';
 import {
   LifeWorld,
@@ -396,6 +396,29 @@ describe('who comes, and when', () => {
 
   it('is nobody in the rain', () => {
     expect(counts(calls(ices, { now: 800, sun: 60, rain: 0.6 }, 2))).toEqual([0, 0]);
+  });
+
+  it('has them stand clear of the vendor and of each other', () => {
+    const one = vendorAt(300);
+    walker(283, {}, 'child');
+    click();
+    const off = (a: Point, b: Point) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    let together = 0;
+    run(60, () => {
+      const there = guests()
+        .filter((g) => g.buys!.holds)
+        .map(metric);
+      there.forEach((a, i) => {
+        if (Math.hypot(a.x - one.x, a.y - one.y) > 4.3) return;
+        expect(off(a, one)).toBeGreaterThan(BUYERS.room.vendor - 0.3);
+        for (const b of there.slice(0, i))
+          if (Math.hypot(b.x - one.x, b.y - one.y) < 4.3) {
+            expect(off(a, b)).toBeGreaterThan(BUYERS.apart);
+            together++;
+          }
+      });
+    });
+    expect(together).toBeGreaterThan(20);
   });
 
   it('gathers them in the light of the lamp, which burns until the last is served', () => {
