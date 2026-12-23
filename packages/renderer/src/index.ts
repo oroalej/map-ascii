@@ -1,4 +1,4 @@
-import { CursorEffects } from './life/cursor-effects';
+import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 import { MOMENTS } from './life/moments';
@@ -113,7 +113,7 @@ import {
 } from './morph';
 import { linking, optionalProgram } from './optional-programs';
 import { fullscreenVertex } from './shaders/fullscreen';
-import { attachInput, TAP_SLOP, type Grip } from './input';
+import { attachInput, TAP_SLOP, type Flick, type Grip } from './input';
 import {
   cellPass,
   crownPass,
@@ -231,6 +231,7 @@ import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
+import type { RollingGust } from './touch/gust';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
@@ -1424,6 +1425,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!lifeActive() || lost) {
       dropHold();
       touches?.clear();
+      gusts?.clear();
       touching = [];
       reportTouchMoods();
       carnivalBoosts = undefined;
@@ -1581,6 +1583,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           { w: drawnCell.width, h: drawnCell.height },
           cursorRipplesEnabled(),
         );
+      const breeze =
+        rollingGust(at) ??
+        (pointer && cursorEffects.gust(at, metersPerCssPx(camera) * cssCell.width));
       const accepted =
         !lifePause.inspecting &&
         (options.stepPace === false ||
@@ -1625,11 +1630,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               ? {
                   pointer,
                   pointerRest: cursorEffects.rest(at),
-                  ...(cursorEffects.gust(at, metersPerCssPx(camera) * cssCell.width)
-                    ? { gust: cursorEffects.gust(at, metersPerCssPx(camera) * cssCell.width) }
-                    : {}),
                 }
               : {}),
+            ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
             ...(held && { acts: { hold: held } }),
@@ -2557,6 +2560,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let touch: typeof TouchModule | undefined;
   let touches: Touches | undefined;
   let touching: LiveTouch[] = [];
+  /** The wind a quick drag made, for as long as it blows. */
+  let gusts: RollingGust | undefined;
+  const rollingGust = (now: number) => (lifeRunning() && !flight ? gusts?.now(now) : undefined);
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -2582,6 +2588,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           (modules) => {
             [surfaces, roads, drawings, touch] = modules;
             touches = new touch.Touches();
+            gusts = new touch.RollingGust();
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2710,6 +2717,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     lifeAgents = [];
     touches?.clear();
+    gusts?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -2870,9 +2878,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cursorRipplesEnabled(),
       );
     }
+    const rolling = rollingGust(now);
+    const aspect = cellDev().h / cellDev().w;
     const cursor =
       placement && lifeRunning() && !flight
-        ? cursorEffects.wind(placement, now, cellDev().h / cellDev().w)
+        ? rolling
+          ? cursorWindOf(rolling, placement, aspect, (metersPerCssPx(camera) * cellDev().w) / dpr)
+          : cursorEffects.wind(placement, now, aspect)
         : undefined;
     cursorCrownDirty ||= cursorCrownActive && !cursor;
     // A moved camera waits for its interactive slot; discrete changes draw at once.
@@ -2913,6 +2925,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           still.at,
           stillCostMs,
           folkloreQuads.length ||
+            rolling ||
             (season?.fireworks && camera.zoom < FIREWORKS.hideZoom) ||
             touching.some(({ shake }) => shake)
             ? LIVELY_FRAME_MS
@@ -3619,6 +3632,39 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
   };
 
+  /** A quick drag lets the wind loose along its way, and whatever lies there flies (touch/gust.ts). */
+  const blow = ({ from, to, speed }: Flick) => {
+    if (!touch || !targets || !placement || !lifeRunning() || flight) return;
+    if (camera.zoom < touch.TOUCH_ZOOM) return;
+    const at = performance.now();
+    const { zoom } = camera;
+    const roll = gusts!.blow(groundAt(from), groundAt(to), speed, zoom, at);
+    if (!roll) return;
+    const middle = touch.middleOf(roll);
+    const perPx = metersPerCssPx(camera) / dpr;
+    const ground = {
+      targets,
+      cell: placement.toCell(...middle),
+      cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
+      attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
+      featureAt: (index: number) => source.feature(index) ?? null,
+    } as const;
+    touch.readWay(readback, roll, ground, (patch) => {
+      if (!lifeActive() || lost) return;
+      const { touches: flying, ...heard } = touch!.carry(roll, patch, {
+        zoom,
+        night: 1 - daylight,
+        past: inPast(),
+        dry: !rainOnLife(),
+        kite: touching.some(({ key }) => key === 'kite'),
+      });
+      touches!.add(flying, at);
+      drawDirty = true;
+      const [lng, lat] = middle;
+      emit('interact', { kind: 'gust', ...heard, again: touches!.press('gust', at), lng, lat });
+    });
+  };
+
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
    * where nothing can be read, and the tap is only the simulation's. The camera may ride on
@@ -3719,6 +3765,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       } else clearHover();
     },
     poking: (point) => poking(point, performance.now()),
+    flick: blow,
     press: (point, pointerType) => {
       dropHold();
       if (!touch || !lifeRunning() || flight || camera.zoom < touch.TOUCH_ZOOM) return;
