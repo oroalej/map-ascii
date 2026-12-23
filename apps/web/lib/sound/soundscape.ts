@@ -159,7 +159,7 @@ export function startSoundscape(
       // Whoever may be poked again has one voice, too.
       who = tap.reply ? id : hornOf(tap.agent);
     }
-    for (const sound of sounds) reply(sound, tap, s, who);
+    for (const sound of sounds) reply(sound, tap, s, sound.who ?? who);
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);

@@ -203,6 +203,6 @@ export const knock: React = (ground, scene) => {
       ...(mood && { bubble: { mood, from, to: Math.min(goes, from + BUBBLE_SECONDS), up } }),
     });
   }
-  const temper = mood ? (TEMPER[mood] ?? 0) : Math.min(3, again);
-  return { touches, reply: { kind: 'knock', answered: !!mood, temper } };
+  const visitor = visit && mood && { mood, temper: TEMPER[mood] ?? 0, comes: visit.comes };
+  return { touches, reply: { kind: 'knock', feature, ...(visitor && { visitor }) } };
 };

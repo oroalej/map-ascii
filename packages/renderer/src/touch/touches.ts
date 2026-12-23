@@ -4,6 +4,7 @@
  */
 import type { EmojiMood } from '@atlas/shared';
 import type { FeatureInfo } from '../raster/geometry';
+import type { TapReply } from '../life/tap';
 import type { WindNow } from '../life/wind';
 import type { TouchedGround } from './ground';
 
@@ -65,8 +66,8 @@ export type TouchScene = {
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
   | { kind: 'crown' | 'water' | 'grass' }
-  /** Whether someone comes to the window. */
-  | { kind: 'knock'; answered: boolean; temper: number }
+  /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
+  | { kind: 'knock'; feature: FeatureInfo; visitor?: TapReply & { comes: number } }
   | { kind: 'bell'; feature: FeatureInfo };
 export type Reaction = { touches: Touch[]; reply: GroundReply };
 /** What a kind of ground does when it is clicked, or nothing. */

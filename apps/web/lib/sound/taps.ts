@@ -1,6 +1,6 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
-import { castOf } from './bells';
+import { castOf, numberOf } from './bells';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
@@ -15,6 +15,8 @@ export type Answer = {
   after?: number;
   /** Kept up for so many seconds, over and over if need be, and then cut short. */
   seconds?: number;
+  /** Whose voice it is, if not that of whoever was clicked: always the same take at the same pitch. */
+  who?: number;
 };
 /** A sound as it is played at some temper, in one or more parts. */
 type Way = readonly Omit<Answer, 'name'>[];
@@ -89,8 +91,8 @@ const STROKES = [
   [0.9, 0.7],
   [1.8, 0.6],
 ] as const;
-/** It takes someone this long to come to the window, s. */
-const TO_WINDOW = 1.1;
+/** The take of `knock` (touch.ts) with three quick raps, for whoever knocks again. */
+const QUICK = 1;
 
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */
 export function voiceOf(agent: SoundingAgent): Answer | undefined {
@@ -117,13 +119,19 @@ export function answer(
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
   }
   if (tap.kind === 'knock') {
-    const knock: Answer = { name: 'knock' };
-    if (!tap.answered) return [knock];
+    const { visitor, feature } = tap;
+    if (!visitor) return [{ name: 'knock' }];
+    const { mood, temper, comes } = visitor;
+    const who = numberOf(feature.parentId ?? feature.id);
     // A dog's yawn, slowed down, is a sleepy neighbor's.
-    const woken = tap.temper
-      ? inTemper({ name: 'grumble' }, GRUMBLES, tap.temper)
-      : [{ name: 'yawn', rate: 0.6 } as const];
-    return [knock, ...woken.map((sound) => ({ ...sound, after: TO_WINDOW }))];
+    const woken: Answer[] = temper
+      ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
+      : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
+    return [
+      // They come sooner each time, which ends the knocking.
+      { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
+      ...woken.map((sound) => ({ ...sound, after: comes, who })),
+    ];
   }
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
