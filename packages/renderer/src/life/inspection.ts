@@ -87,6 +87,11 @@ export class LifeInspection {
     if (actor.progress !== undefined) actor.heldProgress = actor.progress - actor.progressOffset;
   }
 
+  /** Who has this id among those last drawn. */
+  ownerOf(id: number) {
+    return this.visible.find((actor) => actor.id === id)?.owner;
+  }
+
   private release(clock: number) {
     if (!this.selected) return;
     const { actor, at, effects } = this.selected;

@@ -41,9 +41,9 @@ export function burst(bird: BirdFlight, from: { x: number; y: number }) {
   bird.speed *= 0.3;
 }
 
-type Call = { at: number; clicks: number; greets: boolean; touch: boolean };
+type Call = { at: number; clicks: number; greets: boolean; touch: boolean; seconds?: number };
 
-/** The dogs that were clicked a little while ago, which come along with the pointer. */
+/** Dogs that were clicked a little while ago, and pets that were petted: they come along with the pointer. */
 export class CalledDogs {
   private readonly calls = new Map<Mover, Call>();
 
@@ -55,10 +55,19 @@ export class CalledDogs {
     return clicks;
   }
 
+  /** One that was petted comes along from `clock` on, and has no click counted against it. */
+  invite(pet: Mover, clock: number, seconds?: number) {
+    this.calls.set(pet, { at: clock, clicks: 0, greets: true, touch: false, seconds });
+  }
+
+  forget(pet: Mover) {
+    this.calls.delete(pet);
+  }
+
   /** Who still comes along. */
   coming(clock: number) {
-    for (const [dog, { at }] of this.calls)
-      if (clock - at >= STARTLE.dog.seconds) this.calls.delete(dog);
+    for (const [dog, { at, seconds = STARTLE.dog.seconds }] of this.calls)
+      if (clock - at >= seconds) this.calls.delete(dog);
     return [...this.calls.keys()];
   }
 

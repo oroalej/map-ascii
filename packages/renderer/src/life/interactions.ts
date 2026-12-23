@@ -1733,6 +1733,7 @@ export class LocalScenes {
       pointerPeople?: ReadonlySet<object>;
       pointerRest?: number;
       cursorCatFlee?: (m: Mover) => boolean;
+      still?: ReadonlyMap<Mover, number>;
     },
     near?: (x: number, y: number) => boolean,
     shows?: (kind: Mover['kind']) => boolean,
@@ -1833,7 +1834,7 @@ export class LocalScenes {
     this.settleHails(dt, near, guard, owns);
     for (const m of this.pullingOut.keys()) if (!this.merging(m)) this.pullingOut.delete(m);
     for (const [m, visit] of this.visits) {
-      if (inspecting === m) continue;
+      if (inspecting === m || env.still?.has(m)) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
       if (owns && !owns(m)) continue;
       if ((shows && !shows(m.kind)) || (near && !near(m.x, m.y))) continue;
@@ -2100,6 +2101,7 @@ export class LocalScenes {
       const m = movers[this.cursor++ % movers.length]!;
       const out =
         inspecting !== m &&
+        !env.still?.has(m) &&
         !this.cursorHolding(m) &&
         (!owns || owns(m)) &&
         (!shows || shows(m.kind)) &&
