@@ -1216,6 +1216,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const key = down * 65536 + along;
     if (apart < (patches.get(key)?.apart ?? Infinity)) patches.set(key, { apart, agent, x, y });
   }
+  // Whoever was laid out last may be dizzy.
+  spin = 0;
   for (const { agent, x, y } of patches.values()) {
     flags = CellBit.person | Flag.whole | (agent.candle ? Flag.candle : 0) | held('people');
     const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
