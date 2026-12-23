@@ -22,6 +22,8 @@ const BURST_GAP_MS = { near: 700, far: 2500 };
 const TAP_GAIN = 1.6;
 /** Bubbles that show at once: more are seen, not heard. */
 const MOODS_A_TICK = 2;
+/** Drivers who honk of their own accord are heard only this long after another, in ms. */
+const HONK_GAP_MS = 10_000;
 /** Whoever was clicked has answered: their bubble is silent for this long. */
 const ANSWERED_MS = 3000;
 /** What a click woke and the facts it opened are reported within this long of each other. */
@@ -168,6 +170,7 @@ export function startSoundscape(
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
+  let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
     const showing = new Set<string>();
@@ -182,6 +185,10 @@ export function startSoundscape(
       const near = closeness(hearFrom(s, agent), carryOf(sound.name));
       const gain = nearness(s.zoom) * fade(near);
       if (gain < 0.05) continue;
+      if (agent.kind === 'vehicle') {
+        if (now - lastHonk < HONK_GAP_MS) continue;
+        lastHonk = now;
+      }
       played++;
       say(sound, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
     }

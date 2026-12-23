@@ -1726,7 +1726,7 @@ function horn(
     amp: [0, 0, edge, 1, 1 - edge * 2, 0.9, 1, 0],
     formants: [
       [f * 2.2, 1.2, 0.6],
-      [bright, 2.5, 1],
+      [bright, 1.6, 0.5],
     ],
     rasp: 0.03,
   });

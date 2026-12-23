@@ -72,7 +72,7 @@ it('honks more the angrier the driver, on the same horn', () => {
   expect(names(annoyed!)).toEqual(['jeepHorn', 'jeepHorn']);
   expect(names(angry!)).toEqual(['jeepHorn', 'jeepHorn', 'jeepHorn']);
   expect(Math.max(...angry!.map(({ seconds }) => seconds!))).toBeLessThan(0.2);
-  expect(end(furious!)).toBeGreaterThan(2);
+  expect(end(furious!)).toBeGreaterThan(2 * end(angry!));
   // Two horns at once are no louder than one.
   for (const { gain } of furious!) expect(gain).toBeLessThan(0.7);
   // A motorcycle's higher horn stays its own.

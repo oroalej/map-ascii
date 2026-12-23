@@ -60,8 +60,8 @@ const HONKS: readonly Way[] = [
   [0, 0.24, 0.48].map((after) => ({ after, seconds: 0.16 })),
   // Leaning on it: one horn fills the pauses of the other.
   [
-    { seconds: 2.2, gain: 0.6 },
-    { after: 0.37, seconds: 1.83, gain: 0.6 },
+    { seconds: 1.5, gain: 0.5 },
+    { after: 0.37, seconds: 1.13, gain: 0.5 },
   ],
 ];
 const BARKS: readonly Way[] = [

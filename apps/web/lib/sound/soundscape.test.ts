@@ -151,6 +151,15 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   s = { ...s, agents: [agent, honk('b', 2)] };
   await vi.advanceTimersByTimeAsync(1000);
   expect(played()).toBe(2);
+  // Nobody joins in right away.
+  s = { ...s, agents: [honk('c', 3), honk('d', 4)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(2);
+  s = { ...s, agents: [] };
+  await vi.advanceTimersByTimeAsync(10_000);
+  s = { ...s, agents: [honk('e', 5), honk('f', 6)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(3);
   stop();
   expect(handlers.size).toBe(0);
 });

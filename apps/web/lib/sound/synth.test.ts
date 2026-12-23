@@ -35,7 +35,6 @@ const LONG: Partial<Record<SoundName, number>> = {
   burst: 3.5,
   gecko: 3.5,
   ghost: 3.5,
-  alarm: 3.5,
 };
 
 const peak = (x: Float32Array) => x.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
@@ -149,6 +148,20 @@ describe('synthesize', () => {
     const register = (name: SoundName) => pitchOfEnergy(sound(name));
     expect(register('water')).toBeGreaterThan(2 * register('wind'));
     expect(register('rain')).toBeGreaterThan(2 * register('water'));
+  });
+
+  it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
+    const engines = [
+      'tricycle',
+      'motorcycle',
+      'car',
+      'diesel',
+      'bus',
+      'truck',
+      'motorboat',
+    ] as const;
+    for (const [name, take] of all(engines))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
   });
 
   it('rings the basketball at the note of the air inside it', () => {

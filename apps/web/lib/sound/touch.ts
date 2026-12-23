@@ -240,7 +240,7 @@ export const TOUCH_SHOTS = {
     return out;
   },
 
-  // A parked car's alarm: it chirps, whoops a few times without much heart, and gives up.
+  // A parked car's alarm: it chirps, whoops twice without much heart, and gives up.
   alarm(_rand, take) {
     const { chirps, whoop, gap } = nth(
       [
@@ -254,11 +254,11 @@ export const TOUCH_SHOTS = {
       ],
       take,
     );
-    const out = buffer(3);
+    const out = buffer(1.85);
     for (const time of chirps)
       tone(out, time, 0.07, [0, 1650, 1, 1950], [0, 0, 0.1, 0.6, 0.8, 0.5, 1, 0], [1, 0, 0.2]);
-    for (let k = 0; k < 4; k++) {
-      const g = 0.6 * 0.75 ** k;
+    for (let k = 0; k < 2; k++) {
+      const g = 0.6 * 0.6 ** k;
       const amp = [0, 0, 0.06, g, 0.88, 0.8 * g, 1, 0];
       tone(out, 0.36 + k * gap, 0.92 * gap, whoop, amp, [1, 0.25, 0.3, 0.1]);
     }
