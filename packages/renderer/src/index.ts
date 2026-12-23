@@ -198,6 +198,7 @@ import {
   type VisibleLamp,
 } from './life/lights';
 import { moonlight } from './life/moon';
+import { roomSpell } from './life/rooms';
 import { createUtilityFixtureCache } from './life/utilities';
 import {
   palayFixtures,
@@ -2421,6 +2422,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   let liveOccurrence: string | undefined;
   let windowShare = windowShareUniform(windowShares(0, options.cityLife));
+  let windowSpell = 0;
   let glint = 0;
   const updateSun = (at: number) => {
     if (at - lastSun < SUN_MS) return;
@@ -2544,10 +2546,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     const nextWindows = windowShareUniform(windowShares(local.minutes, options.cityLife));
-    if (nextWindows.some((share, i) => Math.abs(share - windowShare[i]!) > 0.001)) {
+    // In steps small enough that no two windows on the screen need to go dark at once.
+    if (nextWindows.some((share, i) => Math.abs(share - windowShare[i]!) > 0.0001)) {
       windowShare = nextWindows;
       drawDirty = true;
     }
+    windowSpell = reducedMotion ? 0 : roomSpell(now());
     if (
       moved ||
       Math.abs(next - daylight) > 0.001 ||
@@ -3300,6 +3304,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           knobs.clouds &&
           sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / MIST.fineCells / SKY.detailPixels,
         windowShare,
+        windowSpell,
         waterFeatures: knobs.waterDetail && !programs.lite,
         sunGlint: knobs.waterDetail && !programs.lite ? glint : 0,
       };

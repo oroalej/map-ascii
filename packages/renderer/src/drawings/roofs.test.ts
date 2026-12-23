@@ -163,6 +163,17 @@ it('lights as many windows as the kind of building has on at the hour, with tele
   expect(litWindows(shares)).toBe(lit);
 });
 
+it('tells the rooms which spell it is, the first without one', () => {
+  const spell = (weather: object) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    const at = frame(18, 1.8);
+    drawRoofs(gl, programs(BOTH), targets, { ...at, weather: { ...at.weather, ...weather } });
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1].u_spell;
+  };
+  expect(spell({ windowSpell: 12.5 })).toBe(12.5);
+  expect(spell({})).toBe(0);
+});
+
 it('has eight things of the sheet in each kit, to pick by three bits of a hash', () => {
   const things = Object.keys(ROOF_STAMPS).filter((name) => !name.startsWith('marker_'));
   for (const kit of Object.values(KITS)) {

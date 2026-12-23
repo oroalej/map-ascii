@@ -16,6 +16,7 @@ import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
 import { TORCH_LIGHT } from '../../life/lights';
+import { ROOM, roomGlsl } from '../../life/rooms';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl } from '../../power/mark';
@@ -121,9 +122,6 @@ vec4 stampAt(ivec3 stamp, ivec2 from) {
 }
 `;
 
-/** How far apart the rooms are behind a wall's windows, m, and for how long each is lit or dark, s. */
-const ROOM = { size: 3.2, seconds: 240 } as const;
-
 /** What stands on roofs, in the order the kits below count them (drawings/roofs.ts `ROOFTOP`). */
 export type Kits = Readonly<Record<'home' | 'trade' | 'slope', readonly number[]>>;
 /** Eight things to a word, by the hash's bits. */
@@ -136,6 +134,7 @@ ${builtGlsl}
 ${paintGlsl}
 ${skyNoiseGlsl}
 ${gustGlsl}
+${roomGlsl}
 uniform float u_time;
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
@@ -152,13 +151,12 @@ int glyph = -1;
 vec3 ink = vec3(0.0);
 
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
-// The light in the room behind a window, or none. It is up to the building and the room, for some
-// minutes at a time and never for all at once, so that they go on and off one by one.
+// The light in the room behind a window, or none (life/rooms.ts). A room is known by where it is and
+// by its roof's paint, which are the same for every visitor: idAt goes by which tile came first.
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
-  uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) ^ ivec2(idAt(of)));
-  uint now = cellHash(ivec2(room, int(u_time / ${ROOM.seconds}.0 + float(room & 255u) / 256.0)));
-  if (float(now & 255u) / 256.0 >= lit.x * u_night) return vec3(0.0);
+  uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) + ivec2(paintAt(of) * 4096, 0));
+  if (!roomLit(room, lit.x * u_night)) return vec3(0.0);
   float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
   if (${cutGlsl('power')}) {
     // Candles are lit in one room after another. Here and there someone looks for theirs, and a

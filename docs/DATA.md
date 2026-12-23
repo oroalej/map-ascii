@@ -246,7 +246,9 @@ City {                           // cities/<slug>/city.json
     };
     // Share of a building's cells lit as windows through the night, per kind of building. Without
     // it, every building keeps 0.12. Curves are [hour, share]; `building` with a daytime `kind`, and
-    // schools, are `daytime`. Renderer-only, no tile rebuild.
+    // schools, are `daytime`. The walls drawn from close up show four times the share. A room keeps
+    // its place in the order they go dark in, so a falling curve puts them out one by one.
+    // Renderer-only, no tile rebuild.
     windows?: {
       home: [number, number][]; daytime: [number, number][]; market: [number, number][];
       worship: [number, number][]; hospital: [number, number][]; station: [number, number][];

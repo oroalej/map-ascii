@@ -241,6 +241,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_cut: frame.cut,
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_lit: litWindows(frame.weather.windowShare),
+      u_spell: frame.weather.windowSpell ?? 0,
       u_washing: washingOut(frame),
       u_far: far,
     },

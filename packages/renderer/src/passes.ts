@@ -1044,6 +1044,8 @@ export type Weather = {
   sunGlint?: number;
   /** Windows lit per group (life/config.ts `windowShareUniform`); a default share without it. */
   windowShare?: Float32Array;
+  /** Which spell the rooms behind them are in (life/rooms.ts `roomSpell`). */
+  windowSpell?: number;
 };
 
 const DEFAULT_WINDOW_SHARES = windowShareUniform(windowShares(0));
