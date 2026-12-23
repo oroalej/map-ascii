@@ -547,6 +547,21 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('life:kites');
   });
 
+  it('lists fallen branches while one is in view, and lights them up', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 19, [], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'life:branches',
+      );
+    expect(of(true, 'branches')).toMatchObject({
+      label: 'Fallen branches (simulated)',
+      focus: { classes: [], life: ['branches'] },
+    });
+    expect(of(true, 'traffic', 'people')).toBeUndefined();
+    expect(of(false, 'branches')).toBeUndefined();
+    const ids = legendEntries('dark', 19, undefined, { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('life:branches');
+  });
+
   it('lists fireflies while some are out, and only with Life on', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 18, ['trees'], { life, inView: looking(...seen) }).find(

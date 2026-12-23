@@ -180,7 +180,7 @@ export function branchStamp(
   const [stem, spine, ...sides] = twigs;
   const bare = (until: number) => until + (1 - until) * Math.max(0, withered - 0.3) * 1.2;
   if (near) for (const twig of sides) wood(twig, Math.min(1, bare(0.45)), 'u');
-  wood(spine!, Math.min(1, bare(0.4)), 'a');
+  wood(spine!, Math.min(1, bare(near ? 0.4 : 0.1)), 'a');
   wood(stem!, 1, 'a', true);
   return artStamp(marks.map((line, row) => [line.join(''), roles[row]!.join('')]));
 }

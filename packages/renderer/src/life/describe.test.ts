@@ -19,6 +19,11 @@ it('uses a generic pack label for an owned peddler', () => {
     }),
   ).toBe('Local seller (simulated)');
 });
+it('names a branch that a storm broke off', () => {
+  const branch = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  const fallen = { ...person, kind: 'vehicle', prop: 'branch', branch } as VisibleAgent;
+  expect(describeAgent(fallen)).toBe('Fallen branch (simulated)');
+});
 it('names every craft, species, pet and figure as simulated', () => {
   for (const [vehicle, name] of [
     ['ambulance', 'Ambulance'],
