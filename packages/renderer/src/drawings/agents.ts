@@ -1054,9 +1054,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
+    // Under the birds: some take off right where the leaves fall.
+    touched();
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     if (frame.followed?.kind === 'bird') bracket(frame.followed);
-    touched();
     return !late;
   }
   forget();

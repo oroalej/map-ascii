@@ -14,6 +14,7 @@ import type { VisibleAgent } from '../life/simulate';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { Pen } from '../touch/touches';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
 
@@ -480,6 +481,14 @@ it('leaves birds to be drawn over the trees', () => {
   const frame = frameOf([bird, car(2, 0)]);
   expect(draw(frame)).toHaveLength(1);
   expect(draw(frame, drawBirds)).toHaveLength(1);
+});
+
+it('has birds fly over what a click stirs up', () => {
+  const touch = { id: 1, at: at(0, 0), age: 0, seconds: 1, layer: 'over' } as const;
+  const draws = (pen: Pen) => pen.mark('*', 0, 0, 0xffffff);
+  const touches = [{ ...touch, draw: draws }];
+  const shown = draw(frameOf([agent(0, 0, { kind: 'bird' })], {}, { touches }), drawBirds);
+  expect(shown.map(({ flags }) => !!(flags & Flag.bare))).toEqual([true, false]);
 });
 
 it('puts brackets close round whom the camera follows, whatever their size', () => {
