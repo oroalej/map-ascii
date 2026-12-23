@@ -9,6 +9,7 @@ import type { ClimateConfig } from '@atlas/shared';
 import type { DrawingFrame } from '../drawings/frame';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { Gathering } from '../life/gather';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { skyAnchor } from '../life/sky';
@@ -96,6 +97,8 @@ export type FieldView = {
 };
 
 export class Fields {
+  /** How the palay along the roads lies, which its crew and the street fixtures go by. */
+  readonly gathering = new Gathering();
   private ground: Ground;
   private farms: Farms;
   private cover = new Cover([]);

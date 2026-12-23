@@ -175,7 +175,6 @@ import {
   type Downpour,
   type Shower,
 } from './life/showers';
-import { Gathering } from './life/gather';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
@@ -2288,7 +2287,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const palayTiles = new WeakMap<LoadedTile['life'], PalayFixture[]>();
   /** The strips where palay can dry among the fixtures, and how it lies there now. */
   let palayStrips: PalayFixture[] = [];
-  const gathering = new Gathering();
   let fixturesKey = '';
   const cachedUtilities = createUtilityFixtureCache();
   const cachedSeasonal = createSeasonalFixtureCache();
@@ -2406,7 +2404,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const gatherPalay = () => {
     const harvest = palayState();
     const hours = options.climate?.crops?.rice?.harvest?.dryingHours;
-    gathering.update(
+    fields?.gathering.update(
       palayStrips,
       harvest &&
         hours && {

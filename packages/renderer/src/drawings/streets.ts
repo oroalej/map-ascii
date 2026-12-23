@@ -16,7 +16,7 @@ import {
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
-import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/gather';
+import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';

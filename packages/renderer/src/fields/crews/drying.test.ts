@@ -3,21 +3,17 @@ import { lngLatToTile } from '../../raster/tile-space';
 import { LETTERS } from '../../shaders/ascii';
 import type { PalayFixture } from '../../life/fixtures';
 import {
-  edgeOf,
   Gathering,
   gatheredAt,
-  HEAP,
-  heapOf,
   onStrip,
-  ownOf,
   PACES,
   rakeAt,
   stripAt,
-  tarpOf,
   whenAt,
   type PalaySky,
   type Spell,
 } from '../../life/gather';
+import { edgeOf, HEAP, heapOf, ownOf, tarpOf } from '../../life/sweep';
 import type { VisibleAgent } from '../../life/simulate';
 import { HERE, placeAt, tileOn } from '../../wildlife/frog-testing';
 import { FIGURES } from '../figures/drying';

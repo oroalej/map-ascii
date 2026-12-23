@@ -4,7 +4,7 @@ import type { BuntingProjection } from './bunting-junctions';
 /** Static street hardware, independent of the life population and lighting texture. */
 import { clipUtilityLine, utilityOpacity, type UtilityFixture } from './utilities';
 import { lampSupportKey, bandVisibility, PALAY_ZOOM } from '@atlas/shared';
-import { COVERED, edgeOf, type Gathered, type Raked } from './gather';
+import type { Gathered, Raked } from './gather';
 import { DRYING_STRIDE, PALAY_STRIP } from './palay';
 import { MAX_GLYPHS, packGlyph } from '../glyphs/select';
 import {
@@ -26,6 +26,7 @@ import {
   type SeasonalFixture,
   type SeasonalVisibility,
 } from './seasonal';
+import { COVERED, edgeOf } from './sweep';
 
 type Point = [number, number];
 type FixtureBody = { base: Point; tip: Point; forward: Point; right: Point; seed: number };

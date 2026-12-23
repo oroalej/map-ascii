@@ -13,7 +13,7 @@ import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
-import { HEAP, RAKE } from '../../life/gather';
+import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
 import { BANKS, mistGlsl } from '../../life/mist';
 import { PALAY_STRIP } from '../../life/palay';

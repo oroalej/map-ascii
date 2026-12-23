@@ -14,7 +14,8 @@ import {
   type PalayFixture,
 } from './fixtures';
 import type { LifeGeometry } from './geometry';
-import { edgeOf, type Gathered } from './gather';
+import type { Gathered } from './gather';
+import { edgeOf } from './sweep';
 import { DRYING_STRIDE } from './palay';
 
 const COLS = 80,

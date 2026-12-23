@@ -16,22 +16,15 @@ import { BirdPose } from '../../life/birds';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import type { PalayFixture } from '../../life/fixtures';
 import {
-  edgeOf,
-  HEAP,
-  heapOf,
   onStrip,
-  ownOf,
-  pulledFrom,
-  RAKE,
   rakeAt,
   rakedAt,
   shareAt,
   stripAt,
-  SWEPT,
-  tarpOf,
   whenAt,
   type Gathered,
 } from '../../life/gather';
+import { edgeOf, HEAP, heapOf, ownOf, pulledFrom, RAKE, SWEPT, tarpOf } from '../../life/sweep';
 import { PALAY_STRIP } from '../../life/palay';
 import { walkFlap } from '../../life/people';
 import type { LifeTile, VisibleAgent } from '../../life/simulate';

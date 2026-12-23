@@ -3,26 +3,19 @@ import type { Cloudburst } from './cloudburst';
 import { PALAY_SHOW_SHARE } from './config';
 import type { PalayFixture } from './fixtures';
 import {
-  COVERED,
-  edgeOf,
   GATHER,
   gatheredAt,
   Gathering,
-  heapOf,
   onStrip,
-  ownOf,
   PACES,
-  RAKE,
   rakeAt,
   shareAt,
   stripAt,
-  SWEPT,
-  sweepOf,
-  tarpOf,
   whenAt,
   type PalaySky,
   type Spell,
 } from './gather';
+import { COVERED, edgeOf, heapOf, ownOf, RAKE, SWEPT, sweepOf, tarpOf } from './sweep';
 
 /** Along x, with a coordinate a meter, but for the globe's sake far from a round number. */
 const strip = (hash = 0.1, length = 30): PalayFixture => ({
