@@ -3204,9 +3204,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       showers = clouds?.bursts(now) ?? showers;
       if (showers.length) touching = [...touching, ...clouds!.drawn(now)];
-      const moths = lifeRunning() && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
+      // By the clock, like the rest here: a window without the focus still draws a light that moves.
+      const lively = lifeActive() && !lost;
+      const moths = lively && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
-      if (fireflies && !fireflies.idle(1 - daylight, camera.zoom) && lifeRunning())
+      if (lively && fireflies && !fireflies.idle(1 - daylight, camera.zoom))
         touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
