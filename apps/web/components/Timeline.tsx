@@ -6,6 +6,7 @@ import { useSmallScreen } from '@/lib/screen';
 import {
   fitted,
   gapsAfter,
+  momentsAt,
   PRESENT_YEAR,
   stopIndex,
   stopLabel,
@@ -15,6 +16,8 @@ import {
 import { useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
+import { HistoryFacts, originOf } from './HistoryFacts';
+import { MomentPins } from './MomentPins';
 import styles from './Timeline.module.css';
 
 /** The bar's height and the space above it, for the panels it lifts (the HUD, the tour card). */
@@ -30,7 +33,17 @@ export function Timeline() {
   const factsVisible = useUiStore((s) => s.factsVisible);
   const touring = useAtlasStore((s) => s.tour !== null);
   // On phones the tour card and the facts sheet take the bottom of the screen.
-  return small && (touring || factsVisible) ? <FloatingYear /> : <Bar />;
+  return (
+    <>
+      {!touring && (
+        <>
+          <MomentPins />
+          <HistoryFacts />
+        </>
+      )}
+      {small && (touring || factsVisible) ? <FloatingYear /> : <Bar />}
+    </>
+  );
 }
 
 function useShownStop() {
@@ -47,9 +60,11 @@ function FloatingYear() {
 
 function Bar() {
   const { stops, index, stop } = useShownStop();
+  const selectedId = useAtlasStore((s) => s.selectedId);
   const failed = useTimelineStore((s) => s.status === 'error');
   const mapReady = useTimelineStore((s) => s.mapReady);
   const playing = useAtlasStore((s) => s.playing);
+  const story = useTimelineStore((s) => s.history?.moments.find((m) => m.id === selectedId));
   const ref = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -115,7 +130,7 @@ function Bar() {
             {stop.approximate && (
               <p className={styles.dim}>
                 Dimmed buildings are illustration or estimates, and so are the trees, grass and old
-                streets.
+                streets. The people, animals, boats and traffic are made up too.
               </p>
             )}
             <p>{stop.note}</p>
@@ -129,9 +144,10 @@ function Bar() {
           >
             {playing ? 'Pause' : '▶ Play'}
           </button>
+          <Events index={index} />
           <Scale stops={stops} index={index} />
           <p className={styles.visuallyHidden} role="status">
-            {playing ? `${stopLabel(stop)}: ${stop.title}` : ''}
+            {playing ? `${stopLabel(stop)}: ${story?.title ?? stop.title}` : ''}
           </p>
         </>
       )}
@@ -158,6 +174,54 @@ function Sources({ sources }: { sources: HistoryStop['sources'] }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+/** The stop's moments, numbered as on the map, and whether playback visits them. */
+function Events({ index }: { index: number }) {
+  const history = useTimelineStore((s) => s.history)!;
+  const visiting = useTimelineStore((s) => s.visiting);
+  const selectedId = useAtlasStore((s) => s.selectedId);
+  const list = useRef<HTMLOListElement>(null);
+  const moments = momentsAt(history, index);
+
+  // Playback moves along the list.
+  useEffect(() => {
+    const row = list.current;
+    const current = row?.querySelector<HTMLElement>('[aria-current="true"]')?.parentElement;
+    if (row && current) row.scrollLeft = current.offsetLeft - row.clientWidth / 4;
+    else if (row) row.scrollLeft = 0;
+  }, [selectedId, index]);
+
+  return (
+    <div className={styles.events}>
+      <label className={styles.visiting}>
+        <input
+          type="checkbox"
+          checked={visiting}
+          onChange={(e) => timelineControls.setVisiting(e.target.checked)}
+        />
+        Stop at events
+      </label>
+      {moments.length ? (
+        <ol ref={list} className={styles.moments} aria-label="Events">
+          {moments.map((moment, i) => (
+            <li key={moment.id}>
+              <button
+                type="button"
+                className={styles.moment}
+                aria-current={moment.id === selectedId}
+                onClick={(event) => timelineControls.toMoment(moment.id, originOf(event))}
+              >
+                <span aria-hidden="true">[{i + 1}]</span> {moment.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={styles.dim}>No events written for these years yet.</p>
+      )}
+    </div>
   );
 }
 
