@@ -231,6 +231,7 @@ import { NO_FIREWORK_SITES, residentialFireworkSites } from './fireworks-sites';
 import { createInlineHostLazy, createWorkerHost, type FrameView } from './life/host';
 import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
+import { Glide } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
@@ -855,6 +856,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let frameAnchor = -Infinity;
   /** Whether drawn frames are cheap enough to animate at the interactive rate while idle. */
   let framesLight = false;
+  /** What such a frame costs the CPU, ms (smoothed): one that draws only whoever moves. */
+  let lightMs = 0;
   /** The smoothed gap between light frames, and until when a missed rate bars another try. */
   let lightGapMs = 0;
   let lightStreak = 0;
@@ -876,7 +879,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let inspected: { id: number; generation: number | undefined } | undefined;
   let inspectionRevision = 0;
   const livePause = new LivePauseOffset();
+  /** The answer that is drawn; its agents are drawn further along (`lifeAgents`). */
   let drawnLife: FrameView | undefined;
+  const glide = new Glide();
   /** Timing stats (`getStats`): when recent frames were drawn, and smoothed durations. */
   const drawTimes: number[] = [];
   let frameMs = 0;
@@ -1662,13 +1667,25 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return pointerProjection.at;
   };
 
-  /** The agents last drawn, whose headlights throw beams at night (`drawLights`). */
-  let lifeAgents: VisibleAgent[] = [];
+  /** The agents last drawn, where they were drawn, and as the cells have them, in the same order. */
+  let lifeAgents: VisibleAgent[] = [],
+    packedAgents: VisibleAgent[] = [];
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
+  /**
+   * Everyone's poses for this moment (life/glide.ts); a held picture keeps those it has, and one
+   * whose camera follows someone until that moves too, or they would shake in the middle.
+   */
+  const easeLife = () => {
+    if (carried) glide.forget(carried.id);
+    glide.hold(hold?.still ?? inspected?.id);
+    if (!lifePause.inspecting) glide.accept(host.latest(), lifePause.time);
+    if (!ride || !rideWaits) glide.advance(lifePause.time);
+  };
   const drawLife = (at: number, wind: WindNow) => {
     if (!targets || !themeRes || !placement) return;
-    let agents: VisibleAgent[] = [];
+    let agents: VisibleAgent[] = [],
+      eased = agents;
     if (lifeActive()) {
       // The gusts the drawings show (life/gusts.ts), for the birds and the smoke; `wind` is the
       // frame's, taken at this same `at`.
@@ -1701,6 +1718,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (options.stepPace === false ||
           stepDue(at, stepAskedAt, camera.zoom, host.tookMs?.() ?? 0, at - lastDraw)) &&
         host.request({
+          at: lifePause.time,
           ...(itemInspection
             ? {
                 inspection: {
@@ -1782,14 +1800,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         lifePause.accept();
         taps.accepted(tapBatch);
       }
-      drawnLife = lifeView();
+      easeLife();
+      drawnLife = glide.view;
+      // What is no agent doesn't wait for them.
+      const latest = lifeView();
       for (const { tap, action, reply, went, note } of taps.consume(
-        drawnLife?.tapReceipts,
-        drawnLife?.generation,
+        latest?.tapReceipts,
+        latest?.generation,
       )) {
         const [lng, lat] = tap.at;
         if (action === 'folklore') {
-          const figure = drawnLife?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
+          const figure = latest?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
           if (figure) emit('interact', { kind: action, figure, lng, lat });
         } else if (note?.agent) {
           const { agent } = note;
@@ -1842,14 +1863,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       hand?.answer(drawnLife?.hold);
       agents = drawnLife?.agents ?? [];
-      if (outageCrowd || currentOutage()) agents = inOutage(agents, at);
-      folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
+      eased = glide.agents;
+      // Whoever comes to their door is in no answer: this one is both lists.
+      if (outageCrowd || currentOutage()) agents = eased = inOutage(eased, at);
+      folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
       reportProcession();
     } else {
       clearTaps();
       clearFolklore();
+      glide.clear();
       if (!lifeShown) return;
     }
     // Nothing out, and the texture already empty: nothing to upload.
@@ -1857,7 +1881,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const crowdEvent = acceptedCrowd && processions.find((p) => p.id === acceptedCrowd.id);
     if (agents.length === 0 && !crowdEvent && !lifeShown) {
       agentsDrawn = 0;
-      lifeAgents = agents;
+      lifeAgents = packedAgents = [];
       return;
     }
     const trackSpeech =
@@ -1896,7 +1920,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       knobs.waterDetail,
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
-    lifeAgents = agents;
+    lifeAgents = eased;
+    packedAgents = agents;
   };
   const reportCues = (kind: 'speech' | 'emoji', now: number) => {
     const controller = kind === 'speech' ? speech : emoji;
@@ -1927,6 +1952,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         targets,
         dpr,
         agents: lifeAgents,
+        packed: packedAgents,
         owners: raster.owners,
         speakers: speechSpeakers,
         life: raster.life,
@@ -2264,9 +2290,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       view(),
       placement,
       shownFixtures(),
-      lifeView()?.signalClock ?? 0,
+      drawnLife?.signalClock ?? 0,
       cellsDrawn,
-      lifeView()?.signalOffsets,
+      drawnLife?.signalOffsets,
       palayState(),
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
@@ -2309,6 +2335,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       changed || shopsChanged || cellsDrawn,
       on && currentOutage() ? power!.mark : undefined,
       knobs.beams,
+      packedAgents,
     );
     lampsShown = on;
     beamsShown = beams;
@@ -2555,6 +2582,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     rideHeldUntil = 0,
     rideMovedAt = -Infinity,
     rideReportedAt = -Infinity;
+  /** Whether a slow machine draws this frame without having moved it. */
+  let rideWaits = false;
   /** How far a drag has pulled since the ride or the last pull, CSS px. */
   let pull = { x: 0, y: 0, at: -Infinity };
   /** Whether the last tap was on someone to follow, and so not on what lies under them. */
@@ -2585,20 +2614,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * machine moves it less often than it draws (pacing.ts `followInterval`).
    */
   const advanceRide = (now: number) => {
+    rideWaits = false;
     if (!ride) return;
     if (!lifeRunning() || hold?.busy || hand?.full) {
       rideAt = now;
       return;
     }
-    if (
-      now < rideHeldUntil ||
-      !followDue(now, rideAt, stillCostMs, framesLight) ||
-      !cameraDue(now, frameAnchor, { reducedMotion, watched: true })
-    )
-      return;
+    if (now < rideHeldUntil) return;
+    rideWaits = !followDue(now, rideAt, stillCostMs, frameInterval(now, lastInput, framesLight));
+    if (rideWaits || !cameraDue(now, frameAnchor, { reducedMotion, watched: true })) return;
     const dt = Math.max(0, now - rideAt) / 1000;
     rideAt = now;
-    if (!ride.see(drawnLife?.agents ?? [], drawnLife?.generation, dt)) {
+    // Where they are drawn next, so they stand still in the middle.
+    easeLife();
+    if (!ride.see(glide.agents, glide.view?.generation, dt)) {
       endRide('lost');
       return;
     }
@@ -3489,8 +3518,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             carried,
             fixtures: shownFixtures(),
             clock: {
-              at: lifeView()?.signalClock ?? 0,
-              offsets: lifeView()?.signalOffsets,
+              at: drawnLife?.signalClock ?? 0,
+              offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
             theme: themeRes,
@@ -3523,6 +3552,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ...(drawn && {
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             drawMoving: (at) => drawings!.drawMoving(gl, programs!, targets!, { ...drawn, ...at }),
+            printMoving: (at, given) =>
+              drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given),
           }),
           font,
         });
@@ -3553,12 +3584,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         profiler?.add('shaderWait', programs.demandWaitMs);
         programs.demandWaitMs = 0;
       }
+      const drewWhole = fresh && drawnCamera === camera && !cellsDrawn;
       const previousDrawAt = lastDraw;
       lastDraw = now;
       frameAnchor = nextAnchor(now, frameAnchor, frameInterval(now, lastInput, framesLight));
       drawnCamera = camera;
       drawnSize = cssSize();
       frameMs = smooth(frameMs, performance.now() - frameStart);
+      // What stands still is drawn again as often at either rate, so it doesn't count.
+      if (!drewWhole) lightMs = smooth(lightMs, performance.now() - frameStart);
       // Without a GPU timer the GPU is taken to cost what the CPU does; the gap between frames
       // then shows whether the display really keeps up.
       if (framesLight && animating && !cellsDrawn) {
@@ -3571,7 +3605,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       framesLight =
         now >= lightBarredUntil &&
-        lightFrames(framesLight, frameMs + (gpuTimer.milliseconds ?? frameMs));
+        lightFrames(framesLight, lightMs + (gpuTimer.milliseconds ?? lightMs));
       // Only whole pictures say what the tier costs: the rest are only whoever moves.
       if (!qualityWarmupDraw && fresh)
         previousDraw = { at: now, cpuMs: performance.now() - frameStart };

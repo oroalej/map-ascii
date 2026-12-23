@@ -47,6 +47,22 @@ describe('Ride', () => {
     }
   });
 
+  it('keeps whoever goes evenly in the same place, however uneven the frames are', () => {
+    const ride = new Ride(jeepney(0), 1, camera, 21);
+    let at = camera,
+      t = 0;
+    const seen: number[] = [];
+    for (let i = 0; i < 300; i++) {
+      const dt = [1 / 60, 1 / 30, 1 / 60, 1 / 20][i % 4]!;
+      t += dt;
+      const whom = jeepney(5 * t);
+      ride.see([whom], 1, dt);
+      at = ride.step(at, dt, 1);
+      if (i > 150) seen.push(behind(at, whom));
+    }
+    expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(0.01);
+  });
+
   it('leaves the camera alone while they stand still', () => {
     const ride = new Ride(jeepney(0), 1, camera, 21);
     expect(ride.see([jeepney(0.5)], 1, 1)).toBe(true);

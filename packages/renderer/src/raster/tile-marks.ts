@@ -57,7 +57,7 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
       out.push(TileMark.furniture, x, y, x, y);
     }
   // A stretch of sidewalk has four corners, two at each end, in two triangles (raster/geometry.ts
-  // `addSideStrip`). The pads at crossings are cut to any shape: a place on each of their triangles.
+  // `sideBand`). The pads at crossings are cut to any shape: a place on each of their triangles.
   const walk = classId('path');
   const { indices } = fills;
   for (let at = 0; at < indices.length; at += 3) {

@@ -26,6 +26,9 @@ export type PickGrid = {
   offset: readonly number[];
   /** Ground meters in a canvas px. */
   metersPerPx: number;
+  /** The characters with whoever moves among them, and what draws into them. */
+  picks: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
 };
 
 export type DrawingFrame = PickGrid & {
@@ -72,6 +75,14 @@ export type Drawing = (
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
+) => void;
+
+/** Draws over the printed map, with what the print was `given` (ascii.ts). */
+export type Printing = (
+  gl: GL,
+  programs: Programs,
+  frame: DrawingFrame,
+  given: Record<string, unknown>,
 ) => void;
 
 /** What `drawingGlsl` asks for. */

@@ -13,6 +13,12 @@ export const SHOP_POINT_RADIUS_M = 5;
 
 /** Carriageway width in meters when a road has no width metadata. */
 export const DEFAULT_ROAD_WIDTH_M = 6;
+/** The same by class, m: what the pipeline gives a road whose tags say nothing of it. */
+export const ROAD_WIDTHS_M: Readonly<Partial<Record<string, number>>> = {
+  road_major: 14,
+  road_mid: 10,
+  road_minor: DEFAULT_ROAD_WIDTH_M,
+};
 
 /** Stable building variant bytes, shared by the pipeline and renderer. */
 export const RoofShape = { flat: 1, gabled: 2, hipped: 3, pyramidal: 4 } as const;

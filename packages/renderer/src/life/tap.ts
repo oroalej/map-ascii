@@ -71,9 +71,10 @@ export class TapSources {
       return owner ? { owner, agent } : undefined;
     });
     this.frames.push({ frame: ++this.serial, targets });
-    // Two GPU-read frames, the pipelined worker and a rejected busy request can overlap.
+    // What is drawn is a few steps old (life/glide.ts `maxLagS`), and two GPU-read frames, the
+    // pipelined worker and a rejected busy request can come on top.
     // Keep a bounded window without recycling handles or extending lifecycle validity.
-    if (this.frames.length > 8) this.frames.shift();
+    if (this.frames.length > 16) this.frames.shift();
     this.owners.clear();
   }
   read(tap: Pick<LifeTap, 'frame' | 'agent'>) {

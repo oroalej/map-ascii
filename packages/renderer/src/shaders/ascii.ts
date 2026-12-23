@@ -38,7 +38,8 @@ const BEAM = {
   lift: 0.4,
 } as const;
 
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+/** A number as a shader writes it. */
+export const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
 export const pickFragment = /* glsl */ `#version 300 es
@@ -195,27 +196,17 @@ void main() {
 }
 `;
 
-export const asciiFragment = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-uniform sampler2D u_picks;
-uniform sampler2D u_scene;
-uniform vec2 u_size;
-uniform sampler2D u_letters;
+/**
+ * What lies over the map's characters: the names, rain, and the flashlight's light. The print of the
+ * map and that of whoever glides over it (shaders/drawings/glide.ts) share it.
+ */
+export const overGlsl = /* glsl */ `
 uniform sampler2D u_overlay;
-uniform float u_height;
-uniform vec2 u_box;
-uniform vec2 u_offset;
 uniform vec2 u_labelShift;
 uniform vec2 u_labelCell;
-uniform vec3 u_paper;
-uniform int u_columns;
 uniform sampler2D u_labels;
 uniform int u_labelColumns;
-uniform vec3 u_labelColor;
 uniform float u_dpr;
-uniform ivec2 u_base;
 uniform float u_time;
 uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
 uniform float u_rainSlant;
@@ -223,7 +214,6 @@ uniform int u_rainGlyph;
 uniform vec3 u_rainColor;
 uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
 uniform vec3 u_lightDay;       // what takes the night off a color
-out vec4 o_color;
 ${cellHashGlsl}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
@@ -235,10 +225,29 @@ vec2 labelInk(vec2 at) {
   ivec2 slot = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
   return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
 }
+// The clear rim round a name, whose own ink is this much here.
+float rimAt(vec2 on, float ink) {
+  float rim = ink;
+  for (int i = 0; i < 8; i++) {
+    float angle = float(i) * 0.7853982;
+    rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
+  }
+  return rim;
+}
+// Whether a drop of rain is in this character of the ground. It falls down the screen in front of
+// everything, drifting with the wind.
+bool dropAt(ivec2 site) {
+  if (u_rain <= 0.0) return false;
+  int row = site.y % ${RAIN.wrap};
+  uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
+  float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
+  return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
+}
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
-// How much of the flashlight falls on a character: in steps, the last ones along its rim a character
-// wide each, and uneven, as every character is lit as a whole.
+// How much of the flashlight falls on a character of the ground, and on whoever is over it: in steps,
+// the last ones along its rim a character wide each, and uneven, as every character is lit as a whole.
 float litAt(ivec2 slot) {
+  if (u_light.w <= 0.0) return 0.0;
   float uneven = float(cellHash((u_base + slot) & 4095) & 255u) / 255.0 - 0.5;
   float away = length((vec2(slot) + 0.5) * u_box - u_offset - u_light.xy);
   float deep = (u_light.z - away) / u_box.x + ${float(BEAM.uneven)} * uneven;
@@ -251,6 +260,25 @@ vec3 relit(vec3 color, float lit) {
   float peak = max(peakOf(day), 0.001);
   return mix(color, day / peak * pow(min(peak, 1.0), ${float(BEAM.lift)}), lit);
 }
+`;
+
+export const asciiFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_picks;
+uniform sampler2D u_scene;
+uniform vec2 u_size;
+uniform sampler2D u_letters;
+uniform float u_height;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform vec3 u_paper;
+uniform int u_columns;
+uniform vec3 u_labelColor;
+uniform ivec2 u_base;
+out vec4 o_color;
+${overGlsl}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec2 all = u_size * ${SCENE}.0;
@@ -266,7 +294,7 @@ void main() {
   ivec2 box = ivec2(u_box);
   vec4 pick = texelFetch(u_picks, at / box, 0);
   int glyph = int(pick.a * 255.0 + 0.5);
-  float lit = u_light.w > 0.0 ? litAt(at / box) : 0.0;
+  float lit = litAt(at / box);
   if (lit > 0.0) {
     // Bare ground shows its grain. Black is no ground: it is kept clear round someone, or an edge.
     if ((glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph += lit > 0.8 ? ${LETTERS.indexOf(':')} : ${LETTERS.indexOf('.')};
@@ -276,30 +304,17 @@ void main() {
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
   else pick.rgb = stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset);
-  if (u_rain > 0.0) {
-    // A drop falls down the screen in front of everything, drifting with the wind.
-    ivec2 site = (u_base + at / box) & 4095;
-    int row = site.y % ${RAIN.wrap};
-    uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
-    float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
-    if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
-      glyph = u_rainGlyph;
-      pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
-    }
+  if (dropAt((u_base + at / box) & 4095)) {
+    glyph = u_rainGlyph;
+    pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
   vec3 color = mix(u_paper, pick.rgb, ink);
   // A name dims the characters behind it, and keeps them off its own strokes.
   vec2 on = screen + u_labelShift;
   vec2 label = labelInk(on);
-  if (label.y > 0.0) {
-    float rim = label.x;
-    for (int i = 0; i < 8; i++) {
-      float angle = float(i) * 0.7853982;
-      rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
-    }
-    color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rim), u_labelColor, label.x);
-  }
+  if (label.y > 0.0)
+    color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rimAt(on, label.x)), u_labelColor, label.x);
   o_color = vec4(color, 1.0);
 }
 `;

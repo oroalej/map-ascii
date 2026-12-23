@@ -24,6 +24,8 @@ export type CueConfig<C> = {
 };
 export type CueFrame = LifeSurfaceFrame & {
   speakers?: SpeakerGrid;
+  /** `agents` where the cells have them, if they have moved on since (life/glide.ts). */
+  packed?: readonly VisibleAgent[];
   toCell: (lng: number, lat: number) => [number, number];
   /** The `inspectionId` of whoever the visitor carries: they are not drawn where the frame has them. */
   carried?: number;
@@ -93,9 +95,19 @@ export class CueController<C extends { id: string }> {
       if (this.config.requiresSpeakers(agent, cue) && !frame.speakers) continue;
       const member = this.config.member(agent, cue);
       const [x, y] = frame.speakers?.points.get(i + 1) ?? frame.toCell(agent.lng, agent.lat);
+      let [cx, cy] = [x, y];
+      const packed = frame.packed?.[i];
+      if (packed && frame.speakers?.points.has(i + 1)) {
+        const [was, now] = [
+          frame.toCell(packed.lng, packed.lat),
+          frame.toCell(agent.lng, agent.lat),
+        ];
+        cx += now[0] - was[0];
+        cy += now[1] - was[1];
+      }
       const point: [number, number] = [
-        (x * grid.cellWidth - grid.shiftX) / dpr,
-        (y * grid.cellHeight - grid.shiftY) / dpr,
+        (cx * grid.cellWidth - grid.shiftX) / dpr,
+        (cy * grid.cellHeight - grid.shiftY) / dpr,
       ];
       if (
         point[0] < 8 ||
