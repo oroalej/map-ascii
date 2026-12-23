@@ -268,6 +268,17 @@ import {
 import { petRest, plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
 import { isPet, PETTING, Petting } from './petting';
 import {
+  liftable,
+  LIFTING,
+  overWater,
+  passerBy,
+  pickUp,
+  placesNear,
+  standAt,
+  type Lifted,
+  type Place,
+} from './lifting';
+import {
   chases,
   choosePlay,
   gazeGatherer,
@@ -1666,6 +1677,15 @@ export class TileLife {
     if (this.recoveryLeaders.get(m.line) === m) this.recoveryLeaders.delete(m.line);
   }
 
+  /** Someone who stood about here is no longer one of those who do. */
+  releaseGatherer(g: Gatherer) {
+    leaveCircle(g, this.gatherers);
+    this.gatherers.splice(this.gatherers.indexOf(g), 1);
+    this.crossingWaits.release(g);
+    this.emoji.release(g);
+    this.momentHost.forget(g);
+  }
+
   /** Suspend leadership without discarding a frozen actor's checked retreat target. */
   prepareRecovery(active?: (m: Mover) => boolean, inspecting: object | undefined = this.inspected) {
     if (!this.recoveryLeaders.size) return;
@@ -2096,7 +2116,7 @@ export class TileLife {
    * A crossing, or another short walking line, joined to no other walking line at either end (no
    * mapped sidewalk): nobody lives there, or they would only pace back and forth across the road.
    */
-  private strandedWalk(line: number): boolean {
+  strandedWalk(line: number): boolean {
     const kind = this.geo.kinds[line]!;
     if (kind !== LifeLine.path && kind !== LifeLine.plaza) return false;
     const range = this.populationRange(line);
@@ -10053,6 +10073,8 @@ export type VisibleAgent = {
   line?: LifeLineShape;
   /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
   rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
+  /** Someone who was just set down, and can't yet tell where. */
+  dizzy?: true;
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
   /** Birds: which wing glyph (0 or 1). */
@@ -10254,7 +10276,7 @@ export class LifeWorld {
     return true;
   }
   private tapPeople(
-    tap: LifeTap,
+    tap: Pick<LifeTap, 'at'>,
     reach: number,
     cap: number,
     mood: EmojiMood,
@@ -10388,20 +10410,23 @@ export class LifeWorld {
   /** Who keeps still, and until when on `emojiClock`: petted animals, and whoever was set down. */
   private readonly still = new Map<Mover, number>();
   private readonly petting = new Petting();
+  private readonly lifted = new Set<Lifted>();
   /** Takes up, goes on with or ends what the visitor holds, and says how that stands. */
   private resolveHold(hold: LifeHold | undefined) {
     if (hold?.id !== this.holdReceipt?.id) {
       // Whatever isn't sent any more was let go, even if nobody said so.
       if (this.petting.pet) this.stopPetting();
+      for (const lifted of this.lifted) this.letGo(lifted, 'back');
       this.holdReceipt = hold && { id: hold.id, state: this.takeUp(hold) ? 'held' : 'refused' };
     }
-    if (hold && this.holdReceipt?.state === 'held')
-      this.holdReceipt = { id: hold.id, ...this.goOn(hold) };
+    if (hold && this.holdReceipt?.state === 'held') this.goOn(hold);
   }
-  private takeUp({ act, who, pointer }: LifeHold) {
+  private takeUp({ id, act, who, pointer }: LifeHold) {
     const owner = this.inspection?.ownerOf(who);
-    const found = owner && this.tapOwner(owner);
-    if (!found || act !== 'pet' || !isPet(found.mover)) return false;
+    if (!owner) return false;
+    if (act === 'lift') return this.lift(id, owner);
+    const found = this.tapOwner(owner);
+    if (!found || !isPet(found.mover)) return false;
     const { life, mover } = found;
     life.calm(mover);
     this.called.forget(mover);
@@ -10409,15 +10434,19 @@ export class LifeWorld {
     this.still.set(mover, Infinity);
     return true;
   }
-  private goOn(hold: LifeHold): Omit<HoldReceipt, 'id'> {
+  private goOn({ id, at, done }: LifeHold) {
     const { pet } = this.petting;
-    const life = pet && this.tapOwner(pet)?.life;
-    if (!life || hold.done) {
-      this.stopPetting();
-      return { state: 'over' };
+    if (!pet) {
+      if (done)
+        for (const lifted of this.lifted) if (lifted.id === id) this.letGo(lifted, done, at);
+      return;
     }
-    if (this.petting.heart(this.emojiClock)) life.pokeEmoji(pet, pet.kind, 'love', this.emojiClock);
-    return { state: 'held' };
+    const life = this.tapOwner(pet)?.life;
+    if (!life || done) {
+      this.stopPetting();
+      this.holdReceipt = { id, state: 'over' };
+    } else if (this.petting.heart(this.emojiClock))
+      life.pokeEmoji(pet, pet.kind, 'love', this.emojiClock);
   }
   private stopPetting() {
     this.still.set(this.petting.pet!, this.emojiClock + PETTING.after);
@@ -10428,11 +10457,122 @@ export class LifeWorld {
     for (const [m, until] of this.still) {
       if (until > this.emojiClock) continue;
       this.still.delete(m);
+      m.pause = 0;
       if (!isPet(m)) continue;
       m.lying = false;
       this.tapOwner(m)?.life.wake(m, this.clock);
     }
     this.petting.tick(this.emojiClock);
+  }
+  /** Takes someone off the map, into the visitor's hand (life/lifting.ts). */
+  private lift(id: number, owner: object) {
+    const someone = owner as Mover | Gatherer;
+    const life = [...this.tiles.values()].find(
+      ({ movers, gatherers }) =>
+        movers.includes(owner as Mover) || gatherers.includes(owner as Gatherer),
+    );
+    if (!life || !liftable(someone)) return false;
+    let mover: Mover | undefined;
+    let pose: Pose = someone;
+    if ('kind' in someone) {
+      if (life.scenes.hidden(someone)) return false;
+      mover = someone;
+      pose = life.pose(mover);
+      this.junctions.release(mover);
+      this.clearSeamRecovery(mover);
+      this.seamWait.delete(mover);
+      this.yieldingActors.delete(mover);
+      this.passingActors.delete(mover);
+      life.release(mover);
+      pickUp(mover);
+    } else {
+      mover = passerBy(life, someone);
+      if (!mover) return false;
+      life.releaseGatherer(someone);
+      this.inspection!.handOver(someone, mover);
+    }
+    const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
+    this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
+    const { reach, most } = LIFTING.stare;
+    this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
+    return true;
+  }
+  private letGo(lifted: Lifted, done: 'down' | 'back', at = lifted.from.at) {
+    const back = done === 'back';
+    const spot = back ? lifted.from : { ...lifted.from, at };
+    lifted.drop ??= { ...spot, back, since: this.emojiClock, next: 0 };
+  }
+  /** Sets whoever was let go down on the best place that is free, a few tries in each step. */
+  private setDown(guard: WorldGroundGuard) {
+    let tries: number = LIFTING.tries;
+    for (const lifted of this.lifted) {
+      const { drop, id } = lifted;
+      if (!drop) continue;
+      drop.places ??= placesNear(this.tiles.values(), lifted.mover, drop);
+      let place: Place | undefined;
+      while (!place && tries-- > 0 && drop.next < drop.places.length) {
+        const next = drop.places[drop.next++]!;
+        if (this.standsAt(lifted, next, guard)) place = next;
+      }
+      if (!place) {
+        if (drop.next < drop.places.length) continue;
+        if (drop.places.length && this.emojiClock - drop.since < LIFTING.patience) {
+          drop.next = 0;
+          drop.places = undefined;
+          continue;
+        }
+        if (!drop.back) {
+          lifted.drop = undefined;
+          this.letGo(lifted, 'back');
+          continue;
+        }
+        // No room even there: they turn up again out of sight, like anyone new.
+        lifted.life.pending.push({ mover: lifted.mover, at: lifted.life.elapsed });
+      }
+      this.lifted.delete(lifted);
+      if (this.holdReceipt?.id === id)
+        this.holdReceipt = { id, state: 'over', landed: this.landing(drop, place) };
+    }
+  }
+  private landing(drop: NonNullable<Lifted['drop']>, place?: Place): HoldReceipt['landed'] {
+    if (!place) return 'gone';
+    if (drop.back) return 'back';
+    if (!place.on && !place.open && this.inWater(drop.at)) return 'water';
+    return place.open || place.way <= LIFTING.there ? 'there' : 'near';
+  }
+  private inWater(at: readonly [number, number]) {
+    for (const life of this.tiles.values()) {
+      const p = lngLatToTile(life.tile, ...at);
+      if (!inTile(p) || !this.owns(life, p)) continue;
+      const o = this.groundTerrain!.origins.get(life)!;
+      const { perMeter } = life;
+      const body = segmentBody(p, p);
+      body.x = o.x + (p.x / perMeter) * o.scale;
+      body.y = o.y + (p.y / perMeter) * o.scale;
+      return this.groundTerrain!.water.hits([body]) || overWater(life, p, p);
+    }
+    return false;
+  }
+  /** Whether there is room for them at a place, and if so they stand there, dazed. */
+  private standsAt({ mover, pace, drop }: Lifted, place: Place, guard: WorldGroundGuard) {
+    const { life, open } = place;
+    const trial = standAt(mover, place, drop!);
+    if (!trial || !inTile(trial) || !this.owns(life, trial)) return false;
+    if (life.population >= MAX_TILE_AGENTS) return false;
+    if (mover.kind === 'vehicle' && !life.junctionIndex.canSpawnVehicle(trial)) return false;
+    if (mover.kind === 'person' && !this.canIdle(life, trial)) return false;
+    if (open && !life.scenes.canCross(trial, place)) return false;
+    // Drawn larger than life where cells are wide, they only need the room they really take up.
+    if (!guard(life, trial, trial, undefined, false, mover)) return false;
+    Object.assign(mover, trial, { speed: pace * life.perMeter, pause: LIFTING.dizzy });
+    life.movers.push(mover);
+    if (open) life.scenes.setDown(mover, place);
+    guard.remove(mover);
+    guard(life, mover, mover);
+    this.still.set(mover, this.emojiClock + LIFTING.dizzy);
+    const subject = mover.kind === 'person' ? 'person' : 'driver';
+    life.pokeEmoji(mover, subject, 'dizzy', this.emojiClock);
+    return true;
   }
   private readonly patience = new Patience();
   /** Parked cars whose alarm is going: since when and until when, on `emojiClock`. */
@@ -11537,6 +11677,7 @@ export class LifeWorld {
     this.called.clear();
     this.petting.clear();
     this.still.clear();
+    this.lifted.clear();
     this.holdReceipt = undefined;
     this.tapSources?.clear();
     this.tapReceipts = undefined;
@@ -13610,7 +13751,7 @@ export class LifeWorld {
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
     this.resolveHold(acts?.hold);
-    this.rouse();
+    if (this.still.size || this.petting.fond.size) this.rouse();
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.pruneRetired();
     if (!this.tiles.size) {
@@ -14096,6 +14237,7 @@ export class LifeWorld {
     section('stepTransfers');
     if (!shows || shows('train')) this.stepArrivals(clamped);
     this.retireStalled();
+    if (this.lifted.size) this.setDown(guard);
     this.admitBirths(clamped);
     if (this.emergencyDispatch && (!shows || shows('vehicle')) && this.viewContext) {
       const owners = this.emergencyOwners();
@@ -14996,6 +15138,7 @@ export class LifeWorld {
           }
           if (collectPuffs && effects?.sourceId !== undefined)
             this.actorSources.set(agent, effects.sourceId);
+          if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
@@ -15057,6 +15200,7 @@ export class LifeWorld {
                 ? true
                 : undefined,
           };
+          if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
           owners?.set(m, agent);
         } else if (m.kind === 'dog' || m.kind === 'cat') {

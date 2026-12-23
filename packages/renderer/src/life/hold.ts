@@ -62,7 +62,12 @@ export class HoldLine {
   }
 }
 
-const LIGHT = new Set<VisibleAgent['vehicle']>(['tricycle', 'motorcycle', 'bicycle']);
+/** Vehicles light enough to pick up. */
+export const LIGHT: ReadonlySet<VisibleAgent['vehicle']> = new Set([
+  'tricycle',
+  'motorcycle',
+  'bicycle',
+]);
 
 /** What holding on to them does: animals are petted, and whoever is light enough is picked up. */
 export function holdOf(agent: VisibleAgent): HoldAct | undefined {

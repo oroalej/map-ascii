@@ -92,6 +92,19 @@ export class LifeInspection {
     return this.visible.find((actor) => actor.id === id)?.owner;
   }
 
+  /** They go on as another object, and stay who they are. */
+  handOver(from: object, to: object) {
+    const actor = this.cached(from);
+    if (!actor) return;
+    actor.owner = to;
+    Object.defineProperty(to, INSPECTION_RECORD, {
+      value: actor,
+      writable: true,
+      configurable: true,
+    });
+    if (this.selected?.owner === from) this.selected.owner = to;
+  }
+
   private release(clock: number) {
     if (!this.selected) return;
     const { actor, at, effects } = this.selected;

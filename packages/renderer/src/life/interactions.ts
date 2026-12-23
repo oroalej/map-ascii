@@ -2659,6 +2659,30 @@ export class LocalScenes {
     this.relocated(rider);
   }
 
+  /** Whether someone, and whoever is with them, can walk straight there. */
+  canCross(m: Mover, to: WalkPoint): boolean {
+    return this.graph.clear(m, to) && this.wideEnough(m, [m, to]);
+  }
+
+  /** Someone set down off the walks goes back to one from there, like a passenger let out. */
+  setDown(m: Mover, { x, y }: WalkPoint) {
+    const home = { x, y };
+    // No road runs along this curb: it only stands for where they are coming from.
+    const road = { road: 0, direction: 1, roadWidth: 0, roadGap: 0, along: 0 } as const;
+    this.visits.set(m, {
+      site: curbSite({ ...home, hx: 1, hy: 0, ...road }, 0),
+      state: 'return',
+      path: [{ x: m.x, y: m.y }, home],
+      trail: [home],
+      next: 1,
+      seat: 0,
+      time: 0,
+      sheltering: false,
+      blocked: 0,
+      home,
+    });
+  }
+
   speed(m: Mover, dt: number): number {
     const service = this.services.get(m);
     if (!service) return m.speed;

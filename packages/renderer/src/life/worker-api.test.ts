@@ -1074,6 +1074,8 @@ describe('packed Life frames', () => {
     },
     // A present-but-undefined optional field stays present, and absent ones stay absent.
     { kind: 'dog', lng: 5, lat: 6, flap: 0, speech: undefined },
+    { kind: 'cat', lng: 5, lat: 6, flap: 2, rest: 'purr' },
+    { kind: 'vehicle', lng: 5, lat: 6, flap: 0, vehicle: 'tricycle', dizzy: true },
   ];
 
   it('round-trips every field exactly, through a transfer', () => {
