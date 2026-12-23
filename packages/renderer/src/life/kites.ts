@@ -1,5 +1,5 @@
 /**
- * Children who fly kites over the fields (SPEC.md §4 "Wind"). Where they stand (kite-ground.ts), when
+ * Children who fly kites over the fields (SPEC.md §4 "Kites"). Where they stand (kite-ground.ts), when
  * they come and how their kites sway are functions of a shared time and a hash, like the harvest's
  * actors (field-life.ts): every visitor sees the same, and no random stream advances for them. All
  * that is remembered is when the weather turned while someone looked, so that they launch and reel
@@ -223,10 +223,6 @@ export class Kites {
 
   blow(air: Air) {
     this.air = air;
-  }
-  clear() {
-    this.parties.clear();
-    this.seen = undefined;
   }
   /** Whether it is fair for kites now. An hour the visitor has just chosen starts afresh. */
   watch(time: number, minutes: number, fair: boolean) {

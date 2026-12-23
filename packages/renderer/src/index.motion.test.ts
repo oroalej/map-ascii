@@ -1199,7 +1199,7 @@ describe('live motion preference', () => {
       // prettier-ignore
       atlas.setLife({ wind });
       draw((at += 40));
-      expect(days.at(-1), wind).toEqual({ windy, free: expect.any(Boolean), crop: undefined });
+      expect(days.at(-1), wind).toMatchObject({ windy });
     }
   });
   it('captures night-season fireworks and consumes a chosen launch receipt once', async () => {

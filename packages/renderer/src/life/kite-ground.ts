@@ -1,5 +1,5 @@
 /**
- * Where a kite can fly (SPEC.md §4 "Wind"): open land of a tile, looked over on a small grid once
+ * Where a kite can fly (SPEC.md §4 "Kites"): open land of a tile, looked over on a small grid once
  * there is wind for it. Whoever flies one stands clear of streets, water, houses and trees, off a crop
  * that is standing, and with open ground downwind for the whole string (life/kites.ts).
  */

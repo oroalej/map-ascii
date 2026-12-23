@@ -335,7 +335,7 @@ describe('in the world', () => {
     const field = { ...weather.field, kites: { ...DAY, windy: false } };
     expect(seen(world(), { field })).toEqual([]);
     expect(seen(world(), { field: undefined })).toEqual([]);
-    expect(seen(world(), {}, LIFE_ZOOM.person.min! - 0.1)).toEqual([]);
+    expect(seen(world(), {}, LIFE_ZOOM.person.min - 0.1)).toEqual([]);
     expect(seen(world(), {}, 19, 3)).toEqual([]);
   });
 

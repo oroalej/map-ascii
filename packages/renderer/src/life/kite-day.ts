@@ -1,4 +1,4 @@
-/** Whether a day, an hour and the fields are for flying kites (life/kites.ts, SPEC.md §4 "Wind"). */
+/** Whether a day, an hour and the fields are for flying kites (life/kites.ts, SPEC.md §4 "Kites"). */
 import {
   DEFAULT_SCHOOL,
   type CityLifeConfig,
