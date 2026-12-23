@@ -5,26 +5,27 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { goToEntry } from '@/components/SearchBox';
 import { historyFixture } from '@/components/history-fixtures.test-utils';
-import { PRESENT_YEAR } from '@/lib/timeline';
+import { PRESENT_YEAR, storyMs } from '@/lib/timeline';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from './store';
 import { pastShown, timelineControls, useTimelineStore } from './timeline';
 import { tourControls, useTourStore } from './tour';
 import { useAtlasEvents } from './useAtlasEvents';
-import { PLAY_STEP_MS, useTimeline } from './useTimeline';
+import { OVERVIEW_MS, PLAY_STEP_MS, useTimeline } from './useTimeline';
 import { useTourPlayer } from './useTourPlayer';
 import { useUiStore } from './ui';
 import { useUrlSync } from './useUrlSync';
 
 const camera = { lat: 1, lng: 2, zoom: 17 };
 type Handler = (payload: unknown) => void;
-let handlers: Map<string, Handler>;
+let handlers: Map<string, Set<Handler>>;
 let root: Root,
   reducedMotion: boolean,
   serial = 0;
 const atlas = {
   on: (event: string, handler: Handler) => {
-    handlers.set(event, handler);
-    return () => handlers.delete(event);
+    const all = handlers.get(event) ?? new Set();
+    handlers.set(event, all.add(handler));
+    return () => all.delete(handler);
   },
   getStats: () => ({ readyMs: 1 }),
   getCamera: () => camera,
@@ -34,10 +35,11 @@ const atlas = {
   setHighlighted: vi.fn(),
   setHistory: vi.fn(),
   setYear: vi.fn(),
+  setScene: vi.fn(),
   stopProcession: vi.fn(),
 };
 const emit = <K extends keyof AtlasEventMap>(event: K, payload: AtlasEventMap[K]) =>
-  act(() => void handlers.get(event)?.(payload));
+  act(() => handlers.get(event)?.forEach((handler) => handler(payload)));
 const store = () => useAtlasStore.getState();
 const press = (key: string) =>
   act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true })));
@@ -80,7 +82,7 @@ beforeEach(() => {
   );
   handlers = new Map();
   atlas.setYear.mockImplementation((year: number) =>
-    handlers.get('yearchange')?.({ year, ready: false }),
+    handlers.get('yearchange')?.forEach((handler) => handler({ year, ready: false })),
   );
   useAtlasStore.setState({ ...initialAtlasState(), camera });
   useAtlasInstance.setState({ atlas: atlas as unknown as Atlas });
@@ -136,9 +138,10 @@ it('ignores Y and a year in a city without a history', async () => {
   expect(atlas.setYear).not.toHaveBeenCalled();
 });
 
-it('plays from the first stop, waits for each map and stops at the last', async () => {
+it('only turns the years when asked to pass the events by', async () => {
   await open();
   await toggle();
+  act(() => timelineControls.setVisiting(false));
   expect(atlas.setYear).toHaveBeenLastCalledWith(PRESENT_YEAR, { animate: false });
   drawn();
   press(' ');
@@ -169,6 +172,110 @@ it('plays from the first stop, waits for each map and stops at the last', async 
   drawn();
   pass(PLAY_STEP_MS * 2);
   expect(store()).toMatchObject({ playing: false, year: 1573 });
+  expect(atlas.flyTo).not.toHaveBeenCalled();
+});
+
+const [flood, fire, mall] = historyFixture.moments;
+const arrived = () => emit('flyend', camera);
+const flownTo = () => atlas.flyTo.mock.lastCall?.[0] as typeof camera;
+
+it('shows each town whole, then visits its moments, and ends with the last one', async () => {
+  await open('?lat=1&lng=2&z=17&year=1573');
+  press(' ');
+  drawn();
+  pass(PLAY_STEP_MS);
+  expect(store()).toMatchObject({ playing: true, year: 1845, selectedId: null });
+  drawn();
+  pass(OVERVIEW_MS);
+  expect(store().selectedId).toBe(flood!.id);
+  expect(flownTo().zoom).toBe(18);
+  // Left of the middle, where its dialog is.
+  expect(flownTo().lng).toBeGreaterThan(1);
+  expect(flownTo().lng).toBeLessThan(1.001);
+  // The story waits for the camera, and then for the reader.
+  pass(storyMs(flood!) * 2);
+  expect(store().selectedId).toBe(flood!.id);
+  arrived();
+  pass(storyMs(flood!) - 1);
+  expect(store().selectedId).toBe(flood!.id);
+  pass(1);
+  expect(store().selectedId).toBe(fire!.id);
+  // A building's moment lights it up on the map.
+  expect(atlas.setSelected).toHaveBeenLastCalledWith('history/church');
+  arrived();
+  pass(storyMs(fire!));
+  expect(store()).toMatchObject({ playing: true, year: 1887, selectedId: null });
+  for (let i = 0; i < 20 && store().playing; i++) {
+    drawn();
+    arrived();
+    pass(OVERVIEW_MS);
+  }
+  expect(store()).toMatchObject({ playing: false, year: PRESENT_YEAR, selectedId: mall!.id });
+  press(' ');
+  expect(store()).toMatchObject({ playing: true, year: 1573, selectedId: null });
+});
+
+it('pauses for a visitor who moves the map or closes a story, and goes on from there', async () => {
+  await open('?lat=1&lng=2&z=17&year=1845');
+  const push = vi.spyOn(window.history, 'pushState');
+  press(' ');
+  drawn();
+  pass(OVERVIEW_MS);
+  emit('input', camera);
+  expect(store()).toMatchObject({ playing: false, selectedId: flood!.id });
+  // Taking the camera mid-flight still opens the story.
+  expect(useTimelineStore.getState().flying).toBe(false);
+  press(' ');
+  arrived();
+  press('Escape');
+  expect(store()).toMatchObject({ playing: false, selectedId: null });
+  press(' ');
+  expect(store()).toMatchObject({ playing: true, selectedId: flood!.id });
+  // Playing is one entry for Back, however many stories it opens.
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('plays what happened once the visitor is there, until they leave the story', async () => {
+  await open('?lat=1&lng=2&z=17&year=1573');
+  drawn();
+  act(() => timelineControls.toMoment(flood!.id));
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
+  arrived();
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
+  drawn();
+  expect(atlas.setScene).toHaveBeenLastCalledWith(flood!.scene);
+  press('Escape');
+  expect(atlas.setScene).toHaveBeenLastCalledWith(null);
+});
+
+it('goes to a moment of any year, and lets it go in a year it does not belong to', async () => {
+  await open('?lat=1&lng=2&z=17&year=1573');
+  act(() => timelineControls.toMoment(fire!.id));
+  expect(store()).toMatchObject({ year: 1845, selectedId: fire!.id, playing: false });
+  pass(250);
+  expect(window.location.search).toContain('year=1845');
+  expect(window.location.search).toContain(`sel=${fire!.id}`);
+  act(() => timelineControls.toStop(2));
+  expect(store()).toMatchObject({ year: 1887, selectedId: null });
+  act(() => timelineControls.toMoment(mall!.id));
+  expect(store()).toMatchObject({ year: PRESENT_YEAR, selectedId: mall!.id });
+  act(() => timelineControls.close());
+  expect(store()).toMatchObject({ timelineOpen: false, selectedId: null });
+});
+
+it('opens the timeline and the year of a linked moment', async () => {
+  await open(`?lat=1&lng=2&z=17&sel=${flood!.id}`);
+  expect(store()).toMatchObject({ year: 1845, timelineOpen: true, selectedId: flood!.id });
+  expect(atlas.flyTo).not.toHaveBeenCalled();
+});
+
+it('opens an old place in its own year', async () => {
+  await open('?lat=1&lng=2&z=17&year=1845');
+  const feature = { id: 'history/church', class: 'building_religious' } as const;
+  emit('click', { featureId: feature.id, lngLat: [1, 2], point: [3, 4], feature } as never);
+  expect(store()).toMatchObject({ year: 1845, selectedId: feature.id });
+  act(() => timelineControls.toStop(6));
+  expect(store().selectedId).toBeNull();
 });
 
 it('steps without animation under reduced motion', async () => {

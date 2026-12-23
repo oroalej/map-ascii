@@ -11,7 +11,7 @@ it("has something to say of each of Naga's months, and says what its sources do"
   const of = (month: number) => hints[month - 1];
   expect(of(3)).toMatch(/kakawate in flower/i);
   expect(of(4)).toContain('Rivers low');
-  expect(of(5)).toMatch(/^Fire trees, narra .* in flower\. Grass dry in patches\./);
+  expect(of(5)).toMatch(/^Fire trees, golden shower and narra in flower\. Grass dry in patches\./);
   expect(of(6)).toContain('Banaba');
   expect(of(12)).toContain('Talisay changing color');
   expect(of(12)).toContain('Rivers full');

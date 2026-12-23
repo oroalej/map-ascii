@@ -380,6 +380,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 | Scroll / pinch | Zoom (anchored at cursor) |
 | Click / tap landmark with facts | Open its facts beside it, keeping the camera in place (anywhere else: close it) |
 | Click / tap a simulated person or vehicle | Follow them (§3 "Following"), and they react; click again to annoy them (§4 "Taps") |
+| Click / tap an old place or a `[1]` on the timeline | Open what the sources say about it, in its own year (§7) |
 | Click / tap a tree, grass, water or a building | It answers (§4 "Taps") |
 | Click / tap a streetlight at night | Switch it off or on; five quick clicks cause a brownout (§4 "Taps") |
 | Hold on a cat or dog, from z17 | Pet it (§4 "Holds") |
@@ -402,7 +403,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 
 **Landmark facts**
 - A non-modal dialog beside the selected landmark on desktop, flipping or shifting within the visible canvas viewport. It follows pans, zooms, flights and resizes, and hides while its anchor is unresolved or off screen without clearing the selection. At 640 CSS pixels or below, the same content appears in a bottom sheet with expand, close and swipe-to-close controls.
-- Contents: type, name, subdivision, years when known, 3–5 short facts with source links and exact/circa dates, an optional Drawing disclosure, story and sources. Photos and timeline actions remain future work.
+- Contents: type, name, subdivision, years when known, 3–5 short facts with source links and exact/circa dates, an optional Drawing disclosure, story and sources. Photos remain future work.
 - Keyboard selection focuses the heading once when the dialog becomes visible. Pointer and programmatic selection preserve focus.
 - The legend hides only while the facts shell is visible.
 
@@ -419,7 +420,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
   - *Map*: Quality (§8), Coordinates, and "Copy link to this view".
 - A control that can't be used is listed, disabled, with its reason: Time while an event is replayed, Wind and Life with reduced motion, events with Life off, and Speech and Emoji with Life off or below z18. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji; Time, Wind and Month work there as well.
 - The menu starts open on screens at least 1024 CSS pixels wide and closed on narrower ones. The browser remembers it as last left, except on phones (640 CSS pixels or below), where it always starts closed.
-- It stays open while the map is used, except that on screens at most 480 CSS pixels high it closes for the timeline. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
+- It stays open while the map is used, except that it closes for a story of the timeline (§7) and, on screens at most 512 CSS pixels high, for the timeline itself. It comes back as it was left when the timeline closes. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
 - The tours list takes the menu's place while it is open. It closes with `Esc` or a press elsewhere.
 - What is not live has its line, with a way back: below Events in the open menu, else under the buttons. An event under way has its name there and, when replayed, its clock and Stop. While the menu is closed and no event is replayed, a time, wind, month or season other than the live one shows as, for example, "Showing 22:00 · wind: storm · April · Christmas", with "Back to live".
 - The settings are viewer preferences remembered in this browser, not view state, so they stay out of the URL. Month is the other way round: in the URL, and not remembered. Season, Speech and Emoji are remembered per city, and a season the pack doesn't have falls back to Today. Coordinates is not remembered.
@@ -476,8 +477,12 @@ A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" b
 **UI**
 - A bar along the bottom with a slider that steps through the city's stops: years with sources for what stood then. Stops are spaced evenly, whatever the years between them, and are written the way the pack labels them (e.g. "1840s"). Runs of yearly stops are tied together, and labels that don't fit are left out.
 - Two neighboring stops more than 60 years apart have a break in the track marked "no map yet".
-- The bar shows the year large in its corner, the stop's title and note, and its sources. A stop with anything estimated is tagged "Approximate", with the line "Dimmed buildings are illustration or estimates, and so are the trees, grass and old streets."
-- ▶ (or `Space`, while no tour is open) shows each stop for 2.6 seconds, counted from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
+- The bar shows the year large in its corner, the stop's title and note, and its sources. A stop with anything estimated is tagged "Approximate", with the line "Dimmed buildings are illustration or estimates, and so are the trees, grass and old streets. The people, animals, boats and traffic are made up too."
+- ▶ (or `Space`, while no tour is open) plays the stops in order, each from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
+- **Moments.** A stop can have events and buildings to tell about, from the years since the stop before. The bar lists them by number, and the same numbers, `[1]`, stand at their places on the map while no tour is open. Choosing one flies there and opens its story: title, date, a few sentences, sources, a link to the old building it is about, and buttons for the one before, the one after, and play or pause.
+- **Playing visits the moments.** Each stop first shows the whole town for 4 seconds (2.6 where nothing is told), then flies to each moment and holds its story long enough to read it and to see its scene. Moving the map, closing the story or selecting something else pauses it, and ▶ goes on from the same moment. With "Stop at events" off it only turns the years, 2.6 seconds each, and leaves the camera alone.
+- **Scenes.** While a story is open, what it tells about plays on the map in characters: the market burns, the river floods, the Colgante Bridge gives way, pilgrims fill the cathedral square. It starts when the camera has arrived and ends when the story closes. It is an illustration, and the dialog says so. It shows only what one could have seen from above, there and then: people, animals, boats, vehicles, buildings, fire, water and weather. No words, numbers, signs or symbols lie over the map, and nothing is drawn from the front or cut open. Trees cover whoever is under them; only what flies, burns or falls is over the crowns. Everything has the size it has on today's map at the same zoom, so it gets smaller as one zooms out, down to one character and then nothing. A story with nothing to see from above (a letter, a new name) has no scene, and the everyday life of its year goes on. The dialog of a story stands on the right of the screen, clear of the scene, the menu makes way until the timeline closes, and only streets keep their names, unless the story tells of several places or a name would stand on the scene. With reduced motion a scene is one still picture.
+- **Old places.** A named building, plaza, bridge or street of an earlier year answers to the pointer like a landmark. Its dialog says from when to when the map shows it, whether its spot or date is an estimate, what each source says about it, and what happened there.
 - Closing the bar (× or `Y`) returns to the present.
 - On phones the bar gives way to the tour card and the facts sheet, leaving only the year on screen.
 
@@ -486,12 +491,14 @@ A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" b
 - **From the first year of the present-day map** (`mapFrom`, 2016 for Naga) the map draws today's features, dated or not, less the buildings that yearly satellite data first shows in a later year. A building the data never saw clearly counts as already there.
 - **Before it**, undated modern features are not drawn. Only the history's own sourced features, houses labeled as illustration, buildings the map itself dates, and the classes the pack keeps in every year (rivers and the like) appear. A pack can fill the open land with illustrated groves, grass and trees (`countryside`). The subdivision readout then names today's place ("Now barangay Dinaga"), until the year from which the pack says its subdivisions had their present names.
 - **Measured years** (Naga: 1976, 1990, 2000). Where satellites show how far the town had reached, today's buildings and streets on that ground stand in for those of the time: dimmed, and unnamed unless a record names them.
+- **The hour.** With the time on Live, a year before `mapFrom` is shown by day, since the clock says nothing about it, and a story by day or by night, as it happened. An hour the visitor picked stays.
+- **Everyday life.** Before `mapFrom` the living people and traffic of today are away, and the year has a quiet life of its own that a pack writes (`life`): boats on the river, people and carts in the streets, children on the plaza, a train where there was one. From far up only the large things show, a few characters each, and people come in from about zoom 17. It is made up within what is known of the time, gives way to the scene of an open story, goes with the Life toggle, and is one still picture with reduced motion.
 - **Certainty.** A building placed or dated approximately, or illustrated, has every other character dimmed. Trees, grass, streets and water look as they always do, so the bar says that they are estimates too.
 - Before `mapFrom` the menu leaves out seasons, events, speech and emoji, and says that they belong to the present-day city.
 - A change of year animates cell by cell, except with reduced motion and when a link or Back/Forward asks for it.
 
 **The year elsewhere**
-- The year is in share URLs unless it is the present. Opening such a link opens the timeline at that stop.
+- The year is in share URLs unless it is the present. Opening such a link opens the timeline at that stop. An open moment or old place is in `sel`; a link to a moment opens its stop even without a year. A playback is one entry for Back.
 - A tour step can set the year, which holds until a later step sets another. A tour that sets none plays in the present.
 - Choosing a search result or opening a landmark's facts returns to the present, since today's places may not have stood then. Moving the slider pauses a tour.
 

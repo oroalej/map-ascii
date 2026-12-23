@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { typingInField } from '@/lib/dom';
+import { isMomentId } from '@/lib/timeline';
 import { useLowScreen, useSmallScreen, useWideScreen } from '@/lib/screen';
 import { menuControls, useMenuStore } from '@/state/menu';
 import { useAtlasStore } from '@/state/store';
@@ -104,6 +105,11 @@ export function MapMenu({
     useUiStore((s) => (s.procession?.live === false ? s.procession.id : undefined)),
   );
   useMakeWay(small || low, timeline);
+  // What happened plays beside its story, where the menu stands.
+  useMakeWay(
+    true,
+    useAtlasStore((s) => isMomentId(s.selectedId)),
+  );
 
   useLayoutEffect(() => {
     const element = head.current;
