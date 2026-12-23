@@ -1393,6 +1393,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (agent.boom) {
         boom(agent, agent.boom);
         flags = terrain;
+        body = false;
       }
       if (agent.speed && kind === 'vehicle' && time) {
         flags = CellBit.vehicle | held('traffic');
