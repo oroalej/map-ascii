@@ -414,6 +414,18 @@ it('puts brackets close round whom the camera follows, whatever their size', () 
   }
 });
 
+const egret = (x: number, y: number) =>
+  agent(x, y, { kind: 'bird', bird: { species: 'egret', pose: 0 } });
+
+it('draws a bird along the way it flies', () => {
+  const [east, north] = [at(1, 0), at(0, 1)].map(
+    (ahead) => draw(frameOf([{ ...egret(0, 0), ahead }]), drawBirds)[0]!,
+  );
+  // It is longer than it is wide, and a character is taller than it is wide.
+  expect(east!.cols).toBeGreaterThan(north!.cols);
+  expect(east!.rows).toBeLessThan(north!.rows);
+});
+
 it('draws a train as its cars, and a rope as a line of characters', () => {
   const cars = [-20, -1.4, 17.2].map((x) =>
     agent(x, 0, { kind: 'train', vehicle: x > 10 ? 'locomotive' : 'coach', paint: 9 }),
