@@ -281,6 +281,20 @@ it("draws over the ground's characters before they are printed", () => {
   expect(calls.generateMipmap).toHaveBeenCalledOnce();
 });
 
+it('prints whoever glides last, over the map, with what the map was printed with', () => {
+  const { programs, pass } = setup();
+  const printMoving = vi.fn(() => {
+    expect(calls.drawArrays).toHaveBeenCalledTimes(2);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual(['FRAMEBUFFER', null]);
+  });
+  pass(view(), 'Mono', { printMoving });
+  const { picks, framebuffer, letters } = programs.ascii!;
+  expect(printMoving).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ picks, framebuffer }),
+    expect.objectContaining({ u_picks: picks, u_letters: letters!.ink, u_overlay: 'names' }),
+  );
+});
+
 it('knows what every class of the ground is made of', () => {
   setup().pass(view());
   const { u_stuff } = uniforms().pick as { u_stuff: Int32Array };
