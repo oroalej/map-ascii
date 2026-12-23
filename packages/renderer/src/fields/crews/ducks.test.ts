@@ -114,9 +114,9 @@ it('moves as one body: no jump in a whole round, nobody on anybody, and all on t
       if (was) fastest = Math.max(fastest, Math.hypot(at.x - was.x, at.y - was.y));
     }
     before = new Map(flock.map((at) => [at.id, at]));
-    const him = spotOf(farm, herderIn(harvest));
-    if (last) herder = Math.max(herder, Math.hypot(him.x - last.x, him.y - last.y));
-    last = him;
+    const who = spotOf(farm, herderIn(harvest));
+    if (last) herder = Math.max(herder, Math.hypot(who.x - last.x, who.y - last.y));
+    last = who;
     if (frame++ % 20) return;
     for (const [i, a] of flock.entries())
       for (const b of flock.slice(0, i))
@@ -173,11 +173,11 @@ it('heads the way it goes, with the herder behind who looks after them', () => {
     const [flock, after] = [flockIn(farm, now!), flockIn(farm, soon!)];
     const [middle, next] = [middleOf(flock), middleOf(after)];
     const goes: Spot = [next[0] - middle[0], next[1] - middle[1]];
-    const him = spotOf(farm, herderIn(now!));
+    const who = spotOf(farm, herderIn(now!));
     // He looks at them, and no closer than a few steps.
-    const [dx, dy] = [middle[0] - him.x, middle[1] - him.y];
-    expect(dx * him.heads[0] + dy * him.heads[1]).toBeGreaterThan(0);
-    expect(Math.min(...flock.map(({ x, y }) => Math.hypot(x - him.x, y - him.y)))).toBeGreaterThan(
+    const [dx, dy] = [middle[0] - who.x, middle[1] - who.y];
+    expect(dx * who.heads[0] + dy * who.heads[1]).toBeGreaterThan(0);
+    expect(Math.min(...flock.map(({ x, y }) => Math.hypot(x - who.x, y - who.y)))).toBeGreaterThan(
       0.9,
     );
     if (Math.hypot(...goes) < 0.12) continue;

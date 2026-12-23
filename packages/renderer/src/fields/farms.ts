@@ -92,9 +92,9 @@ export const WORK = {
   fill: { front: Front.flow, before: Look.dry, after: Look.water, seconds: 90, walk: 14, rest: 4, lane: 1 }, // prettier-ignore
   plow: { front: Front.lanes, before: Look.soaked, after: Look.mud, seconds: 640, walk: 50, rest: 1, lane: 2 }, // prettier-ignore
   plant: { front: Front.lanes, before: Look.water, after: Look.seedlings, seconds: 755, walk: 65, rest: 1, lane: 8, turn: 10 }, // prettier-ignore
-  reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 680, walk: 50, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
-  pick: { front: Front.lanes, before: Look.tassels, after: Look.stalks, seconds: 620, walk: 50, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
-  cut: { front: Front.lanes, before: Look.plumes, after: Look.trash, seconds: 900, walk: 50, rest: 1, lane: 5, turn: 6 }, // prettier-ignore
+  reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 700, walk: 70, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
+  pick: { front: Front.lanes, before: Look.tassels, after: Look.stalks, seconds: 640, walk: 70, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
+  cut: { front: Front.lanes, before: Look.plumes, after: Look.trash, seconds: 920, walk: 70, rest: 1, lane: 5, turn: 6 }, // prettier-ignore
 } as const satisfies Partial<Record<Job, Work>>;
 export type Toil = keyof typeof WORK;
 export const isToil = (job: Job | undefined): job is Toil => job !== undefined && job in WORK;
