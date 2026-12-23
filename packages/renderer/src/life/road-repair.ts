@@ -16,14 +16,14 @@ import type { Narrow, Narrows, NarrowState } from './narrows';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import {
+  lookAround,
   narrowOf,
   REPAIR_SITES,
   repairSite,
   type KeptClear,
   type RepairSite,
-  type RepairTile,
 } from './road-repair-sites';
-import type { LifeEnv, VisibleAgent } from './simulate';
+import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
 import type { StreetWork, WorksThing } from './street-works';
 import { Paint, VEHICLES } from './vehicles';
 
@@ -41,13 +41,15 @@ export const REPAIR = {
   patch: 56,
   /** From where on it rains too hard to dig, 0-1. */
   rain: 0.5,
-  /** Below this zoom only what is dug up and its two ends show. */
+  /** Below this zoom only what is dug up shows. */
   near: 17.5,
   /** Who is in view though the middle of it isn't, m. */
   margin: 15,
   /** How long two of them keep at what they do before they swap, and how often one leans, s. */
   shift: 22,
   leans: 0.5,
+  /** So many places are tried for a crew that something can't get past. */
+  attempts: 8,
   /** How long the jackhammer stays at one place, and the flaggers in one, s. */
   drills: 5,
   stands: 9,
@@ -66,14 +68,14 @@ const PLACE = {
   slant: 1.2,
   cones: 3.6,
   cone: 0.4,
-  flagger: 2,
+  flagger: 1.75,
   soil: 3.9,
   soilLength: 1.8,
   pit: 5,
   /** From the far end of the pit: the gravel, and the roller while it isn't needed. */
-  gravel: 1,
-  gravelLength: 1.6,
-  roller: 1.95 + VEHICLES.roller.length / 2,
+  gravel: 0.8,
+  gravelLength: 1.2,
+  roller: 1.5 + VEHICLES.roller.length / 2,
   /** Between the cones and the pit, and between the pit and the curb. */
   beside: 0.45,
   curb: 0.1,
@@ -142,7 +144,7 @@ class Crew {
 
   constructor(
     readonly site: RepairSite,
-    readonly life: RepairTile,
+    readonly life: TileLife,
   ) {
     this.end = site.length / 2;
     this.curb = site.width / 2;
@@ -171,11 +173,11 @@ class Crew {
       }));
     if (stage === 'roll' || stage === 'open') {
       // Out of the roller's way, where the soil was.
-      const at = -end + PLACE.pit - 0.7;
+      const at = -end + PLACE.pit - 1.2;
       return [
         { at: [at, pit.lane - 0.7], faces: AHEAD, work: 'rake' },
         { at: [at, pit.lane + 0.7], faces: AHEAD, work: 'lean' },
-        { at: [at - 1.2, pit.lane], faces: AHEAD },
+        { at: [at - 1, pit.lane], faces: AHEAD },
       ];
     }
     const leans = sample(site.seed, turn, 11) < REPAIR.leans;
@@ -247,13 +249,10 @@ class Crew {
     const { site, pit, end, curb, roller } = this;
     if (progress.surfaced) yield this.patch(1);
     else yield this.thing('pit', pit.middle, [site.dig, pit.width], progress.pit);
+    if (zoom < REPAIR.near) return;
     const inner = REPAIR_SITES.inner + PLACE.cone / 2,
       outer = curb - PLACE.cone / 2,
       first = end - PLACE.cone / 2;
-    if (zoom < REPAIR.near) {
-      for (const by of [-1, 1]) yield this.cone([by * first, (inner + outer) / 2]);
-      return;
-    }
     const { soil, gravel } = progress;
     if (soil > 0.03) yield this.heap('soil', PLACE.soil - end, PLACE.soilLength, soil);
     if (gravel > 0.03) yield this.heap('gravel', pit.to + PLACE.gravel, PLACE.gravelLength, gravel);
@@ -359,16 +358,18 @@ class Crew {
 
 /** What the crews need of the world (life/simulate.ts `LifeWorld`). */
 export type RepairWorld = {
-  readonly tiles: ReadonlyMap<string, RepairTile>;
+  readonly tiles: ReadonlyMap<string, TileLife>;
   readonly narrows: Pick<Narrows, 'set' | 'get'>;
   readonly eventRoutes: readonly ProcessionRoute[];
   readonly emergencyRouter?: { targets: KeptClear['targets'] } | undefined;
   /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
-  owns(life: RepairTile, p: { x: number; y: number }): boolean;
+  owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
-type Plan = Pick<KeptClear, 'routes' | 'targets'> & {
-  life: RepairTile;
+const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
+type Plan = KeptClear & {
+  life: TileLife;
   day: number;
+  attempt: number;
   /** Where its crew is today, and where new patches are from the days before, by how long ago, d. */
   crew?: Crew | undefined;
   patches: { crew: Crew; ago: number }[];
@@ -378,6 +379,8 @@ const OWNER = 'repairs';
 export class RoadRepair {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<string, Plan>();
+  /** The tile it looks round now. */
+  private looking?: KeptClear & { life: TileLife; steps: ReturnType<typeof lookAround> };
   /** Whose place is fenced off, or not open again yet, by their site. */
   private readonly crews = new Map<string, Crew>();
   private fenced = '';
@@ -397,52 +400,77 @@ export class RoadRepair {
     this.hour = minutes / 60;
     this.progress = repairAt(this.hour, this.config.hours);
     this.plan(today);
-    const narrows: Narrow[] = [];
+    const closed: Narrow[] = [];
     if (this.progress && this.progress.stage !== 'open')
       for (const { crew, life } of plans.values()) {
         if (!crew || !world.owns(life, crew.site)) continue;
         crews.set(crew.site.id, crew);
-        narrows.push(narrowOf(life, crew.site));
+        closed.push(narrowOf(life, crew.site));
       }
-    this.fence(narrows);
-    const fenced = new Set(narrows.map(({ id }) => id));
+    this.fence(closed);
+    for (const plan of plans.values())
+      if (plan.crew && plan.attempt < REPAIR.attempts)
+        if (world.narrows.get(plan.crew.site.id)?.fits === false) this.moveOn(plan);
+    const fenced = new Set(closed.map(({ id }) => id));
     for (const [id, crew] of crews)
       // Until the last cars are round it, a place stays as it is.
       if (!fenced.has(id) && !world.narrows.get(id)?.placed) crews.delete(id);
       else crew.step(dt, this.progress ?? DONE, this.time, rain >= REPAIR.rain);
   }
 
-  /** Where the crews are; a tile a step at most, since to look round one takes some ms. */
+  /** Where the crews are. It looks round a tile at a time, a little each step. */
   private plan(day: number) {
     const { plans, world } = this;
     const { eventRoutes: routes, emergencyRouter } = world;
     const targets = emergencyRouter?.targets;
     const loaded = new Set<string>();
-    let looked = false;
+    const still = (at: KeptClear) => at.routes === routes && at.targets === targets;
+    const unplanned: TileLife[] = [];
     for (const life of world.tiles.values()) {
-      const { tile } = life;
-      if (tile.z !== REPAIR_SITES.tileZoom) continue;
-      const key = `${tile.x}/${tile.y}`,
-        old = plans.get(key);
+      if (life.tile.z !== REPAIR_SITES.tileZoom) continue;
+      const key = keyOf(life),
+        plan = plans.get(key);
       loaded.add(key);
-      const same = old?.life === life && old.day === day;
-      if (looked || (same && old.routes === routes && old.targets === targets)) continue;
-      looked = true;
-      const [crew, ...before] = [0, 1, 2].map((ago) => {
-        const site = repairSite(life, day - ago, this.config.share, { routes, targets });
-        return site && new Crew(site, life);
-      });
-      plans.set(key, {
-        ...{ life, day, routes, targets },
-        // Still there: what they are at goes on.
-        crew: same && old.crew?.site.id === crew?.site.id ? old.crew : crew,
-        patches: before.flatMap((earlier, i) =>
-          // Dug up again so soon, it isn't a patch any more.
-          earlier && !(crew && crew.over(earlier)) ? [{ crew: earlier, ago: i + 1 }] : [],
-        ),
-      });
+      if (plan?.life !== life || plan.day !== day || !still(plan)) unplanned.push(life);
     }
     for (const key of plans.keys()) if (!loaded.has(key)) plans.delete(key);
+    let { looking } = this;
+    if (!looking || !unplanned.includes(looking.life) || !still(looking)) {
+      const [life] = unplanned;
+      const kept = { routes, targets };
+      looking = life && { ...kept, life, steps: lookAround(life, kept) };
+    }
+    this.looking = looking;
+    if (!looking || !looking.steps.next().done) return;
+    delete this.looking;
+    this.settle(looking.life, day, { routes, targets });
+  }
+
+  private settle(life: TileLife, day: number, kept: KeptClear) {
+    const { plans } = this;
+    const key = keyOf(life),
+      old = plans.get(key);
+    const [crew, ...before] = [0, 1, 2].map((ago) => {
+      const site = repairSite(life, day - ago, this.config.share, kept);
+      return site && new Crew(site, life);
+    });
+    const stays = old?.life === life && old.crew?.site.id === crew?.site.id;
+    plans.set(key, {
+      ...{ ...kept, life, day, attempt: 0 },
+      // Still there: what they are at goes on.
+      crew: stays ? old.crew : crew,
+      patches: before.flatMap((earlier, i) =>
+        // Dug up again so soon, it isn't a patch any more.
+        earlier && !(crew && crew.over(earlier)) ? [{ crew: earlier, ago: i + 1 }] : [],
+      ),
+    });
+  }
+
+  /** To another place in the same street: something can't get past them where they were to be. */
+  private moveOn(plan: Plan) {
+    const { life, day } = plan;
+    const site = repairSite(life, day, this.config.share, plan, ++plan.attempt);
+    plan.crew = site && new Crew(site, life);
   }
 
   private fence(narrows: readonly Narrow[]) {
@@ -490,6 +518,7 @@ export class RoadRepair {
   }
 
   clear() {
+    delete this.looking;
     this.plans.clear();
     this.crews.clear();
     this.fence([]);

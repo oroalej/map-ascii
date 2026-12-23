@@ -2,24 +2,23 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/tile-space';
 import { LifeLine } from './geometry';
-import {
-  digsOn,
-  narrowOf,
-  REPAIR_SITES,
-  repairSite,
-  type KeptClear,
-  type RepairTile,
-} from './road-repair-sites';
+import { NARROWS } from './narrows';
+import { digsOn, narrowOf, REPAIR_SITES, repairSite, type KeptClear } from './road-repair-sites';
+import type { TileLife } from './simulate';
 import { JUNCTION_X, TILE, town } from './testing/road-repair';
+
+/** The least from their middle to a junction and the like, m, and to the edge of the tile. */
+const REACH = REPAIR_SITES.around + NARROWS.site.room,
+  EDGE = REPAIR_SITES.around + NARROWS.site.tile;
 
 const DAY = 20_811;
 const days = Array.from({ length: 40 }, (_, i) => DAY + i);
 const FREE: KeptClear = { routes: [] };
 /** Always, if there is room anywhere. */
 const ALWAYS = 1;
-const placeOn = (life: RepairTile, day = DAY, kept = FREE) => repairSite(life, day, ALWAYS, kept);
+const placeOn = (life: TileLife, day = DAY, kept = FREE) => repairSite(life, day, ALWAYS, kept);
 /** Every place a tile's crews come to in 40 days. */
-const places = (life: RepairTile, kept = FREE) =>
+const places = (life: TileLife, kept = FREE) =>
   days.flatMap((day) => placeOn(life, day, kept) ?? []);
 const LIFE = town();
 const { perMeter } = LIFE;
@@ -38,7 +37,7 @@ describe('where a street is dug up', () => {
     for (const day of days) {
       const [today, tomorrow] = [placeOn(LIFE, day)!, placeOn(LIFE, day + 1)!];
       const apart = Math.hypot(today.x - tomorrow.x, today.y - tomorrow.y) / perMeter;
-      expect(apart).toBeGreaterThan(REPAIR_SITES.reach);
+      expect(apart).toBeGreaterThan(20);
     }
     // With nowhere else to go, they rest a day.
     const one = town({ streets: [2000], more: (b) => b.hospital('h', { x: 0, y: 2000 }, 2000) });
@@ -49,10 +48,9 @@ describe('where a street is dug up', () => {
 
   it('leaves junctions and the edge of the tile alone, and digs up either lane', () => {
     const all = places(LIFE);
-    const { reach, tile } = REPAIR_SITES;
     for (const { x, y, hx, hy } of all) {
-      expect(Math.abs(x - JUNCTION_X) / perMeter).toBeGreaterThan(reach);
-      expect(Math.min(x, y, 4096 - x, 4096 - y) / perMeter).toBeGreaterThanOrEqual(tile);
+      expect(Math.abs(x - JUNCTION_X) / perMeter).toBeGreaterThan(REACH);
+      expect(Math.min(x, y, 4096 - x, 4096 - y) / perMeter).toBeGreaterThan(EDGE);
       expect(Math.abs(hx)).toBeCloseTo(1);
       expect(hy).toBeCloseTo(0);
     }
@@ -70,13 +68,13 @@ describe('where a street is dug up', () => {
       );
     expect(near({})).toBeLessThan(15);
     const north = [{ x: at.x, y: 1900 }, { x: at.x, y: 2100 }]; // prettier-ignore
-    const { reach, clear, walls } = REPAIR_SITES;
+    const { clear } = REPAIR_SITES;
     const cases = {
-      crossing: [(b) => b.area('crossing', [box(10, 25)]), reach],
-      rails: [(b) => b.line(north, LifeLine.rail), reach],
-      lights: [(b) => b.signal(at, 5, 0, Math.PI / 2, true), reach],
+      crossing: [(b) => b.area('crossing', [box(10, 25)]), REACH],
+      rails: [(b) => b.line(north, LifeLine.rail), REACH],
+      lights: [(b) => b.signal(at, 5, 0, Math.PI / 2, true), REACH],
       river: [(b) => b.line(north, LifeLine.river), clear.bridge],
-      wall: [(b) => b.area('blocked', [box(20, 40)]), walls.own.reach],
+      wall: [(b) => b.area('blocked', [box(20, 40)]), REPAIR_SITES.walls.swing.to],
       hospital: [(b) => b.hospital('h', at, 20), clear.station],
       stop: [(b) => b.site({ x: at.x, y: at.y + 25 }, 0, 1), clear.stop - 1],
     } satisfies Record<
@@ -87,24 +85,24 @@ describe('where a street is dug up', () => {
       expect(near({ more }), what).toBeGreaterThan(meters);
   });
 
-  it('leaves room for a bus to swing round them where a house stands at the curb', () => {
-    const house = { x: 3000, reaches: 20 };
-    const corners = [[-1, 2015], [1, 2015], [1, 2080], [-1, 2080], [-1, 2015]] as const; // prettier-ignore
+  it('leaves a bus room to swing its tail where it gets back into its lane', () => {
+    // A house right at the south curb, 6 m wide.
+    const at = 3000,
+      [near, far] = [2000 + 3 * perMeter, 2000 + 12 * perMeter];
+    const corners = [[-3, near], [3, near], [3, far], [-3, far], [-3, near]] as const; // prettier-ignore
     const life = town({
       streets: [2000],
-      more: (b) => {
-        const ring = corners.map(([by, y]) => ({ x: house.x + by * house.reaches, y }));
-        b.area('blocked', [ring]);
-      },
+      more: (b) => b.area('blocked', [corners.map(([x, y]) => ({ x: at + x * perMeter, y }))]),
     });
-    const { own, other } = REPAIR_SITES.walls;
-    const all = places(life).filter(({ x }) => Math.abs(x - house.x) / perMeter < own.reach);
-    expect(all.length).toBeGreaterThan(0);
-    for (const { x, hx } of all) {
-      // On the side across from it: south is on the right of whoever goes east.
-      expect(hx).toBeLessThan(0);
-      expect(Math.abs(x - house.x) / perMeter).toBeGreaterThan(other.reach);
-    }
+    const { from, to } = REPAIR_SITES.walls.swing;
+    const around = { south: [] as number[], north: [] as number[] };
+    // South is on the right of whoever goes east.
+    for (const { x, hx } of places(life))
+      around[hx > 0 ? 'south' : 'north'].push(Math.abs(x - at) / perMeter);
+    const swings = (apart: number) => apart + 3 > from && apart - 3 < to;
+    expect(around.south.length).toBeGreaterThan(5);
+    expect(around.south.some(swings)).toBe(false);
+    expect(around.north.some(swings)).toBe(true);
   });
 
   it('keeps off the streets of events, and out of the way of emergency crews', () => {
@@ -123,9 +121,6 @@ describe('where a street is dug up', () => {
     const targets = new Map([['s', station]]) as unknown as KeptClear['targets'];
     for (const { x, y } of places(life, { routes: [], targets }))
       expect(Math.hypot(x - 1000, y - 3000) / perMeter).toBeGreaterThan(REPAIR_SITES.clear.station);
-    // Nor where whoever leads the traffic round them says that it can't.
-    const west = places(life, { routes: [...[]], fits: (_, { at }) => at[0] < point(1900, 0)[0] });
-    expect(Math.max(...west.map(({ x }) => x))).toBeLessThan(1900);
   });
 
   it('takes only public two-way streets of one lane each way, wide enough to pass', () => {
