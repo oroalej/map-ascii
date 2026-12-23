@@ -51,6 +51,10 @@ export class Narrows {
     if (narrows.length) this.owners.set(owner, narrows);
     else this.owners.delete(owner);
   }
+  /** Every one there is, or is to be as soon as the street is clear. */
+  *all(): Generator<Narrow, void, void> {
+    for (const narrows of this.owners.values()) yield* narrows;
+  }
   get(id: string): NarrowState | undefined {
     void id;
     return undefined;
