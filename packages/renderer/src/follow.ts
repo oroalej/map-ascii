@@ -12,6 +12,8 @@ export const FOLLOW = {
   zoom: 19,
   /** How long the camera takes to catch up, seconds: it trails this far behind. */
   smoothS: 0.3,
+  /** Slower than this, device px a second, the camera rests: the ground would hardly move. */
+  restPx: 2,
   /** How long they may be missing (under a new tile, say) before the ride is over, seconds. */
   missingS: 2.5,
   /** A drag shorter than a tap's slop doesn't end it; its parts count together this long, ms. */
@@ -40,14 +42,26 @@ export const followable = (agent: VisibleAgent): boolean =>
   describeAgent(agent) !== null;
 
 export type Spring = { at: number; v: number };
-/** A critically damped spring towards `to`, exact for any `dt`, so a slow frame can't overshoot. */
-export const ease = (spring: Spring, to: number, dt: number, smoothS: number = FOLLOW.smoothS) => {
+/**
+ * A critically damped spring towards what went `from` one place `to` another meanwhile, exact for any
+ * `dt`: a slow frame can't overshoot, and an uneven one keeps whoever goes evenly in the same place.
+ */
+export const ease = (
+  spring: Spring,
+  from: number,
+  to: number,
+  dt: number,
+  smoothS: number = FOLLOW.smoothS,
+) => {
+  if (dt <= 0) return;
   const rate = 2 / smoothS;
-  const off = spring.at - to,
-    push = (spring.v + rate * off) * dt,
+  const pace = (to - from) / dt,
+    behind = (2 * pace) / rate;
+  const off = spring.at - from + behind,
+    push = (spring.v - pace + rate * off) * dt,
     fade = Math.exp(-rate * dt);
-  spring.at = to + (off + push) * fade;
-  spring.v = (spring.v - rate * push) * fade;
+  spring.at = to - behind + (off + push) * fade;
+  spring.v = pace + (spring.v - pace - rate * push) * fade;
 };
 
 /** One ride. Its places are Mercator pixels at zoom 0. */
@@ -59,6 +73,8 @@ export class Ride {
   private readonly y: Spring;
   private readonly z: Spring;
   private to: [number, number];
+  /** Where that was at the last `step`. */
+  private from: [number, number];
   private zoom: number | undefined;
   private missing = 0;
 
@@ -75,7 +91,7 @@ export class Ride {
     this.x = { at: x, v: 0 };
     this.y = { at: y, v: 0 };
     this.z = { at: camera.zoom, v: 0 };
-    this.to = project(agent.lng, agent.lat, 0);
+    this.from = this.to = project(agent.lng, agent.lat, 0);
     const zoom = Math.min(maxZoom, FOLLOW.zoom);
     // A flock doesn't outlast a change of tiles, so a bird is watched from where the visitor is.
     if (camera.zoom < zoom && agent.kind !== 'bird') this.zoom = zoom;
@@ -120,13 +136,14 @@ export class Ride {
     return this.missing < FOLLOW.missingS;
   }
 
-  /** Where the camera is after `dt` seconds; the same object while that is under a pixel away. */
+  /** Where the camera is after `dt` seconds; the same object once it rests under a pixel away. */
   step(camera: CameraState, dt: number, dpr: number): CameraState {
-    ease(this.x, this.to[0], dt);
-    ease(this.y, this.to[1], dt);
+    ease(this.x, this.from[0], this.to[0], dt);
+    ease(this.y, this.from[1], this.to[1], dt);
+    this.from = this.to;
     let { zoom } = camera;
     if (this.zoom !== undefined) {
-      ease(this.z, this.zoom, dt);
+      ease(this.z, this.zoom, this.zoom, dt);
       zoom = this.z.at;
       if (Math.abs(zoom - this.zoom) < 0.005) {
         zoom = this.zoom;
@@ -138,7 +155,8 @@ export class Ride {
     if (
       zoom === camera.zoom &&
       Math.abs(this.x.at - x) * px < 1 &&
-      Math.abs(this.y.at - y) * px < 1
+      Math.abs(this.y.at - y) * px < 1 &&
+      Math.hypot(this.x.v, this.y.v) * px < FOLLOW.restPx
     )
       return camera;
     const [lng, lat] = unproject(this.x.at, this.y.at, 0);

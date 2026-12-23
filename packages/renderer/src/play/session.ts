@@ -51,6 +51,8 @@ export const SESSION = {
    * shorter side: close up they would leave it.
    */
   asideShare: 0.25,
+  /** A frame later than this moves them on by no more than it, seconds. */
+  stallS: 0.3,
   /** How long the camera takes to zoom, seconds: five levels take 1.5 s. */
   zoomS: 0.33,
   /** How long they wait for the ground under them to load, at most, seconds. */
@@ -110,6 +112,8 @@ export class PlaySession {
   private readonly x: Spring = { at: 0, v: 0 };
   private readonly y: Spring = { at: 0, v: 0 };
   private readonly z: Spring;
+  /** Where the camera went after last, in play meters. */
+  private aim: Point | undefined;
   /** The zoom the camera is on its way to. */
   private zoomTo: number | undefined;
   /** Whether the visitor chose the zoom, so another figure keeps it. */
@@ -191,6 +195,7 @@ export class PlaySession {
     if (!this.zoomed || camera.zoom < zoom) this.zoomTowards(zoom, camera);
     this.agent = this.around = undefined;
     this.placed = this.held = false;
+    this.aim = undefined;
     this.waited = 0;
     this.wavesUntil = 0;
     this.recheck = true;
@@ -216,6 +221,7 @@ export class PlaySession {
     Object.assign(this.x, { at: at.x, v: 0 });
     Object.assign(this.y, { at: at.y, v: 0 });
     Object.assign(this.z, { at: camera.zoom, v: 0 });
+    this.aim = undefined;
     return true;
   }
 
@@ -248,10 +254,18 @@ export class PlaySession {
     this.at = this.followedAt = now;
   }
 
-  /** Move on to `now`, among the simulated `agents` as last drawn. */
-  step(now: number, camera: CameraState, agents: readonly VisibleAgent[]) {
+  /**
+   * Move on to `now`, among the simulated `agents` as they are drawn. That is a little behind the
+   * simulation (life/glide.ts), so they keep out of where its `latest` answer has everyone as well.
+   */
+  step(
+    now: number,
+    camera: CameraState,
+    agents: readonly VisibleAgent[],
+    latest: readonly VisibleAgent[] = agents,
+  ) {
     const passed = Math.max(0, now - this.at) / 1000;
-    const dt = Math.min(MAX_STEP_S, passed);
+    const dt = Math.min(SESSION.stallS, passed);
     this.at = now;
     this.clock += dt;
     const { avatar, world } = this;
@@ -259,13 +273,16 @@ export class PlaySession {
     else {
       if (this.away && this.offset(camera) < SESSION.awayPx) this.away = false;
       if (!this.away) this.ground.refresh();
+      this.neighbors.length = 0;
       this.gather(agents);
+      if (latest !== agents) this.gather(latest);
       this.waited += passed;
       this.settle();
       if (!this.placed) return;
     }
     const { walked, perched } = avatar;
-    stepAvatar(avatar, this.held ? NO_STEER : this.steering, world, dt);
+    for (let left = dt; left > 0; left -= MAX_STEP_S)
+      stepAvatar(avatar, this.held ? NO_STEER : this.steering, world, Math.min(MAX_STEP_S, left));
     const gone = Math.abs(avatar.walked - walked);
     this.steps += gone / Math.max(SESSION.strideM, Math.abs(avatar.speed) / SESSION.stepsPerS);
     this.see();
@@ -375,11 +392,13 @@ export class PlaySession {
       to.x = circle.x + dx * along;
       to.y = circle.y + dy * along;
     }
-    ease(x, to.x, dt);
-    ease(y, to.y, dt);
+    const aim = this.aim ?? to;
+    this.aim = to;
+    ease(x, aim.x, to.x, dt);
+    ease(y, aim.y, to.y, dt);
     let { zoom } = camera;
     if (this.zoomTo !== undefined) {
-      ease(z, this.zoomTo, dt, SESSION.zoomS);
+      ease(z, this.zoomTo, this.zoomTo, dt, SESSION.zoomS);
       zoom = z.at;
       if (Math.abs(zoom - this.zoomTo) < 0.005) {
         zoom = this.zoomTo;
@@ -455,8 +474,7 @@ export class PlaySession {
 
   /** Whoever of `agents` is near them on the ground, as bodies in play meters. */
   private gather(agents: readonly VisibleAgent[]) {
-    const { avatar, frame, neighbors } = this;
-    neighbors.length = 0;
+    const { avatar, frame } = this;
     const { x, y } = avatar;
     const [west, north] = frame.toLngLat({ x: x - SESSION.nearM, y: y - SESSION.nearM });
     const [east, south] = frame.toLngLat({ x: x + SESSION.nearM, y: y + SESSION.nearM });

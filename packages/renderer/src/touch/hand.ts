@@ -18,7 +18,10 @@ export type HandMap = {
   groundAt: GroundAt;
   generation: () => number | undefined;
   zoom: () => number;
+  /** Where the simulation has them by its newest answer. */
   find: (id: number) => VisibleAgent | undefined;
+  /** Whether the picture has them too, which is a little behind. */
+  shown: (id: number) => boolean;
   /** It has nothing to hold any more. */
   drop: () => void;
   stir: (touches: Touch[], now: number) => void;
@@ -93,6 +96,13 @@ export class Hand {
     this.map.heard({ kind: 'land', agent, lng: at[0], lat: at[1], water: true });
   }
 
+  /** Whom it strokes, or who still lies there from that: they stay where they are drawn. */
+  get petting(): number | undefined {
+    if (this.held?.act !== 'pet') return;
+    const id = this.held.agent.inspectionId!;
+    return this.gripped || this.map.find(id)?.rest === 'purr' ? id : undefined;
+  }
+
   /** Whether someone is in it, or on their way down. */
   get full() {
     return !!this.carry;
@@ -103,7 +113,7 @@ export class Hand {
     const { carry } = this;
     if (!carry) return;
     const them = this.map.find(carry.id);
-    const look = carry.look(now, groundAt, them);
+    const look = carry.look(now, groundAt, them, this.map.shown(carry.id));
     if (look) return look;
     this.carry = undefined;
     const { agent } = carry;

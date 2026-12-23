@@ -29,6 +29,10 @@ const STILL_SHARE = 1 / 3,
   STILL_MOST_MS = 500;
 /** How long such a picture took, from its frame at `drawnAt` to the next; a pause is no cost. */
 export const stillCost = (now: number, drawnAt: number) => Math.min(now - drawnAt, STILL_MOST_MS);
+/** Smoothing for what is timed here and in index.ts: each new sample's weight. */
+const SAMPLE_WEIGHT = 0.1;
+export const smooth = (average: number, sample: number) =>
+  average === 0 ? sample : average + (sample - average) * SAMPLE_WEIGHT;
 /** How long after input the loop keeps drawing at the interactive rate. */
 export const ACTIVE_MS = 500;
 
@@ -37,7 +41,7 @@ export type Pacing = {
   reducedMotion: boolean;
   /** Whether anyone can watch the map (`watchVisibility`). */
   watched: boolean;
-  /** Frames are cheap here (`lightFrames`): the idle animation keeps the interactive rate. */
+  /** Frames are cheap (`LightPace`) and someone moves: the idle animation keeps the interactive rate. */
   light?: boolean;
 };
 
@@ -51,13 +55,62 @@ export const LIGHT_FRAME_MS = { enter: 7, leave: 10 } as const;
 /**
  * The untimed GPU can still be the slow part. When light frames come further apart than `missed`
  * ms (smoothed), the display isn't keeping the interactive rate: the idle rate returns for
- * `retry` ms before the next try.
+ * `retry` ms before the next try, and for twice as long each time that fails too, up to `most`.
  */
-export const LIGHT_FRAME_GUARD = { missed: 21, retry: 10_000 } as const;
+export const LIGHT_FRAME_GUARD = { missed: 21, retry: 10_000, most: 240_000 } as const;
 
 /** Whether frames costing `costMs` are light, given whether they were. */
 export const lightFrames = (was: boolean, costMs: number): boolean =>
   costMs < (was ? LIGHT_FRAME_MS.leave : LIGHT_FRAME_MS.enter);
+
+/** What a drawn frame says of the machine. */
+type DrawnFrame = {
+  /** The CPU's ms of a frame that draws only whoever moves; none of a whole one. */
+  cpuMs?: number | undefined;
+  /** The GPU's ms, where they are timed; else it is taken to cost what the CPU does. */
+  gpuMs?: number | null | undefined;
+  /** How long since the last frame, if both kept to the interactive rate while idle. */
+  gapMs?: number | undefined;
+  /** How long the display takes with what stands still (`stillCost`, smoothed). */
+  stillMs: number;
+};
+
+/** Whether frames are cheap enough for the idle animation to keep the interactive rate. */
+export class LightPace {
+  private light = false;
+  private costMs = 0;
+  /** The smoothed gap between light frames. */
+  private gapMs: number = ACTIVE_FRAME_MS;
+  private since = 0;
+  private barredUntil = -Infinity;
+  private retryMs = 0;
+
+  drew(now: number, { cpuMs, gpuMs, gapMs, stillMs }: DrawnFrame): boolean {
+    const { missed, retry, most } = LIGHT_FRAME_GUARD;
+    if (cpuMs !== undefined) this.costMs = smooth(this.costMs, cpuMs);
+    this.gapMs = gapMs === undefined ? ACTIVE_FRAME_MS : smooth(this.gapMs, gapMs);
+    if (this.gapMs > missed) {
+      // It went well for a while before: a hitch, and not this machine.
+      const failed = this.retryMs && now - this.since < retry;
+      this.retryMs = failed ? Math.min(most, this.retryMs * 2) : retry;
+      this.barredUntil = now + this.retryMs;
+    }
+    const light =
+      now >= this.barredUntil &&
+      // One picture in several is of what stands still too: a tick missed for each is seen.
+      stillMs <= missed &&
+      lightFrames(this.light, this.costMs + (gpuMs ?? this.costMs));
+    if (light && !this.light) this.since = now;
+    return (this.light = light);
+  }
+}
+
+/**
+ * Whether whoever goes fastest, `mps` meters a second, gets a device px on within a frame of the
+ * idle rate. Else more frames would only show the same picture again.
+ */
+export const outpacesIdle = (mps: number, metersPerPx: number) =>
+  (mps * IDLE_FRAME_MS) / 1000 >= metersPerPx;
 
 /**
  * The interval animation keeps at `now`: interactive just after input or while frames are
@@ -81,17 +134,15 @@ export const stillDue = (now: number, drawnAt: number, costMs: number, everyMs =
 const FOLLOW_REST = 1.5,
   FOLLOW_MOST_MS = 250;
 /**
- * How long a camera that follows someone waits between moves. Each one redraws the whole picture,
- * `costMs`; between them only whoever moves is drawn, so a slow machine keeps some time to itself.
+ * How long a camera that follows someone waits between moves: a frame of the animation
+ * (`frameInterval`), so that they never move without it. Each one redraws the whole picture,
+ * `costMs`, so a slow machine waits longer, to keep some time to itself.
  */
-export const followInterval = (costMs: number, light = false) =>
-  Math.max(
-    light ? ACTIVE_FRAME_MS : IDLE_FRAME_MS,
-    costMs > IDLE_FRAME_MS ? Math.min(FOLLOW_MOST_MS, costMs * FOLLOW_REST) : 0,
-  );
-/** Whether that camera may move at `now`. */
-export const followDue = (now: number, movedAt: number, costMs: number, light = false) =>
-  due(now, movedAt, followInterval(costMs, light));
+export const followInterval = (costMs: number, frameMs: number) =>
+  Math.max(frameMs, costMs > IDLE_FRAME_MS ? Math.min(FOLLOW_MOST_MS, costMs * FOLLOW_REST) : 0);
+/** Whether that camera may move at `now`, after `anchor`, the ideal time of its last move (`nextAnchor`). */
+export const followDue = (now: number, anchor: number, costMs: number, frameMs: number) =>
+  due(now, anchor, followInterval(costMs, frameMs));
 
 /**
  * The anchor after drawing at `now`. A frame drawn late keeps the ideal phase, so the next one

@@ -8,11 +8,15 @@ import {
   RoadShape,
   type RoadMesh,
 } from './road-records';
+import { FILLET } from '../life/config';
+import { curvePose, fillet } from '../life/curves';
+import { bendRoads, buildingsNear, onSegment, restoreJoints } from './road-lines';
 import { RoadBuilder, roadLine, roadRank, roundStrip, type RoadLineInput } from './roads';
 
 type Point = { x: number; y: number };
 const p = (x: number, y: number): Point => ({ x, y });
-const line = (points: Point[], more: Partial<RoadLineInput> = {}): RoadLineInput => ({
+type Line = Omit<RoadLineInput, 'bends'>;
+const line = (points: Point[], more: Partial<Line> = {}): Line => ({
   points,
   width: 8,
   rank: RoadRank.mid,
@@ -21,10 +25,15 @@ const line = (points: Point[], more: Partial<RoadLineInput> = {}): RoadLineInput
   ...more,
 });
 
-/** One unit a meter, in a tile wide enough that nothing is cut at its edge. */
-const build = (lines: RoadLineInput[], marks: Parameters<RoadBuilder['mark']>[0][] = []) => {
+/** The streets as the tile gives them to the builder (raster/geometry.ts), one unit a meter. */
+const add = (roads: RoadBuilder, lines: Line[]) =>
+  bendRoads(restoreJoints(lines.map((l) => l.points)), 1).forEach((path, i) =>
+    roads.line({ ...lines[i]!, ...path }),
+  );
+/** In a tile wide enough that nothing is cut at its edge. */
+const build = (lines: Line[], marks: Parameters<RoadBuilder['mark']>[0][] = []) => {
   const roads = new RoadBuilder();
-  lines.forEach((l) => roads.line(l));
+  add(roads, lines);
   marks.forEach((m) => roads.mark(m));
   return { mesh: roads.finish(1, 1000), roads };
 };
@@ -101,6 +110,65 @@ describe('road records', () => {
       }
   });
 
+  describe('at a corner', () => {
+    const through = line([p(100, 100), p(200, 100), p(300, 100)]);
+    const drive = line([p(200, 100), p(200, 200)], { rank: RoadRank.service });
+    const corners = (lines: Line[], buildings: Point[][] = [], extent = 1000) => {
+      const roads = new RoadBuilder();
+      add(roads, lines);
+      const near = buildingsNear(
+        buildings.map((ring) => [ring]),
+        0.1,
+      );
+      return of(roads.finish(1, extent, near), RoadShape.corner);
+    };
+    const house = (x: number, y: number, size: number) => [
+      ...[p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)],
+    ];
+
+    it('makes room for vehicles, but not in a building', () => {
+      const radii = (...buildings: Point[][]) =>
+        corners([through, drive], buildings).map(({ half }) => half);
+      const least = ROAD_DESIGN.corner[RoadRank.service],
+        wide = ROAD_DESIGN.wideCorner;
+      expect(FILLET.kerbM).toBeLessThanOrEqual(wide);
+      expect(radii()).toEqual([wide, wide]);
+      expect(radii(house(230, 130, 10))).toEqual([wide, wide]);
+      // The kerbs meet at 204, 104, which this house comes 0.85 m from.
+      const [far, beside] = radii(house(204.6, 104.6, 10)).sort((a, b) => b - a);
+      expect(far).toBe(wide);
+      expect(beside).toBeGreaterThan(least);
+      expect(beside! * (Math.SQRT2 - 1)).toBeLessThan(0.85);
+      // One that the least corner touches changes nothing.
+      expect(Math.min(...radii(house(204.1, 104.1, 10)))).toBe(least);
+    });
+
+    it('follows traffic through a gentle turn', () => {
+      const angle = Math.PI / 6;
+      const bent = p(200 + 100 * Math.cos(angle), 100 + 100 * Math.sin(angle));
+      const side = p(200, 0);
+      const { a, half } = corners([
+        line([p(100, 100), p(200, 100), bent]),
+        line([p(200, 100), side], { rank: RoadRank.service }),
+      ]).reduce((x, y) => (x.half > y.half ? x : y));
+      expect(a.y).toBeGreaterThan(100);
+      expect(half).toBe(ROAD_DESIGN.gentleCorner);
+    });
+
+    it('is drawn by the tile it is in', () => {
+      expect(corners([through, drive], [], 203)).toHaveLength(1);
+      expect(corners([through, drive], [], 100)).toHaveLength(0);
+    });
+
+    it('is as round by the tile’s border, where the archive gives a street a point', () => {
+      const cut = line([p(3990, 100), p(4090, 100), p(4096, 100), p(4176, 100)]);
+      const side = line([p(4090, 100), p(4090, 200)], { rank: RoadRank.service });
+      const [one, other] = corners([cut, side], [], 4096).map(({ half }) => half);
+      expect(one).toBe(ROAD_DESIGN.wideCorner);
+      expect(other).toBe(one);
+    });
+  });
+
   it('joins a side street whose shared point was simplified away', () => {
     const { mesh } = build([line([p(100, 100), p(300, 100)]), line([p(200, 102), p(200, 200)])]);
     expect(of(mesh, RoadShape.carriageway)).toHaveLength(3);
@@ -135,10 +203,11 @@ describe('road records', () => {
 
   it('paints only its own tile, whose neighbour counts its dashes from another end', () => {
     const roads = new RoadBuilder();
-    roads.line(line([p(-50, 50), p(150, 50)]));
+    add(roads, [line([p(-50, 50), p(150, 50)])]);
     const [record] = records(roads.finish(1, 100));
-    expect(record!.a.x).toBe(-50);
-    expect(record!.paint).toEqual([50, 150]);
+    // Half its width past the edge, still counting from its own end.
+    expect(record).toMatchObject({ a: p(-4, 50), b: p(104, 50), along: 46 });
+    expect(record!.paint.map((at) => record!.along + at)).toEqual([50, 150]);
   });
 
   it('ranks streets and picks their paint', () => {
@@ -168,6 +237,114 @@ it('closes the cells’ strip on the outside of a bend', () => {
     expect(q.x).toBeGreaterThanOrEqual(10 - 1e-9);
     expect(q.y).toBeLessThanOrEqual(1e-9);
   }
+});
+
+describe('a bend in a street', () => {
+  const corner = [p(300, 300), p(500, 300), p(500, 500)];
+  /** What the street's records run through. */
+  const drawn = (mesh: RoadMesh) => {
+    const all = of(mesh, RoadShape.carriageway);
+    return [all[0]!.a, ...all.map((r) => r.b)];
+  };
+  const off = (q: Point, points: readonly Point[]) =>
+    Math.min(...points.slice(1).map((b, i) => onSegment(q, points[i]!, b).off));
+
+  it('is the curve that a vehicle takes through it, with no corner to round', () => {
+    const { mesh, roads } = build([line(corner)]);
+    const points = drawn(mesh);
+    const reach = 10;
+    const curve = fillet(500, 300, 1, 0, 0, 1, reach, 1)!;
+    for (let share = -1; share <= 1; share += 0.1) {
+      const at = curvePose(curve, share * reach, { x: 0, y: 0, hx: 0, hy: 0 });
+      expect(off(at, points)).toBeLessThan(0.1);
+    }
+    // It leaves the straights along them.
+    expect(points[1]!.y).toBeCloseTo(300);
+    expect(points.at(-2)!.x).toBeCloseTo(500);
+    expect(of(mesh, RoadShape.corner)).toHaveLength(0);
+    // The cells' street follows the same line.
+    const fans: (readonly Point[])[] = [];
+    roads.outlines(1, (fan) => fans.push(fan));
+    for (const q of fans.flat()) expect(off(q, points)).toBeLessThan(4.001);
+  });
+
+  it('is one curve where a street only goes on as another', () => {
+    const { mesh } = build([line(corner.slice(0, 2)), line(corner.slice(1), { width: 6 })]);
+    const all = of(mesh, RoadShape.carriageway);
+    expect(of(mesh, RoadShape.corner)).toHaveLength(0);
+    // Both reach the middle of the bend, as wide as each other and with their paint.
+    const at = all.findIndex((r) => r.along === 0 && r.a.x !== 300);
+    expect(all[at]!.a).toEqual(all[at - 1]!.b);
+    expect(all[at]!.half).toBe(4);
+    expect(all.at(-1)!.halfEnd).toBe(3);
+    expect(all[at - 1]!.halfEnd).toBe(4);
+    for (const r of all) expect(r.paint[1]).toBeGreaterThan(r.paint[0]!);
+    expect(all.some((r) => r.a.x === 500 && r.a.y === 300)).toBe(false);
+  });
+
+  it('keeps its place where a side street meets it', () => {
+    const { mesh } = build([line(corner), line([p(500, 300), p(700, 300)])]);
+    expect(of(mesh, RoadShape.carriageway).map((r) => [r.a, r.b])).toEqual([
+      [p(300, 300), p(500, 300)],
+      [p(500, 300), p(500, 500)],
+      [p(500, 300), p(700, 300)],
+    ]);
+    expect(of(mesh, RoadShape.corner)).toHaveLength(2);
+  });
+
+  it('leaves room for itself where it starts right after a junction', () => {
+    const near = (turn: Point[]) => {
+      const { mesh } = build([
+        line([p(300, 300), p(500, 300), ...turn]),
+        line([p(500, 300), p(500, 500)]),
+      ]);
+      return of(mesh, RoadShape.corner).find((r) => r.b.x > 500)!;
+    };
+    // The kerb's corner ends where the street begins to bend away from it.
+    const curved = near([p(512, 300), p(512, 100)]),
+      open = near([p(700, 300)]);
+    expect(open.half).toBeCloseTo(ROAD_DESIGN.corner[RoadRank.mid]);
+    expect(curved.half).toBeLessThan(open.half);
+    expect(curved.a.x + curved.half).toBeLessThan(512 - 3);
+  });
+
+  it('carries its widths and its paint’s gaps along the curve', () => {
+    const { mesh } = build(
+      [line(corner), line([p(500, 500), p(500, 700)], { width: 12 })],
+      [{ shape: RoadShape.crosswalk, at: p(500, 310), bearing: 180, width: 8 }],
+    );
+    const street = of(mesh, RoadShape.carriageway).filter((r) => r.a.y < 500);
+    // It widens only at the end, past its bend.
+    const widening = street.find((r) => r.halfEnd !== r.half)!;
+    expect(widening.a.y).toBeCloseTo(500 - ROAD_DESIGN.taper);
+    expect(widening).toMatchObject({ b: p(500, 500), half: 4, halfEnd: 6 });
+    // Where the paint is, in the world: none of it by the crosswalk, whatever the curve cut off.
+    const { clear } = ROAD_DESIGN;
+    const painted = street.flatMap(({ a, b, paint: [from, to] }) => {
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const point = (at: number) =>
+        p(a.x + ((b.x - a.x) * at) / length, a.y + ((b.y - a.y) * at) / length);
+      return to! > from! ? [point(from!), point(to!)] : [];
+    });
+    const away = painted.map((q) => Math.hypot(q.x - 500, q.y - 310));
+    expect(Math.min(...away)).toBeCloseTo(clear[RoadShape.crosswalk]!, 0);
+    expect(painted.some((q) => q.y > 310)).toBe(true);
+    expect(painted.some((q) => q.y < 310)).toBe(true);
+  });
+
+  it('is drawn by its own tile, up to half a width past its edge', () => {
+    // A bend just past the edge of one tile, which only sees it cut short by the archive.
+    const EXTENT = 4096;
+    const whole = [p(3700, 2000), p(4096, 2000), p(4150, 2000), p(4150, 2600)];
+    const west = new RoadBuilder(),
+      east = new RoadBuilder();
+    add(west, [line([...whole.slice(0, 3), p(4150, 2040), p(4176, 2040)])]);
+    add(east, [line(whole.slice(1).map(({ x, y }) => p(x - EXTENT, y)))]);
+    const reach = (roads: RoadBuilder) =>
+      of(roads.finish(1, EXTENT), RoadShape.carriageway).flatMap((r) => [r.a.x, r.b.x]);
+    expect(Math.max(...reach(west))).toBe(EXTENT + 4);
+    expect(Math.min(...reach(east))).toBe(0);
+  });
 });
 
 describe('a wide street ending on a narrower one', () => {
@@ -206,7 +383,7 @@ describe('railway tracks', () => {
   it('come after the streets, counted apart', () => {
     const roads = new RoadBuilder();
     roads.rail([p(10, 10), p(20, 10)]);
-    roads.line(line([p(100, 100), p(130, 100)]));
+    add(roads, [line([p(100, 100), p(130, 100)])]);
     const mesh = roads.finish(1, 1000);
     expect(mesh.rails).toBe(1);
     expect(records(mesh).map((r) => r.shape)).toEqual([RoadShape.carriageway, RoadShape.rail]);

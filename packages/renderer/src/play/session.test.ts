@@ -510,6 +510,31 @@ describe('what they do', () => {
   });
 });
 
+it('gets as far, and stays as still in the view, however uneven the frames are', () => {
+  const walk = (gaps: number[]) => {
+    const session = begin('person');
+    play(session, 0.1);
+    session.steer(EAST, camera);
+    play(session, 2);
+    const from = session.agent!.lng;
+    const places: number[] = [];
+    for (let passed = 0, i = 0; passed < 2999; i++) {
+      const gap = gaps[i % gaps.length]!;
+      passed += gap;
+      session.step((now += gap), camera, []);
+      camera = session.follow(now, camera, 1);
+      places.push(offset(session)[0]);
+    }
+    return { far: session.agent!.lng - from, sways: Math.max(...places) - Math.min(...places) };
+  };
+  const even = walk([1000 / 60]);
+  for (const gaps of [[10, 40], [250], [100, 20, 180]]) {
+    const uneven = walk(gaps);
+    expect(uneven.far / even.far).toBeCloseTo(1, 1);
+    expect(uneven.sways).toBeLessThan(1);
+  }
+});
+
 describe('who is in the way', () => {
   const near = (x: number, y: number, more: Partial<VisibleAgent>): VisibleAgent => {
     const [lng, lat] = meters.toLngLat({ x, y });
@@ -555,5 +580,14 @@ describe('who is in the way', () => {
     expect(apart(4, -8, 1.2)).toBeLessThan(0.01);
     play(session, 0.05, []);
     expect(vi.mocked(stepAvatar).mock.calls.at(-1)![2].neighbors).toHaveLength(0);
+  });
+
+  it('is where they are drawn as well as where the simulation has them by now', () => {
+    const session = begin('person');
+    play(session, 0.05);
+    const [drawn, latest] = [3, 5].map((x) => [near(x, 0, { kind: 'vehicle', vehicle: 'car' })]);
+    session.step((now += 1000 / 60), camera, drawn!, latest!);
+    const { neighbors } = vi.mocked(stepAvatar).mock.calls.at(-1)![2];
+    expect(neighbors.map(({ body }) => Math.round(body.x))).toEqual([3, 5]);
   });
 });

@@ -262,9 +262,9 @@ it('draws the visitor last, in the middle, and tells the simulation of them', as
   expect(played.mock.calls).toEqual([[{ kind: 'person', perched: false }]]);
   expect(latest.agents).toEqual([passerby]);
   expect(agents()).toEqual([passerby, expect.objectContaining({ kind: 'person', you: true })]);
-  expect(fake.drawn?.agents).toBe(agents());
-  expect(fake.drawn?.followed).toBe(agents()[1]);
-  expect(atlas.getSurroundings().agents).toBe(agents());
+  expect(fake.drawn?.agents).toEqual(agents());
+  expect(fake.drawn?.followed).toBe(fake.drawn!.agents[1]);
+  expect(atlas.getSurroundings().agents).toBe(fake.drawn!.agents);
 
   // The controls move them, the camera goes along, and none of it is input.
   const input = vi.fn();
@@ -406,6 +406,42 @@ it('lets the visitor zoom around them and look around', async () => {
   const you = fake.drawn!.followed!;
   expect(Math.abs(atlas.project([you.lng, you.lat])[0] - 200)).toBeLessThan(8);
   expect(played).toHaveBeenCalledOnce();
+});
+
+it('has the picture wait for the camera on a slow machine, or the visitor would shake', async () => {
+  await start();
+  await play('person');
+  atlas.steer(EAST);
+  run(2);
+  const places: number[] = [];
+  let moves = 0;
+  for (let i = 0; i < 80; i++) {
+    const { lng } = atlas.getCamera();
+    // What it draws while the camera moves takes this long.
+    next((time += 60));
+    moves += +(atlas.getCamera().lng !== lng);
+    const you = fake.drawn!.followed!;
+    if (i > 40) places.push(atlas.project([you.lng, you.lat])[0]);
+  }
+  expect(moves).toBeGreaterThan(30);
+  expect(moves).toBeLessThan(60);
+  expect(Math.max(...places) - Math.min(...places)).toBeLessThan(1);
+});
+
+it('keeps the visitor clear of whoever goes by, who is drawn a little behind', async () => {
+  await start();
+  await play('person');
+  const step = vi.spyOn((await import('./play/session')).PlaySession.prototype, 'step');
+  for (let i = 0; i < 30; i++) {
+    const at = time / 1000;
+    latest = { ...latest, at, agents: [{ ...passerby, lng: at * 1e-5 }] };
+    run(0.05);
+  }
+  const [, , drawn, newest] = step.mock.lastCall!;
+  expect(newest).toBe(latest.agents);
+  expect(drawn[0]!.lng).toBeLessThan(newest![0]!.lng);
+  // Where they were in the picture.
+  expect(fake.drawn!.agents[0]!.lng).toBeCloseTo(drawn[0]!.lng, 9);
 });
 
 it('answers a tap without following, and takes one on the visitor for a wave', async () => {

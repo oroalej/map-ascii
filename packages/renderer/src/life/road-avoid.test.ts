@@ -7,13 +7,13 @@ import { ROAD_AVOID, STALL } from './config';
 import { VEHICLES } from './vehicles';
 import { bodyHitsPolygon, bodiesOverlap } from './occupancy';
 import { buildTileGeometry, createIdRegistry, type TileFeatureLike } from '../raster/geometry';
-import type { Curve } from './curves';
+import type { Corner } from './curves';
 import type { LaneTerrain } from './lane-clearance';
 
 type LaneQueries = {
   straightOn(inLine: number, inDir: 1 | -1, outLine: number, outDir: 1 | -1): boolean;
   pedestrianPath(m: Mover, range: number): Iterable<{ x: number; y: number; length: number }>;
-  corner(m: Mover, vertex: number): Curve | undefined;
+  corner(m: Mover, vertex: number): Corner | undefined;
   laneTerrain: LaneTerrain;
   laneBends: Map<number, Float32Array | null>;
 };
@@ -370,7 +370,7 @@ describe('terrain-blocked road vehicles', () => {
     expect(hits).toBeGreaterThan(first);
   });
 
-  it('keeps fallback corner results separate for different future exits', () => {
+  it('goes round a blocked corner the same way whatever comes after the next line', () => {
     const p = (x: number, y = 0) => ({ x: 1000 + x * pm, y: 2000 + y * pm });
     const b = new LifeBuilder();
     b.line([p(0), p(100)], LifeLine.roadMid, 8, 1, 1);
@@ -410,8 +410,11 @@ describe('terrain-blocked road vehicles', () => {
     const cached = queries.corner(second, 2);
     life.setLaneTerrain({ ...terrain });
     const fresh = queries.corner(second, 2);
-    expect(firstCurve).not.toEqual(fresh);
     expect(cached).toEqual(fresh);
+    // Its next exit may only be chosen once it is halfway round.
+    expect(firstCurve).toEqual(fresh);
+    life.setLaneTerrain(undefined);
+    expect(queries.corner(second, 2)).not.toEqual(fresh);
   });
 
   it('accepts a short-line entry with its final route before later traffic preparation', () => {

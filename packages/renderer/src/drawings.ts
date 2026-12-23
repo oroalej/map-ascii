@@ -7,8 +7,9 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { drawAgents, drawBirds, linkAgents } from './drawings/agents';
+import { linkAgents } from './drawings/agents';
 import type { Drawing } from './drawings/frame';
+import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import {
   drawFarStreets,
@@ -24,6 +25,7 @@ import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
+export { drawMoving, printMoving } from './drawings/agents';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { treesReady } from './drawings/trees';
@@ -51,22 +53,12 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   gl.disable(gl.STENCIL_TEST);
 };
 
-/** Whoever moves, under the trees, and the birds over them. */
-export const drawMoving: Drawing = (gl, programs, targets, frame) => {
-  gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, 1);
-  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-  drawAgents(gl, programs, targets, frame);
-  gl.disable(gl.STENCIL_TEST);
-  drawBirds(gl, programs, targets, frame);
-};
-
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
  * there is wind enough for them.
  */
 const FAR = [linkLines, linkTrees, linkRoofs];
-const NEAR = [linkTrees, linkRoofs, linkAgents, linkWalls, linkMarks, linkBeds];
+const NEAR = [linkTrees, linkRoofs, linkAgents, linkGlide, linkWalls, linkMarks, linkBeds];
 const STREETS = [roadProgram, linkGround];
 
 /**
