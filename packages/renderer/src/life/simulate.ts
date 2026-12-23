@@ -3920,10 +3920,6 @@ export class TileLife {
     this.idleGuard = guard;
   }
 
-  /**
-   * Idle opportunities require every physical body to be entirely off the carriageway, or even a
-   * space `minimum` m wide round each.
-   */
   /** Whether somebody on foot stands in the water: they go slowly there, and don't linger. */
   wades(owner: GroundAgent): boolean {
     return !!this.wading && this.wading.afoot(owner) > WADE.wet;
@@ -3932,6 +3928,10 @@ export class TileLife {
   stride(owner: GroundAgent): number {
     return this.wading?.stride(owner) ?? Infinity;
   }
+  /**
+   * Idle opportunities require every physical body to be entirely off the carriageway, or even a
+   * space `minimum` m wide round each.
+   */
   canIdle(owner: GroundAgent, minimum = 0): boolean {
     return this.idleGuard
       ? this.idleGuard(owner, minimum)
