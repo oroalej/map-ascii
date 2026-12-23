@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { artStamp } from '../../drawings/stamps';
 import { drawSeedOf } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
 import type { Pen } from '../../touch/touches';
-import { cornerOf, plotLook, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
 import { laneAt } from '../fronts';
 import { LAND, type Spot } from '../land';
 import type { Harvest } from '../scene';
 import { farmsOn, farmWith, fieldOn, ground, placeIn } from '../testing';
-import { dikesOf, planOf, Reapers, roundAt, stackArt, stackAt } from './reapers';
+import { dikesOf, planOf, Reapers, roundAt, rowOf, stackArt, stackAt } from './reapers';
 
 type Task = 'reap' | 'pick' | 'cut';
 const TASKS = ['reap', 'pick', 'cut'] as const;
@@ -183,28 +184,63 @@ it('walks along the dikes only', () => {
   }
 });
 
-it('lays sheaves behind the row only where it is cut, and takes them all before the rice is back', () => {
+it.each(['reap', 'cut'] as const)('lays what they %s behind the row, where it is cut', (task) => {
   for (let nth = 0; nth < 4; nth++) {
-    const farm = farmWith('reap', nth);
-    const plan = planOf(farm, 'reap');
+    const farm = farmWith(task, nth);
+    const plan = planOf(farm, task);
     const round = plan.round;
-    const start = round - roundAt(farm, 'reap', 0);
+    const start = round - roundAt(farm, task, 0);
     for (const { at, plot, laid, taken } of plan.sheaves) {
       const { at: from, size } = farm.order[plot]!;
       expect(at[0] > from[0] && at[0] < from[0] + size[0]).toBe(true);
       expect(at[1] > from[1] && at[1] < from[1] + size[1]).toBe(true);
-      const { done } = shiftOf(farm, 'reap', start + laid);
-      const front = laneAt(size, WORK.reap.lane, cornerOf('reap', farm.order[plot]!), done);
+      const { done } = shiftOf(farm, task, start + laid);
+      const front = laneAt(size, WORK[task].lane, cornerOf(task, farm.order[plot]!), done);
       // In the lane they are at, and behind them.
-      if (Math.abs(from[1] + front.at[1] - at[1]) < 3)
+      if (Math.abs(from[1] + front.at[1] - at[1]) < WORK[task].lane / 2)
         expect((from[0] + front.at[0] - at[0]) * front.way).toBeGreaterThan(1.5);
       expect(taken).toBeGreaterThan(laid);
-      if (taken === Infinity) continue;
-      expect(plotLook(farm, farm.order[plot]!, plot, start + taken).done).toBeGreaterThan(-1);
-      expect(taken).toBeLessThan(round);
     }
-    const left = plan.sheaves.filter(({ taken }) => taken === Infinity).length;
-    expect(left / plan.sheaves.length).toBeLessThan(0.5);
+  }
+});
+
+it.each(['reap', 'cut'] as const)('has all they %s fetched as they sit down, at a walk', (task) => {
+  for (let nth = 0; nth < 8; nth++) {
+    const farm = farmWith(task, nth);
+    const { sheaves, carrier, lanes, round } = planOf(farm, task);
+    const { seconds } = WORK[task];
+    // Soon after the last of it is cut the ground is empty.
+    const last = Math.max(...sheaves.map(({ taken }) => taken));
+    expect(last - farm.order.length * seconds).toBeLessThan(0.2 * seconds);
+    const from = lanes[0]![0]!.starts;
+    let before: Spot | undefined;
+    for (let t = from; t < from + round; t += 0.5) {
+      const { at, back } = carrier.at(t);
+      // Off what they reach for.
+      const now: Spot = [at[0] + back[0] * 0.9, at[1] + back[1] * 0.9];
+      if (before) expect(apart(now, before)).toBeLessThan(0.5 * 1.4);
+      before = now;
+    }
+  }
+});
+
+it.each(TASKS)('has those who %s at the edge of the crop as it starts to move again', (task) => {
+  for (let nth = 0; nth < 4; nth++) {
+    const plan = planOf(farmWith(task, nth), task);
+    const row = rowOf(plan, plan.gang);
+    for (const plot of plan.lanes)
+      for (const [i, { starts, ends, from, to, way }] of plot.entries()) {
+        for (const track of row) {
+          const [first, last] = [track.at(starts + 1), track.at(ends - 1)];
+          expect(last.does).toBe('works');
+          expect(Math.abs(last.at[0] - to)).toBeLessThan(0.4);
+          // From another plot the last of them may still be on the way.
+          if (!i) continue;
+          expect(first.does).toBe('works');
+          expect((from - first.at[0]) * way[0]).toBeLessThan(0.1);
+          expect(Math.abs(first.at[0] - from)).toBeLessThan(0.4);
+        }
+      }
   }
 });
 
@@ -247,6 +283,9 @@ it('has straw fly off a stack that is clicked, for a moment', () => {
   const time = startOf('reap') + plan.loads.at(-1)!.t + 5;
   const quiet = see('reap', time, {}, crew);
   expect(quiet.fastest).toBeUndefined();
+  const [x, y] = plan.stack;
+  expect(crew.minds(ground.mapIn(farm, [x, y]))).toBe(true);
+  expect(crew.minds(ground.mapIn(farm, [x + 8, y]))).toBe(false);
   crew.poke(ground.mapIn(farm, plan.stack));
   see('reap', time + 0.05, {}, crew);
   const { touches, fastest } = see('reap', time + 0.4, {}, crew);
@@ -290,6 +329,14 @@ it('carries more and more on the way, and nothing back to the field', () => {
   expect(carrier(t - 5).drawSeed).toBe(drawSeedOf(FARMS.reap.seed, 20));
   expect(carrier(t - 5).drawn!.map(({ figure }) => figure)).toContain(REAPER.load);
   expect(carrier(t + 5).drawn!.length).toBe(1);
+});
+
+it('has a color for every character of its drawings', () => {
+  for (const [name, { sizes }] of Object.entries(REAPER))
+    for (const art of sizes.flat()) {
+      expect(() => artStamp(art), name).not.toThrow();
+      for (const [glyphs, roles] of art) expect(roles.length, `${name}: ${glyphs}`).toBe(glyphs.length); // prettier-ignore
+    }
 });
 
 it('keeps everybody in the middle of their drawing, and a stack as round from every side', () => {

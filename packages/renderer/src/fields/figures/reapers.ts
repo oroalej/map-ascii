@@ -668,32 +668,32 @@ $ load
 % : p
 $ basket
  .-       :  pp      
-(  )      : p  p     
+(..)      : pddp     
  '-       :  dd      
 -
       :      
       :      
       :      
-( : ) : p d p
+(...) : pdddp
  '-'  :  ddd 
 -
           :          
           :          
  .-       :  pp      
-(  )      : p  p     
+(..)      : pddp     
  '-       :  dd      
 =
         :        
-( )     : p p    
+(.)     : pdp    
         :        
 -
       :      
       :      
- ( )  :  p p 
+ (.)  :  pdp 
 -
       :      
       :      
-( )   : p p  
+(.)   : pdp  
 =
 u   : p  
 -
@@ -753,13 +753,13 @@ $ canes
 =====-===== : pplppdppplp
             :            
 -
-     |  :      p 
-     |  :      l 
-     |  :      p 
-     |  :      p 
-     |  :      d 
-     |  :      p 
-     |  :      l 
+     || :      pl
+     || :      lp
+     || :      pd
+     || :      pl
+     || :      dp
+     || :      lp
+     || :      pl
 -
           / :           p
          /  :          l 
@@ -797,15 +797,21 @@ $ canes
    /  :    p 
   /   :   p  
 =
---- : ppp
+- - : p p
 -
-| : p
-| : p
-| : p
+  | :   p
+  | :   l
+    :    
 -
   / :   p
- /  :  p 
-/   : p  
+    :    
+    :    
+=
+- - : p p
+-
+  | :   p
+-
+  / :   p
 `;
 
 const own = figuresOf<

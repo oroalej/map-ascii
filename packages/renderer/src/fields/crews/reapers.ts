@@ -15,10 +15,9 @@ import type { VisibleAgent } from '../../life/simulate';
 import { easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Paints, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
-import { cornerOf, plotLook, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, laneTimes, shiftOf, WORK, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
-import { Front, lanesOf } from '../fronts';
-import { LAND, ofFarm, type Spot } from '../land';
+import { inFarm, LAND, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 type Task = 'reap' | 'pick' | 'cut';
@@ -44,8 +43,6 @@ const GANG = {
   /** How fast they walk, m/s, with a load as well. */
   walk: 1.2,
   laden: 1.05,
-  /** They turn into the next lane so long before the last one is done, s. */
-  turns: 1.5,
   /** One after another they leave a plot, s, and are at the first one so long before they start. */
   file: 0.3,
   early: 5,
@@ -57,7 +54,7 @@ const SEATS = { from: 7, apart: 1.7, off: 0.55, carrier: 5 } as const;
  * Whoever cuts stands still for `holds` of the time and then moves up; and in so many of a hundred
  * turns they hold their back instead.
  */
-const STROKES = { holds: 0.75, eases: 1.5, breathers: 0.05 } as const;
+const STROKES = { holds: 0.57, eases: 1.5, breathers: 0.05 } as const;
 /** Which drawing by how far through a turn they are: two strokes, and what they have is laid aside. */
 const STEPS = [
   [0.15, 0],
@@ -79,9 +76,9 @@ type Style = {
   accent: number;
   /**
    * How far from one row of sheaves to the next, m, where across the lane they lie, as shares of it,
-   * and how many the carrier takes at a time.
+   * and how many the carrier takes at a time: that many, or up to so many if more lies there already.
    */
-  lays: { every: number; across: readonly number[]; load: number };
+  lays: { every: number; across: readonly number[]; load: number; most: number };
   /** Of the stack: how wide it gets, m, and how far from the dikes its middle is. */
   stack: { radius: number; inset: number };
   /** Of what they carry, and of the straw that flies off it. */
@@ -96,7 +93,7 @@ const STYLES: Readonly<Record<Task, Style>> = {
     tool: REAPER.sickle,
     toolColor: 0xdfe6ea,
     accent: 0x9a8a78,
-    lays: { every: 8.5, across: [-0.24, 0.24], load: 10 },
+    lays: { every: 9, across: [-0.24, 0.24], load: 10, most: 24 },
     stack: { radius: 2.3, inset: 3 },
     paints: [0xf2c552, 0xa9803a],
   },
@@ -108,7 +105,7 @@ const STYLES: Readonly<Record<Task, Style>> = {
     tool: undefined,
     toolColor: 0,
     accent: 0xb98a58,
-    lays: { every: 0, across: [], load: 3 },
+    lays: { every: 0, across: [], load: 3, most: 3 },
     stack: { radius: 1.7, inset: 2.7 },
     paints: [0xb98a58, 0xffd84a],
   },
@@ -120,7 +117,7 @@ const STYLES: Readonly<Record<Task, Style>> = {
     tool: REAPER.bolo,
     toolColor: 0xdfe6ea,
     accent: 0xb7c04e,
-    lays: { every: 6, across: [0], load: 5 },
+    lays: { every: 6, across: [0], load: 5, most: 15 },
     stack: { radius: 2.2, inset: 3.2 },
     paints: [0xb7c04e, 0x8f9a42],
   },
@@ -140,8 +137,8 @@ const GATHER = {
   clear: 2.1,
   /** How far off the middle of its place it lies, m. */
   loose: 0.8,
-  /** So far into the farm's rest nothing more is taken up, 0-1: from then on the rice comes back (farms.ts). */
-  until: 0.1,
+  /** They wait so long for the last of a plot if that spares them a way, s. */
+  saves: 135,
   /** For corn: how far behind the pickers they wait for it, m, how long, s, and how often they come, s. */
   waits: { behind: 3.4, seconds: 8, every: 105, least: 6 },
 } as const;
@@ -161,7 +158,7 @@ const BITS = ["'", ',', '/', '-', '\\', '"'] as const;
 /** The chance of being heard at a stroke; how far apart, s; and a longer gap between frames than this tells of none. */
 const CUES = { chance: 0.2, hush: 0.9, gap: 1.5 } as const;
 /** What the dice are for. */
-const Dice = { gang: 401, shirt: 402, sheaf: 403, along: 404, across: 405, lies: 406, phase: 407, breather: 408, uneven: 409, cue: 410, bit: 411, seat: 412 } as const; // prettier-ignore
+const Dice = { gang: 401, shirt: 402, along: 404, across: 405, lies: 406, phase: 407, breather: 408, uneven: 409, cue: 410, bit: 411, seat: 412 } as const; // prettier-ignore
 
 const clamp = (at: number, least = 0, most = 1) => Math.min(most, Math.max(least, at));
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
@@ -344,16 +341,16 @@ type Lane = {
 };
 /** The lanes of all plots, one plot after another: the same sums as the ground's (fronts.ts `laneAt`). */
 function lanesIn(farm: Farm, task: Task): Lane[][] {
-  const { seconds, walk, lane } = WORK[task];
+  const { seconds, walk } = WORK[task];
   return farm.order.map((plot, i) => {
     const { at, size } = plot;
     const [far, side] = cornerOf(task, plot);
-    const { count, wide } = lanesOf(size, lane);
-    const takes = (seconds - walk) / count;
+    const { count, takes, turn } = laneTimes(task, size);
+    const wide = size[1] / count;
     return Array.from({ length: count }, (_, k): Lane => {
       const back = !!(k & 1) !== far;
       const across = (k + 0.5) * wide;
-      const starts = i * seconds + walk + k * takes;
+      const starts = i * seconds + walk + k * (takes + turn);
       return {
         y: at[1] + (side ? size[1] - across : across),
         from: at[0] + (back ? size[0] : 0),
@@ -376,8 +373,7 @@ type Sheaf = {
   plot: number;
   laid: number;
   taken: number;
-  /** Something of its own, 0-1, and which way it lies. */
-  own: number;
+  /** Which way it lies. */
   lies: 0 | 1 | 2;
   map?: LngLat;
 };
@@ -441,7 +437,6 @@ function layOut({ seed, order }: Farm, task: Task, lanes: Lane[][], stack: Spot)
             plot: i,
             laid: lane.starts + (there + GATHER.clear) / paceOf(lane),
             taken: Infinity,
-            own: sample(seed, n, Dice.sheaf),
             lies: lies < 0.45 ? 0 : lies < 0.75 ? 1 : 2,
           });
         }
@@ -453,10 +448,8 @@ function layOut({ seed, order }: Farm, task: Task, lanes: Lane[][], stack: Spot)
 /** Whoever carries the harvest to the stack: they fetch what lies there, as much as they can at a time. */
 function carry(farm: Farm, plan: Omit<Plan, 'carrier' | 'loads'>): Pick<Plan, 'carrier' | 'loads'> {
   const { task, round, lanes, sheaves, corner, inward, stack, dikes } = plan;
-  const { seconds, rest } = WORK[task];
-  const { load: most } = STYLES[task].lays;
+  const { load: usual, most } = STYLES[task].lays;
   const starts = lanes[0]![0]!.starts;
-  const until = (farm.order.length + GATHER.until * rest) * seconds;
   /** On the dike beside the stack. */
   const home: Spot = [stack[0], corner[1]];
   const facing: Spot = [0, inward[1]];
@@ -499,7 +492,7 @@ function carry(farm: Farm, plan: Omit<Plan, 'carrier' | 'loads'>): Pick<Plan, 'c
         if (leaves < track.last.t + GATHER.pause) continue;
         wait(leaves);
         track.walk(out, GANG.walk, { does: 'waits', way: lane.way });
-        track.put({ t: next + takes, at: there, way: lane.way, does: 'waits', load: most });
+        track.put({ t: next + takes, at: there, way: lane.way, does: 'waits', load: usual });
         unload(1, [[x, edge], ...dikes([x, edge], home)]);
         next = track.last.t;
       }
@@ -507,7 +500,12 @@ function carry(farm: Farm, plan: Omit<Plan, 'carrier' | 'loads'>): Pick<Plan, 'c
     }
     const left = sheaves.filter(({ plot }) => plot === i);
     while (left.length) {
-      const batch = left.splice(0, most);
+      // What lies there by the time they come; and nobody goes back for the last few of a plot.
+      const soon = track.last.t + GATHER.pause + lengthOf([home, ...dikes(home, [left[0]!.at[0], edge])]) / GANG.walk; // prettier-ignore
+      const there = left.filter(({ laid }) => laid < soon).length;
+      const takes = clamp(there, usual, most);
+      const all = left.length - takes < usual / 2 || (left.length <= most && left.at(-1)!.laid < soon + GATHER.saves); // prettier-ignore
+      const batch = left.splice(0, all ? left.length : takes);
       const [a, z] = [batch[0]!, batch.at(-1)!];
       const [out, back] = [a, z].map(({ at }): Spot[] => [
         ...dikes(home, [at[0], edge]),
@@ -519,7 +517,6 @@ function carry(farm: Farm, plan: Omit<Plan, 'carrier' | 'loads'>): Pick<Plan, 'c
       const travels = lengthOf([home, ...go, route[0]!.at]) / GANG.walk;
       const ready = Math.max(...batch.map(({ laid }) => laid)) + 2;
       const leaves = Math.max(track.last.t + GATHER.pause, ready - travels);
-      if (leaves + travels + (batch.length * GATHER.picks[0] + 30) > until) break;
       wait(leaves);
       route.forEach((sheaf, n) => {
         const points: Spot[] = n ? [sheaf.at] : [...go, sheaf.at];
@@ -570,8 +567,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
       Object.assign(track.last, { does: 'walks', back: NOWHERE });
       track.put({ t: at, at: [frontAt(lane, at), y], ...works });
     }
-    const stops = lane.ends - GANG.turns;
-    track.put({ t: stops, at: [frontAt(lane, stops), y], ...works });
+    track.put({ t: lane.ends, at: [lane.to, y], ...works });
   };
   const begins = lanes[0]![0]!;
   tracks.forEach((track, k) => {
@@ -585,7 +581,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
         if (before) {
           const off = offOf(k, lane);
           const along: Spot[] = [[before.to, before.y + off], [lane.from, lane.y + off]]; // prettier-ignore
-          track.walk(along, GANG.walk, { does: 'waits', way: lane.way });
+          track.walk(along, GANG.walk, { does: 'waits', way: lane.way, back: [-lane.way[0], 0] });
         }
         work(track, k, lane);
       });
@@ -602,7 +598,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
       const y = last.y + ends[k]!;
       const rank = ends.filter((off) => off * out > ends[k]! * out).length;
       track.walk([[last.to, y]], GANG.walk, { does: 'waits', way: last.way });
-      track.put({ t: last.ends + 0.5 + rank * GANG.file, at: [last.to, y], way: last.way, does: 'waits' }); // prettier-ignore
+      track.put({ ...track.last, t: track.last.t + rank * GANG.file });
       const to: Spot = [next.from, next.y + offOf(k, next)];
       track.walk([...turns, to], GANG.walk, { does: 'waits', way: next.way, back: [-next.way[0], 0] }); // prettier-ignore
     });
@@ -619,7 +615,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
     const way: Spot = [0, inward[1]];
     const turns = dikes([last.to, last.y], [x, corner[1]]);
     track.walk([[last.to, last.y + off[k]!]], GANG.walk, { does: 'waits', way: last.way });
-    track.put({ t: last.ends + 1 + place * GANG.file, at: track.last.at, way: last.way, does: 'waits' }); // prettier-ignore
+    track.put({ ...track.last, t: track.last.t + place * GANG.file });
     track.walk([...turns, [x, corner[1]], seat], GANG.walk, { does: 'sits', way });
     const y = begins.y + offOf(k, begins);
     const back: Spot[] = [[x, corner[1]], corner, [begins.from, y]];
@@ -782,6 +778,9 @@ export class Reapers implements Crew {
   private waved = new Map<number, Wave>();
   private bursts: Burst[] = [];
   private poked: LngLat | undefined;
+  /** The stacks in view: where on the land, and how far a click may be from their middle, m. */
+  private stacks: { at: Spot; near: number }[] = [];
+  private ground: FieldScene['ground'] | undefined;
   private time = -Infinity;
   /** When something was last heard of them, s. */
   private heard = -Infinity;
@@ -800,6 +799,7 @@ export class Reapers implements Crew {
     const cues: WildCue[] = [];
     const click = this.poked && ground.land(this.poked);
     this.poked = undefined;
+    [this.stacks, this.ground] = [[], ground];
     let room = Math.round(MOST * scene.crowd);
     if (wide <= FAR.people)
       for (const farm of farmsWith(scene, 'reap', 'pick', 'cut')) {
@@ -847,7 +847,7 @@ export class Reapers implements Crew {
   ): number {
     const { ground, wide, tall, time, wind } = scene;
     const { task, sheaves, stack, loads } = plan;
-    const { seed, turned, order } = farm;
+    const { seed, turned } = farm;
     const { paints } = STYLES[task];
     const now = roundAt(farm, task, worked);
     // The carrier may be a little behind, and then so is what they pick up.
@@ -855,13 +855,9 @@ export class Reapers implements Crew {
     const size = sizeOf(wide);
     let count = 0;
     if (wide <= FAR.sheaves) {
-      const forgets = order.map((plot, i) => {
-        const { front, done } = plotLook(farm, plot, i, worked);
-        return front === Front.settle ? done : 0;
-      });
       for (const [i, sheaf] of sheaves.entries()) {
-        const { laid, taken, own, plot, lies } = sheaf;
-        if (now < laid || theirs >= taken || own < forgets[plot]!) continue;
+        const { laid, taken, lies } = sheaf;
+        if (now < laid || theirs >= taken) continue;
         const map = (sheaf.map ??= ground.mapIn(farm, sheaf.at));
         if (count >= room || !inView(map)) continue;
         count++;
@@ -893,7 +889,9 @@ export class Reapers implements Crew {
 
     const blows: Spot = [wind.dir[0] * wind.strength, wind.dir[1] * wind.strength];
     const burst = { map, paints: heap, wind: blows };
-    if (click && apart(click, stack) < Math.max(reach + 0.4, 2 * wide)) {
+    const near = Math.max(reach + 0.4, 2 * wide);
+    this.stacks.push({ at: inFarm(farm, stack), near });
+    if (click && apart(click, stack) < near) {
       const { bits, seconds } = BURST;
       this.bursts.push({ ...burst, since: time, seed: drawSeedOf(seed, Math.floor(time * 8)), bits, seconds }); // prettier-ignore
     }
@@ -989,10 +987,16 @@ export class Reapers implements Crew {
     }
   }
 
+  /** A stack: a click there makes the straw fly. */
+  minds(at: LngLat): boolean {
+    const land = this.ground?.land(at);
+    return !!land && this.stacks.some((stack) => apart(stack.at, land) < stack.near);
+  }
   poke(at: LngLat) {
     this.poked = at;
   }
   clear() {
+    this.stacks = [];
     this.waved.clear();
     this.bursts = [];
     this.poked = undefined;
@@ -1034,7 +1038,8 @@ function handOf(
     const { holds, eases } = STROKES;
     const late = stroke < holds ? stroke : holds * (1 - smooth((stroke - holds) / (1 - holds)));
     const share = smooth(Math.min(now - pose.since, pose.until - now) / eases);
-    pose = { ...track.at(now - late * turn * share), does: 'works' };
+    // Not back to where they came from, though.
+    pose = { ...track.at(Math.max(pose.since, now - late * turn * share)), does: 'works' };
   }
   return { k, id, pose, wave, waves: waves(wave, time), stroke, turn: Math.floor(at) };
 }
