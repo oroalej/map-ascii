@@ -4,14 +4,14 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { ASCII, characterWidth, ramp, Stuff, STUFFS } from './characters';
+import { ASCII, characterWidth, ramp, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
-import { riverTone } from './life/river-level';
+import { riverTone } from './life/river-look';
 import { rainGlyphIndex } from './life/wind';
 import { strawUniforms } from './life/year';
 import type { Weather } from './passes';

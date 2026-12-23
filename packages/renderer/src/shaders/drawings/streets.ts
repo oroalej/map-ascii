@@ -18,7 +18,7 @@ import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
-import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-level';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';

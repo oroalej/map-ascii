@@ -129,7 +129,7 @@ import {
 } from './tile-space';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
-import { RiverPart } from '../life/river-level';
+import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
   1 +

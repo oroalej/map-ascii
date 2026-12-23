@@ -22,7 +22,7 @@ import { CROWN_MASS, ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { ROOF_REACH } from '../raster/roofs';
-import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-level';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 
 /** Matches the strength used by raster geometry's reserved crown sweep. */

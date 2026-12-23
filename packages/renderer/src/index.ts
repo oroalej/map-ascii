@@ -1,7 +1,6 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
-import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
 import { spawnMargin } from './life/births';
 import {
@@ -10,6 +9,7 @@ import {
   UTILITY_ZOOM,
   SEASON_ZOOM,
   EMOJI_ZOOM,
+  SPEECH_ZOOM,
   shopHours,
   shopOpen,
   resolveSeason,
@@ -1973,7 +1973,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     }
     const trackSpeech =
-      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= MOMENTS.zoom) ||
+      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= SPEECH_ZOOM) ||
       (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
@@ -2024,7 +2024,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       now - Math.max(lastInput, rideMovedAt) < CUES_REST_MS ||
       !lifeActive() ||
       !watch.watched() ||
-      camera.zoom < (kind === 'speech' ? MOMENTS.zoom : EMOJI_ZOOM) ||
+      camera.zoom < (kind === 'speech' ? SPEECH_ZOOM : EMOJI_ZOOM) ||
       !targets ||
       !placement ||
       !lifeAgents.length ||

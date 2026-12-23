@@ -14,7 +14,7 @@ import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
 import { patchGlsl } from '../life/patches';
-import { siltGlsl } from '../life/river-level';
+import { siltGlsl } from '../life/river-look';
 import { skyNoiseGlsl } from '../life/sky';
 import { RAIN } from '../life/wind';
 import { DRIES, strawGlsl } from '../life/year';

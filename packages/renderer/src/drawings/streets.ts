@@ -19,7 +19,7 @@ import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
-import { riverTone } from '../life/river-level';
+import { riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalState } from '../life/signals';
 import { strawUniforms } from '../life/year';
