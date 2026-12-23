@@ -8,7 +8,6 @@ import type { LoopName, ShotName } from './synth';
 const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Close by only.
   bicycle: 30,
-  steps: 40,
   sizzle: 45,
   musicBox: 50,
   meow: 60,
@@ -16,9 +15,9 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   takatak: 60,
   paddle: 70,
   chirp: 70,
+  steps: 70,
   bounce: 70,
   ghost: 80,
-  crowd: 90,
   twitter: 90,
   quack: 90,
   bikeBell: 90,
@@ -29,6 +28,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   vendorBell: 120,
   market: 130,
   vendorCall: 130,
+  crowd: 140,
   crossingBell: 150,
   paddles: 170,
   bark: 180,

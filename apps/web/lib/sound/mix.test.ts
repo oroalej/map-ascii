@@ -224,10 +224,22 @@ it('keeps every sound to its reach in meters, whatever the zoom', () => {
 it('grows louder and clearer on the way there', () => {
   const at = (meters: number) =>
     loopLevels(scene({ agents: [agent('jeepney')], ...viewFrom(18, meters) })).get('diesel')!;
-  expect(at(0).gain).toBeGreaterThan(1.5 * at(80).gain);
-  expect(at(80).gain).toBeGreaterThan(1.5 * at(140).gain);
+  expect(at(0).gain).toBeGreaterThan(1.3 * at(40).gain);
+  expect(at(0).gain).toBeGreaterThan(2.5 * at(80).gain);
+  expect(at(80).gain).toBeGreaterThan(2.5 * at(120).gain);
   expect(at(0).near!).toBeGreaterThan(at(80).near!);
-  expect(at(80).near!).toBeGreaterThan(at(140).near!);
+  expect(at(80).near!).toBeGreaterThan(at(120).near!);
+  // So do the horns, the animals and whoever walks by.
+  const call = (vehicle: SoundingAgent['vehicle'], kind: SoundingAgent['kind'], meters: number) =>
+    calls(scene({ agents: [{ ...agent(vehicle), kind }], ...viewFrom(18, meters) }))[0]!;
+  for (const [vehicle, kind] of [
+    ['jeepney', 'vehicle'],
+    [undefined, 'dog'],
+  ] as const) {
+    const [here, away] = [call(vehicle, kind, 0), call(vehicle, kind, 80)];
+    expect(here.gain).toBeGreaterThan(2 * away.gain);
+    expect(here.perMinute).toBeGreaterThan(away.perMinute);
+  }
 });
 
 it('has nothing but nature in the wilderness', () => {

@@ -4,7 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
-import { clamp, closeness, hearFrom, inHours, nearness, ramp, share, spread } from './view';
+import { clamp, closeness, fade, hearFrom, inHours, nearness, ramp, share, spread } from './view';
 import type { Heard as From } from './view';
 import type { LoopName, ShotName } from './synth';
 
@@ -298,7 +298,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
   const hear = (name: Heard, times = 1) => {
     const near = closeness(from, carryOf(name));
     if (near <= 0) return;
-    const power = near ** 2 * times;
+    // Here a call only gets rarer farther out. `calls` makes it quieter.
+    const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
     let crowd = out.get(name);
     if (!crowd) out.set(name, (crowd = { power: 0, pan: 0, near: 0 }));
     const part = power / (crowd.power + power);
@@ -350,7 +351,7 @@ export function loopLevels(
   for (const [name, { power, pan, near: close }] of heard) {
     let level = near * loudness(power);
     // A murmur takes a crowd: one or two people pass in silence.
-    if (name === 'crowd') level = near * ramp(2, 25, power);
+    if (name === 'crowd') level = near * ramp(1.5, 20, power);
     else if (name === 'throng') level = near * event;
     else if (name === 'steps') level = ramp(17.5, 20.5, s.zoom) * loudness(power / 3);
     // Music is for those who come close.
@@ -382,8 +383,8 @@ export function loopLevels(
   const low = ramp(14.5, 18, s.zoom);
   set('gale', low * ramp(0.2, 1.4, air.gust));
   const bends = (0.15 * s.wind + air.gust) / 1.7;
-  set('leaves', low * bends * Math.sqrt(clamp(3 * share(s, TREES))));
-  set('grass', low * bends * Math.sqrt(clamp(2 * share(s, BLADES))));
+  set('leaves', low * bends * clamp(4 * share(s, TREES)) ** 0.75);
+  set('grass', low * bends * clamp(3 * share(s, BLADES)) ** 0.75);
   for (const [name, classes, reach] of s.nearby.water_river ? RIVER_IN_VIEW : WATERS) {
     const { share, pan } = spread(s, classes);
     // Not the last trickle at the edge of earshot.
@@ -416,7 +417,13 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
     if (!(name in CALLS_A_MINUTE)) continue;
     const call = name as keyof typeof CALLS_A_MINUTE;
     const perMinute = Math.min(14, CALLS_A_MINUTE[call] * power * habit(call, air));
-    out.push({ name: call, perMinute, pan, gain: SHOT_GAIN[call] * near, near: close });
+    out.push({
+      name: call,
+      perMinute,
+      pan,
+      gain: SHOT_GAIN[call] * near * fade(close),
+      near: close,
+    });
   }
   const throng = heard.get('throng');
   const event = gathering(heard);

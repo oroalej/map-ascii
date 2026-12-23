@@ -9,7 +9,7 @@ import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } fr
 import { Player } from './player';
 import { answer, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
-import { closeness, hearFrom, nearness } from './view';
+import { closeness, fade, hearFrom, nearness } from './view';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -143,7 +143,7 @@ export function startSoundscape(
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;
       const near = closeness(hearFrom(s, agent), carryOf(sound.name));
-      const gain = nearness(s.zoom) * near;
+      const gain = nearness(s.zoom) * fade(near);
       if (gain < 0.05) continue;
       played++;
       say(sound, { gain, near, pan: panOf(s, agent) });

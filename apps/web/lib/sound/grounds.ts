@@ -13,7 +13,7 @@ import {
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
 import { carryOf } from './carry';
-import { around, clamp, closeness, hearFrom, inHours, ramp, share, spread } from './view';
+import { around, clamp, closeness, fade, hearFrom, inHours, ramp, share, spread } from './view';
 
 /** A place from the city pack, found on the map. */
 export type Site = { id: string; lng: number; lat: number };
@@ -118,7 +118,9 @@ export function groundLoops(
   const market = nearest(s, carryOf('market'), local.markets?.sites);
   const mall = spread(s, ['building_market']);
   const hymn =
-    close * church.level * (!s.replay && atService(s, schedules) ? singing(HYMNS, seconds) : 0);
+    close *
+    fade(church.level) *
+    (!s.replay && atService(s, schedules) ? singing(HYMNS, seconds) : 0);
   const indoors = Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
   return [
     ['homes', homes, houses],
@@ -136,7 +138,7 @@ export function groundLoops(
     ['hymn', hymn, church.pan, church.level],
     [
       'market',
-      close * market.level * (local.markets ? open(local.markets.hours, hour) : 0),
+      close * fade(market.level) * (local.markets ? open(local.markets.hours, hour) : 0),
       market.pan,
       market.level,
     ],
@@ -185,7 +187,7 @@ export function groundCalls(
       perMinute: local.markets
         ? 7 * market.level * open(local.markets.hours, hour) * (1 - 0.7 * air.rain)
         : 0,
-      level: close * market.level,
+      level: close * fade(market.level),
       pan: market.pan,
     },
     {

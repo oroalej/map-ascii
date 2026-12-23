@@ -41,6 +41,9 @@ export function hearFrom(
 export const closeness = ({ meters, seen }: Heard, reach: number) =>
   seen * clamp(1 - meters / reach);
 
+/** How loud something is by its closeness: half way out it is down to a quarter. */
+export const fade = (near: number) => near ** 2;
+
 type RenderClass = keyof Surroundings['cover'];
 
 /** The share of the ground within earshot these classes cover, and on which side, -1 to 1. */

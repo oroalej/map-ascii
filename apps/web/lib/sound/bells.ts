@@ -3,7 +3,7 @@ import { minutesOf, type WorshipSchedule } from '@atlas/shared';
 import { SHOT_GAIN, type Level } from './mix';
 import type { Site } from './grounds';
 import { carryOf } from './carry';
-import { closeness, hearFrom, ramp } from './view';
+import { closeness, fade, hearFrom, ramp } from './view';
 
 export type BellPlan = {
   towers: readonly Site[];
@@ -46,7 +46,7 @@ export class Bells {
   private hear(s: Surroundings, tower: Site): Level & { distance: number } {
     const from = hearFrom(s, tower);
     const near = closeness(from, carryOf('bell'));
-    const gain = SHOT_GAIN.bell * near * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
+    const gain = SHOT_GAIN.bell * fade(near) * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
     return { gain, near, pan: 0.7 * from.pan, distance: from.meters };
   }
 
