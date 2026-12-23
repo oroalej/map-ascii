@@ -844,9 +844,9 @@ $ rooster
  (#/   :  ppp  
 //' '  : ddd w 
 =
-<#= : dpc
+>#= : dpc
 -
-<#- : dpc
+>#- : dpc
 -
 i : c
 # : p
@@ -895,7 +895,7 @@ $ rooster-pecks
  (#/   :  ppp  
 //'    : ddd   
 =
-<#: : dpc
+>#: : dpc
 -
 . : c
 # : p
@@ -1025,7 +1025,7 @@ $ rooster-sleeps
  /""   :  dpp  
        :       
 =
-<%) : dap
+>%) : dap
 -
 _ : p
 % : a
@@ -1034,7 +1034,7 @@ _ : p
  %) :  ap
 /   : d  
 =
-<# : dp
+># : dp
 -
 # : p
 " : d

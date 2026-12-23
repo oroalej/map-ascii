@@ -149,7 +149,7 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   boats: '<==>',
   trains: '[===]',
   birds: 'v ^',
-  chickens: '<#= o',
+  chickens: '>#= o',
   vendors: '{*}@',
 };
 /** What people walk off with from a vendor (drawings/figures/people.ts). */
