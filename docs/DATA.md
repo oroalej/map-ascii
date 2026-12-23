@@ -536,7 +536,9 @@ Installations extend the same optional `seasons` layer with strict version-1 `ch
 ## 5. Dating historical features — rules
 
 - **Edit dates aren't build dates.** Never infer `start_year` from OSM edit history. OSM `start_date` tags may be used when present, with `certainty` derived from their format: `1954` → exact, `~1950` or `1950s` → circa.
-- **Undated means always present.** Modern features without dates have no `start_year`. The UI legend explains that undated features show in all years.
+- **Undated means present-day.** Modern features without dates have no `start_year`. They show from the first year of the timeline that is drawn from the present-day map (`map_from` in `history/timeline.json`), and in no year before it, where nothing says they stood.
+- **The past is its own record.** What stood before `map_from` is written in the pack's `history/timeline.json`, not in the tiles: `stops` (the years the slider offers), `features` and `settlements`, each with its `sources`. A date is `exact` or `circa`, and a place is `mapped` (its outline is known) or `approximate`. A settlement is a sourced place with an estimated outline; the houses the map fills it with are illustration, so give the number the source supports and say so in the stop's `note`.
+- **First seen is not built.** `history/first-seen.json` holds the buildings that yearly satellite data first shows after `map_from` (`pnpm data:first-seen`, `packages/data/README.md`). Say "first seen", never "built". It lists building ids, so generate it again after publishing tiles from new building data.
 - **Demolished features** go in content as standalone geometry. They are traced from old maps or imagery, with the tracing source recorded.
 - **Old maps** are georeferenced in QGIS (Georeferencer) or Allmaps, exported as COG/XYZ, and listed in `content/cities/<slug>/historic-maps/*.json`, which records the year range covered, the source, and the permission.
 
