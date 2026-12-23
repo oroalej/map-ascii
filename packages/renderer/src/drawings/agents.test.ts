@@ -168,6 +168,29 @@ it('steps over the ground in whole characters, and slides along with it in a pan
   }
 });
 
+it('keeps who drives aslant on a line, without swerving from side to side', () => {
+  const [hx, hy] = [Math.cos(0.9), Math.sin(0.9)];
+  const [ax, ay] = [at(hx, hy), at(-hy, hx)];
+  const [lng0, lat0] = at(0, 0);
+  const off: number[] = [];
+  for (let d = 0; d < 12; d += 0.1) {
+    const [lng, lat] = at(d * hx, d * hy);
+    const turned = {
+      ahead: [lng + ax[0] - lng0, lat + ax[1] - lat0] as [number, number],
+      side: [lng + ay[0] - lng0, lat + ay[1] - lat0] as [number, number],
+    };
+    const frame = frameOf([car(d * hx, d * hy, turned)]);
+    const { col, row, cols, rows } = draw(frame)[0]!;
+    const { box, offset, metersPerPx } = frame;
+    const x = ((col + cols / 2) * box[0] - offset[0]! - 450) * metersPerPx,
+      y = ((row + rows / 2) * box[1] - offset[1]! - 350) * metersPerPx;
+    off.push(y * hx - x * hy);
+  }
+  const { box, metersPerPx } = frameOf([]);
+  // Half a character across its way, and not what both ways' rounding adds up to.
+  expect(Math.max(...off.map(Math.abs))).toBeLessThan(0.51 * box[0] * hy * metersPerPx);
+});
+
 it('leaves out whoever is off the screen', () => {
   expect(draw(frameOf([car(0, 0), car(400, 0), car(0, -300)]))).toHaveLength(1);
 });

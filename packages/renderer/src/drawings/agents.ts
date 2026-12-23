@@ -402,7 +402,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   count = 0;
   let flags = 0,
     body = false,
-    riding = false;
+    riding = false,
+    /** Whether it drives, so its way is a line it has to be seen on. */
+    driven = false;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -441,6 +443,14 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // Whole characters, so it steps over the ground and keeps its shape.
     let col = Math.round((x + offset[0]!) / box[0] - cols / 2);
     let row = Math.round((y + offset[1]!) / box[1] - rows / 2);
+    if (driven) {
+      // It keeps to its line, whichever character along it that puts it in: were each way rounded by
+      // itself, one that drives aslant would swerve left and right.
+      const [ox, oy] = [(col + cols / 2) * box[0] - offset[0]! - x, (row + rows / 2) * box[1] - offset[1]! - y]; // prettier-ignore
+      if (Math.abs(fx) > Math.abs(fy))
+        row = Math.round((y + (ox * fy) / fx + offset[1]!) / box[1] - rows / 2);
+      else if (fy) col = Math.round((x + (oy * fx) / fy + offset[0]!) / box[0] - cols / 2);
+    }
     if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
     const parked = flags & Flag.off && flags & CellBit.vehicle;
     if (parked) {
@@ -777,7 +787,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const one = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
     flags = held(lifeFocusOf(agent));
-    body = false;
+    body = driven = false;
     if (agent.line) {
       flags |= agent.line.layer?.bit ?? CellBit.boat;
       line(agent.line);
@@ -817,9 +827,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     if (vehicle) {
       const terrain = flags;
+      driven = !agent.parked;
       craft(agent, vehicle, x, y);
       flags = terrain;
-      body = false;
+      body = driven = false;
       if (agent.people) people(agent, x, y, true);
       return;
     }

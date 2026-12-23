@@ -510,21 +510,27 @@ const stronger = (a: number, b: number) => (Math.abs(b) > Math.abs(a) ? b : a);
 
 /**
  * The lane `x` metres from a vertex (negative before it) where the lane moves from `a` to `b`
- * along a smoothstep centred on the vertex, no steeper than `LANE_BEND.slope`.
+ * along a smoothstep centred on the vertex, `half` metres long on either side (`handoffHalf`).
  */
-function acrossVertex(a: number, b: number, x: number): number {
+function acrossVertex(a: number, b: number, x: number, half: number): number {
   const delta = b - a;
   if (Math.abs(delta) < 1e-3) return x < 0 ? a : b;
-  // A smoothstep's steepest slope is 1.5× its mean.
-  const half = handoffHalf(a, b);
   const u = Math.max(0, Math.min(1, (x + half) / (2 * half)));
   return a + delta * u * u * (3 - 2 * u);
 }
 
-const handoffHalf = (a: number, b: number) =>
-  Math.abs(b - a) < 1e-3
-    ? 0
-    : Math.min(LANE_BEND.handoffMaxM / 2, Math.max(1, (0.75 * Math.abs(b - a)) / LANE_BEND.slope));
+/**
+ * How far before and after a vertex a vehicle moves from lane `a` to lane `b`, m: as gently as
+ * `LANE_BEND.handoff` where the shorter of the two lines, `room` metres, has room for it, and never
+ * steeper than `LANE_BEND.slope`.
+ */
+const handoffHalf = (a: number, b: number, room: number) => {
+  const delta = Math.abs(b - a);
+  if (delta < 1e-3) return 0;
+  // A smoothstep's steepest slope is 1.5× its mean.
+  const [least, most] = [LANE_BEND.slope, LANE_BEND.handoff].map((slope) => (0.75 * delta) / slope);
+  return Math.min(LANE_BEND.handoffMaxM / 2, Math.max(1, least!, Math.min(most!, room / 2)));
+};
 
 /** Replaced as a whole, so a shallow movement snapshot retains the accepted maneuver. */
 export type RoadManeuver = Readonly<{
@@ -2000,7 +2006,8 @@ export class TileLife {
           const spec = VEHICLES[vehicle];
           speed = Math.min(speed * spec.speed, spec.maxSpeed ?? Infinity);
           paint = spec.paints[Math.floor(rng() * spec.paints.length)]!;
-          if (rule.kind === 'vehicle') lane = rng();
+          // Most keep right, so few have to cross over where a one-way street begins or ends.
+          if (rule.kind === 'vehicle') lane = Math.cbrt(rng());
         }
         if (rule.kind === 'dog') paint = DOG_PAINTS[Math.floor(rng() * DOG_PAINTS.length)]!;
         const mover: Mover = {
@@ -2230,7 +2237,8 @@ export class TileLife {
       const ahead = this.lineLength(line) / pm - travelled;
       if (this.straightOn(line, dir, outLine, outDir))
         bend = stronger(bend, eased(this.bendOn(m, outLine, outDir, 0), ahead));
-      shift += acrossVertex(lane, this.mergeLane(m, outLine), -ahead) - lane;
+      const to = this.mergeLane(m, outLine);
+      shift += acrossVertex(lane, to, -ahead, this.handoff(lane, to, line, outLine)) - lane;
     }
     if (came !== undefined) {
       const inLine = came >> 1,
@@ -2238,9 +2246,17 @@ export class TileLife {
       const end = this.lineLength(inLine) / pm;
       if (this.straightOn(inLine, inDir, line, dir))
         bend = stronger(bend, eased(this.bendOn(m, inLine, inDir, end), travelled));
-      shift += acrossVertex(this.mergeLane(m, inLine), lane, travelled) - lane;
+      const from = this.mergeLane(m, inLine);
+      shift += acrossVertex(from, lane, travelled, this.handoff(from, lane, inLine, line)) - lane;
     }
     return lane + shift + bend;
+  }
+
+  /** `handoffHalf` from lane `a` of one line to lane `b` of the other. */
+  private handoff(a: number, b: number, line: number, other: number): number {
+    // A route may still name a line that is gone: then it has no room.
+    const room = Math.min(this.lineLength(line), this.lineLength(other)) / this.perMeter || 0;
+    return handoffHalf(a, b, room);
   }
 
   /** Metres a mover has travelled along its line. */
@@ -2295,7 +2311,7 @@ export class TileLife {
     if (next !== undefined && next >= 0) {
       const outLine = next >> 1,
         outDir = next & 1 ? -1 : 1;
-      let reach = handoffHalf(lane, this.mergeLane(m, outLine));
+      let reach = this.handoff(lane, this.mergeLane(m, outLine), m.line, outLine);
       if (this.straightOn(m.line, m.dir, outLine, outDir))
         reach = Math.max(reach, Math.abs(this.bendOn(m, outLine, outDir, 0)) / LANE_BEND.slope);
       if (reach > 0 && high >= length - reach) return true;
@@ -2304,7 +2320,7 @@ export class TileLife {
     if (came === undefined) return false;
     const inLine = came >> 1;
     const inDir = came & 1 ? 1 : -1;
-    let reach = handoffHalf(this.mergeLane(m, inLine), lane);
+    let reach = this.handoff(this.mergeLane(m, inLine), lane, inLine, m.line);
     if (this.straightOn(inLine, inDir, m.line, m.dir))
       reach = Math.max(
         reach,
