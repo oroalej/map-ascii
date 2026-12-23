@@ -21,6 +21,7 @@ import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
+import { flagGlsl } from './flags';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
 export const Ground = {
@@ -341,6 +342,12 @@ export const Mark = {
 } as const;
 /** What hangs from a string: the season's pennants, a feast's red and yellow, or bulbs. */
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
+/**
+ * What a stamp does with its looks (drawings/furniture.ts `LOOKS`): a flag takes the wind's, a
+ * tree's lights run through them by night, and a star that hangs in the wind glows from one to the
+ * next.
+ */
+export const Moves = { none: 0, flies: 1, runs: 2, glows: 3 } as const;
 
 /** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
 export const NEAR = 1.5;
@@ -355,12 +362,15 @@ precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_ends;   // tile units: from and to, or one point
 layout(location = 1) in vec4 a_shape;  // a road record's, a stamp's, or a line's or a point's class and variant
-layout(location = 2) in vec3 a_paint;
+layout(location = 2) in vec3 a_paint;  // a road record's, or a stamp's seed, ${'`Moves`'} and how many looks
 uniform vec4 u_place;                  // tile units to canvas px: scale, offset
 uniform vec2 u_slots;
 uniform vec2 u_box;
 uniform vec2 u_offset;
+uniform vec2 u_shift;
+uniform vec2 u_cell;
 uniform float u_perMeter;
+uniform float u_lamps;
 uniform int u_from;
 uniform vec3 u_places[${stamps}];              // the stamps at this size: columns, rows, first row
 flat out ivec2 v_code;                 // its shape, and all of its code
@@ -368,7 +378,8 @@ flat out vec4 v_ends;                  // canvas px
 flat out vec2 v_half;
 flat out vec3 v_paint;
 flat out ivec3 v_stamp;                // its first slot, and its first row of characters
-
+out vec2 v_press;                      // the air on a string, from end to end of it
+${flagGlsl}
 void main() {
   int code = int(a_shape.z + 0.5), kind = int(a_shape.x + 0.5), variant = int(a_shape.w + 0.5);
   int shape = code & 7;
@@ -390,14 +401,24 @@ void main() {
   v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
   v_paint = a_paint;
   v_stamp = ivec3(0);
+  v_press = vec2(0.0);
   if (shape == ${RoadShape.corner} || (shape >= ${Mark.arm} && shape != ${Mark.stamp} && u_box.x > ${float(NEAR)} * u_perMeter)) return;
   vec2 to;
+  int moves = shape == ${Mark.stamp} ? int(a_paint.y + 0.5) : ${Moves.none}, look = 0;
+  bool swings = moves == ${Moves.flies} || moves == ${Moves.glows} || (shape == ${Mark.string} && kind < ${Hung.warm});
+  if (swings) v_press = airAt(mix(a, b, q.x));
   if (shape == ${Mark.stamp}) {
     // It stands on the middle of its last row.
     vec3 size = u_places[kind];
     if (size.x == 0.0) return;
     vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
-    v_stamp = ivec3(first, size.z);
+    if (moves == ${Moves.flies}) look = flagLook(v_press, int(a_paint.x));
+    else if (moves != ${Moves.none}) v_half = vec2(u_lamps);
+    if (moves > ${Moves.flies} && u_lamps > 0.0)
+      look = int(u_time * (moves == ${Moves.runs} ? 1.6 : 0.7) + 0.3 * a_paint.x) % int(a_paint.z + 0.5);
+    // A star swings a character over at the crest of a gust.
+    if (moves == ${Moves.glows} && abs(v_press.x) > 0.4) first.x += sign(v_press.x);
+    v_stamp = ivec3(first, size.z + float(look) * size.y);
     to = first + q * size.xy;
   } else {
     float span = length(b - a), wide = 0.0, past = length(u_box);
@@ -422,6 +443,8 @@ flat in vec4 v_ends;
 flat in vec2 v_half;
 flat in vec3 v_paint;
 flat in ivec3 v_stamp;
+in vec2 v_press;
+uniform float u_time;
 uniform sampler2D u_stamps;    // color, and which character; past 128, its own light
 uniform vec3 u_flags[3];       // the season's colors
 ${cellHashGlsl}
@@ -564,10 +587,24 @@ void draw(vec2 mid) {
     // Every second or third character of the string has something hanging from it.
     int at = steep ? site().y : site().x, hung = int(v_half.x + 0.5), each = steep || hung > ${Hung.pennants} || meters > 0.78 ? 2 : 3;
     int which = at / each + int(v_paint.x);
-    vec3 flag = hung == ${Hung.warm} ? vec3(1.0, 0.82, 0.5) : u_flags[hung == ${Hung.feast} ? which & 1 : which % 3];
     bool bulb = hung >= ${Hung.warm};
+    vec3 flag = hung == ${Hung.warm} ? vec3(1.0, 0.82, 0.5) : u_flags[hung == ${Hung.feast} ? which & 1 : which % 3];
     if (at % each != 0) mark(line, quiet(vec3(hung == ${Hung.feast} ? 0.24 : 0.5), 3.4));
-    else mark(bulb || meters > 0.78 ? '*' : 'v', bulb ? mix(clear(flag), flag, u_lamps) : max(clear(flag), flag * 0.7));
+    else if (bulb) {
+      if (u_lamps > 0.0) {
+        // By night the bulbs take their next color one after another, the way the string goes; those
+        // of a single color pass a brighter light along.
+        which = 3072 + ((steep ? dir.y : dir.x) < 0.0 ? -which : which);
+        int beat = int(u_time * 2.0) - which;
+        flag = hung == ${Hung.warm} ? flag * ((beat & 3) == 0 ? 1.2 : 0.7) : u_flags[(2 * which + (beat >> 2)) % 3];
+      }
+      mark('*', mix(clear(flag), flag, u_lamps));
+    } else {
+      // A gust that runs along the string leans the pennants over, the first and the last by turns.
+      float lean = length(v_press);
+      bool blown = lean > ((int(u_time * 3.0) + which & 1) == 0 ? 0.2 : 0.45);
+      mark(meters > 0.78 ? '*' : !blown ? 'v' : v_press.x < 0.0 ? '/' : '\\', max(clear(flag), flag * (blown ? 1.0 : 0.7)));
+    }
   } else mark(line, clear(vec3(0.6, 0.62, 0.68)));
 }
 void main() {
