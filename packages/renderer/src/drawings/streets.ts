@@ -19,7 +19,7 @@ import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { isSeasonalFixture } from '../life/seasonal';
-import { pedestrianState, signalState } from '../life/signals';
+import { pedestrianState, signalLight, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -169,12 +169,12 @@ export function signaling(
   for (const fixture of fixtures)
     if (fixture.kind === 'signal') {
       const { seed, group, midBlock } = fixture;
-      stand(signalState(seed, at, midBlock, offsets)[group], fixture.base, 1);
+      stand(signalLight(signalState(seed, at, midBlock, offsets), group), fixture.base, 1);
     } else if (fixture.kind === 'pedestrian-signal') {
       const { seed, group, midBlock } = fixture;
       const state = pedestrianState(seed, at, midBlock, group, offsets);
-      // The walking figure blinks once a second while the crossing clears.
-      if (state !== 'flash' || !(Math.floor(at * 2) % 2))
+      // The walking figure blinks once a second while the crossing clears, and a broken one is out.
+      if (state !== 'dark' && (state !== 'flash' || !(Math.floor(at * 2) % 2)))
         stand(state === 'dont' ? 'wait' : 'walk', fixture.base, 1);
     }
   return records;
@@ -301,8 +301,8 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   if (!draw) return;
   for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
-  // Signals change by the half second at most.
-  const at = Math.floor(clock.at * 2);
+  // Signals change by the half second at most, unless a click has set them to another time.
+  const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const anew = !hardware.tile || hardware.fixtures !== fixtures;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);

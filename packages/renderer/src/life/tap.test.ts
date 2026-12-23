@@ -95,12 +95,12 @@ it('only presses signal hardware admitted by the drawn-frame capture', () => {
       },
     ],
   );
-  expect(f.world.tapReceipts).toEqual([{ id: 2, action: 'signal' }]);
+  expect(f.world.tapReceipts).toEqual([{ id: 2, action: 'signal', went: 'changed' }]);
   expect(signalState(f.signal.seed, f.world.signalClock, false, f.world.signalOffsets).a).toBe(
     'amber',
   );
 });
-it('requests anger from four stoppable drivers before the signal, excluding a driver past it', () => {
+it('has the four nearest drivers that a click stops complain, but none that is past the light', () => {
   const f = signalWorld();
   const drivers = Array.from({ length: 6 }, (_, i) => {
     const x = 2048 - (25 + i * 4) * f.life.perMeter;
@@ -114,7 +114,7 @@ it('requests anger from four stoppable drivers before the signal, excluding a dr
   past.v = f.life.perMeter;
   f.life.movers.push(past, ...drivers);
   f.world.visible(19, 1, f.at);
-  const request = vi.spyOn(f.life, 'requestEmoji');
+  const poke = vi.spyOn(f.life, 'pokeEmoji');
   f.world.step(
     0.01,
     undefined,
@@ -136,13 +136,17 @@ it('requests anger from four stoppable drivers before the signal, excluding a dr
       },
     ],
   );
-  expect(f.world.tapReceipts).toEqual([{ id: 1, action: 'signal' }]);
-  const angry = request.mock.calls.filter((call) => call[2] === 'angry');
-  expect(angry.map((call) => call[0])).toEqual(drivers.slice(0, 4));
-  expect(angry.some((call) => call[0] === past)).toBe(false);
-  expect(
-    drivers.slice(0, 4).every((driver) => f.world.emojiMemory.cue(driver)?.mood === 'angry'),
-  ).toBe(true);
+  expect(f.world.tapReceipts).toEqual([{ id: 1, action: 'signal', went: 'changed' }]);
+  // Every other one sounds the horn.
+  const moods = ['honk', 'impatient', 'honk', 'impatient'];
+  expect(poke.mock.calls.map(([owner, , mood]) => [owner, mood])).toEqual(
+    moods.map((mood, i) => [drivers[i], mood]),
+  );
+  expect(drivers.map((driver) => f.world.emojiMemory.cue(driver)?.mood)).toEqual([
+    ...moods,
+    undefined,
+    undefined,
+  ]);
 });
 it('a candle tap reaches nearby seasonal grave visitors only while their season is active', () => {
   const builder = new LifeBuilder();
@@ -617,7 +621,7 @@ function fixture() {
   const handlers: TapHandlers = {
     folklore: vi.fn(() => false),
     agent: vi.fn(),
-    signal: vi.fn(() => false),
+    signal: vi.fn(() => undefined),
     procession: vi.fn(() => false),
     carnival: vi.fn(),
     candle: vi.fn(),
@@ -651,13 +655,15 @@ describe('tap arbitration', () => {
     'stops at the first accepted %s',
     (kind) => {
       const f = fixture();
-      f.handlers[kind] = vi.fn(() => true);
+      if (kind === 'signal') f.handlers.signal = vi.fn(() => 'busy' as const);
+      else f.handlers[kind] = vi.fn(() => true);
       const receipt = resolveTap(
         { ...f.tap, folklore: 'ghost', firework: true },
         f.sources,
         f.handlers,
       );
       expect(receipt.action).toBe(kind);
+      expect(receipt.went).toBe(kind === 'signal' ? 'busy' : undefined);
       expect(f.handlers.rice).not.toHaveBeenCalled();
     },
   );

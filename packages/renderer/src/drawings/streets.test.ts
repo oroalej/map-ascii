@@ -6,7 +6,7 @@ import type { Programs } from '../gpu-context';
 import type { StreetFixture } from '../life/fixtures';
 import { legendEntries } from '../legend';
 import { LampState } from '../life/lights';
-import { pedestrianState, signalState } from '../life/signals';
+import { pedestrianState, signalIdentity, signalLight, signalState } from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
@@ -264,7 +264,10 @@ it("shows a signal's color and its crossing's figure by the shared clock", () =>
   const seen = new Set<number | undefined>();
   for (let clock = 0; clock < 90; clock += 0.5) {
     const [car, person] = records([signal, walker], clock);
-    expect(car).toMatchObject({ stamp: stampIndex(signalState(body.seed, clock).a), on: 1 });
+    expect(car).toMatchObject({
+      stamp: stampIndex(signalLight(signalState(body.seed, clock), 'a')),
+      on: 1,
+    });
     const state = pedestrianState(body.seed, clock, false, 'a');
     const figure = stampIndex(state === 'dont' ? 'wait' : 'walk');
     // It blinks while the crossing clears.
@@ -274,6 +277,20 @@ it("shows a signal's color and its crossing's figure by the shared clock", () =>
   expect(seen).toEqual(
     new Set([...(['red', 'amber', 'green', 'walk', 'wait'] as const).map(stampIndex), undefined]),
   );
+});
+
+it("blinks a broken signal, and puts its crossing's figure out", () => {
+  const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
+  const offsets = { [signalIdentity(body.seed, false)]: { ahead: 0, broken: 10 } };
+  const stamps = (at: number) => {
+    const all = signaling([signal, walker], tile, { at, offsets });
+    return Array.from({ length: all.length / ROAD_STRIDE }, (_, i) => all[i * ROAD_STRIDE + 4]);
+  };
+  expect([5, 5.4, 5.5, 5.9, 6].map(stamps)).toEqual(
+    (['amber', 'amber', 'dark', 'dark', 'amber'] as const).map((kind) => [stampIndex(kind)]),
+  );
+  // It is back.
+  expect(stamps(10)).toEqual([stampIndex('amber'), stampIndex('wait')]);
 });
 
 it('knows what every class of open ground is made of, and leaves trees and agents alone', () => {
@@ -454,4 +471,12 @@ it('sends the street hardware again only when it or a signal may have changed', 
   at(0.6);
   at(0.6, [lamp()]);
   expect(calls.bufferData).toHaveBeenCalledTimes(3);
+  // A click sets it to a time of its own, which shows at once.
+  const pressed = (clock: number) => ({
+    at: clock,
+    offsets: { [signalIdentity(body.seed, false)]: { ahead: 3.21 } },
+  });
+  for (const clock of [0.6, 0.65, 0.71])
+    drawFurniture(gl, set, targets, frame(20, { fixtures, clock: pressed(clock) }));
+  expect(calls.bufferData).toHaveBeenCalledTimes(5);
 });

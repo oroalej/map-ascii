@@ -123,6 +123,8 @@ export const STAMPS = {
   red: signal('R', 0),
   amber: signal('A', 1),
   green: signal('G', 2),
+  // Between two blinks of one that is broken.
+  dark: ['k', '', ".-.\n|.|\n|.|\n|.|\n'|'\n |", '[.]\n |', '.'],
   walk: walker('G'),
   wait: walker('R'),
   parol: PAROLS[0]!,

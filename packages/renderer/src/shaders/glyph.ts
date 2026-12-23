@@ -530,7 +530,8 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   if (fixture.a == 0.0) return vec3(0.0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   int phase = int(fixture.b * 255.0 + 0.5);
-  if (part != ${FixturePart.signal}) return vec3(0.0);
+  // Phase 3 is dark.
+  if (part != ${FixturePart.signal} || phase > 2) return vec3(0.0);
   int cls = int(texelFetch(u_glyphs, source, 0).g * 255.0 + 0.5) & 63;
   if (!fixtureSurface(cls, texelFetch(u_attr, source, 0).r)) return vec3(0.0);
   float angle = floor(lookup.b * 255.0 + 0.5) * 6.28318530718 / 256.0;
@@ -547,7 +548,7 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   }
   float falloff = 1.0 - smoothstep(0.0, ${float(SIGNAL_LIGHT.haloRadius)}, length(delta));
   float halo = falloff * falloff * ${float(SIGNAL_LIGHT.haloStrength)} * night;
-  return u_fixturePaints[3 + min(phase, 2)] * (beam + halo) * fixture.a;
+  return u_fixturePaints[3 + phase] * (beam + halo) * fixture.a;
 }
 
 ${seasonal ? festivePulseGlsl : ''}
@@ -622,8 +623,8 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
     glow = u_fixturePaints[2];
     glowShare = lamp;
   }
-  if (part == ${FixturePart.signal}) {
-    glow = u_fixturePaints[3 + min(info, 2)];
+  if (part == ${FixturePart.signal} && info < 3) {
+    glow = u_fixturePaints[3 + info];
     glowShare = 1.0;
   }
   ${

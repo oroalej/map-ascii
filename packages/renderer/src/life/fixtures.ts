@@ -17,7 +17,7 @@ import {
 import type { TileId } from '../tiles';
 import { SIGNAL_STRIDE, type LifeGeometry } from './geometry';
 import { LAMP_STRIDE, LampState, lightByte, placeSeed, SIDE_CELLS, type LightGrid } from './lights';
-import { signalState, type SignalOffsets } from './signals';
+import { signalLight, signalState, type SignalOffsets } from './signals';
 import { boundsOf } from './occupancy';
 import {
   packSeasonalFixtures,
@@ -110,7 +110,8 @@ export const FixturePart = {
   palayCover: 51,
 } as const;
 
-const signalColor = { red: 0, amber: 1, green: 2 } as const;
+/** `dark`: between two blinks of a controller that has broken down. */
+const signalColor = { red: 0, amber: 1, green: 2, dark: 3 } as const;
 
 /** Compact screen-space rays; cars retain their separate metric headlight settings. */
 export const SIGNAL_LIGHT = {
@@ -356,7 +357,9 @@ export function updateFixtureSignals(
   let changed = false;
   for (const signal of packed.signals) {
     const color =
-      signalColor[signalState(signal.seed, clock, signal.midBlock, offsets)[signal.group]];
+      signalColor[
+        signalLight(signalState(signal.seed, clock, signal.midBlock, offsets), signal.group)
+      ];
     if (color === signal.color) continue;
     packed.texels[signal.at + 2] = signal.color = color;
     changed = true;
@@ -473,7 +476,7 @@ export function packFixtures(
     const base = grid.toCell(...fixture.base),
       right = grid.toCell(...fixture.right);
     const { seed, group, midBlock } = fixture;
-    const color = signalColor[signalState(seed, clock, midBlock, offsets)[group]];
+    const color = signalColor[signalLight(signalState(seed, clock, midBlock, offsets), group)];
     const cell = write(base, '•', FixturePart.signal, color, signalOpacity);
     if (cell < 0) continue;
     const turn = Math.atan2(
