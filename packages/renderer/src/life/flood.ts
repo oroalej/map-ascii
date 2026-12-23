@@ -43,7 +43,7 @@ export const FLOOD = {
   inlet: utilitySeed('flood:bay'),
 } as const;
 
-/** How deep water changes who gets through, m (the MMDA's flood gauge, docs/cities/naga.md "Storms"). */
+/** How deep water changes who gets through, m (the MMDA's flood gauge, "Storms" in the city's brief). */
 export const WADE = {
   /** Shallower than this, it is only a wet street. */
   wet: 0.04,
