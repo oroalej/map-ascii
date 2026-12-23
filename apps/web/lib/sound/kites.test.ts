@@ -9,6 +9,16 @@ const kite = (east: number, pull = 0.5): SoundingAgent => ({
   ...{ kind: 'person', lng: east * METER, lat: 0 },
   kite: { pull },
 });
+/** The line it hangs on, which is somebody of its own. */
+const string = (from: number, to: number): SoundingAgent => ({
+  ...{ kind: 'bird', lng: from * METER, lat: 0 },
+  line: {
+    points: [from, to].map((east) => [east * METER, 0]),
+    paints: [0],
+    layer: { cls: 'life_bird', bit: 8, string: true },
+    short: true,
+  },
+});
 const someone = (figure: 'adult' | 'child', east: number): SoundingAgent => ({
   ...{ kind: 'person', lng: east * METER, lat: 0 },
   people: [{ figure, paint: 0, lateral: 0, back: 0, flap: 0 }],
@@ -42,8 +52,14 @@ it('flutters louder and a little quicker the harder it pulls, and hardly in a lu
 it('is one kite, the nearest, however hard the others pull', () => {
   const alone = heard([kite(10, 0.4)]);
   expect(heard([kite(20, 1), kite(10, 0.4), kite(-25, 1)])).toEqual(alone);
-  // And nobody walks or talks up there.
-  expect([...crowds(scene({ agents: [kite(0)] })).keys()]).toEqual([]);
+  // And nobody walks or talks up there, nor does its string ring like a crossing's barrier.
+  const agents = [string(-30, 0), kite(0)];
+  expect([...crowds(scene({ agents })).keys()]).toEqual([]);
+  expect([...loopLevels(scene({ agents })).keys()]).toEqual(['kite']);
+  // One in the hand is still.
+  const held = { ...kite(0), kite: { pull: 0, held: true } as const };
+  expect(heard([held])).toBeUndefined();
+  expect(heard([held, kite(10, 0.4)])).toEqual(alone);
 });
 
 it('hears children under a kite now and then, and not without one', () => {
@@ -53,6 +69,8 @@ it('hears children under a kite now and then, and not without one', () => {
   expect(flown.perMinute).toBeLessThan(2);
   expect(flown.pan).toBeGreaterThan(0);
   expect(flown.gain).toBeGreaterThan(voices([kite(25), someone('child', 50)])!.gain);
+  // The longest string there is.
+  expect(voices([kite(30), someone('child', -28)])!.perMinute).toBeGreaterThan(0);
   for (const agents of [
     [child],
     [kite(25)],

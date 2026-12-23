@@ -4,7 +4,7 @@ import { carryOf } from './carry';
 import { closeness, hearFrom, metersBetween } from './view';
 
 /** A child no farther than this from under a kite, m, holds its line. */
-const LINE_M = 45;
+const LINE_M = 59;
 
 /** How near it is, 0-1, and on which side, -1 to 1. */
 type Near = { near: number; pan: number };

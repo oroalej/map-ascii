@@ -325,9 +325,9 @@ function listen(
   const { kind, vehicle, peddler } = agent;
   // Only the nearest is heard, by how hard it pulls (kites.ts).
   if (agent.kite) return;
-  // A closed crossing's barrier: the one line that is drawn however short.
+  // A closed crossing's barrier: the one line that is drawn however short, but for a kite's string.
   if (agent.line) {
-    if (agent.line.short) hear('crossingBell');
+    if (agent.line.short && !agent.line.layer?.string) hear('crossingBell');
     return;
   }
   if (kind === 'person') {
