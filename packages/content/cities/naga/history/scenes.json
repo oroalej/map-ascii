@@ -3062,7 +3062,6 @@
     "moment/great-fire": {
       "night": 0.55,
       "quiet": true,
-      "names": true,
       "still": 11,
       "acts": [
         {
