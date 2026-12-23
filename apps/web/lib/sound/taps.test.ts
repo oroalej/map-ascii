@@ -132,6 +132,23 @@ it('answers for trees, water and grass', () => {
   expect(touch('grass')).toEqual(['swish']);
 });
 
+it('blows softly, through leaves and grass where there are any, and quieter gust upon gust', () => {
+  const gust = (trees: number, blades: number, again = 0) =>
+    answer({ kind: 'gust', trees, blades, again, ...at });
+  expect(names(gust(0, 0))).toEqual(['whoosh']);
+  expect(names(gust(0.4, 0))).toEqual(['whoosh', 'shake']);
+  expect(names(gust(0, 0.6))).toEqual(['whoosh', 'swish']);
+  expect(names(gust(0.3, 0.3))).toEqual(['whoosh', 'shake', 'swish']);
+  // The leaves only once it gets to them, and never as loud as it is itself.
+  const [air, leaves] = gust(0.4, 0);
+  expect(leaves!.after).toBeGreaterThan(0);
+  expect(leaves!.gain).toBeLessThan(air!.gain!);
+  const loud = [0, 1, 2, 9].map((again) => gust(0, 0, again)[0]!.gain!);
+  expect([...loud].sort((a, b) => b - a)).toEqual(loud);
+  expect(loud[2]).toBeLessThan(loud[0]!);
+  expect(loud[3]).toBeGreaterThan(0.2);
+});
+
 it('hears who comes to the window as they look, when they are there', () => {
   const house = (id: string, parentId?: string) =>
     ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;
@@ -172,6 +189,22 @@ it('strikes the bell of the church three times at its own note, but none in the 
   expect(ring({}, true)).toEqual([]);
 });
 
+it('switches a streetlight, and a block with its neighbors, but nothing in the past', () => {
+  const lamp = (on: boolean, past = false) => answer({ kind: 'lamp', on, ...at }, {}, { past });
+  expect(names(lamp(true))).toEqual(['lampSwitch', 'ballast']);
+  expect(names(lamp(false))).toEqual(['lampSwitch']);
+  const outage = (on: boolean, crowd = true, past = false) =>
+    answer({ kind: 'outage', on, crowd, ...at }, {}, { past });
+  expect(names(outage(true))).toEqual(['clunk', 'aww']);
+  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  // They need a moment to see it.
+  for (const on of [true, false]) expect(outage(on)[1]!.after).toBeGreaterThan(0.3);
+  expect(names(outage(true, false))).toEqual(['clunk']);
+  expect(names(outage(false, false))).toEqual(['hum']);
+  for (const on of [true, false])
+    expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
+});
+
 it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;
@@ -194,4 +227,27 @@ it('answers for a landmark by what it is', () => {
   expect(opened('osm:way/3', 'building_market')).toBe('chime');
   expect(opened('osm:way/3', 'building_school')).toBe('schoolBell');
   expect(opened('osm:way/3', 'building_religious')).toBeUndefined();
+});
+
+it('hears whoever is petted, picked up and set down, lower the heavier they are', () => {
+  const hear = (kind: 'pet' | 'lift' | 'land', over: Partial<SoundingAgent>, water?: true) =>
+    answer({ kind, agent: agent(over), ...at, ...(water && { water }) });
+  expect(names(hear('pet', { kind: 'dog' }))).toEqual(['yawn']);
+  // A cat purrs for as long as it is petted (mix.ts).
+  expect(hear('pet', { kind: 'cat' })).toEqual([]);
+  const child = { people: [{ figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 }] } as const;
+  const tricycle = { kind: 'vehicle', vehicle: 'tricycle' } as const;
+  for (const [kind, name] of [
+    ['lift', 'lift'],
+    ['land', 'thump'],
+  ] as const) {
+    const [heavy, usual, light] = [tricycle, {}, child].map((who) => hear(kind, who as never)[0]!);
+    expect([heavy!.name, usual!.name, light!.name]).toEqual([name, name, name]);
+    expect(heavy!.rate).toBeLessThan(usual!.rate!);
+    expect(usual!.rate).toBeLessThan(light!.rate!);
+  }
+  // They fall there first.
+  const [plop, ...more] = hear('land', {}, true);
+  expect([plop!.name, more]).toEqual(['plop', []]);
+  expect(plop!.after).toBeGreaterThan(0);
 });

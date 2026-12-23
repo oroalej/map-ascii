@@ -1370,6 +1370,16 @@ export const BEAM = { length: 14, spread: 0.35, strength: 0.8 } as const;
 export const CANDLE = { radius: 6, strength: 0.85 } as const;
 
 /**
+ * A flashlight (life/lights.ts `packTorches`): pools one behind the other, each so many m ahead of
+ * the hand and `radius` m across, `strength` at its brightest.
+ */
+export const TORCH = [
+  { ahead: 2, radius: 1.4, strength: 0.7 },
+  { ahead: 4, radius: 2.1, strength: 0.55 },
+  { ahead: 6.5, radius: 3, strength: 0.4 },
+] as const;
+
+/**
  * Floodlit landmarks (life/lights.ts): the light washes `spill` m past a landmark's footprint,
  * counted at most `maxRadius` m from its center (a big campus is lit around its heart, not
  * whole), `strength` at its brightest; a point landmark counts as `pointRadius` m across.

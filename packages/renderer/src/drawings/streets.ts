@@ -14,6 +14,7 @@ import {
   type Mesh,
 } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
@@ -127,18 +128,22 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      if (fixture.style === 'lantern') stand('lantern', fixture.base);
+      const on = fixture.out ? -1 : 0;
+      if (fixture.style === 'lantern') stand('lantern', fixture.base, on);
       else if (fixture.state !== LampState.dead) {
         line(Mark.arm, fixture.base, fixture.tip);
-        stand('lamp', fixture.tip);
+        stand('lamp', fixture.tip, on);
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
     else if (fixture.kind === 'season-lantern')
-      move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
+      if (fixture.out) stand('parol', fixture.lamp.forward, -1);
+      else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
-      if (record.kind === 'christmas-tree') move('fir', record.at, Moves.runs, record.seed);
+      if (record.kind === 'christmas-tree')
+        if (fixture.out) stand('fir', record.at, -1);
+        else move('fir', record.at, Moves.runs, record.seed);
       else if (record.kind === 'light-string')
         line(
           Mark.string,
@@ -147,6 +152,8 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
           record.palette === 'christmas' ? Hung.christmas : Hung.warm,
           // Along a roof's edge, or over the crowns.
           Number(!!record.mount),
+          0,
+          Number(!!fixture.out),
         );
     }
   return records;
@@ -189,7 +196,7 @@ function recorder(tile: TileId) {
     moves = 0,
     looks = 0,
   ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
-  /** `on` shines day and night, not only with the streetlights. */
+  /** `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all. */
   const stand = (kind: StampKind, at: Point, on = 0) =>
     line(Mark.stamp, at, at, stampIndex(kind), on);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
@@ -266,6 +273,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
       u_fish: !!weather.fish && frame.time > 0,
+      ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),
       u_mist: weather.mist ?? 0,
       u_mistOffset: weather.mistOffset ?? [0, 0],

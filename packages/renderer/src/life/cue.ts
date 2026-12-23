@@ -25,6 +25,8 @@ export type CueConfig<C> = {
 export type CueFrame = LifeSurfaceFrame & {
   speakers?: SpeakerGrid;
   toCell: (lng: number, lat: number) => [number, number];
+  /** The `inspectionId` of whoever the visitor carries: they are not drawn where the frame has them. */
+  carried?: number;
   size: { width: number; height: number };
 };
 type Candidate<C> = {
@@ -83,6 +85,7 @@ export class CueController<C extends { id: string }> {
     const pairCounts = this.config.group ? new Map<string, number>() : undefined;
     for (let i = 0; i < frame.agents.length; i++) {
       const agent = frame.agents[i]!;
+      if (frame.carried !== undefined && agent.inspectionId === frame.carried) continue;
       const cue = this.config.pick(agent);
       if (!cue) continue;
       const pair = this.config.group?.(cue);

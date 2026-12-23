@@ -2,7 +2,7 @@ import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN, type Level } from './mix';
 import type { ShotName } from './synth';
-import { closeness, fade, hearFrom, nearness } from './view';
+import { atHand, closeness, fade, hearFrom, nearness } from './view';
 
 type Species = NonNullable<SoundingAgent['bird']>['species'];
 /** The wings of one bird that is off, or its cry, `delay` seconds from now. */
@@ -27,8 +27,6 @@ const FLOCK = 5;
 const FLOCK_GAP = 1.2;
 /** A bird that was heard isn't again for this long, s, however often it swerves. */
 const GONE = 3;
-/** Whoever points at a bird hears it, off to the side too, as if it were at least this close. */
-const POINTED = 0.65;
 /** A bird that leaves of its own accord, or in a gust, is in no such hurry. */
 const CALM = 0.6;
 /** Birds not looked at for this long, s, may be anywhere by now. */
@@ -104,8 +102,8 @@ export class Flights {
       if (leaves && now - heard > GONE) {
         heard = now;
         const from = hearFrom(s, agent);
-        const close = closeness(from, carryOf(WINGS[species].name));
-        const near = flees ? Math.max(close, POINTED) : close;
+        // Whoever points at a bird hears it, off to the side too.
+        const near = (flees ? atHand : closeness)(from, carryOf(WINGS[species].name));
         off.push({ id, species, flees, near, pan: 0.7 * from.pan });
       }
       known.set(id, { perched, flees, heard });

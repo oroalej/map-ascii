@@ -7,11 +7,12 @@ import { placeLampSupports, type LitLine } from '@atlas/shared';
  *   and put on the cell grid as pools of light and lamp heads (`packLights`). Some are out and
  *   some flicker.
  * - floodlights on landmarks (`packLights`, no head);
- * - moving vehicles' headlight beams (`packBeams`) and the candles people carry (`packCandles`).
+ * - moving vehicles' headlight beams (`packBeams`) and the candles and flashlights people carry
+ *   (`packCandles`, `packTorches`).
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT } from './config';
+import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT, TORCH } from './config';
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -96,6 +97,8 @@ export type VisibleLamp = {
   worldPool?: readonly [number, number, number, number];
   /** Seasonal fixtures provide their own glyph and need only the compact pool. */
   headless?: boolean;
+  /** It has a power of its own, which no brownout takes (power.ts). */
+  own?: true;
   lng: number;
   lat: number;
   center: [number, number];
@@ -190,7 +193,8 @@ const candleBatches = new WeakMap<
  * `lightByte`), 255 in B under a streetlight's head, which stands at least `SIDE_CELLS` from its
  * road's center line, and 255 in A where a light claims the cell (its pool, a cell's ring around
  * it, since the glyph pass filters the pool across cells, and its head). A lamp that is out casts
- * no pool; a floodlight has no head. Returns how many heads landed on the grid.
+ * no pool; a floodlight has no head. In B a brownout has marks of its own (power/mark.ts). Returns
+ * how many heads landed on the grid.
  */
 export function packLights(
   out: Uint8Array,
@@ -656,4 +660,31 @@ export function packCandles(
     lit++;
   });
   return lit;
+}
+
+/**
+ * What tells a flashlight's beam from a vehicle's lights (seed 0, and `BRAKE_GLOW`), and its color,
+ * paler than any lamp's.
+ */
+export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;
+
+/** The flashlights people carry in a brownout (config.ts `TORCH`), pale on the ground before them. */
+export function packTorches(
+  out: Uint8Array,
+  grid: LightGrid,
+  agents: readonly VisibleAgent[],
+  cellsPerMeter: number,
+  clocks?: (cell: number, token: number) => void,
+) {
+  const g = lightByte(LampState.beam, TORCH_LIGHT.seed);
+  for (const { torch, lng, lat, ahead } of agents) {
+    if (!torch || !ahead) continue;
+    const [x, y] = grid.toCell(lng, lat);
+    const [ax, ay] = grid.toCell(...ahead);
+    for (const at of TORCH) {
+      const r = Math.max(1, at.radius * cellsPerMeter);
+      const [cx, cy] = [x + (ax - x) * at.ahead, y + (ay - y) * at.ahead];
+      pool(out, grid, cx, cy, r, r, at.strength, g, clocks);
+    }
+  }
 }

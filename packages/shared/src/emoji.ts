@@ -67,6 +67,7 @@ export const EMOJI_MOODS = [
   'tired',
   'bell',
   'bark',
+  'dizzy',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -141,6 +142,7 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   tired: '😩',
   bell: '🔔',
   bark: '📢',
+  dizzy: '😵',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

@@ -377,3 +377,19 @@ describe('production cue wrappers', () => {
     },
   );
 });
+
+it('leaves out whoever the visitor carries, until they stand there again', () => {
+  const dizzy = { id: 'poke', subject: 'person', mood: 'dizzy', poke: true } as const;
+  const f = fixture([
+    { kind: 'person', lng: 20, lat: 20, flap: 0, inspectionId: 7, emoji: dizzy },
+    { kind: 'person', lng: 50, lat: 40, flap: 0, emoji: { ...dizzy, id: 'other' } },
+  ]);
+  const shown = (from: number) => {
+    for (let at = from; at < from + 400; at += 16) f.tick(at);
+    return f.emojiEvents.at(-1)!.map(({ id }) => id);
+  };
+  f.frame.carried = 7;
+  expect(shown(0)).toEqual(['other']);
+  f.frame.carried = undefined;
+  expect(shown(400).sort()).toEqual(['other', 'poke']);
+});

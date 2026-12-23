@@ -11,7 +11,7 @@ const SEEDS = Array.from({ length: 24 }, (_, i) => i * 7919);
 const AGES = Array.from({ length: 50 }, (_, i) => i * 0.05);
 
 const click = (rows: readonly string[], seed: number, again = 0) =>
-  splash(groundFrom(rows), sceneOf({ zoom: 19.6, again, chance: (tag) => sample(seed, tag, 0) }))!
+  splash(groundFrom(rows), sceneOf({ zoom: 19.6, again, chance: (tag) => sample(seed, tag, 0) }))
     .touches;
 /** Fish are silver or orange for as long as they do not dive; the rings and drops are blue. */
 const swimming = (marks: readonly Mark[]) =>

@@ -41,6 +41,12 @@ export function hearFrom(
 export const closeness = ({ meters, seen }: Heard, reach: number) =>
   seen * clamp(1 - meters / reach);
 
+/** Whatever the visitor points at or has a hand in is heard as if it were at least this close. */
+const AT_HAND = 0.65;
+/** `closeness` for that: off to the side of the view it is still heard. */
+export const atHand = ({ meters, seen }: Heard, reach: number) =>
+  seen * clamp(1 - meters / reach, AT_HAND);
+
 /** How loud something is by its closeness: half way out it is down to a quarter. */
 export const fade = (near: number) => near ** 2;
 

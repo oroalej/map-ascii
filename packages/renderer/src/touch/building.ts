@@ -56,11 +56,12 @@ type Visit = (typeof VISITS)[number];
 const isOpen = ({ opens, shuts }: Visit, age: number) => age >= opens && age < shuts;
 const BUBBLE_SECONDS = 3.5;
 
-const LAMP = 0xffc75c,
-  LIT_FRAME = 0xc98f45,
-  FRAME = 0xd8c4a0,
+/** By night they have the lamp on, or without power a candle: the light, and what it falls on. */
+const LAMPLIGHT = { light: 0xffc75c, frame: 0xc98f45, skin: 0xffe9d2 } as const,
+  CANDLELIGHT = { light: 0xe07a2c, frame: 0x7d4a22, skin: 0xffb27a } as const;
+type Light = typeof LAMPLIGHT | typeof CANDLELIGHT;
+const FRAME = 0xd8c4a0,
   SKIN = 0xffc79a,
-  LIT_SKIN = 0xffe9d2,
   KNOCK = 0xfff2cf;
 /** From how many m a character its shutters and its lintel are left out, and all but one character. */
 const SMALL = 0.8,
@@ -117,20 +118,21 @@ function windowPlace(ground: TouchedGround, zoom: number) {
   };
 }
 
-function drawWindow(pen: Pen, visit: Visit, night: boolean, manner?: Manner) {
+function drawWindow(pen: Pen, visit: Visit, light?: Light, manner?: Manner) {
   const { age, wide } = pen;
   if (age < visit.light) return;
-  const lit = night && age < visit.dark;
+  const by = age < visit.dark ? light : undefined;
+  const lit = !!by;
   const open = isOpen(visit, age);
   const who =
     manner && age >= visit.comes && age < visit.goes
       ? manner.looks[Math.floor((age - visit.comes) / manner.beat) % manner.looks.length]
       : undefined;
-  const [frame, skin] = lit ? [LIT_FRAME, LIT_SKIN] : [FRAME, SKIN];
+  const { frame, skin } = by ?? { frame: FRAME, skin: SKIN };
   if (wide >= FAR) {
     // One character: the window, or the head of whoever is in it, with a shout in between if furious.
     if (who) print(pen, [/!|o/i.exec(who)![0]], skin, { glows: lit });
-    else print(pen, [lit ? '"' : '#'], lit ? LAMP : frame, { glows: lit });
+    else print(pen, [lit ? '"' : '#'], by?.light ?? frame, { glows: lit });
     return;
   }
   const close = wide < SMALL;
@@ -141,14 +143,14 @@ function drawWindow(pen: Pen, visit: Visit, night: boolean, manner?: Manner) {
   print(pen, [close && open ? '·/[···]\\·' : '·[···]·'], frame, { glows: lit });
   if (!open) print(pen, ['=|='], frame, { glows: lit });
   // Whoever stands before the lamp takes some of its light, and shows against the rest.
-  else if (lit) print(pen, [':::'], who ? LIT_FRAME : LAMP, { glows: true });
+  else if (by) print(pen, [':::'], who ? by.frame : by.light, { glows: true });
   if (who) print(pen, [who], skin, { glows: lit });
 }
 /** What falls out of the lit window: on the ground, so whoever walks by there walks over it. */
 function drawLight(pen: Pen, visit: Visit) {
   if (pen.wide >= FAR || !isOpen(visit, pen.age)) return;
   const close = pen.wide < SMALL;
-  print(pen, [close ? '.:":.' : '.:.'], LIT_FRAME, { down: close ? 2 : 1, glows: true });
+  print(pen, [close ? '.:":.' : '.:.'], LAMPLIGHT.frame, { down: close ? 2 : 1, glows: true });
 }
 
 /** Two or three short raps, until someone comes: a knuckle on the wood, and then the sound of it. */
@@ -192,6 +194,7 @@ export const knock: React = (ground, scene) => {
   if (scene.factual(feature)) return undefined;
 
   const night = scene.night > 0.5;
+  const light = !night ? undefined : scene.dark ? CANDLELIGHT : LAMPLIGHT;
   const visit = VISITS[again];
   const home = atHome(feature, scene, night);
   const mood = home && again < 3 ? moodOf(scene, night) : undefined;
@@ -207,10 +210,11 @@ export const knock: React = (ground, scene) => {
       key,
       seconds,
       layer: 'over',
-      draw: (pen) => drawWindow(pen, visit, night, mood && LOOKS[mood]),
+      draw: (pen) => drawWindow(pen, visit, light, mood && LOOKS[mood]),
       ...(mood && { bubble: { mood, from, to: Math.min(goes, from + BUBBLE_SECONDS), up } }),
     });
-    if (night)
+    // A candle is too weak to light the street.
+    if (light === LAMPLIGHT)
       touches.push({
         at: place,
         key: `${key}/light`,

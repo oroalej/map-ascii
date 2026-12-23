@@ -171,6 +171,11 @@ describe('synthesize', () => {
     expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepGravel'));
   });
 
+  it("keeps the visitor's gust to moving air, without a hiss", () => {
+    for (const [name, take] of all(['whoosh']))
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(800);
+  });
+
   it('beats wings one stroke at a time, the larger the bird the slower and lower', () => {
     /** Strokes a second as it sets off: the rhythm that the ups and downs of its level keep best. */
     const strokes = (x: Float32Array) => {
@@ -206,6 +211,22 @@ describe('synthesize', () => {
     ] as const;
     for (const [name, take] of all(engines))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('purrs low and soft, 25 times a second', () => {
+    const purr = sound('purr');
+    expect(pitchOfEnergy(purr)).toBeLessThan(400);
+    const loud = purr.map((v) => v * v);
+    expect(level(loud, 25, 0, 4)).toBeGreaterThan(5 * level(loud, 18, 0, 4));
+  });
+
+  it('runs the hum of a block down as it goes dark, and up again, without a hiss', () => {
+    const lower = (name: SoundName, from: number) =>
+      level(sound(name), 60, from, 0.15) > level(sound(name), 118, from, 0.15);
+    expect([lower('clunk', 0.35), lower('clunk', 0.75)]).toEqual([false, true]);
+    expect([lower('hum', 0.05), lower('hum', 0.6)]).toEqual([true, false]);
+    for (const [name, take] of all(['ballast', 'clunk', 'hum', 'aww']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
   });
 
   it('rings the basketball at the note of the air inside it', () => {

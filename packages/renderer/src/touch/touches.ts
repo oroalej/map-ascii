@@ -57,6 +57,8 @@ export type TouchScene = {
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
+  /** Whether a brownout has taken the power there (power/outage.ts). */
+  dark: boolean;
   /** How many times the same thing was clicked just before this. */
   again: number;
   /** New for each click, 0-1, another one for each `tag`. */
@@ -66,6 +68,8 @@ export type TouchScene = {
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
   | { kind: 'crown' | 'water' | 'grass' }
+  /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
+  | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
   | { kind: 'knock'; feature: FeatureInfo; visitor?: TapReply & { comes: number } }
   | { kind: 'bell'; feature: FeatureInfo };

@@ -63,10 +63,12 @@ const TAKES: Partial<Record<SoundName, number>> = {
   plop: 3,
   shake: 3,
   swish: 2,
+  whoosh: 2,
   knock: 3,
   grumble: 4,
   alarm: 2,
   hiss: 2,
+  aww: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,

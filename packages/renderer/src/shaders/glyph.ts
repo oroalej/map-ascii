@@ -29,7 +29,7 @@ import {
 } from '../life/config';
 import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
-import { LampState } from '../life/lights';
+import { LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
 import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
@@ -59,8 +59,12 @@ import { festivePulseGlsl } from '../life/seasonal-installations';
 import { carnivalMotionGlsl } from '../life/carnival-motion';
 import { candleFlareGlsl } from '../life/candle-flare';
 import { hauntLampGlsl } from '../life/folklore-lighting';
+import { cutGlsl } from '../power/mark';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
+/** How much of the night's light a block without power keeps. */
+const CUT_LIGHT = 0.72;
 
 /** Flat light levels on the fine cell steps; the glyph pass stipples between them. */
 export const DITHER_LEVELS = 4;
@@ -387,6 +391,8 @@ float poolGlow() {
 
 // The streetlight pool over the cell being drawn.
 float poolLight = 0.0;
+// Whether a brownout has the cell (power/mark.ts).
+bool cut = false;
 
 // Whether a lamp near enough above a water cell leaves a streak on it. Most water has none: look
 // at every third cell up the streak before tracing it (the smallest pool, with its claimed rim,
@@ -671,7 +677,8 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
       tint == 5 ? vec3(1.0, 0.97, 0.86) : vec3(1.0, 0.77, 0.32);
     paint = bulb * 0.78;
     glow = bulb * festivePulse(info >> 3);
-    glowShare = darkness();
+    // A carnival has a generator.
+    glowShare = cut && part != ${FixturePart.carnivalLight} ? 0.0 : darkness();
     if (part == ${FixturePart.carnivalLight} && allowed) {
       vec2 local = (vec2(inCell) + 0.5) / u_cell - 0.5;
       float halo = (1.0 - smoothstep(0.0, 0.65, length(local))) * darkness();
@@ -837,7 +844,15 @@ void main() {
   // With no lamps on nothing below uses the light, so daylight skips both of its reads.
   float lampsNow = lamps() * u_lampShow;
   vec4 light = vec4(0.0);
-  if (lampsNow > 0.0) light = texelFetch(u_light, cell, 0);
+  if (lampsNow > 0.0) {
+    light = texelFetch(u_light, cell, 0);
+    cut = ${cutGlsl('light.b')};
+    if (cut) {
+      // A little darker than the night, so that the block shows as one.
+      back *= ${CUT_LIGHT};
+      cloudShade *= ${CUT_LIGHT};
+    }
+  }
   int lampG = int(light.g * 255.0 + 0.5);
   bool brakeGlow = (lampG & 7) == ${LampState.beam} && (lampG >> 3) == ${BRAKE_GLOW.seed};
   bool water = (bits & ${CellBit.boat}) != 0;
@@ -859,7 +874,8 @@ void main() {
   bool shop = (lampG & 7) == ${LampState.shop};
   // Floods, candles, and open shops light their own place, whatever it is.
   bool everywhere = flood || shop || (lampG & 7) == ${LampState.candle};
-  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : LAMP;
+  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT
+    : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')}) : LAMP;
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});
   // Streetlights light the ground, fading across its edges.
   float pool = 0.0;
@@ -982,9 +998,9 @@ void main() {
     color = lampLit(color, pool + refl);
     // A floodlit landmark glows itself, from early dusk (life/lights.ts floods).
     float floodOn = smoothstep(0.2, 0.3, 1.0 - u_daylight) * u_lampShow;
-    if (floodOn > 0.0 && cls != u_crownClass && (int(attr.g * 255.0 + 0.5) & ${Flags.landmark}) != 0)
+    if (floodOn > 0.0 && !cut && cls != u_crownClass && (int(attr.g * 255.0 + 0.5) & ${Flags.landmark}) != 0)
       color = mix(color, LAMP_WHITE, 0.3 * floodOn);
-    if ((bits & ${CellBit.window}) != 0 && night > 0.0) {
+    if ((bits & ${CellBit.window}) != 0 && night > 0.0 && !cut) {
       // More windows light up as the night deepens; each flickers a little on its own beat. The
       // world cell's hash picks them, so they stay put as the map pans.
       if (float((worldHash >> 4u) & 255u) / 255.0 < night * windowShare(cls)) {

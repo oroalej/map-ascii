@@ -77,6 +77,7 @@ export function createInlineHost(
           agents: [],
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
+          hold: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };

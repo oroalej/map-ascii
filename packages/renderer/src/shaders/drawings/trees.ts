@@ -14,6 +14,7 @@ import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
+import { cutGlsl } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
@@ -246,7 +247,7 @@ uniform sampler2D u_baseClass;         // the sub-cells without the crowns
 uniform sampler2D u_baseAttr;
 uniform sampler2D u_glyphs;
 uniform sampler2D u_fixtures;
-uniform sampler2D u_light;
+uniform sampler2D u_light;             // the cells' lights, and which have no power (power/mark.ts)
 uniform vec3 u_sun;                    // toward it: east, south, up
 uniform float u_lamps;
 uniform int u_grow;
@@ -413,9 +414,10 @@ void main() {
     vec4 fixture = texelFetch(u_fixtures, cell, 0);
     int hung = int(fixture.g * 255.0 + 0.5) & 63;
     if (!u_litter && fixture.a > 0.0 && (hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight})) {
-      // Its own lights hang in it.
+      // Its own lights hang in it. In a brownout only a carnival's burn, off its generator.
       vec2 heart = (vec2(cell) + 0.5) * u_cell - u_shift;
-      if (all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
+      float power = texelFetch(u_light, cell, 0).b;
+      if ((hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')}) && all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
     }
   }
 

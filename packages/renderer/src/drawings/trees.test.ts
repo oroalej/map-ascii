@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
+import { FixturePart } from '../life/fixtures';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { legendEntries } from '../legend';
 import { optionalProgram } from '../optional-programs';
+import { cutGlsl } from '../power/mark';
 import { letter } from '../shaders/drawings';
 import {
   bedFragment,
@@ -257,6 +259,12 @@ describe('the visitor’s shaking', () => {
     expect(sent.filter((_, i) => i % 3 === 0)).toEqual([32, 24, 16]);
     expect(inkTreeVertex).toContain(`uniform vec3 u_shaken[${SHAKEN}];`);
   });
+});
+
+it('has the season’s lights in a crown go out with the power, but not a carnival’s', () => {
+  const lights = /if \((.*) && all\(.*\) shine = /.exec(inkTreeFragment)![1];
+  expect(lights).toBe(`(hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')})`);
+  expect(inkTreeFragment).toContain('float power = texelFetch(u_light, cell, 0).b;');
 });
 
 it('names its characters in the shader, and leaves none unresolved', () => {

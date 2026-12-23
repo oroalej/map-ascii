@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { CarriedLook } from '../carry';
 import type { LifeFocus } from '../focus';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
@@ -40,9 +41,13 @@ export type DrawingFrame = PickGrid & {
   puffs?: Float64Array | undefined;
   /** What answers the visitor's clicks (touch.ts). */
   touches?: readonly LiveTouch[] | undefined;
+  /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
+  carried?: CarriedLook | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };
+  /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
+  cut: boolean;
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;

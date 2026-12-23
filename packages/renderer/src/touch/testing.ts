@@ -1,33 +1,47 @@
 /** Clicks on made-up ground, and what they look like, for the tests of touch.ts. */
 import type { FeatureInfo } from '../raster/geometry';
-import type { GroundKind, TouchedGround } from './ground';
+import type { RenderClass } from '../classes';
+import type { GroundKind, Patch, TouchedGround } from './ground';
 import type { Pen, Touch, TouchScene } from './touches';
 
-const LETTERS: Record<string, readonly [GroundKind | undefined, string]> = {
+const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = {
   t: ['crown', 'tree_crown'],
   w: ['water', 'water_river'],
   g: ['grass', 'grass'],
+  f: ['grass', 'farmland'],
   '#': ['building', 'building'],
   '.': [undefined, 'road_minor'],
 };
 
 /**
- * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `g`rass, `#` house, `.` street.
- * The click is on the letter in the middle.
+ * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `g`rass, `f`ield, `#` house, `.`
+ * street, read from its middle.
  */
-export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo> = {}) {
+export function patchFrom(rows: readonly string[]): Patch {
   const letterAt = (east: number, south: number) =>
-    rows[Math.floor(rows.length / 2 + south)]?.[Math.floor(rows[0]!.length / 2 + east)] ?? '.';
-  const kindAt = (east: number, south: number) => LETTERS[letterAt(east, south)]![0];
+    LETTERS[
+      rows[Math.floor(rows.length / 2 + south)]?.[Math.floor(rows[0]!.length / 2 + east)] ?? '.'
+    ]!;
+  return {
+    kindAt: (east, south) => letterAt(east, south)[0],
+    classAt: (east, south) => letterAt(east, south)[1],
+    featureAt: () => null,
+    readAt: () => true,
+  };
+}
+
+/** The same with a click on the letter in the middle. */
+export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo> = {}) {
+  const { kindAt, classAt, readAt } = patchFrom(rows);
   const kind = kindAt(0, 0);
   if (!kind) throw new Error('The click is on no ground that answers');
   const ground: TouchedGround = {
     kind,
     at: [123.19, 13.62],
-    feature: { id: 'osm:way/1', class: LETTERS[letterAt(0, 0)]![1], height: 4, ...feature },
+    feature: { id: 'osm:way/1', class: classAt(0, 0)!, height: 4, ...feature },
     kindAt,
     sameAt: (east, south) => kindAt(east, south) === kind,
-    readAt: () => true,
+    readAt,
   };
   return ground;
 }
@@ -40,6 +54,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
   past: false,
   factual: () => false,
   rings: () => false,
+  dark: false,
   again: 0,
   chance: (tag) => (tag * 0.37 + 0.21) % 1,
   ...more,

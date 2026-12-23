@@ -11,6 +11,7 @@ import { project } from '../camera';
 import { SKY, skyNoise, type Meters, type skyAnchor } from './sky';
 import type { WindNow } from './wind';
 import type { CursorWind } from './cursor-wind';
+import { FRONT } from './pointer';
 
 export const GUST = {
   /** How far they are carried in a second by a wind of strength 1, m. */
@@ -83,9 +84,10 @@ export function gustUniforms(
           stir.at[0] * cell.w - shift.shiftX,
           stir.at[1] * cell.h - shift.shiftY,
           stir.strength,
-          STIR_REACH * box[0],
+          stir.roll ? stir.radius * cell.w : STIR_REACH * box[0],
         ],
     u_stirDir: [along[0]! / length, along[1]! / length],
+    u_stirFront: stir?.roll ? FRONT - 1 : 0,
   };
 }
 
@@ -96,6 +98,7 @@ uniform vec2 u_windDir;        // the way it blows: x east, y south
 uniform vec2 u_gustOffset;     // how far the gusts have been carried, m
 uniform vec4 u_stir;           // the visitor's own: where, canvas px, how hard, and its reach
 uniform vec2 u_stirDir;
+uniform float u_stirFront;     // how much narrower it is along its way than across: 0 for a round
 // A gust over a place on the ground, m: 0 in the lulls, 1 at its crest.
 float gustOver(vec2 meters) {
   vec2 side = vec2(-u_windDir.y, u_windDir.x) * ${GUST.spread}.0;
@@ -107,10 +110,14 @@ float gustOver(vec2 meters) {
 // Which way and how hard the air presses on what stands at a place, canvas px and m: 0 in a lull,
 // and a length of 0.7 at the crest of a breeze's gust, of 1 at a gusty wind's.
 vec2 pressAt(vec2 at, vec2 meters) {
-  // Most of its round is hard enough to lay the grass over: it is soon past.
-  vec2 off = (at - u_stir.xy) / u_stir.w;
-  float near = u_stir.z > 0.0 ? u_stir.z * max(0.0, 1.0 - dot(off, off)) : 0.0;
-  return (u_wind > 0.0 ? u_wind * gustOver(meters) : 0.0) * u_windDir + near * u_stirDir;
+  vec2 press = (u_wind > 0.0 ? u_wind * gustOver(meters) : 0.0) * u_windDir;
+  if (u_stir.z > 0.0) {
+    // Most of its round is hard enough to lay the grass over: it is soon past.
+    vec2 off = (at - u_stir.xy) / u_stir.w;
+    off += u_stirDir * dot(off, u_stirDir) * u_stirFront;
+    press += u_stir.z * max(0.0, 1.0 - dot(off, off)) * u_stirDir;
+  }
+  return press;
 }
 `;
 

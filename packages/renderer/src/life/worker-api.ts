@@ -15,6 +15,7 @@ import type { DialogueChoice, GreetingPeriods } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
 import { gustOverMap, type CarriedGusts } from './gusts';
+import { gustStrength } from './pointer';
 import { LifeWorld, type LifeTile, type VisibleAgent, type ProcessionRun } from './simulate';
 import type { LifeGeometry } from './geometry';
 import type { WindNow } from './wind';
@@ -23,6 +24,7 @@ import { packAgents, packedTransferables, unpackAgents, type PackedAgents } from
 import { RecentKeys } from './recent-keys';
 import { spawnMargin, type LifeViewContext } from './births';
 import { LifePreparation } from './preparation';
+import type { HoldReceipt, VisitorActs } from './hold';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
@@ -59,6 +61,7 @@ export type FrameInput = {
     gust?: Step[11];
     taps?: readonly LifeTap[];
     tapPointer?: TapPointer;
+    acts?: VisitorActs;
   };
   visible: Parameters<LifeWorld['visible']>;
 };
@@ -71,6 +74,7 @@ export type FrameResult = {
   signalOffsets?: SignalOffsets;
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
+  hold?: HoldReceipt;
   terrain?: TerrainSnapshot | null;
   profile?: ProfileSample;
 };
@@ -148,19 +152,20 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
   if (input.inspection) world.inspection?.select(input.inspection, world.signalClock);
   const { toCell } = placeGrid({ camera: gust.camera, dpr: 1, ...gust.size }, gust.cssCell, 1, 1);
   const gustOver = gust.carried ? gustOverMap(gust.carried, gust.wind) : () => 0;
+  // The visitor's own, in meters from its middle.
+  const stir = step.gust && { ...step.gust, x: 0, y: 0, radius: step.gust.radiusM };
   const start = profiler?.time();
   world.setEmojiView(input.visible);
   world.step(
     step.dt,
     (lng, lat) => {
       const global = gustOver(lng, lat);
-      if (!step.gust) return global;
+      if (!stir) return global;
       const [col, row] = toCell(lng, lat);
-      const [cx, cy] = toCell(...step.gust.lngLat);
-      const distance =
-        Math.hypot(col - cx, ((row - cy) * gust.cssCell.h) / gust.cssCell.w) *
-        (step.cellMeters ?? 0);
-      return global + step.gust.strength * Math.max(0, 1 - distance / step.gust.radiusM);
+      const [cx, cy] = toCell(...stir.lngLat);
+      const across = step.cellMeters ?? 0,
+        down = (across * gust.cssCell.h) / gust.cssCell.w;
+      return global + gustStrength(stir, (col - cx) * across, (row - cy) * down);
     },
     step.zoom,
     step.bounds,
@@ -174,6 +179,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     step.gust,
     step.taps,
     step.tapPointer,
+    step.acts,
   );
   if (start !== undefined) profiler!.add('step', profiler!.time() - start);
   const visibleStart = profiler?.time();
@@ -188,6 +194,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.signalOffsets && { signalOffsets: world.signalOffsets }),
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
+    ...(world.holdReceipt && { hold: world.holdReceipt }),
   };
 }
 
@@ -288,6 +295,7 @@ export function createLifeWorkerApi(
           procession: result.procession,
           folklore: result.folklore,
           tapReceipts: result.tapReceipts,
+          hold: result.hold,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);
