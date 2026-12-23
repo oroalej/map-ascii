@@ -71,6 +71,16 @@ it('leaves everyone the horn they have', () => {
   expect(takesOf('jeepHorn')).toBe(4);
 });
 
+it('keeps a horn up for as long as it is leaned on, and cuts it short', () => {
+  player.play('carHorn', LEVEL, 0.5, 1, 1, 2);
+  const [horn] = sources as (Source & { loop?: boolean })[];
+  expect(horn!.loop).toBe(true);
+  const [from, to] = [horn!.start, horn!.stop].map(({ mock }) => mock.calls[0]![0] as number);
+  expect(from).toBeCloseTo(0.5, 1);
+  expect(to).toBeGreaterThan(2.4);
+  expect(to).toBeLessThan(2.8);
+});
+
 it('brings in another take of a loop after a while', () => {
   const [first, second] = listen('tricycle', 40);
   expect(second!.name).not.toBe(first!.name);

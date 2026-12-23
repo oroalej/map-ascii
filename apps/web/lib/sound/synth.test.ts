@@ -35,6 +35,7 @@ const LONG: Partial<Record<SoundName, number>> = {
   burst: 3.5,
   gecko: 3.5,
   ghost: 3.5,
+  alarm: 3.5,
 };
 
 const peak = (x: Float32Array) => x.reduce((max, v) => Math.max(max, Math.abs(v)), 0);

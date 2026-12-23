@@ -321,16 +321,16 @@ export class Player {
 
   /**
    * Play a sound once, `delay` seconds from now: the next take of it, or the one that is always
-   * `who`'s.
+   * `who`'s. Given `seconds`, it goes on that long, over and over if need be, and is cut short.
    */
-  play(name: ShotName, level: Level, delay = 0, rate = 1, who?: number) {
+  play(name: ShotName, level: Level, delay = 0, rate = 1, who?: number, seconds?: number) {
     const take = who === undefined ? this.next(name) : who % takesOf(name);
     // The context's own clock stands still until the browser lets it run.
     const asked = performance.now();
     const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
     const start = (buffer: AudioBuffer) => {
       if (!this.running || performance.now() - asked > LATE_MS || this.shots >= MAX_SHOTS) return;
-      const { far, pan: end } = this.channel(name, level);
+      const { far, gain, pan: end } = this.channel(name, level);
       const source = this.source(buffer);
       source.connect(far);
       source.playbackRate.value = rate;
@@ -339,7 +339,12 @@ export class Player {
         this.shots--;
         end.disconnect();
       };
-      source.start(this.context.currentTime + due());
+      const at = this.context.currentTime + due();
+      source.start(at);
+      if (seconds === undefined) return;
+      source.loop = true;
+      gain.gain.setTargetAtTime(0, at + seconds, FADE);
+      source.stop(at + seconds + 8 * FADE);
     };
     const buffer = this.bank.get(name, take, start);
     if (buffer) start(buffer);
@@ -350,10 +355,10 @@ export class Player {
   }
 
   /** Play what answers a click, which may be the very one that lets the page make sound. */
-  async answer(name: ShotName, level: Level, rate: number, who?: number) {
+  async answer(...sound: Parameters<Player['play']>) {
     const asked = performance.now();
     await this.resume();
-    if (performance.now() - asked < LATE_MS) this.play(name, level, 0, rate, who);
+    if (performance.now() - asked < LATE_MS) this.play(...sound);
   }
 
   close() {
