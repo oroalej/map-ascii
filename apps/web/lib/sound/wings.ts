@@ -1,10 +1,11 @@
 /**
  * Birds that fly off (flights.ts): the wingbeats of one bird a take, from its first to out of earshot.
- * And of a bat, which passes (wild.ts) or is shooed.
+ * Of a bat, which passes (wild.ts) or is shooed. And of a whole flock at sunset, too many to count.
  */
 import {
   at,
   between,
+  buffer,
   type Build,
   type Curve,
   filter,
@@ -13,6 +14,7 @@ import {
   nth,
   type Rand,
   SOUND_RATE,
+  swell,
 } from './dsp';
 
 /** Each kind's wings: what it is that beats the air, whoever flaps it. */
@@ -97,6 +99,39 @@ const BROAD: Wing = { push: [150, 430], rustle: [900, 0.3], dull: 1700 };
 const SKIN: Wing = { push: [230, 620], rustle: [780, 0.12], dull: 1500 };
 /** The same, beaten for its life: each stroke claps a little. */
 const TAUT: Wing = { push: [300, 980], rustle: [1100, 0.16], dull: 2600 };
+/** Swallows by the hundred: soft, or their feathers would add up to a hiss. */
+const MANY: Wing = { push: [480, 1200], rustle: [1600, 0.25], dull: 2400 };
+
+/** The air that a whole flock moves: noise around `pitch`, without its top. */
+const draft = (n: number, pitch: number | Curve, rand: Rand, loop: boolean) =>
+  filter(filter(noise(n, rand), 'band', pitch, 0.7, loop), 'low', 1700, 0.6, loop);
+
+export const WING_LOOPS = {
+  // Hundreds of swallows overhead: one airy rustle that breathes. A few of them come so close that
+  // the flutter of their wings is just heard in it.
+  flock(rand) {
+    const out = buffer(8);
+    const n = out.length;
+    const breath = swell(n, 5, rand);
+    mix(
+      out,
+      draft(n, 820, rand, true).map((v, i) => v * (0.2 + 0.8 * breath[i]!)),
+      0.35,
+    );
+    for (let i = 0; i < 60; i++) {
+      const start = Math.floor(n * rand());
+      const rate = between(rand, 11, 15);
+      const passes: Flight = {
+        seconds: between(rand, 0.7, 1.2),
+        rate: [0, rate, 1, 0.9 * rate],
+        force: [0, 0, 0.45, 1, 1, 0],
+      };
+      const level = between(rand, 0.25, 1) ** 3 * (0.25 + 0.75 * breath[start]!);
+      mix(out, wingbeats(MANY, passes, rand), level, start);
+    }
+    return out;
+  },
+} satisfies Record<string, Build>;
 
 export const WING_SHOTS = {
   // A sparrow or a swallow: too fast to count, a soft "frrrp".
@@ -192,6 +227,52 @@ export const WING_SHOTS = {
       ),
       rand,
     ),
+  // Half a flock throws itself aside: all their wings at once, a soft "frrooosh" that is soon gone.
+  flockRush(rand, take) {
+    const { seconds, pitch, swells, last } = nth(
+      [
+        {
+          seconds: 1.3,
+          pitch: [0, 380, 0.2, 980, 0.5, 700, 1, 380],
+          swells: [0, 0, 0.14, 1, 0.32, 0.6, 0.65, 0.18, 1, 0],
+          last: 0.3,
+        },
+        // Those farther off a moment after the others.
+        {
+          seconds: 1.5,
+          pitch: [0, 360, 0.13, 860, 0.26, 700, 0.38, 1040, 1, 380],
+          swells: [0, 0, 0.12, 0.8, 0.24, 0.55, 0.36, 1, 0.7, 0.2, 1, 0],
+          last: 0.5,
+        },
+        {
+          seconds: 1.1,
+          pitch: [0, 420, 0.2, 1080, 1, 400],
+          swells: [0, 0, 0.16, 1, 0.4, 0.45, 1, 0],
+          last: 0.22,
+        },
+      ],
+      take,
+    );
+    const out = buffer(seconds);
+    const n = out.length;
+    mix(
+      out,
+      draft(n, pitch, rand, false).map((v, i) => v * at(swells, i / n)),
+      0.35,
+    );
+    for (let i = 0; i < 14; i++) {
+      const start = last * rand() ** 1.4;
+      const rate = between(rand, 14, 18);
+      const flees: Flight = {
+        seconds: Math.min(between(rand, 0.4, 0.75), seconds - start - 0.01),
+        rate: [0, rate, 1, 0.75 * rate],
+        force: [0, 0.8, 0.25, 1, 1, 0.1],
+      };
+      const level = between(rand, 0.4, 1.1) ** 3;
+      mix(out, wingbeats(MANY, flees, rand), level, start * SOUND_RATE);
+    }
+    return out;
+  },
   // A bat that is shooed throws itself aside: a few hard strokes at once, "flap-flap-flap", and gone.
   batFlurry: (rand, take) =>
     wingbeats(

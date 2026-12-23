@@ -16,7 +16,7 @@ import type { TapAction, TapReply } from './life/tap';
 import type { Playing } from './playbill';
 import { isShown, since } from './scenes/when';
 import type { GroundReply } from './touch/touches';
-import type { Chorus } from './wildlife/scene';
+import type { Chorus, Swarm } from './wildlife/scene';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -71,6 +71,8 @@ export type Surroundings = {
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
   frogs: Chorus;
+  /** The flocks at sunset that are in the air (wildlife/flock.ts), in view or close to it. */
+  swarms: readonly Swarm[];
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;

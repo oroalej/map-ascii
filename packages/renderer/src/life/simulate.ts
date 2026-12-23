@@ -10473,6 +10473,11 @@ export type VisibleAgent = {
     flutters?: true;
     /** It walks on open ground, so trees are over it as over people. */
     afoot?: true;
+    /**
+     * One of a flock (wildlife/flock.ts): a character in a color of its own, 0xRRGGBB, that up close
+     * gets wings (drawings/stamps.ts `FLOCKING`).
+     */
+    mark?: { glyph: string; color: number };
   };
   /**
    * Carabaos: the egret that sits on its back, so many m behind its middle, set on the main thread

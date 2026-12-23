@@ -53,6 +53,7 @@ import {
   craftStamp,
   facingsOf,
   FACINGS,
+  FLOCKING,
   lamped,
   layered,
   Role,
@@ -950,7 +951,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { flap } = BIRD_SPECIES[species];
     // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
     // round a bat those it flies with.
-    const { flees, flutters, afoot } = agent.bird ?? {};
+    const { flees, flutters, afoot, mark: flocking } = agent.bird ?? {};
+    if (flocking) {
+      const { glyph, color } = flocking;
+      const looks = size < 2 ? FLOCKING[glyph] : undefined;
+      if (!looks) return mark(glyph, x, y, color, true);
+      const look = agent.flap % looks.length;
+      const draw = () => artStamp(looks[look]!.map((row) => [row, row.replace(/\S/g, 'G')]));
+      flags |= Flag.bare;
+      add(`flocking${glyph}${look}`, draw, x, y, color, color, color);
+      return;
+    }
     const close =
       species === 'bat' ||
       (species === 'egret' && (pose === BirdPose.perched || flees || flutters));
