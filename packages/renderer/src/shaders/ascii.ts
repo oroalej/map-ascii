@@ -184,8 +184,8 @@ void main() {
 `;
 
 /**
- * What lies over the map's characters: the names, rain, and a storm's lightning. The print of the map and that of whoever
- * glides over it (shaders/drawings/glide.ts) share it.
+ * What lies over the map's characters: the names, rain, and a storm's lightning. The print of the map
+ * and that of whoever glides over it (shaders/drawings/glide.ts) share it.
  */
 export const overGlsl = /* glsl */ `
 uniform sampler2D u_overlay;
@@ -229,11 +229,11 @@ bool dropAt(ivec2 site) {
   float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
   return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
 }
-// A character's color in lightning: pale, and the paler the brighter it is itself. The paper and the
-// names stay as they are, so the screen as a whole hardly brightens.
+// A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and
+// the names stay as they are, so the screen as a whole hardly brightens.
 vec3 flashed(vec3 color) {
   float peak = max(color.r, max(color.g, color.b));
-  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * (0.5 + 0.5 * peak), ${float(LIGHTNING.pale)} * u_flash);
+  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash);
 }
 `;
 

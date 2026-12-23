@@ -26,8 +26,12 @@ export const LIGHTNING = {
   sound: 343,
   /** The simulation is told of a thunder for so long, seconds: it may skip a step (`rollingIn`). */
   told: 2,
-  /** The light is up in `rise` seconds, and dies away by e every `decay`. */
+  /**
+   * The light is up in `rise` seconds, stays for `hold`, and dies away by e every `decay`. It stays
+   * longer than a frame of the idle map, so that every strike is seen at its brightest.
+   */
   rise: 0.04,
+  hold: 0.05,
   decay: 0.13,
   /** So many of them flicker: light up once more, weaker, `at` seconds after the first time. */
   twice: 0.5,
@@ -35,15 +39,15 @@ export const LIGHTNING = {
   /** It is dark again after so long, seconds. */
   over: 1.2,
   /** How bright the farthest is; the nearest is 1. */
-  dimmest: 0.6,
+  dimmest: 0.7,
   /** How much of its light the day takes away. */
-  day: 0.55,
+  day: 0.25,
   /**
-   * It turns a character this far toward this color, which its own brightness darkens by up to half:
-   * a roof still differs from a road, and nothing reaches white.
+   * It turns a character to this color, which one that is dark itself keeps `ink` of: a roof still
+   * differs from a road. Any less blue, and a warm roof only turns gray.
    */
-  pale: 0.85,
-  color: [0.86, 0.93, 1],
+  color: [0.74, 0.88, 1],
+  ink: 0.7,
   /** Zoomed out, the map is not under the storm: none of it at `none`, all of it from `full` on. */
   zoom: { none: 12, full: 14 },
 } as const;
@@ -99,10 +103,10 @@ export const rollingIn = (strike: Strike | undefined): number | undefined =>
 
 /** How bright the characters are in a strike's light now, 0–1. */
 export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {
-  const { rise, decay, flicker, over, dimmest, day, zoom: seen } = LIGHTNING;
+  const { rise, hold, decay, flicker, over, dimmest, day, zoom: seen } = LIGHTNING;
   if (since >= over) return 0;
   const pulse = (at: number, fall: number) =>
-    at < rise ? Math.max(0, at / rise) : Math.exp((rise - at) / fall);
+    at < rise ? Math.max(0, at / rise) : Math.min(1, Math.exp((rise + hold - at) / fall));
   const light = Math.max(
     pulse(since, decay),
     twice ? flicker.light * pulse(since - flicker.at, flicker.decay) : 0,

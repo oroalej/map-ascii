@@ -72,21 +72,26 @@ it('tells of a thunder as it comes in, and for a moment more', () => {
 // WCAG 2.3.1 allows three flashes in a second. This is what keeps the map safe for those whom
 // flashing light harms and who have not asked for reduced motion: do not loosen it.
 it.each([120, 60, 30])('brightens at most twice in any second, at %i frames a second', (fps) => {
-  for (const { at } of day.slice(0, 100)) {
+  for (const [i, { at, far }] of day.slice(0, 100).entries()) {
     /** When it starts to get brighter. */
     const rises: number[] = [];
+    let brightest = 0;
     let last = 0;
     let rising = false;
     for (let frame = -fps; frame < 3 * fps; frame++) {
-      const strike = strikeAt((at + frame / fps) * 1000, 5);
+      // It strikes anywhere between two frames.
+      const strike = strikeAt((at + (frame + i / 100) / fps) * 1000, 5);
       const glow = strike ? glowOf(strike, 0, 18) : 0;
-      expect(glow).toBeLessThanOrEqual(1);
+      brightest = Math.max(brightest, glow);
       if (glow > last && !rising) rises.push(frame / fps);
       rising = glow > last;
       last = glow;
     }
     expect(rises.length).toBeGreaterThan(0);
     expect(rises.length).toBeLessThanOrEqual(2);
+    // Each is seen at its brightest, and that is never more than all of it.
+    expect(brightest).toBeCloseTo(1 - (1 - LIGHTNING.dimmest) * far);
+    expect(brightest).toBeLessThanOrEqual(1);
   }
 });
 
@@ -102,6 +107,6 @@ it('goes out, flickers on some strikes, and is weaker far off, by day and from h
   expect(at({ since: again })).toBeCloseTo(flicker.light);
   expect(at({ since: again, twice: false })).toBeLessThan(0.1);
   expect(at({ far: 1 })).toBeCloseTo(LIGHTNING.dimmest);
-  expect(at({}, 1)).toBeCloseTo(0.45);
+  expect(at({}, 1)).toBeCloseTo(1 - LIGHTNING.day);
   expect([14, 13, 12, 11].map((zoom) => at({}, 0, zoom))).toEqual([1, 0.5, 0, 0]);
 });
