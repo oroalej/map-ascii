@@ -274,6 +274,14 @@ it('swells with the gust that crosses the view, in what it bends', () => {
   expect(gain('grass', lawn(crest))).toBeGreaterThan(3 * gain('grass', lawn({ wind: 1 })));
   expect(gain('leaves', wood(crest))).toBeGreaterThan(3 * gain('leaves', wood({ wind: 1 })));
   expect(gain('leaves', lawn(crest))).toBe(0);
+  const field = scene({ ...ground({ farmland: 0.5, shrubs: 0.1 }, -0.5), ...crest });
+  expect(gain('rice', field)).toBeGreaterThan(gain('hedge', field));
+  expect(gain('hedge', field)).toBeGreaterThan(0);
+  expect(gain('grass', field)).toBe(0);
+  expect(loopLevels(field).get('rice')!.pan).toBeLessThan(0);
+  // The top of the sound opens as the leaves bend.
+  const near = (over: Partial<Surroundings>) => loopLevels(wood(over)).get('leaves')!.near!;
+  expect(near(crest)).toBeGreaterThan(near({ wind: 1 }));
   for (const wind of [0.7, 1])
     expect(gain('leaves', wood({ wind: wind + 0.3, gust: 1 }))).toBeGreaterThan(
       1.25 * gain('leaves', wood({ wind, gust: 1 })),
@@ -285,6 +293,11 @@ it('swells with the gust that crosses the view, in what it bends', () => {
   expect(names(wood({ wind: 0.7, gust: 1 }))).not.toContain('creak');
   expect(names(wood({ wind: 1 }))).not.toContain('creak');
   expect(names(scene({ ...ground({ building: 0.4 }), ...crest }))).toContain('rattle');
+  // Dry leaves need trees to fall from and somewhere to scuttle.
+  const lane = scene({ ...ground({ tree_crown: 0.2, road_minor: 0.3 }), ...crest });
+  expect(names(lane)).toContain('skitter');
+  expect(names({ ...lane, wet: 1 })).not.toContain('skitter');
+  expect(names(wood(crest))).not.toContain('skitter');
 });
 
 it('quiets birds and insects in a strong wind, and has dogs bark at it', () => {

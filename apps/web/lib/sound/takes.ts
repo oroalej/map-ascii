@@ -1,5 +1,10 @@
 import type { SoundName } from './synth';
 
+/** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
+export const SHOES = ['slippers', 'shoes', 'sneakers'] as const;
+export const FEET = 4;
+const FOOTFALLS = SHOES.length * FEET;
+
 /**
  * How many takes there are of each sound, so that no two dogs, horns or songs in a row are the
  * same. A take is another performance: a different dog, a different rhythm on the horn, the next
@@ -67,12 +72,26 @@ const TAKES: Partial<Record<SoundName, number>> = {
   market: 2,
   crowd: 2,
   steps: 2,
+  // One foot of each walker's pair of shoes (footsteps.ts).
+  stepConcrete: FOOTFALLS,
+  stepAsphalt: FOOTFALLS,
+  stepTile: FOOTFALLS,
+  stepWood: FOOTFALLS,
+  stepGravel: FOOTFALLS,
+  stepEarth: FOOTFALLS,
+  stepGrass: FOOTFALLS,
+  stepLeaves: FOOTFALLS,
+  stepMud: FOOTFALLS,
+  stepWet: FOOTFALLS,
   // Nature.
   rain: 2,
   wind: 2,
   gale: 2,
-  leaves: 2,
-  grass: 2,
+  leaves: 4,
+  grass: 3,
+  rice: 2,
+  hedge: 2,
+  skitter: 3,
   water: 2,
   crickets: 2,
   frogs: 2,

@@ -20,6 +20,7 @@ import {
   voice,
 } from './dsp';
 import { BREEZE_SHOTS } from './breeze';
+import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
 import { PLACE_SHOTS } from './places';
 import type { ShotName } from './synth';
@@ -1688,6 +1689,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...PLACE_SHOTS,
   ...DEVOTION_SHOTS,
   ...BREEZE_SHOTS,
+  ...STEP_SHOTS,
   ...VEHICLE_SHOTS,
 };
 

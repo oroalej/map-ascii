@@ -10,6 +10,7 @@ import { Player } from './player';
 import { answer, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
 import { closeness, fade, hearFrom, nearness } from './view';
+import { Walkers } from './walkers';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -148,6 +149,7 @@ export function startSoundscape(
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
+  const walkers = new Walkers();
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -206,6 +208,13 @@ export function startSoundscape(
     const heard = crowds(s, local);
     player.setLoops(loopLevels(s, local, heard, now / 1000), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
+    for (const { name, level, delay, rate, take } of walkers.step(
+      s,
+      now / 1000,
+      TICK_MS / 1000,
+      local,
+    ))
+      player.play(name, level, delay, rate, take);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
