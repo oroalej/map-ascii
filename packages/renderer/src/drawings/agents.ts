@@ -156,8 +156,6 @@ const SITS: Partial<Record<BirdSpecies, FigureName>> = {
   duck: 'duck-sits',
 };
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
-/** What a dog or a cat does while it stays where it is, once the simulation says so itself. */
-type Resting = VisibleAgent & { rest?: 'sit' | 'lie' | 'groom' | 'sniff' };
 /** A slow walker takes this long to be seen to move, s. */
 const HALT = 0.6;
 /** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
@@ -690,7 +688,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const [dog, left] = [name === 'dog', fx < 0 ? 1 : 0];
     let pose: FigureName = name;
     let step = dog && !size ? GAIT[flap & 3]! : flap;
-    const does = (agent as Resting).rest;
+    const does = agent.rest;
     if (does && (does !== 'groom' || !dog))
       [pose, step] =
         does === 'sniff'

@@ -567,7 +567,8 @@ describe('crossroads traffic', () => {
     if (!pending) throw new Error('Expected a ready waiter at the stop line');
     expect(Math.abs(pending.ahead / pm)).toBeLessThan(0.01);
     life.movers.splice(life.movers.indexOf(human), 1);
-    for (let i = 0; i < 180; i++) world.step(0.1, undefined, 18);
+    // One second goes to the eased starts and the drift of the two 2 m/s cars.
+    for (let i = 0; i < 190; i++) world.step(0.1, undefined, 18);
     expect(car.x).toBeGreaterThan(cx + 20 * pm);
     expect(waiter.y).toBeGreaterThan(cy + 10 * pm);
   });

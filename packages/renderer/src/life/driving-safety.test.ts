@@ -33,8 +33,14 @@ it('still follows a slower leader during a forced burst', () => {
   driveStreams(life).rushRng = () => 1;
   for (let frame = 0; frame < 100; frame++) {
     driveStep(life);
-    expect((leader.x - follower.x) / drivePm - VEHICLES.car.length).toBeGreaterThanOrEqual(
-      FOLLOW.minGap - 1e-7,
+    // The gap is owed for as long as the two share a lane; it may then draw level to pass.
+    const beside = Math.abs(life.offsetOf(leader) - life.offsetOf(follower)) > 3;
+    if (frame < 40) expect(beside).toBe(false);
+    expect(
+      beside || (leader.x - follower.x) / drivePm - VEHICLES.car.length >= FOLLOW.minGap - 1e-7,
+    ).toBe(true);
+    expect(bodiesOverlap(life.groundBodies(leader)[0]!, life.groundBodies(follower)[0]!)).toBe(
+      false,
     );
   }
   expect(follower.v).toBeLessThan(follower.speed);

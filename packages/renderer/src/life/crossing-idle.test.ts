@@ -97,7 +97,8 @@ describe('crossing idle eligibility', () => {
         if (kind === 'cat') expect(m.grooming).toBe(false);
       }
       expect(life.canIdle(m)).toBe(true);
-      world.step(0.1, undefined, 18);
+      // A dog slows down before it stops.
+      for (let i = 0; i < (kind === 'dog' ? 7 : 1); i++) world.step(0.1, undefined, 18);
       expect(m.pause).toBeGreaterThan(0);
       if (kind === 'dog') expect(m.lying).toBe(true);
       if (kind === 'cat') expect(m.grooming).toBe(true);

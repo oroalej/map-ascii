@@ -5,7 +5,8 @@
  *
  * - From `CityHistory.mapFrom` on it is the present-day tile without the buildings first seen later.
  * - Before, it is only the water that `keep` names, what the city pack says stood there, its
- *   settlements' illustrated houses (houses.ts), and, with `countryside`, illustrated grass and trees.
+ *   settlements' illustrated houses (houses.ts), broken walls for ruins (ruins.ts), and, with
+ *   `countryside`, illustrated grass and trees.
  * - Where satellites show how far the town had reached by then (`builtUp`, or a settlement of
  *   `today`'s houses), the present-day buildings and streets on that ground stand in for the old
  *   ones, unnamed and marked as a guess.
@@ -27,6 +28,7 @@ import {
   type TilePoint,
 } from '../raster/tile-space';
 import { createHouses, scatter, type House } from './houses';
+import { brokenWalls, RUINS } from './ruins';
 
 type Layers = Readonly<Record<string, TileLayerLike>>;
 type Properties = TileFeatureLike['properties'];
@@ -303,12 +305,18 @@ export function createEraTiles(history: CityHistory): EraTiles {
         for (const rings of geometry.type === 'Polygon'
           ? [geometry.coordinates]
           : geometry.coordinates)
-          add(
-            ground ? 'ground' : building ? 'buildings' : 'streets',
-            3,
-            properties,
-            polygon(rings),
-          );
+          if (feature.kind === RUINS)
+            for (const wall of brokenWalls(rings[0]!.map(at), perMeter(tile.z), feature.id)) {
+              const cut = clipRing(wall);
+              if (cut.length) add('buildings', 3, properties, [cut]);
+            }
+          else
+            add(
+              ground ? 'ground' : building ? 'buildings' : 'streets',
+              3,
+              properties,
+              polygon(rings),
+            );
     }
     if (onTown)
       standIns(layers, tile, year, onTown, (type, properties, geometry) =>
@@ -324,16 +332,25 @@ export function createEraTiles(history: CityHistory): EraTiles {
         add('buildings', 3, houseProperties(house), polygon([house.ring]));
       }
     }
+    const ruins = features.flatMap(({ kind, geometry }) =>
+      kind === RUINS && geometry.type === 'Polygon' ? [geometry.coordinates[0]!] : [],
+    );
     if (history.countryside && tile.z >= FROM_ZOOM.ground)
       countryside(
         tile,
         perMeter(tile.z),
         tile.z >= Math.min(FROM_ZOOM.trees, maxZoom),
-        (points) =>
-          settlements.some((s) =>
-            points.some((p) => pointInPolygon(tileToLngLat(tile, p), [s.ring])),
-          ) ||
-          (!!onTown && points.some(onTown)),
+        (points) => {
+          const places = points.map((p) => tileToLngLat(tile, p));
+          const within = (ring: readonly HistoryPosition[]) =>
+            places.some((p) => pointInPolygon(p, [ring]));
+          return (
+            settlements.some((s) => within(s.ring)) ||
+            // Nothing roofs a ruin, so a grove across it would hide it.
+            ruins.some((r) => within(r) || r.some((p) => pointInPolygon(p, [places.slice(1)]))) ||
+            (!!onTown && points.some(onTown))
+          );
+        },
         add,
       );
     // Ground first; the draw order comes from the classes (classes.ts `priority`).
@@ -354,7 +371,7 @@ function propertiesOf(feature: HistoryFeature): Properties {
     id,
     class: className,
     past: feature.approximate ? 'guess' : 'known',
-    roof: 'old',
+    roof: kind === RUINS ? 'broken' : 'old',
   };
   if (kind) properties.kind = kind;
   if (name) properties.name = name;
@@ -406,7 +423,7 @@ function countryside(
   /** Tile units in a meter: the city's, not the tile's, so every tile lays the same grid. */
   perMeter: number,
   lone: boolean,
-  /** Whether people live at any of these places: a town grows into its groves year by year. */
+  /** Whether people live in this patch, its middle and then its outline: towns grow into groves. */
   settled: (points: readonly TilePoint[]) => boolean,
   add: (
     layer: 'ground' | 'poi',

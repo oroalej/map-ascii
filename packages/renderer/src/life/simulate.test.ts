@@ -34,6 +34,7 @@ import {
   type Train,
 } from './simulate';
 import { BOAT_PAINTS_AVOID, resolveTraffic, VEHICLES } from './vehicles';
+import { expectCruising, quickest } from './testing/driving';
 import { worldTiles } from './testing/scenarios';
 import type { PersonLook } from './people';
 
@@ -268,7 +269,8 @@ describe('inactive walkers', () => {
       expect(m).toEqual(before);
       expect(guard).not.toHaveBeenCalled();
 
-      for (let i = 0; i < 20; i++)
+      // Long enough for a cat to hold still a moment after its rest.
+      for (let i = 0; i < 40; i++)
         life.step(
           0.1,
           undefined,
@@ -523,7 +525,8 @@ describe('TileLife', () => {
     // Past the closing vertex, it is back on the first side, still going the same way.
     expect(m.dir).toBe(1);
     expect(m.from).toBe(0);
-    expect(m.x).toBeCloseTo(1010);
+    // About 10 on: their place across the width, a little, carries them round the corner.
+    expect(Math.abs(m.x - 1010)).toBeLessThan(1);
   });
 
   it('keeps flocks of birds circling near their roost', () => {
@@ -1131,7 +1134,8 @@ describe('vehicles and boats', () => {
     // It has settled into the leader's speed, a short headway behind.
     const before = follower.x;
     life.step(0.1);
-    expect((follower.x - before) / perMeter / 0.1).toBeCloseTo(2, 1);
+    expectCruising(leader.v!, 2 * perMeter);
+    expect((follower.x - before) / 0.1 / leader.v!).toBeCloseTo(1, 1);
     expect(gap()).toBeLessThan(FOLLOW.minGap + 2 * FOLLOW.headway + 0.5);
   });
 
@@ -1141,9 +1145,10 @@ describe('vehicles and boats', () => {
     for (let i = 0; i < 50; i++) {
       const previous = m.v!;
       life.step(0.1);
-      expect(m.v! - previous).toBeLessThanOrEqual(2 * perMeter * 0.1 + 1e-9);
+      expect(m.v! - previous).toBeLessThanOrEqual(quickest('car', 2) * perMeter * 0.1 + 1e-9);
     }
-    expect(m.v! / perMeter).toBeCloseTo(10);
+    for (let i = 0; i < 20; i++) life.step(0.1);
+    expectCruising(m.v!, 10 * perMeter);
     const before = m.d;
     life.step(
       0.1,
@@ -1165,7 +1170,7 @@ describe('vehicles and boats', () => {
       rain: 0,
       levels: { ...activityLevels(1), vehicle: 0.5 },
     });
-    expect(life.movers[1]!.v! / perMeter).toBeCloseTo(10);
+    expectCruising(life.movers[1]!.v!, 10 * perMeter);
     expect(life.movers[0]!.d).toBe(30);
   });
 
@@ -1175,7 +1180,7 @@ describe('vehicles and boats', () => {
     life.step(0.1);
     const before = car.x;
     life.step(0.1);
-    expect((car.x - before) / perMeter / 0.1).toBeCloseTo(10);
+    expectCruising((car.x - before) / 0.1, 10 * perMeter);
   });
   it('queues behind a curb bicycle when passing would overlap its physical footprint', () => {
     const life = road({ vehicle: 'bicycle', d: 1000, speed: 3 * perMeter }, { d: 990 });

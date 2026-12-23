@@ -41,6 +41,20 @@ it('rebases an active boat shift during zoom adoption without adding pointer-fre
   expect(boat.boatShift).toBe(projected.boatShift);
   expect(target.pose(boat)).toEqual(target.pose(projected));
 });
+it('keeps where a vehicle comes about from during zoom adoption', () => {
+  const a = continuityTile(parent),
+    b = continuityTile(left, LifeLine.roadMajor, 77, 1 / metersPerUnit(left));
+  const source = new TileLife(parent, a.life, 1),
+    target = new TileLife(left, b.life, 1);
+  const car = continuityMover(source, 1000, 'vehicle');
+  car.swing = { x: car.x + 3, y: car.y - 2, hx: -1, hy: 0, left: 0.5, seconds: 1, side: 1 };
+  const old = tileToLngLat(parent, car.swing);
+  source.movers.push(car);
+  expect(target.adoptFrom(car, source)).toBe(true);
+  const next = tileToLngLat(left, car.swing);
+  expect(next[0]).toBeCloseTo(old[0], 9);
+  expect(next[1]).toBeCloseTo(old[1], 9);
+});
 function fixture(kind: LifeLine = LifeLine.roadMajor) {
   const source = continuityTile(parent, kind);
   const world = new LifeWorld({ road_major: { car: 1 } });

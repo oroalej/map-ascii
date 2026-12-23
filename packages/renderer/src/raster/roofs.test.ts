@@ -268,7 +268,7 @@ it('gives the houses of another year their roofs, and marks them and what is a g
     const geo = buildTileGeometry({ history: layer }, createIdRegistry(), tile, 16);
     return geo.fills.ids[0]! >>> ID_BITS;
   };
-  for (const roof of ['thatch', 'old'] as const)
+  for (const roof of ['thatch', 'old', 'broken'] as const)
     for (let i = 0; i < 12; i++) {
       const paint = paintOf({ id: `history/town/${i}`, past: 'guess', roof });
       expect(OLD_ROOF_PAINTS[roof]).toContain(paint & PAINT_MASK);
