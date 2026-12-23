@@ -230,7 +230,7 @@ import { NO_FIREWORK_SITES, residentialFireworkSites } from './fireworks-sites';
 import { createInlineHostLazy, createWorkerHost, type FrameView } from './life/host';
 import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
-import { Glide, sameOrder } from './life/glide';
+import { asAnswered, Glide, sameOrder } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
@@ -1692,6 +1692,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The agents last drawn, where they were drawn, and as the cells have them, in the same order. */
   let lifeAgents: VisibleAgent[] = [],
     packedAgents: VisibleAgent[] = [];
+  /** Where in the answer the one in the hand is, who is in neither list, or Infinity. */
+  let leftOut = Infinity;
   /** The answer's agents that the cells were packed for. */
   let packedFor: VisibleAgent[] | undefined;
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
@@ -1879,7 +1881,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       eased = glide.agents;
       // Whoever is in the hand is drawn by itself, and leaves no light or shadow behind.
       const inHand = carried?.id;
-      if (inHand !== undefined && eased.some(({ inspectionId }) => inspectionId === inHand)) {
+      const hidden = eased.findIndex(({ inspectionId }) => inspectionId === inHand);
+      leftOut = inHand === undefined || hidden < 0 ? Infinity : hidden;
+      if (leftOut < Infinity) {
         const others = ({ inspectionId }: VisibleAgent) => inspectionId !== inHand;
         agents = agents.filter(others);
         eased = eased.filter(others);
@@ -1892,7 +1896,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (wildlife && drawnLife) joined = withWildlife(wildlife, joined, pointer);
       if (joined !== eased) {
         eased = joined;
-        agents = packedFor === answered && sameOrder(eased, packedAgents) ? packedAgents : eased;
+        agents =
+          packedFor === answered && sameOrder(eased, packedAgents)
+            ? packedAgents
+            : asAnswered(eased, answered);
       }
       packedFor = answered;
       folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
@@ -4167,6 +4174,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         return;
       }
       const agents = lifeAgents;
+      const missing = leftOut;
       const standing = () =>
         epoch === tapEpoch &&
         lifeActive() &&
@@ -4219,7 +4227,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             tapFollowed = true;
             startRide(agent);
           }
-          taps.add({ ...tap, agent: who }, { agent });
+          // The simulation goes by its own list.
+          taps.add({ ...tap, agent: who! < missing ? who : who! + 1 }, { agent });
         },
       );
       if (!reading) rideHeldUntil = 0;

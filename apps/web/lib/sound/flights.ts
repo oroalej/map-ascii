@@ -113,7 +113,8 @@ export class Flights {
 
   /** The birds that are off, the nearest first, after all of them are looked at again. */
   private leaving(s: Surroundings, now: number) {
-    if (now - this.looked > STALE) this.known.clear();
+    const seen = now - this.looked <= STALE;
+    if (!seen) this.known.clear();
     this.looked = now;
     const known = new Map<number, Bird>();
     const off = [];
@@ -131,9 +132,12 @@ export class Flights {
       const perched = bird.pose === PERCHED;
       const flees = !!bird.flees;
       let heard = last?.heard ?? -Infinity;
-      // A stream of bats that leave their tree is heard by a few of them (wild.ts), the shooed here.
-      const goes = !!last?.perched && species !== 'bat';
-      const leaves = !!last && !perched && (goes || (flees && !last.flees));
+      // A bat is never gone: it dodges for as long as it is shooed, and may do so as it comes into view.
+      // Those that leave their tree by themselves are heard by a few of them (wild.ts).
+      const leaves =
+        species === 'bat'
+          ? seen && flees
+          : !!last && !perched && (last.perched || (flees && !last.flees));
       const flutters = !flees && !!agent.fieldLabel;
       if (leaves && now - heard > (flutters ? FLUTTER.again : GONE)) {
         heard = now;
