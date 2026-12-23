@@ -173,6 +173,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   flasher: 0.14,
   torch: 0.1,
   mrr: 0.14,
+  shout: 0.2,
+  scoop: 0.12,
+  mm: 0.08,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -304,9 +307,13 @@ export const built = ({ cover }: Surroundings) =>
 export const gathering = (heard: ReadonlyMap<Heard, Crowd>) =>
   ramp(4, 90, heard.get('throng')?.power ?? 0);
 
-/** The sounds the city pack times, and its peddlers who ring a bell. */
+/** The sounds the city pack times, its peddlers who ring a bell, and what the others call out. */
 export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
-  LocalGrounds & { bellRingers?: ReadonlySet<string> };
+  LocalGrounds & {
+    bellRingers?: ReadonlySet<string>;
+    /** The syllables of each peddler's call, as in `he-yo`. */
+    shouts?: ReadonlyMap<string, string>;
+  };
 
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(

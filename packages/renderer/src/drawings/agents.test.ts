@@ -997,6 +997,36 @@ it('puts something in the hand of whoever has a flashlight, walking or not', () 
   expect(by({ torch: true, inspectionId: 72201 }, 100)).toHaveLength(2);
 });
 
+/** How often a character is in the drawing that is made for someone. */
+const count = (glyph: string, over: Partial<VisibleAgent>, zoom = 21, inspectionId = 72300) => {
+  const made = stamps.length;
+  draw(frameOf([agent(0, 0, { ...person(), inspectionId, ...over })], { camera: { ...camera, zoom } })); // prettier-ignore
+  const cells = stamps[made]!.split(',').filter((_, i) => !(i & 1));
+  return cells.filter((cell) => cell === String(letter(glyph))).length;
+};
+
+it('puts what a vendor sold in the hand of whoever has it, up close and from afar', () => {
+  for (const zoom of [21, 20, 19.5, 19])
+    for (const [holds, glyph] of [
+      ['cup', 'U'],
+      ['cone', 'Y'],
+      ['stick', 'i'],
+    ] as const)
+      expect(count(glyph, { holds }, zoom), `${holds} at ${zoom}`).toBe(1);
+});
+
+it('sets the buckets of a vendor who sells down before them, without their pole', () => {
+  const vendor = (paint: number, stand?: { ready: boolean; served: number }) => ({
+    ...person({ figure: 'pole-buckets', paint }),
+    peddler: { id: 'x', label: 'X', prop: 'pole-buckets' as const, parasol: 0, lamp: 0, stand },
+  });
+  const sells = vendor(3, { ready: true, served: 0 });
+  expect(count('[', sells)).toBe(2);
+  // Each a step of its own, so that every one is drawn anew.
+  sells.people![0]!.flap = 2;
+  expect(count('|', sells)).toBe(0);
+});
+
 it('dresses people differently, and each always the same', () => {
   const dress = (inspectionId: number) => looks({ ...person(), inspectionId }, 0)[0];
   const [first, again] = [0, 1].map(() => Array.from({ length: 40 }, (_, i) => dress(73000 + i)));

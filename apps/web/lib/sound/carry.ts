@@ -10,9 +10,12 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Close by only.
   bicycle: 30,
   purr: 40,
+  scoop: 40,
+  mm: 40,
   sizzle: 45,
   swish: 45,
   musicBox: 50,
+  shout: 60,
   meow: 60,
   mrr: 60,
   flasher: 60,

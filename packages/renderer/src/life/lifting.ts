@@ -148,6 +148,9 @@ const TRACKS = [LifeLine.rail, LifeLine.siding];
 export const onTracks = (life: TileLife, m: Mover) =>
   life.railCrossings.onCrossing(m) ||
   life.groundBodies(m).some((body) => overLines(life, body, TRACKS, 2 * LIFTING.track));
+/** Whether that is too close to where trains run, by a point in meters. */
+export const nearTracks = (life: TileLife, at: Point) =>
+  overLines(life, segmentBody(at, at), TRACKS, 2 * LIFTING.track + 1);
 
 /** The places along the lines someone uses, within reach of a point in tile units. */
 function linesNear(life: TileLife, m: Pick<Mover, 'kind' | 'group'>, at: Point): Place[] {

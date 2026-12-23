@@ -10,7 +10,13 @@ const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person'
 const click = (over: Partial<SoundingAgent>, rain = 0) =>
   answer(
     { kind: 'agent', agent: agent(over), ...at },
-    { bellRingers: new Set(['ice']) },
+    {
+      bellRingers: new Set(['ice']),
+      shouts: new Map([
+        ['ice', 'a'],
+        ['broth', 'he-yo'],
+      ]),
+    },
     { rain },
   )[0]?.name;
 /** What is heard of someone who took the click like this. */
@@ -39,7 +45,7 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
 
 it('answers as whoever was clicked', () => {
   const look = { figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
-  const peddler = (id: string, prop: 'box-cart' | 'chest-tray') => ({
+  const peddler = (id: string, prop: 'box-cart' | 'chest-tray' | 'pole-buckets') => ({
     peddler: { id, label: id, prop, parasol: 0, lamp: 0 },
   });
   expect(click({ kind: 'dog' })).toBe('bark');
@@ -51,6 +57,8 @@ it('answers as whoever was clicked', () => {
   expect(click({ vehicle: 'cart' }, 1)).toBeUndefined();
   expect(click(peddler('ice', 'box-cart'))).toBe('vendorBell');
   expect(click(peddler('smokes', 'chest-tray'))).toBe('takatak');
+  expect(click(peddler('broth', 'pole-buckets'))).toBe('shout');
+  expect(click(peddler('rags', 'pole-buckets'))).toBe('greeting');
   expect(click({ kind: 'boat', vehicle: 'banca' })).toBe('splash');
   expect(click({ prop: 'ball' })).toBeUndefined();
   const child: Interaction = { kind: 'agent', agent: agent({ people: [look] }), ...at };

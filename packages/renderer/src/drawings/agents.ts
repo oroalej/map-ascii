@@ -430,9 +430,19 @@ const WORN = {
   basket: 128,
   'head-tray': 256,
   'chest-tray': 512,
+  cup: 1024,
+  cone: 2048,
+  stick: 4096,
+  /** A vendor's, set down. */
+  buckets: 8192,
 } as const satisfies Record<Worn, number>;
 /** What can still be told from further away. */
 const TELLING = ~(WORN.candle - 1);
+/** What someone has in their hands, or has just set down before them. */
+const handOf = ({ holds, torch, peddler }: VisibleAgent): Worn | undefined =>
+  peddler?.stand?.ready && peddler.prop === 'pole-buckets'
+    ? 'buckets'
+    : (holds ?? (torch ? 'phone' : undefined));
 /** `drawing` with what is `worn` over it, for one of the `SIZES` and `FACINGS`. */
 const dressed = (drawing: Art, worn: number, size: number, facing: number, step: number) =>
   layered([
@@ -759,7 +769,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   /**
    * One person; `who` picks what never changes about them, `rest` is how long they have stood there,
-   * s, `crowd` says they are one of many, and `torch` that they hold a flashlight.
+   * s, `crowd` says they are one of many, and `hand` what they hold for all to see.
    */
   const person = (
     look: PersonLook,
@@ -769,7 +779,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     rest: number,
     stroke = 0,
     crowd = false,
-    torch = false,
+    hand?: Worn,
   ) => {
     const { canopy, flap, pose, kind } = look;
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
@@ -783,8 +793,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const child = name === 'child',
       seated = name === 'seated',
       aboard = name === 'rower';
-    const load = name in WORN ? WORN[name as Worn] : 0;
-    let worn: number = load | (flags & Flag.candle ? WORN.candle : 0) | (torch ? WORN.phone : 0);
+    const load = name in WORN && hand !== 'buckets' ? WORN[name as Worn] : 0;
+    let worn: number = load | (flags & Flag.candle ? WORN.candle : 0) | (hand ? WORN[hand] : 0);
     let crown = HAIRS[Math.floor(ownOf(who, 1) * HAIRS.length)]!;
     const legs = LEGS[Math.floor(ownOf(who, 5) * LEGS.length)];
     if (aloft) {
@@ -822,9 +832,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (load) step = step > 2 ? 0 : step;
       // A child hops where a grown-up would use their hands.
       else if (child) step = step > 6 && step !== 8 ? 0 : Math.min(step, 3);
-      else if (!pose && !crowd && (torch || ownOf(who, 4) < 0.2)) {
+      else if (!pose && !crowd && (hand || ownOf(who, 4) < 0.2)) {
         step = 10;
-        worn |= WORN.phone;
+        if (!hand) worn |= WORN.phone;
       }
       // Now and then whoever waits turns a little.
       const turned = sample(who, Math.floor(time / 6 + 97 * ownOf(who, 6)), 13);
@@ -870,7 +880,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
-      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, agent.torch);
+      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent));
     });
     hatAt = braced = undefined;
   };

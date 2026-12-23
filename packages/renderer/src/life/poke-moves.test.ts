@@ -377,7 +377,7 @@ describe('poking someone on foot', () => {
     expect(stall).toEqual(before);
   });
 
-  it('only annoys a peddler', () => {
+  it('has a peddler call, and only amuses them', () => {
     const world = new LifeWorld(undefined, undefined, { enabled: false }, false);
     world.enableTaps();
     world.setPeddlers([{ ...peddlerConfig, perTile: 1 }]);
@@ -395,7 +395,7 @@ describe('poking someone on foot', () => {
     };
     step();
     expect([1, 2, 3, 4].map(step)).toEqual(
-      ['wave', 'sideeye', 'angry', 'furious'].map((mood) => [mood, mood]),
+      ['happy', 'playful', 'silly', 'silly'].map((mood) => [mood, mood]),
     );
   });
 

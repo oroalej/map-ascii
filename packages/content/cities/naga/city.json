@@ -149,12 +149,14 @@
         "hours": { "from": 5, "to": 11 },
         "lines": ["street"],
         "perTile": 1,
+        "shout": ["ta", "ho"],
+        "serves": "cup",
         "weather": { "rain": 0.5, "heat": 0.6, "wind": 0.5 },
         "source": [
           {
             "title": "How is taho made—and where?",
             "url": "https://lifestyle.inquirer.net/208164/how-is-taho-made-and-where/",
-            "note": "Generic Filipino morning practice. Exact hours and weather shares are illustrative, not a Naga survey."
+            "note": "Generic Filipino morning practice. Exact hours, weather shares, the sung call and the neighbors who come out for a cup are illustrative, not a Naga survey."
           }
         ]
       },
@@ -165,13 +167,14 @@
         "hours": { "from": 18, "to": 2 },
         "lines": ["street"],
         "perTile": 1,
+        "shout": ["ba", "lut"],
         "lamp": true,
         "weather": { "rain": 0.5, "heat": 0.7, "wind": 0.5 },
         "source": [
           {
             "title": "The authentic balut: history, culture, and economy of a Philippine food icon",
             "url": "https://doi.org/10.1186/s42779-019-0020-8",
-            "note": "Night-to-dawn baskets and calls in generic Filipino practice. Exact hours, lamp and shares are illustrative."
+            "note": "Night-to-dawn baskets and calls in generic Filipino practice. Exact hours, lamp, shares and the way the call is sung are illustrative."
           }
         ]
       },
@@ -184,13 +187,14 @@
         "perTile": 1,
         "share": 0.5,
         "call": "bell",
+        "serves": "cone",
         "weather": { "rain": 0, "heat": 1, "wind": 0.3 },
         "emoji": { "heat": "cool" },
         "source": [
           {
             "title": "Dirty Ice Cream gets a Make Over",
             "url": "https://www.philstar.com/other-sections/starweek-magazine/2008/04/06/54243/dirty-ice-cream-gets-make-over/amp/",
-            "note": "Bell calls and hot-day demand; generic Filipino practice. Exact hours and weather shares are illustrative."
+            "note": "Bell calls and hot-day demand; generic Filipino practice. Exact hours, weather shares and the neighbors who come out for a cone are illustrative."
           }
         ]
       },
@@ -219,13 +223,14 @@
         "lines": ["street"],
         "perTile": 1,
         "share": 0.7,
+        "serves": "stick",
         "lamp": true,
         "weather": { "rain": 0.3, "heat": 1, "wind": 0.5 },
         "source": [
           {
             "title": "Eating your way through Manila's mobile street food vendors",
             "url": "https://afn.netlify.app/en/articles/guide--eating-your-way-through-manila-s-mobile-street-food-vendo/",
-            "note": "Generic Filipino fried-snack practice. Afternoon/night window, lamp and weather shares are illustrative."
+            "note": "Generic Filipino fried-snack practice. Afternoon/night window, lamp, weather shares and the neighbors who come out for a stick are illustrative."
           }
         ]
       },

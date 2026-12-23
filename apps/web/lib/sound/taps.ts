@@ -9,6 +9,8 @@ import type { ShotName } from './synth';
 /** A sound that answers a click, and how fast to play it: faster is higher and smaller. */
 export type Answer = {
   name: ShotName;
+  /** The syllables of a `shout`. */
+  words?: string;
   rate?: number;
   /** How loud, beside the usual 1. */
   gain?: number;
@@ -143,7 +145,7 @@ function atWindow(mood: EmojiMood, temper: number, after: number, who: number): 
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
 export function answer(
   tap: Interaction,
-  { bellRingers }: LocalSounds = {},
+  { bellRingers, shouts }: LocalSounds = {},
   { rain, event, past }: Partial<Pick<Surroundings, 'rain' | 'event' | 'past'>> = {},
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
@@ -204,6 +206,8 @@ export function answer(
   if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
     if (bellRingers?.has(peddler.id)) return [{ name: 'vendorBell' }];
+    const words = shouts?.get(peddler.id);
+    if (words) return [{ name: 'shout', words }];
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }

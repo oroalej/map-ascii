@@ -3,6 +3,7 @@ import {
   DIALOGUE_WEATHER,
   SPEECH_ZOOM,
   type DialogueChoice,
+  type EmojiMood,
   type GreetingPeriods,
   type PeddlerConfig,
   type PeddlerHours,
@@ -115,6 +116,8 @@ type WeatherVisit = {
   release?: number;
   fallback: boolean;
 };
+/** Where a vendor who was asked to stop puts everything down, and how many they have served there. */
+export type Stand = { distance: number; ready: boolean; served: number };
 export type PeddlerOwner = {
   x: number;
   y: number;
@@ -146,6 +149,9 @@ export type PeddlerOwner = {
   visit?: WeatherVisit;
   shelterAttempt: boolean;
   puff?: { x: number; y: number; at: number };
+  /** They were asked to call, and how they take it. */
+  hailed?: EmojiMood;
+  stand?: Stand;
 };
 type Slot = {
   config: PeddlerConfig;
@@ -305,6 +311,7 @@ export class PeddlerPopulation {
   }
   private remove(slot: Slot) {
     if (slot.owner) {
+      slot.owner.stand = undefined;
       this.context.forget?.(slot.owner);
       this.caller.forget(slot.owner);
       this.emoji.forget(slot.owner);
@@ -657,6 +664,28 @@ export class PeddlerPopulation {
       };
     this.caller.step(owner, 0, env, eligible, hovered);
   }
+  /** Asked by the visitor, they call right away. */
+  private answer(owner: PeddlerOwner, env: PeddlerSignals, eligible: boolean, hovered: boolean) {
+    const mood = owner.hailed!;
+    owner.hailed = undefined;
+    if (!owner.leaving) this.call(owner, env, eligible, hovered);
+    // What they think of it shows if they have nothing to say, or were asked again and again.
+    if (mood !== 'happy' || !this.caller.cue(owner, env.zoom)) this.emoji.poke(owner, mood);
+  }
+  /** On to where they stop, or as far as they get. */
+  private takeStand(owner: PeddlerOwner, stand: Stand, dt: number) {
+    if (stand.ready) return;
+    const left = stand.distance - owner.distance,
+      distance = owner.distance + Math.sign(left) * Math.min(Math.abs(left), dt * 1.1),
+      { a, hx, hy } = owner.route,
+      target = { x: a.x + hx * distance, y: a.y + hy * distance };
+    if (this.fits(owner, target)) {
+      owner.walked += Math.abs(distance - owner.distance);
+      Object.assign(owner, target, { distance, waiting: 0 });
+    } else owner.waiting += dt;
+    stand.ready = owner.waiting > 2 || Math.abs(stand.distance - owner.distance) < 1e-6;
+    if (stand.ready) owner.waiting = 0;
+  }
   private visitStep(
     owner: PeddlerOwner,
     dt: number,
@@ -826,6 +855,8 @@ export class PeddlerPopulation {
       if (!owner) continue;
       if (!window || slot.rank >= share) owner.leaving = true;
       this.caller.step(owner, env.emojiTime?.dt ?? dt, env, eligible(owner), hovered(owner));
+      if (owner.hailed) this.answer(owner, env, eligible(owner), hovered(owner));
+      if (owner.leaving || env.wet) owner.stand = undefined;
       if (this.context.held?.(owner)) continue;
       owner.effectClock += dt;
       if (owner.puff) {
@@ -844,9 +875,13 @@ export class PeddlerPopulation {
         env.windPreset !== 'storm' &&
         owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90);
       owner.canopy = Math.max(0, Math.min(1, owner.canopy + (open ? 1 : -1) * dt));
-      if (owner.leaving) {
+      if (owner.leaving || owner.stand) {
         owner.visit = undefined;
         owner.sheltered = owner.shaded = false;
+        if (owner.stand) {
+          this.takeStand(owner, owner.stand, dt);
+          continue;
+        }
       } else {
         if (!env.wet) owner.shelterAttempt = false;
         if (env.wet && owner.canopy === 0 && !owner.shelterAttempt && !owner.visit) {
@@ -992,6 +1027,7 @@ export class PeddlerPopulation {
       lateral: 0,
       back: 0,
       flap: Math.floor(owner.walked / 0.6) % 2,
+      ...(owner.stand?.ready && { pose: 'gesture' }),
     };
     if (!isPeddlerCart(prop) && owner.canopy > 0) {
       look.figure = 'umbrella';
@@ -1023,6 +1059,8 @@ export class PeddlerPopulation {
         prop,
         parasol: prop === 'box-cart' ? owner.canopy : 0,
         lamp: owner.config.lamp && (env.sunAltitude ?? 0) < 0 ? flicker : 0,
+        calls: owner.callToken,
+        ...(owner.stand && { stand: { ready: owner.stand.ready, served: owner.stand.served } }),
       },
     };
   }

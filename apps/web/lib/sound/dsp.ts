@@ -14,9 +14,9 @@ const WARM = 8192;
 export type Rand = () => number;
 /**
  * Makes one sound's samples, before they are brought to a common loudness. `take` counts from 0
- * (takes.ts); `rand` is another sequence for each.
+ * (takes.ts); `rand` is another sequence for each. `words` are the syllables of a shout.
  */
-export type Build = (rand: Rand, take: number) => Float32Array;
+export type Build = (rand: Rand, take: number, words?: string) => Float32Array;
 /** What this take has of its own, from a list with an entry for each. */
 export const nth = <T>(list: readonly T[], take: number): T => list[take % list.length]!;
 /** Keyframes `[t0, v0, t1, v1, …]` over a sound's length (t from 0 to 1), eased in between. */

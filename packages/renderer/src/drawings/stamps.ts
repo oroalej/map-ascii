@@ -6,6 +6,7 @@
  * are drawn by hand below, from above as well: a person is a head between two shoulders, which lie
  * across the way they walk.
  */
+import type { PeddlerServing } from '@atlas/shared';
 import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
@@ -382,7 +383,16 @@ const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 /** A drawing, and beside it what its characters are (`ROLES`). */
 export type Art = readonly (readonly [string, string])[];
 /** What someone wears or holds, laid over them (`layered`). */
-export type Worn = 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
+export type Worn =
+  | 'hat'
+  | 'backpack'
+  | 'bag'
+  | 'cane'
+  | 'phone'
+  | 'candle'
+  | PeddlerServing
+  | 'buckets'
+  | CarrierFigure;
 type FowlFigure =
   `rooster${'' | '-pecks' | '-crows' | '-sleeps'}` | `hen${'' | '-pecks' | '-sleeps'}` | 'chick';
 export type FigureName =

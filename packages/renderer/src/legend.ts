@@ -10,7 +10,9 @@ import {
   CLASS_ZOOM,
   EMOJI_ZOOM,
   MOOD_GLYPHS,
+  PEDDLER_SERVINGS,
   type AtlasClass,
+  type PeddlerServing,
 } from '@atlas/shared';
 import type { LegendFocus, LifeFocus } from './focus';
 import type { InView, Seen } from './in-view';
@@ -49,7 +51,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'fireflies' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -73,6 +75,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:fish' ||
     entry.id === 'info:puddles' ||
     entry.id === 'info:fireflies' ||
+    entry.id === 'info:servings' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -149,6 +152,8 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   chickens: '(#^ .',
   vendors: '{*}@',
 };
+/** What people walk off with from a vendor (drawings/figures/people.ts). */
+export const SERVED: Readonly<Record<PeddlerServing, string>> = { cup: 'U', cone: 'Y', stick: 'i' };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
 
 /** A color as the map's characters wear it. */
@@ -392,6 +397,15 @@ export function legendEntries(
       label: 'Fireflies (simulated)',
       glyphs: '. * :',
       color: FIREFLIES,
+    });
+  const served = PEDDLER_SERVINGS.filter((serving) => inView?.seen.includes(serving));
+  if (life && served.length)
+    simulated({
+      id: 'info:servings',
+      classes: [],
+      label: 'Street food in the hand (simulated)',
+      glyphs: served.map((serving) => SERVED[serving]).join(' '),
+      color: thing(theme.label),
     });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({

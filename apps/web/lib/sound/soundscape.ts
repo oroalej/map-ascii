@@ -12,6 +12,7 @@ import { carryOf } from './carry';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
+import { Vendors } from './vendors';
 import { Walkers } from './walkers';
 
 /** How often the sound follows the map, in ms. */
@@ -75,6 +76,9 @@ export function startSoundscape(
     ...(life?.rhythm_days && { rhythm_days: life.rhythm_days }),
     schedules: life?.schedules,
     bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
+    shouts: new Map(
+      life?.peddlers?.flatMap(({ id, shout }) => (shout ? [[id, shout.join('-')]] : [])),
+    ),
   };
   let bells: Bells | undefined;
   let stopped = false;
@@ -116,13 +120,15 @@ export function startSoundscape(
     }
     burst = new Set(s.bursts.map(({ id }) => id));
   };
+  const worded = (name: Answer['name'], words?: string) =>
+    words ? (`shout:${words}` as const) : name;
   /** Every vehicle keeps its own horn, and its pitch. Whoever has a throat is never quite the same. */
   const hornOf = (agent: SoundingAgent) =>
     agent.kind === 'vehicle' ? agent.inspectionId : undefined;
   const vary = (rate: number, who?: number) =>
     rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
   const reply = (
-    { name, rate = 1, gain = 1, after, seconds, from }: Answer,
+    { name, words, rate = 1, gain = 1, after, seconds, from }: Answer,
     at: { lng: number; lat: number },
     s: Surroundings,
     who?: number,
@@ -132,7 +138,7 @@ export function startSoundscape(
     const near = from ? clamp(1 - hearFrom(s, from).meters / carryOf(name)) : 1;
     if (!near) return;
     void player.answer(
-      name,
+      worded(name, words),
       { gain: SHOT_GAIN[name] * TAP_GAIN * gain * near, pan: panOf(s, from ?? at), near },
       after,
       // A bell is cast to its note.
@@ -142,9 +148,9 @@ export function startSoundscape(
       ended,
     );
   };
-  const say = ({ name, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
+  const say = ({ name, words, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
     const loud = SHOT_GAIN[name] * gain * level.gain;
-    player.play(name, { ...level, gain: loud }, after, vary(rate, who), who);
+    player.play(worded(name, words), { ...level, gain: loud }, after, vary(rate, who), who);
   };
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
@@ -204,6 +210,7 @@ export function startSoundscape(
   const walkers = new Walkers();
   const flights = new Flights();
   const flasher = new Flasher();
+  const vendors = new Vendors();
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -273,6 +280,8 @@ export function startSoundscape(
       player.play(name, level, delay, rate);
     for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
       player.play('flasher', level, delay, 1, take);
+    for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
+      say(sound, level, who);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);

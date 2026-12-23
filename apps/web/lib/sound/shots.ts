@@ -24,6 +24,7 @@ import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
 import { HAND_SHOTS } from './hands';
+import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import { SWITCH_SHOTS } from './switches';
@@ -1707,6 +1708,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
   ...HAND_SHOTS,
+  ...HAWKER_SHOTS,
   ...POWER_SHOTS,
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,
