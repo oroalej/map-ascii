@@ -412,6 +412,7 @@ export type FigureName =
  * size as it has facings (`facingsOf`), or more, turn the way it heads: first those facing right,
  * then as many up the screen, and up and to the right. What turns finer goes on with those between
  * the first and the third, those between the third and the second, and from there round to the left.
+ * The middle of its box is put where it is, so blank columns beside it keep it in place as it turns.
  * A character's place in its box tells how near the head it is: `_` and `.` in the row above hug it,
  * and so do `"` and `'` in the row below.
  */

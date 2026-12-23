@@ -103,22 +103,22 @@ o  /####/     : w  lrrrrd
    =  '---' :    p  ddddd
     o       :     w      
 -
-      .-.       :       lll      
-     /:':\      :      lgsgp     
-*o  \::::/\o    : Hw  pgggglpw   
-  \-.'\::/##\   :   saappggarrp  
-  |(@) '\/###\. :   saca pparrrpp
-    '=   '\###/ :     pp   pprrrd
-      \=   '--' :       pp   dddd
-       'o       :        pw      
+      .-.         :       lll        
+     /:':\        :      lgsgp       
+*o  \::::/\o      : Hw  pgggglpw     
+  \-.'\::/##\     :   saappggarrp    
+  |(@) '\/###\.   :   saca pparrrpp  
+    '=   '\###/   :     pp   pprrrd  
+      \=   '--'   :       pp   dddd  
+       'o         :        pw        
 -
-  .--.         :   llll        
- /:'::'--.     :  lgsggllll    
-(::|##|##'oo.  : lggarrarrdwwd 
- '-.###|###|#] :  dddrrrarrrara
-*o='--.---'    : Hwpdddddddd   
-  |==@='       :   tppcpp      
-  \--' =o      :   saaa pw     
+   .--.         :    llll        
+  /:'::'--.     :   lgsggllll    
+ (::|##|##'oo.  :  lggarrarrdwwd 
+  '-.###|###|#] :   dddrrrarrrara
+ *o='--.---'    :  Hwpdddddddd   
+   |==@='       :    tppcpp      
+   \--' =o      :    saaa pw     
 =
  o=@==o* :  wpcppwH
 /#####:\ : prrrrrgp
@@ -157,12 +157,12 @@ o  /##/  : w  prrp
   =  '-' :   p  ppp
    o     :    w    
 -
-     .-.   :      ppp  
-    /::\.  :     pggpp 
-*o  \::#\. : Hw  pggrpp
-  @  '\##\ :   c  pprrp
-   =   '-' :    p   ppp
-    o      :     w     
+     .-.     :      ppp    
+    /::\.    :     pggpp   
+*o  \::#\.   : Hw  pggrpp  
+  @  '\##\   :   c  pprrp  
+   =   '-'   :    p   ppp  
+    o        :     w       
 -
  .-.      :  ppp     
 /::'#-.   : pggprpp  

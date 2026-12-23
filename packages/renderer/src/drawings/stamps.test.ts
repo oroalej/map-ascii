@@ -239,9 +239,10 @@ it('lays what someone wears over them, round the same middle', () => {
   expect(lines(artStamp(layered([walks!, [['x', 'x']]])))[1]).toBe(' -( )- ');
 });
 
+/** What each facing faces: right, up the screen and between, then finer, and from there round to the left. */
+const faces = [0, 90, 45, 22.5, 67.5, 112.5, 135, 157.5];
+
 it('points what rides the roads the way it faces, with the sidecar of a tricycle on its right', () => {
-  // Facing right, up the screen and between, then finer, and from there round to the left.
-  const faces = [0, 90, 45, 22.5, 67.5, 112.5, 135, 157.5];
   for (const name of ['motorcycle', 'bicycle', 'tricycle'] as const) {
     const facings = facingsOf(name);
     for (const [size, arts] of ARTS[name].entries()) {
@@ -276,6 +277,36 @@ it('points what rides the roads the way it faces, with the sidecar of a tricycle
       });
     }
   }
+});
+
+it('keeps what rides the roads in its place as it turns', () => {
+  for (const name of ['motorcycle', 'bicycle', 'tricycle'] as const)
+    for (const [size, arts] of ARTS[name].slice(0, 3).entries()) {
+      const facings = facingsOf(name);
+      /** How far the middle of a drawing is from that of its box, in widths of a character. */
+      const middle = (facing: number, turn = 0) => {
+        const { cols, rows, cells } = artStamp(arts[(facing * arts.length) / facings]!, turn);
+        const all = Array.from({ length: cells.length / 2 }, (_, at) => at).filter(
+          (at) => cells[at * 2 + 1]! > Role.clear,
+        );
+        const sum = (of: (at: number) => number) => all.reduce((n, at) => n + of(at), 0);
+        return [
+          sum((at) => (at % cols) - (cols - 1) / 2) / all.length,
+          (sum((at) => Math.floor(at / cols) - (rows - 1) / 2) / all.length) * 1.65,
+        ] as const;
+      };
+      const round = faces
+        .slice(0, facings)
+        .map((_, i) => i)
+        .sort((a, b) => faces[a]! - faces[b]!);
+      const middles = round.map((facing) => middle(facing));
+      // On to the left, and there it is the first again.
+      if (name === 'tricycle') middles.push(middle(0, 2));
+      middles.slice(1).forEach(([x, y], i) => {
+        const [wasX, wasY] = middles[i]!;
+        expect(Math.hypot(x - wasX, y - wasY), `${name} ${size} ${i}`).toBeLessThan(1);
+      });
+    }
 });
 
 it('takes the rider off a parked motorcycle', () => {

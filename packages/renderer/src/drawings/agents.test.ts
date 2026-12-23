@@ -177,6 +177,7 @@ it('keeps who drives aslant on a line, without swerving from side to side', () =
   for (let d = 0; d < 12; d += 0.1) {
     const [lng, lat] = at(d * hx, d * hy);
     const turned = {
+      inspectionId: 8000,
       ahead: [lng + ax[0] - lng0, lat + ax[1] - lat0] as [number, number],
       side: [lng + ay[0] - lng0, lat + ay[1] - lat0] as [number, number],
     };
@@ -199,7 +200,8 @@ const heads = (degrees: number, over: Partial<VisibleAgent> = {}, x = 0, y = 0) 
 };
 /** Which drawing it takes: where on the sheet that is. */
 const look = (one: VisibleAgent, zoom = 21) => {
-  draw(frameOf([one], { camera: { ...camera, zoom } }));
+  const [{ col, row }] = draw(frameOf([one], { camera: { ...camera, zoom } })) as [Instance];
+  expect([col, row].every(Number.isInteger)).toBe(true);
   return stampsAt.join();
 };
 
@@ -261,6 +263,10 @@ it('takes the nearest heading of whoever comes back, at another zoom, and has no
   draw(frameOf([turned], {}, { followed: turned }));
   expect(look(turned)).toBe(first);
   expect(look(heads(0.6 * step))).toBe(look(heads(step)));
+  // The cars of a train all have the same one.
+  const train = { kind: 'train', inspectionId: 8201 } as const;
+  look(heads(0, train));
+  expect(look(heads(0.6 * step, train))).toBe(look(heads(step, train)));
   // A few frames without it change nothing, and many do.
   for (let i = 0; i < 5; i++) draw(frameOf([]));
   expect(look(turned)).toBe(first);
@@ -445,7 +451,7 @@ it('blinks on both sides of a motorcycle and a tricycle', () => {
   }
 });
 
-it('blinks on the side a motorcycle or a tricycle turns to, whichever way it heads', () => {
+it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const)
     for (const side of ['left', 'right'] as const)
       for (let way = 0; way < 16; way++) {
@@ -453,17 +459,27 @@ it('blinks on the side a motorcycle or a tricycle turns to, whichever way it hea
         const signal = { vehicle, turnSignal: { side, on: true } };
         const [{ cols }] = draw(frameOf([heads(degrees, signal)])) as [Instance];
         const cells = stamps.at(-1)!.split(',').map(Number);
-        /** How far to its right what has a role is on the whole, in characters. */
-        const right = (role: Role) => {
-          const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
-          const all = cells.flatMap((what, i) => {
-            const at = (i - 1) / 2;
-            return i % 2 && what === role ? [Math.floor(at / cols) * 1.65 * cos! - (at % cols) * sin!] : []; // prettier-ignore
-          });
-          return all.reduce((sum, one) => sum + one, 0) / all.length;
+        /** Where what has a role is on the whole, in widths of a character. */
+        const middle = (role: Role) => {
+          const all = cells.flatMap((what, i) => (i % 2 && what === role ? [(i - 1) / 2] : []));
+          const sum = (of: (at: number) => number) => all.reduce((n, at) => n + of(at), 0);
+          return [
+            sum((at) => at % cols) / all.length,
+            (sum((at) => Math.floor(at / cols)) / all.length) * 1.65,
+          ] as const;
         };
-        const out = right(Role.signal) - right(Role.head);
-        expect(side === 'right' ? out : -out, `${vehicle} ${side} ${degrees}`).toBeGreaterThan(1);
+        const [lamp, rider, blinkers] = [
+          middle(Role.head),
+          middle(Role.crown),
+          middle(Role.signal),
+        ];
+        const points = Math.atan2(lamp[1] - rider[1], lamp[0] - rider[0]) / (2 * Math.PI);
+        expect((Math.round(points * 16) + 16) % 16, `${vehicle} ${degrees}`).toBe(way);
+        const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+        const right = (blinkers[1] - lamp[1]) * cos! - (blinkers[0] - lamp[0]) * sin!;
+        expect(side === 'right' ? right : -right, `${vehicle} ${side} ${degrees}`).toBeGreaterThan(
+          1,
+        );
       }
 });
 
