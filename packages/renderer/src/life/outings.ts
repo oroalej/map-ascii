@@ -167,6 +167,8 @@ type Trip = {
   outing: Outing;
   how: OutingState;
   rng: () => number;
+  /** Where they come out: `from`, or for a crew right beside their truck, if that is inside it. */
+  door: Point;
   /** Who is about to come out, and how they walk once they have. */
   comer?: Gatherer;
   walk?: Walk;
@@ -229,7 +231,7 @@ export class Outings {
     };
     if (first && looks.length && looks.length <= this.room)
       this.trips.set(how, {
-        ...{ outing, how, rng: random(seed ^ SALT), found: false, trail: [] },
+        ...{ outing, how, rng: random(seed ^ SALT), door: from, found: false, trail: [] },
         ...{ spent: 0, limit: Infinity, wait: 0, tries: 0, hastes: false },
       });
     else how.state = 'lost';
@@ -250,7 +252,8 @@ export class Outings {
 
   /**
    * Asks who could come to `at`, a place at the curb, m in the tile: the houses on that side of the
-   * street from which open ground leads there. The answer takes some steps.
+   * street from which it is no more than `reach` m to walk over open ground. The answer takes some
+   * steps.
    */
   callOut(life: TileLife, at: Point, reach: number = OUTINGS.reach): Call {
     const ground = this.groundAt(life, at, reach, false, OUTINGS.room.neighbor);
@@ -307,7 +310,9 @@ export class Outings {
       if (this.grounds.includes(ground) && !(known && here(ground))) continue;
       const open = (p: Point) => this.world.open(life, p, side + 0.05);
       const doors = known ? doorsNear(life.geo, life.perMeter, free, open) : [];
-      call.doors = doors.map((at) => ({ ...at, way: free.way(at) }));
+      call.doors = doors
+        .map((at) => ({ ...at, way: free.way(at) }))
+        .filter(({ way }) => way <= free.reach);
       this.calls.delete(call);
       return;
     }
@@ -345,8 +350,8 @@ export class Outings {
   }
 
   /** How they get from one place to another; `later`: not known yet. */
-  private wayTo({ outing }: Trip, a: Point, b: Point): Point[] | 'later' | undefined {
-    const { life, who, looks, from } = outing;
+  private wayTo({ outing, door }: Trip, a: Point, b: Point): Point[] | 'later' | undefined {
+    const { life, who, looks } = outing;
     const street = who === 'crew';
     if (street && this.straight(life, a, b)) return [a, b];
     const wide = Math.max(...looks.map(({ lateral = 0 }) => Math.abs(lateral)));
@@ -356,7 +361,7 @@ export class Outings {
     const to = nearest(b, reached(free));
     const path = to && free.route(a, to, this.standing(outing));
     // Nothing keeps a crew from getting right there, or anyone from going in at their own door.
-    if (street || (path && b === from)) return [...(path ?? [a]), b];
+    if (street || (path && b === door)) return [...(path ?? [a]), b];
     return path;
   }
   /** Where the others are who stand about, to walk round. */
@@ -385,22 +390,31 @@ export class Outings {
     const { outing, how, rng } = trip;
     const { life, from, stops, who } = outing;
     if ((trip.wait -= dt) > 0) return;
-    const path = this.wayTo(trip, from, stops[0]!.to);
+    const { to } = stops[0]!;
+    if (who === 'crew' && !trip.comer) {
+      const taken = standing(life);
+      const { body } = OUTINGS.room;
+      const beside = (p: Point) =>
+        !taken.some((one) => hits(p, one)) && this.world.open(life, p, body, true);
+      trip.door = nearest(from, beside, Math.atan2(to.y - from.y, to.x - from.x)) ?? from;
+    }
+    const { door } = trip;
+    const path = this.wayTo(trip, door, to);
     if (path === 'later') return;
     if (!path) {
       this.end(trip, 'lost');
       return;
     }
-    const person = (trip.comer ??= someone(outing, path, rng));
+    const person = (trip.comer ??= someone(outing, door, path, rng));
     // Someone is right before the door.
-    if (who === 'crew' ? this.crowded(person, from) : seen && !guard(life, person, person)) {
+    if (who === 'crew' ? this.crowded(person, door) : seen && !guard(life, person, person)) {
       trip.wait = OUTINGS.doorway.wait;
       if (++trip.tries > OUTINGS.doorway.tries) this.end(trip, 'lost');
       return;
     }
     life.gatherers.push(person);
     trip.walk = { person, ...walkAlong(path), stuck: 0, pushes: 0 };
-    trip.trail = [from];
+    trip.trail = [door];
     how.out = true;
     this.turn(trip, 'going');
     this.setOff(trip, path);
@@ -444,13 +458,14 @@ export class Outings {
         if (!legal) Object.assign(person, was);
       }
       if (goes && walk.next === corner + 1) trip.trail.push(walk.path[corner]!);
+      // Near enough: beside whoever got there first, or a step from the truck.
+      const there = went === 'there' || (went === 'beside' && (goes || crew));
       trip.spent += dt;
       if (goes) {
-        // Near enough: beside whoever got there first.
-        if (went === 'there' || went === 'beside') this.arrive(trip, stop);
+        if (there) this.arrive(trip, stop);
         else if (trip.spent > trip.limit) this.turn(trip, 'lost');
-      } else if (went === 'there' || trip.spent > trip.limit) {
-        this.end(trip, went === 'there' && how.state === 'home' ? 'over' : 'lost');
+      } else if (there || trip.spent > trip.limit) {
+        this.end(trip, there && how.state === 'home' ? 'over' : 'lost');
         guard.remove(person);
         return;
       }
@@ -460,10 +475,10 @@ export class Outings {
   /** Looks for a way from where they are; whoever has none goes home, back the way they came. */
   private findWay(trip: Trip, walk: Walk): boolean {
     const { outing, how } = trip;
-    const { life, stops, from } = outing;
+    const { life, stops } = outing;
     const here = scaled(walk.person, 1 / life.perMeter);
     const goes = how.state === 'going';
-    const path = this.wayTo(trip, here, goes ? stops[how.stop]!.to : from);
+    const path = this.wayTo(trip, here, goes ? stops[how.stop]!.to : trip.door);
     trip.found = !!path && path !== 'later';
     if (path === 'later') walk.person.pause = 1;
     else if (path) this.setOff(trip, path);
@@ -571,7 +586,12 @@ export class Outings {
 }
 
 /** Who comes out of the door, or down from the truck, to go that way. */
-function someone({ life, from, looks, who, label }: Outing, way: Point[], rng: () => number) {
+function someone(
+  { life, looks, who, label }: Outing,
+  from: Point,
+  way: Point[],
+  rng: () => number,
+) {
   const several = looks.length > 1,
     stays = several || who === 'crew';
   // The last of them comes out of the door behind the others.
@@ -611,12 +631,12 @@ const standing = (life: TileLife): Body[] =>
     .flatMap((m) => life.groundBodies(m));
 
 const reached = (ground: FreeGround) => (p: Point) => ground.way(p) < Infinity;
-/** The nearest place to another, not too far off, that will do. */
-function nearest(to: Point, will: (p: Point) => boolean): Point | undefined {
+/** The nearest place to another, not too far off, that will do: on that `side` of it if it can be. */
+function nearest(to: Point, will: (p: Point) => boolean, side = 0): Point | undefined {
   for (let far = 0; far <= OUTINGS.beside; far += 0.5) {
     const tries = Math.max(1, 12 * far);
     for (let i = 0; i < tries; i++) {
-      const turn = (2 * Math.PI * i) / tries;
+      const turn = side + ((i % 2 ? 1 : -1) * Math.PI * Math.ceil(i / 2)) / (tries / 2);
       const at = { x: to.x + far * Math.cos(turn), y: to.y + far * Math.sin(turn) };
       if (will(at)) return at;
     }

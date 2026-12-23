@@ -414,6 +414,20 @@ describe('a crew', () => {
     expect(time).toBeLessThan(15);
   });
 
+  it('get in from as near as there is room, and one after another', () => {
+    const { body } = truck();
+    const cab = { x: body.x + 2, y: body.y };
+    const work = { x: body.x - body.length / 2 - 1.3, y: body.y };
+    const all = [0, 1].map((i) =>
+      world.outings.send(crew(cab, { x: work.x, y: work.y + 1.2 * i }, { stay: Infinity })),
+    );
+    run(12);
+    expect(all.map(({ state }) => state)).toEqual(['there', 'there']);
+    for (const how of all) world.outings.recall(how);
+    const time = run(30, () => all.every(({ out }) => !out));
+    expect([...all.map(({ state }) => state), time < 12]).toEqual(['over', 'over', true]);
+  });
+
   it('go straight across the street, and round a truck that stands in the way', () => {
     const { body } = truck();
     const far = { x: 300, y: STREET - 3 },
