@@ -7,15 +7,14 @@
  */
 import type { EmojiMood, PeddlerServing } from '@atlas/shared';
 import { hotAt, MAX_TILE_AGENTS } from './config';
-import { homely } from './errands';
 import { FreeGround } from './free-ground';
 import { steerGatherer, turnToward } from './gatherer-motion';
-import type { LifeGeometry } from './geometry';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
 import { peddlerBodies, type PeddlerOwner, type PeddlerSignals, type Stand } from './peddlers';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import { between, random } from './random';
 import type { Gatherer, Mover, TileLife } from './simulate';
+import { doorsNear } from './street-doors';
 
 export const BUYERS = {
   /** From how far they come, m, and how much of the ground is looked at in a step, cells. */
@@ -594,42 +593,4 @@ function spotsRound(at: Point, clear: (at: Point) => boolean): Point[] {
       }),
     )
     .filter(clear);
-}
-
-/**
- * The doorsteps of the houses and the larger buildings that can be reached, the nearest first: each
- * where it is nearest.
- */
-function doorsNear(
-  geo: LifeGeometry,
-  perMeter: number,
-  ground: FreeGround,
-  open: (at: Point) => boolean,
-): Point[] {
-  const doors: { at: Point; way: number }[] = [];
-  const { middle, reach } = ground;
-  for (const { kind, rings, water, seating } of geo.areas ?? []) {
-    const ring = rings[0];
-    if (kind !== 'blocked' || water || seating || !ring || ring.length < 3) continue;
-    if (!ring.some((p) => dist(scaled(p, 1 / perMeter), middle) < reach)) continue;
-    if (!homely(ring, perMeter, Infinity)) continue;
-    let best: { at: Point; way: number } | undefined;
-    ring.forEach((p, i) => {
-      const a = scaled(p, 1 / perMeter),
-        b = scaled(ring[(i + 1) % ring.length]!, 1 / perMeter);
-      const length = dist(a, b);
-      if (length < 2) return;
-      for (const side of [-1.1, 1.1]) {
-        const at = {
-          x: (a.x + b.x) / 2 - (side * (b.y - a.y)) / length,
-          y: (a.y + b.y) / 2 + (side * (b.x - a.x)) / length,
-        };
-        const way = ground.way(at);
-        if (way < (best?.way ?? Infinity) && open(at)) best = { at, way };
-      }
-    });
-    // A wall between two houses has one door.
-    if (best && !doors.some(({ at }) => dist(at, best!.at) < 2)) doors.push(best);
-  }
-  return doors.sort((a, b) => a.way - b.way).map(({ at }) => at);
 }
