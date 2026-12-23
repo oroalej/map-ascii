@@ -1,5 +1,5 @@
 import { TRANSIT_BITS } from '@atlas/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HAILING, kinematicsOf } from './config';
 import { complete } from './cooperate';
 import { LifeBuilder, LifeLine } from './geometry';
@@ -251,6 +251,23 @@ describe('waving down a ride', () => {
     const [a, b] = curbs(scene);
     expect(curbs(scene)).toHaveLength(2);
     expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(HAILING.spacing);
+  });
+
+  it('asks once at a curb that two ways lead to', () => {
+    const scene = street();
+    scene.roadsAhead = (m) => [
+      { code: 2, along: m.x, at: 0, route: [] },
+      { code: 2, along: 0, at: 10, route: [2] },
+    ];
+    // Nobody may stand there, so the first try fails and the second finds no one left to ask.
+    const curbside = vi.fn(() => false);
+    scene.curbside = curbside;
+    const p = person(100);
+    drive(scene, [p, vehicle()], 12);
+    expect(curbside).toHaveBeenCalled();
+    expect(scene.visits.has(p)).toBe(false);
+    scene.curbside = () => true;
+    waiting(scene);
   });
 });
 
