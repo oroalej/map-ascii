@@ -3220,6 +3220,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ...(drawn && {
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             drawMoving: (at) => drawings!.drawMoving(gl, programs!, targets!, { ...drawn, ...at }),
+            printMoving: (at, given) =>
+              drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given),
           }),
           font,
         });

@@ -1,6 +1,8 @@
 /**
- * Whoever moves, in characters (drawings/agents.ts): each is a quad of whole characters, which takes
- * its drawing out of `u_stamps` (drawings/stamps.ts) and colors it by what each character is.
+ * Whoever moves, in characters (drawings/agents.ts): each is a quad of one fragment a character,
+ * which takes its drawing out of `u_stamps` (drawings/stamps.ts) and colors it by what each character
+ * is. What stands goes right into the picks; whoever glides goes onto a sheet of their own, `u_apart`,
+ * from which they are printed between the ground's characters (shaders/drawings/glide.ts).
  */
 import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
@@ -65,17 +67,21 @@ export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec2 a_place;  // the character of its top left
+layout(location = 0) in vec2 a_place;  // its top left, in characters
 layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, and how large
 layout(location = 2) in vec4 a_look;   // its paint, its second color, its third, and Flag
+layout(location = 3) in vec3 a_apart;  // its place on the sheet, and where what hides it starts, or -1
 uniform sampler2D u_subClass;
-uniform vec2 u_slots;
+uniform bool u_apart;
+uniform vec2 u_slots;                  // what is drawn into, in characters
 uniform float u_perMeter;
 uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
 flat out ivec2 v_from;
+flat out vec2 v_place;
+flat out ivec4 v_hidden;
 flat out vec3 v_paint;
 flat out vec3 v_accent;
 flat out vec3 v_crown;
@@ -86,7 +92,10 @@ vec3 unpacked(float color) {
   return vec3(c >> 16, (c >> 8) & 255, c & 255) / 255.0;
 }
 void main() {
-  v_from = ivec2(a_stamp.xy) - ivec2(a_place);
+  vec2 to = u_apart ? a_apart.xy : a_place;
+  v_from = ivec2(a_stamp.xy) - ivec2(to);
+  v_place = a_place - to;
+  v_hidden = ivec4(ivec2(to), int(a_stamp.z), int(a_apart.z));
   v_paint = unpacked(a_look.x);
   v_accent = unpacked(a_look.y);
   v_crown = unpacked(a_look.z);
@@ -97,7 +106,7 @@ void main() {
     vec2 stands = (a_place + 0.5 * a_stamp.zw) * u_box - u_offset, e = vec2(0.4 * u_box.x, 0.0);
     gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || !shown(${subAt('stands')}, v_flags & ${bits}));
   }
-  vec2 at = a_place + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
+  vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -111,7 +120,10 @@ uniform float u_time;
 // Clouds and the moon's phase pass over them unnoticed.
 const float cloudShade = 1.0;
 const float u_moon = 0.5;
+uniform sampler2D u_hidden;    // which characters are behind somebody else's
 flat in ivec2 v_from;
+flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
+flat in ivec4 v_hidden;
 flat in vec3 v_paint;
 flat in vec3 v_accent;
 flat in vec3 v_crown;
@@ -122,18 +134,27 @@ ${cellHashGlsl}
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
 }
+// The middle of this character on the map, in canvas px, and the ground's own that is there.
+vec2 here() { return (gl_FragCoord.xy + v_place) * u_box - u_offset; }
+ivec2 spot() { return (u_base + ivec2(floor(gl_FragCoord.xy + v_place))) & 4095; }
+bool behind() {
+  if (v_hidden.w < 0) return false;
+  ivec2 at = ivec2(gl_FragCoord.xy) - v_hidden.xy;
+  int i = v_hidden.w + at.y * v_hidden.z + at.x, wide = textureSize(u_hidden, 0).x;
+  return texelFetch(u_hidden, ivec2(i % wide, i / wide), 0).r > 0.0;
+}
 // Of a character on the ground, 0-1, another one rate times a second.
 float restless(float rate) {
-  return float(cellHash(site() + ivec2(int(u_time * rate) * 31, 0)) & 255u) / 255.0;
+  return float(cellHash(spot() + ivec2(int(u_time * rate) * 31, 0)) & 255u) / 255.0;
 }
 void main() {
   vec2 drawn = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from, 0).rg * 255.0 + 0.5;
   int role = int(drawn.g);
-  if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0)) discard;
-  vec4 seen = sceneAt(middle(), 3.0);
+  if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
+  vec2 at = here();
+  vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    vec2 at = middle();
     if (shaded(at) || ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits}))) discard;
   }
   float night = darkness();
@@ -173,7 +194,7 @@ void main() {
     int turn = lit ? int(u_time * 6.0) & 3 : 0;
     glyph = turn == 0 ? ${letter('|')} : turn == 1 ? ${letter('/')} : turn == 2 ? ${letter('-')} : ${letter('\\')};
     color = vec3(0.62, 0.65, 0.7);
-  } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(site().x + site().y) * 1.3));
+  } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
   else if (role == ${Role.clear}) {
@@ -194,7 +215,7 @@ void main() {
   if ((v_flags & ${CellBit.vehicle | CellBit.train}) != 0) {
     // What it drives past shines in its glass and its bright edges, there on the ground: it slides
     // over them as they move, and holds still as they do.
-    ivec2 at = site();
+    ivec2 at = spot();
     if ((role == ${Role.glass} || role == ${Role.lit}) && ((at.x + 2 * at.y) & 63) < 4) color = mix(color, vec3(1.0), 0.5);
     int flash = (v_flags >> ${Flag.beacon}) & 15;
     if (flash != 0) color = mix(color, beacon((flash & 3) != 0 ? flash & 3 : flash >> 2), 0.2 + 0.2 * night);

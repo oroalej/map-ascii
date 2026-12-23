@@ -14,8 +14,9 @@ import type { VisibleAgent } from '../life/simulate';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
-import { drawAgents, drawBirds, linkAgents } from './agents';
+import { drawMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
+import { GLIDES } from './glide';
 import { Role } from './stamps';
 
 const raster = vi.hoisted(() => ({
@@ -28,7 +29,7 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
 
-const STRIDE = 10;
+const STRIDE = 13;
 type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
@@ -108,14 +109,23 @@ const targets = {
   sub: { classTex: {}, attrTex: {} },
   subBase: { classTex: {}, attrTex: {} },
 } as CellTargets;
-const draw = (frame: DrawingFrame, which = drawAgents) => {
+const draw = (frame: DrawingFrame) => {
   drawn = [];
-  which(gl, programs, targets, frame);
+  drawMoving(gl, programs, targets, frame);
   return drawn[0] ?? [];
 };
+/** Once the program for it has linked, whoever moves glides. */
+const glide = () =>
+  programs.optional!.set('glide', { info: { program: 'glide', uniformSetters: {} } });
 beforeEach(() => {
   const info = { program: {}, uniformSetters: {} };
-  programs = { optional: new Map([['agents', { info }]]) } as unknown as Programs;
+  programs = {
+    optional: new Map<string, object>([
+      ['agents', { info }],
+      // Until this one links everybody steps, a character at a time.
+      ['glide', { failed: true }],
+    ]),
+  } as unknown as Programs;
   raster.current = null;
 });
 afterEach(() => vi.clearAllMocks());
@@ -170,28 +180,97 @@ it('steps over the ground in whole characters, and slides along with it in a pan
   }
 });
 
-it('keeps who drives aslant on a line, without swerving from side to side', () => {
-  const [hx, hy] = [Math.cos(0.9), Math.sin(0.9)];
-  const [ax, ay] = [at(hx, hy), at(-hy, hx)];
-  const [lng0, lat0] = at(0, 0);
-  const off: number[] = [];
-  for (let d = 0; d < 12; d += 0.1) {
-    const [lng, lat] = at(d * hx, d * hy);
-    const turned = {
-      inspectionId: 8000,
-      ahead: [lng + ax[0] - lng0, lat + ax[1] - lat0] as [number, number],
-      side: [lng + ay[0] - lng0, lat + ay[1] - lat0] as [number, number],
-    };
-    const frame = frameOf([car(d * hx, d * hy, turned)]);
-    const { col, row, cols, rows } = draw(frame)[0]!;
-    const { box, offset, metersPerPx } = frame;
-    const x = ((col + cols / 2) * box[0] - offset[0]! - 450) * metersPerPx,
-      y = ((row + rows / 2) * box[1] - offset[1]! - 350) * metersPerPx;
-    off.push(y * hx - x * hy);
-  }
+/** Where each instance is, in px of the ground, whatever the pan. */
+const pxOf = (shown: Instance[], { box, base }: DrawingFrame): [number, number][] =>
+  shown.map(({ col, row }) => [(col + base[0]!) * box[0], (row + base[1]!) * box[1]]);
+
+it('glides by whole px, evenly along its way', () => {
+  glide();
   const { box, metersPerPx } = frameOf([]);
-  // Half a character across its way, and not what both ways' rounding adds up to.
-  expect(Math.max(...off.map(Math.abs))).toBeLessThan(0.51 * box[0] * hy * metersPerPx);
+  for (const degrees of [0, 30, 90, 200]) {
+    const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180)) as [number, number]; // prettier-ignore
+    for (const pans of [false, true]) {
+      const places = Array.from({ length: 60 }, (_, i) => {
+        // A tenth of a character at a time.
+        const d = i * 0.1 * box[0] * metersPerPx;
+        const [lng, lat] = at(pans ? i % 3 : 0, pans ? i % 4 : 0);
+        const frame = frameOf([heads(degrees, {}, cos * d, sin * d)], {
+          camera: { ...camera, lng, lat },
+        });
+        return pxOf(draw(frame), frame)[0]!;
+      });
+      for (const [i, place] of places.entries())
+        for (const [axis, way] of [cos, sin].entries()) {
+          expect(place[axis]).toBeCloseTo(Math.round(place[axis]!), 2);
+          const off = place[axis]! - places[0]![axis]! - way * i * 0.1 * box[0];
+          expect(Math.abs(off), `${degrees} ${i}`).toBeLessThan(1.01);
+        }
+    }
+  }
+});
+
+it('keeps all that belongs to a mover in place on it, whole characters apart', () => {
+  glide();
+  const people = [0, 1, 2].map((i) => ({ figure: 'adult', paint: i, lateral: i - 1, back: (i & 1) * 0.6, flap: 0 }) as const); // prettier-ignore
+  const peddler = { id: 'a', label: '', prop: 'box-cart', parasol: 1, lamp: 0 } as const;
+  for (const one of [
+    { kind: 'vehicle', vehicle: 'car', people },
+    { people },
+    { peddler },
+    { kind: 'boat', vehicle: 'rowboat' },
+  ] satisfies Partial<VisibleAgent>[]) {
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = [i * 0.013, i * 0.021];
+      const mover = agent(x, y, { inspectionId: 8500, ...one });
+      const crew = agent(x + 1, y, { aboard: true, people: [{ ...people[0]!, figure: 'rower' }] });
+      const frame = frameOf([mover, ...(mover.kind === 'boat' ? [crew] : [])], {}, { followed: mover }); // prettier-ignore
+      const all = draw(frame);
+      expect(all.length).toBeGreaterThan(3);
+      const apart = all.map(({ col, row }) => [col - all[0]!.col, row - all[0]!.row]);
+      for (const by of apart.flat()) expect(Math.abs(by - Math.round(by))).toBeLessThan(1e-4);
+      seen.add(String(apart.map((by) => by.map(Math.round))));
+    }
+    expect(seen.size, JSON.stringify(one)).toBe(1);
+  }
+});
+
+it('leaves what is parked on the characters of the ground, and whoever does not glide', () => {
+  glide();
+  const whole = (one: VisibleAgent) =>
+    draw(frameOf([one])).every(({ col, row }) => Number.isInteger(col) && Number.isInteger(row));
+  const barrier = { points: [at(-2, 0.3), at(2, 0.4)], paints: [3], layer: { cls: 1, bit: 1 } };
+  expect(whole(car(0.31, 0.13, { parked: true }))).toBe(true);
+  expect(whole(car(0.31, 0.13, { kind: 'person', vehicle: 'cart' }))).toBe(true);
+  expect(whole(agent(0, 0, { kind: 'vehicle', line: barrier as never }))).toBe(true);
+  expect([car(0.31, 0.13), agent(0.31, 0.13, {})].map(whole)).toEqual([false, false]);
+  GLIDES.people = false;
+  expect([car(0.31, 0.13), agent(0.31, 0.13, {})].map(whole)).toEqual([false, true]);
+  GLIDES.people = true;
+});
+
+it('prints over the map only those that glide, once their program has linked', () => {
+  const calls = vi.fn();
+  const counting = new Proxy(gl, {
+    get: (all, name) =>
+      name === 'drawArraysInstanced'
+        ? (...args: unknown[]) => void calls(args.at(-1))
+        : (all as never)[name],
+  });
+  const frame = frameOf([car(0, 0), agent(0, 6, {}), car(9, 0, { parked: true })]);
+  const print = () => {
+    drawMoving(counting, programs, targets, frame);
+    calls.mockClear();
+    printMoving(counting, programs, frame, { u_paper: 'given' });
+    return calls.mock.calls;
+  };
+  expect(print()).toEqual([]);
+  glide();
+  expect(print()).toEqual([[2]]);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
+    u_clears: false,
+    u_paper: 'given',
+  });
 });
 
 /** A vehicle that heads so many degrees clockwise from facing right. */
@@ -279,37 +358,6 @@ it('takes the nearest heading of whoever comes back, at another zoom, and has no
   const smaller = look(turned, 19.5);
   expect(look(turned)).toBe(next);
   expect(look(heads(0, held), 19.5)).toBe(smaller);
-});
-
-it('does not hop back a character unless it falls back, wherever the map is panned to', () => {
-  const { box, metersPerPx } = frameOf([]);
-  for (const degrees of [0, 30, 90, 200]) {
-    const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
-    // A character along its way.
-    const flat = Math.abs(cos!) > Math.abs(sin!);
-    const one = (flat ? box[0] / Math.abs(cos!) : box[1] / Math.abs(sin!)) * metersPerPx;
-    const places = (steps: number[], id?: number) =>
-      steps.map((d, i) => {
-        const [x, y] = [cos! * d * one, sin! * d * one];
-        const [lng, lat] = at(i % 3, i % 4);
-        const frame = frameOf([heads(degrees, id ? { inspectionId: id } : {}, x, y)], {
-          camera: { ...camera, lng, lat },
-        });
-        const [{ col, row }] = draw(frame) as [Instance];
-        return (flat ? col + frame.base[0]! : row + frame.base[1]!) * Math.sign(flat ? cos! : sin!);
-      });
-    // Onward, and back a little every other time.
-    const drives = Array.from({ length: 100 }, (_, i) => i * 0.07 - (i % 2) * 0.2);
-    // With an id, and without one.
-    const [held, free] = [places(drives, 8300 + degrees), places(drives)];
-    const back = (all: number[]) => all.filter((place, i) => i && place < all[i - 1]!).length;
-    expect([back(held), back(free) > 0], `${degrees}`).toEqual([0, true]);
-    // Nor does it lag.
-    held.forEach((place, i) => expect(place - free[i]!).toBeGreaterThanOrEqual(0));
-    // It does go back when it really does.
-    const [from, to] = places([0, -2], 8400 + degrees);
-    expect(to).toBe(from! - 2);
-  }
 });
 
 it('leaves out whoever is off the screen', () => {
@@ -593,11 +641,14 @@ it('holds only what the legend has in focus', () => {
   expect(held(false)).toEqual([0, 0]);
 });
 
-it('leaves birds to be drawn over the trees', () => {
+it('draws birds after everybody, and over the trees', () => {
   const bird = agent(0, 0, { kind: 'bird', bird: { species: 'maya', pose: 0 } });
-  const frame = frameOf([bird, car(2, 0)]);
-  expect(draw(frame)).toHaveLength(1);
-  expect(draw(frame, drawBirds)).toHaveLength(1);
+  for (const gliding of [false, true]) {
+    if (gliding) glide();
+    const shown = draw(frameOf([bird, car(2, 0), agent(0, 5, {})]));
+    expect(shown).toHaveLength(3);
+    expect(shown.map(({ flags }) => !!(flags & CellBit.bird))).toEqual([false, false, true]);
+  }
 });
 
 it('puts brackets close round whom the camera follows, whatever their size', () => {
@@ -642,7 +693,7 @@ const looks = (one: Partial<VisibleAgent>, seconds: number, from = 0) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
   const made = stamps.length;
   for (let i = 0; i <= seconds * 10; i++)
-    draw(frameOf([agent(0, 0, one)], {}, { time: from && from + i / 10 }), one.bird ? drawBirds : drawAgents); // prettier-ignore
+    draw(frameOf([agent(0, 0, one)], {}, { time: from && from + i / 10 }));
   return stamps.slice(made);
 };
 

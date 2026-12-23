@@ -1,0 +1,130 @@
+import { expect, it, vi } from 'vitest';
+import type { GL } from '../gpu';
+import { SLACK } from '../shaders/drawings/glide';
+import { hide, pack, readyTray, TRAY, type Mover } from './glide';
+import { artStamp, Role } from './stamps';
+
+const box = [7, 12] as const;
+const slots = [40, 20] as const;
+const block = artStamp([
+  ['###', 'ppp'],
+  ['###', 'ppp'],
+]);
+const mover = (x: number, y: number, over: Partial<Mover> = {}): Mover => ({
+  stamp: block,
+  x,
+  y,
+  solid: false,
+  bare: false,
+  stands: false,
+  ...over,
+});
+/** The px of the characters of each that are to be seen, those in front first. */
+const seen = (...movers: Mover[]) => {
+  const starts: number[] = [];
+  const bytes = hide(movers, box, slots, starts);
+  return movers.map(({ stamp: { cols, rows, cells }, x, y }, one) =>
+    Array.from({ length: cols * rows }, (_, at) => at)
+      .filter((at) => cells[at * 2 + 1]! > Role.clear)
+      .filter((at) => starts[one]! < 0 || !bytes[starts[one]! + at])
+      .map((at) => [x + (at % cols) * box[0], y + Math.floor(at / cols) * box[1]] as const),
+  );
+};
+
+it('hides whole characters behind whoever is in front, so that no two print over each other', () => {
+  const alone = seen(mover(50, 40))[0]!;
+  expect(alone).toHaveLength(6);
+  for (let by = -40; by <= 40; by++)
+    for (const solid of [false, true]) {
+      const [front, back] = seen(mover(50, 40, { solid }), mover(50 + by, 40 + (by >> 2))) as [typeof alone, typeof alone]; // prettier-ignore
+      expect(front).toEqual(alone);
+      for (const [x, y] of front)
+        for (const [u, v] of back) {
+          const over = [box[0] - Math.abs(x - u), box[1] - Math.abs(y - v)];
+          expect(over.every((px, i) => px > box[i]! * SLACK.movers + 1e-9)).toBe(false);
+        }
+      if (Math.abs(by) > 28) expect(back).toHaveLength(6);
+    }
+});
+
+it("has a margin hide only those that are no vehicle's neighbors, and none if it is bare", () => {
+  // Right beside it, a character along.
+  const beside = 50 + 3 * box[0];
+  const left = (front: Partial<Mover>, back: Partial<Mover> = {}) =>
+    seen(mover(50, 40, front), mover(beside, 40, back))[1]!.length;
+  expect(left({})).toBe(4);
+  expect(left({ bare: true })).toBe(6);
+  expect(left({ solid: true })).toBe(6);
+  expect(left({ solid: true }, { solid: true })).toBe(4);
+  // What is parked is on the ground, whoever is over it.
+  expect(left({}, { stands: true })).toBe(6);
+});
+
+it('takes those at the edge of the screen', () => {
+  for (const [x, y] of [
+    [-20, -30],
+    [-60, 0],
+    [40 * 7 - 3, 20 * 12 - 3],
+    [400, 400],
+  ] as const)
+    // prettier-ignore
+    expect(seen(mover(x, y), mover(x, y)).map(({ length }) => length)[0]).toBe(6);
+});
+
+/** What the shader clears of the ground (shaders/drawings/glide.ts), told once more. */
+const cleared = (x: number, y: number) => {
+  const { cols, rows, cells } = block;
+  const slack = box.map((size) => Math.floor(size * SLACK.ground));
+  const role = (col: number, row: number) =>
+    col < 0 || row < 0 || col >= cols || row >= rows ? 0 : cells[(row * cols + col) * 2 + 1]!;
+  const all = new Set<string>();
+  for (let row = Math.floor(y / box[1]); row * box[1] < y + rows * box[1]; row++)
+    for (let col = Math.floor(x / box[0]); col * box[0] < x + cols * box[0]; col++) {
+      const from = [col * box[0] - x, row * box[1] - y] as const;
+      const cell = from.map((at, i) => Math.floor(at / box[i]!));
+      const into = from.map((at, i) => at - cell[i]! * box[i]!);
+      for (let i = 0; i < 4; i++) {
+        const next = [i & 1, i >> 1];
+        const share = next.map((n, axis) => (n ? into[axis]! : box[axis]! - into[axis]!));
+        const has = role(cell[0]! + next[0]!, cell[1]! + next[1]!);
+        if (
+          (has > Role.clear && share.every((px, axis) => px > slack[axis]!)) ||
+          (has === Role.clear && share.every((px, axis) => 2 * px + next[axis]! - 1 >= box[axis]!))
+        )
+          all.add(`${col} ${row}`);
+      }
+    }
+  return all;
+};
+
+it("clears the ground under all of its characters, wherever between the ground's it is", () => {
+  for (let x = 30; x < 30 + box[0]; x++)
+    for (let y = 30; y < 30 + box[1]; y++) {
+      const gone = cleared(x, y);
+      const slack = box.map((size) => Math.floor(size * SLACK.ground)) as [number, number];
+      for (const [u, v] of seen(mover(x, y))[0]!)
+        for (let px = slack[0]; px < box[0] - slack[0]; px++)
+          for (let py = slack[1]; py < box[1] - slack[1]; py++)
+            expect(gone.has(`${Math.floor((u + px) / box[0])} ${Math.floor((v + py) / box[1])}`)).toBe(true); // prettier-ignore
+      // About as much as when it is right on them: its three by two, and one all round.
+      expect(gone.size).toBeGreaterThanOrEqual(5 * 4);
+      expect(gone.size).toBeLessThanOrEqual(6 * 5);
+    }
+  expect(cleared(28, 36).size).toBe(5 * 4);
+});
+
+it('gives everybody a place of their own on the tray, which grows with them', () => {
+  const places: [number, number][] = [];
+  const many = Array.from({ length: 500 }, () => block);
+  const rows = pack(many, places);
+  expect(rows).toBe(Math.ceil(500 / Math.floor(TRAY / block.cols)) * block.rows);
+  expect(new Set(places.map(String)).size).toBe(500);
+  const made = vi.fn();
+  const gl = new Proxy({}, { get: (_, name) => (/^[A-Z]/.test(String(name)) ? name : name === 'texImage2D' ? made : () => ({})) }) as unknown as GL; // prettier-ignore
+  const tray = readyTray(gl, undefined, 10, new Uint8Array(0));
+  expect(made).toHaveBeenCalledTimes(2);
+  expect(readyTray(gl, tray, tray.rows, new Uint8Array(TRAY))).toBe(tray);
+  expect(made).toHaveBeenCalledTimes(2);
+  readyTray(gl, tray, tray.rows + 1, new Uint8Array((tray.hiddenRows + 1) * TRAY));
+  expect(made).toHaveBeenCalledTimes(4);
+});
