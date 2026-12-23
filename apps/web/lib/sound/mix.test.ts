@@ -15,6 +15,9 @@ const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   watched: true,
   minutes: 12 * 60,
   weekday: 1,
+  month: 6,
+  bursts: [],
+  places: [],
   sunAltitude: 60,
   rain: 0,
   wind: 0,
@@ -27,7 +30,7 @@ const gain = (name: Parameters<ReturnType<typeof loopLevels>['get']>[0], s: Surr
 
 it('is silent over an empty, still view', () => {
   expect(loopLevels(scene()).size).toBe(0);
-  expect(calls(scene(), { from: 4, to: 7 })).toEqual([]);
+  expect(calls(scene(), { roosters: { hours: { from: 4, to: 7 } } })).toEqual([]);
 });
 
 it('hears a vehicle from its side, louder up close and at the center', () => {
@@ -47,9 +50,9 @@ it('groups engines, and leaves out what is parked, pedaled or adrift', () => {
     agent('bicycle'),
     { ...agent('motorboat'), kind: 'boat' as const },
   ];
-  const heard = crowds({ agents, bounds: [-1, -1, 1, 1] });
+  const heard = crowds(scene({ agents }));
   expect(heard.get('diesel')!.pan).toBeCloseTo(0);
-  expect([...heard.keys()].sort()).toEqual(['bikeBell', 'diesel', 'jeepHorn']);
+  expect([...heard.keys()].sort()).toEqual(['airBrake', 'bikeBell', 'diesel', 'jeepHorn']);
   expect(
     gain('paddle', scene({ agents: [{ ...agent('banca'), kind: 'boat', wake: 0.5 }] })),
   ).toBeGreaterThan(0);
@@ -81,7 +84,9 @@ it('has roosters around houses, most at dawn, only where the pack gives them hou
   const cover = { building: 0.4 } as const;
   const hours = { from: 22, to: 7 };
   const rate = (over: Partial<Surroundings>, roosters: typeof hours | undefined = hours) =>
-    calls(scene({ cover, ...over }), roosters).find((c) => c.name === 'rooster')?.perMinute ?? 0;
+    calls(scene({ cover, ...over }), roosters && { roosters: { hours: roosters } }).find(
+      (c) => c.name === 'rooster',
+    )?.perMinute ?? 0;
   const dawn = { minutes: 5 * 60, sunAltitude: -12 };
   expect(rate(dawn)).toBeGreaterThan(rate({}));
   expect(rate({})).toBeGreaterThan(0);
@@ -89,4 +94,69 @@ it('has roosters around houses, most at dawn, only where the pack gives them hou
   expect(rate({ ...dawn, rain: 1 })).toBe(0);
   expect(rate({ ...dawn, zoom: 14 })).toBe(0);
   expect(calls(scene({ cover, ...dawn }), undefined)).toEqual([]);
+});
+
+const person = (over: Partial<SoundingAgent> = {}): SoundingAgent => ({
+  kind: 'person',
+  lng: 0,
+  lat: 0,
+  ...over,
+});
+
+it('hears peddlers by what they carry, and bells only from those the pack gives one', () => {
+  const peddler = (prop: 'fry-cart' | 'chest-tray' | 'box-cart') =>
+    person({ peddler: { id: prop, label: prop, prop, parasol: 0, lamp: 0 } });
+  const s = scene({ agents: [peddler('fry-cart'), peddler('chest-tray'), peddler('box-cart')] });
+  expect([...crowds(s).keys()].sort()).toEqual(['crowd', 'sizzle', 'takatak']);
+  expect(crowds(s, { bellRingers: new Set(['box-cart']) }).has('vendorBell')).toBe(true);
+});
+
+it('sounds sirens only with the lights on', () => {
+  const beacon = { half: 0, colors: [0, 1] } as const;
+  expect([...crowds(scene({ agents: [agent('police')] })).keys()]).toEqual(['car']);
+  const called = scene({
+    agents: [
+      { ...agent('police'), beacon },
+      { ...agent('ambulance'), beacon },
+    ],
+  });
+  expect(gain('yelp', called)).toBeGreaterThan(0);
+  expect(gain('siren', called)).toBeGreaterThan(0);
+});
+
+it('hears crossings, ball games, a parade and the places that play', () => {
+  const line = { points: [], paints: [] };
+  const agents = [
+    { ...agent(undefined), line: { ...line, short: true } },
+    { ...agent(undefined), line },
+    person({ prop: 'ball' }),
+    person({ event: true }),
+  ];
+  const places = [{ kind: 'carnival' as const, lng: 0.5, lat: 0 }];
+  expect([...crowds(scene({ agents, places })).keys()].sort()).toEqual([
+    'bounce',
+    'carnival',
+    'crossingBell',
+    'crowd',
+  ]);
+  expect(crowds(scene({ agents, event: 'parade' })).has('drums')).toBe(true);
+  expect(crowds(scene({ agents, event: 'mass' })).has('drums')).toBe(false);
+});
+
+it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
+  const cover = { building: 0.4, trees: 0.2 } as const;
+  const storm = scene({ cover, rain: 1 });
+  expect(gain('tinRoof', storm)).toBeGreaterThan(0);
+  expect(calls(storm).map((c) => c.name)).toEqual(['thunder']);
+  const local = {
+    cicadas: { hours: { from: 6, to: 18 }, months: [6] },
+    geckos: { hours: { from: 18, to: 5 } },
+  };
+  const day = scene({ cover });
+  expect(loopLevels(day, local).has('cicadas')).toBe(true);
+  expect(loopLevels({ ...day, month: 1 }, local).has('cicadas')).toBe(false);
+  expect(loopLevels({ ...day, minutes: 19 * 60 }, local).has('cicadas')).toBe(false);
+  const called = (s: Surroundings) => calls(s, local).some((c) => c.name === 'gecko');
+  expect(called(day)).toBe(false);
+  expect(called({ ...day, minutes: 60, sunAltitude: -40 })).toBe(true);
 });

@@ -1932,7 +1932,7 @@ const Flyway = z.strictObject({
   source: z.string().min(1),
 });
 
-/** Church bells and roosters for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
+/** Bells, roosters, geckos and cicadas for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
 const LifeSounds = z.strictObject({
   bells: z
     .strictObject({
@@ -1949,6 +1949,18 @@ const LifeSounds = z.strictObject({
     })
     .optional(),
   roosters: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+  geckos: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+  cicadas: z
+    .strictObject({
+      hours: LocalHours,
+      months: z
+        .array(z.number().int().min(1).max(12))
+        .min(1)
+        .refine((months) => new Set(months).size === months.length, 'duplicate cicada month')
+        .optional(),
+      source: z.string().min(1),
+    })
+    .optional(),
 });
 
 export const CityLife = z

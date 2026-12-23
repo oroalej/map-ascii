@@ -50,7 +50,7 @@ import {
   type CameraLimits,
 } from './camera';
 import { classesIn, classTally, type RenderClass } from './classes';
-import { classCover, type Surroundings } from './surroundings';
+import { classCover, fireworkBursts, fixturePlaces, type Surroundings } from './surroundings';
 import { DEFAULT_FONT } from './glyphs/atlas';
 import { cropTint } from './glyphs/select';
 import type { CropPass } from './passes';
@@ -3380,12 +3380,28 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       watched: watch.watched() && !lost,
       minutes: cityMinutes,
       weekday: cityWeekday,
+      month: cityMonth,
       sunAltitude: emojiSunAltitude ?? 90,
       rain: currentRain(),
       wind: reducedMotion
         ? 0
         : WIND_PRESETS[prevailingWind(life.wind, options.climate, cityMonth).strength],
       agents: lifeActive() ? lifeAgents : [],
+      event: processions.find((p) => lifeActive() && p.id === lifeView()?.procession?.id)?.kind,
+      bursts:
+        programs?.fireworks && season?.fireworks && !reducedMotion
+          ? fireworkBursts(
+              programs.fireworks.shells,
+              programs.fireworks.display.flights,
+              canvas.width,
+            )
+          : [],
+      places: [
+        ...fixturePlaces(fixtures),
+        ...folklorePacket.sprites
+          .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
+          .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
+      ],
       cover: classShares,
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,

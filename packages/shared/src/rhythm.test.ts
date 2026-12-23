@@ -87,6 +87,8 @@ describe('CityLife', () => {
   it('checks the sounds and drops their sources at runtime', () => {
     const bells = { places: ['osm:way/1', 'osm:relation/2'], angelus: ['06:00'], source: 'Bells' };
     const roosters = { hours: { from: 22, to: 7 }, source: 'Roosters' };
+    const geckos = { hours: { from: 18, to: 5 }, source: 'Geckos' };
+    const cicadas = { hours: { from: 6, to: 18 }, months: [3, 4], source: 'Cicadas' };
     const parse = (sounds: unknown) => CityLife.safeParse({ sounds, source: 'x' });
 
     expect(runtimeCityLife(parse({ bells, roosters }).data!).sounds).toEqual({
@@ -96,6 +98,14 @@ describe('CityLife', () => {
     expect(runtimeCityLife(parse({ roosters }).data!).sounds).toEqual({
       roosters: { hours: roosters.hours },
     });
+    expect(runtimeCityLife(parse({ geckos, cicadas }).data!).sounds).toEqual({
+      geckos: { hours: geckos.hours },
+      cicadas: { hours: cicadas.hours, months: cicadas.months },
+    });
+    const allYear = { hours: cicadas.hours, source: cicadas.source };
+    expect(runtimeCityLife(parse({ cicadas: allYear }).data!).sounds).toEqual({
+      cicadas: { hours: cicadas.hours },
+    });
     for (const bad of [
       { bells: { ...bells, places: ['osm:way/1', 'osm:way/1'] } },
       { bells: { ...bells, places: [] } },
@@ -103,6 +113,13 @@ describe('CityLife', () => {
       { bells: { ...bells, angelus: ['6:00'] } },
       { bells: { places: bells.places } },
       { roosters: { ...roosters, hours: { from: 5, to: 5 } } },
+      { geckos: { hours: geckos.hours } },
+      { geckos: { ...geckos, months: [3] } },
+      { cicadas: { ...cicadas, months: [] } },
+      { cicadas: { ...cicadas, months: [3, 3] } },
+      { cicadas: { ...cicadas, months: [0] } },
+      { cicadas: { ...cicadas, months: [13] } },
+      { cicadas: { ...cicadas, months: [3.5] } },
       { crickets: roosters },
     ])
       expect(parse(bad).success, JSON.stringify(bad)).toBe(false);

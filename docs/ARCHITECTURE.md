@@ -484,9 +484,9 @@ type AtlasState = {
 
 ### Sound (`apps/web/lib/sound/`)
 
-Loaded only when the visitor turns Sound on. Four times a second `soundscape.ts` reads `Atlas.getSurroundings()`: the agents last drawn (not copied), each class's share of the view from the existing class-buffer read, the shown time, rain and wind. The read draws nothing and asks for no simulation step, so a map with Sound off does no extra work beyond counting cells in that class read. `mix.ts` (pure) turns it into levels for at most 13 loops and rates for single calls, and `bells.ts` keeps the ringing. `player.ts` holds the WebAudio graph: one source, gain and panner per audible loop, at most eight single sounds, one limiter. Silent loops are released after 4 s, and the audio context is suspended while the map isn't watched.
+Loaded only when the visitor turns Sound on. Four times a second `soundscape.ts` reads `Atlas.getSurroundings()`: the agents last drawn (not copied), each class's share of the view from the existing class-buffer read, the shown time, rain and wind, the fireworks that have broken, and the few fixtures and ghosts with a sound of their own. The read draws nothing and asks for no simulation step, so a map with Sound off does no extra work beyond counting cells in that class read. `mix.ts` (pure) turns it into levels for the loops and rates for single calls, and `bells.ts` keeps the ringing. `player.ts` holds the WebAudio graph: one source, gain and panner per audible loop, at most twelve single sounds, one limiter. Silent loops are released after 4 s, and the audio context is suspended while the map isn't watched.
 
-There are no audio files. `synth.ts` computes each sound once at 22,050 Hz when it is first wanted, in a worker (`synth.worker.ts`), or on the main thread where workers fail. Church positions come from the generated search index.
+There are no audio files. `synth.ts` (with `dsp.ts`, `loops.ts`, `shots.ts` and `music.ts`) computes each sound once at 22,050 Hz when it is first wanted, in a worker (`synth.worker.ts`), or on the main thread where workers fail. Church positions come from the generated search index.
 
 ## 8. Performance budgets
 

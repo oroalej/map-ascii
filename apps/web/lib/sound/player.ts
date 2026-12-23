@@ -11,7 +11,9 @@ const LET_GO_MS = 4000;
 /** A sound that was still being made plays if it is no later than this. */
 const LATE_MS = 1500;
 /** Shots sounding at once: more are dropped. */
-const MAX_SHOTS = 8;
+const MAX_SHOTS = 12;
+/** Loops with a tune or a beat, whose pitch must not drift. */
+const STEADY: ReadonlySet<LoopName> = new Set(['carnival', 'musicBox', 'drums', 'crossingBell']);
 
 type Samples = Float32Array<ArrayBuffer>;
 type Channel = { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode };
@@ -153,7 +155,8 @@ export class Player {
       loop.gain.gain.setTargetAtTime(gain, time, FOLLOW);
       loop.pan.pan.setTargetAtTime(pan, time, FOLLOW);
       // A slow drift in pitch keeps the ear from finding the loop.
-      loop.source.playbackRate.setTargetAtTime(0.96 + 0.08 * Math.random(), time, 3);
+      if (!STEADY.has(name))
+        loop.source.playbackRate.setTargetAtTime(0.96 + 0.08 * Math.random(), time, 3);
     }
     for (const [name, loop] of this.loops) {
       if (levels.has(name)) continue;

@@ -12,7 +12,7 @@ export function SoundControl({
   life,
 }: {
   city: string;
-  life?: Pick<RuntimeCityLife, 'sounds' | 'schedules'> | undefined;
+  life?: Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers'> | undefined;
 }) {
   const enabled = useSoundStore((s) => s.enabled);
   const atlas = useAtlasInstance((s) => s.atlas);

@@ -39,6 +39,9 @@ beforeEach(() => {
     watched: true,
     minutes: 720,
     weekday: 1,
+    month: 6,
+    bursts: [],
+    places: [],
     sunAltitude: 60,
     rain: 1,
     wind: 0,
@@ -103,5 +106,25 @@ it('rings a listed church from its place in the search index, made in the worker
   reply!({ data: { name: 'bell', samples: new Float32Array(8) } });
   vi.advanceTimersByTime(5000);
   expect(context.sources).toHaveLength(3);
+  stop();
+});
+
+it('plays each firework once as it breaks, and the school bell once at its time', () => {
+  s = {
+    ...s,
+    rain: 0,
+    bursts: [
+      { id: 1, x: 0, age: 0.1 },
+      { id: 2, x: 0, age: 5 },
+    ],
+  };
+  context.state = 'running';
+  const life = { schedules: { school: { weekdays: [1], in: '07:30', out: '12:00' } } };
+  const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(1);
+  s = { ...s, bursts: [], cover: { building_school: 0.1 } };
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(2);
   stop();
 });

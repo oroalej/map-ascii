@@ -136,6 +136,10 @@ export type LifeSoundsConfig = {
   bells?: { places: string[]; angelus?: string[]; source: string };
   /** When roosters crow most, in local hours (0–24); `to` before `from` wraps midnight. */
   roosters?: { hours: { from: number; to: number }; source: string };
+  /** When tokay geckos call, in local hours like `roosters`. */
+  geckos?: { hours: { from: number; to: number }; source: string };
+  /** When cicadas sing in the trees, in local hours like `roosters`; `months` (1–12), default all. */
+  cicadas?: { hours: { from: number; to: number }; months?: number[]; source: string };
 };
 /** `LifeSoundsConfig` without its editorial sources. */
 export type RuntimeLifeSounds = {
@@ -184,7 +188,7 @@ export type CityLifeConfig = {
   flyways?: FlywayConfig[];
   /** Presence turns on students walking home from schools; its `source` covers the scene. */
   dismissal?: { source: string };
-  /** Church bells and roosters for the optional ambient sound; without it, neither is heard. */
+  /** Bells, roosters, geckos and cicadas for the optional ambient sound; none is heard unless given. */
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
@@ -195,12 +199,21 @@ export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons' | 'sounds'> & {
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
 };
-function runtimeLifeSounds({ bells, roosters }: LifeSoundsConfig): RuntimeLifeSounds {
+function runtimeLifeSounds({
+  bells,
+  roosters,
+  geckos,
+  cicadas,
+}: LifeSoundsConfig): RuntimeLifeSounds {
   return {
     ...(bells && {
       bells: { places: bells.places, ...(bells.angelus && { angelus: bells.angelus }) },
     }),
     ...(roosters && { roosters: { hours: roosters.hours } }),
+    ...(geckos && { geckos: { hours: geckos.hours } }),
+    ...(cicadas && {
+      cicadas: { hours: cicadas.hours, ...(cicadas.months && { months: cicadas.months }) },
+    }),
   };
 }
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {

@@ -1,4 +1,6 @@
 import { renderClasses, type RenderClass } from './classes';
+import type { ProcessionRoute } from '@atlas/shared';
+import type { StreetFixture } from './life/fixtures';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 
@@ -12,6 +14,8 @@ export type Surroundings = {
   /** The local time the map shows, in minutes past midnight, and its weekday (0 = Sunday). */
   minutes: number;
   weekday: number;
+  /** The city's month now, 1-12. */
+  month: number;
   /** Degrees above the horizon. */
   sunAltitude: number;
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
@@ -19,13 +23,69 @@ export type Surroundings = {
   wind: number;
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
+  /** What an event under way is, wherever it is. */
+  event?: ProcessionRoute['kind'] | undefined;
+  /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
+  bursts: readonly { id: number; x: number; age: number }[];
+  /** Loaded places that make a sound of their own, in view or not. */
+  places: readonly SoundingPlace[];
   /** The share (0-1) of the view's cells each class covers. */
   cover: Readonly<Partial<Record<RenderClass, number>>>;
 };
 export type SoundingAgent = Pick<
   VisibleAgent,
-  'kind' | 'lng' | 'lat' | 'vehicle' | 'parked' | 'wake' | 'bird' | 'people' | 'prop' | 'event'
+  | 'kind'
+  | 'lng'
+  | 'lat'
+  | 'vehicle'
+  | 'parked'
+  | 'wake'
+  | 'bird'
+  | 'people'
+  | 'prop'
+  | 'event'
+  | 'ahead'
+  | 'line'
+  | 'beacon'
+  | 'peddler'
 >;
+export type SoundingPlace = {
+  kind: 'carnival' | 'christmas-tree' | 'ghost';
+  lng: number;
+  lat: number;
+};
+
+let placedFor: readonly StreetFixture[] | undefined;
+let placed: SoundingPlace[] = [];
+/** The rides and Christmas trees among the fixtures; found again only when those change. */
+export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace[] {
+  if (fixtures === placedFor) return placed;
+  placedFor = fixtures;
+  placed = fixtures.flatMap((fixture) => {
+    if (fixture.kind !== 'season-installation') return [];
+    const { record } = fixture;
+    if (record.kind !== 'carnival' && record.kind !== 'christmas-tree') return [];
+    const [lng, lat] = record.at;
+    return [{ kind: record.kind, lng, lat }];
+  });
+  return placed;
+}
+
+/** The shells on screen that have broken (fireworks-layout.ts `fireworkShells`). */
+export function fireworkBursts(
+  shells: Float32Array,
+  flights: Float32Array,
+  width: number,
+): Surroundings['bursts'][number][] {
+  const out = [];
+  for (let i = 0; i * 2 + 1 < flights.length; i++) {
+    const rise = flights[i * 2 + 1]!;
+    const age = flights[i * 2]! - rise;
+    if (rise > 0 && age >= 0)
+      out.push({ id: shells[i * 4 + 2]!, x: (2 * shells[i * 4]!) / width - 1, age });
+  }
+  return out;
+}
 
 /** Each class's share of a tally (classes.ts `classTally`), empty cells counting in the total. */
 export function classCover(tally: Uint32Array): Surroundings['cover'] {

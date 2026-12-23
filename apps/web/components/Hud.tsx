@@ -535,7 +535,7 @@ export function Hud({
   sidewalksDerived?: boolean;
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
   /** The pack's bells, roosters and service times, for the sound. */
-  cityLife?: Pick<RuntimeCityLife, 'sounds' | 'schedules'> | undefined;
+  cityLife?: Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers'> | undefined;
 }) {
   const hasCamera = useAtlasStore((s) => s.camera !== null);
   const factsVisible = useUiStore((s) => s.factsVisible);

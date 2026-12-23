@@ -1,14 +1,19 @@
-import type { Atlas } from '@atlas/renderer';
-import type { RuntimeCityLife } from '@atlas/shared';
+import type { Atlas, Surroundings } from '@atlas/renderer';
+import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { isSearchIndexFile } from '../guards';
 import { Bells, type BellTower } from './bells';
-import { calls, crowds, loopLevels } from './mix';
+import { calls, crowds, loopLevels, nearness, SHOT_GAIN, type LocalSounds } from './mix';
 import { Player } from './player';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
 /** No two calls start within this long of each other. */
 const CALL_GAP_MS = 400;
+/** A burst is heard if it broke this recently, s; from far up, a few at a time. */
+const BURST_AGE = 0.8;
+const BURSTS_A_TICK = 2;
+/** A school bell may ring this long after its time, min. */
+const SCHOOL_BELL_MINUTES = 2;
 
 const towersOf = new Map<string, Promise<BellTower[]>>();
 /** Where the pack's churches stand, from the city's generated search index; read once. */
@@ -40,11 +45,15 @@ async function readTowers(city: string, places: readonly string[]): Promise<Bell
 export function startSoundscape(
   atlas: Pick<Atlas, 'getSurroundings'>,
   city: string,
-  life: Pick<RuntimeCityLife, 'sounds' | 'schedules'> | undefined,
+  life: Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers'> | undefined,
   context: AudioContext,
 ): () => void {
   const player = new Player(context);
-  const { bells: ringing, roosters } = life?.sounds ?? {};
+  const { bells: ringing, ...timed } = life?.sounds ?? {};
+  const local: LocalSounds = {
+    ...timed,
+    bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
+  };
   let bells: Bells | undefined;
   let stopped = false;
   if (ringing)
@@ -61,6 +70,38 @@ export function startSoundscape(
       .catch(() => {});
 
   let lastCall = -Infinity;
+  /** The fireworks already heard, while they are still in the air. */
+  let burst: ReadonlySet<number> = new Set();
+  const playBursts = (s: Surroundings) => {
+    const fresh = s.bursts.filter(({ id, age }) => age < BURST_AGE && !burst.has(id));
+    for (const { x } of fresh.slice(0, BURSTS_A_TICK))
+      player.play(
+        'burst',
+        {
+          gain: SHOT_GAIN.burst * (0.3 + 0.7 * nearness(s.zoom)) * (0.5 + 0.5 * Math.random()),
+          pan: 0.7 * Math.min(1, Math.max(-1, x)),
+        },
+        0.2 * Math.random(),
+        0.8 + 0.4 * Math.random(),
+      );
+    burst = new Set(s.bursts.map(({ id }) => id));
+  };
+  /** The school bell time already rung, until its minutes pass. */
+  let schoolRung: string | undefined;
+  const playSchoolBell = (s: Surroundings) => {
+    const school = life?.schedules?.school;
+    const time =
+      school?.weekdays.includes(s.weekday) &&
+      [school.in, school.out].find((at) => {
+        const since = s.minutes - minutesOf(at);
+        return since >= 0 && since < SCHOOL_BELL_MINUTES;
+      });
+    if (!time) schoolRung = undefined;
+    else if (time !== schoolRung && s.zoom >= 16 && (s.cover.building_school ?? 0) > 0.01) {
+      schoolRung = time;
+      player.play('schoolBell', { gain: SHOT_GAIN.schoolBell * nearness(s.zoom), pan: 0 });
+    }
+  };
   const tick = () => {
     const s = atlas.getSurroundings();
     if (!s.watched) {
@@ -74,11 +115,13 @@ export function startSoundscape(
       return;
     }
     const now = performance.now();
-    const heard = crowds(s);
-    player.setLoops(loopLevels(s, heard), now);
+    const heard = crowds(s, local);
+    player.setLoops(loopLevels(s, local, heard), now);
+    playBursts(s);
+    playSchoolBell(s);
     for (const { delay, ...level } of bells?.step(s, now, TICK_MS) ?? [])
       player.play('bell', level, delay);
-    for (const { name, perMinute, pan, gain } of calls(s, roosters?.hours, heard)) {
+    for (const { name, perMinute, pan, gain } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
       lastCall = now;

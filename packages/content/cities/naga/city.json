@@ -525,6 +525,14 @@
       "roosters": {
         "hours": { "from": 4, "to": 7 },
         "source": "Illustrative: hours set around Naga's sunrise, not a survey. In a laboratory study, roosters began crowing about two hours before light onset, timed by their circadian clock (Shimmura, Ohashi and Yoshimura 2015, Scientific Reports 5, 11683, https://www.nature.com/articles/srep11683); it gives no Philippine hours."
+      },
+      "geckos": {
+        "hours": { "from": 18, "to": 5 },
+        "source": "Illustrative: hours set around Naga's night, not a survey. Tokay geckos (tuko) occur through most of the Philippines, more often on buildings than in forest, and were collected on Lahuy Island in the Caramoan group off Camarines Sur (Clores et al. 2020, https://par.nsf.gov/servlets/purl/10295342); no Naga record was found (searched 2026-12-23). They are nocturnal, and calling is reported to peak at dusk and again at dawn, in May (Wikipedia, https://en.wikipedia.org/wiki/Tokay_gecko, citing Tang, Zhuang and Wang 2001, which was not read); no Philippine calling hours were found."
+      },
+      "cicadas": {
+        "hours": { "from": 6, "to": 18 },
+        "source": "Illustrative: hours set to Naga's daylight, not a survey. Daytime song is documented elsewhere in the Philippines: Mindanao species sang from as early as 7:00 and were recorded at 11:05 and 14:58 (Lee et al. 2023, https://par.nsf.gov/servlets/purl/10522085), and a recordist near Calapan, Oriental Mindoro, heard cicadas start at about 5:25 (https://freesound.org/people/kevp888/sounds/835526). No Naga record or reliable Philippine season was found (searched 2026-12-23), so they sing all year."
       }
     },
     "windows": {
