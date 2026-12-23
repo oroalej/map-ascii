@@ -1,0 +1,346 @@
+/*
+ * Along the bottom, above the attribution (Attribution.tsx publishes its height). It publishes
+ * its own height in turn, which lifts the HUD, the tour card and the follow chip clear of it.
+ */
+.bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--attribution-height, 16px) + 12px);
+  display: grid;
+  grid-template:
+    'year head close' auto
+    'play about about' auto
+    'scale scale scale' auto / minmax(100px, auto) minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding: 8px 12px 6px;
+  background: rgb(4 5 10 / 94%);
+  border: 1px solid #2a2c36;
+  font-size: 12px;
+  line-height: 1.5;
+  z-index: 12;
+}
+
+.year,
+.floating {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.year {
+  grid-area: year;
+  align-self: center;
+}
+
+/* The map still shows the year before. */
+.year[data-ready='false'] {
+  color: var(--fg-dim);
+}
+
+/* Phones, while a sheet covers the bar: under the Tours button. */
+.floating {
+  position: fixed;
+  top: 96px;
+  left: 12px;
+  padding: 2px 6px;
+  background: rgb(4 5 10 / 85%);
+  font-size: 24px;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.badge {
+  padding: 0 4px;
+  border: 1px solid var(--fg-dim);
+  color: var(--fg-dim);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.sources summary {
+  padding: 4px 0;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+
+.sources ul {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 4px);
+  width: min(560px, 100%);
+  max-height: min(40dvh, 320px);
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(4 5 10 / 96%);
+  border: 1px solid #2a2c36;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  grid-area: close;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #2a2c36;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* A fixed height, so that the panels above stay put while the years play. */
+.about {
+  grid-area: about;
+  height: 72px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.about p {
+  margin: 0;
+  max-width: 160ch;
+}
+
+.dim {
+  color: var(--fg-dim);
+}
+
+.play,
+.button {
+  padding: 4px 10px;
+  border: 1px solid #2a2c36;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.play {
+  grid-area: play;
+  align-self: start;
+}
+
+.play:disabled {
+  color: var(--fg-dim);
+  cursor: default;
+}
+
+.close:hover,
+.play:hover:enabled,
+.button:hover {
+  border-color: var(--fg-dim);
+}
+
+.bar :focus-visible {
+  outline: 1px solid #ffd35c;
+  outline-offset: 2px;
+}
+
+.scale {
+  grid-area: scale;
+  position: relative;
+  /* Room for the gap marks' text. */
+  padding-top: 10px;
+}
+
+.slider {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--fg-dim);
+}
+
+.slider::-moz-range-track {
+  height: 1px;
+  background: var(--fg-dim);
+}
+
+.slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 20px;
+  margin-top: -10px;
+  appearance: none;
+  background: var(--fg);
+  border: 0;
+}
+
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 20px;
+  background: var(--fg);
+  border: 0;
+  border-radius: 0;
+}
+
+/* Inset by half the thumb, whose center is what stands on a tick. */
+.marks {
+  position: relative;
+  height: 24px;
+  margin: 0 6px;
+  color: var(--fg-dim);
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.marks > * {
+  position: absolute;
+}
+
+.tick {
+  top: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--fg-dim);
+}
+
+.tick[data-minor='true'] {
+  height: 4px;
+}
+
+.tick[data-current='true'] {
+  background: var(--fg);
+}
+
+/* Stops a year apart, tied together. */
+.run {
+  top: 0;
+  height: 1px;
+  background: var(--fg-dim);
+}
+
+.label {
+  top: 11px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.label[data-current='true'] {
+  color: var(--fg);
+}
+
+/* Breaks the track between two stops far apart. */
+.gap {
+  top: -18px;
+  padding: 0 3px;
+  transform: translateX(-50%);
+  background: #04050a;
+  white-space: nowrap;
+}
+
+.gapText {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Wide enough for most notes in two lines. */
+@media (min-width: 1200px) {
+  .about {
+    height: 54px;
+  }
+}
+
+@media (max-width: 640px) {
+  .bar {
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--attribution-height, 52px) + 12px);
+    grid-template:
+      'year head close' auto
+      'about about about' auto
+      'play scale scale' auto / minmax(74px, auto) minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 8px 10px 6px;
+  }
+
+  .year {
+    align-self: start;
+    font-size: 24px;
+  }
+
+  /* Two lines, for most titles. */
+  .head {
+    align-content: start;
+    min-height: 40px;
+  }
+
+  .title {
+    font-size: 14px;
+  }
+
+  /* A line cut in half shows that there is more to scroll to. */
+  .about {
+    height: 81px;
+  }
+
+  .sources summary {
+    padding: 8px 0;
+  }
+
+  .sources ul {
+    width: calc(100% + 2px);
+  }
+
+  .close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .play {
+    align-self: center;
+    min-width: 72px;
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+
+  .slider {
+    height: 34px;
+  }
+
+  .gap {
+    top: -23px;
+  }
+}

@@ -1,16 +1,15 @@
 'use client';
 
 import { useEffect } from 'react';
-import { initialAtlasState, useAtlasInstance, useAtlasStore } from './store';
+import { PRESENT_YEAR } from '@/lib/timeline';
+import { useAtlasInstance, useAtlasStore } from './store';
+import { timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
 import { parseViewParams, serializeViewParams } from './url';
 import { selectPlace } from './selection';
 
 /** Camera changes settle this long before the URL follows (ARCHITECTURE.md §6). */
 const REPLACE_DELAY_MS = 250;
-
-/** The year a view shows when its URL has none. */
-const DEFAULT_YEAR = initialAtlasState().year;
 
 /** The URL for the current store state, or null before there is a camera. */
 function currentUrl(): string | null {
@@ -19,7 +18,7 @@ function currentUrl(): string | null {
   const query = serializeViewParams({
     camera: s.camera,
     year: s.year,
-    defaultYear: DEFAULT_YEAR,
+    defaultYear: PRESENT_YEAR,
     sel: s.selectedId,
     tour:
       s.tour ??
@@ -43,10 +42,9 @@ const here = () => `${window.location.pathname}${window.location.search}${window
  */
 export function attachUrlSync() {
   const initial = parseViewParams(window.location.search);
-  const store = useAtlasStore.getState();
   tourControls.restoreFromUrl(initial.tour ?? null, initial.step ?? 0);
   selectPlace(initial.sel ?? null);
-  if (initial.year !== undefined) store.setYear(initial.year);
+  if (initial.year !== undefined) timelineControls.setYear(initial.year, { animate: false });
 
   let timer: number | undefined;
   /** Set while applying Back/Forward, so that doesn't push a new entry. */
@@ -92,7 +90,6 @@ export function attachUrlSync() {
   const onPopState = () => {
     window.clearTimeout(timer);
     const params = parseViewParams(window.location.search);
-    const year = params.year ?? DEFAULT_YEAR;
     fromHistory = true;
     try {
       const atlas = useAtlasInstance.getState().atlas;
@@ -100,10 +97,8 @@ export function attachUrlSync() {
       atlas?.setCamera(params.camera);
       atlas?.setHighlighted([]);
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
-      const store = useAtlasStore.getState();
       selectPlace(params.sel ?? null);
-      store.setYear(year);
-      atlas?.setYear(year, { animate: false });
+      timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
     } finally {
       fromHistory = false;
     }

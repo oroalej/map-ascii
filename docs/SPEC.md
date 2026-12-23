@@ -363,21 +363,30 @@ Tour narration must be fact-checked against sources before shipping; draft text 
 
 ## 7. Timeline
 
-**UI**
-- Bottom slider spanning the earliest year with data to the current year.
-- Tick marks on years that have data. Denser ticks mean more data.
-- ▶ plays through years at a configurable speed and pauses on years that have events.
-- Years before the first real data are greyed out and can't be selected.
+A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" button in the HUD. The history loads the first time a year other than the present is wanted, so it costs nothing on first load.
 
-**Behavior when the year changes**
-- **Features.** Anything with `start_year > year` or `end_year <= year` is hidden. When scrubbing, appearing features "type in" and disappearing ones dissolve, cell by cell, over about 400 ms in scan order.
-- **Unknown dates.** Features with no date data are treated as always present, which is the default for modern OSM features. This is flagged in the legend: "undated features shown in all years".
-- **Certainty.** `circa` dates render dithered (every other cell dimmed). `exact` renders solid.
-- **Names.** Street and place names come from `name_history` for the selected year, falling back to the current name.
-- **Imagery underlay** (optional toggle). The nearest satellite snapshot at or before the year, converted to an ASCII luminance layer under the features, with a crossfade between snapshots.
-- **Historical maps.** Where a georeferenced old map covers the year, it can be the underlay instead.
-- **Events.** Event pins (`◉`) appear for events in the selected year. Tapping one opens its story.
-- **Year indicator.** The current year shows large in the corner, gcdatlas-style, and is included in share URLs.
+**UI**
+- A bar along the bottom with a slider that steps through the city's stops: years with sources for what stood then. Stops are spaced evenly, whatever the years between them, and are written the way the pack labels them (e.g. "1840s"). Runs of yearly stops are tied together, and labels that don't fit are left out.
+- Two neighboring stops more than 60 years apart have a break in the track marked "no map yet".
+- The bar shows the year large in its corner, the stop's title and note, and its sources. A stop with anything estimated is tagged "Approximate", with the line "Dimmed houses and places are illustration or estimates."
+- ▶ (or `Space`, while no tour is open) shows each stop for 2.6 seconds, counted from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
+- Closing the bar (× or `Y`) returns to the present.
+- On phones the bar gives way to the tour card and the facts sheet, leaving only the year on screen.
+
+**What a year shows**
+- **Between stops** the map holds the last one: `?year=1700` shows the stop at or before 1700. The last stop is the present-day map.
+- **From the first year of the present-day map** (`mapFrom`, 2016 for Naga) the map draws today's features, dated or not, less the buildings that yearly satellite data first shows in a later year. A building the data never saw clearly counts as already there.
+- **Before it**, undated modern features are not drawn. Only the history's own sourced features, houses labeled as illustration, and the classes the pack keeps in every year (rivers and the like) appear.
+- **Certainty.** Anything placed or dated approximately, or illustrated, has every other cell dimmed.
+- Before `mapFrom` the HUD leaves out seasons, events, speech and emoji, which belong to the present-day city.
+- A change of year animates cell by cell, except with reduced motion and when a link or Back/Forward asks for it.
+
+**The year elsewhere**
+- The year is in share URLs unless it is the present. Opening such a link opens the timeline at that stop.
+- A tour step can set the year, which holds until a later step sets another. A tour that sets none plays in the present.
+- Choosing a search result or opening a landmark's facts returns to the present, since today's places may not have stood then. Moving the slider pauses a tour.
+
+Not built yet: names by year (`name_history`), event pins, and satellite or old-map underlays.
 
 ## 8. Responsiveness and accessibility
 

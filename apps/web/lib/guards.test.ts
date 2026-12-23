@@ -7,7 +7,8 @@ import {
 import { PROCESSION_DEFAULTS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
-import { isCityEmergency } from './guards';
+import { isCityEmergency, isCityHistory } from './guards';
+import { historyFixture } from '../components/history-fixtures.test-utils';
 import { emergencyFixture } from '../components/emergency-fixtures.test-utils';
 
 const meta = {
@@ -306,5 +307,29 @@ describe('browser shape guards agree with the schemas', () => {
       expect(SearchIndexFile.safeParse(broken).success).toBe(false);
       expect(isSearchIndexFile(broken)).toBe(false);
     }
+  });
+});
+
+describe('isCityHistory', () => {
+  it('accepts a history, including a stop without sources', () => {
+    expect(isCityHistory(historyFixture)).toBe(true);
+    expect(isCityHistory(JSON.parse(JSON.stringify(historyFixture)))).toBe(true);
+  });
+  it('rejects a missing file, stops out of order, unknown classes and malformed lists', () => {
+    const [first, second] = historyFixture.stops;
+    const feature = historyFixture.features[0]!;
+    for (const bad of [
+      null,
+      { ...historyFixture, stops: [] },
+      { ...historyFixture, stops: [second, first] },
+      { ...historyFixture, stops: [{ ...first, title: '' }] },
+      { ...historyFixture, stops: [{ ...first, sources: [{ url: 'https://example.com' }] }] },
+      { ...historyFixture, mapFrom: '2016' },
+      { ...historyFixture, keep: ['lava'] },
+      { ...historyFixture, features: [{ ...feature, class: 'lava' }] },
+      { ...historyFixture, features: [{ ...feature, geometry: { type: 'Circle' } }] },
+      { ...historyFixture, firstSeen: { '2017': 'osm:way/1' } },
+    ])
+      expect(isCityHistory(bad)).toBe(false);
   });
 });

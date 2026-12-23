@@ -51,7 +51,8 @@
 
 .legend {
   max-height: calc(
-    100dvh - var(--hud-header-bottom, 44px) - var(--attribution-height, 16px) - 16px
+    100dvh - var(--hud-header-bottom, 44px) - var(--attribution-height, 16px) -
+      var(--timeline-height, 0px) - 16px
   );
   overflow-y: auto;
   padding: 6px 10px;
@@ -164,6 +165,11 @@
   pointer-events: none;
 }
 
+/* Above the open timeline, which publishes its height (Timeline.tsx). */
+.bottomLeft[data-timeline='true'] {
+  bottom: calc(var(--attribution-height, 16px) + var(--timeline-height, 0px) + 12px);
+}
+
 .bottomLeft .button,
 .bottomLeft .line [title] {
   pointer-events: auto;
@@ -268,11 +274,23 @@
     bottom: calc(var(--attribution-height, 52px) + 12px);
   }
 
+  .bottomLeft[data-timeline='true'] {
+    bottom: calc(var(--attribution-height, 52px) + var(--timeline-height, 0px) + 12px);
+  }
+
   /* Tour and landmark-facts sheets take the bottom of the screen. */
   .bottomLeft[data-touring='true'] {
     display: none;
   }
 }
+
+/* Little room above the timeline: keep the scale and the subdivision's name. */
+@media (max-width: 640px), (max-height: 600px) {
+  .bottomLeft[data-timeline='true'] > .row {
+    display: none;
+  }
+}
+
 .emojiGlyphs {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }

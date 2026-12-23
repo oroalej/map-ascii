@@ -24,6 +24,7 @@ import { useSmallScreen } from '@/lib/screen';
 import { TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { timelineControls, usePastShown, useTimelineStore } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import styles from './Hud.module.css';
 import { SeasonControl, SeasonEvents, useSeasonState } from './SeasonControl';
@@ -506,6 +507,25 @@ function ShareButton() {
   );
 }
 
+/** Only a city with a history has other years to show. */
+function TimelineButton() {
+  const hasHistory = useTimelineStore((s) => s.hasHistory);
+  const open = useAtlasStore((s) => s.timelineOpen);
+  if (!hasHistory) return null;
+  return (
+    <button
+      type="button"
+      className={styles.button}
+      aria-expanded={open}
+      aria-keyshortcuts="Y"
+      title="See the city in earlier years (Y)"
+      onClick={timelineControls.toggle}
+    >
+      Timeline
+    </button>
+  );
+}
+
 function SubdivisionTracker({ city }: { city: string }) {
   useSubdivisionTracking(city);
   return null;
@@ -537,6 +557,9 @@ export function Hud({
   const factsVisible = useUiStore((s) => s.factsVisible);
   const touring = useAtlasStore((s) => s.tour !== null);
   const subdivision = useUiStore((s) => s.subdivision);
+  const timeline = useAtlasStore((s) => s.timelineOpen);
+  // Seasons, events and conversations belong to the present-day city.
+  const past = usePastShown();
   if (!hasCamera) return <SubdivisionTracker city={city} />;
 
   return (
@@ -553,6 +576,7 @@ export function Hud({
       <div
         className={styles.bottomLeft}
         data-touring={touring || factsVisible}
+        data-timeline={timeline}
         data-speech-obstacle
         data-follow-obstacle
       >
@@ -567,18 +591,23 @@ export function Hud({
           </p>
         )}
         <div className={styles.row}>
+          <TimelineButton />
           <CoordinatesButton />
           <ShareButton />
         </div>
         <div className={styles.row}>
           <LifeControls climate={climate} timezone={timezone} />
-          <SeasonControl seasons={seasons} />
+          {!past && <SeasonControl seasons={seasons} />}
           <QualityControl />
         </div>
-        <SeasonEvents seasons={seasons} />
-        <ProcessionControls />
-        {dialogue && <SpeechControls catalog={dialogue} />}
-        <EmojiControls />
+        {!past && (
+          <>
+            <SeasonEvents seasons={seasons} />
+            <ProcessionControls />
+            {dialogue && <SpeechControls catalog={dialogue} />}
+            <EmojiControls />
+          </>
+        )}
       </div>
     </>
   );

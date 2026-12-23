@@ -15,10 +15,12 @@ import {
   TODO_VERIFY,
   artChars,
   ART_CHARACTERS,
+  ATLAS_CLASSES,
   type Landmark,
   type Tour,
   type CityArt,
   type CameraState,
+  type CityHistory,
   type CityMeta,
   type CityProcessions,
   type SearchIndexFile,
@@ -193,6 +195,46 @@ export function isCityArt(v: unknown): v is CityArt {
         );
       });
     })
+  );
+}
+
+const GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPolygon'];
+const mapClasses: ReadonlySet<unknown> = new Set(ATLAS_CLASSES);
+/** The year timeline's data, which `@atlas/content` compiles and the export writes. */
+export function isCityHistory(v: unknown): v is CityHistory {
+  if (!isRecord(v) || !Array.isArray(v.stops) || !Array.isArray(v.features)) return false;
+  let previous = -Infinity;
+  const stop = (s: unknown) => {
+    if (!isRecord(s) || !isNumber(s.year) || !year(s.year) || s.year <= previous) return false;
+    previous = s.year;
+    return (
+      optional(s.label, isText) &&
+      isText(s.title) &&
+      typeof s.note === 'string' &&
+      optional(s.approximate, (a) => typeof a === 'boolean') &&
+      Array.isArray(s.sources) &&
+      (s.sources.length === 0 || sources(s.sources))
+    );
+  };
+  return (
+    v.stops.length > 0 &&
+    v.stops.every(stop) &&
+    year(v.mapFrom) &&
+    Array.isArray(v.keep) &&
+    v.keep.every((c) => mapClasses.has(c)) &&
+    v.features.every(
+      (f) =>
+        isRecord(f) &&
+        isText(f.id) &&
+        mapClasses.has(f.class) &&
+        year(f.start_year) &&
+        optional(f.end_year, year) &&
+        isRecord(f.geometry) &&
+        GEOMETRY_TYPES.includes(String(f.geometry.type)) &&
+        Array.isArray(f.geometry.coordinates),
+    ) &&
+    isRecord(v.firstSeen) &&
+    Object.values(v.firstSeen).every((ids) => Array.isArray(ids) && ids.every(isText))
   );
 }
 

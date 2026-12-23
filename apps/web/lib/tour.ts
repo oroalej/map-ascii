@@ -146,6 +146,15 @@ export function reduceTour(run: TourRun, action: TourAction): Result {
   }
 }
 
+/** The timeline year a step shows: the last one set by then, so stepping back undoes it too. */
+export function tourYear(
+  steps: readonly { year?: number | undefined }[],
+  step: number,
+): number | undefined {
+  for (let i = step; i >= 0; i--) if (steps[i]?.year !== undefined) return steps[i]!.year;
+  return undefined;
+}
+
 /** How far through the current step's dwell the run is, 0–1. */
 export function dwellProgress(run: TourRun, now: number): number {
   if (run.phase === 'ended') return 1;

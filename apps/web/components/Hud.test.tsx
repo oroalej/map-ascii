@@ -7,7 +7,9 @@ import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/stor
 import { useLifeStore } from '@/state/life';
 import { useEmojiStore } from '@/state/emoji';
 import { useUiStore } from '@/state/ui';
+import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { Hud } from './Hud';
+import { historyFixture } from './history-fixtures.test-utils';
 import { eventFixtures } from './procession-fixtures.test-utils';
 import { eventOccurrence, eventTime, type RuntimeSeasonConfig } from '@atlas/shared';
 
@@ -211,6 +213,43 @@ afterEach(() => {
   useEmojiStore.setState({ enabled: true });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('opens the timeline, and leaves modern seasons, events and moods out of the years before the map', async () => {
+  const buttons = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')].map((b) => b.textContent);
+  const instance = renderer();
+  useAtlasInstance.setState({ atlas: instance.atlas });
+  useLifeStore.setState({ enabled: true, season: 'feast' });
+  useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
+  const seasons: RuntimeSeasonConfig[] = [
+    {
+      id: 'feast',
+      title: { en: 'Feast' },
+      window: { from: { month: 9, day: 1 }, to: { month: 9, day: 30 } },
+    },
+  ];
+  await act(async () => {
+    root.render(createElement(Hud, { city: 'test', subdivisionLabel: 'district', seasons }));
+    await Promise.resolve();
+  });
+  const modern = ['Feast', `▶ ${eventFixtures[0]!.title.en}`, 'Emoji (simulated)'];
+  expect(buttons()).toEqual(expect.arrayContaining(modern));
+  expect(buttons()).not.toContain('Timeline');
+  act(() => {
+    timelineControls.configure('test', true);
+    useTimelineStore.setState({ history: historyFixture, status: 'ready' });
+  });
+  act(() =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Timeline')!.click(),
+  );
+  expect(useAtlasStore.getState().timelineOpen).toBe(true);
+  expect(buttons()).toEqual(expect.arrayContaining(modern));
+  act(() => timelineControls.toStop(1));
+  for (const label of modern) expect(buttons()).not.toContain(label);
+  act(() => timelineControls.toStop(3));
+  expect(buttons()).toEqual(expect.arrayContaining(modern));
+  act(() => timelineControls.configure(null, false));
 });
 
 it.each([640, 640.5, 641])('matches the compact CSS breakpoint at %s CSS pixels', async (width) => {

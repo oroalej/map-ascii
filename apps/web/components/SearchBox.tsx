@@ -6,6 +6,7 @@ import { typingInField } from '@/lib/dom';
 import { loadSearch, search, TYPE_LABELS, type CitySearch } from '@/lib/search';
 import { useAtlasInstance } from '@/state/store';
 import { selectPlace } from '@/state/selection';
+import { timelineControls } from '@/state/timeline';
 import type { SelectionOrigin } from '@/state/ui';
 import styles from './SearchBox.module.css';
 
@@ -14,6 +15,7 @@ type LoadState = { status: 'idle' | 'loading' | 'error' } | { status: 'ready'; d
 /** Fly to a search result, select it, and highlight everything it stands for. */
 export function goToEntry(entry: SearchEntry, origin: SelectionOrigin) {
   const atlas = useAtlasInstance.getState().atlas;
+  timelineControls.toPresent();
   selectPlace(entry.id, { origin });
   if (entry.type === 'dish') return;
   if (!atlas) return;

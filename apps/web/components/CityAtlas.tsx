@@ -11,6 +11,8 @@ import type { MetaState } from '@/lib/city-meta';
 import { useLandmarks } from '@/state/useLandmarks';
 import { useAtlasStore } from '@/state/store';
 import { useAtlasEvents } from '@/state/useAtlasEvents';
+import { usePastShown } from '@/state/timeline';
+import { useTimeline } from '@/state/useTimeline';
 import { useTourPlayer } from '@/state/useTourPlayer';
 import { useUrlSync } from '@/state/useUrlSync';
 import styles from './AtlasCanvas.module.css';
@@ -44,6 +46,9 @@ const LandmarkFacts = dynamic(() => import('./InteractionDetails').then((m) => m
 const DishFacts = dynamic(() => import('./InteractionDetails').then((m) => m.DishFacts), {
   ssr: false,
 });
+const Timeline = dynamic(() => import('./InteractionDetails').then((m) => m.Timeline), {
+  ssr: false,
+});
 const DebugStats = dynamic(() => import('./InteractionDetails').then((m) => m.DebugStats), {
   ssr: false,
 });
@@ -61,6 +66,8 @@ const subscribeNoop = () => () => {};
 export type CityAtlasProps = {
   metaState: MetaState;
   hasTours: boolean;
+  /** Whether the pack has a history, so the year timeline has something to show. */
+  hasHistory?: boolean;
   tourGroups?: readonly TourGroup[] | undefined;
   slug: string;
   tilesVersion?: string | undefined;
@@ -84,6 +91,7 @@ export type CityAtlasProps = {
 export function CityAtlas({
   metaState,
   hasTours,
+  hasHistory = false,
   tourGroups,
   slug,
   tilesVersion,
@@ -115,6 +123,8 @@ export function CityAtlas({
   const touring = useTourStore((s) => s.active !== null);
   const zoom = useAtlasStore((s) => s.camera?.zoom ?? 0);
   const lifeShown = useLifeShown();
+  const timeline = useAtlasStore((s) => s.timelineOpen);
+  const past = usePastShown();
   const debug = useSyncExternalStore(subscribeNoop, isDebugRequested, () => false);
   const clickable = useMemo(
     () => new Set(landmarks.filter(hasFacts).map((l) => l.id)),
@@ -134,6 +144,8 @@ export function CityAtlas({
   // Tours menu does not wait for it behind busy rendering frames.
   useEffect(() => afterFirstTileFrame(slug, () => void import('./InteractionDetails')), [slug]);
   useTourPlayer(slug, hasTours);
+  // Before the URL is read, which may ask for a year.
+  useTimeline(slug, hasHistory);
   useUrlSync();
   useAtlasEvents();
 
@@ -193,7 +205,9 @@ export function CityAtlas({
       <SearchBox city={slug} subdivisionLabel={subdivisionLabel} />
       <TourMenu hasTours={hasTours} tourGroups={tourGroups} />
       {hover && <HoverTooltip />}
-      {lifeShown && zoom >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM) && <CueBubbles catalog={dialogue} />}
+      {lifeShown && !past && zoom >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM) && (
+        <CueBubbles catalog={dialogue} />
+      )}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />
@@ -205,6 +219,7 @@ export function CityAtlas({
             dishes={dishes}
           />
         ))}
+      {timeline && <Timeline />}
       {touring && <TourPlayer />}
       {following && <FollowChip />}
       <Attribution />
