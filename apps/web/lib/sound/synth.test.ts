@@ -270,6 +270,15 @@ describe('synthesize', () => {
     expect(first).toBeGreaterThan(3 * last);
   });
 
+  it('keeps hens and chicks to round notes, without a hiss', () => {
+    for (const [name, take] of all(['cluck']))
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(900);
+    // Most of a chick's note is the note itself, as it falls.
+    expect(pitchOfEnergy(sound('peep'))).toBeLessThan(2600);
+    const note = (f: number) => level(sound('peep'), f, 0.14, 0.07);
+    expect(note(2200)).toBeGreaterThan(5 * note(4400));
+  });
+
   it('rings the basketball at the note of the air inside it', () => {
     const ring = (f: number) => level(sound('bounce'), f, 0.03, 0.08);
     expect(ring(950)).toBeGreaterThan(4 * ring(1230));

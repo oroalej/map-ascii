@@ -11,7 +11,7 @@ import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './tap
 import { carryOf } from './carry';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
-import { closeness, fade, hearFrom, nearness } from './view';
+import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
 
 /** How often the sound follows the map, in ms. */
@@ -122,15 +122,18 @@ export function startSoundscape(
   const vary = (rate: number, who?: number) =>
     rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
   const reply = (
-    { name, rate = 1, gain = 1, after, seconds }: Answer,
+    { name, rate = 1, gain = 1, after, seconds, from }: Answer,
     at: { lng: number; lat: number },
     s: Surroundings,
     who?: number,
     ended?: AbortSignal,
-  ) =>
+  ) => {
+    // One that answers from off the screen is heard all the same.
+    const near = from ? clamp(1 - hearFrom(s, from).meters / carryOf(name)) : 1;
+    if (!near) return;
     void player.answer(
       name,
-      { gain: SHOT_GAIN[name] * TAP_GAIN * gain, pan: panOf(s, at) },
+      { gain: SHOT_GAIN[name] * TAP_GAIN * gain * near, pan: panOf(s, from ?? at), near },
       after,
       // A bell is cast to its note.
       name === 'bell' ? rate : vary(rate, who),
@@ -138,6 +141,7 @@ export function startSoundscape(
       seconds,
       ended,
     );
+  };
   const say = ({ name, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
     const loud = SHOT_GAIN[name] * gain * level.gain;
     player.play(name, { ...level, gain: loud }, after, vary(rate, who), who);
@@ -180,9 +184,13 @@ export function startSoundscape(
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     else if (tap.kind === 'signal') whom = 'signal';
+    else if (tap.kind === 'crow') whom = `crow/${tap.seed}`;
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
-    for (const sound of sounds) reply(sound, tap, s, sound.who ?? who, ended);
+    for (const sound of sounds) {
+      const { from, who: its = who } = sound;
+      reply(sound, tap, s, its, from ? player.answerOf(`crow/${its}`) : ended);
+    }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);

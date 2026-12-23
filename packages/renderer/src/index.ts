@@ -282,6 +282,7 @@ import { GpuTimer } from './gpu-timer';
 import type { LampFixture, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
+import type { Chickens } from './touch/chickens';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
   QUALITY,
@@ -1113,6 +1114,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
     !!options.cityLife?.folklore,
     !!options.climate?.crops?.rice?.harvest,
+    !!options.cityLife?.sounds?.roosters,
   );
   const { source } = tileCache;
 
@@ -1463,6 +1465,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const taps = new TapQueue();
   /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
+  /** By what they are known again: a chicken has no more than its looks (touch/chickens.ts). */
+  const pokedAs = ({ inspectionId, fowl, drawSeed }: VisibleAgent) =>
+    inspectionId ?? (fowl && drawSeed);
   /** Where a place is in the picture on screen, CSS px. */
   const onScreen = (at: readonly [number, number]) =>
     viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
@@ -1475,7 +1480,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const { id, point: last } = poked;
     const near = ([x, y]: readonly [number, number]) =>
       Math.hypot(point[0] - x, point[1] - y) < POKE.slop;
-    const now = lifeAgents.find(({ inspectionId }) => inspectionId === id);
+    const now = lifeAgents.find((agent) => pokedAs(agent) === id);
     return near(last) || (!!now && !!drawnCamera && near(onScreen([now.lng, now.lat])));
   };
   let carnivalBoosts: CarnivalBoosts | undefined;
@@ -1520,6 +1525,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
   };
+  /** The chickens beside the houses. */
+  let chickens: Chickens | undefined;
   const dropHold = () => {
     hold?.drop();
     hold = undefined;
@@ -1534,6 +1541,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       touches?.clear();
       gusts?.clear();
       lights?.clear();
+      chickens?.clear();
       touching = [];
       clouds?.clear();
       fireflies?.clear();
@@ -1866,6 +1874,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       eased = glide.agents;
       // Whoever comes to their door is in no answer: this one is both lists.
       if (outageCrowd || currentOutage()) agents = eased = inOutage(eased, at);
+      // They are nobody's to the simulation, so only what is drawn and clicked has them.
+      if (chickens && camera.zoom >= touch!.CHICKEN_ZOOM)
+        eased = chickens.join(eased, {
+          now: at,
+          time: now().getTime() / 1000,
+          bounds: viewBounds(),
+          tiles: lifeInputs,
+          daylight,
+          rain: rainOnLife(),
+          crowd: knobs.crowd,
+        });
       folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
@@ -1879,7 +1898,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Nothing out, and the texture already empty: nothing to upload.
     const acceptedCrowd = lifeActive() ? drawnLife?.throngRun : undefined;
     const crowdEvent = acceptedCrowd && processions.find((p) => p.id === acceptedCrowd.id);
-    if (agents.length === 0 && !crowdEvent && !lifeShown) {
+    if (eased.length === 0 && !crowdEvent && !lifeShown) {
       agentsDrawn = 0;
       lifeAgents = packedAgents = [];
       return;
@@ -2798,6 +2817,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             clouds = new touch.LittleClouds();
             flashlight = new touch.Flashlight();
             fireflies = new touch.Fireflies();
+            chickens = new touch.Chickens(feelAt, (shown) =>
+              touches!.add(shown, performance.now()),
+            );
             lookout = drawings.createLookout((view) => emit('inviewchange', view));
             surfacesLoaded = drawDirty = true;
           },
@@ -4222,12 +4244,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           // Whoever is poked again has moved a little since, or the camera has with them.
           const again =
             tap.agent === undefined && !placed && poking(point, at)
-              ? agents.findIndex(({ inspectionId }) => inspectionId === poked!.id)
+              ? agents.findIndex((agent) => pokedAs(agent) === poked!.id)
               : -1;
           const who = tap.agent ?? (again < 0 ? undefined : again);
           const agent = who === undefined ? undefined : agents[who];
-          poked =
-            agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
+          const id = agent && pokedAs(agent);
+          poked = id === undefined ? undefined : { id, point, at };
           if (!agent) {
             if (light && !tap.crowd && !tap.folklore)
               readTapped(tap.at, target, (_ground, feature) => {
@@ -4235,6 +4257,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   taps.add({ ...tap, signal }, { at: light.signal.base });
               });
             else if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
+            return;
+          }
+          if (agent.fowl) {
+            const scene = { minutes: cityMinutes, dark: isDark(tap.at), zoom: camera.zoom };
+            const crow = chickens?.press(agent, at, scene);
+            if (crow) emit('interact', crow);
             return;
           }
           if (followable(agent)) {

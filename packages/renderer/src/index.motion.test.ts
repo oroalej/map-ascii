@@ -1917,6 +1917,95 @@ describe('live motion preference', () => {
       });
     });
   });
+  describe('the chickens beside a house', () => {
+    /** One yard on the map, where the screen shows 160 by 120 m. */
+    const morning = async (more: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      labelFixture.enabled = true;
+      const yards = Float32Array.from([10, 10, 7, 10, 20]);
+      labelFixture.loaded = {
+        mesh: { crowns: { count: 0 } },
+        labels: [],
+        life: { ...new LifeBuilder().finish(), yards },
+      } as unknown as LoadedTile;
+      onTestFinished(() => void (labelFixture.loaded = undefined));
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lat: 0, lng: 0, zoom: 20 },
+        year: 2026,
+        life: { time: 480 },
+        lifeWorker: false,
+        ...more,
+      });
+      await vi.dynamicImportSettled();
+      vi.mocked(lifeRaster).mockReturnValue({
+        owners: new Uint32Array(0),
+        life: new Uint8Array(0),
+        revision: 1,
+      } as NonNullable<ReturnType<typeof lifeRaster>>);
+      draw(1000);
+      await vi.dynamicImportSettled();
+      draw(1040);
+    };
+    const drawn = () => atlas.getSurroundings().agents.filter(({ fowl }) => fowl);
+
+    it('crow at a click, of which the simulation hears nothing', async () => {
+      await morning();
+      const { agents } = atlas.getSurroundings();
+      const rooster = agents.findIndex(({ fowl }) => fowl?.who === 'rooster');
+      expect(agents[rooster]).toMatchObject({ kind: 'bird', fieldLabel: 'Rooster (simulated)' });
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done({ ...tap, agent: rooster });
+          return true;
+        },
+      );
+      const queued = vi.spyOn(TapQueue.prototype, 'add');
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      input.intents!.tap([200, 150], 'mouse');
+      expect(heard.mock.calls).toEqual([
+        [expect.objectContaining({ kind: 'crow', who: 'rooster', seed: 7, after: 0, answers: [] })],
+      ]);
+      expect(queued).not.toHaveBeenCalled();
+      draw(1200);
+      expect(drawn().at(-1)!.fowl).toEqual({ who: 'rooster', does: 'crows' });
+      // A quick second click is no double-tap zoom, and one just beside it still means him.
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(true);
+      vi.mocked(TapCapture.captureTap).mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      input.intents!.tap([206, 150], 'mouse');
+      expect(heard).toHaveBeenCalledTimes(2);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'crow', seed: 7 });
+      draw(3200);
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(false);
+    });
+
+    it.each([
+      ['from far out', () => atlas.setCamera({ zoom: 17.5 })],
+      ['with Life off', () => atlas.setLife({ enabled: false })],
+      ['with reduced motion', () => atlas.setReducedMotion(true)],
+    ])('are not there %s', async (_how, change) => {
+      await morning();
+      expect(drawn()).not.toEqual([]);
+      change();
+      for (const at of [1500, 1900, 2300]) draw(at);
+      expect(drawn()).toEqual([]);
+    });
+
+    it('are there in a past year too, as the other animals are', async () => {
+      await morning();
+      atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+      atlas.setYear(1950);
+      for (const at of [1500, 1900, 2300]) draw(at);
+      expect(drawn()).not.toEqual([]);
+    });
+  });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {
     atlas.destroy();
     atlas = createAtlas(canvas, {

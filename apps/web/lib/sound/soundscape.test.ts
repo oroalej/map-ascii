@@ -415,3 +415,39 @@ it('has a cat wonder once for each time the light finds it, unless Emoji is off'
   stop();
   play.mockRestore();
 });
+
+it('hears each rooster that answers from its own side, softer and duller the farther off', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  /** So many meters east of the middle. */
+  const east = (m: number) => ({ lng: m / 111_200, lat: 0 });
+  const answers = [-60, 200, 400].map((m, i) => ({ seed: 21 + i, ...east(m), after: 1 + i }));
+  const click = async (more: Partial<Extract<Interaction, { kind: 'crow' }>> = {}) => {
+    play.mockClear();
+    const crow = { kind: 'crow', who: 'rooster', seed: 20, after: 0, answers, ...east(0) } as const;
+    emit('interact', { ...crow, ...more } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+    return play.mock.calls.map(([, { gain, pan, near }, delay, rate, who]) => ({ gain, pan, near, delay, rate, who })); // prettier-ignore
+  };
+  const [own, left, right, ...far] = await click();
+  // The last one is out of earshot.
+  expect(far).toEqual([]);
+  expect([own, left, right].map((one) => [one!.who, one!.delay])).toEqual([[20, 0], [21, 1], [22, 2]]); // prettier-ignore
+  expect(own!.pan).toBeCloseTo(0);
+  expect(left!.pan).toBeLessThan(0);
+  expect(right!.pan).toBeGreaterThan(0);
+  expect([own!.gain > left!.gain, left!.gain > right!.gain]).toEqual([true, true]);
+  expect([own!.near! > left!.near!, left!.near! > right!.near!]).toEqual([true, true]);
+  // Each in a voice of its own, the same every time.
+  expect(new Set([own, left, right].map((one) => one!.rate)).size).toBe(3);
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  expect(cut()).toEqual([false, false, false]);
+  // Clicked again, he starts over, and those that are still to answer do.
+  const [again] = await click({ answers: [] });
+  expect(again!.rate).toBe(own!.rate);
+  expect(cut()).toEqual([true, false, false, false]);
+  stop();
+  play.mockRestore();
+});

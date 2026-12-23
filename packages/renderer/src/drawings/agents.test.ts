@@ -17,6 +17,7 @@ import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
@@ -929,6 +930,19 @@ it('beats the wings of birds, each in its own time, and tells the kinds apart', 
   expect(bird('egret', 71010)).not.toEqual(bird('pigeon', 71010));
   const pecks = { kind: 'bird', inspectionId: 71011, bird: { species: 'maya', pose: 2 } } as const;
   expect(looks(pecks, 30, 100).length).toBeGreaterThan(2);
+});
+
+it('draws chickens each in its own shape, pose and side, with the birds', () => {
+  const fowl = (who: Fowl['who'], does: Fowl['does'], east = 1) => {
+    const one = { kind: 'bird', fowl: { who, does }, ahead: at(east, 0), drawSeed: 5 } as const;
+    expect(draw(frameOf([agent(0, 0, one)]))).toHaveLength(1);
+    return stampsAt.join();
+  };
+  const kinds = (['rooster', 'hen', 'chick'] as const).map((who) => fowl(who, 'stands'));
+  expect(new Set(kinds).size).toBe(3);
+  const does = ['stands', 'pecks', 'crows', 'sleeps'] as const;
+  expect(new Set(does.map((pose) => fowl('rooster', pose))).size).toBe(4);
+  expect(fowl('rooster', 'crows', -1)).not.toBe(fowl('rooster', 'crows'));
 });
 
 it('sells one of four things at a stall, and the awning ripples', () => {

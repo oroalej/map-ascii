@@ -139,6 +139,8 @@ export const SHOT_NAMES = [
   'stepMud',
   'stepWet',
   'lift',
+  'cluck',
+  'peep',
   'thump',
   'lampSwitch',
   'ballast',

@@ -1,6 +1,7 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { RuntimeLifeSounds } from '@atlas/shared';
+import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
+import { crowed } from './chickens';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
@@ -17,6 +18,8 @@ export type Answer = {
   seconds?: number;
   /** Whose voice it is, if not that of whoever was clicked: always the same take at the same pitch. */
   who?: number;
+  /** Where it comes from, if not from what was clicked: then it is heard as from so far off. */
+  from?: { lng: number; lat: number };
 };
 /** A sound as it is played at some temper, in one or more parts. */
 type Way = readonly Omit<Answer, 'name'>[];
@@ -59,6 +62,7 @@ const PLACES: Record<
     | 'gust'
     | 'signal'
     | 'flashlight'
+    | 'crow'
   >,
   Answer
 > = {
@@ -127,6 +131,15 @@ export function voiceOf(agent: SoundingAgent): Answer | undefined {
   if (kind === 'vehicle') return vehicle && HORNS[vehicle];
 }
 
+/** What whoever comes to a window has to say, `after` so many s. */
+function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
+  // A dog's yawn, slowed down, is a sleepy neighbor's.
+  const said: Answer[] = temper
+    ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
+    : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
+  return said.map((sound) => ({ ...sound, after, who }));
+}
+
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
 export function answer(
   tap: Interaction,
@@ -138,6 +151,13 @@ export function answer(
   if (tap.kind === 'tree') return [];
   if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
   if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
+  if (tap.kind === 'crow') {
+    const { woken, seed } = tap;
+    return [
+      ...crowed(tap),
+      ...(woken ? atWindow(woken.mood, woken.mood === 'angry' ? 2 : 0, woken.comes, seed) : []),
+    ];
+  }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
@@ -157,14 +177,10 @@ export function answer(
     if (!visitor) return [{ name: 'knock' }];
     const { mood, temper, comes } = visitor;
     const who = numberOf(buildingOf(feature));
-    // A dog's yawn, slowed down, is a sleepy neighbor's.
-    const woken: Answer[] = temper
-      ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
-      : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
     return [
       // They come sooner each time, which ends the knocking.
       { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
-      ...woken.map((sound) => ({ ...sound, after: comes, who })),
+      ...atWindow(mood, temper, comes, who),
     ];
   }
   if (tap.kind === 'pet' || tap.kind === 'lift' || tap.kind === 'land') return handled(tap);

@@ -44,6 +44,8 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, kind: 'dog' })).toBe('pets');
   expect(lifeFocusOf({ ...base, kind: 'cat' })).toBe('pets');
   expect(lifeFocusOf({ ...base, kind: 'bird' })).toBe('birds');
+  const fowl = { who: 'hen', does: 'pecks' } as const;
+  expect(lifeFocusOf({ ...base, kind: 'bird', fowl })).toBe('chickens');
   // A tow rope is the boats'; the barrier over a level crossing is the road's.
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [] } })).toBe('boats');
   const layer = { cls: 'life_vehicle', bit: CellBit.vehicle } as const;

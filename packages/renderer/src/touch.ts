@@ -18,6 +18,7 @@ export { bubbleOf } from './carry';
 export { Flashlight, mightOf } from './touch/flashlight';
 export { readWay } from './touch/flying';
 export { OutageCrowd } from './power/people';
+export { CHICKEN_ZOOM, Chickens } from './touch/chickens';
 export { LittleClouds } from './touch/cloud';
 export { Fireflies } from './touch/fireflies';
 export { readGround } from './touch/ground';

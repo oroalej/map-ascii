@@ -383,6 +383,8 @@ const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 export type Art = readonly (readonly [string, string])[];
 /** What someone wears or holds, laid over them (`layered`). */
 export type Worn = 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
+type FowlFigure =
+  `rooster${'' | '-pecks' | '-crows' | '-sleeps'}` | `hen${'' | '-pecks' | '-sleeps'}` | 'chick';
 export type FigureName =
   | PersonFigure
   | 'idle'
@@ -408,6 +410,7 @@ export type FigureName =
   | 'pigeon-sits'
   | 'egret-sits'
   | 'duck-sits'
+  | FowlFigure
   | 'andas'
   | 'flag'
   | 'drum'

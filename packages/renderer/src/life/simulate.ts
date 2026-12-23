@@ -250,6 +250,7 @@ import {
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
 import type { HoldReceipt, LifeHold, VisitorActs } from './hold';
+import type { Fowl } from '../touch/brood';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -10489,6 +10490,8 @@ export type VisibleAgent = {
   };
   /** A kite in the air (life/kites.ts): how hard the wind pulls at it, 0-1. */
   kite?: { pull: number };
+  /** A chicken beside a house (touch/chickens.ts), and what it does. */
+  fowl?: Fowl;
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
@@ -10799,6 +10802,19 @@ export class LifeWorld {
       if (m === dog) life.pokeEmoji(m, 'dog', 'bark', clock);
       else life.requestEmoji(m, 'dog', 'bark', clock, 2.5, delay);
     });
+  }
+  /** The dogs around a place take up the noise there, the nearest first. */
+  private barkAt({ at }: Pick<LifeTap, 'at'>, reach: number) {
+    let first: { life: TileLife; dog: Mover; far: number } | undefined;
+    for (const life of this.tiles.values()) {
+      const from = lngLatToTile(life.tile, ...at);
+      for (const dog of life.movers) {
+        if (dog.kind !== 'dog' || !this.owns(life, dog)) continue;
+        const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
+        if (far <= (first?.far ?? reach)) first = { life, dog, far };
+      }
+    }
+    if (first) this.barkBack(first.life, first.dog);
   }
   /** The clicked and petted ones on the map that are free to come; one that got there shows it is happy. */
   private comingAlong() {
@@ -11220,7 +11236,10 @@ export class LifeWorld {
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) => this.tapPeople(tap, reach, cap, moods),
+              feel: (tap, { moods, reach, cap }) =>
+                moods[0] === 'bark'
+                  ? this.barkAt(tap, reach)
+                  : this.tapPeople(tap, reach, cap, moods),
             }),
           )
         : undefined;

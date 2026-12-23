@@ -34,7 +34,10 @@ export type LifeTap = {
   /** Not a click: something happened at `at`, and whoever is near shows what they make of it. */
   feel?: Feel;
 };
-/** The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. */
+/**
+ * The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. `bark` is
+ * for the dogs, any other for people.
+ */
 export type Feel = { moods: readonly EmojiMood[]; reach: number; cap: number };
 /** How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. */
 export type TapReply = { mood: EmojiMood; temper: number };

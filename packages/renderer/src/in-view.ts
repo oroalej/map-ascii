@@ -486,8 +486,8 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'kites', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'fireworks', 'fireflies',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
+  'visitors', 'congregations', 'moods', 'fish', 'fireworks', 'fireflies',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

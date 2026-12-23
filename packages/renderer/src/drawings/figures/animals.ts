@@ -768,4 +768,147 @@ $ duck-sits
 (#o : dpa
 =
 o : p
+$ rooster
+ ,. ^  :  dd c 
+( \#o> : d dpab
+   ''  :    ww 
+-
+ ,. ^  :  dd c 
+( \#o> : d dpab
+  ' "  :   w w 
+=
+, ^  : d c 
+(#o> : dpab
+-
+. ^  : d c 
+(#o> : dpab
+=
+(#^ : dpc
+-
+{#^ : dpc
+=
+%^ : pc
+$ rooster-pecks
+ ,. ^  :  dd c 
+( \#o> : d dpab
+   ''  :    ww 
+-
+ ,.    :  dd   
+( \#.  : d dpa 
+   "'o :    wwc
+=
+, ^  : d c 
+(#o> : dpab
+-
+,    : d   
+(#., : dpac
+=
+(#^ : dpc
+-
+(#, : dpc
+=
+%^ : pc
+-
+%, : pc
+$ rooster-crows
+    ^/ :     cb
+ ,.(o  :  ddaa 
+( \#'  : d dpa 
+   ''  :    ww 
+-
+    ^' :     cb
+ ,.(o  :  ddaa 
+( \#'  : d dpa 
+   ''  :    ww 
+=
+  ^/ :   cb
+, o  : d a 
+(#'  : dpa 
+-
+  ^' :   cb
+, o  : d a 
+(#'  : dpa 
+=
+  ^' :   cb
+(#'  : dpa 
+=
+ ^ :  c
+%' : pa
+$ rooster-sleeps
+ ,. ,  :  dd c 
+( \#)  : d dpd 
+-
+ ,. ^  :  dd c 
+( \#o> : d dpab
+=
+, ,  : d c 
+(#)  : dpd 
+-
+, ^  : d c 
+(#o> : dpab
+=
+(#, : dpc
+-
+(#^ : dpc
+=
+%, : pc
+$ hen
+  '  :   c 
+\#o> : dpab
+ "'  :  ww 
+-
+  '  :   c 
+\#o> : dpab
+ '"  :  ww 
+=
+\#' : dpc
+-
+/#' : dpc
+=
+\o : dp
+-
+/o : dp
+=
+o : p
+$ hen-pecks
+  '  :   c 
+\#o> : dpab
+ "'  :  ww 
+-
+     :     
+\#.  : dpa 
+ "'o :  wwc
+=
+\#' : dpc
+-
+\#, : dpc
+=
+\o : dp
+-
+\. : dp
+=
+o : p
+-
+c : p
+$ hen-sleeps
+ .-. :  ppp
+(##' : dppc
+=
+(#) : dpd
+=
+() : pp
+=
+o : p
+$ chick
+o' : pb
+-
+o. : pb
+=
+o : p
+-
+. : p
+=
+. : p
+-
+, : p
 `;

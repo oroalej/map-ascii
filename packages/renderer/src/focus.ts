@@ -21,6 +21,7 @@ const groups = [
   'trains',
   'birds',
   'kites',
+  'chickens',
 ] as const;
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
@@ -33,7 +34,7 @@ export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
     return 'traffic';
   if (agent.kind === 'cat' || agent.kind === 'dog') return 'pets';
   if (agent.kind === 'train') return 'trains';
-  if (agent.kind === 'bird') return 'birds';
+  if (agent.kind === 'bird') return agent.fowl ? 'chickens' : 'birds';
   return 'people';
 }
 
