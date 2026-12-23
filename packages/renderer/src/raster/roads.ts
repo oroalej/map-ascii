@@ -14,6 +14,7 @@ import {
   type RoadMesh,
 } from './road-records';
 import {
+  border,
   CURVE_M,
   distinct,
   onSegment,
@@ -281,8 +282,16 @@ const bendOf = ({ street, index }: Arm) => street.bends.get(street.points[index]
 const curved = (arms: readonly Arm[]) => arms.length === 2 && arms.every(bendOf);
 
 /** How far along an arm its street still runs straight, but for a hair. */
-function straight({ street, index, step, length }: Arm, unitMeters: number) {
-  const bend = street.bends.get(street.points[index + step]!);
+function straight(arm: Arm, unitMeters: number): number {
+  const { street, index, step, length } = arm;
+  const next = street.points[index + step]!,
+    beyond = street.points[index + 2 * step];
+  const bend = street.bends.get(next);
+  // The archive's own point at the tile's border is no end to it: the street only goes on there.
+  if (!bend && beyond && border(next) && onSegment(next, street.points[index]!, beyond).off < 1)
+    return (
+      length + straight({ ...arm, index: index + step, length: distance(next, beyond) }, unitMeters)
+    );
   if (!bend) return length;
   // A curve is as far off its tangent as the square of the way along it.
   const { before } = bend.curve;

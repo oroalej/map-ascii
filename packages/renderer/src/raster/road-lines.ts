@@ -52,7 +52,7 @@ export const distinct = (points: readonly TilePoint[]): TilePoint[] =>
 
 const cut = ({ x, y }: TilePoint) => Math.min(x, y) <= -BUFFER || Math.max(x, y) >= EXTENT + BUFFER;
 /** The archive gives a line a point where it leaves the tile, whatever is there. */
-const border = ({ x, y }: TilePoint) => x === 0 || y === 0 || x === EXTENT || y === EXTENT;
+export const border = ({ x, y }: TilePoint) => x === 0 || y === 0 || x === EXTENT || y === EXTENT;
 
 /** What is where by the squares of the tile it is in, to look near a place without reading it all. */
 const SQUARE = 256;

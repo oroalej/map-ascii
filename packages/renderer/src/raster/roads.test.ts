@@ -156,6 +156,14 @@ describe('road records', () => {
       expect(corners([through, drive], [], 203)).toHaveLength(1);
       expect(corners([through, drive], [], 100)).toHaveLength(0);
     });
+
+    it('is as round by the tile’s border, where the archive gives a street a point', () => {
+      const cut = line([p(3990, 100), p(4090, 100), p(4096, 100), p(4176, 100)]);
+      const side = line([p(4090, 100), p(4090, 200)], { rank: RoadRank.service });
+      const [one, other] = corners([cut, side], [], 4096).map(({ half }) => half);
+      expect(one).toBe(ROAD_DESIGN.wideCorner);
+      expect(other).toBe(one);
+    });
   });
 
   it('joins a side street whose shared point was simplified away', () => {
