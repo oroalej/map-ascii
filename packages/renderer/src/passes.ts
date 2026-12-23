@@ -957,6 +957,8 @@ export function lightPass(
   lamps: readonly VisibleLamp[],
   agents: readonly VisibleAgent[],
   repack: boolean,
+  /** `agents` as `lifePass` had them, if they have moved on since (life/glide.ts). */
+  packed: readonly VisibleAgent[] = agents,
 ) {
   const { cols, rows } = targets;
   const grid = { cols, rows, toCell: placement.toCell, world: placement.world };
@@ -970,7 +972,7 @@ export function lightPass(
   if (repack) packLights(lampTexels, grid, lamps);
   lightTexels.set(lampTexels);
   packBeams(lightTexels, grid, agents, buffers.beamCones);
-  if (buffers.stampedAgents === agents)
+  if (buffers.stampedAgents === packed)
     packBrakeGlow(lightTexels, grid, agents, buffers.stampedVehicles, buffers.brakeCones);
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;

@@ -79,6 +79,9 @@ describe('brake glow pass composition', () => {
     expect(hasGlow()).toBe(true);
     light(target, [...actors]);
     expect(hasGlow()).toBe(false);
+    // The same ones, moved on since.
+    lightPass(gl, target, view, placement, [], [...actors], true, actors);
+    expect(hasGlow()).toBe(true);
     paint(target, actors, false);
     light(target, actors);
     expect(hasGlow()).toBe(false);
