@@ -8,8 +8,9 @@ import {
   RoadShape,
   type RoadMesh,
 } from './road-records';
+import { FILLET } from '../life/config';
 import { curvePose, fillet } from '../life/curves';
-import { bendRoads, onSegment, restoreJoints } from './road-lines';
+import { bendRoads, buildingsNear, onSegment, restoreJoints } from './road-lines';
 import { RoadBuilder, roadLine, roadRank, roundStrip, type RoadLineInput } from './roads';
 
 type Point = { x: number; y: number };
@@ -107,6 +108,54 @@ describe('road records', () => {
         const center = corners.find((c) => Math.sign(c.b.x - 200) === Math.sign(q.x - 200))!.b;
         expect(Math.hypot(q.x - center.x, q.y - center.y)).toBeCloseTo(4);
       }
+  });
+
+  describe('at a corner', () => {
+    const through = line([p(100, 100), p(200, 100), p(300, 100)]);
+    const drive = line([p(200, 100), p(200, 200)], { rank: RoadRank.service });
+    const corners = (lines: Line[], buildings: Point[][] = [], extent = 1000) => {
+      const roads = new RoadBuilder();
+      add(roads, lines);
+      const near = buildingsNear(buildings.map((ring) => [ring]));
+      return of(roads.finish(1, extent, near), RoadShape.corner);
+    };
+    const house = (x: number, y: number, size: number) => [
+      ...[p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)],
+    ];
+
+    it('makes room for vehicles, but not in a building', () => {
+      const radii = (...buildings: Point[][]) =>
+        corners([through, drive], buildings).map(({ half }) => half);
+      const least = ROAD_DESIGN.corner[RoadRank.service],
+        wide = ROAD_DESIGN.wideCorner;
+      expect(FILLET.kerbM).toBeLessThanOrEqual(wide);
+      expect(radii()).toEqual([wide, wide]);
+      expect(radii(house(230, 130, 10))).toEqual([wide, wide]);
+      // The kerbs meet at 204, 104, which this house comes 0.85 m from.
+      const [far, beside] = radii(house(204.6, 104.6, 10)).sort((a, b) => b - a);
+      expect(far).toBe(wide);
+      expect(beside).toBeGreaterThan(least);
+      expect(beside! * (Math.SQRT2 - 1)).toBeLessThan(0.85);
+      // One that the least corner touches changes nothing.
+      expect(Math.min(...radii(house(204.1, 104.1, 10)))).toBe(least);
+    });
+
+    it('follows traffic through a gentle turn', () => {
+      const angle = Math.PI / 6;
+      const bent = p(200 + 100 * Math.cos(angle), 100 + 100 * Math.sin(angle));
+      const side = p(200, 0);
+      const { a, half } = corners([
+        line([p(100, 100), p(200, 100), bent]),
+        line([p(200, 100), side], { rank: RoadRank.service }),
+      ]).reduce((x, y) => (x.half > y.half ? x : y));
+      expect(a.y).toBeGreaterThan(100);
+      expect(half).toBe(ROAD_DESIGN.gentleCorner);
+    });
+
+    it('is drawn by the tile it is in', () => {
+      expect(corners([through, drive], [], 203)).toHaveLength(1);
+      expect(corners([through, drive], [], 100)).toHaveLength(0);
+    });
   });
 
   it('joins a side street whose shared point was simplified away', () => {

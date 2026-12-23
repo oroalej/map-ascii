@@ -104,11 +104,13 @@ import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
 import {
   bendRoads,
+  buildingsNear,
   CURVE_M,
   distinct,
   restoreJoints,
   roomBeside,
   roundLine,
+  type NearBuildings,
   type RoadPath,
 } from './road-lines';
 import { packTrees, type TreeRecord } from './tree-records';
@@ -814,28 +816,30 @@ type TileRoad = {
 /** A feature and its geometry, in units of `EXTENT`. */
 type TileFeature = { feature: TileFeatureLike; rings: readonly TilePoint[][] };
 
+/** The city's buildings that stand on the ground. */
+const standing = (features: readonly TileFeature[]) =>
+  features
+    .filter(
+      ({ feature: { type, properties: p } }) =>
+        type === 3 &&
+        isBuilding(String(p.class)) &&
+        Number(p.height) > 0 &&
+        p.region !== true &&
+        p.detail_overhead !== true,
+    )
+    .map(({ rings }) => rings);
+
 /**
  * A tile's streets, by feature: all of them at once, as each is drawn by how it meets the others.
  * The region's are apart, as they are drawn under the city's.
  */
 function tileRoads(
   features: readonly TileFeature[],
+  buildings: NearBuildings,
   unitMeters: number,
 ): Map<TileFeatureLike, TileRoad> {
   const out = new Map<TileFeatureLike, TileRoad>();
-  const room = roomBeside(
-    features
-      .filter(
-        ({ feature: { type, properties: p } }) =>
-          type === 3 &&
-          isBuilding(String(p.class)) &&
-          Number(p.height) > 0 &&
-          p.region !== true &&
-          p.detail_overhead !== true,
-      )
-      .map(({ rings }) => rings),
-    unitMeters,
-  );
+  const room = roomBeside(buildings, unitMeters);
   for (const region of [false, true]) {
     const roads = features.filter(
       ({ feature: { type, properties: p } }) =>
@@ -1040,8 +1044,9 @@ export function buildTileGeometry(
         ];
       }),
   );
-  const streets =
-    unitMeters === undefined ? undefined : tileRoads([...read.values()].flat(), unitMeters);
+  const features = [...read.values()].flat();
+  const buildings = buildingsNear(standing(features));
+  const streets = unitMeters === undefined ? undefined : tileRoads(features, buildings, unitMeters);
 
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {
@@ -1974,7 +1979,7 @@ export function buildTileGeometry(
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
-    const mesh = g.roads.finish(unitMeters!, EXTENT);
+    const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
     if (mesh.records.length === 0) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.

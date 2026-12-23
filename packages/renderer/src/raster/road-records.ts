@@ -56,10 +56,16 @@ export type RoadMesh = {
 };
 
 export const ROAD_DESIGN = {
-  /** Corner radii by the lesser street's rank, m. */
+  /**
+   * Corner radii by the lesser street's rank, m. Where no building is in the way none is under
+   * `wideCorner`, a little over what vehicles turn round (`FILLET.kerbM`, life/config.ts), and the
+   * inside of a gentle turn may be as round as `gentleCorner`.
+   */
   corner: [1.5, 2.5, 4, 5],
+  wideCorner: 3,
+  gentleCorner: 20,
   /** A corner is left square past this angle between its streets, and inside the other. */
-  cornerAngle: [0.35, 2.7],
+  cornerAngle: [0.35, 2.9],
   /** How far past a crossing street's own edge the middle paint stays away, m. */
   clearance: 2.5,
   /** The same either side of a crosswalk's middle and an arrow's, by shape. */

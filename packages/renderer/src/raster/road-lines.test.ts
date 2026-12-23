@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { bendReaches, cornerCurve, cornerPose, curvePose } from '../life/curves';
-import { bendRoads, onSegment, restoreJoints, roomBeside, roundLine } from './road-lines';
+import {
+  bendRoads,
+  buildingsNear,
+  onSegment,
+  restoreJoints,
+  roomBeside,
+  roundLine,
+} from './road-lines';
 
 type Point = { x: number; y: number };
 const p = (x: number, y: number): Point => ({ x, y });
@@ -240,14 +247,14 @@ describe('the curve at a bend', () => {
       [p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)],
     ];
     const room = (x: number, y: number, width = 6) =>
-      roomBeside([house(3000, 3000), house(x, y)], unit)(curve, width);
+      roomBeside(buildingsNear([house(3000, 3000), house(x, y)]), unit)(curve, width);
     // The bend turns right, about a corner at 1400, 1000: its inside is below and to the left.
     expect(room(1345, 1025)).toBe(false);
     expect(room(1345, 1045)).toBe(true);
     expect(room(1345, 1045, 14)).toBe(false);
     expect(room(1390, 980)).toBe(true);
     // Nor does it matter where a unit is more than what is left beside them.
-    expect(roomBeside([house(1345, 1025)], 0.6)(curve, 6)).toBe(true);
+    expect(roomBeside(buildingsNear([house(1345, 1025)]), 0.6)(curve, 6)).toBe(true);
   });
 
   it('is not followed on the inside of a bend too tight for it', () => {

@@ -289,6 +289,36 @@ const farOn = (a: TilePoint, b: TilePoint) =>
 const point = (x: number, y: number): TilePoint => ({ x, y });
 const turnsRight = (c: Curve) => (c.x1 - c.x0) * (c.y2 - c.y1) - (c.y1 - c.y0) * (c.x2 - c.x1) > 0;
 
+/** The rings of the buildings within `reach` of some points, units. */
+export type NearBuildings = (
+  points: readonly TilePoint[],
+  reach?: number,
+) => Iterable<readonly (readonly TilePoint[])[]>;
+
+/** A tile's buildings, to ask which are near a place. */
+export function buildingsNear(
+  buildings: readonly (readonly (readonly TilePoint[])[])[],
+): NearBuildings {
+  const squares: { rings: (typeof buildings)[number]; bounds: ReturnType<typeof boundsOf> }[][] =
+    [];
+  for (const rings of buildings) {
+    const building = { rings, bounds: boundsOf(rings.flat()) };
+    eachSquare(building.bounds, 0, (at) => (squares[at] ??= []).push(building));
+  }
+  return (points, reach = 0) => {
+    const box = boundsOf(points);
+    const near = new Set<(typeof buildings)[number]>();
+    eachSquare(box, reach, (at) => {
+      for (const { rings, bounds } of squares[at] ?? []) {
+        const [west, north, east, south] = bounds;
+        if (west <= box[2] + reach && east >= box[0] - reach)
+          if (north <= box[3] + reach && south >= box[1] - reach) near.add(rings);
+      }
+    });
+    return near;
+  };
+}
+
 /** How near its kerb a vehicle on the inside of a bend comes, m. */
 const KERB_M = 0.5;
 
@@ -297,27 +327,16 @@ const KERB_M = 0.5;
  * `width` m wide. The street itself may reach a little farther: they hide that.
  */
 export function roomBeside(
-  buildings: readonly (readonly (readonly TilePoint[])[])[],
+  buildings: NearBuildings,
   unitMeters: number,
 ): (curve: Curve, width: number) => boolean {
   // A coarse tile's rounding is more than what this looks for.
   if (unitMeters > KERB_M) return () => true;
-  const all = buildings.map((rings) => ({ rings, bounds: boundsOf(rings.flat()) }));
-  const squares: (typeof all)[] = [];
-  for (const building of all)
-    eachSquare(building.bounds, 0, (at) => (squares[at] ??= []).push(building));
   return (curve, width) => {
     const { x0, y0, x1, y1, x2, y2, before, after } = curve;
     const reach = Math.max(0, width / 2 - KERB_M) / unitMeters;
-    const box = boundsOf([point(x0, y0), point(x1, y1), point(x2, y2)]);
-    const near = new Set<(typeof all)[number]>();
-    eachSquare(box, reach, (at) => {
-      for (const building of squares[at] ?? []) {
-        const [west, north, east, south] = building.bounds;
-        if (west <= box[2] + reach && east >= box[0] - reach)
-          if (north <= box[3] + reach && south >= box[1] - reach) near.add(building);
-      }
-    });
+    const near = [...buildings([point(x0, y0), point(x1, y1), point(x2, y2)], reach)];
+    if (!near.length) return true;
     const right = turnsRight(curve) ? reach : -reach;
     const length = before + after;
     const steps = Math.ceil((length * unitMeters) / GAP_M);
@@ -325,7 +344,7 @@ export function roomBeside(
     for (let i = 0; i <= steps; i++) {
       const { x, y, hx, hy } = curvePose(curve, (length * i) / steps - before, pose);
       const side = point(x - hy * right, y + hx * right);
-      for (const { rings } of near) if (insidePolygon(rings, side)) return false;
+      if (near.some((rings) => insidePolygon(rings, side))) return false;
     }
     return true;
   };

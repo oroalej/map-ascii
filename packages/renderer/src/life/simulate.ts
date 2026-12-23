@@ -2721,7 +2721,10 @@ export class TileLife {
           ? this.straightOn(inLine, inDir, outLine, outDir)
           : degrees < FILLET.minAngle,
       back: degrees > FILLET.maxAngle,
-      kerb: joint && degrees >= 45 && (this.roadVertices.get(this.endKey(vertex))?.length ?? 0) > 2,
+      kerb:
+        joint &&
+        degrees >= FILLET.kerbAngle &&
+        (this.roadVertices.get(this.endKey(vertex))?.length ?? 0) > 2,
       halfIn: (this.geo.widths[inLine] || DEFAULT_ROAD_WIDTH_M) / 2,
       halfOut: (this.geo.widths[outLine] || DEFAULT_ROAD_WIDTH_M) / 2,
       entry: this.alongFrom(outLine, outDir, vertex),

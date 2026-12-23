@@ -446,8 +446,9 @@ export const kinematicsOf = (craft?: string): Kinematics =>
  * Corners: how far before and after its vertex one runs, m, for turns of `minAngle`–`maxAngle`
  * degrees, and how far ahead drivers slow for one. A bend is no gentler than `maxRadiusM`, m, and
  * before it gives way to a sharper one on the same segment it is as gentle as `easyRadiusM`; one
- * under `leastAngle` degrees isn't rounded at all. A turn at a junction keeps the inner side of the
- * body off a kerb rounded over `kerbM`, m, but runs at least `leastKerbM` where the streets do. Inside
+ * under `leastAngle` degrees isn't rounded at all. A turn at a junction, from `kerbAngle` degrees on,
+ * keeps the inner side of the body off a kerb rounded over `kerbM`, m, but runs at least `leastKerbM`
+ * where the streets do. Inside
  * a turn a vehicle gets along the route up to `innerPace` times as fast as it drives.
  */
 export const FILLET = {
@@ -459,6 +460,7 @@ export const FILLET = {
   maxRadiusM: 150,
   easyRadiusM: 12,
   leastAngle: 0.3,
+  kerbAngle: 45,
   kerbM: 2.5,
   leastKerbM: 4,
   innerPace: 1.5,
