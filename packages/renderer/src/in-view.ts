@@ -17,7 +17,7 @@ import { asciiBox } from './ascii';
 import { FITS, isFar } from './characters';
 import { classId } from './classes';
 import { groundBits, isAloft, isKite, TINY } from './drawings/agents';
-import { made } from './drawings/streets';
+import { leastRank, made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
@@ -35,6 +35,7 @@ import { SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
+import { RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
@@ -435,16 +436,19 @@ const floodable = lies(
 ); // prettier-ignore
 /** How far apart a flood is looked for, m, and how many times at most across and down. */
 const FLOODED = { apart: 3, most: 96 } as const;
+const large = [classId('road_major'), classId('road_mid')];
 /** Whether water stands in the streets; from afar, so deep that their lines are drawn as water. */
-function floodShows({ read, flood }: LookFrame, far: boolean): boolean {
+function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
   if (!flood || !read.ground) return false;
+  const largeOnly = far && leastRank(meters) === RoadRank.mid;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
     Math.max(1, Math.round(Math.max(FLOODED.apart / Math.abs(step[i]!), size / FLOODED.most))),
   ) as [number, number];
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
-      const drives = street(classAt(read, col, row));
+      const cls = classAt(read, col, row)!;
+      const drives = largeOnly ? large.includes(cls) : street(cls);
       if (!drives && (far || !groundOf(floodable, read, col, row))) continue;
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
       const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
@@ -546,7 +550,7 @@ export function lookAround(frame: LookFrame): InView {
   }
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
-    if (floodShows(frame, true)) seen.add('flood');
+    if (floodShows(frame, meters, true)) seen.add('flood');
     return { seen: [...seen], installations: [] };
   }
   if (streets) seen.add('details');
@@ -556,7 +560,7 @@ export function lookAround(frame: LookFrame): InView {
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
   if (frame.frogs) seen.add('frogs');
-  if (floodShows(frame, false)) seen.add('flood');
+  if (floodShows(frame, meters, false)) seen.add('flood');
   // Nobody tells a puddle from what stands all round it.
   else if (puddlesShow(frame, meters)) seen.add('puddles');
   if (mistShows(frame)) seen.add('mist');

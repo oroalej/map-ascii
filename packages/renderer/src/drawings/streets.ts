@@ -318,6 +318,10 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
 
+/** The smallest streets there is room for from afar, where a character covers so many m. */
+export const leastRank = (meters: number): RoadRank =>
+  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
+
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, layers, placement, slots, metersPerPx, box, lighting, weather } = frame;
@@ -335,11 +339,8 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
     },
     programs.fullUniforms,
   );
-  // Farther out there is no room for the small ones.
-  const meters = metersPerPx * box[0];
-  const least = meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
   for (const u_ranks of [
-    [least, RoadRank.minor],
+    [leastRank(metersPerPx * box[0]), RoadRank.minor],
     [RoadRank.mid, RoadRank.major],
   ])
     for (const { tile, mesh } of layers.tiles) {

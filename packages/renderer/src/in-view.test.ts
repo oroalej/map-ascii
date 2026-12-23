@@ -497,6 +497,9 @@ it('sees a flood in the streets and beside them, instead of puddles, and from af
   expect(seen(frame('road_mid', { wet: 1, flood: flood(0.02, 1) }))).toEqual(['puddles']);
   expect(seen(frame('road_mid', wet, [], 15))).toEqual(['flood']);
   expect(seen(frame('park', wet, [], 15))).toEqual([]);
+  // Farther out only the larger streets are drawn.
+  expect(seen(frame('road_mid', wet, [], 14))).toEqual(['flood']);
+  expect(seen(frame('road_minor', wet, [], 14))).toEqual([]);
 });
 
 it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {
