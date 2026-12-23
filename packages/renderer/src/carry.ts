@@ -84,8 +84,16 @@ export class Carry {
     return this.down?.receipt.state === 'over' && this.down.receipt.landed !== 'water';
   }
 
-  /** How they look now, or nothing once they are down. `them`: as the simulation has them again. */
-  look(now: number, groundAt: GroundAt, them?: VisibleAgent): CarriedLook | undefined {
+  /**
+   * How they look now, or nothing once they are down. `them`: as the simulation has them again, where
+   * they stand until they are `shown` there, as the picture is a little behind (life/glide.ts).
+   */
+  look(
+    now: number,
+    groundAt: GroundAt,
+    them?: VisibleAgent,
+    shown = true,
+  ): CarriedLook | undefined {
     const { agent, id, clear, down } = this;
     const age = Math.max(0, now - this.born) / 1000;
     const from: Place = [agent.lng, agent.lat];
@@ -102,8 +110,8 @@ export class Carry {
       const seconds = state === 'refused' ? CARRY.fall : Math.min(most, least + meter * far);
       // Into the water first, and from there up onto the bank.
       const since = Math.max(0, now - down.since) / 1000 - (wet ? CARRY.fall : 0);
-      const t = Math.max(0, since / seconds);
-      if (t >= 1) return;
+      const t = Math.min(1, Math.max(0, since / seconds));
+      if (t === 1 && (shown || !them)) return;
       at = mixed(at, to, t);
       up *= wet ? Math.max(0, -since / CARRY.fall) : 1 - t;
       if (state === 'over') up += CARRY.leap * 4 * t * (1 - t);

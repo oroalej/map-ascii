@@ -418,14 +418,23 @@ export type FigureName =
 
 /**
  * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
- * and marks of a character or two (`SIZES`, agents.ts); `-` parts the steps it takes. Three or more of a size turn the
- * way it heads (`FACINGS`): first those facing right, then as many up the screen, and between.
+ * and marks of a character or two (`SIZES`, agents.ts); `-` parts the steps it takes. As many of a
+ * size as it has facings (`facingsOf`), or more, turn the way it heads: first those facing right,
+ * then as many up the screen, and up and to the right. What turns finer goes on with those between
+ * the first and the third, those between the third and the second, and from there round to the left.
+ * The middle of its box is put where it is, so blank columns beside it keep it in place as it turns.
  * A character's place in its box tells how near the head it is: `_` and `.` in the row above hug it,
  * and so do `"` and `'` in the row below.
  */
 const DRAWN = PEOPLE + ANIMALS + RIDES + STALLS;
 /** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
 export const FACINGS = 3;
+/**
+ * What rides the roads turns twice as fine, or it would drive aslant on most of them. A tricycle's
+ * sidecar is always on its right, so mirroring it won't do: half a turn of it is drawn.
+ */
+const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
+export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
 /** By name and by size, each a list. */
 export const ARTS = Object.fromEntries(
   DRAWN.replaceAll('\n\n', '\n')

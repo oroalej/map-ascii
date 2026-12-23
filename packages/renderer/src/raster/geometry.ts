@@ -102,6 +102,17 @@ import {
 import { habitatOf } from '../life/birds';
 import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
+import {
+  bendRoads,
+  buildingsNear,
+  CURVE_M,
+  distinct,
+  restoreJoints,
+  roomBeside,
+  roundLine,
+  type NearBuildings,
+  type RoadPath,
+} from './road-lines';
 import { tileMarks } from './tile-marks';
 import { packTrees, type TreeRecord } from './tree-records';
 import {
@@ -790,6 +801,75 @@ export function parkingStalls(
 }
 
 const roadClasses = new Set<string>(['road_major', 'road_mid', 'road_minor']);
+/** Sidewalks keep to a street's edge as it is drawn; cells and feet need fewer points for it. */
+const SIDEWALK_ROUNDING = { step: Math.PI / 6, off: CURVE_M };
+/** And less than a cell off is close enough for a street's own cells, and for its ground. */
+const ROAD_ROUNDING = { step: Math.PI / 6, off: 2 * CURVE_M };
+
+/** A street of a tile, by the lines it has there. */
+type TileRoad = {
+  /** What traffic takes: the mapped points, and the joints with other streets. */
+  lines: readonly (readonly TilePoint[])[];
+  /** The same as it is drawn, with its bends' curves. */
+  paths: readonly RoadPath[];
+  /** And as the tile's cells and what keeps off its carriageway follow it. */
+  rounded: readonly (readonly TilePoint[])[];
+};
+
+/** A feature and its geometry, in units of `EXTENT`. */
+type TileFeature = { feature: TileFeatureLike; rings: readonly TilePoint[][] };
+
+/** The city's buildings that stand on the ground. */
+const standing = (features: readonly TileFeature[]) =>
+  features
+    .filter(
+      ({ feature: { type, properties: p } }) =>
+        type === 3 &&
+        isBuilding(String(p.class)) &&
+        Number(p.height) > 0 &&
+        p.region !== true &&
+        p.detail_overhead !== true,
+    )
+    .map(({ rings }) => rings);
+
+/**
+ * A tile's streets, by feature: all of them at once, as each is drawn by how it meets the others.
+ * The region's are apart, as they are drawn under the city's.
+ */
+function tileRoads(
+  features: readonly TileFeature[],
+  buildings: NearBuildings,
+  unitMeters: number,
+): Map<TileFeatureLike, TileRoad> {
+  const out = new Map<TileFeatureLike, TileRoad>();
+  const room = roomBeside(buildings, unitMeters);
+  for (const region of [false, true]) {
+    const roads = features.filter(
+      ({ feature: { type, properties: p } }) =>
+        type === 2 &&
+        roadClasses.has(String(p.class)) &&
+        (p.region === true) === region &&
+        (region || !p.detail_route),
+    );
+    const lines = restoreJoints(roads.flatMap(({ rings }) => rings));
+    const widths = roads.flatMap(({ feature, rings }) =>
+      rings.map(() => Number(feature.properties.width) || DEFAULT_ROAD_WIDTH_M),
+    );
+    const paths = bendRoads(lines.map(distinct), unitMeters, (curve, sharing) =>
+      room(curve, Math.max(...sharing.map((line) => widths[line]!))),
+    );
+    let next = 0;
+    for (const { feature, rings } of roads) {
+      const mine = paths.slice(next, next + rings.length);
+      out.set(feature, {
+        lines: lines.slice(next, (next += rings.length)),
+        paths: mine,
+        rounded: mine.map((path) => roundLine(path, unitMeters, ROAD_ROUNDING).points),
+      });
+    }
+  }
+  return out;
+}
 
 /** Which tile is being built; the worker passes it for real-world sizes and positions. */
 export type TileAddress = { z: number; x: number; y: number };
@@ -827,31 +907,43 @@ function addFan(fills: Builder, points: readonly TilePoint[], vertex: (p: TilePo
   for (let i = 2; i < points.length; i++) fills.indices.push(base, base + i - 1, base + i);
 }
 
-/** Side of the way in downward-positive tile Y: left is (dy, -dx). */
-function addSideStrip(
-  fills: Builder,
-  a: TilePoint,
-  b: TilePoint,
-  inner: number,
-  outer: number,
-  side: number,
-  vertex: (p: TilePoint) => void,
-) {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (!length) return;
-  const dx = (b.x - a.x) / length,
-    dy = (b.y - a.y) / length;
-  const nx = dy * side,
-    ny = -dx * side;
-  const base = fills.count;
-  for (const [end, along, across] of [
-    [a, -inner, inner],
-    [a, -inner, outer],
-    [b, inner, outer],
-    [b, inner, inner],
-  ] as const)
-    vertex({ x: end.x + dx * along + nx * across, y: end.y + dy * along + ny * across });
-  fills.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+/**
+ * A band along a line, from `inner` to `outer` to its left: a convex quad per segment, mitred
+ * where it bends. It runs `past` its two ends, and as far past a corner too sharp for that.
+ */
+function sideBand(
+  line: readonly TilePoint[],
+  [inner, outer]: readonly [number, number],
+  past = 0,
+): TilePoint[][] {
+  const ways = line.slice(1).map((b, i) => {
+    const a = line[i]!,
+      length = Math.hypot(b.x - a.x, b.y - a.y);
+    return { x: (b.x - a.x) / length, y: (b.y - a.y) / length, length };
+  });
+  type Way = (typeof ways)[number];
+  /** Where the band's edges are at an end of a segment, which carries on there as `next`. */
+  const edges = (p: TilePoint, way: Way, next: Way | undefined, sign: number) => {
+    const dot = next ? way.x * next.x + way.y * next.y : -1;
+    const turn = Math.sqrt((1 - dot) / (1 + dot));
+    const reach = 2 * turn * Math.max(Math.abs(inner), Math.abs(outer));
+    const miter =
+      next && dot > -0.5 && reach <= Math.min(way.length, next.length)
+        ? { x: (way.y + next.y) / (1 + dot), y: -(way.x + next.x) / (1 + dot) }
+        : undefined;
+    return [inner, outer].map((across) =>
+      miter
+        ? { x: p.x + miter.x * across, y: p.y + miter.y * across }
+        : {
+            x: p.x + way.x * past * sign + way.y * across,
+            y: p.y + way.y * past * sign - way.x * across,
+          },
+    );
+  };
+  return ways.map((way, i) => [
+    ...edges(line[i]!, way, ways[i - 1], -1),
+    ...edges(line[i + 1]!, way, ways[i + 1], 1).reverse(),
+  ]);
 }
 
 /** Exact dimensions; marking quads must not inherit road strips' extended caps. */
@@ -937,6 +1029,28 @@ export function buildTileGeometry(
   // local to a decode, including failed parses, so archives cannot grow it forever.
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
 
+  // Read before anything is built: how a street is drawn depends on the others and the buildings.
+  const read = new Map(
+    Object.entries(layers)
+      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
+      .map(([name, layer]): [string, TileFeature[]] => {
+        const scale = EXTENT / layer.extent;
+        return [
+          name,
+          Array.from({ length: layer.length }, (_, f) => {
+            const feature = layer.feature(f);
+            const rings = feature
+              .loadGeometry()
+              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+            return { feature, rings };
+          }),
+        ];
+      }),
+  );
+  const features = [...read.values()].flat();
+  const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
+  const streets = buildings && tileRoads(features, buildings, unitMeters!);
+
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {
       if (tile && tile.z === maxZoom)
@@ -955,9 +1069,7 @@ export function buildTileGeometry(
       continue;
     }
     if (skippedLayers.has(name)) continue;
-    const scale = EXTENT / layer.extent;
-    for (let f = 0; f < layer.length; f++) {
-      const feature = layer.feature(f);
+    for (const [f, { feature, rings }] of read.get(name)!.entries()) {
       const className = String(feature.properties.class ?? '');
       const cls = classId(cellClassName(className, feature.properties.kind));
       if (cls === 0) continue;
@@ -990,9 +1102,9 @@ export function buildTileGeometry(
 
       // Place names are only labels: a point per place, never drawn as cells.
       if (className === 'place_label') {
-        const point = feature.type === 1 ? feature.loadGeometry()[0]?.[0] : undefined;
+        const point = feature.type === 1 ? rings[0]?.[0] : undefined;
         if (typeof text === 'string' && point && tile) {
-          const [plng, plat] = tileToLngLat(tile, { x: point.x * scale, y: point.y * scale });
+          const [plng, plat] = tileToLngLat(tile, point);
           const { place, subdivision_label: subdivisionLabel } = feature.properties;
           labels.push({
             id,
@@ -1153,10 +1265,6 @@ export function buildTileGeometry(
         crowns.indices.push(...base);
       };
       const isTree = className === 'tree' && !isRegion;
-
-      const rings = feature
-        .loadGeometry()
-        .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
 
       if (!isRegion && feature.properties.detail_route) {
         if (vendorRestricted) life.restrictVendors(id);
@@ -1408,17 +1516,18 @@ export function buildTileGeometry(
           }
         }
         if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
-        const carriageway = roadClasses.has(className) && unitMeters !== undefined && width > 0;
+        const road = streets?.get(feature);
+        const carriageway = !!road && width > 0;
         if (carriageway && ribbons)
-          for (const line of rings)
+          for (const path of road.paths)
             roads.line({
-              points: line,
+              ...path,
               width,
               rank: roadRank(className, feature.properties.kind),
               tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
               oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
             });
-        for (const line of rings) {
+        for (const line of road?.rounded ?? rings) {
           // Every vertex's cell too: GL_LINES drops a segment that never leaves one cell's
           // center diamond, so a line of many short segments (a meandering river at City
           // zoom) would break into dashes. Points always cover their cell.
@@ -1428,41 +1537,40 @@ export function buildTileGeometry(
             const b = line[i]!;
             lines.vertex(a.x, a.y, cls, height, flags, id);
             lines.vertex(b.x, b.y, cls, height, flags, id);
-            if (strips && unitMeters && width > 0) {
-              if (!carriageway)
-                addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
-                  fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
-                );
-              const sidewalk = feature.properties.sidewalk;
-              for (const side of ['left', 'right'] as const) {
-                if (sidewalk !== 'both' && sidewalk !== side) continue;
-                const sidewalkWidth = Number(
-                  feature.properties[`sidewalk_${side}_width`] ??
-                    feature.properties.sidewalk_width ??
-                    2,
-                );
-                if (sidewalkWidth > 0)
-                  addSideStrip(
-                    fills,
-                    a,
-                    b,
-                    width / 2 / unitMeters,
-                    (width / 2 + sidewalkWidth) / unitMeters,
-                    side === 'left' ? 1 : -1,
-                    (p) =>
-                      fills.vertex(
-                        p.x,
-                        p.y,
-                        classId('path'),
-                        0,
-                        flags | Flags.corridor | Flags.sidewalk,
-                        id,
-                      ),
-                  );
-              }
-            }
+            if (strips && unitMeters && width > 0 && !carriageway)
+              addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
+                fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
+              );
           }
         }
+        const sidewalks = (['left', 'right'] as const).flatMap((side) => {
+          const p = feature.properties;
+          if (p.sidewalk !== 'both' && p.sidewalk !== side) return [];
+          const wide = Number(p[`sidewalk_${side}_width`] ?? p.sidewalk_width ?? 2);
+          return wide > 0 ? [{ side, wide, left: side === 'left' ? 1 : -1 }] : [];
+        });
+        /** The way's lines as something follows them this far to their left, units. */
+        const beside = (offset: number) =>
+          road && unitMeters
+            ? road.paths.map(
+                (path) => roundLine(path, unitMeters, SIDEWALK_ROUNDING, offset).points,
+              )
+            : rings.map(distinct);
+        if (strips && unitMeters && width > 0)
+          for (const { wide, left } of sidewalks) {
+            const [inner, outer] = [width / 2, width / 2 + wide].map(
+              (m) => (m / unitMeters) * left,
+            );
+            for (const line of beside(outer!))
+              for (const quad of sideBand(line, [inner!, outer!], width / 2 / unitMeters))
+                addFan(fills, quad, (p) =>
+                  fills.vertex(
+                    ...([p.x, p.y, classId('path'), 0] as const),
+                    flags | Flags.corridor | Flags.sidewalk,
+                    id,
+                  ),
+                );
+          }
         // A tree row: a crown every crown's width along it.
         if (isTree && unitMeters && crown > 0) {
           let index = 0;
@@ -1487,44 +1595,30 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
-          for (const line of rings) {
-            for (let i = 1; i < line.length; i++) {
-              const ring = stripRing(
-                line[i - 1]!,
-                line[i]!,
-                (width || DEFAULT_ROAD_WIDTH_M) / 2 / unitMeters,
-              );
-              if (ring.length) life.area('carriageway', [ring]);
-            }
-            if (feature.properties.sidewalk_src === 'derived') continue;
-            for (const side of ['left', 'right'] as const) {
-              if (feature.properties.sidewalk !== 'both' && feature.properties.sidewalk !== side)
-                continue;
-              const sidewalkWidth = Number(
-                feature.properties[`sidewalk_${side}_width`] ??
-                  feature.properties.sidewalk_width ??
-                  2,
-              );
-              if (!(sidewalkWidth > 0)) continue;
-              if (vendorRestricted)
-                life.restrictVendors(hashString(`${featureId}/sidewalk-${side}`));
-              walkingLines.push({
-                points: sidewalkLine(
-                  line,
-                  (((width || DEFAULT_ROAD_WIDTH_M) / 2 + sidewalkWidth / 2) / unitMeters) *
-                    (side === 'left' ? 1 : -1),
-                ),
-                width: sidewalkWidth,
-                id: hashString(`${featureId}/sidewalk-${side}`),
-              });
-            }
+          const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
+          for (const line of road?.rounded ?? [])
+            for (const quad of sideBand(line, [half / unitMeters, -half / unitMeters]))
+              life.area('carriageway', [[...quad, quad[0]!]]);
+          if (feature.properties.sidewalk_src !== 'derived') {
+            const walked = sidewalks.map((sidewalk) => {
+              const offset = ((half + sidewalk.wide / 2) / unitMeters) * sidewalk.left;
+              return { ...sidewalk, offset, lines: beside(offset) };
+            });
+            rings.forEach((_, i) => {
+              for (const { side, wide, offset, lines } of walked) {
+                const id = hashString(`${featureId}/sidewalk-${side}`);
+                if (vendorRestricted) life.restrictVendors(id);
+                walkingLines.push({ points: sidewalkLine(lines[i]!, offset), width: wide, id });
+              }
+            });
           }
         }
         if (lifeLine !== undefined) {
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
-          for (const line of rings) life.line(line, lifeLine, width, hashString(featureId), oneway);
+          for (const line of road?.lines ?? rings)
+            life.line(line, lifeLine, width, hashString(featureId), oneway);
         }
         if (
           !isRegion &&
@@ -1888,7 +1982,7 @@ export function buildTileGeometry(
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
-    const mesh = g.roads.finish(unitMeters!, EXTENT);
+    const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
     if (mesh.records.length === 0) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.

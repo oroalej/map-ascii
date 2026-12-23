@@ -167,6 +167,28 @@ describe('curved traffic', () => {
       }
     });
 
+  it.each([0.3, 0.9])('is drawn moving at its speed all the way round, in lane %s', (lane) => {
+    const { life, m } = corner(true);
+    m.lane = lane;
+    m.d = 60 * pm;
+    m.x = 1000 + m.d;
+    m.speed = m.v = 4 * pm;
+    let previous = life.pose(m),
+      round = 0,
+      uneven = 0;
+    for (let i = 0; i < 400; i++) {
+      life.step(0.05);
+      const p = life.pose(m);
+      const moved = Math.hypot(p.x - previous.x, p.y - previous.y);
+      if (Math.abs(moved / 0.05 / m.v - 1) > 0.05) uneven++;
+      if (p.hx < 0.99 && p.hy < 0.99) round++;
+      previous = p;
+    }
+    expect(round).toBeGreaterThan(20);
+    // Only the steps that bring it into the turn and out of it can differ.
+    expect(uneven).toBeLessThanOrEqual(2);
+  });
+
   it('brakes before the curve and respects its lateral speed at the midpoint', () => {
     const { life, m } = corner(true);
     m.d = 40 * pm;

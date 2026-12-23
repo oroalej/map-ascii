@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bendAt, laneBend, LANE_BEND, taper, type LaneTerrain } from './lane-clearance';
+import { bendAt, bendSlope, laneBend, LANE_BEND, taper, type LaneTerrain } from './lane-clearance';
 import { bodyHitsPolygon, type Body } from './occupancy';
 
 /** A box obstacle in metres, x along the road (y is metres right of its centre line). */
@@ -109,5 +109,36 @@ describe('lane bends', () => {
     const [weaves, holds] = [0, 1].map((own) => taper(need, 0.25, 2, own)[25]);
     expect(weaves).toBeCloseTo(0);
     expect(holds).toBeCloseTo(-1);
+  });
+
+  it('crosses from one side to the other no more steeply than it bends', () => {
+    // An obstacle on the right, then one on the left: the lane swings across in between.
+    for (const gap of [1, 4, 12, 30]) {
+      const need = new Float32Array(80);
+      need[20] = -2.5;
+      need[20 + gap] = 1.5;
+      const profile = taper(need, LANE_BEND.slope);
+      for (let i = 1; i < profile.length; i++)
+        expect(Math.abs(profile[i]! - profile[i - 1]!)).toBeLessThanOrEqual(LANE_BEND.slope + 1e-6);
+      // With room for it, it still keeps clear of both.
+      if (gap === 30) {
+        expect(profile[20]).toBeLessThanOrEqual(-2.5 + LANE_BEND.slope);
+        expect(profile[20 + gap]).toBeGreaterThanOrEqual(1.5 - LANE_BEND.slope);
+      }
+    }
+  });
+
+  it('turns the nose a little at a time along a bend', () => {
+    const need = new Float32Array(80);
+    for (let i = 20; i < 26; i++) need[i] = -2.5;
+    for (let i = 50; i < 53; i++) need[i] = 1.5;
+    const profile = taper(need, LANE_BEND.slope);
+    let last = bendSlope(profile, 0);
+    for (let s = 0.1; s <= 80; s += 0.1) {
+      const slope = bendSlope(profile, s);
+      expect(Math.abs(slope - last)).toBeLessThan(0.02);
+      expect(Math.abs(slope)).toBeLessThanOrEqual(LANE_BEND.slope + 1e-6);
+      last = slope;
+    }
   });
 });
