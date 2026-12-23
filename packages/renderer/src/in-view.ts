@@ -52,6 +52,8 @@ export type Seen =
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'frogs'
+  | 'mist'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -106,6 +108,11 @@ export type LookFrame = {
   wet: number | undefined;
   /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
   showers?: readonly Cloudburst[];
+  /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
+  frogs?: boolean;
+  /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
+  mist?: number;
+  mistOffset?: Meters;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -469,6 +476,7 @@ export function lookAround(frame: LookFrame): InView {
   if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
+  if (frame.frogs) seen.add('frogs');
   if (puddlesShow(frame, meters)) seen.add('puddles');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
@@ -482,7 +490,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'fireworks',
+  'congregations', 'moods', 'fish', 'frogs', 'fireworks',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

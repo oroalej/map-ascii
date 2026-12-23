@@ -128,6 +128,7 @@ import {
   cullFixtures,
 } from './life/fixtures';
 import type { TileId } from './tiles';
+import type { MistTrail } from './wildlife/mist-trail';
 
 const depths = classDepths();
 const grounds = groundFlags();
@@ -1033,6 +1034,8 @@ export type Weather = {
   mist?: number;
   mistOffset?: readonly [number, number];
   mistDetail?: boolean;
+  /** Where the visitor's cursor has cleared it (wildlife/mist-trail.ts). */
+  mistTrail?: ReturnType<MistTrail['project']>;
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */
