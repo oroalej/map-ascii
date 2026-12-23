@@ -1,9 +1,8 @@
 /**
  * The shadows of clouds over the map's characters (drawings/clouds.ts). A shadow is no layer over the
- * picture: each character of the ground that lies in one is a darker and colder color, and what grows
- * or glitters there is a thinner character. Its rim is a ragged band of characters that are in it and
- * some that are not yet, by a die of their own, so that a shadow passes over the city character by
- * character.
+ * picture: each character of the ground that lies in one has a darker and colder color, and some have
+ * a thinner character. Its rim is ragged: whether a character there is in it, half or not yet goes by
+ * a die of its own, so that a shadow passes over the city character by character.
  */
 import { skyNoiseGlsl } from '../../life/sky';
 import { drawingGlsl, letter } from '../drawings';

@@ -26,8 +26,8 @@ export const SKY = {
   /** By day there are always so many: fair weather has its clouds too. */
   fair: 0.3,
   /**
-   * How wide a shadow's rim is, in the noise that makes the clouds: about 8 m on the ground. Any
-   * softer, and it would be a gradient nobody sees.
+   * How wide a shadow's rim is, in the noise that makes the clouds: a few meters on the ground.
+   * Any softer, and nobody would see it between one character and the next.
    */
   rim: 0.008,
   shadow: 0.22,
