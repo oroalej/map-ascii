@@ -864,6 +864,8 @@ it('flies a kite and its string over the trees and roofs, with the child under t
     expect(marks.some(({ col }) => col < middle - 2)).toBe(true);
     expect(marks.some(({ col }) => col > middle)).toBe(true);
   }
+  // From where the child is too small to see, so is the kite.
+  expect(draw(frameOf(party, { camera: { ...camera, zoom: 15 } }))).toEqual([]);
   const lit = (group: 'kites' | 'traffic' | 'birds') =>
     above(frameOf(party, {}, { focused: true, heldLife: new Set([group]) })).every(
       ({ flags }) => flags & Flag.held,

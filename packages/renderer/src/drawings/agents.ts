@@ -70,9 +70,12 @@ import {
 const SIZES = [0.34, 0.55, 0.9, 1.6];
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
- * hide the houses and streets they stand between. Whoever is part of an event stays.
+ * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
+ * the child who flies it.
  */
 export const TINY = { foot: 5, parked: 9 };
+/** Whether an agent is a kite or its string. */
+export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -1417,8 +1420,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   // Under the birds: some take off right where the leaves fall.
   touched(true);
   for (const agent of frame.agents)
-    if (agent.kind === 'bird') one(agent);
-    else if (agent.dizzy && !isCarried(agent)) stars(agent);
+    if (agent.kind === 'bird') {
+      if (wide <= TINY.foot || !isKite(agent)) one(agent);
+    } else if (agent.dizzy && !isCarried(agent)) stars(agent);
   if (leader?.kind === 'bird') bracket(leader);
   if (frame.carried) inHand(frame.carried);
   return !late;
