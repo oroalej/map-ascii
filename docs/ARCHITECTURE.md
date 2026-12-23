@@ -565,7 +565,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | Frame rate | 60 fps desktop, ≥30 fps mid-range Android |
 | Initial JS (web app, gzipped) | < 250 KB; the map renderer loads as a separate chunk |
 | Map renderer chunk (gzipped) | < 120 KB |
-| Canvas async dependency set (gzipped, normal worker startup; excludes initial, worker-only and nested lazy-import graphs) | < 200 KiB (193 KiB with the surfaces, the road layer and the characters, 2026-12-22, so new startup code needs room made for it) |
+| Canvas async dependency set (gzipped, normal worker startup; excludes initial, worker-only and nested lazy-import graphs) | < 200 KiB (181 KiB on 2026-12-24, after what only the simulation needs moved out of it ("Startup size")) |
 | City page HTML (raw) | < 48 KiB; aim below 40 KiB |
 | Startup JSON (gzipped, before the first tile frame) | < 16 KiB; no sidecar JSON is required after build-time meta inlining |
 | First meaningful render | < 2.5 s on 4G |
