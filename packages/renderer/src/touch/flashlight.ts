@@ -54,7 +54,6 @@ export type FlashlightView = {
   size: { width: number; height: number };
   dpr: number;
   daylight: number;
-  moon: number;
   /** With Life the hand is a little behind the mouse, and moths come. */
   lively: boolean;
   /** With reduced motion the light is there or not. */
@@ -67,13 +66,18 @@ export function mightOf(zoom: number, daylight: number): number {
   return ramp(zoom, FLASHLIGHT.zoom) * dark * dark * (3 - 2 * dark);
 }
 
-/** What a color of the night is to be multiplied by for the one it has by day (`ambientGlsl`). */
-export function dayOver(daylight: number, moon: number): [number, number, number] {
-  const share = mightOf(Infinity, daylight) * (NIGHT.share - NIGHT.moonShare * moon);
-  return FLASHLIGHT.warmth.map((warm, i) => {
-    const tint = NIGHT.tint[i]! + (NIGHT.moonlit[i]! - NIGHT.tint[i]!) * moon;
-    return warm / (1 - share * (1 - tint));
-  }) as [number, number, number];
+/**
+ * What a color of the night is to be multiplied by for the one it has by day (`ambientGlsl`): of a
+ * night with a full moon, whatever this one has. Whoever moves takes no more of the night than that,
+ * and streets, paint and water only get darker: undoing more would turn them yellow.
+ */
+export function dayOver(daylight: number): [number, number, number] {
+  const share = mightOf(Infinity, daylight) * (NIGHT.share - NIGHT.moonShare);
+  return FLASHLIGHT.warmth.map((warm, i) => warm / (1 - share * (1 - NIGHT.moonlit[i]!))) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 /** How far it reaches, CSS px. */
@@ -125,7 +129,7 @@ export class Flashlight {
       at: [x * dpr, y * dpr],
       reach: reachOf(metersPerCssPx(camera)) * dpr,
       strength: might * this.glow,
-      day: dayOver(view.daylight, view.moon),
+      day: dayOver(view.daylight),
     };
     this.beam = beam;
     return (

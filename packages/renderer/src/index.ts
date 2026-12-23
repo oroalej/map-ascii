@@ -3132,7 +3132,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         size: cssSize(),
         dpr,
         daylight,
-        moon,
         lively: lifeRunning(),
         reducedMotion,
       });
