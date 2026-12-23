@@ -1853,6 +1853,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         geometry: `${targetsGeneration}/${speechGeometry}/${shown.lng}/${shown.lat}/${shown.zoom}`,
         grid: { shiftX: grid.shiftX, shiftY: grid.shiftY, cellWidth: cell.w, cellHeight: cell.h },
         toCell: placement.toCell,
+        carried: carried?.id,
         size: cssSize(),
         labelsCover: (point) =>
           labelCovers(
