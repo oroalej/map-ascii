@@ -53,24 +53,27 @@ function squaresOf(life: LifeGeometry): Uint8Array {
 
 export class Cover {
   private tiles: ReadonlyMap<string, LifeTile>;
-  private z: number;
+  /** Tiles of several zooms lie over each other while they load: the closest know best. */
+  private zooms: readonly number[];
   constructor(tiles: readonly LifeTile[]) {
-    // Tiles of several zooms lie over each other while they load: the closest know best.
-    this.z = Math.max(0, ...tiles.map(({ tile }) => tile.z));
+    this.zooms = [...new Set(tiles.map(({ tile }) => tile.z))].sort((a, b) => b - a);
     this.tiles = new Map(tiles.map((at) => [`${at.tile.z}/${at.tile.x}/${at.tile.y}`, at]));
   }
   /** Whether it is farmland there, or undefined where no tile says so yet. */
   at([lng, lat]: Spot): boolean | undefined {
-    const world = lngLatToTile({ z: this.z, x: 0, y: 0 }, lng, lat);
-    const [x, y] = [Math.floor(world.x / TILE_EXTENT), Math.floor(world.y / TILE_EXTENT)];
-    const found = this.tiles.get(`${this.z}/${x}/${y}`);
-    if (!found) return undefined;
-    const [col, row] = [world.x - x * TILE_EXTENT, world.y - y * TILE_EXTENT];
-    return (
-      squaresOf(found.life)[
-        Math.min(SQUARES - 1, Math.floor(row / UNITS)) * SQUARES +
-          Math.min(SQUARES - 1, Math.floor(col / UNITS))
-      ] === 1
-    );
+    for (const z of this.zooms) {
+      const world = lngLatToTile({ z, x: 0, y: 0 }, lng, lat);
+      const [x, y] = [Math.floor(world.x / TILE_EXTENT), Math.floor(world.y / TILE_EXTENT)];
+      const found = this.tiles.get(`${z}/${x}/${y}`);
+      if (!found) continue;
+      const [col, row] = [world.x - x * TILE_EXTENT, world.y - y * TILE_EXTENT];
+      return (
+        squaresOf(found.life)[
+          Math.min(SQUARES - 1, Math.floor(row / UNITS)) * SQUARES +
+            Math.min(SQUARES - 1, Math.floor(col / UNITS))
+        ] === 1
+      );
+    }
+    return undefined;
   }
 }

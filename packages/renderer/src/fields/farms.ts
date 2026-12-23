@@ -362,10 +362,21 @@ export class Farms {
         }
       return on >= LOOKED.length ** 2 * 0.8;
     };
-    const order = [0, 1, 2, 5, 4, 3].map((at) => shape.plots[at]!).filter(mapped);
+    // Asking the map about every plot is most of the work here, and to most farms nobody goes.
+    let order: readonly Plot[] | undefined;
+    const orderOf = () =>
+      (order ??= [0, 1, 2, 5, 4, 3].map((at) => shape.plots[at]!).filter(mapped));
     let job = jobOf(shape, chores, growth.progress);
-    if (job && order.length < LEAST[job]) job = undefined;
-    const farm: Farm = { ...shape, ...growth, key, job, order };
+    if (job && orderOf().length < LEAST[job]) job = undefined;
+    const farm: Farm = {
+      ...shape,
+      ...growth,
+      key,
+      job,
+      get order() {
+        return orderOf();
+      },
+    };
     this.farms.set(key, farm);
     return farm;
   }

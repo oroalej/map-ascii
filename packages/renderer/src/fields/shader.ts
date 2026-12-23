@@ -9,7 +9,7 @@ import { skyNoiseGlsl } from '../life/sky';
 import { float } from '../shaders/ascii';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { cellHashGlsl } from '../shaders/hash';
-import { frontGlsl } from './fronts';
+import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
 import { LAND } from './land';
 import { PATCH } from './plots';
@@ -83,7 +83,7 @@ void main() {
   bool even = (here.y & 1) == 0;
   bool close = u_box.x < ${float(FITS.crops)} * u_perMeter;
 
-  float rough = 2.0 * skyNoise(meters, 1024, 77u) - 1.0;
+  float rough = (work.g & 3) == ${Front.flow} ? 2.0 * skyNoise(meters, 1024, 77u) - 1.0 : 0.0;
   bool done = worked(p - from, to - from, work.g & 3, bvec2(work.g & 4, work.g & 8), float(work.g >> 4),
     float(work.b * 256 + work.a) / 65535.0, grain, rough);
   int look = done ? work.r >> 4 : work.r & 15;
@@ -91,11 +91,12 @@ void main() {
   bool rice = look >= ${Look.seedlings} && look <= ${Look.gold};
   bool wet = look == ${Look.water} || look == ${Look.seedlings};
   bool tall = look == ${Look.corn} || look == ${Look.tassels} || look == ${Look.cane} || look == ${Look.plumes};
-  vec2 press = pressAt(at, meters);
-  float gust = length(press);
+  vec2 press = vec2(0.0);
   float wave = 0.0;
   if (rice || wet || tall) {
-    wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0), min(gust, 1.0));
+    press = pressAt(at, meters);
+    wave = min(length(press), 1.0);
+    if (u_wind > 0.0) wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0), wave);
     // A stalk here and there is ahead of the others.
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0);
   }
@@ -108,12 +109,14 @@ void main() {
     glyph = weed ? (speck < 0.45 ? ',' : speck < 0.8 ? '"' : ''') : grain < 0.5 ? '.' : grain < 0.6 ? '-' : ' ';
     color = weed ? vec3(0.56, 0.66, 0.3) : vec3(0.62, 0.47, 0.3) * (0.7 + 0.3 * speck);
   } else if (wet) {
-    // The sky in it, broken by ripples that the wind pushes along.
-    float glint = skyNoise(meters * vec2(1.0, 2.2) - u_gustOffset * 0.12, 1638, 91u);
+    // The sky in it, broken by ripples that the wind pushes along. They are flattened by a whole
+    // number: by any other they would jump where the sky wraps round.
+    float glint = skyNoise(meters * vec2(1.0, 2.0) - u_gustOffset * 0.12, 1638, 91u);
     float shine = smoothstep(0.62, 0.82, glint + 0.12 * wave);
     glyph = shine > 0.5 ? (even ? '~' : '=') : shine > 0.08 || ((here.x + here.y * 2) & 3) == 0 ? (even ? '-' : '~') : ' ';
     color = mix(vec3(0.2, 0.42, 0.6), vec3(0.78, 0.95, 1.0), shine);
-    if (u_rain > 0.1 && float(cellHash(here + ivec2(int(u_time * 3.0) * 7, 0)) & 255u) / 255.0 < 0.1 * u_rain) { glyph = 'o'; color = vec3(0.7, 0.85, 0.95); }
+    // Each time the drops come from so far down that nobody sees the same ones move over.
+    if (u_rain > 0.1 && float(cellHash(here + ivec2(0, int(u_time * 3.0) * 509)) & 255u) / 255.0 < 0.1 * u_rain) { glyph = 'o'; color = vec3(0.7, 0.85, 0.95); }
     if (look == ${Look.seedlings}) {
       // Planted by hand, in lines: a dot for each, thicker as they take.
       bool hill = close ? (here.x % 3 + 3) % 3 == 0 : (here.x & 1) == 0;
@@ -142,7 +145,7 @@ void main() {
     glyph = !ridge ? (grain < 0.3 ? '.' : ' ') : turned ? '|' : grain < 0.75 ? '-' : '=';
     color = vec3(0.7, 0.45, 0.28) * (ridge ? 0.7 + 0.3 * speck : 0.6);
     if (look == ${Look.stalks} && ridge && ((turned ? here.y : here.x) & 1) == 0) {
-      glyph = grain < 0.55 ? 'i' : grain < 0.8 ? '/' : '.';
+      glyph = grain < 0.55 ? 'x' : grain < 0.8 ? '/' : '.';
       color = vec3(0.86, 0.72, 0.42) * (0.7 + 0.3 * speck);
     }
   } else if (look == ${Look.trash}) {

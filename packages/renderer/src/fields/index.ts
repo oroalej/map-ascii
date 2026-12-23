@@ -24,13 +24,27 @@ import { Mayas } from './crews/mayas';
 import { Fires } from './crews/fires';
 import { Drying } from './crews/drying';
 import { drawPaddies, type Patch } from './drawing';
-import { atWork, Farms, middleOf, plotLook, workClock, type Calendar, type Farm } from './farms';
+import {
+  atWork,
+  Farms,
+  isToil,
+  middleOf,
+  plotLook,
+  workClock,
+  type Calendar,
+  type Farm,
+} from './farms';
 import { Ground, inFarm, LAND, type Spot } from './land';
 import { packBlock } from './plots';
 import type { Crew, FieldScene } from './scene';
 
 /** How far out of the view the ground is worked out: as far as a pan may show it, m. */
 const AROUND = 24;
+/**
+ * From how much ground to a character, m, there is nobody to see in the fields. No farm is worked out
+ * for them then: zoomed out to the whole region there are tens of thousands.
+ */
+const NOBODY = 6;
 
 /**
  * Whoever is out in the fields, in the order they are drawn and clicked in: birds come after those
@@ -65,6 +79,8 @@ export class Fields {
   private tiles: readonly LifeTile[] | undefined;
   private view: FieldView | undefined;
   private crews: readonly Crew[];
+  /** The texels of the blocks that nobody works, by their first farm: they stay as they are. */
+  private still = new WeakMap<Farm, Uint8Array>();
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
   seen: readonly Seen[] = [];
@@ -127,9 +143,13 @@ export class Fields {
     if (!view) return [];
     return this.blocks(view).map((block) => {
       const farms = ([0, 1] as const).map((half) => this.farms.at(...block, half)) as [Farm, Farm];
+      const known = this.still.get(farms[0]);
+      if (known) return { block, texels: known };
       const looks = (farm: Farm, plot: Farm['plots'][number]) =>
-        plotLook(farm, plot, farm.order.indexOf(plot), this.clockOf(farm, view));
-      return { block, texels: packBlock(farms, looks) };
+        plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view));
+      const texels = packBlock(farms, looks);
+      if (!farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
+      return { block, texels };
     });
   }
 
@@ -158,7 +178,7 @@ export class Fields {
         const [u, v] = middleOf(farm);
         return (u - middle[0]) ** 2 + (v - middle[1]) ** 2;
       };
-      const farms = this.blocks(view)
+      const farms = (scene.wide > NOBODY ? [] : this.blocks(view))
         .flatMap(([i, j]) => [this.farms.at(i, j, 0), this.farms.at(i, j, 1)])
         .filter(({ order }) => order.length)
         .sort((a, b) => away(a) - away(b));

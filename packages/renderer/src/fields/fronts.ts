@@ -60,7 +60,8 @@ export const reach = (done: number) => done * (Math.SQRT2 + 2 * RAGGED) - RAGGED
 export const frontGlsl = /* glsl */ `
 bool worked(vec2 p, vec2 size, int front, bvec2 corner, float lane, float done, float grain, float rough) {
   if (front == ${Front.none}) return done > 0.5;
-  if (front == ${Front.settle}) return grain < done;
+  // Of 256 grains the last is 1, and it is no exception once all is done.
+  if (front == ${Front.settle}) return done >= 1.0 || grain < done;
   p = mix(p, size - p, vec2(corner));
   if (front == ${Front.flow})
     return length(p / size) + rough * ${float(RAGGED)} < done * ${float(Math.SQRT2 + 2 * RAGGED)} - ${float(RAGGED)};

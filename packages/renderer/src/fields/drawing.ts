@@ -13,7 +13,7 @@ import { paddyFragment } from './shader';
 /** Up to so much ground to a character, m, a plot is still a patch of more than one. */
 export const FARTHEST = 12;
 
-/** A block in view, and its texels. */
+/** A block in view, and its texels, which nobody changes any more: new ones are another array. */
 export type Patch = { block: readonly [number, number]; texels: Uint8Array };
 
 type Held = { texture: WebGLTexture; sent: Map<number, Uint8Array> };
@@ -40,7 +40,8 @@ export function drawPaddies(
   for (const { block, texels } of patches()) {
     const [x, y] = placeOf(block);
     const key = y * SHEET.cols + x;
-    if (sent.get(key)?.every((byte, i) => byte === texels[i])) continue;
+    const known = sent.get(key);
+    if (known === texels || known?.every((byte, i) => byte === texels[i])) continue;
     if (!bound) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -48,7 +49,7 @@ export function drawPaddies(
       bound = true;
     }
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, PATCH.cols, PATCH.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels); // prettier-ignore
-    sent.set(key, texels.slice());
+    sent.set(key, texels);
   }
   gl.useProgram(info.program);
   setChangedUniforms(

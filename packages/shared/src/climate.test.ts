@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   cropStageAt,
+  FIELD_PLANTS,
+  FIELD_STAGES,
   harvestAt,
+  stageAt,
   type ClimateConfig,
   type CropCalendarEntry,
   type CropStage,
   type HarvestConfig,
 } from './climate';
 import { epochDay } from './seasons';
-import { Climate, CropCalendarSchema } from './schemas';
+import { Climate, CropCalendarSchema, FieldCropSchema } from './schemas';
 
 it('takes a mix of tree looks, with a source and at least one weight', () => {
   const parses = (trees: unknown) =>
@@ -103,6 +106,113 @@ describe('crop calendar', () => {
   });
 });
 
+describe('stageAt', () => {
+  const corn = [
+    { from: '02-10', stage: 'sprouting' },
+    { from: '03-10', stage: 'growing' },
+    { from: '05-01', stage: 'ripe' },
+    { from: '06-01', stage: 'cut' },
+    { from: '07-15', stage: 'bare' },
+  ] as const;
+  it('goes through the stages of any calendar, each from none of it to all', () => {
+    const seen: string[] = [];
+    let last = stageAt(corn, 2026, -1);
+    for (let at = 0; at < 365; at++) {
+      const now = stageAt(corn, 2026, at);
+      if (now.stage === last.stage) expect(now.progress).toBeGreaterThan(last.progress);
+      else {
+        seen.push(now.stage);
+        expect(now.progress).toBe(0);
+        expect(last.progress).toBeGreaterThan(0.95);
+      }
+      last = now;
+    }
+    expect(seen).toEqual(corn.map(({ stage }) => stage));
+  });
+  it('follows farms that are ahead or behind over the turn of the year', () => {
+    // Half a year either way is as far as a farm keeps from the calendar.
+    for (const off of [-182, -40, 40, 182])
+      for (const at of [0, 100, 364]) {
+        const start = epochDay(2026, 1, 1) + at + off;
+        const year = off < 0 && at + off < 0 ? 2025 : at + off > 364 ? 2027 : 2026;
+        expect(stageAt(corn, 2026, at + off)).toEqual(
+          stageAt(corn, year, start - epochDay(year, 1, 1)),
+        );
+      }
+  });
+  it('is what rice goes by as well', () => {
+    const crops = rice([
+      { from: '01-10', stage: 'flooded' },
+      { from: '05-05', stage: 'ripe' },
+    ])!;
+    for (const at of [0, 9, 124, 300])
+      expect(cropStageAt(crops, 2026, at)).toEqual(stageAt(crops.rice!.calendar, 2026, at));
+  });
+  it('throws at a date there is not', () => {
+    expect(() => stageAt([{ from: '02-30', stage: 'cut' }], 2026, 0)).toThrow('02-30');
+  });
+});
+
+describe('crops beside rice', () => {
+  const corn = {
+    plant: 'corn',
+    share: 0.35,
+    where: [[123.2, 13.6, 123.3, 13.7]],
+    calendar: [
+      { from: '02-01', stage: 'sprouting' },
+      { from: '05-01', stage: 'ripe' },
+    ],
+    stagger: { days: 30, offSeason: 0.4, source: 'Synthetic' },
+    source: 'Synthetic',
+    notes: 'Made up',
+  };
+  const parses = (change: object = {}) => FieldCropSchema.safeParse({ ...corn, ...change }).success;
+  it('takes a good one, with as little as it needs', () => {
+    expect(FieldCropSchema.parse(corn)).toEqual(corn);
+    expect(parses({ where: undefined, stagger: undefined, notes: undefined })).toBe(true);
+    for (const plant of FIELD_PLANTS) expect(parses({ plant })).toBe(true);
+    for (const share of [0, 1]) expect(parses({ share })).toBe(true);
+    const calendar = FIELD_STAGES.map((stage, i) => ({ from: `0${i + 1}-15`, stage }));
+    expect(parses({ calendar })).toBe(true);
+  });
+  it.each([
+    ['a share over 1', { share: 1.01 }],
+    ['a share below 0', { share: -0.1 }],
+    ['no share', { share: undefined }],
+    ['a plant nobody can draw', { plant: 'abaca' }],
+    ['nowhere to grow', { where: [] }],
+    ['half a place', { where: [[123.2, 13.6]] }],
+    ['two stages that start on one day', { calendar: [corn.calendar[0], { from: '02-01', stage: 'cut' }] }], // prettier-ignore
+    ['a stage of rice', { calendar: [corn.calendar[0], { from: '03-01', stage: 'flooded' }] }],
+    ['a stage nobody knows', { calendar: [corn.calendar[0], { from: '03-01', stage: 'silking' }] }],
+    ['a day there is not', { calendar: [corn.calendar[0], { from: '04-31', stage: 'cut' }] }],
+    ['a single stage', { calendar: [corn.calendar[0]] }],
+    ['only leap days', { calendar: [{ from: '02-29', stage: 'cut' }, { from: '02-29', stage: 'ripe' }] }], // prettier-ignore
+    ['farms off by a season', { stagger: { ...corn.stagger, days: 91 } }],
+    ['more farms off season than there are', { stagger: { ...corn.stagger, offSeason: 1.2 } }],
+    ['a stagger from nowhere', { stagger: { days: 3, offSeason: 0 } }],
+    ['no source', { source: '' }],
+    ['an unknown key', { color: 'green' }],
+  ])('refuses %s', (_, change) => {
+    expect(parses(change)).toBe(false);
+  });
+  it('come with rice in a climate, at least one of them if any', () => {
+    const climate = (crops: object) =>
+      Climate.safeParse({ wind: [], default: { from: 90, strength: 'breeze' }, source: 'S', crops })
+        .success;
+    const { calendar } = rice([
+      { from: '03-01', stage: 'growing' },
+      { from: '12-01', stage: 'flooded' },
+    ])!.rice!;
+    const stagger = { days: 25, offSeason: 0.65, source: 'S' };
+    expect(climate({ rice: { calendar, source: 'S', stagger }, others: [corn] })).toBe(true);
+    expect(climate({ rice: { calendar, source: 'S', stagger: { ...stagger, days: 2.5 } } })).toBe(
+      false,
+    );
+    expect(climate({ rice: { calendar, source: 'S' }, others: [] })).toBe(false);
+  });
+});
+
 describe('harvestAt', () => {
   const harvest: HarvestConfig = {
     dryingHours: [8, 16],
@@ -124,6 +234,15 @@ describe('harvestAt', () => {
     expect(at('harvested', 0.3).drying).toBeCloseTo(0.5);
     expect(at('harvested', 0.6).drying).toBe(0);
     expect(at('harvested', 0.9).drying).toBe(0);
+  });
+  it('has some palay dry all year where farms keep dates of their own', () => {
+    const dryingWith = (stage: CropStage, progress: number, offSeason: number) =>
+      harvestAt({ stage, progress }, harvest, 720, { offSeason })!.drying;
+    expect(dryingWith('growing', 0.5, 0)).toBe(0);
+    expect(dryingWith('growing', 0.5, 0.6)).toBeGreaterThan(0);
+    expect(dryingWith('growing', 0.5, 0.6)).toBeLessThan(dryingWith('growing', 0.5, 1));
+    // The harvest itself is as busy as ever.
+    expect(dryingWith('ripe', 1, 0.6)).toBe(1);
   });
   it('spreads palay only inside the drying hours, end excluded', () => {
     expect(at('ripe', 1, 7.99).spread).toBe(false);
