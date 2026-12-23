@@ -159,6 +159,7 @@ import {
 } from './life/sky';
 import { carryGusts } from './life/gusts';
 import { stepWetness, type Wetness } from './life/rain';
+import { showerAt, showerChance, type Shower } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
@@ -228,8 +229,8 @@ import {
   prevailingWind,
   rainFor,
   stillWind,
-  WIND_PRESETS,
   windAt,
+  windStrength,
   type WindChoice,
   type WindNow,
 } from './life/wind';
@@ -427,9 +428,9 @@ export type AtlasOptions = {
 
 export type { ProcessionRun } from './life/simulate';
 
-/** In a storm palay is heaped and covered, and nothing burns. */
-const stormHarvest = (harvest: HarvestNow | undefined, storm: boolean) =>
-  harvest && storm ? { ...harvest, spread: false, burning: false } : harvest;
+/** Under rain, or clouds that bring it, palay is heaped and covered, and nothing burns. */
+const rainyHarvest = (harvest: HarvestNow | undefined, rainy: boolean) =>
+  harvest && rainy ? { ...harvest, spread: false, burning: false } : harvest;
 
 export type AtlasEventMap = {
   /** First qualifying canvas draw submission in this context generation. */
@@ -484,6 +485,8 @@ export type AtlasEventMap = {
   procession: ProcessionRun | null;
   /** The streetlights came on (dusk or night, close enough to see them) or went (for the legend). */
   lightschange: boolean;
+  /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
+  showerchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
   fixtureschange: FixtureVisibility;
   seasonchange: SeasonState | null;
@@ -581,6 +584,8 @@ export type Atlas = {
   setLife(settings: Partial<LifeSettings>): void;
   getLife(): LifeSettings;
   getSeason(): SeasonState | null;
+  /** Whether a shower that came by itself is raining on the map (`showerchange`). */
+  isShowering(): boolean;
   /**
    * Play a procession from its start as a time-lapse. False when it isn't one of the city's or
    * the life layer is off.
@@ -698,6 +703,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let mistOffset: Meters = [0, 0];
   let gustOffset: Meters = [0, 0];
   let wetness: Wetness | undefined;
+  /** The shower about now, if any (kept by `updateSun`). */
+  let shower: Shower | undefined;
   let lastCloudAt = performance.now();
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
@@ -742,11 +749,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const worldWind = (time: number): WindNow => {
     const base = prevailingWind(life.wind, options.climate, cityMonth);
-    return reducedMotion ? stillWind(base) : windAt(time, base);
+    return reducedMotion ? stillWind(base) : windAt(time, base, shower);
   };
-  /** How hard it should rain now: in a storm (the chosen or the season's), never with reduced motion. */
+  /**
+   * How hard it should rain now: in a storm (the chosen or the season's) or a passing shower, never
+   * with reduced motion.
+   */
   const currentRain = (): number =>
-    rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion);
+    rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
   /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
   const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
   let theme = themes[options.theme ?? 'dark'];
@@ -2089,7 +2099,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const next = daylightAt(position.altitude);
     const storm =
       prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
-    const nextCover = storm ? 1 : cloudCover(moment, sky.seed);
+    // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
+    const passing =
+      life.wind === 'live' && !storm && !reducedMotion
+        ? showerAt(now(), sky.seed, (at) =>
+            showerChance(options.climate?.showers, cityTime(at, zone).month),
+          )
+        : undefined;
+    const rained = !!shower?.rain;
+    shower = passing;
+    if (!!passing?.rain !== rained) emit('showerchange', !rained);
+    const gathered = passing?.clouds ?? 0;
+    const nextCover = storm ? 1 : cloudCover(moment, sky.seed, gathered);
     const nextMoon = moonlight(moment, camera.lng, camera.lat) * (1 - SKY.moonLoss * nextCover);
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
@@ -2131,9 +2152,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         weekday: local.weekday,
         life: options.cityLife,
         crop,
-        harvest: stormHarvest(
+        harvest: rainyHarvest(
           harvestAt(crop, options.climate?.crops?.rice?.harvest, local.minutes),
-          storm,
+          storm || gathered > 0.5,
         ),
       },
       season,
@@ -2141,13 +2162,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Shadows follow the sun while it is up.
     const nextSun = position.altitude > 0 ? position : null;
     const moved = activityChanged(nextActivity, activity);
-    const nextMist = morningMist(
-      options.climate?.mist?.months,
-      local,
-      position.altitude,
-      sky.seed,
-      storm,
-    );
+    const nextMist =
+      (1 - gathered) *
+      morningMist(options.climate?.mist?.months, local, position.altitude, sky.seed, storm);
     if (Math.abs(nextMist - mist) > SKY.dirtyCover || (nextMist === 0 && mist !== 0)) {
       mist = nextMist;
       drawDirty = true;
@@ -2167,6 +2184,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       Math.abs(next - daylight) > 0.001 ||
       Math.abs(nextMoon - moon) > 0.001 ||
       Math.abs(nextCover - cover) > SKY.dirtyCover ||
+      (nextCover === 1 && cover !== 1) ||
       Math.abs((nextSun?.azimuth ?? 0) - (sun?.azimuth ?? 0)) > 0.01 ||
       Math.abs((nextSun?.altitude ?? 0) - (sun?.altitude ?? 0)) > 0.01 ||
       !nextSun !== !sun
@@ -3460,6 +3478,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emoji.clear();
       if (reducedMotion === enabled) return;
       reducedMotion = enabled;
+      // A still picture has no rain to end, and with motion again the map opens as it would be.
+      wetness = undefined;
       if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();
@@ -3527,7 +3547,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: wetness?.rain ?? currentRain(),
       wind: reducedMotion
         ? 0
-        : WIND_PRESETS[prevailingWind(life.wind, options.climate, cityMonth).strength],
+        : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
+      storm:
+        !reducedMotion &&
+        prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
       agents: lifeActive() ? lifeAgents : [],
       event: processions.find((p) => lifeActive() && p.id === lifeView()?.procession?.id)?.kind,
       bursts:
@@ -3580,6 +3603,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
+    isShowering: () => !!shower?.rain,
     setEmergency(data) {
       host.setEmergency(data);
       lifeAgents = [];

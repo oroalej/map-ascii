@@ -27,6 +27,7 @@ function renderer() {
     atlas: {
       on,
       getSeason: () => null,
+      isShowering: () => false,
       setFocus: focus,
       getStats: () => ({ quality: { choice: 'high', tier: 0, name: 'high' } }),
     } as unknown as Atlas,
@@ -126,6 +127,25 @@ it('passes the illustrative rice disclosure to the legend and restores the absen
   });
   expect(labels().some((label) => label?.includes('illustrative rice'))).toBe(false);
   expect(labels().some((label) => label?.includes('Farmland'))).toBe(true);
+});
+
+it('names a passing shower on the live wind only', async () => {
+  const instance = renderer();
+  const showering = vi.fn(() => false);
+  Object.assign(instance.atlas, { isShowering: showering });
+  useAtlasInstance.setState({ atlas: instance.atlas });
+  useLifeStore.setState({ wind: 'live' });
+  await mount(instance);
+  const wind = () =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Wind'))!;
+  expect(wind().textContent).toMatch(/^Wind .: live$/);
+  showering.mockReturnValue(true);
+  act(() => instance.emit('showerchange', true));
+  expect(wind().textContent).toMatch(/^Wind .: live · shower$/);
+  expect(wind().title).toBe("The season's wind in the city, with a shower passing");
+  act(() => wind().click());
+  expect(wind().textContent).toMatch(/^Wind .: calm$/);
+  act(() => useLifeStore.setState({ wind: 'live' }));
 });
 
 it('keeps seasonal buttons in one row, preserves captions across seasons and restores the viewer clock', async () => {

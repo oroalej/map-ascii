@@ -11,6 +11,7 @@ import {
   type WindStrength,
 } from '@atlas/shared';
 import { cellHash, windFrom, type WindDir } from '../glyphs/select';
+import type { Shower } from './showers';
 
 /** How hard each strength blows: it scales every gust (grass bends, crowns swing). */
 export const WIND_PRESETS: Readonly<Record<WindStrength, number>> = {
@@ -64,11 +65,22 @@ export function prevailingWind(
   return choice === 'live' ? season : { from: season.from, strength: choice };
 }
 
-/** The wind at `time` (seconds) around a prevailing wind. */
-export function windAt(time: number, base: PrevailingWind): WindNow {
+/**
+ * How hard a prevailing wind blows, before it varies. Under a shower's clouds the air stirs to a
+ * breeze at least, and the shower comes in on one gust; neither is ever as strong as a storm.
+ */
+export const windStrength = (base: PrevailingWind, shower?: Shower): number =>
+  Math.max(
+    WIND_PRESETS[base.strength],
+    WIND_PRESETS.breeze * (shower?.clouds ?? 0),
+    WIND_PRESETS.gusty * (shower?.front ?? 0),
+  );
+
+/** The wind at `time` (seconds) around a prevailing wind, with the shower passing if there is one. */
+export function windAt(time: number, base: PrevailingWind, shower?: Shower): WindNow {
   const { veer, veerPeriod, breathe, breathePeriod } = WIND_VARIATION;
   const from = base.from + veer * drift(time, veerPeriod, 7);
-  const strength = WIND_PRESETS[base.strength] * (1 + breathe * drift(time, breathePeriod, 11));
+  const strength = windStrength(base, shower) * (1 + breathe * drift(time, breathePeriod, 11));
   return { from, dir: windFrom(from), strength };
 }
 
@@ -80,8 +92,8 @@ export const stillWind = (base: PrevailingWind): WindNow => ({
 });
 
 /**
- * Rain (SPEC.md §4, with a storm): drops fall `speed` cells a second, `length` cells long, one
- * every `spacing` cells down a column; `density` of the columns carry rain at full strength.
+ * Rain (SPEC.md §4, with a storm or a shower): drops fall `speed` cells a second, `length` cells
+ * long, one every `spacing` cells down a column; `density` of the columns carry rain at full strength.
  * Each is a character as bright as `ink`; the map dims by `dim`. The character leans with the wind.
  */
 export const RAIN = {
@@ -95,9 +107,12 @@ export const RAIN = {
   wrap: 11 * 186,
 } as const;
 
-/** How hard it rains (0–1) for a prevailing wind: only in a storm, never with reduced motion. */
-export const rainFor = (base: PrevailingWind, reducedMotion: boolean): number =>
-  !reducedMotion && base.strength === 'storm' ? 1 : 0;
+/**
+ * How hard it rains (0–1) for a prevailing wind: in a storm, and as hard as the shower passing if
+ * there is one. Never with reduced motion.
+ */
+export const rainFor = (base: PrevailingWind, reducedMotion: boolean, shower?: Shower): number =>
+  reducedMotion ? 0 : base.strength === 'storm' ? 1 : (shower?.rain ?? 0);
 
 /** Which rain glyph (theme.ts `rainGlyphs`) a wind blowing along `dir` (grid cells) slants to. */
 export const rainGlyphIndex = (dir: WindDir): number => (dir[0] > 0.3 ? 1 : dir[0] < -0.3 ? 2 : 0);

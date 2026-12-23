@@ -11,6 +11,7 @@ import {
   WIND_PRESETS,
   WIND_VARIATION,
   windAt,
+  windStrength,
 } from './wind';
 
 const climate: ClimateConfig = {
@@ -67,10 +68,32 @@ describe('windAt', () => {
   });
 });
 
+describe('a passing shower', () => {
+  const passing = { rain: 0.8, clouds: 1, front: 0 };
+
+  it('stirs still air to a breeze, comes in on one gust, and never blows a storm', () => {
+    const calm = { from: 45, strength: 'calm' } as const;
+    expect(windStrength(calm, passing)).toBe(WIND_PRESETS.breeze);
+    expect(windStrength(calm, { ...passing, front: 1 })).toBe(WIND_PRESETS.gusty);
+    expect(windStrength(calm, { ...passing, clouds: 0 })).toBe(WIND_PRESETS.calm);
+    expect(windStrength({ from: 45, strength: 'gusty' }, passing)).toBe(WIND_PRESETS.gusty);
+    expect(windAt(40, calm, passing).strength).toBeGreaterThan(windAt(40, calm).strength);
+    expect(windAt(40, calm, passing).dir).toEqual(windAt(40, calm).dir);
+  });
+
+  it('rains as hard as it does, less than a storm, and not with reduced motion', () => {
+    const breeze = { from: 45, strength: 'breeze' } as const;
+    expect(rainFor(breeze, false, passing)).toBe(0.8);
+    expect(rainFor(breeze, false, { ...passing, rain: 0 })).toBe(0);
+    expect(rainFor(breeze, true, passing)).toBe(0);
+    expect(rainFor({ from: 45, strength: 'storm' }, false, passing)).toBe(1);
+  });
+});
+
 describe('rain', () => {
   const cells = Array.from({ length: 64 * 64 }, (_, i) => [i % 64, 1_000_000 + Math.floor(i / 64)]);
 
-  it('falls only in a storm, and never with reduced motion', () => {
+  it('falls in a storm, and never with reduced motion', () => {
     expect(rainFor({ from: 45, strength: 'storm' }, false)).toBe(1);
     expect(rainFor({ from: 45, strength: 'gusty' }, false)).toBe(0);
     expect(rainFor({ from: 45, strength: 'storm' }, true)).toBe(0);

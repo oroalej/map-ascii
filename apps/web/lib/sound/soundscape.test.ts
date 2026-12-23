@@ -61,6 +61,7 @@ beforeEach(() => {
     sunAltitude: 60,
     rain: 1,
     wind: 0,
+    storm: false,
     agents: [],
     cover: {},
     side: {},

@@ -23,6 +23,8 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** The rain is a storm's, which thunders, and not a passing shower's. */
+  storm: boolean;
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */

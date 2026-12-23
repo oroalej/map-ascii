@@ -331,11 +331,21 @@ const useCityMonth = (timezone: string | undefined, lng: number) =>
     () => null,
   );
 
+/** Whether a shower that came by itself is passing over the map. */
+function useShowering() {
+  const atlas = useAtlasInstance((s) => s.atlas);
+  return useSyncExternalStore(
+    (change) => atlas?.on('showerchange', change) ?? (() => {}),
+    () => atlas?.isShowering() ?? false,
+    () => false,
+  );
+}
+
 /**
  * The life layer (SPEC.md §4 "Life layer"): simulated traffic, people, boats, and birds on or
  * off, the time of day in the city (cycling live → 05:30 → 08:00 → 12:00 → 18:00 → 22:00), and the wind
  * over grass, trees, and water (live → calm → breeze → gusty → storm), with an arrow the way
- * the season's wind blows.
+ * the season's wind blows. The live wind also says when a shower passes.
  */
 function LifeControls({
   climate,
@@ -349,6 +359,7 @@ function LifeControls({
   const run = useUiStore((s) => s.procession);
   const eventTime = run && !run.live ? run.time : undefined;
   const wind = useLifeStore((s) => s.wind);
+  const shower = useShowering() && wind === 'live';
   // With no time zone, the sun's time at the view's longitude, to the degree (4 minutes).
   const month = useCityMonth(
     timezone,
@@ -391,10 +402,17 @@ function LifeControls({
         type="button"
         className={styles.button}
         disabled={reduced}
-        title={reduced ? 'Still while your system asks for reduced motion' : WIND_TITLES[wind]}
+        title={
+          reduced
+            ? 'Still while your system asks for reduced motion'
+            : shower
+              ? `${WIND_TITLES.live}, with a shower passing`
+              : WIND_TITLES[wind]
+        }
         onClick={() => useLifeStore.setState({ wind: nextWind })}
       >
         Wind{arrow}: {wind}
+        {shower ? ' · shower' : ''}
       </button>
     </>
   );

@@ -24,6 +24,7 @@ const scene = (minutes: number, over: Partial<Surroundings> = {}): Surroundings 
   sunAltitude: 60,
   rain: 0,
   wind: 0,
+  storm: false,
   agents: [],
   cover: {},
   side: {},
