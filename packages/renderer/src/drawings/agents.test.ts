@@ -327,6 +327,19 @@ it('leaves birds to be drawn over the trees', () => {
   expect(draw(frame, drawBirds)).toHaveLength(1);
 });
 
+it('puts brackets close round whom the camera follows, whatever their size', () => {
+  for (const followed of [car(0, 0), agent(0, 0, {})]) {
+    const [alone] = draw(frameOf([followed]));
+    const all = draw(frameOf([followed], {}, { followed }));
+    expect(all).toHaveLength(3);
+    const [left, body, right] = all.sort((a, b) => a.col - b.col);
+    expect(body).toEqual(alone);
+    expect(left!.col + left!.cols).toBeGreaterThanOrEqual(body!.col);
+    expect(right!.col).toBeLessThanOrEqual(body!.col + body!.cols);
+    expect(right!.col - left!.col).toBeGreaterThan(body!.cols - 1);
+  }
+});
+
 it('draws a train as its cars, and a rope as a line of characters', () => {
   const cars = [-20, -1.4, 17.2].map((x) =>
     agent(x, 0, { kind: 'train', vehicle: x > 10 ? 'locomotive' : 'coach', paint: 9 }),

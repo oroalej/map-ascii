@@ -53,6 +53,9 @@ const CueBubbles = dynamic(() => import('./InteractionCues').then((m) => m.CueBu
 const HoverTooltip = dynamic(() => import('./InteractionCues').then((m) => m.HoverTooltip), {
   ssr: false,
 });
+const FollowChip = dynamic(() => import('./InteractionCues').then((m) => m.FollowChip), {
+  ssr: false,
+});
 const subscribeNoop = () => () => {};
 
 export type CityAtlasProps = {
@@ -108,6 +111,7 @@ export function CityAtlas({
         : metaState.status;
   const selection = useUiStore((s) => s.selection);
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
+  const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
   const zoom = useAtlasStore((s) => s.camera?.zoom ?? 0);
   const lifeShown = useLifeShown();
@@ -203,6 +207,7 @@ export function CityAtlas({
           />
         ))}
       {touring && <TourPlayer />}
+      {following && <FollowChip />}
       <Attribution />
       {debug && <DebugStats />}
     </>

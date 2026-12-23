@@ -558,6 +558,7 @@ export function Hud({
         className={styles.bottomLeft}
         data-touring={touring || factsVisible}
         data-speech-obstacle
+        data-follow-obstacle
       >
         <ScaleBar />
         {subdivision && (

@@ -87,6 +87,7 @@ const atlas = createAtlas(canvas, {
 atlas.setCamera(partial, { animate?: boolean, duration?: number });
 atlas.flyTo(target: Partial<CameraState>, { duration?: number });  // duration overrides 0.8–3 s
 atlas.getCamera(): CameraState;
+atlas.stopFollowing(): void;          // ends a ride started by a click (`followchange`)
 atlas.project(lngLat: readonly [number, number]): [number, number]; // current canvas CSS pixels, before the first frame too
 atlas.setYear(year: number, { animate?: boolean });
 atlas.setEmergency(data?: EmergencyData); // late installation/replacement; undefined removes emergencies
@@ -105,7 +106,7 @@ atlas.stopProcession(): void;                         // stop playback; live eve
 atlas.getSeason(): SeasonState | null;               // immutable resolved calendar snapshot
 atlas.getStats(): AtlasStats;                         // fps, frame and cell-pass ms, tiles, decode ms
 atlas.setUnderlay(null | { kind: 'imagery' | 'historic-map', id: string });
-atlas.on('camerachange' | 'hover' | 'lifehover' | 'click' | 'flyend' | 'input'
+atlas.on('camerachange' | 'hover' | 'lifehover' | 'followchange' | 'click' | 'flyend' | 'input'
   | 'procession' | 'classeschange' | 'labelschange' | 'fixtureschange' | 'seasonchange' | 'speechchange' | 'emojichange' | 'folklorechange' | 'contextlost' | 'contextrestored', handler);
 atlas.destroy();
 ```
@@ -117,6 +118,8 @@ Seasonal decoration uses `AtlasOptions.cityLife.seasons` and optional `LifeSetti
 Metadata loads independently of optional event geography. `setProcessions` installs later routes in place through either Life host, refreshes worker/main-thread permission caches, and invalidates stale replies without recreating the map or resetting ordinary tile populations. Replacement stops active event playback.
 
 The web app owns app state (Zustand) and pushes it into the renderer. The renderer emits events back. The renderer never reads the URL or the DOM outside its canvas, and it knows nothing about specific cities. Switching cities destroys the atlas and creates a new one with the other city's tiles and meta.
+
+`followchange` reports whom the camera follows (`{ label }`), or that it no longer does (`{ label: null, reason: 'stopped' | 'lost' }`). A ride (`follow.ts`) tracks one `inspectionId`, which stays with a mover across tile seams, through a critically damped spring that is exact for any frame time. It isn't input: the interactive rate, Auto quality's quiet second and `input` ignore it, and `camerachange` goes out at most twice a second, once more when it ends. Each move redraws the whole picture, so a ride moves the camera at the animation's own rate, and where a picture takes longer than 33 ms, only every 1.5 times that (250 ms at most): in between, only agents are drawn (`pacing.ts` `followInterval`). A camera under a pixel off stays put, so following someone who stands still costs what a resting map does. A tap holds the camera until its surface read answers. The one followed is exempt from the crowd share of Auto quality's tiers (`LifeInspection.crowd`), so they stay while the rest thin out. Following needs per-item identities, so it is off with `lifeHoverPause: 'all'`.
 
 `AtlasOptions.utilities?: { derive: boolean }` controls static overhead hardware independently of Life. `fixtureschange` reports `{ streetlights: boolean, trafficSignals: boolean, pedestrianSignals?: boolean, utilities: boolean }` when viewport-packed hardware changes; `utilities` says that a pole or a wire is in view, before roofs and trees hide it. `pedestrianSignals` is present when a pedestrian head is in view and drives the independent `info:pedestrian-signals` legend entry; it is omitted when none are visible. `legendEntries` accepts that fixture report, including an omitted `utilities` field for older callers. Utility record version 1 is unchanged: pipeline validation remains strict, while the worker skips malformed or unsupported individual records using a Zod-free shape validator, retaining ordinary tile geometry.
 

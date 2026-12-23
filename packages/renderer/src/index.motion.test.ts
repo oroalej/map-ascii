@@ -52,6 +52,7 @@ import {
   selectPass,
 } from './passes';
 import { classId } from './classes';
+import type * as InputModule from './input';
 import type { InputIntents } from './input';
 const input = vi.hoisted(() => ({ intents: undefined as InputIntents | undefined }));
 const visibility = vi.hoisted(() => ({
@@ -313,7 +314,8 @@ vi.mock('./picking', async (load) => ({
     cancelHover() {}
   },
 }));
-vi.mock('./input', () => ({
+vi.mock('./input', async (load) => ({
+  ...(await load<typeof InputModule>()),
   attachInput: (_canvas: HTMLCanvasElement, intents: InputIntents) => {
     input.intents = intents;
     return () => {};
@@ -812,9 +814,10 @@ describe('live motion preference', () => {
       await usePauseMode(mode);
       const capture = vi
         .spyOn(TapCapture, 'captureTap')
-        .mockImplementation((_point, tap, _frame, _reads, _attachment, _current, done) =>
-          done(tap),
-        );
+        .mockImplementation((_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        });
       vi.mocked(lifeRaster).mockReturnValue({
         owners: new Uint32Array(0),
         life: new Uint8Array(0),
@@ -887,7 +890,10 @@ describe('live motion preference', () => {
     );
     await usePauseMode('all');
     vi.spyOn(TapCapture, 'captureTap').mockImplementation(
-      (_point, tap, _frame, _reads, _attachment, _current, done) => done(tap),
+      (_point, tap, _frame, _reads, _attachment, _current, done) => {
+        done(tap);
+        return true;
+      },
     );
     vi.mocked(lifeRaster).mockReturnValue({
       owners: new Uint32Array(0),
@@ -937,7 +943,10 @@ describe('live motion preference', () => {
     await vi.dynamicImportSettled();
     const capture = vi
       .spyOn(TapCapture, 'captureTap')
-      .mockImplementation((_point, tap, _frame, _reads, _attachment, _current, done) => done(tap));
+      .mockImplementation((_point, tap, _frame, _reads, _attachment, _current, done) => {
+        done(tap);
+        return true;
+      });
     vi.mocked(lifeRaster).mockReturnValue({
       owners: new Uint32Array(0),
       life: new Uint8Array(0),
@@ -1687,6 +1696,95 @@ describe('live motion preference', () => {
     expect(first).toBeGreaterThan(held);
   });
 
+  describe('following whoever was clicked', () => {
+    let at = 240;
+    const run = (frames: number) => {
+      for (let i = 0; i < frames; i++) draw((at += 34));
+    };
+    /** Click the walking person, a feature lying under them. */
+    const click = async () => {
+      await usePauseMode('item');
+      hoverAgent();
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+        (_point, tap, frame, _reads, _attachment, _current, done) => {
+          done({ ...tap, agent: frame.agents.length - 1 });
+          return true;
+        },
+      );
+      const followed = vi.fn();
+      atlas.on('followchange', followed);
+      at = 240;
+      input.intents!.tap([2, 3], 'mouse');
+      return followed;
+    };
+    const off = () => {
+      const agents = vi.mocked(lifePass).mock.calls.at(-1)![6];
+      return Math.abs(atlas.project([agents[0]!.lng, agents[0]!.lat])[0] - 200);
+    };
+
+    it('rides along, holds nobody still and leaves input time alone', async () => {
+      const followed = await click();
+      expect(followed.mock.calls).toEqual([[{ label: 'Person (simulated)' }]]);
+      const select = vi.spyOn(LifeInspection.prototype, 'select');
+      const moves = vi.fn();
+      const inputs = vi.fn();
+      atlas.on('camerachange', moves);
+      atlas.on('input', inputs);
+      // The mouse stays over them, as it does after a click.
+      input.intents!.hover([200, 150]);
+      run(120);
+      expect(atlas.getCamera().lng).toBeGreaterThan(0.00002);
+      expect(atlas.getCamera().zoom).toBe(19);
+      expect(off()).toBeLessThan(6);
+      expect(select.mock.calls.every(([command]) => command.id === null)).toBe(true);
+      expect(inputs).not.toHaveBeenCalled();
+      // Twice a second, not every frame.
+      expect(moves.mock.calls.length).toBeLessThan(11);
+      expect(followed).toHaveBeenCalledOnce();
+    });
+
+    it('zooms around them, and ends when the visitor drags, not when a tap slips', async () => {
+      const followed = await click();
+      run(60);
+      input.intents!.pan(1, 1);
+      input.intents!.pan(30, 30, true);
+      input.intents!.zoom(1, [150, 100]);
+      run(30);
+      expect(followed).toHaveBeenCalledOnce();
+      expect(atlas.getCamera().zoom).toBe(20);
+      expect(off()).toBeLessThan(10);
+      input.intents!.pan(3, 0);
+      input.intents!.pan(3, 0);
+      expect(followed).toHaveBeenLastCalledWith({ label: null, reason: 'stopped' });
+      const { lng } = atlas.getCamera();
+      run(30);
+      expect(atlas.getCamera().lng).toBe(lng);
+    });
+
+    it.each([
+      ['a camera change', () => atlas.setCamera({ lng: 0.01 }), 'stopped'],
+      ['a flight', () => atlas.flyTo({ lng: 0.01 }), 'stopped'],
+      ['the app', () => atlas.stopFollowing(), 'stopped'],
+      ['Life going off', () => atlas.setLife({ enabled: false }), 'stopped'],
+      ['reduced motion', () => atlas.setReducedMotion(true), 'stopped'],
+      [
+        'them going away',
+        () => {
+          vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([]);
+          run(90);
+        },
+        'lost',
+      ],
+    ] as const)('ends with %s', async (_name, end, reason) => {
+      const followed = await click();
+      run(10);
+      end();
+      expect(followed.mock.calls.slice(1)).toEqual([[{ label: null, reason }]]);
+      run(5);
+      expect(followed).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('keeps the drawn Life pose, traffic clock and tooltip while environmental time advances', () => {
     const step = vi.spyOn(LifeWorld.prototype, 'step');
     const hovered = vi.fn();
@@ -1702,7 +1800,9 @@ describe('live motion preference', () => {
     expect(vi.mocked(fixturePass).mock.calls.at(-1)![6]).toBe(signal);
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![16]).toBe(lifeTime);
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![8]).toBeCloseTo(1.2);
-    expect(hovered.mock.calls).toEqual([[{ label: 'Person (simulated)', point: [2, 3] }]]);
+    expect(hovered.mock.calls).toEqual([
+      [{ label: 'Person (simulated)', point: [2, 3], followable: true }],
+    ]);
     input.intents!.hover(null);
     draw(1220);
     expect(step.mock.calls.at(-1)![0]).toBeCloseTo(0.02);
@@ -1719,12 +1819,20 @@ describe('live motion preference', () => {
       resized([], {} as ResizeObserver);
       draw(250);
       draw(300);
-      expect(hovered).toHaveBeenLastCalledWith({ label: 'Person (simulated)', point: [2, 3] });
+      expect(hovered).toHaveBeenLastCalledWith({
+        label: 'Person (simulated)',
+        point: [2, 3],
+        followable: true,
+      });
       // A quality-driven DPR rebuild keeps the same CSS point and requests fresh evidence.
       atlas.setQuality('low');
       draw(310);
       draw(330);
-      expect(hovered).toHaveBeenLastCalledWith({ label: 'Person (simulated)', point: [2, 3] });
+      expect(hovered).toHaveBeenLastCalledWith({
+        label: 'Person (simulated)',
+        point: [2, 3],
+        followable: true,
+      });
       const tile = { z: 16, x: 32768, y: 32768 };
       const loaded = {
         mesh: { crowns: { count: 0 } } as TileMesh,
@@ -1735,7 +1843,11 @@ describe('live motion preference', () => {
       vi.spyOn(TileCache.prototype, 'get').mockReturnValue(loaded);
       draw(350);
       draw(400);
-      expect(hovered).toHaveBeenLastCalledWith({ label: 'Person (simulated)', point: [2, 3] });
+      expect(hovered).toHaveBeenLastCalledWith({
+        label: 'Person (simulated)',
+        point: [2, 3],
+        followable: true,
+      });
     },
   );
 
@@ -1966,7 +2078,11 @@ describe('live motion preference', () => {
       input.intents!.hover([2, 3]);
       draw(150);
       draw(200);
-      expect(hovered).toHaveBeenLastCalledWith({ label: 'Person (simulated)', point: [2, 3] });
+      expect(hovered).toHaveBeenLastCalledWith({
+        label: 'Person (simulated)',
+        point: [2, 3],
+        followable: true,
+      });
       expect(canvas.style.cursor).toBe('');
       input.intents!.hover(null);
       expect(hovered).toHaveBeenLastCalledWith({ label: null, point: null });
@@ -2205,7 +2321,11 @@ describe('live motion preference', () => {
     const hovered = vi.fn();
     atlas.on('lifehover', hovered);
     hoverAgent();
-    expect(hovered).toHaveBeenLastCalledWith({ label: 'Person (simulated)', point: [2, 3] });
+    expect(hovered).toHaveBeenLastCalledWith({
+      label: 'Person (simulated)',
+      point: [2, 3],
+      followable: true,
+    });
     date = new Date('2027-01-02T04:00:00Z');
     draw(1100);
     expect(atlas.getSeason()).toBeNull();

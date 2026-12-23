@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { typingInField } from '@/lib/dom';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { setTourRunner, tourControls, useTourStore } from './tour';
+import { useUiStore } from './ui';
 import { selectPlace } from './selection';
 
 /**
@@ -104,6 +105,9 @@ export function useTourPlayer(city: string, hasTours: boolean) {
         e.preventDefault();
         tourControls.toggle();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
+        const { following } = useUiStore.getState();
+        // This press stops the ride (useAtlasEvents.ts), whichever of the two hears it first.
+        if (following && !following.lost) return;
         if (menuOpen) tourControls.setMenuOpen(false);
         else tourControls.exit();
       }
