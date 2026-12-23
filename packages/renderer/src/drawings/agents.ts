@@ -1371,7 +1371,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
       },
       programs.fullUniforms,
     );
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
     drawFrom(gl, from, end - from);
+    gl.disable(gl.BLEND);
   };
 
   if (sheet.gliding.count) {

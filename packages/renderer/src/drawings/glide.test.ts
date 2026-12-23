@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
-import { SLACK } from '../shaders/drawings/glide';
+import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
 import { artStamp, Role } from './stamps';
 
@@ -71,31 +71,33 @@ it('takes those at the edge of the screen', () => {
     expect(seen(mover(x, y), mover(x, y)).map(({ length }) => length)[0]).toBe(6);
 });
 
-/** What the shader clears of the ground (shaders/drawings/glide.ts), told once more. */
-const cleared = (x: number, y: number) => {
+/** What is left of the ground's characters by the shader (shaders/drawings/glide.ts), told once more. */
+const dimmed = (x: number, y: number) => {
   const { cols, rows, cells } = block;
   const slack = box.map((size) => Math.floor(size * SLACK.ground));
   const role = (col: number, row: number) =>
     col < 0 || row < 0 || col >= cols || row >= rows ? 0 : cells[(row * cols + col) * 2 + 1]!;
-  const all = new Set<string>();
+  const all = new Map<string, number>();
   for (let row = Math.floor(y / box[1]); row * box[1] < y + rows * box[1]; row++)
     for (let col = Math.floor(x / box[0]); col * box[0] < x + cols * box[0]; col++) {
       const from = [col * box[0] - x, row * box[1] - y] as const;
       const cell = from.map((at, i) => Math.floor(at / box[i]!));
       const into = from.map((at, i) => at - cell[i]! * box[i]!);
+      let [theirs, covered] = [false, 0];
       for (let i = 0; i < 4; i++) {
         const next = [i & 1, i >> 1];
         const share = next.map((n, axis) => (n ? into[axis]! : box[axis]! - into[axis]!));
         const has = role(cell[0]! + next[0]!, cell[1]! + next[1]!);
-        if (
-          (has > Role.clear && share.every((px, axis) => px > slack[axis]!)) ||
-          (has === Role.clear && share.every((px, axis) => 2 * px + next[axis]! - 1 >= box[axis]!))
-        )
-          all.add(`${col} ${row}`);
+        if (has > Role.clear && share.every((px, axis) => px > slack[axis]!)) theirs = true;
+        if (has >= Role.clear) covered += (share[0]! * share[1]!) / (box[0] * box[1]);
       }
+      const left = theirs ? 0 : (DIMS.to - covered) / (DIMS.to - DIMS.from);
+      all.set(`${col} ${row}`, Math.min(1, Math.max(0, left)));
     }
   return all;
 };
+const cleared = (x: number, y: number) =>
+  new Set([...dimmed(x, y)].flatMap(([at, left]) => (left ? [] : [at])));
 
 it("clears the ground under all of its characters, wherever between the ground's it is", () => {
   for (let x = 30; x < 30 + box[0]; x++)
@@ -106,11 +108,25 @@ it("clears the ground under all of its characters, wherever between the ground's
         for (let px = slack[0]; px < box[0] - slack[0]; px++)
           for (let py = slack[1]; py < box[1] - slack[1]; py++)
             expect(gone.has(`${Math.floor((u + px) / box[0])} ${Math.floor((v + py) / box[1])}`)).toBe(true); // prettier-ignore
-      // About as much as when it is right on them: its three by two, and one all round.
-      expect(gone.size).toBeGreaterThanOrEqual(5 * 4);
-      expect(gone.size).toBeLessThanOrEqual(6 * 5);
+      // As much as when it is right on them, but for the corners: its three by two, and one all
+      // round, with those it covers in part dimmed.
+      const lost = [...dimmed(x, y).values()].reduce((sum, left) => sum + 1 - left, 0);
+      expect(Math.abs(lost - 5 * 4)).toBeLessThan(1.1);
     }
   expect(cleared(28, 36).size).toBe(5 * 4);
+});
+
+it('dims the ground beside it bit by bit as it comes, never at once', () => {
+  let before = dimmed(30, 30);
+  for (let px = 1; px <= 3 * box[0]; px++) {
+    const after = dimmed(30 + px, 30 + (px >> 1));
+    for (const at of new Set([...before.keys(), ...after.keys()])) {
+      const change = Math.abs((after.get(at) ?? 1) - (before.get(at) ?? 1));
+      // A px further is a seventh of a character's width, and at most a twelfth of its height.
+      expect(change).toBeLessThanOrEqual((1 / box[0] + 1 / box[1]) / (DIMS.to - DIMS.from) + 1e-9);
+    }
+    before = after;
+  }
 });
 
 it('gives everybody a place of their own on the tray, which grows with them', () => {

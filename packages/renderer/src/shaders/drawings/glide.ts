@@ -3,6 +3,8 @@
  * have been drawn side by side onto `u_movers` (shaders/drawings/agents.ts), and each is a quad here,
  * drawn twice: into the picks, where it clears the ground's characters it touches, whole ones only
  * (`u_clears`), and once the map is printed over the canvas, where its own are printed to the pixel.
+ * A character that is only in its margin dims as that comes over it: put out at once, those along
+ * its edge would blink as it goes by.
  */
 import { LABEL_BOX } from '../../labels';
 import { float, overGlsl } from '../ascii';
@@ -15,6 +17,8 @@ const DRAWN = 128;
  * letter fills its own. The ground's may less than those of others who move.
  */
 export const SLACK = { ground: 1 / 6, movers: 1 / 3 } as const;
+/** How much of a character of the ground is cleared when it starts to dim, and when it is out. */
+export const DIMS = { from: 0.25, to: 0.75 } as const;
 
 export const glideVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -71,15 +75,18 @@ void main() {
     ivec2 at = ivec2(gl_FragCoord.xy) * box - v_place;
     ivec2 cell = boxOf(at), into = at - cell * box;
     bool theirs = false;
+    int covered = 0;
     for (int i = 0; i < 4; i++) {
       ivec2 next = ivec2(i & 1, i >> 1), share = next * into + (1 - next) * (box - into);
       int code = codeAt(cell + next);
-      // One of them clears all it touches, and the margin round them what has its middle there.
+      // One of them clears all it touches, the margin round them as much as it covers.
       if (code > ${DRAWN} && all(greaterThan(share, slack))) theirs = true;
-      if (code == ${DRAWN} && all(greaterThanEqual(2 * share + next - 1, box))) theirs = true;
+      if (code >= ${DRAWN}) covered += share.x * share.y;
     }
-    if (!theirs) discard;
-    o_color = vec4(0.0, 0.0, 0.0, ${float(DRAWN)} / 255.0);
+    float left = theirs ? 0.0 : (${float(DIMS.to)} - float(covered) / float(box.x * box.y)) / ${float(DIMS.to - DIMS.from)};
+    if (left >= 1.0) discard;
+    // Multiplied with what is there: the color dims, and the character stays unless it is out.
+    o_color = left > 0.0 ? vec4(vec3(left), 1.0) : vec4(0.0);
     return;
   }
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);

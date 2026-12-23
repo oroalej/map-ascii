@@ -11,8 +11,11 @@ import { MAX_STEP_S } from './config';
 export const GLIDE = {
   /** The furthest behind the simulation, seconds. */
   maxLagS: 0.18,
-  /** Out of so many of the last answers, the one waited for longest says how far behind. */
-  waits: 32,
+  /**
+   * Out of so many of the last answers, the one waited for longest says how far behind. Enough of
+   * them that a hitch every few seconds is counted on, and doesn't hold everybody up again.
+   */
+  waits: 128,
   /** And this much more, seconds, for one a little later still. */
   spareS: 0.012,
   /** How long the clock takes to get to a new distance, seconds, and how much slower and faster. */

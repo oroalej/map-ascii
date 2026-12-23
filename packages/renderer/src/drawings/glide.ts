@@ -5,7 +5,7 @@
  * (shaders/drawings/glide.ts):
  *
  * - each mover's characters, one texel each, side by side on a sheet of their own (`Tray`);
- * - over the picks, a blank wherever they touch a character of the ground;
+ * - over the picks, a blank wherever they touch a character of the ground, dimmed where they nearly do;
  * - over the printed map, those characters, to the px.
  */
 import { createTexture, type GL } from '../gpu';
