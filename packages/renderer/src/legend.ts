@@ -39,6 +39,7 @@ import {
 import { LIFE_ZOOM, lifeClassFor, PALAY_PAINT, type AgentKind } from './life/config';
 import type { FixtureVisibility } from './life/fixtures';
 import type { SeasonState } from './index';
+import type { Known } from './life/simulate';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
@@ -46,6 +47,7 @@ import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } fro
 export type LegendEntryId =
   | 'info:emoji'
   | 'info:folklore'
+  | `info:${Known}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
@@ -72,6 +74,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:folklore' ||
     entry.id === 'info:fish' ||
     entry.id === 'info:frogs' ||
+    WILD.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
     entry.id === 'info:mist' ||
     entry.id === 'info:season-visitors' ||
@@ -172,6 +175,13 @@ const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
+/** The rest of what lives by the water (wildlife/): its name, what it is drawn with, and its color. */
+const WILD: readonly (readonly [Known, string, string, number])[] = [
+  ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
+  ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
+  ['lamp-fishing', 'Lamp fishing (simulated)', '.:*:.', 0xffd58a],
+  ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
+];
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
@@ -379,6 +389,10 @@ export function legendEntries(
       glyphs: '{&:',
       color: thing(FROG),
     });
+  if (life && inView)
+    for (const [what, label, glyphs, hex] of WILD)
+      if (has(what))
+        simulated({ id: `info:${what}`, classes: [], label, glyphs, color: thing(hex) });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({
       id: 'info:emoji',

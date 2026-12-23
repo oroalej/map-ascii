@@ -294,6 +294,7 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { MistTrail, Wildlife } from './wildlife';
+import type { WildCue } from './wildlife/scene';
 
 const EMPTY_OWNERS = new Uint32Array(0);
 const EMPTY_LIFE_CELLS = new Uint8Array(0);
@@ -307,6 +308,7 @@ export type { InView, Seen } from './in-view';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
 export type { Interaction, SoundingAgent, Surroundings, Underfoot } from './surroundings';
+export type { WildCue } from './wildlife/scene';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -495,6 +497,8 @@ export type AtlasEventMap = {
   };
   /** Someone or something simulated answered a click or tap; landmarks answer with `click`. */
   interact: Interaction;
+  /** An animal, or someone by the river, did something that is heard (wildlife/scene.ts). */
+  cue: WildCue;
   /** A flight reached its target (not sent when input cancels it). */
   flyend: CameraState;
   /**
@@ -1407,6 +1411,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wet: wetness?.wet,
       showers,
       frogs: !!wildlife?.chorus.count,
+      ...(wildlife && { wild: wildlife.seen }),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       streets: !!programs?.roads,
@@ -1516,7 +1521,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ) => {
     const perPx = metersPerCssPx(camera) / dpr;
     const [wide, tall] = asciiBox(camera.zoom, dpr);
-    return wild.update({
+    const all = wild.update({
       clock: lifePause.time,
       time: now().getTime() / 1000,
       zoom: camera.zoom,
@@ -1535,6 +1540,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wet: wetness?.wet ?? 0,
       crowd: knobs.crowd,
     });
+    for (const cue of wild.cues) emit('cue', cue);
+    return all;
   };
   const dropHold = () => {
     hold?.drop();

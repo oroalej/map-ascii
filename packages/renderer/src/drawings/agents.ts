@@ -474,6 +474,8 @@ const solid: boolean[] = [];
 const rides: number[] = [];
 /** Which of them are part of the ground, and keep to its characters: what is parked, and stages. */
 const stands: boolean[] = [];
+/** And which of those everybody else is over. */
+const lowest: boolean[] = [];
 /** What birds are drawn after. */
 const OVER_ALL = 1 << 12;
 /**
@@ -538,8 +540,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let flags = 0,
     body = false,
     riding = false,
-    /** Whether it lies under all who move. */
+    /** Whether it lies under all who move; and if it stands, whether they go by over it. */
     below = false,
+    flat = false,
     /** Whether it is part of the ground, and whether it glides over it. */
     standing = false,
     glides = false,
@@ -643,6 +646,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     solid[count] = body;
     rides[count] = riding ? count - 1 : -1;
     stands[count] = standing;
+    lowest[count] = flat;
     let at = count++ * STRIDE;
     list[at++] = col;
     list[at++] = row;
@@ -1253,30 +1257,46 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const on = { water: CellBit.boat, ground: CellBit.person, over: CellBit.bird }[touch.layer];
       const at = (across: number, down: number) =>
         [x + across * box[0], y + down * box[1]] as const;
-      // They are part of the ground, or lie over whoever moves; only their birds glide.
+      const slides = !!touch.glides && gliding && GLIDES.touches;
+      // They are part of the ground, or lie over whoever moves; but for those that go somewhere, only
+      // their birds glide.
       body = followed = false;
-      standing = !over;
+      below = !!touch.under;
+      anchor = undefined;
+      const lie = () => {
+        flags = on;
+        glides = slides;
+        standing = !over && !slides;
+        flat = standing && below;
+      };
       touch.draw({
         age: touch.age,
         wide,
         tall,
         night: 1 - frame.daylight,
         mark(glyph, across, down, color, glows) {
-          flags = on;
-          glides = false;
+          lie();
           mark(glyph, ...at(across, down), color, glows);
+        },
+        art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {
+          lie();
+          if (bare) flags |= Flag.bare;
+          add(`art/${key}`, () => artStamp(art()), ...at(across, down), paint, accent, crown);
         },
         bird(across, down, [east, south], wings) {
           flags = CellBit.bird;
           glides = gliding && GLIDES.birds;
+          const theirs = anchor;
           anchor = undefined;
           [fx, fy] = [east / metersPerPx, south / metersPerPx];
           const maya = BIRD_SPECIES_ORDER.indexOf('maya') * 6;
           const paints = [vivid(feathers, maya), vivid(feathers, maya + 3)] as const;
           figure('maya', WINGS[wings & 3]!, ...at(across, down), ...paints);
+          anchor = theirs;
         },
       });
     }
+    below = flat = false;
   };
   const stars = (agent: VisibleAgent) => {
     if (wide > TINY.foot) return;
@@ -1512,9 +1532,14 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
   // In the order they are drawn: each group goes over the one before. Those who don't glide come
-  // first, bodies and then people and the `over` once more.
+  // first, what lies flat on the ground, bodies and then people and the `over` once more.
   const stays = (one: number) => !glide || stands[one]!;
-  const groups = [kept.filter((one) => stays(one) && !flies(one)), over.filter(stays)];
+  const lies = (one: number) => lowest[one]! && !flies(one);
+  const groups = [
+    kept.filter(lies),
+    kept.filter((one) => stays(one) && !lies(one) && !flies(one)),
+    over.filter(stays),
+  ];
   if (glide)
     for (const body of [false, true])
       groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
@@ -1527,7 +1552,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
     for (const one of group) {
       sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), at);
       // Those drawn once more leave their margin to the people there.
-      if (group === groups[1]) sorted[at + 9]! |= Flag.bare;
+      if (group === groups[2]) sorted[at + 9]! |= Flag.bare;
       at += STRIDE;
     }
   gl.bindVertexArray(sheet.vao);
@@ -1588,7 +1613,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   };
 
   if (sheet.gliding.count) {
-    paint(2, true, 4);
+    paint(3, true, 5);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
     gl.viewport(0, 0, ...frame.slots);
   }
@@ -1596,13 +1621,14 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.EQUAL, 0, 1);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  paint(0);
   // People go by behind what stands and its vendor, and leave it whole; one that drives by does not.
-  if (glide) clear(2);
-  paint(0, false, 1);
   if (glide) clear(3);
-  gl.disable(gl.STENCIL_TEST);
+  paint(1, false, 2);
   if (glide) clear(4);
-  else paint(2);
+  gl.disable(gl.STENCIL_TEST);
+  if (glide) clear(5);
+  else paint(3);
 };
 
 /** From which instance on one of the groups is, and where it ends. */
@@ -1622,8 +1648,8 @@ function drawFrom(gl: GL, from: number, count: number) {
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
 function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
-  const [still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[]]; // prettier-ignore
-  const from = spanOf(groups, 2).from;
+  const [, still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[], number[]]; // prettier-ignore
+  const from = spanOf(groups, 3).from;
   const all = [...others, ...vehicles, ...birds];
   sheet.gliding = { from, count: all.length };
   if (!all.length) return;

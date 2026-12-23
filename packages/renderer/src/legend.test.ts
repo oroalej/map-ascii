@@ -530,6 +530,21 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:puddles');
   });
 
+  it('lists who bathes, fishes and drifts by on the river while they are there, among the simulated', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river'], { life, inView: looking(...seen) })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map(({ label }) => label);
+    expect(of(true, 'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths')).toEqual([
+      'Bathing carabaos (simulated)',
+      'Net fishing (simulated)',
+      'Lamp fishing (simulated)',
+      'Water hyacinths (simulated)',
+    ]);
+    expect(of(true)).toEqual([]);
+    expect(of(false, 'hyacinths')).toEqual([]);
+  });
+
   it('lists the mist while it lies on the water, with Life or without', () => {
     const of = (life: boolean, inView?: InView) =>
       legendEntries('dark', 19, ['water_river'], { life, ...(inView && { inView }) }).find(

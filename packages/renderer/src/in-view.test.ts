@@ -105,6 +105,17 @@ it('sees a boat on the water only, and whoever is aboard with it', () => {
   expect(seen(frame('park', { agents: [paddler] }))).toEqual([]);
 });
 
+it('sees what someone is known as, not as one more boat, and what drifts by without being anyone', () => {
+  const fisher = { known: 'net-fishing' } as const;
+  const agents = [
+    agent(10, 10, 'boat', { vehicle: 'baroto', ...fisher }),
+    agent(10, 10, 'person', { aboard: true, ...fisher }),
+  ];
+  expect(seen(frame('water_river', { agents }))).toEqual(['net-fishing']);
+  expect(seen(frame('park', { agents }))).toEqual([]);
+  expect(seen(frame('water_river', { wild: ['hyacinths'] }))).toEqual(['hyacinths']);
+});
+
 it('sees whoever is in the hand, also over a roof', () => {
   const carried = agent(30, 30, 'person');
   expect(seen(frame('building_part', { carried }))).toEqual(['people']);

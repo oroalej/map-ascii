@@ -21,7 +21,7 @@ import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
 import { GLIDES } from './glide';
-import { Role } from './stamps';
+import { Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
   current: null as null | { crowd: { cells: object[] } },
@@ -34,7 +34,15 @@ vi.mock('../gpu', async (load) => ({
 vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
 
 const STRIDE = 13;
-type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
+/** `hidden`: some of its characters are behind somebody else. */
+type Instance = {
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
+  flags: number;
+  hidden: boolean;
+};
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
 let stampsAt: number[] = [];
@@ -51,8 +59,10 @@ const gl = new Proxy(
               stampsAt = [...data.subarray(2, 4)];
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
-                  const [col, row, , , cols, rows, , , , flags] = data.subarray(i * STRIDE);
-                  return { col, row, cols, rows, flags } as Instance;
+                  const [col, row, , , cols, rows, , , , flags, , , behind] = data.subarray(
+                    i * STRIDE,
+                  );
+                  return { col, row, cols, rows, flags, hidden: behind! >= 0 } as Instance;
                 }),
               );
             }
@@ -1188,6 +1198,47 @@ it('slides whoever is in the hand and the stars of the dizzy, and leaves what a 
   const all = draw(frameOf([them], {}, { touches }));
   expect(all.map(whole)).toEqual([true, false, true]);
   expect(all.map(({ flags }) => !!(flags & CellBit.bird))).toEqual([false, false, true]);
+});
+
+it('draws a small drawing of a touch in one piece, once for all that look the same', () => {
+  const leaf = { key: 'leaf', art: vi.fn((): Art => [['(#)', 'lpd']]) };
+  const touch = (x: number, bare?: boolean): LiveTouch => ({
+    ...{ id: 1, at: at(x, 0), age: 0, seconds: 1, layer: 'water' },
+    draw: ({ art }) => art(bare ? { ...leaf, bare } : leaf, 0, 0, [0x40a050]),
+  });
+  stamps.length = 0;
+  const shown = draw(frameOf([], {}, { touches: [touch(0), touch(4, true)] }));
+  expect(leaf.art).toHaveBeenCalledTimes(1);
+  expect(stamps).toHaveLength(1);
+  // With a margin all round, which one that is bare leaves to the ground.
+  expect(shown.map(({ cols, rows }) => [cols, rows])).toEqual([[5, 3], [5, 3]]); // prettier-ignore
+  expect(shown.map(({ flags }) => flags)).toEqual([CellBit.boat, CellBit.boat | Flag.bare]);
+});
+
+it('slides what drifts by itself, in one piece, and lets boats and people go over what lies low', () => {
+  glide();
+  const whole = ({ col, row }: Instance) => Number.isInteger(col) && Number.isInteger(row);
+  const touch = (over: Partial<LiveTouch>): LiveTouch => ({
+    ...{ id: 1, at: at(0.31, 0.13), age: 0, seconds: 1, layer: 'water', under: true },
+    draw({ mark }) {
+      mark('(', 0, 0, 0xffffff);
+      mark(')', 1, 0, 0xffffff);
+    },
+    ...over,
+  });
+  const boat = agent(0.31, 0.13, { kind: 'boat', vehicle: 'baroto', paint: 3 });
+  const isBoat = ({ cols }: Instance) => cols > 3;
+  const drifts = draw(frameOf([boat], {}, { touches: [touch({ glides: true })] }));
+  expect(drifts.map(isBoat)).toEqual([false, false, true]);
+  expect(drifts.map(whole)).toEqual([false, false, false]);
+  expect(drifts[1]!.col - drifts[0]!.col).toBe(1);
+  expect(drifts[1]!.row).toBe(drifts[0]!.row);
+  // What stays keeps to the ground's characters, under the boat or over it.
+  for (const under of [true, false]) {
+    const stays = draw(frameOf([boat], {}, { touches: [touch({ under })] }));
+    expect(stays.map(whole)).toEqual([true, true, false]);
+    expect(stays.map(({ hidden }) => hidden)).toEqual([false, false, !under]);
+  }
 });
 
 it('has whoever hangs in the hand kick, and a vehicle swing', () => {

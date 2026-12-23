@@ -10483,7 +10483,11 @@ export type VisibleAgent = {
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
   season?: 'visitors' | 'congregations' | 'stalls';
+  /** What the legend lists it as, instead of by its kind (in-view.ts); the main thread's own only. */
+  known?: Known;
 };
+/** What the wild scenes of the main thread go by in the legend (wildlife/, legend.ts `WILD`). */
+export type Known = 'bathers' | 'net-fishing' | 'lamp-fishing' | 'hyacinths';
 
 export type LifeTile = { key: string; tile: TileId; life: LifeGeometry };
 type LifeHistory = { ceded: TileId[]; quotas: Partial<Record<Mover['kind'], number>> };

@@ -3,7 +3,7 @@ import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loopLevels } from './mix';
 import { ground, scene } from './scene.test-utils';
-import { Bats, frogVoice, Frogs, Hush, type Cry } from './wild';
+import { Bats, Cues, frogVoice, Frogs, Hush, type Cry } from './wild';
 
 const METER = 1 / 111_200;
 type Chorus = Surroundings['frogs'];
@@ -148,5 +148,26 @@ describe('bats', () => {
     expect(heard(10, { agents: stream, zoom: 17 })).toEqual([]);
     const other = { ...bat(1), bird: { species: 'maya', pose: 0 } as const };
     expect(heard(10, { agents: [other] })).toEqual([]);
+  });
+});
+
+describe('the river and the plaza', () => {
+  const at = (east: number, id = 1) => ({ kind: 'flop', id, lng: east * METER, lat: 0 }) as const;
+
+  it('are heard as they happen, from close by and on their side', () => {
+    const hear = (east: number, zoom = 20) => new Cues().hear(scene({ zoom }), at(east), 0);
+    expect(hear(0)!.name).toBe('splash');
+    expect(hear(0)!.level.gain).toBeGreaterThan(2 * hear(60)!.level.gain);
+    expect(hear(0)!.level.gain).toBeGreaterThan(hear(0, 16)!.level.gain);
+    expect(hear(60)!.level.pan).toBeGreaterThan(0);
+    expect(hear(5000)).toBeUndefined();
+  });
+
+  it('are no more than a couple at a time', () => {
+    const cues = new Cues();
+    const heard = (now: number) =>
+      Array.from({ length: 9 }, (_, i) => cues.hear(scene({ zoom: 20 }), at(0, i), now));
+    expect(heard(0).filter(Boolean)).toHaveLength(2);
+    expect(heard(1).filter(Boolean)).toHaveLength(2);
   });
 });
