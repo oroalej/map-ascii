@@ -368,7 +368,7 @@ export function legendEntries(
       id: 'info:fish',
       classes: [],
       label: 'Fish (simulated)',
-      glyphs: '><>',
+      glyphs: '~0>',
       color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
     });
   if (life && inView && has('frogs'))

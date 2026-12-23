@@ -161,7 +161,9 @@ int leaping(vec2 mid, ivec2 at) {
   if (madeAt(mid - leap.xy * u_box) != ${Ground.water}) return -1;
   float since = leap.z - ${float(LEAPS.out)};
   if (since > 0.0 && since < ${float(LEAPS.ring)}) ring(leap.xy, since * ${float(RINGS.fish)});
-  return since > 0.0 || leap.y != 0.0 || abs(leap.x) > 1.0 ? -1 : (leap.x == 0.0) == (leap.w > 0.0) ? '<' : '>';
+  // From above: its tail, its back and its head.
+  float ahead = leap.x * leap.w;
+  return since > 0.0 || leap.y != 0.0 || abs(ahead) > 1.0 ? -1 : ahead < 0.0 ? '~' : ahead == 0.0 ? '0' : leap.w > 0.0 ? '>' : '<';
 }
 // Waves are short runs in rows, which the wind carries, each at a pace of its own: 0-1, one to a run.
 float runAt(ivec2 at) {

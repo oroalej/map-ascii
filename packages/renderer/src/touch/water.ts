@@ -36,20 +36,18 @@ const SECONDS = Math.max(
   FISH.after + FISH.seconds,
 );
 
-/** The drops thrown up from the middle, by how far aside and up they go, characters a second. */
-const DROPS = [
-  [-7, 7, "'"],
-  [6, 8, '.'],
-  [-3, 11, '.'],
-  [2, 9, ':'],
-  [9, 4, "'"],
-] as const;
+/** The drops that fly off to every side, by how far each goes, characters. */
+const DROPS = [3.2, 2.3, 2.9, 2.1, 2.7];
 
 function plop({ age, mark }: Pen) {
   if (age >= PLOP.seconds) return;
   mark(age < 0.12 ? 'o' : ':', 0, 0, PLOP.color);
-  for (const [aside, up, glyph] of DROPS)
-    mark(glyph, aside * age, -(up * age - 26 * age * age), PLOP.color);
+  DROPS.forEach((reach, i) => {
+    const turn = (2 * Math.PI * (i + 0.3)) / DROPS.length;
+    const far = reach * easeOut(age / PLOP.seconds, 2);
+    const down = (Math.sin(turn) * far) / RINGS.aspect;
+    mark(down < 0 ? "'" : '.', Math.cos(turn) * far, down, PLOP.color);
+  });
 }
 
 function rings({ age, mark }: Pen) {
@@ -135,16 +133,17 @@ function swim({ way: [x, y], swims, color }: Fish, which: number, { age, wide, t
   // It dives in the end, dimmer and dimmer.
   const paint = faded(color, t > 0.88 ? 2 : t > 0.74 ? 1 : 0);
   const flick = Math.floor(age * (t < 0.5 ? 14 : 7) + which) & 1;
+  // From above: its tail, which swings from side to side, its back and its head.
   if (Math.abs(y) > 1.6 * Math.abs(x)) {
     const head = y < 0 ? 0 : 1;
-    mark(y < 0 ? '^' : 'v', across, down + 1 - head, paint);
-    mark('0', across, down + head, paint);
+    mark('0', across, down + 1 - head, paint);
+    mark(y < 0 ? '^' : 'v', across, down + head, paint);
     return;
   }
-  const ahead = x > 0 ? 1 : 0;
-  mark(x > 0 ? (flick ? ')' : '>') : flick ? '(' : '<', across + 1 - 2 * ahead, down, paint);
-  mark('<', across + ahead - 1, down, paint);
-  mark('>', across + ahead, down, paint);
+  const ahead = x > 0 ? 1 : -1;
+  mark(flick ? '~' : '-', across - ahead, down, paint);
+  mark('0', across, down, paint);
+  mark(x > 0 ? '>' : '<', across + ahead, down, paint);
 }
 
 export const splash = (ground: Pool, scene: Click): Reaction => {

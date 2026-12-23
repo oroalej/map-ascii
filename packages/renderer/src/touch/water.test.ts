@@ -17,10 +17,8 @@ const click = (rows: readonly string[], seed: number, again = 0) =>
 const swimming = (marks: readonly Mark[]) =>
   marks.filter(({ color }) => color === 0xe4edf5 || color === 0xff9a3c);
 /** How many fish there are, by their bodies. */
-const fishIn = (marks: readonly Mark[]) => {
-  const glyphs = swimming(marks).map(({ glyph }) => glyph);
-  return glyphs.filter((glyph) => glyph === '0').length + glyphs.join('').split('<>').length - 1;
-};
+const fishIn = (marks: readonly Mark[]) =>
+  swimming(marks).filter(({ glyph }) => glyph === '0').length;
 
 it('opens rings one after the other, which break up as they widen', () => {
   const late = click(LAKE, 1, 1).map((touch) => ({ ...touch }));
@@ -57,6 +55,24 @@ it('sends fish off every way, first fast and then slower, and all of each stays 
     Math.max(...swimming(marksAt(click(LAKE, 0), age)).map(({ across }) => Math.abs(across))),
   );
   expect(far[1]! - far[0]!).toBeGreaterThan(far[2]! - far[1]!);
+});
+
+it('splashes to every side, and has fish swim head first, all as seen from above', () => {
+  const drops = marksAt(click(LAKE, 1, 5), 0.3).filter(({ color }) => color === 0xf2f8ff);
+  for (const side of ['across', 'down'] as const) {
+    expect(Math.min(...drops.map((drop) => drop[side]))).toBeLessThan(0);
+    expect(Math.max(...drops.map((drop) => drop[side]))).toBeGreaterThan(0);
+  }
+  for (const seed of SEEDS) {
+    const fish = swimming(marksAt(click(LAKE, seed), 0.9));
+    for (const { glyph, across, down } of fish) {
+      if ('<>'.includes(glyph)) expect(Math.sign(across)).toBe(glyph === '>' ? 1 : -1);
+      if (!'^v'.includes(glyph)) continue;
+      expect(Math.sign(down)).toBe(glyph === 'v' ? 1 : -1);
+      const back = down + (glyph === 'v' ? -1 : 1);
+      expect(fish).toContainEqual(expect.objectContaining({ glyph: '0', across, down: back }));
+    }
+  }
 });
 
 it('has hardly a fish left when it is clicked again, but the same rings', () => {
