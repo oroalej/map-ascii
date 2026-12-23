@@ -58,6 +58,7 @@ import {
   density,
   fireworkBursts,
   fixturePlaces,
+  groundUnder,
   type Interaction,
   type Surroundings,
 } from './surroundings';
@@ -289,7 +290,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
-export type { Interaction, SoundingAgent, Surroundings } from './surroundings';
+export type { Interaction, SoundingAgent, Surroundings, Underfoot } from './surroundings';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -1314,9 +1315,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let classShares: Surroundings['cover'] = {};
   /** What lies around the middle of the last read, worked out when it is first asked for. */
   let classesAround: () => Surroundings['nearby'] = () => ({});
+  let underfoot: Surroundings['underfoot'] = () => undefined;
 
   const readClasses = (now: number) => {
-    if (!classesStale || !targets || now - lastClassRead < CLASS_READ_MS) return;
+    if (!classesStale || !targets || !placement || now - lastClassRead < CLASS_READ_MS) return;
     classesStale = false;
     lastClassRead = now;
     const area = screenArea(view(), grid);
@@ -1326,6 +1328,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const height = Math.min(targets.rows, area.bottom) - top;
     if (width <= 0 || height <= 0) return;
     const generation = targetsGeneration;
+    const { toCell } = placement;
     const { w, h } = cellDev();
     const perPixel = metersPerCssPx(camera) / dpr;
     const cellMeters = { w: w * perPixel, h: h * perPixel };
@@ -1342,6 +1345,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         classShares = classCover(tally);
         let around: Surroundings['nearby'] | undefined;
         classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
+        underfoot = (lng, lat) => {
+          const [col, row] = toCell(lng, lat);
+          return groundUnder(texels, width, cellMeters, [col - left, row - top]);
+        };
         const classes = classesIn(tally);
         const key = classes.join(',');
         if (key === presentKey) return;
@@ -3922,6 +3929,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       month: cityMonth,
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
+      wet: wetness?.wet ?? 0,
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
@@ -3952,6 +3960,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ],
       cover: classShares,
       nearby: classesAround(),
+      underfoot,
       past: inPast(),
       dark: isDark(),
       shops: density(

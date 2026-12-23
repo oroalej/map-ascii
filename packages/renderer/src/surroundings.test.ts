@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest';
 import { classId, classTally } from './classes';
 import type { StreetFixture } from './life/fixtures';
-import { classCover, classesNearby, density, fireworkBursts, fixturePlaces } from './surroundings';
+import {
+  classCover,
+  classesNearby,
+  density,
+  fireworkBursts,
+  fixturePlaces,
+  groundUnder,
+} from './surroundings';
 
 it('shares the view out by class, empty cells included', () => {
   const ids = [classId('water_river'), classId('water_river'), classId('building'), 0];
@@ -26,6 +33,28 @@ it('says what lies around the middle of the view, the nearer the more, and on wh
   // From farther up the same cells are out of earshot.
   const far = classesNearby(read(rows), 5, { w: 130, h: 130 });
   expect(Object.keys(far)).toEqual(['building']);
+});
+
+it('finds the ground under a crown, and the street a sidewalk runs along', () => {
+  const [crown, lawn, path, road] = (['tree_crown', 'grass', 'path', 'road_minor'] as const).map(
+    classId,
+  ) as [number, number, number, number];
+  const rows = [
+    [lawn, crown, crown, 0, path, road],
+    [lawn, lawn, crown, 0, path, road],
+    [lawn, crown, crown, 0, path, road],
+  ];
+  const texels = new Uint8Array(rows.flat().flatMap((id) => [id, 0, 0, 255]));
+  const under = (at: [number, number], size = 2) =>
+    groundUnder(texels, 6, { w: size, h: size }, at);
+  expect(under([0.5, 1.5])).toEqual({ cls: 'grass', street: false });
+  expect(under([1.9, 0.1])).toEqual({ cls: 'grass', street: false });
+  expect(under([4.5, 1.5])).toEqual({ cls: 'path', street: true });
+  expect(under([3.5, 1.5])).toEqual({ cls: undefined, street: true });
+  // Nothing but leaves for meters around.
+  expect(under([2.5, 1.5], 5)).toEqual({ cls: 'tree_crown', street: false });
+  expect(under([6.2, 1])).toBeUndefined();
+  expect(under([-0.2, 1])).toBeUndefined();
 });
 
 it('counts the places in view per square kilometer', () => {

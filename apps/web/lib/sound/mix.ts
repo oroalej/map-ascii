@@ -23,7 +23,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   wind: 0.6,
   gale: 0.42,
   leaves: 0.6,
-  grass: 0.46,
+  grass: 0.4,
+  rice: 0.45,
+  hedge: 0.4,
   water: 0.45,
   crickets: 0.1,
   frogs: 0.16,
@@ -127,6 +129,18 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   grumble: 0.2,
   alarm: 0.08,
   hiss: 0.18,
+  skitter: 0.2,
+  // Evened out by how loud each is measured to be: soft ground a little under a sidewalk.
+  stepConcrete: 0.45,
+  stepAsphalt: 0.48,
+  stepTile: 0.32,
+  stepWood: 0.4,
+  stepGravel: 0.24,
+  stepEarth: 0.42,
+  stepGrass: 0.1,
+  stepLeaves: 0.17,
+  stepMud: 0.14,
+  stepWet: 0.22,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -222,11 +236,22 @@ const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] a
 /** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
 const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat']);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
-const BLADES = ['grass', 'park', 'shrubs', 'planting', 'farmland'] as const;
-const GREEN = [...TREES, ...BLADES] as const;
+const LAWNS = ['grass', 'park'] as const;
+const FIELDS = ['farmland'] as const;
+const SHRUBS = ['shrubs', 'planting'] as const;
+const GREEN = [...TREES, ...LAWNS, ...FIELDS, ...SHRUBS] as const;
+/** What the wind bends, and how much more of it than its share of the ground is heard. */
+const PLANTS = [
+  ['leaves', TREES, 4],
+  ['grass', LAWNS, 3],
+  ['rice', FIELDS, 3],
+  ['hedge', SHRUBS, 6],
+] as const;
+/** Where dry leaves scuttle along. */
+const PAVED = ['road_major', 'road_mid', 'road_minor', 'path', 'paving', 'parking'] as const;
 
 /** How much of a city the whole view holds, 0-1: a house or two among fields is none. */
-const built = ({ cover }: Surroundings) =>
+export const built = ({ cover }: Surroundings) =>
   ramp(
     0.03,
     0.25,
@@ -366,7 +391,9 @@ export function loopLevels(
     // A murmur takes a crowd: one or two people pass in silence.
     if (name === 'crowd') level = near * ramp(1.5, 20, power);
     else if (name === 'throng') level = near * event;
-    else if (name === 'steps') level = ramp(17.5, 20.5, s.zoom) * loudness(power / 3);
+    // The nearest few are heard step by step (walkers.ts). This is the shuffle of all the others.
+    else if (name === 'steps')
+      level = ramp(17, 19.5, s.zoom) * loudness(Math.max(0, power - 3) / 6);
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
@@ -403,9 +430,12 @@ export function loopLevels(
   set('wind', s.wind * (0.5 - 0.15 * near));
   const low = ramp(14.5, 18, s.zoom);
   set('gale', low * ramp(0.2, 1.4, air.gust));
-  const bends = (0.15 * s.wind + air.gust) / 1.7;
-  set('leaves', low * bends * clamp(4 * share(s, TREES)) ** 0.75);
-  set('grass', low * bends * clamp(3 * share(s, BLADES)) ** 0.75);
+  const bends = (0.25 * s.wind + air.gust) / 1.8;
+  for (const [name, classes, more] of PLANTS) {
+    const { share, pan } = spread(s, classes);
+    // In a lull they only whisper: the top of the sound opens up as they bend.
+    set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
+  }
   for (const [name, classes, reach] of s.nearby.water_river ? RIVER_IN_VIEW : WATERS) {
     const { share, pan } = spread(s, classes);
     // Not the last trickle at the edge of earshot.
@@ -473,6 +503,15 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   const homes = clamp(4 * share(s, ['building']));
   // What a gust bends or shakes complains while it passes.
   const strain = close * ramp(0.75, 1.4, air.gust);
+  const litter = clamp(3 * share(s, TREES)) * clamp(3 * share(s, PAVED));
+  const lifts = close * ramp(0.4, 1, air.gust) * (1 - Math.max(s.rain, s.wet));
+  if (litter * lifts > 0)
+    out.push({
+      name: 'skitter',
+      perMinute: 14 * Math.sqrt(litter),
+      pan: null,
+      gain: SHOT_GAIN.skitter * lifts,
+    });
   if (strain > 0)
     for (const [name, perMinute] of [
       ['creak', 16 * Math.sqrt(clamp(3 * share(s, TREES)))],

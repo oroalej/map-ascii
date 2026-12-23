@@ -2,6 +2,7 @@ import { brightness } from './air';
 import type { Level } from './mix';
 import { SOUND_RATE, synthesize, type LoopName, type ShotName, type SoundName } from './synth';
 import { PARTS, takesOf, KEPT } from './takes';
+import { clamp } from './view';
 
 const MASTER_GAIN = 1.6;
 /** Seconds a loop takes to follow its level. */
@@ -15,7 +16,7 @@ const LET_GO_MS = 4000;
 /** A sound that was still being made plays if it is no later than this. */
 const LATE_MS = 1500;
 /** Shots sounding at once: more are dropped. */
-const MAX_SHOTS = 12;
+const MAX_SHOTS = 16;
 /** Whose last answers can still be ended. The ones before those are over, or as good as. */
 const MAX_ANSWERS = 12;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
@@ -39,6 +40,10 @@ const STEADY: ReadonlySet<LoopName> = new Set([
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
 const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums']);
 
+/** Loops that stand around the visitor: one take to the left and another to the right, this far. */
+const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge']);
+const APART = 0.55;
+
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set([
   'rain',
@@ -47,6 +52,8 @@ const OPEN: ReadonlySet<SoundName> = new Set([
   'gale',
   'leaves',
   'grass',
+  'rice',
+  'hedge',
   'thunder',
 ]);
 
@@ -147,13 +154,32 @@ class SoundBank {
   }
 }
 
+/** Every loop with its level, and the ones all around twice: once for each side. */
+function* sides(
+  levels: ReadonlyMap<LoopName, Level>,
+): Generator<[name: LoopName, level: Level, side: string]> {
+  for (const [name, level] of levels) {
+    if (!AROUND.has(name)) {
+      yield [name, level, ''];
+      continue;
+    }
+    // Two of them are as loud as one was.
+    const gain = level.gain * Math.SQRT1_2;
+    for (const [side, away] of [
+      ['<', -APART],
+      ['>', APART],
+    ] as const)
+      yield [name, { ...level, gain, pan: clamp(level.pan + away, -1, 1) }, side];
+  }
+}
+
 /** Plays loops at set levels and single sounds over them. */
 export class Player {
   private readonly bank: SoundBank;
   private readonly out: GainNode;
   /** What everything but the weather is heard through. */
   private readonly air: BiquadFilterNode;
-  private readonly loops = new Map<LoopName, Channel & { turn: Turn; quietSince: number | null }>();
+  private readonly loops = new Map<string, Channel & { turn: Turn; quietSince: number | null }>();
   /** The take of each sound that plays next. */
   private readonly takes = new Map<SoundName, number>();
   private readonly shots = new Set<AudioNode>();
@@ -292,15 +318,18 @@ export class Player {
   /** Bring every loop to its level; the ones left out fade away. */
   setLoops(levels: ReadonlyMap<LoopName, Level>, now: number) {
     const time = this.context.currentTime;
-    for (const [name, level] of levels) {
+    const heard = new Set<string>();
+    for (const [name, level, side] of sides(levels)) {
       const { gain, pan, near } = level;
-      let loop = this.loops.get(name);
+      const key = `${name}${side}`;
+      heard.add(key);
+      let loop = this.loops.get(key);
       if (!loop) {
         const buffer = this.bank.get(name, this.next(name));
         if (!buffer) continue;
         const channel = this.channel(name, { ...level, gain: 0 });
         loop = { ...channel, turn: this.turn(name, buffer, channel.far), quietSince: null };
-        this.loops.set(name, loop);
+        this.loops.set(key, loop);
       } else if (time > loop.turn.until) {
         const buffer = this.bank.get(name, this.next(name));
         if (buffer) loop.turn = this.turn(name, buffer, loop.far, loop.turn);
@@ -313,15 +342,15 @@ export class Player {
       if (!STEADY.has(name))
         loop.turn.source.playbackRate.setTargetAtTime(0.96 + 0.08 * Math.random(), time, 3);
     }
-    for (const [name, loop] of this.loops) {
-      if (levels.has(name)) continue;
+    for (const [key, loop] of this.loops) {
+      if (heard.has(key)) continue;
       if (loop.quietSince === null) {
         loop.quietSince = now;
         loop.gain.gain.setTargetAtTime(0, time, FOLLOW);
       } else if (now - loop.quietSince > LET_GO_MS) {
         loop.turn.source.stop();
         loop.pan.disconnect();
-        this.loops.delete(name);
+        this.loops.delete(key);
       }
     }
   }

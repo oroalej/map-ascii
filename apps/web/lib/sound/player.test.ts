@@ -61,7 +61,7 @@ function listen(name: LoopName, seconds: number) {
 it('never plays the same take of a call twice in a row', () => {
   for (let i = 0; i < 60; i++) player.play('bark', LEVEL);
   const names = sources.map(({ name }) => name);
-  expect(names).toHaveLength(12);
+  expect(names).toHaveLength(16);
   names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
 });
 
@@ -125,6 +125,15 @@ it('brings in another take of a loop after a while', () => {
   expect(second!.name).not.toBe(first!.name);
   expect(second!.start.mock.calls[0]![0]).toBeGreaterThan(13);
   expect(first!.stop.mock.calls[0]![0]).toBeGreaterThan(second!.start.mock.calls[0]![0] as number);
+});
+
+it('puts another tree on each side, both gone when the wind drops', () => {
+  const [left, right, ...rest] = listen('leaves', 5);
+  expect(rest).toEqual([]);
+  expect(left!.name).not.toBe(right!.name);
+  for (let t = 5; t < 10; t += 0.25, context.currentTime = t) player.setLoops(new Map(), t * 1000);
+  expect(left!.stop).toHaveBeenCalledTimes(1);
+  expect(right!.stop).toHaveBeenCalledTimes(1);
 });
 
 it('changes the parts of a tune where a lap ends', () => {
