@@ -696,6 +696,8 @@ const SETTLE_MS = 150;
 const CUES_REST_MS = 150;
 /** The simulation starts this long after the first tiles show, however busy the compiler still is. */
 const LIFE_START_MS = 8000;
+/** The hour of a story, and of a year before the map's own, minutes past midnight. */
+const TOLD_AT = { day: 10 * 60, night: 21 * 60 };
 /** What keeps its name while a scene plays. */
 const STREET_RANKS: ReadonlySet<LabelRank> = new Set([
   LabelRank.roadMajor,
@@ -2453,13 +2455,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       );
     else livePause.reset();
     host.setLive(live?.id, live?.progress, occurrence);
-    // The moment the map shows: now, or today at the fixed time in the city.
+    // The moment the map shows: now, or today at the fixed time in the city. What the clock says now
+    // is nothing to another year: that has its day, and a story the day or the night it was.
     const playedTime = lifeActive() ? lifeView()?.procession?.time : undefined;
+    const told = playbill.story;
+    const hour =
+      life.time !== 'live'
+        ? life.time
+        : told || inPast()
+          ? TOLD_AT[(told?.night ?? 0) > 0.5 ? 'night' : 'day']
+          : undefined;
     const moment = playedTime
       ? new Date(playedTime.instantMs)
-      : life.time === 'live'
+      : hour === undefined
         ? now()
-        : atCityMinutes(now(), zone, life.time);
+        : atCityMinutes(now(), zone, hour);
     const position = solarPosition(moment, camera.lng, camera.lat);
     const next = daylightAt(position.altitude);
     const storm =
