@@ -18,6 +18,7 @@ import { INTERACTIONS } from './interactions';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
 import type { Mover, TileLife } from './simulate';
+import { VEHICLES } from './vehicles';
 import { lngLatToTile } from '../raster/tile-space';
 
 export const SERVICE_ROADS = Object.freeze({
@@ -45,13 +46,18 @@ export const SERVICE_ROADS = Object.freeze({
   /** Along a street, curbs are looked for so far apart, m. */
   step: 3,
   /**
-   * Whether something fixed is in the way is looked at every so many m. So near a corner, m, it is the
+   * Whether something fixed is in the way of it along the streets is looked at every so many m: a
+   * body that swings round a corner touches one for less than a meter. So near a corner, m, it is the
    * turn that doesn't fit.
    */
-  trial: 1.5,
+  trial: 0.5,
   corner: 12,
-  /** So many streets are tried that way in a step, as each takes a while. */
-  trials: 4,
+  /** The same for a curb, first roughly. */
+  rough: 2,
+  exact: 1,
+  /** About so many places are looked at in a step, as that takes a while; `over` for a curb. */
+  trials: 160,
+  over: 40,
 } as const);
 
 /** A street in one direction, as far as its tile has it. Its points are in the order driven, m. */
@@ -79,14 +85,22 @@ export type Way = {
   /** The streets one after another, from the one it starts on, and where each is got on. */
   streets: Place[];
   cost: number;
+  /** Where it goes from there, as far as that is settled before it gets there. */
+  on?: Place[];
 };
 
 /**
  * What has been found of a tile with what stands in it by then: turns (`code>code`) and whole streets
- * (`>code`) that are shut to them, as something fixed is in the way, ways that are open, and
- * whether there is room at a curb.
+ * (`>code`) that are shut to them, as something fixed is in the way, ways that are open, whoever is
+ * still trying one, with so many m to go, and whether there is room at a curb.
  */
-type Trials = { by: unknown; shut: Set<string>; open: Set<string>; curbs: Map<string, boolean> };
+type Trials = {
+  by: unknown;
+  shut: Set<string>;
+  open: Set<string>;
+  trying: Map<string, { ghost: Mover; metres: number }>;
+  curbs: Map<string, boolean>;
+};
 
 const curbKey = ({ street, at }: Place) => `${street.code}/${at.toFixed(1)}`;
 const roadWidth = (life: TileLife, line: number) => life.geo.widths[line] || DEFAULT_ROAD_WIDTH_M;
@@ -112,8 +126,9 @@ export class ServiceRoads {
   private borders = new WeakMap<Street, readonly Border[]>();
   private readonly trials = new WeakMap<TileLife, Trials>();
   lives: readonly TileLife[] = [];
-  /** Streets that can still be tried in this step; below 0, one had to wait for the next. */
+  /** The trials left for this step, and whether some had to wait for the next. */
   private left = 0;
+  spent = false;
 
   constructor(
     private readonly owns: (life: TileLife, p: Point) => boolean,
@@ -123,6 +138,7 @@ export class ServiceRoads {
   /** The tiles there are by now; whether they are others than before. */
   update(lives: Iterable<TileLife>): boolean {
     this.left = SERVICE_ROADS.trials;
+    this.spent = false;
     const now = [...lives];
     if (now.length === this.lives.length && now.every((life) => this.lives.includes(life)))
       return false;
@@ -291,7 +307,13 @@ export class ServiceRoads {
     if (!trials || trials.by !== life.laneTerrain)
       this.trials.set(
         life,
-        (trials = { by: life.laneTerrain, shut: new Set(), open: new Set(), curbs: new Map() }),
+        (trials = {
+          by: life.laneTerrain,
+          shut: new Set(),
+          open: new Set(),
+          trying: new Map(),
+          curbs: new Map(),
+        }),
       );
     return trials;
   }
@@ -307,9 +329,11 @@ export class ServiceRoads {
     );
   }
 
-  /** Whether something is still open, for the next step. */
-  get spent(): boolean {
-    return this.left < 0;
+  /** How many trials more there is time for in this step, of so many. */
+  private spend(trials: number): number {
+    const some = Math.min(trials, this.left);
+    this.left -= some;
+    return some;
   }
   /**
    * Whether a vehicle would get along a way past everything fixed. If not, what stops it is shut from
@@ -332,39 +356,48 @@ export class ServiceRoads {
       run += lengthOf(--first);
     const codes = streets.slice(first, leg + 2).map((s) => s.street.code),
       key = `${codes.join('>')}${on ? '' : '.'}`,
-      { open } = this.trialsIn(life);
+      { open, trying } = this.trialsIn(life);
     const after = `${street.code}>${on?.street.code ?? ''}`;
     if (open.has(key) || (first === leg && open.has(after))) return true;
-    if (--this.left < 0) return false;
-    const from = streets[first]!,
-      { code, length } = from.street,
-      back = !!(code & 1);
-    // On the street before, only the end of it matters.
-    const start = from.at + (first < leg ? Math.max(0, lengthOf(first) - corner) : 0);
-    const runner = life.placeSeed(
-      {
-        ...m,
-        line: code >> 1,
-        dir: back ? -1 : 1,
-        maneuver: undefined,
-        lat: undefined,
-        roadShift: undefined,
-      },
-      (back ? length - start : start) * life.perMeter,
-    );
-    if (!runner?.routing) return true;
-    runner.routing = {
-      ...runner.routing,
-      route: { from: runner.routing.turns, exits: codes.slice(1) },
-    };
-    let metres = lengthOf(leg) + (on ? corner : -corner) - (start - from.at);
-    for (let i = first; i < leg; i++) metres += lengthOf(i);
-    const stuck = life.hitch(runner, metres, trial);
-    if (!stuck) {
+    let tried = trying.get(key);
+    if (!tried) {
+      const from = streets[first]!,
+        { code, length } = from.street,
+        back = !!(code & 1);
+      // On the street before, only the end of it matters.
+      const start = from.at + (first < leg ? Math.max(0, lengthOf(first) - corner) : 0);
+      const ghost = life.placeSeed(
+        {
+          ...m,
+          line: code >> 1,
+          dir: back ? -1 : 1,
+          maneuver: undefined,
+          lat: undefined,
+          roadShift: undefined,
+        },
+        (back ? length - start : start) * life.perMeter,
+      );
+      if (!ghost?.routing) return true;
+      const { routing } = ghost;
+      ghost.routing = { ...routing, route: { from: routing.turns, exits: codes.slice(1) } };
+      let metres = lengthOf(leg) + (on ? corner : -corner) - (start - from.at);
+      for (let i = first; i < leg; i++) metres += lengthOf(i);
+      trying.set(key, (tried = { ghost, metres }));
+    }
+    const { ghost } = tried,
+      now = this.spend(Math.max(1, tried.metres / trial)) * trial;
+    const hit = now > 0 && life.hitches(ghost, now, trial);
+    tried.metres -= now;
+    if (!hit && (!now || tried.metres > 0)) {
+      this.spent = true;
+      return false;
+    }
+    trying.delete(key);
+    if (!hit) {
       open.add(key).add(after);
       return true;
     }
-    const place = this.placeOf(life, stuck),
+    const place = this.placeOf(life, ghost),
       where = streets.findIndex((s, i) => i >= first && i <= leg + 1 && s.street === place.street);
     // It went another way than told: whatever there is in that one says nothing about this.
     if (where < 0) return true;
@@ -489,7 +522,7 @@ export class ServiceRoads {
    */
   curbAt(street: Street, at: number): CurbSpot | undefined {
     const spot = this.legalAt(street, at);
-    return spot && this.roomAt({ street, at, spot }) ? spot : undefined;
+    return spot && this.roomAt({ street, at, spot }, true) ? spot : undefined;
   }
   /** That, but for whether a vehicle fits in there (`roomAt`), which takes longer to find out. */
   private legalAt(street: Street, at: number): CurbSpot | undefined {
@@ -552,32 +585,57 @@ export class ServiceRoads {
     }
     return spot;
   }
-  /** Whether nothing fixed is in the way there, nor all the way over to it and back into the lane. */
-  roomAt(curb: Pick<Curb, 'street' | 'at' | 'spot'>): boolean {
+  /**
+   * Whether nothing fixed is in the way there, nor all the way over to it and back into the lane. With
+   * `soon` it is answered at once, not only if there is time for it in this step.
+   */
+  roomAt(curb: Pick<Curb, 'street' | 'at' | 'spot'>, soon = false): boolean {
     const { street, at, spot } = curb,
       { life, code, length } = street,
       { scenes, laneTerrain: terrain } = life,
       { curbs } = this.trialsIn(life),
       known = curbs.get(curbKey(curb));
     if (!terrain || known !== undefined) return known ?? true;
-    const clear = (way: 1 | -1, reach: (probe: Mover) => number): boolean => {
-      for (let run = 0, most = 0; run <= most; run += SERVICE_ROADS.trial) {
+    if (!soon && this.spend(SERVICE_ROADS.over) < SERVICE_ROADS.over) {
+      this.spent = true;
+      return false;
+    }
+    const { length: long, width } = VEHICLES[PROBE.vehicle];
+    const clear = (way: 1 | -1, reach: (probe: Mover) => number, exact: boolean): boolean => {
+      let last: Point | undefined;
+      const step = exact ? SERVICE_ROADS.exact : SERVICE_ROADS.rough;
+      for (let run = 0, most = 0; run <= most; run += step) {
         const there = at + way * run,
+          on = this.pointAt(street, there),
           probe = life.placeSeed(
             { ...PROBE, line: code >> 1, dir: code & 1 ? -1 : 1 },
             (code & 1 ? length - there : there) * life.perMeter,
           );
         if (!probe) return false;
         most = reach(probe);
-        const hits = () => life.groundBodies(probe).some((body) => terrain.hits(body));
-        if (scenes.asPulledOver(probe, spot, most, hits)) return false;
+        if (exact) {
+          const hits = () => life.groundBodies(probe).some((body) => terrain.hits(body));
+          if (scenes.asPulledOver(probe, spot, most, hits)) return false;
+          continue;
+        }
+        const off = scenes.asPulledOver(probe, spot, most, () => life.offsetOf(probe)),
+          x = on.x - on.hy * off,
+          y = on.y + on.hx * off,
+          // Its nose goes the way it moves.
+          ahead = last ? Math.hypot(x - last.x, y - last.y) * way : 1,
+          hx = last ? (x - last.x) / ahead : on.hx,
+          hy = last ? (y - last.y) / ahead : on.hy;
+        if (terrain.hits({ x, y, hx, hy, length: long, width })) return false;
+        last = { x, y };
       }
       return true;
     };
     // It doesn't begin before it is out of the last corner.
-    const room =
-      clear(-1, (m) => Math.min(scenes.curbReach(m), at - FILLET.maxM)) &&
-      clear(1, (m) => scenes.curbBack(m));
+    const over = (exact: boolean) =>
+      clear(-1, (m) => Math.min(scenes.curbReach(m), at - FILLET.maxM), exact) &&
+      clear(1, (m) => scenes.curbBack(m), exact);
+    // Most curbs are out of the question at a glance, which is a lot faster.
+    const room = over(false) && over(true);
     curbs.set(curbKey(curb), room);
     return room;
   }
@@ -631,7 +689,8 @@ export class ServiceRoads {
 
   /**
    * The nearest curbs to a place in the city within `reach` m, one to each street and direction. A
-   * vehicle may not fit in there: ask `roomAt`, and `curbBy` for another on that street.
+   * vehicle may not fit in there: ask `roomAt`, and `curbBy` for the nearest on that street where one
+   * does.
    */
   curbsNear(at: LngLat, reach: number, width: number): Curb[] {
     const found: Curb[] = [];
@@ -646,20 +705,15 @@ export class ServiceRoads {
         for (const code of [line * 2, line * 2 + 1]) {
           if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
           const street = this.street(life, code),
-            curb = this.curbBy(street, at, reach, (there) => this.legalAt(street, there));
+            curb = this.curbBy(street, at, reach, false);
           if (curb) found.push(curb);
         }
       }
     }
     return found.sort((a, b) => a.off - b.off);
   }
-  /** The nearest curb on one street. */
-  curbBy(
-    street: Street,
-    at: LngLat,
-    reach: number,
-    curbAt = (there: number) => this.curbAt(street, there),
-  ): Curb | undefined {
+  /** The nearest curb on one street; none, too, if `spent`. */
+  curbBy(street: Street, at: LngLat, reach: number, fits = true): Curb | undefined {
     const { tile, perMeter } = street.life,
       { x, y } = lngLatToTile(tile, ...at),
       middle = this.nearest(street, { x: x / perMeter, y: y / perMeter }).at;
@@ -667,12 +721,13 @@ export class ServiceRoads {
     for (let i = 0; i * SERVICE_ROADS.step <= reach; i++) {
       for (const side of i ? [-1, 1] : [1]) {
         const there = middle + i * side * SERVICE_ROADS.step,
-          spot = curbAt(there);
-        if (!spot) continue;
+          spot = this.legalAt(street, there);
+        if (!spot || (fits && !this.roomAt({ street, at: there, spot }))) continue;
         const off = Math.hypot(spot.x - x, spot.y - y) / perMeter;
         if (off <= reach && off < (best?.off ?? Infinity)) best = { street, at: there, spot, off };
       }
       // Farther along, a straight street only gets farther away.
+      if (this.spent) return;
       if (best) return best;
     }
     return;
