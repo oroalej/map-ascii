@@ -186,7 +186,7 @@ City {                           // cities/<slug>/city.json
     crops?: { rice?: {
       source: string; notes?: string;
       calendar: { from: string; stage: 'fallow' | 'flooded' | 'transplanted' | 'growing' | 'ripe' | 'harvested' }[];
-      // The harvest scene (SPEC.md §4 "Harvest"). Hours are [start, end) on the shown clock, 0–24.
+      // The harvest scene (SPEC.md §4 "Palay drying", "Rice plots"). Hours are [start, end) on the shown clock, 0–24.
       // Without `burningHours` the city shows no smoke, so burning can be switched off here.
       harvest?: {
         dryingHours: [number, number];
@@ -672,7 +672,7 @@ The pipeline analyzes collinearity at 0.3 m without changing the footprint. Cand
 
 Renderer defaults: absent roof shape becomes hipped; `flat`, `gabled`, `hipped` and `pyramidal` have explicit behavior; any other explicit shape falls back to gabled. These are illustrative inferences, not historical or surveyed facts. Landmark plan `at` anchors require a standing building; point monuments retain `offset_m`. Optional plan `credit` strings are deduplicated into city metadata attribution. Reference URLs and estimate qualifications remain in `sources`.
 
-Rice-stage calendars are optional and carry their own sources. They follow the real city date, with stage progress across actual adjacent calendar years. Configured rice calendars are disclosed as illustrative in the farmland legend, without verification status metadata. Curated farmland uses the existing landuse layer/zoom band and receives ordinary farm places. Derivations must retain source permission, identifiers, acquisition dates, exclusions and territory checks; attribution alone does not license imagery extraction. Remove or subtract curated overlaps when OSM gains farmland: current merge warnings do not automatically replace those areas.
+Rice-stage calendars are optional and carry their own sources. They follow the real city date, with stage progress across actual adjacent calendar years. Configured rice calendars are disclosed as illustrative in the farmland legend, without verification status metadata. What the pack gives other crops is a share of the farms in a box, never of a mapped field: `areas` follows a source's ratios for the places inside it, and says so in `notes`. Curated farmland uses the existing landuse layer/zoom band and receives ordinary farm places. Derivations must retain source permission, identifiers, acquisition dates, exclusions and territory checks; attribution alone does not license imagery extraction. Remove or subtract curated overlaps when OSM gains farmland: current merge warnings do not automatically replace those areas.
 
 ### Food places and dishes
 

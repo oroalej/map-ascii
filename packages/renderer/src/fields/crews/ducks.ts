@@ -106,13 +106,13 @@ const BACK = { takes: [1.7, 0.36], most: [1.5, 3.4], turns: 0.16, hurries: 2.3 }
 const TURNS = 7,
   SOON = 0.4,
   STANDS = 0.05;
-/** m: how far behind the last of them he walks, how far to the sides, and how long his step is. */
+/** m: how far behind the last of them the herder walks, how far to the sides, and how long their step is. */
 const HERDER = { behind: 3, sides: 1.5, every: 24, stride: 0.5, far: 5 } as const;
-/** m and s: from his hand, how long it is, how far it swings, rad, and the strip of cloth on it. */
+/** m and s: from the herder's hand, how long it is, how far it swings, rad, and the strip of cloth on it. */
 const POLE = {
   hand: [0.35, 0.42],
   long: 4.7,
-  /** How far from his middle he is drawn, in characters. */
+  /** How far from their middle the herder is drawn, in characters. */
   clear: [2, 1.2],
   swings: 0.62,
   every: 6.8,
@@ -138,7 +138,7 @@ const SPECKS = {
 const LABELS = {
   duck: 'Duck of a herded flock (simulated)',
   feeds: 'Duck feeding in the stubble (simulated)',
-  herder: 'Herder with his ducks (simulated)',
+  herder: 'Duck herder (simulated)',
 } as const;
 /** The body, the head and the bill: brown ones, drakes and white ones. */
 const COLORS = {
@@ -868,7 +868,7 @@ function speck({ drawSeed, wet }: Duck, at: [number, number], age: number): Live
   return { id: drawSeed, at, seconds: Infinity, age: 0, layer: 'ground', draw };
 }
 
-/** Behind the last of them their herder walks, with his long pole over them. */
+/** Behind the last of them their herder walks, with a long pole over them. */
 function herder(scene: FieldScene, { farm, way, since, ducks }: Flock): VisibleAgent[] {
   const { ground, wide, worked, bounds } = scene;
   const { seed } = farm;
@@ -877,7 +877,7 @@ function herder(scene: FieldScene, { farm, way, since, ducks }: Flock): VisibleA
   const last = middle - (lengthOf(ducks.length) / 2) * WAY.wide;
   const { x: tailX, y: tailY, wide: broad } = placeOf(way, last, place);
   const { x, y, tx, ty, far } = placeOf(way, last - HERDER.behind * broad, place);
-  // As he goes he keeps now to one side of them and now to the other.
+  // On the way the herder keeps now to one side of them and now to the other.
   const aside = HERDER.sides * Math.sin((TAU * far) / evenly(way, HERDER.every));
   const at: Spot = [x - ty * aside, y + tx * aside];
   const spot = stand(ground, farm, at, [tailX - at[0], tailY - at[1]]);
@@ -901,7 +901,7 @@ function herder(scene: FieldScene, { farm, way, since, ducks }: Flock): VisibleA
 const markOf = (glyph: string): Figure => ({ key: `fields:pole${glyph}`, sizes: [[[[glyph, 'p']]]] }); // prettier-ignore
 const MARKS = Object.fromEntries([..."'-.|/\\~"].map((glyph) => [glyph, markOf(glyph)]));
 /**
- * The herder's pole, a line of single characters from his hand on, whichever way it points. It is over
+ * The herder's pole, a line of single characters from the hand on, whichever way it points. It is over
  * the ducks, and they are drawn after all people: so it comes after them, as one more on foot.
  */
 function poleOf(
@@ -916,7 +916,7 @@ function poleOf(
   const turn = Math.atan2(v, u) + POLE.swings * Math.sin(swing);
   const [east, south] = [Math.cos(turn), Math.sin(turn)];
   const drawn: Drawn[] = [];
-  /** A character so many of them off his hand, unless he is there himself. */
+  /** A character so many of them off the hand, unless the herder is there. */
   const mark = (glyph: string, col: number, row: number, color: number) => {
     const [x, y] = [col * wide, row * tall];
     const [front, right] = [POLE.hand[0] + x * u + y * v, POLE.hand[1] - x * v + y * u];
