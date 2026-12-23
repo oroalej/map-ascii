@@ -44,10 +44,10 @@ export type SoundingAgent = Pick<
   | 'people'
   | 'prop'
   | 'event'
-  | 'ahead'
   | 'line'
   | 'beacon'
   | 'peddler'
+  | 'fieldLabel'
 >;
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';
@@ -57,17 +57,24 @@ export type SoundingPlace = {
 
 let placedFor: readonly StreetFixture[] | undefined;
 let placed: SoundingPlace[] = [];
-/** The rides and Christmas trees among the fixtures; found again only when those change. */
+/**
+ * The Christmas trees among the fixtures and one place per carnival, at its carousel where it has
+ * one; found again only when the fixtures change.
+ */
 export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace[] {
   if (fixtures === placedFor) return placed;
   placedFor = fixtures;
-  placed = fixtures.flatMap((fixture) => {
-    if (fixture.kind !== 'season-installation') return [];
+  const found = new Map<string, SoundingPlace>();
+  for (const fixture of fixtures) {
+    if (fixture.kind !== 'season-installation') continue;
     const { record } = fixture;
-    if (record.kind !== 'carnival' && record.kind !== 'christmas-tree') return [];
+    if (record.kind !== 'carnival' && record.kind !== 'christmas-tree') continue;
+    const carousel = record.kind === 'carnival' && record.style === 'carousel';
+    if (found.has(record.installation) && !carousel) continue;
     const [lng, lat] = record.at;
-    return [{ kind: record.kind, lng, lat }];
-  });
+    found.set(record.installation, { kind: record.kind, lng, lat });
+  }
+  placed = [...found.values()];
   return placed;
 }
 

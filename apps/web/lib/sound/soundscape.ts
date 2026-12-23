@@ -9,9 +9,9 @@ import { Player } from './player';
 const TICK_MS = 250;
 /** No two calls start within this long of each other. */
 const CALL_GAP_MS = 400;
-/** A burst is heard if it broke this recently, s; from far up, a few at a time. */
+/** A burst is heard if it broke this recently, s, and only this long after another, in ms. */
 const BURST_AGE = 0.8;
-const BURSTS_A_TICK = 2;
+const BURST_GAP_MS = { near: 700, far: 2500 };
 /** A school bell may ring this long after its time, min. */
 const SCHOOL_BELL_MINUTES = 2;
 
@@ -72,18 +72,21 @@ export function startSoundscape(
   let lastCall = -Infinity;
   /** The fireworks already heard, while they are still in the air. */
   let burst: ReadonlySet<number> = new Set();
-  const playBursts = (s: Surroundings) => {
-    const fresh = s.bursts.filter(({ id, age }) => age < BURST_AGE && !burst.has(id));
-    for (const { x } of fresh.slice(0, BURSTS_A_TICK))
+  let lastBurst = -Infinity;
+  const playBursts = (s: Surroundings, now: number) => {
+    const fresh = s.bursts.find(({ id, age }) => age < BURST_AGE && !burst.has(id));
+    if (fresh && now - lastBurst > (s.zoom < 16 ? BURST_GAP_MS.far : BURST_GAP_MS.near)) {
+      lastBurst = now;
       player.play(
         'burst',
         {
           gain: SHOT_GAIN.burst * (0.3 + 0.7 * nearness(s.zoom)) * (0.5 + 0.5 * Math.random()),
-          pan: 0.7 * Math.min(1, Math.max(-1, x)),
+          pan: 0.7 * Math.min(1, Math.max(-1, fresh.x)),
         },
         0.2 * Math.random(),
         0.8 + 0.4 * Math.random(),
       );
+    }
     burst = new Set(s.bursts.map(({ id }) => id));
   };
   /** The school bell time already rung, until its minutes pass. */
@@ -117,7 +120,7 @@ export function startSoundscape(
     const now = performance.now();
     const heard = crowds(s, local);
     player.setLoops(loopLevels(s, local, heard), now);
-    playBursts(s);
+    playBursts(s, now);
     playSchoolBell(s);
     for (const { delay, ...level } of bells?.step(s, now, TICK_MS) ?? [])
       player.play('bell', level, delay);

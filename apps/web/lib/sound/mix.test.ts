@@ -143,6 +143,20 @@ it('hears crossings, ball games, a parade and the places that play', () => {
   expect(crowds(scene({ agents, event: 'mass' })).has('drums')).toBe(false);
 });
 
+it('takes the agents as the simulation packs them', () => {
+  const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
+  const names = (over: Partial<SoundingAgent>) =>
+    [...crowds(scene({ agents: [person(over)] })).keys()].sort();
+  expect(names({ vehicle: 'carabao', people: [look] })).toEqual(['crowd', 'moo']);
+  expect(names({ vehicle: 'hand-tractor', people: [look] })).toEqual(['crowd', 'motorboat']);
+  expect(names({ prop: 'ball', fieldLabel: 'Ember' })).toEqual([]);
+  expect(names({ people: [look] })).toEqual(['crowd']);
+  expect(names({ people: [look, { ...look, flap: 1 }] })).toEqual(['crowd', 'steps']);
+  const train = { kind: 'train', vehicle: 'locomotive' } as const;
+  expect(names(train)).toEqual(['train', 'trainHorn']);
+  expect(names({ ...train, parked: true })).toEqual([]);
+});
+
 it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
   const cover = { building: 0.4, trees: 0.2 } as const;
   const storm = scene({ cover, rain: 1 });

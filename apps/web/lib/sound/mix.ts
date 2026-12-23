@@ -30,7 +30,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   tinRoof: 0.4,
   cicadas: 0.12,
   steps: 0.2,
-  carnival: 0.3,
+  carnival: 0.24,
   musicBox: 0.16,
   drums: 0.6,
 };
@@ -71,7 +71,6 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   truck: 'diesel',
   firetruck: 'diesel',
   motorboat: 'motorboat',
-  'hand-tractor': 'motorboat',
   banca: 'paddle',
   rowboat: 'paddle',
   baroto: 'paddle',
@@ -104,7 +103,6 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bicycle: 'bikeBell',
   bus: 'airBrake',
   truck: 'airBrake',
-  carabao: 'moo',
 };
 const BIRD_CALLS: Partial<Record<string, ShotName>> = {
   maya: 'chirp',
@@ -123,6 +121,15 @@ const PLACE_SOUNDS = {
 } as const;
 
 const WATER = ['water_river', 'water_stream', 'water_sea'] as const;
+const ROOFS = [
+  'building',
+  'building_daytime',
+  'building_school',
+  'building_market',
+  'building_religious',
+  'building_hospital',
+  'building_station',
+] as const;
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const GREEN = [...TREES, 'grass', 'park', 'shrubs', 'planting', 'farmland'] as const;
 
@@ -159,19 +166,28 @@ function listen(
   }
   if (kind === 'person') {
     // A ball or a crumb is packed as a person too.
-    if (agent.prop === 'ball') hear('bounce');
+    // So is an ember of burning straw, which has a name of its own.
+    if (agent.prop === 'ball' && !agent.fieldLabel) hear('bounce');
     if (agent.prop) return;
+    // What a farmer leads or drives comes with the farmer.
+    if (vehicle === 'carabao') hear('moo');
+    if (vehicle === 'hand-tractor') hear('motorboat');
     const people = agent.people?.length ?? 1;
     hear('crowd', people * (agent.event ? THRONG : 1));
     if (agent.event) {
       if (event === 'parade') hear('drums');
-    } else if (agent.ahead) hear('steps', people);
+    } else {
+      // Whoever stands or sits keeps both feet still.
+      const walking = agent.people?.filter((look) => look.flap !== 0).length ?? 0;
+      if (walking) hear('steps', walking);
+    }
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
     if (peddler && bellRingers?.has(peddler.id)) hear('vendorBell');
   } else if (kind === 'dog') hear('bark');
   else if (kind === 'cat') hear('meow');
   else if (kind === 'train') {
+    if (agent.parked) return;
     hear('train');
     // Its cars come one by one, and only the first of them blows.
     if (vehicle === 'locomotive') hear('trainHorn');
@@ -234,14 +250,15 @@ export function loopLevels(
     // A murmur takes a crowd: one or two people pass in silence.
     if (name === 'crowd') set(name, near * ramp(2, 25, power), pan);
     else if (name === 'steps') set(name, ramp(17.5, 20.5, s.zoom) * loudness(power / 3), pan);
-    // Small music, for those who come close.
+    // Music is for those who come close.
+    else if (name === 'carnival') set(name, ramp(16, 19, s.zoom) * loudness(power), pan);
     else if (name === 'musicBox') set(name, ramp(17.5, 19.5, s.zoom) * loudness(power), pan);
     else if (name in LOOP_GAIN) set(name as LoopName, near * loudness(power), pan);
   const green = share(s.cover, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
   const dry = 1 - 0.8 * s.rain;
   set('rain', s.rain * (0.6 + 0.4 * near));
-  set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * (s.cover.building ?? 0)));
+  set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s.cover, ROOFS)));
   const { cicadas } = local;
   if (
     cicadas &&
