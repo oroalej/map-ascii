@@ -83,6 +83,9 @@ export const ADOPT = {
   /** Quantized vertex matching tolerance in the destination tile's units. */
   vertexSnap: 2,
 } as const;
+/** Two CSS cells in meters; admission alone applies the minimum protected margin (births.ts). */
+export const spawnMargin = (cellMeters: number, aspect: number) =>
+  2 * cellMeters * Math.max(1, aspect);
 /** A lane's width, m (the pipeline's, for roads tagged with lanes but no width). */
 export const LANE_WIDTH_M = 3.2;
 /** The width of a road line without one, m. */

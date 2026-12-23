@@ -9,6 +9,7 @@ import { bodyCorners, type Body } from './occupancy';
 import type { LngLatBounds } from './procession';
 import type { Mover, TileLife } from './simulate';
 
+export { spawnMargin } from './config';
 export type LifeViewContext = { bounds: LngLatBounds; spawnMarginM: number };
 export type PendingSeed = {
   mover: Mover;
@@ -27,11 +28,6 @@ export const BIRTHS = {
   lifetime: 8,
   retrySeconds: 0.5,
 } as const;
-
-/** Two CSS cells in meters; admission alone applies the minimum protected margin. */
-export function spawnMargin(cellMeters: number, aspect: number) {
-  return 2 * cellMeters * Math.max(1, aspect);
-}
 
 export function viewRect(life: TileLife, view: LifeViewContext, margin: number) {
   const [w, s, e, n] = view.bounds;

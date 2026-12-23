@@ -1,15 +1,14 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
-import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
-import { spawnMargin } from './life/births';
 import {
   bandVisibility,
   CLASS_ZOOM,
   UTILITY_ZOOM,
   SEASON_ZOOM,
   EMOJI_ZOOM,
+  SPEECH_ZOOM,
   shopHours,
   shopOpen,
   resolveSeason,
@@ -193,6 +192,7 @@ import {
   LIFE_TILE_MIN_ZOOM,
   FLOOD,
   SHOP,
+  spawnMargin,
   STREETLIGHT,
   windowShareUniform,
   type Activity,
@@ -221,7 +221,8 @@ import { installationLamps, type InstallationFixture } from './life/seasonal-ins
 import { candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
-import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
+import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
+import { EMPTY_FOLKLORE } from './life/folklore-config';
 import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
@@ -2055,7 +2056,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     }
     const trackSpeech =
-      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= MOMENTS.zoom) ||
+      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= SPEECH_ZOOM) ||
       (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
@@ -2106,7 +2107,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       now - Math.max(lastInput, rideMovedAt) < CUES_REST_MS ||
       !lifeActive() ||
       !watch.watched() ||
-      camera.zoom < (kind === 'speech' ? MOMENTS.zoom : EMOJI_ZOOM) ||
+      camera.zoom < (kind === 'speech' ? SPEECH_ZOOM : EMOJI_ZOOM) ||
       !targets ||
       !placement ||
       !lifeAgents.length ||

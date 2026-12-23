@@ -1,6 +1,11 @@
 import { seasonContains } from '@atlas/shared';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
-import { FOLKLORE, type RuntimeFolklore } from './folklore-config';
+import {
+  EMPTY_FOLKLORE,
+  FOLKLORE,
+  folkloreMinimumZoom,
+  type RuntimeFolklore,
+} from './folklore-config';
 import {
   FolkloreGeometry,
   distance,
@@ -13,7 +18,6 @@ import {
 } from './folklore-geometry';
 import { manananggalPose, manananggalTiming } from './manananggal';
 import { between, hashString, random } from './random';
-import { LIFE_ZOOM } from './config';
 
 export type FolkloreCalendar = { epochDay: number; preview?: string };
 export type FolkloreSprite = {
@@ -32,7 +36,6 @@ export type FolkloreSprite = {
 };
 export type HauntPoint = { id: string; lng: number; lat: number; radius: number };
 export type FolklorePacket = { sprites: readonly FolkloreSprite[]; haunts: readonly HauntPoint[] };
-export const EMPTY_FOLKLORE: FolklorePacket = { sprites: [], haunts: [] };
 export type FolkloreBody = Point & {
   hx: number;
   hy: number;
@@ -109,8 +112,6 @@ export function ghostCount(
   const [low, high] = night.undas ? config.ghosts.undas_per_cemetery : config.ghosts.per_cemetery;
   return low + Math.floor(unitHash(`cemetery/${site.id}/${night.day}`) * (high - low + 1));
 }
-export const folkloreMinimumZoom = (sprite: Pick<FolkloreSprite, 'kind'>) =>
-  sprite.kind === 'ghost' ? LIFE_ZOOM.person.min : 15;
 function routePoint(route: readonly Point[], travel: number): Point {
   for (let i = 0; i + 1 < route.length; i++) {
     const length = distance(route[i]!, route[i + 1]!);
