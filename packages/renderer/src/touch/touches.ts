@@ -37,6 +37,8 @@ export type Touch = {
   draw?(pen: Pen): void;
   /** How hard the tree that stands over `at` shakes, 0-1, `age` seconds after the click. */
   shake?(age: number): number;
+  /** A new one takes the place of the one with the same key. */
+  key?: string;
   /** An emoji bubble over `at`, between two ages, so many characters up. */
   bubble?: { mood: EmojiMood; subject?: EmojiSubject; from: number; to: number; up?: number };
 };
@@ -53,6 +55,8 @@ export type TouchScene = {
   past: boolean;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
+  /** It is one of the city's churches with a bell. */
+  rings: (feature: FeatureInfo) => boolean;
   /** How many times the same thing was clicked just before this. */
   again: number;
   /** New for each click, 0-1, another one for each `tag`. */
@@ -81,6 +85,7 @@ export class Touches {
   private presses = new Map<string, { count: number; at: number }>();
 
   add(touches: readonly Touch[], now: number) {
+    this.live = this.live.filter(({ key }) => !key || !touches.some((touch) => touch.key === key));
     for (const touch of touches) this.live.push({ ...touch, id: ++this.serial, born: now });
     this.live.splice(0, this.live.length - MOST);
   }

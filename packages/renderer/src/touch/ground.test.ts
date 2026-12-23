@@ -64,6 +64,7 @@ it('reads what lies around a click, by meters from it', () => {
   // Past the edge of what is drawn.
   expect(ground!.kindAt(-10.6, 0)).toBeUndefined();
   expect(ground!.classAt(0, 16)).toBe(0);
+  expect([ground!.readAt(0, 14), ground!.readAt(0, 16)]).toEqual([true, false]);
 });
 
 it('takes the parts of a building for the building, and a campus for ground', () => {

@@ -20,6 +20,13 @@ it('keeps each touch as long as it takes, and the newest when there are too many
   expect(touches.now(5000)).toEqual([]);
 });
 
+it('puts a new one in the place of its forerunner', () => {
+  const touches = new Touches();
+  touches.add([{ ...touch(3), key: 'a' }, { ...touch(4), key: 'b' }, touch(5)], 0);
+  touches.add([{ ...touch(6), key: 'a' }, touch(7)], 1000);
+  expect(touches.now(1000).map(({ seconds }) => seconds)).toEqual([4, 5, 6, 7]);
+});
+
 it('counts clicks on the same thing until it has been left alone', () => {
   const touches = new Touches();
   expect([touches.press('a', 0), touches.press('a', 5000), touches.press('b', 5000)]).toEqual([

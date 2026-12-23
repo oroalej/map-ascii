@@ -29,6 +29,7 @@ export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo
     kindAt,
     classAt: (east, south) => classId(LETTERS[letterAt(east, south)]![1]),
     sameAt: (east, south) => kindAt(east, south) === kind,
+    readAt: () => true,
   };
   return ground;
 }
@@ -40,6 +41,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
   wind: null,
   past: false,
   factual: () => false,
+  rings: () => false,
   again: 0,
   chance: (tag) => (tag * 0.37 + 0.21) % 1,
   ...more,

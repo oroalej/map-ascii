@@ -1,0 +1,201 @@
+import { localMetricProjection } from '@atlas/shared';
+import { expect, it } from 'vitest';
+import { letter } from '../shaders/drawings';
+import { knock } from './building';
+import { groundFrom, marksAt, pictureAt, sceneOf } from './testing';
+import type { Touch, TouchScene } from './touches';
+
+const HOME = { kind: 'building=house' };
+/** A house 9 m wide on open ground; its wall to the south is 5 m from the click. */
+const house = (feature = {}, wide = 9, deep = 9) =>
+  groundFrom(
+    Array.from({ length: 41 }, (_, y) =>
+      Array.from({ length: 41 }, (_, x) =>
+        Math.abs(x - 20) <= wide / 2 && Math.abs(y - 20) <= deep / 2 ? '#' : '.',
+      ).join(''),
+    ),
+    { ...HOME, ...feature },
+  );
+const NIGHT: Partial<TouchScene> = { night: 1, minutes: 23 * 60 };
+const click = (more: Partial<TouchScene> = {}, ground = house()) => knock(ground, sceneOf(more))!;
+/** The window among what a knock draws, and where it is, m east and south of the click. */
+const windowIn = (touches: readonly Touch[]) => touches.find(({ key }) => key);
+const placeOf = (touch: Touch | undefined, { at } = house()) => {
+  const [east, north] = localMetricProjection(at).to([...touch!.at]);
+  return [east, -north] as const;
+};
+const all = (touches: readonly Touch[]) =>
+  Array.from({ length: 80 }, (_, i) => marksAt(touches, i / 10)).flat();
+
+it('puts the window in the wall below the click, or on the edge of the roof from afar', () => {
+  for (const [zoom, from, to] of [
+    [18, 2.5, 4.6],
+    [19, 4.5, 6.2],
+    [20, 4.5, 5.5],
+    [21, 4.5, 5.5],
+  ] as const) {
+    const [east, south] = placeOf(windowIn(click({ zoom }).touches));
+    expect(east).toBeCloseTo(0, 0);
+    expect(south).toBeGreaterThan(from);
+    expect(south).toBeLessThan(to);
+  }
+});
+
+it('takes another wall when a house stands against it, and the roof when none is near', () => {
+  // The next house begins right below the western half.
+  const joined = groundFrom(
+    Array.from({ length: 21 }, (_, y) =>
+      Array.from({ length: 21 }, (_, x) => (y > 4 && y < 14 && x > 2 && x < 18 ? '#' : '.')).join(
+        '',
+      ),
+    ),
+    HOME,
+  );
+  const ground = {
+    ...joined,
+    kindAt: (east: number, south: number) =>
+      south >= 3 && east < 2 ? 'building' : joined.kindAt(east, south),
+  };
+  const [east, south] = placeOf(windowIn(click({}, ground).touches), ground);
+  expect(east).toBeGreaterThanOrEqual(2);
+  expect(south).toBeGreaterThan(3);
+  const mall = house({}, 39, 39);
+  expect(windowIn(click({}, mall).touches)!.at).toEqual(mall.at);
+  // Where the picture ends, no wall does.
+  const cut = { ...house(), readAt: (_: number, down: number) => down < 4 };
+  expect(windowIn(click({}, cut).touches)!.at).toEqual(cut.at);
+});
+
+it('lights up at night, and someone looks about in it', () => {
+  const { touches, reply } = click({ ...NIGHT, chance: () => 0.1 });
+  expect(reply).toEqual({ kind: 'knock', answered: true, temper: 0 });
+  const window = windowIn(touches)!;
+  expect(pictureAt([window], 0.6, [4, 2]).trim()).toBe('');
+  expect(pictureAt([window], 2.3, [4, 2]).split('\n')).toEqual([
+    '',
+    '  .___.',
+    ' /[o::]\\',
+    "  '---'",
+    '  .:":.',
+  ]);
+  expect(window.bubble).toMatchObject({ mood: 'sleepy', up: 2 });
+  expect(marksAt([window], 2.3).every(({ glyph, glows }) => glows || glyph === ' ')).toBe(true);
+  expect(pictureAt([window], 5, [4, 2])).not.toContain('o');
+  expect(marksAt([window], 5.8).some(({ glows }) => glows)).toBe(false);
+  // By day it is dark inside.
+  const day = windowIn(click({ chance: () => 0.1 }).touches)!;
+  expect(marksAt([day], 2.3).some(({ glows }) => glows)).toBe(false);
+  expect(pictureAt([day], 1.3, [4, 2])).toContain('/[o  ]\\');
+  expect(day.bubble!.mood).toBe('gossip');
+  expect(windowIn(click({ minutes: 17 * 60 }).touches)!.bubble!.mood).toBe('happy');
+});
+
+it('is one character from afar', () => {
+  const window = windowIn(click({ ...NIGHT, zoom: 18 }).touches)!;
+  const far = { wide: 1.86, tall: 3.07 };
+  expect([0.8, 1.2, 5.4].map((age) => pictureAt([window], age, [2, 1], far).trim())).toEqual([
+    '"',
+    'o',
+    '"',
+  ]);
+});
+
+it('is taken worse each time, until nobody comes', () => {
+  for (const [scene, second] of [
+    [NIGHT, 'impatient'],
+    [{}, 'sideeye'],
+  ] as const) {
+    const visits = [0, 1, 2, 3, 4].map((again) => click({ ...scene, again, chance: () => 0.1 }));
+    expect(visits.map(({ reply }) => reply)).toEqual([
+      { kind: 'knock', answered: true, temper: 0 },
+      { kind: 'knock', answered: true, temper: 1 },
+      { kind: 'knock', answered: true, temper: 3 },
+      { kind: 'knock', answered: false, temper: 3 },
+      { kind: 'knock', answered: false, temper: 3 },
+    ]);
+    const windows = visits.map(({ touches }) => windowIn(touches));
+    expect(windows[1]!.bubble!.mood).toBe(second);
+    expect(windows[2]!.bubble!.mood).toBe('furious');
+    // The last to answer only shuts it again.
+    expect(windows[3]!.bubble).toBeUndefined();
+    expect(pictureAt([windows[3]!], 0.2, [4, 2])).toMatch(/\/\[(:::| {3})\]\\/);
+    expect(windows[4]).toBeUndefined();
+    expect(new Set(windows.slice(0, 4).map((window) => window!.key)).size).toBe(1);
+  }
+  const angry = click({ ...NIGHT, again: 1, chance: () => 0.9 });
+  expect(angry.reply).toMatchObject({ temper: 2 });
+  expect(windowIn(angry.touches)!.bubble!.mood).toBe('angry');
+});
+
+it('finds nobody in some houses, the same ones when knocked again', () => {
+  const answered = (scene: Partial<TouchScene>) =>
+    Array.from({ length: 300 }, (_, i) => {
+      const { touches, reply } = click(scene, house({ id: `osm:way/${i}` }));
+      const home = !!windowIn(touches);
+      expect(reply).toMatchObject({ kind: 'knock', answered: home });
+      // The knock itself is always seen.
+      expect(marksAt(touches, 0.1)).not.toEqual([]);
+      return home;
+    });
+  const share = (home: boolean[]) => home.filter(Boolean).length / home.length;
+  const night = answered(NIGHT);
+  expect(share(night)).toBeCloseTo(5 / 6, 1);
+  expect(answered({ ...NIGHT, again: 1 })).toEqual(night);
+  expect(share(answered({}))).toBeCloseTo(2 / 3, 1);
+});
+
+it('knows who is where at what hour', () => {
+  const answers = (feature: object, scene = {}) =>
+    (click(scene, house(feature)).reply as { answered: boolean }).answered;
+  for (const feature of [
+    { class: 'building_school', kind: 'amenity=school' },
+    { class: 'building_religious', kind: 'amenity=place_of_worship' },
+    { kind: 'building=office' },
+    { kind: 'building=warehouse' },
+    { kind: 'shop=supermarket' },
+  ]) {
+    expect(answers(feature)).toBe(true);
+    expect(answers(feature, NIGHT)).toBe(false);
+  }
+  for (const kind of ['building=shed', 'building=garage', 'building=roof', 'building=carport'])
+    expect(answers({ kind }) || answers({ kind }, NIGHT)).toBe(false);
+});
+
+it('rings the bell of a listed church, and leaves the rest to their facts', () => {
+  const church = house({ id: 'osm:way/7', class: 'building_religious', kind: 'building=church' });
+  const listed = { rings: () => true, factual: () => true };
+  const { touches, reply } = click(listed, church);
+  expect(reply).toEqual({ kind: 'bell', feature: church.feature });
+  // Out to one side and then to the other, in the arcs of its first stroke.
+  const [out, down, back] = [0.1, 0.55, 1].map((age) => pictureAt(touches, age));
+  expect(out).toContain(' .-^');
+  expect(down).toContain('/_o_\\');
+  expect(back).toContain('^-.');
+  expect(down).toMatch(/\( +\.\^\. +\)/);
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 1.86, tall: 3.07 })).toMatch(/\( +A +\)/);
+  // Rung again, it is one bell still.
+  expect(click({ ...listed, again: 1 }, church).touches.map(({ key }) => key)).toEqual(
+    touches.map(({ key }) => key),
+  );
+  expect(knock(church, sceneOf({ factual: () => true }))).toBeUndefined();
+  expect(knock(church, sceneOf({ ...listed, past: true }))).toBeUndefined();
+  expect(click({}, church).reply).toMatchObject({ kind: 'knock', answered: true });
+});
+
+it('is over in time, in characters the map has', () => {
+  for (const zoom of [17, 18, 19, 20, 21])
+    for (const scene of [{}, NIGHT, { rings: () => true }])
+      for (const again of [0, 1, 2, 3, 4])
+        for (const chance of [0.1, 0.9]) {
+          const { touches } = click({ ...scene, zoom, again, chance: () => chance });
+          for (const { glyph } of all(touches)) expect(() => letter(glyph)).not.toThrow();
+          for (const touch of touches) {
+            expect(touch.seconds).toBeLessThanOrEqual(6);
+            expect(touch.bubble?.to ?? 0).toBeLessThan(touch.seconds);
+            // Nobody and no light is left to vanish with it, and no sound.
+            const last = marksAt([touch], touch.seconds - 0.05);
+            expect(last.some(({ glyph }) => /[()]/.test(glyph))).toBe(false);
+            if (!('rings' in scene)) expect(last.some(({ glows }) => glows)).toBe(false);
+          }
+        }
+});

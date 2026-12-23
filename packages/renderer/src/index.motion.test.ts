@@ -29,6 +29,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
 import { LifeWorld } from './life/simulate';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
+import * as TouchModule from './touch';
 import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
@@ -1075,6 +1076,46 @@ describe('live motion preference', () => {
     draw(260);
     input.intents!.tap([200, 150], 'touch');
     expect(capture.mock.calls.at(-1)![1].firework).toBeUndefined();
+  });
+  it('knows a listed church and what opens facts, also by a part of them', async () => {
+    atlas.destroy();
+    labelFixture.enabled = true;
+    const interactive = vi.fn(({ id }: { id: string }) => id === 'osm:way/7');
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 20 },
+      year: 2026,
+      interactive,
+      cityLife: { source: 'Fixture', sounds: { bells: { places: ['osm:way/7'] } } },
+    });
+    await vi.dynamicImportSettled();
+    vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+      (_point, tap, _frame, _reads, _attachment, _current, done) => {
+        done(tap);
+        return true;
+      },
+    );
+    vi.mocked(lifeRaster).mockReturnValue({
+      owners: new Uint32Array(0),
+      life: new Uint8Array(0),
+      revision: 1,
+    } as NonNullable<ReturnType<typeof lifeRaster>>);
+    vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, at, _frame, done) =>
+      done({ kind: 'building', at, feature: { id: 'osm:way/1', class: 'building' } } as never),
+    );
+    const react = vi.spyOn(TouchModule, 'react').mockReturnValue(undefined);
+    // What answers comes with the drawings, after the first frame.
+    draw(100);
+    await vi.dynamicImportSettled();
+    draw(140);
+    input.intents!.tap([200, 150], 'touch');
+    const { rings, factual } = react.mock.lastCall![1];
+    const church = { id: 'osm:way/7', class: 'building_religious' };
+    const tower = { id: 'osm:way/8', class: 'building_part', parentId: church.id };
+    const house = { id: 'osm:way/9', class: 'building' };
+    expect([church, tower, house].map(rings)).toEqual([true, true, false]);
+    expect([church, tower, house].map(factual)).toEqual([true, true, false]);
   });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {
     atlas.destroy();

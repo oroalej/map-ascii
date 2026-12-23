@@ -36,6 +36,8 @@ export type TouchedGround = {
   classAt(east: number, south: number): number;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
   sameAt(east: number, south: number): boolean;
+  /** Whether anything was read there. */
+  readAt(east: number, south: number): boolean;
 };
 
 export type GroundFrame = {
@@ -116,6 +118,7 @@ export function readGround(
       classAt,
       kindAt,
       sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
+      readAt: (east, south) => texelAt(east, south) >= 0,
     });
   };
   attachments.forEach((attachment, i) =>
