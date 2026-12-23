@@ -14,7 +14,7 @@ import { LOW_SCREEN, MOUSE, SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
 import { useEmojiStore } from '@/state/emoji';
 import { useFlashlightStore } from '@/state/flashlight';
 import { useLifeStore } from '@/state/life';
-import { useMenuStore } from '@/state/menu';
+import { menuControls, useMenuStore } from '@/state/menu';
 import { useQualityStore } from '@/state/quality';
 import { useSoundStore } from '@/state/sound';
 import { useSpeechStore } from '@/state/speech';
@@ -393,6 +393,22 @@ it('makes way for the timeline on a low screen, which is not the choice it remem
   act(() => useAtlasStore.setState({ timelineOpen: true }));
   expect(shown()).toBe(false);
   expect(localStorage.getItem('atlas.menu')).toBeNull();
+});
+
+it('makes way for a story, and comes back when the timeline closes', async () => {
+  timelineControls.configure('test', true);
+  await mount(DESKTOP);
+  act(() => useAtlasStore.setState({ timelineOpen: true }));
+  expect(shown()).toBe(true);
+  act(() => useAtlasStore.setState({ selectedId: 'moment/flood' }));
+  expect(shown()).toBe(false);
+  // The next story leaves it as the visitor wants it.
+  click('Menu');
+  act(() => useAtlasStore.setState({ selectedId: 'moment/fire' }));
+  expect(shown()).toBe(true);
+  act(() => menuControls.hide());
+  act(() => timelineControls.close());
+  expect(shown()).toBe(true);
 });
 
 it('goes back to what it was left at when the window is widened from the width of a phone', async () => {

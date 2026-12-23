@@ -16,7 +16,7 @@ export const CREW = {
   stop: 0xff4438,
   go: 0x46e06c,
 } as const;
-/** What is as small as a person, for each of `SIZES` (agents.ts). */
+/** What is as small as a person, for each of `SIZES` (characters.ts). */
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
   cone: [[['(o)', 'php']], [['o', 'p']], [['o', 'p']], [['*', 'p']]],
   sack: [[['(&)', 'php']], [['&', 'p']]],

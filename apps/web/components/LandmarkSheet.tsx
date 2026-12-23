@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { selectPlace } from '@/state/selection';
-import { LandmarkDetails, type LandmarkDetailsProps } from './LandmarkDetails';
+import type { FactsShellProps } from './LandmarkPopover';
 import { focusFacts, publishFactsVisible } from './facts-visibility';
 import styles from './LandmarkFacts.module.css';
 
-export function LandmarkSheet({ sequence, ...body }: LandmarkDetailsProps & { sequence: number }) {
+/** The shell on a phone: a sheet along the bottom. */
+export function LandmarkSheet({ sequence, headingId, children }: FactsShellProps) {
   const [expanded, setExpanded] = useState(false);
   const swipeFrom = useRef<number | null>(null),
     root = useRef<HTMLDivElement>(null);
@@ -21,7 +22,7 @@ export function LandmarkSheet({ sequence, ...body }: LandmarkDetailsProps & { se
       data-expanded={expanded}
       role="dialog"
       aria-modal="false"
-      aria-labelledby={body.headingId}
+      aria-labelledby={headingId}
       data-speech-obstacle
     >
       <button
@@ -43,7 +44,7 @@ export function LandmarkSheet({ sequence, ...body }: LandmarkDetailsProps & { se
           swipeFrom.current = null;
         }}
       />
-      <LandmarkDetails {...body} />
+      {children}
     </div>
   );
 }

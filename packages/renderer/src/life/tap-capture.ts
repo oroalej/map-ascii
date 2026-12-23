@@ -27,11 +27,17 @@ export function captureTap(
   point: readonly [number, number],
   tap: Omit<LifeTap, 'id' | 'agent' | 'folklore'>,
   f: TapCaptureFrame,
-  reads: Pick<Readback, 'size' | 'request'>,
+  readback: Pick<Readback, 'request'>,
   attachment: number,
   current: () => boolean,
   done: (tap: Omit<LifeTap, 'id'>) => void,
 ): boolean {
+  // A click doesn't wait for room among the reads: what it pushes out is a hover's or a bubble's,
+  // which are asked for again.
+  const reads: Pick<Readback, 'size' | 'request'> = {
+    size: 0,
+    request: (...read) => readback.request(...read),
+  };
   if (f.labelsCover(point)) return false;
   const folklore = folkloreHit(f.folklore, point, f.dpr);
   if (folklore && folklore.kind !== 'lower-half') {

@@ -469,23 +469,30 @@ export const FACINGS = 3;
  */
 const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
 export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
+/**
+ * Drawings by hand as they are written down, by name and by size, each a list: a name after each
+ * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
+ * colors them.
+ */
+export const artsOf = <Name extends string>(text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n$ ')
+      .slice(1)
+      .map((drawn) => {
+        const [name, ...lines] = drawn.split('\n');
+        const sizes = lines.join('\n').split('\n=\n');
+        return [
+          name,
+          sizes.map((arts) =>
+            arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
+          ),
+        ];
+      }),
+  ) as unknown as Record<Name, readonly (readonly Art[])[]>;
+
 /** By name and by size, each a list. */
-export const ARTS = Object.fromEntries(
-  DRAWN.replaceAll('\n\n', '\n')
-    .trimEnd()
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name] = text.split('\n', 1) as [string];
-      const sizes = text.slice(name.length + 1).split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+export const ARTS = artsOf<FigureName>(DRAWN.replaceAll('\n\n', '\n').trimEnd());
 // What was bought is held as a candle is, and is one character at any size.
 for (const [name, [glyphs]] of Object.entries(SERVED))
   ARTS[name as PeddlerServing] = Array(4).fill(

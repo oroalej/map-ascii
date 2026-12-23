@@ -190,6 +190,6 @@ export class Flashlight {
     const age = (now - this.stillSince - FLASHLIGHT.still) / 1000;
     if (age < 0 || !this.shines()) return;
     const draw = flutter(this.beam!.reach / wide, tall / wide);
-    return { id: 0, age, seconds: 1, layer: 'over', at: this.at, draw };
+    return { id: 0, age, seconds: Infinity, layer: 'over', at: this.at, draw };
   }
 }

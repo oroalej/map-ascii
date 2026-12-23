@@ -17,8 +17,10 @@ import type { Gatherer, Mover, TileLife } from './simulate';
 import { doorsNear } from './street-doors';
 
 export const BUYERS = {
-  /** From how far they come, m, and how much of the ground is looked at in a step, cells. */
+  /** From how far they come, m; the longest way round anyone goes, or the vendor would be gone; and how
+   * much of the ground is looked at in a step, cells. */
   reach: 45,
+  far: 60,
   looks: 200,
   /** How many come at most, if the pack doesn't say, and never more than so many at once to all the
    * vendors; and how many of them were walking by, no further off than so many m. */
@@ -42,10 +44,12 @@ export const BUYERS = {
   stroll: 1.1,
   /** The vendor stops where there are so many places to stand, or most, up to this far ahead, m. */
   stops: [0, 1.5, 3, 4.5, 6],
-  room: 10,
-  /** How far off the vendor they stand, m, and how far apart: two characters if they can. */
-  rings: [1.8, 2.4, 3.1, 3.9],
-  apart: [1.5, 2.6],
+  places: 10,
+  /** How far off the vendor they stand, m; how far apart; and how much room each and the vendor have
+   * to the sides and up and down where there is as much, or the drawings hide one another. */
+  rings: [1.8, 2.4, 2.9, 3.4, 4],
+  apart: 1.5,
+  room: { each: 2.3, vendor: 2.8 },
   /** One is served in this many s; then they stay so long, happy, before they go. */
   serve: [2, 4],
   enjoy: [6, 12],
@@ -103,8 +107,6 @@ type Round = {
   at: Point;
   ground: FreeGround;
   spots: Point[];
-  /** How far apart people stand, m. */
-  apart: number;
   /** Its own, so that nobody else's day changes. */
   rng: () => number;
   since: number;
@@ -131,8 +133,8 @@ type Guard = {
 export type BuyersWorld = {
   /** Whether someone could stand there: no wall, water, street or track, and in this tile. */
   open(life: TileLife, at: Point): boolean;
-  /** Parked vehicles and carts, m. */
-  fixed(life: TileLife): Body[];
+  /** Parked vehicles, stalls and the other vendors, m. */
+  fixed(life: TileLife, caller: PeddlerOwner): Body[];
   /** Whether a walker is on their own and free to come along. */
   free(life: TileLife, walker: Mover): boolean;
   /** The time of day and the weather. */
@@ -149,10 +151,9 @@ export type BuyersWorld = {
   dismiss(m: Mover): boolean;
 };
 
-/** How far apart people stand, in characters, where that is within `BUYERS.apart`. */
-const APART = 1.8;
-
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const lengthOf = (path: readonly Point[]) =>
+  path.reduce((sum, p, i) => sum + (i ? dist(path[i - 1]!, p) : 0), 0);
 const paceOf = ({ config }: PeddlerOwner) => BUYERS.pace[config.buyers?.pace ?? 'hurry'];
 
 export class Buyers {
@@ -175,19 +176,17 @@ export class Buyers {
   }
 
   /**
-   * `owner` has called: they stop where there is room, one of so many m ahead, `cell` m being as wide
-   * as a character. Under the pointer they stay where they are. False if they stand there already, or
-   * have nothing to serve.
+   * `owner` has called: they stop where there is room, one of so many m ahead. Under the pointer they
+   * stay where they are. False if they stand there already, or have nothing to serve.
    */
   call(
     life: TileLife,
     owner: PeddlerOwner,
-    cell = 0,
     stops: readonly number[] = this.world.held(owner) ? [0] : BUYERS.stops,
   ): boolean {
     if (this.rounds.has(owner) || !owner.config.serves || owner.leaving) return false;
     const { world } = this;
-    const fixed = world.fixed(life);
+    const fixed = world.fixed(life, owner);
     const { route } = owner;
     let best: { at: Point; distance: number; spots: Point[]; clear: (at: Point) => boolean };
     for (const ahead of stops) {
@@ -203,14 +202,13 @@ export class Buyers {
       };
       const spots = spotsRound(at, clear);
       if (!ahead || spots.length > best!.spots.length) best = { at, distance, spots, clear };
-      if (spots.length >= BUYERS.room) break;
+      if (spots.length >= BUYERS.places) break;
     }
     const { at, distance, spots, clear } = best!;
     owner.stand = { distance, ready: distance === owner.distance, served: 0 };
     this.rounds.set(owner, {
       ...{ life, owner, at, spots, stand: owner.stand },
       ground: new FreeGround(at, BUYERS.reach, 3, clear),
-      apart: Math.min(BUYERS.apart[1], Math.max(BUYERS.apart[0], APART * cell)),
       rng: random(owner.seed ^ Math.imul(owner.callToken + 1, 0x51ed270b)),
       ...{ since: 0, arrivals: 0 },
     });
@@ -262,7 +260,7 @@ export class Buyers {
     if (stand.ready ? dist(owner, round.at) > 0.5 : this.world.held(owner)) {
       // The pointer or someone in the way stopped them short: they stay where they got to.
       this.rounds.delete(owner);
-      this.call(round.life, owner, round.apart / APART, [0]);
+      this.call(round.life, owner, [0]);
       return;
     }
     if (!stand.ready || !grown) return;
@@ -367,15 +365,20 @@ export class Buyers {
       (a, b) => Number(b.child) - Number(a.child) || a.way - b.way,
     );
     let free = round.spots.filter((spot) => ground.way(spot) < Infinity);
+    const off = free.filter((spot) => roomy(spot, at, BUYERS.room.vendor));
+    if (off.length) free = off;
+    const taken: Point[] = [];
     let wait = 0;
     return all.flatMap((one) => {
       // Rather close to the vendor, and on the side they come from.
       const side = Math.atan2(one.from.y - at.y, one.from.x - at.x);
       const score = (spot: Point) =>
         dist(spot, at) - 1.2 * Math.cos(Math.atan2(spot.y - at.y, spot.x - at.x) - side);
-      const [spot] = free.sort((a, b) => score(a) - score(b));
+      free.sort((a, b) => score(a) - score(b));
+      const spot = free.find((p) => taken.every((o) => roomy(p, o, BUYERS.room.each))) ?? free[0];
       if (!spot) return [];
-      free = free.filter((other) => dist(other, spot) >= round.apart);
+      taken.push(spot);
+      free = free.filter((other) => dist(other, spot) >= BUYERS.apart);
       wait += between(rng, BUYERS.out);
       return [{ ...one, spot, wait, tries: 0 }];
     });
@@ -392,7 +395,7 @@ export class Buyers {
     const pose = walker && life.pose(walker);
     const from = pose ? scaled(pose, 1 / perMeter) : comer.from;
     const path = round.ground.route(from, spot, this.standing(round));
-    if (!path) return true;
+    if (!path || lengthOf(path) > BUYERS.far) return true;
     const to = path[1] ?? spot,
       far = dist(from, to) || 1;
     const { x, y } = scaled(from, perMeter);
@@ -581,6 +584,9 @@ export class Buyers {
   }
 }
 
+/** Whether `b` is so many m off to a side of `a`, or up or down: drawings are about as wide as high. */
+const roomy = (a: Point, b: Point, room: number) =>
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= room;
 const scaled = ({ x, y }: Point, by: number): Point => ({ x: x * by, y: y * by });
 
 /** All the places to stand round a vendor. */

@@ -25,6 +25,7 @@ import { Buyers, type Buying } from './buyers';
 import { Narrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
+  peddlerBodies,
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
   type BodyBox,
@@ -11157,7 +11158,7 @@ export class LifeWorld {
         // They call for whoever asks, and only find it funny.
         const mood = HAILED[this.patience.poke(owner, clock)]!;
         owner.hailed = mood;
-        if (!life.scenes.raining && this.buyers.call(life, owner, this.effectCellMeters)) {
+        if (!life.scenes.raining && this.buyers.call(life, owner)) {
           // In the dark a dog has something to say about it, once the call has died away.
           const dark = (this.peddlerWeather?.sunAltitude ?? 0) < 0;
           const near = dark && this.dogNear(target.agent, 120);
@@ -11555,7 +11556,10 @@ export class LifeWorld {
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
     open: (life, at) => this.openGround(life, at),
-    fixed: (life) => [
+    fixed: (life, caller) => [
+      ...(this.peddlers.get(life)?.owners ?? [])
+        .filter((other) => other !== caller)
+        .flatMap((other) => peddlerBodies(other.config.prop, other, other.hx, other.hy)),
       ...life.parked.map((p) => {
         const { length, width } = VEHICLES[p.vehicle];
         return { ...p, x: p.x / life.perMeter, y: p.y / life.perMeter, length, width };

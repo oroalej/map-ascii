@@ -66,6 +66,17 @@ export const WORKS = {
   cone: 0xff7a1c,
   sack: 0x808594,
 } as const;
+/**
+ * From how many meters a character on whoever moves is drawn with less in it, smaller, as a mark of
+ * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.
+ */
+export const SIZES = [0.34, 0.55, 0.9, 1.6];
+/**
+ * From how many meters a character those on foot are left out, and what is parked: a mark each would
+ * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
+ * the child who flies it.
+ */
+export const TINY = { foot: 5, parked: 9 };
 
 export const ASCII = {
   /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */
