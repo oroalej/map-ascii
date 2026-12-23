@@ -34,6 +34,8 @@ import { LifeStages } from './stages';
 
 type Step = Parameters<LifeWorld['step']>;
 export type FrameInput = {
+  /** When it is asked for on the viewer's Life clock, s: where this step brings everyone. */
+  at?: number;
   inspection?: InspectionCommand;
   gust: {
     camera: CameraState;

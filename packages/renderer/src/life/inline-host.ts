@@ -125,6 +125,7 @@ export function createInlineHost(
       view = {
         ...result,
         generation,
+        at: input.at,
         throngRun: result.procession,
         cellGuard: (toCell, terrainOnly) =>
           terrain &&

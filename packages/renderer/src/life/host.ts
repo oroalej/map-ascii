@@ -84,6 +84,8 @@ export function retainOrdinary(
 export type FrameView = {
   folklore: FolklorePacket;
   generation?: number;
+  /** The `FrameInput.at` it answers; a command that changes the view leaves it as it was. */
+  at?: number;
   agents: VisibleAgent[];
   puffs: Float64Array;
   procession: ProcessionRun | undefined;
@@ -429,6 +431,7 @@ export function createWorkerHost(
                 folklore: EMPTY_FOLKLORE,
                 puffs: EMPTY_PUFFS,
                 generation,
+                at: view?.at,
                 procession: view?.procession,
                 signalClock: result.signalClock,
                 ...(result.signalOffsets && { signalOffsets: result.signalOffsets }),
@@ -472,6 +475,7 @@ export function createWorkerHost(
                 : EMPTY_FOLKLORE,
             puffs: result.puffs,
             generation,
+            at: input.at,
             procession: result.procession,
             throngRun: result.procession,
             signalClock: result.signalClock,

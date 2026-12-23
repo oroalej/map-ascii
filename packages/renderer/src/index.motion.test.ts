@@ -3490,6 +3490,88 @@ describe('label focus in the renderer frame', () => {
     expect(request.mock.calls.at(-1)![0].step.dt).toBeCloseTo(0.099, 2);
   });
 
+  it('draws everyone on the way from one answer to the next, and follows them there', async () => {
+    atlas.destroy();
+    const answer = (at: number): Hosts.FrameView => ({
+      // Ten meters a second, for a car.
+      agents: [
+        { kind: 'vehicle', vehicle: 'car', inspectionId: 7, lng: at * 9e-5, lat: 0, flap: 0 },
+      ],
+      at,
+      generation: 1,
+      tapFrame: 1,
+      procession: undefined,
+      puffs: new Float64Array(0),
+      folklore: { sprites: [], haunts: [] },
+      signalClock: at,
+      cellGuard: () => undefined,
+    });
+    const known: { view: Hosts.FrameView; due: number }[] = [];
+    let at = 1000;
+    vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockReturnValue({
+      invalidateFrame() {},
+      invalidateFolklore() {},
+      sync() {},
+      clearTiles() {},
+      request(input) {
+        known.push({ view: answer(input.at!), due: at + 5 + ((known.length * 7) % 25) });
+        return true;
+      },
+      latest: () => known.filter(({ due }) => due <= at).at(-1)?.view,
+      setProcessions() {},
+      setEmergency() {},
+      setLive() {},
+      play: () => false,
+      stop() {},
+      dispose() {},
+    });
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 19 },
+      year: 2026,
+      lifeWorker: false,
+      stepPace: true,
+    });
+    await vi.dynamicImportSettled();
+    const raster = {
+      owners: new Uint32Array(1),
+      life: new Uint8Array(4),
+      crowdMask: undefined,
+      revision: 0,
+    } as unknown as ReturnType<typeof lifeRaster>;
+    vi.mocked(lifeRaster).mockReturnValue(raster);
+    onTestFinished(() => void vi.mocked(lifeRaster).mockReturnValue(null));
+    const run = (frames: number) =>
+      Array.from({ length: frames }, () => {
+        draw((at += 17));
+        const [car] = atlas.getSurroundings().agents;
+        return { lng: car?.lng ?? NaN, x: car ? atlas.project([car.lng, car.lat])[0] : NaN };
+      });
+    run(60);
+    const steps = vi.mocked(lifePass).mock.calls.length;
+    const seen = run(30);
+    // An even pace, of the animation's own frames, though a step comes only every third one.
+    for (let i = 1; i < seen.length; i++)
+      expect((seen[i]!.lng - seen[i - 1]!.lng) / (0.017 * 9e-5)).toBeCloseTo(1, 1);
+    expect(vi.mocked(lifePass).mock.calls.length).toBe(steps + 30);
+    // The cells keep to the answer as it came, whose place in the list a tap goes by.
+    const packed = vi.mocked(lifePass).mock.calls.at(-1)![6];
+    expect(known.some(({ view }) => view.agents === packed)).toBe(true);
+    expect(packed[0]!.lng).toBeLessThanOrEqual(seen.at(-1)!.lng);
+
+    vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+      (_point, tap, _frame, _reads, _attachment, _current, done) => {
+        done({ ...tap, agent: 0 });
+        return true;
+      },
+    );
+    input.intents!.tap([2, 3], 'mouse');
+    run(150);
+    const places = run(30).map(({ x }) => x);
+    expect(Math.max(...places) - Math.min(...places)).toBeLessThan(0.1);
+  });
+
   it('paces idle hover gusts and ripples at the ordinary animation cadence', () => {
     atlas.setReducedMotion(false);
     atlas.setLife({ enabled: true });

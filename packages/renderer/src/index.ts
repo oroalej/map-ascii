@@ -226,6 +226,7 @@ import { NO_FIREWORK_SITES, residentialFireworkSites } from './fireworks-sites';
 import { createInlineHostLazy, createWorkerHost, type FrameView } from './life/host';
 import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
+import { Glide } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
@@ -848,7 +849,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let inspected: { id: number; generation: number | undefined } | undefined;
   let inspectionRevision = 0;
   const livePause = new LivePauseOffset();
+  /** The answer that is drawn; its agents are drawn further along (`lifeAgents`). */
   let drawnLife: FrameView | undefined;
+  const glide = new Glide();
   /** Timing stats (`getStats`): when recent frames were drawn, and smoothed durations. */
   const drawTimes: number[] = [];
   let frameMs = 0;
@@ -1557,10 +1560,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return pointerProjection.at;
   };
 
-  /** The agents last drawn, whose headlights throw beams at night (`drawLights`). */
+  /** The agents last drawn, where they were drawn: `drawnLife`'s, in the same order. */
   let lifeAgents: VisibleAgent[] = [];
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
+  /** Everyone's poses for this moment (life/glide.ts); a held picture keeps those it has. */
+  const easeLife = () => {
+    if (!lifePause.inspecting) glide.accept(host.latest(), lifePause.time);
+    glide.advance(lifePause.time);
+  };
   const drawLife = (at: number, wind: WindNow) => {
     if (!targets || !themeRes || !placement) return;
     let agents: VisibleAgent[] = [];
@@ -1589,6 +1597,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (options.stepPace === false ||
           stepDue(at, stepAskedAt, camera.zoom, host.tookMs?.() ?? 0, at - lastDraw)) &&
         host.request({
+          at: lifePause.time,
           ...(itemInspection
             ? {
                 inspection: {
@@ -1665,11 +1674,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         lifePause.accept();
         taps.accepted(tapBatch);
       }
-      drawnLife = lifeView();
-      for (const { tap, action } of taps.consume(drawnLife?.tapReceipts, drawnLife?.generation)) {
+      easeLife();
+      drawnLife = glide.view;
+      // What is no agent doesn't wait for them.
+      const latest = lifeView();
+      for (const { tap, action } of taps.consume(latest?.tapReceipts, latest?.generation)) {
         const [lng, lat] = tap.at;
         if (action === 'folklore') {
-          const figure = drawnLife?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
+          const figure = latest?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
           if (figure) emit('interact', { kind: action, figure, lng, lat });
         } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
@@ -1703,13 +1715,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       agents = drawnLife?.agents ?? [];
-      folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
+      folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
       reportProcession();
     } else {
       clearTaps();
       clearFolklore();
+      glide.clear();
       if (!lifeShown) return;
     }
     // Nothing out, and the texture already empty: nothing to upload.
@@ -1717,7 +1730,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const crowdEvent = acceptedCrowd && processions.find((p) => p.id === acceptedCrowd.id);
     if (agents.length === 0 && !crowdEvent && !lifeShown) {
       agentsDrawn = 0;
-      lifeAgents = agents;
+      lifeAgents = glide.agents;
       return;
     }
     const trackSpeech =
@@ -1756,7 +1769,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       knobs.waterDetail,
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
-    lifeAgents = agents;
+    lifeAgents = glide.agents;
   };
   const reportCues = (kind: 'speech' | 'emoji', now: number) => {
     const controller = kind === 'speech' ? speech : emoji;
@@ -1787,6 +1800,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         targets,
         dpr,
         agents: lifeAgents,
+        packed: drawnLife?.agents,
         owners: raster.owners,
         speakers: speechSpeakers,
         life: raster.life,
@@ -2074,9 +2088,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       view(),
       placement,
       fixtures,
-      lifeView()?.signalClock ?? 0,
+      drawnLife?.signalClock ?? 0,
       cellsDrawn,
-      lifeView()?.signalOffsets,
+      drawnLife?.signalOffsets,
       palayState(),
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
@@ -2116,6 +2130,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       on ? litNow().all : [],
       beams ? lifeAgents : [],
       changed || shopsChanged || cellsDrawn,
+      drawnLife?.agents,
     );
     lampsShown = on;
     beamsShown = beams;
@@ -2401,7 +2416,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     const dt = Math.max(0, now - rideAt) / 1000;
     rideAt = now;
-    if (!ride.see(drawnLife?.agents ?? [], drawnLife?.generation, dt)) {
+    // Where they are drawn next, so they stand still in the middle.
+    easeLife();
+    if (!ride.see(glide.agents, glide.view?.generation, dt)) {
       endRide('lost');
       return;
     }
@@ -3188,8 +3205,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             puffs: lifeActive() ? drawnLife?.puffs : undefined,
             fixtures,
             clock: {
-              at: lifeView()?.signalClock ?? 0,
-              offsets: lifeView()?.signalOffsets,
+              at: drawnLife?.signalClock ?? 0,
+              offsets: drawnLife?.signalOffsets,
             },
             theme: themeRes,
             lighting,

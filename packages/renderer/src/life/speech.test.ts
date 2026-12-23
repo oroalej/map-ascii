@@ -85,6 +85,28 @@ describe('speech visibility', () => {
     expect(f.events.at(-1)).toHaveLength(1);
     expect(f.readback.request).toHaveBeenCalledTimes(3);
   });
+  it('goes with the speaker, who has moved on since the cells were drawn', () => {
+    const f = fixture();
+    const packed = f.frame.agents;
+    const speakers: SpeechFrame['speakers'] = {
+      members: new Uint8Array(400).fill(1),
+      points: new Map([[1, [10.5, 10]]]),
+    };
+    const frame = (by: number): SpeechFrame => ({
+      ...f.frame,
+      packed,
+      speakers,
+      agents: [{ ...packed[0]!, lng: packed[0]!.lng + by }],
+    });
+    f.controller.update(frame(0), 0);
+    f.finish();
+    f.controller.update(frame(0), 20);
+    f.controller.update(frame(0.3), 40);
+    expect(f.events.map(([cue]) => cue!.point.map(Math.round))).toEqual([
+      [105, 180],
+      [108, 180],
+    ]);
+  });
   it('removes a departed cue even when its reply completes between redraw and update', () => {
     const f = fixture();
     f.controller.update(f.frame, 0);
