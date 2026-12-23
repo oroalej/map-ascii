@@ -58,8 +58,11 @@ import {
   resolveTap,
   type LifeTap,
   type TapReceipt,
+  type TapReply,
   type TapTarget,
 } from './tap';
+import { Patience, POKED, takesIt } from './pokes';
+import { StepAside } from './step-aside';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
@@ -350,7 +353,7 @@ import {
 } from './vehicles';
 import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
 import { hashString, random } from './random';
-import { visibleLamps, type VehicleLamps } from './lamps';
+import { hazard, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
@@ -1100,10 +1103,49 @@ export class TileLife {
       clock + delay,
     );
   }
-  hurry(m: Mover, clock: number) {
+  /** The answer to a poke: it takes the place of whatever they show or were just asked to say. */
+  pokeEmoji(owner: object, subject: EmojiSubject, mood: EmojiMood, clock: number) {
+    this.momentHost.scenes.quiet(owner);
+    (this.tapRequests ??= new TapReactions()).add(
+      {
+        owner,
+        subject,
+        mood,
+        eligible: true,
+        speaking: false,
+        poke: true,
+        expires: clock + 5,
+      },
+      clock,
+    );
+  }
+  /** Whether moving someone on would break off what they are at: a talk, a wait, a visit, work. */
+  engaged(person: Mover | Gatherer): boolean {
+    if (this.momentHost.moments.busy(person) || person.crossingWait?.waiting) return true;
+    if ('kind' in person) return this.scenes.visits.has(person);
+    return (
+      ['sit', 'work'].includes(person.behavior) || person.place === 'worship' || !!person.seasonal
+    );
+  }
+  hurry(m: Mover, clock: number, seconds: number = POKED.hurryS) {
     if (m.kind !== 'person') return;
-    (this.tapDash ??= new WeakMap()).set(m, clock + 2);
+    (this.tapDash ??= new WeakMap()).set(m, clock + seconds);
     m.pause = 0;
+    this.scenes.letGo(m);
+  }
+  /**
+   * A driver told to move on ends their stop, or backs up a little and tries again where something
+   * keeps them from getting on. A light, a queue and whoever crosses hold them all the same.
+   */
+  moveOn(m: Mover) {
+    if (m.emergency) return;
+    if (this.scenes.services.has(m)) this.scenes.cutShort(m);
+    else if ((m.guardWait ?? 0) >= LANE.yieldAfter) m.roadBackoff ??= POKED.backM;
+  }
+  private aside?: StepAside;
+  /** Someone standing about at a place steps aside for a while. */
+  shoo(g: Gatherer) {
+    (this.aside ??= new StepAside()).ask(g, this.time);
   }
   emergencyRouter?: EmergencyRouter;
   /** Projection is local to this owner; geographic state survives seams and zoom changes. */
@@ -1606,7 +1648,7 @@ export class TileLife {
   /** Tile units per meter. */
   readonly perMeter: number;
   roadTerrain!: PreparedRoadTerrain;
-  private idleGuard?: (owner: GroundAgent) => boolean;
+  private idleGuard?: (owner: GroundAgent, minimum?: number) => boolean;
   private readonly idleBodies: Body[] = [];
   private readonly rng: () => number;
   private readonly routingSeed: number;
@@ -3424,15 +3466,18 @@ export class TileLife {
   }
 
   /** World terrain supplies neighboring carriageways; standalone tiles use their own roads. */
-  setIdleGuard(guard: (owner: GroundAgent) => boolean) {
+  setIdleGuard(guard: (owner: GroundAgent, minimum?: number) => boolean) {
     this.idleGuard = guard;
   }
 
-  /** Idle opportunities require every physical body to be entirely off the carriageway. */
-  canIdle(owner: GroundAgent): boolean {
+  /**
+   * Idle opportunities require every physical body to be entirely off the carriageway, or even a
+   * space `minimum` m wide round each.
+   */
+  canIdle(owner: GroundAgent, minimum = 0): boolean {
     return this.idleGuard
-      ? this.idleGuard(owner)
-      : this.roadTerrain.access.allows(this.groundBodies(owner, 0, this.idleBodies), false);
+      ? this.idleGuard(owner, minimum)
+      : this.roadTerrain.access.allows(this.groundBodies(owner, minimum, this.idleBodies), false);
   }
 
   /** Resolve invalid initial positions instead of leaving an overlapping agent stuck. */
@@ -4108,6 +4153,12 @@ export class TileLife {
         g.pace = 0;
         continue;
       }
+      this.aside?.step(
+        g,
+        this.time,
+        this.perMeter,
+        (before, minimum) => this.canIdle(g, minimum) && (!guard || guard(g, before, false)),
+      );
       if (!this.canIdle(g)) g.pause = 0;
       if (g.pause > 0) {
         g.pace = 0;
@@ -4126,7 +4177,7 @@ export class TileLife {
       const before = guard && { ...g };
       const { x, y } = g;
       delete g.momentFacing;
-      const wanted = steerGatherer(g, dt, this.perMeter);
+      const wanted = steerGatherer(g, dt, this.perMeter, this.aside?.hurries(g));
       const dist = Math.hypot(g.tx - x, g.ty - y);
       this.crossingTarget.x = x + g.hx * this.perMeter;
       this.crossingTarget.y = y + g.hy * this.perMeter;
@@ -7192,15 +7243,15 @@ export class TileLife {
         this.pointerEvents,
         this.tapRequests?.drain(
           emojiEnv.emojiTime?.clock ?? clock,
-          (owner) =>
-            this.emojiInputs.some((o) => o.owner === owner && o.eligible) ||
-            this.movers.some(
-              (m) =>
-                m === owner &&
-                !!m.train &&
-                (!near || near(m.x, m.y)) &&
-                (!pass?.owns || pass.owns(m)),
-            ),
+          (owner) => {
+            const out = (m: { x: number; y: number }) =>
+              m === owner && (!near || near(m.x, m.y)) && (!pass?.owns || pass.owns(m));
+            return (
+              this.emojiInputs.some((o) => o.owner === owner && o.eligible) ||
+              this.movers.some((m) => (!!m.train || m.kind === 'boat') && out(m)) ||
+              this.parked.some(out)
+            );
+          },
           (owner) => this.momentHost.speaking(owner),
         ),
       );
@@ -10145,6 +10196,7 @@ export class LifeWorld {
           target.agent.vehicle ||
           target.agent.prop ||
           target.agent.aboard ||
+          target.agent.peddler ||
           (eligible && !eligible(target)) ||
           seen.has(target.owner)
         )
@@ -10161,41 +10213,124 @@ export class LifeWorld {
       person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
     }
   }
-  private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0) {
+  private readonly patience = new Patience();
+  /** Parked cars whose alarm is going: since when and until when, on `emojiClock`. */
+  private alarms?: WeakMap<Parked, { from: number; until: number }>;
+  /** Someone on foot greets the visitor once, and then wants to be left alone. */
+  private pokePerson(life: TileLife, person: Mover | Gatherer, minutes: number): TapReply {
+    const clock = this.emojiClock;
+    const mover = 'kind' in person;
+    const engaged = life.engaged(person);
+    const steady = person.pause > 0 || (mover && person.v === 0);
+    const inRoad = steady && !engaged && !life.canIdle(person, POKED.roadM);
+    const figure = (mover ? person.group?.[0] : person.walker)?.figure ?? 'adult';
+    const reply = takesIt(figure, this.patience.poke(person, clock, inRoad ? 1 : 0), inRoad);
+    if (reply.temper && !engaged) {
+      if (mover) life.hurry(person, this.clock, POKED.hurryS + reply.temper - 1);
+      else life.shoo(person);
+    }
+    if (!reply.temper && life.momentHost.sceneHost.request(person, clock, minutes))
+      life.requestEmoji(person, 'person', reply.mood, clock, 2.5, 0, 8);
+    else life.pokeEmoji(person, 'person', reply.mood, clock);
+    return reply;
+  }
+  /**
+   * People up to 25 m before a horn hurry on, and whoever stands about right in its way steps aside.
+   * Where it is and which way it faces are in `life`'s tile units; `side`: how far off its line, m.
+   */
+  hurryAhead(
+    life: TileLife,
+    at: { x: number; y: number },
+    { hx, hy }: { hx: number; hy: number },
+    side = 3,
+  ) {
+    const seen = new Set<object>();
+    let count = 0;
+    for (const candidate of this.tapSources?.latest() ?? []) {
+      if (
+        !candidate ||
+        candidate.agent.kind !== 'person' ||
+        candidate.agent.vehicle ||
+        seen.has(candidate.owner)
+      )
+        continue;
+      seen.add(candidate.owner);
+      const p = lngLatToTile(life.tile, candidate.agent.lng, candidate.agent.lat);
+      const dx = p.x - at.x,
+        dy = p.y - at.y;
+      const ahead = (dx * hx + dy * hy) / life.perMeter;
+      const off = Math.abs(dx * hy - dy * hx) / life.perMeter;
+      if (ahead < 0 || ahead > 25 || off > side) continue;
+      const found = this.tapPerson(candidate.owner);
+      if (!found) continue;
+      const { life: tile, person } = found;
+      if ('kind' in person) {
+        if (tile.scenes.visits.has(person)) continue;
+        tile.hurry(person, this.clock);
+      } else {
+        const { before } = POKED;
+        if (ahead > before.ahead || off > before.side || tile.engaged(person)) continue;
+        tile.shoo(person);
+      }
+      tile.requestEmoji(person, 'person', 'rushing', this.emojiClock);
+      if (++count >= 8) break;
+    }
+  }
+  private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0): TapReply | undefined {
+    const clock = this.emojiClock;
+    if (target.agent.peddler) {
+      for (const population of this.peddlers.values()) {
+        const owner = population.owners.find((o) => o === target.owner);
+        if (!owner) continue;
+        const reply = takesIt('adult', this.patience.poke(owner, clock));
+        return population.emoji.poke(owner, reply.mood) ? reply : undefined;
+      }
+      return;
+    }
     if (target.agent.vehicle === 'cart') {
       for (const life of this.tiles.values()) {
         const stall = [...life.allStalls()].find((s) => s === target.owner);
         if (!stall) continue;
         if (stall.open === false || rain >= MOMENTS.rain) return;
-        const visible = new Set(
-          this.tapSources?.latest().flatMap((t) => (t ? [t.owner] : [])) ?? [],
-        );
-        if (
-          !life.scenes.purchase(
+        const reply = takesIt('adult', this.patience.poke(stall, clock));
+        if (!reply.temper) {
+          const visible = new Set(
+            this.tapSources?.latest().flatMap((t) => (t ? [t.owner] : [])) ?? [],
+          );
+          life.scenes.purchase(
             stall,
             life.movers.filter((m) => visible.has(m) && this.owns(life, m)),
-          )
-        )
-          life.requestEmoji(stall, 'person', 'wave', this.emojiClock);
-        return;
+          );
+        }
+        life.pokeEmoji(stall, 'person', reply.mood, clock);
+        return reply;
       }
     }
     if (target.agent.kind === 'person' && !target.agent.vehicle && zoom >= MOMENTS.zoom) {
       if (target.agent.event && !target.agent.prop) {
         const state = this.syncEventTaps(true);
-        if (state?.request(target, this.emojiClock, minutes, 'greeting'))
-          state.react(target.owner, this.emojiClock, 'wave', 2.5);
-        return;
+        if (!state) return;
+        const figure = target.agent.people?.[0]?.figure === 'child' ? 'child' : 'adult';
+        const reply = takesIt(figure, this.patience.poke(target.owner, clock));
+        const speaks = !reply.temper && state.request(target, clock, minutes, 'greeting');
+        state.react(target.owner, clock, reply.mood, 2.5, !speaks);
+        return reply;
       }
       for (const life of this.tiles.values()) {
         const person =
           life.movers.find((m) => m === target.owner && m.kind === 'person') ??
           life.gatherers.find((g) => g === target.owner);
-        if (!person) continue;
-        if (life.momentHost.sceneHost.request(person, this.emojiClock, minutes))
-          life.requestEmoji(person, 'person', 'wave', this.emojiClock, 2.5, 0, 8);
-        return;
+        if (person) return this.pokePerson(life, person, minutes);
       }
+    }
+    for (const life of target.agent.parked ? this.tiles.values() : []) {
+      const parked = life.parked.find((p) => p === target.owner);
+      if (!parked) continue;
+      if (!hasTurnSignals(parked.vehicle) || parked.vehicle === 'tricycle') return;
+      const seconds = POKED.alarmS[this.patience.poke(parked, clock) ? 1 : 0];
+      (this.alarms ??= new WeakMap()).set(parked, { from: clock, until: clock + seconds });
+      life.pokeEmoji(parked, 'driver', 'honk', clock);
+      return { mood: 'honk', temper: 1 };
     }
     const owned = this.tapOwner(target.owner);
     if (!owned) return;
@@ -10230,8 +10365,17 @@ export class LifeWorld {
       }
       return;
     }
+    if (mover.kind === 'boat') {
+      const reply = takesIt('adult', this.patience.poke(mover, clock));
+      life.pokeEmoji(mover, 'person', reply.mood, clock);
+      return reply;
+    }
     if (mover.kind !== 'vehicle' && !mover.train) return;
-    life.requestEmoji(mover, 'driver', 'honk', this.emojiClock);
+    const stopped = !mover.train && (mover.v ?? mover.speed) < EMOJI.stoppedSpeed * life.perMeter;
+    const temper = mover.train ? 0 : this.patience.poke(mover, clock, stopped ? 1 : 0);
+    const reply = takesIt('driver', temper);
+    life.pokeEmoji(mover, 'driver', reply.mood, clock);
+    if (stopped) life.moveOn(mover);
     const at = mover.train
       ? life.pose(mover)
       : lngLatToTile(life.tile, target.agent.lng, target.agent.lat);
@@ -10241,29 +10385,8 @@ export class LifeWorld {
     const distance = Math.hypot(forward.x - at.x, forward.y - at.y) || 1;
     const hx = (forward.x - at.x) / distance,
       hy = (forward.y - at.y) / distance;
-    const seen = new Set<object>();
-    let count = 0;
-    for (const candidate of this.tapSources?.latest() ?? []) {
-      if (
-        !candidate ||
-        candidate.agent.kind !== 'person' ||
-        candidate.agent.vehicle ||
-        seen.has(candidate.owner)
-      )
-        continue;
-      seen.add(candidate.owner);
-      const p = lngLatToTile(life.tile, candidate.agent.lng, candidate.agent.lat);
-      const dx = p.x - at.x,
-        dy = p.y - at.y;
-      const ahead = (dx * hx + dy * hy) / life.perMeter;
-      const side = Math.abs(dx * hy - dy * hx) / life.perMeter;
-      if (ahead < 0 || ahead > 25 || side > (mover.train ? 8 : 3)) continue;
-      const person = this.tapOwner(candidate.owner);
-      if (!person || person.life.scenes.visits.has(person.mover)) continue;
-      person.life.hurry(person.mover, this.clock);
-      person.life.requestEmoji(person.mover, 'person', 'rushing', this.emojiClock);
-      if (++count >= 8) break;
-    }
+    this.hurryAhead(life, at, { hx, hy }, mover.train ? 8 : 3);
+    return reply;
   }
   private tapTree(tap: LifeTap, zoom: number) {
     let selected: { life: TileLife; flock: Flock; distance: number } | undefined;
@@ -10300,10 +10423,7 @@ export class LifeWorld {
                 this.tapPeople(tap, 10, 6, 'scared');
                 return true;
               },
-              agent: (target) => {
-                this.tapAgent(target, minutes, zoom, rain);
-                return undefined;
-              },
+              agent: (target) => this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
               procession: (tap) => this.tapProcession(tap, minutes, zoom),
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
@@ -11097,13 +11217,13 @@ export class LifeWorld {
   private preparedRegistered?: WeakSet<TileLife>;
   private readonly idleSample: Body[] = [];
 
-  private canIdle(life: TileLife, owner: GroundAgent): boolean {
+  private canIdle(life: TileLife, owner: GroundAgent, minimum = 0): boolean {
     // Eviction releases cached origins immediately; rebuild before using surviving visitors.
     if (!this.groundTerrain) this.groundGuard();
     const terrain = this.groundTerrain!;
     const o = terrain.origins.get(life);
-    if (!o) return life.roadTerrain.access.allows(life.groundBodies(owner), false);
-    const bodies = life.groundBodies(owner, 0, this.idleSample);
+    if (!o) return life.roadTerrain.access.allows(life.groundBodies(owner, minimum), false);
+    const bodies = life.groundBodies(owner, minimum, this.idleSample);
     for (const b of bodies) {
       b.x = o.x + b.x * o.scale;
       b.y = o.y + b.y * o.scale;
@@ -11848,7 +11968,8 @@ export class LifeWorld {
             finer.map((other) => other.tile),
           );
       }
-      for (const life of fresh) life.setIdleGuard((owner) => sandbox.canIdle(life, owner));
+      for (const life of fresh)
+        life.setIdleGuard((owner, minimum) => sandbox.canIdle(life, owner, minimum));
       for (const life of fresh) sandbox.reconcileSeasonalTerrain(life);
       const guard = yield* sandbox.groundGuardSteps(0, fresh);
       for (const life of fresh)
@@ -11878,7 +11999,8 @@ export class LifeWorld {
       b.width *= o.scale;
       return b;
     };
-    for (const life of this.tiles.values()) life.setIdleGuard((owner) => this.canIdle(life, owner));
+    for (const life of this.tiles.values())
+      life.setIdleGuard((owner, minimum) => this.canIdle(life, owner, minimum));
     // A neighboring buffered crown can invalidate an already admitted parking placement.
     const revalidateStart = this.profiler?.time();
     for (const life of this.tiles.values()) {
@@ -14456,16 +14578,16 @@ export class LifeWorld {
       : normalPush;
     const push = (owner: object, agent: VisibleAgent) => {
       const cue = this.emojiMemory.cue(owner);
+      if (cue?.poke) delete agent.speech;
       if (
         cue &&
         !agent.speech &&
         !agent.aboard &&
-        !agent.parked &&
         !agent.prop &&
         (!agent.consist ||
           (agent.vehicle === 'locomotive' && cue.subject === 'driver' && cue.mood === 'honk')) &&
-        agent.vehicle !== 'carabao' &&
-        agent.vehicle !== 'hand-tractor'
+        (cue.poke ||
+          (!agent.parked && agent.vehicle !== 'carabao' && agent.vehicle !== 'hand-tractor'))
       )
         agent.emoji = cue;
       return present(owner, agent);
@@ -14842,6 +14964,7 @@ export class LifeWorld {
           if (!this.owns(life, p)) continue;
           if (p.x < 0 || p.x >= EXTENT || p.y < 0 || p.y >= EXTENT || !inView(p.x, p.y)) continue;
           const [lng, lat] = tileToLngLat(tile, p);
+          const alarm = this.alarms?.get(p);
           push(p, {
             kind: 'vehicle',
             lng,
@@ -14851,6 +14974,8 @@ export class LifeWorld {
             vehicle: p.vehicle,
             paint: p.paint,
             parked: true,
+            ...(alarm &&
+              this.emojiClock < alarm.until && { lamps: hazard(this.emojiClock - alarm.from) }),
             flap: 0,
           });
         }
@@ -15012,9 +15137,10 @@ export class LifeWorld {
             else speeches++;
           }
           if (agent.emoji) {
-            if (emojis >= EMOJI.capacity) agent.emoji = undefined;
+            if (emojis >= EMOJI.capacity && !agent.emoji.poke) agent.emoji = undefined;
             else emojis++;
           }
+          tapOwners?.present(owner, agent);
           admitted.push(inspection ? inspection.present(owner, agent) : agent);
         }
       }

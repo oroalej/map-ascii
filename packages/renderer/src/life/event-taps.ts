@@ -73,8 +73,10 @@ export class EventTaps {
     if (admitted) this.greeted.set(target.owner, clock);
     return admitted;
   }
-  react(owner: object, clock: number, mood: EmojiMood, duration = 3) {
+  /** With `poke` it shows at once, and they break off what they were asked to say. */
+  react(owner: object, clock: number, mood: EmojiMood, duration = 3, poke = false) {
     if (!this.remember(owner, clock)) return;
+    if (poke) this.speech.quiet(owner);
     this.reactions.add(
       {
         owner,
@@ -83,6 +85,7 @@ export class EventTaps {
         duration,
         eligible: true,
         speaking: false,
+        ...(poke && { poke }),
         expires: clock + 8,
       },
       clock,

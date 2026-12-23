@@ -381,7 +381,9 @@ it.each(['car', 'jeepney'] as const)(
       undefined,
       [f.tap],
     );
-    expect(f.world.tapReceipts).toEqual([{ id: 11, action: 'agent' }]);
+    expect(f.world.tapReceipts).toEqual([
+      { id: 11, action: 'agent', reply: { mood: 'honk', temper: 0 } },
+    ]);
     expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe('honk');
     expect(f.world.emojiMemory.cue(f.person)?.mood).toBe('rushing');
     expect(f.person.pause).toBe(0);

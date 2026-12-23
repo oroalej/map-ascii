@@ -181,13 +181,15 @@ export class TapReactions {
     return this.entries.length;
   }
   add(cue: EmojiRequest, at: number) {
+    // Whoever is poked again forgets the wave they were still to give.
+    if (cue.poke) this.entries = this.entries.filter(({ cue: { owner } }) => owner !== cue.owner);
     if (this.entries.length < 32) this.entries.push({ cue, at });
   }
   drain(clock: number, eligible: (owner: object) => boolean, speaking: (owner: object) => boolean) {
     const ready: EmojiRequest[] = [];
     this.entries = this.entries.filter(({ cue, at }) => {
       if (clock > cue.expires || !eligible(cue.owner)) return false;
-      if (clock < at || speaking(cue.owner)) return true;
+      if (clock < at || (!cue.poke && speaking(cue.owner))) return true;
       ready.push({ ...cue, eligible: true, speaking: false });
       return false;
     });

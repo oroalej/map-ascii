@@ -979,6 +979,7 @@ export class PeddlerPopulation {
     this.emoji.step(env.emojiTime?.dt ?? dt, env, observations);
   }
   visible(owner: PeddlerOwner, env: PeddlerSignals): VisibleAgent {
+    const emoji = (env.zoom ?? 0) >= SPEECH_ZOOM ? this.emoji.cue(owner) : undefined;
     const { tile, perMeter } = this.context,
       at = (x: number, y: number) => tileToLngLat(tile, { x: x * perMeter, y: y * perMeter }),
       [lng, lat] = at(owner.x, owner.y),
@@ -1010,8 +1011,8 @@ export class PeddlerPopulation {
       side: at(owner.x - owner.hy, owner.y + owner.hx),
       people: [look],
       flap: look.flap,
-      speech: this.caller.cue(owner, env.zoom),
-      emoji: (env.zoom ?? 0) >= SPEECH_ZOOM ? this.emoji.cue(owner) : undefined,
+      speech: emoji?.poke ? undefined : this.caller.cue(owner, env.zoom),
+      emoji,
       paint: isPeddlerCart(prop)
         ? VEHICLES[prop].paints[owner.seed % VEHICLES[prop].paints.length]!
         : Paint.orange,

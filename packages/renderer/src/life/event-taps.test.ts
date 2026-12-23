@@ -117,7 +117,9 @@ it.each([false, true])(
       undefined,
       [tap],
     );
-    expect(world.tapReceipts).toEqual([{ id: 1, action: 'agent' }]);
+    expect(world.tapReceipts).toEqual([
+      { id: 1, action: 'agent', reply: { mood: 'wave', temper: 0 } },
+    ]);
     expect(
       world.visible(19, 1, start).filter((a) => a.speech?.exchangeId === 'hello'),
     ).toHaveLength(1);
