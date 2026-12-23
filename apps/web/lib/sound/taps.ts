@@ -1,5 +1,7 @@
-import type { FeatureInfo, Interaction, SoundingAgent } from '@atlas/renderer';
+import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
+import { castOf } from './bells';
+import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
 
@@ -26,12 +28,14 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   egret: { name: 'quack', rate: 0.7 },
   bat: { name: 'screech', rate: 1.6 },
 };
-const PLACES: Record<Exclude<Interaction['kind'], 'agent' | 'folklore'>, Answer> = {
+/** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
+const PLACES: Record<
+  Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession' | 'tree'>,
+  Answer
+> = {
   signal: { name: 'button' },
-  procession: { name: 'cheer' },
   carnival: { name: 'rideBell' },
   candle: { name: 'flame' },
-  tree: { name: 'flutter' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
 };
@@ -51,24 +55,27 @@ export function voiceOf(agent: SoundingAgent): Answer | undefined {
 export function answer(
   tap: Interaction,
   { bellRingers }: LocalSounds = {},
-  rain = 0,
+  { rain, event }: Partial<Pick<Surroundings, 'rain' | 'event'>> = {},
 ): Answer | undefined {
   if (tap.kind === 'folklore') return { name: tap.figure === 'ghost' ? 'ghost' : 'screech' };
+  if (tap.kind === 'procession') return { name: cheerOf(event) };
+  if (tap.kind === 'tree') return;
   if (tap.kind !== 'agent') return PLACES[tap.kind];
   const { agent } = tap;
   const { kind, vehicle, peddler } = agent;
-  if (agent.line || agent.prop) return;
+  if (agent.line || (agent.prop && agent.prop !== 'event')) return;
   // In the rain an open cart sells nothing.
-  const sale: Answer | undefined = rain < 0.5 ? { name: 'coins' } : undefined;
+  const sale: Answer | undefined = (rain ?? 0) < 0.5 ? { name: 'coins' } : undefined;
   if (vehicle === 'cart') return sale;
   if (kind === 'boat') {
-    if (agent.event) return { name: 'cheer' };
+    if (agent.event) return { name: cheerOf(event) };
     return vehicle === 'motorboat' ? { name: 'carHorn', rate: 0.8 } : { name: 'splash' };
   }
   // A sleeping dog wakes with a yawn.
   if (kind === 'dog' && agent.resting) return { name: 'yawn' };
   if (kind !== 'person') return voiceOf(agent);
   if (vehicle === 'carabao') return { name: 'moo' };
+  if (agent.event) return { name: cheerOf(event) };
   if (peddler) {
     if (bellRingers?.has(peddler.id)) return { name: 'vendorBell' };
     if (peddler.prop === 'chest-tray') return { name: 'takatak' };
@@ -90,7 +97,7 @@ export function landmarkSound(
   { id, class: cls }: Pick<FeatureInfo, 'id' | 'class'>,
   { bells, market }: RuntimeLifeSounds = {},
 ): Answer | undefined {
-  if (bells?.places.includes(id)) return { name: 'bell' };
+  if (bells?.places.includes(id)) return { name: 'bell', rate: castOf(id) };
   if (market?.places.includes(id)) return { name: 'vendorCall' };
   if (cls === 'building_school') return { name: 'schoolBell' };
   if (cls === 'building_market' || cls === 'building_station') return { name: 'chime' };

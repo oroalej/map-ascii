@@ -9932,7 +9932,12 @@ export type VisibleAgent = {
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */
-  bird?: { species: BirdSpecies; pose: BirdPose };
+  bird?: {
+    species: BirdSpecies;
+    pose: BirdPose;
+    /** On its way out of the pointer's reach, or off a perch where someone tapped. */
+    flees?: true;
+  };
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
 };
@@ -14900,6 +14905,7 @@ export class LifeWorld {
           const resting = (sitting && !bird.flight) || waiting;
           const flap = resting ? 0 : Math.floor(birdTime * spec.flap + bird.phase * 2) & 1;
           const pose = resting ? BirdPose.perched : flap === 1 ? BirdPose.raised : BirdPose.spread;
+          const flees = !resting && !!(bird.flight ?? bird.takeoff);
           // Flying, each faces a little off the flock's way; sitting, each its own way.
           const peck =
             ground && flock.feeding && bird.wait > 0 && weather.rain < BIRD_WEATHER.shelter
@@ -14928,7 +14934,7 @@ export class LifeWorld {
             lat,
             ahead,
             flap,
-            bird: { species: flock.species, pose },
+            bird: { species: flock.species, pose, ...(flees && { flees }) },
           });
           if (flockCue) (birdCues ??= new Map()).set(out[n - 1]!, flock);
         }

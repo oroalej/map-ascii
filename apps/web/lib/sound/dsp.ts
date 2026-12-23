@@ -3,14 +3,22 @@
 export const SOUND_RATE = 22050;
 
 const TAU = 2 * Math.PI;
+/** A pitch as a MIDI note number (69 is the A of 440 Hz). */
+export const hertz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
 /** Samples between updates of slowly moving parameters (1.5 ms). */
 export const STEP = 32;
 /** Samples of the previous lap a loop's filter runs through first (0.37 s). */
 const WARM = 8192;
 
 export type Rand = () => number;
-/** Makes one sound's samples, before they are brought to a common loudness. */
-export type Build = (rand: Rand) => Float32Array;
+/**
+ * Makes one sound's samples, before they are brought to a common loudness. `take` counts from 0
+ * (takes.ts); `rand` is another sequence for each.
+ */
+export type Build = (rand: Rand, take: number) => Float32Array;
+/** What this take has of its own, from a list with an entry for each. */
+export const nth = <T>(list: readonly T[], take: number): T => list[take % list.length]!;
 /** Keyframes `[t0, v0, t1, v1, …]` over a sound's length (t from 0 to 1), eased in between. */
 export type Curve = readonly number[];
 /** A resonance: frequency in Hz (fixed, or moving over the sound), Q, gain. */
