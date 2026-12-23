@@ -36,14 +36,13 @@ import {
   markFragment,
   markVertex,
   Moves,
-  NEAR,
 } from '../shaders/drawings/streets';
 import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { LOOKS, SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
+import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
@@ -66,11 +65,6 @@ made[0] = Ground.earth;
 
 const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
-/** The most ground a character covers, m, for each size of the stamps; the last goes as far as streets do. */
-const SIZES = [0.36, 0.78, NEAR, Infinity];
-const sizeOf = ({ metersPerPx, box }: DrawingFrame) =>
-  SIZES.findIndex((most) => metersPerPx * box[0] < most);
-
 /** What both programs read: the streets' strips, and how far the streetlights are on. */
 function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFrame) {
   const { view, lighting, daylight } = frame;
@@ -243,7 +237,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...windUniforms(frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
-      u_places: places[sizeOf(frame)],
+      u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
     },
     programs.fullUniforms,

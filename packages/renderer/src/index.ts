@@ -172,7 +172,7 @@ import { TapQueue } from './life/tap';
 import { describeAgent } from './life/describe';
 import { pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
-import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
+import { tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
 import type { Cloudburst } from './life/cloudburst';
@@ -238,6 +238,7 @@ import type * as TouchModule from './touch';
 import type { CarriedLook } from './carry';
 import type { Hand, HandMap } from './touch/hand';
 import type { RollingGust } from './touch/gust';
+import type { TrafficLights } from './touch/signal';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LittleClouds } from './touch/cloud';
 import type { GroundFrame } from './touch/ground';
@@ -1518,6 +1519,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       hand?.clear();
       touches?.clear();
       gusts?.clear();
+      lights?.clear();
       touching = [];
       clouds?.clear();
       showers = [];
@@ -1766,7 +1768,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.accepted(tapBatch);
       }
       drawnLife = lifeView();
-      for (const { tap, action, reply, note } of taps.consume(
+      for (const { tap, action, reply, went, note } of taps.consume(
         drawnLife?.tapReceipts,
         drawnLife?.generation,
       )) {
@@ -1784,8 +1786,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lat: agent.lat,
           });
         } else if (!action) note?.otherwise?.();
-        else if (action === 'signal') emit('interact', { kind: action, went: 'changed', lng, lat });
-        else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
+        else if (action === 'signal') {
+          const [lng, lat] = note?.at ?? tap.at;
+          emit('interact', { kind: action, went: went ?? 'changed', lng, lat });
+        } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
           if (requests.length < 4)
@@ -1815,6 +1819,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         }
       }
+      const { signalOffsets, signalClock = 0 } = drawnLife ?? {};
+      if (lights && signalOffsets)
+        for (const [lng, lat] of lights.mended(fixtures, signalOffsets, signalClock, viewBounds()))
+          emit('interact', { kind: 'signal', went: 'mended', lng, lat });
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       hand?.answer(drawnLife?.hold);
@@ -2623,6 +2631,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // Picking: at most one id-buffer read per frame, after drawing (ARCHITECTURE.md §3 step 7).
   /** Whether the mouse is over the canvas; a hover answered after it left is dropped. */
   let pointerOver = false;
+  /** The cursor over what it is on: something with facts, or a traffic light. */
+  let hoverCursor = '';
   const picker = new Picker(
     readback,
     () => targetsGeneration,
@@ -2638,17 +2648,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
         emit('click', { featureId, feature, point, lngLat: [lng, lat] });
       } else if (pointerOver && index !== hoverIndex) {
-        canvas.style.cursor = feature ? 'pointer' : '';
         hoverIndex = index;
         drawDirty = true;
         emit('hover', { featureId, feature, point });
       }
+      if (click || !pointerOver) return;
+      const cursor = feature || signalAt(point, 'mouse') ? 'pointer' : '';
+      if (cursor !== hoverCursor) canvas.style.cursor = hoverCursor = cursor;
     },
   );
 
   const clearHover = () => {
     pointerOver = false;
-    canvas.style.cursor = '';
+    canvas.style.cursor = hoverCursor = '';
     picker.cancelHover();
     if (hoverIndex === 0) return;
     hoverIndex = 0;
@@ -2694,6 +2706,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let touching: LiveTouch[] = [];
   /** The wind a quick drag made, for as long as it blows. */
   let gusts: RollingGust | undefined;
+  let lights: TrafficLights | undefined;
   const rollingGust = (now: number) => (lifeRunning() && !flight ? gusts?.now(now) : undefined);
   /** The streetlights someone has switched, and the brownout. It comes with them. */
   let power: Power | undefined;
@@ -2728,6 +2741,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             touches = new touch.Touches();
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
+            lights = new touch.TrafficLights();
             power = new modules[4].Power();
             clouds = new touch.LittleClouds();
             lookout = drawings.createLookout((view) => emit('inviewchange', view));
@@ -3608,7 +3622,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lifePause.tick(performance.now(), false);
     speech.clear();
     emoji.clear();
-    canvas.style.cursor = '';
+    canvas.style.cursor = hoverCursor = '';
     hoverIndex = 0;
     emit('hover', { featureId: null, feature: null, point: null });
     cancelAnimationFrame(raf);
@@ -3761,6 +3775,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     ] as const;
     return power.lampAt(fixtures, groundAt(point), placement.toCell, reach, daylight);
   };
+  /** The traffic light a click there is for, unless a streetlight is nearer. */
+  const signalAt = (point: readonly [number, number], pointerType: string) => {
+    if (!touch || !placement || !lifeActive() || camera.zoom < touch.TOUCH_ZOOM) return;
+    if (!targets || flight || lost || labelOver(point)) return;
+    const shown = viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize());
+    const [wide, tall] = asciiBox(camera.zoom, dpr);
+    const sight = {
+      project: (at: readonly [number, number]) => shown.project([...at]) as [number, number],
+      box: [wide / dpr, tall / dpr],
+      meters: metersPerCssPx(camera),
+    } as const;
+    return lights!.under(fixtures, point, sight, pointerType !== 'mouse', () =>
+      lampAt(point, pointerType),
+    );
+  };
   const reportOutage = (on: boolean) => {
     const [lng, lat] = power!.outage!.lamp;
     emit('interact', { kind: 'outage', on, crowd: power!.crowd(lifeAgents), lng, lat });
@@ -3855,7 +3884,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           grip.move!(at);
         },
         end(broken) {
-          canvas.style.cursor = '';
+          canvas.style.cursor = hoverCursor = '';
           grip.end(broken);
         },
       };
@@ -4001,7 +4030,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       } else clearHover();
     },
     poking: (point, pointerType) =>
-      poking(point, performance.now()) || (!tapFactual && !!lampAt(point, pointerType)),
+      poking(point, performance.now()) ||
+      (!tapFactual && !!(lampAt(point, pointerType) || signalAt(point, pointerType))),
     flick: blow,
     press: (point, pointerType) => {
       dropHold();
@@ -4025,12 +4055,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const geometry = speechGeometry;
       const capturedCamera = camera;
       const shown = shownFrame();
-      const signal = placement && tapSignalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
-      const lamp = lampAt(point, pointerType);
+      const light = eligible ? signalAt(point, pointerType) : undefined;
+      const lamp = light ? undefined : lampAt(point, pointerType);
+      const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
       tapFollowed = tapFactual = false;
       picker.click(point);
+      // It shows the click at once, unless that is for whoever stands there or for a landmark.
+      if (
+        light &&
+        !holdMap.whoAt(point, light.on ? 0 : 1) &&
+        !(pointerType === 'mouse' && hoverIndex)
+      ) {
+        touches!.add([touch!.pressed(light.signal)], performance.now());
+        drawDirty = true;
+      }
       if (!eligible || !target || !source || !shown) {
         // The light is no part of Life: it answers without it.
         if (lamp && target)
@@ -4059,7 +4099,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           pointer: pointerType,
           pointerRevision: tapPointer.revision,
           cellMeters: metersPerCssPx(camera) * lifeCell().width,
-          ...(signal && { signal }),
+          // Beside it, whoever is near comes first.
+          ...(light?.on && { signal }),
           ...(carnival && { carnival }),
           ...(candle && { candle }),
           ...(fireworkTapEligible(season?.fireworks, emojiSunAltitude ?? 90) && { firework: true }),
@@ -4072,7 +4113,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           rideHeldUntil = 0;
           drawDirty = true;
           const at = performance.now();
-          const placed = tap.crowd || tap.folklore || tap.signal || tap.carnival || tap.candle;
+          const placed = tap.crowd || tap.folklore || light?.on || tap.carnival || tap.candle;
           // Whoever is poked again has moved a little since, or the camera has with them.
           const again =
             tap.agent === undefined && !placed && poking(point, at)
@@ -4083,7 +4124,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           poked =
             agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
           if (!agent) {
-            if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
+            if (light && !tap.crowd && !tap.folklore)
+              readTapped(tap.at, target, (_ground, feature) => {
+                if (standing() && !(feature && factual(feature)))
+                  taps.add({ ...tap, signal }, { at: light.signal.base });
+              });
+            else if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
             return;
           }
           if (followable(agent)) {
@@ -4236,7 +4282,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               canvas.width,
             )
           : [],
-      faults: [],
+      faults:
+        lifeActive() && lights && drawnLife?.signalOffsets
+          ? lights.faults(fixtures, drawnLife.signalOffsets, drawnLife.signalClock, viewBounds())
+          : [],
       places: [
         ...fixturePlaces(shownFixtures()),
         ...folklorePacket.sprites
