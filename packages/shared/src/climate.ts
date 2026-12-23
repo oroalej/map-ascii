@@ -188,6 +188,69 @@ export function monthlyAt(values: Monthly, year: number, dayOfYear: number): num
   return a + ((b - a) * (dayOfYear - from)) / (to - from);
 }
 
+/** What changes through the city's year, in plain words; nothing in a pack that has no year. */
+export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
+  Object.entries({
+    trees: climate?.trees?.kinds?.length,
+    grass: climate?.grass,
+    rivers: climate?.rivers,
+    fields: climate?.crops?.rice,
+  }).flatMap(([thing, told]) => (told ? [thing] : []));
+
+/** "a, b and c". */
+export const listed = (names: readonly string[]): string =>
+  names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+/** From where on a month's value is worth a word in its hint. */
+const HINT = {
+  flowers: 0.3,
+  turning: 0.4,
+  bare: 0.4,
+  patchy: 0.25,
+  dry: 0.7,
+  low: -0.3,
+  full: 0.5,
+};
+/** The most kinds of tree one hint names, the fullest first. */
+const MOST_NAMED = 3;
+
+/** Kinds of tree in a sentence: "Fire trees, narra and golden shower". */
+const kindNames = (kinds: readonly TreeSpecies[]) =>
+  listed(
+    kinds.slice(0, MOST_NAMED).map(({ name }, i) => {
+      const plain = name.replace(/ \(.*\)$/, '').replace(/tree$/, 'trees');
+      return i ? plain.charAt(0).toLowerCase() + plain.slice(1) : plain;
+    }),
+  );
+
+/**
+ * What a month (1–12) is like in the city, in a few plain words from its pack: "Banaba in flower.
+ * Rivers low." Undefined where the pack has nothing to say of it.
+ */
+export function monthHint(climate: ClimateConfig | undefined, month: number): string | undefined {
+  const at = (months: Monthly | undefined, otherwise = 0) => months?.[month - 1] ?? otherwise;
+  const kinds = climate?.trees?.kinds ?? [];
+  const most = (value: (kind: TreeSpecies) => number, from: number) =>
+    kinds.filter((kind) => value(kind) >= from).sort((a, b) => value(b) - value(a));
+  const flowers = most((kind) => at(kind.flowers?.months), HINT.flowers);
+  const turning = most((kind) => at(kind.turning?.months), HINT.turning);
+  // A tree in flower is told by its flowers.
+  const bare = most((kind) => 1 - at(kind.leaves, 1), 1 - HINT.bare).filter(
+    (kind) => !flowers.includes(kind),
+  );
+  const dry = at(climate?.grass?.dry);
+  const river = at(climate?.rivers?.level);
+  const told = [
+    flowers.length && `${kindNames(flowers)} in flower`,
+    turning.length && `${kindNames(turning)} changing color`,
+    bare.length && `${kindNames(bare)} mostly bare`,
+    dry >= HINT.patchy && (dry < HINT.dry ? 'Grass dry in patches' : 'Grass dry'),
+    river <= HINT.low ? 'Rivers low' : river >= HINT.full && 'Rivers full',
+  ].filter(Boolean);
+  if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
+  return told.length ? `${told.join('. ')}.` : undefined;
+}
+
 /** How hard the wind blows, calmest first. */
 export const WIND_STRENGTHS = ['calm', 'breeze', 'gusty', 'storm'] as const;
 export type WindStrength = (typeof WIND_STRENGTHS)[number];
@@ -216,6 +279,14 @@ export type ClimateConfig = {
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
 };
+
+/** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */
+export const runtimeClimate = (climate: ClimateConfig): ClimateConfig =>
+  JSON.parse(
+    JSON.stringify(climate, (key, value: unknown) =>
+      key === 'source' ? '' : key === 'notes' ? undefined : value,
+    ),
+  ) as ClimateConfig;
 
 /** How much dawn mist a city gets through the year. */
 export type MistConfig = {

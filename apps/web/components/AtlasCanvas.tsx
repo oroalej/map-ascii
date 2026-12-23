@@ -170,7 +170,7 @@ export function AtlasCanvas({
       ...parseViewParams(window.location.search).camera,
     };
     store.initCamera(camera);
-    // The life layer's settings are remembered in this browser, not in the URL.
+    // The life layer's settings are remembered in this browser; its month is the URL's.
     const lifePrefs = loadLifePrefs(slug, cityLife?.seasons);
     useLifeStore.setState(lifePrefs);
     const speechPrefs = dialogue
@@ -206,7 +206,7 @@ export function AtlasCanvas({
           if (feature?.landmarkId) landmarkRequest.current?.();
           return isPickable(feature, useUiStore.getState().clickable);
         },
-        life: lifeSettings(lifePrefs),
+        life: lifeSettings(useLifeStore.getState()),
         traffic,
         climate,
         timezone,

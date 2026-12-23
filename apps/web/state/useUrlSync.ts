@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { PRESENT_YEAR } from '@/lib/timeline';
+import { useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
@@ -19,6 +20,7 @@ export function currentUrl(): string | null {
     camera: s.camera,
     year: s.year,
     defaultYear: PRESENT_YEAR,
+    month: useLifeStore.getState().month,
     sel: s.selectedId,
     tour:
       s.tour ??
@@ -33,9 +35,9 @@ const here = () => `${window.location.pathname}${window.location.search}${window
 
 /**
  * Mirror the view in the URL (ARCHITECTURE.md §6):
- * - on load, the selection and year come from the URL (the camera is read when the atlas is
+ * - on load, the selection, year and month come from the URL (the camera is read when the atlas is
  *   created, since it needs the city's meta as a fallback);
- * - camera, year, and tour changes `replaceState`, debounced;
+ * - camera, year, month, and tour changes `replaceState`, debounced;
  * - a new selection or a tour start `pushState`s, so Back returns to the previous one (during a
  *   tour, its steps' selections replace instead, so a tour is one history entry);
  * - Back and Forward apply the URL to the store, the tour player, and the atlas.
@@ -45,10 +47,18 @@ export function attachUrlSync() {
   tourControls.restoreFromUrl(initial.tour ?? null, initial.step ?? 0);
   selectPlace(initial.sel ?? null);
   if (initial.year !== undefined) timelineControls.setYear(initial.year, { animate: false });
+  useLifeStore.setState({ month: initial.month });
 
   let timer: number | undefined;
   /** Set while applying Back/Forward, so that doesn't push a new entry. */
   let fromHistory = false;
+  const replaceSoon = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const next = currentUrl();
+      if (next && next !== here()) window.history.replaceState(null, '', next);
+    }, REPLACE_DELAY_MS);
+  };
 
   const unsubscribe = useAtlasStore.subscribe((s, prev) => {
     if (fromHistory) return;
@@ -70,21 +80,15 @@ export function attachUrlSync() {
       s.tour !== prev.tour ||
       s.selectedId !== prev.selectedId
     ) {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const next = currentUrl();
-        if (next && next !== here()) window.history.replaceState(null, '', next);
-      }, REPLACE_DELAY_MS);
+      replaceSoon();
     }
   });
 
   const offPending = useTourStore.subscribe((state, previous) => {
-    if (fromHistory || state.pending === previous.pending) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      const next = currentUrl();
-      if (next && next !== here()) window.history.replaceState(null, '', next);
-    }, REPLACE_DELAY_MS);
+    if (!fromHistory && state.pending !== previous.pending) replaceSoon();
+  });
+  const offMonth = useLifeStore.subscribe((state, previous) => {
+    if (!fromHistory && state.month !== previous.month) replaceSoon();
   });
 
   const onPopState = () => {
@@ -99,6 +103,7 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       selectPlace(params.sel ?? null);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
+      useLifeStore.setState({ month: params.month });
     } finally {
       fromHistory = false;
     }
@@ -109,6 +114,7 @@ export function attachUrlSync() {
     window.clearTimeout(timer);
     unsubscribe();
     offPending();
+    offMonth();
     window.removeEventListener('popstate', onPopState);
   };
 }

@@ -3,6 +3,7 @@ import type { Tour } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from './store';
 import { setTourRunner, tourControls, useTourStore } from './tour';
+import { useLifeStore } from './life';
 import { attachUrlSync } from './useUrlSync';
 import { selectPlace } from './selection';
 import { useUiStore } from './ui';
@@ -37,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   detach?.();
   useAtlasInstance.setState({ atlas: null });
+  useLifeStore.setState({ month: undefined });
   setTourRunner(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -103,4 +105,26 @@ it('resumes normal URL updates after history restoration and removes its listene
   atlas.setCamera.mockClear();
   window.dispatchEvent(new PopStateEvent('popstate'));
   expect(atlas.setCamera).not.toHaveBeenCalled();
+});
+
+it('takes the month from the URL, writes each new one into it, and drops today', () => {
+  const month = () => useLifeStore.getState().month;
+  const push = vi.spyOn(window.history, 'pushState');
+  detach?.();
+  window.history.replaceState(null, '', '/example?lat=1&lng=2&z=15&month=4');
+  detach = attachUrlSync();
+  expect(month()).toBe(4);
+  for (const next of [5, 6]) useLifeStore.setState({ month: next });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15&month=6');
+  useLifeStore.setState({ month: undefined });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15');
+  // A month is no place to go back to, and it leaves the camera where it is.
+  expect(push).not.toHaveBeenCalled();
+  expect(atlas.setCamera).not.toHaveBeenCalled();
+  history('lat=1&lng=2&z=15&month=11');
+  expect(month()).toBe(11);
+  history('lat=1&lng=2&z=15&month=nope');
+  expect(month()).toBeUndefined();
 });

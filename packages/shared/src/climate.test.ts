@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   cropStageAt,
   harvestAt,
+  listed,
+  monthHint,
   monthlyAt,
+  runtimeClimate,
+  yearlyThings,
   type ClimateConfig,
   type CropCalendarEntry,
   type CropStage,
   type HarvestConfig,
+  type TreeSpecies,
 } from './climate';
 import { epochDay } from './seasons';
 import { Climate, CropCalendarSchema } from './schemas';
@@ -267,5 +272,101 @@ describe('the year in a pack', () => {
     expect(parses(trees(...Array.from({ length: 9 }, () => ({ ...kind, share: 0.1 }))))).toBe(
       false,
     );
+  });
+});
+
+it('leaves what the sources say out of a page, and all else in', () => {
+  const calendar: CropCalendarEntry[] = [{ from: '01-01', stage: 'fallow' }];
+  const mist = { months: [0.5] };
+  const climate: ClimateConfig = {
+    wind: [],
+    default: { from: 90, strength: 'breeze' },
+    source: 'A long story',
+    crops: { rice: { calendar, source: 'Another', notes: 'And its notes' } },
+    mist: { ...mist, source: 'A third' },
+  };
+  expect(runtimeClimate(climate)).toEqual({
+    ...climate,
+    source: '',
+    crops: { rice: { calendar, source: '' } },
+    mist: { ...mist, source: '' },
+  });
+});
+
+describe('the year in words', () => {
+  const base: ClimateConfig = {
+    wind: [],
+    default: { from: 90, strength: 'breeze' },
+    source: 'Synthetic',
+  };
+  const source = 'Synthetic';
+  /** January to December, the rest as December. */
+  const months = (...values: number[]) =>
+    Array.from({ length: 12 }, (_, i) => values[i] ?? values.at(-1)!);
+  const kind = (name: string, rest: Partial<TreeSpecies>): TreeSpecies => ({
+    name,
+    look: 'dome',
+    share: 0.1,
+    source,
+    ...rest,
+  });
+  const flowers = (...values: number[]) => ({
+    flowers: { color: '#ff4a1f', months: months(...values), carpet: 1 },
+  });
+  const trees = (...kinds: TreeSpecies[]) => ({ trees: { mix: { dome: 1 }, kinds, source } });
+
+  it('lists the things that change, for packs that tell of them', () => {
+    expect(yearlyThings(undefined)).toEqual([]);
+    expect(yearlyThings({ ...base, ...trees() })).toEqual([]);
+    const crops = rice([{ from: '01-01', stage: 'fallow' }]);
+    const rivers = { level: months(0), source };
+    const grass = { dry: months(0), source };
+    expect(yearlyThings({ ...base, rivers })).toEqual(['rivers']);
+    expect(yearlyThings({ ...base, ...trees(kind('Fig', {})), grass, rivers, crops })).toEqual([
+      'trees',
+      'grass',
+      'rivers',
+      'fields',
+    ]);
+    expect(['a', 'a b', 'a b c'].map((names) => listed(names.split(' ')))).toEqual([
+      'a',
+      'a and b',
+      'a, b and c',
+    ]);
+  });
+
+  it('names what flowers, the fullest first and at most three, then what turns and what is bare', () => {
+    const climate = {
+      ...base,
+      ...trees(
+        kind('Fire tree', flowers(0.3, 1, 1, 0.2)),
+        kind('Narra', { ...flowers(0.8, 0, 0.6, 0.29), leaves: months(0.2, 0.2, 1) }),
+        kind('Acacia (rain tree)', { leaves: months(0.5, 0.4, 1) }),
+        kind('Talisay', { turning: { color: '#e8532a', months: months(0.3, 0.4, 0.3) } }),
+        kind('Banaba', flowers(0, 0, 0.7, 0)),
+        kind('Kakawate', flowers(0, 0, 0.5, 0)),
+      ),
+    };
+    // In flower with hardly a leaf is in flower.
+    expect(monthHint(climate, 1)).toBe('Narra and fire trees in flower.');
+    expect(monthHint(climate, 2)).toBe(
+      'Fire trees in flower. Talisay changing color. Narra and acacia mostly bare.',
+    );
+    expect(monthHint(climate, 3)).toBe('Fire trees, banaba and narra in flower.');
+    expect(monthHint(climate, 4)).toBeUndefined();
+  });
+
+  it('says how dry the grass is and how the rivers stand, and in a plain month that all is green', () => {
+    const climate = {
+      ...base,
+      ...trees(kind('Fig', {})),
+      grass: { dry: months(0.25, 0.7, 0.24), source },
+      rivers: { level: months(-0.3, 0.5, 0.4), source },
+    };
+    expect(monthHint(climate, 1)).toBe('Grass dry in patches. Rivers low.');
+    expect(monthHint(climate, 2)).toBe('Grass dry. Rivers full.');
+    expect(monthHint(climate, 12)).toBe('Trees and grass green.');
+    expect(monthHint({ ...base, rivers: climate.rivers }, 12)).toBeUndefined();
+    expect(monthHint(undefined, 1)).toBeUndefined();
   });
 });

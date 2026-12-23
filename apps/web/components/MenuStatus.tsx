@@ -1,6 +1,6 @@
 'use client';
 
-import type { RuntimeSeasonConfig } from '@atlas/shared';
+import { yearlyThings } from '@atlas/shared';
 import { useRef } from 'react';
 import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
@@ -8,13 +8,17 @@ import { useLifeStore, type LifePrefs } from '@/state/life';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { EventStatus } from './EventStatus';
-import { TIME_LABELS } from './MenuPanel';
+import { TIME_LABELS, type MenuPanelProps } from './MenuPanel';
+import { MONTHS } from './MonthControl';
 import styles from './MapMenu.module.css';
 
+type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate'>;
+
 /** What the menu was left at that isn't the city now, and the way back. */
-function ChangedStatus({ seasons }: { seasons: readonly RuntimeSeasonConfig[] | undefined }) {
+function ChangedStatus({ seasons, climate }: StatusProps) {
   const time = useLifeStore((s) => s.time);
   const wind = useLifeStore((s) => s.wind);
+  const month = useLifeStore((s) => s.month);
   const season = useLifeStore((s) => s.season);
   const past = usePastShown();
   const reduced = useReducedMotion();
@@ -29,6 +33,10 @@ function ChangedStatus({ seasons }: { seasons: readonly RuntimeSeasonConfig[] | 
   if (wind !== 'live' && !reduced) {
     labels.push(`wind: ${wind}`);
     live.wind = 'live';
+  }
+  if (month && yearlyThings(climate).length) {
+    labels.push(MONTHS[month - 1]!);
+    live.month = undefined;
   }
   if (preview) {
     labels.push(preview.title.en);
@@ -53,13 +61,13 @@ function BackToLive({ labels, onLive }: { labels: readonly string[]; onLive: () 
 }
 
 /** While the menu doesn't show it: what on the map is not simply the city now. */
-export function MenuStatus({ seasons }: { seasons?: readonly RuntimeSeasonConfig[] | undefined }) {
+export function MenuStatus(props: StatusProps) {
   // A replay has its own time, and its own way back.
   const replaying = useUiStore((s) => s.procession?.live === false);
   return (
     <>
       <EventStatus />
-      {!replaying && <ChangedStatus seasons={seasons} />}
+      {!replaying && <ChangedStatus {...props} />}
     </>
   );
 }
