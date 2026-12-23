@@ -4,6 +4,7 @@
  * it keeps its characters through a pan. What grows low comes from the same program: stamps, and
  * rows of plants along walls.
  */
+import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { firstForm, FORMS, SORTS, stampOf, type Sort } from '../../drawings/foliage';
 import { SUB } from '../../glyphs/select';
@@ -11,6 +12,7 @@ import { FixturePart } from '../../life/fixtures';
 import { LampState } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
+import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
@@ -39,8 +41,8 @@ const KINDS = {
 const NAMES = Object.keys(KINDS) as (keyof typeof KINDS)[];
 const Is = Object.fromEntries(NAMES.map((kind, i) => [kind, i])) as Record<keyof typeof KINDS, number>; // prettier-ignore
 /** What grows by itself on open ground, and by a house. */
-const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
-const TENDED = ['pot', 'urn', 'pot', 'taro', 'flowers', 'pot', 'shrub', 'fern'];
+export const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
+export const TENDED = ['pot', 'urn', 'pot', 'taro', 'flowers', 'pot', 'shrub', 'fern'];
 
 /** All that as `inkTreeVertex` reads it. */
 export const kindUniforms = {
@@ -99,7 +101,7 @@ void main() {
     // The next tile has the same wall, and the same row along it.
     more = cellHash(ivec2(a_tree.zw - a_tree.xy));
     vec2 along = trunk + out_ * max(u_perMeter, 1.1 * dot(abs(out_), u_box)), mid = along + 0.5 * span;
-    if (long_ < 4.0 * u_perMeter || (more & 255u) > 80u || wooded(mid + out_ * 1.6 * u_perMeter) == 0.0) return;
+    if (long_ < ${float(HEDGE.least)} * u_perMeter || (more & 255u) > ${HEDGE.share}u || wooded(mid + out_ * ${float(HEDGE.open)} * u_perMeter) == 0.0) return;
     v_trunk = along + dir * 0.6 * u_perMeter;
     v_turn = vec4(dir, long_ - 1.2 * u_perMeter, 0.0);
     way = ${Way.row};
@@ -422,7 +424,7 @@ void main() {
     float wave = sin(dot(vec2(here), u_windDir) * 0.22 - u_time * 1.6) * u_wind;
     bool wet = hue.b > hue.g;
     // Close enough, a tuft of three strokes to a plant; farther, a mark.
-    bool tufts = u_box.x < 0.65 * u_perMeter;
+    bool tufts = u_box.x < ${FITS.crops} * u_perMeter;
     int part = (here.x + (tufts && (here.y & 2) == 0 ? 2 : 0)) & 3;
     if (!even) glyph = wet ? ((here.x + here.y / 2) % 3 == 0 ? '~' : '-') : (here.x & 1) == 1 ? '.' : ' ';
     else if (tufts) glyph = part == 3 ? ' ' : wave > 0.45 ? (u_windDir.x > 0.0 ? '/' : '\\') : part == 0 ? '\\' : part == 1 ? '|' : '/';

@@ -44,9 +44,12 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, kind: 'dog' })).toBe('pets');
   expect(lifeFocusOf({ ...base, kind: 'cat' })).toBe('pets');
   expect(lifeFocusOf({ ...base, kind: 'bird' })).toBe('birds');
+  // A tow rope is the boats'; the barrier over a level crossing is the road's.
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [] } })).toBe('boats');
+  const layer = { cls: 'life_vehicle', bit: CellBit.vehicle } as const;
+  expect(lifeFocusOf({ ...base, line: { points: [], paints: [], layer } })).toBe('traffic');
 });
-it('adds descriptors after class merging and keeps hardware and fish ineligible', () => {
+it('adds descriptors after class merging and keeps hardware ineligible', () => {
   const entries = legendEntries('dark', 20, undefined, {
     life: true,
     lights: true,

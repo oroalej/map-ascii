@@ -7,10 +7,12 @@
  *   sidewalks beside the streets, parking bays, tracks, fences and footpaths; and the small things
  *   that stand on the ground, each as a few characters of its own (drawings/furniture.ts).
  */
+import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { FixturePart as Part } from '../../life/fixtures';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
+import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
@@ -37,7 +39,7 @@ export const Ground = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
-const BAND = 1.25;
+const BAND = FITS.kerbs;
 
 /** A character in quotes is its number in the atlas. */
 const letters = (source: string) =>
@@ -246,11 +248,10 @@ export const Mark = {
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 
 /** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
-export const NEAR = 1.5;
+export const NEAR = FITS.standing;
 /** From a track's middle to its rails, m. */
 const GAUGE = 0.53;
-/** How far a street's sidewalk reaches past its kerb, and a parking bay's width and depth, m. */
-const WALK = 1.8;
+/** A parking bay's width and depth, m. */
 const BAY = [2.6, 4.8] as const;
 
 export const markVertex = (stamps: number) => /* glsl */ `#version 300 es
@@ -440,7 +441,7 @@ void draw(vec2 mid) {
     if (abs(y) > wide || other < 0) discard;
     mark(steep ? '=' : '|', paint);
   } else if (shape == ${RoadShape.arrow}) {
-    if (meters > 1.1) discard;
+    if (meters > ${float(FITS.arrows)}) discard;
     mark(from(b) == ivec2(0) ? (steep ? (dir.y < 0.0 ? '^' : 'v') : dir.x < 0.0 ? '<' : '>') : x < span - 0.5 * next ? line : -1, paint * 0.85);
   } else if (shape == ${RoadShape.rail}) {
     vec3 steel = clear(vec3(0.75, 0.78, 0.85));

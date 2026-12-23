@@ -1,8 +1,9 @@
 /**
  * The legend (SPEC.md §5 HUD): what the characters on screen mean. Its samples and colors come from
  * the characters the map is printed with (characters.ts), and its entries from the zoom bands and
- * the classes the renderer reports on screen (the `classeschange` event), so it always matches the
- * map. Only the names (`CLASS_LABELS`) and the few shapes no ramp holds are written by hand.
+ * what the renderer reports on screen: the classes (the `classeschange` event) and whoever moves and
+ * the small things they don't tell apart (`inviewchange`, in-view.ts). So it lists what is there to
+ * see, and nothing else. Only the names (`CLASS_LABELS`) and the few shapes no ramp holds are written by hand.
  */
 import {
   bandVisibility,
@@ -11,8 +12,8 @@ import {
   MOOD_GLYPHS,
   type AtlasClass,
 } from '@atlas/shared';
-import { ROAD_AREA_ZOOM } from './glyphs/select';
 import type { LegendFocus, LifeFocus } from './focus';
+import type { InView, Seen } from './in-view';
 import {
   classDepths,
   classId,
@@ -24,7 +25,17 @@ import {
   type PartClass,
   type RenderClass,
 } from './classes';
-import { FAR, inked, isFar, LINES, RAMPS, Stuff, STUFFS } from './characters';
+import {
+  characterMeters,
+  FAR,
+  inked,
+  isFar,
+  LINES,
+  RAMPS,
+  FITS,
+  Stuff,
+  STUFFS,
+} from './characters';
 import { LIFE_ZOOM, lifeClassFor, PALAY_PAINT, type AgentKind } from './life/config';
 import type { FixtureVisibility } from './life/fixtures';
 import type { SeasonState } from './index';
@@ -38,7 +49,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'fish' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -57,7 +68,6 @@ export type LegendEntry = {
 /** Separate geographic features from animated agents and illustrative events by stable identity. */
 export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
   return entry.id.startsWith('life:') ||
-    entry.id === 'info:fish' ||
     entry.id === 'info:emoji' ||
     entry.id === 'info:folklore' ||
     entry.id === 'info:season-visitors' ||
@@ -80,13 +90,15 @@ const ground = (stuff: number) => characters(stuff).slice(0, 4).join('');
 const lawn = `,'."`;
 const waves = '~~-~';
 const paved = '_|__|';
+/** A roof's courses and its ridge, and the wall at its edge (shaders/drawings/roofs.ts). */
+const roof = '=-|#';
 const SAMPLES: Partial<Record<RenderClass, string>> = {
   terrain: '. , .',
   grass: lawn,
   park: lawn,
-  planting: lawn,
+  planting: '*"*o,',
   pitch: '. . .',
-  farmland: 'i.i."',
+  farmland: `"."."`,
   // A wider street has more lanes between its kerbs.
   road_major: '|.|.|',
   road_mid: '|..|',
@@ -101,18 +113,19 @@ const SAMPLES: Partial<Record<RenderClass, string>> = {
   water_area: waves,
   water_sea: waves,
   barrier: '--+--',
-  monument: '/|\\',
+  monument: '[@]',
+  entrance: '.--.',
   furniture: '[==]',
 };
 
-/** What a class of the ground looks like, near or `far`. */
-function groundGlyphs(cls: RenderClass, far: boolean): string {
-  const drawn = SAMPLES[cls];
+/** What a class of the ground looks like, near or `far`, where a character covers `meters`. */
+function groundGlyphs(cls: RenderClass, far: boolean, meters: number): string {
+  const drawn = cls === 'farmland' && meters < FITS.crops ? '.\\|/.' : SAMPLES[cls];
   if (!far && drawn) return drawn;
   const stuff = STUFFS[cls] ?? Stuff.earth;
   if (stuff === Stuff.road || stuff === Stuff.lane)
     return `${LINES.under.repeat(2)}${LINES.rising}${LINES.under.repeat(2)}`;
-  return stuff === Stuff.roof && far ? FAR.roof.repeat(4) : ground(stuff);
+  return stuff === Stuff.roof ? (far ? FAR.roof.repeat(4) : roof) : ground(stuff);
 }
 
 /** One small thing: a head, a lamp, a pole. */
@@ -189,7 +202,10 @@ const classAliases: Partial<Record<RenderClass, RenderClass>> = {
   marker_religious: 'building_religious',
   marker_school: 'building_school',
   marker_hospital: 'building_hospital',
+  marker_market: 'building_market',
   marker_station: 'building_station',
+  // A river is mapped down its middle, and from bank to bank as an area of water like any other.
+  water_area: 'water_river',
 };
 const lifeGroups: Partial<Record<RenderClass, LifeFocus>> = {
   life_vehicle: 'traffic',
@@ -201,12 +217,16 @@ const lifeGroups: Partial<Record<RenderClass, LifeFocus>> = {
 
 const ROADS = ['road_major', 'road_mid', 'road_minor'] as const satisfies readonly RenderClass[];
 
+/** What stands there small: drawn once a character covers no more than `FITS.standing`. */
+const STANDING: readonly RenderClass[] = ['monument', 'entrance', 'furniture'];
+
 /**
  * The legend entries for the classes the theme draws at `zoom`, in the theme's order. Classes
  * in the same explicit category (a school marker and school buildings) share an entry. With `present`
- * (the classes on screen), a class drawn in cells is listed only if it is there. The life
- * layer's agents are listed only with `life`. Static hardware follows `fixtureschange`,
- * independently of Life/daylight; `lights` remains an illumination flag and a legacy fallback.
+ * (the classes on screen), a class drawn in cells is listed only if it is there; with `inView`,
+ * so is whoever moves (listed only with `life`) and whatever small things it tells of. Without the
+ * two, everything the zoom allows is. Static hardware follows `fixtureschange`, independently of
+ * Life/daylight; `lights` remains an illumination flag and a legacy fallback.
  */
 export function legendEntries(
   themeName: ThemeName,
@@ -222,6 +242,8 @@ export function legendEntries(
     fixtures,
     season,
     lat = 0,
+    inView,
+    focused,
   }: {
     life?: boolean;
     emoji?: boolean;
@@ -238,56 +260,80 @@ export function legendEntries(
     season?: SeasonState | null;
     /** The camera's: how much ground a character covers depends on it. */
     lat?: number;
+    inView?: InView | undefined;
+    /** The entry in focus: whoever it lights up may walk off and back without losing it. */
+    focused?: LegendEntryId | null;
   } = {},
 ): LegendEntry[] {
   const theme = themes[themeName];
-  const far = isFar({ lng: 0, lat, zoom });
+  const camera = { lng: 0, lat, zoom };
+  const far = isFar(camera);
+  /** How much ground a character covers, m: what there is room to draw. */
+  const meters = characterMeters(camera);
   const thing = (hex: number) => css(Stuff.thing, hex);
   const onScreen = present && new Set(present);
+  const has = (what: Seen) => !inView || inView.seen.includes(what) || focused === `life:${what}`;
+  /** Whether a class is drawn from this near or far, apart from its zoom band. */
+  const drawn = (cls: RenderClass) =>
+    cls === 'rail'
+      ? !far // From afar the streets' lines leave the tracks out (shaders/drawings/streets.ts).
+      : cls === 'admin_city'
+        ? far // Up close it is lost among the ground's own characters.
+        : !STANDING.includes(cls) ||
+          (meters <= FITS.standing && (cls !== 'furniture' || has('furniture')));
   const byId = new Map<LegendEntryId, LegendEntry>();
   for (const [cls, style] of Object.entries(theme.styles) as [RenderClass, ClassStyle][]) {
     if (!life && (lifeClasses as readonly string[]).includes(cls)) continue;
-    if (!visibleAt(cls, zoom)) continue;
+    if (!visibleAt(cls, zoom) || !drawn(cls)) continue;
     // A heritage marker belongs to two categories while occupying only one map cell.
     const members: RenderClass[] =
       cls === 'marker_landmark' ? ['marker_landmark', 'marker_heritage'] : [cls];
     const presentMembers = members.filter((member) => !onScreen || onScreen.has(member));
     if (onScreen && isCellClass(cls) && !presentMembers.length) continue;
-    // Trains only run where there is track on screen.
-    if (cls === 'life_train' && onScreen && !onScreen.has('rail')) continue;
-    // Nor is there traffic without a road, as in the years before there were any.
-    if (cls === 'life_vehicle' && onScreen && !ROADS.some((road) => onScreen.has(road))) continue;
     const canonical = classAliases[cls] ?? cls;
     const group = lifeGroups[cls];
+    if (group && !has(group)) continue;
     const id: LegendEntryId = group ? `life:${group}` : `class:${canonical}`;
     const label =
       canonical === 'farmland' && riceCalendar
         ? 'Farmland (illustrative rice stages)'
-        : CLASS_LABELS[canonical];
+        : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
     const existing = byId.get(id);
-    if (existing) existing.classes.push(...presentMembers);
-    else
+    if (existing) {
+      existing.classes.push(...presentMembers);
+      if (cls === 'water_area') existing.label = label;
+    } else
       byId.set(id, {
         id,
         classes: isCellClass(cls) ? presentMembers : [cls],
         label,
-        glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far),
+        glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far, meters),
         color: css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
       });
   }
   const entries = [...byId.values()];
-  if ((!onScreen || onScreen.has('furniture')) && visibleAt('furniture', zoom))
+  // Vendors show from the zoom people do, and come after them.
+  if (life && visibleAt('life_person', zoom) && has('vendors')) {
+    const people = entries.findIndex((e) => e.id === 'life:people');
+    entries.splice(people < 0 ? entries.length : people + 1, 0, vendorsEntry(theme, far));
+  }
+  if (inView && has('plants'))
+    entries.push({
+      id: 'info:plants',
+      classes: [],
+      label: 'Flowers and shrubs (illustrative)',
+      glyphs: '*o%"',
+      color: css(Stuff.grass, theme.styles.planting!.color),
+    });
+  if (inView ? has('shops') : meters < FITS.awnings)
     entries.push({
       id: 'info:shops',
       classes: [],
       label: 'Shops',
-      glyphs: ground(Stuff.thing),
+      glyphs: 'V^V^',
       color: thing(theme.awningPaints[0]!),
     });
-  // Vendors show wherever people do, from the same zoom.
-  const people = entries.findIndex((e) => e.id === 'life:people');
-  if (people >= 0) entries.splice(people + 1, 0, vendorsEntry(theme, far));
-  if (life && zoom >= 17.5)
+  if (life && bandVisibility(LIFE_ZOOM.dog, zoom) >= 1 && has('pets'))
     entries.push({
       id: 'life:pets',
       classes: [],
@@ -295,48 +341,37 @@ export function legendEntries(
       glyphs: movingGlyphs('pets', far),
       color: thing(theme.vehiclePaints[Paint.orange]!),
     });
-  if (
-    life &&
-    zoom >= 18 &&
-    (!onScreen || onScreen.has('water_river') || onScreen.has('water_area'))
-  )
-    entries.push({
-      id: 'info:fish',
-      classes: [],
-      label: 'Fish (simulated)',
-      glyphs: `(${DOT})`,
-      color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
-    });
-  if (life && emoji && zoom >= EMOJI_ZOOM) {
-    const pets = entries.findIndex((e) => e.id === 'life:pets');
-    entries.splice(pets + 1, 0, {
+  /** Adds an entry after everyone who moves. */
+  const simulated = (entry: LegendEntry) => {
+    const last = entries.map(legendGroup).lastIndexOf('Simulated');
+    entries.splice(last < 0 ? entries.length : last + 1, 0, entry);
+  };
+  if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
+    simulated({
       id: 'info:emoji',
       classes: [],
       label: 'Moods (simulated)',
       glyphs: `${MOOD_GLYPHS.happy} ${MOOD_GLYPHS.sleeping}`,
       color: thing(theme.label),
     });
-  }
-  if (life && folklore) {
-    let simulated = -1;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const entry = entries[i]!;
-      if (entry.id.startsWith('life:') || entry.id === 'info:emoji' || entry.id === 'info:fish') {
-        simulated = i;
-        break;
-      }
-    }
-    entries.splice(simulated < 0 ? entries.length : simulated + 1, 0, {
+  if (life && folklore)
+    simulated({
       id: 'info:folklore',
       classes: [],
       label: 'Folklore (simulated)',
       glyphs: ground(Stuff.thing),
       color: thing(theme.folkloreLegend),
     });
-  }
+  // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
+  // reaches there. A low tier has no more of it than the map's cells make.
+  const near = !far;
+  const detailed = near && has('details');
+  const roads = !onScreen || ROADS.some((road) => onScreen.has(road));
+  // What is seen may lie beside a street that is off the screen.
+  const painted = near && (!!inView || roads);
   if (
     fixtures
-      ? fixtures.streetlights
+      ? fixtures.streetlights && (lights || near)
       : lights && (!onScreen || litRoads.some((cls) => onScreen.has(cls)))
   ) {
     entries.push({
@@ -347,10 +382,7 @@ export function legendEntries(
       color: lights ? css(Stuff.road, LAMP) : thing(theme.fixturePaints[0]!),
     });
   }
-  const roads =
-    !onScreen ||
-    ['road_major', 'road_mid', 'road_minor'].some((c) => onScreen.has(c as RenderClass));
-  if (roads && zoom >= ROAD_AREA_ZOOM)
+  if (painted && has('crosswalks'))
     entries.push({
       id: 'info:crosswalks',
       classes: [],
@@ -358,39 +390,44 @@ export function legendEntries(
       glyphs: '====',
       color: css(Stuff.road, theme.styles.road_mid!.color),
     });
-  if (roads && zoom >= ROAD_AREA_ZOOM)
-    entries.push(
-      {
-        id: 'info:sidewalks',
-        classes: [],
-        label: sidewalksDerived ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
-        glyphs: SAMPLES.path!,
-        color: css(Stuff.paving, theme.styles.path!.color),
-      },
-      {
-        id: 'info:stop-lines',
-        classes: [],
-        label: 'Stop lines',
-        glyphs: '===',
-        color: css(Stuff.road, theme.styles.road_mid!.color),
-      },
-      {
-        id: 'info:one-way',
-        classes: [],
-        label: 'One-way',
-        glyphs: `${LINES.over.repeat(2)}>`,
-        color: css(Stuff.road, theme.styles.road_mid!.color),
-      },
-    );
-  if (fixtures ? fixtures.trafficSignals : roads && life && zoom >= 17)
+  // Close in, a street has a sidewalk drawn wherever nothing is mapped beside it.
+  const kerbs = meters <= FITS.kerbs;
+  const verges = inView ? has('verges') : kerbs;
+  const walks = inView ? has('sidewalks') : !onScreen || onScreen.has('path');
+  if (painted && (verges || walks))
+    entries.push({
+      id: 'info:sidewalks',
+      classes: [],
+      label: sidewalksDerived || verges ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
+      glyphs: SAMPLES.path!,
+      color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && has('stop-lines'))
+    entries.push({
+      id: 'info:stop-lines',
+      classes: [],
+      label: 'Stop lines',
+      glyphs: '===',
+      color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (painted && meters <= FITS.arrows && has('one-way'))
+    entries.push({
+      id: 'info:one-way',
+      classes: [],
+      label: 'One-way',
+      glyphs: `${LINES.over.repeat(2)}>`,
+      color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (near && (fixtures ? fixtures.trafficSignals : roads && life))
     entries.push({
       id: 'info:traffic-signals',
       classes: [],
       label: 'Traffic signals (simulated phases)',
-      glyphs: zoom >= 19 ? '[@]' : '@',
+      glyphs: zoom >= 19.4 ? '[@]' : '@',
       color: thing(theme.fixturePaints[5]!),
     });
-  if (fixtures?.pedestrianSignals)
+  const standing = detailed && meters <= FITS.standing;
+  if (standing && fixtures?.pedestrianSignals)
     entries.push({
       id: 'info:pedestrian-signals',
       classes: [],
@@ -398,7 +435,7 @@ export function legendEntries(
       glyphs: '[i]',
       color: thing(theme.fixturePaints[5]!),
     });
-  if (fixtures?.utilities)
+  if (standing && fixtures?.utilities)
     entries.push({
       id: 'info:utilities',
       classes: [],
@@ -406,7 +443,7 @@ export function legendEntries(
       glyphs: '-+-',
       color: thing(theme.fixturePaints[7]!),
     });
-  if (fixtures?.palay)
+  if (near && fixtures?.palay)
     entries.push({
       id: 'info:palay',
       classes: [],
@@ -417,7 +454,7 @@ export function legendEntries(
         PALAY_PAINT.reduce<number>((hex, channel) => hex * 256 + Math.round(channel * 255), 0),
       ),
     });
-  if (season?.labels.candles && fixtures?.seasonal?.candles)
+  if (near && season?.labels.candles && fixtures?.seasonal?.candles)
     entries.push({
       id: 'info:season-candles',
       classes: [],
@@ -426,7 +463,7 @@ export function legendEntries(
       color: thing(0xffb347),
     });
   for (const kind of ['visitors', 'congregations'] as const)
-    if (season?.labels[kind] && life && bandVisibility(LIFE_ZOOM.person, zoom) > 0)
+    if (season?.labels[kind] && life && visibleAt('life_person', zoom) && has(kind))
       entries.push({
         id: `info:season-${kind}`,
         classes: [],
@@ -434,15 +471,15 @@ export function legendEntries(
         glyphs: movingGlyphs('people', far),
         color: thing(theme.styles.life_person!.color),
       });
-  if (season?.labels.lanterns && fixtures?.seasonal?.lanterns)
+  if (detailed && season?.labels.lanterns && fixtures?.seasonal?.lanterns)
     entries.push({
       id: 'info:season-lanterns',
       classes: [],
       label: season.labels.lanterns,
-      glyphs: zoom >= 19.4 ? '<*>' : '+*+',
+      glyphs: zoom >= 19.4 ? '<*>' : '+ +',
       color: thing(theme.fixturePaints[9]!),
     });
-  if (season?.labels.fireworks && fireworkShellCount(zoom))
+  if (season?.labels.fireworks && (inView ? has('fireworks') : fireworkShellCount(zoom)))
     entries.push({
       id: 'info:season-fireworks',
       classes: [],
@@ -450,28 +487,25 @@ export function legendEntries(
       glyphs: '* + .',
       color: thing(0xffca46),
     });
-  if (season?.labels.installations && fixtures?.seasonal?.installations)
+  // Its trees, lights and rides each have a name; only those on screen are given.
+  const installations = inView ? inView.installations.join(', ') : season?.labels.installations;
+  if (season && installations && fixtures?.seasonal?.installations)
     entries.push({
       id: 'info:season-installations',
       classes: [],
-      label: `${season.labels.installations} (illustrative)`,
+      label: `${installations} (illustrative)`,
       glyphs: '*_*_*',
       color: thing(theme.fixturePaints[9]!),
     });
-  if (season?.labels.bunting && fixtures?.seasonal?.bunting)
+  if (detailed && kerbs && season?.labels.bunting && fixtures?.seasonal?.bunting)
     entries.push({
       id: 'info:season-bunting',
       classes: [],
       label: season.labels.bunting,
-      glyphs: zoom >= 19.4 ? 'v_v_v' : '*_*_*',
+      glyphs: 'v_v_v',
       color: thing(theme.fixturePaints[8]!),
     });
-  if (
-    season?.labels.stalls &&
-    life &&
-    zoom >= 17.5 &&
-    (!onScreen || onScreen.has('path') || onScreen.has('park'))
-  )
+  if (season?.labels.stalls && life && visibleAt('life_person', zoom) && has('stalls'))
     entries.push({
       ...vendorsEntry(theme, far),
       id: 'info:season-stalls',

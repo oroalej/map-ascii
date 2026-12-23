@@ -55,7 +55,7 @@ const SIZES = [0.34, 0.55, 0.9, 1.6];
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
  * hide the houses and streets they stand between. Whoever is part of an event stays.
  */
-const TINY = { foot: 5, parked: 9 };
+export const TINY = { foot: 5, parked: 9 };
 /** Numbers an instance: its place (2), its stamp (4), its three paints and its flags. */
 const STRIDE = 10;
 /** The stamps' texture. */
@@ -1000,7 +1000,7 @@ const stage = (cols: number, rows: number, glyph: string | undefined, now: numbe
 };
 
 /** The kinds of ground each class is (config.ts `CellBit`); trees and roofs hide who is under them. */
-const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
+export const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
   if ((LIFE_OCCLUDERS as readonly number[]).includes(id)) return COVER;
   const roof = renderClasses[id - 1]?.startsWith('building');
   const bits = (lifeCellBits[id] ?? 0) & (COVER - 1);

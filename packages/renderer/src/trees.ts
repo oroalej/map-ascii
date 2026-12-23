@@ -36,7 +36,7 @@ const WOODED = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
 );
 
 /** Bushes keep to open ground, a plot of `apart` m each, coming in as a meter gets this many CSS px. */
-const BUSHES = { apart: 4, from: [7, 11] } as const;
+export const BUSHES = { apart: 4, from: [7, 11] } as const;
 export const OPEN = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   Number(id === 0 || ['grass', 'park', 'planting'].some((name) => id === classId(name))),
 );
@@ -61,7 +61,7 @@ export function woodsLattice(
 }
 
 /** The sites of a lattice `apart` m wide that cover the grid: the first, and how many. */
-function lattice(
+export function lattice(
   origin: readonly number[],
   step: readonly number[],
   cells: readonly [number, number],

@@ -1,7 +1,7 @@
 'use client';
 
 import { legendEntries, legendGroup } from '@atlas/renderer/hud';
-import { type Atlas, type FixtureVisibility, type RenderClass } from '@atlas/renderer';
+import { type Atlas, type FixtureVisibility, type InView, type RenderClass } from '@atlas/renderer';
 import {
   zoomLevel,
   type ClimateConfig,
@@ -68,6 +68,8 @@ function useSubdivisionTracking(city: string) {
   }, [areas, center]);
 }
 
+const NO_CLASSES: RenderClass[] = [];
+const NOTHING: InView = { seen: [], installations: [] };
 function LegendControls({
   subdivisionLabel,
   sidewalksDerived,
@@ -88,10 +90,13 @@ function LegendControls({
   const focused = useUiStore((s) => s.legendFocus);
   const summary = useRef<HTMLElement>(null);
   const header = useRef<HTMLDivElement>(null);
-  // The classes on screen, as the renderer last reported them (none reported yet: zoom only).
+  // What is on screen, as the renderer last reported it: nothing until it does.
   const [present, setPresent] = useState<{ atlas: Atlas; classes: RenderClass[] } | null>(null);
   useEffect(() => atlas?.on('classeschange', (classes) => setPresent({ atlas, classes })), [atlas]);
-  const onScreen = present?.atlas === atlas ? present.classes : undefined;
+  const onScreen = present?.atlas === atlas ? present.classes : NO_CLASSES;
+  const [looked, setLooked] = useState<{ atlas: Atlas; view: InView } | null>(null);
+  useEffect(() => atlas?.on('inviewchange', (view) => setLooked({ atlas, view })), [atlas]);
+  const inView = looked?.atlas === atlas ? looked.view : NOTHING;
   // Whether the streetlights are lit, as the renderer last reported (none reported yet: not).
   const [lit, setLit] = useState<{ atlas: Atlas; on: boolean } | null>(null);
   useEffect(() => atlas?.on('lightschange', (on) => setLit({ atlas, on })), [atlas]);
@@ -123,6 +128,8 @@ function LegendControls({
         folklore,
         riceCalendar: Boolean(climate?.crops?.rice),
         lat,
+        inView,
+        focused,
       }),
     [
       theme,
@@ -137,6 +144,8 @@ function LegendControls({
       folklore,
       climate,
       lat,
+      inView,
+      focused,
     ],
   );
   // Replacements start clean; cleanup touches only the instance it belongs to.

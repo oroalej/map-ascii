@@ -1,0 +1,323 @@
+/**
+ * What is on screen now of all that the classes on screen (`classeschange`) cannot tell, for the
+ * legend (legend.ts): whoever moves, the paint on the streets, what stands beside them, and what
+ * grows by itself. Each is looked up where its drawing is (drawings/), and the last read of the
+ * class buffer says what hides it. Part of the drawings' module: before that is loaded, none of
+ * this is drawn.
+ */
+import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
+import { characterMeters, FITS, isFar } from './characters';
+import { groundBits, TINY } from './drawings/agents';
+import { made } from './drawings/streets';
+import { lifeFocusOf, type LifeFocus } from './focus';
+import { cellHash } from './glyphs/select';
+import { metersPerCssPx, type GridPlacement } from './grid';
+import { CellBit } from './life/config';
+import type { StreetFixture } from './life/fixtures';
+import type { LngLatBounds } from './life/procession';
+import type { VisibleAgent } from './life/simulate';
+import { SKY, type Meters } from './life/sky';
+import type { ThrongCell } from './life/throng';
+import { clipUtilityLine } from './life/utilities';
+import { VEHICLES } from './life/vehicles';
+import { MARK_STRIDE, TileMark } from './raster/tile-marks';
+import { lngLatToTile } from './raster/tile-space';
+import { COVER } from './shaders/drawings/agents';
+import { Ground } from './shaders/drawings/streets';
+import { TENDED, WILD } from './shaders/drawings/trees';
+import type { TileId } from './tiles';
+import { BUSHES, crownOver, lattice, OPEN } from './trees';
+
+/**
+ * What the legend asks after: whoever moves, by group, the season's own of them, and the rest.
+ * `details`: that what only has a drawing of its own shows at all, which a low tier goes without:
+ * there the map's cells still make lamps, signals and paint, but no poles or pennants. `sidewalks`
+ * are mapped, and `verges` drawn where nothing is.
+ */
+export type Seen =
+  | LifeFocus
+  | 'stalls'
+  | 'visitors'
+  | 'congregations'
+  | 'moods'
+  | 'fireworks'
+  | 'details'
+  | 'sidewalks'
+  | 'verges'
+  | 'crosswalks'
+  | 'stop-lines'
+  | 'one-way'
+  | 'furniture'
+  | 'shops'
+  | 'plants';
+/** All of it on screen, and the names of the season's installations there. */
+export type InView = { seen: readonly Seen[]; installations: readonly string[] };
+
+type Point = readonly [number, number];
+/** The part of the class buffer that was on screen when it was last read. */
+export type ClassRead = {
+  /** RGBA, the class in red. */
+  texels: Uint8Array;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  toCell: GridPlacement['toCell'];
+  /** Where on the ground its grid starts, and how far a cell goes (life/sky.ts `skyGrid`). */
+  ground?: { meterOrigin: Meters; meterStep: Meters } | undefined;
+};
+
+export type LookFrame = {
+  camera: CameraState;
+  bounds: LngLatBounds;
+  read: ClassRead;
+  agents: readonly VisibleAgent[];
+  /** An event's crowd, whom nobody simulates (life/throng.ts). */
+  crowd?: readonly Pick<ThrongCell, 'agent'>[] | undefined;
+  /** Whether anyone's mood shows over their head. */
+  moods: boolean;
+  /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
+  streets: boolean;
+  tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
+  fixtures: readonly StreetFixture[];
+  /** The season's installations, by id. */
+  installations?: readonly { id: string; label: string }[] | undefined;
+  /** The shells in the air (fireworks-pass.ts), and the canvas they are over, device px. */
+  fireworks?: { shells: Float32Array; width: number; height: number } | undefined;
+};
+
+/** The class in a cell of the read; undefined off the screen, where nothing is known. */
+function classAt({ texels, left, top, width, height }: ClassRead, col: number, row: number) {
+  const x = Math.floor(col) - left,
+    y = Math.floor(row) - top;
+  return x < 0 || y < 0 || x >= width || y >= height ? undefined : texels[4 * (y * width + x)]!;
+}
+/**
+ * Crowns and roofs lie over whoever is there. A school's class may be its grounds, which only its
+ * height would tell; but nobody walks through its buildings, so whoever is on it is on those.
+ */
+const covered = (cls: number | undefined) =>
+  cls !== undefined && (groundBits[cls]! & (COVER | CellBit.grounds)) === COVER;
+/** A boat shows on water only. */
+const ashore = (cls: number | undefined) => cls !== undefined && !(groundBits[cls]! & CellBit.boat);
+
+const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: Point) =>
+  lng >= west && lng <= east && lat >= south && lat <= north;
+
+/** What the legend calls an agent: nothing for a rope, a barrier, a stage or a ball. */
+function namesOf(agent: VisibleAgent): readonly Seen[] {
+  if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
+  if (agent.season === 'stalls') return ['stalls'];
+  return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
+}
+/** An agent's middle, and the ends of a long one. */
+function reaches({ lng, lat, ahead, vehicle }: VisibleAgent): Point[] {
+  const half = vehicle && ahead ? VEHICLES[vehicle].length / 2 : 0;
+  const [dx, dy] = half ? [(ahead![0] - lng) * half, (ahead![1] - lat) * half] : [0, 0];
+  return half ? [[lng, lat], [lng + dx, lat + dy], [lng - dx, lat - dy]] : [[lng, lat]]; // prettier-ignore
+}
+
+type On = (cls: number | undefined) => boolean;
+const lies = (...grounds: number[]): On => {
+  return (cls) => cls !== undefined && grounds.includes(made[cls]!);
+};
+const open: On = (cls) => cls !== undefined && OPEN[cls] === 1;
+/**
+ * What a tile's marks are (raster/tile-marks.ts): up to how many m a character they show, and on
+ * what. The ground tells whether a sidewalk, an awning or a row of plants is there at all.
+ */
+const MARKS: Readonly<Record<number, readonly [Seen, number, On]>> = {
+  [TileMark.furniture]: ['furniture', FITS.standing, (cls) => !covered(cls)],
+  [TileMark.crosswalk]: ['crosswalks', Infinity, (cls) => !covered(cls)],
+  [TileMark.stop]: ['stop-lines', Infinity, (cls) => !covered(cls)],
+  [TileMark.arrow]: ['one-way', FITS.arrows, (cls) => !covered(cls)],
+  [TileMark.sidewalk]: ['sidewalks', Infinity, lies(Ground.walk)],
+  [TileMark.verge]: ['verges', FITS.kerbs, lies(Ground.earth)],
+  [TileMark.awning]: ['shops', FITS.awnings, lies(Ground.street, Ground.walk)],
+  [TileMark.hedge]: ['plants', Infinity, open],
+};
+/** How many cells apart a mark is looked for along its line. */
+const STRIDE = 2;
+function findMarks(
+  { bounds, camera, read, streets, tiles }: LookFrame,
+  meters: number,
+  seen: Set<Seen>,
+) {
+  const [west, south, east, north] = bounds;
+  // The view's corners in cells: everything between is as far along in a tile's units.
+  const from = read.toCell(west, north),
+    to = read.toCell(east, south);
+  const [cols, rows] = [to[0] - from[0], to[1] - from[1]];
+  const at = ([x, y]: Point) => classAt(read, from[0] + x, from[1] + y);
+  // Rows of plants come once bushes are half grown (trees.ts `low`).
+  const [few, all] = BUSHES.from;
+  const hedges = 1 / metersPerCssPx(camera) > (few + all) / 2;
+  for (const { tile, mesh } of tiles) {
+    const { marks = [] } = mesh;
+    const a = lngLatToTile(tile, west, north),
+      b = lngLatToTile(tile, east, south);
+    const place = (x: number, y: number): [number, number] => [
+      ((x - a.x) / (b.x - a.x)) * cols,
+      ((y - a.y) / (b.y - a.y)) * rows,
+    ];
+    for (let i = 0; i < marks.length; i += MARK_STRIDE) {
+      const kind = marks[i]!;
+      const [name, most, shows] = MARKS[kind]!;
+      if (meters > most || seen.has(name)) continue;
+      if (kind === TileMark.verge ? !streets : kind === TileMark.hedge && !hedges) continue;
+      const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
+      // Most of a tile is off the screen.
+      if ((ax < a.x && bx < a.x) || (ax > b.x && bx > b.x)) continue;
+      if ((ay < a.y && by < a.y) || (ay > b.y && by > b.y)) continue;
+      const ends = [place(ax, ay), place(bx, by)] as const;
+      const line = clipUtilityLine(...ends, cols, rows);
+      if (!line) continue;
+      if (kind === TileMark.hedge) {
+        // The ground before the middle of a wall says whether there is a row along it.
+        const middle = at([(ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2]);
+        if (middle !== undefined && !open(middle)) continue;
+      }
+      const [[x0, y0], [x1, y1]] = line;
+      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / STRIDE);
+      for (let k = 0; k <= steps && !seen.has(name); k++) {
+        const along = steps ? k / steps : 0;
+        if (shows(at([x0 + (x1 - x0) * along, y0 + (y1 - y0) * along]))) seen.add(name);
+      }
+    }
+  }
+}
+
+const LEAFY = WILD.map((name) => !['grass', 'tuft', 'weed'].includes(name));
+/** Whether a shrub or a flower comes up on the open ground: the dice of `treePlaceGlsl` for bushes. */
+function plantsShow({ camera, read }: LookFrame): boolean {
+  if (!read.ground || 1 / metersPerCssPx(camera) <= BUSHES.from[0]) return false;
+  const { meterOrigin, meterStep: step } = read.ground;
+  const { apart } = BUSHES;
+  const origin: Meters = [
+    meterOrigin[0] + read.left * step[0],
+    meterOrigin[1] + read.top * step[1],
+  ];
+  const at = (x: number, y: number) =>
+    classAt(read, read.left + (x - origin[0]) / step[0], read.top + (y - origin[1]) / step[1]);
+  const roofs = crownOver();
+  const { first, size } = lattice(origin, step, [read.width, read.height], apart);
+  const wrap = SKY.wrap / apart - 1;
+  for (let i = 0; i < size[0] * size[1]; i++) {
+    const site = [first[0] + (i % size[0]), first[1] + Math.floor(i / size[0])] as const;
+    const [col, row] = [site[0] & wrap, site[1] & wrap];
+    const h = cellHash(col + 311, row + 97);
+    const lush = (cellHash((col >> 2) + 17, (row >> 2) + 53) & 255) / 255;
+    if ((h >>> 24) / 255 > 0.03 + 0.5 * lush ** 3) continue;
+    const one = (cellHash(h & 0xffffff, 5) >>> 24) & 15;
+    const [x, y] = [0, 8].map((by, k) => (site[k]! + 0.2 + (0.6 * ((h >>> by) & 255)) / 255) * apart) as [number, number]; // prettier-ignore
+    const reach = 0.55 + 0.9 * (((h >>> 16) & 255) / 255) ** 2;
+    if (![0, reach, -reach].every((by) => open(at(x + by, y + by)))) continue;
+    // By a house it is tended: a pot, or a plant of the garden.
+    const house = [1, -1].some((by) => roofs[at(x + 2.2 * by, y + 0.7 * by) ?? 0] === 1);
+    if (LEAFY[one] || (house && one < TENDED.length)) return true;
+  }
+  return false;
+}
+
+/** Whether some of a line is within the bounds. */
+const crosses = ([west, south, east, north]: LngLatBounds, a: Point, b: Point) =>
+  !!clipUtilityLine(
+    [a[0] - west, north - a[1]],
+    [b[0] - west, north - b[1]],
+    east - west,
+    north - south,
+  );
+function installationsShown(
+  { bounds, fixtures, installations = [] }: LookFrame,
+  meters: number,
+): string[] {
+  const names = new Map(installations.map(({ id, label }) => [id, label]));
+  const shown = new Set<string>();
+  const [west, south, east, north] = bounds;
+  for (const fixture of fixtures) {
+    if (fixture.kind !== 'season-installation' || fixture.record.kind === 'access-path') continue;
+    const { record } = fixture;
+    const label = names.get(record.installation);
+    if (!label || shown.has(label)) continue;
+    if (record.kind === 'carnival') {
+      // Its rides fill their grounds, which may be all there is to see.
+      const ring = carnivalRing(record);
+      const middle: Point = [(west + east) / 2, (south + north) / 2];
+      if (
+        pointInPolygon(middle, [ring]) ||
+        ring.some((p, i) => i > 0 && crosses(bounds, ring[i - 1]!, p))
+      )
+        shown.add(label);
+    } else if (record.kind === 'light-string') {
+      if (meters <= FITS.kerbs && crosses(bounds, record.from, record.to)) shown.add(label);
+    } else if (record.kind === 'decorated-canopy' || meters <= FITS.standing) {
+      const { at, radius_m: reach } = record;
+      const [lng, lat] = offsetUtility(at, reach, reach);
+      const [dx, dy] = [lng - at[0], lat - at[1]];
+      if (within([west - dx, south - dy, east + dx, north + dy], at)) shown.add(label);
+    }
+  }
+  return [...shown];
+}
+
+/** All that is on screen in this frame. */
+export function lookAround(frame: LookFrame): InView {
+  const { camera, bounds, read, agents, fireworks } = frame;
+  const seen = new Set<Seen>();
+  const meters = characterMeters(camera);
+  const onGround = ({ lng, lat }: VisibleAgent) =>
+    within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
+  if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
+  for (const agent of agents) {
+    const names = namesOf(agent);
+    if (names.every((name) => seen.has(name)) || (agent.parked && meters > TINY.parked)) continue;
+    const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
+    const shows = (at: Point) =>
+      within(bounds, at) &&
+      (agent.kind === 'bird' || !hidden(classAt(read, ...read.toCell(...at))));
+    if (reaches(agent).some(shows)) for (const name of names) seen.add(name);
+  }
+  if (frame.moods) seen.add('moods');
+  if (fireworks) {
+    const { shells, width, height } = fireworks;
+    for (let i = 0; i < shells.length; i += 4) {
+      const [x = 0, y = 0, , radius = 0] = shells.subarray(i);
+      if (radius > 0 && x > -radius && x < width + radius && y > -radius && y < height + radius)
+        seen.add('fireworks');
+    }
+  }
+  // From afar a street is a line, and nothing small has a drawing.
+  if (isFar(camera)) return { seen: [...seen], installations: [] };
+  if (frame.streets) seen.add('details');
+  if (plantsShow(frame)) seen.add('plants');
+  findMarks(frame, meters, seen);
+  return { seen: [...seen], installations: installationsShown(frame, meters) };
+}
+
+/**
+ * How long what comes and goes stays listed after it was last on screen, ms, so that its line does
+ * not blink while someone walks under a tree.
+ */
+const LINGER_MS = 2000;
+const PASSING: readonly Seen[] = [
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
+  'congregations', 'moods', 'fireworks',
+]; // prettier-ignore
+
+/** Looks around whenever it is called, and reports what is on screen if that has changed. */
+export function createLookout(report: (view: InView) => void) {
+  const last = new Map<Seen, number>();
+  let reported: string | undefined;
+  return (now: number, frame: LookFrame) => {
+    const { seen, installations } = lookAround(frame);
+    const all = new Set(seen);
+    for (const name of PASSING)
+      if (all.has(name)) last.set(name, now);
+      else if (now - (last.get(name) ?? -Infinity) < LINGER_MS) all.add(name);
+    const view = { seen: [...all].sort(), installations: [...installations].sort() };
+    const key = JSON.stringify(view);
+    if (key === reported) return;
+    reported = key;
+    report(view);
+  };
+}

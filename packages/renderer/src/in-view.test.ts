@@ -1,0 +1,310 @@
+import { expect, it, vi } from 'vitest';
+import type { CameraState } from '@atlas/shared';
+import { classId, type RenderClass } from './classes';
+import { createLookout, lookAround, type LookFrame } from './in-view';
+import type { StreetFixture } from './life/fixtures';
+import type { VisibleAgent } from './life/simulate';
+import { TileMark } from './raster/tile-marks';
+import { lngLatToTile, tileToLngLat } from './raster/tile-space';
+
+const TILE = { z: 16, x: 55192, y: 30266 };
+const [LNG, LAT] = tileToLngLat(TILE, { x: 2048, y: 2048 });
+/** The view: 60 by 60 cells of 2 m, in the middle of the tile. */
+const SIZE = 60;
+const METERS = 111_320;
+const lngOf = (m: number) => m / (METERS * Math.cos((LAT * Math.PI) / 180));
+const latOf = (m: number) => m / METERS;
+/** `x` cells right of the view's left edge, and `y` below its top. */
+const at = (x: number, y: number): [number, number] => [
+  LNG + lngOf((x - SIZE / 2) * 2),
+  LAT - latOf((y - SIZE / 2) * 2),
+];
+const [west, north] = at(0, 0);
+const [east, south] = at(SIZE, SIZE);
+
+/** What the view looks down on: `cls` everywhere, but for the cells of `over`. */
+const frame = (
+  cls: RenderClass | undefined,
+  more: Partial<LookFrame> = {},
+  over: readonly (readonly [x: number, y: number, cls: RenderClass])[] = [],
+  zoom = 20,
+): LookFrame => {
+  const texels = new Uint8Array(4 * SIZE * SIZE);
+  if (cls) for (let i = 0; i < texels.length; i += 4) texels[i] = classId(cls);
+  for (const [x, y, name] of over) texels[4 * (y * SIZE + x)] = classId(name);
+  const camera: CameraState = { lng: LNG, lat: LAT, zoom };
+  return {
+    camera,
+    bounds: [west, south, east, north],
+    read: {
+      texels,
+      // The grid goes on past the screen.
+      left: 5,
+      top: 3,
+      width: SIZE,
+      height: SIZE,
+      toCell: (lng, lat) => [
+        5 + ((lng - west) / (east - west)) * SIZE,
+        3 + ((lat - north) / (south - north)) * SIZE,
+      ],
+      ground: { meterOrigin: [4000, 4000], meterStep: [2, 2] },
+    },
+    agents: [],
+    moods: false,
+    streets: true,
+    tiles: [],
+    fixtures: [],
+    ...more,
+  };
+};
+const agent = (
+  x: number,
+  y: number,
+  kind: VisibleAgent['kind'],
+  over: Partial<VisibleAgent> = {},
+): VisibleAgent => {
+  const [lng, lat] = at(x, y);
+  return { kind, lng, lat, flap: 0, ahead: [lng + lngOf(1), lat], ...over };
+};
+/** All that is seen, but for what is always there on such ground. */
+const seen = (of: LookFrame) =>
+  lookAround(of).seen.filter((name) => name !== 'details' && name !== 'plants');
+
+it('sees who is on screen, and not the boat, the cart or the stall a loaded tile has elsewhere', () => {
+  const around = [
+    agent(-30, 30, 'boat'),
+    agent(30, 90, 'person', { vehicle: 'cart' }),
+    agent(61, 30, 'person', { vehicle: 'cart', season: 'stalls' }),
+    agent(30, -20, 'bird'),
+  ];
+  expect(seen(frame('park', { agents: around }))).toEqual([]);
+  const here = [agent(30, 30, 'person'), agent(32, 30, 'dog')];
+  expect(seen(frame('park', { agents: [...around, ...here] }))).toEqual(['people', 'pets']);
+});
+
+it('sees a boat on the water only, and whoever is aboard with it', () => {
+  const boat = agent(10, 10, 'boat');
+  expect(seen(frame('water_river', { agents: [boat] }))).toEqual(['boats']);
+  expect(seen(frame('water_area', { agents: [boat] }))).toEqual(['boats']);
+  // One moored under a bridge or drawn up on the bank has no drawing.
+  expect(seen(frame('road_major', { agents: [boat] }))).toEqual([]);
+  const paddler = agent(10, 10, 'person', { aboard: true });
+  expect(seen(frame('water_river', { agents: [paddler] }))).toEqual(['people']);
+  expect(seen(frame('park', { agents: [paddler] }))).toEqual([]);
+});
+
+it('leaves out who is under a crown or a roof, and keeps a bird over them', () => {
+  const agents = [agent(30, 30, 'person'), agent(30, 30, 'cat'), agent(30, 30, 'bird')];
+  for (const cls of ['tree_crown', 'building_part'] as const)
+    expect(seen(frame(cls, { agents })), cls).toEqual(['birds']);
+  // A building's class covers its grounds as well, and nobody walks through the building itself.
+  expect(seen(frame('building_school', { agents }))).toEqual(['people', 'pets', 'birds']);
+  expect(seen(frame('park', { agents }, [[30, 30, 'tree_crown']]))).toEqual(['birds']);
+});
+
+it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {
+  const bus = agent(-1, 30, 'vehicle', { vehicle: 'bus' });
+  expect(seen(frame('road_mid', { agents: [bus] }))).toEqual(['traffic']);
+  expect(seen(frame('road_mid', { agents: [{ ...bus, vehicle: 'motorcycle' }] }))).toEqual([]);
+  const crowns = [29, 30, 31].map((x) => [x, 30, 'tree_crown'] as const);
+  const under = agent(30, 30, 'vehicle', { vehicle: 'bus' });
+  expect(seen(frame('road_mid', { agents: [under] }, crowns))).toEqual(['traffic']);
+  expect(
+    seen(frame('road_mid', { agents: [{ ...under, vehicle: 'motorcycle' }] }, crowns)),
+  ).toEqual([]);
+});
+
+it('tells the season from the rest of the year, and lines and props from anyone', () => {
+  const of = (over: Partial<VisibleAgent>) =>
+    seen(frame('path', { agents: [agent(30, 30, 'person', over)] }));
+  expect(of({ vehicle: 'cart' })).toEqual(['vendors']);
+  expect(of({ vehicle: 'cart', season: 'stalls' })).toEqual(['stalls']);
+  expect(of({ season: 'visitors' })).toEqual(['people', 'visitors']);
+  expect(of({ season: 'congregations' })).toEqual(['people', 'congregations']);
+  for (const thing of [
+    { line: { points: [], paints: [] } },
+    { prop: 'ball' },
+    { eventFootprint: { length: 4, width: 4 } },
+    { eventScenery: true },
+  ] as const)
+    expect(of(thing)).toEqual([]);
+});
+
+it('counts a parked car only from where it is drawn', () => {
+  const car = agent(30, 30, 'vehicle', { vehicle: 'car', parked: true });
+  expect(seen(frame('parking', { agents: [car] }, [], 17))).toEqual(['traffic']);
+  expect(seen(frame('parking', { agents: [car] }, [], 15))).toEqual([]);
+});
+
+const mark = (kind: number, from: [number, number], to = from) => {
+  const [a, b] = [from, to].map((end) => lngLatToTile(TILE, ...at(...end)));
+  return [kind, a!.x, a!.y, b!.x, b!.y];
+};
+const tiles = (...marks: number[][]) => [
+  { tile: { ...TILE, x: TILE.x + 1 }, mesh: {} },
+  { tile: TILE, mesh: { marks: Float32Array.from(marks.flat()) } },
+];
+
+it('finds the paint and the furniture on screen, each from where there is room for it', () => {
+  const crossing = mark(TileMark.crosswalk, [-3, 30], [2, 30]);
+  const all = tiles(
+    crossing,
+    mark(TileMark.stop, [30, 58], [30, 63]),
+    mark(TileMark.arrow, [40, 40], [44, 40]),
+    mark(TileMark.furniture, [10, 10]),
+  );
+  const names = ['crosswalks', 'stop-lines', 'one-way', 'furniture'];
+  expect(seen(frame('road_mid', { tiles: all }))).toEqual(names);
+  // On a low tier the cells make them.
+  expect(lookAround(frame('road_mid', { tiles: all, streets: false })).seen).toEqual(names);
+  expect(lookAround(frame('road_mid', { tiles: all }, [], 16))).toEqual({
+    seen: [],
+    installations: [],
+  });
+  // An arrow and a bench come in later than the lines.
+  expect(seen(frame('road_mid', { tiles: all }, [], 18))).toEqual(['crosswalks', 'stop-lines']);
+  expect(seen(frame('road_mid', { tiles: all }, [], 18.6))).not.toContain('one-way');
+  // Past the edge, or under a tree.
+  expect(seen(frame('road_mid', { tiles: tiles(mark(TileMark.arrow, [70, 5])) }))).toEqual([]);
+  expect(seen(frame('tree_crown', { tiles: all }))).toEqual([]);
+});
+
+it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
+  // A street along the row of cells at 30, much longer than the view, and the ground beside it.
+  const beside = tiles(mark(TileMark.verge, [-200, 28], [200, 28]));
+  expect(seen(frame('terrain', { tiles: beside }))).toEqual(['verges']);
+  expect(seen(frame(undefined, { tiles: beside }))).toEqual(['verges']);
+  for (const cls of ['grass', 'paving', 'path', 'building'] as const)
+    expect(seen(frame(cls, { tiles: beside })), cls).toEqual([]);
+  // A short stretch that nothing is mapped on is enough.
+  const gap = [40, 41, 42].map((x) => [x, 28, 'terrain'] as const);
+  expect(seen(frame('grass', { tiles: beside }, gap))).toEqual(['verges']);
+  // It is drawn from closer in than a mapped one, and not on a low tier.
+  expect(seen(frame('terrain', { tiles: beside }, [], 18.4))).toEqual([]);
+  expect(seen(frame('terrain', { tiles: beside, streets: false }))).toEqual([]);
+  const mapped = { tiles: tiles(mark(TileMark.sidewalk, [-200, 28], [200, 28])), streets: false };
+  expect(seen(frame('path', mapped, [], 18))).toEqual(['sidewalks']);
+  // Something else lies over it.
+  expect(seen(frame('building', mapped, [], 18))).toEqual([]);
+  expect(seen(frame('path'))).toEqual([]);
+});
+
+it('finds a shop by an awning over the street before it, up close', () => {
+  const awning = { tiles: tiles(mark(TileMark.awning, [-6, 30], [3, 30])) };
+  expect(seen(frame('road_minor', awning))).toEqual(['shops']);
+  expect(seen(frame('path', awning))).toEqual(['shops']);
+  expect(seen(frame('road_minor', awning, [], 19))).toEqual([]);
+  // Its wall is over a yard, not a street.
+  expect(seen(frame('paving', awning))).toEqual([]);
+  expect(seen(frame('road_minor', { tiles: tiles(mark(TileMark.awning, [-9, 30], [-1, 30])) }))).toEqual([]); // prettier-ignore
+});
+
+it('counts the crowd of an event, whom nobody simulates', () => {
+  const crowd = [agent(-4, 30, 'person'), agent(30, 30, 'person')].map((of) => ({ agent: of }));
+  expect(seen(frame('paving', { crowd }))).toEqual(['people']);
+  expect(seen(frame('paving', { crowd: crowd.slice(0, 1) }))).toEqual([]);
+  expect(seen(frame('tree_crown', { crowd }))).toEqual([]);
+});
+
+it('finds flowers and shrubs where the ground is open and near enough to grow them', () => {
+  const grows = (...of: Parameters<typeof frame>) =>
+    lookAround(frame(...of)).seen.includes('plants');
+  expect(grows('park')).toBe(true);
+  // Unmapped ground grows them too; a street, a roof and a wood do not.
+  expect(grows(undefined)).toBe(true);
+  for (const cls of ['road_mid', 'building', 'trees', 'water_area'] as const)
+    expect(grows(cls), cls).toBe(false);
+  // Too far for one to have a drawing.
+  expect(grows('park', {}, [], 18)).toBe(false);
+  // By a house there are pots where elsewhere only grass comes up.
+  const patch = (i: number) =>
+    Array.from({ length: 9 }, (_, k) => {
+      const [x, y] = [3 * (i % 19) + (k % 3), 3 * Math.floor(i / 19) + Math.floor(k / 3)];
+      return [x, y, 'grass'] as const;
+    });
+  const bare = Array.from({ length: 361 }, (_, i) => patch(i)).filter((at) => !grows('paving', {}, at)); // prettier-ignore
+  expect(bare.some((at) => grows('building_part', {}, at))).toBe(true);
+  // A row of plants grows along a wall with open ground before it.
+  const row = { tiles: tiles(mark(TileMark.hedge, [20, 30], [40, 30])) };
+  const yard = [28, 29, 30, 31].flatMap((x) => [29, 30, 31].map((y) => [x, y, 'grass'] as const));
+  expect(grows('paving', row, yard)).toBe(true);
+  expect(grows('paving', row, yard, 19)).toBe(false);
+  // The ground is open at its end only.
+  expect(grows('paving', row, [[21, 30, 'grass']])).toBe(false);
+  // Before the ground is known nothing is claimed.
+  const { read } = frame('park');
+  expect(grows('park', { read: { ...read, ground: undefined } })).toBe(false);
+});
+
+it('names the installations on screen, each from where it is drawn', () => {
+  const installations = [
+    { id: 'tree', label: 'Tree' },
+    { id: 'lights', label: 'Lights' },
+    { id: 'rides', label: 'Rides' },
+  ];
+  const fixture = (record: object) =>
+    ({ kind: 'season-installation', record }) as unknown as StreetFixture;
+  const tree = fixture({
+    kind: 'christmas-tree',
+    installation: 'tree',
+    at: at(30, 30),
+    radius_m: 3,
+  });
+  const rides = (x: number, size_m: [number, number], angle_deg = 0) =>
+    fixture({ kind: 'carnival', style: 'midway', installation: 'rides', at: at(x, 30), size_m, angle_deg }); // prettier-ignore
+  // Its ends are off the screen, and it hangs across.
+  const lights = fixture({
+    kind: 'light-string',
+    installation: 'lights',
+    from: at(-10, 30),
+    to: at(70, 30),
+  });
+  const names = (zoom: number, fixtures: StreetFixture[]) =>
+    lookAround(frame('park', { fixtures, installations, streets: false }, [], zoom)).installations;
+  const far = rides(90, [40, 40]);
+  expect(names(20, [tree, far, lights])).toEqual(['Tree', 'Lights']);
+  expect(names(18.5, [tree, far, lights])).toEqual(['Tree']);
+  expect(names(18, [tree, far, lights])).toEqual([]);
+  // A fair reaches as far as its grounds: from 60 m off the edge, over all the screen, or turned.
+  expect(names(18, [rides(90, [130, 10])])).toEqual(['Rides']);
+  expect(names(18, [rides(30, [400, 400])])).toEqual(['Rides']);
+  expect(names(18, [rides(90, [10, 130])])).toEqual([]);
+  expect(names(18, [rides(90, [10, 130], 90)])).toEqual(['Rides']);
+  const canopy = (x: number) =>
+    fixture({ kind: 'decorated-canopy', installation: 'lights', at: at(x, 30), radius_m: 9 });
+  expect(names(18, [canopy(64)])).toEqual(['Lights']);
+  expect(names(18, [canopy(65)])).toEqual([]);
+});
+
+it('sees moods, and a shell only while some of it is over the canvas', () => {
+  const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
+  expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);
+  expect(seen(frame('road_mid', { fireworks: shells(-20, 300, 1, 50) }))).toEqual(['fireworks']);
+  expect(seen(frame('road_mid', { fireworks: shells(-60, 300, 1, 50) }))).toEqual([]);
+  expect(seen(frame('road_mid', { fireworks: shells(400, 300, 1, 0) }))).toEqual([]);
+  // They show from afar as well.
+  expect(seen(frame('road_mid', { fireworks: shells(9, 9, 1, 9) }, [], 15))).toEqual(['fireworks']);
+});
+
+it('reports only a change, and lets whoever moves out of sight linger a moment', () => {
+  const report = vi.fn();
+  const look = createLookout(report);
+  const last = () => report.mock.calls.at(-1)![0] as ReturnType<typeof lookAround>;
+  const walker = frame('road_mid', { agents: [agent(30, 30, 'person')] });
+  const empty = frame('road_mid');
+  look(0, walker);
+  expect(last()).toEqual({ seen: ['details', 'people'], installations: [] });
+  look(250, walker);
+  look(1000, empty);
+  expect(report).toHaveBeenCalledTimes(1);
+  look(2200, empty);
+  expect(report).toHaveBeenCalledTimes(1);
+  look(2250, empty);
+  expect(report).toHaveBeenCalledTimes(2);
+  expect(last().seen).toEqual(['details']);
+  // What stands still goes at once.
+  look(2500, { ...empty, streets: false });
+  expect(last().seen).toEqual([]);
+  look(2750, { ...empty, streets: false });
+  expect(report).toHaveBeenCalledTimes(3);
+});

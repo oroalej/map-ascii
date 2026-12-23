@@ -3,6 +3,7 @@ import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info
 import { SUB } from './glyphs/select';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
 import { ROAD_STRIDE, type RoadMesh } from './raster/road-records';
+import { tileMarks } from './raster/tile-marks';
 import { TREE_STRIDE } from './raster/tree-records';
 import { WALL_STRIDE } from './raster/wall-records';
 
@@ -474,6 +475,8 @@ export type TileMesh = GroundMesh & {
   /** Its buildings' walls, an instance each (shaders/shadows.ts). */
   walls?: RecordBuffer;
   woods?: true;
+  /** Where its street paint and furniture are (raster/tile-marks.ts), for the legend. */
+  marks?: Float32Array;
 };
 
 /** A tile's trees or walls, an instance each (shaders/trees.ts, shaders/shadows.ts). */
@@ -603,6 +606,7 @@ const uploadGround = (gl: GL, g: GroundGeometry): GroundMesh => ({
 });
 
 export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
+  const marks = tileMarks(geometry);
   return {
     ...uploadGround(gl, geometry),
     crowns: uploadMesh(gl, geometry.crowns, geometry.crowns.indices),
@@ -614,6 +618,7 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.trees && { trees: uploadRecords(gl, geometry.trees, TREE_STRIDE) }),
     ...(geometry.walls && { walls: uploadRecords(gl, geometry.walls, WALL_STRIDE) }),
     ...(geometry.woods && { woods: geometry.woods }),
+    ...(marks && { marks }),
   };
 }
 

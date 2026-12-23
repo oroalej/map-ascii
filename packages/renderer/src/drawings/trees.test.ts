@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { legendEntries } from '../legend';
 import { optionalProgram } from '../optional-programs';
 import { letter } from '../shaders/drawings';
 import { bedFragment, inkTreeFragment } from '../shaders/drawings/trees';
@@ -168,4 +170,24 @@ it('names its characters in the shader, and leaves none unresolved', () => {
     expect(code).not.toMatch(/['"`\\]/);
   }
   expect(inkTreeFragment).toContain(`${letter('(')} : ${letter(')')}`);
+});
+
+it('is shown in the legend by the rows of its beds and its fields', () => {
+  const near = 21,
+    farther = 19;
+  expect(characterMeters({ lng: 0, lat: 0, zoom: near })).toBeLessThan(FITS.crops);
+  expect(characterMeters({ lng: 0, lat: 0, zoom: farther })).toBeGreaterThan(FITS.crops);
+  const [, beds, fields] = /else if \(bed\) \{(.*)\} else if \(field\) \{(.*)put\(/s.exec(
+    bedFragment,
+  )!;
+  const glyphs = (code: string) => [...code.matchAll(/glyph = ([^;]+);/g)].join(' ');
+  for (const [name, drawn] of [
+    ['planting', glyphs(beds!)],
+    ['farmland', glyphs(fields!)],
+  ] as const)
+    for (const zoom of [near, farther]) {
+      const sample = legendEntries('dark', zoom).find(({ id }) => id === `class:${name}`)!.glyphs;
+      for (const glyph of sample)
+        expect(drawn, `${name} ${glyph}`).toMatch(new RegExp(`\\b${letter(glyph)}\\b`));
+    }
 });
