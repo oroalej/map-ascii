@@ -102,9 +102,11 @@ export const NARROWS = {
   unseen: 0.25,
   /**
    * Where one fits (`narrowFits`), m: how far its stops keep from a junction, lights, rails or the
-   * end of the line, from a dead end, where vehicles turn round, and from the edge of the tile.
+   * end of the line, from a dead end, where vehicles turn round, and from the edge of the tile. The
+   * street is as good as straight between them (cosine), and so far beyond them it has no corner
+   * where long ones waiting in line would leave nobody past.
    */
-  site: { room: 12, deadEnd: 30, tile: 25, bend: 0.985 },
+  site: { room: 12, deadEnd: 30, tile: 25, bend: 0.985, queue: 35, corner: 0.9 },
   /** Beside the shift over its slope, how much longer the way round is than that, m. */
   ramp: 7,
 } as const;
@@ -388,8 +390,13 @@ function suits(
     if (!l) continue;
     const at = (s: number) => ({ x: ax + (dx / l) * (s - start), y: ay + (dy / l) * (s - start) });
     const on = (s: number) => s >= start && s < start + l;
-    if (start < along + reach * pm && start + l > along - reach * pm)
-      if (Math.abs(dx * narrow.heading[0] + dy * narrow.heading[1]) / l < site.bend) return false;
+    const straight = Math.abs(dx * narrow.heading[0] + dy * narrow.heading[1]) / l;
+    for (const [room, least] of [
+      [reach, site.bend],
+      [reach + site.queue, site.corner],
+    ] as const)
+      if (straight < least && start < along + room * pm && start + l > along - room * pm)
+        return false;
     if (on(along)) middle = at(along);
     for (const s of [along - (reach + site.tile) * pm, along + (reach + site.tile) * pm])
       if (on(Math.max(0, Math.min(length - 1e-6, s)))) ends.push(at(s));

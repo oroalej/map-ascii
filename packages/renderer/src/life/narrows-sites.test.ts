@@ -3,7 +3,7 @@ import { tileToLngLat } from '../raster/geometry';
 import { lngLatToTile } from '../raster/tile-space';
 import { LifeLine } from './geometry';
 import { narrowFits, NARROWS } from './narrows';
-import type { Mover } from './simulate';
+import type { LifeWorld, Mover } from './simulate';
 import {
   driver,
   inTheWay,
@@ -26,6 +26,18 @@ const view = (x0: number, x1: number) => {
     [e, s] = place(x1, 40);
   return { bounds: [w, s, e, n] as [number, number, number, number], spawnMarginM: 0 };
 };
+
+/** Everyone who drives, and how far east of the middle of the street, m, whichever tile has them. */
+const everyone = (world: LifeWorld) =>
+  [...worldTiles(world).values()].flatMap((life) =>
+    life.movers
+      .filter((m) => m.vehicle)
+      .map((m) => {
+        const p = life.pose(m),
+          at = lngLatToTile(streetTile, ...tileToLngLat(life.tile, p));
+        return { m, at: (at.x - spot(0).x) / streetPm };
+      }),
+  );
 
 describe('where a street may be narrow', () => {
   it('is on any straight road that two of the widest can pass each other on', () => {
@@ -225,20 +237,10 @@ describe('a narrow that comes and goes', () => {
       ['jeepney', 75, -1],
     ] as const)
       life.movers.push(driver(life, kind, at, dir));
-    const seen = () =>
-      [...worldTiles(world).values()].flatMap(({ movers }) => movers.filter((m) => m.vehicle));
     for (let i = 0; i < 160; i++) stepStreet(world);
     const waiting = world.narrows.get('pit')!.waiting;
     expect(waiting[0] + waiting[1]).toBeGreaterThan(0);
-    const where = () =>
-      new Map(
-        [...worldTiles(world).values()].flatMap((l) =>
-          l.movers.map(
-            (m) =>
-              [m.vehicle, lngLatToTile(streetTile, ...tileToLngLat(l.tile, l.pose(m)))] as const,
-          ),
-        ),
-      );
+    const where = () => new Map(everyone(world).map(({ m, at }) => [m.vehicle, at] as const));
     const before = where();
     const tile = { z: 15, x: 27596, y: 15133 };
     world.sync([{ key: 'wider', tile, life: streetGeometry({ tile }) }]);
@@ -247,15 +249,57 @@ describe('a narrow that comes and goes', () => {
     expect(wide.narrows).toBeDefined();
     const after = where();
     expect(after.size).toBe(before.size);
-    for (const [vehicle, p] of before) {
-      const q = after.get(vehicle)!;
-      expect(Math.hypot(p.x - q.x, p.y - q.y) / streetPm, vehicle).toBeLessThan(0.2);
-    }
+    for (const [vehicle, x] of before)
+      expect(Math.abs(after.get(vehicle)! - x), `${vehicle}`).toBeLessThan(0.2);
     const passed = new Set<Mover>();
     for (let i = 0; i < 1200; i++) {
       stepStreet(world);
-      for (const m of seen()) if (wide.narrows!.inside(m)) passed.add(m);
+      for (const { m } of everyone(world)) if (wide.narrows!.inside(m)) passed.add(m);
     }
     expect(passed.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('has those from the next tile wait for it as well', () => {
+    const edge = 2048 / streetPm,
+      next = { ...streetTile, x: streetTile.x + 1 };
+    const { world, life } = street({ ends: [-100, edge + 8] });
+    world.sync([
+      { key: 'street', tile: streetTile, life: life.geo },
+      {
+        key: 'next',
+        tile: next,
+        life: streetGeometry({ tile: next, ends: [edge - 8, edge + 300] }),
+      },
+    ]);
+    const other = worldTiles(world).get('next')!;
+    life.movers.length = other.movers.length = other.parked.length = 0;
+    // As near to the edge as one may be.
+    const middle = edge - 50;
+    const pit = inTheWay({ at: place(middle) });
+    expect(narrowFits(life, pit)).toBe(true);
+    world.narrows.set('test', [pit]);
+    for (const at of [-26, -40, -52]) life.movers.push(driver(life, 'jeepney', middle + at, 1));
+    for (const at of [20, 34, 50]) {
+      const car = driver(life, 'bus', edge + at, -1);
+      const x = other.geo.coords[other.geo.starts[0]! * 2 + 2]!;
+      other.movers.push({ ...car, x: car.x - 4096, d: x - (car.x - 4096) });
+    }
+    const passed = new Set<Mover>();
+    let sides = 0;
+    for (let i = 0; i < 70 * 20; i++) {
+      stepStreet(world);
+      const inside = everyone(world).filter(({ at }) => Math.abs(at - middle) < 12);
+      if (new Set(inside.map(({ m }) => m.hx > 0)).size > 1) sides++;
+      for (const { m } of inside) passed.add(m);
+    }
+    expect(sides).toBe(0);
+    expect([...passed].map((m) => m.vehicle).sort()).toEqual([
+      'bus',
+      'bus',
+      'bus',
+      'jeepney',
+      'jeepney',
+      'jeepney',
+    ]);
   });
 });
