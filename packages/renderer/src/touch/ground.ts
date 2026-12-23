@@ -23,7 +23,7 @@ const kindOf = new Map<number, GroundKind>(
 
 /** How far round the click the ground is read, m, and at most how many samples each way. */
 export const TOUCH_REACH_M = 24;
-const SAMPLES = 64;
+const SAMPLES = 160;
 
 export type TouchedGround = {
   kind: GroundKind;
@@ -36,6 +36,8 @@ export type TouchedGround = {
   classAt: (east: number, south: number) => number;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
   sameAt: (east: number, south: number) => boolean;
+  /** Whether anything was read there. */
+  readAt: (east: number, south: number) => boolean;
 };
 
 export type GroundFrame = {
@@ -116,6 +118,7 @@ export function readGround(
       classAt,
       kindAt,
       sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
+      readAt: (east, south) => texelAt(east, south) >= 0,
     });
   };
   attachments.forEach((attachment, i) =>

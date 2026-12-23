@@ -3487,7 +3487,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             minutes: cityMinutes,
             wind: worldWind((at - start) / 1000),
             past: inPast(),
-            factual: interactive,
+            // A part of a landmark opens the landmark's facts, as it does for the picker.
+            factual: (feature) =>
+              interactive((feature.parentId && source.featureById(feature.parentId)) || feature),
+            rings: ({ id, parentId }) =>
+              !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),
             again: touches!.press(touch!.nameOf(ground), at),
           });
         if (!reaction) {
