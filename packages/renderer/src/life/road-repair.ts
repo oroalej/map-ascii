@@ -75,7 +75,7 @@ const PLACE = {
   gravelLength: 1.6,
   roller: 1.95 + VEHICLES.roller.length / 2,
   /** Between the cones and the pit, and between the pit and the curb. */
-  beside: 0.6,
+  beside: 0.45,
   curb: 0.1,
 } as const;
 

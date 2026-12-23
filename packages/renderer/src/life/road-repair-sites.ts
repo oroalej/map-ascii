@@ -52,16 +52,18 @@ export const REPAIR_SITES = {
    */
   clear: { stop: 40, bridge: 8, station: 45, event: 24 },
   /**
-   * No wall is this near the curb, m, for so far either way from the middle: on their own side, and on
-   * the other one, where a bus has to swing round them.
+   * How far a wall may stand inside the curb, m, for so far either way from the middle: many houses
+   * stand right at it, some with a corner in the street. And how far from the curb the nearest is on
+   * the crew's side where a bus gets back into its lane, as its tail swings out there.
    */
-  walls: { curb: 0.1, own: 36, other: 24 },
+  walls: { inside: 0.2, reach: 24, swing: { room: 0.5, from: 20, to: 32 } },
   /** How long the dig itself is, m, and how much more they fence off, for their heaps and tools. */
   dig: [5.5, 7],
   around: 12,
-  /** From where to where across the street they fence it off: from just off its center line, to
-   * past its curb by so much that no motorcycle squeezes through there, m. */
-  inner: 0.25,
+  /** From where to where across the street they fence it off: from so far past its center line that a
+   * bus gets by between them and the houses, to past its curb by so much that no motorcycle squeezes
+   * through there, m. */
+  inner: 0.6,
   beyond: 0.7,
 } as const;
 
@@ -222,18 +224,16 @@ function occupied({ geo, perMeter }: RepairTile, road: Body, rivers: readonly nu
       if (segmentCrossing(from, to, vertex(v - 1), vertex(v))) return true;
   return false;
 }
-/** Whether no wall keeps a crew from the right side of a street, or traffic from the left one. */
+/** Whether no wall is in the way of a bus that swings round a crew on the right side of a street. */
 function clearOfWalls({ x, y, hx, hy, width }: Omit<Body, 'length'>, pm: number, walls: Wall[]) {
-  const { curb, own, other } = REPAIR_SITES.walls;
-  const half = width / 2 + curb * pm;
-  return (
-    [
-      [1, own],
-      [-1, other],
-    ] as const
-  ).every(([right, reach]) => {
-    const middle = { x: x - (right * hy * half) / 2, y: y + (right * hx * half) / 2 };
-    return !meets({ ...middle, hx, hy, length: 2 * reach * pm, width: half }, walls);
+  const { inside, reach, swing } = REPAIR_SITES.walls;
+  const street = { x, y, hx, hy, length: 2 * reach * pm, width: width - 2 * inside * pm };
+  if (meets(street, walls)) return false;
+  const half = width / 2 + swing.room * pm,
+    middle = ((swing.from + swing.to) / 2) * pm;
+  return [-middle, middle].every((ahead) => {
+    const at = { x: x + hx * ahead - (hy * half) / 2, y: y + hy * ahead + (hx * half) / 2 };
+    return !meets({ ...at, hx, hy, length: (swing.to - swing.from) * pm, width: half }, walls);
   });
 }
 

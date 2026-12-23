@@ -76,7 +76,7 @@ describe('where a street is dug up', () => {
       rails: [(b) => b.line(north, LifeLine.rail), reach],
       lights: [(b) => b.signal(at, 5, 0, Math.PI / 2, true), reach],
       river: [(b) => b.line(north, LifeLine.river), clear.bridge],
-      wall: [(b) => b.area('blocked', [box(20, 40)]), walls.own],
+      wall: [(b) => b.area('blocked', [box(20, 40)]), walls.own.reach],
       hospital: [(b) => b.hospital('h', at, 20), clear.station],
       stop: [(b) => b.site({ x: at.x, y: at.y + 25 }, 0, 1), clear.stop - 1],
     } satisfies Record<
@@ -98,12 +98,12 @@ describe('where a street is dug up', () => {
       },
     });
     const { own, other } = REPAIR_SITES.walls;
-    const all = places(life).filter(({ x }) => Math.abs(x - house.x) / perMeter < own);
+    const all = places(life).filter(({ x }) => Math.abs(x - house.x) / perMeter < own.reach);
     expect(all.length).toBeGreaterThan(0);
     for (const { x, hx } of all) {
       // On the side across from it: south is on the right of whoever goes east.
       expect(hx).toBeLessThan(0);
-      expect(Math.abs(x - house.x) / perMeter).toBeGreaterThan(other);
+      expect(Math.abs(x - house.x) / perMeter).toBeGreaterThan(other.reach);
     }
   });
 
