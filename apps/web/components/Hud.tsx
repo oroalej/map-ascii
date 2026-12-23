@@ -146,7 +146,9 @@ function LegendControls({
   useEffect(() => atlas?.on('folklorechange', (on) => setHaunted({ atlas, on })), [atlas]);
   const folklore = haunted?.atlas === atlas && haunted.on;
   const season = useSeasonState();
-  const emoji = useEmojiStore((s) => s.enabled);
+  // No moods show over a year of the past.
+  const past = usePastShown();
+  const emoji = useEmojiStore((s) => s.enabled) && !past;
   const entries = useMemo(
     () =>
       legendEntries(theme, rounded, onScreen, {
@@ -583,7 +585,7 @@ export function Hud({
         <ScaleBar />
         {subdivision && (
           <p className={styles.line}>
-            {capitalize(subdivisionLabel)}{' '}
+            {past ? `Now ${subdivisionLabel}` : capitalize(subdivisionLabel)}{' '}
             <span title={subdivision.approximate ? 'Approximate: no mapped boundary' : undefined}>
               {subdivision.approximate ? '≈ ' : ''}
               {subdivision.name}

@@ -24,6 +24,8 @@ import {
   epochDay,
   occurrence as dateOccurrence,
   windowShares,
+  stopFor,
+  type CityHistory,
   type ShopHours,
 } from '@atlas/shared';
 import { sameReferenceMembers } from './cache-inputs';
@@ -97,6 +99,7 @@ import {
   morphFragment,
   morphPass,
   releaseMorph,
+  YEAR_MORPH_MS,
   type MorphSnapshot,
 } from './morph';
 import { linking, optionalProgram } from './optional-programs';
@@ -358,6 +361,7 @@ export type AtlasOptions = {
   /** The camera is clamped to these [west, south, east, north] bounds (the city meta's `regionBounds`). */
   bounds: BBox;
   initialCamera: CameraState;
+  /** The year to show, once `setHistory` has told what it looked like; until then, today. */
   year: number;
   /**
    * Zoom limits (default 7–21, SPEC.md §2). Zooming out also stops where the bounds fill the
@@ -473,6 +477,11 @@ export type AtlasEventMap = {
   fixtureschange: FixtureVisibility;
   seasonchange: SeasonState | null;
   /**
+   * The timeline is moving to another of its stops (`ready` false: the map still shows the last
+   * one while the tiles load), or the map now shows it. `year` is the one asked for.
+   */
+  yearchange: { year: number; ready: boolean };
+  /**
    * The names of places, landmarks, and monuments on screen changed (street names aren't
    * included), in placement order: most important first. For a text alternative to the map.
    */
@@ -548,6 +557,15 @@ export type Atlas = {
   project(lngLat: readonly [number, number]): [number, number];
   /** Apply a changed motion preference without recreating the map or changing Life settings. */
   setReducedMotion(enabled: boolean): void;
+  /**
+   * What the city's timeline can show (SPEC.md §7), set once; `setYear` does nothing before it.
+   * Null stays in the present.
+   */
+  setHistory(history: CityHistory | null): void;
+  /**
+   * Show the last stop of the timeline at or before `year` (the last stop is today). The map keeps
+   * its picture until the new one can be drawn; with `animate`, one then dissolves into the other.
+   */
   setYear(year: number, opts?: { animate?: boolean }): void;
   setTheme(theme: ThemeName): void;
   /** Select a feature by id (accent color and shimmer), or clear the selection. */
@@ -689,7 +707,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   let folkloreDate: FolkloreCalendar = { epochDay: cityTime(now(), zone).day };
   let emojiSunAltitude: number | undefined;
+  let history: CityHistory | null = null;
+  let year = options.year;
+  /** The stop of the timeline on screen, by its year; undefined is today. */
+  let era: number | undefined;
+  /** The stop to show as soon as its tiles have loaded. */
+  let nextEra: { era: number | undefined; animate: boolean } | undefined;
+  /** Whether the map shows a time before the present-day map: nothing modern belongs on it. */
+  const inPast = () => era !== undefined && !!history && era < history.mapFrom;
   const resolveCurrentSeason = () => {
+    if (inPast()) return undefined;
     const local = cityTime(now(), zone);
     return resolveSeason(options.cityLife?.seasons, life.season, local.year, local.day);
   };
@@ -1264,6 +1291,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     periods: options.dialogue?.periods,
   };
   const hostOptions = { ...options, itemInspection, moments, staged: true };
+  let emergency = options.emergency;
   const host = deferredHost(
     () =>
       options.lifeWorker !== false && typeof Worker !== 'undefined'
@@ -1561,8 +1589,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     }
     const trackSpeech =
-      (options.dialogue && speechEnabled && camera.zoom >= MOMENTS.zoom) ||
-      (emojiEnabled && camera.zoom >= EMOJI_ZOOM);
+      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= MOMENTS.zoom) ||
+      (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
     const guardLife = drawnLife;
@@ -1605,6 +1633,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       !raster ||
       programs?.boot ||
       (kind === 'speech' ? !speechEnabled || !options.dialogue : !emojiEnabled) ||
+      inPast() ||
       now - Math.max(lastInput, rideMovedAt) < 150 ||
       !lifeActive() ||
       !watch.watched() ||
@@ -2012,7 +2041,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     let live: { id: string; progress: number } | undefined;
     let occurrence: string | undefined;
     let duration = 1;
-    if (life.time === 'live') {
+    if (life.time === 'live' && !inPast()) {
       for (const route of processions) {
         const date = now();
         const progress = liveProgress(route.schedule, date);
@@ -2437,7 +2466,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     morph = undefined;
   };
   /** Before the map changes: keep the last frame to dissolve from (morph.ts). */
-  const beginMorph = (now: number) => {
+  const beginMorph = (now: number, duration?: number) => {
     endMorph();
     const last = lastGlyphPass;
     if (!last || !programs || !targets || !themeRes) return;
@@ -2449,8 +2478,45 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       last.view.camera,
       last.view.frame?.width ?? last.view.width,
       last.view.frame?.height ?? last.view.height,
+      duration,
     );
     drawGlyphPass(last, morph.framebuffer);
+  };
+  /** Ask for the stop of the timeline that `year` falls on. */
+  const chooseEra = (animate: boolean) => {
+    if (!history) return;
+    const stop = stopFor(history.stops, year);
+    const next = stop === history.stops.at(-1) ? undefined : stop?.year;
+    if (nextEra ? next === nextEra.era : next === era) return;
+    nextEra = next === era ? undefined : { era: next, animate };
+    emit('yearchange', { year, ready: !nextEra });
+  };
+  /** Its tiles are here: draw them from this frame on. */
+  const showEra = (now: number, next: NonNullable<typeof nextEra>) => {
+    if (next.animate) beginMorph(now, YEAR_MORPH_MS);
+    const wasPast = inPast();
+    nextEra = undefined;
+    era = next.era;
+    tileCache.setEra(era);
+    endRide();
+    clearHover();
+    clearLifePointer();
+    if (inPast() !== wasPast) {
+      // The season, its events, the emergency crews and what people talk about are of today.
+      host.setEmergency(inPast() ? undefined : emergency);
+      played = undefined;
+      host.stop();
+      reportProcession();
+      speech.clear();
+      emoji.clear();
+      lastSun = -Infinity;
+      updateSun(now);
+    }
+    lifeAgents = [];
+    cellDirty = true;
+    cellsFor = null;
+    drawDirty = true;
+    emit('yearchange', { year, ready: true });
   };
   /** Before anything else asks for a program, and with a frame for each that has linked. */
   const linkDrawings = () => {
@@ -2552,6 +2618,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emit('camerachange', { ...camera });
     }
     updateSun(now);
+    if (nextEra && targets && programs && tileCache.prepare(nextEra.era, camera, cssSize()))
+      showEra(now, nextEra);
     if (sideSettle && now - movedAt >= SETTLE_MS && !cellDirty) syncView(viewTiles(), now);
     if (!targets || !programs || !themeRes) {
       profiler?.end();
@@ -3499,6 +3567,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
     setEmergency(data) {
+      emergency = data;
+      if (inPast()) return;
       host.setEmergency(data);
       lifeAgents = [];
       cellDirty = true;
@@ -3522,7 +3592,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
     playProcession(id) {
       const route = processions.find((p) => p.id === id);
-      if (!route || !lifeActive() || !host.play(id, eventOccurrence(route.schedule, now())))
+      if (
+        !route ||
+        inPast() ||
+        !lifeActive() ||
+        !host.play(id, eventOccurrence(route.schedule, now()))
+      )
         return false;
       played = id;
       clearLifePointer();
@@ -3539,8 +3614,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       reportProcession();
       drawDirty = true;
     },
-    setYear() {
-      // Phase 4: time filtering.
+    setHistory(next) {
+      if (history || !next) return;
+      history = next;
+      source.setHistory(next);
+      chooseEra(false);
+    },
+    setYear(next, opts) {
+      year = next;
+      chooseEra(opts?.animate === true);
     },
     setTheme(name) {
       clearLifePointer();

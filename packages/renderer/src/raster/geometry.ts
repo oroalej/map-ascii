@@ -62,7 +62,9 @@ import {
   markingByte,
   markerFor,
   PAINTED_CLASSES,
+  PastBit,
   ROOF_PAINT_COUNT,
+  THATCH_PAINTS,
   TREE_KINDS,
   variantCode,
   type RenderClass,
@@ -188,6 +190,8 @@ export function streetLabel(
   const band = STREET_MINOR_BANDS[className];
   return band && { rank: LabelRank.streetMinor, band };
 }
+
+const OLD_STREET_LABEL = { rank: LabelRank.street, band: { min: 15.5 } } as const;
 
 /** Segments bending less than this (radians) still count as one straight run. */
 const RUN_BEND = (15 * Math.PI) / 180;
@@ -369,6 +373,18 @@ export const packId = (i: number): [number, number, number, number] => [
  */
 export const paintedId = (index: number, featureId: string): number =>
   (index | ((1 + ((hashString(featureId) >>> 7) % ROOF_PAINT_COUNT)) << ID_BITS)) >>> 0;
+
+/**
+ * A building from before the present-day map (history/): thatch or a house's own class color, with
+ * nothing of today on its roof, and dimmed cell by cell where it is a guess (`PastBit`).
+ */
+const pastId = (index: number, featureId: string, painted: boolean, guess: boolean): number =>
+  (index |
+    (((painted ? THATCH_PAINTS[hashString(featureId) % THATCH_PAINTS.length]! : 0) |
+      PastBit.past |
+      (guess ? PastBit.guess : 0)) <<
+      ID_BITS)) >>>
+  0;
 
 class Builder {
   surface: Float32Array | undefined;
@@ -985,11 +1001,12 @@ export function buildTileGeometry(
         continue;
       }
 
-      const curated = landmark
-        ? { rank: LabelRank.landmark, band: LANDMARK_LABEL_BAND }
-        : className === 'monument'
-          ? { rank: LabelRank.monument, band: MONUMENT_LABEL_BAND }
-          : undefined;
+      const curated =
+        landmark || feature.properties.past_label === true
+          ? { rank: LabelRank.landmark, band: LANDMARK_LABEL_BAND }
+          : className === 'monument'
+            ? { rank: LabelRank.monument, band: MONUMENT_LABEL_BAND }
+            : undefined;
       if (
         curated &&
         typeof text === 'string' &&
@@ -1051,8 +1068,14 @@ export function buildTileGeometry(
       }
 
       // What the id buffer holds; everything off the GPU keeps the plain index.
-      const meshId =
-        PAINTED_CLASSES.has(cellClassName(className, feature.properties.kind)) && height > 0
+      const painted =
+        PAINTED_CLASSES.has(cellClassName(className, feature.properties.kind)) && height > 0;
+      const { past } = feature.properties;
+      const meshId = past
+        ? isBuilding(className)
+          ? pastId(id, featureId, painted, past === 'guess')
+          : id
+        : painted
           ? paintedId(id, featureId)
           : id;
       const addPoint = (p: TilePoint, klass: number) =>
@@ -1354,7 +1377,11 @@ export function buildTileGeometry(
       } else if (feature.type === 2) {
         if (fireworks && !isRegion && isResidentialStreet(className, feature.properties.kind))
           residentialStreets.push(...rings);
-        const street = streetLabel(className, feature.properties.kind);
+        // The main streets of an old town are paths, and named like the main streets of today.
+        const street =
+          className === 'path' && feature.properties.past
+            ? OLD_STREET_LABEL
+            : streetLabel(className, feature.properties.kind);
         if (street && tile && typeof text === 'string' && text.trim()) {
           const run = rings
             .map(longestRun)

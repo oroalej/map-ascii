@@ -66,6 +66,21 @@ for (const city of cities) {
 
     test.describe('with map data', () => {
       test.skip(!city.hasMeta, 'no generated tiles; run pnpm data:build');
+      test('the timeline shows the first year it knows and returns to today', async ({ page }) => {
+        test.skip(!city.firstYear, 'no history in this pack');
+        await page.goto(`/${city.slug}`);
+        await mapReady(page);
+        await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+        const bar = page.getByRole('region', { name: 'Timeline', exact: true });
+        await bar.getByRole('slider').press('Home');
+        // Ready once the renderer draws that year, not when the slider moves.
+        await expect(bar.locator('[data-ready="true"]')).toHaveText(city.firstYear!);
+        await expect.poll(() => query(page).year).toBe(city.firstYear);
+        await bar.getByRole('button', { name: /return to the present/ }).click();
+        await expect(bar).toHaveCount(0);
+        await expect.poll(() => query(page).year).toBeUndefined();
+      });
+
       test('food search opens Known for facts', async ({ page }) => {
         test.skip(!city.food || !city.foodDish, 'no linked food and dish in this pack');
         await page.setViewportSize({ width: 800, height: 600 });

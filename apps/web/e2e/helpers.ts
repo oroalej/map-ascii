@@ -40,6 +40,10 @@ export const cities = readdirSync(citiesDir)
     if (hasMeta && !smokePlace) {
       throw new Error(`${slug}: no landmark search entry for "${city.smoke_landmark}"`);
     }
+    const historyFile = new URL(`${slug}/history/timeline.json`, citiesDir);
+    const firstStop = existsSync(historyFile)
+      ? (JSON.parse(readFileSync(historyFile, 'utf8')) as { stops: { year: number }[] }).stops[0]
+      : undefined;
     const toursDir = new URL(`${slug}/tours/`, citiesDir);
     const runtimeLife = city.life ? RuntimeCityLifeSchema.parse(city.life) : undefined;
     const cemeteryDir = new URL(`${slug}/cemeteries/`, citiesDir);
@@ -109,6 +113,7 @@ export const cities = readdirSync(citiesDir)
       .filter((entry) => entry.type !== 'dish')
       .find((entry) => entry.id === (food?.osm_id ?? food?.id));
     return {
+      firstYear: firstStop && String(firstStop.year),
       slug,
       folklore: !!runtimeLife?.folklore,
       timezone: city.timezone,

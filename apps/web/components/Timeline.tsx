@@ -113,7 +113,10 @@ function Bar() {
         <>
           <div className={styles.about} role="region" aria-label="About this year" tabIndex={0}>
             {stop.approximate && (
-              <p className={styles.dim}>Dimmed houses and places are illustration or estimates.</p>
+              <p className={styles.dim}>
+                Dimmed buildings are illustration or estimates, and so are the trees, grass and old
+                streets.
+              </p>
             )}
             <p>{stop.note}</p>
           </div>

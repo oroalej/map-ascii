@@ -1,10 +1,11 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
-import type { BBox, CameraState } from '@atlas/shared';
+import type { BBox, CameraState, CityHistory } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import type { FeatureInfo, TileGeometry } from './raster/geometry';
 import type { ResidentialSites } from './fireworks-sites';
 
-export type TileId = { z: number; x: number; y: number };
+/** `era`: the tile as it was in that year of the city's timeline (history/era.ts), else as it is. */
+export type TileId = { z: number; x: number; y: number; era?: number };
 
 export type TileHeader = {
   minZoom: number;
@@ -24,7 +25,9 @@ export type WorkerRequest =
       harvest?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
-  | { type: 'tile' | 'residential'; key: string; z: number; x: number; y: number };
+  /** The city's past, before any tile of another year is asked for. */
+  | { type: 'history'; history: CityHistory }
+  | ({ type: 'tile' | 'residential'; key: string } & TileId);
 
 export type WorkerResponse =
   | { type: 'header'; header: TileHeader }
@@ -45,9 +48,15 @@ export type ResidentialResponse = {
   newFeatures: FeatureInfo[];
 };
 
-export const tileKey = ({ z, x, y }: TileId) => `${z}/${x}/${y}`;
+export const tileKey = ({ z, x, y, era }: TileId) =>
+  era === undefined ? `${z}/${x}/${y}` : `${era}@${z}/${x}/${y}`;
 
-export const parentOf = ({ z, x, y }: TileId): TileId => ({ z: z - 1, x: x >> 1, y: y >> 1 });
+export const parentOf = (tile: TileId): TileId => ({
+  ...tile,
+  z: tile.z - 1,
+  x: tile.x >> 1,
+  y: tile.y >> 1,
+});
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -136,7 +145,7 @@ export function viewTiles(
 export function ancestorAt(tile: TileId, z: number): TileId {
   if (z >= tile.z) return tile;
   const shift = tile.z - z;
-  return { z, x: Math.floor(tile.x / 2 ** shift), y: Math.floor(tile.y / 2 ** shift) };
+  return { ...tile, z, x: Math.floor(tile.x / 2 ** shift), y: Math.floor(tile.y / 2 ** shift) };
 }
 
 export function findAncestor(
@@ -209,8 +218,12 @@ const DECODE_SAMPLES = 50;
 /** At most this many tile requests are at the worker at once; the rest wait their turn. */
 export const MAX_IN_FLIGHT = 6;
 
-/** Who wants a tile: the region's coarser tiles go before the view's own. */
-export type RequestGroup = 'region' | 'view' | 'fireworks';
+/**
+ * Who wants a tile: the region's coarser tiles go before the view's own. The year the timeline is
+ * about to show goes before the rest of the one it leaves.
+ */
+const GROUPS = ['region', 'era', 'view', 'fireworks'] as const;
+export type RequestGroup = (typeof GROUPS)[number];
 const requestKey = (tile: TileId, group: RequestGroup) =>
   group === 'fireworks' ? `residential/${tileKey(tile)}` : tileKey(tile);
 
@@ -221,7 +234,12 @@ const requestKey = (tile: TileId, group: RequestGroup) =>
  */
 export class RequestQueue {
   private readonly inFlight = new Set<string>();
-  private readonly queues: Record<RequestGroup, TileId[]> = { region: [], view: [], fireworks: [] };
+  private readonly queues: Record<RequestGroup, TileId[]> = {
+    region: [],
+    view: [],
+    era: [],
+    fireworks: [],
+  };
 
   constructor(
     private readonly send: (tile: TileId, key: string, group: RequestGroup) => void,
@@ -243,27 +261,18 @@ export class RequestQueue {
   has(key: string) {
     return (
       this.inFlight.has(key) ||
-      (['region', 'view', 'fireworks'] as const).some((group) =>
-        this.queues[group].some((t) => requestKey(t, group) === key),
-      )
+      GROUPS.some((group) => this.queues[group].some((t) => requestKey(t, group) === key))
     );
   }
 
   /** Requests queued or at the worker. */
   get size() {
-    return (
-      this.inFlight.size +
-      this.queues.region.length +
-      this.queues.view.length +
-      this.queues.fireworks.length
-    );
+    return GROUPS.reduce((sum, group) => sum + this.queues[group].length, this.inFlight.size);
   }
 
   private pump() {
     while (this.inFlight.size < this.max) {
-      const group = (['region', 'view', 'fireworks'] as const).find(
-        (group) => this.queues[group].length > 0,
-      );
+      const group = GROUPS.find((group) => this.queues[group].length > 0);
       if (!group) return;
       const tile = this.queues[group].shift();
       if (!tile) return;
@@ -344,6 +353,10 @@ export class TileSource {
     if (active === this.fireworksActive) return;
     this.fireworksActive = active;
     this.post({ type: 'fireworks', active });
+  }
+
+  setHistory(history: CityHistory) {
+    this.post({ type: 'history', history });
   }
 
   /** The feature at an id-buffer index, if its tile has loaded. */

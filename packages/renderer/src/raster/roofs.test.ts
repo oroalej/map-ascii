@@ -11,7 +11,15 @@ import {
   transferables,
   type TileFeatureLike,
 } from './geometry';
-import { classId, Flags, ROOF_PAINT_COUNT, variantCode } from '../classes';
+import {
+  classId,
+  Flags,
+  PAINT_MASK,
+  PastBit,
+  ROOF_PAINT_COUNT,
+  THATCH_PAINTS,
+  variantCode,
+} from '../classes';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
 
 const tile = { z: 16, x: 55193, y: 30264 };
@@ -252,4 +260,20 @@ it('paints each house from its own id, the same in every tile, and leaves other 
   expect(houses.map((house) => paintOf(house, tile.x + 1))).toEqual(paints);
   expect(paintOf(building(undefined, { class: 'building_school' }))).toBe(0);
   expect(featureIndex(paintedId((1 << ID_BITS) - 1, 'a'))).toBe((1 << ID_BITS) - 1);
+});
+it('thatches the houses of another year, and marks them and what is a guess', () => {
+  const paintOf = (properties: TileFeatureLike['properties']) => {
+    const feature = building(undefined, properties);
+    const layer = { extent: 4096, length: 1, feature: () => feature };
+    const geo = buildTileGeometry({ history: layer }, createIdRegistry(), tile, 16);
+    return geo.fills.ids[0]! >>> ID_BITS;
+  };
+  for (let i = 0; i < 12; i++) {
+    const paint = paintOf({ id: `history/town/${i}`, past: 'guess' });
+    expect(THATCH_PAINTS).toContain(paint & PAINT_MASK);
+    expect(paint & ~PAINT_MASK).toBe(PastBit.past | PastBit.guess);
+  }
+  expect(paintOf({ id: 'history/church', class: 'building_religious', past: 'known' })).toBe(
+    PastBit.past,
+  );
 });
