@@ -1,12 +1,29 @@
 import { expect, it } from 'vitest';
 import { classId, classTally } from './classes';
 import type { StreetFixture } from './life/fixtures';
-import { classCover, fireworkBursts, fixturePlaces } from './surroundings';
+import { classCover, classSides, density, fireworkBursts, fixturePlaces } from './surroundings';
 
 it('shares the view out by class, empty cells included', () => {
   const ids = [classId('water_river'), classId('water_river'), classId('building'), 0];
   const texels = new Uint8Array(ids.flatMap((id) => [id, 0, 0, 255]));
   expect(classCover(classTally(texels))).toEqual({ water_river: 0.5, building: 0.25 });
+});
+
+it('says which side of the view a class is on', () => {
+  const [river, house] = [classId('water_river'), classId('building')];
+  const ids = [river, 0, house, house, river, 0, 0, house];
+  const texels = new Uint8Array(ids.flatMap((id) => [id, 0, 0, 255]));
+  const side = classSides(texels, 4);
+  expect(side.water_river).toBe(-0.75);
+  expect(side.building).toBeCloseTo(0.583);
+  expect(side.park).toBeUndefined();
+});
+
+it('counts the places in view per square kilometer', () => {
+  const view = [0, 0, 0.01, 0.01] as const;
+  const inside = { lng: 0.005, lat: 0.005 };
+  expect(density([...view], [inside, inside, { lng: 0.02, lat: 0.005 }])).toBeCloseTo(1.617, 2);
+  expect(density([...view], [])).toBe(0);
 });
 
 it('reports the shells that have broken, not the ones still climbing', () => {

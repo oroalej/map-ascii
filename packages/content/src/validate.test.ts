@@ -298,6 +298,10 @@ describe('loadCityPacks', () => {
         message: 'life.sounds.bells.places: no church landmark at "osm:way/404"',
       },
       {
+        file: 'cities/fixture/city.json',
+        message: 'life.sounds.market.places: no market landmark at "osm:way/405"',
+      },
+      {
         file: 'cities/fixture/tiles.lock.json',
         message: 'files.fixture.pmtiles: expected a hex sha256',
       },

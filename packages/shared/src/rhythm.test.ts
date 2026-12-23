@@ -89,6 +89,8 @@ describe('CityLife', () => {
     const roosters = { hours: { from: 22, to: 7 }, source: 'Roosters' };
     const geckos = { hours: { from: 18, to: 5 }, source: 'Geckos' };
     const cicadas = { hours: { from: 6, to: 18 }, months: [3, 4], source: 'Cicadas' };
+    const market = { places: ['osm:way/3'], hours: { from: 5, to: 19 }, source: 'Market' };
+    const videoke = { hours: { from: 16, to: 21 }, source: 'Videoke' };
     const parse = (sounds: unknown) => CityLife.safeParse({ sounds, source: 'x' });
 
     expect(runtimeCityLife(parse({ bells, roosters }).data!).sounds).toEqual({
@@ -101,6 +103,10 @@ describe('CityLife', () => {
     expect(runtimeCityLife(parse({ geckos, cicadas }).data!).sounds).toEqual({
       geckos: { hours: geckos.hours },
       cicadas: { hours: cicadas.hours, months: cicadas.months },
+    });
+    expect(runtimeCityLife(parse({ market, videoke }).data!).sounds).toEqual({
+      market: { places: market.places, hours: market.hours },
+      videoke: { hours: videoke.hours },
     });
     const allYear = { hours: cicadas.hours, source: cicadas.source };
     expect(runtimeCityLife(parse({ cicadas: allYear }).data!).sounds).toEqual({
@@ -120,6 +126,9 @@ describe('CityLife', () => {
       { cicadas: { ...cicadas, months: [0] } },
       { cicadas: { ...cicadas, months: [13] } },
       { cicadas: { ...cicadas, months: [3.5] } },
+      { market: { ...market, places: [] } },
+      { market: { places: market.places, source: 'x' } },
+      { videoke: { hours: videoke.hours } },
       { crickets: roosters },
     ])
       expect(parse(bad).success, JSON.stringify(bad)).toBe(false);

@@ -140,6 +140,10 @@ export type LifeSoundsConfig = {
   geckos?: { hours: { from: number; to: number }; source: string };
   /** When cicadas sing in the trees, in local hours like `roosters`; `months` (1–12), default all. */
   cicadas?: { hours: { from: number; to: number }; months?: number[]; source: string };
+  /** Public markets (OSM ids) with vendors calling, and when they are open. */
+  market?: { places: string[]; hours: { from: number; to: number }; source: string };
+  /** When neighbors sing videoke around houses, in local hours like `roosters`. */
+  videoke?: { hours: { from: number; to: number }; source: string };
 };
 /** `LifeSoundsConfig` without its editorial sources. */
 export type RuntimeLifeSounds = {
@@ -188,7 +192,7 @@ export type CityLifeConfig = {
   flyways?: FlywayConfig[];
   /** Presence turns on students walking home from schools; its `source` covers the scene. */
   dismissal?: { source: string };
-  /** Bells, roosters, geckos and cicadas for the optional ambient sound; none is heard unless given. */
+  /** Bells, animals, markets and videoke for the ambient sound; none is heard unless given. */
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
@@ -204,6 +208,8 @@ function runtimeLifeSounds({
   roosters,
   geckos,
   cicadas,
+  market,
+  videoke,
 }: LifeSoundsConfig): RuntimeLifeSounds {
   return {
     ...(bells && {
@@ -214,6 +220,8 @@ function runtimeLifeSounds({
     ...(cicadas && {
       cicadas: { hours: cicadas.hours, ...(cicadas.months && { months: cicadas.months }) },
     }),
+    ...(market && { market: { places: market.places, hours: market.hours } }),
+    ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {

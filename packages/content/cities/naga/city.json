@@ -533,6 +533,15 @@
       "cicadas": {
         "hours": { "from": 6, "to": 18 },
         "source": "Illustrative: hours set to Naga's daylight, not a survey. Daytime song is documented elsewhere in the Philippines: Mindanao species sang from as early as 7:00 and were recorded at 11:05 and 14:58 (Lee et al. 2023, https://par.nsf.gov/servlets/purl/10522085), and a recordist near Calapan, Oriental Mindoro, heard cicadas start at about 5:25 (https://freesound.org/people/kevp888/sounds/835526). No Naga record or reliable Philippine season was found (searched 2026-12-23), so they sing all year."
+      },
+      "market": {
+        "places": ["osm:way/23674855"],
+        "hours": { "from": 5, "to": 19 },
+        "source": "Naga City Ordinance No. 2024-020 (Satellite and Public Market Ordinance), section 12(m): the public market opens from 5:00 am to 7:00 pm every day, with tolerance as need arises (https://www2.naga.gov.ph/wp-content/uploads/2024/03/Ordno-2024-020-Satellite-and-Public-Market-Ordinance.pdf). What is heard is illustrative."
+      },
+      "videoke": {
+        "hours": { "from": 16, "to": 21 },
+        "source": "Illustrative: which houses sing, and from when, is not surveyed. It stops at 21:00 because a proposed Naga ordinance on motorcycle mufflers treats residential zones as strict quiet zones from 9:00 PM to 6:00 AM (filed April 2026, https://www2.naga.gov.ph/proposed-ordinance/proposed-naga-city-peaceful-nights-and-anti-modified-muffler-ordinance/). Nationally, police act on videoke past 10 p.m. (Inquirer 2026, https://newsinfo.inquirer.net/2207906/late-night-videoke-call-911)."
       }
     },
     "windows": {

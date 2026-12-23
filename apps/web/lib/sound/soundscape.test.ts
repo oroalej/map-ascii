@@ -63,6 +63,8 @@ beforeEach(() => {
     wind: 0,
     agents: [],
     cover: {},
+    side: {},
+    shops: 0,
   };
 });
 afterEach(() => {
@@ -173,10 +175,10 @@ it('rings a listed church when it is clicked', async () => {
   vi.stubGlobal('fetch', () => Promise.resolve({ ok: false }));
   const life = { sounds: { bells: { places: ['osm:way/1'] } } };
   const stop = startSoundscape(atlas, 'rung', life, context as unknown as AudioContext);
-  emit('click', { featureId: 'osm:way/2', lngLat: [0, 0] });
+  emit('click', { feature: { id: 'osm:way/2', class: 'building_religious' }, lngLat: [0, 0] });
   await vi.advanceTimersByTimeAsync(100);
   expect(context.sources).toHaveLength(0);
-  emit('click', { featureId: 'osm:way/1', lngLat: [0, 0] });
+  emit('click', { feature: { id: 'osm:way/1', class: 'building_religious' }, lngLat: [0, 0] });
   await vi.advanceTimersByTimeAsync(100);
   expect(context.sources).toHaveLength(1);
   stop();

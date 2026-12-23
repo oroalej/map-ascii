@@ -22,6 +22,9 @@ import {
   voice,
 } from './dsp';
 import { MUSIC } from './music';
+import { PLACE_LOOPS } from './places';
+import { VEHICLE_LOOPS } from './vehicles';
+import { WATER } from './water';
 import type { LoopName } from './synth';
 
 const TAU = 2 * Math.PI;
@@ -616,4 +619,7 @@ export const LOOPS: Record<LoopName, Build> = {
   },
 
   ...MUSIC,
+  ...WATER,
+  ...PLACE_LOOPS,
+  ...VEHICLE_LOOPS,
 };

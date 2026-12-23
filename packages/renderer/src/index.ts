@@ -52,6 +52,8 @@ import {
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
+  classSides,
+  density,
   fireworkBursts,
   fixturePlaces,
   type Interaction,
@@ -1241,6 +1243,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastClassRead = -Infinity;
   let presentKey = '';
   let classShares: Surroundings['cover'] = {};
+  let classPlaces: Surroundings['side'] = {};
 
   const readClasses = (now: number) => {
     if (!classesStale || !targets || now - lastClassRead < CLASS_READ_MS) return;
@@ -1264,6 +1267,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
         const tally = classTally(texels);
         classShares = classCover(tally);
+        classPlaces = classSides(texels, width);
         const classes = classesIn(tally);
         const key = classes.join(',');
         if (key === presentKey) return;
@@ -3523,6 +3527,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
       ],
       cover: classShares,
+      side: classPlaces,
+      shops: density(
+        viewBounds(),
+        shops.map(({ lamp }) => lamp),
+      ),
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

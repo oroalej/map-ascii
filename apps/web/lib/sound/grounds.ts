@@ -1,0 +1,196 @@
+/** What the places in view sound like: homes, schools, churches, markets, shops and pitches. */
+import type { Surroundings } from '@atlas/renderer';
+import {
+  DEFAULT_SCHOOL,
+  DEFAULT_SHOPS,
+  minutesOf,
+  placeShare,
+  type LifeSchedules,
+  type RuntimeCityLife,
+  type RuntimeLifeSounds,
+  type SchoolSchedule,
+} from '@atlas/shared';
+import type { Air } from './air';
+import type { LoopName, ShotName } from './synth';
+import { around, clamp, inHours, offset, ramp, share, spread } from './view';
+
+/** A place from the city pack, found on the map. */
+export type Site = { id: string; lng: number; lat: number };
+/** What the city pack says about the places in it. */
+export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
+  Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'> & {
+    schedules?: LifeSchedules | undefined;
+    churches?: readonly Site[];
+    markets?: { sites: readonly Site[]; hours: { from: number; to: number } };
+  };
+
+const SHOPS = ['building_daytime', 'building_market', 'building_station'] as const;
+/** A service lasts this long, min. */
+const SERVICE_MINUTES = 55;
+/** Seconds of singing, then of rest, at a service and at a videoke. */
+const HYMNS = [40, 50] as const;
+const SONGS = [58, 240] as const;
+/** From this many shops per square kilometer on, a view is a commercial center. */
+const CENTER_SHOPS = 40;
+
+/** 1 while the singers of `[sing, rest]` sing, `seconds` into the sound. */
+const singing = ([sing, rest]: readonly [number, number], seconds: number) =>
+  seconds % (sing + rest) < sing ? 1 : 0;
+
+/** How much is heard of the nearest of these from here, 0-1, and from which side. */
+function nearest({ bounds }: Surroundings, sites: readonly Site[] = []) {
+  let best = { level: 0, pan: 0 };
+  for (const { lng, lat } of sites) {
+    const [x, y] = offset(bounds, lng, lat);
+    const level = ramp(1.6, 0.2, Math.hypot(x, y));
+    if (level > best.level) best = { level, pan: clamp(x, -1, 1) };
+  }
+  return best;
+}
+
+/** How residential the view is, 0-1: houses, and few shops among them. */
+export function homely(s: Surroundings) {
+  const houses = s.cover.building ?? 0;
+  const halls = houses / (houses + 3 * share(s, SHOPS));
+  return houses && Math.sqrt(clamp(3 * houses)) * halls * ramp(CENTER_SHOPS, 0, s.shops);
+}
+
+/** How full a school's yard and its classrooms are, 0-1: before and after classes, and at breaks. */
+export function schoolDay(
+  { minutes, weekday }: Pick<Surroundings, 'minutes' | 'weekday'>,
+  school: SchoolSchedule = DEFAULT_SCHOOL,
+) {
+  if (!school.weekdays.includes(weekday)) return { yard: 0, lesson: 0 };
+  const from = minutesOf(school.in);
+  const to = minutesOf(school.out);
+  // An impression of a school day: a short break in the morning, and an hour at midday.
+  const recess = from + (to - from) / 4;
+  const midday = (from + to) / 2;
+  const breaks = Math.max(
+    around(minutes, recess, recess + 20, 5),
+    around(minutes, midday - 30, midday + 30, 5),
+  );
+  const gates = Math.max(around(minutes, from - 40, from, 10), around(minutes, to, to + 40, 20));
+  const inside = minutes >= from && minutes < to ? 1 : 0;
+  return { yard: Math.max(gates, breaks, 0.12 * inside), lesson: inside * (1 - breaks) };
+}
+
+/** Whether a service is on, by the pack's times. */
+const atService = (
+  { minutes, weekday }: Pick<Surroundings, 'minutes' | 'weekday'>,
+  schedules?: LifeSchedules,
+) =>
+  !!schedules?.worship?.some(
+    ({ weekdays, times }) =>
+      weekdays.includes(weekday) &&
+      times.some((time) => {
+        const since = minutes - minutesOf(time);
+        return since >= 0 && since < SERVICE_MINUTES;
+      }),
+  );
+
+const open = ({ from, to }: { from: number; to: number }, hour: number) =>
+  from < to ? around(hour, from, to, 0.5) : inHours({ from, to }, hour) ? 1 : 0;
+
+function shopsOpen(hour: number, { open: from, close } = DEFAULT_SHOPS) {
+  return open({ from: minutesOf(from) / 60, to: minutesOf(close) / 60 }, hour);
+}
+
+/** The loops of the places in view: how loud, 0-1, and from which side. */
+export function groundLoops(
+  s: Surroundings,
+  local: LocalGrounds,
+  air: Air,
+  seconds: number,
+): [LoopName, level: number, pan: number][] {
+  const hour = s.minutes / 60;
+  const { schedules, videoke } = local;
+  const close = ramp(15, 18.5, s.zoom);
+  const homes = close * homely(s);
+  const houses = spread(s, ['building']).pan;
+  const school = spread(s, ['building_school']);
+  const campus = close * Math.sqrt(clamp(6 * school.share));
+  const { yard, lesson } = schoolDay(s, schedules?.school);
+  const church = nearest(s, local.churches);
+  const market = nearest(s, local.markets?.sites);
+  const mall = spread(s, ['building_market']);
+  const hymn = close * church.level * (atService(s, schedules) ? singing(HYMNS, seconds) : 0);
+  const indoors = Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
+  return [
+    ['homes', homes, houses],
+    // One house in the neighborhood has the machine out, and keeps it down during a service; the
+    // next singer is on the other side.
+    [
+      'videoke',
+      videoke && inHours(videoke.hours, hour) && !(church.level && atService(s, schedules))
+        ? homes * singing(SONGS, seconds)
+        : 0,
+      Math.floor(seconds / (SONGS[0] + SONGS[1])) % 2 ? 0.5 : -0.6,
+    ],
+    ['schoolyard', campus * yard * (1 - 0.85 * air.rain), school.pan],
+    ['lesson', campus * lesson, school.pan],
+    ['hymn', hymn, church.pan],
+    [
+      'market',
+      close * market.level * (local.markets ? open(local.markets.hours, hour) : 0),
+      market.pan,
+    ],
+    ['mall', ramp(16, 19, s.zoom) * indoors * shopsOpen(hour, schedules?.shops), mall.pan],
+  ];
+}
+
+/** What may be heard now and then from the places in view: how often, how loud and where. */
+export function groundCalls(
+  s: Surroundings,
+  local: LocalGrounds,
+  air: Air,
+): { name: ShotName; perMinute: number; level: number; pan: number | null }[] {
+  const hour = s.minutes / 60;
+  const { schedules } = local;
+  const close = ramp(15.5, 18.5, s.zoom);
+  const homes = homely(s);
+  const dry = 1 - air.rain;
+  const awake = 1 - air.late;
+  const meals = Math.max(around(hour, 5.5, 7), around(hour, 11, 12.5), around(hour, 17.5, 19.5));
+  // Children are out after school, and all day when there is none.
+  const { weekdays, out } = schedules?.school ?? DEFAULT_SCHOOL;
+  const free = weekdays.includes(s.weekday) ? minutesOf(out) / 60 : 8;
+  const play = around(hour, free + 0.5, 18, 0.5) * dry;
+  const market = nearest(s, local.markets?.sites);
+  const pitch = spread(s, ['pitch']);
+  const clock = { minutes: s.minutes, weekday: s.weekday };
+  const shops = shopsOpen(hour, schedules?.shops);
+  const station = spread(s, ['building_station']);
+  const mall = spread(s, ['building_market']);
+  return [
+    { name: 'broom', perMinute: homes * dry * (4 * air.dawn + 1.2 * air.dusk), level: close },
+    { name: 'pots', perMinute: homes * awake * (0.3 + 2.5 * meals), level: close },
+    { name: 'kids', perMinute: homes * 3 * play, level: close },
+    {
+      name: 'vendorCall',
+      perMinute: local.markets
+        ? 7 * market.level * open(local.markets.hours, hour) * (1 - 0.7 * air.rain)
+        : 0,
+      level: close * market.level,
+      pan: market.pan,
+    },
+    {
+      name: 'whistle',
+      perMinute: 2.5 * dry * placeShare('pitch', clock, local) * Math.sqrt(clamp(4 * pitch.share)),
+      level: close,
+      pan: pitch.pan,
+    },
+    {
+      name: 'chime',
+      perMinute: 1.2 * awake * Math.sqrt(clamp(20 * station.share)),
+      level: close,
+      pan: station.pan,
+    },
+    {
+      name: 'chime',
+      perMinute: 0.6 * shops * Math.sqrt(clamp(4 * mall.share)) * (1 - market.level),
+      level: 0.6 * close,
+      pan: mall.pan,
+    },
+  ].map((call) => ({ pan: null, ...call }) as ReturnType<typeof groundCalls>[number]);
+}

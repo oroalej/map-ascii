@@ -1932,7 +1932,7 @@ const Flyway = z.strictObject({
   source: z.string().min(1),
 });
 
-/** Bells, roosters, geckos and cicadas for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
+/** What only the pack can place or time for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
 const LifeSounds = z.strictObject({
   bells: z
     .strictObject({
@@ -1961,6 +1961,17 @@ const LifeSounds = z.strictObject({
       source: z.string().min(1),
     })
     .optional(),
+  market: z
+    .strictObject({
+      places: z
+        .array(OsmAreaId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate market'),
+      hours: LocalHours,
+      source: z.string().min(1),
+    })
+    .optional(),
+  videoke: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
 });
 
 export const CityLife = z

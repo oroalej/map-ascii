@@ -13,7 +13,14 @@ const LATE_MS = 1500;
 /** Shots sounding at once: more are dropped. */
 const MAX_SHOTS = 12;
 /** Loops with a tune or a beat, whose pitch must not drift. */
-const STEADY: ReadonlySet<LoopName> = new Set(['carnival', 'musicBox', 'drums', 'crossingBell']);
+const STEADY: ReadonlySet<LoopName> = new Set([
+  'carnival',
+  'musicBox',
+  'drums',
+  'crossingBell',
+  'hymn',
+  'videoke',
+]);
 
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set(['rain', 'tinRoof', 'wind', 'thunder']);

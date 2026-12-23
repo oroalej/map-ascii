@@ -2,21 +2,13 @@ import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
-import { Bells, type BellTower } from './bells';
+import { Bells } from './bells';
+import type { Site } from './grounds';
 import { airOf, clearness } from './air';
-import {
-  calls,
-  crowds,
-  loopLevels,
-  nearness,
-  offset,
-  ramp,
-  SHOT_GAIN,
-  type Level,
-  type LocalSounds,
-} from './mix';
+import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
-import { answer, moodSound, type Answer } from './taps';
+import { answer, landmarkSound, moodSound, type Answer } from './taps';
+import { nearness, offset, ramp } from './view';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -34,26 +26,24 @@ const ANSWERED_MS = 3000;
 /** A school bell may ring this long after its time, min. */
 const SCHOOL_BELL_MINUTES = 2;
 
-const towersOf = new Map<string, Promise<BellTower[]>>();
-/** Where the pack's churches stand, from the city's generated search index; read once. */
-function loadTowers(city: string, places: readonly string[]): Promise<BellTower[]> {
-  let towers = towersOf.get(city);
-  if (!towers) {
-    towers = readTowers(city, places);
-    towers.catch(() => towersOf.delete(city));
-    towersOf.set(city, towers);
+/** Every city's searchable places, read once. */
+const placesOf = new Map<string, Promise<Site[]>>();
+function loadPlaces(city: string): Promise<Site[]> {
+  let places = placesOf.get(city);
+  if (!places) {
+    places = readPlaces(city);
+    places.catch(() => placesOf.delete(city));
+    placesOf.set(city, places);
   }
-  return towers;
+  return places;
 }
 
-async function readTowers(city: string, places: readonly string[]): Promise<BellTower[]> {
+async function readPlaces(city: string): Promise<Site[]> {
   const response = await fetch(`/tiles/${city}.search-index.json`);
   const file: unknown = response.ok ? await response.json() : null;
   if (!isSearchIndexFile(file)) throw new Error(`no search index for ${city}`);
   return file.entries.flatMap((entry) =>
-    'lng' in entry && places.includes(entry.id)
-      ? [{ id: entry.id, lng: entry.lng, lat: entry.lat }]
-      : [],
+    'lng' in entry ? [{ id: entry.id, lng: entry.lng, lat: entry.lat }] : [],
   );
 }
 
@@ -70,22 +60,28 @@ export function startSoundscape(
   context: AudioContext,
 ): () => void {
   const player = new Player(context);
-  const { bells: ringing, ...timed } = life?.sounds ?? {};
+  const { bells: ringing, market, ...timed } = life?.sounds ?? {};
   const local: LocalSounds = {
     ...timed,
     ...(life?.rhythm && { rhythm: life.rhythm }),
     ...(life?.rhythm_days && { rhythm_days: life.rhythm_days }),
+    schedules: life?.schedules,
     bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
   };
   let bells: Bells | undefined;
   let stopped = false;
-  if (ringing)
-    loadTowers(city, ringing.places)
-      .then((towers) => {
-        if (stopped || !towers.length) return;
+  if (ringing || market)
+    loadPlaces(city)
+      .then((places) => {
+        if (stopped) return;
+        const at = (ids: readonly string[]) => places.filter(({ id }) => ids.includes(id));
+        if (market) local.markets = { sites: at(market.places), hours: market.hours };
+        const towers = at(ringing?.places ?? []);
+        if (!towers.length) return;
+        local.churches = towers;
         bells = new Bells({
           towers,
-          angelus: ringing.angelus ?? [],
+          angelus: ringing?.angelus ?? [],
           worship: life?.schedules?.worship ?? [],
         });
         player.prepare('bell');
@@ -128,9 +124,9 @@ export function startSoundscape(
     if (id !== undefined) answered.set(id, performance.now());
     reply(sound, tap, s);
   });
-  const offClick = atlas.on('click', ({ featureId, lngLat: [lng, lat] }) => {
-    if (featureId && ringing?.places.includes(featureId))
-      reply({ name: 'bell' }, { lng, lat }, atlas.getSurroundings());
+  const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
+    const sound = feature && landmarkSound(feature, life?.sounds);
+    if (sound) reply(sound, { lng, lat }, atlas.getSurroundings());
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
@@ -183,7 +179,7 @@ export function startSoundscape(
     }
     const now = performance.now();
     const heard = crowds(s, local);
-    player.setLoops(loopLevels(s, local, heard), now);
+    player.setLoops(loopLevels(s, local, heard, now / 1000), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     playBursts(s, now);
     playMoods(s, now);

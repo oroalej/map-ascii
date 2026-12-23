@@ -33,6 +33,10 @@ export type Surroundings = {
   places: readonly SoundingPlace[];
   /** The share (0-1) of the view's cells each class covers. */
   cover: Readonly<Partial<Record<RenderClass, number>>>;
+  /** Mapped shops per square kilometer of the view; 0 from too far up to know them (below z15). */
+  shops: number;
+  /** Where each class lies across the view on average, -1 (left) to 1 (right). */
+  side: Readonly<Partial<Record<RenderClass, number>>>;
 };
 export type SoundingAgent = Pick<
   VisibleAgent,
@@ -105,6 +109,19 @@ export function fireworkBursts(
   return out;
 }
 
+/** How many of these lie in the view, per square kilometer of it. */
+export function density(
+  [west, south, east, north]: LngLatBounds,
+  places: readonly { lng: number; lat: number }[],
+) {
+  const inside = places.filter(
+    ({ lng, lat }) => lng >= west && lng <= east && lat >= south && lat <= north,
+  ).length;
+  const kmPerDegree = 111.2;
+  const across = (east - west) * kmPerDegree * Math.cos((((south + north) / 2) * Math.PI) / 180);
+  return inside && inside / (across * (north - south) * kmPerDegree);
+}
+
 /** Each class's share of a tally (classes.ts `classTally`), empty cells counting in the total. */
 export function classCover(tally: Uint32Array): Surroundings['cover'] {
   let total = 0;
@@ -115,4 +132,21 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
     if (count) cover[cls] = count / total;
   }
   return cover;
+}
+
+/** The mean column of each class in a class-buffer read `width` cells wide, -1 to 1. */
+export function classSides(texels: Uint8Array, width: number): Surroundings['side'] {
+  const sums = new Float64Array(256);
+  const counts = new Uint32Array(256);
+  for (let i = 0; i < texels.length; i += 4) {
+    const id = texels[i]!;
+    sums[id]! += (i >> 2) % width;
+    counts[id]!++;
+  }
+  const side: Partial<Record<RenderClass, number>> = {};
+  for (const [i, cls] of renderClasses.entries()) {
+    const count = counts[i + 1]!;
+    if (count) side[cls] = (2 * (sums[i + 1]! / count + 0.5)) / width - 1;
+  }
+  return side;
 }

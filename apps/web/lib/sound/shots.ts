@@ -17,7 +17,9 @@ import {
   tone,
   voice,
 } from './dsp';
+import { PLACE_SHOTS } from './places';
 import type { ShotName } from './synth';
+import { VEHICLE_SHOTS } from './vehicles';
 
 export const SHOTS: Record<ShotName, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
@@ -654,28 +656,6 @@ export const SHOTS: Record<ShotName, Build> = {
     );
   },
 
-  // One quick whoop of a siren: up, and a short fall.
-  whoop() {
-    const out = buffer(0.95);
-    tone(
-      out,
-      0.01,
-      0.75,
-      [0, 560, 0.7, 1380, 1, 980],
-      [0, 0, 0.06, 0.9, 0.75, 1, 1, 0],
-      [1, 0, 0.4, 0, 0.22, 0, 0.12],
-    );
-    return echo(
-      out,
-      [
-        [0.061, 0.2],
-        [0.137, 0.12],
-      ],
-      1800,
-      false,
-    );
-  },
-
   // Someone looks up and greets: a bright, wordless "uh-oy!", low and then up.
   greeting(rand) {
     const out = buffer(0.62);
@@ -893,6 +873,9 @@ export const SHOTS: Record<ShotName, Build> = {
     }
     return out;
   },
+
+  ...PLACE_SHOTS,
+  ...VEHICLE_SHOTS,
 };
 
 /** An electric horn: a steel diaphragm buzzing at `f`, sharpest where its trumpet resonates. */

@@ -1,12 +1,7 @@
 import type { Surroundings } from '@atlas/renderer';
 import { curveAt, rhythmFor, type RuntimeCityLife } from '@atlas/shared';
 import type { LoopName, ShotName } from './synth';
-
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const ramp = (from: number, to: number, x: number) => clamp((x - from) / (to - from));
-/** 1 inside `from` to `to` (hours), easing in and out over `ease` hours. */
-const around = (hour: number, from: number, to: number, ease = 1) =>
-  Math.min(ramp(from - ease, from, hour), ramp(to + ease, to, hour));
+import { around, ramp } from './view';
 
 /** The weather and the parts of the day that change what is heard, each 0-1. */
 export type Air = {
@@ -66,6 +61,10 @@ const HABITS: Partial<Record<LoopName | ShotName, Partial<Record<keyof Air, numb
   cicadas: { noon: 1.4, dusk: 1.6 },
   crickets: { dusk: 1.3 },
   frogs: { dusk: 1.4, rain: 1.8 },
+  // Evenings are spent at home; the small hours are for sleep.
+  homes: { dusk: 1.4, late: 0, rain: 0.7 },
+  videoke: { rain: 0.7 },
+  market: { dawn: 1.4, rain: 0.7 },
 };
 
 /** How many times more (or less) `name` is heard in this air than on a plain, dry day. */

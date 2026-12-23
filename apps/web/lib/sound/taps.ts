@@ -1,4 +1,5 @@
-import type { Interaction, SoundingAgent } from '@atlas/renderer';
+import type { FeatureInfo, Interaction, SoundingAgent } from '@atlas/renderer';
+import type { RuntimeLifeSounds } from '@atlas/shared';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
 
@@ -13,9 +14,9 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   bus: { name: 'truckHorn' },
   truck: { name: 'truckHorn', rate: 0.9 },
   bicycle: { name: 'bikeBell' },
-  ambulance: { name: 'whoop' },
-  police: { name: 'whoop', rate: 1.15 },
-  firetruck: { name: 'whoop', rate: 0.8 },
+  ambulance: { name: 'ambulanceCall' },
+  police: { name: 'policeWhoop' },
+  firetruck: { name: 'fireHorn' },
 };
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
@@ -82,4 +83,15 @@ export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
   if (mood === 'honk' || mood === 'bark' || (mood === 'scared' && agent.kind === 'cat'))
     return voiceOf(agent);
+}
+
+/** What a landmark sounds when its facts open. */
+export function landmarkSound(
+  { id, class: cls }: Pick<FeatureInfo, 'id' | 'class'>,
+  { bells, market }: RuntimeLifeSounds = {},
+): Answer | undefined {
+  if (bells?.places.includes(id)) return { name: 'bell' };
+  if (market?.places.includes(id)) return { name: 'vendorCall' };
+  if (cls === 'building_school') return { name: 'schoolBell' };
+  if (cls === 'building_market' || cls === 'building_station') return { name: 'chime' };
 }

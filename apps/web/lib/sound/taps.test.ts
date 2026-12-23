@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Interaction, SoundingAgent } from '@atlas/renderer';
 import { expect, it } from 'vitest';
-import { answer, moodSound } from './taps';
+import { answer, landmarkSound, moodSound } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
@@ -18,7 +18,9 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('motorcycle')).toBe('tricycleHorn');
   expect(horn('bus')).toBe('truckHorn');
   expect(horn('bicycle')).toBe('bikeBell');
-  expect(horn('police')).toBe('whoop');
+  expect(horn('police')).toBe('policeWhoop');
+  expect(horn('ambulance')).toBe('ambulanceCall');
+  expect(horn('firetruck')).toBe('fireHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -51,4 +53,17 @@ it('sounds only the bubbles that make a noise', () => {
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'honk')).toBe('jeepHorn');
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'happy')).toBeUndefined();
   expect(mood({ kind: 'dog' }, 'bark')).toBe('bark');
+});
+
+it('answers for a landmark by what it is', () => {
+  const sounds = {
+    bells: { places: ['osm:way/1'] },
+    market: { places: ['osm:way/2'], hours: { from: 5, to: 19 } },
+  };
+  const opened = (id: string, cls: string) => landmarkSound({ id, class: cls }, sounds)?.name;
+  expect(opened('osm:way/1', 'building_religious')).toBe('bell');
+  expect(opened('osm:way/2', 'building_market')).toBe('vendorCall');
+  expect(opened('osm:way/3', 'building_market')).toBe('chime');
+  expect(opened('osm:way/3', 'building_school')).toBe('schoolBell');
+  expect(opened('osm:way/3', 'building_religious')).toBeUndefined();
 });

@@ -1,10 +1,11 @@
 import type { Surroundings } from '@atlas/renderer';
 import { minutesOf, type WorshipSchedule } from '@atlas/shared';
-import { clamp, offset, ramp, SHOT_GAIN, type Level } from './mix';
+import { SHOT_GAIN, type Level } from './mix';
+import type { Site } from './grounds';
+import { clamp, offset, ramp } from './view';
 
-export type BellTower = { id: string; lng: number; lat: number };
 export type BellPlan = {
-  towers: readonly BellTower[];
+  towers: readonly Site[];
   angelus: readonly string[];
   worship: readonly WorshipSchedule[];
 };
@@ -26,7 +27,7 @@ const LATE_MS = 500;
 const REACH = 2.5;
 const FROM_ZOOM = 14.5;
 
-type Stroke = { at: number; tower: BellTower; gain: number };
+type Stroke = { at: number; tower: Site; gain: number };
 
 /** The strokes of the nearest church's bell, by the clock and by where the visitor looks. */
 export class Bells {
@@ -40,7 +41,7 @@ export class Bells {
   constructor(private readonly plan: BellPlan) {}
 
   /** The bell heard from here, if any. */
-  private hear(s: Surroundings, tower: BellTower): Level & { distance: number } {
+  private hear(s: Surroundings, tower: Site): Level & { distance: number } {
     const [x, y] = offset(s.bounds, tower.lng, tower.lat);
     const distance = Math.hypot(x, y);
     const gain = SHOT_GAIN.bell * ramp(REACH, 0.2, distance) * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
@@ -60,7 +61,7 @@ export class Bells {
     }
   }
 
-  private ring(tower: BellTower, now: number, pattern: readonly number[], gain = 1) {
+  private ring(tower: Site, now: number, pattern: readonly number[], gain = 1) {
     this.strokes = pattern.map((s) => ({ at: now + s * 1000, tower, gain }));
   }
 

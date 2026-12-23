@@ -26,6 +26,8 @@ const scene = (minutes: number, over: Partial<Surroundings> = {}): Surroundings 
   wind: 0,
   agents: [],
   cover: {},
+  side: {},
+  shops: 0,
   ...over,
 });
 /** Every stroke over `seconds` from `from`, with the clock held. */
