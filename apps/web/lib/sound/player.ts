@@ -1,3 +1,4 @@
+import { brightness } from './air';
 import type { Level } from './mix';
 import { SOUND_RATE, synthesize, type LoopName, type ShotName, type SoundName } from './synth';
 
@@ -20,13 +21,32 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'crossingBell',
   'hymn',
   'videoke',
+  'march',
+  'marching',
+  'devotees',
 ]);
+/** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
+const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums']);
 
 /** The weather itself, which nothing muffles. */
-const OPEN: ReadonlySet<SoundName> = new Set(['rain', 'tinRoof', 'wind', 'thunder']);
+const OPEN: ReadonlySet<SoundName> = new Set([
+  'rain',
+  'tinRoof',
+  'wind',
+  'gale',
+  'leaves',
+  'grass',
+  'thunder',
+]);
 
 type Samples = Float32Array<ArrayBuffer>;
-type Channel = { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode };
+type Channel = {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+  /** Takes the bright end off what is far. */
+  far: BiquadFilterNode;
+};
 
 /** Makes each sound once, when it is first wanted, in a worker where there is one. */
 class SoundBank {
@@ -143,18 +163,22 @@ export class Player {
     this.bank.get(name);
   }
 
-  private channel(name: SoundName, buffer: AudioBuffer, gain: number, pan: number): Channel {
+  private channel(name: SoundName, buffer: AudioBuffer, { gain, pan, near }: Level): Channel {
     const source = this.context.createBufferSource();
     source.buffer = buffer;
     const gainNode = this.context.createGain();
     gainNode.gain.value = gain;
     const panNode = this.context.createStereoPanner();
     panNode.pan.value = pan;
+    const far = this.context.createBiquadFilter();
+    far.type = 'lowpass';
+    far.frequency.value = brightness(near);
     source
+      .connect(far)
       .connect(gainNode)
       .connect(panNode)
       .connect(OPEN.has(name) ? this.out : this.air);
-    return { source, gain: gainNode, pan: panNode };
+    return { source, gain: gainNode, pan: panNode, far };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */
@@ -165,19 +189,24 @@ export class Player {
   /** Bring every loop to its level; the ones left out fade away. */
   setLoops(levels: ReadonlyMap<LoopName, Level>, now: number) {
     const time = this.context.currentTime;
-    for (const [name, { gain, pan }] of levels) {
+    for (const [name, level] of levels) {
+      const { gain, pan, near } = level;
       let loop = this.loops.get(name);
       if (!loop) {
         const buffer = this.bank.get(name);
         if (!buffer) continue;
-        loop = { ...this.channel(name, buffer, 0, pan), quietSince: null };
+        loop = { ...this.channel(name, buffer, { ...level, gain: 0 }), quietSince: null };
         loop.source.loop = true;
-        loop.source.start(0, Math.random() * buffer.duration);
+        loop.source.start(
+          time,
+          IN_STEP.has(name) ? time % buffer.duration : Math.random() * buffer.duration,
+        );
         this.loops.set(name, loop);
       }
       loop.quietSince = null;
       loop.gain.gain.setTargetAtTime(gain, time, FOLLOW);
       loop.pan.pan.setTargetAtTime(pan, time, FOLLOW);
+      loop.far.frequency.setTargetAtTime(brightness(near), time, FOLLOW);
       // A slow drift in pitch keeps the ear from finding the loop.
       if (!STEADY.has(name))
         loop.source.playbackRate.setTargetAtTime(0.96 + 0.08 * Math.random(), time, 3);
@@ -196,13 +225,13 @@ export class Player {
   }
 
   /** Play a sound once, `delay` seconds from now. */
-  play(name: ShotName, { gain, pan }: Level, delay = 0, rate = 1) {
+  play(name: ShotName, level: Level, delay = 0, rate = 1) {
     // The context's own clock stands still until the browser lets it run.
     const asked = performance.now();
     const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
     const start = (buffer: AudioBuffer) => {
       if (!this.running || performance.now() - asked > LATE_MS || this.shots >= MAX_SHOTS) return;
-      const { source, pan: end } = this.channel(name, buffer, gain, pan);
+      const { source, pan: end } = this.channel(name, buffer, level);
       source.playbackRate.value = rate;
       this.shots++;
       source.onended = () => {

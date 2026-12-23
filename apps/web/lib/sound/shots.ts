@@ -17,6 +17,8 @@ import {
   tone,
   voice,
 } from './dsp';
+import { BREEZE_SHOTS } from './breeze';
+import { DEVOTION_SHOTS } from './devotion';
 import { PLACE_SHOTS } from './places';
 import type { ShotName } from './synth';
 import { VEHICLE_SHOTS } from './vehicles';
@@ -875,6 +877,8 @@ export const SHOTS: Record<ShotName, Build> = {
   },
 
   ...PLACE_SHOTS,
+  ...DEVOTION_SHOTS,
+  ...BREEZE_SHOTS,
   ...VEHICLE_SHOTS,
 };
 

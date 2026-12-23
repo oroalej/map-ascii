@@ -8,7 +8,8 @@ import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
 import { answer, landmarkSound, moodSound, type Answer } from './taps';
-import { nearness, offset, ramp } from './view';
+import { carryOf } from './carry';
+import { closeness, hearFrom, nearness } from './view';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -111,14 +112,14 @@ export function startSoundscape(
   const vary = (rate: number) => rate * (0.96 + 0.08 * Math.random());
   const reply = ({ name, rate = 1 }: Answer, at: { lng: number; lat: number }, s: Surroundings) =>
     void player.answer(name, { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) }, vary(rate));
-  const say = ({ name, rate = 1 }: Answer, { gain, pan }: Level) =>
-    player.play(name, { gain: SHOT_GAIN[name] * gain, pan }, 0, vary(rate));
+  const say = ({ name, rate = 1 }: Answer, level: Level) =>
+    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate));
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
-    0.7 * Math.min(1, Math.max(-1, offset(s.bounds, lng, lat)[0]));
+    0.7 * hearFrom(s, { lng, lat }).pan;
   const answered = new Map<number, number>();
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
-    const sound = answer(tap, local, s.rain);
+    const sound = answer(tap, local, s);
     if (!sound) return;
     const id = tap.kind === 'agent' ? tap.agent.inspectionId : undefined;
     if (id !== undefined) answered.set(id, performance.now());
@@ -141,11 +142,11 @@ export function startSoundscape(
       showing.add(agent.emoji.id);
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;
-      const gain =
-        nearness(s.zoom) * ramp(1.5, 0.3, Math.hypot(...offset(s.bounds, agent.lng, agent.lat)));
+      const near = closeness(hearFrom(s, agent), carryOf(sound.name));
+      const gain = nearness(s.zoom) * near;
       if (gain < 0.05) continue;
       played++;
-      say(sound, { gain, pan: panOf(s, agent) });
+      say(sound, { gain, near, pan: panOf(s, agent) });
     }
     moods = showing;
   };
@@ -154,13 +155,15 @@ export function startSoundscape(
   const playSchoolBell = (s: Surroundings) => {
     const school = life?.schedules?.school;
     const time =
+      !s.past &&
+      !s.replay &&
       school?.weekdays.includes(s.weekday) &&
       [school.in, school.out].find((at) => {
         const since = s.minutes - minutesOf(at);
         return since >= 0 && since < SCHOOL_BELL_MINUTES;
       });
     if (!time) schoolRung = undefined;
-    else if (time !== schoolRung && s.zoom >= 16 && (s.cover.building_school ?? 0) > 0.01) {
+    else if (time !== schoolRung && s.zoom >= 16 && (s.nearby.building_school?.share ?? 0) > 0.01) {
       schoolRung = time;
       player.play('schoolBell', { gain: SHOT_GAIN.schoolBell * nearness(s.zoom), pan: 0 });
     }
@@ -184,9 +187,9 @@ export function startSoundscape(
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
-    for (const { delay, ...level } of bells?.step(s, now, TICK_MS) ?? [])
+    for (const { delay, ...level } of (!s.past && !s.replay && bells?.step(s, now, TICK_MS)) || [])
       player.play('bell', level, delay);
-    for (const { name, perMinute, pan, gain } of calls(s, local, heard)) {
+    for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
       lastCall = now;
@@ -195,6 +198,7 @@ export function startSoundscape(
         {
           gain: gain * (0.6 + 0.4 * Math.random()),
           pan: pan === null ? 1.4 * Math.random() - 0.7 : 0.7 * pan,
+          ...(near !== undefined && { near }),
         },
         0,
         0.93 + 0.14 * Math.random(),

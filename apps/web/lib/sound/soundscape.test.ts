@@ -1,5 +1,6 @@
 import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
 
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
@@ -49,25 +50,7 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = {
-    zoom: 18,
-    bounds: [-1, -1, 1, 1],
-    watched: true,
-    minutes: 720,
-    weekday: 1,
-    month: 6,
-    bursts: [],
-    places: [],
-    sunAltitude: 60,
-    rain: 1,
-    wind: 0,
-    gust: 0,
-    storm: false,
-    agents: [],
-    cover: {},
-    side: {},
-    shops: 0,
-  };
+  s = scene({ zoom: 18, rain: 1 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -143,7 +126,7 @@ it('plays each firework once as it breaks, and the school bell once at its time'
   const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
   vi.advanceTimersByTime(1000);
   expect(context.sources).toHaveLength(1);
-  s = { ...s, bursts: [], cover: { building_school: 0.1 } };
+  s = { ...s, bursts: [], ...ground({ building_school: 0.1 }) };
   vi.advanceTimersByTime(1000);
   expect(played()).toBe(2);
   stop();

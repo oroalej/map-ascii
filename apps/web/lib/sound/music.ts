@@ -4,6 +4,7 @@ import {
   type Build,
   echo,
   filter,
+  hertz,
   mix,
   noise,
   puff,
@@ -14,12 +15,10 @@ import {
   strike,
   tone,
 } from './dsp';
-
-/** A pitch as a MIDI note number (69 is the A of 440 Hz). */
-const hertz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+import { MARCH_TEMPO } from './parade';
 
 /** One cycle of a pipe with these harmonics, looked up instead of summed again for every sample. */
-function cycle(harmonics: readonly number[]): Float32Array {
+export function cycle(harmonics: readonly number[]): Float32Array {
   const table = new Float32Array(1025);
   for (let i = 0; i <= 1024; i++)
     harmonics.forEach((g, h) => (table[i]! += g * Math.sin((2 * Math.PI * (h + 1) * i) / 1024)));
@@ -67,7 +66,7 @@ interface Singer {
 }
 
 /** Adds a sung line `[note, beats, …]` (note 0 is a rest): the bare throat, without the mouth. */
-function sing(
+export function sing(
   out: Float32Array,
   throat: Float32Array,
   line: readonly number[],
@@ -292,7 +291,7 @@ export const MUSIC: Record<'carnival' | 'musicBox' | 'drums' | 'hymn' | 'videoke
 
   // A marching band's drum line: several snares never quite together, a bass drum, crash cymbals.
   drums(rand) {
-    const beat = 60 / 126;
+    const beat = 60 / MARCH_TEMPO;
     const out = buffer(16 * beat);
     const seconds = 16 * beat;
     const wires = filter(filter(noise(16384, rand), 'high', 1500), 'low', 6500);

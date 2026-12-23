@@ -1,12 +1,12 @@
 // @vitest-environment node
-import type { Interaction, SoundingAgent } from '@atlas/renderer';
+import type { Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import { expect, it } from 'vitest';
 import { answer, landmarkSound, moodSound } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
 const click = (over: Partial<SoundingAgent>, rain = 0) =>
-  answer({ kind: 'agent', agent: agent(over), ...at }, { bellRingers: new Set(['ice']) }, rain)
+  answer({ kind: 'agent', agent: agent(over), ...at }, { bellRingers: new Set(['ice']) }, { rain })
     ?.name;
 
 it('gives every moving vehicle a horn or bell of its own, and parked ones none', () => {
@@ -45,6 +45,12 @@ it('answers as whoever was clicked', () => {
   expect(answer(child)!.rate).toBeGreaterThan(1);
   expect(answer({ kind: 'folklore', figure: 'manananggal', ...at })!.name).toBe('screech');
   expect(answer({ kind: 'tree', ...at })!.name).toBe('flutter');
+  const cheer = (event?: Surroundings['event']) =>
+    answer({ kind: 'procession', ...at }, {}, event && { event })!.name;
+  expect(cheer('fluvial')).toBe('viva');
+  expect(cheer('mass')).toBe('amen');
+  expect(cheer('parade')).toBe('cheer');
+  expect(click({ event: true, prop: 'event' })).toBe('cheer');
 });
 
 it('sounds only the bubbles that make a noise', () => {

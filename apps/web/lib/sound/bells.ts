@@ -2,7 +2,8 @@ import type { Surroundings } from '@atlas/renderer';
 import { minutesOf, type WorshipSchedule } from '@atlas/shared';
 import { SHOT_GAIN, type Level } from './mix';
 import type { Site } from './grounds';
-import { clamp, offset, ramp } from './view';
+import { carryOf } from './carry';
+import { closeness, hearFrom, ramp } from './view';
 
 export type BellPlan = {
   towers: readonly Site[];
@@ -23,9 +24,10 @@ const GREET_AGAIN_MS = 5 * 60_000;
 const DUE_MINUTES = 2;
 /** A stroke this late is dropped: the map went unwatched while the bell rang. */
 const LATE_MS = 500;
-/** Bells carry: to this many half-views from the center, from this zoom. */
-const REACH = 2.5;
+/** Bells are heard from this zoom. */
 const FROM_ZOOM = 14.5;
+/** A visitor this close to a church, m, is at it. */
+const AT_CHURCH = 90;
 
 type Stroke = { at: number; tower: Site; gain: number };
 
@@ -42,10 +44,10 @@ export class Bells {
 
   /** The bell heard from here, if any. */
   private hear(s: Surroundings, tower: Site): Level & { distance: number } {
-    const [x, y] = offset(s.bounds, tower.lng, tower.lat);
-    const distance = Math.hypot(x, y);
-    const gain = SHOT_GAIN.bell * ramp(REACH, 0.2, distance) * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
-    return { gain, pan: 0.7 * clamp(x, -1, 1), distance };
+    const from = hearFrom(s, tower);
+    const near = closeness(from, carryOf('bell'));
+    const gain = SHOT_GAIN.bell * near * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
+    return { gain, near, pan: 0.7 * from.pan, distance: from.meters };
   }
 
   private due({ minutes, weekday }: Surroundings) {
@@ -69,11 +71,12 @@ export class Bells {
   step(s: Surroundings, now: number, ahead: number): (Level & { delay: number })[] {
     const nearest = this.plan.towers
       .map((tower) => ({ tower, ...this.hear(s, tower) }))
-      .sort((a, b) => a.distance - b.distance)[0];
+      .sort((a, b) => b.gain - a.gain || a.distance - b.distance)[0];
     const due = this.due(s);
     const time = due && `${s.weekday}/${due.time}`;
     if (time !== this.rung) this.rung = undefined;
-    const here = nearest && s.zoom >= 17 && nearest.distance < 0.6 ? nearest.tower : undefined;
+    const here =
+      nearest && s.zoom >= 17 && nearest.distance < AT_CHURCH ? nearest.tower : undefined;
     const arrived = here && here.id !== this.at;
     this.at = here?.id;
     if (due && !this.rung && nearest && nearest.gain > 0.01) {
@@ -99,6 +102,7 @@ export class Bells {
         out.push({
           gain: level.gain * gain,
           pan: level.pan,
+          near: level.near,
           delay: Math.max(0, at - now) / 1000,
         });
     }

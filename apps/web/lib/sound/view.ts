@@ -12,15 +12,46 @@ export function offset(bounds: Surroundings['bounds'], lng: number, lat: number)
   return [(2 * (lng - west)) / (east - west) - 1, (2 * (lat - south)) / (north - south) - 1];
 }
 
+const METERS_PER_DEGREE = 111_200;
+
+/** A place as the visitor hears it, who stands in the middle of the view. */
+export type Heard = {
+  meters: number;
+  /** -1 (left) to 1 (right). */
+  pan: number;
+  /** 1 on the screen, fading to 0 past its edge, but not for what is still close by. */
+  seen: number;
+};
+export function hearFrom(
+  { bounds }: Pick<Surroundings, 'bounds'>,
+  { lng, lat }: { lng: number; lat: number },
+): Heard {
+  const [west, south, east, north] = bounds;
+  const [x, y] = offset(bounds, lng, lat);
+  const across = Math.cos((((south + north) / 2) * Math.PI) / 180) * METERS_PER_DEGREE;
+  const meters = Math.hypot(
+    (x * (east - west) * across) / 2,
+    (y * (north - south) * METERS_PER_DEGREE) / 2,
+  );
+  const edge = ramp(1.25, 1, Math.max(Math.abs(x), Math.abs(y)));
+  return { meters, pan: clamp(x, -1, 1), seen: Math.max(edge, ramp(170, 90, meters)) };
+}
+
+/** How near something is that carries `reach` meters: 1 right here, 0 out of earshot. */
+export const closeness = ({ meters, seen }: Heard, reach: number) =>
+  seen * clamp(1 - meters / reach);
+
 type RenderClass = keyof Surroundings['cover'];
 
-/** The share of the view these classes cover, and which side of it they lie on, -1 to 1. */
-export function spread({ cover, side }: Surroundings, classes: readonly RenderClass[]) {
+/** The share of the ground within earshot these classes cover, and on which side, -1 to 1. */
+export function spread({ nearby }: Surroundings, classes: readonly RenderClass[]) {
   let share = 0;
   let pan = 0;
   for (const cls of classes) {
-    share += cover[cls] ?? 0;
-    pan += (cover[cls] ?? 0) * (side[cls] ?? 0);
+    const at = nearby[cls];
+    if (!at) continue;
+    share += at.share;
+    pan += at.share * at.side;
   }
   return { share, pan: share && pan / share };
 }

@@ -12,7 +12,8 @@ import {
 } from '@atlas/shared';
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
-import { around, clamp, inHours, offset, ramp, share, spread } from './view';
+import { carryOf } from './carry';
+import { around, clamp, closeness, hearFrom, inHours, ramp, share, spread } from './view';
 
 /** A place from the city pack, found on the map. */
 export type Site = { id: string; lng: number; lat: number };
@@ -37,20 +38,20 @@ const CENTER_SHOPS = 40;
 const singing = ([sing, rest]: readonly [number, number], seconds: number) =>
   seconds % (sing + rest) < sing ? 1 : 0;
 
-/** How much is heard of the nearest of these from here, 0-1, and from which side. */
-function nearest({ bounds }: Surroundings, sites: readonly Site[] = []) {
+/** How near the nearest of these is to one who hears `reach` meters, 0-1, and on which side. */
+function nearest(s: Surroundings, reach: number, sites: readonly Site[] = []) {
   let best = { level: 0, pan: 0 };
-  for (const { lng, lat } of sites) {
-    const [x, y] = offset(bounds, lng, lat);
-    const level = ramp(1.6, 0.2, Math.hypot(x, y));
-    if (level > best.level) best = { level, pan: clamp(x, -1, 1) };
+  for (const site of sites) {
+    const from = hearFrom(s, site);
+    const level = closeness(from, reach);
+    if (level > best.level) best = { level, pan: from.pan };
   }
   return best;
 }
 
 /** How residential the view is, 0-1: houses, and few shops among them. */
 export function homely(s: Surroundings) {
-  const houses = s.cover.building ?? 0;
+  const houses = share(s, ['building']);
   const halls = houses / (houses + 3 * share(s, SHOPS));
   return houses && Math.sqrt(clamp(3 * houses)) * halls * ramp(CENTER_SHOPS, 0, s.shops);
 }
@@ -102,7 +103,9 @@ export function groundLoops(
   local: LocalGrounds,
   air: Air,
   seconds: number,
-): [LoopName, level: number, pan: number][] {
+): [LoopName, level: number, pan: number, near?: number][] {
+  // Another year has its own towns, but not today's radios, classes, services and shops.
+  if (s.past) return [];
   const hour = s.minutes / 60;
   const { schedules, videoke } = local;
   const close = ramp(15, 18.5, s.zoom);
@@ -111,10 +114,11 @@ export function groundLoops(
   const school = spread(s, ['building_school']);
   const campus = close * Math.sqrt(clamp(6 * school.share));
   const { yard, lesson } = schoolDay(s, schedules?.school);
-  const church = nearest(s, local.churches);
-  const market = nearest(s, local.markets?.sites);
+  const church = nearest(s, carryOf('hymn'), local.churches);
+  const market = nearest(s, carryOf('market'), local.markets?.sites);
   const mall = spread(s, ['building_market']);
-  const hymn = close * church.level * (atService(s, schedules) ? singing(HYMNS, seconds) : 0);
+  const hymn =
+    close * church.level * (!s.replay && atService(s, schedules) ? singing(HYMNS, seconds) : 0);
   const indoors = Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
   return [
     ['homes', homes, houses],
@@ -129,11 +133,12 @@ export function groundLoops(
     ],
     ['schoolyard', campus * yard * (1 - 0.85 * air.rain), school.pan],
     ['lesson', campus * lesson, school.pan],
-    ['hymn', hymn, church.pan],
+    ['hymn', hymn, church.pan, church.level],
     [
       'market',
       close * market.level * (local.markets ? open(local.markets.hours, hour) : 0),
       market.pan,
+      market.level,
     ],
     ['mall', ramp(16, 19, s.zoom) * indoors * shopsOpen(hour, schedules?.shops), mall.pan],
   ];
@@ -156,16 +161,25 @@ export function groundCalls(
   const { weekdays, out } = schedules?.school ?? DEFAULT_SCHOOL;
   const free = weekdays.includes(s.weekday) ? minutesOf(out) / 60 : 8;
   const play = around(hour, free + 0.5, 18, 0.5) * dry;
-  const market = nearest(s, local.markets?.sites);
+  const market = nearest(s, carryOf('vendorCall'), local.markets?.sites);
   const pitch = spread(s, ['pitch']);
   const clock = { minutes: s.minutes, weekday: s.weekday };
   const shops = shopsOpen(hour, schedules?.shops);
   const station = spread(s, ['building_station']);
   const mall = spread(s, ['building_market']);
+  const home: ReturnType<typeof groundCalls> = [
+    {
+      name: 'broom',
+      perMinute: homes * dry * (4 * air.dawn + 1.2 * air.dusk),
+      level: close,
+      pan: null,
+    },
+    { name: 'pots', perMinute: homes * awake * (0.3 + 2.5 * meals), level: close, pan: null },
+    { name: 'kids', perMinute: homes * 3 * play, level: close, pan: null },
+  ];
+  if (s.past) return home;
   return [
-    { name: 'broom', perMinute: homes * dry * (4 * air.dawn + 1.2 * air.dusk), level: close },
-    { name: 'pots', perMinute: homes * awake * (0.3 + 2.5 * meals), level: close },
-    { name: 'kids', perMinute: homes * 3 * play, level: close },
+    ...home,
     {
       name: 'vendorCall',
       perMinute: local.markets
@@ -192,5 +206,5 @@ export function groundCalls(
       level: 0.6 * close,
       pan: mall.pan,
     },
-  ].map((call) => ({ pan: null, ...call }) as ReturnType<typeof groundCalls>[number]);
+  ];
 }

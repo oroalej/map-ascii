@@ -22,6 +22,9 @@ import {
   voice,
 } from './dsp';
 import { MUSIC } from './music';
+import { BREEZE_LOOPS } from './breeze';
+import { DEVOTION_LOOPS } from './devotion';
+import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
@@ -114,22 +117,6 @@ export const LOOPS: Record<LoopName, Build> = {
     for (let i = 0; i < 40; i++)
       bubble(out, 5 * rand(), between(rand, 1400, 3800), 0.05 + 0.3 * rand() ** 3);
     return out;
-  },
-
-  // Wind: gusts raise both the loudness and the pitch of the rush, and stir the leaves.
-  wind(rand) {
-    const n = buffer(6).length;
-    const gust = swell(n, 5, rand);
-    const low = gust.map((g) => 170 + 330 * g);
-    const whistle = gust.map((g) => 480 + 420 * g);
-    const rush = filter(noise(n, rand), 'band', low, 0.8);
-    const howl = filter(noise(n, rand), 'band', whistle, 9);
-    const leaves = filter(noise(n, rand), 'band', 3000, 0.6);
-    const flutter = swell(n, 40, rand);
-    return rush.map((v, i) => {
-      const g = gust[i]!;
-      return v * (0.35 + g) + howl[i]! * g * 0.8 + leaves[i]! * g * g * (0.05 + 0.16 * flutter[i]!);
-    });
   },
 
   // A river bank: soft laps of low noise, each trailing a run of bubbles.
@@ -622,4 +609,7 @@ export const LOOPS: Record<LoopName, Build> = {
   ...WATER,
   ...PLACE_LOOPS,
   ...VEHICLE_LOOPS,
+  ...PARADE_LOOPS,
+  ...DEVOTION_LOOPS,
+  ...BREEZE_LOOPS,
 };

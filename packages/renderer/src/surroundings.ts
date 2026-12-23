@@ -2,6 +2,7 @@ import { renderClasses, type RenderClass } from './classes';
 import type { ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
+import type { FormationPlace } from './life/formation-places';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction } from './life/tap';
@@ -31,17 +32,25 @@ export type Surroundings = {
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */
   event?: ProcessionRoute['kind'] | undefined;
+  /** The event is played as a time-lapse, so its clock runs through hours in minutes. */
+  replay: boolean;
+  /** Its people who are drawn but aren't agents (life/formation-places.ts). */
+  formation: readonly FormationPlace[];
   /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
   bursts: readonly { id: number; x: number; age: number }[];
   /** Loaded places that make a sound of their own, in view or not. */
   places: readonly SoundingPlace[];
+  /** The view shows a year before today's map begins (`CityHistory.mapFrom`). */
+  past: boolean;
   /** The share (0-1) of the view's cells each class covers. */
   cover: Readonly<Partial<Record<RenderClass, number>>>;
   /** Mapped shops per square kilometer of the view; 0 from too far up to know them (below z15). */
   shops: number;
-  /** Where each class lies across the view on average, -1 (left) to 1 (right). */
-  side: Readonly<Partial<Record<RenderClass, number>>>;
+  /** What covers the ground within `EARSHOT_M` of the view's middle, the nearer the more of it. */
+  nearby: Nearby;
 };
+/** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
+export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
 export type SoundingAgent = Pick<
   VisibleAgent,
   | 'kind'
@@ -138,19 +147,41 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
   return cover;
 }
 
-/** The mean column of each class in a class-buffer read `width` cells wide, -1 to 1. */
-export function classSides(texels: Uint8Array, width: number): Surroundings['side'] {
-  const sums = new Float64Array(256);
-  const counts = new Uint32Array(256);
-  for (let i = 0; i < texels.length; i += 4) {
-    const id = texels[i]!;
-    sums[id]! += (i >> 2) % width;
-    counts[id]!++;
-  }
-  const side: Partial<Record<RenderClass, number>> = {};
+/** How far from the middle of the view the ground itself is heard: water, leaves, homes. */
+export const EARSHOT_M = 120;
+
+/** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
+export function classesNearby(
+  texels: Uint8Array,
+  width: number,
+  cell: { w: number; h: number },
+): Nearby {
+  const height = texels.length / 4 / width;
+  const [midX, midY] = [(width - 1) / 2, (height - 1) / 2];
+  const [reachX, reachY] = [EARSHOT_M / cell.w, EARSHOT_M / cell.h];
+  const weights = new Float64Array(256);
+  const sides = new Float64Array(256);
+  let total = 0;
+  const [top, bottom] = [Math.max(0, midY - reachY), Math.min(height - 1, midY + reachY)];
+  const [left, right] = [Math.max(0, midX - reachX), Math.min(width - 1, midX + reachX)];
+  for (let y = Math.ceil(top); y <= bottom; y++)
+    for (let x = Math.ceil(left); x <= right; x++) {
+      const away = Math.hypot((x - midX) / reachX, (y - midY) / reachY);
+      if (away >= 1) continue;
+      const weight = (1 - away) ** 2;
+      const id = texels[4 * (y * width + x)]!;
+      total += weight;
+      weights[id]! += weight;
+      sides[id]! += weight * (x - midX);
+    }
+  const nearby: Partial<Record<RenderClass, { share: number; side: number }>> = {};
   for (const [i, cls] of renderClasses.entries()) {
-    const count = counts[i + 1]!;
-    if (count) side[cls] = (2 * (sums[i + 1]! / count + 0.5)) / width - 1;
+    const weight = weights[i + 1]!;
+    if (weight)
+      nearby[cls] = {
+        share: weight / total,
+        side: midX && sides[i + 1]! / weight / midX,
+      };
   }
-  return side;
+  return nearby;
 }

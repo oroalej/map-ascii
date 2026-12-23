@@ -3,6 +3,9 @@
 export const SOUND_RATE = 22050;
 
 const TAU = 2 * Math.PI;
+/** A pitch as a MIDI note number (69 is the A of 440 Hz). */
+export const hertz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
 /** Samples between updates of slowly moving parameters (1.5 ms). */
 export const STEP = 32;
 /** Samples of the previous lap a loop's filter runs through first (0.37 s). */

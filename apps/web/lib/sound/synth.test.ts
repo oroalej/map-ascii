@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MARCH_TEMPO } from './parade';
 import { LOOP_NAMES, SHOT_NAMES, SOUND_RATE, synthesize, type SoundName } from './synth';
 
 const NAMES: readonly SoundName[] = [...LOOP_NAMES, ...SHOT_NAMES];
@@ -13,6 +14,12 @@ const LONG: Partial<Record<SoundName, number>> = {
   hymn: 10,
   videoke: 10,
   waves: 10,
+  march: 10,
+  throng: 10,
+  rosary: 10,
+  devotees: 10,
+  paddles: 10,
+  openMass: 10,
   bell: 6,
   thunder: 6,
   trainHorn: 3.5,
@@ -117,6 +124,20 @@ describe('synthesize', () => {
     };
     // "Jingle bells, jingle all the way": the third bar on, where the tune moves.
     expect([4, 5, 6, 8, 9, 10, 12, 16, 17, 18].map(heard).join('')).toBe('EEEEGCEFFF');
+  });
+
+  it('keeps the parade in step: a whole number of beats in every loop', () => {
+    for (const name of ['march', 'marching', 'drums'] as const)
+      expect(((sound(name).length / SOUND_RATE) * MARCH_TEMPO) / 60).toBeCloseTo(
+        Math.round(((sound(name).length / SOUND_RATE) * MARCH_TEMPO) / 60),
+        3,
+      );
+  });
+
+  it('tells wind, water and rain apart', () => {
+    const register = (name: SoundName) => pitchOfEnergy(sound(name));
+    expect(register('water')).toBeGreaterThan(2 * register('wind'));
+    expect(register('rain')).toBeGreaterThan(2 * register('water'));
   });
 
   it('rings the basketball at the note of the air inside it', () => {
