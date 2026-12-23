@@ -88,6 +88,30 @@ describe('trains', () => {
   });
 });
 
+describe('the size of a craft', () => {
+  const crafts: readonly [string, SceneAct, number][] = [
+    ['a jeepney', { kind: 'drive', path: EAST, craft: 'jeepney', count: 1, stops: true, speed: 9 }, 7], // prettier-ignore
+    ['a bus', { kind: 'drive', path: EAST, craft: 'bus', count: 1, stops: true, speed: 9 }, 11],
+    [
+      'an outrigger',
+      { kind: 'boats', path: EAST, craft: 'banca', count: 1, stops: true, speed: 9 },
+      9,
+    ],
+  ];
+  it.each(crafts)('is true for %s, whatever a character covers', (_, act, length) => {
+    for (const wide of [0.5, 1, 2]) {
+      const stage = new Stage();
+      const project = (x: number, y: number) => [x / wide, y / wide / 2] as const;
+      const view = { cols: COLS / wide, rows: ROWS / wide, wide, tall: wide * 2, base: [0, 0] as const, project }; // prettier-ignore
+      play(stage, view, { still: 5, acts: [act] }, 30);
+      const solid = [...stage.rules.keys()].filter((i) => (LETTERS[stage.marks[i * 4 + 3]! - 1] ?? ' ') !== ' '); // prettier-ignore
+      const cols = solid.map((i) => i % stage.cols);
+      const long = (Math.max(...cols) - Math.min(...cols) + 1) * wide;
+      expect(Math.abs(long - length)).toBeLessThanOrEqual(wide);
+    }
+  });
+});
+
 describe('vehicles', () => {
   it('go round again when they have all gone by, or park for good', () => {
     const cars: SceneAct = { kind: 'drive', path: EAST, craft: 'car', count: 1, speed: 30 };
@@ -117,15 +141,28 @@ describe('a channel', () => {
   const water = (time: number, from: number, to: number) =>
     seen(works, time).filter((mark) => mark.x >= from && mark.x < to && blue(mark)).length;
 
+  /** How many characters there are between its banks. */
+  const inside = (time: number) =>
+    seen(works, time).filter(({ y, glyph }) => glyph !== ' ' && Math.abs(y - 60) < 7).length;
+
   it('is dug first, then the river comes in from both ends', () => {
-    expect(water(9, 0, 150)).toBe(0);
-    expect(water(11.8, 0, 30)).toBeGreaterThan(20);
-    expect(water(11.8, 120, 150)).toBeGreaterThan(20);
-    expect(water(11.8, 65, 85)).toBe(0);
-    expect(water(14, 65, 85)).toBeGreaterThan(20);
+    expect(water(19, 0, 150)).toBe(0);
+    expect(water(22, 0, 12)).toBeGreaterThan(20);
+    expect(water(22, 138, 150)).toBeGreaterThan(20);
+    expect(water(22, 65, 85)).toBe(0);
+    expect(water(30, 65, 85)).toBeGreaterThan(20);
+  });
+
+  it('is full of people, who are out of it before the water comes', () => {
+    const people = (time: number, from: number, to: number) =>
+      seen(works, time).filter(({ x, y, glyph, ink: [r, , b] }) => glyph === 'o' && r > b && x >= from && x < to && Math.abs(y - 60) < 7).length; // prettier-ignore
+    expect(people(5, 0, 150)).toBeGreaterThan(80);
+    expect(people(21, 0, 12)).toBe(0);
+    expect(people(28, 65, 85)).toBe(0);
   });
 
   it('is left to the map once it is a river', () => {
-    expect(seen(works, 20.1)).toHaveLength(0);
+    expect(inside(30)).toBeGreaterThan(100);
+    expect(inside(80)).toBe(0);
   });
 });

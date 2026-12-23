@@ -1,8 +1,8 @@
 import { SCENE_WARES, type SceneWare } from '@atlas/shared';
 import { ARTS } from '../../drawings/stamps';
 import type { Act } from '../act';
-import { person, roomOf } from '../people';
-import { mix, On, type Ink, type Paints, type Plan, type Stage } from '../stage';
+import { isGone, person, roomOf } from '../people';
+import { mix, On, scaleOf, type Ink, type Paints, type Plan, type Stage } from '../stage';
 
 /** The stripes of their awnings. */
 const AWNINGS: readonly Paints[] = [
@@ -42,21 +42,22 @@ const WARES: Readonly<Record<SceneWare, Plan>> = {
     inks: { p: 0xff86c0, w: 0xffffff, y: 0xffe04a, r: 0xff4a5a, g: 0x5fb050 },
   },
 };
-/** The table of each size of the drawing: its first line, how many it has, and how long they are. */
+/** The table in the drawings of each scale: its first line, how many it has, and how long they are. */
 const TABLES = [
   { top: 3, high: 2, long: 7 },
   { top: 2, high: 1, long: 5 },
   { top: 1, high: 1, long: 3 },
 ] as const;
-/** Which size of those drawings to take, from how many meters a character on. */
-const SIZES = [2.6, 4.5, 8];
+/** How many lanterns hang along an awning at most, and how far they shine, m. */
+const LANTERNS = 5,
+  SHINES = 4;
 /** How long a buyer takes to come or go, and how long until the next one takes the place, s. */
 const COMES = 2.6,
   TURN = 13;
 
-/** Puts the goods on the table of a stall `size` whose top left character is given. */
-function lay(stage: Stage, ware: SceneWare, size: number, left: number, top: number, own: number) {
-  const table = TABLES[size];
+/** Puts the goods on the table of a stall whose top left character is given. */
+function lay(stage: Stage, ware: SceneWare, scale: number, left: number, top: number, own: number) {
+  const table = TABLES[scale];
   if (!table) return;
   const { glyphs, parts, inks } = WARES[ware];
   for (let down = 0; down < table.high; down++)
@@ -76,8 +77,9 @@ export const stalls: Act<'stalls'> = (
   _time,
   seed,
 ) => {
-  const size = SIZES.filter((from) => stage.wide >= from).length;
-  const drawings = ARTS.cart[size]!;
+  if (isGone(stage)) return;
+  const scale = scaleOf(stage);
+  const drawings = ARTS.cart[scale]!;
   const [wide, tall] = roomOf(stage);
   // Those further up the screen first, or their buyers would be drawn over the next awning.
   const places = spots.map((at, i) => [i, ...stage.spot(at)] as const).sort((a, b) => a[2] - b[2]);
@@ -111,8 +113,6 @@ export const stalls: Act<'stalls'> = (
         below + (come + go) * tall * 0.8,
         walks ? (side > 0 ? Math.PI : 0) : -Math.PI / 2,
         {
-          // prettier-ignore
-          small: size > 0,
           // Some have bought a sackful.
           ...(go > 0 && stage.dice(buyer + turn, 13) < 0.4 && { with: 'bundle' }),
           ...(walks
@@ -123,17 +123,18 @@ export const stalls: Act<'stalls'> = (
     }
     const sway = stage.beat(1.1, stage.dice(own, 11)) & 1;
     const look = sway % drawings.length;
-    stage.art(`stall${size}/${look}`, drawings[look]!, x, y, paints);
+    stage.art(`stall${scale}/${look}`, drawings[look]!, x, y, paints);
     // `art` puts a margin of a character all round it.
     const [cols, rows] = [drawings[look]![0]![0].length, drawings[look]!.length];
-    lay(stage, ware, size, Math.round(x / stage.wide - cols / 2 - 1) + 1, Math.round(y / stage.tall - rows / 2 - 1) + 1, own); // prettier-ignore
+    lay(stage, ware, scale, Math.round(x / stage.wide - cols / 2 - 1) + 1, Math.round(y / stage.tall - rows / 2 - 1) + 1, own); // prettier-ignore
     if (!lanterns) continue;
-    // Strung along the front of the awning.
+    // Strung along the edge of the awning, two characters apart.
     const row = y - deep / 2 + stage.tall * 0.5;
-    for (let c = -2; c <= 2; c++) {
+    const hung = Math.min(LANTERNS, broad / stage.wide / 2) >> 1;
+    for (let c = -hung; c <= hung; c++) {
       const warm = mix(0xff9a40, 0xffe08a, stage.dice(stage.beat(3, c * 0.21), i));
-      stage.mark(x + (c * broad) / 4.6, row, 'o', warm, On.lit);
+      stage.mark(x + c * 2 * stage.wide, row, 'o', warm, On.lit);
     }
-    stage.glow(x, row, broad * 0.8, 0xffa040, 0.2 + 0.25 * stage.night);
+    stage.glow(x, row, SHINES, 0xffa040, 0.2 + 0.25 * stage.night);
   }
 };

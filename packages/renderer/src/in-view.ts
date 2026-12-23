@@ -7,9 +7,9 @@
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { FITS, isFar } from './characters';
+import { FITS, isFar, TINY } from './characters';
 import { classId } from './classes';
-import { groundBits, TINY } from './drawings/agents';
+import { groundBits } from './drawings/agents';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';

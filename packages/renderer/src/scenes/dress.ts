@@ -7,65 +7,39 @@ import { artsOf } from '../drawings/stamps';
 
 const DRAWN = String.raw`
 $ robe
- ##   :  pp  
-%#@=  : dpcs 
- ##   :  pp  
+ ##.  :  llp 
+(#@#) : lpcpd
+ ##'  :  pdd 
 -
- ##-  :  pps 
-##@   : dpc  
- ##   :  pp  
+ .##  :  llp 
+(#@#) : lpcpd
+ '##  :  pdd 
 -
-      :      
-(#@#) : lpcpl
- %##  :  dpd 
+ .#.  :  llp 
+(#@#) : lpcpd
+ ##'  :  pdd 
 -
-      :      
-(#@#) : lpcpl
- ##%  :  dpd 
+ .#.  :  llp 
+(#@#) : lpcpd
+ '##  :  pdd 
 -
- ##/  :  ppl 
- #@#  :  pcp 
-%##   : dpp  
+ .##  :  llp 
+(#@#) : lpcpd
+ ##'  :  pdd 
 -
- ##   :  pp  
- #@#/ :  pcpl
-##%   : dpd  
+ ###  :  llp 
+(#@#) : lpcpd
+ '#'  :  pdd 
 =
-  #   :   p  
-%#@-  : dpcs 
-  #   :   p  
+._. : lll
+(@) : pcd
+""' : pdd
 -
-  #   :   p  
-##@   : dpc  
-  #   :   p  
--
-    :    
-#@# : pcp
-%#  : dd 
--
-    :    
-#@# : pcp
- #% :  dd
--
- #/ :  pl
-#@# : pcp
-%#  : dp 
--
- #  :  p 
-#@# : pcp
-#%  : pd 
+._. : lll
+(@) : pcd
+'"" : pdd
 =
- #  :  p 
-#@  : dc 
- #  :  p 
--
-    :    
-#@# : pcp
- #  :  d 
--
- #  :  p 
-#@# : pcp
-#   : d  
+(@) : pcd
 $ kneels
   #   :   p  
 ==@-  : uucs 
@@ -101,70 +75,6 @@ $ kneels
 -
     :    
 /@  : pc 
-    :    
-$ bears
- ##-n :  ppls
-=#@   : upc  
- ##-n :  ppls
--
- ##-n :  ppls
- #@=  :  pcu 
- ##-n :  ppls
--
-n   n : s   s
-\#@#/ : lpcpl
- "    :  u   
--
-n   n : s   s
-\#@#/ : lpcpl
-   "  :    u 
--
-  n   :   s  
- ##/n :  ppls
- #@#  :  pcp 
-/##   : upp  
-      :      
--
-  n   :   s  
- ##/n :  ppls
- #@#  :  pcp 
- ##/  :  ppu 
-      :      
-=
-  #-n :   pls
-=#@   : upc  
-  #-n :   pls
--
-  #-n :   pls
- #@=  :  pcu 
-  #-n :   pls
--
-n   n : s   s
-\#@#/ : lpcpl
- "    :  u   
--
-n   n : s   s
-\#@#/ : lpcpl
-   "  :    u 
--
-  n   :   s  
- #@#n :  pcps
- "    :  u   
--
-  n   :   s  
- #@#n :  pcps
-  "   :   u  
-=
- #n :  ps
- @  :  c 
- #n :  ps
--
-    :    
-\@/ : pcp
-    :    
--
- #n :  ps
-#@  : pc 
     :    
 $ kerchief
      ~% :      hh
@@ -240,15 +150,11 @@ n     : s
         :        
 =
   % :   h
- #  :  p 
- @  :  c 
- #  :  p 
+#@# : pcp
     :    
 -
     :    
- #~ :  ph
- @  :  c 
- #  :  p 
+#@~ : pch
     :    
 -
 %   : h  
@@ -266,30 +172,48 @@ n     : s
   ~ :   h
 #@# : pcp
     :    
-$ cornette
- /#   :  hh  
-  #   :   h  
-  O   :   h  
-  #   :   h  
- \#   :  hh  
+$ pennant
+      ~%# :       hhh
+      %#~ :       hhh
+     /    :      t   
+          :          
+          :          
+          :          
+          :          
 -
-        :        
-<##O##> : hhhhhhh
-        :        
--
-\#      : hh     
- ##     :  hh    
-   O    :    h   
-    ##  :     hh 
-     #\ :      hh
+      %#~ :       hhh
+      #~% :       hhh
+     /    :      t   
+          :          
+          :          
+          :          
+          :          
 =
- ^  :  h 
- O  :  h 
- v  :  h 
+     ~% :      hh
+    /   :     t  
+        :        
+        :        
+        :        
 -
+     %~ :      hh
+    /   :     t  
+        :        
+        :        
+        :        
+=
+   ~% :    hh
       :      
+      :      
+-
+   %~ :    hh
+      :      
+      :      
+$ cornette
+/#  : hh 
+ O  :  h 
+\#  : hh 
+-
 <#O#> : hhhhh
-      :      
 -
 \#    : hh   
   O   :   h  
@@ -299,27 +223,13 @@ $ cornette
 O : h
 v : h
 -
-    :    
 <O> : hhh
-    :    
 -
 \   : h  
  O  :  h 
   \ :   h
-$ cap
-[#] : ccc
 =
-[#] : ccc
-=
-H : c
-$ tassel
-   '  :    b 
-      :      
-      :      
-=
-   '  :    b 
-      :      
-      :      
+<O> : hhh
 $ brim
 (O) : ccc
 =
@@ -525,28 +435,10 @@ $ bucket
     :    
   u :   g
 $ cross
-  #   :   b  
-##### : bbbbb
-  #   :   b  
-  #   :   b  
-      :      
-      :      
-      :      
-      :      
-      :      
-      :      
-      :      
-=
-  #   :   b  
-##### : bbbbb
-  #   :   b  
-  #   :   b  
-      :      
-      :      
-      :      
-      :      
-      :      
-=
+           #  :            b 
+        --### :         ttbbb
+           #  :            b 
+-
  #  :  b 
 ### : bbb
  #  :  b 
@@ -554,162 +446,304 @@ $ cross
     :    
     :    
     :    
+    :    
+    :    
+-
+         #  :          b 
+        ### :         bbb
+         #  :          b 
+            :            
+            :            
+            :            
+            :            
+            :            
+            :            
+=
+        -+- :         bbb
+-
+-+- : bbb
+    :    
+    :    
+    :    
+    :    
+-
+      -+- :       bbb
+          :          
+          :          
+          :          
+          :          
+=
+    + :     b
+-
++ : b
+  :  
+  :  
+-
+  + :   b
+    :    
+    :    
 $ crozier
-      (?  :       bb 
-       |  :        b 
-       |  :        b 
-          :          
-          :          
-=
-    (?  :     bb 
-     |  :      b 
-     |  :      b 
         :        
         :        
+     -? :      bb
+-
+    ? :     b
+    | :     b
+      :      
+      :      
+      :      
+-
+      ? :       b
+     /  :      b 
+        :        
 =
+    ? :     b
+-
+    ? :     b
+      :      
+      :      
+-
+    ? :     b
+      :      
+      :      
+=
+    ? :     b
+-
+  ? :   b
+    :    
+    :    
+-
   ? :   b
     :    
     :    
 $ flag
-          |##=~   :           wppll  
-          |%#%=~  :           wapapl 
-          |##=~=  :           wppldd 
-          |       :           w      
-          |       :           w      
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
+          ##=~# :           hhbbh
+          #=~## :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
 -
-          |#=~#   :           wplpp  
-          |%=~#%  :           walppa 
-          |=~##   :           wldpp  
-          |       :           w      
-          |       :           w      
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
+          #=~## :           hhbbh
+          =~##= :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
 -
-          |=~##=  :           wlpppl 
-          |=#%#~  :           wlpapd 
-          |~##=   :           wdppl  
-          |       :           w      
-          |       :           w      
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
-                  :                  
+          =~##= :           hhbbh
+          ~##=~ :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
+-
+      ##=~# :       hhbbh
+      #=~## :       hhbbh
+     |      :      t     
+            :            
+            :            
+            :            
+            :            
+            :            
+            :            
+-
+      #=~## :       hhbbh
+      =~##= :       hhbbh
+     |      :      t     
+            :            
+            :            
+            :            
+            :            
+            :            
+            :            
+-
+      =~##= :       hhbbh
+      ~##=~ :       hhbbh
+     |      :      t     
+            :            
+            :            
+            :            
+            :            
+            :            
+            :            
+-
+          ##=~# :           hhbbh
+          #=~## :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
+                :                
+                :                
+-
+          #=~## :           hhbbh
+          =~##= :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
+                :                
+                :                
+-
+          =~##= :           hhbbh
+          ~##=~ :           hhbbh
+         /      :          t     
+                :                
+                :                
+                :                
+                :                
+                :                
+                :                
 =
-        |#=~# :         wplpp
-        |#%=~ :         wpapl
-        |     :         w    
-        |     :         w    
-              :              
-              :              
-              :              
-              :              
-              :              
+        #=~ :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
 -
-        |=~## :         wlppp
-        |%=~# :         waplp
-        |     :         w    
-        |     :         w    
-              :              
-              :              
-              :              
-              :              
-              :              
+        =~# :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
 -
-        |~##= :         wpppl
-        |=~#% :         wlppa
-        |     :         w    
-        |     :         w    
-              :              
-              :              
-              :              
-              :              
-              :              
+        ~#= :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
+-
+      #=~ :       hbh
+     |    :      t   
+          :          
+          :          
+          :          
+-
+      =~# :       hbh
+     |    :      t   
+          :          
+          :          
+          :          
+-
+      ~#= :       hbh
+     |    :      t   
+          :          
+          :          
+          :          
+-
+        #=~ :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
+-
+        =~# :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
+-
+        ~#= :         hbh
+       /    :        t   
+            :            
+            :            
+            :            
 =
-    |#= :     wpl
-    |=# :     wlp
-    |   :     w  
-        :        
-        :        
-        :        
-        :        
+   #~ :    hb
+      :      
+      :      
 -
-    |=~ :     wlp
-    |~# :     wpp
-    |   :     w  
-        :        
-        :        
-        :        
-        :        
+   =# :    hb
+      :      
+      :      
 -
-    |~# :     wlp
-    |#= :     wpl
-    |   :     w  
-        :        
-        :        
-        :        
-        :        
+   ~= :    hb
+      :      
+      :      
+-
+ #~ :  hb
+    :    
+    :    
+-
+ =# :  hb
+    :    
+    :    
+-
+ ~= :  hb
+    :    
+    :    
+-
+   #~ :    hb
+      :      
+      :      
+-
+   =# :    hb
+      :      
+      :      
+-
+   ~= :    hb
+      :      
+      :      
 $ torch
-    ^   :     L  
-   (*)  :    LLL 
-    |   :     t  
-        :        
-        :        
-        :        
-        :        
+        (*) :         LLL
 -
-     '  :      L 
-   {#}  :    LLL 
-    |   :     t  
-        :        
-        :        
-        :        
-        :        
+        {&} :         LLL
 -
-   ,    :    L   
-   (&)  :    LLL 
-    |   :     t  
-        :        
-        :        
-        :        
-        :        
+        (#) :         LLL
+-
+(*) : LLL
+    :    
+    :    
+    :    
+    :    
+-
+{&} : LLL
+    :    
+    :    
+    :    
+    :    
+-
+(#) : LLL
+    :    
+    :    
+    :    
+    :    
+-
+      (*) :       LLL
+          :          
+          :          
+          :          
+          :          
+-
+      {&} :       LLL
+          :          
+          :          
+          :          
+          :          
+-
+      (#) :       LLL
+          :          
+          :          
+          :          
+          :          
 =
-   ^  :    L 
-   *  :    L 
-   |  :    t 
-      :      
-      :      
-      :      
-      :      
+    * :     L
 -
-   '  :    L 
-   #  :    L 
-   |  :    t 
-      :      
-      :      
-      :      
-      :      
+    & :     L
 -
-  ,   :   L  
-   &  :    L 
-   |  :    t 
-      :      
-      :      
-      :      
-      :      
-=
+    ^ :     L
+-
   * :   L
+    :    
+    :    
+-
+  & :   L
     :    
     :    
 -
@@ -717,28 +751,262 @@ $ torch
     :    
     :    
 -
+    * :     L
+      :      
+      :      
+-
+    & :     L
+      :      
+      :      
+-
+    ^ :     L
+      :      
+      :      
+=
+    * :     L
+-
+    & :     L
+-
+    ^ :     L
+-
+  * :   L
+    :    
+    :    
+-
   & :   L
     :    
     :    
+-
+  ^ :   L
+    :    
+    :    
+-
+  * :   L
+    :    
+    :    
+-
+  & :   L
+    :    
+    :    
+-
+  ^ :   L
+    :    
+    :    
+$ books
+     =] :      hg
+-
+[=] : ghg
+    :    
+    :    
+-
+     =] :      hg
+        :        
+        :        
+=
+  = :   h
+-
+= : h
+  :  
+  :  
+-
+  = :   h
+    :    
+    :    
+=
+  = :   h
+-
+= : h
+  :  
+  :  
+-
+  = :   h
+    :    
+    :    
+$ flowers
+     %* :      hb
+     *% :      bh
+        :        
+-
+%*% : hbh
+    :    
+    :    
+-
+     %* :      hb
+     %  :      h 
+        :        
+=
+     %* :      hb
+-
+ %* :  hb
+    :    
+    :    
+-
+     %* :      hb
+        :        
+        :        
+=
+  * :   h
+-
+* : h
+  :  
+  :  
+-
+  * :   h
+    :    
+    :    
+$ desk
+[#] : sss
+=
+[#] : sss
+=
+# : s
+$ hammer
+    T :     h
+-
+      T :       h
+-
+        ' :         L
+       T* :        hL
+          :          
+-
+T : h
+  :  
+  :  
+  :  
+  :  
+-
+T : h
+  :  
+  :  
+  :  
+  :  
+  :  
+  :  
+-
+ T* :  hL
+    :    
+    :    
+    :    
+    :    
+    :    
+    :    
+-
+    T :     h
+      :      
+      :      
+      :      
+      :      
+-
+      T :       h
+        :        
+        :        
+        :        
+        :        
+-
+       T* :        hL
+          :          
+          :          
+          :          
+          :          
+=
+    T :     h
+-
+      T :       h
+-
+       T* :        hL
+-
+T : h
+  :  
+  :  
+  :  
+  :  
+-
+T : h
+  :  
+  :  
+  :  
+  :  
+-
+ T* :  hL
+    :    
+    :    
+    :    
+    :    
+-
+    T :     h
+      :      
+      :      
+      :      
+      :      
+-
+    T :     h
+      :      
+      :      
+      :      
+      :      
+-
+     T* :      hL
+        :        
+        :        
+        :        
+        :        
+=
+  t :   h
+    :    
+    :    
+-
+  t :   h
+-
+    ' :     L
+   t  :    h 
+      :      
+-
+t : h
+  :  
+  :  
+-
+t : h
+  :  
+  :  
+-
+ t' :  hL
+    :    
+    :    
+-
+  t :   h
+    :    
+    :    
+-
+  t :   h
+    :    
+    :    
+-
+   t' :    hL
+      :      
+      :      
 `;
 
-/** Whole bodies, and what is laid over them, which turn with whoever it is. */
+/** Whole bodies, and what is worn, carried or held, which is laid over them and turns along. */
 export type Dress =
   | 'robe'
   | 'kneels'
-  | 'bears'
   | 'kerchief'
+  | 'pennant'
   | 'cornette'
-  | 'cap'
-  | 'tassel'
   | 'brim'
   | 'lance'
   | 'rifle'
   | 'loads'
   | 'bundle'
-  | 'bucket';
-/** What is held up, and stands upright on the screen whichever way they go. */
-export type Held = 'cross' | 'crozier' | 'flag' | 'torch';
+  | 'bucket'
+  | 'cross'
+  | 'crozier'
+  | 'flag'
+  | 'torch'
+  | 'books'
+  | 'flowers'
+  | 'desk'
+  | 'hammer';
 
-/** By name and by size, each a list, like `ARTS`. */
-export const DRESS = artsOf<Dress | Held>(DRAWN.slice(0, -1));
+/** By name and by size, each a list, like `ARTS`; from where people are a mark each there is none. */
+export const DRESS = artsOf<Dress>(DRAWN.slice(0, -1));

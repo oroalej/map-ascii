@@ -48,7 +48,7 @@ export const strollers: Act<'strollers'> = (
       person(stage, pick, own + i, px - sin * beside * i, py + cos * beside * i, facing, {
         on: On.land,
         ...(rests ? { stands: glances(stage, own + i) } : { walks: stage.beat(PACE * pace, stage.dice(own + i, 66)) & 3 }), // prettier-ignore
-        ...(loaded && !i && (stage.dice(own, 67) < 0.6 ? { keeps: 'basket' as const } : { with: 'bundle' as const })), // prettier-ignore
+        ...(loaded && !i && (stage.dice(own, 67) < 0.6 ? { with: 'basket' as const } : { with: 'bundle' as const })), // prettier-ignore
       });
     }
   }

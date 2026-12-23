@@ -2,15 +2,15 @@ import type { Act } from '../act';
 import { clamp, dimmed, mix, On, type Ink, type Route, type Stage } from '../stage';
 import { blast } from '../blast';
 
-/** Their span: what a real one has, m, and the least it takes to know one, in characters. */
-const SPANS = { bomber: [21, 25], fighter: [12, 26] } as const;
+/** Their span, m. */
+const SPANS = { bomber: 21, fighter: 12 };
 /** m/s. */
 const CRUISES = 95;
 /** How far fighters follow behind each other, and to the side of their way, in spans. */
-const FILE = 1.9,
+const FILE = 3,
   WEAVES = 0.3;
 /** How far ahead of it a fighter fires, in spans, how many rounds of each gun one sees, and how fast they go by. */
-const RANGE = 2.4,
+const RANGE = 4,
   ROUNDS = 3,
   FIRES = 3.4;
 /** How high it flies, in spans: that is how far off its shadow falls. */
@@ -75,6 +75,10 @@ function fighterAt(u: number, v: number, fine: number): number {
 
 /** Where in a character it is looked at: what covers most of it is what it shows. */
 const LOOKED = [0.2, 0.5, 0.8].flatMap((y) => [0.25, 0.75].map((x) => [x, y] as const));
+/** How many of those have to be on a plane, and on one that spans less than so many characters. */
+const MOST = 2,
+  FEW = 1,
+  SMALL = 4;
 
 /** One character of a plane, from the one its middle is on; `u`: how far ahead of it, in spans. */
 type Bit = { col: number; row: number; part: number; u: number };
@@ -91,6 +95,7 @@ function outlineOf(stage: Stage, look: 'bomber' | 'fighter', span: number, angle
   const reach = span * 0.52;
   const [cols, rows] = [Math.ceil(reach / wide), Math.ceil(reach / tall)];
   const counts = new Uint8Array(7);
+  const enough = span < SMALL * tall ? FEW : MOST;
   const bits: Bit[] = [];
   for (let row = -rows; row <= rows; row++)
     for (let col = -cols; col <= cols; col++) {
@@ -105,9 +110,11 @@ function outlineOf(stage: Stage, look: 'bomber' | 'fighter', span: number, angle
         counts[part]! += part === Part.prop || part === Part.engine || part === Part.glass ? 2 : 1;
       }
       let most = 0;
-      for (let part = 1; part < 7; part++) if (counts[part]! > (most ? counts[most]! : 2)) most = part; // prettier-ignore
+      for (let part = 1; part < 7; part++) if (counts[part]! > (most ? counts[most]! : enough)) most = part; // prettier-ignore
       if (most) bits.push({ col, row, part: most, u: ahead });
     }
+  // From far up it is still one character.
+  if (!bits.length) bits.push({ col: 0, row: 0, part: Part.wing, u: 0 });
   if (outlines.size > 60) outlines.clear();
   outlines.set(key, bits);
   return bits;
@@ -134,16 +141,15 @@ function strafe(stage: Stage, route: Route, plane: Plane, gone: number, span: nu
       );
     }
   }
-  // Dirt jumps up where they hit, and settles behind that.
+  // Dirt flies about where they hit, and settles behind that.
   for (let k = 0; k < 14; k++) {
     const back = k / 14;
     const hit = route.after(gone + RANGE * span - back * span * 1.6);
     const n = (own * 64 + k * 8 + (stage.beat(9, k / 14) & 7)) & 0xffff;
     const aside = (stage.dice(n, 71) - 0.5) * span * 0.34;
-    const up = stage.dice(n, 72) * span * 0.16 * (1 - back);
     stage.mark(
       hit.x - (sin / span) * aside,
-      hit.y + (cos / span) * aside - up,
+      hit.y + (cos / span) * aside,
       back < 0.25 ? '*' : back < 0.6 ? 'o' : ':',
       mix(0xffe0a0, 0x7a6248, back * 1.4),
       back < 0.25 ? On.lit : 0,
@@ -156,8 +162,7 @@ export const planes: Act<'planes'> = (stage, act, time, seed) => {
   const { path, count, look = 'bomber', bombs = [], radius = 14, speed = CRUISES } = act;
   const fights = look === 'fighter';
   const looks = fights ? FIGHTER : BOMBER;
-  const [real, seen] = SPANS[look];
-  const span = Math.max(real, seen * stage.wide);
+  const span = SPANS[look];
   const route = stage.route(path);
   /** Where the `n`th one is: behind the first and to the sides of it, like geese, or in a line. */
   const place = (n: number, when: number): Plane => {

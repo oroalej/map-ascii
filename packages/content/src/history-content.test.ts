@@ -217,8 +217,16 @@ describe('the moments the Naga timeline visits', () => {
     }
   });
 
-  it('plays a scene for every story, and keeps Play at none of them for long', () => {
-    expect(Object.keys(scenes).sort()).toEqual(moments.map(({ id }) => id).sort());
+  it('plays a scene for every story one could have seen, and keeps Play at none for long', () => {
+    // What a letter says of a whole region, and two new names: there the year's everyday life goes on.
+    const unseen = [
+      'a-friar-protests',
+      'igualdad-street-renamed',
+      'naga-again',
+      'naga-becomes-a-city',
+    ];
+    const played = moments.map(({ id }) => id).filter((id) => !unseen.includes(id.slice(7)));
+    expect(Object.keys(scenes).sort()).toEqual(played.sort());
     // Play stays 3 s past `still`, the time by which a scene has shown what it is about.
     for (const [id, { still }] of Object.entries(scenes)) expect(still, id).toBeLessThanOrEqual(20);
   });

@@ -24,7 +24,13 @@ for (const [name, stuff] of Object.entries(STUFFS))
   if (stuff === Stuff.roof) grounds[classId(name)] = On.roofs;
   else if (stuff === Stuff.water) grounds[classId(name)] = On.water;
 
-type Sheets = { size: string; marks: WebGLTexture; rules: WebGLTexture; light: WebGLTexture };
+type Sheets = {
+  size: string;
+  marks: WebGLTexture;
+  rules: WebGLTexture;
+  hearts: WebGLTexture;
+  light: WebGLTexture;
+};
 /** Goes with the program, and so with the context. */
 const sheets = new WeakMap<ProgramInfo, Sheets>();
 const stage = new Stage();
@@ -34,7 +40,7 @@ const link = (gl: GL, programs: Programs) =>
 /** Whether a scene can be drawn yet: its clock waits for that. */
 export const sceneReady = (gl: GL, programs: Programs) => !!link(gl, programs);
 
-/** Draws what plays into the picks, which are bound: over everything but the trees. */
+/** Draws what plays into the picks, which are bound: over everything but the trees, and what is in the air over those too. */
 export function drawScene(
   gl: GL,
   programs: Programs,
@@ -66,12 +72,13 @@ export function drawScene(
   const size = slots.join();
   let sheet = sheets.get(info);
   if (sheet?.size !== size) {
-    for (const texture of sheet ? [sheet.marks, sheet.rules, sheet.light] : [])
+    for (const texture of sheet ? [sheet.marks, sheet.rules, sheet.hearts, sheet.light] : [])
       gl.deleteTexture(texture);
     sheet = {
       size,
       marks: createTexture(gl, gl.RGBA8, gl.RGBA, ...slots),
       rules: createTexture(gl, gl.R8, gl.RED, ...slots),
+      hearts: createTexture(gl, gl.RG8, gl.RG, ...slots),
       light: createTexture(gl, gl.RGBA8, gl.RGBA, ...slots),
     };
     sheets.set(info, sheet);
@@ -84,6 +91,7 @@ export function drawScene(
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   fill(sheet.marks, gl.RGBA, stage.marks);
   fill(sheet.rules, gl.RED, stage.rules);
+  fill(sheet.hearts, gl.RG, stage.hearts);
   // Clamped while it is added up; the GPU takes plain bytes.
   fill(sheet.light, gl.RGBA, new Uint8Array(stage.light.buffer));
 
@@ -96,6 +104,8 @@ export function drawScene(
         ...drawingUniforms(targets, frame),
         u_marks: sheet.marks,
         u_rules: sheet.rules,
+        u_hearts: sheet.hearts,
+        u_crowns: targets.sub.classTex,
         u_light: sheet.light,
         u_pass: pass,
         u_grounds: grounds,
@@ -112,7 +122,7 @@ export function drawScene(
     draw(Pass.light);
     gl.disable(gl.BLEND);
   }
-  // The trees marked their characters (drawings.ts `drawGround`).
+  // What stands on the ground keeps off the trees' characters (drawings.ts `drawGround`).
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.EQUAL, 0, 1);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);

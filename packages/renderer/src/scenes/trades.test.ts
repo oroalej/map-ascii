@@ -33,9 +33,9 @@ const count = (stage: Stage, what: string) =>
 describe('shops', () => {
   const spots: HistoryPosition[] = [0, 1, 2, 3, 4, 5].map((n) => [15 + (n % 3) * 14, 12 + (n > 2 ? 10 : 0)]); // prettier-ignore
   const built = (time: number) =>
-    count(played({ kind: 'shops', spots, look: 'bamboo', seconds: 9, sells: ['fish'] }, time), '|=======|'); // prettier-ignore
+    count(played({ kind: 'shops', spots, look: 'bamboo', seconds: 9, sells: ['fish'] }, time), '<><>'); // prettier-ignore
 
-  it('go up one after another until each has its counter', () => {
+  it('go up one after another until each has its goods out', () => {
     const now = [0, 3, 5, 7, 9.1].map(built);
     expect(now[0]).toBe(0);
     expect(now.at(-1)).toBe(spots.length);
@@ -52,65 +52,23 @@ describe('guards', () => {
   it('are as many as the story says, round whoever they bring', () => {
     const act = { kind: 'guards', path, who: 'villager', pikes: 10, archers: 4, escorts: ['settler', 'townsfolk'], speed: 8, start: 120, stops: true } as const; // prettier-ignore
     const stage = played(act, 60);
-    expect(count(stage, '^')).toBe(10);
-    expect(count(stage, '|-)')).toBe(4);
-    // The plants he has gathered.
-    expect(count(stage, '%*&')).toBe(1);
+    // Heads of all of them, tips of pikes, and bows.
+    expect(count(stage, 'o')).toBe(16);
+    expect(count(stage, '*')).toBe(10);
+    expect(count(stage, ')')).toBe(4);
   });
 
   it('hold a torch in turn on watch, whose light lies on the water only', () => {
     const stage = played({ kind: 'guards', path, who: 'villager', pikes: 9, watches: true }, 3);
-    expect(count(stage, '^')).toBeLessThanOrEqual(9);
     const wet = stage.rules.filter((rule) => rule === (On.water | On.lit)).length;
-    expect(wet).toBeGreaterThan(12);
-  });
-});
-
-describe('ward', () => {
-  const at = (time: number) =>
-    played({ kind: 'ward', at: [70, 35], who: 'friar', beds: 6, seconds: 12 }, time);
-  it('has everybody asleep at first, and a lamp by each bed at last', () => {
-    expect(count(at(0), '~@~')).toBe(6);
-    const [half, all] = [count(at(6), '(_)'), count(at(12), '(_)')];
-    expect(half).toBeGreaterThan(1);
-    expect(half).toBeLessThan(6);
-    expect(all).toBe(6);
-  });
-});
-
-describe('carving', () => {
-  it('ends as a figure, with none of the log left', () => {
-    const act = { kind: 'carving', at: [70, 30], seconds: 6 } as const;
-    const bark = (time: number) => count(played(act, time), '8');
-    expect(bark(0.1)).toBeGreaterThan(20);
-    expect(bark(3)).toBeLessThan(bark(0.1));
-    expect(bark(6.5)).toBe(0);
-    expect(count(played(act, 6.5), '(@@)')).toBe(1);
-  });
-});
-
-describe('dog', () => {
-  const path: HistoryPosition[] = [
-    [50, 30],
-    [90, 34],
-  ];
-  const at = (time: number) => played({ kind: 'dog', path }, time);
-  it('comes up out of the water head first, and swims', () => {
-    expect(count(at(0.9), '###o#')).toBe(1);
-    expect(count(at(0.9), '%##%%=~-')).toBe(0);
-    expect(at(4).rules.some((rule) => rule === On.water)).toBe(true);
-  });
-  it('sits at the end and looks back the way it came', () => {
-    const stage = at(30);
-    expect(count(stage, '#o###')).toBe(1);
-    expect(stage.rules.some((rule) => rule === On.water)).toBe(false);
+    expect(wet).toBeGreaterThan(5);
   });
 });
 
 it('shows the same picture for the same second', () => {
   for (const act of [
-    { kind: 'dog', path: [[50, 30], [90, 34]] }, // prettier-ignore
-    { kind: 'ward', at: [70, 35], who: 'nun', beds: 4, seconds: 8 },
+    { kind: 'shops', spots: [[70, 35]], look: 'stone', sells: ['cloth'] },
+    { kind: 'guards', path: [[20, 35], [110, 35]], who: 'villager', pikes: 6, start: 40 }, // prettier-ignore
   ] satisfies SceneAct[])
     expect(lines(played(act, 5.3))).toEqual(lines(played(act, 5.3)));
 });

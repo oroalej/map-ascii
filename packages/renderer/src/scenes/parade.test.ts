@@ -36,57 +36,19 @@ describe('parade', () => {
   it('keeps coming for as long as one looks on', () => {
     for (const time of [120, 1200, 12000]) {
       const cells = played(act, time);
-      expect(cells.filter(({ glyph }) => glyph === 'O').length).toBeGreaterThan(15);
-      expect(cells.some(({ glyph }) => glyph === 'A')).toBe(true);
+      // Heads in ranks, and the batons of those who twirl them.
+      expect(cells.filter(({ glyph }) => glyph === 'o').length).toBeGreaterThan(40);
+      expect(cells.some(({ glyph }) => '-\\|/'.includes(glyph))).toBe(true);
     }
   });
 
   it('throws all the batons at the same moment', () => {
-    const highest = (time: number) => {
+    const ways = (time: number) => {
       const cells = played({ ...act, groups: ['majorettes'] }, time);
-      // The flags are left out: an `o` is the end of a baton.
-      return Math.min(...cells.filter(({ glyph }) => glyph === 'o').map(({ row }) => row));
+      return new Set(cells.map(({ glyph }) => glyph).filter((glyph) => '-\\|/'.includes(glyph)));
     };
-    expect(highest(402) - highest(400.65)).toBeGreaterThanOrEqual(3);
-  });
-});
-
-describe('onlookers', () => {
-  const spots: HistoryPosition[] = [
-    [0, 40],
-    [0, -40],
-  ];
-  const act: SceneAct = { kind: 'onlookers', spots, street, start: 0, speed: 1 };
-
-  it('has them look at the street from both of its sides', () => {
-    const cells = played(act, 0);
-    const heads = (north: boolean) =>
-      cells.filter(({ row, glyph }) => row < ROWS / 2 === north && '@o'.includes(glyph));
-    const roof = (north: boolean) =>
-      Math.min(...cells.filter(({ row, glyph }) => row < ROWS / 2 === north && glyph === '/').map(({ row }) => row)); // prettier-ignore
-    // North of it they stand under their roof, south of it on a balcony beyond the roof.
-    expect(Math.min(...heads(true).map(({ row }) => row))).toBeGreaterThan(roof(true));
-    expect(Math.min(...heads(false).map(({ row }) => row))).toBeLessThanOrEqual(roof(false));
-  });
-
-  it('has more of them wave while it goes by', () => {
-    const waving = (time: number) =>
-      played(act, time).filter(({ glyph }) => '~%'.includes(glyph)).length;
-    expect(waving(150)).toBeGreaterThan(waving(0) + 5);
-  });
-});
-
-describe('drive', () => {
-  it('keeps both ways of a street apart where they are drawn larger than they are', () => {
-    const rows = (path: HistoryPosition[], keeps?: 'left' | 'right') => {
-      const act: SceneAct = { kind: 'drive', craft: 'jeepney', path, count: 1, speed: 10, keeps };
-      return new Set(played(act, 15, 3).map(({ row }) => row));
-    };
-    const lanes = [street.map(([x]) => [x, -1.6]), street.map(([x]) => [-x, 1.6])] as HistoryPosition[][]; // prettier-ignore
-    const shared = (keeps?: 'left' | 'right') => {
-      const [there, back] = lanes.map((path) => rows(path, keeps));
-      return [...there!].filter((row) => back!.has(row)).length;
-    };
-    expect(shared('right')).toBeLessThan(shared());
+    // In the air they all turn alike.
+    expect(ways(400.65).size).toBe(1);
+    expect(ways(402).size).toBeGreaterThan(1);
   });
 });

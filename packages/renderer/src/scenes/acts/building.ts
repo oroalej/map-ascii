@@ -1,29 +1,11 @@
 import type { HistoryPosition, SceneActOf, ScenePerson } from '@atlas/shared';
 import type { Act } from '../act';
 import { billow, DUST, type Puff } from '../clouds';
-import { footprint, roundAt, thickness, type Footprint } from '../footprint';
+import { footprint, roundAt, thickness, type Footprint, type Wall } from '../footprint';
 import { noise } from '../noise';
-import { person } from '../people';
+import { person, roomOf } from '../people';
 import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../stage';
-import {
-  besides,
-  carriers,
-  derrick,
-  floorsOf,
-  floorsUp,
-  heap,
-  heapReach,
-  hoist,
-  isFront,
-  nearest,
-  scaffold,
-  scaffolder,
-  shell,
-  stack,
-  stair,
-  STANDS_OFF,
-  stump,
-} from '../yard';
+import { besides, carriers, derrick, heap, HEAP, nearest, stack, stair } from '../yard';
 
 type Look = {
   /** Its roof in the sun, away from it, and along its ridge. */
@@ -75,14 +57,16 @@ const LOOKS: Readonly<Record<SceneActOf<'building'>['look'], Look>> = {
     who: 'worker',
   },
 };
-const SOIL = 0x7a6040;
+const SOIL = 0x7a6040,
+  WEEDS = 0x5c8a3a;
 /** How long it takes to go up, or to come down, if the scene doesn't say. */
 const RISES = 9,
   FALLS = 5;
 /** When a ruin fell, s ago: its dust has settled. */
 const FALLEN = 60;
-/** What reaches no further than so many characters from its middle is a tower. */
-const TOWER = 9;
+/** How far from the walls the scaffold stands, m; there is a character between them at least. */
+const STANDS_OFF = 0.8;
+const offOf = (stage: Stage, wall: Wall) => Math.max(STANDS_OFF, thickness(stage, wall));
 /** m between posts, and how much of a wall goes up or comes down at once. */
 const POSTS = 3,
   SECTION = 4;
@@ -132,46 +116,27 @@ function roof(
   return [slopeOf(stage, nx, ny, lit), dimmed(color, 0.16 * grain)];
 }
 
-/** The side of it that shows below its roof, from a little to the south: windows in a wall. */
-function side(stage: Stage, plan: Footprint, i: number, { wall }: Look): [string, Ink] | undefined {
-  if (plan.inside[i]! > 0) return undefined;
-  const above = i - plan.cols - 1;
-  if (i % plan.cols === 0 || above < 0 || plan.inside[above]! <= 0) return undefined;
-  const window = Math.floor(plan.along[i]! / (stage.wide * 1.5)) % 3 === 1;
-  return window ? ['"', 0xd8b878] : ['#', dimmed(wall, 0.62)];
-}
-
-const CROSS = [' ## ', '####', ' ## ', ' ## '];
-const SMALL_CROSS = [' # ', '###', ' # '];
-function cross(stage: Stage, { x, y, deep }: Footprint, aside = 0, down = 0) {
-  const rows = deep * 2 > stage.wide * 12 ? CROSS : SMALL_CROSS;
-  const [left, top] = [Math.round(x / stage.wide - rows[0]!.length / 2), Math.round(y / stage.tall - rows.length / 2)]; // prettier-ignore
-  for (let row = -1; row <= rows.length; row++)
-    for (let col = -1; col <= rows[0]!.length; col++) {
-      const glyph = rows[row]?.[col] ?? ' ';
-      stage.set(left + col + aside, top + row + down, glyph, 0xfff6dc);
-    }
-}
+/** A cross on its ridge, as the map has it on a church. */
+const cross = (stage: Stage, { x, y }: Footprint, aside = 0) =>
+  stage.set(Math.floor(x / stage.wide) + aside, Math.floor(y / stage.tall), '+', 0xfff6dc);
 
 type Drawn = { stage: Stage; plan: Footprint; act: SceneActOf<'building'>; look: Look };
 
 /** What it looks like when it stands. */
-function standing({ stage, plan, act, look }: Drawn) {
+function standing({ stage, plan, act }: Drawn) {
   for (let i = 0; i < plan.cols * plan.rows; i++) {
-    const mark = plan.inside[i]! > 0 ? roof(stage, plan, i, act) : side(stage, plan, i, look);
-    if (!mark) continue;
+    if (plan.inside[i]! <= 0) continue;
     const [col, row] = [plan.left + (i % plan.cols), plan.top + Math.floor(i / plan.cols)];
-    stage.set(col, row, ...mark);
+    stage.set(col, row, ...roof(stage, plan, i, act));
   }
   if (act.cross) cross(stage, plan);
 }
 
 /** Who builds it: each works along a stretch of the walls, and steps back once it is done. */
 function builders({ stage, plan, act, look }: Drawn, time: number, done: number, seed: number) {
-  const count = Math.round(clamp(plan.round / 13, 4, 9));
+  const count = Math.round(clamp(plan.round / 9, 4, 14));
+  const room = roomOf(stage);
   const gone = ease(done, done + 2.5, time);
-  const at = Math.min(1, time / done);
-  const floors = floorsOf(stage, plan);
   const who = act.who ?? look.who;
   for (let n = 0; n < count; n++) {
     const own = seed * 512 + n;
@@ -180,27 +145,19 @@ function builders({ stage, plan, act, look }: Drawn, time: number, done: number,
     const along = ((n + 0.5) / count) * plan.round + swing * Math.min(4, plan.round / count / 3);
     const walks = time < done && Math.abs(Math.cos(time * pace + stage.dice(own, 8) * 6)) > 0.75;
     const wall = roundAt(plan, along);
-    // Those in front of it are up on the scaffold, as high as it is by now.
-    const floor = isFront(wall) ? Math.min(1 + (n % floors), floorsUp(floors, at, along / plan.round)) : 0; // prettier-ignore
-    if (floor) {
-      const stands = roundAt(plan, along, stage.tall * STANDS_OFF);
-      scaffolder(stage, who, own, [stands.x, stands.y], floor);
-      continue;
-    }
-    const out = stage.tall * 1.5 + gone * (stage.tall * 1.6 + 2 * stage.dice(own, 9));
-    const { x, y, nx, ny } = roundAt(plan, along, out);
+    // They stand on the scaffold.
+    const out = Math.abs(wall.nx) * room[0] * 0.6 + Math.abs(wall.ny) * room[1] * 0.7;
+    const { x, y, nx, ny } = roundAt(plan, along, out + gone * (2 + 2 * stage.dice(own, 9)));
     const angle = Math.atan2(-ny, -nx);
     person(stage, who, own, x, y, angle, {
       ...(walks || (gone > 0 && gone < 1)
         ? { walks: stage.beat(3, stage.dice(own, 2)) & 3 }
         : { stands: time < done ? stage.beat(3, stage.dice(own, 2)) & 1 : 0 }),
-      small: true,
     });
     // A hammer's spark now and then, where the hammer falls.
     if (time < done && !walks && stage.dice(stage.beat(3.2, stage.dice(own, 3)), own) > 0.62) {
       const hit = roundAt(plan, along, 0.2);
       stage.mark(hit.x, hit.y, '*', 0xfff0b0, On.lit);
-      stage.mark(hit.x + nx * stage.wide, hit.y - stage.tall, "'", 0xffc860, On.lit);
     }
   }
 }
@@ -210,24 +167,21 @@ function site({ stage, plan, act, look }: Drawn, time: number, seconds: number, 
   const gone = ease(seconds, seconds + 2.5, time);
   if (gone === 1) return;
   const at = time / seconds;
-  const [x, y] = act.yard ? stage.spot(act.yard) : besides(stage, plan);
-  const reach = heapReach(stage);
+  const [x, y] = act.yard ? stage.spot(act.yard) : besides(plan);
   const left = clamp(1.04 - at) ** 0.8;
-  const wall = nearest(plan, [x, y], stage.tall * (STANDS_OFF + 1.4));
+  const wall = nearest(plan, [x, y], 2);
   const toward = Math.sign(plan.x - x) || 1;
-  if (left > 0.05) stack(stage, act.look, x - toward * reach * 0.9, y + reach * 0.95, left);
+  if (left > 0.05) stack(stage, act.look, x - toward * HEAP * 0.6, y + HEAP * 1.5, left);
   if (left > 0.05) heap(stage, act.look, x, y, left);
   if (at < 0.96)
-    carriers(stage, act.who ?? look.who, [x + toward * reach * 1.3, y], wall, time, seed, act.look === 'modern' ? 2 : 3); // prettier-ignore
-  scaffold(stage, plan, at, look.frame, look.wall);
-  if (act.look !== 'modern') hoist(stage, plan, at, time, look.wall);
+    carriers(stage, act.who ?? look.who, [x + toward * HEAP * 1.2, y], wall, time, seed, act.look === 'modern' ? 2 : 3); // prettier-ignore
 }
 
 /** The derrick of a modern building stands between the heap and the walls. */
 function lifts({ stage, plan, act, look }: Drawn, time: number, seconds: number) {
   if (act.look !== 'modern') return;
-  const [x, y] = act.yard ? stage.spot(act.yard) : besides(stage, plan);
-  const wall = nearest(plan, [x, y], stage.tall * 3);
+  const [x, y] = act.yard ? stage.spot(act.yard) : besides(plan);
+  const wall = nearest(plan, [x, y], 4);
   const foot: [number, number] = [wall[0], wall[1]];
   const up = ease(0, 1.2, time) * (1 - ease(seconds + 0.5, seconds + 3, time));
   derrick(stage, foot, [x, y], [plan.x, plan.y], time, up, look.wall);
@@ -252,29 +206,24 @@ function rises(drawn: Drawn, time: number, seconds: number, seed: number) {
   };
   // The roof closes from its eaves up to its ridge.
   const front = ease(0.48, 0.93, at) * (plan.deep + 1.5) - 0.01;
-  const off = STANDS_OFF * stage.tall;
   for (let i = 0; i < plan.cols * plan.rows; i++) {
     const deep = plan.inside[i]!,
       along = plan.along[i]!;
     const [col, row] = [plan.left + (i % plan.cols), plan.top + Math.floor(i / plan.cols)];
     const wall = plan.walls[plan.wall[i]!]!;
     const line = thickness(stage, wall);
+    const off = offOf(stage, wall);
     const grain = stage.grain(col, row, 21);
     const post = Math.floor(along / POSTS) !== Math.floor((along - Math.max(line, stage.wide)) / POSTS); // prettier-ignore
     if (deep <= 0) {
       // Poles and planks to stand on, until the work is done.
       const [up, down] = [0.04 + 0.16 * (along / plan.round), 0.92 + 0.07 * grain];
-      const behind = !isFront(wall);
-      if (behind && deep <= -off && deep > -off - line && at > up && at < down) {
+      if (deep <= -off && deep > -off - line && at > up && at < down) {
         if (post) stage.set(col, row, '#', mix(look.frame, 0xffffff, 0.15));
         else if (at > up + 0.05) stage.set(col, row, PLANKS[wall.lean]!, dimmed(look.frame, 0.45));
         continue;
       }
-      if (deep > -off) {
-        const shown = at > starts(along) + 0.12 && side(stage, plan, i, look);
-        if (shown) stage.set(col, row, ...shown);
-        else stage.clear(col, row);
-      }
+      if (deep > -off) stage.clear(col, row);
       continue;
     }
     if (deep < front - 1.2 * stage.dice(Math.floor(along / 2.5), seed + 12) || at > 0.94) {
@@ -302,8 +251,7 @@ function rises(drawn: Drawn, time: number, seconds: number, seed: number) {
     else if (beams && post) stage.set(col, row, leanOf(wall.nx, wall.ny), look.frame);
     else stage.set(col, row, grain > 0.82 ? ',' : grain > 0.55 ? '.' : ' ', dimmed(SOIL, 0.25));
   }
-  // Its cross is let down onto the roof.
-  if (act.cross && at > 0.93) cross(stage, plan, 0, Math.round(-9 * (1 - at) * 14.3 * (1 - at) * 14.3)); // prettier-ignore
+  if (act.cross && at > 0.95) cross(stage, plan);
   site(drawn, time, seconds, seed);
   builders(drawn, time, seconds, seed);
   lifts(drawn, time, seconds);
@@ -337,13 +285,7 @@ function falls(drawn: Drawn, time: number, seconds: number, seed: number) {
     // The walls lie as far out as they were high, thinner toward the edge.
     const fell = deep > 0 ? 0 : at - gives(along);
     const out = deep > 0 ? 0 : -deep / (spill * ease(0, 0.16, fell) + 0.01);
-    const shown = deep > 0 ? undefined : side(stage, plan, i, look);
-    if (deep <= 0 && (fell < 0 || out >= 1)) {
-      if (!shown) continue;
-      if (fell < 0) stage.set(col + swing, row, ...shown);
-      else stage.clear(col, row);
-      continue;
-    }
+    if (deep <= 0 && (fell < 0 || out >= 1)) continue;
     const line = thickness(stage, wall);
     const grain = stage.grain(col, row, 31);
     const patch = at < CAVED ? noise(u / 7 + seed, v / 4, 33) : 0;
@@ -356,7 +298,6 @@ function falls(drawn: Drawn, time: number, seconds: number, seed: number) {
     };
     if (deep <= 0) {
       if (pick > out * 0.95 + 0.08) stage.set(col, row, ...rubble());
-      else if (shown) stage.clear(col, row);
       continue;
     }
     // Its middle goes first.
@@ -389,17 +330,17 @@ function falls(drawn: Drawn, time: number, seconds: number, seed: number) {
   for (let n = 0; n < beams && at > 0.62; n++) {
     const from = roundAt(plan, (stage.dice(n, seed + 41) + n) * (plan.round / beams), -plan.deep * 0.35); // prettier-ignore
     const [turn, long] = [stage.dice(n, seed + 42) * Math.PI, 2.5 + 3 * stage.dice(n, seed + 43)];
-    const [dx, dy] = [Math.cos(turn) * long, Math.sin(turn) * long * 0.8];
+    const [dx, dy] = [Math.cos(turn) * long, Math.sin(turn) * long];
     if (at > 0.62 + 0.03 * n) stage.line([from.x, from.y], [from.x + dx, from.y + dy], dimmed(look.frame, 0.12), { glyph: Math.abs(dy) < 0.38 * long ? '=' : leanOf(dx, dy) }); // prettier-ignore
   }
-  if (aged) return shell(stage, plan, stone, seed);
+  if (aged) return;
   pieces(drawn, time, seconds, seed);
   dust(stage, plan, time, seconds, seed);
 }
 
 /** Pieces that a wall throws out as it comes down. */
 const PIECES = 26;
-/** They leap out in arcs, and lie where they have rolled to. */
+/** They fly out to all sides, and lie where they have rolled to. */
 function pieces({ stage, plan, look }: Drawn, time: number, seconds: number, seed: number) {
   for (let n = 0; n < PIECES; n++) {
     const [own, far] = [stage.dice(n, seed + 71), stage.dice(n, seed + 72)];
@@ -409,11 +350,10 @@ function pieces({ stage, plan, look }: Drawn, time: number, seconds: number, see
     const share = Math.min(1, since / flight);
     const from = roundAt(plan, ((n + own) / PIECES) * plan.round, 0);
     const out = plan.reach * (0.25 + 0.6 * far) * share;
-    const high = plan.reach * 0.5 * share * (1 - share) * 2;
-    const [x, y] = [from.x + from.nx * out, from.y + from.ny * out * 0.8 - high];
+    const [x, y] = [from.x + from.nx * out, from.y + from.ny * out];
     const ink = dimmed(n & 1 ? look.sunny : look.wall, share < 1 ? 0.05 : 0.45);
     stage.mark(x, y, share < 1 ? '#' : '%o&,'[n & 3]!, ink);
-    if (share < 1) stage.mark(x - from.nx * stage.wide * 1.5, y + stage.tall * 0.5, "'", dimmed(ink, 0.4)); // prettier-ignore
+    if (share < 1) stage.mark(x - from.nx * stage.wide * 1.5, y - from.ny * stage.tall, "'", dimmed(ink, 0.4)); // prettier-ignore
   }
 }
 
@@ -421,7 +361,7 @@ function pieces({ stage, plan, look }: Drawn, time: number, seconds: number, see
 function dust(stage: Stage, plan: Footprint, time: number, seconds: number, seed: number) {
   const puffs: Puff[] = [];
   const count = 18;
-  const size = clamp(plan.reach * 0.3, stage.wide * 4, 12);
+  const size = clamp(plan.reach * 0.3, 2, 12);
   // Its front runs ahead all the way round, low and soon thin.
   const front = 22;
   for (let n = 0; n < front; n++) {
@@ -436,7 +376,7 @@ function dust(stage: Stage, plan: Footprint, time: number, seconds: number, seed
     const far = Math.hypot(dx, dy) || 1;
     puffs.push({
       x: from.x + (from.nx * 0.4 + (dx / far) * 0.6) * out,
-      y: from.y + (from.ny * 0.4 + (dy / far) * 0.6) * out * 0.85,
+      y: from.y + (from.ny * 0.4 + (dy / far) * 0.6) * out,
       r: size * (0.35 + 0.5 * rolls),
       thin: 0.05 + 0.95 * ease(0.7, 3.4 + 1.6 * own, age),
       own: 60 + n,
@@ -472,19 +412,20 @@ function dust(stage: Stage, plan: Footprint, time: number, seconds: number, seed
   billow(stage, puffs, DUST, { tag: seed });
 }
 
-/** Bare ground where the map has a building, and the wall that shows below it. */
+/** Bare ground where the map has a building, and its shadow beside it. */
 function cleared(stage: Stage, ring: readonly HistoryPosition[]) {
   const plan = footprint(stage, ring, stage.tall * 4);
   for (let i = 0; i < plan.cols * plan.rows; i++) {
-    // The wall lies to the lower right of it.
+    // That lies to the lower right of it.
     const above = i - 2 * plan.cols - 3;
     if (plan.inside[i]! < -stage.tall * 1.2 && (above < 0 || plan.inside[above]! < 0)) continue;
     const [col, row] = [plan.left + (i % plan.cols), plan.top + Math.floor(i / plan.cols)];
     const grain = stage.grain(col, row, 71);
-    stage.set(col, row, BARE[Math.floor(grain * BARE.length)]!, dimmed(SOIL, 0.62 + 0.2 * stage.dice(col & 63, row & 63))); // prettier-ignore
+    const tuft = stage.dice(col & 63, row & 63);
+    stage.set(col, row, BARE[Math.floor(grain * BARE.length)]!, tuft < 0.6 ? dimmed(SOIL, 0.3 + 0.4 * tuft) : dimmed(WEEDS, tuft - 0.4)); // prettier-ignore
   }
 }
-const BARE = '  .  ,. :  . ,  . "  ';
+const BARE = ' . ,":  .:\', . "; ,. ';
 
 export const building: Act<'building'> = (stage, act, time, seed) => {
   if (act.clears) cleared(stage, act.clears);
@@ -496,8 +437,6 @@ export const building: Act<'building'> = (stage, act, time, seed) => {
   if (act.does === 'rises') rises(drawn, time, act.seconds ?? RISES, seed);
   else if (act.does === 'falls') falls(drawn, time, act.seconds ?? FALLS, seed);
   // Long after it fell.
-  else if (act.does === 'ruined' && plan.reach < TOWER * stage.wide)
-    stump(stage, plan, look.wall, seed);
   else if (act.does === 'ruined') falls(drawn, time + FALLEN, FALLS, seed);
   else standing(drawn);
   if (act.stair) stair(stage, ...stage.spot(act.stair));

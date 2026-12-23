@@ -6,6 +6,7 @@
  * so a scene can be tested, and looked at, without one.
  */
 import type { HistoryPosition } from '@atlas/shared';
+import { SIZES } from '../characters';
 import { artStamp, Role, type Art, type Stamp } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { LETTERS } from '../shaders/ascii';
@@ -13,13 +14,15 @@ import { LETTERS } from '../shaders/ascii';
 /** A color as 0xRRGGBB. */
 export type Ink = number;
 
-/** Where a character shows, a bit each; the first three are the ground it goes on, all if none. */
+/**
+ * Where a character shows, a bit each; the first three are the ground it goes on, all if none. One
+ * looks down on it all, so whatever isn't `over` the crowns of trees is under them.
+ */
 export const On = {
   roofs: 1,
   land: 2,
   water: 4,
-  /** Not over the crowns of trees. */
-  under: 8,
+  over: 8,
   /** It gives its own light, so night doesn't dim it. */
   lit: 16,
 } as const;
@@ -51,6 +54,10 @@ export const ease = (from: number, to: number, at: number) => {
   const share = clamp((at - from) / (to - from || 1e-6));
   return share * share * (3 - 2 * share);
 };
+
+/** Which of their sizes whoever moves has at the scale of a stage: 0 the closest, 4 a mark. */
+export const scaleOf = ({ wide }: Pick<Stage, 'wide'>) =>
+  SIZES.filter((from) => wide >= from).length;
 
 /** The lines that lean the way (`dx`, `dy`) runs on the screen, in meters. */
 export const leanOf = (dx: number, dy: number) => {
@@ -131,6 +138,9 @@ export type StageView = {
   project: (lng: number, lat: number) => readonly [number, number];
 };
 
+/** Of `Stage.hearts`: right here. */
+export const MIDDLE = 128;
+
 export class Stage {
   cols = 0;
   rows = 0;
@@ -145,8 +155,13 @@ export class Stage {
   /** Color, and a character's number plus one, or 0 for none; and where it shows (`On`). */
   marks = new Uint8Array(0);
   rules = new Uint8Array(0);
+  /** How many columns and rows on whoever it is part of has their middle, from 128 (`whole`). */
+  hearts = new Uint8Array(0);
   /** Light that falls on what is there, and how much of its own color that keeps. */
   light = new Uint8ClampedArray(0);
+  /** What acts are on now draws in the air, over the crowns of trees. */
+  aloft = false;
+  private heart: readonly [col: number, row: number] | undefined;
   private view: StageView | undefined;
   private readonly stamps = new Map<string, Stamp>();
 
@@ -158,10 +173,12 @@ export class Stage {
     if (this.rules.length !== size) {
       this.marks = new Uint8Array(size * 4);
       this.rules = new Uint8Array(size);
+      this.hearts = new Uint8Array(size * 2);
       this.light = new Uint8ClampedArray(size * 4);
     }
     this.marks.fill(0);
     this.rules.fill(0);
+    this.hearts.fill(MIDDLE);
     const keep = [0, 0, 0, 255 * (1 - 0.6 * night)];
     for (let i = 0; i < size * 4; i++) this.light[i] = keep[i & 3]!;
   }
@@ -233,7 +250,18 @@ export class Stage {
     this.marks[i * 4 + 1] = (color >> 8) & 255;
     this.marks[i * 4 + 2] = color & 255;
     this.marks[i * 4 + 3] = NUMBERS[glyph.charCodeAt(0)]!;
-    this.rules[i] = on;
+    this.rules[i] = this.aloft ? on | On.over : on;
+    this.hearts[i * 2] = MIDDLE + (this.heart ? this.heart[0] - col : 0);
+    this.hearts[i * 2 + 1] = MIDDLE + (this.heart ? this.heart[1] - row : 0);
+  }
+  /**
+   * Draws somebody whose middle is at a place: nobody is half there, so when a tree is over that
+   * none of them shows.
+   */
+  whole(x: number, y: number, draw: () => void) {
+    this.heart = [Math.floor(x / this.wide), Math.floor(y / this.tall)];
+    draw();
+    this.heart = undefined;
   }
   /** Puts one where a place is. */
   mark(x: number, y: number, glyph: string, color: Ink, on = 0) {
@@ -242,6 +270,10 @@ export class Stage {
   /** Whether the scene has a character there already. */
   taken(col: number, row: number) {
     return this.marks[(row * this.cols + col) * 4 + 3]! > 0;
+  }
+  /** Whether it is on the stage, and the scene has nothing there. */
+  isFree(col: number, row: number) {
+    return col >= 0 && row >= 0 && col < this.cols && row < this.rows && !this.taken(col, row);
   }
   /** Takes away what the scene has put there, so the map shows again. */
   wipe(col: number, row: number) {
@@ -296,8 +328,17 @@ export class Stage {
     }
     return stamp;
   }
-  /** Puts a stamp with its middle at a place; `bare`, without the margin that keeps it apart. */
-  stamp(stamp: Stamp, x: number, y: number, paints: Paints, { on = 0, bare = false } = {}) {
+  /**
+   * Puts a stamp with its middle at a place; `bare`, without the margin that keeps it apart; or its
+   * margin `spares` what the scene has there already.
+   */
+  stamp(
+    stamp: Stamp,
+    x: number,
+    y: number,
+    paints: Paints,
+    { on = 0, bare = false, spares = false } = {},
+  ) {
     const left = Math.round(x / this.wide - stamp.cols / 2),
       top = Math.round(y / this.tall - stamp.rows / 2);
     for (let row = 0; row < stamp.rows; row++)
@@ -306,7 +347,7 @@ export class Stage {
         const role = stamp.cells[from + 1]!;
         if (role === Role.none || (bare && role === Role.clear)) continue;
         if (role === Role.clear) {
-          this.clear(left + col, top + row, on);
+          if (!spares || this.isFree(left + col, top + row)) this.clear(left + col, top + row, on);
           continue;
         }
         const at = this.dice(row * 64 + col, this.beat(6));

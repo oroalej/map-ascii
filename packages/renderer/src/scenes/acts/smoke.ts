@@ -1,45 +1,47 @@
 import type { Act } from '../act';
+import { carve } from '../crafts';
 import { noise } from '../noise';
-import { clamp, dimmed, mix, type Ink } from '../stage';
+import { clamp, dimmed, mix, On, type Ink } from '../stage';
 
-/** How high a column is seen to go, m, and how fast it rises, m/s. */
-const TALL = 26,
-  RISES = 3.2;
+/** How far the air takes it until it is gone, m, and how fast, m/s. */
+const TRAILS = 26,
+  GOES = 3.2;
+/** Half as broad as it is where it comes out of a roof, and how much broader it gets, m. */
+const NARROW = 0.4,
+  SPREADS = 2;
 /** From dense, where it comes out of the roof, to thin. */
 const BODY = '@8&%%oo=+:.';
 const GRAY: Ink = 0xc2c6d2,
   WARM: Ink = 0xe8c8a0;
 
-/** Smoke of cooking fires: thin columns that bend, sway and thin out, one from each roof. */
-export const smoke: Act<'smoke'> = (stage, { spots, tall = TALL, toward = 75 }, time, seed) => {
+/** Smoke of cooking fires: from above, thin trails that the air takes from each roof, and frays. */
+export const smoke: Act<'smoke'> = (stage, { spots, tall = TRAILS, toward = 75 }, time, seed) => {
   const { wide, tall: high } = stage;
-  const turn = ((toward - 90) * Math.PI) / 180;
-  // It rises up the screen, and the air takes it off bit by bit.
-  const [ax, ay] = [Math.cos(turn), Math.sin(turn)];
-  const rows = Math.max(4, Math.round(tall / high));
+  const angle = ((toward - 90) * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  // It is a character thick at least.
+  const least = (Math.abs(cos) * high + Math.abs(sin) * wide) / 2;
   spots.forEach((at, n) => {
     const [x, y] = stage.spot(at);
-    if (!stage.sees(x, y - tall / 2, tall)) return;
+    if (!stage.sees(x, y, tall)) return;
     const own = seed * 32 + n;
-    const size = 0.8 + 0.4 * stage.dice(own, 51);
+    const long = tall * (0.8 + 0.4 * stage.dice(own, 51));
     const strong = 0.7 + 0.3 * Math.sin(time * 0.13 + stage.dice(own, 52) * 6);
-    for (let i = 0; i < rows * size; i++) {
-      const up = i / (rows * size);
-      const climbed = i * high - time * RISES;
-      // What went out together bends together: a sway that travels up with it.
-      const sway = (noise(climbed / 9, own * 7, 53) - 0.5) * 2;
-      const middle = x / wide + ax * up * up * rows * 0.9 + sway * (0.4 + up * 5);
-      const row = Math.floor(y / high - i + ay * up * up * rows * 0.25);
-      const half = 0.6 + up * 1.7 + 0.5 * noise(climbed / 5, own, 54);
-      for (let col = Math.ceil(middle - half - 0.5); col <= middle + half - 0.5; col++) {
-        const off = Math.abs(col + 0.5 - middle) / half;
-        const puff = noise(climbed / 3.4, col * 0.5 + own * 11, 55);
-        const dense = strong * (1 - up) ** 0.9 * (1.1 - 0.5 * off) + (puff - 0.5) * 0.55;
-        if (dense < 0.13) continue;
-        const glyph = BODY[Math.floor(clamp(1 - dense) * (BODY.length - 1))]!;
-        const ink = dimmed(mix(WARM, GRAY, clamp(up * 5)), clamp(0.12 + up * 0.5 - puff * 0.15));
-        stage.set(col, row, glyph, ink);
-      }
-    }
+    const pose = { x: x + (cos * long) / 2, y: y + (sin * long) / 2, angle };
+    const puffAt = (u: number, v: number) => {
+      const up = u / long + 0.5;
+      const gone = up * long - time * GOES;
+      // What went out together bends together: a sway that goes along with it.
+      const middle = (noise(gone / 9, own * 7, 53) - 0.5) * (0.4 + up * 7);
+      const half = Math.max(least, NARROW + up * SPREADS + 0.6 * (noise(gone / 5, own, 54) - 0.5));
+      const off = Math.abs(v - middle) / half;
+      if (off > 1 || up < 0 || up > 1) return undefined;
+      const puff = noise(gone / 3.4, v / 1.4 + own * 11, 55);
+      const dense = strong * (1 - up) ** 0.9 * (1.1 - 0.5 * off) + (puff - 0.5) * 0.55;
+      if (dense < 0.13) return undefined;
+      const glyph = BODY[Math.floor(clamp(1 - dense) * (BODY.length - 1))]!;
+      return [glyph, dimmed(mix(WARM, GRAY, clamp(up * 5)), clamp(0.12 + up * 0.5 - puff * 0.15))] as const; // prettier-ignore
+    };
+    carve(stage, pose, [long, SPREADS * 5], puffAt, { flat: true, on: On.over });
   });
 };

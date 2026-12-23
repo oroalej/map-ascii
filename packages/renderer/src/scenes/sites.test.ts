@@ -3,7 +3,7 @@ import type { HistoryPosition, SceneAct } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { LETTERS } from '../shaders/ascii';
 import { play } from './play';
-import { Stage } from './stage';
+import { On, Stage } from './stage';
 
 const COLS = 110,
   ROWS = 60;
@@ -60,10 +60,15 @@ describe('a building site', () => {
     const left = [1, 5, 9].map((time) => count(shot(site, time, heap), '#8%&'));
     expect(left[0]).toBeGreaterThan(left[1]!);
     expect(left[1]).toBeGreaterThan(left[2]!);
-    // Poles in front of the wall that faces us.
-    const front: Box = [56, 32, 86, 36];
-    expect(count(shot(site, 5, front), 'H')).toBeGreaterThan(5);
-    expect(count(shot(site, 14, front), 'H')).toBe(0);
+    // Its platforms and ladders go all the way round the walls.
+    for (const side of [
+      [52, 20, 56, 35],
+      [87, 20, 91, 35],
+    ] as Box[]) {
+      // prettier-ignore
+      expect(count(shot(site, 5, side), 'H')).toBeGreaterThan(5);
+      expect(count(shot(site, 14, side), 'H')).toBe(0);
+    }
     expect(count(shot(site, 14, heap), '#8%&')).toBe(0);
   });
 
@@ -84,8 +89,9 @@ it('a ruin has been one from the start, and what is left of a tower is brickwork
   expect(count(shot(ruin(large), 0), '#=%')).toBeGreaterThan(100);
   expect(shot(ruin(large, at(55, 70)), 0)).not.toBe(shot(ruin(large), 0));
   const tower = shot(ruin(box(50, 50, 8, 8)), 0);
-  expect(count(tower, '#=%')).toBeGreaterThan(30);
-  expect(count(tower, '#=%')).toBeLessThan(200);
+  // It is 8 by 8 m, which is 8 by 4 characters.
+  expect(count(tower, '#=%')).toBeGreaterThan(15);
+  expect(count(tower, '#=%')).toBeLessThan(45);
 });
 
 describe('fire', () => {
@@ -145,11 +151,11 @@ describe('freight cars on a track', () => {
   const rails = (time: number) => Math.max(...shot([act], time, [0, 26, COLS, 34]).split(/[^=]/).map((it) => it.length)); // prettier-ignore
 
   it('stand there until they blow up one after another', () => {
-    const cars = (time: number) => count(shot([act], time, [20, 28, 100, 33]), 'HX');
+    const cars = (time: number) => count(shot([act], time, [44, 28, 82, 33]), 'HX');
     const [all, some, none] = [1, 7, 16].map(cars) as [number, number, number];
-    expect(all).toBeGreaterThan(20);
+    expect(all).toBeGreaterThan(8);
     expect(some).toBeLessThan(all);
-    expect(none).toBeLessThan(6);
+    expect(none).toBeLessThan(3);
   });
 
   it('take the track with them, but not what lies further on', () => {
@@ -161,7 +167,7 @@ describe('freight cars on a track', () => {
 describe('fighters', () => {
   const path = [at(-60, 60), at(170, 60)];
   const rounds = (look: 'bomber' | 'fighter') =>
-    played([{ kind: 'planes', path, count: 1, look, speed: 60 }], 1.6).rules.filter((it) => it).length; // prettier-ignore
+    played([{ kind: 'planes', path, count: 1, look, speed: 60 }], 1.6).rules.filter((it) => it & On.lit).length; // prettier-ignore
 
   it('fire at what lies ahead of them, and bombers do not', () => {
     expect(rounds('fighter')).toBeGreaterThan(5);

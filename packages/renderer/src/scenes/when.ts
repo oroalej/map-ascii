@@ -13,22 +13,13 @@ export function since({ from = 0, to = Infinity, again = Infinity }: SceneAct, t
 
 /** From so many m a character on, people would be giants, or dots between the houses. */
 const PEOPLE = 3.6;
-/** From so many on, a boat drawn as in a story would be as long as the river is wide. */
-export const CRAFTS = 2.3;
-/** What is large enough to be seen from anywhere: from there on as a few characters (distant.ts). */
-const LARGE: Partial<Record<SceneActKind, number>> = {
-  boats: CRAFTS,
-  drive: PEOPLE,
-  train: CRAFTS,
-  bells: PEOPLE,
-};
+/** What is large enough to be told apart from anywhere, be it as a few characters. */
+const LARGE: ReadonlySet<SceneActKind> = new Set(['boats', 'drive', 'train']);
 const FLIES: ReadonlySet<string> = new Set(['egret', 'bird']);
 /** Smoke goes up from a town, and birds cross it, whichever way one looks at it. */
-const inSky = (act: SceneAct) =>
+export const inSky = (act: SceneAct) =>
   act.kind === 'smoke' || (act.kind === 'animals' && !!act.path && FLIES.has(act.of));
 
-/** Whether a year's everyday life has an act as a story would, seen at so many m a character. */
-export const isNear = (act: SceneAct, wide: number) =>
-  inSky(act) || wide < (LARGE[act.kind] ?? PEOPLE);
-/** And whether it has it at all. */
-export const isShown = (act: SceneAct, wide: number) => act.kind in LARGE || isNear(act, wide);
+/** Whether one sees an act of a year's everyday life at so many m a character. */
+export const isShown = (act: SceneAct, wide: number) =>
+  LARGE.has(act.kind) || inSky(act) || wide < PEOPLE;

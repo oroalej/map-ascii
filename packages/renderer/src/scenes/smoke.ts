@@ -1,17 +1,17 @@
 /**
- * Smoke that billows out of a place and drifts off on a steady wind: round heads that grow as they
- * rise, dense where they come out and thinner the older they are, until the map shows through.
+ * Smoke that billows out of a place and drifts off over all else on a steady wind: round heads that
+ * grow as they rise, dense where they come out and thinner the older they are, until the map shows through.
  */
 import { noise } from './noise';
-import { clamp, dimmed, ease, mix, type Ink, type Stage } from './stage';
+import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from './stage';
 
-export type Plume = {
+type Plume = {
   /** Where the `n`th head comes out, which it does at `born` s; none if nothing burns by then. */
   source: (n: number, born: number) => readonly [x: number, y: number] | undefined;
   /** How many heads there are at a time, and how long each lasts, s. */
   heads: number;
   lasts: number;
-  /** How large one is as it comes out and at the end, m. */
+  /** How far one reaches as it comes out and at the end, m. */
   grows: readonly [number, number];
   /** Where the wind takes it, m/s. */
   drift: readonly [number, number];
@@ -86,7 +86,7 @@ export function smoke(stage: Stage, plume: Plume, time: number) {
           row,
           glyph,
           under && glow > 0.05 ? shades![Math.round(glow * 7)]![shade]! : plain[0]![shade]!,
-          glow > 0.3 ? 16 : 0,
+          glow > 0.3 ? On.lit | On.over : On.over,
         );
       }
     }

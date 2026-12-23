@@ -28,7 +28,7 @@ function crater(stage: Stage, x: number, y: number, radius: number, time: number
     }
 }
 
-/** What flies out of it in arcs, and stays where it falls. */
+/** What flies out of it to all sides, and stays where it falls. */
 function debris(stage: Stage, x: number, y: number, radius: number, time: number, tag: number) {
   for (let i = 0; i < DEBRIS; i++) {
     const [angle, far] = [(i + stage.dice(i, tag)) * (TURN / DEBRIS), stage.dice(i, tag + 1)];
@@ -40,30 +40,29 @@ function debris(stage: Stage, x: number, y: number, radius: number, time: number
       stage.mark(bx, by, '%o&,'[i & 3]!, SOIL[0]!);
       continue;
     }
-    // Seen from above, what is high up is a little further up the screen.
-    const high = radius * 0.7 * 4 * at * (1 - at);
     const hot = mix(0xffc65a, 0x8a5a3a, at);
-    stage.mark(bx - Math.cos(angle) * stage.wide * 1.5, by - high * 0.95 + stage.tall * 0.4, "'", dimmed(hot, 0.4), On.lit); // prettier-ignore
-    stage.mark(bx, by - high, i & 1 ? '#' : '%', hot, On.lit);
+    stage.mark(bx - Math.cos(angle) * stage.wide * 1.5, by - Math.sin(angle) * stage.tall, "'", dimmed(hot, 0.4), On.lit); // prettier-ignore
+    stage.mark(bx, by, i & 1 ? '#' : '%', hot, On.lit);
   }
 }
 
-/** Clods in the fountain of earth it throws up, and how long that hangs in the air, s. */
+/** Clods in the earth it throws up, and how long those are in the air, s. */
 const CLODS = 54;
 const HANGS = 1.7;
-/** Earth goes up in a sheaf out of the crater, comes to a stand, and rains down again. */
-function fountain(stage: Stage, x: number, y: number, radius: number, time: number, tag: number) {
+/** Earth flies up out of the crater, and rains down all round it. */
+function clods(stage: Stage, x: number, y: number, radius: number, time: number, tag: number) {
   if (time > HANGS) return;
   for (let i = 0; i < CLODS; i++) {
-    const [aside, force, late] = [stage.dice(i, tag + 9) - 0.5, stage.dice(i, tag + 10), stage.dice(i, tag + 11)]; // prettier-ignore
+    const [turn, force, late] = [(i + stage.dice(i, tag + 9)) * (TURN / CLODS), stage.dice(i, tag + 10), stage.dice(i, tag + 11)]; // prettier-ignore
     const at = (time - 0.05 - 0.2 * late) / (HANGS * (0.55 + 0.4 * force));
     if (at < 0 || at > 1) continue;
-    const high = radius * (0.7 + 1.5 * force * (1 - 1.4 * Math.abs(aside)));
-    const [cx, cy] = [x + aside * radius * 2.6 * at ** 0.8, y - high * 4 * at * (1 - at)];
+    const out = radius * (0.35 + 1.1 * force) * at ** 0.7;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const [cx, cy] = [x + cos * out, y + sin * out];
     const ink = mix(0xc79a62, 0x5e4a36, clamp(at * 1.3 - 0.2 * late));
     stage.mark(cx, cy, at < 0.75 ? '#%&8'[i & 3]! : 'o:,.'[i & 3]!, ink);
     // Loose soil trails behind the larger ones.
-    if (i % 3 === 0 && at < 0.5) stage.mark(cx - aside * stage.wide * 2, cy + stage.tall, ':', dimmed(ink, 0.3)); // prettier-ignore
+    if (i % 3 === 0 && at < 0.5) stage.mark(cx - cos * stage.wide * 1.5, cy - sin * stage.tall, ':', dimmed(ink, 0.3)); // prettier-ignore
   }
 }
 
@@ -108,14 +107,14 @@ export function blast(
     const lift = Math.max(0, time - 0.35);
     puffs.push({
       x: x + Math.cos(angle) * out + lift * radius * 0.07 * (1 + size),
-      y: y + Math.sin(angle) * out * 0.85 - lift * radius * 0.1 * (1 + turn),
+      y: y + Math.sin(angle) * out - lift * radius * 0.1 * (1 + turn),
       r: radius * (0.34 + 0.22 * size) * grown * (1 + 0.09 * lift),
       heat: 1.15 * (1 - ease(0.1, cools + 0.5, time)),
       thin: ease(1.6 + 2 * size, clears, time),
       own: i,
     });
   }
-  // A thin column goes on rising out of the crater.
+  // Thin smoke goes on coming out of the crater.
   if (time > 1.5 && (smolders || time < clears))
     for (let i = 0; i < 5; i++) {
       const at = (time / 5 + i / 5) % 1;
@@ -129,8 +128,8 @@ export function blast(
       });
     }
   puffs.sort((a, b) => a.r - b.r);
-  billow(stage, puffs, SMOKE, { tag });
-  fountain(stage, x, y, radius, time, tag);
+  billow(stage, puffs, SMOKE, { tag, on: On.over });
+  clods(stage, x, y, radius, time, tag);
 
   const glare = time < 0.12 ? 0.8 : 0.8 * Math.exp(-(time - 0.12) * 3);
   if (glare > 0.02) stage.glow(x, y, radius * 5, 0xffb060, glare);

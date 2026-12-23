@@ -1,6 +1,6 @@
 import type { Act } from '../act';
 import { noise } from '../noise';
-import { person } from '../people';
+import { isMark, person, roomOf } from '../people';
 import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../stage';
 
 /** The part of it that gives way, as shares of its length. */
@@ -13,9 +13,12 @@ const CREAKS = [-2.5, -1.5, -0.75];
 const STEEL = 0xa9b4c0,
   TIMBER = 0xa07a4e;
 const CLOTHES = [0xf6f2e6, 0xe2584a, 0x4f94e0, 0xf2cc48, 0x6cc27c, 0xee8fb4, 0xf39a4a, 0xb48ae0];
-const SKIN = [0xe8b088, 0xd09468, 0xf0c49c];
+const SKIN = 0xf0c49c;
 /** Seconds a ring on the water lasts. */
 const RINGS = 3.4;
+/** Half as long as a piece of its truss that sticks out of the water, m, and as a plank. */
+const WRECK = 5,
+  PLANK = 1.1;
 const FOAM = 0xe4f4ff,
   DEEP = 0x2b63a4;
 
@@ -35,18 +38,21 @@ function ripple(
     for (let i = 0; i < steps; i++) {
       const angle = (i / steps) * Math.PI * 2;
       const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-      // Water seen at a slant: its rings are flatter than wide.
-      const [px, py] = [x + dx * reach, y + dy * reach * 0.8];
+      const [px, py] = [x + dx * reach, y + dy * reach];
       stage.mark(px, py, leanOf(-dy, dx), mix(FOAM, DEEP, 0.25 + 0.75 * at), on(px, py));
     }
   }
 }
 
-/** One of the crowd: a head over a pair of shoulders. */
+/** One of the crowd, who looks down at the water: from further off no more than a head. */
 function onlooker(stage: Stage, col: number, row: number, own: number, waves: boolean) {
+  if (!isMark(stage)) {
+    const [x, y] = [(col + 0.5) * stage.wide, (row + 0.5) * stage.tall];
+    person(stage, 'townsfolk', own, x, y, (own & 1 ? 1 : -1) * Math.PI / 2, { bare: true, ...(waves && { does: 'kerchief' }) }); // prettier-ignore
+    return;
+  }
   const pick = <T,>(list: readonly T[], tag: number) => list[Math.floor(stage.dice(own, tag) * list.length)]!; // prettier-ignore
-  stage.set(col, row, waves ? 'Y' : stage.dice(own, 3) > 0.5 ? 'o' : '0', pick(SKIN, 2));
-  stage.set(col, row + 1, '#', pick(CLOTHES, 1));
+  stage.set(col, row, stage.dice(own, 3) > 0.5 ? 'o' : '0', waves ? SKIN : pick(CLOTHES, 1));
 }
 
 export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
@@ -88,6 +94,8 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
     (Math.abs(dy) * long) / 2 + Math.abs(dx) * (reach + tall) + tall,
   ];
   const [midCol, midRow] = [Math.floor(mx / wide), Math.floor(my / tall)];
+  // As close as they can stand.
+  const [apart, behind] = isMark(stage) ? [2, 1] : roomOf(stage).map((room, i) => Math.round((room / (i ? tall : wide)) * 0.8)) as [number, number]; // prettier-ignore
   const crowd: { col: number; row: number; u: number; v: number; own: number }[] = [];
   for (let row = -Math.ceil(spanY / tall); row <= spanY / tall; row++)
     for (let col = -Math.ceil(spanX / wide); col <= spanX / wide; col++) {
@@ -116,8 +124,8 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
         continue;
       }
       stage.set(atCol, atRow + jolt, '=', dimmed(TIMBER, since > 0.4 ? 0.2 : 0.45));
-      // Head by head across the deck, as close as they can stand.
-      if (((row + col) & 1) === 0 && Math.abs(v) < half - 0.35 * tall) crowd.push({ col: atCol, row: atRow, u, v, own }); // prettier-ignore
+      // Head by head across the deck.
+      if ((row + 400) % behind === 0 && (col + 400 + (((row + 400) / behind) & 1) * (apart >> 1)) % apart === 0 && Math.abs(v) < half - 0.35 * tall) crowd.push({ col: atCol, row: atRow, u, v, own }); // prettier-ignore
     }
 
   const share = people / Math.max(1, crowd.length);
@@ -143,7 +151,6 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
       const away = Math.atan2(dy, dx) + (first === gone < 1 ? Math.PI : 0);
       person(stage, 'townsfolk', own, px, py, away, {
         ...(gone < 1 ? { walks: stage.beat(5, stage.dice(own, 5)) & 3 } : { stands: 0 }),
-        small: true,
       });
       continue;
     }
@@ -163,17 +170,12 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
     ] as const) {
       const [wx, wy] = place(at * long, side * half);
       const [cx, cy] = [dx * Math.cos(turn) - dy * Math.sin(turn), dy * Math.cos(turn) + dx * Math.sin(turn)]; // prettier-ignore
-      for (let step = -5; step <= 5; step++)
-        for (const beam of [0, 1]) {
-          // It sinks away at one end.
-          const [px, py] = [wx + cx * step * wide, wy + cy * step * wide + beam * tall];
-          stage.mark(
-            px,
-            py,
-            (step + beam) & 1 ? '=' : 'X',
-            dimmed(STEEL, 0.15 + 0.065 * (step + 5)),
-          );
-        }
+      // It sinks away at one end.
+      const steps = Math.max(2, Math.round((WRECK * 2) / wide));
+      for (let step = 0; step <= steps; step++) {
+        const out = (step / steps - 0.5) * 2 * WRECK;
+        stage.mark(wx + cx * out, wy + cy * out, step & 1 ? '=' : 'X', dimmed(STEEL, 0.15 + (0.65 * step) / steps)); // prettier-ignore
+      }
     }
 
   const heading = (flows * Math.PI) / 180;
@@ -194,7 +196,7 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
       for (let step = -reaches; step <= reaches; step += wide * 0.7)
         for (const thick of [-0.5, 0.5]) {
           const off = thick * PIECE * (1 - 0.6 * at) * 0.8;
-          stage.mark(cx + tx * step - ty * off, cy + ty * step + tx * off + at * tall, thick < 0 ? '#' : '=', dimmed(TIMBER, 0.05 + 0.5 * at)); // prettier-ignore
+          stage.mark(cx + tx * step - ty * off, cy + ty * step + tx * off, thick < 0 ? '#' : '=', dimmed(TIMBER, 0.05 + 0.5 * at)); // prettier-ignore
         }
       continue;
     }
@@ -214,10 +216,9 @@ export const bridge: Act<'bridge'> = (stage, act, time, seed) => {
       const [px, py] = place(u + (stage.dice(own, seed + 10) - 0.5) * 3, (stage.dice(own, seed + 11) - 0.5) * width); // prettier-ignore
       const sway = Math.sin(hit * 0.5 + own) * 0.8;
       const turns = own * 1.3 + hit * 0.12;
-      const [tx, ty] = [Math.cos(turns), Math.sin(turns) * 0.8];
+      const [tx, ty] = [Math.cos(turns) * PLANK, Math.sin(turns) * PLANK];
       const [cx, cy] = [px + sx * drifts + sy * sway, py + sy * drifts - sx * sway];
-      for (const step of [-1, 0, 1])
-        stage.mark(cx + tx * step * wide, cy + ty * step * wide, Math.abs(ty) < 0.4 ? '=' : leanOf(tx, ty), dimmed(TIMBER, 0.15), wet(cx, cy)); // prettier-ignore
+      stage.line([cx - tx, cy - ty], [cx + tx, cy + ty], dimmed(TIMBER, 0.15), { on: wet(cx, cy), ...(Math.abs(ty) < 0.4 && { glyph: '=' }) }); // prettier-ignore
     }
   }
   // For a while the water won't be still.
@@ -247,8 +248,7 @@ function splash(
   for (let i = 0; i < 16; i++) {
     const angle = (i + stage.dice(own + i, 31)) * 0.393;
     const far = (0.3 + 2.8 * stage.dice(own + i, 32)) * (0.35 + 0.8 * at);
-    const up = 3.2 * stage.dice(own + i, 33) * 4 * at * (1 - at);
-    const [px, py] = [x + Math.cos(angle) * far, y + Math.sin(angle) * far * 0.7 - up];
+    const [px, py] = [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
     // Dense where it is thrown up, then single drops.
     const drop = Math.floor((at * 0.75 + 0.35 * stage.dice(own + i, 34)) * DROPS.length);
     stage.mark(px, py, DROPS[drop] ?? '.', ink(at * 0.9), on(px, py));

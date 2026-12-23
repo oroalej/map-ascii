@@ -51,8 +51,10 @@ describe('fire', () => {
   });
 
   it('dies down toward its end', () => {
-    const count = (time: number) => burning(played([{ ...fire, to: 14 }], time)).length;
-    expect(count(13.9)).toBeLessThan(count(10) * 0.9);
+    // Its coals are still there at its end, but they glow no more.
+    const glows = (time: number) =>
+      played([{ ...fire, to: 14 }], time).marks.reduce((sum, value, i) => sum + (i % 4 ? 0 : value), 0); // prettier-ignore
+    expect(glows(13.9)).toBeLessThan(glows(10) * 0.7);
   });
 
   it('stays where it burns on the ground while the map pans', () => {
@@ -77,6 +79,22 @@ describe('flood', () => {
     expect(Math.abs(later! - full!)).toBeLessThan(full! * 0.05);
   });
 
+  it('breaks on the houses in its way', () => {
+    const houses: HistoryPosition[][] = [
+      [
+        [20, -10],
+        [40, -10],
+        [40, 10],
+        [20, 10],
+      ],
+    ];
+    const bright = (acts: HistoryScene['acts']) => {
+      const stage = played(acts, 12);
+      return places(stage, (i) => stage.marks[i * 4 + 2]! > 160).filter(([x, y]) => x > 14 && x < 46 && y > 8 && y < 20).length; // prettier-ignore
+    };
+    expect(bright([{ ...flood, houses }])).toBeGreaterThan(bright([flood]) + 3);
+  });
+
   it('never covers roofs', () => {
     const stage = played([flood], 9);
     expect(places(stage, (i) => !stage.rules[i] || !!(stage.rules[i] & On.roofs))).toEqual([]);
@@ -84,19 +102,56 @@ describe('flood', () => {
 });
 
 describe('storm', () => {
-  const storm = { kind: 'storm', strength: 1, toward: 250 } as const;
+  const winds = (strength: number, toward = 250) => [{ from: 0, toward, strength }];
 
   it('drives more rain the stronger it is', () => {
-    const drops = (strength: number) => places(played([{ ...storm, strength }], 3), () => true);
-    expect(drops(1).length).toBeGreaterThan(drops(0.3).length * 2);
+    const drops = (strength: number) => places(played([{ kind: 'storm', winds: winds(strength) }], 3), () => true); // prettier-ignore
+    expect(drops(1).length).toBeGreaterThan(drops(0.3).length * 1.5);
   });
 
-  it('leaves its eye clear, wherever along the path that is', () => {
-    const eye = { path: [[0, 0], [-60, 0]] as [HistoryPosition, HistoryPosition], radius: 100 }; // prettier-ignore
-    const stage = played([{ ...storm, eye }], 60);
-    const clouds = places(stage, () => true);
-    expect(clouds.filter(([x, y]) => Math.hypot(x + 60, y) < 5)).toEqual([]);
-    expect(clouds.length).toBeGreaterThan(1000);
+  it('darkens the town, and lets the sun out once it hardly blows', () => {
+    const act = { kind: 'storm', winds: [...winds(1), { from: 6, toward: 250, strength: 0.02 }] } as const; // prettier-ignore
+    const lit = (time: number) => played([act], time).light.reduce((sum, value) => sum + value, 0);
+    expect(lit(12)).toBeGreaterThan(lit(5) * 1.2);
+  });
+
+  it('stays where it is on the ground while the map pans', () => {
+    const act = { kind: 'storm', winds: winds(1) } as const;
+    const shifted = { ...VIEW, base: [10, 0] as const, project: (x: number, y: number) => [40 + x / 2, 30 - y / 3] as const }; // prettier-ignore
+    const [here, there] = [played([act], 4), played([act], 4, shifted)];
+    const same = Array.from({ length: 80 }, (_, i) => i + 10).filter((i) => there.marks[(30 * 100 + i - 10) * 4 + 3] === here.marks[(30 * 100 + i) * 4 + 3]); // prettier-ignore
+    expect(same.length).toBeGreaterThan(70);
+  });
+});
+
+describe('unroofing', () => {
+  const rings: HistoryPosition[][] = [
+    [
+      [-20, -12],
+      [20, -12],
+      [20, 12],
+      [-20, 12],
+    ],
+  ];
+  // It blows to the left, so the right side is the one it takes hold of.
+  const act = { kind: 'unroofing', rings, whole: 1, seconds: 6, winds: [{ from: 0, toward: 270, strength: 1 }] } as const; // prettier-ignore
+  const bare = (time: number) => places(played([act], time), (i) => i >= 0);
+  const roofs = (stage: Stage) => places(stage, (i) => stage.rules[i] === On.roofs);
+
+  it('lays a roof bare from its windward side on, and no more than that roof', () => {
+    const counts = [2, 6, 10, 14, 30].map((time) => roofs(played([act], time)).length);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+    expect(counts.at(-1)).toBeGreaterThan(100);
+    const all = roofs(played([act], 30));
+    expect(Math.max(...all.map(([x, y]) => Math.max(Math.abs(x) - 20, Math.abs(y) - 12)))).toBeLessThan(0); // prettier-ignore
+  });
+
+  it('blows the sheets away with the wind, and leaves them there', () => {
+    const [later, latest] = [bare(40), bare(60)];
+    expect(later).toEqual(latest);
+    const away = later.filter(([x]) => Math.abs(x) > 24);
+    expect(away.length).toBeGreaterThan(3);
+    expect(away.every(([x]) => x < 0)).toBe(true);
   });
 });
 

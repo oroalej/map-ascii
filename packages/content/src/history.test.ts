@@ -50,7 +50,7 @@ const moment = {
   zoom: 17,
   sources,
 };
-const life = { still: 4, acts: [{ kind: 'bells' as const, at: [1, 2] as [number, number] }] };
+const life = { still: 4, acts: [{ kind: 'smoke' as const, spots: [[1, 2] as [number, number]] }] };
 const pack = {
   history: {
     builtUp,

@@ -1,4 +1,4 @@
-/** The band, the monument and what people do in a crowd. */
+/** The band, and what people do in a crowd. */
 import type { HistoryPosition, SceneAct } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { LETTERS } from '../shaders/ascii';
@@ -33,9 +33,10 @@ function find(glyphs: string, act: SceneAct, time: number, still = false) {
 }
 
 describe('band', () => {
-  const CAP = 0x7f9cff;
+  /** They are a mark each from here, in the white of their uniform. */
+  const WHITE = 0xf4f6fa;
   const band: SceneAct = { kind: 'band', path: [at(0, 80), at(120, 80)], count: 10, speed: 5, start: 60, stops: true }; // prettier-ignore
-  const caps = (time: number) => find('O', band, time).filter(({ color }) => color === CAP);
+  const caps = (time: number) => find('o', band, time).filter(({ color }) => color === WHITE);
 
   it('has as many in it as the story says, three abreast behind the leader', () => {
     const all = caps(2);
@@ -50,21 +51,14 @@ describe('band', () => {
     expect(front(4)).toBeLessThan(front(14));
     expect(front(40)).toBe(front(14));
     // The big drum is struck again and again.
-    const struck = [30, 30.5, 31, 31.5].map((time) => find('*', band, time + 0.1).length);
+    const struck = [30, 30.5, 31, 31.5].map((time) => find('@', band, time + 0.1).length);
     expect(Math.min(...struck)).toBeGreaterThan(0);
-  });
-});
-
-describe('monument', () => {
-  it('has as many portraits as there were people', () => {
-    const portraits = find('0O', { kind: 'monument', at: at(80, 120), tall: 60, portraits: 15 }, 1);
-    expect(portraits).toHaveLength(15);
   });
 });
 
 describe('crowd', () => {
   const middle = at(80, 80);
-  const heads = (act: SceneAct, time: number) => find('O', act, time);
+  const heads = (act: SceneAct, time: number) => find('o', act, time);
 
   it('gathers from all sides and is all there in time', () => {
     const gathers: SceneAct = { kind: 'crowd', at: middle, radius: 26, who: 'settler', count: 9, gathers: 6 }; // prettier-ignore
@@ -94,14 +88,5 @@ describe('crowd', () => {
     for (const time of [0, 3, 7, 12])
       for (const { col, row } of find('o', plays, time))
         expect(Math.hypot(col - 80, row * 2 - 80)).toBeLessThan(42);
-  });
-
-  it('is taught one lesson after another at the blackboard', () => {
-    const teaches: SceneAct = { kind: 'crowd', at: middle, radius: 12, who: 'teacher', count: 1, does: 'teaches' }; // prettier-ignore
-    const written = (glyph: string, time: number) => find(glyph, teaches, time).length;
-    expect(written('B', 0.5)).toBe(0);
-    expect(written('B', 8)).toBe(1);
-    expect(written('B', 20)).toBe(0);
-    expect(written('5', 20)).toBe(1);
   });
 });

@@ -1,7 +1,8 @@
-import type { CityHistory } from '@atlas/shared';
+import { pointInPolygon, type CityHistory, type SceneAct } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import type { TileFeatureLike, TileLayerLike } from '../raster/geometry';
-import { EXTENT, tileToLngLat } from '../raster/tile-space';
+import { EXTENT, signedArea, tileToLngLat, type TilePoint } from '../raster/tile-space';
+import { centerOf, cutOut } from './clearings';
 import { clipLine, clipRing, createEraTiles, cutLine } from './era';
 
 const tile = { z: 16, x: 55_191, y: 30_270 };
@@ -144,6 +145,95 @@ it('grows the same groves in every tile they reach into, and none in a town', ()
   });
   const inTown = propertiesIn(town.layers({}, tile, 1600, 16));
   expect(inTown.filter((p) => p.class === 'trees' || p.class === 'grass')).toEqual([]);
+});
+
+it('grows no made-up tree where the scenes of a year play', () => {
+  const open = { ...history, countryside: true, features: [], settlements: [] };
+  const grown = (country: CityHistory, year: number) => {
+    const layers = createEraTiles(country).layers({}, tile, year, 16);
+    const all = Object.values(layers).flatMap((l) =>
+      Array.from({ length: l.length }, (_, i) => l.feature(i)),
+    );
+    const of = (name: string) =>
+      new Map(all.flatMap((f) => (f.properties.class === name ? [[f.properties.id, f.loadGeometry()]] : []))); // prettier-ignore
+    return { groves: of('trees'), meadows: of('grass'), trees: of('tree') };
+  };
+  const before = grown(open, 1600);
+  const [[felled, trunk], [passed, overflown]] = [...before.trees] as [
+    [string, TilePoint[][]],
+    [string, TilePoint[][]],
+  ];
+  const [grove, outline] = [...before.groves].find(([, [ring]]) =>
+    ring!.every((p) => p.x > 0 && p.y > 0 && p.x < EXTENT && p.y < EXTENT),
+  )!;
+  const middle = centerOf(outline[0]!);
+  const place = (p: TilePoint, dx = 0) => at(p.x + dx, p.y);
+  const [square, tree, sky] = [place(middle), trunk[0]![0]!, overflown[0]![0]!];
+  const crowd: SceneAct = { kind: 'crowd', who: 'friar', at: square, radius: 10, count: 9 };
+  const scenery: SceneAct[] = [
+    { kind: 'animals', of: 'egret', path: [place(sky, -90), place(sky, 90)], count: 5 },
+    { kind: 'smoke', spots: [place(sky)] },
+    { kind: 'lights', of: 'candles', at: square, radius: 900, count: 9, seconds: 1 },
+  ];
+  const walk: SceneAct = {
+    kind: 'walk',
+    who: 'friar',
+    path: [place(tree, -90), place(tree, 90)],
+    count: 4,
+  };
+  const about = { title: '', note: '', sources: [] };
+  const storied: CityHistory = {
+    ...open,
+    stops: [
+      { ...about, year: 1600, life: { still: 1, acts: [walk] } },
+      { ...about, year: 1700 },
+    ],
+    moments: [
+      {
+        id: 'moment/fair',
+        stop: 1600,
+        when: '1600',
+        title: '',
+        text: '',
+        at: square,
+        zoom: 18,
+        sources: [],
+        scene: { still: 1, acts: [crowd, ...scenery] },
+      },
+    ],
+  };
+  const after = grown(storied, 1600);
+  const area = (rings: readonly TilePoint[][]) =>
+    rings.reduce((sum, ring) => sum + Math.abs(signedArea(ring)) / 2, 0);
+  const covers = (rings: readonly TilePoint[][], { x, y }: TilePoint) =>
+    rings.some((ring) => pointInPolygon([x, y], [ring.map((p) => [p.x, p.y] as const)]));
+  // Under birds, smoke and light, trees stand as they did.
+  expect(after.trees.has(felled)).toBe(false);
+  expect(after.trees.get(passed)).toEqual(overflown);
+  // The grove opens where the people are, and grows on all round them.
+  const left = after.groves.get(grove)!;
+  expect([covers(outline, middle), covers(left, middle)]).toEqual([true, false]);
+  expect(area(left)).toBeLessThan(area(outline));
+  expect(area(left)).toBeGreaterThan(area(outline) * 0.6);
+  expect(after.groves.size).toBe(before.groves.size);
+  expect(after.meadows).toEqual(before.meadows);
+  // It lasts until the next stop.
+  expect(grown(storied, 1650)).toEqual(after);
+  expect(grown(storied, 1700)).toEqual(before);
+});
+
+it('cuts a clearing out of a grove', () => {
+  const ring = [0, 1, 2, 3].map((i) => ({ x: i % 3 ? 100 : 0, y: i > 1 ? 100 : 0 }));
+  const area = (clearing: Parameters<typeof cutOut>[1]) =>
+    cutOut(ring, clearing).reduce((sum, piece) => sum + Math.abs(signedArea(piece)) / 2, 0);
+  const middle = { x: 50, y: 50 };
+  expect(area({ a: middle, b: middle, wide: 10 })).toBeCloseTo(100 ** 2 - 20 ** 2);
+  // A path across it leaves both sides, and one beside it leaves it as it is.
+  const across = { a: { x: -50, y: 50 }, b: { x: 150, y: 50 }, wide: 10 };
+  expect(cutOut(ring, across)).toHaveLength(2);
+  expect(area(across)).toBeCloseTo(100 * 80);
+  expect(cutOut(ring, { a: { x: -50, y: -20 }, b: { x: 150, y: -20 }, wide: 10 })).toEqual([ring]);
+  expect(cutOut(ring, { a: middle, b: middle, wide: 60 })).toEqual([]);
 });
 
 it("stands today's buildings and streets in for the old ones on ground the town had reached", () => {

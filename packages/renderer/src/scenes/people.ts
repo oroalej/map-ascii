@@ -1,26 +1,36 @@
 /**
  * The people of a scene: the map's own figures (drawings/figures/people.ts), dressed for their time
- * and place (dress.ts). They are drawn larger than life, or from as far as a story is told each
- * would be a dot.
+ * and place (dress.ts). They are as large as anyone else on the map, from however far one looks, and
+ * at last a mark each, which has nothing left to tell but the color of a shirt.
  */
 import type { ScenePerson } from '@atlas/shared';
+import { TINY } from '../characters';
 import { ARTS, artStamp, FACINGS, layered, type Art } from '../drawings/stamps';
-import { DRESS, type Dress, type Held } from './dress';
-import { sprite } from './sprite';
-import { mix, On, type Ink, type Paints, type Plan, type Stage } from './stage';
+import { DRESS, type Dress } from './dress';
+import { mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
 
-/** From how many meters a character on they are a size smaller, and at last a mark each. */
-const SIZES = [1.8, 2.9, 6];
 /** Which of its facings a drawing takes for each eighth of a turn, and how turned (agents.ts). */
 const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
 /** How many characters one of each size takes with room round them, across the screen and down. */
 const ROOMS = [
   [7, 4],
   [6, 4],
-  [4, 3],
+  [4, 2],
   [2, 1],
 ] as const;
+/** The size that is a mark: nothing worn or carried shows, but a light. */
+const MARK = 3;
+/**
+ * The size where a character is as tall as shoulders are broad: whoever heads to a side has all of
+ * them in one row, or a crowd of them would fall apart into its strokes.
+ */
+const FLAT = 2;
 
+/** The map's drawings of people, and those of the scenes. */
+const DRAWN = { ...ARTS, ...DRESS };
+/** What someone has on them besides their clothes: some of it is the map's own. */
+export type Carried = Dress | 'basket' | 'candle' | 'umbrella';
+type Drawn = Carried | 'adult' | 'child' | 'idle' | 'child-idle';
 type Look = {
   shirts: readonly Ink[];
   legs?: Ink;
@@ -34,7 +44,8 @@ type Look = {
   worn?: readonly Dress[];
   /** One or the other of these. */
   arms?: readonly Dress[];
-  held?: Held;
+  /** What they have with them if they carry nothing else. */
+  with?: Carried;
   child?: true;
 };
 const STEEL = 0xd5dbe5,
@@ -46,14 +57,14 @@ const LOOKS: Readonly<Record<ScenePerson, Look>> = {
   conquistador: { shirts: [0xc8ced8, 0xb9c1cf], legs: 0xd0483a, hair: STEEL, head: 'O', arms: ['lance', 'lance', 'rifle'] }, // prettier-ignore
   friar: { shirts: [0xa8713f, 0x9a6a42], hair: 0xd9a06a, head: '0', robe: true },
   priest: { shirts: [0xf4f0e6], legs: 0x5a5a66, robe: true },
-  bishop: { shirts: [0xb06adf], hair: 0xffe9a8, head: 'A', robe: true, held: 'crozier' },
+  bishop: { shirts: [0xb06adf], hair: 0xffe9a8, head: '8', robe: true, with: 'crozier' },
   nun: { shirts: [0x6f86d0], hair: 0xf5f7ff, robe: true, worn: ['cornette'] },
   student: { shirts: [0xf2f4f8], legs: 0x5f86d0 },
   guard: { shirts: [0x6f86c8], legs: 0xc8ced8, hair: 0x8fa0d8, head: 'O', worn: ['rifle'] },
   guerrilla: { shirts: [0xb59a6a, 0x9fae72, 0xc7b48a], legs: 0x8a7a58, hair: STRAW, head: 'O', worn: ['rifle'] }, // prettier-ignore
   'soldier-japanese': { shirts: [0xc2ad68], legs: 0xa08f58, hair: 0xd8c47c, head: 'O', worn: ['rifle'] }, // prettier-ignore
   worker: { shirts: [0xffa040, 0xd9c08a, 0xd98a4a], legs: 0x86a8dc, hair: STRAW, head: 'O' },
-  porter: { shirts: [0xc9b27a, 0xb5653f, 0xa8a05a], legs: STRAW, worn: ['loads'] },
+  porter: { shirts: [0xc9b27a, 0xb5653f, 0xa8a05a], legs: STRAW, with: 'loads' },
   pilgrim: { shirts: [0xd8ccb4, 0xe8c060, 0xf0a0b8, 0x8ec5f0, 0xd89a6a, 0xc8a8f0, 0xb8d090], legs: 0x86a8dc, hats: 0.12 }, // prettier-ignore
   // Barefoot, a cloth round the head.
   voyador: { shirts: [0xf2c23a, 0xf5d870, 0xe8553f, 0xffffff], legs: SKIN, hair: 0xff6a50 },
@@ -62,61 +73,33 @@ const LOOKS: Readonly<Record<ScenePerson, Look>> = {
     legs: 0x86a8dc,
     hats: 0.08,
   },
-  graduate: { shirts: [0x7a8cf0], hair: 0xa8b4ff, robe: true, worn: ['cap', 'tassel'] },
-  child: { shirts: [0xffffff, 0xf2d24a, 0xf08fb0, 0x6fc07a], legs: 0x86a8dc, child: true },
+  child: {
+    shirts: [0xffffff, 0xf2d24a, 0xf08fb0, 0x6fc07a],
+    legs: 0x86a8dc,
+    head: 'o',
+    child: true,
+  },
   mourner: { shirts: [0xf2d24a, 0xf2d24a, 0xf5e08a, 0xf2f4f8, 0x8a90a0], legs: 0x5a6070 },
   stranger: { shirts: [0x767d8e], legs: 0x5a6070, hair: 0x565c6a },
   teacher: { shirts: [0xf6f8fc, 0xeef2f8], legs: 0xc9d2e2 },
   musician: { shirts: [0xf4f6fa], legs: 0x5f7fe0, hair: 0x7f9cff, head: 'O' },
   'soldier-american': { shirts: [0x5c86e0, 0x5278d0], legs: 0xc8ae70, hair: 0xd8b878, worn: ['brim', 'rifle'] }, // prettier-ignore
+  marcher: { shirts: [0xf4f6fa, 0xf2d24a, 0x6fb0f0, 0xf08fb0, 0x7fcf8a], legs: 0x86a8dc, hair: 0xffffff, head: '0' }, // prettier-ignore
 };
 const HAIR = [0x86665a, 0x6a524a, 0x9a7458];
-/** A flag of no one's: white and gold. */
-const FLAG: Paints = { paint: 0xfff6dc, accent: 0xffcf4a };
 
-/** What they have in their hands, on their head or over it: seen the same whichever way they go. */
-export type Kept = 'books' | 'flowers' | 'basket' | 'umbrella' | 'hammer' | 'candle' | 'desk';
-const KEPT: Readonly<
-  Record<Exclude<Kept, 'umbrella' | 'candle'>, readonly [near: Plan, far: Plan]>
-> = {
-  books: [
-    { glyphs: ['[#]'], parts: ['cpc'], inks: { c: 0x5f8fe8, p: 0xf6f0dc } },
-    { glyphs: ['#'], parts: ['p'], inks: { p: 0xf6f0dc } },
-  ],
-  flowers: [
-    { glyphs: ['%*&'], parts: ['pwg'], inks: { p: 0xff8fb4, w: 0xffffff, g: 0x6fc07a } },
-    { glyphs: ['%*'], parts: ['pw'], inks: { p: 0xff8fb4, w: 0xffffff } },
-  ],
-  basket: [
-    { glyphs: ['{&}'], parts: ['rfr'], inks: { r: 0xd8a050, f: 0x9fd06a } },
-    { glyphs: ['&'], parts: ['r'], inks: { r: 0xd8a050 } },
-  ],
-  // Upside down on their head, its legs in the air.
-  desk: [
-    { glyphs: ['|   |', '[###]'], parts: ['l___l', 'dwwwd'], inks: { l: 0xb07a40, d: 0xc88a48, w: 0xe8b46c } }, // prettier-ignore
-    { glyphs: ['[#]'], parts: ['dwd'], inks: { d: 0xc88a48, w: 0xe8b46c } },
-  ],
-  hammer: [
-    { glyphs: ['T'], parts: ['s'], inks: { s: 0xe4e8f0 } },
-    { glyphs: ['T'], parts: ['s'], inks: { s: 0xe4e8f0 } },
-  ],
+/** How far what someone holds lights the ground, m, and how strongly. */
+const LIGHTS: Partial<Record<Carried, readonly [reach: number, strength: number]>> = {
+  torch: [6, 0.5],
+  candle: [2.6, 0.36],
 };
-/** A parasol, or the paper umbrella that came before it, from above. */
-const PARASOL: Art = [
-  ['/=#=\\', 'lplpl'],
-  ['#(*)#', 'phhhp'],
-  ['\\=#=/', 'dpdpd'],
-];
-const PARASOLS: readonly Ink[] = [0xf4d8a0, 0xe88a7a, 0x8fc8e8, 0xf0eadc, 0xb0d890, 0xd8a8e0];
-/** The `n`th of them, over whoever is at a place. */
-export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
-  const paint = PARASOLS[Math.floor(stage.dice(n, 26) * PARASOLS.length)]!;
-  stage.art('parasol', PARASOL, x, y, { paint, crown: 0xffffff }, { on, bare: true });
-}
+/** What moves by itself as it is held, so many times a second. */
+const STIRS: Partial<Record<Carried, number>> = { flag: 3, torch: 7, pennant: 2.5 };
 
-/** Steps of `idle` (figures/people.ts) with the hands apart, together, and held out. */
+/** Steps of `idle` (figures/people.ts) with the hands apart, together, held out, and drawn back. */
 const CLAP = [10, 4],
-  POINT = 9;
+  POINT = 9,
+  BLOW = [3, 4] as const;
 /** How often they clap, and swing a hammer, a second. */
 const CLAPS = 5,
   BLOWS = 1.7;
@@ -126,23 +109,23 @@ export type Doing = {
   /** `walks`: 0-3 through a stride; else a step of `idle` (figures/people.ts). */
   walks?: number;
   stands?: number;
-  /** On their knees, carrying with both hands up, or waving a handkerchief. */
-  does?: 'kneels' | 'bears' | 'kerchief' | 'claps' | 'points' | 'hammers';
-  keeps?: Kept;
-  /** One of a crowd: a size smaller. */
-  small?: boolean;
-  /** Something else they wear or carry, and something they hold up. */
-  with?: Dress;
-  holds?: Held;
+  /** On their knees, waving a handkerchief, and so on. */
+  does?: 'kneels' | 'kerchief' | 'claps' | 'points' | 'hammers';
+  with?: Carried;
+  /** They are close to something, and keep no ground clear round them. */
+  bare?: boolean;
   on?: number;
 };
 
-/** Which of their drawings people get: 0 is the closest, 3 a mark. */
-const sizeOf = (stage: Stage, small = false) =>
-  Math.min(3, SIZES.filter((from) => stage.wide >= from).length + (small ? 1 : 0));
+/** Whether whoever is on foot, and animals, are too small to be drawn. */
+export const isGone = ({ wide }: Pick<Stage, 'wide'>) => wide > TINY.foot;
+/** Which of their drawings people get: 0 is the closest, `MARK` the last. */
+const sizeOf = (stage: Stage) => Math.min(MARK, scaleOf(stage));
+/** Whether each of them is a mark. */
+export const isMark = (stage: Stage) => sizeOf(stage) === MARK;
 /** How far apart they stand so that nobody is drawn over another, m across the screen and down. */
-export function roomOf(stage: Stage, small = false): readonly [number, number] {
-  const [wide, tall] = ROOMS[sizeOf(stage, small)]!;
+export function roomOf(stage: Stage): readonly [number, number] {
+  const [wide, tall] = ROOMS[sizeOf(stage)]!;
   return [wide * stage.wide, tall * stage.tall];
 }
 
@@ -170,6 +153,21 @@ export const stepsOf = (drawings: readonly Art[], facing: number) => {
   return drawings.slice(facing * each, (facing + 1) * each);
 };
 
+/** Someone who heads to a side, in one row: no shoulders above and below their head, but beside it. */
+const flattened = (drawing: Art): Art =>
+  drawing.map(([glyphs, roles], row) => {
+    const middle = glyphs.length >> 1;
+    const own = row === drawing.length >> 1 && glyphs[middle] === '@';
+    const put = (text: string, by: string, as: string) =>
+      [...text]
+        .map((at, col) => {
+          if (own) return Math.abs(col - middle) === 1 && glyphs[col] === ' ' ? as : at;
+          return col === middle && roles[col] === 'p' ? by : at;
+        })
+        .join('');
+    return [put(glyphs, ' ', '#'), put(roles, ' ', 'p')] as const;
+  });
+
 /** One person, the `n`th of theirs, with their middle at a place in m, facing `angle`. */
 export function person(
   stage: Stage,
@@ -178,135 +176,109 @@ export function person(
   x: number,
   y: number,
   angle: number,
-  { walks, stands = 0, does: doing, keeps, small, with: also, holds, on = 0 }: Doing = {},
+  { walks, stands = 0, does, with: carried = LOOKS[who].with, bare, on = 0 }: Doing = {},
 ) {
-  if (!stage.sees(x, y, stage.wide * 5)) return;
+  if (isGone(stage) || !stage.sees(x, y, stage.wide * 5)) return;
+  const size = sizeOf(stage);
+  const light = carried && LIGHTS[carried];
+  if (light) {
+    const [reach, strength] = light;
+    stage.glow(x + Math.cos(angle) * 0.6, y + Math.sin(angle) * 0.6, reach, 0xff9a3a, strength + 0.05 * Math.sin(stage.time * 9 + n)); // prettier-ignore
+  }
+  // All one sees of whoever is under it, as on the map.
+  if (carried === 'umbrella' && size < MARK) return parasol(stage, n, x, y, on);
+  const [paints, head] = dressOf(stage, who, n);
+  if (size === MARK)
+    return stage.whole(x, y, () => {
+      const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+      mark(stage, col, row, paints.paint, on);
+      if (light) flame(stage, n, col + (Math.cos(angle) < 0 ? -1 : 1), row, on);
+    });
+
   const look = LOOKS[who];
-  const size = sizeOf(stage, small);
-  /** Up, down, and how far through a blow: each hammers in their own time. */
-  const blow = (stage.time * BLOWS + stage.dice(n, 28)) % 1;
-  const raised = blow < 0.6;
-  const does = doing === 'hammers' ? (raised ? 'bears' : undefined) : doing;
-  const [paints, crown] = dressOf(stage, who, n);
   const [facing, turn] = facingOf(angle);
+  /** Drawn back, down, or down with a spark: each hammers in their own time. */
+  const swing = (stage.time * BLOWS + stage.dice(n, 28)) % 1;
+  const blow = swing < 0.6 ? 0 : swing < 0.75 ? 2 : 1;
   const step =
     walks ??
     (does === 'claps'
       ? CLAP[stage.beat(CLAPS, stage.dice(n, 29)) & 1]!
       : does === 'points'
         ? POINT
-        : stands);
+        : does === 'hammers'
+          ? BLOW[blow && 1]
+          : stands);
+  const body: Drawn =
+    does === 'kneels'
+      ? does
+      : look.robe
+        ? 'robe'
+        : walks === undefined
+          ? look.child ? 'child-idle' : 'idle' // prettier-ignore
+          : look.child ? 'child' : 'adult'; // prettier-ignore
+  /** What goes over that, and which step of it: some have their own. */
+  const over: (readonly [Carried, number])[] = (look.worn ?? []).map((name) => [name, step]);
   // Whoever has a sack on their back has no hand free for a weapon.
-  const armed =
-    also === 'bundle' ? undefined : look.arms?.[Math.floor(stage.dice(n, 2) * look.arms.length)];
-  const key = `${who}${size}${crown}/${facing}${turn}/${walks === undefined ? 's' : 'w'}${step}/${does}/${armed}/${also}`;
-  const stamp = stage.stampOf(key, () => {
-    const stays = walks === undefined;
-    const body =
-      does === 'kneels' || does === 'bears'
-        ? DRESS[does]
-        : look.robe
-          ? DRESS.robe
-          : ARTS[look.child ? (stays ? 'child-idle' : 'child') : stays ? 'idle' : 'adult'];
-    const over = [
-      ...(look.worn ?? []),
-      ...(armed ? [armed] : []),
-      ...(also ? [also] : []),
-      ...(does === 'kerchief' ? [does] : []),
-    ].map((name) => DRESS[name]);
-    const pick = (drawings: readonly (readonly Art[])[]) => {
-      const steps = stepsOf(drawings[size] ?? drawings.at(-1)!, size > 2 ? 0 : facing);
-      return steps[step % steps.length]!;
-    };
-    // Upright, whichever way up the drawing will be.
-    const head = crown === 'A' && turn & 2 ? 'V' : crown;
-    const all = layered([pick(body), ...(size > 2 ? [] : over.map(pick))]);
-    return artStamp(all.map(([glyphs, roles]) => [glyphs.replace('@', head), roles]), turn); // prettier-ignore
-  });
-  stage.stamp(stamp, x, y, paints, { on });
-  const held = holds ?? look.held;
-  if (held && size < 3) {
-    const steps = DRESS[held][size]!;
-    const at = (stage.beat(held === 'torch' ? 7 : 3, stage.dice(n, 4)) & 0xffff) % steps.length;
-    stage.art(`${held}${size}/${at}`, steps[at]!, x, y, held === 'flag' ? FLAG : paints, {
-      on,
-      bare: true,
-    });
+  if (look.arms && carried !== 'bundle')
+    over.push([look.arms[Math.floor(stage.dice(n, 2) * look.arms.length)]!, step]);
+  if (carried) {
+    const stirs = STIRS[carried];
+    over.push([carried, stirs ? stage.beat(stirs, stage.dice(n, 4)) % 3 : step]);
   }
-  if (doing === 'hammers' && size < 3)
-    hammer(stage, x, y, angle, raised, blow > 0.6 && blow < 0.75, on);
-  if (keeps && size < 3) keep(stage, keeps, n, size, x, y, angle, on);
-  if (held === 'torch') stage.glow(x, y - stage.tall * 2, 14, 0xff9a3a, 0.35 + 0.05 * Math.sin(stage.time * 9 + n)); // prettier-ignore
+  if (does === 'kerchief') over.push([does, step]);
+  if (does === 'hammers') over.push(['hammer', blow]);
+
+  const key = `${size}${head}/${facing}${turn}/${body}${step}/${over.join()}`;
+  const stamp = stage.stampOf(key, () => {
+    const pick = ([name, at]: readonly [Drawn, number]) => {
+      const drawings = (DRAWN as Record<Drawn, readonly (readonly Art[])[]>)[name];
+      const steps = stepsOf(drawings[size] ?? drawings.at(-1)!, facing);
+      const drawing = steps[at % steps.length]!;
+      return size === FLAT && !facing ? flattened(drawing) : drawing;
+    };
+    const all = layered([
+      pick([body, step]).map(([glyphs, roles]) => [glyphs.replace('@', head), roles] as const),
+      ...over.map(pick),
+    ]);
+    return artStamp(all, turn);
+  });
+  // Shoulder to shoulder nobody blots out who is beside them.
+  stage.whole(x, y, () => stage.stamp(stamp, x, y, paints, { on, bare, spares: size === FLAT }));
 }
 
-/** Puts what someone at a place has where they have it. */
-function keep(
-  stage: Stage,
-  what: Kept,
-  n: number,
-  size: number,
-  x: number,
-  y: number,
-  angle: number,
-  on: number,
-) {
-  // An umbrella hides their head, but leaves their feet to be seen.
-  if (what === 'umbrella') return parasol(stage, n, x, y - stage.tall, on);
-  if (what === 'candle') return candle(stage, n, size, x, y, angle, on);
-  const plan = KEPT[what][size ? 1 : 0];
-  const wide = plan.glyphs[0]!.length;
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  const [ahead, down] = what === 'basket' ? [0, 0] : what === 'desk' ? [0, 1 - plan.glyphs.length] : handsOf(size, angle); // prettier-ignore
-  sprite(stage, plan, col + ahead - (wide >> 1), row + down, on);
-}
-/** How many characters across and down from someone's head their hands are. */
-const handsOf = (size: number, angle: number): readonly [number, number] => {
-  const across = Math.cos(angle) * (size ? 2 : 3);
-  return [Math.round(across), Math.round(Math.sin(angle) * 1.4)];
-};
-
-/** A lit candle in someone's hands: its flame, and a little light round it. */
-function candle(
-  stage: Stage,
-  n: number,
-  size: number,
-  x: number,
-  y: number,
-  angle: number,
-  on: number,
-) {
-  // prettier-ignore
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  const [ahead, down] = handsOf(size, angle);
-  const lick = stage.dice(n, 900 + (stage.beat(5, stage.dice(n, 35)) & 255));
-  stage.set(col + ahead, row + down - 1, lick < 0.6 ? '*' : '^', mix(0xffc050, 0xfff4c8, lick), on | On.lit); // prettier-ignore
-  stage.set(col + ahead, row + down, 'i', 0xf4e6c8, on | On.lit);
-  stage.glow(x + ahead * stage.wide, y, stage.wide * 7, 0xffa040, 0.34 + 0.1 * lick);
+/** Someone from so far that they are a character, the ground clear round them unless others are there. */
+function mark(stage: Stage, col: number, row: number, ink: Ink, on: number) {
+  for (let down = -1; down <= 1; down++)
+    for (let along = -1; along <= 1; along++)
+      if (stage.isFree(col + along, row + down)) stage.clear(col + along, row + down, on);
+  stage.set(col, row, 'o', ink, on);
 }
 
-/** A hammer up over their hands, or down with a spark. */
-function hammer(
-  stage: Stage,
-  x: number,
-  y: number,
-  angle: number,
-  up: boolean,
-  hit: boolean,
-  on: number,
-) {
-  // prettier-ignore
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  const [ahead, down] = handsOf(0, angle);
-  if (up) sprite(stage, KEPT.hammer[0], col + ahead, row + down - 1, on);
-  else if (hit) {
-    stage.set(col + ahead, row + down, '*', 0xfff0b0, on | On.lit);
-    stage.set(col + ahead + 1, row + down - 1, "'", 0xffc860, on | On.lit);
-  } else sprite(stage, KEPT.hammer[0], col + ahead, row + down, on);
+/** A flame of a character, that licks. */
+export function flame(stage: Stage, n: number, col: number, row: number, on = 0) {
+  const lick = stage.dice(n, 900 + (stage.beat(6, stage.dice(n, 35)) & 255));
+  stage.set(col, row, lick < 0.6 ? '*' : '^', mix(0xffb040, 0xfff2c0, lick), on | On.lit);
+}
+
+const PARASOLS: readonly Ink[] = [0xf4d8a0, 0xe88a7a, 0x8fc8e8, 0xf0eadc, 0xb0d890, 0xd8a8e0];
+/** The `n`th of them, as large as an umbrella on the map, over whoever is at a place. */
+export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
+  const size = sizeOf(stage);
+  if (size === MARK) return;
+  const paint = PARASOLS[Math.floor(stage.dice(n, 26) * PARASOLS.length)]!;
+  const steps = ARTS.umbrella[size]!;
+  // It turns a little on its shoulder.
+  const step = stage.beat(0.4, stage.dice(n, 27)) % steps.length;
+  stage.whole(x, y, () => stage.art(`umbrella${size}/${step}`, steps[step]!, x, y, { paint }, { on, bare: true })); // prettier-ignore
 }
 
 /** How someone in the thick of a crowd holds their shoulders and arms, left and right. */
 export type Shoulders = '##' | '()' | '/#' | '#\\' | '\\/';
-/** Someone in the thick of a crowd: a head between two shoulders, three characters in a row. */
+/**
+ * Someone in the thick of a crowd: a head between two shoulders, three characters in a row; and
+ * from further off only a mark, which is brighter with their arms up.
+ */
 export function bust(
   stage: Stage,
   who: ScenePerson,
@@ -316,15 +288,18 @@ export function bust(
   shoulders: Shoulders,
   on = 0,
 ) {
-  if (row < 0 || row >= stage.rows || col < -1 || col > stage.cols) return;
+  if (isGone(stage) || row < 0 || row >= stage.rows || col < -1 || col > stage.cols) return;
   const [{ paint, crown = 0 }, head] = dressOf(stage, who, n);
+  const up = shoulders === '\\/';
   const over = BUSTS[who];
   // Even so their arms go up.
-  const glyphs =
-    over && shoulders !== '\\/' ? over : shoulders[0]! + (over?.[1] ?? head) + shoulders[1]!;
-  stage.set(col - 1, row, glyphs[0]!, over ? crown : mix(paint, 0xffffff, 0.12), on);
-  stage.set(col, row, glyphs[1]!, crown, on);
-  stage.set(col + 1, row, glyphs[2]!, over ? crown : mix(paint, 0, 0.22), on);
+  const glyphs = over && !up ? over : shoulders[0]! + (over?.[1] ?? head) + shoulders[1]!;
+  stage.whole((col + 0.5) * stage.wide, (row + 0.5) * stage.tall, () => {
+    if (isMark(stage)) return mark(stage, col, row, up ? mix(paint, 0xffffff, 0.6) : paint, on);
+    stage.set(col - 1, row, glyphs[0]!, over ? crown : mix(paint, 0xffffff, 0.12), on);
+    stage.set(col, row, glyphs[1]!, crown, on);
+    stage.set(col + 1, row, glyphs[2]!, over ? crown : mix(paint, 0, 0.22), on);
+  });
 }
 /** Whose headdress hides their shoulders. */
-const BUSTS: Partial<Record<ScenePerson, string>> = { nun: '<O>', graduate: '[#]' };
+const BUSTS: Partial<Record<ScenePerson, string>> = { nun: '<O>' };

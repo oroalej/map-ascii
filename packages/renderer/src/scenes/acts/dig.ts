@@ -1,20 +1,33 @@
 import type { HistoryPosition } from '@atlas/shared';
 import type { Act } from '../act';
 import { noise } from '../noise';
-import { person } from '../people';
-import { clamp, leanOf, mix, type Ink, type Route, type Stage } from '../stage';
+import { isGone, isMark, person, roomOf } from '../people';
+import { handsOf } from '../ranks';
+import { clamp, dimmed, leanOf, mix, type Ink, type Route, type Stage } from '../stage';
 
-/** Shares of its time: until when they dig, when the river breaks in and has met, when the old bed is full. */
-const DUG = 0.5,
-  BREAKS = 0.53,
-  MEETS = 0.66,
-  FILLS = 0.62;
+/** How fast the river comes in when the dams at both ends are cut through, m/s. */
+const RUSHES = 8.5;
+/** How long it foams on behind its front, s, and how long until the earth beside it is leveled. */
+const CALMS = 9,
+  LEVELS = 40;
+/** How long before the water comes they climb out, s, and how fast, m/s. */
+const WARNED = 11,
+  CLIMBS = 2;
 /** How broad the heaps of earth on both sides are, m, and in which colors earth comes. */
 const BANK = 9;
 const EARTH = [0x6b4a2c, 0x8a5f36, 0xb07c46, 0xd2a064] as const;
 const WATER = 0x2e80c8,
   FOAM = 0xeef9ff;
 const SPADE = 0xd8dde6;
+/** m of the cut to a gang on each side of it, and how many of a gang have spades. */
+const GANG = 13,
+  SPADES = 7;
+/** From one to the next of a chain that hands baskets up, m, and how fast those go, m/s. */
+const REACH = 2.3,
+  HANDS = 1.5;
+/** How fast the old bed is filled from its ends, m/s, and how fast earth is carried there, m/s. */
+const FILLS = 0.8,
+  CARRIES = 1.3;
 
 /** A character of the ground beside a line: how far along it, 0-1, and how far off it, m. */
 type Place = { col: number; row: number; along: number; off: number };
@@ -59,124 +72,170 @@ function bedOf(stage: Stage, path: readonly HistoryPosition[], reach: number) {
 const earth = (stage: Stage, col: number, row: number, light: number): Ink =>
   EARTH[Math.min(3, Math.floor(clamp(light + (stage.grain(col, row, 11) - 0.5) * 0.5) * 4))]!;
 
+/** How far a clod flies, m. */
+const THROWS = 3;
 /** Someone with a spade: they drive it in, lift it, and throw what is on it aside. */
 function digger(stage: Stage, n: number, x: number, y: number, toward: number) {
-  const swing = stage.still ? 0.5 : (stage.time * 0.75 + stage.dice(n, 31)) % 1;
-  person(stage, 'worker', n, x, y, toward, { stands: 0 });
-  const { wide, tall } = stage;
+  const swing = stage.still ? 0.5 : (stage.time * 0.45 + stage.dice(n, 31)) % 1;
+  person(stage, 'villager', n, x, y, toward, { stands: 0 });
   const [cos, sin] = [Math.cos(toward), Math.sin(toward)];
-  const far = swing < 0.45 ? 2.4 : 1.7;
-  stage.mark(x + cos * wide * far, y + sin * tall * far * 0.7, swing < 0.45 ? leanOf(cos, sin) : '/', SPADE); // prettier-ignore
+  const [bx, by] = handsOf(stage, x, y, toward, swing < 0.45 ? 1.2 : 0.9);
+  if (!isMark(stage)) stage.mark(bx, by, swing < 0.45 ? leanOf(cos, sin) : '=', SPADE); // prettier-ignore
   if (swing < 0.45) return;
-  // The clods fly up and over.
-  const fly = (swing - 0.45) / 0.55;
-  const side = stage.dice(n, 32) < 0.5 ? -1 : 1;
-  for (let i = 0; i < 3; i++) {
-    const at = clamp(fly * 1.2 - i * 0.12);
-    if (at <= 0 || at >= 1) continue;
-    const out = side * at * wide * 5;
-    stage.mark(
-      x + cos * wide * 2 - sin * out,
-      y + sin * tall * 2 + cos * out - Math.sin(at * Math.PI) * tall * 1.6,
-      i ? '.' : '*',
-      EARTH[3],
-    );
-  }
+  // The clods fly off to one side.
+  const at = clamp((swing - 0.45) / 0.5);
+  if (at >= 1) return;
+  const out = (stage.dice(n, 32) < 0.5 ? -1 : 1) * at * THROWS;
+  stage.mark(bx - sin * out, by + cos * out, isMark(stage) ? '.' : '*', EARTH[3]);
 }
 
-/** The new channel, `time` s after they began: dug from one end, flooded from both. */
-function channel(stage: Stage, line: readonly HistoryPosition[], half: number, share: number) {
-  const front = (share / DUG) * 1.03;
-  const flood = clamp((share - BREAKS) / (MEETS - BREAKS)) * 0.5;
-  const settled = clamp((share - MEETS) / 0.3);
+/** How far the river has come in from each end of the cut, m. */
+const floodAt = (time: number, seconds: number) => Math.max(0, time - seconds) * RUSHES;
+
+/** The cut: bare earth in steps down to its middle, then a river that comes in from both ends. */
+function channel(
+  stage: Stage,
+  line: readonly HistoryPosition[],
+  half: number,
+  long: number,
+  time: number,
+  seconds: number,
+) {
+  const flood = floodAt(time, seconds);
   for (const { col, row, along, off } of bedOf(stage, line, half + BANK)) {
     const grain = stage.grain(col, row, 9);
     const away = Math.abs(off) + (grain - 0.5) * stage.wide * 0.7;
-    const dug = along < front + (grain - 0.5) * 0.02;
+    /** How long ago the water got here, s; less than none if it is still to come. */
+    const wet = (flood - Math.min(along, 1 - along) * long) / RUSHES;
     if (away > half) {
-      // Heaps on both sides, which are leveled once the river runs.
-      if (!dug || grain < settled * 1.1) continue;
+      // What came out of it lies in heaps on both sides, until they are leveled.
+      // The dams at both ends are gone as soon as the river comes in.
+      if (grain < (wet / LEVELS) * 1.1 || (wet > 0 && along % 1 === 0)) continue;
       const light = 0.62 + off * 0.011 - (away - half) * 0.03;
       stage.set(col, row, grain < 0.3 ? '&' : grain < 0.65 ? '%' : '#', earth(stage, col, row, light)); // prettier-ignore
-      continue;
-    }
-    const wet = Math.min(along, 1 - along);
-    if (share >= MEETS || (share > BREAKS && wet < flood)) {
+    } else if (wet > 0) {
       // The map's own river runs here; what is new of it rushes and foams.
-      const behind = (flood - wet) * 2;
-      const calm = share >= MEETS ? settled : behind * 2.2;
-      const rush = noise(along * 60 - Math.sign(0.5 - along) * stage.time * 5, off * 0.35, 3);
+      const calm = wet / CALMS;
+      const rush = noise(along * long * 0.2 - Math.sign(0.5 - along) * time * 3, off * 0.35, 3);
       if (rush > 0.35 + calm * 0.65)
         stage.set(col, row, rush > 0.75 ? '%' : rush > 0.55 ? '=' : '~', mix(WATER, FOAM, clamp(rush * 1.3 - calm * 0.6))); // prettier-ignore
       else if (calm < 0.9) stage.set(col, row, grain < 0.5 ? '=' : '~', WATER);
-    } else if (share > BREAKS && wet < flood + 0.045) {
+    } else if (wet > -0.6 && time > seconds) {
       // Its front.
       stage.set(col, row, '@%o*'[Math.floor(stage.grain(col, row, 20 + stage.beat(9)) * 4)]!, FOAM);
-    } else if (dug) {
-      const wall = away > half - stage.wide * 1.1;
-      stage.set(col, row, wall ? '#' : grain < 0.45 ? ':' : grain < 0.8 ? '=' : '%', wall ? EARTH[1] : mix(EARTH[0], 0, 0.25)); // prettier-ignore
     } else {
-      // Not a river yet: ground, and pegs where its banks shall be.
-      const peg = away > half - stage.wide * 1.2;
-      const glyph = peg ? (Math.floor(along * 90) % 4 === 0 ? '|' : '.') : grain < 0.14 ? '"' : grain < 0.3 ? ',' : ' '; // prettier-ignore
-      stage.set(col, row, glyph, peg ? 0xb9a980 : 0x3d4a2a);
+      // Steps along it, each lower one darker; the edge of each catches the light.
+      const deep = clamp((half - away) / half) * 3;
+      const step = deep % 1 < stage.wide / (half / 3);
+      const glyph = step ? '=' : grain < 0.3 ? ':' : grain < 0.5 ? '.' : grain < 0.58 ? '%' : ' ';
+      stage.set(col, row, glyph, dimmed(step ? EARTH[1] : EARTH[0], 0.1 + deep * 0.16));
     }
   }
 }
 
-/** The old bed: a river still, until earth is tipped in from one end to the other. */
-function oldBed(stage: Stage, path: readonly HistoryPosition[], half: number, share: number) {
-  const front = clamp((share - FILLS) / (1 - FILLS)) * 1.04;
-  for (const { col, row, along, off } of bedOf(stage, path, half)) {
-    const grain = stage.grain(col, row, 13);
-    const done = front - along + (grain - 0.5) * 0.03;
-    if (done <= 0 || share < FILLS) {
-      const edge = half - Math.abs(off) < stage.wide * 0.9;
-      const flow = noise(along * 70 - stage.time * (share < BREAKS ? 0.8 : 0.15), off * 0.3, 5);
-      stage.set(col, row, edge ? '~' : flow > 0.68 ? '~' : flow > 0.34 ? '=' : '-', mix(WATER, edge ? 0x9fc4dc : flow > 0.75 ? FOAM : WATER, 0.4)); // prettier-ignore
-    } else if (done < 0.12) {
-      stage.set(col, row, grain < 0.3 ? '&' : grain < 0.7 ? '%' : '#', earth(stage, col, row, 0.85 - done * 3)); // prettier-ignore
-    } else if (grain > (done - 0.12) * 2.2)
-      stage.set(col, row, grain < 0.5 ? ':' : grain < 0.8 ? '.' : '%', mix(EARTH[1], 0, clamp(done - 0.12))); // prettier-ignore
+/** The gangs in the cut, some with spades, the others a chain that hands baskets of earth up. */
+function gangs(
+  stage: Stage,
+  route: Route,
+  half: number,
+  time: number,
+  seconds: number,
+  seed: number,
+) {
+  // prettier-ignore
+  const links = Math.floor((half + BANK * 0.6) / REACH);
+  for (let gang = 0; (gang + 0.5) * (GANG / 2) < route.length; gang++) {
+    const side = gang & 1 ? 1 : -1;
+    const from = (gang + 0.5) * (GANG / 2);
+    const spot = route.after(from);
+    if (!stage.sees(spot.x, spot.y, half + GANG)) continue;
+    const [cos, sin] = [Math.cos(spot.angle), Math.sin(spot.angle)];
+    const own = seed * 512 + gang * 32;
+    /** Where `on` m along the cut from its middle and `off` m to its side is. */
+    const place = (on: number, off: number) => [spot.x + cos * on - sin * side * off, spot.y + sin * on + cos * side * off] as const; // prettier-ignore
+    const out = spot.angle + (side * Math.PI) / 2;
+    const comes = seconds + Math.min(from, route.length - from) / RUSHES;
+    /** How far somebody has climbed by now, and where that takes them: they stay on the bank. */
+    const climbed = (n: number) => Math.max(0, time - comes + WARNED - stage.dice(own + n, 41) * 3) * CLIMBS; // prettier-ignore
+    const bank = (n: number) => half + 1.5 + stage.dice(own + n, 42) * (BANK - 2);
+    const works = climbed(0) <= 0 || stage.still;
+    for (let n = 0; n < links; n++) {
+      const [at, up] = [1.2 + n * REACH, climbed(n)];
+      const off = up ? Math.max(at, Math.min(at + up, bank(n))) : at;
+      const there = up > 0 && off >= bank(n);
+      const [x, y] = place(up ? Math.min(up / 4, 1) * (stage.dice(own + n, 43) - 0.5) * 6 : 0, off);
+      const facing = up ? (there ? out + Math.PI : out) : out + (n & 1 ? 0.5 : -0.5) * Math.PI;
+      person(stage, 'villager', own + n, x, y, facing, up && !there ? { walks: stage.beat(3.6, n / 7) & 3 } : {}); // prettier-ignore
+    }
+    if (works)
+      for (let n = 0; n < links; n += 3) {
+        const at = (n * REACH + (stage.still ? 0 : time * HANDS)) % (links * REACH);
+        const [x, y] = place(0, at + 1.2 + REACH / 2);
+        stage.mark(x, y, isMark(stage) ? '*' : '0', EARTH[3]);
+      }
+    for (let n = links; n < links + SPADES; n++) {
+      const up = climbed(n);
+      const at = 1 + stage.dice(own + n, 44) * (half - 3);
+      const off = Math.max(at, Math.min(at + up, bank(n)));
+      const [x, y] = place((stage.dice(own + n, 45) - 0.5) * (GANG - 2), off);
+      if (up <= 0) digger(stage, own + n, x, y, spot.angle + stage.dice(own + n, 46) * 2 * Math.PI);
+      else if (off < bank(n))
+        person(stage, 'villager', own + n, x, y, out, { walks: stage.beat(3.6, n / 7) & 3 }); // prettier-ignore
+      else person(stage, 'villager', own + n, x, y, out + Math.PI);
+    }
   }
-  return front;
 }
 
-/** People one behind the other who carry earth along the filled part, and tip it in at its end. */
-function carriers(stage: Stage, route: Route, front: number, half: number, seed: number) {
-  const reach = Math.min(front * route.length, half * 7);
-  const apart = Math.max(stage.wide * 6, 9);
-  const speed = 7;
-  for (let n = 0; n * apart < reach; n++) {
-    const back = (n * apart + (stage.still ? 0 : -stage.time * speed)) % reach;
-    const gone = front * route.length - ((back + reach) % reach);
-    const { x, y, angle } = route.after(gone);
-    const beside = ((n % 3) - 1) * half * 0.55;
-    person(stage, 'porter', seed * 512 + 90 + n, x - Math.sin(angle) * beside, y + Math.cos(angle) * beside, angle, { walks: stage.beat(3.6, n / 7) & 3 }); // prettier-ignore
+/** The old bed: a river until the new one has its water; then it falls dry, and is filled up. */
+function oldBed(
+  stage: Stage,
+  path: readonly HistoryPosition[],
+  half: number,
+  long: number,
+  dry: number,
+) {
+  // prettier-ignore
+  const filled = Math.max(0, dry) * FILLS;
+  const left = half * (1 - 0.8 * clamp(dry / 30));
+  for (const { col, row, along, off } of bedOf(stage, path, half)) {
+    const grain = stage.grain(col, row, 13);
+    const away = Math.abs(off) + (grain - 0.5) * stage.wide;
+    const tipped = filled - Math.min(along, 1 - along) * long + (grain - 0.5) * 4;
+    if (filled > 0 && tipped > 0)
+      stage.set(col, row, grain < 0.3 ? '&' : grain < 0.7 ? '%' : '#', earth(stage, col, row, 0.8 - tipped * 0.02)); // prettier-ignore
+    else if (away < left) {
+      const edge = left - away < stage.wide * 0.9;
+      const flow = noise(along * long * 0.23 - (dry > 0 ? 0 : stage.time * 0.8), off * 0.3, 5);
+      stage.set(col, row, edge ? '~' : flow > 0.68 ? '~' : flow > 0.34 ? '=' : '-', mix(WATER, edge ? 0x9fc4dc : flow > 0.75 ? FOAM : WATER, 0.4)); // prettier-ignore
+    } else stage.set(col, row, grain < 0.4 ? '.' : grain < 0.6 ? ':' : ' ', EARTH[0]);
   }
+  return filled;
+}
+
+/** People with loads of earth to where the old bed is being filled, from both its ends. */
+function carriers(stage: Stage, route: Route, half: number, filled: number, seed: number) {
+  const reach = Math.min(filled, half * 6);
+  const apart = Math.max(roomOf(stage)[0] * 1.3, 4);
+  for (const end of [0, 1])
+    for (let n = 0; n * apart < reach; n++) {
+      const back = (((n * apart - (stage.still ? 0 : stage.time * CARRIES)) % reach) + reach) % reach; // prettier-ignore
+      const gone = filled - back;
+      const { x, y, angle } = route.after(end ? route.length - gone : gone);
+      const beside = ((n % 3) - 1) * half * 0.55;
+      person(stage, 'porter', seed * 512 + 90 + end * 200 + n, x - Math.sin(angle) * beside, y + Math.cos(angle) * beside, angle + end * Math.PI, { walks: stage.beat(3.6, n / 7) & 3 }); // prettier-ignore
+    }
 }
 
 export const dig: Act<'dig'> = (stage, { line, width, seconds, fills }, time, seed) => {
   const half = width / 2;
-  const share = clamp(time / seconds);
-  if (fills) {
-    const front = share < 1 ? oldBed(stage, fills, half, share) : 1;
-    if (share > FILLS && share < 1) carriers(stage, stage.route(fills), front, half, seed);
-  }
-  if (share < 1) channel(stage, line, half, share);
-  if (share >= BREAKS) return;
-  // They stand where the trench ends, in two rows, and along both its sides.
   const route = stage.route(line);
-  const front = clamp(share / DUG) * route.length;
-  const apart = Math.max(stage.wide * 4.5, 5);
-  const abreast = Math.max(3, Math.floor(width / apart));
-  for (let n = 0; n < abreast * 2 + 6; n++) {
-    const inRow = n < abreast * 2;
-    const back = inRow ? (n < abreast ? 0 : apart * 1.6) : (Math.floor((n - abreast * 2) / 2) + 1.2) * apart * 1.8; // prettier-ignore
-    const beside = inRow
-      ? ((n % abreast) - (abreast - 1) / 2) * apart
-      : (n & 1 ? 1 : -1) * (half - stage.wide * 1.5);
-    const { x, y, angle } = route.after(Math.max(0, front - back));
-    digger(stage, seed * 512 + n, x - Math.sin(angle) * beside, y + Math.cos(angle) * beside, inRow ? angle : angle + (n & 1 ? 1 : -1) * 1.57); // prettier-ignore
+  /** Since the water from both ends has met, s. */
+  const met = time - seconds - route.length / 2 / RUSHES;
+  if (fills) {
+    const old = stage.route(fills);
+    const filled = Math.min(oldBed(stage, fills, half, old.length, met), old.length / 2);
+    if (filled > 0) carriers(stage, old, half, filled, seed);
   }
+  if (met < LEVELS) channel(stage, line, half, route.length, time, seconds);
+  if (!isGone(stage)) gangs(stage, route, half, time, seconds, seed);
 };

@@ -1,7 +1,8 @@
 import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
-import { folk } from '../folk';
-import { clamp, ease, leanOf, mix, On, type Ink, type Stage } from '../stage';
+import { closeOf, shouldered, uniformed } from '../ranks';
+import { clamp, ease, leanOf, mix, type Ink, type Stage } from '../stage';
+import { streamer } from '../vessels';
 
 /** Every team's shirts, and the other color of its flag: made up, and no two of them alike. */
 const TEAMS: readonly (readonly [Ink, Ink])[] = [
@@ -23,24 +24,36 @@ const TEAMS: readonly (readonly [Ink, Ink])[] = [
   [0x7890a8, 0xff9850],
   [0xe05cd8, 0xc8f070],
 ];
-/** So many walk in each, and how they stand once they are there: characters for each of them. */
-const EACH = 10,
-  ABREAST = 5,
-  BROAD = 3;
+/** So many walk in each, how many side by side, and how many so once they are there. */
+const EACH = 24,
+  FILES = 2,
+  ABREAST = 6;
+/** How long a flag is, m, and which way it flies over a team that stands. */
+const FLAG = 2.4,
+  FLIES = -0.4;
 /** How fast they march, m a second, and how long it takes one team to come in from the track, s. */
-const MARCH = 11,
-  COMES = 2.6;
-/** Characters a place in the middle takes across, and how far they keep from the track, m. */
-const PLACE = 15.6,
-  INSIDE = 7;
+const MARCH = 2.2,
+  COMES = 8;
+/** How far from the middle of the field the middle of a team is, in its breadths. */
+const PLACE = 0.68;
+/** How far they keep from the track, m. */
+const INSIDE = 7;
 const TRACK: Ink = 0xa85238,
   LANES: Ink = 0xe8a888,
   EDGE: Ink = 0xf4e4d8;
-const LANE_COUNT = 4;
-/** Runners in a race, how fast the first is, m a second, and how much each is slower. */
-const RUNNERS = 8,
-  RUNS = 13,
-  SLOWER = 0.22;
+/** From how many m a character on one sees only every other line of them. */
+const LANE_COUNT = 8,
+  BLURS = 0.75;
+/**
+ * How many run at once, for each takes the room of two lanes; how fast the first of them is, m/s,
+ * how much slower each of the others, and how long they take to get there.
+ */
+const RUNNERS = 4,
+  RUNS = 8.4,
+  SLOWER = 0.2,
+  BURST = 1.6;
+/** A race is over after so many s, and the next one starts. */
+const RACE = 24;
 /** Every so many s arms go up from one end of the field to the other, so fast, m a second. */
 const WAVE = 6,
   SWEEPS = 60;
@@ -121,13 +134,12 @@ export const games: Act<'games'> = (stage, act, time, seed) => {
     return { n, side, along, goes, enters: (goes + k * spaced) / MARCH };
   });
   const early = seconds - COMES - Math.max(...all.map(({ enters }) => enters));
-  const race = time - seconds - 0.4;
-  if (race > 0) runners(stage, oval, race, seed);
+  if (time > seconds) runners(stage, oval, act.band, time - seconds, seed);
   const placed = all.map((team) => {
     const since = time - early - team.enters;
     const turn = team.side ? oval.round / 2 : 0;
     const from = oval.after(turn + team.goes + Math.min(0, since) * MARCH);
-    const across = (PLACE / 2) * stage.wide;
+    const across = PLACE * ABREAST * closeOf(stage)[0];
     const down = team.side ? -team.along : team.along;
     const to = oval.field(down, team.side ? -across : across);
     const share = ease(0, COMES, since);
@@ -148,73 +160,36 @@ type Placed = {
   from: { angle: number };
 };
 
-/** One team and its flag: two by two on the straights, broader where the track turns. */
+const HAIR: readonly Ink[] = [0x86665a, 0x6a524a, 0x9a7458];
+
+/** One team and its flag: two by two on the track, and in two rows once they are there. */
 function block(stage: Stage, { n, x, y, down, share, from }: Placed, seed: number) {
-  const { wide, tall } = stage;
-  if (!stage.sees(x, y, wide * PLACE)) return;
+  const [wide, tall] = closeOf(stage);
+  if (!stage.sees(x, y, wide * EACH)) return;
   const [shirt, other] = TEAMS[n % TEAMS.length]!;
-  const [mid, foot] = [x / wide, y / tall];
-  const level = Math.cos(from.angle);
   const there = share >= 1;
-  // Up and down the screen they go two abreast; across it, four.
-  const across = Math.abs(level) > 0.7 ? 4 : 2;
-  const ranks = Math.ceil(EACH / across);
-  const step = stage.beat(3.2);
-  const [headX, headY] = [Math.cos(from.angle), Math.sin(from.angle)];
+  const [cos, sin] = [Math.cos(from.angle), Math.sin(from.angle)];
+  /** How far apart they walk behind each other, and beside each other, m. */
+  const behind = Math.abs(cos) * wide + Math.abs(sin) * tall,
+    beside = Math.abs(sin) * wide + Math.abs(cos) * tall;
+  const ranks = EACH / FILES;
   const waved = there && (stage.time - down / SWEEPS) % WAVE < 0.7;
+  /** From its place on the track, `ahead` ranks and `aside`, to a column and a row in the field. */
+  const place = (ahead: number, aside: number, col: number, row: number): [number, number] => {
+    const [mx, my] = [cos * ahead * behind - sin * aside * beside, sin * ahead * behind + cos * aside * beside]; // prettier-ignore
+    return [x + mx + (col * wide - mx) * share, y + my + (row * tall - my) * share];
+  };
   for (let i = 0; i < EACH; i++) {
-    const [rank, file] = [Math.floor(i / across), i % across];
-    // Behind the flag the way they go, and side by side in the end.
-    const back = (ranks - 1) / 2 - rank;
-    const [marchCol, marchRow] = across === 4 ? [back * BROAD * Math.sign(headX), file - 1.5] : [(file - 0.5) * BROAD, back * Math.sign(headY)]; // prettier-ignore
-    const [col, row] = [((i % ABREAST) - (ABREAST - 1) / 2) * BROAD, Math.floor(i / ABREAST) + 0.5];
-    athlete(
-      stage,
-      Math.round(mid + marchCol + (col - marchCol) * share),
-      Math.round(foot + marchRow + (row - marchRow) * share),
-      shirt,
-      there ? (waved ? 'up' : 'still') : (step + rank) & 1 ? 'left' : 'right',
-    );
+    const [rank, file] = [Math.floor(i / FILES), i % FILES];
+    const at = place((ranks - 1) / 2 - rank, file - (FILES - 1) / 2, (i % ABREAST) - (ABREAST - 1) / 2, Math.floor(i / ABREAST) - (EACH / ABREAST - 1) / 2); // prettier-ignore
+    const coat = mix(shirt, 0xffffff, waved ? 0.6 : 0);
+    const hair = HAIR[Math.floor(stage.dice(n * EACH + i, 144) * HAIR.length)]!;
+    shouldered(stage, [coat, other, hair], ...at, there ? 0 : stage.beat(3.2) & 3);
   }
-  // The flag goes ahead of them, and stands over them later.
-  const ahead = across === 4 ? [(ranks / 2 + 0.6) * BROAD * Math.sign(headX), -1] : [BROAD + 0.5, (ranks / 2) * Math.sign(headY)]; // prettier-ignore
-  const [col, row] = [-(ABREAST / 2) * BROAD - 0.6, 1];
-  flag(
-    stage,
-    Math.round(mid + ahead[0]! + (col - ahead[0]!) * share),
-    Math.round(foot + ahead[1]! + (row - ahead[1]!) * share),
-    seed * 64 + n,
-    shirt,
-    other,
-  );
-}
-
-/** A cap and two shoulders in the team's color, with arms that swing, hang or go up. */
-function athlete(
-  stage: Stage,
-  col: number,
-  row: number,
-  shirt: Ink,
-  arms: 'left' | 'right' | 'still' | 'up',
-) {
-  const glyphs = { left: '/@)', right: '(@\\', still: '(@)', up: '\\@/' }[arms];
-  stage.set(col - 1, row, glyphs[0]!, mix(shirt, 0xffffff, 0.15), On.lit);
-  stage.set(col, row, '@', mix(shirt, 0xffffff, 0.45), On.lit);
-  stage.set(col + 1, row, glyphs[2]!, mix(shirt, 0, 0.15), On.lit);
-}
-
-/** A flag of two colors on its pole that streams in the wind, with its foot in a place. */
-function flag(stage: Stage, col: number, foot: number, own: number, ink: Ink, other: Ink) {
-  for (let up = 0; up < 4; up++) stage.set(col, foot - up, '|', 0xe8e0d0, On.lit);
-  const wave = stage.time * 5 + own * 1.7;
-  for (let i = 0; i < 6; i++) {
-    const lift = Math.sin(i * 0.9 - wave);
-    for (let row = 0; row < 2; row++) {
-      const paint = row ? other : ink;
-      const glyph = lift > 0.35 ? '#' : lift > -0.4 ? '=' : '%';
-      stage.set(col + 1 + i, foot - 3 + row, glyph, mix(paint, 0, 0.16 * (1 - lift)), On.lit);
-    }
-  }
+  // The flag goes ahead of them, and stands beside them later.
+  const holds = place(ranks / 2 + 2, 0, -ABREAST / 2 - 0.8, 0);
+  uniformed(stage, [0xf4f6fa, shirt, other], ...holds, from.angle, there ? undefined : stage.beat(3.2) & 3); // prettier-ignore
+  streamer(stage, holds, there ? FLIES : from.angle + Math.PI, FLAG, [shirt, other], seed * 64 + n);
 }
 
 /** The track itself: red, with white lines between its lanes. */
@@ -235,23 +210,27 @@ function surface(stage: Stage, oval: Oval, band: number) {
       const near = Math.abs(lane - Math.round(lane)) * (band / LANE_COUNT);
       const reach = Math.max(Math.abs(dx), Math.abs(dy)) / 4;
       const edge = Math.round(lane) === 0 || Math.round(lane) === LANE_COUNT;
+      const seen = edge || wide < BLURS || Math.round(lane) % 2 === 0;
       const flat = Math.abs(dy) * 0.6 > Math.abs(dx);
       const lean = flat ? '-' : leanOf(-dy * wide * 2, dx * tall);
-      if (near < reach && (edge || (flat ? col : row) % 3))
+      if (near < reach && seen && (edge || (flat ? col : row) % 3))
         stage.set(col, row, lean, edge ? EDGE : LANES); // prettier-ignore
       else stage.set(col, row, stage.grain(col, row, 142) < 0.5 ? '.' : ':', TRACK);
     }
 }
 
-/** A race that goes on: each has a lane, a pace and a color of their own. */
-function runners(stage: Stage, oval: Oval, time: number, seed: number) {
-  const { wide, tall } = stage;
+/** One race after another: each runner has a lane, a pace and a color of their own. */
+function runners(stage: Stage, oval: Oval, band: number, time: number, seed: number) {
+  const race = Math.floor(time / RACE);
+  const since = time % RACE;
   for (let i = 0; i < RUNNERS; i++) {
-    const gone = -10 - i * 9 + time * (RUNS - i * SLOWER);
-    const { x, y } = oval.after(gone, (i % 2) * 6 - 3);
-    if (!stage.sees(x, y, wide * 3)) continue;
-    const step = stage.beat(7, stage.dice(seed * 8 + i, 143));
-    const shirt = TEAMS[(i * 5 + 1) % TEAMS.length]![0];
-    folk(stage, seed * 64 + i, Math.floor(x / wide), Math.floor(y / tall) + 1, { does: 'walks', step, shirt }); // prettier-ignore
+    const own = seed * 64 + race * RUNNERS + i;
+    const pace = RUNS - SLOWER * Math.floor(stage.dice(own, 145) * RUNNERS);
+    // They get up from the line, and are at full speed a little later.
+    const gone = since < BURST ? (pace * since ** 2) / (2 * BURST) : pace * (since - BURST / 2);
+    const { x, y, angle } = oval.after(gone, ((i + 0.5) / RUNNERS - 0.5) * band);
+    const shirt = TEAMS[(i * 5 + race * 3 + 1) % TEAMS.length]![0];
+    const step = since > 0.3 ? stage.beat(7, stage.dice(own, 143)) & 3 : undefined;
+    uniformed(stage, [shirt, 0xf4f0e4, 0x5a4030], x, y, angle, step);
   }
 }

@@ -27,7 +27,6 @@ export const SCENE_PEOPLE = [
   'pilgrim',
   'voyador',
   'townsfolk',
-  'graduate',
   'child',
   /** Whoever comes to say goodbye, most of them in yellow and white. */
   'mourner',
@@ -38,6 +37,8 @@ export const SCENE_PEOPLE = [
   'musician',
   /** The blue shirt, khaki and wide hat of 1900. */
   'soldier-american',
+  /** Who walks for something, with a white band round the head. */
+  'marcher',
 ] as const;
 export type ScenePerson = (typeof SCENE_PEOPLE)[number];
 
@@ -74,14 +75,20 @@ export const SCENE_WARES = ['fruit', 'greens', 'fish', 'cloth', 'flowers'] as co
 export type SceneWare = (typeof SCENE_WARES)[number];
 
 /** What is kept or lives around people, and flies over them. */
-export const SCENE_ANIMALS = ['carabao', 'horse', 'goat', 'pig', 'dog', 'chicken', 'egret', 'bird', 'snake'] as const; // prettier-ignore
+export const SCENE_ANIMALS = ['carabao', 'horse', 'goat', 'pig', 'dog', 'chicken', 'egret', 'bird'] as const; // prettier-ignore
 export type SceneAnimal = (typeof SCENE_ANIMALS)[number];
+
+/** What lies or stands about where people live and work; a `banca` is drawn up on the bank. */
+export const SCENE_THINGS = ['nets', 'poles', 'timber', 'stones', 'thatch', 'garden', 'well', 'mats', 'banca', 'jars', 'hearth', 'fence', 'trail'] as const; // prettier-ignore
+export type SceneThing = (typeof SCENE_THINGS)[number];
 
 /**
  * When an act is on: from the start of the scene if it doesn't say, and for as long as it lasts;
  * with `again`, once more every so many s.
  */
 type Timed = { from?: number; to?: number; again?: number };
+/** How hard it blows, 0–1, and where to, degrees from north: from one second on to the next. */
+export type SceneWinds = readonly { from: number; toward: number; strength: number }[];
 /** A place, and how far round it. */
 type Around = { at: HistoryPosition; radius: number };
 
@@ -104,36 +111,44 @@ export type SceneActs = {
   };
   /** A jet of water, from a hose at `path[0]` to the last point. */
   hose: { path: ScenePath };
-  /** Rain and what the wind carries off, 0–1 strong, blowing toward `toward` degrees from north. */
-  storm: { strength: number; toward: number; eye?: { path: ScenePath; radius: number } };
+  /** Rain, low clouds and what the wind carries off. Where it hardly blows any more, the sun is out. */
+  storm: { winds: SceneWinds };
+  /**
+   * Roofs that a storm tears open, by their outlines: sheets of iron fly off from the windward edge
+   * on, a few with each gust, and leave bare rafters. The first `whole` of them lose all of it, the
+   * others a part, the last one after `seconds`.
+   */
+  unroofing: {
+    rings: readonly (readonly HistoryPosition[])[];
+    whole: number;
+    seconds: number;
+    winds: SceneWinds;
+  };
   /** Water that rises out of `along` for `seconds`, over `reach` m, and stays. */
   flood: {
     along: ScenePath;
     reach: number;
     seconds: number;
+    /** How much of that way it has come already when it begins, 0–1. */
+    risen?: number;
     /** Roofs that people wait on to be fetched. */
     refuges?: readonly HistoryPosition[];
     /** Roofs they are fetched from, one after another along a rope to a `boat`, once it is there. */
     rescues?: readonly { roof: HistoryPosition; boat: HistoryPosition; from: number }[];
     /** How hard it rains into it, 0–1: each drop leaves a ring. */
     rain?: number;
+    /** Houses it parts round, by their outlines: foam before them, and a wake behind. */
+    houses?: readonly (readonly HistoryPosition[])[];
   };
   /** Trees that bend in the wind. */
   trees: {
     spots: readonly HistoryPosition[];
-    of: 'palms' | 'broad';
-    /** How hard it blows, 0–1, and where to, from one second on to the next; else a light air. */
-    winds?: readonly { from: number; toward: number; strength: number }[];
+    of: 'palms' | 'broad' | 'flowering';
+    /** A light air if it doesn't say. */
+    winds?: SceneWinds;
     /** The first so many are blown down, one every so many s. */
     falls?: { count: number; from: number; every: number };
   };
-  /**
-   * A broad ribbon between two posts, and side by side behind it `who` cuts it with large shears after
-   * `holds` s. Its halves fall, and light runs out over the ground from there.
-   */
-  ribbon: { line: ScenePath; who: readonly ScenePerson[]; holds: number };
-  /** A sheet with painted letters that hangs over a place (`\n` starts another line). */
-  banner: { at: HistoryPosition; text: string };
   /** Small flags on strings across a street, that flutter. */
   bunting: { strings: readonly ScenePath[] };
   /**
@@ -156,13 +171,6 @@ export type SceneActs = {
     /** The outline of what the map shows in its place, but wasn't there yet: bare ground instead. */
     clears?: readonly HistoryPosition[];
   };
-  /**
-   * A long house for the sick with most of its roof off: so many beds in two rows, and somebody in
-   * each row who goes from bed to bed and has been to all of them after so many s.
-   */
-  ward: { at: HistoryPosition; who: ScenePerson; beds: number; seconds: number };
-  /** Somebody carves a statue in a long gown out of a log, in so many s. */
-  carving: { at: HistoryPosition; seconds: number };
   /** The ground shakes for `seconds`, 0–1 hard; again every `every` s. */
   quake: {
     at: HistoryPosition;
@@ -214,6 +222,8 @@ export type SceneActs = {
     /** Who the shooters and the ones they shoot at are, to draw them too. */
     who?: ScenePerson;
     foes?: ScenePerson;
+    /** They cease fire after so many s: whoever is shot at runs off, and the shooters look after them. */
+    ends?: number;
   };
   /**
    * People on their way, `abreast` in a row. They walk on and on, round and round where the path
@@ -228,16 +238,20 @@ export type SceneActs = {
     /** How far along the path the first of them have come already when it begins, m. */
     start?: number;
     stops?: boolean;
-    /** The statue stands on an altar, and a bishop crowns it after so many s. */
-    crowned?: number;
+    /** What they turn to once they have stopped. */
+    faces?: HistoryPosition;
     /**
-     * `portrait`: a framed picture of a face, on poles like the statue; `board`: a blackboard
-     * between every two of them; the rest each has in their hands, or on or over their head.
+     * A few share the `image`, a statue, the `icon`, a painted one, or the `coffin`; the first one has
+     * the `cross` or the `flag`; the rest each has in their hands, or on their head. `flags`: a small
+     * white one each.
      */
     carries?:
       | 'image'
+      | 'icon'
+      | 'litter'
       | 'cross'
       | 'flag'
+      | 'flags'
       | 'load'
       | 'bucket'
       | 'torch'
@@ -247,9 +261,7 @@ export type SceneActs = {
       | 'flowers'
       | 'umbrella'
       | 'candle'
-      | 'desk'
-      | 'portrait'
-      | 'board';
+      | 'desk';
   };
   /**
    * So many with pikes, and archers: on their way round whoever they bring along a road, who walk in
@@ -294,7 +306,7 @@ export type SceneActs = {
   };
   /**
    * People in one place. `rows`: in lines; `flees`: they run from the middle; `plays`: they chase
-   * each other; `works`: with a hammer; `teaches`: at a blackboard.
+   * each other; `works`: with a hammer.
    */
   crowd: Around & {
     who: ScenePerson;
@@ -315,8 +327,7 @@ export type SceneActs = {
       | 'claps'
       | 'points'
       | 'plays'
-      | 'works'
-      | 'teaches';
+      | 'works';
     faces?: HistoryPosition;
     /** They come from all sides, and the last of them is there after so many s. */
     gathers?: number;
@@ -325,44 +336,6 @@ export type SceneActs = {
     /** So many of them hold up a torch, lit one after another. */
     torches?: number;
   };
-  /**
-   * Whole classes in ranks, `count` in a block of so many `abreast`: after `holds` s they go in at a
-   * door one rank after another, and `seconds` later all of them are inside.
-   */
-  muster: {
-    who: ScenePerson;
-    blocks: readonly { at: HistoryPosition; count: number; abreast: number; small?: boolean }[];
-    into: HistoryPosition;
-    holds: number;
-    seconds: number;
-  };
-  /**
-   * As many people as there were, each a character: they come in by the streets `comes`, in `seconds`
-   * stand as that number in digits `tall` m high, for `holds` s, and leave by the streets `goes`,
-   * each by the nearest. Then they come again.
-   */
-  headcount: {
-    at: HistoryPosition;
-    count: number;
-    tall: number;
-    comes: readonly ScenePath[];
-    goes: readonly ScenePath[];
-    seconds: number;
-    holds: number;
-  };
-  /** The front of a building with so many pillars, which go up one after another in `seconds`. */
-  pillars: { at: HistoryPosition; count: number; tall: number; seconds: number; who: ScenePerson };
-  /**
-   * A cinema one looks into from above its last rows, `wide` m from wall to wall: people come in
-   * from the street, its lamps go out after `holds` s, and a silent film begins, over and over. The
-   * `sign` is over its doors.
-   */
-  cinema: { at: HistoryPosition; wide: number; holds: number; sign?: string };
-  /**
-   * A white column on a round stepped base with a figure on top, seen from the front, `tall` m
-   * high; round the base there are so many portraits.
-   */
-  monument: { at: HistoryPosition; tall: number; portraits?: number };
   /**
    * Animals about a place, where they graze, peck or trot around; or on their way along a path, one
    * behind the other, and round again. Birds fly along it together.
@@ -379,16 +352,26 @@ export type SceneActs = {
     /** Who goes behind them with a stick, and who sits on the first one's back. */
     herder?: ScenePerson;
     rider?: ScenePerson;
-    /** `rests`: they stand or lie; `wallows`: up to their backs in water; `flees`: from the middle. */
-    does?: 'rests' | 'wallows' | 'flees';
+    /**
+     * `rests`: they stand or lie; `wallows`: up to their backs in water; `flees`: from the middle;
+     * `swims`: along its path, and at its end, on land again, it shakes the water off.
+     */
+    does?: 'rests' | 'wallows' | 'flees' | 'swims';
     /** They are at ease for so many s before they flee. */
     holds?: number;
   };
   /**
-   * A dog as large as in a picture book: it comes up in the water where the path begins, swims along
-   * it, climbs out, shakes itself and sits down at its end.
+   * Things on the ground, one at each of the spots; but a `fence`, and a `trail` that feet have
+   * worn, go from each of those to the next.
    */
-  dog: { path: ScenePath };
+  props: {
+    of: SceneThing;
+    spots: readonly HistoryPosition[];
+    /** Which way they lie, degrees from north; about east if it doesn't say. */
+    lies?: number;
+    /** How broad a trail is, m. */
+    wide?: number;
+  };
   /** The smoke of kitchens: a thin column out of each of these roofs, that bends in the air. */
   smoke: {
     spots: readonly HistoryPosition[];
@@ -410,13 +393,6 @@ export type SceneActs = {
     /** Where the water is, or whatever they look at: down the screen if it doesn't say. */
     faces?: HistoryPosition;
   };
-  /**
-   * Old wooden houses along a street, full of people at the windows and on the porches and
-   * balconies. They wave at what is `start` m along it when the act begins and goes on at `speed`.
-   */
-  onlookers: { spots: readonly HistoryPosition[]; street: ScenePath; start: number; speed: number };
-  /** Homes one looks into: in each a family that prays before a screen, its lamp lit in turn. */
-  homes: { spots: readonly HistoryPosition[] };
   /** Sellers behind their stalls, and what they sell. */
   stalls: {
     spots: readonly HistoryPosition[];
@@ -457,52 +433,19 @@ export type SceneActs = {
   /**
    * A river by night, `width` m wide: people with candles stand close together along both banks, lit
    * one after another from where its line begins within `seconds`, and `floats` candles drift on it.
-   * For `tide` s the water comes in over the mud of its banks.
    */
   candlelight: {
     river: ScenePath;
     width: number;
     floats: number;
     seconds: number;
-    tide?: number;
   };
-  /**
-   * The statue on a tall boat hung with flowers and lamps, by night and from the side, with all of
-   * it upside down in the water. It lies still for `holds` s; then so many rowing boats pull it.
-   */
-  pagoda: { path: ScenePath; boats: number; speed?: number; start?: number; holds?: number };
-  /**
-   * A house of so many floors seen without its front wall: families climb its stairs with what they
-   * carry, `places` to a floor, and settle by the lamps upstairs. All are up after `seconds`, and
-   * then the water comes in at the bottom.
-   */
-  shelter: { at: HistoryPosition; floors: number; places: number; seconds: number };
   /**
    * Teams of athletes march round a running track, each behind a flag of its own made-up colors, and
    * come in one by one until all of them stand in the middle after `seconds`. Then there is a race.
    * `line`: between the middles of the track's two curves; it is `width` m broad, its lanes `band`.
    */
   games: { line: ScenePath; width: number; band: number; teams: number; seconds: number };
-  /**
-   * The hall of a hospital seen without its front wall, as broad as fits: its staff in masks wait in
-   * a line with room between them, get their shot, and rest on a chair. A board counts up to how
-   * many had theirs on each of the `days`, the last of them after `seconds`.
-   */
-  clinic: {
-    at: HistoryPosition;
-    days: readonly { day: number; count: number }[];
-    seconds: number;
-  };
-  /**
-   * A vote: people put their ballots into a glass box. It `opens` after so many s, and the ballots
-   * fly into a bar for each result, whose number counts along until all are in after `seconds`.
-   */
-  tally: {
-    at: HistoryPosition;
-    results: readonly { name: string; count: number }[];
-    opens: number;
-    seconds: number;
-  };
   /** A small warship under steam, with a gun at its bow, that comes to rest at the path's end. */
   gunboat: { path: ScenePath; speed?: number };
   /** Rockets that go up from places near by, one every so many s, and burst in sparks. */
@@ -529,53 +472,19 @@ export type SceneActs = {
     ahead?: number;
     /** They park at the path's end, one behind the other. */
     stops?: boolean;
-    /** Which side of a street with others coming the path is on: drawn large, they keep further out. */
-    keeps?: 'left' | 'right';
-  };
-  /**
-   * An open bus that stands `ahead` m along its path, and people who don't trust it: they start back
-   * from a bang of its engine. After `holds` s the first of them dares to get in, and in `seconds`
-   * so many have. Then it drives off, and comes round again for the next ones.
-   */
-  coach: {
-    path: ScenePath;
-    who: ScenePerson;
-    ahead: number;
-    boards: number;
-    holds: number;
-    seconds: number;
-    speed?: number;
   };
   /** A channel is dug along `line`, then the river comes in; the old bed is filled up. */
   dig: { line: ScenePath; width: number; seconds: number; fills?: ScenePath };
-  /** Bells ring at a tower: rings of light go out from it. */
-  bells: { at: HistoryPosition; every?: number };
-  /** Light that shines out of a place; `gate`: out of an arched one, with a statue on top. */
-  rays: Around & { gate?: boolean };
   /** Small things that drift down over a place. */
   shower: Around & {
-    of: 'confetti' | 'petals' | 'caps' | 'papers' | 'ash' | 'leaves';
+    of: 'confetti' | 'petals' | 'papers' | 'ash';
     /** Where the wind carries them, degrees from north; about east if it doesn't say. */
     toward?: number;
   };
-  /**
-   * A name in large letters, `tall` m high with all its lines (`\n` starts another), that turns
-   * into another one after `holds` s. Petals come from `trees`, which stand there in bloom.
-   */
-  letters: {
-    at: HistoryPosition;
-    text: string;
-    into?: string;
-    holds?: number;
-    tall: number;
-    of: 'petals' | 'light' | 'ink';
-    trees?: readonly HistoryPosition[];
-  };
-  /** A sheet of paper that somebody writes on, line by line, and seals. */
-  scroll: { at: HistoryPosition; lines: number; seal?: boolean };
   /** Lights that come on one after another within `seconds`, or go out. */
   lights: Around & {
-    of: 'windows' | 'candles' | 'lanterns';
+    /** `lamps` shine further than the others, and don't flicker. */
+    of: 'windows' | 'candles' | 'lanterns' | 'lamps';
     count: number;
     seconds: number;
     /** On a circle, not scattered. */

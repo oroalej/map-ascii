@@ -1,13 +1,13 @@
 /**
- * The animals of the scenes: drawn by hand from above, as large next to the people of a scene
- * (people.ts) as they are next to anyone. Written as in drawings/stamps.ts: a size after each `=`,
+ * The animals of the scenes: drawn by hand from above, as large as those of the map and the people
+ * of a scene (people.ts), and at last a mark each. Written as in drawings/stamps.ts: a size after each `=`,
  * a step after each `-`, as many facing right as up the screen, and as up and to the right. Dogs
  * and birds are the map's own.
  */
 import type { SceneAnimal } from '@atlas/shared';
 import { ARTS, artsOf, type Art } from '../drawings/stamps';
-import { facingOf, stepsOf } from './people';
-import { clamp, mix, type Ink, type Paints, type Route, type Stage } from './stage';
+import { facingOf, isGone, stepsOf } from './people';
+import { clamp, mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
 
 /**
  * The steps of each: standing, one foot ahead, the other one, with its head down to eat, and for a
@@ -114,164 +114,115 @@ $ carabao
   %###%#'  "   :   lppppdd  h  
   '%#%"        :   dddd        
  /             :  u            
-=
-      ,=.  :       hhh 
-~%####%@)  : ulppppppl 
- '""""'="  :  dddddhhh 
--
-      ,=.  :       hhh 
--%####%@)  : ulppppppl 
- ""'"'"="  :  uddddhhh 
--
- .=@=. :  hhphh
- " # " :  h p h
-  ##%  :   lpd 
-  ###  :   lpd 
-   ;   :    u  
--
- .=@=. :  hhphh
- " # " :  h p h
-  ##%  :   lpd 
-  ###  :   lpd 
-   |   :    u  
--
-   .=@  :    hhl 
-  ##%") :   lpdhh
- ##%'   :  lppd  
-'""     : uddd   
--
-   .=@  :    hhl 
-  ##%") :   lpdhh
- ##%'   :  lppd  
-,""     : uddd   
 $ horse
-                :                
-  ,###%%#, "    :   llllllp u    
-~=%#######=#%)  : ccpppppppcpppl 
-  '%##%%#' "    :   dddddddd u   
-                :                
+  ,#%##,'   :   lllllpu  
+~=%####=#%) : ccppppppcpp
+  '%##%#'   :   dddddpu  
 -
-                :                
-  ,###%%#, "    :   llllllp u    
--=%#######=#%)  : ccpppppppcpppl 
-  '%##%%#' "    :   dddddddd u   
-   "            :    u           
+  ,#%##, '  :   lllllp u 
+-=%####=#%) : ccpppppcppp
+  "%##%#'   :   udddddu  
 -
-   "            :    u           
-  ,###%%#, "    :   llllllp u    
-~=%#######=#%)  : ccpppppppcpppl 
-  '%##%%#' "    :   dddddddd u   
-                :                
+  "#%##,'   :   ulllllu  
+~=%####=#%) : ccpppppcppp
+  '%##%# '  :   ddddd u  
 -
-                :                
-  ,###%%#,  "   :   llllllp  u   
-~=%#######=%%0  : ccpppppppcpddd 
-  '%##%%#'  "   :   dddddddd  u  
-                :                
+  ,#%##, '  :   lllllp u 
+~=%####=%%0 : ccpppppcddd
+  '%##%# '  :   ddddd  u 
 -
-   ^    :    l   
-   %    :    p   
-  '#'   :   cpc  
-  ,=,   :   lcd  
-  ###   :   lpd  
-  ###   :   lpd  
-  %#%   :   lpd  
-  '#'   :   lpd  
-   =    :    c   
-   ;    :    c   
+  ^   :   l  
+ '#'  :  cpc 
+ ,=,  :  lcd 
+ ###  :  lpd 
+ ##%  :  lpd 
+ '#'  :  lpd 
+  ;   :   c  
 -
-   ^    :    l   
-   %    :    p   
-  '#'   :   cpc  
-  ,=,   :   lcd  
- "###   :  ulpd  
-  ###   :   lpd  
-  %#%"  :   lpdu 
-  '#'   :   lpd  
-   =    :    c   
-   |    :    c   
+  ^   :   l  
+ '#'  :  cpc 
+ ,=,  :  lcd 
+"###  : ulpd 
+ ##%" :  lpdu
+ '#'  :  lpd 
+  |   :   c  
 -
-   ^    :    l   
-   %    :    p   
-  '#'   :   cpc  
-  ,=,   :   lcd  
-  ###"  :   lpdu 
-  ###   :   lpd  
- "%#%   :  ulpd  
-  '#'   :   lpd  
-   =    :    c   
-   ;    :    c   
+  ^   :   l  
+ '#'  :  cpc 
+ ,=,  :  lcd 
+ ###" :  lpdu
+"##%  : ulpd 
+ '#'  :  lpd 
+  ;   :   c  
 -
-   0    :    d   
-  %%%   :   dpd  
-  '#'   :   cpc  
-  ,=,   :   lcd  
-  ###   :   lpd  
-  ###   :   lpd  
-  %#%   :   lpd  
-  '#'   :   lpd  
-   =    :    c   
-   ;    :    c   
+  0   :   d  
+ '%'  :  cpc 
+ ,=,  :  lcd 
+ ###  :  lpd 
+ ##%  :  lpd 
+ '#'  :  lpd 
+  ;   :   c  
 -
-         ,/  :          pl 
-      , =%'  :       l cpd 
-    ,##%%'   :     lllpcd  
-   ####%'    :    llppd    
-   %##%'     :    ppdd     
-  /'"        :   cdd       
- /           :  c          
+      ,/  :       pl 
+   , =%'  :    l cpd 
+  ###%'   :   llpcd  
+ ##%#'    :  lppdd   
+/'"       : cdd      
 -
-         ,/  :          pl 
-      , =%'  :       l cpd 
-   .,##%%'   :    ulllpcd  
-   ####%'    :    llppd    
-   %##%'"    :    ppdd u   
-  /'"        :   cdd       
- '           :  c          
+      ,/  :       pl 
+  ., =%'  :   ul cpd 
+  ###%'   :   llpcd  
+ ##%#'"   :  lppddu  
+"'        : cd       
 -
-         ,/  :          pl 
-      , =%'  :       l cpd 
-    ,##%%'"  :     lllpcd u
-  .####%'    :   ullppd    
-   %##%'     :    ppdd     
-  /'"        :   cdd       
- /           :  c          
+      ,/  :       pl 
+   , =%'" :    l cpdu
+ .###%'   :  ullpcd  
+ ##%#'    :  lppdd   
+/'"       : cdd      
 -
-         %0  :          pd 
-      , =%'  :       l cpd 
-    ,##%%'   :     lllpcd  
-   ####%'    :    llppd    
-   %##%'     :    ppdd     
-  /'"        :   cdd       
- /           :  c          
+      %0  :       pd 
+   , =%'  :    l cpd 
+  ###%'   :   llpcd  
+ ##%#'    :  lppdd   
+/'"       : cdd      
 =
-~####=#> : clpppcpl
- '""'    :  dddd   
+~###=#> : clppcpl
+ '""'   :  dddd  
 -
--####=#> : clpppcpl
- "''"    :  dddd   
+-###=#> : clppcpl
+ "'"'   :  dddd  
 -
-  ^  :   l  
-  =  :   c  
- ### :  lpd 
- ##% :  lpd 
-  ;  :   c  
+ ^  :  l 
+ =  :  c 
+### : lpd
+##% : lpd
+ ;  :  c 
 -
-  ^  :   l  
-  =  :   c  
- ### :  lpd 
- ##% :  lpd 
-  |  :   c  
+ ^  :  l 
+ =  :  c 
+### : lpd
+%## : lpd
+ |  :  c 
 -
-    =/ :     cl
-  ##%' :   lpd 
- ##%   :  lpd  
-/"     : cd    
+   =/ :    cl
+ ##%  :  lpd 
+/#'   : cpd  
 -
-    =/ :     cl
-  ##%' :   lpd 
- ##%   :  lpd  
-'"     : cd    
+   =/ :    cl
+ #%#  :  lpd 
+'#'   : cpd  
+=
+~##=> : clpcl
+-
+^ : l
+# : p
+# : p
+-
+ =/ :  cl
+/#  : cp 
+=
+% : p
 $ goat
  ,##,==  :  llllhh 
 "#%###@' : upppppps
@@ -358,6 +309,16 @@ $ goat
 -
  @ :  l
 %  : p 
+=
+##= : lph
+-
+= : h
+# : p
+-
+ = :  h
+#  : p 
+=
+, : p
 $ pig
  ,##%,"  :  llllpu 
 ~####8%o : uppppppp
@@ -444,6 +405,16 @@ o : l
 -
  o :  l
 %  : p 
+=
+##o : lpp
+-
+o : p
+# : p
+-
+ o :  p
+#  : p 
+=
+, : p
 $ chicken
 %#o : dpb
 -
@@ -494,6 +465,10 @@ o : b
 # : p
 -
 #' : pb
+=
+' : p
+=
+. : p
 $ wades
         ,==.   :         hhhh  
  ,=%###%=  \\  :  aappplaa hh 
@@ -507,20 +482,24 @@ $ wades
  '=%###%=~  // :  aadddddaaa hh
           '==" :           hhhh
 =
-      ,=.  :       hhh 
-~=%##%#@)  : aappppppl 
- '=""='="  :  aaaaahhh 
+~=___\   : aalllh  
+~=####)@ : aapppppl
+  """/   :   aaah  
+=
+~##)> : appdh
+=
+# : p
 `;
 
 /** What flies, and what walks on the ground. */
 export type Flier = 'egret' | 'bird';
-export type Walker = Exclude<SceneAnimal, Flier | 'snake'>;
+export type Walker = Exclude<SceneAnimal, Flier>;
 
 /** By name and by size, each a list, like `ARTS`; `wades` is a carabao in water. */
 const BEASTS = artsOf<Exclude<Walker, 'dog'> | 'wades'>(DRAWN.slice(0, -1));
 
 const BODIES: Readonly<Record<Walker, readonly (readonly Art[])[]>> = {
-  carabao: [...BEASTS.carabao, ...ARTS.carabao.slice(2)],
+  carabao: [...BEASTS.carabao, ...ARTS.carabao.slice(1)],
   horse: BEASTS.horse,
   goat: BEASTS.goat,
   pig: BEASTS.pig,
@@ -554,20 +533,23 @@ const COATS: Readonly<Record<Walker, readonly Paints[]>> = {
   ],
   chicken: [{ paint: 0xd0783c }, { paint: 0xf4f0e4 }, { paint: 0xb05a34 }, { paint: 0x9aa0ac }],
 };
-/** From how many meters a character on they are a size smaller, like people. */
-const SIZES = [1.8, 2.9, 6];
-const sizeOf = (stage: Stage) => SIZES.filter((from) => stage.wide >= from).length;
-/** How long each is as drawn from close by, in characters. */
-export const LONG: Readonly<Record<Walker, number>> = {
-  carabao: 14,
-  horse: 14,
-  goat: 8,
-  pig: 8,
-  dog: 8,
-  chicken: 3,
+/** Which of its drawings an animal gets: 0 is the closest, 3 a mark. */
+const sizeOf = (stage: Stage) => Math.min(3, scaleOf(stage));
+/** How long each is, m. */
+const LONG: Readonly<Record<Walker, number>> = {
+  carabao: 2.8,
+  horse: 2.4,
+  goat: 1.3,
+  pig: 1.4,
+  dog: 1,
+  chicken: 0.4,
 };
-/** How much shorter that is for each of `SIZES`. */
-export const shareOf = (stage: Stage) => [1, 0.7, 0.45, 0.2][sizeOf(stage)]!;
+/** How long one is as it is drawn from so far, m: at least as long as it is. */
+export const longOf = (stage: Stage, of: Walker) =>
+  BODIES[of][sizeOf(stage)]![0]!.reduce(
+    (most, [glyphs]) => Math.max(most, glyphs.length * stage.wide),
+    LONG[of],
+  );
 
 /** What one is doing. */
 export type Pose = 'stands' | 'eats' | 'flaps' | 'sits' | 'lies' | 0 | 1 | 2 | 3;
@@ -589,7 +571,7 @@ export function beast(
   pose: Pose,
   on = 0,
 ) {
-  if (!stage.sees(x, y, stage.wide * LONG[of])) return;
+  if (isGone(stage) || !stage.sees(x, y, longOf(stage, of))) return;
   const size = sizeOf(stage);
   const paints = coatOf(stage, of, n);
   if (pose === 'sits' || pose === 'lies') {
@@ -598,50 +580,90 @@ export function beast(
     const steps = arts[size] ?? arts.at(-1)!;
     const step = stage.dice(stage.beat(1.2, stage.dice(n, 82)), 83) < 0.25 ? 1 : 0;
     const drawn = steps[step % steps.length]!;
-    stage.art(`${pose}${size}/${step}`, drawn, x, y, paints, { turn: Math.cos(angle) < 0 ? 1 : 0, on }); // prettier-ignore
+    const turn = Math.cos(angle) < 0 ? 1 : 0;
+    stage.whole(x, y, () => stage.art(`${pose}${size}/${step}`, drawn, x, y, paints, { turn, on }));
     return;
   }
   const [facing, turn] = facingOf(angle);
-  const drawings = BODIES[of][size] ?? BODIES[of].at(-1)!;
-  const steps = stepsOf(drawings, facing);
+  const steps = stepsOf(BODIES[of][size]!, facing);
   // A dog has only its nose to the ground when it eats.
   const wants = typeof pose === 'number' ? GAIT[pose]! : of === 'dog' ? 1 : POSES[pose];
   const step = wants % steps.length;
-  stage.art(`${of}${size}/${facing}${step}`, steps[step]!, x, y, paints, { turn, on });
+  stage.whole(x, y, () =>
+    stage.art(`${of}${size}/${facing}${step}`, steps[step]!, x, y, paints, { turn, on }),
+  );
 }
 
 const WATER: Ink = 0x4f9ad8,
   FOAM: Ink = 0xd8efff;
+/** Rings on the water round one that lies in it: how far they start and how far they go, m. */
+const RINGS = { from: 2.1, on: 1.8, every: 4.2 };
 /** A carabao in water up to its back, looking to the left or the right, and the rings round it. */
 export function wader(stage: Stage, n: number, x: number, y: number, left: boolean, on: number) {
-  const [wide, tall] = [stage.wide, stage.tall];
-  if (!stage.sees(x, y, wide * 16)) return;
-  const size = Math.min(1, sizeOf(stage));
+  const { wide, tall } = stage;
+  if (isGone(stage) || !stage.sees(x, y, 6)) return;
   // Rings go out from it, each wearing off as it widens.
-  const every = 4.2;
   for (let k = 0; k < 2; k++) {
-    const age = (stage.time / every + stage.dice(n, 84) + k / 2) % 1;
-    const reach = (7 + 6 * age) * shareOf(stage);
-    const steps = Math.ceil(reach * 4);
+    const age = (stage.time / RINGS.every + stage.dice(n, 84) + k / 2) % 1;
+    const reach = RINGS.from + RINGS.on * age;
+    const steps = Math.ceil((reach / wide) * 8);
     for (let i = 0; i < steps; i++) {
       const turn = (i / steps) * Math.PI * 2;
-      const [dx, dy] = [Math.cos(turn) * reach * 1.3, Math.sin(turn) * reach * 0.42];
-      const [col, row] = [Math.floor(x / wide + dx), Math.floor(y / tall + dy)];
+      const [dx, dy] = [Math.cos(turn) * reach, Math.sin(turn) * reach * 0.75];
+      const [col, row] = [Math.floor((x + dx) / wide), Math.floor((y + dy) / tall)];
       if (stage.grain(col, row, 85) < 0.25 + 0.6 * age) continue;
-      stage.set(col, row, Math.abs(dx) > reach * 1.1 ? '~' : '=', mix(FOAM, WATER, 0.35 + 0.65 * age), on); // prettier-ignore
+      stage.set(col, row, Math.abs(dx) > reach * 0.8 ? '~' : '=', mix(FOAM, WATER, 0.35 + 0.65 * age), on); // prettier-ignore
     }
   }
+  const size = sizeOf(stage);
   const steps = BEASTS.wades[size]!;
-  const step = stage.dice(n * 31 + stage.beat(0.3, stage.dice(n, 86)), 87) < 0.3 ? 1 : 0;
-  stage.art(
-    `wades${size}/${step}`,
-    steps[step % steps.length]!,
+  const step = (stage.dice(n * 31 + stage.beat(0.3, stage.dice(n, 86)), 87) < 0.3 ? 1 : 0) % steps.length; // prettier-ignore
+  const paints = { ...coatOf(stage, 'carabao', n), accent: WATER };
+  stage.whole(
     x,
     y,
-    { ...coatOf(stage, 'carabao', n), accent: WATER },
-    { turn: left ? 1 : 0, bare: true },
+    () =>
+    stage.art(`wades${size}/${step}`, steps[step]!, x, y, paints, { turn: left ? 1 : 0, bare: true }), // prettier-ignore
   );
 }
+
+/**
+ * A dog that swims, seen from above: its head and a wet back, its paws that dip by turns, and the
+ * water it pushes aside.
+ */
+export function swimmer(stage: Stage, n: number, x: number, y: number, angle: number) {
+  if (isGone(stage) || !stage.sees(x, y, 6)) return;
+  const { paint, crown = paint } = coatOf(stage, 'dog', n);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  /** What is so many characters behind its nose, and beside that. */
+  const put = (back: number, aside: number, glyph: string, ink: Ink) =>
+    stage.mark(x - cos * back * stage.wide * 1.05 - sin * aside * stage.wide, y - sin * back * stage.tall * 0.95 + cos * aside * stage.tall, glyph, ink, On.water); // prettier-ignore
+  const stroke = stage.beat(4, 0) & 1;
+  for (const side of [-1, 1]) {
+    put(0.4, side, side > 0 === !!stroke ? 'o' : '~', FOAM);
+    put(2, side, side > 0 === !!stroke ? '~' : 'o', mix(FOAM, WATER, 0.3));
+  }
+  put(4, 0, '~', mix(crown, WATER, 0.6));
+  put(3, 0, '%', mix(crown, WATER, 0.35));
+  put(2, 0, '#', mix(paint, WATER, 0.15));
+  put(1, 0, '#', paint);
+  put(0, 0, '@', mix(paint, 0xffffff, 0.35));
+}
+
+/** One that stands and shakes the water off, `time` s after it came out: drops fly all round it. */
+export function shaken(stage: Stage, n: number, x: number, y: number, angle: number, time: number) {
+  const hard = clamp(1.2 - time / SHAKES);
+  const wags = Math.round(Math.sin(time * 26)) * 0.8 * hard;
+  beast(stage, 'dog', n, x, y, angle + wags, hard > 0 ? ((stage.beat(9) & 3) as 0) : 'stands');
+  for (let i = 0; i < 26 && hard > 0; i++) {
+    const born = (time * 2.2 + stage.dice(i, 91)) % 1;
+    const turn = stage.dice(i + (stage.beat(2.2, stage.dice(i, 91)) & 255), 92) * 2 * Math.PI;
+    const out = 0.7 + born * 2.4;
+    stage.mark(x + Math.cos(turn) * out, y + Math.sin(turn) * out, born < 0.4 ? 'o' : born < 0.75 ? '*' : '.', mix(FOAM, WATER, born * 0.7)); // prettier-ignore
+  }
+}
+/** For so long, s. */
+export const SHAKES = 2.6;
 
 const PLUMAGE: Readonly<Record<Flier, Paints>> = {
   egret: { paint: 0xffffff, accent: 0xffd070 },
@@ -660,21 +682,25 @@ export function perched(
   angle: number,
   smaller = 0,
 ) {
+  if (isGone(stage)) return;
   const arts = ARTS[of === 'egret' ? 'egret-sits' : 'maya-sits'];
   const size = Math.min(arts.length - 1, sizeOf(stage) + smaller);
   const [facing, turn] = facingOf(angle);
   const steps = stepsOf(arts[size]!, facing);
   const mood = stage.dice(n * 13 + stage.beat(of === 'egret' ? 0.7 : 1.6, stage.dice(n, 88)), 89);
   const step = (mood < 0.6 ? 0 : mood < 0.75 ? 1 : mood < 0.9 ? 2 : 3) % steps.length;
-  stage.art(`${of}-sits${size}/${facing}${step}`, steps[step]!, x, y, PLUMAGE[of], {
-    turn,
-    bare: smaller > 0,
-  });
+  const bare = smaller > 0;
+  stage.whole(x, y, () =>
+    stage.art(`${of}-sits${size}/${facing}${step}`, steps[step]!, x, y, PLUMAGE[of], {
+      turn,
+      bare,
+    }),
+  );
 }
 
-/** One in the air. */
+/** One in the air, over the crowns of trees. */
 export function flying(stage: Stage, of: Flier, n: number, x: number, y: number, angle: number) {
-  if (!stage.sees(x, y, stage.wide * 4)) return;
+  if (isGone(stage) || !stage.sees(x, y, stage.wide * 4)) return;
   const arts = ARTS[of === 'egret' ? 'egret' : 'maya'];
   const size = Math.min(arts.length - 1, sizeOf(stage));
   const [facing, turn] = facingOf(angle);
@@ -682,71 +708,5 @@ export function flying(stage: Stage, of: Flier, n: number, x: number, y: number,
   const steps = stepsOf(arts[size]!, facing < 2 ? 1 - facing : 2);
   const beats = stage.beat(of === 'egret' ? 6 : 10, stage.dice(n, 90)) & 3;
   const step = WINGS[beats]! % steps.length;
-  stage.art(`${of}${size}/${facing}${step}`, steps[step]!, x, y, PLUMAGE[of], { turn, bare: true });
-}
-
-/** Its scales, from the spine to its sides, and the pattern along its back. */
-const SCALES: readonly Ink[] = [0x7fe08a, 0x2f9a5a, 0x1c6a48];
-const DIAMOND: Ink = 0xf2d45a;
-const TONGUE: Ink = 0xff5a4a;
-/**
- * How long a snake is, how far its body and its head reach to each side, how far it is from one
- * bend to the next and how far they swing out, all in characters.
- */
-const SNAKE = { long: 58, broad: 2.3, head: 3.4, bend: 21, swings: 5 };
-
-/**
- * A great snake that winds its way along, its head `gone` m from the start: thick in the middle and
- * thin to its tail.
- */
-export function snake(stage: Stage, route: Route, gone: number) {
-  const { wide } = stage;
-  const long = SNAKE.long * wide;
-  /** Where its spine is, `back` m behind its head: every part follows the one ahead of it. */
-  const spine = (back: number) => {
-    const { x, y, angle } = route.after(gone - back);
-    const swing =
-      Math.sin(((gone - back) / (SNAKE.bend * wide)) * Math.PI * 2) *
-      SNAKE.swings *
-      wide *
-      (0.35 + 0.65 * clamp(back / (long * 0.25)));
-    return [x - Math.sin(angle) * swing, y + Math.cos(angle) * swing] as const;
-  };
-  const step = wide * 0.45;
-  for (let back = long; back >= 0; back -= step) {
-    const share = back / long;
-    const [x, y] = spine(back);
-    const [px, py] = spine(back + step);
-    const angle = Math.atan2(y - py, x - px);
-    // A neck behind the head, and then as broad as it gets.
-    const half = SNAKE.broad * wide * (share < 0.07 ? 0.75 : 1) * Math.min(1, (1 - share) * 2.2);
-    const count = Math.max(1, Math.round((2 * half) / (wide * 0.8)));
-    const band = ((((gone - back) / wide) % 6) + 6) % 6;
-    for (let i = 0; i <= count; i++) {
-      const v = (i / count - 0.5) * 2;
-      const [cx, cy] = [x - Math.sin(angle) * v * half, y + Math.cos(angle) * v * half];
-      const off = Math.abs(v);
-      const marked = Math.abs(band - 3) < 1.6 - off * 1.6;
-      const ink = marked ? DIAMOND : off < 0.5 ? SCALES[0]! : v < 0 ? SCALES[1]! : SCALES[2]!;
-      stage.mark(cx, cy, marked ? '8' : off < 0.5 ? '#' : '%', ink);
-    }
-  }
-  // The head, wider than its neck, two eyes, and a tongue that flicks.
-  const [x, y] = spine(0);
-  const [bx, by] = spine(wide * 2);
-  const angle = Math.atan2(y - by, x - bx);
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const at = (u: number, v: number) =>
-    [x + (cos * u - sin * v) * wide, y + (sin * u + cos * v) * wide] as const;
-  for (let u = -2; u <= 5; u += 0.5) {
-    const half = SNAKE.head * Math.sqrt(1 - ((u - 1) / 4.4) ** 2);
-    for (let v = -half; v <= half; v += 0.5)
-      stage.mark(...at(u, v), '#', v < 0 ? mix(SCALES[0]!, 0xffffff, 0.2) : SCALES[0]!);
-  }
-  for (const v of [-0.55, 0.55]) stage.mark(...at(2, v * SNAKE.head), '@', 0xffe27a);
-  if (stage.dice(stage.beat(2.2), 91) < 0.55) {
-    stage.mark(...at(6, 0), '=', TONGUE);
-    stage.mark(...at(7, 0), '=', TONGUE);
-    for (const v of [-1, 1]) stage.mark(...at(8.2, v), v < 0 ? "'" : ',', TONGUE);
-  }
+  stage.art(`${of}${size}/${facing}${step}`, steps[step]!, x, y, PLUMAGE[of], { turn, on: On.over, bare: true }); // prettier-ignore
 }

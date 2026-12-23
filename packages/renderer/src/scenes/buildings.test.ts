@@ -125,3 +125,15 @@ it('shots end with their act, and a scene is the same each time it plays', () =>
   expect(frames[7]).toEqual(shot(acts, 2.7));
   expect(shot(acts, 8.1).join('').trim()).toBe('');
 });
+
+it('whoever is shot at runs off once the shooters cease fire', () => {
+  const acts: SceneAct[] = [
+    { kind: 'shots', shooters: [at(20, 40), at(20, 60)], targets: [at(70, 60)], who: 'guerrilla', foes: 'soldier-japanese', rate: 6, back: true, ends: 4 }, // prettier-ignore
+  ];
+  const near: Box = [66, 26, 75, 34];
+  const PEOPLE = 'o#O@';
+  expect(count(shot(acts, 1), PEOPLE, near)).toBeGreaterThan(0);
+  expect(count(shot(acts, 9), PEOPLE, near)).toBe(0);
+  // The shooters stay where they are.
+  expect(count(shot(acts, 9), PEOPLE, [15, 15, 26, 35])).toBeGreaterThan(0);
+});

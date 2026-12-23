@@ -4,7 +4,7 @@ import { Playbill } from './playbill';
 
 const scene = (still: number): HistoryScene => ({
   still,
-  acts: [{ kind: 'bells', at: [0, 0] }],
+  acts: [{ kind: 'smoke', spots: [[0, 0]] }],
 });
 
 it('plays the everyday life of a year until a story opens, and goes on with it after', () => {

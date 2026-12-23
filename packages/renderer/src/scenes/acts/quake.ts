@@ -2,50 +2,19 @@ import type { Act } from '../act';
 import { billow, DUST, type Puff } from '../clouds';
 import { footprint, roundAt } from '../footprint';
 import { noise } from '../noise';
-import { clamp, dimmed, ease, leanOf, mix, On, type Stage } from '../stage';
+import { clamp, dimmed, ease, On, type Stage } from '../stage';
 import { tremor } from '../tremor';
 
-/** How fast its waves run, m/s, how often one comes, and how far they are seen, m. */
-const RUNS = 55,
-  COMES = 0.8,
-  SEEN = 130;
 /** How far from it the ground hops, m. */
-const HOPS = 75;
+const HOPS = 120;
 /** Tiles that come off a building in the hardest quake, and the clouds of dust out of its walls. */
 const TILES = 44,
   PUFFS = 24;
+/** How far from its middle a roof stays whole, m. */
+const CROSS = 3;
 const SOIL = 0xc9a878;
 
-/** Waves that run out through the ground: whatever they pass jumps, and lights up. */
-function waves(stage: Stage, x: number, y: number, hardAt: (when: number) => number, time: number) {
-  const { cols, rows, wide, tall, light } = stage;
-  const rings: [number, number][] = [];
-  for (let n = Math.floor(time / COMES); n >= 0 && (time - n * COMES) * RUNS < SEEN; n--) {
-    const reach = (time - n * COMES) * RUNS;
-    const strong = hardAt(n * COMES + 0.3) * (1 - reach / SEEN);
-    if (strong > 0.05) rings.push([reach, strong]);
-  }
-  if (!rings.length) return;
-  for (let row = 0; row < rows; row++)
-    for (let col = 0; col < cols; col++) {
-      const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
-      const off = Math.hypot(dx, dy);
-      if (off > SEEN) continue;
-      for (const [reach, strong] of rings) {
-        const near = 1 - Math.abs(off - reach) / (tall * 1.6);
-        if (near <= 0) continue;
-        const i = (row * cols + col) * 4;
-        const more = near * strong;
-        light[i] = light[i]! + 120 * more;
-        light[i + 1] = light[i + 1]! + 92 * more;
-        light[i + 2] = light[i + 2]! + 58 * more;
-        if (near > 0.45 && stage.grain(col, row, 61) < 0.7 * strong)
-          stage.set(col, row, leanOf(-dy, dx), mix(0x4a3c2a, SOIL, strong), On.land);
-      }
-    }
-}
-
-/** Dust and grit that hop on the ground and on the roofs. */
+/** Dust and grit that dance on the ground and on the roofs. */
 function grit(stage: Stage, x: number, y: number, hard: number, time: number) {
   const { cols, rows, wide, tall } = stage;
   const [left, top] = [Math.max(0, Math.floor((x - HOPS) / wide)), Math.max(0, Math.floor((y - HOPS) / tall))]; // prettier-ignore
@@ -56,8 +25,7 @@ function grit(stage: Stage, x: number, y: number, hard: number, time: number) {
       const grain = stage.grain(col, row, 63);
       if (grain > 0.16 * hard * (1 - off)) continue;
       const hop = (time * 1.9 + grain * 300) % 1;
-      const up = Math.round(4 * hop * (1 - hop));
-      stage.set(col, row - up, hop < 0.2 ? '*' : up ? "'" : '.', dimmed(SOIL, 0.55 * off + 0.3 * hop)); // prettier-ignore
+      stage.set(col, row, hop < 0.2 ? '*' : hop < 0.8 ? "'" : '.', dimmed(SOIL, 0.55 * off + 0.3 * hop)); // prettier-ignore
     }
 }
 
@@ -65,7 +33,6 @@ export const quake: Act<'quake'> = (stage, act, time, seed) => {
   const { at, seconds, every, ring } = act;
   const [x, y] = stage.spot(at);
   const hard = tremor(time, act);
-  waves(stage, x, y, (when) => tremor(when, act), time);
   if (hard > 0.05) grit(stage, x, y, hard, time);
   /** How much damage there is so far: most of it comes with the first blow. */
   const done = act.strength * ease(0.4, seconds * 0.7, time);
@@ -92,7 +59,7 @@ export const quake: Act<'quake'> = (stage, act, time, seed) => {
     const [col, row] = [plan.left + (i % plan.cols), plan.top + Math.floor(i / plan.cols)];
     const [dx, dy] = [(col + 0.5) * stage.wide - plan.x, (row + 0.5) * stage.tall - plan.y];
     // What stands at its middle, a cross on a church, stays whole.
-    if (Math.abs(dx) < 5 * stage.wide && Math.abs(dy) < 5 * stage.tall) continue;
+    if (Math.hypot(dx, dy) < CROSS) continue;
     const vein = Math.abs(noise(dx / 7 + 3, dy / 7, seed + 5) - 0.5);
     if (vein < 0.034 * done && noise(dx / 16, dy / 16, seed + 6) > 0.46) stage.set(col, row, ' ', 0, On.roofs); // prettier-ignore
   }
@@ -107,7 +74,7 @@ export const quake: Act<'quake'> = (stage, act, time, seed) => {
     const { x: tx, y: ty } = roundAt(plan, stage.dice(n, seed + 9) * plan.round, out);
     const lies = drops >= 1;
     stage.mark(tx, ty, lies ? '%o,'[n % 3]! : '#', dimmed(0xe88a5a, lies ? 0.45 : 0));
-    if (age > 1.05 && age < 1.6) stage.mark(tx + stage.wide, ty, '*', SOIL);
+    if (age > 1.05 && age < 1.6) stage.mark(tx + 0.6, ty, '*', SOIL);
   }
   // Dust comes out of its walls while it shakes, and hangs there a while.
   const puffs: Puff[] = [];

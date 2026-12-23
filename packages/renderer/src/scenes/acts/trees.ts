@@ -2,19 +2,19 @@
  * Trees seen from above that bend in the wind: palms, whose fronds stream away from it like hair,
  * and broad crowns that heave. A storm blows some of them down, and they stay where they fall.
  */
-import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
-import { frontsOf, windToward } from '../gusts';
+import { blowing, frontsOf, windAt } from '../gusts';
 import { noise } from '../noise';
-import { clamp, dimmed, ease, leanOf, mix, type Ink, type Stage } from '../stage';
+import { clamp, dimmed, leanOf, mix, On, type Ink, type Stage } from '../stage';
 
-/** How far a crown reaches from its middle: m, and in characters at least, or it would be a dot. */
-const CROWN = { palms: { m: 4.6, least: 6 }, broad: { m: 5.2, least: 5.5 } } as const;
+/** How far a crown reaches from its middle, m. */
+const CROWN = { palms: 4.2, broad: 4.8, flowering: 5.6 } as const;
 /** How long a trunk is that lies on the ground, times that. */
 const TRUNK = 2.1;
 const FRONDS = 11;
-/** Seconds for the wind to turn, and for a tree to come down. */
-const TURNS = 1.6;
+/** So many characters a crown reaches before its nuts are drawn. */
+const NUTS = 5;
+/** Seconds for a tree to come down. */
 const FALLS = 1.2;
 /** A light air, for when nothing is said. */
 const AIR = [{ from: 0, toward: 250, strength: 0.12 }] as const;
@@ -80,7 +80,10 @@ function palm(stage: Stage, { reach, own, wind, stands }: Tree, x: number, y: nu
       dots,
     );
   }
-  dots.push([x - stage.wide, y, 'o', BARK], [x, y, '@', 0xd8a860], [x + stage.wide, y, 'o', BARK]);
+  // Its coconuts, where there is room for more than its heart.
+  if (reach > stage.wide * NUTS)
+    dots.push([x - stage.wide, y, 'o', BARK], [x + stage.wide, y, 'o', BARK]);
+  dots.push([x, y, '@', 0xd8a860]);
 }
 
 /** A crown in clumps, which the wind heaves over to its lee and tears at. */
@@ -107,38 +110,41 @@ function broad(stage: Stage, { reach, own, wind }: Tree, x: number, y: number, d
     }
 }
 
-const CROWNS = { palms: palm, broad };
-
-/** Puts it on the ground with a margin that keeps it apart. */
-function put(stage: Stage, dots: readonly Dot[]) {
-  const cells = dots.map(([x, y, glyph, ink]) => [Math.floor(x / stage.wide), Math.floor(y / stage.tall), glyph, ink] as const); // prettier-ignore
-  for (const [col, row] of cells)
-    for (let side = -1; side <= 1; side++) stage.clear(col + side, row);
-  for (const [col, row, glyph, ink] of cells) stage.set(col, row, glyph, ink);
+/** Blossom in the light, and the older of it. */
+const BLOOM: readonly [Ink, Ink] = [0xffe04a, 0xf0a020];
+/** A broad crown that is in bloom: yellow all over, its green showing between the clusters. */
+function flowering(stage: Stage, tree: Tree, x: number, y: number, dots: Dot[]) {
+  const leaves: Dot[] = [];
+  broad(stage, tree, x, y, leaves);
+  for (const [px, py, glyph, ink] of leaves) {
+    const [col, row] = [Math.floor(px / stage.wide), Math.floor(py / stage.tall)];
+    const cluster = noise((px - x) * 0.9 + tree.own * 9, (py - y) * 0.9, 74);
+    const grain = stage.grain(col, row, 75);
+    if (cluster + 0.4 * (grain - 0.5) < 0.36) dots.push([px, py, glyph, ink]);
+    else {
+      const lit = clamp(0.5 - (0.35 * (px - x) + 0.4 * (py - y)) / tree.reach + 0.5 * (grain - 0.5)); // prettier-ignore
+      dots.push([px, py, glyph === '*' ? '*' : '%@&8#'[Math.floor(grain * 5)]!, mix(BLOOM[1], BLOOM[0], lit)]); // prettier-ignore
+    }
+  }
 }
 
-/** Where the wind blows at a second, as long as it is strong; it turns, and never jumps. */
-function windAt(winds: NonNullable<SceneActOf<'trees'>['winds']>, time: number) {
-  const last = winds.filter(({ from }) => time >= from).length - 1;
-  const of = (i: number): readonly [number, number] => {
-    const { toward, strength } = winds[Math.max(0, i)]!;
-    const [x, y] = windToward(toward);
-    return [x * strength, y * strength];
-  };
-  const [before, now] = [of(last - 1), of(last)];
-  const share = last > 0 ? ease(0, TURNS, time - winds[last]!.from) : 1;
-  return [
-    before[0] + (now[0] - before[0]) * share,
-    before[1] + (now[1] - before[1]) * share,
-  ] as const;
+const CROWNS = { palms: palm, broad, flowering };
+
+/** Puts it there with a margin that keeps it apart: over all else unless it is down. */
+function put(stage: Stage, dots: readonly Dot[], on: number) {
+  const cells = dots.map(([x, y, glyph, ink]) => [Math.floor(x / stage.wide), Math.floor(y / stage.tall), glyph, ink] as const); // prettier-ignore
+  for (const [col, row] of cells)
+    for (let side = -1; side <= 1; side++) stage.clear(col + side, row, on);
+  for (const [col, row, glyph, ink] of cells) stage.set(col, row, glyph, ink, on);
 }
 
 export const trees: Act<'trees'> = (stage, { spots, of, winds = AIR, falls }, time, seed) => {
   const { wide, tall } = stage;
-  const reach = Math.max(CROWN[of].m, CROWN[of].least * wide);
+  const reach = CROWN[of];
   const blows = windAt(winds, time);
   const hard = Math.hypot(...blows);
-  const front = frontsOf(stage, hard ? [blows[0] / hard, blows[1] / hard] : [1, 0]);
+  // While the wind turns, fronts still come the old way and already the new one.
+  const fronts = blowing(winds, time).map(({ wind, strength }) => ({ strength, front: frontsOf(stage, wind) })); // prettier-ignore
   // Those further up the screen first, so the nearer ones stand before them.
   const places = spots.map((at, n) => [n, ...stage.spot(at)] as const).sort((a, b) => a[2] - b[2]);
   for (const [n, x, y] of places) {
@@ -148,7 +154,7 @@ export const trees: Act<'trees'> = (stage, { spots, of, winds = AIR, falls }, ti
     // The way it falls is the way the wind blew then.
     const [windX, windY] = falling > 0 ? windAt(winds, time - falling) : blows;
     const down = clamp(falling / FALLS) ** 2;
-    const gust = front(Math.floor(x / wide), Math.floor(y / tall));
+    const gust = Math.max(...fronts.map(({ strength, front }) => front(Math.floor(x / wide), Math.floor(y / tall)) * clamp(strength / (hard || 1)))); // prettier-ignore
     const sway = 0.12 * Math.sin(stage.time * (1.6 + 2 * hard) + own * 1.7);
     // On the ground only its leaves still stir.
     const bent = down < 1 ? clamp(0.55 + 0.45 * gust + sway) : 0.7 + 0.12 * gust + 0.3 * sway;
@@ -171,7 +177,7 @@ export const trees: Act<'trees'> = (stage, { spots, of, winds = AIR, falls }, ti
       dots,
     );
     CROWNS[of](stage, { x, y, reach, own, wind, stands: 1 - down }, toX, toY, dots);
-    put(stage, dots);
+    put(stage, dots, falling > 0 ? 0 : On.over);
     // Twigs and leaves fly up where it strikes the ground.
     const since = falling - FALLS;
     if (since > 0 && since < 0.9)

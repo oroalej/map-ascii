@@ -1,4 +1,4 @@
-import type { HistoryScene, SceneAct } from '@atlas/shared';
+import { SCENE_THINGS, type HistoryScene, type SceneAct, type SceneThing } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { LETTERS } from '../shaders/ascii';
 import { play } from './play';
@@ -7,12 +7,12 @@ import { On, Stage } from './stage';
 const COLS = 200,
   ROWS = 60;
 type Mark = { x: number; y: number; glyph: string; on: number };
-/** What an act shows. Characters are 1 m wide and 2 m high; places are meters from the top left. */
-function seen(act: SceneAct, time: number): Mark[] {
+/** What an act shows, a character `scale` m wide and twice as high; at 1, places are meters from the top left. */
+function seen(act: SceneAct, time: number, scale = 1): Mark[] {
   const stage = new Stage();
   const project = (x: number, y: number) => [x, y / 2] as const;
   const scene: HistoryScene = { still: 5, acts: [act] };
-  play(stage, { cols: COLS, rows: ROWS, wide: 1, tall: 2, base: [0, 0], project }, scene, time, false); // prettier-ignore
+  play(stage, { cols: COLS, rows: ROWS, wide: scale, tall: 2 * scale, base: [0, 0], project }, scene, time, false); // prettier-ignore
   return Array.from({ length: COLS * ROWS }, (_, i) => i)
     .filter((i) => stage.marks[i * 4 + 3])
     .map((i) => ({
@@ -81,15 +81,81 @@ describe('animals', () => {
   });
 });
 
-describe('smoke', () => {
-  it('rises from its roof and bends the way the air goes', () => {
-    const top = (toward: number) => {
-      const marks = seen({ kind: 'smoke', spots: [[100, 80]], tall: 40, toward }, 9);
-      expect(marks.every(({ y }) => y <= 82)).toBe(true);
-      return middle(marks.filter(({ y }) => y < 60));
+describe('those on foot', () => {
+  it('shrink to a mark as one goes further off, and are gone', () => {
+    for (const of of ['carabao', 'horse', 'goat', 'pig', 'dog', 'chicken'] as const) {
+      const one = { kind: 'animals', of, count: 1, path: EAST } as const;
+      const sizes = [0.3, 0.5, 0.8, 1.2, 4, 6].map((scale) => seen({ ...one, start: 80 * scale }, 0, scale).length); // prettier-ignore
+      expect(sizes, of).toEqual([...sizes].sort((a, b) => b - a));
+      expect(sizes.slice(3), of).toEqual([1, 1, 0]);
+    }
+  });
+
+  it('are under the trees, and what flies is over them', () => {
+    const over = (of: 'goat' | 'egret') => seen({ kind: 'animals', of, count: 1, path: EAST, start: 80 }, 0).map(({ on }) => on & On.over); // prettier-ignore
+    expect(over('goat')).toEqual([0]);
+    expect(over('egret')).toEqual([On.over]);
+  });
+});
+
+describe('a dog that swims', () => {
+  const swims: SceneAct = {
+    kind: 'animals',
+    of: 'dog',
+    count: 1,
+    path: EAST,
+    speed: 2,
+    does: 'swims',
+  };
+
+  it('leaves a wake behind it, and stays where it climbs out', () => {
+    const [early, later] = [10, 40].map((time) => seen(swims, time, 0.5));
+    expect(Math.max(...later!.map(({ x }) => x))).toBeGreaterThan(Math.max(...early!.map(({ x }) => x)) + 80); // prettier-ignore
+    expect(middle(later!)).toBeLessThan(Math.max(...later!.map(({ x }) => x)) - 2);
+    const out = [90, 200].map((time) => seen(swims, time, 1));
+    for (const marks of out) expect(Math.abs(middle(marks) - 180)).toBeLessThan(3);
+  });
+});
+
+describe('things on the ground', () => {
+  const thing = (of: SceneThing, lies = 90) =>
+    seen({ kind: 'props', of, spots: [[60, 60]], lies }, 3, 0.5);
+
+  it('are each where they are put, and as large as they are', () => {
+    for (const of of SCENE_THINGS.filter((one) => one !== 'fence' && one !== 'trail')) {
+      const marks = thing(of);
+      expect(marks.length, of).toBeGreaterThan(2);
+      // Half a meter a character, and nothing is longer than a boat.
+      expect(marks.every(({ x, y }) => Math.abs(x - 60) < 14 && Math.abs(y - 60) < 14), of).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('go from one place to the next where they are a fence or a trail', () => {
+    for (const of of ['fence', 'trail'] as const) {
+      const marks = seen({ kind: 'props', of, spots: EAST }, 3);
+      expect(Math.min(...marks.map(({ x }) => x)), of).toBeLessThan(24);
+      expect(Math.max(...marks.map(({ x }) => x)), of).toBeGreaterThan(176);
+    }
+  });
+
+  it('lie the way they are laid', () => {
+    const wide = (lies: number) => {
+      const xs = thing('banca', lies).map(({ x }) => x);
+      return Math.max(...xs) - Math.min(...xs);
     };
-    expect(top(90)).toBeGreaterThan(104);
-    expect(top(270)).toBeLessThan(96);
+    expect(wide(90)).toBeGreaterThan(wide(0) + 6);
+  });
+});
+
+describe('smoke', () => {
+  it('trails off from its roof the way the air goes, over whatever is there', () => {
+    const trail = (toward: number) => {
+      const marks = seen({ kind: 'smoke', spots: [[100, 60]], tall: 40, toward }, 9);
+      expect(marks.every(({ y, on }) => Math.abs(y - 60) < 12 && on & On.over)).toBe(true);
+      return middle(marks);
+    };
+    expect(trail(90)).toBeGreaterThan(108);
+    expect(trail(270)).toBeLessThan(92);
   });
 });
 
@@ -106,13 +172,13 @@ describe('a footbridge', () => {
 
 describe('a horse cart', () => {
   it('has its horse ahead of it, whichever way it goes', () => {
-    const cart = (path: readonly (readonly [number, number])[]) => {
-      const marks = seen({ kind: 'drive', craft: 'horse-cart', path, count: 1, ahead: 80, speed: 0.5 }, 0); // prettier-ignore
-      const xs = marks.map(({ x }) => x);
-      const wheels = marks.filter(({ glyph }) => glyph === 'O' || glyph === '0');
-      return middle(wheels) - (Math.min(...xs) + Math.max(...xs)) / 2;
+    /** How far its horse's nose is from its middle. */
+    const nose = (path: readonly (readonly [number, number])[], glyph: string) => {
+      const marks = seen({ kind: 'drive', craft: 'horse-cart', path, count: 1, ahead: 40, speed: 0.5 }, 0, 0.5); // prettier-ignore
+      const [{ x }] = marks.filter((mark) => mark.glyph === glyph) as [Mark];
+      return x - middle(marks);
     };
-    expect(cart(EAST)).toBeLessThan(-3);
-    expect(cart([EAST[1], EAST[0]])).toBeGreaterThan(3);
+    expect(nose(EAST, '>')).toBeGreaterThan(4);
+    expect(nose([EAST[1], EAST[0]], '<')).toBeLessThan(-4);
   });
 });

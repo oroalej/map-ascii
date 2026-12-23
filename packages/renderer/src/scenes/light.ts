@@ -1,25 +1,5 @@
-/** Small drawings of the scenes that always face us, like a bell or a seal: character by character. */
-import { On, type Ink, type Plan, type Stage } from './stage';
-
-/**
- * Draws a plan as it is, not turned, its top left character in a column and a row. A `_` in its
- * parts keeps the ground clear there, and a space leaves what is there.
- */
-export function sprite(
-  stage: Stage,
-  { glyphs, parts, inks }: Plan,
-  left: number,
-  top: number,
-  on: number = On.lit,
-) {
-  glyphs.forEach((line, row) => {
-    for (let col = 0; col < line.length; col++) {
-      const part = parts[row]![col] ?? ' ';
-      if (part === '_') stage.clear(left + col, top + row, on);
-      else if (part !== ' ') stage.set(left + col, top + row, line[col]!, inks[part]!, on);
-    }
-  });
-}
+/** Light and dark that a scene throws on the map's own characters, over what `Stage.glow` does. */
+import type { Ink, Stage } from './stage';
 
 /** Light on one character of the map: of a color, 0-1 strong. */
 export function lighten(stage: Stage, col: number, row: number, color: Ink, share: number) {

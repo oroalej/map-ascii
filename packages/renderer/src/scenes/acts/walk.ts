@@ -1,9 +1,17 @@
 import type { ScenePerson } from '@atlas/shared';
 import type { Act } from '../act';
-import { coffin, coffinSize, crowning, portrait, portraitSize, statue, statueSize } from '../andas'; // prettier-ignore
-import { bust, person, roomOf, type Doing, type Kept, type Shoulders } from '../people';
-import { sprite } from '../sprite';
-import { clamp, On, type Plan, type Route, type Stage } from '../stage';
+import { bearerAt, burden, spanOf } from '../andas';
+import {
+  bust,
+  isGone,
+  isMark,
+  person,
+  roomOf,
+  type Carried,
+  type Doing,
+  type Shoulders,
+} from '../people';
+import { clamp, On, type Route, type Stage } from '../stage';
 
 /** Steps a second at a walking pace of so many m a second, and how much faster they get running. */
 const PACE = 1.8,
@@ -13,25 +21,43 @@ const PACE = 1.8,
 const PACKED = 4;
 /** Who marches in step, in straight ranks. */
 const IN_STEP: ReadonlySet<ScenePerson> = new Set(['soldier-japanese', 'soldier-american', 'guard']); // prettier-ignore
-/** What each of them has in their own hands. */
-const KEPT: ReadonlySet<string> = new Set<Kept>(['basket', 'books', 'candle', 'desk', 'flowers', 'umbrella']); // prettier-ignore
-/** How many carry the statue and a coffin, at most. */
-const BEARERS = { image: 9, portrait: 6, coffin: 6 } as const;
+/** What people carry between them, and how many of them do so at most. */
+const BEARERS = { image: 9, icon: 6, coffin: 6, litter: 4 } as const;
 
 /** Heads and shoulders as they walk in the thick of it. */
 const SWAY: readonly Shoulders[] = ['##', '/#', '##', '#\\'];
+/**
+ * A throng round what it carries is pushed along and from side to side like water: how far, m, how
+ * many times a second (in radians), and how many m along it that is behind.
+ */
+const SURGE = { far: 1.3, rate: 1.5, behind: 2.6 },
+  SWELL = { far: 1.1, rate: 0.9, behind: 6 };
+/** Those within so many m of it reach for it now and then, this share of them at a time. */
+const REACH = 7,
+  REACHING = 0.3;
+/** How far a throng keeps from the middle of what it is round, m. */
+const CLEAR = 2.8;
 
 export const walk: Act<'walk'> = (
   stage,
-  { path, who, count, abreast = 1, speed = 2.5, start, stops, crowned, carries },
+  { path, who, count, abreast = 1, speed = 2.5, start, stops, faces, carries },
   time,
   seed,
 ) => {
   const route = stage.route(path);
-  if (!route.length) return;
+  if (!route.length || (isGone(stage) && carries !== 'image')) return;
   const inStep = IN_STEP.has(who);
   const packed = abreast >= PACKED && !inStep;
-  const [wide, tall] = packed ? [stage.wide * 3, stage.tall] : roomOf(stage);
+  // What they carry between them goes in the middle, and leaves a gap in their ranks.
+  const heavy = carries && carries in BEARERS ? (carries as keyof typeof BEARERS) : undefined;
+  /** They are all round it, as close as they can be, and leave no more room than it takes. */
+  const throng = heavy !== undefined && packed;
+  const thick = Math.sqrt((isMark(stage) ? 1 : 3) * stage.wide * stage.tall);
+  const [wide, tall] = throng
+    ? [thick, thick]
+    : packed && !isMark(stage)
+      ? [stage.wide * 3, stage.tall]
+      : roomOf(stage);
   const [first, last] = [route.after(0), route.after(route.length)];
   const chord = Math.hypot(last.x - first.x, last.y - first.y);
   /** Whether they go round and round. */
@@ -39,24 +65,25 @@ export const walk: Act<'walk'> = (
   /** Room along their way, the same all along it, so nobody falls behind in a bend. */
   const along = round ? 0.7 : Math.abs(last.x - first.x) / chord,
     up = round ? 0.7 : Math.abs(last.y - first.y) / chord;
-  // With a blackboard between every two of them there is more of it.
-  const behind = (along * wide + up * tall) * (carries === 'board' ? 1.5 : 1);
+  const behind = throng ? thick : along * wide + up * tall;
 
-  // What they carry between them goes in the middle, and leaves a gap in their ranks.
-  const heavy = carries === 'image' || carries === 'portrait' || carries === 'coffin' ? carries : undefined; // prettier-ignore
   const bearers = heavy ? Math.min(BEARERS[heavy], count) : 0;
-  const [longest, broadest] =
-    heavy === 'coffin' ? coffinSize(stage) : heavy === 'portrait' ? portraitSize(stage) : statueSize(stage); // prettier-ignore
-  const gap = heavy === 'coffin' ? longest : along * longest + up * broadest;
+  const gap = heavy ? spanOf(stage, heavy, bearers, Math.atan2(up, along)) : 0;
+  /** What each of the others has with them, or only the first; a porter has a load anyway. */
+  const held: Doing =
+    !carries || carries === heavy || (carries === 'load' && who === 'porter')
+      ? {}
+      : { with: carries === 'load' ? 'bundle' : carries === 'flags' ? 'pennant' : (carries as Carried) }; // prettier-ignore
   const leads = carries === 'cross' || carries === 'flag';
   const walkers = count - bearers;
   const ranks = Math.ceil((walkers - (leads ? 1 : 0)) / abreast) + (leads ? 1 : 0);
   const before = heavy ? Math.ceil(ranks / 2) : ranks;
-  const hole = heavy ? gap + behind * 1.5 : 0;
+  const hole = heavy && !throng ? gap + behind * 1.5 : 0;
   const long = ranks * behind + hole;
 
   // Without an end they are on their way already when the scene begins.
   const begun = start ?? (stops ? 0 : heavy ? before * behind + gap : Math.min(long, route.length * 0.6)); // prettier-ignore
+  const to = faces && stage.spot(faces);
   const lead = stops ? Math.min(begun + time * speed, route.length) : begun + time * speed;
   const paces = 2 * PACE * clamp(speed / STROLL, 1, HURRY);
   const moves = !stops || lead < route.length;
@@ -72,8 +99,24 @@ export const walk: Act<'walk'> = (
       : { stands: inStep ? 0 : look(stage, own) }),
   });
 
-  /** Where whoever holds the other end of a blackboard is. */
-  let ahead: readonly [number, number] | undefined;
+  /** How far the throng pushes whoever is `gone` m along the way, m along it and to the side. */
+  const pushAt = (gone: number): readonly [number, number] =>
+    throng
+      ? [
+          SURGE.far * Math.sin(time * SURGE.rate - gone / SURGE.behind),
+          SWELL.far * Math.sin(time * SWELL.rate - gone / SWELL.behind),
+        ]
+      : [0, 0];
+  /** Where what is in their middle is: too heavy to go as far as they do. */
+  const pushedAt = (gone: number) => {
+    const [surge, swell] = pushAt(gone);
+    const { x, y, angle } = route.after(gone + surge * 0.4);
+    return { x: x - Math.sin(angle) * swell, y: y + Math.cos(angle) * swell, angle };
+  };
+  /** What they carry is in their middle. */
+  const middle = heavy && placeOf(throng ? long / 2 : ranks && before * behind + gap / 2 + behind * 0.25); // prettier-ignore
+  const carried = middle === undefined ? undefined : pushedAt(middle);
+
   for (let n = 0; n < walkers; n++) {
     const own = seed * 512 + n;
     // Whoever holds the cross or the flag goes ahead of the ranks.
@@ -84,88 +127,34 @@ export const walk: Act<'walk'> = (
     const back = rank * behind + (rank >= before ? hole : 0);
     const gone = placeOf(back + (first ? 0 : (stage.dice(own, 7) - 0.5) * loose * behind));
     if (gone === undefined) continue;
-    const { x, y, angle } = inStep ? marched(stage, route, gone, behind) : route.after(gone);
+    const [surge, swell] = pushAt(gone);
+    const { x, y, angle } = inStep ? marched(stage, route, gone, behind) : route.after(gone + surge); // prettier-ignore
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const file = (at % abreast) - (Math.min(abreast, walkers) - 1) / 2;
-    const apart = Math.abs(sin) * wide + Math.abs(cos) * tall;
-    const aside = first ? 0 : (file + (stage.dice(own, 8) - 0.5) * loose) * apart;
+    const apart = throng ? thick : Math.abs(sin) * wide + Math.abs(cos) * tall;
+    const aside = first ? 0 : (file + (stage.dice(own, 8) - 0.5) * loose) * apart + swell;
     const [px, py] = [x - sin * aside, y + cos * aside];
     if (!stage.sees(px, py, stage.wide * 4)) continue;
+    // Nobody but those who carry it is that close to it.
+    if (throng && carried && Math.hypot(px - carried.x, py - carried.y) < CLEAR) continue;
     if (packed) {
       const step = moves ? stage.beat(paces, stage.dice(own, 2)) & 3 : 0;
-      bust(stage, who, own, Math.floor(px / stage.wide), Math.floor(py / stage.tall), SWAY[step]!, On.land); // prettier-ignore
+      const near = throng && middle !== undefined && Math.abs(gone - middle) < REACH;
+      const reaches = near && stage.dice(own, 71 + (stage.beat(0.8, stage.dice(own, 72)) & 255)) < REACHING; // prettier-ignore
+      bust(stage, who, own, Math.floor(px / stage.wide), Math.floor(py / stage.tall), reaches ? '\\/' : SWAY[step]!, On.land); // prettier-ignore
       continue;
     }
-    person(stage, who, own, px, py, angle, {
-      ...doing(own),
-      ...(carries === 'load' && who !== 'porter' && { with: 'bundle' }),
-      ...(carries === 'bucket' && { with: 'bucket' }),
-      ...(carries === 'torch' && { holds: 'torch' }),
-      ...(first && { holds: carries }),
-      ...(carries && KEPT.has(carries) && { keeps: carries as Kept }),
-    });
-    if (carries === 'board') {
-      if (n % 2 && ahead) board(stage, (ahead[0] + px) / 2, (ahead[1] + py) / 2);
-      ahead = n % 2 ? undefined : [px, py];
-    }
+    const heads = to && !moves ? Math.atan2(to[1] - py, to[0] - px) : angle;
+    person(stage, who, own, px, py, heads, { ...doing(own), ...((first || !leads) && held) });
   }
 
-  if (!heavy) return;
-  const gone = placeOf(ranks && before * behind + gap / 2 + behind * 0.25);
-  if (gone === undefined) return;
-  const { x, y, angle } = route.after(gone);
-  if (heavy === 'coffin') {
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const [cw, ch] = roomOf(stage);
-    // Three to each side, close to it.
-    const side = (broadest + Math.abs(sin) * cw * 0.7 + Math.abs(cos) * ch * 0.8) / 2;
-    for (let n = 0; n < bearers; n++) {
-      const down = (((n >> 1) - 1) * longest) / 2.6,
-        out = n & 1 ? side : -side;
-      person(stage, who, seed * 512 + walkers + n, x + cos * down - sin * out, y + sin * down + cos * out, angle, doing(seed * 512)); // prettier-ignore
-    }
-    coffin(stage, x, y, angle);
-    return;
-  }
-  // The statue faces us, so those who carry it are seen under its platform, with their hands up to
-  // it, and to its sides.
-  const [sw, sh] = [longest, broadest];
-  const foot = y + sh * 0.15;
-  const beside = (n: number, dx: number, dy: number, toward: number, does: Doing['does']) =>
-    person(stage, who, seed * 512 + walkers + n, x + dx, foot + dy, toward, {
-      ...doing(seed * 512 + walkers + n),
-      ...(does && { does }),
-    });
-  if (crowned !== undefined) {
-    // It stands on an altar, and they kneel before that in a bow.
-    crowning(stage, x, foot - sh / 2, time - crowned);
-    for (let n = 0; n < bearers; n++) {
-      const off = n - (bearers - 1) / 2;
-      const bow = (off / bearers) ** 2 * 12;
-      beside(n, off * stage.wide * 7, (7 - bow) * stage.tall, -Math.PI / 2, 'kneels');
-    }
-    return;
-  }
-  const under = Math.min(bearers, Math.max(2, Math.round((sw * 0.8) / (stage.wide * 6))));
-  for (let n = under; n < bearers; n++) {
-    const row = (n - under) >> 1;
-    beside(n, (n & 1 ? 1 : -1) * (sw / 2 + stage.wide * 4), -row * stage.tall * 4, angle, 'bears');
-  }
-  for (let n = 0; n < under; n++)
-    beside(n, (n - (under - 1) / 2) * stage.wide * 6, stage.tall * 2, -Math.PI / 2, 'bears');
-  (heavy === 'portrait' ? portrait : statue)(stage, x, foot - sh / 2);
+  if (!heavy || !carried) return;
+  const at = carried;
+  burden(stage, heavy, at.x, at.y, at.angle);
+  // They keep in step, or it would sway.
+  for (let n = 0; n < bearers; n++)
+    person(stage, who, seed * 512 + walkers + n, ...bearerAt(stage, heavy, [n, bearers], at), at.angle, { ...doing(seed * 512), bare: true }); // prettier-ignore
 };
-
-/** A blackboard on its way, somebody's sums still on it. */
-const BOARD: Plan = {
-  glyphs: ['#=======#', '# 2+2=4 #', '# A B C #', '#=======#'],
-  parts: ['fffffffff', 'f_wwwww_f', 'f_w_w_w_f', 'fffffffff'],
-  inks: { f: 0xc08848, w: 0xffffff },
-};
-function board(stage: Stage, x: number, y: number) {
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  sprite(stage, BOARD, col - (BOARD.glyphs[0]!.length >> 1), row - 2, 0);
-}
 
 /** Which step of `idle` whoever has arrived is on: they look about, each in their own time. */
 const look = (stage: Stage, own: number) => {

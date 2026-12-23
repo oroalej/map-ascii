@@ -6,6 +6,7 @@ import {
   SCENE_MARCHERS,
   SCENE_PEOPLE,
   SCENE_RIDES,
+  SCENE_THINGS,
   SCENE_VEHICLES,
   SCENE_WARES,
   type HistoryLife,
@@ -33,6 +34,12 @@ const act = <K extends SceneActKind, S extends z.ZodRawShape>(kind: K, shape: S)
     ...shape,
   });
 
+/** From one second on to the next. */
+const Winds = z
+  .array(z.strictObject({ from: seconds, toward: degrees, strength: share }))
+  .min(1)
+  .max(8);
+
 /** What each act is: `SceneActs`. The caps keep a scene within what a phone can draw. */
 const Act = z.discriminatedUnion('kind', [
   act('fire', {
@@ -46,34 +53,32 @@ const Act = z.discriminatedUnion('kind', [
     who: z.enum(SCENE_PEOPLE).optional(),
   }),
   act('hose', { path: Path }),
-  act('storm', {
-    strength: share,
-    toward: z.number().min(0).max(360),
-    eye: z.strictObject({ path: Path, radius: meters }).optional(),
+  act('storm', { winds: Winds }),
+  act('unroofing', {
+    rings: z.array(z.array(Position).min(4)).min(1).max(40),
+    whole: z.number().int().min(0).max(40),
+    seconds,
+    winds: Winds,
   }),
   act('flood', {
     along: Path,
     reach: meters,
     seconds,
+    risen: share.optional(),
     refuges: z.array(Position).max(12).optional(),
     rescues: z
       .array(z.strictObject({ roof: Position, boat: Position, from: seconds }))
       .max(4)
       .optional(),
     rain: share.optional(),
+    houses: z.array(z.array(Position).min(4)).max(60).optional(),
   }),
   act('trees', {
     spots: z.array(Position).min(1).max(60),
-    of: z.enum(['palms', 'broad']),
-    winds: z
-      .array(z.strictObject({ from: seconds, toward: degrees, strength: share }))
-      .min(1)
-      .max(6)
-      .optional(),
+    of: z.enum(['palms', 'broad', 'flowering']),
+    winds: Winds.optional(),
     falls: z.strictObject({ count: many(60), from: seconds, every: seconds }).optional(),
   }),
-  act('ribbon', { line: Path, who: z.array(z.enum(SCENE_PEOPLE)).min(1).max(6), holds: seconds }),
-  act('banner', { at: Position, text: z.string().regex(/^[A-Z0-9 .,\n-]{1,24}$/) }),
   act('bunting', { strings: z.array(Path).min(1).max(24) }),
   act('building', {
     ring: z.array(Position).min(4),
@@ -86,8 +91,6 @@ const Act = z.discriminatedUnion('kind', [
     cross: z.boolean().optional(),
     clears: z.array(Position).min(4).optional(),
   }),
-  act('ward', { at: Position, who: z.enum(SCENE_PEOPLE), beds: many(12), seconds }),
-  act('carving', { at: Position, seconds }),
   act('quake', {
     at: Position,
     strength: share,
@@ -130,6 +133,7 @@ const Act = z.discriminatedUnion('kind', [
     rate: z.number().positive().max(20).optional(),
     who: z.enum(SCENE_PEOPLE).optional(),
     foes: z.enum(SCENE_PEOPLE).optional(),
+    ends: z.number().positive().max(120).optional(),
   }),
   act('walk', {
     path: Path,
@@ -139,12 +143,15 @@ const Act = z.discriminatedUnion('kind', [
     speed: speed.optional(),
     start: meters.optional(),
     stops: z.boolean().optional(),
-    crowned: seconds.optional(),
+    faces: Position.optional(),
     carries: z
       .enum([
         'image',
+        'icon',
+        'litter',
         'cross',
         'flag',
+        'flags',
         'load',
         'bucket',
         'torch',
@@ -155,8 +162,6 @@ const Act = z.discriminatedUnion('kind', [
         'umbrella',
         'candle',
         'desk',
-        'portrait',
-        'board',
       ]) // prettier-ignore
       .optional(),
   }),
@@ -203,7 +208,6 @@ const Act = z.discriminatedUnion('kind', [
         'points',
         'plays',
         'works',
-        'teaches',
       ]) // prettier-ignore
       .optional(),
     faces: Position.optional(),
@@ -211,49 +215,6 @@ const Act = z.discriminatedUnion('kind', [
     returns: seconds.optional(),
     torches: many(60).optional(),
   }),
-  act('muster', {
-    who: z.enum(SCENE_PEOPLE),
-    blocks: z
-      .array(
-        z.strictObject({
-          at: Position,
-          count: many(1000),
-          abreast: many(80),
-          small: z.boolean().optional(),
-        }),
-      )
-      .min(1)
-      .max(6),
-    into: Position,
-    holds: seconds,
-    seconds,
-  }),
-  act('headcount', {
-    at: Position,
-    count: many(2000),
-    tall: meters,
-    comes: z.array(Path).min(1).max(6),
-    goes: z.array(Path).min(1).max(6),
-    seconds,
-    holds: seconds,
-  }),
-  act('pillars', {
-    at: Position,
-    count: many(12),
-    tall: meters,
-    seconds,
-    who: z.enum(SCENE_PEOPLE),
-  }),
-  act('cinema', {
-    at: Position,
-    wide: meters,
-    holds: seconds,
-    sign: z
-      .string()
-      .regex(/^[A-Z ]{1,16}$/)
-      .optional(),
-  }),
-  act('monument', { at: Position, tall: meters, portraits: many(30).optional() }),
   act('animals', {
     at: Position.optional(),
     radius: meters.optional(),
@@ -265,12 +226,17 @@ const Act = z.discriminatedUnion('kind', [
     stops: z.boolean().optional(),
     herder: z.enum(SCENE_PEOPLE).optional(),
     rider: z.enum(SCENE_PEOPLE).optional(),
-    does: z.enum(['rests', 'wallows', 'flees']).optional(),
+    does: z.enum(['rests', 'wallows', 'flees', 'swims']).optional(),
     holds: seconds.optional(),
   }).refine(({ at, radius, path }) => (path ? !at && !radius : at && radius), {
     message: 'animals need either a path, or a place and a radius',
   }),
-  act('dog', { path: Path }),
+  act('props', {
+    of: z.enum(SCENE_THINGS),
+    spots: z.array(Position).min(1).max(60),
+    lies: degrees.optional(),
+    wide: meters.optional(),
+  }),
   act('smoke', {
     spots: z.array(Position).min(1).max(24),
     tall: meters.optional(),
@@ -288,13 +254,6 @@ const Act = z.discriminatedUnion('kind', [
     does: z.enum(['fishes', 'pounds', 'washes', 'sweeps', 'flies']),
     faces: Position.optional(),
   }),
-  act('onlookers', {
-    spots: z.array(Position).min(1).max(24),
-    street: Path,
-    start: meters,
-    speed,
-  }),
-  act('homes', { spots: z.array(Position).min(1).max(12) }),
   act('stalls', {
     spots: z.array(Position).min(1).max(40),
     who: z.enum(SCENE_PEOPLE).optional(),
@@ -328,36 +287,8 @@ const Act = z.discriminatedUnion('kind', [
     width: meters,
     floats: many(120),
     seconds,
-    tide: seconds.optional(),
-  }),
-  act('pagoda', {
-    path: Path,
-    boats: many(20),
-    speed: speed.optional(),
-    start: meters.optional(),
-    holds: seconds.optional(),
-  }),
-  act('shelter', {
-    at: Position,
-    floors: z.int().min(2).max(4),
-    places: z.int().min(2).max(6),
-    seconds,
   }),
   act('games', { line: Path, width: meters, band: meters, teams: many(17), seconds }),
-  act('clinic', {
-    at: Position,
-    days: z.array(z.strictObject({ day: many(9), count: many(999) })).min(1).max(3), // prettier-ignore
-    seconds,
-  }),
-  act('tally', {
-    at: Position,
-    results: z
-      .array(z.strictObject({ name: z.string().regex(/^[A-Z]{1,3}$/), count: many(99_999) }))
-      .min(2)
-      .max(3),
-    opens: seconds,
-    seconds,
-  }),
   act('gunboat', { path: Path, speed: speed.optional() }),
   act('rockets', { ...around, every: z.number().positive().max(60) }),
   act('train', {
@@ -377,41 +308,16 @@ const Act = z.discriminatedUnion('kind', [
     speed: speed.optional(),
     ahead: meters.optional(),
     stops: z.boolean().optional(),
-    keeps: z.enum(['left', 'right']).optional(),
-  }),
-  act('coach', {
-    path: Path,
-    who: z.enum(SCENE_PEOPLE),
-    ahead: meters,
-    boards: many(20),
-    holds: seconds,
-    seconds,
-    speed: speed.optional(),
   }),
   act('dig', { line: Path, width: meters, seconds, fills: Path.optional() }),
-  act('bells', { at: Position, every: seconds.optional() }),
-  act('rays', { ...around, gate: z.boolean().optional() }),
   act('shower', {
     ...around,
-    of: z.enum(['confetti', 'petals', 'caps', 'papers', 'ash', 'leaves']),
+    of: z.enum(['confetti', 'petals', 'papers', 'ash']),
     toward: z.number().min(0).max(360).optional(),
   }),
-  act('letters', {
-    at: Position,
-    text: z.string().regex(/^[A-Z0-9 .\n-]{1,24}$/),
-    into: z
-      .string()
-      .regex(/^[A-Z0-9 .\n-]{1,24}$/)
-      .optional(),
-    holds: seconds.optional(),
-    tall: meters,
-    of: z.enum(['petals', 'light', 'ink']),
-    trees: z.array(Position).max(12).optional(),
-  }),
-  act('scroll', { at: Position, lines: many(12), seal: z.boolean().optional() }),
   act('lights', {
     ...around,
-    of: z.enum(['windows', 'candles', 'lanterns']),
+    of: z.enum(['windows', 'candles', 'lanterns', 'lamps']),
     count: many(300),
     seconds,
     ring: z.boolean().optional(),

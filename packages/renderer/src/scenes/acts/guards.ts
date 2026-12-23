@@ -1,43 +1,32 @@
 import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
 import { convoy } from '../crafts';
-import { person, roomOf } from '../people';
+import { isGone, isMark, person, roomOf } from '../people';
+import { handsOf } from '../ranks';
 import { mix, On, type Ink, type Stage } from '../stage';
 
 const SHAFT: Ink = 0xf0c080,
   STEEL: Ink = 0xffffff,
   WOOD: Ink = 0xffc870,
-  STRING: Ink = 0xd8e0ec,
   FLAME: Ink = 0xffa040;
-/** From how many meters a character on their weapons are drawn shorter. */
-const SHORTER = 2;
 /** One in so many of a watch holds a torch. */
 const TORCH = 3;
-/** How far a torch lights the ground, m, and how many characters long its light lies on water. */
-const LIGHTS = 26,
-  GLIMMER = 9;
+/** From where to where the light of a torch lies on the water it is held out to, m. */
+const GLIMMER = [2, 9] as const;
+/** How far a pike reaches ahead of whoever is on watch, m, with its tip in the light. */
+const PIKE = 3;
 
-/** Where one of them holds a weapon, and whether it leans with their step. */
-type Armed = { x: number; y: number; bow: boolean; sways: number };
+/** Where one of them holds a weapon, which way they face, and how far a pike reaches, m. */
+type Armed = { x: number; y: number; angle: number; bow: boolean; reach: number };
 
-/** A pike, or a bow with an arrow on its string, held up at somebody's side. */
-function weapon(stage: Stage, { x, y, bow, sways }: Armed) {
-  const [col, row] = [Math.floor(x / stage.wide) + 3, Math.floor(y / stage.tall)];
-  const far = stage.wide >= SHORTER;
-  if (bow) {
-    const rows = far ? ['\\', '/'] : ['|\\ ', '|-)', '|/ '];
-    rows.forEach((line, i) =>
-      [...line].forEach((glyph, k) => {
-        if (glyph !== ' ') stage.set(col + k, row + i - 1, glyph, k || far ? WOOD : STRING);
-      }),
-    );
-    return;
-  }
-  const high = far ? 2 : 4;
-  for (let up = 0; up <= high; up++) {
-    const tip = up === high;
-    stage.set(col + (tip ? sways : 0), row - up, tip ? '^' : '|', tip ? STEEL : mix(SHAFT, STEEL, 0.1 * up)); // prettier-ignore
-  }
+/** A pike, or a bow with an arrow on its string, before somebody. */
+function weapon(stage: Stage, { x, y, angle, bow, reach }: Armed) {
+  const [hx, hy] = handsOf(stage, x, y, angle + 0.5);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  if (bow) return stage.mark(hx, hy, Math.abs(cos) < 0.5 ? '-' : cos > 0 ? ')' : '(', WOOD);
+  const [tx, ty] = [hx + cos * reach, hy + sin * reach];
+  stage.line([hx, hy], [tx, ty], SHAFT);
+  stage.mark(tx, ty, '*', STEEL);
 }
 
 /** Spread along a line, looking out to the right of it. */
@@ -56,25 +45,28 @@ function watch(stage: Stage, act: SceneActOf<'guards'>, seed: number) {
     const { x, y, angle } = route.after(((n + 0.5) / count) * route.length + swing * stretch);
     const back = Math.cos(pace * Math.PI * 2) < 0;
     const torch = n % TORCH === 1;
-    person(stage, who, own, x, y, walks ? angle + (back ? Math.PI : 0) : angle + Math.PI / 2, {
+    const facing = walks ? angle + (back ? Math.PI : 0) : angle + Math.PI / 2;
+    person(stage, who, own, x, y, facing, {
       ...(walks ? { walks: stage.beat(2.6, stage.dice(own, 3)) & 3 } : { stands: 0 }),
-      ...(torch && { holds: 'torch' }),
+      ...(torch && { with: 'torch' as const }),
     });
     if (torch) glimmer(stage, x, y, angle + Math.PI / 2, own);
-    else armed.push({ x, y, bow: n >= pikes, sways: 0 });
+    else armed.push({ x, y, angle: facing, bow: n >= pikes, reach: PIKE });
   }
   for (const one of armed) weapon(stage, one);
 }
 
-/** A torch's light on the ground round it, and broken up on the water it is held out to. */
+/** A torch's light, broken up on the water it is held out to. */
 function glimmer(stage: Stage, x: number, y: number, angle: number, own: number) {
-  stage.glow(x, y, LIGHTS, FLAME, 0.4 + 0.05 * Math.sin(stage.time * 8 + own));
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  for (let i = 4; i < 4 + GLIMMER; i++)
+  const [from, to] = GLIMMER;
+  const step = Math.abs(cos) * stage.wide + Math.abs(sin) * stage.tall;
+  for (let i = 0; from + i * step < to; i++)
     for (const side of [-1, 0, 1]) {
-      const fades = (i - 4) / GLIMMER + (side ? 0.35 : 0);
+      const [out, aside] = [from + i * step, side * 0.8];
+      const fades = (out - from) / (to - from) + (side ? 0.35 : 0);
       if (stage.dice(own * 32 + i * 3 + side + stage.beat(3.5) * 41, 6) < fades) continue;
-      stage.mark(x + (cos * i - sin * side) * stage.wide, y + (sin * i + cos * side) * stage.tall, side ? '~' : '=', mix(FLAME, 0x8a4a20, fades), On.water | On.lit); // prettier-ignore
+      stage.mark(x + cos * out - sin * aside, y + sin * out + cos * aside, side ? '~' : '=', mix(FLAME, 0x8a4a20, fades), On.water | On.lit); // prettier-ignore
     }
 }
 
@@ -92,6 +84,8 @@ function escort(stage: Stage, act: SceneActOf<'guards'>, time: number, seed: num
   const { angle: way } = route.after(route.length / 2);
   const gap = Math.abs(Math.cos(way)) * wide * 1.1 + Math.abs(Math.sin(way)) * tall * 1.15;
   const lines = convoy(route, { count: rows, speed, ahead: start ?? 0, ...(stops && { stops }) }, gap, gap, time); // prettier-ignore
+  // Over a shoulder it points up more than ahead, and ends short of the next one's back.
+  const reach = isMark(stage) ? 0 : Math.min(PIKE, gap * 0.35);
   const armed: Armed[] = [];
   for (const { gone, pace, n: line } of lines) {
     const { x, y, angle } = route.after(gone);
@@ -112,17 +106,23 @@ function escort(stage: Stage, act: SceneActOf<'guards'>, time: number, seed: num
       // Once they have halted, they look about them.
       const looks = !walks && stage.dice(own + stage.beat(0.3, stage.dice(own, 4)) * 17, 5) < 0.6;
       person(stage, who, own, px, py, angle + (looks ? (side * Math.PI) / 2 : 0), step(own));
-      armed.push({ x: px, y: py, bow, sways: walks ? stage.beat(speed * 0.8, stage.dice(own, 3)) & 1 : 0 }); // prettier-ignore
+      armed.push({ x: px, y: py, angle, bow, reach });
     }
     escorts.forEach((whom, i) => {
       if (Math.floor(((i + 0.5) / escorts.length) * files) !== file) return;
       const own = seed * 256 + 200 + i;
-      person(stage, whom, own, x, y, angle, { ...step(own), ...(i === 0 && { keeps: 'flowers' }) });
+      person(stage, whom, own, x, y, angle, {
+        ...step(own),
+        ...(i === 0 && { with: 'flowers' as const }),
+      });
     });
   }
   for (const one of armed) weapon(stage, one);
 }
 
 /** Men with pikes and bows, round whoever they bring safely along a road, or on watch along it. */
-export const guards: Act<'guards'> = (stage, act, time, seed) =>
-  act.watches ? watch(stage, act, seed) : escort(stage, act, time, seed);
+export const guards: Act<'guards'> = (stage, act, time, seed) => {
+  if (isGone(stage)) return;
+  if (act.watches) watch(stage, act, seed);
+  else escort(stage, act, time, seed);
+};

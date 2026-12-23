@@ -4,13 +4,12 @@ import { dimmed, ease, leanOf, mix, On, type Ink } from '../stage';
 
 const POLE: Ink = 0xf0d084,
   POST: Ink = 0xffe9b0,
-  PLANK: Ink = 0xb88a50,
+  PLANK: Ink = 0x7a5c38,
   FRESH: Ink = 0xf6d79a;
 const FOAM: Ink = 0xbfe2ff,
   SHADE: Ink = 0x1c3a5c;
-/** m between two posts, and how far they stand out from under it. */
-const POSTS = 4.6,
-  JUTS = 1.7;
+/** m between two posts. */
+const POSTS = 4.6;
 /** Seconds a plank takes to be laid and nailed down. */
 const LAYS = 0.6;
 /** Poles and planks by the way they lie. */
@@ -42,12 +41,11 @@ export const footbridge: Act<'footbridge'> = (
   const lean = leanOf(dx, dy);
   for (let n = 0; n <= posts; n++)
     for (const side of [-1, 1]) {
-      const [x, y] = place((n / posts) * long, side * (half + across + JUTS));
+      const [x, y] = place((n / posts) * long, side * (half + across * 1.4));
       const wash = stage.beat(1.6, stage.dice(n * 2 + side, seed + 1)) & 1;
       stage.mark(x, y, '#', POST, On.water);
       stage.mark(x + wide, y, wash ? '=' : '-', FOAM, On.water);
       stage.mark(x - wide, y, wash ? '-' : '~', dimmed(FOAM, 0.3), On.water);
-      stage.mark(x + wide * (1 + wash), y + tall, '-', SHADE, On.water);
     }
 
   // Planks across it, one a character thick, and a rail of poles down each side.

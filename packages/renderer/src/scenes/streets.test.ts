@@ -38,7 +38,9 @@ describe('drive', () => {
       [60, 0],
     ];
     const [early, late] = [4, 9].map((time) => played([{ kind: 'drive', craft, path, count: 1, speed: 10 }], time).cells); // prettier-ignore
-    expect(early!.length).toBeGreaterThan(8);
+    // It is shorter than two or three characters of 1.5 m.
+    expect(early!.length).toBeGreaterThan(0);
+    expect(early!.length).toBeLessThan(5);
     expect(middleOf(late!) - middleOf(early!)).toBeCloseTo(50, -1);
   });
 });
@@ -49,7 +51,7 @@ describe('bunting', () => {
     const [now, then] = [2, 2.3].map((time) => played([act], time).cells);
     expect(Math.min(...now!.map(({ x }) => x))).toBeGreaterThan(-43);
     expect(Math.max(...now!.map(({ x }) => x))).toBeLessThan(43);
-    expect(now!.filter(({ glyph }) => glyph === '#').length).toBeGreaterThan(30);
+    expect(now!.filter(({ glyph }) => '#v^'.includes(glyph)).length).toBeGreaterThan(20);
     const drawn = (cells: typeof now) => cells!.map(({ glyph }) => glyph).join('');
     expect(drawn(now)).not.toBe(drawn(then));
   });
@@ -74,13 +76,10 @@ describe('flood', () => {
       [-85, -85],
     ];
     const act: SceneAct = { kind: 'flood', along, reach: 60, seconds: 1, rescues: [{ roof: [20, 0], boat: [70, 0], from: 3 }] }; // prettier-ignore
-    // The water doesn't come as far as that roof: whatever stands there are people.
+    // The water doesn't come as far as that roof: heads there are people.
     const waiting = (time: number) =>
-      played([act], time).cells.filter(({ x, rule }) => Math.abs(x - 20) < 12 && !(rule & On.water)).length; // prettier-ignore
-    const counts = [2, 5, 8, 14].map(waiting);
-    expect(counts[1]).toBeLessThan(counts[0]!);
-    expect(counts[2]).toBeLessThan(counts[1]!);
-    expect(counts[3]).toBe(0);
+      played([act], time).cells.filter(({ x, glyph, rule }) => glyph === 'o' && Math.abs(x - 20) < 12 && !(rule & On.water)).length; // prettier-ignore
+    expect([2, 5, 8, 14].map(waiting)).toEqual([3, 2, 1, 0]);
   });
 });
 
@@ -109,14 +108,12 @@ describe('lightning', () => {
       expect(flashes.length).toBeGreaterThan(5);
       flashes.slice(1).forEach((time, i) => expect(time - flashes[i]!).toBeGreaterThan(4));
     }
-    const storm: SceneAct = { kind: 'storm', strength: 1, toward: 200 };
-    const [moving, still] = [false, true].map(
-      (calm) =>
-        Array.from({ length: 24 }, (_, i) => played([storm], i / 2, calm).stage.light).filter(
-          (light) => light.some((value, i) => i % 4 < 3 && value > 0 && value !== light[i % 4]),
-        ).length,
-    );
-    expect(moving).toBeGreaterThan(0);
-    expect(still).toBe(0);
+    for (let time = 0; time < 30; time += 0.1) {
+      const stage = new Stage();
+      stage.open({ ...VIEW, cols: 40, rows: 20 }, time, 0.5, true);
+      const before = stage.light.slice();
+      lightning(stage, time, 0);
+      expect(stage.light).toEqual(before);
+    }
   });
 });

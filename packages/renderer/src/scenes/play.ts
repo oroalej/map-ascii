@@ -4,10 +4,22 @@ import { windFrom } from '../glyphs/select';
 import type { WindNow } from '../life/wind';
 import type { Act } from './act';
 import { ACTS } from './acts';
-import { DISTANT } from './distant';
+import { windAt } from './gusts';
 import { On, type Stage, type StageView } from './stage';
 import { tremor } from './tremor';
-import { isNear, since } from './when';
+import { isShown, since } from './when';
+
+/** What goes on above the crowns of trees, or is as high as they are. */
+const ALOFT: ReadonlySet<SceneActKind> = new Set(['building', 'doves', 'fire', 'planes', 'rockets', 'shower', 'smoke', 'storm']); // prettier-ignore
+
+/** What is above all else, whichever of them the scene names first: crowns and what is in the air. */
+const HIGHEST: ReadonlySet<SceneActKind> = new Set(['doves', 'planes', 'rockets', 'shower', 'smoke', 'storm', 'trees']); // prettier-ignore
+
+function perform<K extends SceneActKind>(stage: Stage, act: SceneAct, at: number, n: number) {
+  stage.aloft = ALOFT.has(act.kind);
+  (ACTS[act.kind] as Act<K>)(stage, act as never, at, n);
+  stage.aloft = false;
+}
 
 export function play(
   stage: Stage,
@@ -17,10 +29,11 @@ export function play(
   still = false,
 ) {
   stage.open(view, time, scene.night, still);
-  scene.acts.forEach((act, i) => {
-    const at = since(act, time);
-    if (at !== undefined) (ACTS[act.kind] as Act<SceneActKind>)(stage, act, at, i);
-  });
+  for (const highest of [false, true])
+    scene.acts.forEach((act, i) => {
+      const at = since(act, time);
+      if (at !== undefined && HIGHEST.has(act.kind) === highest) perform(stage, act, at, i);
+    });
 }
 
 /** How far everyday life is dimmed, so it stays behind a story. */
@@ -41,9 +54,8 @@ export function playLife(
   const playOnly = (afloat: boolean) =>
     acts.forEach((act, i) => {
       const at = since(act, time);
-      if (at === undefined || (act.kind === 'boats') !== afloat || !reaches(stage, act)) return;
-      const draw = (isNear(act, stage.wide) ? ACTS : DISTANT)[act.kind];
-      (draw as Act<SceneActKind> | undefined)?.(stage, act, at, i);
+      if (at === undefined || (act.kind === 'boats') !== afloat || !isShown(act, stage.wide) || !reaches(stage, act)) return; // prettier-ignore
+      perform(stage, act, at, i);
     });
   playOnly(true);
   // Boats pass under the bridges, and whoever is on those is drawn after them.
@@ -63,7 +75,7 @@ function subdued({ marks }: Stage) {
   return any;
 }
 
-/** How far beside its places an act may be seen, in characters: its smoke, a wake, a bell's sound. */
+/** How far beside its places an act may be seen, in characters: its smoke, or a wake. */
 const BESIDE = 36;
 /** The corners of the box round all places of an act, and how far round them it goes, m. */
 type Extent = { west: number; south: number; east: number; north: number; radius: number };
@@ -118,10 +130,12 @@ export function shakeOf({ acts }: HistoryScene, time: number): readonly [number,
 
 /** The wind of a scene's storm, which the map's own trees and grass bend in; none without one. */
 export function windOf({ acts }: HistoryScene, time: number): WindNow | undefined {
-  for (const act of acts)
-    if (act.kind === 'storm' && since(act, time) !== undefined) {
-      const from = (act.toward + 180) % 360;
-      return { from, dir: windFrom(from), strength: 0.6 + 1.6 * act.strength };
-    }
+  for (const act of acts) {
+    const at = act.kind === 'storm' ? since(act, time) : undefined;
+    if (act.kind !== 'storm' || at === undefined) continue;
+    const [x, y] = windAt(act.winds, at);
+    const from = ((Math.atan2(-x, y) * 180) / Math.PI + 360) % 360;
+    return { from, dir: windFrom(from), strength: 0.6 + 1.6 * Math.hypot(x, y) };
+  }
   return undefined;
 }
