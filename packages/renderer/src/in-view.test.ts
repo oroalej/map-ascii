@@ -3,6 +3,7 @@ import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
 import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
 import type { StreetFixture } from './life/fixtures';
+import { LampState } from './life/lights';
 import { leapAt, LEAPS } from './life/rings';
 import type { VisibleAgent } from './life/simulate';
 import { TileMark } from './raster/tile-marks';
@@ -52,10 +53,16 @@ const frame = (
       ground: { meterOrigin: [4000, 4000], meterStep: [2, 2] },
     },
     agents: [],
+    crowd: undefined,
     moods: false,
+    fish: undefined,
+    wet: 0,
     streets: true,
     tiles: [],
     fixtures: [],
+    lit: false,
+    installations: undefined,
+    fireworks: undefined,
     ...more,
   };
 };
@@ -90,6 +97,9 @@ it('sees a boat on the water only, and whoever is aboard with it', () => {
   expect(seen(frame('water_area', { agents: [boat] }))).toEqual(['boats']);
   // One moored under a bridge or drawn up on the bank has no drawing.
   expect(seen(frame('road_major', { agents: [boat] }))).toEqual([]);
+  // A boundary down the river is a line over it, and hides nobody who rows along it.
+  for (const cls of ['admin_city', 'admin_subdivision'] as const)
+    expect(seen(frame(cls, { agents: [boat] })), cls).toEqual(['boats']);
   const paddler = agent(10, 10, 'person', { aboard: true });
   expect(seen(frame('water_river', { agents: [paddler] }))).toEqual(['people']);
   expect(seen(frame('park', { agents: [paddler] }))).toEqual([]);
@@ -171,6 +181,45 @@ it('finds the paint and the furniture on screen, each from where there is room f
   // Past the edge, or under a tree.
   expect(seen(frame('road_mid', { tiles: tiles(mark(TileMark.arrow, [70, 5])) }))).toEqual([]);
   expect(seen(frame('tree_crown', { tiles: all }))).toEqual([]);
+});
+
+const pole = (x: number, y: number) =>
+  ({ kind: 'flagpole', base: at(x, y), flag: 'PH' }) as unknown as StreetFixture;
+
+it('counts a flag as furniture, which no mark of a tile tells of', () => {
+  const flag = { fixtures: [pole(30, 30)] };
+  expect(seen(frame('paving', flag))).toEqual(['furniture']);
+  expect(seen(frame('paving', { fixtures: [pole(61, 30)] }))).toEqual([]);
+  expect(seen(frame('paving', flag, [[30, 30, 'tree_crown']]))).toEqual([]);
+  // It has a drawing from as near as a bench has; on a low tier its cell shows.
+  expect(seen(frame('paving', flag, [], 18))).toEqual([]);
+  expect(seen(frame('paving', { ...flag, streets: false }, [], 18))).toEqual(['furniture']);
+});
+
+it('counts a streetlight that is drawn, by its post, its arm or its light', () => {
+  const lamp = (x: number, over: object = {}) =>
+    ({
+      kind: 'streetlight',
+      base: at(x, 30),
+      tip: at(x - 1.5, 30),
+      state: LampState.working,
+      ...over,
+    }) as unknown as StreetFixture;
+  const lamps = (fixture: StreetFixture, more: Partial<LookFrame> = {}, zoom = 20) =>
+    seen(frame('road_mid', { fixtures: [fixture], ...more }, [], zoom)).includes('lamps');
+  expect(lamps(lamp(30))).toBe(true);
+  // One in a park is drawn from as far as any.
+  expect(lamps(lamp(30, { site: true }), {}, 17.5)).toBe(true);
+  expect(lamps(lamp(30), {}, 16)).toBe(false);
+  // A broken one is left out, but for a lantern's post.
+  expect(lamps(lamp(30, { state: LampState.dead }))).toBe(false);
+  expect(lamps(lamp(30, { state: LampState.dead }), { lit: true })).toBe(false);
+  expect(lamps(lamp(30, { state: LampState.dead, style: 'lantern' }))).toBe(true);
+  // Its post is past the edge: its arm reaches over it, and by night its light does.
+  expect(lamps(lamp(61))).toBe(true);
+  expect(lamps(lamp(63.5))).toBe(false);
+  expect(lamps(lamp(63.5), { lit: true })).toBe(true);
+  expect(lamps(lamp(66), { lit: true })).toBe(false);
 });
 
 it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
@@ -382,11 +431,41 @@ it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);
   expect(seen(frame('road_mid', { fireworks: shells(-20, 300, 1, 50) }))).toEqual(['fireworks']);
-  expect(seen(frame('road_mid', { fireworks: shells(-60, 300, 1, 50) }))).toEqual([]);
+  for (const past of [
+    [-60, 300],
+    [860, 300],
+    [400, -60],
+    [400, 660],
+  ] as const)
+    // prettier-ignore
+    expect(seen(frame('road_mid', { fireworks: shells(...past, 1, 50) })), past.join()).toEqual([]);
   expect(seen(frame('road_mid', { fireworks: shells(400, 300, 1, 0) }))).toEqual([]);
   // They show from afar as well.
   expect(seen(frame('road_mid', { fireworks: shells(9, 9, 1, 9) }, [], 15))).toEqual(['fireworks']);
 });
+
+it.each([
+  ['boats', { agents: [agent(30, 30, 'boat')] }],
+  ['birds', { agents: [agent(30, 30, 'bird')] }],
+  ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
+  ['moods', { moods: true }],
+  ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
+] as unknown as [Seen, Partial<LookFrame>, string?][])(
+  'lets %s go in their time',
+  (name, there, how) => {
+    const report = vi.fn();
+    const look = createLookout(report);
+    const listed = () =>
+      (report.mock.calls.at(-1)![0] as ReturnType<typeof lookAround>).seen.includes(name);
+    const on = name === 'boats' ? 'water_river' : 'road_mid';
+    look(0, frame(on, there));
+    expect(listed()).toBe(true);
+    look(1900, frame(on));
+    expect(listed()).toBe(!how);
+    look(2100, frame(on));
+    expect(listed()).toBe(false);
+  },
+);
 
 it('reports only a change, and lets whoever moves out of sight linger a moment', () => {
   const report = vi.fn();

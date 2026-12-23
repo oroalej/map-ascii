@@ -2,8 +2,8 @@
  * What is on screen now of all that the classes on screen (`classeschange`) cannot tell, for the
  * legend (legend.ts): whoever moves, the paint on the streets, what stands beside them, and what
  * grows by itself. Each is looked up where its drawing is (drawings/), and the last read of the
- * class buffer says what hides it. Part of the drawings' module: before that is loaded, none of
- * this is drawn.
+ * class buffer says what hides it. Part of the drawings' module: before that is loaded, nobody who
+ * moves is drawn, and the legend leaves out what the cells alone make of the streets.
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
 import { asciiBox } from './ascii';
@@ -14,8 +14,9 @@ import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
-import { CellBit } from './life/config';
+import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
+import { LampState } from './life/lights';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
@@ -29,6 +30,7 @@ import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
+import { BUSH } from './shaders/trees';
 import type { TileId } from './tiles';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
@@ -38,7 +40,8 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
  * there the map's cells still make lamps, signals and paint, but no poles or pennants. `standing` and
  * `kerbs`: that a character covers little enough ground for what stands in the streets, and for their
  * kerbs and what hangs over them. `sidewalks` are mapped, and `verges` derived: drawn where nothing
- * is, and at the ends of crosswalks.
+ * is, and at the ends of crosswalks. `lamps`: streetlights as they are drawn on the streets, or
+ * their light; on a low tier the cells report them (`fixtureschange`).
  */
 export type Seen =
   | LifeFocus
@@ -58,6 +61,7 @@ export type Seen =
   | 'stop-lines'
   | 'one-way'
   | 'furniture'
+  | 'lamps'
   | 'shops'
   | 'plants';
 /** All of it on screen, and the names of the season's installations there. */
@@ -85,26 +89,28 @@ export type LookFrame = {
   read: ClassRead;
   agents: readonly VisibleAgent[];
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
-  crowd?: readonly Pick<ThrongCell, 'agent'>[] | undefined;
+  crowd: readonly Pick<ThrongCell, 'agent'>[] | undefined;
   /** Whether anyone's mood shows over their head. */
   moods: boolean;
   /**
    * Where the characters are (ascii.ts `asciiGrid`) on a canvas so large, device px, and the time a
    * fish goes by (life/rings.ts), s. None where no fish leaps.
    */
-  fish?:
+  fish:
     | { base: Point; offset: Point; box: Point; width: number; height: number; time: number }
     | undefined;
   /** How wet the streets are, 0–1 (life/rain.ts). */
-  wet?: number | undefined;
+  wet: number | undefined;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
   fixtures: readonly StreetFixture[];
+  /** Whether the streetlights are on. */
+  lit: boolean;
   /** The season's installations, by id. */
-  installations?: readonly { id: string; label: string }[] | undefined;
+  installations: readonly { id: string; label: string }[] | undefined;
   /** The shells in the air (fireworks-pass.ts), and the canvas they are over, device px. */
-  fireworks?: { shells: Float32Array; width: number; height: number } | undefined;
+  fireworks: { shells: Float32Array; width: number; height: number } | undefined;
 };
 
 /** The class in a cell of the read; undefined off the screen, where nothing is known. */
@@ -119,11 +125,19 @@ function classAt({ texels, left, top, width, height }: ClassRead, col: number, r
  */
 const covered = (cls: number | undefined) =>
   cls !== undefined && (groundBits[cls]! & (COVER | CellBit.grounds)) === COVER;
+/** A boundary is a line over the ground, or the water, that is beside it. */
+const LIMITS = [classId('admin_city'), classId('admin_subdivision')];
 /** A boat shows on water only. */
-const ashore = (cls: number | undefined) => cls !== undefined && !(groundBits[cls]! & CellBit.boat);
+const ashore = (cls: number | undefined) =>
+  cls !== undefined && !LIMITS.includes(cls) && !(groundBits[cls]! & CellBit.boat);
 
 const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: Point) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
+/** The bounds, so many m wider on every side. */
+function spread([west, south, east, north]: LngLatBounds, meters: number): LngLatBounds {
+  const [lng, lat] = offsetUtility([west, south], meters, meters);
+  return [2 * west - lng, 2 * south - lat, east + lng - west, north + lat - south];
+}
 
 /** What the legend calls an agent: nothing for a rope, a barrier, a stage or a ball. */
 function namesOf(agent: VisibleAgent): readonly Seen[] {
@@ -226,6 +240,29 @@ function findMarks(
   }
 }
 
+/** What tiles have no mark of: flags, which are furniture, and streetlights, but for broken ones. */
+function hardwareShown(
+  { bounds, read, streets, fixtures, lit }: LookFrame,
+  meters: number,
+  seen: Set<Seen>,
+) {
+  const clear = (at: Point) =>
+    within(bounds, at) && classAt(read, ...read.toCell(...at)) !== leaves;
+  // The brighter half of a lamp's light reaches the screen from so far off it.
+  const pool = spread(bounds, STREETLIGHT.radius / 2);
+  for (const fixture of fixtures) {
+    if (fixture.kind === 'flagpole') {
+      if ((!streets || meters <= FITS.standing) && clear(fixture.base)) seen.add('furniture');
+    } else if (
+      fixture.kind === 'streetlight' &&
+      !seen.has('lamps') &&
+      (fixture.style === 'lantern' || fixture.state !== LampState.dead) &&
+      (clear(fixture.base) || clear(fixture.tip) || (lit && within(pool, fixture.tip)))
+    )
+      seen.add('lamps');
+  }
+}
+
 const LEAFY = WILD.map((name) => !['grass', 'tuft', 'weed'].includes(name));
 /** Whether a shrub or a flower comes up on the open ground: the dice of `treePlaceGlsl` for bushes. */
 function plantsShow({ camera, read }: LookFrame): boolean {
@@ -244,15 +281,19 @@ function plantsShow({ camera, read }: LookFrame): boolean {
   for (let i = 0; i < size[0] * size[1]; i++) {
     const site = [first[0] + (i % size[0]), first[1] + Math.floor(i / size[0])] as const;
     const [col, row] = [site[0] & wrap, site[1] & wrap];
-    const h = cellHash(col + 311, row + 97);
-    const lush = (cellHash((col >> 2) + 17, (row >> 2) + 53) & 255) / 255;
-    if ((h >>> 24) / 255 > 0.03 + 0.5 * lush ** 3) continue;
-    const one = (cellHash(h & 0xffffff, 5) >>> 24) & 15;
-    const [x, y] = [0, 8].map((by, k) => (site[k]! + 0.2 + (0.6 * ((h >>> by) & 255)) / 255) * apart) as [number, number]; // prettier-ignore
-    const reach = 0.55 + 0.9 * (((h >>> 16) & 255) / 255) ** 2;
+    const h = cellHash(col + BUSH.site[0], row + BUSH.site[1]);
+    const lush = (cellHash((col >> 2) + BUSH.lush[0], (row >> 2) + BUSH.lush[1]) & 255) / 255;
+    if ((h >>> 24) / 255 > BUSH.share[0] + BUSH.share[1] * lush ** 3) continue;
+    const one = (cellHash(h & 0xffffff, BUSH.sort) >>> 24) & 15;
+    const [x, y] = [0, 8].map(
+      (by, k) => (site[k]! + BUSH.off[0] + (BUSH.off[1] * ((h >>> by) & 255)) / 255) * apart,
+    ) as [number, number];
+    const reach = BUSH.radius[0] + BUSH.radius[1] * (((h >>> 16) & 255) / 255) ** 2;
     if (![0, reach, -reach].every((by) => open(at(x + by, y + by)))) continue;
     // By a house it is tended: a pot, or a plant of the garden.
-    const house = [1, -1].some((by) => roofs[at(x + 2.2 * by, y + 0.7 * by) ?? 0] === 1);
+    const house = [1, -1].some(
+      (by) => roofs[at(x + BUSH.house[0] * by, y + BUSH.house[1] * by) ?? 0] === 1,
+    );
     if (LEAFY[one] || (house && one < TENDED.length)) return true;
   }
   return false;
@@ -362,10 +403,7 @@ function installationsShown(
     } else if (record.kind === 'light-string') {
       if (room(FITS.kerbs) && crosses(bounds, record.from, record.to)) shown.add(label);
     } else if (record.kind === 'decorated-canopy' || room(FITS.standing)) {
-      const { at, radius_m: reach } = record;
-      const [lng, lat] = offsetUtility(at, reach, reach);
-      const [dx, dy] = [lng - at[0], lat - at[1]];
-      if (within([west - dx, south - dy, east + dx, north + dy], at)) shown.add(label);
+      if (within(spread(bounds, record.radius_m), record.at)) shown.add(label);
     }
   }
   return [...shown];
@@ -408,6 +446,7 @@ export function lookAround(frame: LookFrame): InView {
   if (streets && fishShow(frame)) seen.add('fish');
   if (puddlesShow(frame, meters)) seen.add('puddles');
   findMarks(frame, meters, seen);
+  hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters) };
 }
 

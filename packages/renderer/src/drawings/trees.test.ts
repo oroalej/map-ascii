@@ -253,4 +253,8 @@ it('is shown in the legend by the rows of its beds and its fields', () => {
       for (const glyph of sample)
         expect(drawn, `${name} ${glyph}`).toMatch(new RegExp(`\\b${letter(glyph)}\\b`));
     }
+  const [close, away] = [near, farther].map(
+    (zoom) => legendEntries('dark', zoom).find(({ id }) => id === 'class:farmland')!.glyphs,
+  );
+  expect(close).not.toBe(away);
 });

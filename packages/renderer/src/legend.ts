@@ -396,9 +396,11 @@ export function legendEntries(
   // What is seen may lie beside a street that is off the screen.
   const painted = near && (!!inView || roads);
   if (
-    fixtures
-      ? fixtures.streetlights && (lights || near)
-      : lights && (!onScreen || litRoads.some((cls) => onScreen.has(cls)))
+    inView && detailed
+      ? has('lamps')
+      : fixtures
+        ? fixtures.streetlights && (lights || near)
+        : lights && (!onScreen || litRoads.some((cls) => onScreen.has(cls)))
   ) {
     entries.push({
       id: 'info:streetlights',

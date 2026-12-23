@@ -17,18 +17,16 @@ const list = (marks: Float32Array | undefined) =>
     ...marks!.slice(i * MARK_STRIDE, (i + 1) * MARK_STRIDE),
   ]);
 
-it('keeps the furniture that has a drawing, and no shop, flagpole or tree', () => {
-  const points = pointsOf(
-    [10, 20, 'furniture', 1],
-    [30, 40, 'furniture', 9],
-    [50, 60, 'furniture', 3],
-    [70, 80, 'tree', 1],
-    [90, 100, 'furniture', 4],
-  );
-  expect(list(tileMarks({ points, fills: NONE }))).toEqual([
-    [TileMark.furniture, 10, 20, 10, 20],
-    [TileMark.furniture, 90, 100, 90, 100],
-  ]);
+it('keeps the furniture that has a drawing: no tree, and no pole, whose flag is a fixture', () => {
+  const kept = (cls: RenderClass) =>
+    Array.from({ length: 10 }, (_, variant) => variant).filter((variant) => {
+      const marks = tileMarks({ points: pointsOf([10, 20, cls, variant]), fills: NONE });
+      if (marks) expect(list(marks)).toEqual([[TileMark.furniture, 10, 20, 10, 20]]);
+      return marks;
+    });
+  // `markVertex` in shaders/drawings/streets.ts has a stamp for these.
+  expect(kept('furniture')).toEqual([1, 2, 4, 5, 6]);
+  expect(kept('tree')).toEqual([]);
   expect(tileMarks({ points: pointsOf([1, 2, 'furniture', 0]), fills: NONE })).toBeUndefined();
 });
 

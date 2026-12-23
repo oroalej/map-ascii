@@ -1367,6 +1367,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       streets: !!programs?.roads,
       tiles: crownTiles,
       fixtures,
+      lit: lampsShown,
       installations: season?.installations,
       // Its shells stay as they were once none are drawn.
       fireworks:

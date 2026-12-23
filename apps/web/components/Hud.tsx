@@ -8,7 +8,7 @@ import {
   type RuntimeCityLife,
   type SubdivisionArea,
 } from '@atlas/shared';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { areaAt, scaleBar } from '@/lib/geo';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { isSubdivisionAreas } from '@/lib/guards';
@@ -186,13 +186,24 @@ function LegendControls({
       : legendGroup(entry) === 'Simulated'
         ? entry.label.replace(/ \(simulated\)$/, '')
         : entry.label;
-  const clearFocus = () => {
-    useUiStore.setState({ legendFocus: null });
+  /** Where the keyboard goes on from once what it was on is gone. */
+  const goOn = useCallback(() => {
     const target = !hidden
       ? summary.current
       : document.querySelector<HTMLCanvasElement>('canvas[tabindex="0"]');
     target?.focus({ preventScroll: true });
+  }, [hidden]);
+  const clearFocus = () => {
+    useUiStore.setState({ legendFocus: null });
+    goOn();
   };
+  // The row the keyboard is on goes when the last bird it stands for flies off.
+  const row = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!row.current || row.current.isConnected) return;
+    row.current = null;
+    if (document.activeElement === document.body) goOn();
+  }, [entries, goOn]);
   // Open on wide screens and collapsed on phones (SPEC.md §8), until the visitor toggles it.
   const wide = !useSmallScreen();
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -252,6 +263,12 @@ function LegendControls({
                           type="button"
                           className={styles.legendEntry}
                           aria-pressed={focused === entry.id}
+                          onFocus={(e) => {
+                            row.current = e.currentTarget;
+                          }}
+                          onBlur={() => {
+                            row.current = null;
+                          }}
                           onClick={() =>
                             useUiStore.setState({
                               legendFocus: focused === entry.id ? null : entry.id,

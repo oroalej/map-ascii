@@ -40,6 +40,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { TileMark } from './tile-marks';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
   extent,
@@ -1227,6 +1228,10 @@ describe('buildTileGeometry', () => {
     expect(near.roads!.records).toHaveLength(ROAD_STRIDE);
     expect(transferables(near)).toContain(near.roads!.records.buffer);
     expect(built(13).roads).toBeUndefined();
+    // What the legend asks after goes with it, from the worker.
+    expect(near.marks![0]).toBe(TileMark.verge);
+    expect(transferables(near)).toContain(near.marks!.buffer);
+    expect(built(13).marks).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {

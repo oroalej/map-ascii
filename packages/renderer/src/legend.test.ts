@@ -685,10 +685,14 @@ it('lists what stands in the street only where it is drawn, but the light of a l
     'info:season-candles',
   ] as const;
   expect(ids(20, false, looking())).toEqual(cells);
-  expect(ids(18, false, looking('details'))).toEqual([...cells, 'info:season-lanterns']);
+  // With drawings a broken lamp has none, though its cell is on screen.
+  expect(ids(18, false, looking('details'))).toEqual([...cells.slice(1), 'info:season-lanterns']);
+  expect(ids(18, false, looking('details', 'lamps'))).toEqual([...cells, 'info:season-lanterns']);
+  expect(ids(18, true, looking('details'))).not.toContain('info:streetlights');
+  expect(ids(17, true, looking())).toEqual(['info:streetlights']);
   const hung = 'info:season-bunting';
   const near = [...cells.slice(0, 2), 'info:pedestrian-signals', 'info:utilities', 'info:palay'];
-  expect(ids(19, false, looking('details', 'standing'))).toEqual(
+  expect(ids(19, false, looking('details', 'lamps', 'standing'))).toEqual(
     expect.arrayContaining(near) as string[],
   );
   expect(ids(19, false, looking('details', 'standing'))).not.toContain(hung);

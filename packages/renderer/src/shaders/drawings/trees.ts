@@ -18,7 +18,7 @@ import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
-import { Grow, treePlaceGlsl } from '../trees';
+import { BUSH, Grow, treePlaceGlsl } from '../trees';
 
 /** How an instance is drawn. */
 const Way = { leaves: 0, umbrella: 1, fronds: 2, bamboo: 3, small: 4, stamp: 5, row: 6 } as const;
@@ -119,7 +119,7 @@ void main() {
   Tree tree = placeTree();
   vec2 trunk = tree.trunk, heart, size;
   float radius = tree.radius, most = 2.0 * u_box.x; // the farthest it leans, canvas px
-  uint more = cellHash(ivec2(tree.seed, 5u)), sort = more >> 24u;
+  uint more = cellHash(ivec2(tree.seed, ${BUSH.sort}u)), sort = more >> 24u;
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -149,7 +149,7 @@ void main() {
     if (u_grow != ${Grow.bushes}) most = wide < 0.9 ? 0.0 : 0.55 * radius;
     if (u_grow == ${Grow.bushes}) {
       // By a house it is tended, and in pots; elsewhere it comes up by itself.
-      vec2 e = vec2(2.2, 0.7) * u_perMeter;
+      vec2 e = vec2(${BUSH.house.join()}) * u_perMeter;
       bool house = u_over[groundAt(trunk + e)] == 1 || u_over[groundAt(trunk - e)] == 1;
       int one = int(sort & 15u);
       way = ${Way.stamp};
