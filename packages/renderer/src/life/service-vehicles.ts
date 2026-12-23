@@ -4,14 +4,14 @@
  * out of sight again. In traffic it is a vehicle like any other. What is done at a stop is up to
  * whoever sent it (life/garbage-round.ts).
  */
-import { BIRTHS, entryDistances, outsideView, type LifeViewContext } from './births';
-import { MAX_TILE_AGENTS, usableLines } from './config';
-import { inTile, type LifeLine } from './geometry';
+import { BIRTHS, outsideView, viewRect, type LifeViewContext } from './births';
+import { MAX_TILE_AGENTS } from './config';
+import { inTile } from './geometry';
 import type { CurbSpot } from './hailing';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
 import { INTERACTIONS } from './interactions';
-import { hashString, random } from './random';
+import { between, hashString, random } from './random';
 import { ServiceRoads, type Place, type Street, type Way } from './service-roads';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type ServiceCraft } from './vehicles';
@@ -156,7 +156,7 @@ type Job = ServiceRun & {
   /** When it was last on a street, in streets. */
   been: Map<string, number>;
   /** Seconds out of sight. */
-  unseen: number;
+  away: number;
 };
 type Driving = Job & { life: TileLife; mover: Mover };
 
@@ -184,7 +184,7 @@ export class ServiceVehicles {
       wait: 0,
       attempts: 0,
       been: new Map(),
-      unseen: 0,
+      away: 0,
     };
     this.jobs.set(order.id, job);
     return job;
@@ -284,13 +284,17 @@ export class ServiceVehicles {
     job.wait = SERVICE.entry.every;
     if (job.sought > SERVICE.entry.within) return this.end(job, 'no-way');
     const { order } = job,
-      ways = this.waysIn(job, view);
+      { length, width } = VEHICLES[order.craft],
+      ways = this.roads.waysIn((life) => viewRect(life, view, marginOf(view) + length / 2 + 1), width); // prettier-ignore
     if (!ways.length) return;
     const first = Math.floor(job.rng() * ways.length);
     let stop: ServiceStop | 'on' | 'done' | undefined, goals: Goal[] | undefined;
     const open: { life: TileLife; mover: Mover; cost: number }[] = [];
     for (let i = 0; i < ways.length && open.length < SERVICE.entry.ways && i < 32; i++) {
-      const { life, mover } = ways[(first + i) % ways.length]!;
+      const place = ways[(first + i) % ways.length]!,
+        { life } = place.street,
+        mover = this.driverAt(job, place);
+      if (!mover || !this.unseen(life, mover, view)) continue;
       const trial: Driving = Object.assign(job, { life, mover });
       if (!stop) {
         stop = order.next(trial);
@@ -310,57 +314,45 @@ export class ServiceVehicles {
     }
   }
 
-  /** Every place out of sight, but not far, on a street that leads into the view. */
-  private waysIn(job: Job, view: LifeViewContext): { life: TileLife; mover: Mover }[] {
+  /** One on that place of a street, before it is among the traffic. */
+  private driverAt(job: Job, { street, at }: Place): Mover | undefined {
     const { craft, paint, id, seed } = job.order,
-      spec = VEHICLES[craft],
-      margin = Math.max(BIRTHS.margin, view.spawnMarginM);
-    const found: { life: TileLife; mover: Mover }[] = [];
-    const pace = SERVICE.pace[0] + (SERVICE.pace[1] - SERVICE.pace[0]) * random(seed ^ SALT)();
-    for (const life of this.roads.lives) {
-      if (life.population >= MAX_TILE_AGENTS) continue;
-      const { kinds, widths, oneway } = life.geo;
-      for (let line = 0; line < kinds.length; line++) {
-        if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
-        // Of a road in several pieces, the first stands for all of them.
-        if (life.populationRange(line).first !== line) continue;
-        if (widths[line] && widths[line] < spec.width) continue;
-        for (const dir of [1, -1] as const) {
-          if (oneway?.[line] && oneway[line] !== dir) continue;
-          const m: Mover = {
-            service: { id },
-            kind: 'vehicle',
-            vehicle: craft,
-            line,
-            dir,
-            from: 0,
-            d: 0,
-            speed: pace * life.perMeter,
-            v: 0,
-            paint,
-            lane: 0,
-            pause: 0,
-            rank: 0,
-            x: 0,
-            y: 0,
-            hx: 1,
-            hy: 0,
-            routing: { seed: hashString(`${id}/${seed}`), turns: 0 },
-          };
-          for (const entry of entryDistances(life, m, view, margin + spec.length / 2 + 1)) {
-            const mover = life.placeSeed({ ...m, line: entry.line }, entry.distance);
-            if (!mover || !inTile(mover) || !this.world.owns(life, mover)) continue;
-            const bodies = life.birthBodies(mover);
-            if (
-              outsideView(life, bodies, view, margin) &&
-              !outsideView(life, bodies, view, SERVICE.outside)
-            )
-              found.push({ life, mover });
-          }
-        }
-      }
-    }
-    return found;
+      { life, code, length } = street,
+      back = !!(code & 1);
+    return life.placeSeed(
+      {
+        service: { id },
+        kind: 'vehicle',
+        vehicle: craft,
+        line: code >> 1,
+        dir: back ? -1 : 1,
+        from: 0,
+        d: 0,
+        speed: between(random((seed ^ SALT) >>> 0), SERVICE.pace) * life.perMeter,
+        v: 0,
+        paint,
+        lane: 0,
+        pause: 0,
+        rank: 0,
+        x: 0,
+        y: 0,
+        hx: 1,
+        hy: 0,
+        routing: { seed: hashString(`${id}/${seed}`), turns: 0 },
+      },
+      (back ? length - at : at) * life.perMeter,
+    );
+  }
+  /** Whether one could come in there now: in a tile with room for it, and with nobody to see it. */
+  private unseen(life: TileLife, m: Mover, view: LifeViewContext): boolean {
+    const bodies = life.birthBodies(m);
+    return (
+      life.population < MAX_TILE_AGENTS &&
+      inTile(m) &&
+      this.world.owns(life, m) &&
+      outsideView(life, bodies, view, marginOf(view)) &&
+      !outsideView(life, bodies, view, SERVICE.outside)
+    );
   }
 
   // On the way --------------------------------------------------------------------------------
@@ -419,10 +411,10 @@ export class ServiceVehicles {
   private gone(job: Driving, dt: number, view: LifeViewContext): boolean {
     const { life, mover } = job;
     const seen = inTile(mover) && !outsideView(life, life.groundBodies(mover), view, 0);
-    job.unseen = seen ? 0 : job.unseen + dt;
+    job.away = seen ? 0 : job.away + dt;
     const { gone } = SERVICE;
     if (
-      job.unseen <
+      job.away <
       (job.leaving ? gone.leaving : job.standing === undefined ? gone.driving : gone.standing)
     )
       return false;
@@ -664,5 +656,6 @@ export class ServiceVehicles {
   }
 }
 
+const marginOf = (view: LifeViewContext) => Math.max(BIRTHS.margin, view.spawnMarginM);
 const NOWHERE = { life: undefined, mover: undefined };
 const driving = (job: Job): job is Driving => !!job.life && !!job.mover;

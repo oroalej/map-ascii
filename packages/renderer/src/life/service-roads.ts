@@ -52,6 +52,7 @@ export type Street = {
 type Link = { to: Street; at: number; cost: number; code?: number };
 /** Where a street leaves what its tile owns, m along, and goes on in the next. */
 type Border = { at: number; on?: Link };
+type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** A place on a street, m along it. */
 export type Place = { street: Street; at: number };
 export type Way = {
@@ -397,6 +398,49 @@ export class ServiceRoads {
       if (Math.hypot(p.x - spot.x, p.y - spot.y) < (narrow + length / 2) * perMeter) return;
     }
     return spot;
+  }
+
+  /**
+   * Where the streets that are wide enough come in over the edge of a part of each tile, m: just
+   * outside of it, on the way in.
+   */
+  waysIn(edge: (life: TileLife) => Rect, width: number): Place[] {
+    const found: Place[] = [];
+    for (const life of this.lives) {
+      const { kinds, starts, coords, oneway } = life.geo,
+        rect = edge(life);
+      const outside = ({ x, y }: Point) => x < rect.x0 || x > rect.x1 || y < rect.y0 || y > rect.y1;
+      for (let line = 0; line < kinds.length; line++) {
+        if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
+        if (roadWidth(life, line) < width) continue;
+        // Most streets are nowhere near the edge.
+        let x0 = Infinity,
+          y0 = Infinity,
+          x1 = -Infinity,
+          y1 = -Infinity;
+        for (let v = starts[line]!; v < starts[line + 1]!; v++) {
+          const x = coords[v * 2]! / life.perMeter,
+            y = coords[v * 2 + 1]! / life.perMeter;
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x);
+          y1 = Math.max(y1, y);
+        }
+        if (x1 < rect.x0 || x0 > rect.x1 || y1 < rect.y0 || y0 > rect.y1) continue;
+        if (x0 >= rect.x0 && x1 <= rect.x1 && y0 >= rect.y0 && y1 <= rect.y1) continue;
+        for (const code of [line * 2, line * 2 + 1]) {
+          if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
+          const street = this.street(life, code);
+          let out = false;
+          for (let at = 0; at <= street.length; at += SERVICE_ROADS.look) {
+            const now = outside(this.pointAt(street, at));
+            if (out && !now) found.push({ street, at: at - SERVICE_ROADS.look });
+            out = now;
+          }
+        }
+      }
+    }
+    return found;
   }
 
   /** The nearest curbs to a place in the city within `reach` m, one to each street and direction. */
