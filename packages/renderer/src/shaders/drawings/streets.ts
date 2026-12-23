@@ -50,8 +50,9 @@ const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
 const BAND = FITS.kerbs;
 
-/** How fast waves go, of a gust's speed. */
+/** How fast waves go, of a gust's speed, and the water in the streets, which houses shelter. */
 const WAVES = 0.1;
+const CREEP = 0.03;
 
 /**
  * Water that stands in the streets after long rain (life/flood.ts), by how deep it is, m: what lies
@@ -205,8 +206,8 @@ int leaping(vec2 mid, ivec2 at) {
   return since > 0.0 || leap.y != 0.0 || abs(ahead) > 1.0 ? -1 : ahead < 0.0 ? '~' : ahead == 0.0 ? '0' : leap.w > 0.0 ? '>' : '<';
 }
 // Where on the water this is, which the wind carries in rows, each at a pace of its own.
-ivec2 afloat(ivec2 at) {
-  vec2 carried = u_gustOffset * ${WAVES} * u_perMeter / u_box;
+ivec2 afloat(ivec2 at, float pace) {
+  vec2 carried = u_gustOffset * pace * u_perMeter / u_box;
   int row = at.y - int(floor(carried.y + float(cellHash(ivec2(at.x >> 4, 78)) & 255u) / 256.0));
   uint own = cellHash(ivec2(row, 77));
   float along = float(at.x) - carried.x * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u);
@@ -214,12 +215,12 @@ ivec2 afloat(ivec2 at) {
 }
 // Waves are short runs in those rows.
 uint waveAt(ivec2 at) { return cellHash(ivec2(int(floor(float(at.x) / 5.0)), at.y)); }
-float runAt(ivec2 at) { return float(waveAt(afloat(at)) & 255u) / 255.0; }
+float runAt(ivec2 at) { return float(waveAt(afloat(at, ${WAVES})) & 255u) / 255.0; }
 // A flood so deep, m: muddy, and all of one piece, but broken up along its shore. The deeper the
 // darker and the calmer, with the sky on some of its waves, and a leaf or a slipper here and there.
 // Beside the street it is thinner, so that one still sees where the street is. -1: what is under it.
 int muddy(float deep, bool street, bool band, ivec2 at, float dice, out vec3 ink) {
-  ivec2 on = afloat(at);
+  ivec2 on = afloat(at, ${CREEP});
   // By night there is no sky to light it, only lamps.
   vec3 lit = clamp(0.4 + 4.0 * light, 0.5, 1.2) * (!street ? 0.5 : band ? 1.25 : 1.0) * mix(vec3(1.0), vec3(0.62, 0.66, 0.8), u_lamps);
   uint wave = waveAt(on);
@@ -235,7 +236,8 @@ int muddy(float deep, bool street, bool band, ivec2 at, float dice, out vec3 ink
   // A street that is only a few characters wide has none to spare.
   if (band && street) return '~';
   float full = street ? 0.95 - 0.15 * calm : band ? 0.28 : 0.4;
-  return run < 0.62 * full ? '~' : run < full ? '-' : street || deep > 0.12 ? ' ' : -1;
+  // Roofs are full of dashes, so a street has few.
+  return run < (street ? 0.8 : 0.5) * full ? '~' : run < full ? '-' : street || deep > 0.12 ? ' ' : -1;
 }
 // Whether there is water within a character or two.
 bool ashore(vec2 at) {
