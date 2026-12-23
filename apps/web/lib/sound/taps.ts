@@ -20,6 +20,8 @@ export type Answer = {
   seconds?: number;
   /** Whose voice it is, if not that of whoever was clicked: always the same take at the same pitch. */
   who?: number;
+  /** Whose answer it is, if not that of whoever was clicked: only their own next one ends it. */
+  by?: string;
   /** Where it comes from, if not from what was clicked: then it is heard as from so far off. */
   from?: { lng: number; lat: number };
 };
@@ -155,10 +157,10 @@ export function answer(
   if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
   if (tap.kind === 'crow') {
     const { woken, seed } = tap;
-    return [
-      ...crowed(tap),
-      ...(woken ? atWindow(woken.mood, woken.mood === 'angry' ? 2 : 0, woken.comes, seed) : []),
-    ];
+    const said = woken
+      ? atWindow(woken.mood, woken.mood === 'angry' ? 2 : 0, woken.comes, seed)
+      : [];
+    return [...crowed(tap), ...said.map((sound) => ({ ...sound, by: `yard/${seed}` }))];
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {

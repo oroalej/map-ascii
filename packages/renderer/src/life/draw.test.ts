@@ -677,6 +677,11 @@ describe('packLife dogs and shadows', () => {
     expect(owners[15 * big.cols + 20]).toBe(2);
     // 22 m up and the sun at 60°: 12.7 m north.
     expect(cellOf(out, 20, 8)).toEqual([0, 0, 0, LIFE_SHADOW]);
+    // In the hand it has none, and is where people are.
+    const held = { ...kite, kite: { pull: 0, held: true } as const };
+    packLife(out, metric, [held], themes.dark, () => 1, sun);
+    expect(cellOf(out, 20, 8)).toEqual([0, 0, 0, 0]);
+    expect(cellOf(out, 20, 15)[2]).toBe(agentBit.person);
   });
 
   it('never casts a shadow over an agent', () => {

@@ -5,14 +5,9 @@
  * that is remembered is when the weather turned while someone looked, so that they launch and reel
  * in from there.
  */
-import {
-  metersPerUnit,
-  tileToLngLat,
-  utilitySeed,
-  type LngLat,
-  type TileAddress,
-} from '@atlas/shared';
+import { metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
 import type { TilePoint } from '../raster/geometry';
+import { tileKey, type TileId } from '../tiles';
 import type { Cloudburst } from './cloudburst';
 import { CellBit } from './config';
 import { drawSeedOf, sample } from './exhaust';
@@ -44,6 +39,8 @@ export const KITES = {
   /** How long the strings are, m, and how much of that a kite is off in a lull. */
   string: [30, 58],
   slack: 0.8,
+  /** How far from the middle of them it is in their hand, m. */
+  hand: 1,
   /** On their way and in the run that gets a kite up, m/s. */
   walk: 1.2,
   run: 2.6,
@@ -82,7 +79,7 @@ const POINTS = 5;
 /** Between the friends' few steps aside, how long those take, s, and how far, m. */
 const ASIDE = { every: 11, takes: 1.4, far: 1.5, chance: 0.5 } as const;
 
-type KiteTile = { tile: TileAddress; geo: LifeGeometry };
+type KiteTile = { tile: TileId; geo: LifeGeometry };
 export type KiteInput = {
   tiles: readonly KiteTile[];
   /** Shared seconds. */
@@ -253,7 +250,8 @@ export class Kites {
       const turn = Math.floor((time - x * KITES.later) / KITES.turn);
       // Like a checkerboard: tiles side by side never have one at the same time.
       if (z !== KITE_GROUND.zoom || (x + y + turn) & 1) continue;
-      const key = `${x}/${y}/${turn}`;
+      // Another year has other ground, and so other parties.
+      const key = `${tileKey(entry.tile)}/${turn}`;
       let party = this.parties.get(key);
       if (!party) {
         party = fair ? partyIn(entry, turn, input) : undefined;
@@ -278,7 +276,7 @@ export class Kites {
           lat > bounds[3] + reach)
       )
         continue;
-      if (!input.owns || input.owns(party, party.spot)) inView.push(party);
+      if (!input.owns || input.owns(entry, party.spot)) inView.push(party);
     }
     this.parties = parties;
     // Whoever is there already stays, whoever else comes into view.
@@ -367,14 +365,20 @@ export class Kites {
     return { x, y, way };
   }
 
-  /** Where one of a party's kites is, with its string, and how hard the wind pulls at it. */
+  /**
+   * Where one of a party's kites is, with its string, how far that is from the hand, m, and how hard
+   * the wind pulls at it. With no string out it is `held`, ahead of whoever walks with it.
+   */
   private kiteAt(party: Party, i: number, time: number, pose = poseAt(party, time)) {
     const { spot, perMeter, seed, tile } = party;
     const { gustAt, wind } = this.air;
-    const dir = wind?.dir ?? party.wind;
     const place = (x: number, y: number): LngLat =>
       tileToLngLat(tile, { x: spot.x + x * perMeter, y: spot.y + y * perMeter });
     const hand = this.childAt(party, i, pose, time);
+    const held = !pose.out;
+    const [east, south] = (held && hand.way) || [0, 0];
+    const far = Math.hypot(east, south);
+    const dir = far ? ([east / far, south / far] as const) : (wind?.dir ?? party.wind);
     const length = pose.out * between(KITES.string, sample(seed, i, 30));
     const nominal = length * 0.9;
     const gust = gustAt?.(...place(hand.x + dir[0] * nominal, hand.y + dir[1] * nominal)) ?? 0;
@@ -387,18 +391,19 @@ export class Kites {
       (1.15 - 0.5 * pull) *
       (0.13 * Math.sin((2 * Math.PI * t) / 13 + 6 * sample(seed, 0, 31)) +
         0.06 * Math.sin((2 * Math.PI * t) / 5.3 + 6 * sample(seed, i, 32)));
-    const off = length * (KITES.slack + (1 - KITES.slack) * pull);
+    const off = Math.max(KITES.hand, length * (KITES.slack + (1 - KITES.slack) * pull));
     const string = Array.from({ length: POINTS }, (_, k): LngLat => {
       const along = k / (POINTS - 1);
       // What lies nearer the hand follows a little later.
-      const turn = swings(time - 1.2 * (1 - along));
+      const turn = held ? 0 : swings(time - 1.2 * (1 - along));
       const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
       return place(
         hx + (dir[0] * cos - dir[1] * sin) * off * along,
         hy + (dir[0] * sin + dir[1] * cos) * off * along,
       );
     });
-    return { hand: { ...hand, x: hx, y: hy }, string, at: string[POINTS - 1]!, pull, dir };
+    const at = string[POINTS - 1]!;
+    return { hand: { ...hand, x: hx, y: hy }, string, at, off, held, pull: held ? 0 : pull };
   }
 
   /** The strings and kites before the children, who are to be picked where they overlap. */
@@ -413,17 +418,16 @@ export class Kites {
       hard = false;
     for (let i = 0; i < places.length; i++) {
       const flies = i < kites;
-      const held = flies && pose.out > 0 ? this.kiteAt(party, i, time, pose) : undefined;
-      const child = held?.hand ?? this.childAt(party, i, pose, time);
+      const kite = flies ? this.kiteAt(party, i, time, pose) : undefined;
+      const child = kite?.hand ?? this.childAt(party, i, pose, time);
       const [lng, lat] = lngLat(child.x, child.y);
-      if (held) {
-        const { string, at, pull, dir } = held;
-        const [upLng, upLat] = lngLat(child.x + dir[0], child.y + dir[1]);
+      if (kite) {
+        const { string, at, pull, off, held } = kite;
         if (!i) [looksAt, hard] = [at, pull > 0.6];
         const paint = KITE_PAINTS[Math.floor((sample(seed, 0, 33) + 0.4 * i) * KITE_PAINTS.length) % KITE_PAINTS.length]!; // prettier-ignore
         const common = { kind: 'bird', flap: 0, fieldLabel: KITE_LABELS.kite } as const;
-        out.push(
-          {
+        if (!held)
+          out.push({
             ...common,
             lng,
             lat,
@@ -434,20 +438,20 @@ export class Kites {
               short: true,
             },
             drawSeed: drawSeedOf(seed, 20 + i),
-          },
-          {
-            ...common,
-            lng: at[0],
-            lat: at[1],
-            ahead: [at[0] + upLng - lng, at[1] + upLat - lat],
-            paint,
-            kite: { pull },
-            drawSeed: drawSeedOf(seed, 10 + i),
-          },
-        );
+          });
+        out.push({
+          ...common,
+          lng: at[0],
+          lat: at[1],
+          // Away from the hand.
+          ahead: [at[0] + (at[0] - lng) / off, at[1] + (at[1] - lat) / off],
+          paint,
+          kite: { pull, off, ...(held && { held }) },
+          drawSeed: drawSeedOf(seed, 10 + i),
+        });
       }
       const { way } = child;
-      const up = held?.at ?? looksAt;
+      const up = kite?.at ?? looksAt;
       // One meter that way: about the same in degrees north and east.
       const [dx, dy] = way ?? [0, 0];
       const far = Math.hypot(dx, dy) || 1;

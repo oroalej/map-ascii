@@ -10511,8 +10511,11 @@ export type VisibleAgent = {
     /** On its way out of the pointer's reach, or off a perch where someone tapped. */
     flees?: true;
   };
-  /** A kite in the air (life/kites.ts): how hard the wind pulls at it, 0-1. */
-  kite?: { pull: number };
+  /**
+   * A kite (life/kites.ts): how hard the wind pulls at it, 0-1, and how many meters behind it the hand
+   * is. `held`: with no string out it is carried, down among people.
+   */
+  kite?: { pull: number; off?: number; held?: true };
   /** A chicken beside a house (touch/chickens.ts), and what it does. */
   fowl?: Fowl;
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */

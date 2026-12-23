@@ -494,3 +494,55 @@ it('hears each rooster that answers from its own side, softer and duller the far
   stop();
   play.mockRestore();
 });
+
+it('lets a rooster and whom he wakes have their say when a hen is clicked while they rest', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const click = async (who: 'rooster' | 'hen', more: object = {}) => {
+    const crow = { kind: 'crow', seed: 20, answers: [], lng: 0, lat: 0, who, ...more } as const;
+    emit('interact', crow satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Every sound so far that was cut short. */
+  const cut = () =>
+    play.mock.calls.flatMap(([name], i) =>
+      context.sources[i]!.stop.mock.calls.length ? [name] : [],
+    );
+  await click('hen', { after: 0.4, woken: { mood: 'sleepy', comes: 1.1 } });
+  expect(play.mock.calls.map(([name]) => name)).toEqual(['cluck', 'rooster', 'yawn']);
+  await click('hen');
+  expect(cut()).toEqual([]);
+  // Clucks don't pile up, and he stops as soon as he is clicked himself.
+  await click('hen');
+  expect(cut()).toEqual(['cluck']);
+  await click('rooster');
+  expect(cut()).toEqual(['cluck', 'rooster', 'cluck']);
+  stop();
+  play.mockRestore();
+});
+
+it('has one voice for a kite and each of its children, and one answer at a time', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const here = { lng: 0, lat: 0 };
+  const child = [{ figure: 'child' as const, paint: 0, lateral: 0, back: 0, flap: 0 }];
+  const kite = { kind: 'bird' as const, ...here, kite: { pull: 0.5 }, drawSeed: -5 };
+  const flier = { kind: 'person' as const, ...here, people: child, drawSeed: -8 };
+  const reply = { mood: 'wave' as const, temper: 0 };
+  for (const agent of [kite, kite, flier, flier]) {
+    emit('interact', { kind: 'agent', agent, reply, ...here } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(play.mock.calls.map(([name, , , , who]) => [name, who])).toEqual([
+    ...[['wingsBroad', 5], ['wingsBroad', 5]], // prettier-ignore
+    ...[['greeting', 8], ['greeting', 8]], // prettier-ignore
+  ]);
+  const cut = context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  expect(cut).toEqual([true, false, true, false]);
+  stop();
+  play.mockRestore();
+});

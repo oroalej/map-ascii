@@ -1603,7 +1603,7 @@ function drawBird(
   const { species, pose } = agent.bird ?? KITE_SHAPE;
   // Its shadow: the cells it covers, marked for the shader to darken, with no agent in them.
   const cls = shadow ? 0 : classId(lifeClassFor.bird);
-  const bits = shadow ? 0 : agentBit.bird;
+  const bits = shadow ? 0 : agent.kite?.held ? agentBit.person : agentBit.bird;
   const [aheadCol, aheadRow] = toCell(agent.ahead![0], agent.ahead![1]);
   const along: [number, number] = [aheadCol - col, aheadRow - row];
   const x = along[0] * cellWidth;
@@ -1667,8 +1667,8 @@ function drawShadows(
   const az = (sun.azimuth * Math.PI) / 180;
   const metersPerDegree = 111_320;
   for (const agent of agents) {
-    if (!agent.ahead || !(agent.kite || agent.bird) || agent.bird?.pose === BirdPose.perched)
-      continue;
+    if (!agent.ahead || !(agent.kite || agent.bird)) continue;
+    if (agent.kite?.held || agent.bird?.pose === BirdPose.perched) continue;
     const altitude = agent.kite ? BIRD_SHADOW.kite : BIRD_SHADOW.altitude;
     const meters = Math.min(BIRD_SHADOW.reach, altitude / tan);
     // Away from the sun: east and north, m.

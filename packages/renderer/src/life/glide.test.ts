@@ -207,6 +207,16 @@ describe('Glide', () => {
     expect(line!.line!.points[1]![0] / METER).toBeCloseTo(3.5);
   });
 
+  it('knows how far a kite is from the hand all the way', () => {
+    const kite = (at: number) => agent(1, at, { kind: 'bird', kite: { pull: 0.5, off: at } });
+    const { on } = between([kite(1)], [kite(2)]);
+    for (const share of [0.25, 0.5]) {
+      const [seen] = on(share);
+      expect(seen!.kite!.off).toBeCloseTo(east(seen!));
+      expect(seen!.kite!.pull).toBe(0.5);
+    }
+  });
+
   it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
     const group = (lateral: number, wake: number) =>
       agent(1, 0, {

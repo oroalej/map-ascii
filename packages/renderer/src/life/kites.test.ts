@@ -49,7 +49,8 @@ const look = (kites: Kites, input: KiteInput, fair = true) => {
   kites.watch(input.time, input.minutes, fair);
   return kites.show(input).map(({ agent }) => agent);
 };
-const isKite = (a: VisibleAgent) => a.kite !== undefined;
+/** One in the air, and not in someone's hand. */
+const isKite = (a: VisibleAgent) => a.kite !== undefined && !a.kite.held;
 const isChild = (a: VisibleAgent) => a.kind === 'person';
 const meters = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) =>
   Math.hypot((a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_320;
@@ -101,6 +102,19 @@ describe('when kites fly', () => {
     const agents = look(kites, at(flying));
     expect(agents.some(isKite)).toBe(true);
     expect(look(new Kites(), at(flying))).toEqual(agents);
+  });
+
+  it('has the parties of the year on screen, and none on the ground of another', () => {
+    const kites = new Kites();
+    const [{ tile, geo }] = one.tiles as [(typeof FOUR)[number]];
+    const seen = (time: number, era: number | undefined, ground: LifeGeometry) =>
+      look(kites, at(time, { tiles: [{ tile: { ...tile, ...(era && { era }) }, geo: ground }] }));
+    const [then, built] = [seen(flying, 1950, geo), new LifeBuilder().finish()];
+    expect(then.some(isKite)).toBe(true);
+    // One of the two tiles is always there: the next one comes in the frame the last one goes.
+    expect(seen(flying + 1, undefined, built)).toEqual([]);
+    expect(seen(flying + 2, 1990, built)).toEqual([]);
+    expect(seen(flying, 1950, geo)).toEqual(then);
   });
 
   it('has them apart, few in view, for a quarter of an hour or so, and always some', () => {
@@ -225,6 +239,21 @@ describe('a party', () => {
     const step = 0.25;
     let time = flying;
     let last = new Map<number, VisibleAgent>();
+    /** Whoever has a kite is never seen without it, nor on top of it, and is named for what they do. */
+    const carriesOrFlies = (flier: VisibleAgent, agents: VisibleAgent[]) => {
+      const kite = agents.find((a) => a.kite)!;
+      const { off, held } = kite.kite!;
+      expect(meters(flier, kite)).toBeCloseTo(off!, 1);
+      expect(off).toBeGreaterThanOrEqual(KITES.hand);
+      const [lng, lat] = kite.ahead!;
+      expect(meters(flier, { lng, lat })).toBeCloseTo(off! + 1, 1);
+      expect(flier.fieldLabel).toBe(KITE_LABELS[held ? 'carries' : 'flies']);
+      expect(agents.filter(({ line }) => line)).toHaveLength(held ? 0 : 1);
+      if (!held) return;
+      expect(off).toBe(KITES.hand);
+      // It is before them, wherever they look and go.
+      expect(meters({ lng: flier.ahead![0], lat: flier.ahead![1] }, kite)).toBeLessThan(0.05);
+    };
     /** Goes on until something holds, for at most so long, and says how long it took. */
     const until = (fair: boolean, most: number, done: (agents: VisibleAgent[]) => boolean) => {
       for (let took = 0; took <= most; took += step) {
@@ -233,14 +262,20 @@ describe('a party', () => {
         for (const agent of agents) {
           const before = last.get(agent.drawSeed!);
           // Nobody jumps, and no kite either.
-          if (before) expect(meters(before, agent) / step).toBeLessThan(isKite(agent) ? 14 : 4.5);
+          if (before) expect(meters(before, agent) / step).toBeLessThan(agent.kite ? 14 : 4.5);
         }
+        const flier = agents.find(isChild);
+        if (flier) carriesOrFlies(flier, agents);
         last = new Map(agents.map((agent) => [agent.drawSeed!, agent]));
         if (done(agents)) return took;
       }
       throw new Error('never');
     };
-    const reach = (agents: VisibleAgent[]) => meters(agents.find(isChild)!, agents.find(isKite)!);
+    const reach = (agents: VisibleAgent[]) =>
+      meters(
+        agents.find(isChild)!,
+        agents.find((a) => a.kite)!,
+      );
     until(false, 1, (agents) => !agents.length);
     expect(until(true, 20, (agents) => agents.length > 0)).toBeGreaterThan(2);
     expect(look(kites, at(time, one)).some(isKite)).toBe(false);
