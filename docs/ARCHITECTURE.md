@@ -486,6 +486,12 @@ type AtlasState = {
 - The web app lazy-loads the current city's index on the first `/` press. Search is scoped to the current city.
 - Fuzzy matching with prefix search. Diacritics are folded, so "Penafrancia" matches "Peñafrancia".
 
+### Sound (`apps/web/lib/sound/`)
+
+Loaded only when the visitor turns Sound on. Four times a second `soundscape.ts` reads `Atlas.getSurroundings()`: the agents last drawn (not copied), each class's share of the view and its mean column from the existing class-buffer read, how many mapped shops there are per square kilometer of it, the shown time, rain and wind, the fireworks that have broken, and the few fixtures and ghosts with a sound of their own. The read draws nothing and asks for no simulation step, so a map with Sound off does no extra work beyond counting cells and columns in that class read. `mix.ts` (pure) turns it into levels for the loops and rates for single calls, `grounds.ts` adds what the places in view sound like, `air.ts` scales everything by weather and hour, and `bells.ts` keeps the ringing. Clicks arrive as the renderer's `interact` event: whoever was clicked at once, everything else when the simulation's receipt says it answered. `taps.ts` picks the sound for them and for noisy bubbles. `player.ts` holds the WebAudio graph: one source, gain and panner per audible loop, one low-pass filter that the weather's own sounds bypass, at most twelve single sounds, one limiter. Silent loops are released after 4 s, and the audio context is suspended while the map isn't watched.
+
+There are no audio files. `synth.ts` (with `dsp.ts`, `loops.ts`, `shots.ts`, `water.ts`, `places.ts`, `vehicles.ts` and `music.ts`) computes each sound once at 22,050 Hz when it is first wanted, in a worker (`synth.worker.ts`), or on the main thread where workers fail. Church and market positions come from the generated search index.
+
 ## 8. Performance budgets
 
 Crowd raster budget: `MAX_THRONG_CELLS = 16,000` final texels at high quality; the four tier factors are 1, 0.7, 0.5 and 0.5. Complete figures roll back when a footprint conflicts or would exceed the cap. Crowd masks add two RGBA32UI texels per ASCII cell and are cleared on event/lifecycle changes.

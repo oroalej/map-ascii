@@ -510,6 +510,40 @@
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },
+    "sounds": {
+      "bells": {
+        "places": [
+          "osm:way/23666715",
+          "osm:way/23670362",
+          "osm:way/606888524",
+          "osm:way/23662997",
+          "osm:way/605107791"
+        ],
+        "angelus": ["06:00", "12:00", "18:00"],
+        "source": "Illustrative: which churches ring and when is not surveyed. In old Naga the Cathedral's bells rang the Angelus at 18:00, which the same writer calls a rarity now (M. O. Aureus, The Angelus Tradition, Dateline Ibalon 2024, https://dateline-ibalon.com/2024/04/the-angelus-tradition-manuel-ojeda-aureus/). The prayer used to be recited three times a day with a bell, and these days at 18:00 (Inquirer 2017, https://newsinfo.inquirer.net/900002/angelus-in-8-ph-languages). The 06:00 and 12:00 bells follow a colonial-era church bell from Bauang, rung at 6 a.m., noon and 6 p.m. (A. R. Ocampo, Inquirer 2016, https://opinion.inquirer.net/94927/when-people-lived-bajo-la-campana), not a Naga record. Places are the Catholic churches in this pack."
+      },
+      "roosters": {
+        "hours": { "from": 4, "to": 7 },
+        "source": "Illustrative: hours set around Naga's sunrise, not a survey. In a laboratory study, roosters began crowing about two hours before light onset, timed by their circadian clock (Shimmura, Ohashi and Yoshimura 2015, Scientific Reports 5, 11683, https://www.nature.com/articles/srep11683); it gives no Philippine hours."
+      },
+      "geckos": {
+        "hours": { "from": 18, "to": 5 },
+        "source": "Illustrative: hours set around Naga's night, not a survey. Tokay geckos (tuko) occur through most of the Philippines, more often on buildings than in forest, and were collected on Lahuy Island in the Caramoan group off Camarines Sur (Clores et al. 2020, https://par.nsf.gov/servlets/purl/10295342); no Naga record was found (searched 2026-12-23). They are nocturnal, and calling is reported to peak at dusk and again at dawn, in May (Wikipedia, https://en.wikipedia.org/wiki/Tokay_gecko, citing Tang, Zhuang and Wang 2001, which was not read); no Philippine calling hours were found."
+      },
+      "cicadas": {
+        "hours": { "from": 6, "to": 18 },
+        "source": "Illustrative: hours set to Naga's daylight, not a survey. Daytime song is documented elsewhere in the Philippines: Mindanao species sang from as early as 7:00 and were recorded at 11:05 and 14:58 (Lee et al. 2023, https://par.nsf.gov/servlets/purl/10522085), and a recordist near Calapan, Oriental Mindoro, heard cicadas start at about 5:25 (https://freesound.org/people/kevp888/sounds/835526). No Naga record or reliable Philippine season was found (searched 2026-12-23), so they sing all year."
+      },
+      "market": {
+        "places": ["osm:way/23674855"],
+        "hours": { "from": 5, "to": 19 },
+        "source": "Naga City Ordinance No. 2024-020 (Satellite and Public Market Ordinance), section 12(m): the public market opens from 5:00 am to 7:00 pm every day, with tolerance as need arises (https://www2.naga.gov.ph/wp-content/uploads/2024/03/Ordno-2024-020-Satellite-and-Public-Market-Ordinance.pdf). What is heard is illustrative."
+      },
+      "videoke": {
+        "hours": { "from": 16, "to": 21 },
+        "source": "Illustrative: which houses sing, and from when, is not surveyed. It stops at 21:00 because a proposed Naga ordinance on motorcycle mufflers treats residential zones as strict quiet zones from 9:00 PM to 6:00 AM (filed April 2026, https://www2.naga.gov.ph/proposed-ordinance/proposed-naga-city-peaceful-nights-and-anti-modified-muffler-ordinance/). Nationally, police act on videoke past 10 p.m. (Inquirer 2026, https://newsinfo.inquirer.net/2207906/late-night-videoke-call-911)."
+      }
+    },
     "windows": {
       "home": [
         [3.5, 0.01],

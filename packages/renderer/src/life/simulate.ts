@@ -9879,6 +9879,8 @@ export type VisibleAgent = {
   line?: LifeLineShape;
   /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
   rest?: 'sit' | 'lie' | 'groom' | 'sniff';
+  /** Dogs and cats: lying down or pausing, so a tap wakes them. */
+  resting?: boolean;
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */
@@ -14656,6 +14658,7 @@ export class LifeWorld {
             paint: m.paint,
             flap,
             ...(still && { rest: petRest(m, life.scenes.still(m)) }),
+            ...((m.lying || m.pause > 0) && { resting: true }),
           });
         } else {
           push(m, {

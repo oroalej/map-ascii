@@ -189,6 +189,7 @@ export function CityAtlas({
         timezone={timezone}
         sidewalksDerived={sidewalksDerived}
         seasons={cityLife?.seasons}
+        cityLife={cityLife}
       />
       <SearchBox city={slug} subdivisionLabel={subdivisionLabel} />
       <TourMenu hasTours={hasTours} tourGroups={tourGroups} />

@@ -1,0 +1,107 @@
+import type { Surroundings } from '@atlas/renderer';
+import { minutesOf, type WorshipSchedule } from '@atlas/shared';
+import { SHOT_GAIN, type Level } from './mix';
+import type { Site } from './grounds';
+import { clamp, offset, ramp } from './view';
+
+export type BellPlan = {
+  towers: readonly Site[];
+  angelus: readonly string[];
+  worship: readonly WorshipSchedule[];
+};
+
+/** Seconds into the ringing at which the bell is struck. */
+const ANGELUS = [0, 2.2, 4.4, 9, 11.2, 13.4, 18, 20.2, 22.4];
+const SERVICE = [0, 1.7, 3.4, 5.1, 6.8, 8.5, 10.2, 11.9];
+/** A visitor who comes up to a church between services hears its bell a few times, softly. */
+const GREETING = [0, 2.6, 5.2];
+const GREETING_GAIN = 0.45;
+/** Greetings keep to waking hours. */
+const GREETING_HOURS = [5 * 60, 21 * 60] as const;
+const GREET_AGAIN_MS = 5 * 60_000;
+/** A bell may start this long after its time. */
+const DUE_MINUTES = 2;
+/** A stroke this late is dropped: the map went unwatched while the bell rang. */
+const LATE_MS = 500;
+/** Bells carry: to this many half-views from the center, from this zoom. */
+const REACH = 2.5;
+const FROM_ZOOM = 14.5;
+
+type Stroke = { at: number; tower: Site; gain: number };
+
+/** The strokes of the nearest church's bell, by the clock and by where the visitor looks. */
+export class Bells {
+  private strokes: Stroke[] = [];
+  /** The due time already rung, until its minutes pass: a held clock rings it once. */
+  private rung: string | undefined;
+  /** The church the visitor is at. */
+  private at: string | undefined;
+  private readonly greeted = new Map<string, number>();
+
+  constructor(private readonly plan: BellPlan) {}
+
+  /** The bell heard from here, if any. */
+  private hear(s: Surroundings, tower: Site): Level & { distance: number } {
+    const [x, y] = offset(s.bounds, tower.lng, tower.lat);
+    const distance = Math.hypot(x, y);
+    const gain = SHOT_GAIN.bell * ramp(REACH, 0.2, distance) * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
+    return { gain, pan: 0.7 * clamp(x, -1, 1), distance };
+  }
+
+  private due({ minutes, weekday }: Surroundings) {
+    const isDue = (time: string) => {
+      const since = minutes - minutesOf(time);
+      return since >= 0 && since < DUE_MINUTES;
+    };
+    const angelus = this.plan.angelus.find(isDue);
+    if (angelus) return { time: angelus, pattern: ANGELUS };
+    for (const { weekdays, times } of this.plan.worship) {
+      const time = weekdays.includes(weekday) ? times.find(isDue) : undefined;
+      if (time) return { time, pattern: SERVICE };
+    }
+  }
+
+  private ring(tower: Site, now: number, pattern: readonly number[], gain = 1) {
+    this.strokes = pattern.map((s) => ({ at: now + s * 1000, tower, gain }));
+  }
+
+  /** The strokes that fall before `now + ahead` ms, `delay` seconds from now. */
+  step(s: Surroundings, now: number, ahead: number): (Level & { delay: number })[] {
+    const nearest = this.plan.towers
+      .map((tower) => ({ tower, ...this.hear(s, tower) }))
+      .sort((a, b) => a.distance - b.distance)[0];
+    const due = this.due(s);
+    const time = due && `${s.weekday}/${due.time}`;
+    if (time !== this.rung) this.rung = undefined;
+    const here = nearest && s.zoom >= 17 && nearest.distance < 0.6 ? nearest.tower : undefined;
+    const arrived = here && here.id !== this.at;
+    this.at = here?.id;
+    if (due && !this.rung && nearest && nearest.gain > 0.01) {
+      this.rung = time;
+      this.greeted.set(nearest.tower.id, now);
+      this.ring(nearest.tower, now, due.pattern);
+    } else if (
+      arrived &&
+      this.strokes.length === 0 &&
+      s.minutes >= GREETING_HOURS[0] &&
+      s.minutes < GREETING_HOURS[1] &&
+      now - (this.greeted.get(here.id) ?? -Infinity) > GREET_AGAIN_MS
+    ) {
+      this.greeted.set(here.id, now);
+      this.ring(here, now, GREETING, GREETING_GAIN);
+    }
+    const out: (Level & { delay: number })[] = [];
+    while (this.strokes[0] && this.strokes[0].at < now + ahead) {
+      const { at, tower, gain } = this.strokes.shift()!;
+      if (at < now - LATE_MS) continue;
+      const level = this.hear(s, tower);
+      if (level.gain * gain > 0.005)
+        out.push({
+          gain: level.gain * gain,
+          pan: level.pan,
+          delay: Math.max(0, at - now) / 1000,
+        });
+    }
+    return out;
+  }
+}

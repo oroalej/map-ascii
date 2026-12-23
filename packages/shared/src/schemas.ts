@@ -1870,7 +1870,8 @@ export const EmergencyConfigSchema = z
 /** The runtime codec validates the bounded packed graph, including every cross-reference. */
 export const CityEmergency = z.custom<EmergencyData>(isEmergencyData, 'invalid emergency network');
 
-const PeddlerHours = z
+/** Local hours (0–24), wrapping midnight when `to` comes before `from`. */
+const LocalHours = z
   .strictObject({
     from: z.number().min(0).lt(24),
     to: z.number().min(0).max(24),
@@ -1881,9 +1882,9 @@ export const Peddler = z.strictObject({
   label: z.string().trim().min(1),
   prop: z.enum(PEDDLER_PROPS),
   hours: z.union([
-    PeddlerHours,
+    LocalHours,
     z
-      .array(PeddlerHours)
+      .array(LocalHours)
       .min(1)
       .max(2)
       .refine((windows) => {
@@ -1929,6 +1930,48 @@ const Flyway = z.strictObject({
   dusk: FlywayWindow,
   dawn: FlywayWindow,
   source: z.string().min(1),
+});
+
+/** What only the pack can place or time for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
+const LifeSounds = z.strictObject({
+  bells: z
+    .strictObject({
+      places: z
+        .array(OsmAreaId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate bell place'),
+      angelus: z
+        .array(ClockTime)
+        .min(1)
+        .refine((times) => new Set(times).size === times.length, 'duplicate angelus time')
+        .optional(),
+      source: z.string().min(1),
+    })
+    .optional(),
+  roosters: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+  geckos: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+  cicadas: z
+    .strictObject({
+      hours: LocalHours,
+      months: z
+        .array(z.number().int().min(1).max(12))
+        .min(1)
+        .refine((months) => new Set(months).size === months.length, 'duplicate cicada month')
+        .optional(),
+      source: z.string().min(1),
+    })
+    .optional(),
+  market: z
+    .strictObject({
+      places: z
+        .array(OsmAreaId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate market'),
+      hours: LocalHours,
+      source: z.string().min(1),
+    })
+    .optional(),
+  videoke: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
 });
 
 export const CityLife = z
@@ -2100,6 +2143,7 @@ export const CityLife = z
     flyways: z.array(Flyway).max(8).optional(),
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
+    sounds: LifeSounds.optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {
