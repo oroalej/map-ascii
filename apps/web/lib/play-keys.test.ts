@@ -1,4 +1,4 @@
-import type { PlayKind, PlaySteer } from '@atlas/renderer';
+import type { PlaySteer } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { attachPlayKeys } from './play-keys';
 
@@ -8,10 +8,6 @@ const stop = vi.fn();
 /** What the map and the page's other shortcuts hear. */
 const heard = vi.fn();
 let detach: (() => void) | undefined;
-const attach = (kind: PlayKind = 'person') => {
-  detach?.();
-  detach = attachPlayKeys({ kind, steer, act, stop });
-};
 
 const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit) => {
   const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
@@ -23,7 +19,7 @@ const down = (code: string, init: KeyboardEventInit = {}) =>
 const up = (code: string, init: KeyboardEventInit = {}) =>
   key('keyup', { code, key: code === 'Space' ? ' ' : code, ...init });
 const asked = () => steer.mock.lastCall?.[0];
-const still = { x: 0, y: 0, by: 'aim', fast: false };
+const still = { x: 0, y: 0, by: 'wheel', fast: false };
 
 const focus = (tag: string, attributes: Record<string, string> = {}, parent?: HTMLElement) => {
   const element = document.createElement(tag);
@@ -37,7 +33,7 @@ const focus = (tag: string, attributes: Record<string, string> = {}, parent?: HT
 beforeEach(() => {
   vi.clearAllMocks();
   window.addEventListener('keydown', heard);
-  attach();
+  detach = attachPlayKeys({ steer, act, stop });
 });
 afterEach(() => {
   detach?.();
@@ -47,14 +43,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('goes where the arrows and letters point, no faster on a diagonal, and stops on release', () => {
+it('goes on and turns at once, all the way each, and stops on release', () => {
   const event = down('ArrowUp');
   expect(asked()).toEqual({ ...still, y: 1 });
   expect(event.defaultPrevented).toBe(true);
   expect(heard).not.toHaveBeenCalled();
   down('KeyD');
-  expect(asked()!.x).toBeCloseTo(Math.SQRT1_2);
-  expect(asked()!.y).toBeCloseTo(Math.SQRT1_2);
+  expect(asked()).toEqual({ ...still, x: 1, y: 1 });
   up('ArrowUp');
   expect(asked()).toEqual({ ...still, x: 1 });
   up('KeyD');
@@ -72,13 +67,6 @@ it('reads letters by where they are on the keyboard, and arrows by what they mea
   expect(asked()).toEqual(still);
   down('Numpad4', { key: '4' });
   expect(asked()).toEqual(still);
-});
-
-it('gives a car full gas and a full turn at once', () => {
-  attach('car');
-  down('ArrowUp');
-  down('ArrowLeft');
-  expect(asked()).toEqual({ x: -1, y: 1, by: 'wheel', fast: false });
 });
 
 it('lets opposite keys cancel out, and two of a way count once', () => {

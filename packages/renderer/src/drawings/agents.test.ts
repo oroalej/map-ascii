@@ -13,13 +13,14 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
-import type { DrawingFrame } from './frame';
+import type { DrawingFrame, TurnedDrawing } from './frame';
 import { GLIDES } from './glide';
 import { Role } from './stamps';
 
@@ -38,6 +39,8 @@ type Instance = { col: number; row: number; cols: number; rows: number; flags: n
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
 let stampsAt: number[] = [];
+/** The same of any of them. */
+let stampOf: (at: number) => number[] = () => [];
 /** Where the bytes that say what is hidden of each begin, -1 without any (glide.ts `hide`). */
 let startsAt: number[] = [];
 /** The drawings put on the sheet, as text. */
@@ -51,6 +54,8 @@ const gl = new Proxy(
         : name === 'bufferSubData'
           ? (_: number, __: number, data: Float32Array) => {
               stampsAt = [...data.subarray(2, 4)];
+              const sent = data.slice();
+              stampOf = (at) => [...sent.subarray(at * STRIDE + 2, at * STRIDE + 6)];
               startsAt = Array.from({ length: data.length / STRIDE }, (_, i) => data[i * STRIDE + 12]!); // prettier-ignore
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
@@ -863,6 +868,53 @@ it('has the visitor drive over other cars, and past people as any car does', () 
   expect(shown.map((one) => one.col === col && one.row === row)).toEqual([false, true, false, false, true]); // prettier-ignore
   expect(shown.map((one) => !!(one.flags & Flag.whole))).toEqual([false, false, true, false, false]); // prettier-ignore
   expect(shown.at(-1)!.flags).toBe(flags | Flag.bare);
+});
+
+it('faces the visitor up for a view that is turned, whichever way they head', () => {
+  const laid: number[][] = [];
+  const turned = {
+    glide: { program: 'turned', uniformSetters: {} } as unknown as ProgramInfo,
+    lay: vi.fn<TurnedDrawing['lay']>((stamp, col, row, { own }) => {
+      laid.push([...own]);
+      return { stamp, col: Math.round(col), row: Math.round(row) };
+    }),
+  };
+  for (const [who, all] of [
+    ['person', {}],
+    ['car', { kind: 'vehicle', vehicle: 'car', paint: 3 }],
+    ['bird', { kind: 'bird', bird: { species: 'egret', pose: 0 } }],
+  ] as [string, Partial<VisibleAgent>][]) {
+    const sheets = [0, 45, 90, 180, 250].map((degrees) => {
+      const [x, y] = [Math.sin, Math.cos].map((of) => of((degrees * Math.PI) / 180));
+      const heads = { ahead: at(x!, -y!), side: at(y!, x!) };
+      const frame = { ...asYou(agent(0, 0, { ...all, ...heads }), [car(4, 0)]), turned };
+      laid.length = 0;
+      const own = draw(frame).filter(({ flags }) => flags & Flag.yours);
+      const from = drawn[0]!.findIndex(({ flags }) => flags & Flag.yours);
+      const [cos, sin, midX, midY] = laid[0]!;
+      expect([cos, sin].map((n) => Math.round(n! * 1e4)), who).toEqual([y, x].map((n) => Math.round(n! * 1e4))); // prettier-ignore
+      expect([midX, midY].map(Math.round as () => number)).toEqual([450, 350]);
+      // Their middle is right there, between the characters of the ground or not.
+      const { col, row, cols, rows } = own[0]!;
+      if (who === 'car') {
+        expect((col + cols / 2) * frame.box[0] - frame.offset[0]!).toBeCloseTo(450, 0);
+        expect((row + rows / 2) * frame.box[1] - frame.offset[1]!).toBeCloseTo(350, 0);
+      }
+      // What hides a part of them would be by the ground's characters, which theirs are not on.
+      expect(startsAt[from]).toBe(-1);
+      expect(own).toHaveLength(drawn[0]!.length - 1);
+      return stampOf(from).join();
+    });
+    expect(new Set(sheets).size, who).toBe(1);
+  }
+  // Nobody else is turned, and nor are they in a view that is not.
+  expect(draw(asYou(car(0, 0))).some(({ flags }) => flags & Flag.yours)).toBe(false);
+  const frame = { ...asYou(car(0, 0)), turned };
+  draw(frame);
+  printMoving(gl, programs, frame, { u_canvas: [40, 30] });
+  const [info, given] = vi.mocked(setChangedUniforms).mock.calls.at(-1)!;
+  expect(info).toBe(turned.glide);
+  expect(given.u_canvas).toEqual([40, 30]);
 });
 
 it('has nobody who glides hide the visitor on foot, and their brackets glide along', () => {

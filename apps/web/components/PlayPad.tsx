@@ -8,12 +8,14 @@ import styles from './PlayPad.module.css';
 /** The finger on the pad, and the pad's middle and radius in px, as they were when it landed. */
 type Thumb = { id: number; x: number; y: number; radius: number };
 
-/** A round pad that a thumb pushes where to go (SPEC.md §3 "Playing"), for screens without keys. */
+/** A round pad to steer with a thumb (SPEC.md §3 "Playing"), for screens without keys. */
 export function PlayPad({
   label,
+  by,
   steer,
 }: {
   label: string;
+  by: PlaySteer['by'];
   steer: (steer: PlaySteer | null) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -29,7 +31,7 @@ export function PlayPad({
   };
   const follow = (e: PointerEvent) => {
     const at = thumb.current;
-    if (at?.id === e.pointerId) push(padSteer(e.clientX - at.x, e.clientY - at.y, at.radius));
+    if (at?.id === e.pointerId) push(padSteer(e.clientX - at.x, e.clientY - at.y, at.radius, by));
   };
   const release = (e: PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;

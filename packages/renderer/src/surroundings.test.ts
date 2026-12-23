@@ -33,6 +33,12 @@ it('says what lies around the middle of the view, the nearer the more, and on wh
   // From farther up the same cells are out of earshot.
   const far = classesNearby(read(rows), 5, { w: 130, h: 130 });
   expect(Object.keys(far)).toEqual(['building']);
+  // With east up, what lies south is on the right.
+  const south = read([[0], [0], [house]].map((row) => [0, ...row, 0]));
+  const side = (turned?: { bearing: number; width: number; height: number }) =>
+    classesNearby(south, 3, { w: 50, h: 50 }, turned).building!.side;
+  expect(side()).toBeCloseTo(0);
+  expect(side({ bearing: Math.PI / 2, width: 1, height: 1 })).toBeCloseTo(1);
 });
 
 it('finds the ground under a crown, and the street a sidewalk runs along', () => {
@@ -67,7 +73,14 @@ it('counts the places in view per square kilometer', () => {
 it('reports the shells that have broken, not the ones still climbing', () => {
   const shells = new Float32Array([50, 10, 7, 5, 25, 10, 8, 5, 0, 0, 0, 0]);
   const flights = new Float32Array([1.5, 1, 0.5, 1, 0, 0]);
-  expect(fireworkBursts(shells, flights, 100)).toEqual([{ id: 7, x: 0, age: 0.5 }]);
+  expect(fireworkBursts(shells, flights, { width: 100, height: 100 })).toEqual([
+    { id: 7, x: 0, age: 0.5 },
+  ]);
+  // With east up, what is in the south of the board is on the right.
+  const board = { width: 100, height: 20 },
+    turned = { bearing: Math.PI / 2, width: 0.5, height: 0.8 };
+  shells[1] = 15;
+  expect(fireworkBursts(shells, flights, board, turned)[0]!.x).toBeCloseTo(1);
 });
 
 it('places a carnival of many rides once, at its carousel', () => {

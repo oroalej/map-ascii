@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CityHistory } from '@atlas/shared';
 import { asciiPass } from './ascii';
 import { viewportFor } from './camera';
@@ -15,8 +15,9 @@ import * as TapCapture from './life/tap-capture';
 import type { VisibleAgent } from './life/simulate';
 import type { FrameInput } from './life/worker-api';
 import type * as PacingModule from './pacing';
-import { lifePass, lifeRaster } from './passes';
+import { lifePass, lifeRaster, streetTextPass } from './passes';
 import type * as PassesModule from './passes';
+import type { TurnedLinks } from './play/turned';
 import { QualityController } from './quality';
 import type * as SceneModule from './scene';
 
@@ -140,8 +141,9 @@ vi.mock('./play/ground', () => ({
   }),
 }));
 
-const EAST: PlaySteer = { x: 1, y: 0, by: 'aim', fast: false };
-const STILL: PlaySteer = { ...EAST, x: 0 };
+/** Straight on: they start out facing north. */
+const AHEAD: PlaySteer = { x: 0, y: 1, by: 'wheel', fast: false };
+const STILL: PlaySteer = { ...AHEAD, y: 0 };
 const passerby: VisibleAgent = { kind: 'person', inspectionId: 7, lng: 0.0001, lat: 0, flap: 0 };
 
 let canvas: HTMLCanvasElement, atlas: Atlas, time: number, next: FrameRequestCallback;
@@ -245,7 +247,7 @@ afterEach(() => {
 it('changes nothing while nobody plays', async () => {
   await start();
   expect(agents()).toBe(latest.agents);
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   atlas.playAction();
   await play(null);
   expect(played).not.toHaveBeenCalled();
@@ -271,17 +273,17 @@ it('draws the visitor last, in the middle, and tells the simulation of them', as
   atlas.on('input', input);
   const decide = vi.spyOn(QualityController.prototype, 'decide');
   moved.mockClear();
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   run(3);
   const you = fake.drawn!.agents.at(-1)!;
   expect(fake.drawn!.followed).toBe(you);
-  expect(you.lng).toBeGreaterThan(0.00003);
-  expect(Math.abs(atlas.project([you.lng, you.lat])[0] - 200)).toBeLessThan(8);
+  expect(you.lat).toBeGreaterThan(0.00003);
+  expect(Math.abs(atlas.project([you.lng, you.lat])[1] - 150)).toBeLessThan(8);
   expect(input).not.toHaveBeenCalled();
   expect(decide.mock.calls.at(-1)![1]).toBe(true);
   expect(moved.mock.calls.length).toBeGreaterThan(2);
   expect(moved.mock.calls.length).toBeLessThan(8);
-  expect(asked().player).toMatchObject({ kind: 'person', heading: [1, 0], calls: 0 });
+  expect(asked().player).toMatchObject({ kind: 'person', heading: [0, -1], calls: 0 });
   expect(asked().pointer).toEqual(asked().player!.at);
   expect(asked().pointerRest).toBeUndefined();
   expect(asked().gust).toBeUndefined();
@@ -296,12 +298,12 @@ it('becomes whoever was asked for last, with what was steered meanwhile', async 
   await start();
   atlas.play('person');
   atlas.play('car');
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   atlas.play('bird');
   await vi.dynamicImportSettled();
   expect(played.mock.calls).toEqual([[{ kind: 'bird', perched: false }]]);
   run(1);
-  expect(agents()[1]!.lng).toBeGreaterThan(0);
+  expect(agents()[1]!.lat).toBeGreaterThan(0);
   expect(asked()).not.toHaveProperty('pointer');
   await play('car');
   expect(played).toHaveBeenLastCalledWith({ kind: 'car', perched: false });
@@ -401,27 +403,27 @@ it('lets the visitor zoom around them and look around', async () => {
   run(0.5);
   expect(atlas.getCamera().lng).toBe(away);
   expect(agents()[1]!.lng).toBeCloseTo(lng, 7);
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   run(2);
   const you = fake.drawn!.followed!;
-  expect(Math.abs(atlas.project([you.lng, you.lat])[0] - 200)).toBeLessThan(8);
+  expect(Math.abs(atlas.project([you.lng, you.lat])[1] - 150)).toBeLessThan(8);
   expect(played).toHaveBeenCalledOnce();
 });
 
 it('has the picture wait for the camera on a slow machine, or the visitor would shake', async () => {
   await start();
   await play('person');
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   run(2);
   const places: number[] = [];
   let moves = 0;
   for (let i = 0; i < 80; i++) {
-    const { lng } = atlas.getCamera();
+    const { lat } = atlas.getCamera();
     // What it draws while the camera moves takes this long.
     next((time += 60));
-    moves += +(atlas.getCamera().lng !== lng);
+    moves += +(atlas.getCamera().lat !== lat);
     const you = fake.drawn!.followed!;
-    if (i > 40) places.push(atlas.project([you.lng, you.lat])[0]);
+    if (i > 40) places.push(atlas.project([you.lng, you.lat])[1]);
   }
   expect(moves).toBeGreaterThan(30);
   expect(moves).toBeLessThan(60);
@@ -500,8 +502,131 @@ it('tells when their bird sits down and takes off', async () => {
   atlas.playAction();
   expect(played).toHaveBeenLastCalledWith({ kind: 'bird', perched: true });
   run(1);
-  atlas.steer(EAST);
+  atlas.steer(AHEAD);
   run(0.2);
   expect(played).toHaveBeenLastCalledWith({ kind: 'bird', perched: false });
   expect(answered).toHaveBeenCalledOnce();
+});
+
+describe('a view that is turned', () => {
+  /** Their programs link at once, and they head this way. */
+  const turn = async (heading: number | undefined) => {
+    const [{ TurnedView }, { PlaySession }] = await Promise.all([
+      import('./play/turned'),
+      import('./play/session'),
+    ]);
+    vi.spyOn(TurnedView.prototype, 'links').mockReturnValue({} as TurnedLinks);
+    vi.spyOn(TurnedView.prototype, 'release').mockReturnValue();
+    const heads = vi.spyOn(PlaySession.prototype, 'heading', 'get').mockReturnValue(heading);
+    return {
+      print: vi.spyOn(TurnedView.prototype, 'print').mockReturnValue(),
+      heads,
+    };
+  };
+  const EAST_UP = Math.PI / 2;
+  /** The canvas's 400 by 300 fit in it any way round. */
+  const BOARD = 502;
+  const frame = () => vi.mocked(asciiPass).mock.lastCall![4];
+  /** How far a place 0.00005 degrees east of the camera is from the middle of the canvas. */
+  const eastward = () => {
+    const { lng, lat } = atlas.getCamera();
+    const [x, y] = atlas.project([lng + 0.00005, lat]);
+    return [x - 200, y - 150] as const;
+  };
+
+  it('has their front up, on a board the canvas fits in, and north again afterwards', async () => {
+    const { print } = await turn(EAST_UP);
+    await start();
+    const [east] = eastward();
+    expect(frame().print).toBeUndefined();
+    expect(atlas.getSurroundings().turned).toBeUndefined();
+    await play('person');
+    run(2);
+    expect(frame().view).toMatchObject({ width: BOARD, height: BOARD });
+    expect([canvas.width, canvas.height]).toEqual([400, 300]);
+    const [x, y] = eastward();
+    expect(x).toBeCloseTo(0, 1);
+    expect(y).toBeCloseTo(-east, 1);
+    expect(atlas.getSurroundings().turned).toEqual({
+      bearing: expect.closeTo(EAST_UP) as number,
+      width: 400 / BOARD,
+      height: 300 / BOARD,
+    });
+    // Names and all are printed there, and not once more over it.
+    vi.mocked(streetTextPass).mockClear();
+    const [at, given] = [{}, {}] as Parameters<NonNullable<ReturnType<typeof frame>['print']>>;
+    frame().print!(at, given);
+    expect(print.mock.lastCall![4]).toMatchObject({ canvas: [400, 300] });
+    for (const middle of print.mock.lastCall![4].center) expect(middle).toBeCloseTo(BOARD / 2, 0);
+    run(0.1);
+    expect(streetTextPass).not.toHaveBeenCalled();
+
+    await play(null);
+    expect(eastward()[0]).toBeGreaterThan(0);
+    expect(eastward()[1]).toBeLessThan(0);
+    run(3);
+    expect(frame().view).toMatchObject({ width: 400, height: 300 });
+    expect(frame().print).toBeUndefined();
+    expect(eastward()[1]).toBeCloseTo(0);
+    expect(streetTextPass).toHaveBeenCalled();
+  });
+
+  it('goes on for as long as it turns, though the camera rests', async () => {
+    const { heads } = await turn(0);
+    await start();
+    await play('person');
+    run(1);
+    const drawn = () => {
+      vi.mocked(asciiPass).mockClear();
+      run(0.1);
+      return vi.mocked(asciiPass).mock.calls.length;
+    };
+    heads.mockReturnValue(1);
+    expect(drawn()).toBeGreaterThan(4);
+  });
+
+  it('takes a drag, a scroll and a tap for where they are on the map', async () => {
+    const { heads } = await turn(EAST_UP);
+    await start();
+    await play('person');
+    run(2);
+    const { lng, lat } = atlas.getCamera();
+    // What is up is in the east: dragged down, more of that comes in.
+    fake.intents!.pan(0, 60);
+    expect(atlas.getCamera().lng).toBeGreaterThan(lng);
+    expect(atlas.getCamera().lat).toBeCloseTo(lat, 7);
+    heads.mockReturnValue(undefined);
+    run(1);
+    // It zooms round what is under the mouse.
+    const place = [lng + 0.00005, lat + 0.00002] as const;
+    const before = atlas.project(place);
+    fake.intents!.zoom(0.3, [before[0] - 200, before[1] - 150]);
+    const after = atlas.project(place);
+    expect(after[0]).toBeCloseTo(before[0], 2);
+    expect(after[1]).toBeCloseTo(before[1], 2);
+    run(0.1);
+    // A place on the canvas is asked for where the board has it.
+    fake.clicks.mockClear();
+    vi.spyOn(TapCapture, 'captureTap').mockReturnValue(false);
+    fake.intents!.tap([200, 50], 'mouse');
+    const [x, y] = fake.clicks.mock.lastCall![0] as [number, number];
+    expect(x).toBeCloseTo(BOARD / 2 + 100, 0);
+    expect(y).toBeCloseTo(BOARD / 2, 0);
+  });
+
+  it('is over at once with a lost context, or when motion is reduced', async () => {
+    await turn(EAST_UP);
+    await start();
+    await play('car');
+    run(1);
+    atlas.setReducedMotion(true);
+    run(0.1);
+    expect(eastward()[1]).toBeCloseTo(0);
+    atlas.setReducedMotion(false);
+    await play('car');
+    run(1);
+    expect(eastward()[1]).toBeLessThan(-1);
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    expect(eastward()[1]).toBeCloseTo(0);
+  });
 });

@@ -155,7 +155,8 @@ export class PlaySession {
     };
     this.z = { at: camera.zoom, v: 0 };
     this.zoomed = camera.zoom >= this.zoomOf(kind);
-    this.avatar = createAvatar(kind, { x: 0, y: 0 });
+    // Facing up the screen, so the map has nothing to turn for until they do.
+    this.avatar = createAvatar(kind, { x: 0, y: 0, hx: 0, hy: -1 });
     this.enter(camera);
   }
 
@@ -169,6 +170,16 @@ export class PlaySession {
     const { kind, hx, hy, speed } = this.avatar;
     const { lng, lat } = this.agent;
     return { kind, at: [lng, lat], heading: [hx, hy], speed, calls: this.calls };
+  }
+
+  /**
+   * The way they head, radians clockwise from north, which the map turns to have up. None while it is
+   * to rest: before they have a place, as the visitor looks around, and under a bird that circles.
+   */
+  get heading(): number | undefined {
+    const { avatar } = this;
+    if (!this.agent || this.looking || circleOf(avatar)) return undefined;
+    return Math.atan2(avatar.hx, -avatar.hy);
   }
 
   /** Where dogs come along to and cats run from; none for a bird. */

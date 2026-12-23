@@ -37,6 +37,12 @@ export function unproject(x: number, y: number, zoom: number): [number, number] 
   return [lng, lat];
 }
 
+/** (x, y) turned by `angle` radians, clockwise on the screen. */
+export function turnBy([x, y]: readonly [number, number], angle: number): [number, number] {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [x * c - y * s, x * s + y * c];
+}
+
 /** Move the map content by (dx, dy) screen pixels, as a drag does. */
 export function panBy(camera: CameraState, dx: number, dy: number): CameraState {
   const [x, y] = project(camera.lng, camera.lat, camera.zoom);
@@ -186,8 +192,8 @@ export function flyPath(
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /**
- * The `@math.gl/web-mercator` viewport for a camera and a CSS-pixel view size. The map is
- * always flat and north-up (SPEC.md §3).
+ * The `@math.gl/web-mercator` viewport for a camera and a CSS-pixel view size. The map is always
+ * flat, and drawn north-up: a turned view turns what was drawn (play/turned.ts).
  */
 export const viewportFor = (camera: CameraState, size: Size) =>
   new WebMercatorViewport({

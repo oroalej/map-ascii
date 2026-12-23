@@ -295,6 +295,24 @@ it('prints whoever glides last, over the map, with what the map was printed with
   );
 });
 
+it('leaves the canvas to a view that prints it all itself', () => {
+  const { programs, pass } = setup();
+  const printMoving = vi.fn();
+  const print = vi.fn(() => {
+    // Only the characters have been picked.
+    expect(calls.drawArrays).toHaveBeenCalledOnce();
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual(['FRAMEBUFFER', null]);
+  });
+  pass(view(), 'Mono', { print, printMoving });
+  expect(print).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ picks: programs.ascii!.picks }),
+    expect.objectContaining({ u_picks: programs.ascii!.picks, u_overlay: 'names' }),
+  );
+  expect(printMoving).not.toHaveBeenCalled();
+  expect(calls.useProgram!.mock.calls.flat()).not.toContain('print');
+  expect(calls.drawArrays).toHaveBeenCalledOnce();
+});
+
 it('knows what every class of the ground is made of', () => {
   setup().pass(view());
   const { u_stuff } = uniforms().pick as { u_stuff: Int32Array };

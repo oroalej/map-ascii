@@ -86,7 +86,7 @@ afterEach(() => {
 it('says who the visitor is, the keys, and what else they can do', () => {
   mount('person');
   expect(status()).toBe('You are walking');
-  expect(container.textContent).toContain('Arrows or WASD to walk');
+  expect(container.textContent).toContain('up to walk, down to step back');
   expect(names()).toEqual(['Wave', 'Stop']);
   expect(pad()).toBeNull();
   expect(useMenuStore.getState().open).toBe(true);
@@ -167,7 +167,7 @@ it('steers with one thumb on the pad, faster at its rim, until it lets go', () =
   expect(play.steer).toHaveBeenLastCalledWith(null);
   pointer(pad(), 'pointermove', { x: 90, y: 630 });
   const { x, y, by, fast } = play.steer.mock.lastCall![0] as Record<string, number>;
-  expect([x! > 0.5, x!.toFixed(3), by, fast]).toEqual([true, y!.toFixed(3), 'aim', false]);
+  expect([x! > 0.5, x!.toFixed(3), by, fast]).toEqual([true, y!.toFixed(3), 'wheel', false]);
   expect(pad().style.getPropertyValue('--x')).toBe(String(x));
 
   // Another finger changes nothing, and lets go of nothing.
@@ -178,12 +178,25 @@ it('steers with one thumb on the pad, faster at its rim, until it lets go', () =
 
   // Out past the rim.
   pointer(pad(), 'pointermove', { x: 60, y: 400 });
-  expect(play.steer).toHaveBeenLastCalledWith({ x: 0, y: 1, by: 'aim', fast: true });
+  expect(play.steer).toHaveBeenLastCalledWith({ x: 0, y: 1, by: 'wheel', fast: true });
   expect(pad().hasAttribute('data-fast')).toBe(true);
   pointer(pad(), 'pointerup');
   expect(play.steer).toHaveBeenLastCalledWith(null);
   expect(pad().hasAttribute('data-fast')).toBe(false);
   expect(pad().style.getPropertyValue('--y')).toBe('0');
+});
+
+it('tells a car where to go with the pad, and turns the others', () => {
+  for (const [kind, by] of [
+    ['person', 'wheel'],
+    ['car', 'aim'],
+    ['bird', 'wheel'],
+  ] as const) {
+    mount(kind, { touch: true });
+    pointer(pad(), 'pointerdown', { x: 120, y: 660 });
+    expect(play.steer).toHaveBeenLastCalledWith({ x: 1, y: 0, by, fast: true });
+    pointer(pad(), 'pointerup');
+  }
 });
 
 it.each(['pointerup', 'pointercancel', 'lostpointercapture'])('lets go once at %s', (type) => {

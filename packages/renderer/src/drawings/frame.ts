@@ -10,9 +10,11 @@ import type { VisibleAgent } from '../life/simulate';
 import { gustUniforms } from '../life/gusts';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
+import type { ProgramInfo } from '../program-info';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
 import type { LiveTouch } from '../touch/touches';
+import type { Stamp } from './stamps';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
 export type PickGrid = {
@@ -60,10 +62,28 @@ export type DrawingFrame = PickGrid & {
   /** Which looks the city's trees take (trees.ts `lookShares`). */
   looks: readonly number[];
   time: number;
+  /** In a view that is turned to the way the visitor heads (play/turned.ts). */
+  turned?: TurnedDrawing | undefined;
   focused: boolean;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;
+};
+
+/** What prints whoever glides over a turned map, the visitor facing up. */
+export type TurnedDrawing = {
+  /** In place of drawings/glide.ts's own. */
+  glide: ProgramInfo;
+  /**
+   * How a drawing at (`col`, `row`) lies among the ground's characters once it is turned (`own`,
+   * drawings/agents.ts): what of them it covers, as a drawing of its own, and from which one on.
+   */
+  lay: (
+    stamp: Stamp,
+    col: number,
+    row: number,
+    at: Pick<PickGrid, 'box' | 'offset'> & { own: readonly [number, number, number, number] },
+  ) => { stamp: Stamp; col: number; row: number };
 };
 
 /** Draws into the picks, which are bound, one fragment a character. Leaves blending off. */

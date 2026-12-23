@@ -56,7 +56,8 @@ export type AsciiTarget = {
   letters?: Letters;
 };
 
-function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): Letters {
+/** The letters in boxes of `w` by `h` px, side by side, a byte of ink a px. */
+export function drawLetters([w, h]: readonly [number, number], font: string) {
   const { columns } = ASCII;
   const [width, height] = [columns * w, Math.ceil(LETTERS.length / columns) * h];
   const ctx = context2d(width, height);
@@ -74,7 +75,17 @@ function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): 
     ctx.restore();
   });
   const pixels = ctx.getImageData(0, 0, width, height).data;
-  const ink = Uint8Array.from({ length: width * height }, (_, i) => pixels[i * 4 + 3]!);
+  return {
+    width,
+    height,
+    ink: Uint8Array.from({ length: width * height }, (_, i) => pixels[i * 4 + 3]!),
+  };
+}
+
+function buildLetters(gl: GL, box: readonly [number, number], font: string): Letters {
+  const { columns } = ASCII;
+  const [w, h] = box;
+  const { width, height, ink } = drawLetters(box, font);
   // How much ink is in each half of each third of each box.
   const parts = LETTERS.map((_, i) => {
     const sums = new Float32Array(6);
@@ -126,6 +137,8 @@ export type AsciiFrame = {
   drawMoving?: (grid: PickGrid) => void;
   /** Whoever glides between those characters, over the printed map, with what the print is given. */
   printMoving?: (grid: PickGrid, given: Record<string, unknown>) => void;
+  /** Prints it all instead, whoever glides and the names as well: a turned view (play/turned.ts). */
+  print?: ((grid: PickGrid, given: Record<string, unknown>) => void) | undefined;
   font: string;
 };
 
@@ -242,10 +255,6 @@ export function asciiPass(
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);
   frame.drawMoving?.(at);
-  gl.bindVertexArray(programs.emptyVao);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, width, height);
-  gl.useProgram(print.program);
   const given = {
     u_picks: target.picks,
     u_scene: scene.texture,
@@ -270,8 +279,15 @@ export function asciiPass(
     u_rainColor: frame.rainColor,
     u_dpr: dpr,
   };
-  setChangedUniforms(print, given, programs.fullUniforms);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  frame.printMoving?.(at, given);
+  gl.bindVertexArray(programs.emptyVao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (frame.print) frame.print(at, given);
+  else {
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(print.program);
+    setChangedUniforms(print, given, programs.fullUniforms);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    frame.printMoving?.(at, given);
+  }
   gl.bindVertexArray(null);
 }

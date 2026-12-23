@@ -10,7 +10,7 @@ type Words = { doing: string; keys: string; action: string; title: string };
 const WORDS: Record<PlayKind, Words> = {
   person: {
     doing: 'You are walking',
-    keys: 'Arrows or WASD to walk, Shift to run, Space to wave',
+    keys: 'Arrows or WASD: up to walk, down to step back, left and right to turn. Shift to run, Space to wave',
     action: 'Wave',
     title: 'Wave at the people near you (Space)',
   },
@@ -22,7 +22,7 @@ const WORDS: Record<PlayKind, Words> = {
   },
   bird: {
     doing: 'You are flying',
-    keys: 'Arrows or WASD to fly, Shift for speed, Space to land',
+    keys: 'Arrows or WASD: up to fly on, down to slow down, left and right to turn. Shift for speed, Space to land',
     action: 'Land',
     title: 'Come down right here (Space)',
   },

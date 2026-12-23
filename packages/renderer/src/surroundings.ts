@@ -1,3 +1,4 @@
+import { turnBy } from './camera';
 import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
 import type { ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
@@ -13,6 +14,8 @@ export type Surroundings = {
   zoom: number;
   /** [west, south, east, north] of the view. */
   bounds: LngLatBounds;
+  /** The view is turned, and is this much of `bounds`: they go all round it. */
+  turned?: TurnedPart | undefined;
   /** Someone can see the map; it stands still otherwise. */
   watched: boolean;
   /** The local time the map shows, in minutes past midnight, and its weekday (0 = Sunday). */
@@ -58,6 +61,8 @@ export type Surroundings = {
   /** What is underfoot at a place on the ground; nothing outside the view. */
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
 };
+/** The way that is up, radians clockwise from north, and how much of the width and height shows. */
+export type TurnedPart = { bearing: number; width: number; height: number };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
 /** The class of the ground somewhere, if any is mapped, and whether a street runs right beside it. */
@@ -134,14 +139,17 @@ export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace
 export function fireworkBursts(
   shells: Float32Array,
   flights: Float32Array,
-  width: number,
+  { width, height }: { width: number; height: number },
+  turned?: TurnedPart,
 ): Surroundings['bursts'][number][] {
   const out = [];
   for (let i = 0; i * 2 + 1 < flights.length; i++) {
     const rise = flights[i * 2 + 1]!;
     const age = flights[i * 2]! - rise;
-    if (rise > 0 && age >= 0)
-      out.push({ id: shells[i * 4 + 2]!, x: (2 * shells[i * 4]!) / width - 1, age });
+    if (rise <= 0 || age < 0) continue;
+    const at = [(2 * shells[i * 4]!) / width - 1, (2 * shells[i * 4 + 1]!) / height - 1] as const;
+    const x = turned ? turnBy(at, -turned.bearing)[0] / turned.width : at[0];
+    out.push({ id: shells[i * 4 + 2]!, x, age });
   }
   return out;
 }
@@ -179,10 +187,14 @@ export function classesNearby(
   texels: Uint8Array,
   width: number,
   cell: { w: number; h: number },
+  turned?: TurnedPart,
 ): Nearby {
   const height = texels.length / 4 / width;
   const [midX, midY] = [(width - 1) / 2, (height - 1) / 2];
   const [reachX, reachY] = [EARSHOT_M / cell.w, EARSHOT_M / cell.h];
+  // How much further right in the view a cell to the right is, and one further down.
+  const cos = Math.cos(turned?.bearing ?? 0) / (turned?.width ?? 1),
+    sin = turned ? (Math.sin(turned.bearing) * cell.h) / cell.w / turned.width : 0;
   const weights = new Float64Array(256);
   const sides = new Float64Array(256);
   let total = 0;
@@ -196,7 +208,7 @@ export function classesNearby(
       const id = texels[4 * (y * width + x)]!;
       total += weight;
       weights[id]! += weight;
-      sides[id]! += weight * (x - midX);
+      sides[id]! += weight * ((x - midX) * cos + (y - midY) * sin);
     }
   const nearby: Partial<Record<RenderClass, { share: number; side: number }>> = {};
   for (const [i, cls] of renderClasses.entries()) {

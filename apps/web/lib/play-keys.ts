@@ -1,4 +1,4 @@
-import type { PlayKind, PlaySteer } from '@atlas/renderer';
+import type { PlaySteer } from '@atlas/renderer';
 import { spacePresses, typingInField } from './dom';
 
 type Way = 'up' | 'down' | 'left' | 'right';
@@ -37,12 +37,10 @@ const keyTaken = (key: string) =>
  * what it uses from them.
  */
 export function attachPlayKeys({
-  kind,
   steer,
   act,
   stop,
 }: {
-  kind: PlayKind;
   steer: (steer: PlaySteer) => void;
   act: () => void;
   stop: () => void;
@@ -50,15 +48,13 @@ export function attachPlayKeys({
   /** The movement keys that are down, by where they are: what a key means can change meanwhile. */
   const held = new Map<string, Way>();
   let shift = false;
-  let last: PlaySteer = { x: 0, y: 0, by: kind === 'car' ? 'wheel' : 'aim', fast: false };
+  let last: PlaySteer = { x: 0, y: 0, by: 'wheel', fast: false };
 
   const report = () => {
     const ways = new Set(held.values());
     const x = Number(ways.has('right')) - Number(ways.has('left'));
     const y = Number(ways.has('up')) - Number(ways.has('down'));
-    // A wheel and a pedal are apart; a direction is one thing, as long whichever way it points.
-    const length = last.by === 'aim' ? Math.hypot(x, y) || 1 : 1;
-    const next = { ...last, x: x / length, y: y / length, fast: shift && (x !== 0 || y !== 0) };
+    const next = { ...last, x, y, fast: shift && (x !== 0 || y !== 0) };
     if (next.x === last.x && next.y === last.y && next.fast === last.fast) return;
     last = next;
     steer(next);

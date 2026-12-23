@@ -74,7 +74,7 @@ export function usePlay() {
   }, [blocked]);
   useEffect(() => (atlas ? attachPlay(atlas) : undefined), [atlas]);
   useEffect(
-    () => (atlas && kind ? attachPlayKeys({ kind, steer, act, stop }) : undefined),
+    () => (atlas && kind ? attachPlayKeys({ steer, act, stop }) : undefined),
     [atlas, kind],
   );
 

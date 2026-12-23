@@ -184,7 +184,7 @@ void main() {
 
 /**
  * What lies over the map's characters: the names, and rain. The print of the map and that of whoever
- * glides over it (shaders/drawings/glide.ts) share it.
+ * glides over it (shaders/drawings/glide.ts) share it, and those of a turned view (play/turned.ts).
  */
 export const overGlsl = /* glsl */ `
 uniform sampler2D u_overlay;
@@ -229,23 +229,10 @@ bool dropAt(ivec2 site) {
 }
 `;
 
-export const asciiFragment = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-uniform sampler2D u_picks;
+/** The print's ground: what a character of it takes its color from. */
+export const strokeGlsl = /* glsl */ `
 uniform sampler2D u_scene;
 uniform vec2 u_size;
-uniform sampler2D u_letters;
-uniform float u_height;
-uniform vec2 u_box;
-uniform vec2 u_offset;
-uniform vec3 u_paper;
-uniform int u_columns;
-uniform vec3 u_labelColor;
-uniform ivec2 u_base;
-out vec4 o_color;
-${overGlsl}
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
@@ -256,6 +243,24 @@ vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec3 tint = clamp(near / light / max(whole / mean, 0.05), 0.4, 2.5);
   return min(picked * tint * clamp(light / mean, 0.45, 1.6), vec3(1.0));
 }
+`;
+
+export const asciiFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_picks;
+uniform sampler2D u_letters;
+uniform float u_height;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform vec3 u_paper;
+uniform int u_columns;
+uniform vec3 u_labelColor;
+uniform ivec2 u_base;
+out vec4 o_color;
+${overGlsl}
+${strokeGlsl}
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   ivec2 at = ivec2(floor(screen + u_offset));

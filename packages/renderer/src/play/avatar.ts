@@ -37,9 +37,13 @@ export const PLAY = {
     size: ON_FOOT_M,
     walk: 3,
     run: 7,
+    /** Stepping back, still facing ahead. */
+    back: 1.5,
     accelerate: 22,
-    /** How fast they turn, rad/s. */
-    turn: 14,
+    /** How fast they turn, rad/s; and how fast they get to that and stop it, in shares of it per second. */
+    turn: 2.6,
+    turnIn: 4,
+    turnBack: 10,
     /** The steepest they walk into a wall and still slide along it. */
     slide: 1.4,
     /** How far they step aside by themselves to get past a corner. */
@@ -96,12 +100,26 @@ export const PLAY = {
   autopilot: {
     /** How often it looks around. */
     everyS: 0.1,
+    /** Pointing further aside than this asks for the next street there; less is still along its own. */
+    corner: 0.7,
+    /** Pointing further back than this is for the brakes and the reverse. */
+    behind: 2,
+    /** So near to where it turns to, or with the pad as near to straight on, that turn is over. */
+    turned: 0.2,
+    /**
+     * Along a street it makes for its lane, this far ahead and as many seconds at its speed. It
+     * looks for that on its right too, within so many meters, and where the street ends not much
+     * further on, for one that leads aside.
+     */
+    laneM: 6,
+    laneS: 0.8,
+    right: 3,
+    within: 8,
+    ends: 8,
     /** The speed it takes a tight turn at. */
     turning: 4.5,
-    /** The speed it goes on at along a wall, to where it can turn. */
+    /** The speed it goes on at to where it can turn. */
     seek: 7,
-    /** Further off than this, the way is behind it. */
-    behind: 1.75,
     /** Closer than this, it points where it should. */
     aligned: 0.35,
     /** With less room than this ahead, it stands. */
@@ -122,6 +140,8 @@ export const PLAY = {
   bird: {
     speed: 13,
     fast: 24,
+    /** When it only turns. */
+    gentle: 7,
     /** Without steering: a slow circle with this radius. */
     glide: 4.5,
     circle: 7,
@@ -141,14 +161,21 @@ export const PLAY = {
 
 /** What an avatar carries from one step to the next that is nobody else's business. */
 type Memory = {
-  /** Whether it is told where to go, not how: a plan for one is none for the other. */
+  /** Which way someone on foot last got along a wall: to their right (1) or left (-1). */
+  side: 1 | -1;
+  /** Whether a car is told where to go, not how: a plan for one is none for the other. */
   aims: boolean;
   /** How a car slows down lately, m/s². */
   slowing: number;
   /** A bird's turn, rad/s, and the circle it flies while nobody steers. */
   turn: number;
   home: Point | undefined;
-  /** An autopilot's plan: the wheel, whether only until it points the right way, and how fast. */
+  /** Where an autopilot makes for, a unit vector, and how far to the right it was told to, rad. */
+  goal: Point;
+  asked: number;
+  /** Whether it is turning to there, and so keeps to it until it has turned. */
+  turning: boolean;
+  /** Its plan: the wheel, whether only until it points the right way, and how fast. */
   wheel: number;
   toward: boolean;
   speed: number;
@@ -166,10 +193,14 @@ type Memory = {
 };
 const memories = new WeakMap<Avatar, Memory>();
 const newMemory = (): Memory => ({
+  side: 1,
   aims: false,
   slowing: 0,
   turn: 0,
   home: undefined,
+  goal: { x: 1, y: 0 },
+  asked: Infinity,
+  turning: false,
   wheel: 0,
   toward: true,
   speed: 0,
@@ -201,6 +232,22 @@ function turnBy(who: { hx: number; hy: number }, angle: number) {
   const length = Math.hypot(x, y);
   who.hx = x / length;
   who.hy = y / length;
+}
+
+/** What the controls ask for: to go on, less than 0 for back, and to turn to the right. */
+const pedals = { gas: 0, turn: 0 };
+/** Two keys at once are each held all the way, though together a pad's are no longer than 1. */
+function press({ x, y }: PlaySteer) {
+  const most = Math.max(Math.abs(x), Math.abs(y));
+  const full = most ? Math.min(1, Math.hypot(x, y)) / most : 0;
+  const { idle } = PLAY;
+  pedals.gas = Math.abs(y) > idle ? y * full : 0;
+  pedals.turn = Math.abs(x) > idle ? x * full : 0;
+}
+/** Turn the wheel, or whoever is on foot, more (`inward`) or less. */
+function turnWheel(avatar: Avatar, to: number, inward: number, back: number, dt: number) {
+  const more = Math.abs(to) > Math.abs(avatar.wheel) && to * avatar.wheel >= 0;
+  avatar.wheel = approach(avatar.wheel, to, (more ? inward : back) * dt);
 }
 
 /** The avatar's body, or `out` as it. */
@@ -378,7 +425,13 @@ function walkUpTo(avatar: Avatar, x: number, y: number, far: number): number {
 
 const SLIDES = 4;
 /** Step along what is in the way, as near to a way as it goes; how far off it, or undefined. */
-function slide(avatar: Avatar, x: number, y: number, far: number): number | undefined {
+function slide(
+  avatar: Avatar,
+  memory: Memory,
+  x: number,
+  y: number,
+  far: number,
+): number | undefined {
   shape(avatar, here);
   Object.assign(there, here);
   const free = (angle: number) => {
@@ -390,9 +443,9 @@ function slide(avatar: Avatar, x: number, y: number, far: number): number | unde
   };
   const part = PLAY.person.slide / SLIDES;
   // The way they already go first, or a wall that opens both ways would have them dither.
-  const side = angleTo(x, y, avatar.hx, avatar.hy) < 0 ? -1 : 1;
+  const { side } = memory;
   for (let i = 1; i <= SLIDES; i++)
-    for (const way of [side, -side]) {
+    for (const way of [side, -side] as (1 | -1)[]) {
       if (!free(way * i * part)) continue;
       let near = (i - 1) * part,
         off = i * part;
@@ -404,7 +457,8 @@ function slide(avatar: Avatar, x: number, y: number, far: number): number | unde
       const cos = Math.cos(off),
         sin = Math.sin(way * off);
       walk(avatar, x * cos - y * sin, x * sin + y * cos, far);
-      return way * off;
+      memory.side = way;
+      return off;
     }
   return undefined;
 }
@@ -444,50 +498,33 @@ function pastCorner(avatar: Avatar, x: number, y: number): number {
   return 0;
 }
 
-const face = (avatar: Avatar, x: number, y: number, dt: number) => {
-  const most = PLAY.person.turn * dt;
-  turnBy(avatar, clamp(angleTo(avatar.hx, avatar.hy, x, y), -most, most));
-};
-
-function stepPerson(avatar: Avatar, steer: PlaySteer, dt: number) {
-  const { walk: walking, run, accelerate } = PLAY.person;
-  const push = Math.hypot(steer.x, steer.y);
-  const going = push > PLAY.idle;
-  if (!going && !avatar.speed) return;
-  const x = going ? steer.x / push : avatar.hx,
-    y = going ? -steer.y / push : avatar.hy;
-  const top = going ? Math.min(push, 1) * (steer.fast ? run : walking) : 0;
-  // They slow down to turn, and to turn back they all but stop.
-  const along = (1 + avatar.hx * x + avatar.hy * y) / 2;
-  const speed = approach(avatar.speed, top * along, accelerate * dt);
-  const far = ((avatar.speed + speed) / 2) * dt;
-
-  const before = avatar.speed;
+/** They turn only as they are told: what is in the way moves them aside, facing where they faced. */
+function stepPerson(avatar: Avatar, memory: Memory, steer: PlaySteer, dt: number) {
+  const { walk: walking, run, back, accelerate, turn, turnIn, turnBack } = PLAY.person;
+  press(steer);
+  const { gas } = pedals;
+  turnWheel(avatar, pedals.turn, turnIn, turnBack, dt);
+  turnBy(avatar, avatar.wheel * turn * dt);
+  const { speed: before } = avatar;
+  if (!gas && !before) return;
+  const wish = gas * (gas < 0 ? back : steer.fast ? run : walking);
+  const reach = (share: number) => approach(before, wish * share, accelerate * dt);
+  const speed = reach(1);
+  const on = ((before + speed) / 2) * dt,
+    far = Math.abs(on);
+  const x = on < 0 ? -avatar.hx : avatar.hx,
+    y = on < 0 ? -avatar.hy : avatar.hy;
   avatar.speed = speed;
-  shape(avatar, here);
-  Object.assign(there, here);
-  there.x += x * far;
-  there.y += y * far;
-  if (mayStep(here, there)) {
-    face(avatar, x, y, dt);
-    if (!walk(avatar, avatar.hx, avatar.hy, far)) walk(avatar, x, y, far);
-    return;
-  }
-  const left = walkUpTo(avatar, x, y, far);
-  const off = slide(avatar, x, y, left);
+  if (walk(avatar, x, y, far)) return;
+  const off = slide(avatar, memory, x, y, walkUpTo(avatar, x, y, far));
   if (off !== undefined) {
-    const cos = Math.cos(off),
-      sin = Math.sin(off);
-    avatar.speed = approach(before, top * cos, accelerate * dt);
-    face(avatar, x * cos - y * sin, x * sin + y * cos, dt);
+    avatar.speed = reach(Math.cos(off));
     return;
   }
-  face(avatar, x, y, dt);
   avatar.speed = 0;
-  const aside = going ? pastCorner(avatar, x, y) : 0;
-  const pace = approach(before, top * 0.6, accelerate * dt);
-  if (aside && walk(avatar, -y * Math.sign(aside), x * Math.sign(aside), pace * dt))
-    avatar.speed = pace;
+  const aside = gas ? Math.sign(pastCorner(avatar, x, y)) : 0;
+  const pace = reach(0.6);
+  if (aside && walk(avatar, -y * aside, x * aside, Math.abs(pace) * dt)) avatar.speed = pace;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -633,19 +670,17 @@ function makesRoom(avatar: Avatar, memory: Memory, limit: number, dt: number): b
 /** The keys as pedals and a wheel. */
 function byWheel(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, dt: number) {
   const { speed, fast, reverse, coast, ease, slow, cornering } = PLAY.car;
-  // Two keys at once are each held all the way, though together they are no longer than 1.
-  const most = Math.max(Math.abs(steer.x), Math.abs(steer.y));
-  const full = most ? Math.min(1, Math.hypot(steer.x, steer.y)) / most : 0;
-  const gas = steer.y * full;
-  orders.wheel = Math.abs(steer.x) > PLAY.idle ? steer.x * full : 0;
-  if (gas <= PLAY.idle || !orders.wheel) dropPlan(memory);
+  press(steer);
+  const { gas } = pedals;
+  orders.wheel = pedals.turn;
+  if (gas <= 0 || !orders.wheel) dropPlan(memory);
   else if (makesRoom(avatar, memory, limit, dt)) {
     orders.wheel = 0;
     orders.slow = slow;
     return;
   }
   const top = (steer.fast ? fast : speed) * (1 - cornering * Math.abs(avatar.wheel));
-  if (Math.abs(gas) <= PLAY.idle) {
+  if (!gas) {
     orders.speed = 0;
     // Into a turn it slows down no less than with the gas on, or it would turn wider.
     orders.slow = avatar.speed > limit ? slow : avatar.wheel && avatar.speed > top ? ease : coast;
@@ -693,9 +728,7 @@ function shine(avatar: Avatar, memory: Memory, braked: boolean, slowing: number,
 function stepCar(avatar: Avatar, memory: Memory, dt: number) {
   const { accelerate, brake, wheelIn, wheelBack, yieldHard } = PLAY.car;
   const before = avatar.speed;
-  const inward =
-    Math.abs(orders.wheel) > Math.abs(avatar.wheel) && orders.wheel * avatar.wheel >= 0;
-  avatar.wheel = approach(avatar.wheel, orders.wheel, (inward ? wheelIn : wheelBack) * dt);
+  turnWheel(avatar, orders.wheel, wheelIn, wheelBack, dt);
   const curve = avatar.wheel / radiusAt(before);
 
   let speed: number;
@@ -729,8 +762,8 @@ function stepCar(avatar: Avatar, memory: Memory, dt: number) {
 // ---------------------------------------------------------------------------------------------
 // A car that finds its own way
 
-/** Where the pad points, a unit vector, and the angle to it from where a car points. */
-const aim = { x: 1, y: 0 };
+/** Where a car makes for (`goal`), and the angle to that from where it points. */
+let aim: Point = { x: 1, y: 0 };
 const offAim = ({ hx, hy }: Body) => angleTo(hx, hy, aim.x, aim.y);
 
 /** A part of a way: an arc, or straight on where the curve is 0. */
@@ -745,6 +778,8 @@ type Way = {
   /** How far it is free, m, and whether that is all of it. */
   free: number;
   whole: boolean;
+  /** Whether it ends on a street. */
+  street: boolean;
   /** How far it gets where it should, m. */
   gain: number;
   score: number;
@@ -785,7 +820,7 @@ const followBack = (from: Body, curve: number, length: number) =>
 
 /** The best way forward, seen from a place, at least `least` m long. */
 function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
-  const { turning, behind, aligned, swerve } = PLAY.autopilot;
+  const { turning, behind, aligned, swerve, corner } = PLAY.autopilot;
   const signed = offAim(from);
   const side = signed < 0 ? -1 : 1,
     off = Math.abs(signed);
@@ -796,25 +831,30 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
   const judge = (wheel: number, legs: readonly Leg[], toward: boolean): Way => {
     const free = follow(from, legs, length);
     const whole = free >= length;
+    const street = room.ground.onStreet(plan);
     const gain = (plan.x - from.x) * aim.x + (plan.y - from.y) * aim.y;
     const score =
       plan.hx * aim.x +
       plan.hy * aim.y +
       clamp(gain / length, -1, 1) -
       (whole ? 0 : 0.3 + 0.8 * (1 - free / length)) +
-      (room.ground.onStreet(plan) ? 0.3 : 0) -
+      (street ? 2 : 0) -
       0.05 * Math.abs(wheel - kept);
-    return { wheel, toward, free, whole, gain, score };
+    return { wheel, toward, free, whole, street, gain, score };
   };
+  if (off < corner) {
+    // Along a street it goes on bending as it does to there. It sees no further than the houses
+    // at a bend, but as far as it takes to stop.
+    const bend = judge(side, [{ curve: (side * 2 * Math.sin(off)) / length, length }], true);
+    const seen = bend.free > length - least + 2 && room.ground.blocked(next);
+    if (bend.street && (bend.whole || seen)) return bend;
+  }
   let best = judge(side, [arc(side / radius, off)], true);
   // Most of the time the way is simply free. Along a street it may lead off it.
-  if (best.whole && (room.ground.onStreet(plan) || !room.ground.onStreet(from))) return best;
+  if (best.whole && (best.street || !room.ground.onStreet(from))) return best;
   const consider = (way: Way) => {
     if (way.score > best.score) best = way;
   };
-  for (const wheel of [side / 2, side / 4])
-    consider(judge(wheel, [arc(wheel / radius, off)], true));
-  if (off > behind) return best;
   const straight = judge(0, [], false);
   consider(straight);
 
@@ -824,15 +864,13 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
     const way = judge(wheel, legs, false);
     if (way.whole) consider(way);
   };
-  for (const on of [2, 5]) {
-    past(0, [{ curve: 0, length: on }, arc(side / radius, off)]);
-    if (off > aligned) continue;
-    for (const way of [side, -side])
-      for (const turn of [swerve, swerve / 2]) {
-        const back = Math.max(0, way === side ? turn - off : turn + off);
-        past(way, [arc(way / radius, turn), { curve: 0, length: on }, arc(-way / radius, back)]);
-      }
-  }
+  if (off < aligned)
+    for (const on of [2, 5])
+      for (const way of [side, -side])
+        for (const turn of [swerve, swerve / 2]) {
+          const back = Math.max(0, way === side ? turn - off : turn + off);
+          past(way, [arc(way / radius, turn), { curve: 0, length: on }, arc(-way / radius, back)]);
+        }
   // Along a wall, or a bend of the street that leads a little away from where it should go.
   for (const turn of [swerve / 2, swerve, swerve * 1.5]) {
     if (off + turn > (off > aligned ? behind : swerve * 1.5 + 0.05)) continue;
@@ -857,16 +895,20 @@ const timesTurnedHere = ({ turned }: Memory) =>
 
 const from = newBody();
 /** How far to back out to get around what is right ahead, m; 0 when that doesn't help. */
-function backToGoAround(memory: Memory): number {
+function backToGoAround(): number {
   const { back, room: least } = PLAY.autopilot;
-  if (triedHere(memory)) return 0;
   const free = followBack(here, 0, back);
   if (free < least) return 0;
   Object.assign(from, plan);
   const way = bestWay(from, 0, 0, free + 8);
-  if (!way.whole || way.gain < free + 2) return 0;
-  memory.tried = { x: here.x, y: here.y };
-  return free;
+  return way.whole && way.gain >= free + 2 ? free : 0;
+}
+
+/** Not even that: on for a moment, as with the keys, along what it stands against. */
+function onWithoutPlan(memory: Memory) {
+  memory.toward = false;
+  memory.speed = PLAY.autopilot.turning;
+  memory.wait = 0.8;
 }
 
 /** Back out, so that the car turns to where it should go or at least gets out of where it is. */
@@ -876,7 +918,11 @@ function backOut(memory: Memory) {
   const off = Math.abs(signed);
   memory.back = memory.backed = memory.wheel = 0;
   if (off < aligned) {
-    memory.back = backToGoAround(memory);
+    if (triedHere(memory)) return;
+    memory.back = backToGoAround();
+    memory.tried = { x: here.x, y: here.y };
+    if (memory.back) return;
+    onWithoutPlan(memory);
     return;
   }
   // It did that here a few times, and it is here again: nothing opens up, so it stands.
@@ -898,58 +944,43 @@ function backOut(memory: Memory) {
     memory.back = free;
     memory.wheel = wheel;
   }
-  if (memory.back) return;
-  // Not even that: on for a moment without a plan, as with the keys, along what it stands against.
-  memory.toward = false;
-  memory.speed = turning;
-  memory.wait = 0.8;
+  if (!memory.back) onWithoutPlan(memory);
 }
 
 /** On its way back: whether it goes on with that. */
 function staysBacking(avatar: Avatar, memory: Memory, best: Way): boolean {
-  const { everyS, behind, aligned, back } = PLAY.autopilot;
+  const { everyS, aligned } = PLAY.autopilot;
   memory.stuck = Math.abs(avatar.speed) < 0.1 ? memory.stuck + everyS : 0;
   if (memory.stuck >= 0.5) return false;
-  const off = Math.abs(offAim(here));
   // To get around something it needs all of the way that it saw.
-  if (off >= aligned && best.whole && memory.backed >= 1.5) return false;
-  // Straight back is where it should go: on until there is room to turn round.
-  if (!memory.wheel && off > behind) memory.back = Math.max(memory.back, followBack(here, 0, back));
-  return true;
+  return Math.abs(offAim(here)) < aligned || !best.whole || memory.backed < 1.5;
 }
 
 /** Look around, and decide on the way. */
 function choose(avatar: Avatar, memory: Memory, top: number) {
-  const { everyS, behind, aligned, room: least, leg, turning, seek } = PLAY.autopilot;
-  const { turnAfterS, aroundAfterS } = PLAY.autopilot;
-  shape(avatar, here);
+  const { everyS, aligned, room: least, seek, turnAfterS, aroundAfterS } = PLAY.autopilot;
   const best = bestWay(here, Math.max(0, avatar.speed), memory.back ? 0 : memory.wheel);
   if (memory.back) {
     if (staysBacking(avatar, memory, best)) return;
     memory.back = memory.stuck = 0;
   }
-  const off = Math.abs(offAim(here));
-  if (
-    best.whole ||
-    (off > behind
-      ? best.free * Math.abs(best.wheel) >= leg * radiusAt(turning)
-      : best.free >= least)
-  ) {
+  if (best.free >= least) {
     memory.stuck = 0;
     memory.wheel = best.wheel;
     memory.toward = best.toward;
     const seen = best.whole
       ? Infinity
       : Math.sqrt(2 * PLAY.car.yield * Math.max(0, best.free - least / 2));
-    // Where it can't turn yet, it goes on slowly to where it can.
+    // Where it can't turn yet, or the street ends, it goes on slowly to where it can.
     const worth = Math.max(seek, top * clamp((1.4 * best.gain) / best.free, 0, 1));
-    memory.speed = Math.min(seen, worth);
+    const ends = !best.street && room.ground.onStreet(here);
+    memory.speed = Math.min(seen, ends ? seek : worth);
     return;
   }
   memory.speed = 0;
   if (Math.abs(avatar.speed) > 0.1) return;
   memory.stuck += everyS;
-  if (memory.stuck < (off < aligned ? aroundAfterS : turnAfterS)) return;
+  if (memory.stuck < (Math.abs(offAim(here)) < aligned ? aroundAfterS : turnAfterS)) return;
   memory.stuck = 0;
   backOut(memory);
 }
@@ -957,12 +988,76 @@ function choose(avatar: Avatar, memory: Memory, top: number) {
 function dropPlan(memory: Memory) {
   memory.back = memory.wait = memory.stuck = memory.wheel = 0;
   memory.tried = memory.turned = undefined;
+  memory.asked = Infinity;
+  memory.turning = false;
 }
 
-/** Go where the pad points. */
+/** How far to the right it is to its lane ahead, rad, if the street goes on there. */
+function offLane(speed: number): number | undefined {
+  const { laneM, laneS, right, within, ends } = PLAY.autopilot;
+  const { ground } = room;
+  const { x, y, hx, hy } = here;
+  const on = (laneM + laneS * speed) / 2;
+  const end = on + ends;
+  const goesOn =
+    !ground.onStreet(here) || ground.onStreet({ x: x + aim.x * end, y: y + aim.y * end });
+  // Its own lane first, which from the wrong side of the street is the next one on the right. One
+  // that leads aside is for a street with a corner, or that ends at another.
+  for (const least of goesOn ? [0.4] : [0.4, -0.7])
+    for (const aside of least > 0 ? [0, right] : [right, -right]) {
+      const at = { x: x + aim.x * on - hy * aside, y: y + aim.y * on + hx * aside };
+      const lane = ground.nearestLane(at, within);
+      if (!lane || hx * lane.hx + hy * lane.hy < least) continue;
+      at.x = lane.x + lane.hx * on;
+      at.y = lane.y + lane.hy * on;
+      if (ground.onStreet(at)) return angleTo(hx, hy, at.x - x, at.y - y);
+    }
+  return undefined;
+}
+
+const head = { hx: 1, hy: 0 };
+/** Make for what is so far to the right of where the car points, rad. */
+function aimAside(angle: number) {
+  head.hx = here.hx;
+  head.hy = here.hy;
+  turnBy(head, angle);
+  aim.x = head.hx;
+  aim.y = head.hy;
+}
+
+/** Decide where to make for, told how far to the right of where the car points that is, rad. */
+function setGoal(avatar: Avatar, memory: Memory, asked: number) {
+  const { corner, turned } = PLAY.autopilot;
+  const speed = Math.max(0, avatar.speed);
+  const { turning, asked: before } = memory;
+  const onItsWay = turning && Math.abs(offAim(here)) > turned;
+  // The pad may ease off on the way, as long as it still points to that side.
+  if (onItsWay && asked * Math.sign(before) > turned) return;
+  memory.asked = asked;
+  memory.turning = false;
+  // Straight on is where it points now, and stays that way past whatever it goes around.
+  if (onItsWay || before === Infinity) aimAside(0);
+  const lane = offLane(speed);
+  const along = lane !== undefined || room.ground.onStreet(here);
+  if (Math.abs(asked) > corner) {
+    const { x, y } = aim;
+    aimAside(asked);
+    const { toward, whole, street } = bestWay(here, speed, memory.wheel);
+    // It turns where a street leads there, and where it can't go on. Else it goes on until it can.
+    const opens = toward && whole && (street || !along);
+    memory.turning = (opens && along) || memory.back > 0 || memory.stuck > 0;
+    if (opens || memory.turning) return;
+    aim.x = x;
+    aim.y = y;
+  }
+  if (lane !== undefined) aimAside(lane);
+  else if (!along && Math.abs(asked) < corner && (asked || before)) aimAside(asked);
+}
+
+/** Go where the pad points, seen from the car: up is on ahead. */
 function byAim(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, dt: number) {
   const { speed, fast, coast, slow } = PLAY.car;
-  const { everyS, turning } = PLAY.autopilot;
+  const { everyS, turning, behind, corner, seek } = PLAY.autopilot;
   const push = Math.hypot(steer.x, steer.y);
   if (push <= PLAY.idle) {
     dropPlan(memory);
@@ -970,12 +1065,19 @@ function byAim(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, 
     orders.slow = avatar.speed > limit ? slow : coast;
     return;
   }
-  aim.x = steer.x / push;
-  aim.y = -steer.y / push;
-  const top = Math.min(limit, Math.min(push, 1) * (steer.fast ? fast : speed));
+  const asked = Math.atan2(steer.x, steer.y);
+  if (Math.abs(asked) > behind) {
+    byWheel(avatar, memory, steer, limit, dt);
+    return;
+  }
+  aim = memory.goal;
+  let top = Math.min(limit, Math.min(push, 1) * (steer.fast ? fast : speed));
+  if (Math.abs(asked) > corner && !memory.turning) top = Math.min(top, seek);
   memory.wait -= dt;
   if (memory.wait <= 0) {
     memory.wait = Math.max(0, memory.wait + everyS);
+    shape(avatar, here);
+    setGoal(avatar, memory, asked);
     choose(avatar, memory, top);
   }
   orders.slow = slow;
@@ -996,15 +1098,22 @@ function byAim(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, 
 // ---------------------------------------------------------------------------------------------
 // In the air
 
-/** The way a bird is asked to go, without the part that would take it out of the city. */
-const wish = { x: 0, y: 0 };
-function wishWithin({ x, y }: Point, steer: PlaySteer, { x0, y0, x1, y1 }: PlayWorld['bounds']) {
+/** The turn a bird wants, or near the city's bounds the one next to it that keeps it inside, rad/s. */
+function withinBounds(
+  bird: Avatar,
+  memory: Memory,
+  want: number,
+  { x0, y0, x1, y1 }: PlayWorld['bounds'],
+): number {
   const { edge } = PLAY.bird;
-  wish.x = steer.x;
-  wish.y = -steer.y;
-  if ((x < x0 + edge && wish.x < 0) || (x > x1 - edge && wish.x > 0)) wish.x = 0;
-  if ((y < y0 + edge && wish.y < 0) || (y > y1 - edge && wish.y > 0)) wish.y = 0;
-  return Math.hypot(wish.x, wish.y);
+  // The way out.
+  const x = +(bird.x > x1 - edge) - +(bird.x < x0 + edge),
+    y = +(bird.y > y1 - edge) - +(bird.y < y0 + edge);
+  if (!x && !y) return want;
+  const off = angleTo(x, y, bird.hx, bird.hy);
+  // Less than 0 while it leads out; in a corner only the way back leads out of neither side.
+  const spare = (Math.abs(off) - (x && y ? 0.75 : 0.5) * Math.PI) * 2.6;
+  return off < 0 || (!off && memory.turn < 0) ? Math.min(want, spare) : Math.max(want, -spare);
 }
 
 /** Between two bounds, but not closer to them than `inset`, if there is room for that. */
@@ -1046,9 +1155,11 @@ function circling(bird: Avatar, memory: Memory, bounds: PlayWorld['bounds']): nu
 }
 
 function stepBird(bird: Avatar, memory: Memory, steer: PlaySteer, world: PlayWorld, dt: number) {
-  const { speed, fast, glide, speedS, bankS, turn, land } = PLAY.bird;
+  const { speed, fast, gentle, glide, speedS, bankS, turn, land } = PLAY.bird;
   const { bounds } = world;
-  const asked = Math.hypot(steer.x, steer.y) > PLAY.idle;
+  press(steer);
+  const { gas } = pedals;
+  const asked = gas || pedals.turn;
   if (asked && bird.perched) takeOff(bird);
   const before = bird.speed;
   if (bird.perched) {
@@ -1056,19 +1167,13 @@ function stepBird(bird: Avatar, memory: Memory, steer: PlaySteer, world: PlayWor
     memory.turn = 0;
     memory.home = undefined;
   } else {
-    const push = wishWithin(bird, steer, bounds);
-    let want: number, top: number;
-    if (push > PLAY.idle) {
+    let want: number,
+      top: number = glide;
+    if (asked) {
       memory.home = undefined;
-      top = Math.max(glide, Math.min(push, 1) * (steer.fast ? fast : speed));
-      let off = angleTo(bird.hx, bird.hy, wish.x, wish.y);
-      // Straight back is as far either way: on with the turn it is in.
-      if (Math.abs(off) > 2.6 && off * memory.turn < 0) off -= Math.sign(off) * 2 * Math.PI;
-      want = off * 2.6;
-    } else {
-      top = glide;
-      want = circling(bird, memory, bounds);
-    }
+      if (gas >= 0) top = Math.max(gentle, gas * (steer.fast ? fast : speed));
+      want = withinBounds(bird, memory, pedals.turn * turn, bounds);
+    } else want = circling(bird, memory, bounds);
     memory.turn += (clamp(want, -turn, turn) - memory.turn) * (1 - Math.exp(-dt / bankS));
     bird.speed += (top - before) * (1 - Math.exp(-dt / speedS));
     turnBy(bird, memory.turn * dt);
@@ -1109,9 +1214,9 @@ export function stepAvatar(avatar: Avatar, steer: PlaySteer, world: PlayWorld, d
   }
   const still = !avatar.speed && Math.hypot(steer.x, steer.y) <= PLAY.idle;
   if (kind === 'person') {
-    if (still) return;
+    if (still && !avatar.wheel) return;
     lookAround(avatar, world, PLAY.person.run * MAX_STEP_S + PLAY.person.size);
-    for (let i = 0; i < parts; i++) stepPerson(avatar, steer, part);
+    for (let i = 0; i < parts; i++) stepPerson(avatar, memory, steer, part);
     return;
   }
   const aims = steer.by === 'aim';

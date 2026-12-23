@@ -27,6 +27,16 @@ it('hears a vehicle from its side, louder up close and at the center', () => {
   expect(gain('tricycle', at(3))).toBe(0);
 });
 
+it('hears a vehicle from where a turned view has it', () => {
+  // East is up, and half as much of the square round the view is seen across as along.
+  const turned = { bearing: Math.PI / 2, width: 0.4, height: 0.8 };
+  const pan = (lng: number, lat: number) =>
+    loopLevels(scene({ turned, agents: [agent('tricycle', lng, lat)] })).get('tricycle')!.pan;
+  expect(pan(0.5, 0)).toBeCloseTo(0);
+  expect(pan(0, -0.2)).toBeGreaterThan(0);
+  expect(pan(0, 0.2)).toBeLessThan(0);
+});
+
 it('groups engines, and leaves out what is parked or adrift', () => {
   const agents = [
     agent('jeepney', 0.5),

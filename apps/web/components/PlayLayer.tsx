@@ -14,9 +14,9 @@ import chip from './FollowChip.module.css';
 import styles from './PlayLayer.module.css';
 
 const PAD_LABELS = {
-  person: 'Push to where you want to walk',
-  car: 'Push to where you want to drive',
-  bird: 'Push to where you want to fly',
+  person: 'Push up to walk, down to step back, to a side to turn',
+  car: 'Push up to drive on, down to brake and reverse, to a side to turn into the next street there',
+  bird: 'Push up to fly on, down to slow down, to a side to turn',
 };
 
 /** Playing as someone in the city (SPEC.md §3 "Playing"): it loads once somebody is chosen. */
@@ -39,7 +39,9 @@ export function PlayLayer() {
   if (!kind || !hasMap || (small && factsVisible)) return null;
   return (
     <Bottom touch={touch}>
-      {touch && <PlayPad label={PAD_LABELS[kind]} steer={steer} />}
+      {touch && (
+        <PlayPad label={PAD_LABELS[kind]} by={kind === 'car' ? 'aim' : 'wheel'} steer={steer} />
+      )}
       <PlayChip kind={kind} perched={perched} touch={touch} act={act} stop={stop} />
     </Bottom>
   );

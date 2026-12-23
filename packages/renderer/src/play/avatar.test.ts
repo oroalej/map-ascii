@@ -25,6 +25,7 @@ type Scene = {
   bounds?: PlayWorld['bounds'];
   lanes?: ReturnType<PlayWorld['ground']['nearestLane']>[];
 };
+type Lane = NonNullable<ReturnType<PlayWorld['ground']['nearestLane']>>;
 
 function worldOf(scene: Scene = {}): PlayWorld {
   const { solid = [], water = [], bridges = [], streets, neighbors = [], lanes = [] } = scene;
@@ -58,23 +59,80 @@ const someone = (
   size = kind === 'vehicle' ? { length: 4.4, width: 1.8 } : { length: 0.9, width: 1 },
 ): PlayNeighbor => ({ kind, body: { x, y, hx: 1, hy: 0, ...size } });
 
-/** Where a pad or the keys of a person point, degrees counterclockwise from the east. */
-const go = (degrees: number, fast = false): PlaySteer => ({
-  x: Math.cos((degrees * Math.PI) / 180),
-  y: Math.sin((degrees * Math.PI) / 180),
+/** Streets of 8 m, as lines of places, with a lane each way; and maybe walls along their curbs. */
+function streetsOf(lines: (readonly [number, number])[][], walled = false): PlayWorld {
+  const strips = lines.flatMap((line) =>
+    line.slice(1).map(([x1, y1], i) => {
+      const [x, y] = line[i]!;
+      const length = Math.hypot(x1 - x, y1 - y);
+      return { x, y, hx: (x1 - x) / length, hy: (y1 - y) / length, length };
+    }),
+  );
+  type At = { x: number; y: number };
+  const nearest = ({ x, y, hx, hy, length }: (typeof strips)[number], at: At, right = 0) => {
+    const [x0, y0] = [x - hy * right, y + hx * right];
+    const along = Math.min(length, Math.max(0, (at.x - x0) * hx + (at.y - y0) * hy));
+    return { x: x0 + hx * along, y: y0 + hy * along };
+  };
+  const apart = (a: At, b: At) => Math.hypot(a.x - b.x, a.y - b.y);
+  const near = (at: At, within: number) =>
+    strips.some((strip) => apart(nearest(strip, at), at) <= within);
+  const world = worldOf();
+  world.ground.onStreet = (at) => near(at, 4);
+  world.ground.nearestLane = (at, within) => {
+    let best: Lane | undefined;
+    for (const strip of strips)
+      for (const way of [1, -1]) {
+        const lane = { ...nearest(strip, at, way * 2), hx: strip.hx * way, hy: strip.hy * way };
+        if (apart(lane, at) < (best ? apart(best, at) : within)) best = lane;
+      }
+    return best;
+  };
+  if (walled)
+    world.ground.blocked = ({ x, y, hx, hy, length, width }) =>
+      [-0.5, 0, 0.5].some((i) =>
+        [-0.5, 0.5].some(
+          (j) =>
+            !near(
+              { x: x + hx * i * length - hy * j * width, y: y + hy * i * length + hx * j * width },
+              5,
+            ),
+        ),
+      );
+  return world;
+}
+
+/** Someone who faces so many degrees counterclockwise from the east. */
+const facing = (kind: Avatar['kind'], degrees: number, x = 0, y = 0) =>
+  createAvatar(kind, {
+    x,
+    y,
+    hx: Math.cos((degrees * Math.PI) / 180),
+    hy: -Math.sin((degrees * Math.PI) / 180),
+  });
+const face = (avatar: Avatar, degrees: number) => {
+  const { hx, hy } = facing(avatar.kind, degrees);
+  Object.assign(avatar, { hx, hy });
+};
+
+const keys = (x: number, y: number, fast = false): PlaySteer => ({ x, y, by: 'wheel', fast });
+const AHEAD = keys(0, 1);
+const RUN = keys(0, 1, true);
+/** A car's pad, pushed so many degrees to the right of straight up. */
+const pad = (degrees: number, fast = false): PlaySteer => ({
+  x: Math.sin((degrees * Math.PI) / 180),
+  y: Math.cos((degrees * Math.PI) / 180),
   by: 'aim',
   fast,
 });
-/** A car's keys. */
-const keys = (x: number, y: number, fast = false): PlaySteer => {
-  const length = Math.max(1, Math.hypot(x, y));
-  return { x: x / length, y: y / length, by: 'wheel', fast };
-};
+const UP = pad(0);
+/** The pad of someone who keeps it to a place on the map while the car turns; as for `facing`. */
+const toward = (degrees: number) => (_: number, car: Avatar) => pad(headingOf(car) - degrees);
 
 /** Play on, and count the frames that ended in a wall or in someone they weren't in before. */
 function run(
   avatar: Avatar,
-  steer: PlaySteer | ((s: number) => PlaySteer),
+  steer: PlaySteer | ((s: number, avatar: Avatar) => PlaySteer),
   world: PlayWorld,
   seconds: number,
   fps = 60,
@@ -87,7 +145,12 @@ function run(
     ).length;
   for (let i = 0; i < Math.round(seconds * fps); i++) {
     const before = inSomeone();
-    stepAvatar(avatar, typeof steer === 'function' ? steer(i / fps) : steer, world, 1 / fps);
+    stepAvatar(
+      avatar,
+      typeof steer === 'function' ? steer(i / fps, avatar) : steer,
+      world,
+      1 / fps,
+    );
     if (world.ground.blocked(bodyOf(avatar)) || inSomeone() > before) hits++;
   }
   return hits;
@@ -97,34 +160,72 @@ const headingOf = ({ hx, hy }: Avatar) => (Math.atan2(-hy, hx) * 180) / Math.PI;
 describe('a person', () => {
   const person = (x = 0, y = 0) => createAvatar('person', { x, y });
 
-  it('walks where they are steered, diagonally no faster, and runs', () => {
+  it('walks the way they face, runs, and steps back slowly without turning', () => {
     const open = worldOf();
-    const [east, diagonal, running] = [person(), person(), person()];
-    run(east, go(0), open, 3);
-    run(diagonal, go(45), open, 3);
-    run(running, go(0, true), open, 3);
-    expect(east.x).toBeGreaterThan(8.5);
-    expect(east.y).toBe(0);
-    expect(Math.hypot(diagonal.x, diagonal.y)).toBeCloseTo(east.x, 0);
-    expect(diagonal.y).toBeLessThan(0);
+    const [walking, running, back] = [person(), person(), person()];
+    run(walking, AHEAD, open, 3);
+    run(running, RUN, open, 3);
+    run(back, keys(0, -1, true), open, 3);
+    expect(walking.x).toBeGreaterThan(8.5);
+    expect(walking.y).toBe(0);
+    expect(walking.walked).toBeCloseTo(walking.x);
     expect(running.speed).toBe(PLAY.person.run);
-    expect(east.walked).toBeCloseTo(east.x);
+    expect(back.speed).toBe(-PLAY.person.back);
+    expect(back.x).toBeCloseTo(-3 * PLAY.person.back, 0);
+    for (const who of [walking, running, back]) expect(headingOf(who)).toBeCloseTo(0);
   });
 
   it('starts and stops within a third of a second', () => {
     const open = worldOf();
     const walker = person();
-    run(walker, go(0, true), open, 1 / 3);
+    run(walker, RUN, open, 1 / 3);
     expect(walker.speed).toBe(PLAY.person.run);
     run(walker, NO_STEER, open, 1 / 3);
     expect(walker.speed).toBe(0);
   });
 
-  it('turns the shorter way', () => {
-    const walker = createAvatar('person', { x: 0, y: 0, hx: 0, hy: -1 });
-    run(walker, go(180), worldOf(), 0.05);
-    expect(headingOf(walker)).toBeGreaterThan(95);
-    expect(headingOf(walker)).toBeLessThan(180);
+  it('turns to the side they are told, on the spot too, and only a little for a tap', () => {
+    const open = worldOf();
+    for (const [side, up] of [
+      [1, 0],
+      [-1, 0],
+      [1, 1],
+      [-0.5, 0],
+    ] as const) {
+      const walker = person();
+      run(walker, keys(side, up), open, 1);
+      const turned = -headingOf(walker) / side;
+      // It takes a moment to get to that.
+      expect(turned).toBeGreaterThan(125);
+      expect(turned).toBeLessThan(150);
+      expect(walker.walked > 0).toBe(up > 0);
+      run(walker, NO_STEER, open, 0.2);
+      const { hx, hy } = walker;
+      run(walker, NO_STEER, open, 1);
+      expect(walker).toMatchObject({ hx, hy, speed: 0, wheel: 0 });
+    }
+    const tapped = person();
+    run(tapped, keys(1, 0), open, 0.08);
+    run(tapped, NO_STEER, open, 0.5);
+    expect(-headingOf(tapped)).toBeGreaterThan(1);
+    expect(-headingOf(tapped)).toBeLessThan(6);
+  });
+
+  it('never turns by itself, whatever is in the way', () => {
+    const world = worldOf({
+      solid: [
+        box(5, -20, 6, 20),
+        [[...box(-9, 4, 9, 9)[0]!.map(({ x, y }) => ({ x, y: y + x / 3 }))]],
+      ],
+      neighbors: [someone('vehicle', 2, -5)],
+    });
+    for (let degrees = 0; degrees < 360; degrees += 15)
+      for (const steer of [RUN, keys(0, -1)]) {
+        const walker = facing('person', degrees);
+        const { hx, hy } = walker;
+        expect(run(walker, steer, world, 4)).toBe(0);
+        expect(walker).toMatchObject({ hx, hy });
+      }
   });
 
   it.each([10, 30, 45, 60, 75])('slides along a wall met at %d degrees', (degrees) => {
@@ -140,9 +241,9 @@ describe('a person', () => {
     const world = worldOf({ solid: [wall] });
     const walker = person(0, 1);
     expect(isFree(walker, world)).toBe(true);
-    expect(run(walker, go(0), world, 2)).toBe(0);
+    expect(run(walker, AHEAD, world, 2)).toBe(0);
     const { x, y } = walker;
-    run(walker, go(0), world, 2);
+    run(walker, AHEAD, world, 2);
     const gone = Math.hypot(walker.x - x, walker.y - y);
     expect(gone).toBeGreaterThan(2 * PLAY.person.walk * along.x * 0.95);
     expect(gone).toBeLessThan(2 * PLAY.person.walk * along.x + 0.4);
@@ -151,71 +252,73 @@ describe('a person', () => {
   it('stops at a wall right ahead, and in a corner', () => {
     const world = worldOf({ solid: [box(5, -20, 6, 20), box(-20, 5, 20, 6)] });
     const walker = person();
-    expect(run(walker, go(0, true), world, 3)).toBe(0);
+    expect(run(walker, RUN, world, 3)).toBe(0);
     expect(walker.x).toBeCloseTo(4.75, 1);
     expect(walker.y).toBeCloseTo(0);
     expect(walker.speed).toBe(0);
-    run(walker, go(-45), world, 4);
+    face(walker, -45);
+    run(walker, AHEAD, world, 4);
     expect(walker.y).toBeCloseTo(4.75, 1);
-    run(walker, go(180), world, 1);
+    face(walker, 180);
+    run(walker, AHEAD, world, 1);
     expect(walker.x).toBeLessThan(2.5);
   });
 
   it('steps aside for the corner of a house and into a narrow alley', () => {
     const corner = worldOf({ solid: [box(3, -10, 8, 0.05)] });
     const passing = person();
-    expect(run(passing, go(0), corner, 4)).toBe(0);
+    expect(run(passing, AHEAD, corner, 4)).toBe(0);
     expect(passing.x).toBeGreaterThan(9);
 
     const alley = worldOf({ solid: [box(3, -10, 20, -0.4), box(3, 0.4, 20, 10)] });
     const entering = person(0, 0.3);
-    expect(run(entering, go(0), alley, 4)).toBe(0);
+    expect(run(entering, AHEAD, alley, 4)).toBe(0);
     expect(entering.x).toBeGreaterThan(9);
   });
 
   it('crosses a canal on its bridge only', () => {
     const world = worldOf({ water: [box(5, -50, 9, 50)], bridges: [box(4, 10, 10, 13)] });
     const [stopped, crossing] = [person(), person(0, 11.5)];
-    expect(run(stopped, go(0), world, 5)).toBe(0);
+    expect(run(stopped, AHEAD, world, 5)).toBe(0);
     expect(stopped.x).toBeLessThan(5);
-    expect(run(crossing, go(0), world, 5)).toBe(0);
+    expect(run(crossing, AHEAD, world, 5)).toBe(0);
     expect(crossing.x).toBeGreaterThan(12);
   });
 
   it('walks out of a building they are in, but not back into it from its wall', () => {
     const world = worldOf({ solid: [box(0, -10, 20, 10)] });
-    const inside = person(8, 0);
-    run(inside, go(180), world, 5);
+    const inside = facing('person', 180, 8, 0);
+    run(inside, AHEAD, world, 5);
     expect(inside.x).toBeLessThan(-0.25);
     expect(isFree(inside, world)).toBe(true);
 
     const inTheWall = person(0.4, 0);
-    run(inTheWall, go(0), world, 3);
+    run(inTheWall, AHEAD, world, 3);
     expect(inTheWall.x).toBeCloseTo(0.4, 1);
-    run(inTheWall, go(180), world, 1);
+    run(inTheWall, keys(0, -1), world, 1);
     expect(isFree(inTheWall, world)).toBe(true);
   });
 
   it('walks through people but around vehicles, and out of one that drove into them', () => {
     const past = person();
-    run(past, go(0), worldOf({ neighbors: [someone('person', 4, 0)] }), 3);
+    run(past, AHEAD, worldOf({ neighbors: [someone('person', 4, 0)] }), 3);
     expect(past.x).toBeGreaterThan(8);
 
     const world = worldOf({ neighbors: [someone('vehicle', 6, 0)] });
     const stopped = person();
-    expect(run(stopped, go(0), world, 3)).toBe(0);
+    expect(run(stopped, AHEAD, world, 3)).toBe(0);
     expect(stopped.x).toBeCloseTo(3.55, 1);
 
     for (const way of [0, 90, 180, 270]) {
-      const hit = person(way === 0 ? 7 : 5, way === 270 ? 0.4 : -0.4);
-      run(hit, go(way), world, 3);
+      const hit = facing('person', way, way === 0 ? 7 : 5, way === 270 ? 0.4 : -0.4);
+      run(hit, AHEAD, world, 3);
       expect(bodiesOverlap(bodyOf(hit), world.neighbors[0]!.body, 0)).toBe(false);
     }
   });
 
   it('stays inside the city, and moves along its edge', () => {
-    const walker = person();
-    run(walker, go(30), worldOf({ bounds: { x0: -5, y0: -50, x1: 5, y1: 50 } }), 6);
+    const walker = facing('person', 30);
+    run(walker, AHEAD, worldOf({ bounds: { x0: -5, y0: -50, x1: 5, y1: 50 } }), 6);
     expect(walker.x).toBeLessThanOrEqual(5);
     expect(walker.y).toBeLessThan(-7);
   });
@@ -223,7 +326,7 @@ describe('a person', () => {
 
 describe('a car with a wheel', () => {
   const car = (x = 0, y = 0, hx = 1, hy = 0) => createAvatar('car', { x, y, hx, hy });
-  const GAS = keys(0, 1);
+  const GAS = AHEAD;
   const BACK = keys(0, -1);
 
   it('speeds up, coasts down gently, brakes and only then reverses', () => {
@@ -481,55 +584,215 @@ describe('a car with a wheel', () => {
 
 describe('a car that is told where to go', () => {
   const car = (x = 0, y = 0, hx = 1, hy = 0) => createAvatar('car', { x, y, hx, hy });
+  /** On its way north, 50 m before a crossing or a bend, in the right lane. */
+  const northward = () => car(2, 50, 0, -1);
+  const bend = (radius: number, side: number) => {
+    const line: [number, number][] = [[0, 60]];
+    for (let turned = 0; turned <= 90; turned += 10) {
+      const angle = (turned * Math.PI) / 180;
+      line.push([side * radius * (1 - Math.cos(angle)), -radius * Math.sin(angle)]);
+    }
+    return [...line, [side * 300, -radius] as [number, number]];
+  };
+  const CROSSING: [number, number][][] = [
+    [
+      [0, 60],
+      [0, -300],
+    ],
+    [
+      [-300, 0],
+      [300, 0],
+    ],
+  ];
 
-  it.each([0, 90, 135, 180, 270])('turns to %d degrees and goes there', (degrees) => {
+  it.each([0, 45, 90, 270])('turns to %d degrees and goes there', (degrees) => {
     const open = worldOf();
     const driver = car();
-    run(driver, go(degrees), open, 7);
+    run(driver, toward(degrees), open, 7);
     const { x, y } = driver;
     expect(driver.speed).toBeGreaterThan(12);
-    run(driver, go(degrees), open, 1);
+    run(driver, toward(degrees), open, 1);
     expect(driver.x - x).toBeCloseTo(Math.cos((degrees * Math.PI) / 180) * 14, 0);
     expect(y - driver.y).toBeCloseTo(Math.sin((degrees * Math.PI) / 180) * 14, 0);
   });
 
-  it('turns round in a street too narrow for it, going back and forth', () => {
-    const world = worldOf({ solid: [box(-200, -20, 200, -4), box(-200, 4, 200, 20)] });
-    const driver = car(0, 2);
-    let reversed = false;
-    const steer = () => {
-      reversed ||= driver.speed < -0.5;
-      return go(180);
-    };
-    expect(run(driver, steer, world, 14)).toBe(0);
-    expect(reversed).toBe(true);
-    expect(driver.x).toBeLessThan(-40);
-  });
-
-  it('backs out when it stands with its nose to a wall', () => {
-    const world = worldOf({ solid: [box(-100, -20, 100, 0)] });
-    for (const [degrees, ok] of [
-      [0, (at: Avatar) => at.x > 50],
-      [270, (at: Avatar) => at.y > 30],
-    ] as const) {
-      const driver = car(0, 2.3, 0, -1);
-      expect(run(driver, go(degrees), world, 9)).toBe(0);
-      expect(ok(driver)).toBe(true);
+  it('goes exactly straight on where nothing bends', () => {
+    for (const degrees of [0, 37, 200]) {
+      const driver = facing('car', degrees);
+      const { hx, hy } = driver;
+      run(driver, UP, worldOf({ streets: [] }), 20);
+      expect(driver.walked).toBeGreaterThan(100);
+      expect(driver.x).toBeCloseTo(hx * driver.walked);
+      expect(driver.y).toBeCloseTo(hy * driver.walked);
     }
   });
 
-  it('stands at a dead end instead of going back and forth', () => {
+  it('goes round with the pad held aside, but no faster than with the wheel held', () => {
+    const open = worldOf();
+    for (const side of [1, -1]) {
+      const turned = (steer: PlaySteer) => {
+        const driver = car();
+        let sum = 0;
+        for (let i = 0, before = 0; i < 20 * 60; i++) {
+          stepAvatar(driver, steer, open, 1 / 60);
+          sum += ((headingOf(driver) - before + 540) % 360) - 180;
+          before = headingOf(driver);
+        }
+        return -sum * side;
+      };
+      const [aimed, held] = [turned(pad(90 * side)), turned(keys(side, 1))];
+      expect(aimed).toBeGreaterThan(360);
+      expect(aimed).toBeLessThan(held);
+    }
+  });
+
+  it('brakes and reverses as with the keys, pushed back', () => {
+    const [aimed, keyed] = [car(), car()];
+    const open = worldOf();
+    for (const degrees of [0, 130, 180, -140]) {
+      run(aimed, pad(degrees), open, 3);
+      const { x, y } = pad(degrees);
+      run(keyed, degrees ? keys(x, y) : AHEAD, open, 3);
+      expect(aimed.x).toBeCloseTo(keyed.x);
+      expect(aimed.y).toBeCloseTo(keyed.y);
+    }
+    expect(aimed.speed).toBeLessThan(-2);
+  });
+
+  it.each([
+    ['a wide bend', 60],
+    ['a bend', 30],
+    ['a narrow bend', 15],
+  ])('follows its street in its lane around %s', (_, radius) => {
+    for (const side of [1, -1])
+      for (const walled of [false, true]) {
+        const world = streetsOf([bend(radius, side)], walled);
+        const driver = northward();
+        let furthest = 0;
+        for (let i = 0; i < 20 * 60 && Math.abs(driver.x) < 100; i++) {
+          expect(run(driver, UP, world, 1 / 60)).toBe(0);
+          expect(world.ground.onStreet(driver)).toBe(true);
+          // Its own lane, also where it cuts a bend to the left.
+          const { x, y, hx, hy } = driver;
+          const lane = world.ground.nearestLane({ x: x - hy * 2, y: y + hx * 2 }, 10)!;
+          expect(lane.hx * hx + lane.hy * hy).toBeGreaterThan(0.6);
+          furthest = Math.max(furthest, Math.hypot(lane.x - x, lane.y - y));
+        }
+        expect(driver.x * side).toBeGreaterThan(99);
+        expect(furthest).toBeLessThan(radius < 20 ? 3 : 1.6);
+      }
+  });
+
+  it.each([
+    [
+      'around a corner to the right',
+      [
+        [
+          [0, 60],
+          [0, 0],
+          [300, 0],
+        ],
+      ],
+      1,
+    ],
+    [
+      'around a corner to the left',
+      [
+        [
+          [0, 60],
+          [0, 0],
+          [-300, 0],
+        ],
+      ],
+      -1,
+    ],
+    [
+      'into the street that its own ends at',
+      [
+        [
+          [0, 60],
+          [0, 0],
+        ],
+        CROSSING[1]!,
+      ],
+      1,
+    ],
+  ] as [string, [number, number][][], number][])('goes %s', (_, lines, side) => {
+    for (const walled of [false, true]) {
+      const world = streetsOf(lines, walled);
+      const driver = northward();
+      expect(run(driver, UP, world, 14)).toBe(0);
+      expect(driver.x * side).toBeGreaterThan(50);
+      expect(driver.y * side).toBeCloseTo(2, 0);
+    }
+  });
+
+  it('goes straight across another street, and takes it when the pad is held to that side', () => {
+    for (const walled of [false, true])
+      for (const [degrees, x, y] of [
+        [0, 2, undefined],
+        [25, 2, undefined],
+        [-25, 2, undefined],
+        [90, undefined, 2],
+        [60, undefined, 2],
+        [-90, undefined, -2],
+      ] as const) {
+        const driver = northward();
+        const world = streetsOf(CROSSING, walled);
+        expect(run(driver, pad(degrees), world, 15)).toBe(0);
+        if (x !== undefined) expect(driver.x).toBeCloseTo(x, 0);
+        if (y !== undefined) expect(driver.y).toBeCloseTo(y, 0);
+        expect(Math.hypot(driver.x, driver.y)).toBeGreaterThan(25);
+        if (y !== undefined) expect(driver.x * degrees).toBeGreaterThan(0);
+        else expect(driver.y).toBeLessThan(0);
+      }
+  });
+
+  it('gets back to its lane from the wrong side of the street', () => {
+    const driver = car(-2, 50, 0, -1);
+    run(driver, UP, streetsOf(CROSSING), 5);
+    expect(driver.x).toBeCloseTo(2, 0);
+    expect(headingOf(driver)).toBeCloseTo(90, -1);
+  });
+
+  it('turns out of where it stands with its nose to a wall', () => {
+    const world = worldOf({ solid: [box(-100, -20, 100, 0)] });
+    for (const side of [1, -1]) {
+      const driver = car(0, 2.3, 0, -1);
+      expect(run(driver, toward(side > 0 ? 0 : 180), world, 9)).toBe(0);
+      expect(driver.x * side).toBeGreaterThan(50);
+      const held = car(0, 2.3, 0, -1);
+      expect(run(held, pad(90 * side), world, 9)).toBe(0);
+      expect(held.walked).toBeGreaterThan(30);
+    }
+  });
+
+  it('stands at a dead end, until it is told to turn there', () => {
     const world = worldOf({
       solid: [box(-100, -20, 30, -4), box(-100, 4, 30, 20), box(30, -20, 50, 20)],
     });
-    for (const degrees of [45, 60]) {
+    for (const degrees of [0, 30]) {
       const driver = car(0, 2);
-      expect(run(driver, go(degrees), world, 22)).toBe(0);
+      expect(run(driver, pad(degrees), world, 22)).toBe(0);
       const { x, y } = driver;
       expect(x).toBeGreaterThan(20);
-      run(driver, go(degrees), world, 6);
+      run(driver, pad(degrees), world, 6);
       expect(driver).toMatchObject({ x, y, speed: 0 });
+      expect(run(driver, pad(-90), world, 25)).toBe(0);
+      expect(driver.x).toBeLessThan(0);
     }
+  });
+
+  it('gives up turning where nothing opens, and stands', () => {
+    const yard = worldOf({
+      solid: [box(-9, -9, 9, -1.5), box(-9, 1.5, 9, 9), box(-9, -9, -4, 9), box(4, -9, 9, 9)],
+    });
+    const driver = car();
+    expect(run(driver, pad(90), yard, 20)).toBe(0);
+    const { walked } = driver;
+    expect(walked).toBeGreaterThan(5);
+    run(driver, pad(90), yard, 10);
+    expect(driver).toMatchObject({ walked, speed: 0 });
   });
 
   it('gets free where it can neither turn nor back out', () => {
@@ -537,50 +800,42 @@ describe('a car that is told where to go', () => {
     const world = worldOf({
       solid: [box(-30, -20, 12, -1.25), box(-30, 1.25, 12, 20), box(-30, -20, -2.68, 20)],
     });
-    for (const degrees of [0, 135, 180, 225, 270]) {
+    for (const degrees of [0, 90, -90]) {
       const driver = car(0, 0.125, Math.cos(0.1), Math.sin(0.1));
       expect(isFree(driver, world)).toBe(true);
-      expect(run(driver, go(degrees), world, 6)).toBe(0);
+      expect(run(driver, pad(degrees), world, 6)).toBe(0);
       expect(driver.walked).toBeGreaterThan(3);
     }
   });
 
-  it('reverses out of an alley with no way through', () => {
-    const world = worldOf({
-      solid: [box(-30, -40, -1.3, 0), box(1.3, -40, 30, 0), box(-30, -40, 30, -20)],
-    });
-    const driver = car(0, -17.5, 0, -1);
-    expect(run(driver, go(270), world, 15)).toBe(0);
-    expect(driver.y).toBeGreaterThan(20);
-  });
-
-  it('goes around a parked car, also from right behind it', () => {
+  it('goes around a parked car, also from right behind it, and on as before', () => {
     const street = [box(-100, -20, 300, -4), box(-100, 4, 300, 20)];
     const world = worldOf({ solid: street, neighbors: [someone('vehicle', 30, 2)] });
     for (const x of [0, 23]) {
       const driver = car(x, 1.8);
-      expect(run(driver, go(0), world, 10)).toBe(0);
+      expect(run(driver, UP, world, 10)).toBe(0);
       expect(driver.x).toBeGreaterThan(45);
+      expect(Math.abs(headingOf(driver))).toBeLessThan(2);
     }
   });
 
-  it('takes the next street that leads where it should go', () => {
+  it('takes the next street to the side the pad is held to', () => {
     const world = worldOf({
       solid: [box(-100, -60, 30, -4), box(38, -60, 100, -4), box(-100, 4, 100, 20)],
     });
     const driver = car(0, 2);
-    expect(run(driver, go(90), world, 10)).toBe(0);
+    expect(run(driver, pad(-90), world, 10)).toBe(0);
     expect(driver.y).toBeLessThan(-20);
     expect(driver.x).toBeGreaterThan(30);
   });
 
-  it('stops at a wall that is just where it should go, and stays there', () => {
+  it('stops at a wall right ahead, and stays there', () => {
     const world = worldOf({ solid: [box(40, -100, 60, 100)] });
     const driver = car();
-    run(driver, go(0), world, 6);
+    run(driver, UP, world, 9);
     const { x, y } = driver;
     expect(x + 2.2).toBeGreaterThan(38.5);
-    run(driver, go(0), world, 6);
+    run(driver, UP, world, 6);
     expect(driver).toMatchObject({ x, y, speed: 0 });
   });
 });
@@ -588,29 +843,44 @@ describe('a car that is told where to go', () => {
 describe('a bird', () => {
   const bird = () => createAvatar('bird', { x: 0, y: 0 });
 
-  it('turns in wide curves, over everything', () => {
+  it('flies on ahead over everything, and turns in wide curves', () => {
     const world = worldOf({ solid: [box(-500, -500, 500, 500)] });
-    const flying = bird();
-    run(flying, go(0), world, 3);
-    expect(flying.speed).toBeCloseTo(PLAY.bird.speed, 0);
-    const { x, y } = flying;
-    let furthest = 0,
-      before = headingOf(flying);
-    for (let i = 0; i < 240; i++) {
-      stepAvatar(flying, go(180), world, 1 / 60);
-      const turned = Math.abs(((headingOf(flying) - before + 540) % 360) - 180);
-      expect(turned).toBeLessThan(((PLAY.bird.turn / 60) * 180) / Math.PI + 0.01);
-      before = headingOf(flying);
-      furthest = Math.max(furthest, flying.x - x);
+    for (const side of [1, -1]) {
+      const flying = bird();
+      run(flying, AHEAD, world, 3);
+      expect(flying.speed).toBeCloseTo(PLAY.bird.speed, 0);
+      expect(flying.y).toBe(0);
+      let before = 0,
+        furthest = 0;
+      for (let i = 0; i < 90; i++) {
+        stepAvatar(flying, keys(side, 1), world, 1 / 60);
+        const turned = (((headingOf(flying) - before + 540) % 360) - 180) * -side;
+        expect(turned).toBeGreaterThanOrEqual(0);
+        expect(turned).toBeLessThan(((PLAY.bird.turn / 60) * 180) / Math.PI + 0.01);
+        before = headingOf(flying);
+        furthest = Math.max(furthest, flying.y * side);
+      }
+      expect(Math.abs(before)).toBeGreaterThan(110);
+      expect(furthest).toBeGreaterThan(10);
     }
-    expect(furthest).toBeGreaterThan(5);
-    expect(Math.abs(flying.y - y)).toBeGreaterThan(10);
-    expect(Math.abs(before)).toBeGreaterThan(175);
+  });
+
+  it('is gentle when it only turns, slows to a glide when told to, and speeds up', () => {
+    const open = worldOf();
+    const speedAt = (steer: PlaySteer) => {
+      const flying = bird();
+      run(flying, AHEAD, open, 2);
+      run(flying, steer, open, 3);
+      return flying.speed;
+    };
+    expect(speedAt(keys(1, 0))).toBeCloseTo(PLAY.bird.gentle, 0);
+    expect(speedAt(keys(0, -1))).toBeCloseTo(PLAY.bird.glide, 0);
+    expect(speedAt(RUN)).toBeCloseTo(PLAY.bird.fast, 0);
   });
 
   it('keeps gliding around where it was left', () => {
     const flying = bird();
-    run(flying, go(20), worldOf(), 3);
+    run(flying, keys(0.3, 1), worldOf(), 3);
     const { x, y } = flying;
     for (let i = 0; i < 60 * 40; i++) {
       stepAvatar(flying, NO_STEER, worldOf(), 1 / 60);
@@ -622,7 +892,7 @@ describe('a bird', () => {
   it('lands, sits and takes off by itself or when it is steered', () => {
     const open = worldOf();
     const sitting = bird();
-    run(sitting, go(0), open, 2);
+    run(sitting, AHEAD, open, 2);
     perch(sitting);
     run(sitting, NO_STEER, open, 0.7);
     expect(sitting).toMatchObject({ perched: true, speed: 0 });
@@ -634,7 +904,7 @@ describe('a bird', () => {
     expect(sitting.perched).toBe(false);
     expect(sitting.speed).toBeGreaterThan(3);
     perch(sitting);
-    run(sitting, go(90), open, 1);
+    run(sitting, keys(-1, 0), open, 1);
     expect(sitting.perched).toBe(false);
 
     const walker = createAvatar('person', { x: 0, y: 0 });
@@ -644,15 +914,20 @@ describe('a bird', () => {
 
   it('never leaves the city nor hangs at its edge', () => {
     const bounds = { x0: -80, y0: -80, x1: 80, y1: 80 };
-    for (const steer of [go(0, true), go(40)]) {
-      const flying = bird();
-      for (let i = 0; i < 1200; i++) {
-        stepAvatar(flying, steer, worldOf({ bounds }), 1 / 60);
-        expect(Math.max(Math.abs(flying.x), Math.abs(flying.y))).toBeLessThanOrEqual(80);
-        expect(flying.speed).toBeGreaterThan(4);
+    for (const steer of [RUN, AHEAD, keys(0.4, 1), keys(-0.4, 1, true), keys(1, 0), keys(0, -1)])
+      for (let degrees = 0; degrees < 360; degrees += 22.5) {
+        const flying = facing('bird', degrees);
+        let outward = 0;
+        for (let i = 0; i < 1200; i++) {
+          stepAvatar(flying, steer, worldOf({ bounds }), 1 / 60);
+          const { x, y, hx, hy, speed } = flying;
+          expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThanOrEqual(80);
+          expect(speed).toBeGreaterThan(4);
+          outward = (x > 79 && hx > 0.1) || (x < -79 && hx < -0.1) ? outward + 1 : 0;
+          if ((y > 79 && hy > 0.1) || (y < -79 && hy < -0.1)) outward++;
+          expect(outward).toBeLessThan(90);
+        }
       }
-      expect(flying.x).toBeGreaterThan(55);
-    }
   });
 });
 
@@ -665,10 +940,10 @@ describe('the frame rate', () => {
   const turns = (steers: PlaySteer[]) => (s: number) =>
     steers[Math.floor(s * 2 + 1e-6) % steers.length]!;
   it.each([
-    ['person', turns([go(0, true), go(-60), go(0), go(135), NO_STEER])],
+    ['person', turns([RUN, keys(1, 1), AHEAD, keys(-1, 0), keys(0, -1), NO_STEER])],
     ['car', turns([keys(0, 1), keys(1, 1), keys(0, 1), keys(-1, 0), keys(1, -1)])],
-    ['car', turns([go(0), go(0), go(-60), go(-60), go(150), go(150)])],
-    ['bird', turns([go(0), go(90, true), go(200), NO_STEER])],
+    ['car', turns([UP, UP, pad(60), pad(60), pad(150), pad(-90)])],
+    ['bird', turns([AHEAD, keys(-1, 1, true), keys(1, 0), keys(0, -1), NO_STEER])],
   ] as const)('makes no difference to a %s', (kind, steer) => {
     const at = [30, 60, 120].map((fps) => {
       const avatar = createAvatar(kind, { x: 0, y: 0 });
@@ -683,7 +958,7 @@ describe('the frame rate', () => {
 
   it('counts a long frame as a tenth of a second', () => {
     const walker = createAvatar('person', { x: 0, y: 0 });
-    stepAvatar(walker, go(0), worldOf(), 5);
+    stepAvatar(walker, AHEAD, worldOf(), 5);
     expect(walker.x).toBeLessThan(0.3);
   });
 });
@@ -728,7 +1003,8 @@ it('never walks or drives into anything, wherever they are steered', () => {
       for (let i = 0; i < 12; i++) {
         const angle = between(0, 360),
           fast = random() < 0.5;
-        const steer = by === 'wheel' ? { ...go(angle, fast), by } : go(angle, fast);
+        const steer = pad(angle, fast);
+        if (by !== 'aim') steer.by = 'wheel';
         expect(run(avatar, steer, world, 1, 30)).toBe(0);
         wandering.far = Math.max(wandering.far, Math.hypot(avatar.x - start.x, avatar.y - start.y));
       }

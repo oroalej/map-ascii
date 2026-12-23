@@ -48,6 +48,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   panBy,
+  turnBy,
   viewportFor,
   zoomAround,
   type CameraLimits,
@@ -107,6 +108,7 @@ import { startFlight, stepFlight, type Flight } from './flight';
 import { FOLLOW, followable, POKE, Ride, type FollowState } from './follow';
 import type { PlayKind, PlayState, PlaySteer } from './play/types';
 import type * as PlayModule from './play/session';
+import type * as TurnedModule from './play/turned';
 import {
   createMorphSnapshot,
   morphFragment,
@@ -130,6 +132,7 @@ import {
   lifeRaster,
   labelsCoverPoint,
   labelCovers,
+  labelLayouts,
   labelObstacles,
   lightPass,
   metersPerCssPx,
@@ -679,6 +682,8 @@ type GlyphPassInput = {
 
 const sameCamera = (a: CameraState, b: CameraState) =>
   a.lat === b.lat && a.lng === b.lng && a.zoom === b.zoom;
+/** A frame later than this turns the map on by no more than it, ms. */
+const TURN_STALL_MS = 300;
 /** As FOLLOW.tapHoldMs, while playing: whoever the camera is on goes on meanwhile, ms. */
 const PLAY_TAP_HOLD_MS = 400;
 /** The on-screen classes are read back at most this often. */
@@ -937,8 +942,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     readback,
     gl.COLOR_ATTACHMENT0,
     // Nobody is followed by whoever is someone themselves.
-    (hover) =>
-      emit('lifehover', play && hover.label ? { label: hover.label, point: hover.point } : hover),
+    (hover) => {
+      const at = hover.point && { ...hover, point: toCanvas(hover.point) };
+      emit('lifehover', !at ? hover : play && at.label ? { label: at.label, point: at.point } : at);
+    },
     (active) => {
       if (!itemInspection) {
         if (active) lifePause.pause(drawnLife, performance.now());
@@ -960,10 +967,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
-  /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
+  /**
+   * Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. In a turned view
+   * some are past the canvas's edge.
+   */
   const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
-    const up = asciiBox(camera.zoom, 1)[1];
-    return cues.map((cue) => ({ ...cue, point: [cue.point[0], cue.point[1] - up] }));
+    const up = asciiBox(camera.zoom, 1)[1],
+      { width, height } = canvasSize();
+    const raised = cues.map((cue) => {
+      const [x, y] = toCanvas(cue.point);
+      return { ...cue, point: [x, y - up] as const };
+    });
+    if (!turned) return raised;
+    return raised.filter(({ point: [x, y] }) => x >= 0 && x <= width && y >= 0 && y <= height);
   };
   const speech = new SpeechController(
     readback,
@@ -1000,19 +1016,54 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let gpuTimer = createGpuTimer();
 
   const cellDev = () => themeRes?.map.cellDev ?? { w: 1, h: 1 };
+  /**
+   * The view turned to the way the visitor heads (play/turned.ts), from when it can be until north is
+   * up again. The passes draw the map north-up all the same, on a square `board` that the canvas fits
+   * in any way round. Whatever is said here to be on screen is on that, and only what comes from the
+   * page or goes to it is on the canvas (`toBoard`, `toCanvas`).
+   */
+  let turned: TurnedModule.TurnedView | undefined;
+  /** What the passes draw, device px: the canvas itself while north is up. */
+  let board: { width: number; height: number } = canvas;
   /** The canvas in CSS pixels. Until the first frame sizes it (`resize`), its place on the page. */
-  const cssSize = () =>
+  const canvasSize = () =>
     dpr > 0
       ? { width: canvas.width / dpr, height: canvas.height / dpr }
       : { width: Math.max(1, canvas.clientWidth), height: Math.max(1, canvas.clientHeight) };
+  /** The board in CSS pixels. */
+  const cssSize = () =>
+    turned ? { width: board.width / dpr, height: board.height / dpr } : canvasSize();
+  /** The way that is up on the canvas, radians clockwise from north. */
+  const bearing = () => turned?.bearing ?? 0;
+  /** What of the board is on the canvas, for sound. */
+  const turnedPart = () =>
+    turned && {
+      bearing: turned.bearing,
+      width: canvas.width / board.width,
+      height: canvas.height / board.height,
+    };
+  /** A point of the one on the other, CSS px, round the middle they share. */
+  const turnedPoint = (
+    [x, y]: readonly [number, number],
+    from: { width: number; height: number },
+    to: { width: number; height: number },
+    angle: number,
+  ): [number, number] => {
+    const [dx, dy] = turnBy([x - from.width / 2, y - from.height / 2], angle);
+    return [dx + to.width / 2, dy + to.height / 2];
+  };
+  const toBoard = (point: readonly [number, number]): [number, number] =>
+    turned ? turnedPoint(point, canvasSize(), cssSize(), bearing()) : [...point];
+  const toCanvas = (point: readonly [number, number]): [number, number] =>
+    turned ? turnedPoint(point, cssSize(), canvasSize(), -bearing()) : [...point];
   const view = (): View => ({
     camera,
     dpr,
     cellDev: cellDev(),
     labelDev: themeRes?.label.cellDev ?? { w: 1, h: 1 },
     detailZoom: detailZoom(camera.zoom, stepCell(schedule, step ?? 0).width),
-    width: canvas.width,
-    height: canvas.height,
+    width: board.width,
+    height: board.height,
   });
 
   /** Forget every glyph atlas (a new theme or pixel ratio); `resize` builds what it needs. */
@@ -1060,9 +1111,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       canvas.width = width;
       canvas.height = height;
     }
+    const side = turned?.board(width, height);
+    board = side ? { width: side, height: side } : { width, height };
     // The view, its one-cell neighborhood and the pan margin (grid.ts `windowCells`).
-    const { cols, rows } = windowCells({ width, height }, cellDev());
-    const { cols: labelCols, rows: labelRows } = windowCells({ width, height }, view().labelDev);
+    const { cols, rows } = windowCells(board, cellDev());
+    const { cols: labelCols, rows: labelRows } = windowCells(board, view().labelDev);
     if (
       !targets ||
       targets.cols !== cols ||
@@ -1384,8 +1437,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         classRead = { texels, left, top, width, height, toCell, ground };
         const tally = classTally(texels);
         classShares = classCover(tally);
-        let around: Surroundings['nearby'] | undefined;
-        classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
+        let around: Surroundings['nearby'] | undefined, up: number;
+        classesAround = () => {
+          if (!around || up !== bearing()) {
+            up = bearing();
+            around = classesNearby(texels, width, cellMeters, turnedPart());
+          }
+          return around;
+        };
         underfoot = (lng, lat) => {
           const [col, row] = toCell(lng, lat);
           return groundUnder(texels, width, cellMeters, [col - left, row - top]);
@@ -1416,8 +1475,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fish: fishLeap()
         ? {
             ...asciiGrid(view(), grid),
-            width: canvas.width,
-            height: canvas.height,
+            width: board.width,
+            height: board.height,
             time: (now - start) / 1000,
           }
         : undefined,
@@ -1431,7 +1490,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // Its shells stay as they were once none are drawn.
       fireworks:
         sparks && season?.fireworks && (fireworkShellCount(camera.zoom) || sparks.display.requested)
-          ? { shells: sparks.shells, width: canvas.width, height: canvas.height }
+          ? { shells: sparks.shells, width: board.width, height: board.height }
           : undefined,
     });
   };
@@ -1978,15 +2037,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         carried: carried?.id,
         size: cssSize(),
         labelsCover: (point) =>
-          labelCovers(
-            targets!,
-            ...cellAt(point, dpr, {
-              shiftX: labelGrid.shiftX,
-              shiftY: labelGrid.shiftY,
-              cellWidth: label.w,
-              cellHeight: label.h,
-            }),
-          ),
+          turned
+            ? labelOver(point)
+            : labelCovers(
+                targets!,
+                ...cellAt(point, dpr, {
+                  shiftX: labelGrid.shiftX,
+                  shiftY: labelGrid.shiftY,
+                  cellWidth: label.w,
+                  cellHeight: label.h,
+                }),
+              ),
       },
       now,
     );
@@ -2002,7 +2063,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!touching.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
     const add = (cue: EmojiCue, at: readonly [number, number], up = 1) => {
-      const [x, y] = onScreen(at);
+      const [x, y] = toCanvas(onScreen(at));
       const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
       next.push({ ...cue, point: [...point] });
     };
@@ -2678,7 +2739,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Who the visitor asked to be while the code for it loads, and what their controls ask for. */
   let playWanted: PlayKind | undefined;
   let playSteer: PlaySteer | undefined;
-  let playModule: Promise<typeof PlayModule> | undefined;
+  let playModule: Promise<[typeof PlayModule, typeof TurnedModule]> | undefined;
+  /** The view that will be `turned`, and when that last went on. */
+  let turning: TurnedModule.TurnedView | undefined;
+  let turnedAt = 0;
+  /** The map has turned since it was last drawn. */
+  let turnDirty = false;
   /** Whether the camera is with someone, so the mouse has nothing to say about what is under it. */
   const riding = () => !!ride || (!!play && !play.looking);
   /** Stop, and say so; `answer`: even if nobody was playing. */
@@ -2700,7 +2766,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     clearLifePointer();
     clearHover();
   };
-  const beginPlay = (kind: PlayKind, { PlaySession }: typeof PlayModule) => {
+  const beginPlay = (
+    kind: PlayKind,
+    [{ PlaySession }, { TurnedView }]: [typeof PlayModule, typeof TurnedModule],
+  ) => {
     playWanted = undefined;
     flight = null;
     endRide();
@@ -2709,7 +2778,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       play = new PlaySession(kind, camera, performance.now(), {
         bounds: limits.bounds,
         maxZoom: limits.maxZoom,
-        size: cssSize,
+        size: canvasSize,
         wet: () => wetness?.wet ?? 0,
         tiles: () => lifeInputs,
         onPerch: () => play && emit('playchange', play.state),
@@ -2717,6 +2786,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           emit('interact', { kind: 'agent', agent, lng: agent.lng, lat: agent.lat }),
       });
       if (playSteer) play.steer(playSteer, camera);
+      turning ??= new TurnedView(gl);
     }
     dropHold();
     clearLifePointer();
@@ -2731,10 +2801,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     }
     playWanted = kind;
-    playModule ??= import('./play/session');
+    playModule ??= Promise.all([import('./play/session'), import('./play/turned')]);
     playModule.then(
-      (module) => {
-        if (playWanted === kind && !destroyed) beginPlay(kind, module);
+      (modules) => {
+        if (playWanted === kind && !destroyed) beginPlay(kind, modules);
       },
       () => {
         playModule = undefined;
@@ -2748,6 +2818,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!session) return;
     if (!lifeRunning()) {
       session.rest(now);
+      turnedAt = now;
       return;
     }
     const held = now < rideHeldUntil;
@@ -2756,7 +2827,40 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     easeLife();
     session.step(now, camera, glide.agents, lifeView()?.agents ?? []);
     // Whoever hears of what they did may have ended it.
-    if (play === session && !held) rideTo(session.follow(now, camera, dpr || 1), now);
+    if (play !== session || held) return;
+    rideTo(session.follow(now, camera, dpr || 1), now);
+    turnMap(now);
+  };
+  /** Turn the map after the way they head, or once they are nobody again, back to north. */
+  const turnMap = (now: number) => {
+    const dt = Math.min(TURN_STALL_MS, now - turnedAt) / 1000;
+    turnedAt = now;
+    if (!turned) return;
+    const before = turned.bearing;
+    if (play) turned.turn(play.heading, dt);
+    else if (turned.home(dt) || !lifeRunning()) {
+      endTurned();
+      resize();
+      return;
+    }
+    if (turned.bearing === before) return;
+    turnDirty = cameraPending = true;
+    rideMovedAt = now;
+  };
+  const endTurned = () => {
+    if (!lost) turning?.release();
+    turned = turning = undefined;
+  };
+  /** Before anything of a frame is worked out: whether it is drawn on the board. */
+  const advanceTurned = (now: number) => {
+    if (!play) {
+      if (turned) turnMap(now);
+      else turning = undefined;
+    } else if (!turned && programs && !programs.boot && turning?.links(programs)) {
+      turned = turning;
+      turnedAt = now;
+      resize();
+    }
   };
 
   const flyTo = (target: Partial<CameraState>, opts: FlyOptions = {}) => {
@@ -2794,7 +2898,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const picker = new Picker(
     readback,
     () => targetsGeneration,
-    ({ point, click, index: hit, camera: at, size }: PickResult) => {
+    ({ point: on, click, index: hit, camera: at, size }: PickResult) => {
+      const point = toCanvas(on);
       // A feature that isn't interactive counts as a miss: no highlight, and no feature reported.
       const picked = click && tapFollowed ? undefined : source.feature(hit);
       const found = picked?.parentId ? source.featureById(picked.parentId) : picked;
@@ -2803,7 +2908,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const index = feature ? source.indexOf(feature.id) : 0;
       if (click) {
         tapFactual = !!feature;
-        const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
+        const [lng, lat] = viewportFor(at, size).unproject([...on]) as [number, number];
         emit('click', { featureId, feature, point, lngLat: [lng, lat] });
       } else if (pointerOver && index !== hoverIndex) {
         canvas.style.cursor = feature ? 'pointer' : '';
@@ -3112,6 +3217,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     advanceFlight(now);
     advanceRide(now);
     advancePlay(now);
+    advanceTurned(now);
     const deviceDpr = window.devicePixelRatio || 1;
     // A tier with another pixel ratio or cell floor resizes the targets, so it waits for quiet.
     const nextTier = quality.decide(
@@ -3215,8 +3321,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cameraPending &&
       !drawNow &&
       !cameraDue(now, frameAnchor, { reducedMotion, watched: watch.watched() });
-    if (drawNow || drawDirty || (!paced && (cellDirty || animating || cursorCrownDirty))) {
-      drawNow = false;
+    if (
+      drawNow ||
+      drawDirty ||
+      (!paced && (cellDirty || turnDirty || animating || cursorCrownDirty))
+    ) {
+      drawNow = turnDirty = false;
       cameraPending = false;
       const time = (now - start) / 1000;
       const frameStart = performance.now();
@@ -3582,6 +3692,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           };
         }
         const { scene, lighting, crowned, lined } = still!;
+        const turnedBy = turned?.links(programs);
         const drawn = drawings &&
           placement &&
           roadLayers && {
@@ -3611,6 +3722,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             focused: isFocused(focus),
             held: focus.mask,
             heldLife: focus.life,
+            turned: turnedBy,
           };
         asciiPass(gl, programs, scene, targets, {
           view: v,
@@ -3632,10 +3744,26 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             printMoving: (at, given) =>
               drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given),
           }),
+          print:
+            turnedBy &&
+            ((at, given) =>
+              turned!.print(programs!, turnedBy, at, given, {
+                canvas: [canvas.width, canvas.height],
+                center: middleOfBoard(),
+                font,
+                slant: wind.dir,
+                label: themeRes!.label,
+                labelShift: [labelGrid.shiftX, labelGrid.shiftY],
+                names: labelLayouts(targets!),
+                now,
+                printMoving:
+                  drawn &&
+                  ((given) => drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given)),
+              })),
           font,
         });
         stillPending = fresh;
-        streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
+        if (!turnedBy) streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;
           if (typeof performance.mark === 'function') performance.mark('atlas:ready');
@@ -3742,13 +3870,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
-            labelsCover: (point) =>
-              labelsCoverPoint(targets!, point, dpr, {
-                shiftX: labelGrid.shiftX,
-                shiftY: labelGrid.shiftY,
-                cellWidth: view().labelDev.w,
-                cellHeight: view().labelDev.h,
-              }),
+            labelsCover: labelOver,
           }
         : null,
       performance.now(),
@@ -3768,6 +3890,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lost = true;
     endRide('lost');
     endPlay();
+    endTurned();
     clearTaps();
     readyMs = null;
     detailReadyMs = null;
@@ -3873,13 +3996,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emit('input', { ...camera });
     };
 
+  /** Whether a name is over a point: in a turned view, where that has it. */
+  const nameOver = ([x, y]: readonly [number, number]) => turned!.names.covers(x * dpr, y * dpr);
   const labelOver = (point: readonly [number, number]) =>
-    labelsCoverPoint(targets!, point, dpr, {
-      shiftX: labelGrid.shiftX,
-      shiftY: labelGrid.shiftY,
-      cellWidth: view().labelDev.w,
-      cellHeight: view().labelDev.h,
-    });
+    turned
+      ? nameOver(toCanvas(point))
+      : labelsCoverPoint(targets!, point, dpr, {
+          shiftX: labelGrid.shiftX,
+          shiftY: labelGrid.shiftY,
+          cellWidth: view().labelDev.w,
+          cellHeight: view().labelDev.h,
+        });
+  /** Where the camera is on the board, device px: its middle, to the part of one the grid is off by. */
+  const middleOfBoard = (): [number, number] => {
+    if (!placement) return [board.width / 2, board.height / 2];
+    const [col, row] = placement.toCell(camera.lng, camera.lat),
+      { w, h } = cellDev();
+    return [col * w - grid.shiftX, row * h - grid.shiftY];
+  };
   /** Who is where in the picture on screen, for a click or a hold. */
   const shownFrame = (): TapCaptureFrame | undefined => {
     const target = targets,
@@ -4032,7 +4166,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return {
         move(at) {
           carriedAt = performance.now();
-          grip.move!(at);
+          grip.move!(toBoard(at));
         },
         end(broken) {
           canvas.style.cursor = '';
@@ -4150,7 +4284,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         endRide();
         play?.look();
       }
-      byUser(() => applyCamera(panBy(camera, dx, dy), true))();
+      byUser(() => applyCamera(panBy(camera, ...turnBy([dx, dy], bearing())), true))();
     },
     zoom: byUser((delta: number, anchor: [number, number]) => {
       const zoom = play
@@ -4158,12 +4292,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : Math.min(limits.maxZoom, Math.max(limits.minZoom, camera.zoom + delta));
       ride?.keepZoom();
       // Whoever is followed stays in the middle.
-      applyCamera(zoomAround(camera, zoom, riding() ? [0, 0] : anchor), true);
+      applyCamera(zoomAround(camera, zoom, riding() ? [0, 0] : turnBy(anchor, bearing())), true);
     }),
     pointerActivity: (left) => {
       tapPointer = { revision: tapPointer.revision + 1, left };
     },
-    hover: (point) => {
+    hover: (on) => {
+      // Nor while the map turns back to north, which moves it from under the mouse.
+      const point = on && (!turned || play) ? toBoard(on) : null;
       if (point && !flight && !riding() && lifeRunning()) {
         lifeHover.pointer(point);
         const at = dpr > 0 ? lifePointer(cssSize()) : undefined,
@@ -4183,16 +4319,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         picker.hover(point);
       } else clearHover();
     },
-    poking: (point, pointerType) =>
-      poking(point, performance.now()) || (!tapFactual && !!lampAt(point, pointerType)),
-    flick: blow,
+    poking: (on, pointerType) => {
+      const point = toBoard(on);
+      return poking(point, performance.now()) || (!tapFactual && !!lampAt(point, pointerType));
+    },
+    flick: ({ from, to, speed }) => blow({ from: toBoard(from), to: toBoard(to), speed }),
     press: (point, pointerType) => {
       dropHold();
       if (!touch || !handsOn()) return;
       holdGeneration = drawnLife?.generation;
-      return (hold = new touch.Hold(point, pointerType, holdMap));
+      return (hold = new touch.Hold(toBoard(point), pointerType, holdMap));
     },
-    tap: (point, pointerType) => {
+    tap: (on, pointerType) => {
+      const point = toBoard(on);
       const eligible =
         lifeActive() &&
         !flight &&
@@ -4305,7 +4444,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     },
     getLabelObstacles: () =>
-      !lost && themeRes ? labelObstacles(targets, labelGrid, themeRes.label.cellDev, dpr) : [],
+      lost || !themeRes
+        ? []
+        : turned
+          ? turned.names.boxes(dpr)
+          : labelObstacles(targets, labelGrid, themeRes.label.cellDev, dpr),
     setQuality(choice) {
       quality.setChoice(choice);
     },
@@ -4330,11 +4473,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     playAction: () => play?.act(),
     flyTo,
     getCamera: () => ({ ...camera }),
-    project: (lngLat) =>
-      viewportFor(camera, {
-        width: Math.max(1, canvas.clientWidth),
-        height: Math.max(1, canvas.clientHeight),
-      }).project([...lngLat]) as [number, number],
+    project: (lngLat) => {
+      const size = turned
+        ? cssSize()
+        : { width: Math.max(1, canvas.clientWidth), height: Math.max(1, canvas.clientHeight) };
+      return toCanvas(viewportFor(camera, size).project([...lngLat]) as [number, number]);
+    },
     setReducedMotion(enabled) {
       speech.clear();
       emoji.clear();
@@ -4404,6 +4548,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getSurroundings: () => ({
       zoom: camera.zoom,
       bounds: viewBounds(),
+      turned: turnedPart(),
       watched: watch.watched() && !lost,
       minutes: cityMinutes,
       weekday: cityWeekday,
@@ -4431,7 +4576,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ? fireworkBursts(
               programs.fireworks.shells,
               programs.fireworks.display.flights,
-              canvas.width,
+              board,
+              turnedPart(),
             )
           : [],
       places: [
@@ -4563,6 +4709,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
     destroy() {
       dropHold();
+      endTurned();
       endMorph();
       endBloom();
       crowdPool?.destroy();

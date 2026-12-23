@@ -529,10 +529,10 @@ for (const city of cities) {
         await page.goto(`/${city.slug}?play=person&z=19`);
         await mapReady(page);
         const who = (doing: string) => page.getByRole('status').filter({ hasText: doing });
-        /** Hold keys until the camera has gone some 5 m along with them. */
-        const moves = async (...keys: string[]) => {
+        /** Hold a key until the camera has gone some 5 m along with them. */
+        const moves = async (key: string) => {
           const from = query(page);
-          for (const key of keys) await page.keyboard.down(key);
+          await page.keyboard.down(key);
           await expect
             .poll(
               () => {
@@ -542,7 +542,7 @@ for (const city of cities) {
               { timeout: 20_000 },
             )
             .toBeGreaterThan(5e-5);
-          for (const key of keys) await page.keyboard.up(key);
+          await page.keyboard.up(key);
         };
         const become = async (name: string) => {
           await openMenu(page);
@@ -550,14 +550,14 @@ for (const city of cities) {
         };
 
         await expect(who('You are walking')).toBeVisible();
-        // The camera comes closer, and then goes along. Whatever is in the way, they slide along it.
+        // The camera comes closer, and then goes along.
         await expect(page.getByLabel('Zoom')).toHaveText(/^z 20/, { timeout: 20_000 });
-        await moves('w', 'd');
+        await moves('s');
         await become('Car');
         await expect(who('You are driving')).toBeVisible();
         await moves('w');
         await become('Bird');
-        await moves('a');
+        await moves('w');
         await page.keyboard.press('Space');
         await expect(who('You are sitting')).toBeVisible();
         expect(query(page).play).toBe('bird');

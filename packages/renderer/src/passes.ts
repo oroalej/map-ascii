@@ -213,6 +213,10 @@ export const labelMemory = (
   targets: CellTargets,
 ): ReadonlyMap<number, LabelMemoryEntry> | undefined => overlays.get(targets)?.memory;
 
+/** The names as they were last laid out, the most important first. */
+export const labelLayouts = (targets: CellTargets): Iterable<LabelLayout> =>
+  overlays.get(targets)?.rendered.values() ?? [];
+
 export const forgetLabelPlacement = (targets: CellTargets): void => {
   overlays.delete(targets);
 };

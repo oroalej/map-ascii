@@ -14,15 +14,19 @@ export type PlayKind = 'person' | 'car' | 'bird';
 /** The room a visitor on foot takes, each way, m: a little less than others, to get through a crowd. */
 export const ON_FOOT_M = 0.5;
 
-/** What the visitor's controls ask for, until they ask for something else. */
+/**
+ * What the visitor's controls ask for, until they ask for something else. All of it is seen from
+ * the visitor, as the map is while they play: up is on ahead, whichever way they face.
+ */
 export type PlaySteer = {
-  /** Right and up, -1 to 1 each; to aim, no longer than 1 together. */
+  /** Right and up, -1 to 1 each; on a pad no longer than 1 together. */
   x: number;
   y: number;
   /**
-   * `aim`: go where it points on the screen (a touch pad, and the keys of a person or a bird).
-   * `wheel`: drive with it (the keys of a car): up is the gas, down brakes and then reverses, and
-   * left and right turn the wheel.
+   * `wheel` (keys, and the pad of a person or a bird): left and right turn, up goes on ahead, and
+   * down steps back, brakes and then reverses, or slows down to a glide.
+   * `aim` (the pad of a car): go where it points, by whatever streets lead there; pointing back
+   * brakes and then reverses, as with the keys.
    */
   by: 'aim' | 'wheel';
   /** Run, or step on it. */
@@ -43,11 +47,11 @@ export type Avatar = {
   /** Where they face: a unit vector, y south. */
   hx: number;
   hy: number;
-  /** m/s along the heading; a car in reverse has less than 0. */
+  /** m/s along the heading; less than 0 for a car in reverse and a person who steps back. */
   speed: number;
   /** Meters gone since the start, for the gait. */
   walked: number;
-  /** A car's front wheels: -1 (full left) to 1 (full right). */
+  /** A car's front wheels, or how someone on foot turns: -1 (full left) to 1 (full right). */
   wheel: number;
   /** A car slowing down, for its brake lights. */
   braking: boolean;

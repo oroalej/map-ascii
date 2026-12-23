@@ -12,6 +12,15 @@ export function offset(bounds: Surroundings['bounds'], lng: number, lat: number)
   return [(2 * (lng - west)) / (east - west) - 1, (2 * (lat - south)) / (north - south) - 1];
 }
 
+/** The same in a turned view, which is a part of the square that goes all round it. */
+function turnedOffset(
+  [x, y]: [number, number],
+  { bearing, width, height }: NonNullable<Surroundings['turned']>,
+): [number, number] {
+  const [cos, sin] = [Math.cos(bearing), Math.sin(bearing)];
+  return [(x * cos - y * sin) / width, (x * sin + y * cos) / height];
+}
+
 const METERS_PER_DEGREE = 111_200;
 
 /** A place as the visitor hears it, who stands in the middle of the view. */
@@ -23,7 +32,7 @@ export type Heard = {
   seen: number;
 };
 export function hearFrom(
-  { bounds }: Pick<Surroundings, 'bounds'>,
+  { bounds, turned }: Pick<Surroundings, 'bounds' | 'turned'>,
   { lng, lat }: { lng: number; lat: number },
 ): Heard {
   const [west, south, east, north] = bounds;
@@ -33,8 +42,9 @@ export function hearFrom(
     (x * (east - west) * across) / 2,
     (y * (north - south) * METERS_PER_DEGREE) / 2,
   );
-  const edge = ramp(1.25, 1, Math.max(Math.abs(x), Math.abs(y)));
-  return { meters, pan: clamp(x, -1, 1), seen: Math.max(edge, ramp(170, 90, meters)) };
+  const [right, up] = turned ? turnedOffset([x, y], turned) : [x, y];
+  const edge = ramp(1.25, 1, Math.max(Math.abs(right), Math.abs(up)));
+  return { meters, pan: clamp(right, -1, 1), seen: Math.max(edge, ramp(170, 90, meters)) };
 }
 
 /** How near something is that carries `reach` meters: 1 right here, 0 out of earshot. */

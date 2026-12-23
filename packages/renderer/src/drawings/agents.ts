@@ -249,10 +249,16 @@ type Sheet = {
   /** Those that glide in this frame, from which instance on and how many, once they are laid out. */
   tray?: Tray;
   gliding: { from: number; count: number };
+  /**
+   * How a turned view turns the visitor, who is drawn facing up (`Flag.yours`): the cosine and sine
+   * of the way they head, clockwise from there, and the middle they turn round, canvas px.
+   */
+  own: readonly [number, number, number, number];
   /** Every drawing made so far, and where the next one goes. */
   slots: Map<string, Slot>;
   next: { x: number; y: number; tallest: number };
 };
+const UPRIGHT: Sheet['own'] = [1, 0, 0, 0];
 /**
  * The shadow under whom the visitor carries: how many columns, on foot and on wheels, for each of
  * `SIZES`, and how many more for each one of a family. It has two rows in the closest.
@@ -290,6 +296,7 @@ const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
     vao,
     bytes: 0,
     gliding: { from: 0, count: 0 },
+    own: UPRIGHT,
     slots: new Map(),
     next: { x: 0, y: 0, tallest: 0 },
   };
@@ -488,7 +495,7 @@ let count = 0;
 let taken = new Uint8Array(0);
 /** Takes the ground a drawing covers; `own`, only counts how much of it somebody has, 0-1. */
 function covered(
-  { cols, rows, cells }: Slot,
+  { cols, rows, cells }: Stamp,
   col: number,
   row: number,
   [wide, tall]: readonly [number, number],
@@ -557,7 +564,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
     alarmed = false,
     /** The one the visitor carries, while they are laid out. */
-    aloft: CarriedLook | undefined;
+    aloft: CarriedLook | undefined,
+    /** `Flag.yours`, while the visitor is laid out who a turned view faces up for. */
+    turns = 0;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -576,6 +585,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
    * the camera follows goes by the screen's, or the two would take turns and it would shiver.
    */
   const inPx = (at: number, axis: 0 | 1) => {
+    // Printed between the px of a turned view, whoever turns with it is right in its middle.
+    if (turns) return at;
     const [size, off] = [box[axis], offset[axis]!];
     return (
       (followed ? Math.round(at * size - off) + Math.floor(off + 0.5) : Math.round(at * size)) /
@@ -655,7 +666,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     list[at++] = paint;
     list[at++] = accent;
     list[at++] = crown;
-    list[at++] = flags;
+    list[at++] = flags | turns;
     list[at++] = list[at++] = 0;
     list[at] = -1;
   };
@@ -665,7 +676,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     rx = 0,
     ry = 0;
   /** Faces it the way it looks, or up the screen if it looks nowhere. */
-  const face = ({ lng, lat, ahead, side }: VisibleAgent) => {
+  const face = ({
+    lng,
+    lat,
+    ahead,
+    side,
+  }: Pick<VisibleAgent, 'lng' | 'lat' | 'ahead' | 'side'>) => {
     fx = ahead ? (ahead[0] - lng) * east : 0;
     fy = ahead ? (ahead[1] - lat) * south : -1 / metersPerPx;
     rx = side ? (side[0] - lng) * east : -fy;
@@ -1105,6 +1121,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   const one = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
+    turns = agent.you && frame.turned ? Flag.yours : 0;
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     body = false;
     // A stall stays where it is as well, with its vendor.
@@ -1128,7 +1145,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       return;
     }
     const [x, y] = pxOf(agent.lng, agent.lat);
-    face(agent);
+    face(turns ? { lng: agent.lng, lat: agent.lat } : agent);
     const paint = paintOf(agent.paint);
     if (kind === 'bird') {
       flags |= CellBit.bird;
@@ -1229,6 +1246,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (you) flags |= Flag.held;
     mark('[', (left - 0.5) * box[0] - offset[0]!, y, FOLLOWED);
     mark(']', (right + 0.5) * box[0] - offset[0]!, y, FOLLOWED);
+    turns = 0;
   };
   /** What answers the visitor's clicks: right on the ground, or `over` everyone. */
   const touched = (over: boolean) => {
@@ -1303,6 +1321,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   forget();
   taken.fill(0);
+  sheet.own = UPRIGHT;
+  if (you && frame.turned) {
+    face(you);
+    const far = Math.hypot(fx, fy);
+    sheet.own = [-fy / far, fx / far, ...pxOf(you.lng, you.lat)];
+  }
   // Always in the same order, or who gives way to whom would change as the map pans.
   frame.agents
     .filter((agent) => agent.parked && wide <= TINY.parked)
@@ -1375,6 +1399,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     fresh = Infinity;
     const at = count;
     one(you);
+    turns = 0;
     if (count > at) {
       yours = at;
       // In front of the people, whom the row they stand in puts in order.
@@ -1444,16 +1469,24 @@ export const linkAgents = (gl: GL, programs: Programs) =>
 
 /** The instance whose vehicle or stall each character of the screen is, plus one. */
 let bodies = new Uint32Array(0);
-/** The nearest character of the ground to where an instance is. */
-const placeOf = (one: number) =>
-  [Math.round(list[one * STRIDE]!), Math.round(list[one * STRIDE + 1]!)] as const;
+/**
+ * What an instance covers of the ground's characters, and from which one: its drawing, or as that
+ * lies among them once a turned view has turned it.
+ */
+function lying(one: number, { box, offset, turned }: DrawingFrame, own: Sheet['own']) {
+  const [col, row] = [list[one * STRIDE]!, list[one * STRIDE + 1]!];
+  const stamp: Stamp = drawn[one]!;
+  if (turned && flagsOf(one) & Flag.yours) return turned.lay(stamp, col, row, { box, offset, own });
+  return { stamp, col: Math.round(col), row: Math.round(row) };
+}
 const flagsOf = (one: number) => list[one * STRIDE + 9]!;
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
  * `over` the people who are partly under them. Whoever has their middle under one is not to be
  * seen, and nor is who would be only scraps between others.
  */
-function shown(slots: readonly [number, number]) {
+function shown(frame: DrawingFrame, own: Sheet['own']) {
+  const { slots } = frame;
   const [wide, tall] = slots;
   if (bodies.length < taken.length) bodies = new Uint32Array(taken.length);
   bodies.fill(0);
@@ -1462,8 +1495,8 @@ function shown(slots: readonly [number, number]) {
   const front = Array.from(order.subarray(0, count), (at) => at % 65536).reverse();
   /** Each character of an instance that is on the screen, by its place there. */
   const each = (one: number, visit: (place: number) => void) => {
-    const { cols, rows, cells } = drawn[one]!;
-    const [col, row] = placeOf(one);
+    const { stamp, col, row } = lying(one, frame, own);
+    const { cols, rows, cells } = stamp;
     for (let at = 0; at < cols * rows; at++) {
       const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
       if (cells[at * 2 + 1]! > Role.clear && c >= 0 && r >= 0 && c < wide && r < tall)
@@ -1477,9 +1510,9 @@ function shown(slots: readonly [number, number]) {
       // Birds are over everybody.
       if (solid[one] !== vehicles || flags & CellBit.bird) continue;
       if (flags & Flag.whole && !(flags & Flag.bare)) {
-        const { cols, rows } = drawn[one]!;
-        const [col, row] = placeOf(one);
-        const who = [drawn[one]!, col, row, slots] as const;
+        const { stamp, col, row } = lying(one, frame, own);
+        const { cols, rows } = stamp;
+        const who = [stamp, col, row, slots] as const;
         const [c, r] = [col + (cols >> 1), row + (rows >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
         if (one !== yours && (under || covered(...who, true) >= 0.5)) {
@@ -1503,11 +1536,11 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   if (!info) return;
   const sheet = sheetOf(gl, info);
   sheet.gliding.count = 0;
-  const glide = linkGlide(gl, programs);
+  const glide = frame.turned?.glide ?? linkGlide(gl, programs);
   if (!layOut(gl, sheet, targets, frame, !!glide)) programs.waiting = true;
   if (!count) return;
   order.subarray(0, count).sort();
-  const { kept, over } = shown(frame.slots);
+  const { kept, over } = shown(frame, sheet.own);
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
   // In the order they are drawn: each group goes over the one before. Those who don't glide come
@@ -1558,6 +1591,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         ...showerUniforms(frame),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
+        u_own: sheet.own,
       },
       programs.fullUniforms,
     );
@@ -1579,6 +1613,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_slots: frame.slots,
         u_box: frame.box,
         u_offset: frame.offset,
+        u_own: sheet.own,
       },
       programs.fullUniforms,
     );
@@ -1622,7 +1657,8 @@ function drawFrom(gl: GL, from: number, count: number) {
 }
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
-function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
+function seat(gl: GL, sheet: Sheet, groups: readonly number[][], frame: DrawingFrame) {
+  const { box, slots } = frame;
   const [still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[]]; // prettier-ignore
   const from = spanOf(groups, 2).from;
   const all = [...others, ...vehicles, ...birds];
@@ -1632,10 +1668,11 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
   const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
   const movers = front.map((one): Mover => {
     const at = one * STRIDE;
+    const turns = flagsOf(one) & Flag.yours && lying(one, frame, sheet.own);
     return {
-      stamp: drawn[one]!,
-      x: Math.round(list[at]! * box[0]),
-      y: Math.round(list[at + 1]! * box[1]),
+      stamp: turns ? turns.stamp : drawn[one]!,
+      x: turns ? turns.col * box[0] : Math.round(list[at]! * box[0]),
+      y: turns ? turns.row * box[1] : Math.round(list[at + 1]! * box[1]),
       solid: solid[one]!,
       bare: !!(flagsOf(one) & Flag.bare),
       stands: stands[one]!,
@@ -1643,7 +1680,10 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
   });
   const starts: number[] = [];
   const behind = hide(movers, box, slots, starts);
-  front.forEach((one, i) => (list[one * STRIDE + 12] = starts[i]!));
+  // What `hide` found of a drawing that is turned is by where that lies, and not by its own characters.
+  front.forEach(
+    (one, i) => (list[one * STRIDE + 12] = flagsOf(one) & Flag.yours ? -1 : starts[i]!),
+  );
   const places: [number, number][] = [];
   const rows = pack(
     all.map((one) => drawn[one]!),
@@ -1656,7 +1696,7 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
 /** Those that glide, over the printed map: their characters are in between the ground's. */
 export const printMoving: Printing = (gl, programs, frame, given) => {
   const info = programs.optional?.get('agents')?.info;
-  const glide = programs.optional?.get('glide')?.info;
+  const glide = frame.turned?.glide ?? programs.optional?.get('glide')?.info;
   const sheet = info && sheets.get(info);
   if (!glide || !sheet?.gliding.count) return;
   gl.bindVertexArray(sheet.vao);
@@ -1665,10 +1705,11 @@ export const printMoving: Printing = (gl, programs, frame, given) => {
   setChangedUniforms(
     glide,
     {
+      u_canvas: [frame.view.width, frame.view.height],
       ...given,
       u_clears: false,
       u_movers: sheet.tray!.texture,
-      u_canvas: [frame.view.width, frame.view.height],
+      u_own: sheet.own,
     },
     programs.fullUniforms,
   );

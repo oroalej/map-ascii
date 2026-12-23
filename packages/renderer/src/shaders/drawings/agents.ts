@@ -26,6 +26,8 @@ export const Flag = {
   candle: 1 << 13,
   /** The ground is not cleared around it. */
   bare: 1 << 18,
+  /** It is the visitor, who a turned view faces up for: `u_own` turns them (play/turned.ts). */
+  yours: 1 << 19,
   /** The color of its beacon's two halves, two bits each: dark, red, blue or white. */
   beacon: 14,
 } as const;
@@ -140,9 +142,15 @@ ${cellHashGlsl}
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
 }
+uniform vec4 u_own;            // the way whoever is turned heads, and the middle they turn round
 // The middle of this character on the map, in canvas px, and the ground's own that is there.
-vec2 here() { return (gl_FragCoord.xy + v_place) * u_box - u_offset; }
-ivec2 spot() { return (u_base + ivec2(floor(gl_FragCoord.xy + v_place))) & 4095; }
+vec2 here() {
+  vec2 at = (gl_FragCoord.xy + v_place) * u_box - u_offset;
+  if ((v_flags & ${Flag.yours}) == 0) return at;
+  at -= u_own.zw;
+  return u_own.zw + vec2(at.x * u_own.x - at.y * u_own.y, at.x * u_own.y + at.y * u_own.x);
+}
+ivec2 spot() { return (u_base + ivec2(floor((here() + u_offset) / u_box))) & 4095; }
 bool behind() {
   if (v_hidden.w < 0) return false;
   ivec2 at = ivec2(gl_FragCoord.xy) - v_hidden.xy;
