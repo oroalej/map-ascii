@@ -7,7 +7,7 @@ import { classId } from '../classes';
 import { CellBit } from '../life/config';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
-import { PUFF_STRIDE } from '../life/exhaust';
+import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
@@ -83,6 +83,7 @@ const frameOf = (
     agents,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     daylight: 1,
+    weather: { rain: 0, wind: null },
     focused: false,
     heldLife: new Set(),
     ...more,
@@ -314,8 +315,51 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   );
   expect(drives! & (Flag.left | Flag.off)).toBe(Flag.left);
   expect(parked! & (Flag.left | Flag.off)).toBe(Flag.off);
-  const braking = draw(frameOf([car(0, 0, { lamps: { kind: 'brake' } })]))[0]!.flags;
-  expect(braking & Flag.brake).toBe(Flag.brake);
+});
+
+/** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
+const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
+  programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+  stamps.length = 0;
+  draw(frameOf([car(0, 0, over)], { camera: { ...camera, zoom } }));
+  return stamps.at(-1);
+};
+
+it('shows that it brakes, and which way it turns, from far and near', () => {
+  const turn = { turnSignal: { side: 'left', on: true } } as const;
+  for (const vehicle of ['car', 'jeepney', 'bus', 'truck', 'tricycle', 'motorcycle'] as const)
+    for (const zoom of [18.5, 19.5, 21]) {
+      const looks = [{}, turn, { lamps: { kind: 'brake' } }] as const;
+      expect(new Set(looks.map((look) => drawingOf({ vehicle, ...look }, zoom))).size).toBe(3);
+    }
+  // From afar there is room for its brakes alone, whichever way it turns.
+  const [brake] = [{ lamps: { kind: 'brake' } }] as const;
+  for (const vehicle of ['car', 'motorcycle'] as const)
+    expect(drawingOf({ vehicle, ...turn, ...brake }, 18)).toBe(
+      drawingOf({ vehicle, ...brake }, 18),
+    );
+});
+
+it('throws up water behind it in the wet, and none while the clock stands', () => {
+  const drops = (time: number, speed?: number) =>
+    draw(frameOf([car(0, 0, { speed })], {}, { time })).length - 1;
+  const seen = Array.from({ length: 20 }, (_, i) => drops(100 + i / 10, 8));
+  expect(Math.max(...seen)).toBeLessThanOrEqual(4);
+  expect(new Set(seen).size).toBeGreaterThan(1);
+  expect([drops(0, 8), drops(100)]).toEqual([0, 0]);
+});
+
+it('has a locomotive smoke, the way the wind blows', () => {
+  const train = car(0, 0, { kind: 'train', vehicle: 'locomotive', speed: 0 });
+  const plume = (time: number, dir: [number, number]) => {
+    const weather = { rain: 0, wind: { dir, strength: 1 } } as unknown as DrawingFrame['weather'];
+    const rows = draw(frameOf([train], {}, { time, weather })).slice(1).map(({ row }) => row); // prettier-ignore
+    return [rows.length, rows.reduce((sum, row) => sum + row, 0) / rows.length] as const;
+  };
+  const [up, down] = [plume(100, [0, -1]), plume(100, [0, 1])];
+  expect(up[0]).toBeGreaterThan(5);
+  expect(up[1]).toBeLessThan(down[1]);
+  expect(plume(0, [0, 1])[0]).toBe(0);
 });
 
 it('blinks on both sides of a motorcycle and a tricycle', () => {
@@ -344,25 +388,28 @@ it('flashes one half of a beacon and then the other, while it has one', () => {
   expect([ambulance(), ambulance(0), ambulance(1)]).toEqual([0, 1, 2 << 2]);
 });
 
-it('draws the smoke of a fire from afar, and of a tailpipe only up close', () => {
+it('draws the smoke of a fire from afar, and of a tailpipe only from closer', () => {
   const [lng, lat] = at(4, 0);
   const puffs = Float64Array.from([-1, lng, lat, 0, 0, 0, lng, lat, 0, 0]);
   const smoke = (zoom: number) =>
     draw(frameOf([], { camera: { ...camera, zoom } }, { puffs })).length;
   expect(puffs).toHaveLength(2 * PUFF_STRIDE);
-  expect([smoke(18.5), smoke(19.5), smoke(21)]).toEqual([1, 2, 2]);
+  expect([smoke(18), smoke(18.5), smoke(21)]).toEqual([1, 2, 2]);
 });
 
-it('swells smoke up close as it ages, and keeps a small engine a wisp', () => {
+it('swells smoke as it ages, thick smoke more', () => {
   const [lng, lat] = at(4, 0);
-  const cols = [0, 0.3, 0.7].map((age) => {
-    const puffs = Float64Array.from([0, lng, lat, age, 0]);
-    return draw(frameOf([], {}, { puffs }))[0]!.cols;
-  });
-  expect(cols).toEqual([...cols].sort((a, b) => a - b));
-  expect(cols[2]).toBeGreaterThan(cols[0]!);
-  const wisp = Float64Array.from([0, lng, lat, 0.7, 1]);
-  expect(draw(frameOf([], {}, { puffs: wisp }))[0]!.cols).toBe(3);
+  const [thin, thick] = [false, true].map((heavy) =>
+    [0, 0.3, 0.7].map((age) => {
+      const puffs = Float64Array.from([0, lng, lat, age, puffLook('diesel', heavy)]);
+      return draw(frameOf([], {}, { puffs }))[0]!.cols;
+    }),
+  );
+  for (const cols of [thin!, thick!]) {
+    expect(cols).toEqual([...cols].sort((a, b) => a - b));
+    expect(cols[2]).toBeGreaterThan(cols[0]!);
+  }
+  expect(thick![2]).toBeGreaterThan(thin![2]!);
 });
 
 it('pedals and rows only while time passes and they get on', () => {
@@ -412,6 +459,13 @@ it('puts brackets close round whom the camera follows, whatever their size', () 
     expect(right!.col).toBeLessThanOrEqual(body!.col + body!.cols);
     expect(right!.col - left!.col).toBeGreaterThan(body!.cols - 1);
   }
+  // The water its wheels throw up comes and goes, and its brackets stay put.
+  const followed = car(0, 0, { speed: 8 });
+  const around = Array.from({ length: 20 }, (_, i) => {
+    const all = draw(frameOf([followed], {}, { followed, time: 100 + i / 10 }));
+    return all.slice(-2).map(({ col }) => col);
+  });
+  expect(new Set(around.map(String)).size).toBe(1);
 });
 
 it('draws a train as its cars, and a rope as a line of characters', () => {

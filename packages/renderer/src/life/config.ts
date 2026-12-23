@@ -767,7 +767,7 @@ export const PET_COMPANY = {
 export const PEOPLE = { groups: [0.62, 0.88, 0.97, 1] as const, child: 0.4, stride: 0.7 };
 
 /**
- * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in a storm,
+ * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in the rain,
  * and against the sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
  */
 export const UMBRELLA = { base: 0.02, rain: 0.75, sun: 0.3, sunFrom: 35, sunFull: 65 } as const;
@@ -1029,10 +1029,10 @@ export const FORAGE = {
  * Birds in trees: a flock picking where to go next lands in a tree (a perch, raster/geometry.ts)
  * with its species' chance (life/birds.ts `BirdSpec.perch`), settles within `spread` m of its
  * trunk, and stays its `stay`. A gust in the crown of at least `flush` (life/wind.ts strength ×
- * glyphs/select.ts treeGust) sends it up at once, its birds scattering outward for `scatter`
+ * life/gusts.ts `gustAt`) sends it up at once, its birds scattering outward for `scatter`
  * seconds before they regroup.
  */
-export const PERCH = { spread: 2.5, flush: 0.7, scatter: 1.2 } as const;
+export const PERCH = { spread: 2.5, flush: 0.85, scatter: 1.2 } as const;
 
 /**
  * A circling flock's round is never a perfect circle: its radius and its pace drift by up to

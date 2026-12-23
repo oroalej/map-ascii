@@ -16,11 +16,15 @@ import {
   inkTreeFragment,
   inkTreeVertex,
   kindUniforms,
+  LEAF_CORNERS,
+  LEAF_WIND,
+  leafFragment,
+  leafVertex,
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { clearProgram, crownOver, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
-import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 
 const TREE = classId('tree');
 /** Up to this many m to a character a mapped tree is still a mark, after all else is ground. */
@@ -74,11 +78,8 @@ export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boo
 export const linkBeds = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
 
-const windOf = ({ weather: { wind }, time }: DrawingFrame) => ({
-  u_time: time,
-  u_wind: wind?.strength ?? 0,
-  u_windDir: wind?.dir ?? [1, 0],
-});
+const linkLeaves = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ink-leaves', leafVertex, leafFragment);
 
 /** The trees' program with what a frame gives it, and where they stand. */
 function planted(
@@ -97,7 +98,7 @@ function planted(
       ...lighting,
       ...drawingUniforms(targets, frame),
       ...stands.uniforms,
-      ...windOf(frame),
+      ...windUniforms(frame),
       ...kindUniforms,
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
@@ -128,7 +129,7 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
     gl.useProgram(beds.program);
     setChangedUniforms(
       beds,
-      { ...drawingUniforms(targets, frame), ...windOf(frame), u_life: targets.lifeTex },
+      { ...drawingUniforms(targets, frame), ...windUniforms(frame), u_life: targets.lifeTex },
       programs.fullUniforms,
     );
     gl.bindVertexArray(programs.emptyVao);
@@ -149,4 +150,31 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
   const stands = planted(gl, programs, program, targets, frame);
   if (!isFar(frame.view.camera)) stands.woods();
   stands.mapped();
+};
+
+/**
+ * Leaves that a gust has taken off a crown, over streets and roofs alike, under the trees and whoever
+ * moves. In a calm there are none, nor where motion is reduced.
+ */
+export const drawLeaves: Drawing = (gl, programs, targets, frame) => {
+  const { weather, time, crowned, view, theme, lighting } = frame;
+  if (crowned || !time || (weather.wind?.strength ?? 0) < LEAF_WIND || isFar(view.camera)) return;
+  const program = linkLeaves(gl, programs);
+  if (!program) return;
+  const stands = treeStands(gl, programs, program, targets, frame);
+  gl.useProgram(program.program);
+  setChangedUniforms(
+    program,
+    {
+      ...drawingUniforms(targets, frame),
+      ...stands.uniforms,
+      ...windUniforms(frame),
+      u_slots: frame.slots,
+      u_noonLift: theme.uniforms.noonLift,
+      u_daylight: lighting.u_daylight,
+      u_moon: frame.moon,
+    },
+    programs.fullUniforms,
+  );
+  stands.loose(LEAF_CORNERS);
 };

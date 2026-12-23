@@ -512,6 +512,23 @@ describe('legendEntries life', () => {
     expect(simulated(16, 'people', 'pets', 'vendors', 'stalls', 'moods')).toEqual([]);
   });
 
+  it('lists fish and puddles once there are some, never for the water or the street alone', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river', 'road_mid'], { life, inView: looking(...seen) })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map(({ id, label, focus }) => ({ id, label, focus }));
+    const fish = { id: 'info:fish', label: 'Fish (simulated)', focus: undefined };
+    const puddles = { id: 'info:puddles', label: 'Puddles (simulated)', focus: undefined };
+    expect(of(true)).toEqual([]);
+    expect(of(true, 'fish', 'puddles')).toEqual([fish, puddles]);
+    // It rains with Life off as well.
+    expect(of(false, 'fish', 'puddles')).toEqual([puddles]);
+    // Before anything has looked, they are not promised.
+    const ids = legendEntries('dark', 20, ['water_river'], { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('info:fish');
+    expect(ids).not.toContain('info:puddles');
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(

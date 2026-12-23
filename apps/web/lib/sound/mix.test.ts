@@ -21,6 +21,8 @@ const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   sunAltitude: 60,
   rain: 0,
   wind: 0,
+  gust: 0,
+  storm: false,
   agents: [],
   cover: {},
   side: {},
@@ -173,11 +175,18 @@ it('takes the agents as the simulation packs them', () => {
 
 it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
   const cover = { building: 0.4, trees: 0.2 } as const;
-  const storm = scene({ cover, rain: 1 });
+  const storm = scene({ cover, rain: 1, storm: true });
   expect(gain('tinRoof', storm)).toBeGreaterThan(0);
   const stormy = calls(storm).map((c) => c.name);
   expect(stormy).toContain('thunder');
   for (const name of ['chirp', 'kids', 'broom'] as const) expect(stormy).not.toContain(name);
+  // A passing shower is no storm, and drums as hard as it rains.
+  const shower = scene({ cover, rain: 0.6 });
+  expect(calls(shower).map((c) => c.name)).not.toContain('thunder');
+  for (const name of ['rain', 'tinRoof'] as const) {
+    expect(gain(name, shower)).toBeGreaterThan(0);
+    expect(gain(name, shower)).toBeLessThan(gain(name, storm));
+  }
   const local = {
     cicadas: { hours: { from: 6, to: 18 }, months: [6] },
     geckos: { hours: { from: 18, to: 5 } },

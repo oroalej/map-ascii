@@ -49,7 +49,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -70,6 +70,8 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
   return entry.id.startsWith('life:') ||
     entry.id === 'info:emoji' ||
     entry.id === 'info:folklore' ||
+    entry.id === 'info:fish' ||
+    entry.id === 'info:puddles' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -166,6 +168,8 @@ const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
 /** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
 const LAMP = 0xffc773;
 const POOL = ':(*):';
+/** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
+const PUDDLE = '#7394b3';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -352,6 +356,14 @@ export function legendEntries(
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
     entries.splice(last < 0 ? entries.length : last + 1, 0, entry);
   };
+  if (life && inView && has('fish'))
+    simulated({
+      id: 'info:fish',
+      classes: [],
+      label: 'Fish (simulated)',
+      glyphs: '><>',
+      color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
+    });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({
       id: 'info:emoji',
@@ -367,6 +379,14 @@ export function legendEntries(
       label: 'Folklore (simulated)',
       glyphs: ground(Stuff.thing),
       color: thing(theme.folkloreLegend),
+    });
+  if (inView && has('puddles'))
+    simulated({
+      id: 'info:puddles',
+      classes: [],
+      label: 'Puddles (simulated)',
+      glyphs: '-~~-',
+      color: PUDDLE,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.

@@ -35,8 +35,8 @@ export function asciiGrid(
   const box = asciiBox(camera.zoom, dpr);
   const slots: [number, number] = [Math.ceil(width / box[0]) + 1, Math.ceil(height / box[1]) + 1];
   const corner = [originCol * cellDev.w + shiftX, originRow * cellDev.h + shiftY];
-  const base = corner.map((at, i) => Math.floor(at / box[i]!));
-  const offset = corner.map((at, i) => at - base[i]! * box[i]!);
+  const base = corner.map((at, i) => Math.floor(at / box[i]!)) as [number, number];
+  const offset = corner.map((at, i) => at - base[i]! * box[i]!) as [number, number];
   return { box, slots, base, offset };
 }
 

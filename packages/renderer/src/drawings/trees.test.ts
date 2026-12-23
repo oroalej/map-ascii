@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
+import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { legendEntries } from '../legend';
 import { optionalProgram } from '../optional-programs';
 import { letter } from '../shaders/drawings';
-import { bedFragment, inkTreeFragment } from '../shaders/drawings/trees';
+import {
+  bedFragment,
+  inkTreeFragment,
+  kindUniforms,
+  LEAF_CORNERS,
+  LEAF_WIND,
+  leafVertex,
+} from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
 import type { DrawingFrame } from './frame';
-import { drawBeds, drawTrees, linkTrees, treesReady } from './trees';
+import { drawBeds, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -164,8 +172,63 @@ describe('trees', () => {
   });
 });
 
+describe('the wind', () => {
+  const blowing = (strength: number, over: Partial<DrawingFrame> = {}) =>
+    frame(20, [3, 0, 7], {
+      time: 40,
+      weather: { rain: 0, wind: { from: 270, dir: [1, 0], strength }, gustOffset: [30, 5] },
+      ...over,
+    });
+
+  it('bends crowns, and what grows low, under the gusts it carries over the rest of the map', () => {
+    for (const draw of [drawTrees, drawBeds]) {
+      vi.mocked(setChangedUniforms).mockClear();
+      draw(context, programs(), targets, blowing(0.7));
+      expect(given()).toMatchObject({ u_wind: 0.7, u_windDir: [1, 0], u_gustOffset: [30, 5] });
+      expect(given()).toMatchObject({ u_time: 40, u_meterOrigin: [0, 0] });
+    }
+    // Without any, nothing leans: every press is a share of it.
+    drawTrees(context, programs(), targets, frame(20, [3]));
+    expect(given().u_wind).toBe(0);
+  });
+
+  it('bends bamboo the most, and only rustles a broad crown', () => {
+    const sway = kindUniforms.u_sway;
+    // One for each kind, and for what grows low.
+    expect(sway).toHaveLength(kindUniforms.u_hues.length * 2 + 4);
+    const [leans, turns] = [0, 3].map((k) => sway.filter((_, i) => i % 4 === k));
+    // In the order of the city's looks: a dome, an umbrella, ... and bamboo the last kind.
+    expect(Math.max(...leans!)).toBe(leans!.at(-2));
+    expect(Math.min(...leans!)).toBe(leans![1]);
+    expect(Math.max(...turns!)).toBe(turns![1]);
+  });
+
+  it('takes leaves off each tile’s trees, but none in a calm, from afar or where nothing moves', () => {
+    drawLeaves(context, programs(), targets, blowing(1));
+    expect(gl.drawArraysInstanced.mock.calls).toEqual([
+      [gl.TRIANGLES, 0, LEAF_CORNERS, 3],
+      [gl.TRIANGLES, 0, LEAF_CORNERS, 7],
+    ]);
+    expect(given()).toMatchObject({ u_wind: 1, u_slots: [101, 47], u_time: 40 });
+    // A calm never blows hard enough, and a breeze at its height does.
+    expect(WIND_PRESETS.calm * (1 + WIND_VARIATION.breathe)).toBeLessThan(LEAF_WIND);
+    expect(WIND_PRESETS.breeze).toBeGreaterThan(LEAF_WIND);
+    gl.drawArraysInstanced.mockClear();
+    const { view } = frame(16, []);
+    for (const still of [
+      blowing(0.25),
+      blowing(1, { time: 0 }),
+      blowing(1, { crowned: true }),
+      blowing(1, { view }),
+      frame(20, [3], { time: 40, weather: { rain: 0, wind: null } }),
+    ])
+      drawLeaves(context, programs(), targets, still);
+    expect(gl.drawArraysInstanced).not.toHaveBeenCalled();
+  });
+});
+
 it('names its characters in the shader, and leaves none unresolved', () => {
-  for (const shader of [inkTreeFragment, bedFragment]) {
+  for (const shader of [inkTreeFragment, bedFragment, leafVertex]) {
     const code = shader.replace(/\/\/.*/g, '');
     expect(code).not.toMatch(/['"`\\]/);
   }

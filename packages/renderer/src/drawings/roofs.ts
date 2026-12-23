@@ -1,9 +1,11 @@
 /** Roofs, as ASCII drawings (drawings.ts, shaders/drawings/roofs.ts). */
+import { WINDOW_GROUPS, windowShares, type WindowGroup } from '@atlas/shared';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { DEFAULT_SUN } from '../glyphs/select';
 import { isFar } from '../characters';
+import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
 import type { Sun } from '../life/sun';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -16,8 +18,8 @@ import {
   type Kits,
 } from '../shaders/drawings/roofs';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { drawingUniforms, type Drawing } from './frame';
-import { SHEET, stampSheet, type Stamp } from './furniture';
+import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -34,9 +36,16 @@ build(roofClasses, Built.roof);
 build(['building_market', 'building_hospital', 'building_station'], Built.slab);
 build(['building_part', 'building_woodwork'], Built.part);
 
+const SCHOOL_FLAGS = looksFrom(
+  'm',
+  '#b>b<b',
+  flag(['##', '##', '>>'], '##', 4),
+  flag(['#', '>'], '#', 2),
+  [...'PPPPPPPPPPPP'],
+);
 /**
  * What tells a building apart at its middle; a monument has its own (drawings/furniture.ts). The
- * first is a church's cross, which only a roof can have.
+ * first is a church's cross, which only a roof can have, and the second a flag for the wind.
  */
 const MARKS = {
   marker_religious: [
@@ -46,19 +55,37 @@ const MARKS = {
     '··#··\n·###·\n··#··\n ·#· ',
     '+',
   ],
-  marker_school: ['m', '#b>b', '|##>\n|##>\n|\n|', '|>\n|', 'P'],
+  marker_school: SCHOOL_FLAGS[0]!,
   marker_hospital: ['r', '|s-s', ".-----.\n|··#··|\n|·###·|\n|··#··|\n'-----'", '[+]', '+'],
   marker_market: ['s', '$yVr', "/VVVV\\\n| $$ |\n'----'", '[$]', '$'],
   marker_station: ['m', '[c]cokr', ".------.\n|[][][]|\n'oo--oo'", '[=]', '='],
 } satisfies Partial<Record<RenderClass, Stamp>>;
-/** What stands on roofs. */
+/**
+ * A washing line: as it hangs, with the clothes taken in, and blown to the right and to the left:
+ * their hems swing out first, and then the whole of them.
+ */
+const WASHING = looksFrom(
+  'k',
+  '%r#b=y"s',
+  [
+    ' %#="%#\n %# "%',
+    '        \n        ',
+    ' %#="%#\n  %# "%',
+    '  %#="%#\n  %# "%',
+    ' %#="%#\n%# "%',
+    '%#="%#\n%# "%',
+  ].map((clothes) => `o------o\n${clothes}`),
+  ['-%#=-', '-----', '-%#=-', '--%#=', '-%#=-', '%#=--'],
+  [...'~-~\\~/'],
+);
+/** What stands on roofs. The first is the washing, which the shader knows by that. */
 const ROOFTOP = {
+  clothes: WASHING[0]!,
   tank: ['c', '', ".---.\n(·O·)\n'---'", '(O)', 'o'],
   tanks: ['c', '=m', ".-. .-.\n(o)=(o)\n'-' '-'", '(o)(o)', '8'],
   cooler: ['m', '%c', '+------+\n|(%)(%)|\n+------+', '[%%%]', '%'],
   panels: ['b', '', ' /#/#/#/\n/#/#/#/', '/#/#/', '#'],
   stairs: ['s', '=wnw', '._____.\n|=====|\n|_|n|_|', '[=n]', 'n'],
-  clothes: ['k', '%r#b=y"s', 'o------o\n %#="%#', '-%#=-', '~'],
   aerial: ['m', '', '\\|/\n |\n/_\\', 'Y', "'"],
   pots: ['g', '[w]w', '["*"*"*]', '["*"]', '"'],
   vent: ['m', '', ".-.\n(@)\n'-'", '(@)', '@'],
@@ -74,7 +101,8 @@ export const KITS: Kits = {
   slope: kit('glass', 'vent', 'glass', 'panels', 'vent', 'glass', 'aerial', 'panels'),
 };
 export const ROOF_STAMPS: Readonly<Record<string, Stamp>> = { ...ROOFTOP, ...MARKS };
-const { texels, places } = stampSheet(ROOF_STAMPS);
+export const ROOF_LOOKS: Looks = { clothes: WASHING, marker_school: SCHOOL_FLAGS };
+const { texels, places } = stampSheet(ROOF_STAMPS, ROOF_LOOKS);
 /** By size, where the things are in the sheet; and each mark's large and small. */
 const things = places.map((all) => all.slice(0, THINGS.length * 3));
 const sizes = Object.keys(MARKS).flatMap((_, i) =>
@@ -138,6 +166,43 @@ function looksOf(colors: ArrayLike<number>): Float32Array {
   return look;
 }
 
+/** A building shows this many times the pack's share of lit windows (`windowShare`) in its walls. */
+const WALL_SHARE = 4;
+/** Of a home's lit windows, how many are lit by a television. */
+const TELEVISIONS = 0.14;
+const DEFAULT_SHARES = windowShareUniform(windowShares(0));
+const lits = new WeakMap<Float32Array, Float32Array>();
+/** Of each class's windows, how many are lit once it is night, and how many of those by a television. */
+export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array {
+  let lit = lits.get(shares);
+  if (!lit) {
+    lit = new Float32Array(MAX_CLASSES * 2);
+    // A landmark's parts don't say what they are: some lamps burn all night, as a church's do.
+    for (const [name, group] of [
+      ...Object.entries(WINDOW_GROUP_OF),
+      ['building_part', 'worship'],
+      ['building_woodwork', 'worship'],
+    ] as [RenderClass, WindowGroup][])
+      lit.set(
+        [WALL_SHARE * shares[WINDOW_GROUPS.indexOf(group)]!, group === 'home' ? TELEVISIONS : 0],
+        classId(name) * 2,
+      );
+    lits.set(shares, lit);
+  }
+  return lit;
+}
+
+/**
+ * How many of the washing lines have their clothes out: they are taken in for the night and with the
+ * first drops, and come back as the streets dry.
+ */
+export const washingOut = ({ daylight, weather }: Pick<DrawingFrame, 'daylight' | 'weather'>) =>
+  Math.min(
+    clamp01((daylight - 0.35) / 0.4),
+    clamp01(1 - 3 * weather.rain),
+    clamp01((0.75 - (weather.wet ?? 0)) / 0.6),
+  );
+
 const WALL_VERTEX = wallVertex(Object.keys(MARKS).length);
 const roofSource = () => roofFragment(KITS, THINGS.length);
 export const linkRoofs = (gl: GL, programs: Programs) =>
@@ -145,7 +210,7 @@ export const linkRoofs = (gl: GL, programs: Programs) =>
 export const linkWalls = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
 export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, lighting, theme, box, metersPerPx } = frame;
+  const { view, grid, theme, box, metersPerPx } = frame;
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
@@ -155,6 +220,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
+    ...windUniforms(frame),
     u_subAttr: record.attrTex,
     u_subId: record.idTex,
     u_glyphs: targets.glyphTex,
@@ -172,8 +238,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     {
       ...shared,
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
-      u_meterOrigin: lighting.u_meterOrigin,
-      u_meterStep: lighting.u_meterStep,
+      u_lit: litWindows(frame.weather.windowShare),
+      u_washing: washingOut(frame),
       u_far: far,
     },
     programs.fullUniforms,

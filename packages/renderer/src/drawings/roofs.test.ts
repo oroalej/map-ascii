@@ -3,13 +3,24 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId, ROOF_PAINT_COUNT, roofClasses, type RenderClass } from '../classes';
 import type { Programs } from '../gpu-context';
+import { windowShareUniform } from '../life/config';
 import { LETTERS } from '../shaders/ascii';
 import { Built } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampSheet } from './furniture';
-import { airOf, drawRoofs, KITS, ROOF_STAMPS, slabPaints, sunward } from './roofs';
+import {
+  airOf,
+  drawRoofs,
+  KITS,
+  litWindows,
+  ROOF_LOOKS,
+  ROOF_STAMPS,
+  slabPaints,
+  sunward,
+  washingOut,
+} from './roofs';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -71,6 +82,8 @@ const frame = (zoom: number, across: number): DrawingFrame =>
       map: { tables: { colors: new Float32Array(3) } },
     },
     lighting: { u_meterOrigin: [0, 0], u_meterStep: [1, 1] },
+    weather: { rain: 0, wind: null },
+    time: 0,
     sun: null,
     daylight: 1,
     focused: false,
@@ -79,7 +92,7 @@ const frame = (zoom: number, across: number): DrawingFrame =>
 beforeEach(() => vi.clearAllMocks());
 
 it('reads every stamp back whole from its sheet', () => {
-  const { texels, places } = stampSheet(ROOF_STAMPS);
+  const { texels, places } = stampSheet(ROOF_STAMPS, ROOF_LOOKS);
   Object.values(ROOF_STAMPS).forEach(([, , ...sizes], i) =>
     sizes.forEach((art = '', size) => {
       const [columns, rows, row] = places[size]!.slice(i * 3) as [number, number, number];
@@ -97,6 +110,57 @@ it('reads every stamp back whole from its sheet', () => {
       expect(rows).toBeLessThanOrEqual(5);
     }),
   );
+});
+
+it('knows what the wind moves by where it stands: the first thing, and the second mark', () => {
+  const names = Object.keys(ROOF_STAMPS);
+  expect(names[0]).toBe('clothes');
+  expect(names.filter((name) => name.startsWith('marker_'))[1]).toBe('marker_school');
+  for (const [name, looks] of Object.entries(ROOF_LOOKS)) expect(looks[0]).toBe(ROOF_STAMPS[name]);
+});
+
+it('swings the washing in the wind and leaves the line it hangs from, with the clothes or without', () => {
+  const [still, bare, ...blown] = ROOF_LOOKS.clothes!.map(([, , large]) => large.split('\n'));
+  for (const [line] of [still!, bare!, ...blown]) expect(line).toBe('o------o');
+  expect(bare!.slice(1).join('').trim()).toBe('');
+  const hems = blown.map((rows) => rows[2]!.search(/\S/) - still![2]!.search(/\S/));
+  expect(hems).toEqual([1, 1, -1, -1]);
+});
+
+it('takes the washing in for the night and with the first drops, and out again as it dries', () => {
+  const out = (daylight: number, rain: number, wet: number) =>
+    washingOut({ daylight, weather: { rain, wet, wind: null } });
+  expect(out(1, 0, 0)).toBe(1);
+  expect(out(0.2, 0, 0)).toBe(0);
+  expect(out(1, 0.15, 0)).toBeGreaterThan(0);
+  expect(out(1, 0.15, 0)).toBeLessThan(1);
+  expect(out(1, 0.4, 0.1)).toBe(0);
+  // It has stopped, but everything drips.
+  expect(out(1, 0, 1)).toBe(0);
+  expect(out(1, 0, 0.4)).toBeGreaterThan(0);
+  expect(washingOut({ daylight: 1, weather: { rain: 0, wind: null } })).toBe(1);
+});
+
+it('lights as many windows as the kind of building has on at the hour, with televisions in homes', () => {
+  const shares = windowShareUniform({
+    home: 0.12,
+    daytime: 0.01,
+    market: 0.02,
+    worship: 0.03,
+    hospital: 0.25,
+    station: 0.12,
+  });
+  const lit = litWindows(shares);
+  const [on, television] = [0, 1].map((at) => (name: RenderClass) => lit[classId(name) * 2 + at]!);
+  expect(on!('building')).toBeCloseTo(0.48);
+  expect(on!('building_school')).toBeCloseTo(0.04);
+  // Every window of a hospital, all night.
+  expect(on!('building_hospital')).toBe(1);
+  expect(on!('building_part')).toBeGreaterThan(0);
+  expect(on!('road_minor')).toBe(0);
+  expect(television!('building')).toBeGreaterThan(0);
+  for (const name of roofClasses) if (name !== 'building') expect(television!(name)).toBe(0);
+  expect(litWindows(shares)).toBe(lit);
 });
 
 it('has eight things of the sheet in each kit, to pick by three bits of a hash', () => {

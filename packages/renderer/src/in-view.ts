@@ -18,6 +18,8 @@ import { CellBit } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
+import { puddleAt } from './life/puddles';
+import { leapAt, LEAPS } from './life/rings';
 import { SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
@@ -43,6 +45,8 @@ export type Seen =
   | 'visitors'
   | 'congregations'
   | 'moods'
+  | 'fish'
+  | 'puddles'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -83,6 +87,15 @@ export type LookFrame = {
   crowd?: readonly Pick<ThrongCell, 'agent'>[] | undefined;
   /** Whether anyone's mood shows over their head. */
   moods: boolean;
+  /**
+   * Where the characters are (ascii.ts `asciiGrid`) on a canvas so large, device px, and the time a
+   * fish goes by (life/rings.ts), s. None where no fish leaps.
+   */
+  fish?:
+    | { base: Point; offset: Point; box: Point; width: number; height: number; time: number }
+    | undefined;
+  /** How wet the streets are, 0–1 (life/rain.ts). */
+  wet?: number | undefined;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -244,6 +257,62 @@ function plantsShow({ camera, read }: LookFrame): boolean {
   return false;
 }
 
+const LIVELY = [classId('water_river'), classId('water_area')];
+/**
+ * Whether a fish or the ring it left is on the water: the last leap in each block of characters
+ * (life/rings.ts), counted over the ground as `site` in shaders/drawings.ts does.
+ */
+function fishShow({ bounds, read, fish }: LookFrame): boolean {
+  if (!fish) return false;
+  const { base, offset, box, width, height, time } = fish;
+  const [west, south, east, north] = bounds;
+  const from = read.toCell(west, north),
+    to = read.toCell(east, south);
+  const [across, down] = LEAPS.block.map((bits) => 1 << bits) as [number, number];
+  const first = base.map((at) => at & 4095) as [number, number];
+  for (let y = first[1] & -down; (y - first[1]) * box[1] < height + offset[1]; y += down)
+    for (let x = first[0] & -across; (x - first[0]) * box[0] < width + offset[0]; x += across) {
+      const { dx, dy, age } = leapAt([x & 4095, y & 4095], time);
+      if (age > LEAPS.out + LEAPS.ring) continue;
+      const px = (x - dx - first[0] + 0.5) * box[0] - offset[0],
+        py = (y - dy - first[1] + 0.5) * box[1] - offset[1];
+      const cls = classAt(
+        read,
+        from[0] + (px / width) * (to[0] - from[0]),
+        from[1] + (py / height) * (to[1] - from[1]),
+      );
+      if (cls !== undefined && LIVELY.includes(cls)) return true;
+    }
+  return false;
+}
+
+const street = lies(Ground.street);
+/** What rain stands on. A yard is left out, since its class may as well be the roof over it. */
+const paved = lies(Ground.street, Ground.paving, Ground.walk, Ground.parking);
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; // prettier-ignore
+/** Whether water stands on the streets. */
+function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boolean {
+  if (!read.ground || !streets || wet <= 0) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  // As the ground's shader has it: fewer where a street is only a band.
+  const least = meters > FITS.kerbs ? 0.05 : 0;
+  for (let row = read.top; row < read.top + read.height; row += STRIDE)
+    for (let col = read.left; col < read.left + read.width; col += STRIDE) {
+      const cls = classAt(read, col, row);
+      if (!paved(cls)) continue;
+      // More stands by the kerbs.
+      const kerb =
+        street(cls) &&
+        SIDES.some(([x, y]) => {
+          const beside = classAt(read, col + x, row + y);
+          return beside !== undefined && !street(beside);
+        });
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (puddleAt(at, kerb ? 0.5 : 1, wet) > least) return true;
+    }
+  return false;
+}
+
 /** Whether some of a line is within the bounds. */
 const crosses = ([west, south, east, north]: LngLatBounds, a: Point, b: Point) =>
   !!clipUtilityLine(
@@ -321,6 +390,8 @@ export function lookAround(frame: LookFrame): InView {
   if (!streets || meters <= FITS.standing) seen.add('standing');
   if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
+  if (streets && fishShow(frame)) seen.add('fish');
+  if (puddlesShow(frame, meters)) seen.add('puddles');
   findMarks(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters) };
 }
@@ -332,7 +403,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fireworks',
+  'congregations', 'moods', 'fish', 'fireworks',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

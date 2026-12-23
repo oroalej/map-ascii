@@ -82,7 +82,9 @@ export const cloudGlsl = /* glsl */ `
 float cloudAt(vec2 at) {
   if (u_daylight <= 0.0) return 1.0;
   if (u_cloudCover >= 1.0) return 1.0 - ${SKY.shadow} * u_daylight;
-  if (!u_cloudDetail) return 1.0 - 0.5 * ${SKY.shadow} * u_cloudCover * u_daylight;
+  // Closing up to overcast, their share of the ground does too, so a shower's clouds never pop.
+  if (!u_cloudDetail)
+    return 1.0 - 0.5 * ${SKY.shadow} * u_cloudCover * (1.0 + smoothstep(${SKY.maxCover}, 1.0, u_cloudCover)) * u_daylight;
   if (u_cloudCover < ${SKY.detailMin}) return 1.0;
   vec2 world_m = u_meterOrigin + at * u_meterStep - u_cloudOffset;
   return 1.0 - ${SKY.shadow} * u_daylight * cloudShadow(world_m, u_cloudCover, u_cloudSeed);

@@ -3,6 +3,7 @@ import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
 import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
 import type { StreetFixture } from './life/fixtures';
+import { leapAt, LEAPS } from './life/rings';
 import type { VisibleAgent } from './life/simulate';
 import { TileMark } from './raster/tile-marks';
 import { lngLatToTile, tileToLngLat } from './raster/tile-space';
@@ -303,6 +304,61 @@ it('names the installations on screen, each from where it is drawn', () => {
     fixture({ kind: 'decorated-canopy', installation: 'lights', at: at(x, 30), radius_m: 9 });
   expect(names(18, [canopy(64)])).toEqual(['Lights']);
   expect(names(18, [canopy(65)])).toEqual([]);
+});
+
+it('sees a fish where one breaks the water, and the ring it leaves, but none on land', () => {
+  // The view's 60 by 60 cells are characters here, some way into one.
+  const fish = {
+    base: [4090, 70],
+    offset: [4, 3],
+    box: [10, 10],
+    width: 600,
+    height: 600,
+    time: 0,
+  } as const;
+  const leaps = (time: number) => {
+    const all: { x: number; y: number }[] = [];
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        // The ground's characters are counted round again past 4095, as in the shaders.
+        const { dx, dy, age } = leapAt([(4090 + x) & 4095, 70 + y], time);
+        if (!dx && !dy && age <= LEAPS.out + LEAPS.ring) all.push({ x, y });
+      }
+    return all;
+  };
+  const times = Array.from({ length: 360 }, (_, i) => i / 4);
+  const at = times.find((time) => leaps(time).length === 1)!;
+  const { x, y } = leaps(at)[0]!;
+  const of = (ground: RenderClass, there: RenderClass, time = at) =>
+    seen(frame(ground, { fish: { ...fish, time } }, [[x, y, there]]));
+  expect(of('park', 'water_river')).toEqual(['fish']);
+  expect(of('park', 'water_area')).toEqual(['fish']);
+  expect(of('water_river', 'tree_crown')).toEqual([]);
+  expect(of('water_sea', 'water_sea')).toEqual([]);
+  // Most of the time the water is still; and none leap where the drawing has none.
+  const calm = times.find((time) => !leaps(time).length)!;
+  expect(of('water_river', 'water_river', calm)).toEqual([]);
+  expect(seen(frame('water_river'))).toEqual([]);
+  expect(seen(frame('water_river', { fish: { ...fish, time: at }, streets: false }))).toEqual([]);
+});
+
+it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass or soil', () => {
+  for (const cls of ['road_mid', 'paving', 'path', 'parking'] as const) {
+    expect(seen(frame(cls, { wet: 1 })), cls).toContain('puddles');
+    expect(seen(frame(cls, { wet: 0 })), cls).not.toContain('puddles');
+  }
+  for (const cls of ['park', 'terrain', 'water_river', 'building_part'] as const)
+    expect(seen(frame(cls, { wet: 1 })), cls).toEqual([]);
+  expect(seen(frame('road_mid', { wet: 1, streets: false }))).toEqual([]);
+  expect(seen(frame('road_mid', { wet: 1 }, [], 15))).toEqual([]);
+  const narrow = Array.from({ length: (SIZE * SIZE) / 2 }, (_, i) => {
+    return [2 * (i % 30) + 1, Math.floor(i / 30), 'park'] as const;
+  });
+  const first = (over: typeof narrow) =>
+    Array.from({ length: 101 }, (_, i) => i / 100).find((wet) =>
+      seen(frame('road_mid', { wet }, over)).includes('puddles'),
+    )!;
+  expect(first(narrow)).toBeLessThan(first([]));
 });
 
 it('sees moods, and a shell only while some of it is over the canvas', () => {
