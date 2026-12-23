@@ -6,6 +6,7 @@ import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
 import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
+import { curvePose, fillet, filletLength } from '../life/curves';
 import { pointInside } from '../life/occupancy';
 import { swayOffset } from '../glyphs/select';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
@@ -1940,6 +1941,118 @@ describe('buildTileGeometry life', () => {
     expect(Array.from(life.widths)).toEqual([12, 0, 0]);
     expect(Array.from(life.coords.slice(0, 4))).toEqual([0, 10, 100, 10]);
     expect(Array.from(life.roosts)).toEqual([1100, 1100]);
+  });
+
+  it('lets traffic turn where the archive lost the point two streets share', () => {
+    const built = (end: number, z = 16) =>
+      buildTileGeometry(
+        {
+          roads: layer([
+            feature(2, { class: 'road_mid', id: 'through', width: 10 }, [
+              [
+                [1000, 2000],
+                [3000, 2000],
+              ],
+            ]),
+            feature(2, { class: 'road_minor', id: 'side', width: 6 }, [
+              [
+                [2000, end],
+                [2000, 3000],
+              ],
+            ]),
+          ]),
+        },
+        createIdRegistry(),
+        { z, x: tile.x >> (16 - z), y: tile.y >> (16 - z) },
+      ).life;
+    for (const z of [13, 14, 15, 16]) {
+      const life = built(2001, z);
+      expect(Array.from(life.starts)).toEqual([0, 2, 4, 6]);
+      expect(Array.from(life.coords.slice(0, 8))).toEqual([
+        ...[1000, 2000, 2000, 2001],
+        ...[2000, 2001, 3000, 2000],
+      ]);
+    }
+    // One that stops short of the other doesn't meet it.
+    expect(built(2004).kinds).toHaveLength(2);
+  });
+
+  it('gives traffic a street’s bend as mapped, and all that keeps off it the curve', () => {
+    const unit = metersPerUnit(tile);
+    const width = 8,
+      wide = 2;
+    const { life, lines, fills } = buildTileGeometry(
+      {
+        roads: layer([
+          feature(
+            2,
+            {
+              ...{ class: 'road_mid', id: 'bend', width },
+              ...{ sidewalk: 'both', sidewalk_src: 'mapped', sidewalk_width: wide },
+            },
+            [
+              [
+                [1000, 1000],
+                [2000, 1000],
+                [2000, 2000],
+              ],
+            ],
+          ),
+        ]),
+      },
+      createIdRegistry(),
+      tile,
+      16,
+    );
+    const line = (i: number) =>
+      Array.from({ length: life.starts[i + 1]! - life.starts[i]! }, (_, v) => {
+        const at = (life.starts[i]! + v) * 2;
+        return { x: life.coords[at]!, y: life.coords[at + 1]! };
+      });
+    // Vehicles find the curve themselves (life/curves.ts), from its corner.
+    expect(line(0)).toEqual([
+      { x: 1000, y: 1000 },
+      { x: 2000, y: 1000 },
+      { x: 2000, y: 2000 },
+    ]);
+    const reach = filletLength(1000, 1000, 1 / unit);
+    const curve = fillet(2000, 1000, 1, 0, 0, 1, reach, reach, 0, 0, 1 / unit)!;
+    /** How far a point near the bend is from the middle of the street, m. */
+    const off = (p: TilePoint) =>
+      Math.min(
+        ...Array.from({ length: 201 }, (_, i) => {
+          const at = curvePose(curve, (i / 100 - 1) * reach, { x: 0, y: 0, hx: 0, hy: 0 });
+          return Math.hypot(at.x - p.x, at.y - p.y) * unit;
+        }),
+      );
+    const bent = (p: TilePoint) =>
+      p.x > 2000 - reach && p.y < 1000 + reach && p.x < 2100 && p.y > 900;
+    const cells = vertices(lines).map((v) => ({ x: v.x!, y: v.y! }));
+    expect(cells.filter(bent).length).toBeGreaterThan(3);
+    for (const p of cells.filter(bent)) expect(off(p)).toBeLessThan(0.4);
+    // Both sidewalks keep beside the carriageway, on either side of the bend.
+    for (const walk of [line(1), line(2)]) {
+      expect(walk.filter(bent).length).toBeGreaterThan(2);
+      for (const p of walk.filter(bent))
+        expect(Math.abs(off(p) - (width + wide) / 2)).toBeLessThan(0.4);
+    }
+    const band = vertices(fills).filter((v) => v.cls === classId('path'));
+    for (const p of band.map((v) => ({ x: v.x!, y: v.y! })).filter(bent)) {
+      expect(off(p)).toBeGreaterThan(width / 2 - 0.4);
+      expect(off(p)).toBeLessThan(width / 2 + wide + 0.4);
+    }
+    // The carriageway that walkers keep out of has the curve too, in few pieces.
+    const ground = life.areas!.filter((a) => a.kind === 'carriageway');
+    expect(ground.length).toBeLessThan(8);
+    const on = (at: number, side: number) => {
+      const pose = curvePose(curve, at * reach, { x: 0, y: 0, hx: 0, hy: 0 });
+      const p = { x: pose.x - (pose.hy * side) / unit, y: pose.y + (pose.hx * side) / unit };
+      return ground.some((a) => pointInside(p, a.rings));
+    };
+    for (const at of [-0.9, -0.4, 0, 0.4, 0.9]) {
+      expect([on(at, 3.5), on(at, -3.5)]).toEqual([true, true]);
+      expect([on(at, 4.5), on(at, -4.5)]).toEqual([false, false]);
+    }
   });
 
   it('lines major and secondary roads with streetlights, not side streets', () => {

@@ -1,0 +1,283 @@
+/**
+ * A tile's streets as they meet each other, before anything is drawn or walked along them: the
+ * joints the archive's simplification left out are put back, and every bend is given the curve
+ * that vehicles take through it (life/curves.ts), so that a road runs where its traffic does.
+ */
+import { curveCorners, curvePose, fillet, filletLength, type Curve } from '../life/curves';
+import { TILE_QUANTIZATION_TOLERANCE, vertexKey } from '../life/geometry';
+import { EXTENT, type TilePoint } from './tile-space';
+
+/** How far past its edge a tile's lines run before the archive cuts them, units. */
+const BUFFER = 80;
+
+export type Bend = {
+  curve: Curve;
+  /** How far the curve turns, radians, and how far its middle is from the corner, m. */
+  turn: number;
+  shift: number;
+  /** The stretch of the curve this line runs, units along from its corner. */
+  from: number;
+  to: number;
+};
+/** A street's line, and the bend at each of its points, if there is one. */
+export type RoadPath = {
+  points: readonly TilePoint[];
+  bends: readonly (Bend | undefined)[];
+};
+
+/** Where `p` falls on a segment: its share along, and how far off it is. */
+export function onSegment(p: TilePoint, a: TilePoint, b: TilePoint) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const t = Math.max(
+    0,
+    Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+  );
+  return { t, off: Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) };
+}
+
+/** A line's points without repeats. */
+export const distinct = (points: readonly TilePoint[]): TilePoint[] =>
+  points
+    .filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y)
+    .map(({ x, y }) => ({ x, y }));
+
+const cut = ({ x, y }: TilePoint) => Math.min(x, y) <= -BUFFER || Math.max(x, y) >= EXTENT + BUFFER;
+/** The archive gives a line a point where it leaves the tile, whatever is there. */
+const border = ({ x, y }: TilePoint) => x === 0 || y === 0 || x === EXTENT || y === EXTENT;
+
+/** Segments by the squares of the tile they pass, to look near a point without reading them all. */
+const SQUARE = 256;
+const ACROSS = Math.ceil((EXTENT + 2 * BUFFER) / SQUARE);
+const square = (at: number) =>
+  Math.max(0, Math.min(ACROSS - 1, Math.floor((at + BUFFER) / SQUARE)));
+
+/**
+ * Simplified tiles lose the point where a street meets one that runs on nearly straight: put it
+ * back, so that the two share it. Simplification moves a line by no more than rounding does, so a
+ * street's end that close to another is on it, whatever the zoom; so is a bend right where it
+ * crosses the other. Two streets that cross with no point of either there may be on two levels.
+ */
+export function restoreJoints<P extends readonly TilePoint[]>(
+  lines: readonly P[],
+): (P | TilePoint[])[] {
+  const reach = TILE_QUANTIZATION_TOLERANCE;
+  const has = new Map<number, number[]>();
+  const squares: number[][] = [];
+  /** Line, and which of its points the segment runs to. */
+  const segments: [number, number][] = [];
+  lines.forEach((line, l) =>
+    line.forEach((p, i) => {
+      const at = vertexKey(p.x, p.y);
+      const owners = has.get(at);
+      if (!owners) has.set(at, [l]);
+      else if (!owners.includes(l)) owners.push(l);
+      if (i === 0) return;
+      const q = line[i - 1]!;
+      const segment = segments.push([l, i]) - 1;
+      const right = square(Math.max(p.x, q.x) + reach),
+        bottom = square(Math.max(p.y, q.y) + reach);
+      for (let y = square(Math.min(p.y, q.y) - reach); y <= bottom; y++)
+        for (let x = square(Math.min(p.x, q.x) - reach); x <= right; x++)
+          (squares[y * ACROSS + x] ??= []).push(segment);
+    }),
+  );
+  /** By line: where its joints go, and the point of its own that one stands in for. */
+  const added = new Map<number, { at: number; t: number; p: TilePoint; for?: number }[]>();
+  const done = new Set<number>();
+  const join = (p: TilePoint, before?: TilePoint, after?: TilePoint) => {
+    const own = has.get(vertexKey(p.x, p.y))!;
+    const best = new Map<number, { at: number; t: number; off: number }>();
+    for (const segment of squares[square(p.y) * ACROSS + square(p.x)] ?? []) {
+      const [l, at] = segments[segment]!;
+      if (own.includes(l)) continue;
+      const a = lines[l]![at - 1]!,
+        b = lines[l]![at]!;
+      const { t, off } = onSegment(p, a, b);
+      if (off > (best.get(l)?.off ?? reach)) continue;
+      const side = (q: TilePoint) => (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x);
+      if (before && after && side(before) * side(after) >= 0) continue;
+      best.set(l, { at, t, off });
+    }
+    for (const [l, { at, t }] of best) {
+      // Right by a point of the street's own the two are one: the joint stands in for it.
+      const near = [at - 1, at].find((i) => {
+        const q = lines[l]![i]!;
+        return Math.hypot(q.x - p.x, q.y - p.y) <= reach;
+      });
+      if (near !== undefined) {
+        const q = lines[l]![near]!,
+          key = vertexKey(q.x, q.y);
+        if (has.get(key)!.length > 1 || done.has(key) || cut(q)) continue;
+        done.add(key);
+      }
+      const joints = added.get(l) ?? [];
+      if (!joints.length) added.set(l, joints);
+      joints.push({ at, t, p, for: near });
+    }
+  };
+  for (const line of lines)
+    line.forEach((p, i) => {
+      const end = i === 0 || i === line.length - 1;
+      if (end && cut(p)) return;
+      const at = vertexKey(p.x, p.y);
+      if (done.has(at)) return;
+      if (end) {
+        done.add(at);
+        join(p);
+      } else if (!border(p)) join(p, line[i - 1], line[i + 1]);
+    });
+  return lines.map((line, l) => {
+    const joints = added.get(l);
+    if (!joints) return line;
+    joints.sort((a, b) => a.at - b.at || a.t - b.t);
+    const gone = new Set(joints.map((joint) => joint.for));
+    const out: TilePoint[] = [];
+    let next = 0;
+    line.forEach((p, i) => {
+      for (; joints[next]?.at === i; next++) {
+        const { x, y } = joints[next]!.p;
+        const last = out.at(-1);
+        if (last?.x !== x || last.y !== y) out.push({ x, y });
+      }
+      if (!gone.has(i)) out.push(p);
+    });
+    return out;
+  });
+}
+
+/** A line this close to a curve passes for it: gentler bends have none, m. */
+export const CURVE_M = 0.2;
+/** The points of a rounded bend are no closer than this, m and tile units. */
+const GAP_M = 0.5;
+const GAP = 1;
+
+/**
+ * The curve at each bend of a tile's streets, and where one of them only goes on as another. A
+ * corner that others meet at too keeps its place, for them to join it. `lines` repeat no points.
+ */
+export function bendRoads(
+  lines: readonly (readonly TilePoint[])[],
+  unitMeters: number,
+): RoadPath[] {
+  const perMeter = 1 / unitMeters;
+  const meets = new Map<number, [line: number, point: number][]>();
+  lines.forEach((line, l) =>
+    line.forEach((p, i) => {
+      const key = vertexKey(p.x, p.y);
+      const there = meets.get(key);
+      if (there) there.push([l, i]);
+      else meets.set(key, [[l, i]]);
+    }),
+  );
+  const bend = (before: TilePoint, p: TilePoint, after: TilePoint) => {
+    const ux = p.x - before.x,
+      uy = p.y - before.y,
+      wx = after.x - p.x,
+      wy = after.y - p.y;
+    const into = Math.hypot(ux, uy),
+      on = Math.hypot(wx, wy);
+    if (!into || !on) return;
+    // A street the archive cut short is as good as endless: its own tile sees all of it.
+    const reach = filletLength(cut(before) ? 2 * into : into, cut(after) ? 2 * on : on, perMeter);
+    const turn = Math.abs(Math.atan2(ux * wy - uy * wx, ux * wx + uy * wy));
+    // The middle of a curve is half its reach from the corner, by the sine of half the turn.
+    const shift = (reach * unitMeters * Math.sin(turn / 2)) / 2;
+    if (shift <= CURVE_M) return;
+    const [x, y] = [p.x, p.y];
+    const curve = fillet(
+      ...([x, y, ux / into, uy / into, wx / on, wy / on, reach, reach, 0, 0, perMeter] as const),
+    );
+    return curve && { curve, turn, shift };
+  };
+  return lines.map((points, l) => ({
+    points,
+    bends: points.map((p, i): Bend | undefined => {
+      const there = meets.get(vertexKey(p.x, p.y))!;
+      if (there.length > 2 || border(p)) return;
+      const before = points[i - 1],
+        after = points[i + 1];
+      if (before && after) {
+        const own = there.length === 1 ? bend(before, p, after) : undefined;
+        return own && { ...own, from: -own.curve.before, to: own.curve.after };
+      }
+      const [other, at] = there.find(([m, j]) => m !== l || j !== i) ?? [l, i];
+      const line = lines[other]!;
+      if ((other === l && at === i) || (at > 0 && at < line.length - 1)) return;
+      // The two streets are one curve, half of it each.
+      const beyond = line[at === 0 ? 1 : at - 1]!;
+      const half = before ? bend(before, p, beyond) : bend(beyond, p, after!);
+      return (
+        half && {
+          ...half,
+          from: before ? -half.curve.before : 0,
+          to: before ? 0 : half.curve.after,
+        }
+      );
+    }),
+  }));
+}
+
+/** Whether a curve is tighter than something `beside` its street, units to the left, is away. */
+function loops({ curve: c, turn }: Bend, beside: number) {
+  const right = (c.x1 - c.x0) * (c.y2 - c.y1) - (c.y1 - c.y0) * (c.x2 - c.x1) > 0;
+  // It is tightest in its middle.
+  return right === beside < 0 && Math.abs(beside) >= c.radius * Math.cos(turn / 2);
+}
+
+/** How closely a line keeps to the curves of its bends. */
+export type Rounding = {
+  /** How much it may turn at a point, radians. */
+  step: number;
+  /** How far off a curve it may pass, m, or leave a bend its corner. */
+  off: number;
+};
+
+export type RoundedLine = {
+  points: TilePoint[];
+  /** How far along the street's own line each of them is, units. */
+  at: number[];
+};
+
+/**
+ * A street's line with its bends rounded. It touches each curve, and its straights are where they
+ * were.
+ *
+ * For something that follows the street `beside` it, units to its left, a bend is only rounded if
+ * that has a curve to follow too: past the middle of a tight one it would loop.
+ */
+export function roundLine(
+  { points, bends }: RoadPath,
+  unitMeters: number,
+  { step, off }: Rounding,
+  beside = 0,
+): RoundedLine {
+  const out: RoundedLine = { points: [], at: [] };
+  const gap = Math.max(GAP, GAP_M / unitMeters);
+  const add = (x: number, y: number, at: number) => {
+    out.points.push({ x, y });
+    out.at.push(at);
+  };
+  let along = 0;
+  points.forEach((p, i) => {
+    if (i > 0) along += Math.hypot(p.x - points[i - 1]!.x, p.y - points[i - 1]!.y);
+    const bend = bends[i];
+    if (!bend || bend.shift <= off || loops(bend, beside)) {
+      add(p.x, p.y, along);
+      return;
+    }
+    const { curve, from, to, turn, shift } = bend;
+    const count = Math.min(
+      Math.max(Math.ceil(Math.sqrt(shift / off)), Math.ceil(turn / step)),
+      Math.max(2, Math.floor((curve.before + curve.after) / gap)),
+    );
+    const half = from === 0 || to === 0;
+    // Two streets that share a bend part in the middle of it, each with as many of its corners.
+    const corners = curveCorners(curve, half ? 2 * Math.ceil(count / 2) : count);
+    const middle = curvePose(curve, 0, { x: 0, y: 0, hx: 0, hy: 0 });
+    if (from === 0) add(middle.x, middle.y, along);
+    for (const { x, y, at } of corners) if (at > from && at < to) add(x, y, along + at);
+    if (to === 0) add(middle.x, middle.y, along);
+  });
+  return out;
+}
