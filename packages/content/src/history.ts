@@ -1,7 +1,8 @@
-import type { CityHistory } from '@atlas/shared';
+import type { BuiltUpGround, CityHistory } from '@atlas/shared';
 import type { CityPack } from './validate';
 
-type Timeline = NonNullable<CityPack['history']>['timeline'];
+type History = NonNullable<CityPack['history']>;
+type Timeline = History['timeline'];
 
 const span = ({ start_year, end_year }: { start_year: number; end_year?: number | undefined }) => ({
   start_year,
@@ -14,7 +15,7 @@ const span = ({ start_year, end_year }: { start_year: number; end_year?: number 
  */
 export function runtimeHistory(pack: CityPack): CityHistory | undefined {
   if (!pack.history) return undefined;
-  const { timeline, firstSeen } = pack.history;
+  const { timeline, builtUp, firstSeen } = pack.history;
   return {
     stops: timeline.stops.map(({ year, label, title, note, approximate, sources }) => ({
       year,
@@ -27,17 +28,28 @@ export function runtimeHistory(pack: CityPack): CityHistory | undefined {
     mapFrom: timeline.map_from,
     keep: timeline.keep,
     ...(timeline.countryside && { countryside: true }),
+    ...(timeline.subdivisions_from && { subdivisionsFrom: timeline.subdivisions_from }),
     features: timeline.features.map(featureOf),
     settlements: timeline.settlements.map((settlement) => ({
       id: settlement.id,
       ...(settlement.name && { name: settlement.name.en }),
       ...span(settlement),
       houses: settlement.houses,
+      ...(settlement.iron !== undefined && { iron: settlement.iron }),
       ring: settlement.geometry.coordinates[0]!,
     })),
+    ...(builtUp && { builtUp: groundOf(builtUp) }),
     firstSeen: firstSeen?.first_seen ?? {},
   };
 }
+
+const groundOf = ({
+  years,
+  west,
+  north,
+  cell,
+  rows,
+}: NonNullable<History['builtUp']>): BuiltUpGround => ({ years, west, north, cell, rows });
 
 const featureOf = (feature: Timeline['features'][number]): CityHistory['features'][number] => ({
   id: feature.id,

@@ -8,6 +8,7 @@ import {
   ProcessionScheduleError,
 } from '@atlas/shared';
 import {
+  BuiltUp,
   City,
   contentSchemas,
   dialogueCatalog,
@@ -53,8 +54,11 @@ export type CityPack = {
   content: ContentBundle;
   dialogue?: DialogueCatalog;
   tilesLock?: TilesLock;
-  /** The year timeline (`history/`): the sourced past, and when buildings were first seen. */
-  history?: { timeline: HistoryTimeline; firstSeen?: FirstSeen };
+  /**
+   * The year timeline (`history/`): the sourced past, the ground satellites measured as built-up,
+   * and when buildings were first seen.
+   */
+  history?: { timeline: HistoryTimeline; builtUp?: BuiltUp; firstSeen?: FirstSeen };
 };
 
 export type ContentError = { file: string; message: string };
@@ -258,6 +262,16 @@ export async function loadCityPacks(
     const timeline = (await exists(timelinePath))
       ? await readValid(timelinePath, historyTimeline(city.languages), toFile(timelinePath), errors)
       : undefined;
+    const builtUpPath = join(dir, 'history', 'built-up.json');
+    const builtUp = (await exists(builtUpPath))
+      ? await readValid(builtUpPath, BuiltUp, toFile(builtUpPath), errors)
+      : undefined;
+    const measured = builtUp?.years.at(-1);
+    if (timeline && measured !== undefined && measured >= timeline.map_from)
+      errors.push({
+        file: toFile(builtUpPath),
+        message: `years: ${measured} must be before the timeline's map_from, ${timeline.map_from}`,
+      });
     const firstSeenPath = join(dir, 'history', 'first-seen.json');
     const firstSeen = (await exists(firstSeenPath))
       ? await readValid(firstSeenPath, FirstSeen, toFile(firstSeenPath), errors)
@@ -269,7 +283,9 @@ export async function loadCityPacks(
         content,
         ...(dialogue && { dialogue }),
         ...(tilesLock && { tilesLock }),
-        ...(timeline && { history: { timeline, ...(firstSeen && { firstSeen }) } }),
+        ...(timeline && {
+          history: { timeline, ...(builtUp && { builtUp }), ...(firstSeen && { firstSeen }) },
+        }),
       });
   }
 

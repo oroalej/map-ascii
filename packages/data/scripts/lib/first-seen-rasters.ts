@@ -5,20 +5,13 @@
  * requests, and only the presence band, at 1 m: the files hold that as a ready-made average of
  * their 0.5 m cells, and the pictures behind them are coarser still.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import type { BBox, LngLat } from '@atlas/shared';
-import {
-  BaseClient,
-  BaseResponse,
-  fromCustomClient,
-  type BlockedSourceOptions,
-  type GeoTIFFImage,
-  type RemoteSourceOptions,
-} from 'geotiff';
+import type { GeoTIFFImage } from 'geotiff';
 import { bboxContains, bboxesOverlap } from './geo';
+import { getJson, openRemoteTiff, readDownload, saveDownload } from './remote-raster';
 
 const api = 'https://storage.googleapis.com/storage/v1/b/open-buildings-temporal-data/o';
 const bucket = 'https://storage.googleapis.com/open-buildings-temporal-data';
@@ -28,8 +21,6 @@ const SCALE = 200;
 const NO_DATA = 255;
 /** The years in the data set's first (and so far only) version. */
 export const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023] as const;
-const maxAttempts = 5;
-const requestTimeoutMs = 60_000;
 const maxWindows = 16;
 const WINDOW = 512;
 
@@ -166,59 +157,6 @@ export function cropGrid(grid: PresenceGrid, bbox: BBox): PresenceGrid {
   return part;
 }
 
-/** GET with retries for a busy server or a lost connection; the body is part of the attempt. */
-async function get(
-  url: string,
-  headers: RequestInit['headers'] = {},
-): Promise<{ status: number; headers: Headers; data: ArrayBuffer }> {
-  for (let attempt = 1; ; attempt++) {
-    let problem: string;
-    let cause: unknown;
-    try {
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(requestTimeoutMs) });
-      const data = await response.arrayBuffer();
-      if (response.ok) return { status: response.status, headers: response.headers, data };
-      problem = `HTTP ${response.status}`;
-      if (response.status < 500 && response.status !== 429) attempt = maxAttempts;
-    } catch (error) {
-      problem = `connection failed (${error instanceof Error ? error.message : String(error)})`;
-      cause = error;
-    }
-    if (attempt >= maxAttempts) {
-      throw new Error(`Open Buildings Temporal ${url}: ${problem}`, { cause });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
-  }
-}
-
-const getJson = async <T>(url: string) =>
-  JSON.parse(new TextDecoder().decode((await get(url)).data)) as T;
-
-class FinishedResponse extends BaseResponse {
-  constructor(private readonly result: Awaited<ReturnType<typeof get>>) {
-    super();
-  }
-  override get ok() {
-    return true;
-  }
-  override get status() {
-    return this.result.status;
-  }
-  override getHeader(name: string) {
-    return this.result.headers.get(name) ?? undefined;
-  }
-  override getData() {
-    return Promise.resolve(this.result.data);
-  }
-}
-
-/** geotiff's own client gives up at the first dropped connection. */
-class RetryingClient extends BaseClient {
-  override async request({ headers }: RequestInit = {}) {
-    return new FinishedResponse(await get(this.url, headers));
-  }
-}
-
 /** The names of the bucket's manifests for a UTM zone, by year. */
 async function listManifests(epsg: number): Promise<Map<number, string[]>> {
   const byYear = new Map<number, string[]>();
@@ -240,9 +178,7 @@ async function listManifests(epsg: number): Promise<Map<number, string[]>> {
 
 /** The file's image with 1 m cells: an overview half the size of the full one. */
 async function meterImage({ url, bbox }: RasterSource): Promise<GeoTIFFImage> {
-  // Room for every window being read at once: a block evicted halfway fails the read.
-  const options: RemoteSourceOptions & BlockedSourceOptions = { cacheSize: 1024 };
-  const tiff = await fromCustomClient(new RetryingClient(url), options);
+  const tiff = await openRemoteTiff(url);
   for (let i = 0, count = await tiff.getImageCount(); i < count; i++) {
     const image = await tiff.getImage(i);
     if (image.getWidth() === bbox[2] - bbox[0]) return image;
@@ -295,28 +231,19 @@ async function readSaved(
   bbox: BBox,
 ): Promise<PresenceGrid | undefined> {
   const path = savedPaths(dir, year);
-  try {
-    const header = JSON.parse(await readFile(path.header, 'utf8')) as Omit<PresenceGrid, 'values'>;
-    if (header.epsg !== epsg || !bboxContains(header.bbox, bbox)) return undefined;
-    const values = new Uint8Array(await expand(await readFile(path.values)));
-    return cropGrid({ ...header, values }, bbox);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
+  const saved = await readDownload(path.header);
+  if (!saved) return undefined;
+  const header = JSON.parse(saved.toString()) as Omit<PresenceGrid, 'values'>;
+  if (header.epsg !== epsg || !bboxContains(header.bbox, bbox)) return undefined;
+  const values = await readDownload(path.values);
+  return values && cropGrid({ ...header, values: new Uint8Array(await expand(values)) }, bbox);
 }
 
 /** Save a year; the header goes last, so an interrupted write isn't taken for a download. */
 async function save(dir: string, { values, ...header }: PresenceGrid): Promise<void> {
   const path = savedPaths(dir, header.year);
-  await mkdir(dir, { recursive: true });
-  for (const [file, data] of [
-    [path.values, await compress(values)],
-    [path.header, JSON.stringify(header) + '\n'],
-  ] as const) {
-    await writeFile(`${file}.partial`, data);
-    await rename(`${file}.partial`, file);
-  }
+  await saveDownload(path.values, await compress(values));
+  await saveDownload(path.header, JSON.stringify(header) + '\n');
 }
 
 /**
