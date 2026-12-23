@@ -225,6 +225,7 @@ import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
+import type { EmojiCue } from './life/emoji';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
 import type { LiveTouch, Touches } from './touch/touches';
@@ -646,6 +647,8 @@ const SUN_MS = 1000;
 const SIDE_MS = 100;
 /** After a zoom stops this long, its throttled side work runs once more. */
 const SETTLE_MS = 150;
+/** Bubbles rest while the camera moves, and this long after. */
+const CUES_REST_MS = 150;
 /** The simulation starts this long after the first tiles show, however busy the compiler still is. */
 const LIFE_START_MS = 8000;
 /** Smoothing for the timing stats: each new sample's weight. */
@@ -1368,10 +1371,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const taps = new TapQueue();
   /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
-  const poking = (point: readonly [number, number], at: number) =>
-    !!poked &&
-    at - poked.at < POKE.againMs &&
-    Math.hypot(point[0] - poked.point[0], point[1] - poked.point[1]) < POKE.slop;
+  /** Where a place is in the picture on screen, CSS px. */
+  const onScreen = (at: readonly [number, number]) =>
+    viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
+      number,
+      number,
+    ];
+  /** Close to that click, or to where they are by now: they or the camera may have moved on. */
+  const poking = (point: readonly [number, number], at: number) => {
+    if (!poked || at - poked.at >= POKE.againMs) return false;
+    const { id, point: last } = poked;
+    const near = ([x, y]: readonly [number, number]) =>
+      Math.hypot(point[0] - x, point[1] - y) < POKE.slop;
+    const now = lifeAgents.find(({ inspectionId }) => inspectionId === id);
+    return near(last) || (!!now && !!drawnCamera && near(onScreen([now.lng, now.lat])));
+  };
   let carnivalBoosts: CarnivalBoosts | undefined;
   let candleFlare: CandleFlare | undefined;
   let requestedFireworks: FireworkRequest[] | undefined;
@@ -1384,6 +1398,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     requestedFireworks = undefined;
     if (!lifeActive() || lost) {
       touches?.clear();
+      touching = [];
+      reportTouchMoods();
       carnivalBoosts = undefined;
       candleFlare = undefined;
       if (programs?.fireworks) clearRequestedFireworks(programs.fireworks.display);
@@ -1733,7 +1749,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs?.boot ||
       (kind === 'speech' ? !speechEnabled || !options.dialogue : !emojiEnabled) ||
       inPast() ||
-      now - Math.max(lastInput, rideMovedAt) < 150 ||
+      now - Math.max(lastInput, rideMovedAt) < CUES_REST_MS ||
       !lifeActive() ||
       !watch.watched() ||
       camera.zoom < (kind === 'speech' ? MOMENTS.zoom : EMOJI_ZOOM) ||
@@ -1776,23 +1792,26 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
   };
 
-  /** Whoever comes to a window has a bubble of their own, which stays over the window. */
+  /**
+   * Whoever comes to a window has a bubble of their own, which stays over the window. So has whoever
+   * the camera moves with, once clicked: all other bubbles rest until it stands still.
+   */
   const reportTouchMoods = () => {
-    const shown = emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera;
-    const project = shown && viewportFor(drawnCamera!, drawnSize).project;
+    const riding = performance.now() - rideMovedAt < CUES_REST_MS && ride?.find(lifeAgents)?.agent;
+    const along = riding && riding.emoji?.poke ? riding : undefined;
+    if (!touching.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
-    for (const { id, at, age, bubble } of touching) {
-      if (!project || !bubble || age < bubble.from || age >= bubble.to) continue;
-      const [x, y] = project([...at]) as [number, number];
-      const up = (bubble.up ?? 1) * asciiBox(camera.zoom, 1)[1];
-      next.push({
-        id: `touch/${id}`,
-        subject: bubble.subject ?? 'person',
-        mood: bubble.mood,
-        point: [Math.round(x), Math.round(y - up)],
-      });
+    const add = (cue: EmojiCue, at: readonly [number, number], up = 1) => {
+      const [x, y] = onScreen(at);
+      const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
+      next.push({ ...cue, point: [...point] });
+    };
+    if (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera) {
+      for (const { id, at, age, bubble } of touching)
+        if (bubble && age >= bubble.from && age < bubble.to)
+          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
+      if (along) add(along.emoji!, [along.lng, along.lat]);
     }
-    if (!next.length && !touchMoods.length) return;
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();
     if (next.length === touchMoods.length && next.every((cue, i) => same(cue, touchMoods[i])))
@@ -2657,6 +2676,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       updateSun(now);
     }
     lifeAgents = [];
+    touches?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -3457,12 +3477,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
-   * where nothing can be read, and the tap is only the simulation's.
+   * where nothing can be read, and the tap is only the simulation's. The camera may ride on
+   * meanwhile: what is read is a copy, and goes by places on the ground.
    */
   const tapGround = (
     tap: Parameters<TapQueue['add']>[0],
     target: CellTargets,
-    current: () => boolean,
+    standing: () => boolean,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     const perPx = metersPerCssPx(camera) / dpr;
@@ -3477,7 +3498,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         featureAt: (index) => source.feature(index) ?? null,
       },
       (ground) => {
-        if (!current()) return;
+        if (!standing()) return;
         const at = performance.now();
         const reaction =
           ground &&
@@ -3580,15 +3601,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       picker.click(point);
       if (!eligible || !target || !source || !raster) return;
       const agents = lifeAgents;
-      const current = () =>
+      const standing = () =>
         epoch === tapEpoch &&
         lifeActive() &&
         !flight &&
         !lost &&
+        drawnLife?.generation === source.generation;
+      const current = () =>
+        standing() &&
         targets === target &&
         speechGeometry === geometry &&
-        camera === capturedCamera &&
-        drawnLife?.generation === source.generation;
+        camera === capturedCamera;
       rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
       const reading = captureTap(
         point,
@@ -3648,7 +3671,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           poked =
             agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
           if (!agent) {
-            if (placed || !tapGround(tap, target, current)) taps.add(tap);
+            if (placed || !tapGround(tap, target, standing)) taps.add(tap);
             return;
           }
           if (followable(agent)) {
