@@ -12,10 +12,11 @@ import {
 } from '@atlas/shared';
 import type { TilePoint } from '../raster/geometry';
 import { homely } from './errands';
-import { sample } from './exhaust';
 import { LifeLine, PLACE_STRIDE, type LifeGeometry } from './geometry';
 import { boundsOf } from './occupancy';
 import { insideRings } from './palay';
+// Not through anything that imports the tiles: a worker that starts itself never gets built.
+import { sample } from './random';
 
 /** x, y (tile units), 24-bit seed, and the x, y of the home's wall next to it. */
 export const YARD_STRIDE = 5;

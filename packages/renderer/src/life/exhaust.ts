@@ -3,7 +3,10 @@ import { frameBetween } from './frames';
 import { lngLatToTile, tileToLngLat } from '@atlas/shared';
 import type { TileId } from '../tiles';
 import { gustStrength, type MetricGust } from './pointer';
+import { sample } from './random';
 import { hasTurnSignals, type SIGNAL_VEHICLES } from './turn-signals';
+
+export { drawSeedOf, sample } from './random';
 
 export const PUFF = {
   cap: 96,
@@ -80,16 +83,6 @@ function smokesOf(vehicle: CraftType | undefined, seed: number): ExhaustEmitter[
   return own >= trail ? 'no' : own < trail * heavy ? 'heavy' : 'light';
 }
 
-/** Independent integer hash: never advances any of the simulation's random streams. */
-export function sample(seed: number, ordinal: number, tag: number) {
-  let x = (seed ^ Math.imul(ordinal + 1, 0x9e3779b9) ^ tag) >>> 0;
-  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
-  x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
-  return ((x ^ (x >>> 15)) >>> 0) / 0x1_0000_0000;
-}
-/** `VisibleAgent.drawSeed` of the `ordinal`th of those a seed makes: below every `inspectionId`. */
-export const drawSeedOf = (seed: number, ordinal: number) =>
-  -1 - Math.floor(sample(seed, ordinal, 97) * 0x1000000);
 export function emitter(seed: number, clock: number, vehicle?: CraftType): ExhaustEmitter {
   return {
     seed,

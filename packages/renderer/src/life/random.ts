@@ -22,3 +22,15 @@ export function hashString(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
 }
+
+/** Independent integer hash: never advances any of the simulation's random streams. */
+export function sample(seed: number, ordinal: number, tag: number) {
+  let x = (seed ^ Math.imul(ordinal + 1, 0x9e3779b9) ^ tag) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
+  x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
+  return ((x ^ (x >>> 15)) >>> 0) / 0x1_0000_0000;
+}
+
+/** `VisibleAgent.drawSeed` of the `ordinal`th of those a seed makes: below every `inspectionId`. */
+export const drawSeedOf = (seed: number, ordinal: number) =>
+  -1 - Math.floor(sample(seed, ordinal, 97) * 0x1000000);
