@@ -132,7 +132,7 @@ People, traffic and street hardware stay clear of them. Reduced motion holds the
 
 **Street markings.** Streets have rounded corners and their real width, or a legible least one for their class. How they are drawn follows how much ground a character covers:
 - From z17 to about z18.6 a street is a band of `:`, lighter for a larger street, so the network stands out between small roofs. Two kerbs would only run into each other there.
-- From there each side is one line, the kerb (`| / \ _ -`), brighter than the asphalt between. The asphalt is sparse and dim, and thickens where a lamp lights it.
+- From there each side is one line, the kerb (`| / \ _ - "`), brighter than the asphalt between. The asphalt is sparse and dim, and thickens where a lamp lights it.
 - An alley as narrow as a character is a single line.
 
 Over the asphalt lies paint, where there is room for it: a dashed line in the middle, a yellow one with lane dashes on wide main roads, crosswalks as bars along the street, stop lines and one-way arrows. Lines break at junctions and crossings. The lane layout is inferred from class, width and lanes, not surveyed. From about z19.4 a street also has manholes (`o`, `(=)`), drain grates at the kerbs (`#`) and patches of newer asphalt. These are decoration at seeded places, not survey data.
