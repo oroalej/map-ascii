@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import type { PeddlerConfig } from '@atlas/shared';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { BUYERS } from './buyers';
@@ -256,6 +256,20 @@ describe('a vendor who is asked to call', () => {
     expect(come([4, 3])).toBe(0);
   });
 
+  it('calls nobody who has so far to walk round that the vendor would be gone', () => {
+    const { far } = BUYERS;
+    onTestFinished(() => void Object.assign(BUYERS, { far }));
+    vendorAt(300);
+    click();
+    expect(run(12, () => guests().length > 0)).toBeLessThan(12);
+    town(NEAR);
+    // As if every door was round a long wall.
+    Object.assign(BUYERS, { far: 8 });
+    vendorAt(300);
+    click();
+    expect(run(12, () => guests().length > 0)).toBe(12);
+  });
+
   it('calls once more where nobody lives, shrugs and goes on', () => {
     town(ACROSS);
     const one = vendorAt(300);
@@ -419,6 +433,37 @@ describe('who comes, and when', () => {
       });
     });
     expect(together).toBeGreaterThan(20);
+  });
+
+  it('has nobody stand in the cart of another vendor beside theirs', () => {
+    world.setPeddlers([vendor, { ...vendor, id: 'fry', prop: 'fry-cart', serves: undefined }]);
+    const { peddlers } = world as unknown as { peddlers: Map<TileLife, PeddlerPopulation> };
+    for (let i = 0; i < 400 && (peddlers.get(life)?.owners.length ?? 0) < 2; i++) step();
+    const [one, other] = peddlers.get(life)!.owners as [PeddlerOwner, PeddlerOwner];
+    expect(one.config.serves).toBe('cup');
+    for (const [who, x] of [
+      [one, 300],
+      [other, 303],
+    ] as const) {
+      // prettier-ignore
+      const { route } = who;
+      const distance = Math.abs(x - route.a.x);
+      Object.assign(who, { distance, dir: 1, hx: route.hx, hy: route.hy });
+      Object.assign(who, { pause: who === other ? 1e6 : 0, nextCall: 1e6 });
+      Object.assign(who, { x: route.a.x + route.hx * distance, y: route.a.y });
+    }
+    click();
+    let stood = 0;
+    run(60, () => {
+      const cart = peddlerBodies('fry-cart', other, other.hx, other.hy);
+      for (const g of guests()) {
+        if (!g.pause) continue;
+        stood++;
+        const body = { ...metric(g), hx: 1, hy: 0, length: 0.5, width: 0.5 };
+        expect(cart.some((c) => bodiesOverlap(body, c))).toBe(false);
+      }
+    });
+    expect(stood).toBeGreaterThan(20);
   });
 
   it('gathers them in the light of the lamp, which burns until the last is served', () => {

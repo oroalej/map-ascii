@@ -17,8 +17,10 @@ import type { Gatherer, Mover, TileLife } from './simulate';
 import { doorsNear } from './street-doors';
 
 export const BUYERS = {
-  /** From how far they come, m, and how much of the ground is looked at in a step, cells. */
+  /** From how far they come, m; the longest way round anyone goes, or the vendor would be gone; and how
+   * much of the ground is looked at in a step, cells. */
   reach: 45,
+  far: 60,
   looks: 200,
   /** How many come at most, if the pack doesn't say, and never more than so many at once to all the
    * vendors; and how many of them were walking by, no further off than so many m. */
@@ -131,8 +133,8 @@ type Guard = {
 export type BuyersWorld = {
   /** Whether someone could stand there: no wall, water, street or track, and in this tile. */
   open(life: TileLife, at: Point): boolean;
-  /** Parked vehicles and carts, m. */
-  fixed(life: TileLife): Body[];
+  /** Parked vehicles, stalls and the other vendors, m. */
+  fixed(life: TileLife, caller: PeddlerOwner): Body[];
   /** Whether a walker is on their own and free to come along. */
   free(life: TileLife, walker: Mover): boolean;
   /** The time of day and the weather. */
@@ -150,6 +152,8 @@ export type BuyersWorld = {
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const lengthOf = (path: readonly Point[]) =>
+  path.reduce((sum, p, i) => sum + (i ? dist(path[i - 1]!, p) : 0), 0);
 const paceOf = ({ config }: PeddlerOwner) => BUYERS.pace[config.buyers?.pace ?? 'hurry'];
 
 export class Buyers {
@@ -182,7 +186,7 @@ export class Buyers {
   ): boolean {
     if (this.rounds.has(owner) || !owner.config.serves || owner.leaving) return false;
     const { world } = this;
-    const fixed = world.fixed(life);
+    const fixed = world.fixed(life, owner);
     const { route } = owner;
     let best: { at: Point; distance: number; spots: Point[]; clear: (at: Point) => boolean };
     for (const ahead of stops) {
@@ -391,7 +395,7 @@ export class Buyers {
     const pose = walker && life.pose(walker);
     const from = pose ? scaled(pose, 1 / perMeter) : comer.from;
     const path = round.ground.route(from, spot, this.standing(round));
-    if (!path) return true;
+    if (!path || lengthOf(path) > BUYERS.far) return true;
     const to = path[1] ?? spot,
       far = dist(from, to) || 1;
     const { x, y } = scaled(from, perMeter);
