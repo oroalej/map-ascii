@@ -32,9 +32,18 @@ it('parts the blades in a ring that opens, and lets them stand up again', () => 
   expect(ring(LAWN, 1.7)).toEqual([]);
 });
 
+it('leaves nothing standing between them, and the night to the shader', () => {
+  const marks = (night: number) => marksAt(click(LAWN, 1, { again: 9, night }), 0.8);
+  const inside = new Set(marks(0).map(({ across, down }) => `${across} ${down}`));
+  for (let down = -2; down <= 2; down++)
+    for (let across = -3; across <= 3; across++) expect(inside).toContain(`${across} ${down}`);
+  expect(marks(0).some(({ glyph }) => glyph === ' ')).toBe(true);
+  expect(marks(1)).toEqual(marks(0));
+});
+
 it('parts only what is grass', () => {
   const beyond = (rows: readonly string[]) =>
-    ring(rows, 0.8).filter(({ across }) => across * 0.7 >= 1).length;
+    marksAt(click(rows, 1, { again: 9 }), 0.8).filter(({ across }) => across * 0.7 >= 1).length;
   expect(beyond(LAWN)).toBeGreaterThan(5);
   expect(beyond(VERGE)).toBe(0);
 });

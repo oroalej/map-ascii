@@ -47,7 +47,7 @@ function leaning(dx: number, dy: number, dice: number): string {
 
 function parted({ kindAt }: TouchedGround, seed: number): Part {
   const rows = Math.floor(PARTED.reach / RINGS.aspect);
-  return ({ age, wide, tall, night, mark }) => {
+  return ({ age, wide, tall, mark }) => {
     const open = PARTED.reach * easeOut(age / PARTED.opens);
     for (let dy = -rows; dy <= rows; dy++)
       for (let dx = -Math.floor(PARTED.reach); dx <= PARTED.reach; dx++) {
@@ -55,15 +55,21 @@ function parted({ kindAt }: TouchedGround, seed: number): Part {
         const hash = cellHash(dx + seed, dy);
         const dice = (hash & 255) / 256;
         // Only what is grass has blades; and the ring runs over them, brighter where it is by now.
-        if (far > open || dice < PARTED.bare || kindAt(dx * wide, dy * tall) !== 'grass') continue;
+        if (far > open || kindAt(dx * wide, dy * tall) !== 'grass') continue;
         const up = age - PARTED.lies - PARTED.later * far - 0.15 * (((hash >>> 8) & 255) / 256);
         if (up > PARTED.rises) continue;
+        if (dice < PARTED.bare) {
+          // Or the lawn's own blades would stand upright in it.
+          mark(' ', dx, dy, PARTED.color);
+          continue;
+        }
         const crest = age < PARTED.opens && open - far < 1.2;
         mark(
           up > 0 ? '|' : far < 1 ? '.' : leaning(dx, dy, ((hash >>> 16) & 255) / 256),
           dx,
           dy,
-          faded(crest ? PARTED.crest : PARTED.color, (up > 0 ? 1 : 0) + (night > DUSK ? 1 : 0)),
+          // As they are by day: the night falls on them as on all that is on the ground.
+          faded(crest ? PARTED.crest : PARTED.color, up > 0 ? 1 : 0),
         );
       }
   };
