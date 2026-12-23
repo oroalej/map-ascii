@@ -39,6 +39,6 @@ it('makes patches a few meters large, not single wet stones', () => {
 
 it('reads the same hollows in the shaders', () => {
   expect(puddleGlsl).toContain(`skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u)`);
-  expect(puddleGlsl).toContain(`mix(${PUDDLES.first}, ${PUDDLES.soaked}, u_wet * (2.0 - u_wet))`);
+  expect(puddleGlsl).toContain(`mix(${PUDDLES.first}, ${PUDDLES.soaked}, wet * (2.0 - wet))`);
   expect(puddleGlsl).not.toMatch(/undefined|NaN/);
 });
