@@ -3697,6 +3697,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             moon,
             looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
             time: reducedMotion ? 0 : time,
+            flooded: flooding() && waters!.depth,
             focused: isFocused(focus),
             held: focus.mask,
             heldLife: focus.life,
@@ -4159,6 +4160,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
       attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
       featureAt: (index) => source.feature(index) ?? null,
+      flooded: flooding() ? waters!.depth(...at) : 0,
     };
   };
 

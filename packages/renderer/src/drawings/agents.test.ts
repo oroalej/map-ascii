@@ -1,5 +1,5 @@
 import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
 import { SERVED, SERVED_COLORS } from '../characters';
@@ -22,6 +22,7 @@ import { themes } from '../theme';
 import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
+import { WADING } from './wading';
 import type { DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { Role } from './stamps';
@@ -616,6 +617,59 @@ it('throws up water behind it in the wet, and none while the clock stands', () =
   expect(Math.max(...seen)).toBeLessThanOrEqual(4);
   expect(new Set(seen).size).toBeGreaterThan(1);
   expect([drops(0, 8), drops(100)]).toEqual([0, 0]);
+});
+
+describe('in the flood', () => {
+  const deep = (depth: number, time = 100) => ({ time, flooded: () => depth });
+  const beside = (who: VisibleAgent, depth: number, time = 100, zoom = 21) =>
+    draw(frameOf([who], { camera: { ...camera, zoom } }, deep(depth, time)));
+
+  it('leaves a wake instead of spray, the longer the faster, and none while the clock stands', () => {
+    // It heads right: what is behind it is to the left.
+    const behind = (depth: number, speed: number, time?: number) => {
+      const [body, ...marks] = beside(car(0, 0, { speed }), depth, time);
+      return body!.col - Math.min(body!.col, ...marks.map(({ col }) => col));
+    };
+    expect(behind(0.2, 4)).toBeGreaterThan(behind(0.2, 1) + 3);
+    expect(behind(0.2, 1)).toBeGreaterThan(0);
+    // Only a wet street, and a map that keeps still.
+    expect(beside(car(0, 0, { speed: 8 }), 0.03).length).toBeLessThanOrEqual(5);
+    expect(beside(car(0, 0, { speed: 8 }), 0.3, 0)).toHaveLength(1);
+    // Whoever stands in it pushes nothing.
+    expect(beside(car(0, 0, { speed: 0 }), 0.06)).toHaveLength(1);
+  });
+
+  it('has hardly anything round what is only a character or two, and an end to it all', () => {
+    const marks = (zoom: number) => beside(car(0, 0, { speed: 4 }), 0.3, 100, zoom).length - 1;
+    expect(marks(20)).toBeGreaterThan(8);
+    expect(marks(18.5)).toBeLessThanOrEqual(2);
+    expect(marks(17)).toBe(0);
+    const jam = Array.from({ length: 200 }, (_, i) =>
+      car((i % 20) * 1.5, Math.floor(i / 20) * 2, { speed: 4 }),
+    );
+    expect(draw(frameOf(jam, {}, deep(0.3))).length).toBeLessThanOrEqual(200 + WADING.most);
+  });
+
+  it('opens rings round the legs of whoever walks through it, under umbrellas as well', () => {
+    const look = { paint: 3, lateral: 0, back: 0, flap: 1 } as const;
+    const wet = { figure: 'umbrella', canopy: { figure: 'adult', paint: 2, open: 1 }, ...look };
+    for (const people of [[{ figure: 'adult', ...look }], [wet]] as VisibleAgent['people'][]) {
+      const who = agent(0, 0, { people: people!, drawSeed: 40 });
+      expect(beside(who, 0.3).length).toBeGreaterThan(1);
+      // A sidewalk is higher than its street, unless the simulation says that they are in it.
+      expect(beside(who, 0.1)).toHaveLength(1);
+      expect(beside({ ...who, speed: 0.6 }, 0.1).length).toBeGreaterThan(1);
+    }
+  });
+
+  it('keeps the brackets of whom the camera follows as close as on dry ground', () => {
+    const followed = car(0, 0, { speed: 3 });
+    const at = (depth: number) =>
+      draw(frameOf([followed], {}, { ...deep(depth), followed }))
+        .slice(-2)
+        .map(({ col }) => col);
+    expect(at(0.4)).toEqual(at(0));
+  });
 });
 
 it('has a locomotive smoke, the way the wind blows', () => {

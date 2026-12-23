@@ -144,9 +144,10 @@ it('gives every animal its own way to take it', () => {
 });
 
 it('answers for trees, water and grass', () => {
-  const touch = (kind: 'crown' | 'water' | 'grass') => names(answer({ kind, ...at }));
+  const touch = (kind: 'crown' | 'water' | 'flood' | 'grass') => names(answer({ kind, ...at }));
   expect(touch('crown')).toEqual(['shake']);
   expect(touch('water')).toEqual(['plop']);
+  expect(touch('flood')).toEqual(['splash']);
   expect(touch('grass')).toEqual(['swish']);
 });
 

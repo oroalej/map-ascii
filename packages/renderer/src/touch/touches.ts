@@ -24,10 +24,10 @@ export type Pen = {
 };
 
 /**
- * Where its characters show: on water only, on open ground only (both under the trees and whoever
- * is there), or over everything.
+ * Where its characters show: on water only, on open ground only, on streets as well (all under the
+ * trees and whoever is there), or over everything.
  */
-export type TouchLayer = 'water' | 'ground' | 'over';
+export type TouchLayer = 'water' | 'ground' | 'flood' | 'over';
 
 export type Touch = {
   at: readonly [number, number];
@@ -67,7 +67,7 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'grass' }
+  | { kind: 'crown' | 'water' | 'flood' | 'grass' }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
