@@ -4,7 +4,18 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
-import { clamp, closeness, fade, hearFrom, inHours, nearness, ramp, share, spread } from './view';
+import {
+  atHand,
+  clamp,
+  closeness,
+  fade,
+  hearFrom,
+  inHours,
+  nearness,
+  ramp,
+  share,
+  spread,
+} from './view';
 import type { Heard as From } from './view';
 import type { LoopName, ShotName } from './synth';
 
@@ -343,7 +354,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
   const out = new Map<Heard, Crowd>();
   let from: From;
   const hear = (name: Heard, times = 1) => {
-    const near = closeness(from, carryOf(name));
+    // A cat purrs only for whoever pets it.
+    const near = (name === 'purr' ? atHand : closeness)(from, carryOf(name));
     if (near <= 0) return;
     // Here a call only gets rarer farther out. `calls` makes it quieter.
     const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
@@ -433,7 +445,7 @@ export function loopLevels(
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
-    const level = 0.45 * shower.rain * near * fade(closeness(from, carryOf('rain')));
+    const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
     if (level > rain.level) rain = { level, pan: from.pan };
   }
   set('rain', rain.level, rain.pan);

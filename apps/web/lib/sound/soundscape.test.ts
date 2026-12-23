@@ -290,6 +290,29 @@ it('ends what is left of an answer when the same one is clicked again, or nobody
   stop();
 });
 
+it('ends the hum of a lamp that is switched off again, or whose block goes dark', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const click = async (
+    change: { kind: 'lamp' } | { kind: 'outage'; crowd: false },
+    on: boolean,
+  ) => {
+    emit('interact', { ...change, on, lng: 0, lat: 0 } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every sound so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  await click({ kind: 'lamp' }, true);
+  expect(cut()).toEqual([false, false]);
+  await click({ kind: 'lamp' }, false);
+  expect(cut()).toEqual([true, true, false]);
+  await click({ kind: 'lamp' }, true);
+  await click({ kind: 'outage', crowd: false }, true);
+  expect(cut()).toEqual([true, true, true, true, true, false]);
+  stop();
+});
+
 it('answers the click that first lets the page make sound', async () => {
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   s = { ...s, rain: 0 };

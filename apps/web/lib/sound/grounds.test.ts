@@ -103,7 +103,7 @@ it('has videoke only in the pack’s hours, song by song', () => {
   expect(loop('videoke', at(20), service).level).toBeGreaterThan(0.5);
 });
 
-it('has no radio, videoke or mall in a brownout, while the market goes on', () => {
+it('has no radio, videoke, mall, pots or chimes in a brownout, while the market goes on', () => {
   const local = {
     videoke: { hours: { from: 16, to: 21 } },
     markets: { sites: [site], hours: { from: 5, to: 21 } },
@@ -112,5 +112,13 @@ it('has no radio, videoke or mall in a brownout, while the market goes on', () =
   const levels = (s: Surroundings) =>
     ['homes', 'videoke', 'mall', 'market'].map((name) => loop(name, s, local).level > 0);
   expect(levels(evening)).toEqual([true, true, true, true]);
-  expect(levels({ ...evening, dark: true })).toEqual([false, false, false, true]);
+  const out = { ...evening, dark: true };
+  expect(levels(out)).toEqual([false, false, false, true]);
+  const calls = (s: Surroundings) =>
+    ['pots', 'chime', 'vendorCall'].map((name) => rate(name, s, local) > 0);
+  expect(calls(evening)).toEqual([true, true, true]);
+  expect(calls(out)).toEqual([false, false, true]);
+  const station = scene(ground({ building_station: 0.1 }));
+  expect(rate('chime', station)).toBeGreaterThan(0);
+  expect(rate('chime', { ...station, dark: true })).toBe(0);
 });

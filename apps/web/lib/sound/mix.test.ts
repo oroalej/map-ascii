@@ -172,6 +172,9 @@ it('hears a little cloud softer than the rain itself, the nearer the louder, and
   expect(here).toBeLessThan(gain('rain', scene({ rain: 1 })));
   expect(loopLevels(cloud(0.6)).get('rain')!.pan).toBeGreaterThan(0);
   expect(gain('rain', cloud(5))).toBe(0);
+  // From as far up as one can be made, it is heard at the edge of the view too.
+  const above = (lng: number) => gain('rain', cloud(lng, viewFrom(17, 0)));
+  expect(above(4.5)).toBeGreaterThan(0.3 * above(0));
   for (const rain of [0.05, 1])
     expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
 });
@@ -384,9 +387,14 @@ it('hears a cat purr while it is petted, and no dog bark that is', () => {
     [...crowds(scene({ agents: [person({ kind, rest })] })).keys()].join();
   expect([pet('cat', 'purr'), pet('cat', 'lie')]).toEqual(['purr', 'meow']);
   expect([pet('dog', 'purr'), pet('dog', 'lie')]).toEqual(['', 'bark']);
-  const cat = (lng: number) =>
-    gain('purr', scene({ agents: [person({ kind: 'cat', rest: 'purr', lng: lng * HALF })] }));
-  expect(cat(0)).toBeGreaterThan(0);
-  // It is for whoever is close by.
-  expect(cat(0.5)).toBe(0);
+  const cat = (lng: number) => {
+    const agents = [person({ kind: 'cat', rest: 'purr', lng: lng * HALF })];
+    return loopLevels(scene({ agents })).get('purr');
+  };
+  // The hand is on it wherever it lies in the view, and it is softer off to the side.
+  const [here, aside] = [cat(0)!, cat(0.9)!];
+  expect(aside.gain).toBeLessThan(here.gain);
+  expect(aside.gain).toBeGreaterThan(0.4 * here.gain);
+  expect(aside.pan).toBeGreaterThan(0.5);
+  expect(cat(5)).toBeUndefined();
 });

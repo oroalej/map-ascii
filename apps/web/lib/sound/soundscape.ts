@@ -165,6 +165,8 @@ export function startSoundscape(
       // Whoever may be poked again has one voice, too.
       who = tap.reply ? id : hornOf(tap.agent);
     } else if ('feature' in tap) whom = buildingOf(tap.feature);
+    // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
+    else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) reply(sound, tap, s, sound.who ?? who, ended);
