@@ -23,7 +23,7 @@ import { packAgents, packedTransferables, unpackAgents, type PackedAgents } from
 import { RecentKeys } from './recent-keys';
 import { spawnMargin, type LifeViewContext } from './births';
 import { LifePreparation } from './preparation';
-import type { VisitorActs } from './hold';
+import type { HoldReceipt, VisitorActs } from './hold';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
@@ -73,6 +73,7 @@ export type FrameResult = {
   signalOffsets?: SignalOffsets;
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
+  hold?: HoldReceipt;
   terrain?: TerrainSnapshot | null;
   profile?: ProfileSample;
 };
@@ -191,6 +192,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.signalOffsets && { signalOffsets: world.signalOffsets }),
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
+    ...(world.holdReceipt && { hold: world.holdReceipt }),
   };
 }
 
@@ -291,6 +293,7 @@ export function createLifeWorkerApi(
           procession: result.procession,
           folklore: result.folklore,
           tapReceipts: result.tapReceipts,
+          hold: result.hold,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

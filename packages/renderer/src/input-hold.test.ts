@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attachInput, flicked, HOLD, type Grip, type Press } from './input';
+import { attachInput, flicked, HOLD, type Flick, type Grip, type Press } from './input';
 
 type Sent = { x?: number; y?: number; id?: number; type?: string; buttons?: number };
 let detach: () => void;
 let canvas: HTMLCanvasElement;
 let time = 0;
 const intents = {
-  pan: vi.fn(),
+  pan: vi.fn<(dx: number, dy: number) => void>(),
   zoom: vi.fn(),
   hover: vi.fn(),
   tap: vi.fn(),
-  flick: vi.fn(),
+  flick: vi.fn<(flick: Flick) => void>(),
   press: vi.fn<(point: [number, number], pointerType: string) => Press | undefined>(),
   poking: vi.fn(() => false),
 };

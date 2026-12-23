@@ -17,8 +17,50 @@ export type LifeHold = {
   done?: 'down' | 'back';
 };
 
+/** What the simulation made of it, with every frame while the hold is sent. */
+export type HoldReceipt = {
+  id: number;
+  /** `refused`: they can't be held just now. `over`: they stand again, or were let go. */
+  state: 'held' | 'refused' | 'over';
+  /** Where whoever was carried came down: where they were let go, close by, in water, or back. */
+  landed?: 'there' | 'near' | 'water' | 'back' | 'gone';
+};
+
 /** What the visitor does to the simulated city just now, besides clicking (`LifeWorld.step`). */
 export type VisitorActs = { hold?: LifeHold };
+
+/** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */
+export class HoldLine {
+  private serial = 0;
+  private hold: LifeHold | undefined;
+  private generation: number | undefined;
+  private state: HoldReceipt['state'] | undefined;
+
+  begin(hold: Omit<LifeHold, 'id' | 'done'>, generation: number | undefined): number {
+    this.hold = { ...hold, id: ++this.serial };
+    this.generation = generation;
+    this.state = undefined;
+    return this.serial;
+  }
+  move(at: LifeHold['at']) {
+    if (this.hold && !this.hold.done) this.hold = { ...this.hold, at };
+  }
+  end(done: NonNullable<LifeHold['done']>) {
+    if (this.hold) this.hold = { done, ...this.hold };
+  }
+  /** What to send with the next step. Another generation of the simulation knows nobody of the last. */
+  message(generation: number | undefined): LifeHold | undefined {
+    if (generation !== this.generation) this.hold = undefined;
+    return this.hold;
+  }
+  /** Each change in how it stands, once. */
+  consume(receipt: HoldReceipt | undefined): HoldReceipt | undefined {
+    if (!receipt || receipt.id !== this.hold?.id || receipt.state === this.state) return;
+    this.state = receipt.state;
+    if (receipt.state !== 'held') this.hold = undefined;
+    return receipt;
+  }
+}
 
 const LIGHT = new Set<VisibleAgent['vehicle']>(['tricycle', 'motorcycle', 'bicycle']);
 

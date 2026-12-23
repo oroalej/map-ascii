@@ -245,7 +245,7 @@ import {
 } from './forage';
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
-import type { VisitorActs } from './hold';
+import type { HoldReceipt, VisitorActs } from './hold';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -10132,6 +10132,8 @@ export class LifeWorld {
   private barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
   tapReceipts?: readonly TapReceipt[];
+  /** How the hold sent with the last step stands (life/hold.ts). */
+  holdReceipt?: HoldReceipt;
   enableTaps() {
     this.tapSources ??= new TapSources();
   }

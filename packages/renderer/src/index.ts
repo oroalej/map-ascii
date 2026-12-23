@@ -168,6 +168,7 @@ import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
 import { describeAgent } from './life/describe';
+import { HoldLine, type HoldAct } from './life/hold';
 import { pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
@@ -1399,6 +1400,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let hold: Hold | undefined;
   let holdGeneration: number | undefined;
   let carriedAt = -Infinity;
+  /** Whoever is petted or carried, as the simulation is told of it. */
+  const hands = new HoldLine();
   const dropHold = () => {
     hold?.drop();
     hold = undefined;
@@ -1556,6 +1559,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const pointer = lifePointer(size);
       if (flight) clearTaps();
       const tapBatch = taps.batch(drawnLife?.generation);
+      const held = hands.message(drawnLife?.generation);
       const stepDelta = lifePause.delta;
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
@@ -1617,6 +1621,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               : {}),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
+            ...(held && { acts: { hold: held } }),
           },
           visible: [
             camera.zoom,
@@ -1699,6 +1704,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
+      if (hands.consume(drawnLife?.hold)?.state === 'refused') dropHold();
       agents = drawnLife?.agents ?? [];
       folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
@@ -3535,6 +3541,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ...point,
     ]) as [number, number];
 
+  const hand = ({ act, agent }: { act: HoldAct; agent: VisibleAgent }, pointer: string): Grip => {
+    const at = [agent.lng, agent.lat] as const;
+    hands.begin({ act, who: agent.inspectionId!, at, pointer }, drawnLife?.generation);
+    return {
+      move: (point) => hands.move(groundAt(point)),
+      end: (broken) => hands.end(broken ? 'back' : 'down'),
+    };
+  };
   /** Who takes what a hold is on, each by its own rules. */
   const takers: {
     [Act in HoldThing['act']]?: (
@@ -3542,7 +3556,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       point: [number, number],
       pointerType: string,
     ) => Grip | undefined;
-  } = {};
+  } = {
+    pet: (thing, _point, pointerType) => hand(thing, pointerType),
+    lift: (thing, _point, pointerType) => hand(thing, pointerType),
+  };
 
   /** What a press that stays put is on (touch/hold.ts), and which part takes it. */
   const holdMap: HoldMap = {
@@ -3713,10 +3730,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const geometry = speechGeometry;
       const capturedCamera = camera;
       const shown = shownFrame();
-      const signal = placement && tapSignalFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
-      const carnival =
-        placement && tapCarnivalFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
-      const candle = placement && tapCandleFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
+      const signal = placement && tapSignalFixture(fixtures, [at[0], at[1]], placement.toCell);
+      const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
+      const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
       tapFollowed = false;
       picker.click(point);
       if (!eligible || !target || !source || !shown) return;
@@ -3738,7 +3754,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         {
           generation: source.generation!,
           frame: source.tapFrame!,
-          at: [at[0]!, at[1]!],
+          at: [at[0], at[1]],
           pointer: pointerType,
           pointerRevision: tapPointer.revision,
           cellMeters: metersPerCssPx(camera) * lifeCell().width,
