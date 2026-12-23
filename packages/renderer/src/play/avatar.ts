@@ -115,8 +115,9 @@ export const PLAY = {
     /** How long it stands before it backs out to turn, and to go around something. */
     turnAfterS: 0.3,
     aroundAfterS: 2.5,
-    /** How far it backs out at once, at most. */
+    /** How far it backs out at once, at most, and how often in the same place to turn. */
     back: 6,
+    tries: 3,
   },
   bird: {
     speed: 13,
@@ -160,8 +161,8 @@ type Memory = {
   backed: number;
   /** Where it last backed out to go around something. */
   tried: Point | undefined;
-  /** Where it last backed out to turn, facing where, and where it should go. */
-  turned: { at: Body; aim: Point } | undefined;
+  /** Where it last backed out to turn, facing where, where it should go, and how often. */
+  turned: { at: Body; aim: Point; times: number } | undefined;
 };
 const memories = new WeakMap<Avatar, Memory>();
 const newMemory = (): Memory => ({
@@ -845,12 +846,14 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
 const isAround = ({ x, y }: Point) => Math.hypot(x - here.x, y - here.y) < PLAY.autopilot.back;
 /** Whether it has backed out here to go around something, and didn't get past. */
 const triedHere = ({ tried }: Memory) => !!tried && isAround(tried);
-/** Whether it has backed out here to turn, and stands and should go as it did then. */
-const turnedHere = ({ turned }: Memory) =>
-  !!turned &&
+/** How often it has backed out here to turn, standing as it does and with the same way to go. */
+const timesTurnedHere = ({ turned }: Memory) =>
+  turned &&
   isAround(turned.at) &&
   turned.at.hx * here.hx + turned.at.hy * here.hy > 0.97 &&
-  turned.aim.x * aim.x + turned.aim.y * aim.y > 0.95;
+  turned.aim.x * aim.x + turned.aim.y * aim.y > 0.95
+    ? turned.times
+    : 0;
 
 const from = newBody();
 /** How far to back out to get around what is right ahead, m; 0 when that doesn't help. */
@@ -868,7 +871,7 @@ function backToGoAround(memory: Memory): number {
 
 /** Back out, so that the car turns to where it should go or at least gets out of where it is. */
 function backOut(memory: Memory) {
-  const { aligned, back, turning, leg } = PLAY.autopilot;
+  const { aligned, back, turning, leg, tries } = PLAY.autopilot;
   const signed = offAim(here);
   const off = Math.abs(signed);
   memory.back = memory.backed = memory.wheel = 0;
@@ -876,9 +879,10 @@ function backOut(memory: Memory) {
     memory.back = backToGoAround(memory);
     return;
   }
-  // It did that here, and it is here again: nothing opens up, so it stands.
-  if (turnedHere(memory)) return;
-  memory.turned = { at: { ...here }, aim: { ...aim } };
+  // It did that here a few times, and it is here again: nothing opens up, so it stands.
+  const times = timesTurnedHere(memory);
+  if (times >= tries) return;
+  memory.turned = { at: { ...here }, aim: { ...aim }, times: times + 1 };
   // In reverse the front goes the other way than the wheel.
   const side = signed > 0 ? -1 : 1;
   const curve = 1 / radiusAt(turning);

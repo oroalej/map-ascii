@@ -524,7 +524,7 @@ describe('a car that is told where to go', () => {
     });
     for (const degrees of [45, 60]) {
       const driver = car(0, 2);
-      expect(run(driver, go(degrees), world, 14)).toBe(0);
+      expect(run(driver, go(degrees), world, 22)).toBe(0);
       const { x, y } = driver;
       expect(x).toBeGreaterThan(20);
       run(driver, go(degrees), world, 6);

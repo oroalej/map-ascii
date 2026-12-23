@@ -313,6 +313,30 @@ describe('traffic and the visitor', () => {
     }
   });
 
+  it('is about back in its lane where the road ends behind them', () => {
+    // Still out on the wrong side, it would stand nose to nose with whoever turns in.
+    const b = new LifeBuilder();
+    b.line([point(-280, 0), point(0, 0)], LifeLine.roadMid, 6);
+    b.line([point(0, -250), point(0, 0), point(0, 250)], LifeLine.roadMid, 6);
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    world.sync([{ key: 'street', tile, life: b.finish() }]);
+    const life = empty(worldTiles(world).get('street')!);
+    const car = { ...street().car(0), ...point(-60, 0), d: 220 * pm };
+    life.movers.push(car);
+    stepWorld(world);
+    const player = presence(-30, laneOf(life, car));
+    let out = 0,
+      most = 0;
+    for (let t = 0; t < 30 && car.line === 0; t += 0.05) {
+      out = Math.abs(car.roadShift ?? 0);
+      most = Math.max(most, out);
+      stepWorld(world, player);
+    }
+    expect(car.line).toBe(1);
+    expect(most).toBeGreaterThan(1.2);
+    expect(out).toBeLessThan(0.6);
+  });
+
   it('comes back to its lane without a jump when they leave', () => {
     const f = street({ width: 7 });
     const car = f.car(-60);

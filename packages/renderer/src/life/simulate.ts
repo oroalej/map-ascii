@@ -8000,8 +8000,10 @@ export class TileLife {
         m.roadShift !== undefined &&
         m.roadSteering === undefined &&
         !this.blockedRestoration.has(m) &&
-        !this.cornerWithin(m, m.from, m.d) &&
-        !this.cornerWithin(m, m.from + m.dir, this.segment(m.from, m.from + m.dir) - m.d)
+        // Out for the visitor, it comes back before a bend too, or it would meet others there.
+        (this.goingRound.has(m) ||
+          (!this.cornerWithin(m, m.from, m.d) &&
+            !this.cornerWithin(m, m.from + m.dir, this.segment(m.from, m.from + m.dir) - m.d)))
       ) {
         m.roadShift += this.steerShift(
           m,
