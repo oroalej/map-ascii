@@ -196,9 +196,7 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
     const profile = taper(need, step, smoothM, own);
     let fits = true;
     for (let i = 0; fits && i < samples; i++) {
-      // From one side straight to the other: that needs a steeper bend.
-      if (i && Math.abs(profile[i]! - profile[i - 1]!) > step + 1e-6) fits = false;
-      else if (profile[i]) {
+      if (profile[i] || need[i]) {
         const s = near(i);
         // Where nothing clears, the movement guard stops it whichever way it bends.
         fits = s === undefined || !!clear(s, profile[i]!, yawAt(profile, i)) || (!need[i] && !clear(s, 0)); // prettier-ignore
@@ -230,8 +228,8 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
 
 /**
  * A smooth profile that keeps each sample's required shift and changes by at most `step` per
- * sample. A shift to one side is kept until the other side's requirement outweighs it. `own` is how
- * far left it may stay for longer (`keepM`), m.
+ * sample, crossing from one side to the other where their requirements are even. `own` is how far
+ * left it may stay for longer (`keepM`), m.
  */
 export function taper(
   need: Float32Array,
@@ -258,17 +256,37 @@ export function taper(
     for (let i = 0; i < n; i++) side[i] = Math.max(short[i]!, Math.min(long[i]!, most));
     for (let i = 1; i < n; i++) side[i] = Math.max(side[i]!, side[i - 1]! - step);
     for (let i = n - 2; i >= 0; i--) side[i] = Math.max(side[i]!, side[i + 1]! - step);
-    // Averaging rounds the bend's corners, so the nose turns gradually; it keeps the slope.
-    const sharp = Float32Array.from(side);
-    for (let i = 0; i < n; i++) {
-      let sum = 0;
-      for (let j = i - r; j <= i + r; j++) sum += sharp[Math.max(0, Math.min(n - 1, j))]!;
-      side[i] = sum / (2 * r + 1);
-    }
   }
+  let sharp: Float32Array = right.map((shift, i) => (shift >= left[i]! ? shift : -left[i]!));
+  // From one side to the other it crosses over at that slope too, centred on where they are even.
+  for (const most of [2 * step, step]) sharp = eased(sharp, most);
+  // Averaging rounds the bend's corners, so the nose turns gradually; it keeps the slope.
   const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = right[i]! >= left[i]! ? right[i]! : -left[i]!;
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let j = i - r; j <= i + r; j++) sum += sharp[Math.max(0, Math.min(n - 1, j))]!;
+    out[i] = sum / (2 * r + 1);
+  }
   return out;
+}
+
+/**
+ * Halfway between the nearest profiles above and below that change by at most `step` per sample:
+ * the same one, where it already does.
+ */
+function eased(profile: Float32Array, step: number): Float32Array {
+  const above = Float32Array.from(profile),
+    below = Float32Array.from(profile);
+  const n = profile.length;
+  for (let i = 1; i < n; i++) {
+    above[i] = Math.max(above[i]!, above[i - 1]! - step);
+    below[i] = Math.min(below[i]!, below[i - 1]! + step);
+  }
+  for (let i = n - 2; i >= 0; i--) {
+    above[i] = Math.max(above[i]!, above[i + 1]! - step);
+    below[i] = Math.min(below[i]!, below[i + 1]! + step);
+  }
+  return above.map((shift, i) => (shift + below[i]!) / 2);
 }
 
 /** `side` with every dip shorter than `gap` samples filled up to the lower of its two ends. */
@@ -291,4 +309,15 @@ export function bendAt(profile: Float32Array, s: number): number {
   if (at >= last) return profile[last]!;
   const i = Math.floor(at);
   return profile[i]! + (profile[i + 1]! - profile[i]!) * (at - i);
+}
+
+/** How fast a profile moves sideways `s` metres along it, m per metre, changing evenly. */
+export function bendSlope(profile: Float32Array, s: number): number {
+  const last = profile.length - 1;
+  const at = Math.max(0, Math.min(last + 1, s / LANE_BEND.sampleM));
+  const i = Math.floor(at);
+  const slope = (k: number) =>
+    (profile[Math.min(last, k + 1)]! - profile[Math.max(0, Math.min(last, k - 1))]!) /
+    (2 * LANE_BEND.sampleM);
+  return slope(i) + (slope(i + 1) - slope(i)) * (at - i);
 }
