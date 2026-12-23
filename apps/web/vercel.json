@@ -7,8 +7,7 @@
     "deploymentEnabled": {
       "**": false,
       "production": true,
-      "preview/**": true,
-      "claude/**": true
+      "preview/**": true
     }
   },
   "headers": [

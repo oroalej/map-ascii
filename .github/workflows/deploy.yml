@@ -43,7 +43,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - run: git push --force origin "HEAD:refs/heads/preview/$PR"
+      - run: |
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --allow-empty -m "Preview of PR $PR"
+          git push --force origin "HEAD:refs/heads/preview/$PR"
 
       - name: Take the label off, so adding it again makes a new preview
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/preview"
