@@ -54,7 +54,7 @@ void main() {
   vec2 land = meters + ${float(LAND.sway)} * sin(meters.yx * ${TURN} + vec2(${LAND.phase.map(float).join(', ')}));
   vec2 block = floor(land / ${float(LAND.block)});
   vec2 p = land - block * ${float(LAND.block)};
-  ivec2 patch_ = (ivec2(block) & ${LAND.around - 1}) * ivec2(${PATCH.cols}, ${PATCH.rows});
+  ivec2 patch_ = ((ivec2(block) + ${LAND.around}) % ${LAND.around}) * ivec2(${PATCH.cols}, ${PATCH.rows});
   ivec4 cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, 0));
   bool turned = cut.a > 127;
   // How much ground a character covers that way, m.
@@ -90,10 +90,11 @@ void main() {
 
   bool rice = look >= ${Look.seedlings} && look <= ${Look.gold};
   bool wet = look == ${Look.water} || look == ${Look.seedlings};
+  bool tall = look == ${Look.corn} || look == ${Look.tassels} || look == ${Look.cane} || look == ${Look.plumes};
   vec2 press = pressAt(at, meters);
   float gust = length(press);
   float wave = 0.0;
-  if (rice || wet) {
+  if (rice || wet || tall) {
     wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0), min(gust, 1.0));
     // A stalk here and there is ahead of the others.
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0);
@@ -135,6 +136,45 @@ void main() {
     glyph = hill ? (grain < 0.7 ? ':' : ''') : grain < 0.28 ? '.' : grain < 0.34 ? '-' : ' ';
     color = mix(vec3(0.92, 0.76, 0.42), vec3(0.62, 0.54, 0.38), tone) * (0.7 + 0.3 * speck);
     if (tone > 0.6 && speck < (tone - 0.6) * 0.8) { glyph = ','; color = vec3(0.5, 0.78, 0.34); }
+  } else if (look == ${Look.ridges} || look == ${Look.stalks}) {
+    // Tilled in ridges, dry; and the same with what is left of the corn standing on them.
+    bool ridge = turned ? (here.x & 1) == 0 : even;
+    glyph = !ridge ? (grain < 0.3 ? '.' : ' ') : turned ? '|' : grain < 0.75 ? '-' : '=';
+    color = vec3(0.7, 0.45, 0.28) * (ridge ? 0.7 + 0.3 * speck : 0.6);
+    if (look == ${Look.stalks} && ridge && ((turned ? here.y : here.x) & 1) == 0) {
+      glyph = grain < 0.55 ? 'i' : grain < 0.8 ? '/' : '.';
+      color = vec3(0.86, 0.72, 0.42) * (0.7 + 0.3 * speck);
+    }
+  } else if (look == ${Look.trash}) {
+    // The leaves of the cane, stripped where it stood.
+    glyph = grain < 0.28 ? '~' : grain < 0.5 ? '-' : grain < 0.66 ? '_' : grain < 0.76 ? '/' : grain < 0.86 ? '\\' : ' ';
+    color = mix(vec3(0.86, 0.76, 0.5), vec3(0.6, 0.5, 0.34), tone) * (0.65 + 0.35 * speck);
+  } else if (tall) {
+    // Corn stands in rows with earth between them until its leaves meet; cane closes over them.
+    bool cane = look == ${Look.cane} || look == ${Look.plumes}, old = look == ${Look.tassels} || look == ${Look.plumes};
+    float size = old ? 1.0 : tone;
+    int along = turned ? here.y : here.x, across_ = turned ? here.x : here.y;
+    bool top = close ? (across_ % 3 + 3) % 3 != 2 : (across_ & 1) == 0;
+    bool plant = cane ? grain < 0.35 + 0.9 * size : ((along + across_) & 1) == 0 || size > 0.55;
+    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.4), size) : mix(vec3(0.5, 1.0, 0.4), vec3(0.22, 0.82, 0.34), size);
+    if (!top || !plant) {
+      // Between the rows.
+      glyph = size > 0.7 ? (grain < 0.5 ? (cane ? '|' : '/') : ',') : grain < 0.35 ? '.' : ' ';
+      color = size > 0.7 ? leaf * 0.5 : vec3(0.66, 0.45, 0.28) * 0.7;
+    } else {
+      glyph = size < 0.18 ? ''' : size < 0.4 ? 'v' : cane ? (grain < 0.4 ? '/' : grain < 0.8 ? '|' : '\\') : grain < 0.45 ? 'x' : grain < 0.8 ? '*' : 'X';
+      color = leaf * (0.78 + 0.22 * speck);
+    }
+    if (old && top) {
+      if (cane) {
+        if (speck < 0.42) { glyph = grain < 0.5 ? '*' : '"'; color = vec3(0.96, 0.86, 0.88); }
+      } else {
+        color = mix(vec3(0.5, 0.82, 0.32), vec3(0.94, 0.74, 0.36), smoothstep(0.2, 0.8, tone + 0.2 * (speck - 0.5)));
+        if (speck < 0.35) { glyph = '+'; color = vec3(1.0, 0.88, 0.5); }
+      }
+    }
+    if (wave > 0.55 && top && size > 0.4) glyph = over;
+    color = mix(color, vec3(0.86, 1.0, 0.7), 0.5 * wave * size);
   } else {
     // Standing rice: a tuft of three strokes to a plant up close, a mark from farther off.
     bool gold = look == ${Look.gold};

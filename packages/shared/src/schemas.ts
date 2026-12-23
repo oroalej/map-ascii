@@ -14,7 +14,10 @@ import { SignalPosition } from './signal-layout';
 import {
   WIND_STRENGTHS,
   CROP_STAGES,
+  FIELD_PLANTS,
+  FIELD_STAGES,
   cropDate,
+  type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
   TREE_LOOKS,
@@ -1406,41 +1409,58 @@ const ShowersSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
+  z
+    .array(
+      z.strictObject({
+        from: z
+          .string()
+          .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
+        stage: z.enum(stages),
+      }),
+    )
+    .min(2);
+const startsYearly = (
+  { calendar }: { calendar: readonly { from: string }[] },
+  ctx: z.RefinementCtx,
+) => {
+  const seen = new Set<string>();
+  calendar.forEach(({ from }, i) => {
+    if (seen.has(from))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['calendar', i, 'from'],
+        message: 'duplicate stage start',
+      });
+    seen.add(from);
+  });
+  if (!calendar.some(({ from }) => from !== '02-29'))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['calendar'],
+      message: 'needs an annually occurring stage start',
+    });
+};
+export const FieldCropSchema = z
+  .strictObject({
+    plant: z.enum(FIELD_PLANTS),
+    share: z.number().min(0).max(1),
+    where: z.array(BBox).min(1).optional(),
+    calendar: calendarOf(FIELD_STAGES),
+    stagger: StaggerSchema.optional(),
+    source: z.string().min(1),
+    notes: z.string().optional(),
+  })
+  .superRefine(startsYearly) satisfies z.ZodType<FieldCropConfig>;
 export const CropCalendarSchema = z
   .strictObject({
-    calendar: z
-      .array(
-        z.strictObject({
-          from: z
-            .string()
-            .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
-          stage: z.enum(CROP_STAGES),
-        }),
-      )
-      .min(2),
+    calendar: calendarOf(CROP_STAGES),
     source: z.string().min(1),
     notes: z.string().optional(),
     harvest: HarvestSchema.optional(),
     stagger: StaggerSchema.optional(),
   })
-  .superRefine(({ calendar }, ctx) => {
-    const seen = new Set<string>();
-    calendar.forEach(({ from }, i) => {
-      if (seen.has(from))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['calendar', i, 'from'],
-          message: 'duplicate stage start',
-        });
-      seen.add(from);
-    });
-    if (!calendar.some(({ from }) => from !== '02-29'))
-      ctx.addIssue({
-        code: 'custom',
-        path: ['calendar'],
-        message: 'needs an annually occurring stage start',
-      });
-  }) satisfies z.ZodType<CropCalendar>;
+  .superRefine(startsYearly) satisfies z.ZodType<CropCalendar>;
 
 /** A city's seasonal wind and optional crop calendar (climate.ts). */
 export const Climate = z
@@ -1453,7 +1473,12 @@ export const Climate = z
     ),
     default: PrevailingWindSchema,
     source: z.string().min(1),
-    crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
+    crops: z
+      .strictObject({
+        rice: CropCalendarSchema.optional(),
+        others: z.array(FieldCropSchema).min(1).optional(),
+      })
+      .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
     trees: z

@@ -63,7 +63,22 @@ export type Wild = {
  * flops over in the water or the mud, or blows through its nose; a net that lands on the water and is
  * drawn in; a fish that jumps; grain thrown to the birds, and their cooing.
  */
-export type WildSound = 'flop' | 'snort' | 'net' | 'haul' | 'fish' | 'grain' | 'coo';
+export type WildSound =
+  | 'flop'
+  | 'snort'
+  | 'net'
+  | 'haul'
+  | 'fish'
+  | 'grain'
+  | 'coo'
+  // In the rice fields (fields/): water let in through a gate; a step in the mud; seedlings set in the
+  // water; a sickle through the rice; ducks that run from the visitor; palay drawn together.
+  | 'gate'
+  | 'squelch'
+  | 'seedling'
+  | 'sickle'
+  | 'quacks'
+  | 'sweep';
 /** `id` is whose voice it is. */
 export type WildCue = { kind: WildSound; id: number; lng: number; lat: number };
 export type Troop = {

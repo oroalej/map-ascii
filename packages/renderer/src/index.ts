@@ -2072,6 +2072,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let shopsKey = '';
   /** The city's local time, minutes past midnight (`updateSun`), for shops' hours. */
   let cityMinutes = 12 * 60;
+  /** The city's last midnight in shared seconds, while the map shows the hour that it is there. */
+  let midnight: number | undefined;
   let cityWeekday = 0;
   let dismissal: number | null = null;
   /**
@@ -2544,6 +2546,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
+    midnight =
+      life.time === 'live' && !playedTime
+        ? (Math.floor(now().getTime() / 60_000) - Math.floor(real.minutes)) * 60
+        : undefined;
     cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
     cityMonth = cityTime(now(), zone).month;
@@ -3325,6 +3331,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         calendar: cropCalendar,
         time: lifeActive() ? sharedTime() : undefined,
         minutes: cityMinutes,
+        midnight,
       });
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.

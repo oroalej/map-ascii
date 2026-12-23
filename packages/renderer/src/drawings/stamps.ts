@@ -434,24 +434,57 @@ export const FACINGS = 3;
  * sidecar is always on its right, so mirroring it won't do: half a turn of it is drawn.
  */
 const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
-export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
-/** By name and by size, each a list. */
-export const ARTS = Object.fromEntries(
-  DRAWN.replaceAll('\n\n', '\n')
-    .trimEnd()
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name] = text.split('\n', 1) as [string];
-      const sizes = text.slice(name.length + 1).split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+export const facingsOf = (name: FigureName | Figure) =>
+  (typeof name === 'string' && FINER[name]) || FACINGS;
+export const sizesOf = (name: FigureName | Figure): Sizes =>
+  typeof name === 'string' ? ARTS[name] : name.sizes;
+/** A figure's drawings for each of the `SIZES` it has any for, each a list. */
+export type Sizes = readonly (readonly Art[])[];
+/** The figures in a text, by their names. */
+export const artsOf = (text: string): Record<string, Sizes> =>
+  Object.fromEntries(
+    text
+      .replaceAll('\n\n', '\n')
+      .trimEnd()
+      .split('\n$ ')
+      .slice(1)
+      .map((text) => {
+        const [name] = text.split('\n', 1) as [string];
+        const sizes = text.slice(name.length + 1).split('\n=\n');
+        return [
+          name,
+          sizes.map((arts) =>
+            arts
+              .split('\n-\n')
+              .map((art) => art.split('\n').map((line) => line.split(' : ') as [string, string])),
+          ),
+        ];
+      }),
+  );
+export const ARTS = artsOf(DRAWN) as Record<FigureName, Sizes>;
+
+/**
+ * A figure that comes with whoever draws it and not with the map, so that what only a few places
+ * have is loaded there (fields/figures.ts). It turns as the others do (`FACINGS`).
+ */
+export type Figure = { key: string; sizes: Sizes };
+/** The figures of a text, each known by `of` and its name. */
+export const figuresOf = <Name extends string>(of: string, text: string) =>
+  Object.fromEntries(
+    Object.entries(artsOf(text)).map(([name, sizes]) => [name, { key: `${of}:${name}`, sizes }]),
+  ) as Record<Name, Figure>;
+/** One of them as part of an agent (`VisibleAgent.drawn`). */
+export type Drawn = {
+  figure: Figure;
+  /** Which of its steps it is at. */
+  step?: number;
+  /** What its paint, its accent and its crown are, 0xRRGGBB: those left out are as the first. */
+  colors: readonly [paint: number, accent?: number, crown?: number];
+  /** Where it is, m ahead of the agent and to its right. */
+  at?: readonly [ahead: number, right: number];
+  /** It leaves what is right beside it alone. */
+  bare?: true;
+};
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
 export function layered(arts: readonly Art[]): Art {

@@ -9,13 +9,16 @@
 import {
   cropStageAt,
   epochDay,
+  stageAt,
+  utilitySeed,
   type ClimateConfig,
-  type CropNow,
   type CropStage,
+  type FieldPlant,
+  type FieldStage,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { Front, type Corner } from './fronts';
-import { farmShape, inFarm, type FarmShape, type Plot, type Spot } from './land';
+import { apart, farmShape, inFarm, LAND, type FarmShape, type Plot, type Spot } from './land';
 
 /** What a paddy is covered with (shader.ts draws each). */
 export const Look = {
@@ -33,6 +36,17 @@ export const Look = {
   gold: 6,
   /** Cut. */
   stubble: 7,
+  /** Dry land, tilled in ridges for corn or cane. */
+  ridges: 8,
+  corn: 9,
+  /** In tassel, and then dry on its stalks. */
+  tassels: 10,
+  stalks: 11,
+  cane: 12,
+  /** In flower: pale plumes over it. */
+  plumes: 13,
+  /** Cleared: the leaves lie where it stood. */
+  trash: 14,
 } as const;
 export type Look = (typeof Look)[keyof typeof Look];
 
@@ -47,7 +61,18 @@ export type PlotLook = {
   done: number;
 };
 
-export const JOBS = ['fill', 'plow', 'plant', 'reap', 'guard', 'herd', 'burn'] as const;
+export const JOBS = [
+  'fill',
+  'plow',
+  'plant',
+  'reap',
+  'guard',
+  'herd',
+  'burn',
+  /** Ears of corn off their stalks, and cane. */
+  'pick',
+  'cut',
+] as const;
 export type Job = (typeof JOBS)[number];
 type Work = {
   front: Front;
@@ -62,18 +87,21 @@ type Work = {
 };
 /** The work that changes the ground: plot after plot, and then from the start. */
 export const WORK = {
-  fill: { front: Front.flow, before: Look.dry, after: Look.water, seconds: 100, walk: 14, rest: 4, lane: 1 }, // prettier-ignore
-  plow: { front: Front.lanes, before: Look.soaked, after: Look.mud, seconds: 900, walk: 50, rest: 1, lane: 2 }, // prettier-ignore
-  plant: { front: Front.lanes, before: Look.water, after: Look.seedlings, seconds: 1080, walk: 60, rest: 1, lane: 8 }, // prettier-ignore
-  reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 840, walk: 50, rest: 1, lane: 6 }, // prettier-ignore
+  fill: { front: Front.flow, before: Look.dry, after: Look.water, seconds: 90, walk: 14, rest: 4, lane: 1 }, // prettier-ignore
+  plow: { front: Front.lanes, before: Look.soaked, after: Look.mud, seconds: 640, walk: 50, rest: 1, lane: 2 }, // prettier-ignore
+  plant: { front: Front.lanes, before: Look.water, after: Look.seedlings, seconds: 740, walk: 50, rest: 1, lane: 8 }, // prettier-ignore
+  reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 680, walk: 50, rest: 1, lane: 6 }, // prettier-ignore
+  pick: { front: Front.lanes, before: Look.tassels, after: Look.stalks, seconds: 620, walk: 50, rest: 1, lane: 6 }, // prettier-ignore
+  cut: { front: Front.lanes, before: Look.plumes, after: Look.trash, seconds: 900, walk: 50, rest: 1, lane: 5 }, // prettier-ignore
 } as const satisfies Partial<Record<Job, Work>>;
 export type Toil = keyof typeof WORK;
 export const isToil = (job: Job | undefined): job is Toil => job !== undefined && job in WORK;
 
+/** What a farm grows. */
+export type Plant = 'rice' | FieldPlant;
+type Chore = readonly [job: Job, share: number, from: number, to: number];
 /** What there may be to do at each stage, for how many of the farms, and how far into it, 0-1. */
-const CHORES: Readonly<
-  Record<CropStage, readonly (readonly [job: Job, share: number, from: number, to: number])[]>
-> = {
+const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
   fallow: [],
   flooded: [
     ['fill', 0.45, 0, 1],
@@ -90,6 +118,10 @@ const CHORES: Readonly<
     ['burn', 0.25, 0.05, 0.8],
   ],
 };
+const FIELD_CHORES: Readonly<Record<FieldPlant, Partial<Record<FieldStage, readonly Chore[]>>>> = {
+  corn: { ripe: [['pick', 0.6, 0.5, 1]] },
+  sugarcane: { ripe: [['cut', 0.6, 0.3, 1]] },
+};
 /** What a farm looks like at each stage while nobody works there. */
 const LOOKS: Readonly<Record<CropStage, Look>> = {
   fallow: Look.dry,
@@ -99,6 +131,24 @@ const LOOKS: Readonly<Record<CropStage, Look>> = {
   ripe: Look.gold,
   harvested: Look.stubble,
 };
+const FIELD_LOOKS: Readonly<Record<FieldPlant, Readonly<Record<FieldStage, Look>>>> = {
+  corn: {
+    bare: Look.ridges,
+    sprouting: Look.corn,
+    growing: Look.corn,
+    ripe: Look.tassels,
+    cut: Look.stalks,
+  },
+  sugarcane: {
+    bare: Look.ridges,
+    sprouting: Look.cane,
+    growing: Look.cane,
+    ripe: Look.plumes,
+    cut: Look.trash,
+  },
+};
+/** Of what grows up through two stages, how far up it is by the end of the first: 0-1. */
+const SPROUTS = 0.3;
 /** From which minute of the day to which there are people out in the fields, and how evenly they come. */
 export const WORKDAY = { from: 5.75 * 60, to: 17.75 * 60, spread: 25 } as const;
 /** Fewer plots than this of a farm on real farmland, and nobody works it. */
@@ -110,6 +160,8 @@ const LEAST: Readonly<Record<Job, number>> = {
   guard: 1,
   herd: 5,
   burn: 1,
+  pick: 1,
+  cut: 1,
 };
 
 /** Between the edges of a plot and where its cover is looked at, as shares of it. */
@@ -118,7 +170,11 @@ const LOOKED = [0.08, 0.36, 0.64, 0.92];
 export type Farm = FarmShape & {
   /** One of its own among all there are, the same on every visit. */
   key: number;
-  crop: CropNow;
+  plant: Plant;
+  stage: CropStage | FieldStage;
+  /** How far through that it is, and how far its look has come, 0-1. */
+  progress: number;
+  tone: number;
   look: Look;
   job: Job | undefined;
   /** Its plots on real farmland, in the order they are worked: along one row and back the other. */
@@ -127,17 +183,25 @@ export type Farm = FarmShape & {
 
 export type Calendar = { crops: ClimateConfig['crops']; year: number; dayOfYear: number };
 /** How many days a farm is ahead of the city's calendar, or behind it. */
-export function farmDays(seed: number, stagger: { days: number; offSeason: number } | undefined) {
+export function farmDays(
+  farm: FarmShape,
+  stagger: { days: number; offSeason: number } | undefined,
+) {
   if (!stagger) return 0;
+  const { seed } = farm;
+  if (sample(seed, 0, 5) < stagger.offSeason) return Math.round((apart(farm, 0) - 0.5) * 364);
   const own = sample(seed, 1, 5);
-  if (sample(seed, 0, 5) < stagger.offSeason) return Math.round((own - 0.5) * 364);
   return Math.round((own - sample(seed, 2, 5)) * stagger.days);
 }
 
-/** Which job, if any, a farm at this stage has. */
-export function jobOf(seed: number, { stage, progress }: CropNow): Job | undefined {
-  let dice = sample(seed, 0, 6);
-  for (const [job, share, from, to] of CHORES[stage]) {
+/** Which of the chores of its stage, if any, a farm has to do. */
+export function jobOf(
+  farm: FarmShape,
+  chores: readonly Chore[] = [],
+  progress: number,
+): Job | undefined {
+  let dice = apart(farm, 1);
+  for (const [job, share, from, to] of chores) {
     if (dice < share) return progress >= from && progress <= to ? job : undefined;
     dice -= share;
   }
@@ -201,23 +265,45 @@ export function plotLook(
   return { before: after, after: before, front: Front.settle, corner, lane, done: Math.min(1, Math.max(0, back)) }; // prettier-ignore
 }
 
+/** When the people of a farm come and go, minutes past midnight. */
+const hoursOf = (seed: number) =>
+  [WORKDAY.from, WORKDAY.to].map((at) => at + (sample(seed, 0, 8) - 0.5) * 2 * WORKDAY.spread) as [
+    number,
+    number,
+  ];
 /** Whether the people of a farm are out at this minute of the day. */
 export function atWork(seed: number, minutes: number): boolean {
-  const off = (sample(seed, 0, 8) - 0.5) * 2 * WORKDAY.spread;
-  return minutes >= WORKDAY.from + off && minutes < WORKDAY.to + off;
+  const [from, to] = hoursOf(seed);
+  return minutes >= from && minutes < to;
+}
+const DAY = 24 * 60 * 60;
+/**
+ * The clock a farm's work goes by, s: the shared one, but it stands still while nobody is out, so in
+ * the morning everything is as they left it. Without the city's `midnight` the map shows some hour
+ * that it is not, and then it runs all through that or not at all.
+ */
+export function workClock(seed: number, time: number, minutes: number, midnight?: number): number {
+  const [from, to] = hoursOf(seed);
+  const day = (to - from) * 60;
+  if (midnight === undefined)
+    return minutes >= from && minutes < to ? time : Math.floor(time / DAY) * day;
+  return Math.floor(midnight / DAY) * day + Math.min(day, Math.max(0, time - midnight - from * 60));
 }
 
 /** The farms there are, each worked out once a day, and again when more of the map has come in. */
 export class Farms {
   private shapes = new Map<number, FarmShape>();
   private farms = new Map<number, Farm>();
-  private crops = new Map<number, CropNow>();
+  private calendar: Calendar | undefined;
   private day = NaN;
 
-  /** `offMap` says of a place whether it is farmland, or undefined where nothing is known yet. */
+  /**
+   * `covered` says of a place whether it is farmland, or undefined where nothing is known yet, and
+   * `lies` whether a farm is within some bounds of the map.
+   */
   constructor(
-    private stagger: { days: number; offSeason: number } | undefined,
     private covered: (farm: FarmShape, at: Spot) => boolean | undefined,
+    private lies: (farm: FarmShape, bounds: readonly number[]) => boolean,
   ) {}
 
   /** Forgets which plots are on farmland. */
@@ -226,19 +312,38 @@ export class Farms {
     this.farms.clear();
   }
   /** The city's date, and what grows there when. */
-  update({ crops, year, dayOfYear }: Calendar) {
-    const day = epochDay(year, 1, 1) + dayOfYear;
+  update(calendar: Calendar) {
+    const day = epochDay(calendar.year, 1, 1) + calendar.dayOfYear;
     if (day === this.day) return;
     this.day = day;
+    this.calendar = calendar;
     this.farms.clear();
-    this.crops.clear();
-    this.cropOn = (days) => {
-      let crop = this.crops.get(days);
-      if (!crop) this.crops.set(days, (crop = cropStageAt(crops, year, dayOfYear + days)!));
-      return crop;
-    };
   }
-  private cropOn: (days: number) => CropNow = () => ({ stage: 'growing', progress: 0.5 });
+  /** What a farm grows and how far that is on the day. */
+  private growth(shape: FarmShape): Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look'> & {
+    chores: readonly Chore[] | undefined;
+  } {
+    const { crops, year, dayOfYear } = this.calendar!;
+    // Whole blocks of them, as whoever grows it has neighbors who do.
+    let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
+    for (const { plant, share, where, calendar, stagger } of crops?.others ?? []) {
+      if (where && !where.some((bounds) => this.lies(shape, bounds))) continue;
+      if ((dice -= share) >= 0) continue;
+      const { stage, progress } = stageAt(calendar, year, dayOfYear + farmDays(shape, stagger));
+      const tone =
+        stage === 'sprouting'
+          ? progress * SPROUTS
+          : stage === 'growing'
+            ? SPROUTS + progress * (1 - SPROUTS)
+            : progress;
+      const chores = FIELD_CHORES[plant][stage];
+      return { plant, stage, progress, tone, look: FIELD_LOOKS[plant][stage], chores };
+    }
+    const days = farmDays(shape, crops?.rice?.stagger);
+    const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
+    const chores = CHORES[stage];
+    return { plant: 'rice', stage, progress, tone: progress, look: LOOKS[stage], chores };
+  }
 
   at(i: number, j: number, half: 0 | 1): Farm {
     const key = ((i + 32768) * 65536 + (j + 32768)) * 2 + half;
@@ -246,7 +351,7 @@ export class Farms {
     if (known) return known;
     let shape = this.shapes.get(key);
     if (!shape) this.shapes.set(key, (shape = farmShape([i, j], half)));
-    const crop = this.cropOn(farmDays(shape.seed, this.stagger));
+    const { chores, ...growth } = this.growth(shape);
     const mapped = (plot: Plot) => {
       let on = 0;
       for (const x of LOOKED)
@@ -258,13 +363,13 @@ export class Farms {
       return on >= LOOKED.length ** 2 * 0.8;
     };
     const order = [0, 1, 2, 5, 4, 3].map((at) => shape.plots[at]!).filter(mapped);
-    let job = jobOf(shape.seed, crop);
+    let job = jobOf(shape, chores, growth.progress);
     if (job && order.length < LEAST[job]) job = undefined;
-    const farm: Farm = { ...shape, key, crop, look: LOOKS[crop.stage], job, order };
+    const farm: Farm = { ...shape, ...growth, key, job, order };
     this.farms.set(key, farm);
     return farm;
   }
 }
 
 /** The middle of a farm, on the land. */
-export const middleOf = (farm: FarmShape): Spot => inFarm(farm, [64, 32]);
+export const middleOf = (farm: FarmShape): Spot => inFarm(farm, [LAND.block / 2, LAND.deep / 2]);

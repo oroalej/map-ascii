@@ -15,6 +15,12 @@ export const CROP_STAGES = [
   'harvested',
 ] as const;
 export type CropStage = (typeof CROP_STAGES)[number];
+/** The same for what grows on dry land: bare earth, first leaves, up to full height, ripe, cleared. */
+export const FIELD_STAGES = ['bare', 'sprouting', 'growing', 'ripe', 'cut'] as const;
+export type FieldStage = (typeof FIELD_STAGES)[number];
+/** The crops beside rice that can be drawn (packages/renderer/src/fields/). */
+export const FIELD_PLANTS = ['corn', 'sugarcane'] as const;
+export type FieldPlant = (typeof FIELD_PLANTS)[number];
 
 /** How a tree can look from above. Each has its own outline, colors and leaves. */
 export const TREE_LOOKS = ['dome', 'spreading', 'layered', 'flowering', 'palm', 'needle'] as const;
@@ -33,6 +39,19 @@ export type CropCalendar = {
   stagger?: StaggerConfig;
 };
 export type CropNow = { stage: CropStage; progress: number };
+/** A crop that some of the city's farms grow instead of rice. */
+export type FieldCropConfig = {
+  plant: FieldPlant;
+  /** How many of the farms grow it, 0–1. */
+  share: number;
+  /** Where they do, `[west, south, east, north]` each; absent means anywhere. */
+  where?: [number, number, number, number][];
+  calendar: { from: string; stage: FieldStage }[];
+  stagger?: StaggerConfig;
+  source: string;
+  notes?: string;
+};
+export type CropsConfig = { rice?: CropCalendar; others?: FieldCropConfig[] };
 
 /** How evenly a city's farms are spread over the crop calendar. */
 export type StaggerConfig = {
@@ -126,11 +145,19 @@ export function cropStageAt(
   year: number,
   dayOfYear: number,
 ): CropNow | undefined {
-  if (!crops?.rice) return undefined;
+  return crops?.rice && stageAt(crops.rice.calendar, year, dayOfYear);
+}
+
+/** The stage of any calendar on a zero-based city day, and how far through it that is, 0–1. */
+export function stageAt<Stage extends string>(
+  calendar: readonly { from: string; stage: Stage }[],
+  year: number,
+  dayOfYear: number,
+): { stage: Stage; progress: number } {
   const day = epochDay(year, 1, 1) + dayOfYear;
   const starts = [year - 1, year, year + 1]
     .flatMap((y) =>
-      crops.rice!.calendar.flatMap((entry) => {
+      calendar.flatMap((entry) => {
         const date = cropDate(entry.from);
         if (!date) throw new Error(`Invalid crop date: ${entry.from}`);
         const start = occurrence(y, date);
@@ -161,7 +188,7 @@ export type ClimateConfig = {
   default: PrevailingWind;
   /** Where the seasons come from (content rule: claims carry a source). */
   source: string;
-  crops?: { rice?: CropCalendar };
+  crops?: CropsConfig;
   /** Dawn mist over paddies and water; absent means none. */
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */

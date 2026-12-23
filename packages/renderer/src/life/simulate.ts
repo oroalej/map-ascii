@@ -331,6 +331,7 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
 import { fieldLife, workAnimal } from './field-life';
@@ -10400,6 +10401,8 @@ export type VisibleAgent = {
   /** Stable candle-pool phase seed in per-item mode. */
   candleSeed?: number;
   speech?: SpeechCue;
+  /** What it looks like, from the lowest to the top, instead of what its kind does; the main thread's own only. */
+  drawn?: readonly Drawn[];
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
   prop?: 'ball' | 'event';
   eventGround?: string;

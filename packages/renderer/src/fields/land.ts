@@ -15,19 +15,19 @@ import { SKY, type skyAnchor } from '../life/sky';
 
 export const LAND = {
   /** A block's side, m, and how many go round the sky's wrap: the plots' texture has room for all. */
-  block: 128,
-  around: SKY.wrap / 128,
+  block: SKY.wrap / 80,
+  around: 80,
   /** Of a farm, half a block: how deep it is, m. */
-  deep: 64,
+  deep: SKY.wrap / 160,
   /** How far the dikes sway, m, and over how many: that divides the wrap as well. */
-  sway: 6,
+  sway: 5,
   swell: 512,
   phase: [0.4, 2.1],
   /** Where a farm's two rows of plots part, m, and where each is cut in three. */
-  border: [28, 36],
+  border: [22, 29],
   cuts: [
-    [33, 50],
-    [78, 95],
+    [26, 41],
+    [61, 76],
   ],
 } as const;
 const TURN = (2 * Math.PI) / LAND.swell;
@@ -72,6 +72,19 @@ export type FarmShape = {
   /** What the plots' texture says of how each row is cut (plots.ts), m. */
   border: number;
   cuts: readonly (readonly [number, number])[];
+};
+
+/**
+ * Dice for a farm that never fall the same for its neighbors, 0-1: a few farms together have some of
+ * everything, where chance alone would leave a whole plain with one thing. Two sets of them.
+ */
+const APART = [
+  [0.7548776662, 0.569840291, 0.5],
+  [0.8191725134, 0.6710436067, 0.5497004779],
+] as const;
+export const apart = ({ block: [i, j], half: of }: FarmShape, set: 0 | 1): number => {
+  const at = i * APART[set][0] + j * APART[set][1] + of * APART[set][2];
+  return at - Math.floor(at);
 };
 
 const among = ([from, to]: readonly [number, number], at: number) => from + (to - from) * at;

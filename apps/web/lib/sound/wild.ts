@@ -149,6 +149,12 @@ const CUES: Readonly<
   fish: { name: 'plop', rate: [1.2, 1.45], gain: 0.7 },
   grain: { name: 'grains', rate: [0.95, 1.1], gain: 0.7 },
   coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.8 },
+  gate: { name: 'splash', rate: [0.7, 0.8], gain: 0.5 },
+  squelch: { name: 'plop', rate: [0.6, 0.7], gain: 0.4 },
+  seedling: { name: 'plop', rate: [1.4, 1.6], gain: 0.3 },
+  sickle: { name: 'grains', rate: [1.2, 1.4], gain: 0.3 },
+  quacks: { name: 'plop', rate: [1, 1.1], gain: 0.4 },
+  sweep: { name: 'grains', rate: [0.8, 0.9], gain: 0.4 },
 };
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {

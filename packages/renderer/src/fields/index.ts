@@ -16,14 +16,35 @@ import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
 import { Cover } from './cover';
+import { Till } from './crews/till';
+import { Planters } from './crews/planters';
+import { Reapers } from './crews/reapers';
+import { Ducks } from './crews/ducks';
+import { Mayas } from './crews/mayas';
+import { Fires } from './crews/fires';
+import { Drying } from './crews/drying';
 import { drawPaddies, type Patch } from './drawing';
-import { atWork, Farms, middleOf, plotLook, type Calendar, type Farm } from './farms';
+import { atWork, Farms, middleOf, plotLook, workClock, type Calendar, type Farm } from './farms';
 import { Ground, inFarm, LAND, type Spot } from './land';
 import { packBlock } from './plots';
 import type { Crew, FieldScene } from './scene';
 
 /** How far out of the view the ground is worked out: as far as a pan may show it, m. */
 const AROUND = 24;
+
+/**
+ * Whoever is out in the fields, in the order they are drawn and clicked in: birds come after those
+ * they keep to.
+ */
+const everybody = (): Crew[] => [
+  new Till(),
+  new Planters(),
+  new Reapers(),
+  new Ducks(),
+  new Fires(),
+  new Drying(),
+  new Mayas(),
+];
 
 /** What the fields are asked for the ground's sake, in every frame. */
 export type FieldView = {
@@ -32,8 +53,9 @@ export type FieldView = {
   calendar: Calendar;
   /** Shared real seconds, or none where nothing may move. */
   time: number | undefined;
-  /** The city's time, minutes past midnight. */
+  /** The city's time, minutes past midnight, and when that was if it is the real one. */
   minutes: number;
+  midnight: number | undefined;
 };
 
 export class Fields {
@@ -52,10 +74,16 @@ export class Fields {
   constructor(
     anchor: ReturnType<typeof skyAnchor>,
     private rice: NonNullable<NonNullable<ClimateConfig['crops']>['rice']>,
-    crews: readonly Crew[] = [],
+    crews: readonly Crew[] = everybody(),
   ) {
     this.ground = new Ground(anchor);
-    this.farms = new Farms(rice.stagger, () => undefined);
+    this.farms = new Farms(
+      () => undefined,
+      (farm, [west, south, east, north]) => {
+        const [lng, lat] = this.ground.map(middleOf(farm));
+        return lng >= west! && lng <= east! && lat >= south! && lat <= north!;
+      },
+    );
     this.crews = crews;
   }
 
@@ -89,9 +117,9 @@ export class Fields {
     return out;
   }
 
-  /** The time the farm's work goes by, or none while nobody is out. */
-  private timeAt(farm: Farm, { time, minutes }: FieldView) {
-    return time !== undefined && atWork(farm.seed, minutes) ? time : undefined;
+  /** The clock the farm's work goes by, or none where nothing may move. */
+  private clockOf(farm: Farm, { time, minutes, midnight }: FieldView) {
+    return time === undefined ? undefined : workClock(farm.seed, time, minutes, midnight);
   }
 
   private patches(): Patch[] {
@@ -100,7 +128,7 @@ export class Fields {
     return this.blocks(view).map((block) => {
       const farms = ([0, 1] as const).map((half) => this.farms.at(...block, half)) as [Farm, Farm];
       const looks = (farm: Farm, plot: Farm['plots'][number]) =>
-        plotLook(farm, plot, farm.order.indexOf(plot), this.timeAt(farm, view));
+        plotLook(farm, plot, farm.order.indexOf(plot), this.clockOf(farm, view));
       return { block, texels: packBlock(farms, looks) };
     });
   }
@@ -111,7 +139,10 @@ export class Fields {
 
   /** The frame's agents, with those of the fields after them; the same list if there are none. */
   update(
-    scene: Omit<FieldScene, 'farms' | 'ground' | 'cover' | 'pointer' | 'harvest'>,
+    scene: Omit<
+      FieldScene,
+      'farms' | 'ground' | 'cover' | 'pointer' | 'harvest' | 'out' | 'worked'
+    >,
   ): VisibleAgent[] {
     const { view, ground, cover } = this;
     const touches: LiveTouch[] = [];
@@ -137,6 +168,8 @@ export class Fields {
         ground,
         cover,
         harvest: this.rice.harvest,
+        out: ({ seed }) => !scene.storm && atWork(seed, scene.minutes),
+        worked: (farm) => this.clockOf(farm, view) ?? 0,
         pointer: scene.cursor && ground.land(scene.cursor),
       };
       for (const crew of this.crews) {

@@ -37,7 +37,7 @@ export function packBlock(
   farms.forEach((farm, half) => {
     for (const plot of farm.plots) {
       const at = ((half * 2 + plot.row) * PATCH.cols + plot.col * PATCH.plot) * 4;
-      packPlot(lookOf(farm, plot), farm.crop.progress, plot.own, to, at);
+      packPlot(lookOf(farm, plot), farm.tone, plot.own, to, at);
     }
     farm.cuts.forEach(([first, second], row) => {
       const at = ((half * 2 + row) * PATCH.cols + 3 * PATCH.plot) * 4;
