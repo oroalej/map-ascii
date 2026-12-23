@@ -5,6 +5,7 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
 import { CellBit } from '../life/config';
+import type { CarriedLook } from '../carry';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE, puffLook } from '../life/exhaust';
@@ -693,5 +694,78 @@ it('draws what answers a click where its layer shows, and none of it out of view
     expect(shown[0]!.flags).toBe(bit | Flag.bare);
     expect(stamps[0]!.split(',')[2 * 4]).toBe(String(letter(glyph)));
     expect(draw(frame, other)).toEqual([]);
+  }
+});
+
+const inHand = (them: VisibleAgent, over: Partial<CarriedLook> = {}): CarriedLook => ({
+  agent: them,
+  id: them.inspectionId!,
+  up: 1,
+  clear: 0,
+  age: 1,
+  ...over,
+});
+const middle = ({ row, rows }: Instance) => row + rows / 2;
+
+it('draws whom the visitor carries once, over everything, above the shadow where they would land', () => {
+  for (const them of [
+    agent(0, 0, { inspectionId: 7 }),
+    car(0, 0, { vehicle: 'tricycle', inspectionId: 7 }),
+  ]) {
+    const [alone] = draw(frameOf([them]));
+    // On their way down they are in the hand and among the others at once.
+    const frame = frameOf([them], {}, { carried: inHand(them), followed: them });
+    expect(draw(frame)).toEqual([]);
+    const [shade, body, ...more] = draw(frame, drawBirds);
+    expect(more).toEqual([]);
+    for (const { flags } of [shade!, body!]) expect(flags & CellBit.bird).toBeTruthy();
+    expect(body!.flags & Flag.bare).toBe(0);
+    expect(Math.abs(middle(shade!) - middle(alone!))).toBeLessThanOrEqual(1.5);
+    expect(body!.row + body!.rows).toBeLessThanOrEqual(shade!.row + 1);
+  }
+});
+
+it('lifts them off the ground, and clear of a finger', () => {
+  const them = agent(0, 0, { inspectionId: 7 });
+  const row = (over: Partial<CarriedLook>) =>
+    draw(frameOf([], {}, { carried: inHand(them, over) }), drawBirds).at(-1)!.row;
+  expect(row({})).toBeLessThan(row({ up: 0 }));
+  const { box } = frameOf([]);
+  expect(Math.abs(row({}) - row({ clear: 44 }) - 44 / box[1])).toBeLessThanOrEqual(0.5);
+});
+
+it('has whoever hangs in the hand kick, and a vehicle swing', () => {
+  const swings = (over: Partial<VisibleAgent>) => {
+    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+    const made = stamps.length;
+    for (let age = 0; age < 2; age += 0.1)
+      draw(
+        frameOf([], {}, { carried: inHand(agent(0, 0, { inspectionId: 7, ...over }), { age }) }),
+        drawBirds,
+      );
+    // Less the shadow.
+    return stamps.length - made - 1;
+  };
+  expect(swings({})).toBe(2);
+  expect(swings({ kind: 'vehicle', vehicle: 'tricycle' })).toBe(3);
+});
+
+it('has whoever is dizzy turn round and round with stars about their head, and then no more', () => {
+  const person = { inspectionId: 71020 } as const;
+  const still = looks(person, 0, 100).length;
+  expect(looks({ ...person, dizzy: true }, 3, 100).length).toBeGreaterThan(still + 2);
+  const stars = (over: Partial<VisibleAgent>, time: number) =>
+    draw(frameOf([agent(0, 0, { ...person, ...over })], {}, { time }), drawBirds);
+  const [early, late] = [stars({ dizzy: true }, 100), stars({ dizzy: true }, 100.3)];
+  expect(early).toHaveLength(3);
+  expect(late).not.toEqual(early);
+  expect(stars({}, 100)).toEqual([]);
+});
+
+it('has a cat and a dog that are petted lie and tremble', () => {
+  for (const kind of ['cat', 'dog'] as const) {
+    const pet = { kind, inspectionId: 71030, rest: 'purr' } as const;
+    expect(looks(pet, 1, 100)).toHaveLength(2);
+    expect(looks(pet, 0)).not.toEqual(looks({ ...pet, rest: 'lie' }, 0));
   }
 });

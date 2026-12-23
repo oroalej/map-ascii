@@ -5,7 +5,7 @@
 import { ringPart, RINGS } from '../life/rings';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
-import type { Pen, React, TouchScene } from './touches';
+import type { Pen, Reaction, TouchScene } from './touches';
 
 const PLOP = { seconds: 0.35, color: 0xf2f8ff } as const;
 /** `reach`: how far each ring opens in its time, characters; `gaps`: from there on it has some. */
@@ -74,11 +74,14 @@ function rings({ age, mark }: Pen) {
 /** What of a fish reaches how far from its middle, characters. */
 const ROUND = [[-1.7, 0], [1.7, 0], [0, -1.2], [0, 1.2]] as const; // prettier-ignore
 
+/** What a splash goes by, of the ground and of the click. */
+type Pool = Pick<TouchedGround, 'at' | 'kindAt'>;
+type Click = Pick<TouchScene, 'zoom' | 'again' | 'chance'>;
 type Fish = { way: readonly [number, number]; swims: number; color: number };
 
 /** How far a fish can swim that `way` from the click, up to `most`: all of it stays on water. */
 function room(
-  { kindAt }: TouchedGround,
+  { kindAt }: Pool,
   [wide, tall]: readonly [number, number],
   [x, y]: readonly [number, number],
   most: number,
@@ -92,7 +95,7 @@ function room(
 }
 
 /** The fish that were there: each has a direction to itself. Once they are gone, hardly any is left. */
-function shoal(ground: TouchedGround, scene: TouchScene): Fish[] {
+function shoal(ground: Pool, scene: Click): Fish[] {
   const { again, chance } = scene;
   const box = characterMeters(ground, scene);
   const count = again ? +(chance(1) < 0.35) : 3 + Math.floor(4 * chance(1));
@@ -144,7 +147,7 @@ function swim({ way: [x, y], swims, color }: Fish, which: number, { age, wide, t
   mark('>', across + ahead, down, paint);
 }
 
-export const splash: React = (ground, scene) => {
+export const splash = (ground: Pool, scene: Click): Reaction => {
   const fish = shoal(ground, scene);
   return {
     touches: [

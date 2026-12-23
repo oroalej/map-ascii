@@ -10027,9 +10027,11 @@ export type VisibleAgent = {
    */
   line?: LifeLineShape;
   /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
-  rest?: 'sit' | 'lie' | 'groom' | 'sniff';
+  rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
+  /** Just set down by the visitor, and still seeing stars. */
+  dizzy?: true;
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */

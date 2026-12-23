@@ -4,6 +4,7 @@
  * small texture, which holds every one drawn so far at this zoom. Birds fly over the trees, so they
  * are a drawing of their own.
  */
+import type { CarriedLook } from '../carry';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -181,6 +182,11 @@ const FLOWERS = 0xf08fb0;
 const COATS = [0x6b5140, 0xece4d4, 0xb98a5a];
 /** The drawing of a dog for each `flap`: a foot ahead, the other one, and in between. */
 const GAIT = [0, 2, 1, 1];
+/** How many of their drawings a second a cat that grooms goes through, and one that purrs. */
+const PET_RATES: Partial<Record<NonNullable<VisibleAgent['rest']>, number>> = {
+  groom: 1.6,
+  purr: 3,
+};
 /** Wings down, half way, up and half way again. */
 const WINGS = [0, 1, 2, 1];
 /** Those that have a way of their own of standing around. */
@@ -222,6 +228,22 @@ type Sheet = {
   slots: Map<string, Slot>;
   next: { x: number; y: number; tallest: number };
 };
+/**
+ * The shadow under whom the visitor carries: how many columns, on foot and on wheels, for each of
+ * `SIZES`, and how many more for each one of a family. It has two rows in the closest.
+ */
+const SHADOW = { foot: [5, 4, 3, 1, 1], wheels: [9, 6, 4, 2, 1], more: [6, 4, 4, 2, 2] } as const;
+const SHADE = 0x3a4048;
+/** How many times a second whoever hangs there or is dizzy turns or swings, and which way in turn. */
+const SWING = 3,
+  WOBBLE = [0, 1, 0, -1] as const;
+/** Stars round the head of whoever is dizzy: how far, in columns and rows, for each of `SIZES`. */
+const STARS = {
+  marks: ['*', '+', "'"],
+  color: 0xffe08a,
+  turns: 0.8,
+  round: [[4, 1.6], [3, 1.3], [3, 1], [2, 1], [2, 1]], // prettier-ignore
+} as const;
 /** The brackets round whom the camera follows. */
 const FOLLOWED = 0xffd35c;
 /** Goes with the program, and so with the context. */
@@ -446,7 +468,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     /** Whether it drives, so its way is a line it has to be seen on. */
     driven = false,
     /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
-    alarmed = false;
+    alarmed = false,
+    /** The one the visitor carries, while they are laid out. */
+    aloft: CarriedLook | undefined;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -484,7 +508,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { cols, rows } = slot;
     // Whole characters, so it steps over the ground and keeps its shape.
     let col = Math.round((x + offset[0]!) / box[0] - cols / 2);
-    let row = Math.round((y + offset[1]!) / box[1] - rows / 2);
+    // Up in the hand it stands clear of its shadow, however tall it is.
+    const up = aloft ? aloft.up * ((rows + 1) / 2 + (aloft.clear * view.dpr) / box[1]) : 0;
+    let row = Math.round((y + offset[1]!) / box[1] - rows / 2 - up);
     if (driven) {
       // It keeps to its line, whichever character along it that puts it in: were each way rounded by
       // itself, one that drives aslant would swerve left and right.
@@ -548,6 +574,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const heading = () => Math.atan2(fy, fx) / (2 * Math.PI) + 1;
   /** How many eighths of a turn whoever is being laid out has turned aside from where they head. */
   let aside = 0;
+  /** The same for whoever is dizzy, and a vehicle that swings from the visitor's hand. */
+  let spin = 0;
   /**
    * One drawn by hand, turned the way it heads, or as `turn` says; `step` picks among its steps, and
    * `worn` (`WORN`) goes over it.
@@ -568,9 +596,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const drawings = ARTS[name][as] ?? ARTS[name].at(-1)!;
     let steps = drawings.length,
       facing = 0;
+    const eighths = Math.round(heading() * 8) + aside + spin;
     // A stall looks the same whichever way it faces: its many drawings are what it sells.
     if (steps >= FACINGS && name !== 'cart') {
-      const eighth = EIGHTHS[(Math.round(heading() * 8) + aside) & 7]!;
+      const eighth = EIGHTHS[eighths & 7]!;
       steps /= FACINGS;
       facing = +eighth[0]!;
       turn += +eighth[1]!;
@@ -579,7 +608,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const drawing = drawings[facing * steps + step]!;
     const plain = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
     // The way it is drawn, which is to the nearest eighth of a turn.
-    const angle = (Math.round(heading() * 8) * Math.PI) / 4;
+    const angle = (eighths * Math.PI) / 4;
     add(
       `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}`,
       () => (lamps ? lamped(plain(), angle, box[1] / box[0], lamps) : plain()),
@@ -607,8 +636,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { canopy, flap, pose, kind } = look;
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
     const open = canopy?.open ?? 1;
-    const { figure: name, paint } = canopy && open < 0.35 ? canopy : look;
-    if (name === 'umbrella') {
+    const { figure: name, paint } = canopy && (aloft || open < 0.35) ? canopy : look;
+    if (name === 'umbrella' && !aloft) {
       const spun = Math.floor(time / 2.4 + 8 * ownOf(who, 7));
       figure(name, spun, x, y, paintOf(paint), CREAM, 0, HAIR, 0, size + (open < 0.75 ? 1 : 0));
       return;
@@ -619,6 +648,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const load = name in WORN ? WORN[name as Worn] : 0;
     let worn: number = load | (flags & Flag.candle ? WORN.candle : 0);
     let crown = HAIRS[Math.floor(ownOf(who, 1) * HAIRS.length)]!;
+    const legs = LEGS[Math.floor(ownOf(who, 5) * LEGS.length)];
+    if (aloft) {
+      const kicks = Math.floor(aloft.age * SWING + 2 * ownOf(who, 7));
+      figure('hang', kicks, x, y, paintOf(paint), legs, 0, crown, 0, size + +child);
+      return;
+    }
     const [head, pack] = [ownOf(who, 2), ownOf(who, 3)];
     // Never the color of the shirt.
     let which = Math.floor(ownOf(who, 1) * CAPS.length);
@@ -654,7 +689,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (waits && !pose && !crowd) aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
     }
     if (size > 1) worn &= TELLING;
-    const legs = LEGS[Math.floor(ownOf(who, 5) * LEGS.length)];
     figure(drawn, step, x, y, paintOf(paint), legs, 0, crown, worn);
     aside = 0;
   };
@@ -756,7 +790,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
           ? [name, dog ? 1 : 0]
           : [
               `${name}-${does}` as FigureName,
-              does === 'groom' ? beat(agent, 1.6) : +(whim(agent, 1.2) < 0.2),
+              PET_RATES[does] ? beat(agent, PET_RATES[does]) : +(whim(agent, 1.2) < 0.2),
             ];
     else if (rest > HALT) {
       // The simulation says when a dog lies down (2) and a cat grooms (3).
@@ -919,8 +953,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   const one = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
-    flags = held(lifeFocusOf(agent));
+    flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     body = driven = false;
+    const swung = aloft || agent.dizzy ? Math.floor((aloft?.age ?? time) * SWING) : 0;
+    // On foot they turn round and round, on wheels it only rocks.
+    spin = vehicle ? WOBBLE[swung & 3]! : swung;
     if (agent.line) {
       flags |= agent.line.layer?.bit ?? CellBit.boat;
       line(agent.line);
@@ -961,7 +998,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (vehicle) {
       const terrain = flags,
         before = count;
-      driven = !agent.parked;
+      driven = !agent.parked && !aloft;
       const { lamps } = agent;
       const alarm = agent.parked && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
@@ -1051,12 +1088,47 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       });
     }
   };
+  const stars = (agent: VisibleAgent) => {
+    if (wide > TINY.foot) return;
+    const [x, y] = pxOf(agent.lng, agent.lat);
+    const wider = agent.vehicle ? 1.5 : 1;
+    const [cols, rows] = STARS.round[size]!;
+    STARS.marks.forEach((star, i) => {
+      const turn = 2 * Math.PI * (time * STARS.turns + i / STARS.marks.length);
+      const [across, down] = [Math.cos(turn) * cols * wider, Math.sin(turn) * rows * wider];
+      flags = CellBit.bird;
+      mark(star, x + across * box[0], y + down * box[1], STARS.color, true);
+    });
+  };
+  /** Until they are down again, the one in the hand is drawn from there, and not where the frame has them. */
+  const isCarried = ({ inspectionId }: VisibleAgent) =>
+    !!frame.carried && inspectionId === frame.carried.id;
+  /** Whoever the visitor carries, over everything, and under them the shadow where they would land. */
+  const inHand = (look: CarriedLook) => {
+    const { agent } = look;
+    const [x, y] = pxOf(agent.lng, agent.lat);
+    const cols =
+      (agent.vehicle ? SHADOW.wheels : SHADOW.foot)[size]! +
+      ((agent.people?.length ?? 1) - 1) * SHADOW.more[size]!;
+    const rows = size ? 1 : 2;
+    flags = CellBit.bird | Flag.bare;
+    body = driven = false;
+    // Its first row is where they stand.
+    const down = y + ((rows - 1) / 2) * box[1];
+    add(`shadow${cols}/${rows}`, () => shadow(cols, rows), x, down, SHADE, SHADE, SHADE);
+    aloft = look;
+    one(agent);
+    aloft = undefined;
+  };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
     // Under the birds: some take off right where the leaves fall.
     touched();
-    for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
+    for (const agent of frame.agents)
+      if (agent.kind === 'bird') one(agent);
+      else if (agent.dizzy && !isCarried(agent)) stars(agent);
     if (frame.followed?.kind === 'bird') bracket(frame.followed);
+    if (frame.carried) inHand(frame.carried);
     return !late;
   }
   forget();
@@ -1071,7 +1143,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (
       !agent.parked &&
       agent.kind !== 'bird' &&
-      (wide <= TINY.foot || agent.event || !afoot(agent))
+      (wide <= TINY.foot || agent.event || !afoot(agent)) &&
+      !isCarried(agent)
     )
       one(agent);
 
@@ -1123,10 +1196,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const look: PersonLook = { figure: 'adult', paint, lateral: 0, back: 0, flap: 0 };
     person(look, px, py, Math.floor(dice * 2 ** 31), 0, 0, true);
   }
-  if (frame.followed && frame.followed.kind !== 'bird') bracket(frame.followed);
+  const { followed } = frame;
+  if (followed && followed.kind !== 'bird' && !isCarried(followed)) bracket(followed);
   touched();
   return !late;
 }
+
+/** What light someone up in the air takes: `cols` wide, round at its ends. */
+const shadow = (cols: number, rows: number): Stamp =>
+  artStamp(
+    ['.', "'"].slice(0, rows).map((end) => {
+      const line = cols > 2 ? end + ':'.repeat(cols - 2) + end : end.repeat(cols);
+      return [line, 'p'.repeat(cols)];
+    }),
+  );
 
 /**
  * A canopy hung with bunting and lights, a table with candles and flowers, or the boards of a stage,
