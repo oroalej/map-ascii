@@ -45,6 +45,14 @@ it('keeps a smooth bounded cover curve with near-clear spells over thirty days',
   expect(maxDelta).toBeLessThanOrEqual(0.02);
 });
 
+it('closes the sky under a passing shower from whatever cover there is, up to overcast', () => {
+  const at = new Date('2026-07-10T04:00:00Z');
+  const cover = cloudCover(at, 12);
+  expect(cloudCover(at, 12, 0)).toBe(cover);
+  expect(cloudCover(at, 12, 0.5)).toBeCloseTo((cover + 1) / 2);
+  expect(cloudCover(at, 12, 1)).toBe(1);
+});
+
 it('tiles both octaves continuously, including negative coordinates and both wrap axes', () => {
   for (const scale of [SKY.coarseCells, SKY.fineCells]) {
     for (let i = 0; i < 500; i++) {

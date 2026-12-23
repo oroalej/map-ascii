@@ -791,7 +791,7 @@ export class EmojiObserver {
             t.stopped &&
             t.stop + 1e-8 >= PUFF.pullAway.minStop &&
             !stopped &&
-            exhaustKind(m?.vehicle)
+            (exhaustKind(m?.vehicle) ?? 'petrol') !== 'petrol'
           )
             t.edges.add('smoke');
         } else if (o.subject === 'person') {

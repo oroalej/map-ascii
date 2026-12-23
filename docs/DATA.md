@@ -170,6 +170,7 @@ City {                           // cities/<slug>/city.json
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]
   tour_groups?: { id: string; label: LocalizedText }[]; // nonempty, unique slug ids, menu order
   smoke_landmark: string;        // name the e2e test searches for
+  demo?: { landmark: string; season: string; tour: string };  // what the README clip shows: a landmark (its osm_id), a season and a tour (their ids)
   focus?: { osm_id: string; zoom: number };  // where the city opens, e.g. its main plaza
   // The life layer's vehicle mix: per road class, relative weights of car, motorcycle,
   // tricycle, jeepney, bus, and truck. A road class left out uses the default mix.
@@ -197,6 +198,9 @@ City {                           // cities/<slug>/city.json
     } }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
     // Dawn mist (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
     mist?: { months: number[]; source: string };
+    // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
+    // counts them, January first. Without it, it rains only in a storm.
+    showers?: { rainyDays: number[]; source: string };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: { mix: Partial<Record<'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle', number>>; source: string };

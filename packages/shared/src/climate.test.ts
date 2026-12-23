@@ -173,7 +173,7 @@ describe('harvestAt', () => {
   });
 });
 
-describe('harvest and mist config', () => {
+describe('harvest, mist and showers config', () => {
   const base = { wind: [], default: { from: 90, strength: 'breeze' }, source: 'Synthetic' };
   const calendar = [
     { from: '03-01', stage: 'growing' },
@@ -207,5 +207,15 @@ describe('harvest and mist config', () => {
     expect(mist({ months: [1.5, ...months.slice(1)], source: 'S' })).toBe(false);
     expect(mist({ months: [-0.1, ...months.slice(1)], source: 'S' })).toBe(false);
     expect(mist({ months })).toBe(false);
+  });
+  it('wants the rainy days of twelve months and their source', () => {
+    const rainyDays = [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 31];
+    const showers = (value: object) => Climate.safeParse({ ...base, showers: value }).success;
+    expect(showers({ rainyDays, source: 'S' })).toBe(true);
+    expect(showers({ rainyDays: rainyDays.slice(1), source: 'S' })).toBe(false);
+    expect(showers({ rainyDays: [32, ...rainyDays.slice(1)], source: 'S' })).toBe(false);
+    expect(showers({ rainyDays: [-1, ...rainyDays.slice(1)], source: 'S' })).toBe(false);
+    expect(showers({ rainyDays })).toBe(false);
+    expect(showers({ rainyDays, source: 'S', chance: 1 })).toBe(false);
   });
 });

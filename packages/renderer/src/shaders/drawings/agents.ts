@@ -18,7 +18,6 @@ export const Flag = {
   whole: 1 << 7,
   held: 1 << 8,
   off: 1 << 9,
-  brake: 1 << 10,
   left: 1 << 11,
   right: 1 << 12,
   candle: 1 << 13,
@@ -107,6 +106,7 @@ export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
+uniform float u_rain;          // how hard it rains, 0-1
 uniform float u_time;
 // Clouds and the moon's phase pass over them unnoticed.
 const float cloudShade = 1.0;
@@ -137,6 +137,8 @@ void main() {
     if (shaded(at) || ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits}))) discard;
   }
   float night = darkness();
+  // Lamps come on with the dusk, and in the rain.
+  float lamps = max(smoothstep(0.3, 0.7, 1.0 - u_daylight), smoothstep(0.2, 0.5, u_rain));
   bool lit = (v_flags & ${Flag.off}) == 0;
   int glyph = int(drawn.r);
   vec3 color = v_paint, glow = vec3(0.0);
@@ -173,15 +175,20 @@ void main() {
     color = vec3(0.62, 0.65, 0.7);
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(site().x + site().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
+  else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.clear}) {
+    // The road behind a brake lamp, red in the dark.
+    if (lamps < 0.4) glyph = ${letter(' ')};
+    color = glow = ${vec(BRAKE_COLOR.lamp)} * 0.7;
+  }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
-    // Lamps: white ahead, red behind, brighter as it brakes, and amber on the side it turns to.
+    // Lamps: white ahead, a small dim red behind, and amber on the side it turns to.
     bool front = role < ${Role.tail};
     int side = (role - ${Role.head}) & 1;
-    color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.95, 0.24, 0.18);
-    if (lit) glow = color * night;
-    color = mix(v_paint, color, 0.55);
-    if (!front && (v_flags & ${Flag.brake}) != 0) glow = mix(${vec(BRAKE_COLOR.day)}, ${vec(BRAKE_COLOR.night)}, night);
+    color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
+    if (lit) glow = color * lamps;
+    color = front ? mix(v_paint, color, 0.55) : color * 0.7;
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${vec(TURN_SIGNAL_COLOR)};
   }
   if ((v_flags & ${CellBit.vehicle | CellBit.train}) != 0) {

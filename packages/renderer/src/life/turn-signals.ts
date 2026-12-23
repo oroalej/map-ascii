@@ -24,7 +24,7 @@ export const TURN_SIGNAL_COLOR = [1, 0.55, 0.08] as const;
 export const TURN_SIGNAL = {
   leadMeters: 20,
   leadSeconds: 2,
-  period: 1,
+  period: 0.7,
   duty: 0.5,
   gap: 1,
 } as const;

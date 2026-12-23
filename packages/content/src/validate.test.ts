@@ -60,6 +60,31 @@ describe('loadCityPacks', () => {
       }
     },
   );
+  it('reports what the demo names and the city does not have', async () => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await original(...args);
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
+      const demo = { landmark: 'osm:way/1', season: 'winter', tour: 'tour/nowhere' };
+      return JSON.stringify({ ...JSON.parse(String(text)), demo });
+    });
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors).toEqual(
+        [
+          'demo.landmark: no landmark "osm:way/1" in this city',
+          'demo.season: no season "winter" in this city',
+          'demo.tour: no tour "tour/nowhere" in this city',
+        ].map((message) => ({ file: 'cities/naga/city.json', message })),
+      );
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
   it('reports an unknown city-local dish at the referring landmark file', async () => {
     const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
     vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {

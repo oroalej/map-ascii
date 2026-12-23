@@ -59,28 +59,34 @@ export const MIST = {
 export type Meters = readonly [number, number];
 const wrap = (v: number, period: number = SKY.wrap): number => ((v % period) + period) % period;
 const ease = (v: number): number => v * v * (3 - 2 * v);
-const smoothstep = (a: number, b: number, v: number): number =>
-  ease(Math.max(0, Math.min(1, (v - a) / (b - a))));
-const random = (x: number, y: number): number => (cellHash(x, y) >>> 8) / 16777216;
+/** How far `v` is from `a` to `b`, 0–1. */
+export const ramp = (v: number, a: number, b: number): number =>
+  Math.max(0, Math.min(1, (v - a) / (b - a)));
+const smoothstep = (a: number, b: number, v: number): number => ease(ramp(v, a, b));
+/** A fixed random number for a whole `x` and a seed, 0–1. */
+export const hashed = (x: number, y: number): number => (cellHash(x, y) >>> 8) / 16777216;
 const timeNoise = (seconds: number, period: number, seed: number): number => {
   const t = seconds / period,
     k = Math.floor(t);
-  return random(k, seed) + (random(k + 1, seed) - random(k, seed)) * ease(t - k);
+  return hashed(k, seed) + (hashed(k + 1, seed) - hashed(k, seed)) * ease(t - k);
 };
 
-/** One replacement point for future climate cover; depends only on the shown city moment. */
-export function cloudCover(moment: Date, seed: number): number {
+/**
+ * One replacement point for future climate cover; depends only on the shown city moment, and on how
+ * far a passing shower's clouds have closed the sky (`gathered`, showers.ts), up to overcast.
+ */
+export function cloudCover(moment: Date, seed: number, gathered = 0): number {
   const seconds = moment.getTime() / 1000;
   const spell = timeNoise(seconds, SKY.spellSeconds, utilitySeed('cover:spell', seed));
   const wobble = timeNoise(seconds, SKY.wobbleSeconds, utilitySeed('cover:wobble', seed));
-  return (
+  const cover =
     SKY.maxCover *
     smoothstep(
       SKY.clearEdge,
       SKY.cloudyEdge,
       spell * (1 - SKY.wobbleWeight) + wobble * SKY.wobbleWeight,
-    )
-  );
+    );
+  return gathered < 1 ? cover + (1 - cover) * gathered : 1;
 }
 
 /** Bounds midpoint, independent of camera, density, DPR and the city's display name. */
@@ -116,7 +122,7 @@ export function skyNoise(meters: Meters, scale: number, seed: number): number {
     iy = Math.floor(y),
     fx = ease(x - ix),
     fy = ease(y - iy);
-  const at = (dx: number, dy: number) => random(wrap(ix + dx, scale), wrap(iy + dy, scale) ^ seed);
+  const at = (dx: number, dy: number) => hashed(wrap(ix + dx, scale), wrap(iy + dy, scale) ^ seed);
   const top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
   const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
   return top + (bottom - top) * fy;

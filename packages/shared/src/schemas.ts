@@ -1395,6 +1395,11 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const ShowersSchema = z.strictObject({
+  rainyDays: z.array(z.number().min(0).max(31)).length(12),
+  source: z.string().min(1),
+});
+
 export const CropCalendarSchema = z
   .strictObject({
     calendar: z
@@ -1443,6 +1448,7 @@ export const Climate = z
     source: z.string().min(1),
     crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
     mist: MistSchema.optional(),
+    showers: ShowersSchema.optional(),
     trees: z
       .strictObject({
         mix: z
@@ -2301,6 +2307,17 @@ export const City = z
       .refine((langs) => new Set(langs).size === langs.length, { message: 'duplicate language' }),
     /** Name the e2e smoke test searches for. */
     smoke_landmark: z.string().min(1),
+    /**
+     * What the README clip shows: a landmark, by its OSM id, for its street life, a season of
+     * `life.seasons` and a tour.
+     */
+    demo: z
+      .strictObject({
+        landmark: OsmId,
+        season: z.string().min(1),
+        tour: z.string().min(1),
+      })
+      .optional(),
     /**
      * Where the city opens: an OSM feature (e.g. the main plaza) whose center the pipeline
      * resolves into the meta's default camera. Without it, the boundary centroid is used.
