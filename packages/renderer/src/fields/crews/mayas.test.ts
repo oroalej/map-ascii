@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { artStamp, FACINGS } from '../../drawings/stamps';
 import { BirdPose } from '../../life/birds';
 import type { VisibleAgent } from '../../life/simulate';
-import { cornerOf, isToil, shiftOf, WORK, type Farm, type Job } from '../farms';
+import { cornerOf, isToil, middleOf, shiftOf, WORK, type Farm, type Job } from '../farms';
 import { FIGURES } from '../figures/mayas';
 import { laneAt, lanesOf } from '../fronts';
 import type { Spot } from '../land';
@@ -31,7 +31,10 @@ const middle = (birds: readonly Seen[]): Spot =>
     number,
   ];
 
-/** Plays a farm for so many seconds, 20 frames each, with the cursor at a place of the farm. */
+/**
+ * Plays a farm for so many seconds, 20 frames each, with the cursor at a place of the farm; or only
+ * every so many of the frames while nobody is in the air.
+ */
 function play(
   mayas: Mayas,
   farm: Farm,
@@ -39,9 +42,11 @@ function play(
   seconds: number,
   cursor?: (time: number, birds: readonly Seen[]) => Spot | undefined,
   more: Partial<FieldScene> = {},
+  still = 1,
 ) {
   let birds: Seen[] = [];
-  return Array.from({ length: Math.round(seconds * 20) }, (_, i) => {
+  const frames: { time: number; birds: Seen[]; fastest: number }[] = [];
+  for (let i = 0; i < Math.round(seconds * 20); i += frames.at(-1)!.fastest ? 1 : still) {
     const time = from + i / 20;
     const at = cursor?.(time, birds);
     const scene = fieldOn(farm, {
@@ -51,13 +56,14 @@ function play(
     });
     const out = mayas.update(scene);
     birds = birdsIn(farm, out.added);
-    return { time, birds, fastest: out.fastest ?? 0 };
-  });
+    frames.push({ time, birds, fastest: out.fastest ?? 0 });
+  }
+  return frames;
 }
 /** A moment at which all of a farm's flock sits, and stays for a while yet. */
 function quiet(farm: Farm, lasts = 12): number {
   for (let from = START; ; from += 7) {
-    const frames = play(new Mayas(), farm, from, lasts);
+    const frames = play(new Mayas(), farm, from, lasts, undefined, {}, 10);
     if (frames.every(({ birds, fastest }) => birds.length && !fastest)) return from;
   }
 }
@@ -133,14 +139,21 @@ it('is the same for whoever comes later', () => {
 });
 
 it('gets up by itself every 40 to 90 s, and settles on another plot without anybody jumping', () => {
-  const frames = play(new Mayas(), guarded, START, 300);
+  const frames = play(new Mayas(), guarded, START, 300, undefined, {}, 2);
   const starts: number[] = [];
   const plots: number[] = [];
   let up = false;
+  // The furthest anybody gets in a frame, or on the ground in two: to expect it of each would take
+  // longer than the birds do.
+  const furthest = { up: 0, still: 0 };
   frames.forEach(({ time, birds, fastest }, i) => {
+    const last = frames[i - 1];
     for (const [n, { id, at }] of birds.entries()) {
-      const before = frames[i - 1]?.birds[n];
-      if (before) expect(id === before.id && far(at, before.at)).toBeLessThan(0.7);
+      const before = last?.birds[n];
+      if (!before) continue;
+      const by = id === before.id ? far(at, before.at) : Infinity;
+      const how = last.fastest ? 'up' : 'still';
+      furthest[how] = Math.max(furthest[how], by);
     }
     if (fastest && !up) starts.push(time);
     if (!fastest && up) {
@@ -153,6 +166,8 @@ it('gets up by itself every 40 to 90 s, and settles on another plot without anyb
     }
     up = !!fastest;
   });
+  expect(furthest.up).toBeLessThan(0.7);
+  expect(furthest.still).toBeLessThan(0.9);
   expect(starts.length).toBeGreaterThanOrEqual(3);
   starts.slice(2).forEach((at, i) => {
     expect(at - starts[i + 1]!).toBeGreaterThan(38);
@@ -236,13 +251,99 @@ it('takes a quick wave of the hand for what it is, and a click from further off'
   expect(scares(clicked, at + 3.5)).toBe(true);
 });
 
-it('leaves on the wing as the people go home', () => {
+/** A view with a farm in the middle, so many m wide and deep. */
+function viewOf(farm: Farm, wide: number, deep: number): FieldScene['bounds'] {
+  const [x, y] = ground.meters(ground.map(middleOf(farm)));
+  const [west, north] = ground.lngLat([x - wide / 2, y - deep / 2]);
+  const [east, south] = ground.lngLat([x + wide / 2, y + deep / 2]);
+  return [west, south, east, north];
+}
+/** How deep in the view anybody was, m, as they first or last were seen in it: below 0 outside. */
+function deepest(farm: Farm, frames: ReturnType<typeof play>, bounds: FieldScene['bounds']) {
+  const [west, south, east, north] = bounds;
+  const [x0, y0] = ground.meters([west, north]);
+  const [x1, y1] = ground.meters([east, south]);
+  let deep = -Infinity;
+  const missing = (some: readonly Seen[], others: readonly Seen[]) => {
+    const ids = new Set(others.map(({ id }) => id));
+    for (const { id, at } of some) {
+      if (ids.has(id)) continue;
+      const [x, y] = ground.meters(ground.map(inFarm(farm, at)));
+      deep = Math.max(deep, Math.min(x - x0, x1 - x, y - y0, y1 - y));
+    }
+  };
+  frames.slice(1).forEach(({ birds }, i) => {
+    missing(birds, frames[i]!.birds);
+    missing(frames[i]!.birds, birds);
+  });
+  return deep;
+}
+const [close, large] = [
+  { bounds: viewOf(guarded, 130, 130), wide: 0.5, tall: 0.8 },
+  { bounds: viewOf(guarded, 700, 350), wide: 1, tall: 1.6 },
+];
+
+it.each([
+  ['a close view', close, 30],
+  ['a large one', large, 75],
+])('leaves %s on the wing when it pours, and comes back over its edge', (_, view, lasts) => {
   const at = quiet(guarded);
   const mayas = new Mayas();
-  const before = play(mayas, guarded, at, 1).at(-1)!.birds.length;
-  const dusk = play(mayas, guarded, at + 1, 40, undefined, { out: () => false });
-  expect(dusk[0]!.birds).toHaveLength(before);
-  expect(dusk.at(-1)!.birds).toEqual([]);
+  const frames = play(mayas, guarded, at, 1, undefined, view);
+  const all = frames.at(-1)!.birds.length;
+  frames.push(...play(mayas, guarded, at + 1, lasts, undefined, { ...view, rain: 0.9 }));
+  // At the first drops they are all still there.
+  expect(frames[20]!.birds).toHaveLength(all);
+  expect(frames.at(-1)!.birds).toEqual([]);
+  // They set out for it again when the clock has them get up, and then have all that way to come.
+  frames.push(...play(mayas, guarded, at + 1 + lasts, 78 + lasts, undefined, view, 2));
+  expect(frames.at(-1)!.birds).toHaveLength(all);
+  expect(deepest(guarded, frames, view.bounds)).toBeLessThan(0);
+});
+
+it('leaves nobody behind who has only just come down', () => {
+  const mayas = new Mayas();
+  const from = quiet(guarded);
+  let time = from;
+  // Some of them are down again, and some are not.
+  for (let was = 0; ; time += 0.05) {
+    const { birds } = play(mayas, guarded, time, 0.05, undefined, close)[0]!;
+    const up = birds.filter((bird) => bird.up).length;
+    if (up < was && up < birds.length / 2) break;
+    was = up;
+  }
+  const frames = play(mayas, guarded, time + 0.05, 30, undefined, { ...close, out: () => false });
+  expect(frames.at(-1)!.birds).toEqual([]);
+  expect(deepest(guarded, frames, close.bounds)).toBeLessThan(0);
+});
+
+it('flies in where somebody has watched the field without them, and at once', () => {
+  const at = quiet(guarded, 40);
+  // Before the day begins, in a shower, and while there are enough of them elsewhere.
+  for (const none of [{ out: () => false }, { rain: 0.9 }, { crowd: 0 }]) {
+    const mayas = new Mayas();
+    const frames = play(mayas, guarded, at, 0.5, undefined, { ...close, ...none });
+    expect(frames.every(({ birds }) => !birds.length)).toBe(true);
+    frames.push(...play(mayas, guarded, at + 0.5, 25, undefined, close, 2));
+    expect(deepest(guarded, frames, close.bounds)).toBeLessThan(0);
+    // It is the same place as for whoever comes only now.
+    const [a, b] = [frames.at(-1)!, play(new Mayas(), guarded, at + 25.5, 0.05, undefined, close)[0]!]; // prettier-ignore
+    expect(a.fastest).toBe(0);
+    expect(a.birds).toHaveLength(b.birds.length);
+    expect(far(middle(a.birds), middle(b.birds))).toBeLessThan(1.5);
+  }
+});
+
+it('stays on the wing while its farm is already far out of the view', () => {
+  const at = quiet(guarded);
+  const mayas = new Mayas();
+  play(mayas, guarded, at, 0.5, undefined, close);
+  const frames = play(mayas, guarded, at + 0.5, 4, undefined, { ...close, out: () => false });
+  const all = frames.at(-1)!.birds.length;
+  expect(all).toBeGreaterThan(20);
+  frames.push(...play(mayas, guarded, at + 4.5, 26, undefined, { ...close, farms: [] }));
+  expect(frames.at(-1)!.birds).toEqual([]);
+  expect(deepest(guarded, frames, close.bounds)).toBeLessThan(0);
 });
 
 /** Where the people of a farm cut, and whether they have been at a place. */

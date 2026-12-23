@@ -104,6 +104,43 @@ it('turns the team round smoothly, close to its plot, all through the round of a
   }
 });
 
+it('takes a bend, and never turns about on the spot, where a farm lacks a plot', () => {
+  // As at the edge of the farmland: one or two of each farm's six are something else.
+  const farms = farmsOn(150, ({ plots, seed }, [x, y]) =>
+    [seed % 6, (seed >>> 5) % 6].every((i) => {
+      const { at, size } = plots[i]!;
+      return x < at[0] || x > at[0] + size[0] || y < at[1] || y > at[1] + size[1];
+    }),
+  );
+  const dt = 0.1;
+  const { seconds, walk } = WORK.plow;
+  for (let n = 0; n < 7; n++) {
+    const farm = farmWith('plow', n, farms);
+    expect(farm.order.length).toBeLessThan(6);
+    const round = roundOf(farm);
+    const { start } = startOf(farm, 'plow');
+    const gaps = gapsAt(farm, 0.3, 0.5);
+    let [fastest, sharpest] = [0, 1];
+    // Out of each plot and into the next; to the first one they set off before the rest is over.
+    farm.order.forEach((_, i) => {
+      const from = start + i * seconds;
+      let t = i ? -9 : -60;
+      for (let before = teamAt(farm, round, from + t, gaps); t < walk + 4; t += dt) {
+        const now = teamAt(farm, round, from + t, gaps);
+        for (const who of ['plow', 'animal', 'farmer'] as const) {
+          const [a, b] = [now[who], before[who]];
+          fastest = Math.max(fastest, apart(a.at, b.at) / dt);
+          sharpest = Math.min(sharpest, a.way[0] * b.way[0] + a.way[1] * b.way[1]);
+        }
+        before = now;
+      }
+    });
+    // Less than 180 degrees a second.
+    expect(Math.acos(sharpest) / dt).toBeLessThan(3.1);
+    expect(fastest).toBeLessThan(2.1);
+  }
+});
+
 it('lets the animal wallow and the farmer sit while the farm rests, and has them back in time', () => {
   for (const farm of plowing()) {
     const round = roundOf(farm);

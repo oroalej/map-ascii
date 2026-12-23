@@ -131,8 +131,10 @@ const WING = {
 } as const;
 /** How far the gleaners keep from the people, m. */
 const ROW = 7.5;
-/** So far from the farm they come from at least, and at most, m, if the view is so large. */
-const COME = [40, 200] as const;
+/** So far from the place they are to come down at they come from at least, m. */
+const COME = 40;
+/** How many characters it is from the middle of one that is drawn to its edge, about. */
+const DRAWN = 4;
 
 /** A step, s; so many of them the body's way is kept; and a longer gap, s, is another visit. */
 const STEP = 0.05,
@@ -246,8 +248,8 @@ type Now = {
   stays: boolean;
   /** The clock of the farm's work at a shared time. */
   worked: (time: number) => number;
-  /** A place is out of the view. */
-  unseen: (at: Spot) => boolean;
+  /** Nothing is to be seen of a bird there, nor of any so many m round it. */
+  unseen: (x: number, y: number, by?: number) => boolean;
 };
 
 const clamp = (at: number, least: number, most: number) => Math.max(least, Math.min(most, at));
@@ -491,6 +493,12 @@ function rouse(flock: Flock, t: number, at: Spot, exit: number, scared: boolean)
   const up = scared ? BODY.scared : flock.gleans ? BODY.hop : BODY.calm;
   body.until = t + between(up, sample(seed, Math.floor(t), 316));
 }
+/** They all go for good, those too who have only just come down or are about to. */
+function leave(flock: Flock, t: number, exit: number) {
+  rouse(flock, t, sideOf(flock, exit), exit, false);
+  Object.assign(flock.body, { phase: 'leaves', exit, since: t });
+  for (const bird of flock.birds) if (bird.mode === 'lands') bird.mode = 'flies';
+}
 /** It flies off that way, and then wheels, over the field if it can. */
 function fly(flock: Flock, t: number, exit: number, cursor?: Spot) {
   const { body, seed, birds } = flock;
@@ -563,7 +571,7 @@ function alarm(flock: Flock, t: number, sweep: readonly [Spot, Spot], reach: num
 
 /** Has the body fly a step, and decide where to go. */
 function lead(flock: Flock, t: number, now: Now) {
-  const { body, farm, birds } = flock;
+  const { body, birds } = flock;
   const { phase, side } = body;
   if (phase === 'sits' || phase === 'away') return;
   const cursor = now.sweep?.[1];
@@ -575,11 +583,9 @@ function lead(flock: Flock, t: number, now: Now) {
       due && !(cursor && apart(cursor, due.x, due.y) < SHY.land + due.half[0])
         ? due
         : refuge(flock, t, now);
-    if (!flock.stays || (!goal && t - body.since > BODY.patience)) {
-      body.phase = 'leaves';
-      body.since = t;
-      body.exit = cursor ? Math.atan2(body.y - cursor[1], body.x - cursor[0]) : body.way;
-    } else if (goal && (t > body.until + BODY.waits || !blocked(body, cursor, goal.x, goal.y))) {
+    if (!flock.stays || (!goal && t - body.since > BODY.patience))
+      leave(flock, t, cursor ? Math.atan2(body.y - cursor[1], body.x - cursor[0]) : body.way);
+    else if (goal && (t > body.until + BODY.waits || !blocked(body, cursor, goal.x, goal.y))) {
       choose(flock, goal);
       Object.assign(body, { phase: 'down', middle: [goal.x, goal.y], near: undefined });
     }
@@ -608,15 +614,9 @@ function lead(flock: Flock, t: number, now: Now) {
     body.near = t;
     for (const bird of birds) if (bird.mode === 'flies') bird.bolt = pours(bird, t);
   }
-  if (
-    body.phase === 'leaves' &&
-    (t - body.since > 25 || (t - body.since > 3 && now.unseen([body.x, body.y])))
-  ) {
-    // prettier-ignore
-    body.phase = 'away';
-    body.until = t + BODY.gone;
-    flock.farm = farm;
-  }
+  // Not before the last of them is out of the view, however large it is.
+  if (body.phase === 'leaves' && t - body.since > 3 && birds.every(({ x, y }) => now.unseen(x, y)))
+    Object.assign(body, { phase: 'away', until: t + BODY.gone });
 }
 const stepOf = (t: number) => Math.round(t / STEP);
 const mark = ({ trail, x, y }: Body, t: number, vx: number, vy: number) =>
@@ -630,9 +630,15 @@ function arrive(flock: Flock, t: number, place: Place, now: Now) {
   const { body, birds, seed } = flock;
   choose(flock, place);
   const way = TAU * sample(seed, Math.floor(t), 320);
-  const at = (far: number): Spot => [place.x - Math.cos(way) * far, place.y - Math.sin(way) * far];
-  let far: number = COME[0];
-  while (far < COME[1] && !now.unseen(at(far - 12))) far += 10;
+  const at = (far: number): [number, number] => [
+    place.x - Math.cos(way) * far,
+    place.y - Math.sin(way) * far,
+  ];
+  // The whole flock fits in a ring round the middle of it, as long as it is.
+  const spread = WING.off + 1.5;
+  const half = (WING.lag * BODY.speed) / 2;
+  let far = COME;
+  while (!now.unseen(...at(far + half), half + spread)) far += 10;
   const [x, y] = at(far);
   const [vx, vy] = [Math.cos(way) * BODY.speed, Math.sin(way) * BODY.speed];
   Object.assign(body, { x, y, way, speed: BODY.speed, phase: 'down', near: undefined });
@@ -640,7 +646,6 @@ function arrive(flock: Flock, t: number, place: Place, now: Now) {
   for (let i = 0; i < TRAIL; i++)
     body.trail.set([x - vx * i * STEP, y - vy * i * STEP, vx, vy], 4 * ((stepOf(t) - i + 2 * TRAIL) % TRAIL)); // prettier-ignore
   for (const bird of birds) {
-    const spread = WING.off + 1.5;
     const [off, turn] = [Math.sqrt(sample(bird.seed, 1, 314)) * spread, TAU * sample(seed, bird.i, 315)]; // prettier-ignore
     bird.off = [off * Math.cos(turn), off * Math.sin(turn)];
     bird.x = x - vx * bird.lag * STEP + bird.off[0];
@@ -759,11 +764,8 @@ function advance(flock: Flock, t: number, now: Now) {
   for (const bird of birds) bird.from = [bird.x, bird.y];
   if (now.stays !== flock.stays) {
     flock.stays = now.stays;
-    if (!now.stays && body.phase !== 'away') {
-      if (body.phase === 'sits') rouse(flock, t, sideOf(flock, 0), 0, false);
-      body.phase = 'leaves';
-      Object.assign(body, { exit: TAU * sample(flock.seed, Math.floor(t), 331), since: t });
-    }
+    if (!now.stays && body.phase !== 'away')
+      leave(flock, t, TAU * sample(flock.seed, Math.floor(t), 331));
   }
   if (t >= flock.due) {
     const k = wokeAt(flock, t);
@@ -774,6 +776,13 @@ function advance(flock: Flock, t: number, now: Now) {
       const cursor = now.sweep?.[1];
       if (place && !(cursor && apart(cursor, place.x, place.y) < SHY.land + place.half[0]))
         arrive(flock, t, place, now);
+    } else if (body.phase === 'down' && body.near === undefined && !flock.scared) {
+      // It is a long way into a large view, and by now there may be people where they were to go.
+      const place = placeOf(flock, k, now.worked);
+      if (place) {
+        choose(flock, place);
+        body.middle = [place.x, place.y];
+      }
     }
   }
   if (now.sweep) alarm(flock, t, now.sweep, now.reach);
@@ -875,6 +884,8 @@ function meet(farm: Farm, time: number, now: Now): Flock {
 
 export class Mayas implements Crew {
   private flocks = new Map<number, Flock>();
+  /** The farms of the last frame that had no flock. */
+  private bare = new Set<number>();
   private time = -Infinity;
   /** Where the cursor was at the last step, on the land. */
   private pointer: Spot | undefined;
@@ -884,47 +895,71 @@ export class Mayas implements Crew {
 
   update(scene: FieldScene): Harvest {
     const { time, wide, ground, bounds } = scene;
-    const { flocks } = this;
+    const { flocks, bare } = this;
     const gone = time - this.time;
     const [first, last] = [Math.floor(this.time / STEP) + 1, Math.floor(time / STEP)];
     const before = gone < 0 || gone > GAP ? undefined : this.pointer;
     const click = this.poked && ground.land(this.poked);
     this.poked = undefined;
     this.time = time;
-    if (gone < 0 || gone > GAP || wide > FLOCK.far) flocks.clear();
+    this.bare = new Set();
+    if (gone < 0 || gone > GAP || wide > FLOCK.far) {
+      flocks.clear();
+      bare.clear();
+    }
     if (wide > FLOCK.far) return {};
     const farms = farmsWith(scene, 'guard', 'reap', 'pick');
-    for (const key of flocks.keys())
-      if (!farms.some((farm) => farm.key === key)) flocks.delete(key);
     const [west, south, east, north] = bounds;
-    const inView = ([lng, lat]: LngLat, by = 0) =>
-      lng > west - by && lng < east + by && lat > south - by && lat < north + by;
+    const squeeze = Math.cos((south * Math.PI) / 180);
+    /** Or no more than so many m out of it, besides what of a drawing there reaches in. */
+    const inView = ([lng, lat]: LngLat, by = 0) => {
+      const y = (by + DRAWN * wide) / 111_320;
+      const x = y / squeeze;
+      return lng > west - x && lng < east + x && lat > south - y && lat < north + y;
+    };
     const added: VisibleAgent[] = [];
     // The birds come after what stands, and there are only so many: those nearest to the middle.
     for (const farm of farms) {
       if (farm.job !== 'guard') continue;
       const scarecrow = this.scarecrow(scene, farm, click && ofFarm(farm, click));
-      if (inView([scarecrow.lng, scarecrow.lat], 5e-5)) added.push(scarecrow);
+      if (inView([scarecrow.lng, scarecrow.lat], 5)) added.push(scarecrow);
+    }
+    const here = farms.length;
+    for (const [key, { farm, body, birds }] of flocks) {
+      if (farms.some((one) => one.key === key)) continue;
+      // Their farm is far out of the view by now, but some may be on the wing in the middle of it.
+      const flies = body.phase !== 'sits' && body.phase !== 'away';
+      if (flies && birds.some(({ x, y }) => inView(ground.mapIn(farm, [x, y])))) farms.push(farm);
+      else flocks.delete(key);
     }
     let room = FLOCK.most * scene.crowd;
     for (const { birds } of flocks.values()) room -= birds.length;
     const reach = Math.max(SHY.meters, SHY.characters * wide);
     let flies = false;
-    for (const farm of farms) {
+    for (const [i, farm] of farms.entries()) {
       let flock = flocks.get(farm.key);
-      const dry = scene.rain < FLOCK.rain[flock?.stays === false ? 1 : 0];
+      const dry = scene.rain < FLOCK.rain[flock?.stays === false || bare.has(farm.key) ? 1 : 0];
       const worked = scene.worked(farm);
       const now: Now = {
         sweep: undefined,
         reach,
         poked: undefined,
-        stays: scene.out(farm) && dry,
+        stays: i < here && scene.out(farm) && dry,
         worked: (at) => worked + at - time,
-        unseen: (at) => !inView(ground.mapIn(farm, at)),
+        unseen: (x, y, by) => !inView(ground.mapIn(farm, [x, y]), by),
       };
       if (!flock || flock.gleans !== (farm.job !== 'guard')) {
-        if (!now.stays || room <= 0) continue;
+        const watched = flock || bare.has(farm.key);
+        if (!now.stays || room <= 0) {
+          this.bare.add(farm.key);
+          continue;
+        }
         flock = meet(farm, time, now);
+        // Whoever has looked at the empty field all along sees them come, and that at once.
+        if (watched && flock.birds.some(({ x, y }) => !now.unseen(x, y))) {
+          Object.assign(flock.body, { phase: 'away', until: -Infinity });
+          flock.due = time;
+        }
         room -= flock.birds.length;
         flocks.set(farm.key, flock);
       } else {
@@ -1001,6 +1036,7 @@ export class Mayas implements Crew {
   }
   clear() {
     this.flocks.clear();
+    this.bare.clear();
     this.wobbles.clear();
     this.pointer = this.poked = undefined;
     this.time = -Infinity;

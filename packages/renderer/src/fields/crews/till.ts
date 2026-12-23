@@ -6,6 +6,7 @@
  * plot to plot, with the animal ahead of it on the same line and the farmer behind. Whoever lets the
  * water in keeps to a list of what they do when. Only what the visitor clicks is remembered.
  */
+import { SIZES } from '../../characters';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { walkFlap, type PersonLook } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
@@ -22,8 +23,6 @@ import { fromLand, inFarm, LAND, ofFarm, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { lookAt, underOf } from '../under';
 
-/** From how many meters a character drawings have less in them (drawings/agents.ts `SIZES`). */
-const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there. */
 const FAR = { people: 5, gate: 1.5, rush: 1.2, traces: 0.55, clods: 0.7, breath: 0.9, mire: 0.7, ring: 1.3 } as const; // prettier-ignore
@@ -226,7 +225,7 @@ function bend(from: Pose, to: Pose, round: number): Way {
   return new Way(spots);
 }
 
-/** A corner of the line the plow goes along, how round it is, m, and what of the work is there. */
+/** A corner of the line the plow goes along, how round it is, m, if at all, and what of the work is there. */
 type Corner = { at: Spot; round: number; starts?: number; ends?: number };
 /** The plow's whole round of a farm, and how far along it each plot's lanes start and end, m. */
 export type Round = { way: Way; starts: number[]; ends: number[] };
@@ -252,28 +251,34 @@ export function roundOf({ order }: Pick<Farm, 'order'>): Round {
     for (let k = 0; k + 1 < count; k++)
       for (const line of [k, k + 1])
         corners.push({ at: [end(k, short), y(line)], round: wide / 2 });
-    const from: Spot = [at[0] + (far ? size[0] : 0), y(0)];
-    return { plot, corners, from, to: [end(count - 1), y(count - 1)] as Spot };
+    // In along the first lane, and out along the last.
+    const from: Pose = { at: [at[0] + (far ? size[0] : 0), y(0)], way: [far ? -1 : 1, 0] };
+    const last = end(count - 1);
+    const to: Pose = { at: [last, y(count - 1)], way: [last > at[0] ? 1 : -1, 0] };
+    return { plot, corners, from, to };
   });
   const corners: Corner[] = [];
-  lines.forEach(({ plot, corners: turns, from, to }, i) => {
-    corners.push({ at: from, round: TEAM.round, starts: i }, ...turns, {
+  lines.forEach(({ plot, corners: turns, from, to: out }, i) => {
+    const to = out.at;
+    corners.push({ at: from.at, round: TEAM.round, starts: i }, ...turns, {
       at: to,
       round: TEAM.round,
       ends: i,
     });
     const next = lines[(i + 1) % lines.length]!;
-    if (Math.abs(next.from[0] - to[0]) < 0.1) return;
+    const [x, start] = next.from.at;
+    if (Math.abs(x - to[0]) < 0.1) return;
     // Along the dike that is the shortest way round.
     const border = plot.row ? plot.at[1] : plot.at[1] + plot.size[1];
-    const detour = (y: number) => Math.abs(y - to[1]) + Math.abs(y - next.from[1]);
+    const detour = (y: number) => Math.abs(y - to[1]) + Math.abs(y - start);
     const outer = plot.row ? LAND.deep : 0;
     const y = plot.row === next.plot.row && detour(outer) < detour(border) ? outer : border;
-    if (detour(y) + Math.abs(next.from[0] - to[0]) > TEAM.long) return;
-    corners.push(
-      { at: [to[0], y], round: TEAM.round },
-      { at: [next.from[0], y], round: TEAM.round },
-    );
+    if (detour(y) + Math.abs(x - to[0]) > TEAM.long) {
+      // The next one may lie right behind them: round in a bend, and not about on the spot.
+      corners.push(...bend(out, next.from, TEAM.round).spots.map((at) => ({ at, round: 0 })));
+      return;
+    }
+    corners.push({ at: [to[0], y], round: TEAM.round }, { at: [x, y], round: TEAM.round });
   });
   // Where one plot's last lane runs right on into the next one's first there is no corner.
   for (let i = corners.length - 1; i >= 0 && corners.length > 2; i--) {
@@ -298,7 +303,7 @@ export function roundOf({ order }: Pick<Farm, 'order'>): Round {
       Math.hypot(...on) / 2,
     );
     bends.push({ from: spots.length, short, corner });
-    if (turn < 0.02) {
+    if (turn < 0.02 || !round) {
       spots.push(at);
       return;
     }
@@ -316,6 +321,8 @@ export function roundOf({ order }: Pick<Farm, 'order'>): Round {
       starts[corner.starts] = way.far[from + (short > 0.02 ? ARC - 1 : 0)]! - short;
     if (corner.ends !== undefined) ends[corner.ends] = way.far[from]! + short;
   }
+  // Where the line closes the first lane may start on its last point.
+  if (starts[0]! > ends[0]!) starts[0]! -= way.length;
   return { way, starts, ends };
 }
 
