@@ -23,13 +23,15 @@ import {
   SHAKEN,
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { clearProgram, crownOver, lampGlow, OPEN, sunOver, treeStands } from '../trees';
+import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 
 const TREE = classId('tree');
 /** Up to this many m to a character a mapped tree is still a mark, after all else is ground. */
-const MARKS = 5;
+const MARKS = 6.6;
+/** How much petals color a line of the street they lie on, near and from afar. */
+const TINT = { near: 0.4, far: 0.85 } as const;
 /** How many shapes a frame paints. */
 const PAINTED = 6;
 
@@ -127,10 +129,34 @@ function planted(
       // A plant of a meter is five characters across, or three, or one.
       u_stamp: [0.36, 0.7].filter((most) => frame.box[0] * frame.metersPerPx > most).length,
       u_litter: false,
+      u_petals: 0,
+      u_picks: frame.picks,
     },
     programs.fullUniforms,
   );
   return stands;
+}
+
+/** Whether trees whose petals fall are in flower. */
+const petalsFall = ({ species, weather }: DrawingFrame) =>
+  species.kinds.some(({ carpet }, i) => carpet * (weather.year?.kinds[i]?.flowers ?? 0) > 0.02);
+
+/** Petals on the ground about the trees in flower, over the characters it has so far. */
+function strew(
+  gl: GL,
+  programs: Programs,
+  program: ProgramInfo,
+  stands: ReturnType<typeof treeStands>,
+  { slots: [width, height], ground, framebuffer }: DrawingFrame,
+  u_petals: number,
+) {
+  // Read from the characters of whoever moves, which start as a copy of these anyway (ascii.ts).
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
+  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+  setChangedUniforms(program, { u_petals, u_wooded: FLOOR }, programs.fullUniforms);
+  stands.mapped();
+  setChangedUniforms(program, { u_petals: 0 }, programs.fullUniforms);
 }
 
 /** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
@@ -153,7 +179,16 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   setChangedUniforms(program, { u_litter: true, u_wooded: OPEN }, programs.fullUniforms);
   stands.mapped();
   setChangedUniforms(program, { u_litter: false }, programs.fullUniforms);
+  if (petalsFall(frame)) strew(gl, programs, program, stands, frame, TINT.near);
   stands.low();
+};
+
+/** The same petals from afar, over streets and lots alike. */
+export const drawFarPetals: Drawing = (gl, programs, targets, frame) => {
+  if (!isFar(frame.view.camera) || frame.crowned || !petalsFall(frame)) return;
+  const program = inkProgram(gl, programs);
+  if (!program) return;
+  strew(gl, programs, program, planted(gl, programs, program, targets, frame), frame, TINT.far);
 };
 
 export const drawTrees: Drawing = (gl, programs, targets, frame) => {

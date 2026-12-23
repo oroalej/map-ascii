@@ -12,6 +12,7 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { CityTrees } from '../species';
 import type { LiveTouch } from '../touch/touches';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
@@ -28,6 +29,8 @@ export type PickGrid = {
   /** The characters with whoever moves among them, and what draws into them. */
   picks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
+  /** What draws into those of what stands still. */
+  ground: WebGLFramebuffer;
 };
 
 export type DrawingFrame = PickGrid & {
@@ -57,8 +60,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   daylight: number;
   moon: number;
-  /** Which looks the city's trees take (trees.ts `lookShares`). */
-  looks: readonly number[];
+  /** Which trees the city has (species.ts). */
+  species: CityTrees;
   time: number;
   focused: boolean;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */

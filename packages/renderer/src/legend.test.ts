@@ -642,6 +642,21 @@ it('tells shops by their awnings, furniture by its drawing, and names what grows
   expect(plants.focus).toBeUndefined();
 });
 
+it('names the kinds of tree in flower in one line, in the color of the first', () => {
+  const inView = { ...looking(), blooms: [{ name: 'Fire tree', color: 0xff4a1f }, { name: 'Narra', color: 0xffd21f }] }; // prettier-ignore
+  const of = (zoom: number) => legendEntries('dark', zoom, ['tree'], { inView });
+  for (const zoom of [16.5, 20]) {
+    const line = of(zoom).find(({ id }) => id === 'info:blooms')!;
+    expect(line.label).toBe('In flower: Fire tree, Narra (illustrative)');
+    expect(legendGroup(line)).toBe('Map');
+    expect(line.focus).toBeUndefined();
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(2 * Math.max(g!, b!));
+  }
+  const without = legendEntries('dark', 20, ['tree'], { inView: looking() }).map(({ id }) => id);
+  expect(without).not.toContain('info:blooms');
+});
+
 it('calls a river mapped from bank to bank more than a lake, in one entry with its middle', () => {
   const water = (...present: RenderClass[]) =>
     legendEntries('dark', 19, present).map(({ id, label, classes }) => ({ id, label, classes }));

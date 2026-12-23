@@ -216,6 +216,7 @@ import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
 import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
+import type { CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
@@ -1423,6 +1424,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fixtures: shownFixtures(),
       lit: lampsShown,
       installations: season?.installations,
+      species: species(),
+      year: nature,
       // Its shells stay as they were once none are drawn.
       fireworks:
         sparks && season?.fireworks && (fireworkShellCount(camera.zoom) || sparks.display.requested)
@@ -2405,7 +2408,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellsFor = null;
     }
     nature = next;
-    drawDirty = true;
+    // So are the crowns that hide whoever is under them.
+    drawDirty = cursorCrownDirty = true;
   };
   const turnNature = (next: YearNow, at: number) => {
     const first = !natureSet;
@@ -2848,7 +2852,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
   let shadowsSince: number | undefined;
-  let treeLooks: number[] | undefined;
+  let cityTrees: CityTrees | undefined;
+  /** Which trees the city has, once the surfaces have loaded. */
+  const species = () => (cityTrees ??= surfaces!.cityTrees(options.climate?.trees));
   /** When they first drew on this context, ms; they fade in from there. */
   let surfacesSince: number | undefined;
   /** Whether this frame draws them. Off once the legend's focus on a class shows. */
@@ -2878,7 +2884,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               mistShows = view.seen.includes('mist');
               emit('inviewchange', view);
             });
-            surfacesLoaded = drawDirty = true;
+            // With the crowns of trees that have lost their leaves left out from here.
+            surfacesLoaded = drawDirty = cursorCrownDirty = true;
             loadWildlife();
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -3301,6 +3308,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             time,
             wind,
             knobs.crownSway ? cursor : undefined,
+            surfaces?.bareTrees(species(), nature),
           ),
         );
         crownPassMs = smooth(crownPassMs, performance.now() - crownStart);
@@ -3496,7 +3504,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               grid: halfGrid,
               placement,
               layers: layersShown()!,
-              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              species: species(),
               sun,
               time: reducedMotion ? 0 : time,
               weather,
@@ -3516,7 +3524,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               layers: layersShown()!,
               theme: themeRes,
               background: theme.background,
-              looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+              species: species(),
               moon,
               lighting,
               streets: !!roadInfo,
@@ -3591,7 +3599,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             sun,
             daylight,
             moon,
-            looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
+            species: species(),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),
             held: focus.mask,
@@ -4104,6 +4112,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           wind: worldWind((at - start) / 1000),
           past: inPast(),
           dark: isDark(tap.at),
+          tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),

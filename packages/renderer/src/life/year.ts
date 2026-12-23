@@ -77,7 +77,7 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
 }
 
 /** How much of a share the plants turn at once: the lower, the sharper one is told from the next. */
-const TURN = 0.3;
+export const TURN = 0.3;
 /** How far a plant with these dice, 0–1, has turned when this share of all of them has. */
 export const turned = (share: number, dice: number): number =>
   Math.min(1, Math.max(0, (share * (1 + TURN) - dice) / TURN));

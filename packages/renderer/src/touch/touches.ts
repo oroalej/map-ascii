@@ -5,6 +5,7 @@
 import type { EmojiMood } from '@atlas/shared';
 import type { FeatureInfo } from '../raster/geometry';
 import type { TapReply } from '../life/tap';
+import type { TreeThere } from '../species';
 import type { WindNow } from '../life/wind';
 import type { TouchedGround } from './ground';
 
@@ -57,6 +58,8 @@ export type TouchScene = {
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
+  /** The tree there, by what the map drew it from (species.ts). */
+  tree?: TreeThere | undefined;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
   /** How many times the same thing was clicked just before this. */

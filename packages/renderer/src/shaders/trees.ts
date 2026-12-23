@@ -8,6 +8,7 @@ import { FixturePart } from '../life/fixtures';
 import { SKY, skyNoiseGlsl } from '../life/sky';
 import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
+import { speciesGlsl } from '../species';
 import { roadDistanceGlsl } from './roads';
 
 /** What the instances are (`u_grow`): a tile's trees, a wood's, bushes, or a tile's walls. */
@@ -41,7 +42,6 @@ layout(location = 1) in vec2 a_kind;   // seed; mapped kind
 
 uniform vec4 u_place;                  // tile units to device px: scale, offset
 uniform float u_least;                 // the smallest radius drawn, device px
-uniform float u_mix[6];                // up to which share of the dice each look goes
 uniform int u_grow;                    // what they are
 uniform ivec3 u_lattice;               // its first column and row, and how many columns are drawn
 uniform float u_apart;                 // between its trees, m
@@ -54,13 +54,14 @@ uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform float u_perMeter;              // device px
 ${cellHashGlsl}
+${speciesGlsl}
 // The ground's class there; off the screen, what is at its edge.
 int groundAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return int(texelFetch(u_baseClass, clamp(ivec2(sub), ivec2(0), textureSize(u_baseClass, 0) - 1), 0).r * 255.0 + 0.5);
 }
 float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
-struct Tree { vec2 trunk; float radius; uint seed; int look; };
+struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; };
 Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
   float radius = max(a_tree.z * u_place.x, u_least);
@@ -96,16 +97,8 @@ Tree placeTree() {
     seed = h & 0xffffffu;
     kind = 0;
   }
-  float dice = float(seed & 1023u) / 1024.0;
-  int look = 0;
-  for (int i = 0; i < 5; i++) if (dice >= u_mix[i]) look = i + 1;
-  // Blossom and palms are rarer in the woods than in town. Where the map says what a tree is, that
-  // comes first: a mapped broadleaf is any of the leafy looks.
-  if (u_grow == ${Grow.woods} && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u) & 1;
-  if (kind == 1) look = 4;
-  else if (kind == 2) look = 5;
-  else if (kind == 3 && look > 3) look = int(seed >> 10u) & 1;
-  return Tree(trunk, radius, seed, look);
+  ivec2 is = treeLook(seed, kind, u_grow == ${Grow.woods});
+  return Tree(trunk, radius, seed, is.x, u_grow == ${Grow.bushes} ? -1 : is.y);
 }
 `;
 
