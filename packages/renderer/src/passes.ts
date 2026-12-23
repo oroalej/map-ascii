@@ -947,10 +947,10 @@ export function lifePass(
 }
 
 /**
- * Put the streetlights and floodlights, the moving vehicles' headlight beams and brake glow, and the candles
- * people carry on the cell grid (life/lights.ts) and upload them to the light texture. The lamps
- * are packed again only with `repack` (the grid moved, or they came on or went) or when the
- * grid's size changed.
+ * Put the streetlights and floodlights, the moving vehicles' headlight beams and brake glow, and the
+ * candles and flashlights people carry on the cell grid (life/lights.ts) and upload them to the
+ * light texture. The lamps are packed again only with `repack` (the grid moved, or they came on or
+ * went) or when the grid's size changed.
  */
 export function lightPass(
   gl: GL,
@@ -962,6 +962,8 @@ export function lightPass(
   repack: boolean,
   /** Marks the cells a brownout has (power/pack.ts), once all else is packed. */
   mark?: (texels: Uint8Array, grid: LightGrid) => void,
+  /** Whether vehicles throw light too, or only what people carry does. */
+  headlights = true,
 ) {
   const { cols, rows } = targets;
   const grid = { cols, rows, toCell: placement.toCell, world: placement.world };
@@ -974,8 +976,8 @@ export function lightPass(
   const lampTexels = buffers.lamps;
   if (repack) packLights(lampTexels, grid, lamps);
   lightTexels.set(lampTexels);
-  packBeams(lightTexels, grid, agents, buffers.beamCones);
-  if (buffers.stampedAgents === agents)
+  if (headlights) packBeams(lightTexels, grid, agents, buffers.beamCones);
+  if (headlights && buffers.stampedAgents === agents)
     packBrakeGlow(lightTexels, grid, agents, buffers.stampedVehicles, buffers.brakeCones);
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;

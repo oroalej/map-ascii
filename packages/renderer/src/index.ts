@@ -2225,6 +2225,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       beams ? lifeAgents : [],
       changed || shopsChanged || cellsDrawn,
       on && currentOutage() ? power!.mark : undefined,
+      knobs.beams,
     );
     lampsShown = on;
     beamsShown = beams;

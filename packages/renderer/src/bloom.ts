@@ -7,7 +7,7 @@
  */
 import { bindFrame } from './scene';
 import { BRAKE_COLOR, BRAKE_GLOW } from './life/lamps';
-import { LampState } from './life/lights';
+import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { FrameLighting, Grid, View } from './passes';
@@ -99,7 +99,8 @@ void main() {
   float on = lampOn(g, clock, vec2(cell) + 0.5) * switchedOn(g) * u_lampShow;
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
-    : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42) : vec3(1.0, 0.78, 0.45);
+    : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
+    : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
   // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
   float amount = max(step(0.9, light.b) * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});
   if (state == ${LampState.beam}) {
