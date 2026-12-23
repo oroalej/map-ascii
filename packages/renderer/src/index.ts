@@ -293,8 +293,10 @@ import { themes, type ThemeName } from './theme';
 import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
+import type { Fields } from './fields';
 import type { MistTrail, Wildlife } from './wildlife';
-import type { WildCue } from './wildlife/scene';
+import type { WildCue, WildScene } from './wildlife/scene';
+import type { Calendar } from './fields/farms';
 
 const EMPTY_OWNERS = new Uint32Array(0);
 const EMPTY_LIFE_CELLS = new Uint8Array(0);
@@ -1411,7 +1413,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wet: wetness?.wet,
       showers,
       frogs: !!wildlife?.chorus.count,
-      ...(wildlife && { wild: wildlife.seen }),
+      wild: [...(wildlife?.seen ?? []), ...(fields?.seen ?? [])],
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       streets: !!programs?.roads,
@@ -1513,17 +1515,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
   };
-  /** The frame's agents with the wild ones after them, for a cursor there (wildlife/scene.ts). */
-  const withWildlife = (
-    wild: Wildlife,
+  /** Real seconds, the same for every visitor. */
+  const sharedTime = () => now().getTime() / 1000;
+  /** What the wild animals and the rice fields go by, for a cursor there (wildlife/scene.ts). */
+  const wildScene = (
     agents: VisibleAgent[],
     cursor: readonly [number, number] | undefined,
-  ) => {
+  ): WildScene => {
     const perPx = metersPerCssPx(camera) / dpr;
     const [wide, tall] = asciiBox(camera.zoom, dpr);
-    const all = wild.update({
+    return {
       clock: lifePause.time,
-      time: now().getTime() / 1000,
+      time: sharedTime(),
       zoom: camera.zoom,
       bounds: viewBounds(),
       wide: wide * perPx,
@@ -1539,8 +1542,26 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
       crowd: knobs.crowd,
-    });
-    for (const cue of wild.cues) emit('cue', cue);
+    };
+  };
+  /** The frame's agents with those of the fields after them, and then the wild ones. */
+  const withWildlife = (
+    agents: VisibleAgent[],
+    cursor: readonly [number, number] | undefined,
+    wind: WindNow,
+  ) => {
+    let all = agents;
+    if (fields && !inPast())
+      all = fields.update({
+        ...wildScene(all, cursor),
+        wind,
+        gust: gustOverMap({ anchor: sky, offset: gustOffset }, wind),
+        storm: stormy,
+      });
+    // They know those of the fields as they do everyone else: an egret goes with a plow as well.
+    if (wildlife) all = wildlife.update(wildScene(all, cursor));
+    for (const cues of [fields?.cues, wildlife?.cues])
+      for (const cue of cues ?? []) emit('cue', cue);
     return all;
   };
   const dropHold = () => {
@@ -1557,6 +1578,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       touches?.clear();
       gusts?.clear();
       wildlife?.clear();
+      fields?.clear();
       touching = [];
       clouds?.clear();
       showers = [];
@@ -1889,7 +1911,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const answered = agents;
       let joined = eased;
       if (outageCrowd || currentOutage()) joined = inOutage(joined, at);
-      if (wildlife && drawnLife) joined = withWildlife(wildlife, joined, pointer);
+      if (drawnLife) joined = withWildlife(joined, pointer, wind);
       if (joined !== eased) {
         eased = joined;
         agents = packedFor === answered && sameOrder(eased, packedAgents) ? packedAgents : eased;
@@ -2383,6 +2405,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let sun: Sun | null = null;
   // Real-city crop state is the source for later field-agent behaviour.
   let crop: CropNow | undefined;
+  let stormy = false;
+  let cropCalendar: Calendar = { crops: options.climate?.crops, year: 2000, dayOfYear: 0 };
   const cropPreview = options.cropDate === undefined ? undefined : cropDate(options.cropDate);
   let cropPass: CropPass | null = null;
   let lastSun = -Infinity;
@@ -2464,6 +2488,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const next = daylightAt(position.altitude);
     const storm =
       prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
+    stormy = storm;
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     const passing =
       life.wind === 'live' && !storm && !reducedMotion
@@ -2480,7 +2505,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
     const cropDay = (cropPreview && dateOccurrence(real.year, cropPreview)) ?? real.day;
-    crop = cropStageAt(options.climate?.crops, real.year, cropDay - epochDay(real.year, 1, 1));
+    cropCalendar = {
+      crops: options.climate?.crops,
+      year: real.year,
+      dayOfYear: cropDay - epochDay(real.year, 1, 1),
+    };
+    crop = cropStageAt(cropCalendar.crops, real.year, cropCalendar.dayOfYear);
     const stage = crop ? CROP_STAGES.indexOf(crop.stage) : -1;
     if (
       stage !== (cropPass?.stage ?? -1) ||
@@ -2801,6 +2831,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The map does without.
       () => {},
     );
+  /** The rice fields, for a city that has them (fields/). */
+  let fields: Fields | undefined;
+  const loadFields = () => {
+    const rice = options.climate?.crops?.rice;
+    if (!rice) return;
+    void import('./fields').then(
+      (of) => {
+        fields = new of.Fields(sky, rice);
+        drawDirty = true;
+      },
+      // Farmland keeps its plain rows.
+      () => {},
+    );
+  };
   /** Where the mouse is over the canvas, CSS px, whether or not Life follows it. */
   let mouse: readonly [number, number] | undefined;
   /** How many of their programs have linked, for the view. */
@@ -2839,6 +2883,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             });
             surfacesLoaded = drawDirty = true;
             loadWildlife();
+            loadFields();
           },
           // Offline or a stale deploy: the cells alone still make the map.
           () => (surfacesLoaded = true),
@@ -3267,6 +3312,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cursorCrownActive = !!cursor && knobs.crownSway;
         cursorCrownDirty = false;
       }
+      fields?.look({
+        bounds: viewBounds(),
+        tiles: lifeInputs,
+        calendar: cropCalendar,
+        time: lifeActive() ? sharedTime() : undefined,
+        minutes: cityMinutes,
+      });
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.
       const lifeStart = performance.now();
@@ -3533,8 +3585,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             layers: layersShown()!,
             agents: lifeAgents,
             followed: ride?.find(lifeAgents)?.agent,
-            puffs: lifeActive() ? drawnLife?.puffs : undefined,
-            touches: wildlife?.touches.length ? [...touching, ...wildlife.touches] : touching,
+            puffs: lifeActive()
+              ? fields?.puffs.length
+                ? [...(drawnLife?.puffs ?? []), ...fields.puffs]
+                : drawnLife?.puffs
+              : undefined,
+            touches:
+              fields?.touches.length || wildlife?.touches.length
+                ? [...(fields?.touches ?? []), ...touching, ...(wildlife?.touches ?? [])]
+                : touching,
+            paddies: inPast() ? undefined : fields?.draw,
             carried,
             fixtures: shownFixtures(),
             clock: {
@@ -3626,7 +3686,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           touching.some(({ draw }) => draw) ||
           wetness.rain > 0 ||
           outpacesIdle(
-            Math.max(glide.fastest, wildlife?.fastest ?? 0),
+            Math.max(glide.fastest, wildlife?.fastest ?? 0, fields?.fastest ?? 0),
             metersPerCssPx(camera) / dpr,
           ));
       // Only whole pictures say what the tier costs: the rest are only whoever moves.
@@ -4156,6 +4216,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lamp = lampAt(point, pointerType);
       tapFollowed = tapFactual = false;
       wildlife?.poke(at);
+      fields?.poke(at);
       // The press took it off the map (input.ts), but a mouse is still there.
       if (pointerType === 'mouse') mouse = point;
       if (!reducedMotion) mistTrail?.clearing(at, performance.now(), camera.zoom);

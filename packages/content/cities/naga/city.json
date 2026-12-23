@@ -1968,6 +1968,11 @@
         ],
         "source": "DA RFO 5, 13 April 2026: Bicol wet-season planting advanced from July to June for September harvest, and dry-season harvest underway by March 31. https://bicol.da.gov.ph/da-bicol-tiniyak-na-sapat-ang-bigas-sa-rehiyon-at-patuloy-ang-mga-interbensyon-para-sa-mga-magsasaka-ngayong-wet-cropping-season/ ; DA RFO 5 Regional Seasonal Climate Outlook September 2024-February 2025: December conducive for dry-season planting. https://bicol.da.gov.ph/wp-content/uploads/2024/09/v2RSCOA_Sept2024-to-feb2025.pdf ; PhilRice, Competitiveness of Philippine Rice in Asia: illustrative Philippine dry December-April and wet June-October cropping seasons. https://www.philrice.gov.ph/competitiveness-philippine-rice-asia/",
         "notes": "Illustrative citywide stage dates inferred from regional planting/harvest windows; verify land preparation, transplanting dates, varieties, irrigation and actual Naga crop types with farmers. Applies to every mapped farmland area; Naga's mapped and owner-marked fields carry no crop tag and are assumed to be irrigated rice. Sentinel-derived eastern fields are draft agricultural geometry; neither imagery nor the owner statement verifies rice cultivation.",
+        "stagger": {
+          "days": 25,
+          "offSeason": 0.65,
+          "source": "Palay is harvested in every quarter of the year in Camarines Sur, about 22/22/19/37 percent of the area by quarter (worked out from PSA reports of Q4 2022 to Q2 2024, https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057553 , https://psa.gov.ph/content/palay-situation-report-april-june-2024 and https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057543), and planting is staggered (PhilRice Bicol, https://www.philrice.gov.ph/wp-content/uploads/2021/08/PhilRice-Bicol.pdf). The share of farms off the main calendar and the spread in days are illustrative, not measured."
+        },
         "harvest": {
           "dryingHours": [8, 16],
           "burningHours": [15, 18],

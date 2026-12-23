@@ -1390,6 +1390,12 @@ const HarvestSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const StaggerSchema = z.strictObject({
+  days: z.int().min(0).max(90),
+  offSeason: z.number().min(0).max(1),
+  source: z.string().min(1),
+});
+
 const MistSchema = z.strictObject({
   months: z.array(z.number().min(0).max(1)).length(12),
   source: z.string().min(1),
@@ -1415,6 +1421,7 @@ export const CropCalendarSchema = z
     source: z.string().min(1),
     notes: z.string().optional(),
     harvest: HarvestSchema.optional(),
+    stagger: StaggerSchema.optional(),
   })
   .superRefine(({ calendar }, ctx) => {
     const seen = new Set<string>();

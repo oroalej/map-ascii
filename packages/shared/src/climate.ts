@@ -29,8 +29,19 @@ export type CropCalendar = {
   notes?: string;
   /** What the harvest looks like around the fields; absent means nothing but the fields' color. */
   harvest?: HarvestConfig;
+  /** How far farms keep to dates of their own; absent means they all plant and reap as one. */
+  stagger?: StaggerConfig;
 };
 export type CropNow = { stage: CropStage; progress: number };
+
+/** How evenly a city's farms are spread over the crop calendar. */
+export type StaggerConfig = {
+  /** Most farms are up to so many days ahead of the calendar, or behind it. */
+  days: number;
+  /** The share of farms that plant at any time of the year instead, 0–1. */
+  offSeason: number;
+  source: string;
+};
 
 /** A span of the day in hours, `[start, end)`, on the shown clock. */
 export type HourSpan = [start: number, end: number];

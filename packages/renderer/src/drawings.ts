@@ -34,6 +34,7 @@ export { treesReady } from './drawings/trees';
 const GROUND: readonly Drawing[] = [
   drawStreets,
   drawBeds,
+  (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawRoofs,
   drawFarStreets,
   drawFurniture,

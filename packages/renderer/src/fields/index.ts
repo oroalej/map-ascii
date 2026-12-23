@@ -1,0 +1,169 @@
+/**
+ * The rice fields (SPEC.md §4 "Rice plots"): the farmland divided into plots with dikes between them,
+ * each farm at its own stage, and whoever works or feeds there. The ground is drawn from the farms
+ * (drawing.ts), and the people and animals go by the same ones, so a furrow always ends at the plow.
+ * They live on the main thread like the wild animals (wildlife/), after everybody else in the list.
+ * Loaded by itself, only for a city that grows rice.
+ */
+import type { ClimateConfig } from '@atlas/shared';
+import type { DrawingFrame } from '../drawings/frame';
+import type { CellTargets, GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import type { LngLatBounds } from '../life/procession';
+import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { skyAnchor } from '../life/sky';
+import type { LiveTouch } from '../touch/touches';
+import type { LngLat, WildCue } from '../wildlife/scene';
+import type { Seen } from '../in-view';
+import { Cover } from './cover';
+import { drawPaddies, type Patch } from './drawing';
+import { atWork, Farms, middleOf, plotLook, type Calendar, type Farm } from './farms';
+import { Ground, inFarm, LAND, type Spot } from './land';
+import { packBlock } from './plots';
+import type { Crew, FieldScene } from './scene';
+
+/** How far out of the view the ground is worked out: as far as a pan may show it, m. */
+const AROUND = 24;
+
+/** What the fields are asked for the ground's sake, in every frame. */
+export type FieldView = {
+  bounds: LngLatBounds;
+  tiles: readonly LifeTile[];
+  calendar: Calendar;
+  /** Shared real seconds, or none where nothing may move. */
+  time: number | undefined;
+  /** The city's time, minutes past midnight. */
+  minutes: number;
+};
+
+export class Fields {
+  private ground: Ground;
+  private farms: Farms;
+  private cover = new Cover([]);
+  private tiles: readonly LifeTile[] | undefined;
+  private view: FieldView | undefined;
+  private crews: readonly Crew[];
+  touches: readonly LiveTouch[] = [];
+  cues: readonly WildCue[] = [];
+  seen: readonly Seen[] = [];
+  puffs: readonly number[] = [];
+  fastest = 0;
+
+  constructor(
+    anchor: ReturnType<typeof skyAnchor>,
+    private rice: NonNullable<NonNullable<ClimateConfig['crops']>['rice']>,
+    crews: readonly Crew[] = [],
+  ) {
+    this.ground = new Ground(anchor);
+    this.farms = new Farms(rice.stagger, () => undefined);
+    this.crews = crews;
+  }
+
+  /** What the next picture shows: `draw` and `update` go by it. */
+  look(view: FieldView) {
+    this.view = view;
+    this.farms.update(view.calendar);
+    const { tiles } = this;
+    if (tiles && tiles.length === view.tiles.length && tiles.every((t, i) => t.life === view.tiles[i]!.life)) return; // prettier-ignore
+    this.tiles = [...view.tiles];
+    this.cover = new Cover(view.tiles);
+    this.farms.recover((farm, at) => this.cover.at(this.ground.mapIn(farm, at)));
+  }
+
+  /** The blocks that a view, `AROUND` it included, has something of. */
+  private blocks({ bounds: [west, south, east, north] }: FieldView): [number, number][] {
+    const corners = [
+      [west, north],
+      [east, north],
+      [west, south],
+      [east, south],
+    ].map((at) => this.ground.land(at as [number, number]));
+    const range = (axis: 0 | 1) =>
+      [
+        Math.min(...corners.map((at) => at[axis])) - AROUND,
+        Math.max(...corners.map((at) => at[axis])) + AROUND,
+      ].map((at) => Math.floor(at / LAND.block)) as [number, number];
+    const [[i0, i1], [j0, j1]] = [range(0), range(1)];
+    const out: [number, number][] = [];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push([i, j]);
+    return out;
+  }
+
+  /** The time the farm's work goes by, or none while nobody is out. */
+  private timeAt(farm: Farm, { time, minutes }: FieldView) {
+    return time !== undefined && atWork(farm.seed, minutes) ? time : undefined;
+  }
+
+  private patches(): Patch[] {
+    const { view } = this;
+    if (!view) return [];
+    return this.blocks(view).map((block) => {
+      const farms = ([0, 1] as const).map((half) => this.farms.at(...block, half)) as [Farm, Farm];
+      const looks = (farm: Farm, plot: Farm['plots'][number]) =>
+        plotLook(farm, plot, farm.order.indexOf(plot), this.timeAt(farm, view));
+      return { block, texels: packBlock(farms, looks) };
+    });
+  }
+
+  /** The ground, among the other drawings (drawings.ts). */
+  draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) =>
+    drawPaddies(gl, programs, targets, frame, () => this.patches());
+
+  /** The frame's agents, with those of the fields after them; the same list if there are none. */
+  update(
+    scene: Omit<FieldScene, 'farms' | 'ground' | 'cover' | 'pointer' | 'harvest'>,
+  ): VisibleAgent[] {
+    const { view, ground, cover } = this;
+    const touches: LiveTouch[] = [];
+    const cues: WildCue[] = [];
+    const seen: Seen[] = [];
+    const puffs: number[] = [];
+    let { agents } = scene;
+    this.fastest = 0;
+    if (view && this.crews.length) {
+      const [west, south, east, north] = scene.bounds;
+      const middle = ground.land([(west + east) / 2, (south + north) / 2]);
+      const away = (farm: Farm) => {
+        const [u, v] = middleOf(farm);
+        return (u - middle[0]) ** 2 + (v - middle[1]) ** 2;
+      };
+      const farms = this.blocks(view)
+        .flatMap(([i, j]) => [this.farms.at(i, j, 0), this.farms.at(i, j, 1)])
+        .filter(({ order }) => order.length)
+        .sort((a, b) => away(a) - away(b));
+      const now: FieldScene = {
+        ...scene,
+        farms,
+        ground,
+        cover,
+        harvest: this.rice.harvest,
+        pointer: scene.cursor && ground.land(scene.cursor),
+      };
+      for (const crew of this.crews) {
+        const { changed, added, fastest = 0, ...more } = crew.update({ ...now, agents });
+        this.fastest = Math.max(this.fastest, fastest);
+        if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
+        changed?.forEach((agent, i) => (agents[i] = agent));
+        if (added?.length) agents.push(...added);
+        if (more.touches) touches.push(...more.touches);
+        if (more.cues) cues.push(...more.cues);
+        if (more.seen) seen.push(...more.seen);
+        if (more.puffs) puffs.push(...more.puffs);
+      }
+    }
+    Object.assign(this, { touches, cues, seen, puffs });
+    return agents;
+  }
+
+  /** The visitor clicked there. */
+  poke(at: LngLat) {
+    for (const crew of this.crews) crew.poke?.(at);
+  }
+  clear() {
+    this.touches = this.cues = this.seen = this.puffs = [];
+    this.fastest = 0;
+    for (const crew of this.crews) crew.clear();
+  }
+}
+
+export { inFarm, type Spot };
