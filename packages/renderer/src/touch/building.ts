@@ -72,20 +72,28 @@ const CLEAR = 1.2;
 function wallNear(ground: TouchedGround, half: number) {
   let nearest = Infinity;
   let wall: readonly [number, number] | undefined;
-  for (let east = -REACH; east <= REACH; east += 0.5)
-    for (let south = -REACH; south <= REACH; south += STEP) {
-      const far = Math.hypot(east, south);
+  // From the click outward, to the left and to the right of it by turns.
+  for (let turn = 0; ; turn++) {
+    const east = Math.ceil(turn / 2) * (turn % 2 ? -0.5 : 0.5);
+    if (Math.abs(east) > Math.min(REACH, nearest)) break;
+    let house = false;
+    for (let south = -REACH; south <= REACH + STEP; south += STEP) {
+      const inside = house;
+      house = ground.sameAt(east, south);
+      if (!inside || house) continue;
+      const edge = south - STEP;
+      const far = Math.hypot(east, edge);
       if (far >= nearest || far > REACH) continue;
-      if (!ground.sameAt(east, south) || ground.sameAt(east, south + STEP)) continue;
-      const before = ground.kindAt(east, south + CLEAR);
-      if (before === 'building' || before === 'crown' || !ground.readAt(east, south + CLEAR))
+      const before = ground.kindAt(east, edge + CLEAR);
+      if (before === 'building' || before === 'crown' || !ground.readAt(east, edge + CLEAR))
         continue;
       // Rather a little further off than out over a corner.
-      const fits = [-half, half].every((aside) => ground.sameAt(east + aside, south - half));
+      const fits = [-half, half].every((aside) => ground.sameAt(east + aside, edge - half));
       if (!fits && far + half >= nearest) continue;
       nearest = fits ? far : far + half;
-      wall = [east, south + STEP / 2];
+      wall = [east, edge + STEP / 2];
     }
+  }
   return wall;
 }
 /**

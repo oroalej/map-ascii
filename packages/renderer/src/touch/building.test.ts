@@ -183,12 +183,13 @@ it('rings the bell of a listed church, and leaves the rest to their facts', () =
 });
 
 it('is over in time, in characters the map has', () => {
+  const glyphs = new Set<string>();
   for (const zoom of [17, 18, 19, 20, 21])
     for (const scene of [{}, NIGHT, { rings: () => true }])
       for (const again of [0, 1, 2, 3, 4])
         for (const chance of [0.1, 0.9]) {
           const { touches } = click({ ...scene, zoom, again, chance: () => chance });
-          for (const { glyph } of all(touches)) expect(() => letter(glyph)).not.toThrow();
+          for (const { glyph } of all(touches)) glyphs.add(glyph);
           for (const touch of touches) {
             expect(touch.seconds).toBeLessThanOrEqual(6);
             expect(touch.bubble?.to ?? 0).toBeLessThan(touch.seconds);
@@ -198,4 +199,5 @@ it('is over in time, in characters the map has', () => {
             if (!('rings' in scene)) expect(last.some(({ glows }) => glows)).toBe(false);
           }
         }
+  for (const glyph of glyphs) expect(() => letter(glyph)).not.toThrow();
 });
