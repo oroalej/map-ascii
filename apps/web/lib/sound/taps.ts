@@ -42,7 +42,10 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   bat: { name: 'screech', rate: 1.6 },
 };
 const PLACES: Record<
-  Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession' | 'knock' | 'bell'>,
+  Exclude<
+    Interaction['kind'],
+    'agent' | 'folklore' | 'procession' | 'knock' | 'bell' | 'lamp' | 'outage'
+  >,
   Answer
 > = {
   signal: { name: 'button' },
@@ -117,6 +120,7 @@ export function answer(
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
+  if (tap.kind === 'lamp' || tap.kind === 'outage') return [];
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));

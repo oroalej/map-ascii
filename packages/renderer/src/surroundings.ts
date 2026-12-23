@@ -43,6 +43,8 @@ export type Surroundings = {
   places: readonly SoundingPlace[];
   /** The view shows a year before today's map begins (`CityHistory.mapFrom`). */
   past: boolean;
+  /** The middle of the view is in a brownout (power/outage.ts). */
+  dark: boolean;
   /** The share (0-1) of the view's cells each class covers. */
   cover: Readonly<Partial<Record<RenderClass, number>>>;
   /** Mapped shops per square kilometer of the view; 0 from too far up to know them (below z15). */
@@ -79,6 +81,10 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'agent'; agent: SoundingAgent; reply?: TapReply }
     | GroundReply
     | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+    /** A streetlight went on or off. */
+    | { kind: 'lamp'; on: boolean }
+    /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
+    | { kind: 'outage'; on: boolean; crowd: boolean }
     | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
   );
 export type SoundingPlace = {

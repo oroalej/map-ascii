@@ -265,6 +265,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
+import { outAt, type Outage } from './power/outage';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
   QUALITY,
@@ -1406,6 +1407,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let carriedAt = -Infinity;
   /** Whoever is petted or carried, as the simulation is told of it. */
   const hands = new HoldLine();
+  /** The brownout there is, if any. */
+  const currentOutage = (): Outage | undefined => undefined;
+  const isDark = () => {
+    const outage = currentOutage();
+    return !!outage && outAt(outage, [camera.lng, camera.lat], performance.now());
+  };
   const dropHold = () => {
     hold?.drop();
     hold = undefined;
@@ -3946,6 +3953,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cover: classShares,
       nearby: classesAround(),
       past: inPast(),
+      dark: isDark(),
       shops: density(
         viewBounds(),
         shops.map(({ lamp }) => lamp),
