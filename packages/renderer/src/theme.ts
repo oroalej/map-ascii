@@ -540,7 +540,7 @@ export const themes: Record<ThemeName, Theme> = {
 export const CLASS_LABELS: Readonly<Record<RenderClass, string>> = {
   water_river: 'River',
   water_stream: 'Stream or canal',
-  water_area: 'Lake or pond',
+  water_area: 'River, lake or pond',
   water_sea: 'Sea',
   coastline: 'Coastline',
   terrain: 'Terrain (by elevation)',
@@ -556,7 +556,7 @@ export const CLASS_LABELS: Readonly<Record<RenderClass, string>> = {
   building_hospital: 'Hospital',
   building_market: 'Market or shop',
   building_station: 'Train station',
-  building_part: 'Landmark part',
+  building_part: 'Tomb or building part',
   building_woodwork: 'Pergola or timber structure',
   park: 'Park or plaza',
   paving: 'Paved plaza',

@@ -1,14 +1,14 @@
 'use client';
 
 import { legendEntries, legendGroup } from '@atlas/renderer/hud';
-import { type Atlas, type FixtureVisibility, type RenderClass } from '@atlas/renderer';
+import { type Atlas, type FixtureVisibility, type InView, type RenderClass } from '@atlas/renderer';
 import {
   zoomLevel,
   type ClimateConfig,
   type RuntimeCityLife,
   type SubdivisionArea,
 } from '@atlas/shared';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { areaAt, scaleBar } from '@/lib/geo';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { isSubdivisionAreas } from '@/lib/guards';
@@ -68,6 +68,8 @@ function useSubdivisionTracking(city: string) {
   }, [areas, center]);
 }
 
+const NO_CLASSES: RenderClass[] = [];
+const NOTHING: InView = { seen: [], installations: [] };
 function LegendControls({
   subdivisionLabel,
   sidewalksDerived,
@@ -88,10 +90,13 @@ function LegendControls({
   const focused = useUiStore((s) => s.legendFocus);
   const summary = useRef<HTMLElement>(null);
   const header = useRef<HTMLDivElement>(null);
-  // The classes on screen, as the renderer last reported them (none reported yet: zoom only).
+  // What is on screen, as the renderer last reported it: nothing until it does.
   const [present, setPresent] = useState<{ atlas: Atlas; classes: RenderClass[] } | null>(null);
   useEffect(() => atlas?.on('classeschange', (classes) => setPresent({ atlas, classes })), [atlas]);
-  const onScreen = present?.atlas === atlas ? present.classes : undefined;
+  const onScreen = present?.atlas === atlas ? present.classes : NO_CLASSES;
+  const [looked, setLooked] = useState<{ atlas: Atlas; view: InView } | null>(null);
+  useEffect(() => atlas?.on('inviewchange', (view) => setLooked({ atlas, view })), [atlas]);
+  const inView = looked?.atlas === atlas ? looked.view : NOTHING;
   // Whether the streetlights are lit, as the renderer last reported (none reported yet: not).
   const [lit, setLit] = useState<{ atlas: Atlas; on: boolean } | null>(null);
   useEffect(() => atlas?.on('lightschange', (on) => setLit({ atlas, on })), [atlas]);
@@ -123,6 +128,8 @@ function LegendControls({
         folklore,
         riceCalendar: Boolean(climate?.crops?.rice),
         lat,
+        inView,
+        focused,
       }),
     [
       theme,
@@ -137,6 +144,8 @@ function LegendControls({
       folklore,
       climate,
       lat,
+      inView,
+      focused,
     ],
   );
   // Replacements start clean; cleanup touches only the instance it belongs to.
@@ -177,13 +186,24 @@ function LegendControls({
       : legendGroup(entry) === 'Simulated'
         ? entry.label.replace(/ \(simulated\)$/, '')
         : entry.label;
-  const clearFocus = () => {
-    useUiStore.setState({ legendFocus: null });
+  /** Where the keyboard goes on from once what it was on is gone. */
+  const goOn = useCallback(() => {
     const target = !hidden
       ? summary.current
       : document.querySelector<HTMLCanvasElement>('canvas[tabindex="0"]');
     target?.focus({ preventScroll: true });
+  }, [hidden]);
+  const clearFocus = () => {
+    useUiStore.setState({ legendFocus: null });
+    goOn();
   };
+  // The row the keyboard is on goes when the last bird it stands for flies off.
+  const row = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!row.current || row.current.isConnected) return;
+    row.current = null;
+    if (document.activeElement === document.body) goOn();
+  }, [entries, goOn]);
   // Open on wide screens and collapsed on phones (SPEC.md §8), until the visitor toggles it.
   const wide = !useSmallScreen();
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -243,6 +263,12 @@ function LegendControls({
                           type="button"
                           className={styles.legendEntry}
                           aria-pressed={focused === entry.id}
+                          onFocus={(e) => {
+                            row.current = e.currentTarget;
+                          }}
+                          onBlur={() => {
+                            row.current = null;
+                          }}
                           onClick={() =>
                             useUiStore.setState({
                               legendFocus: focused === entry.id ? null : entry.id,
