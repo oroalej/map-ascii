@@ -89,6 +89,8 @@ export type LookFrame = {
   bounds: LngLatBounds;
   read: ClassRead;
   agents: readonly VisibleAgent[];
+  /** Whom an old year's everyday life shows there (surroundings.ts `groupsInView`). */
+  everyday?: readonly LifeFocus[];
   /** Whoever the visitor carries, over everything else (carry.ts). */
   carried?: VisibleAgent;
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
@@ -441,6 +443,7 @@ export function lookAround(frame: LookFrame): InView {
   const meters = (metersPerCssPx(camera) * asciiBox(camera.zoom, dpr)[0]) / dpr;
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
+  for (const group of frame.everyday ?? []) seen.add(group);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried)) seen.add(name);
   for (const agent of agents) {

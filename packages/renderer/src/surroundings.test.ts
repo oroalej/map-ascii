@@ -8,6 +8,7 @@ import {
   fireworkBursts,
   fixturePlaces,
   groundUnder,
+  groupsInView,
   soundingActs,
 } from './surroundings';
 
@@ -136,4 +137,20 @@ it('hears of everyday life only what is drawn from so far up, each time it comes
   expect(kinds(20, 2)).toEqual([['crowd', 20]]);
   expect(kinds(72, 2)[1]).toEqual(['bells', 2]);
   expect(kinds(72, 9)).toEqual([['bells', 2]]);
+});
+
+it('tells the legend who of an old year is on screen, and nobody of a story', () => {
+  const acts = [
+    { kind: 'boats', path: [[0, 0], [1, 1], [2, 2]], craft: 'banca', count: 2 }, // prettier-ignore
+    { kind: 'animals', of: 'dog', at: [1, 1], radius: 5, count: 1 },
+    { kind: 'animals', of: 'pig', at: [1, 1], radius: 5, count: 1 },
+    { kind: 'strollers', path: [[8, 8], [9, 9]], who: ['villager'], count: 2 }, // prettier-ignore
+  ] as const;
+  const seen = (everyday: boolean, wide: number, bounds: [number, number, number, number]) =>
+    groupsInView({ of: { still: 0, acts }, time: 1, everyday }, bounds, wide);
+  expect(seen(true, 1, [0, 0, 5, 5])).toEqual(['boats', 'pets']);
+  expect(seen(true, 1, [5, 5, 10, 10])).toEqual(['people']);
+  // From high up only the boats are drawn.
+  expect(seen(true, 9, [0, 0, 10, 10])).toEqual(['boats']);
+  expect(seen(false, 1, [0, 0, 10, 10])).toEqual([]);
 });

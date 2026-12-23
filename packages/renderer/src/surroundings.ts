@@ -1,5 +1,12 @@
 import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
-import type { HistoryPosition, HistoryScene, ProcessionRoute, SceneActKind } from '@atlas/shared';
+import type {
+  HistoryPosition,
+  HistoryScene,
+  ProcessionRoute,
+  SceneAct,
+  SceneActKind,
+} from '@atlas/shared';
+import type { LifeFocus } from './focus';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
@@ -128,6 +135,46 @@ export function soundingActs(
     const [lng, lat] = placeOf(act) ?? middle;
     return [{ kind: act.kind, lng, lat, time: at }];
   });
+}
+/** What the legend calls who is in an act of everyday life; not everything has a row. */
+function groupsOf(act: SceneAct): readonly LifeFocus[] {
+  switch (act.kind) {
+    case 'crowd':
+    case 'walk':
+    case 'strollers':
+    case 'everyday':
+      return ['people'];
+    case 'stalls':
+      return ['people', 'vendors'];
+    case 'boats':
+      return ['boats'];
+    case 'drive':
+      return ['traffic'];
+    case 'train':
+      return ['trains'];
+    case 'animals':
+      if (act.of === 'dog') return ['pets'];
+      return act.of === 'bird' || act.of === 'egret' ? ['birds'] : [];
+    default:
+      return [];
+  }
+}
+/** Who of an old year's everyday life is in view, for the legend. */
+export function groupsInView(
+  { of, time, everyday }: Playing,
+  [west, south, east, north]: LngLatBounds,
+  wide: number,
+): LifeFocus[] {
+  if (!everyday) return [];
+  const seen = new Set<LifeFocus>();
+  for (const act of of.acts) {
+    const place = placeOf(act);
+    if (!place || since(act, time) === undefined || !isShown(act, wide)) continue;
+    const [lng, lat] = place;
+    if (lng < west || lng > east || lat < south || lat > north) continue;
+    for (const group of groupsOf(act)) seen.add(group);
+  }
+  return [...seen];
 }
 /** Where an act is: its middle, or halfway along its path. */
 function placeOf(act: HistoryScene['acts'][number]): HistoryPosition | undefined {

@@ -61,6 +61,7 @@ import {
   fireworkBursts,
   fixturePlaces,
   groundUnder,
+  groupsInView,
   soundingActs,
   type Interaction,
   type Surroundings,
@@ -1270,16 +1271,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
     const labels: LabelSource[] = [];
     // The names of places would stand on what plays there.
-    const covered = playbill.story && !playbill.story.names;
+    const named = playbill.story ? playbill.story.names : true;
     const layer = (ids: readonly TileId[]): TileDraw[] => {
       const out: TileDraw[] = [];
       for (const tile of ids) {
         const loaded = tileCache.get(tile);
         if (!loaded) continue;
         labels.push({
-          labels: covered
-            ? loaded.labels.filter(({ rank }) => STREET_RANKS.has(rank))
-            : loaded.labels,
+          labels: named
+            ? loaded.labels
+            : named === false
+              ? []
+              : loaded.labels.filter(({ rank }) => STREET_RANKS.has(rank)),
           zoom: tile.z,
         });
         out.push({ tile, mesh: loaded.mesh });
@@ -1423,6 +1426,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       bounds: viewBounds(),
       read: classRead,
       agents: agentsShown(),
+      everyday:
+        playbill.shown &&
+        groupsInView(
+          playbill.shown,
+          viewBounds(),
+          metersPerCssPx(camera) * characterWidth(camera.zoom),
+        ),
       carried: carried?.agent,
       crowd: targets ? lifeRaster(targets)?.crowd?.cells : undefined,
       moods: moods.length + touchMoods.length > 0,
