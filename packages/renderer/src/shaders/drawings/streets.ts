@@ -173,7 +173,7 @@ float runAt(ivec2 at) {
 }
 // How thick the dawn's mist lies on the water, in long wisps.
 float mistAt(vec2 meters) {
-  return u_mist > 0.0 ? skyNoise((meters - u_mistOffset) * vec2(1.0, 2.5), ${WISPS}, ${utilitySeed('mist:wisp')}u) + 0.5 * u_mist - 1.0 : -1.0;
+  return u_mist > 0.0 ? skyNoise((meters - u_mistOffset) * vec2(1.0, 3.0), ${WISPS}, ${utilitySeed('mist:wisp')}u) + 0.5 * u_mist - 1.0 : -1.0;
 }
 // Whether a lamp near by lies in the water here: broken into streaks, that shimmer in their turn.
 bool mirrored(ivec2 at) {
@@ -310,12 +310,14 @@ void main() {
     ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
   }
   if (blades && glyph != ' ' && push > 0.05) {
-    // Each gives way a little sooner or later than the next.
-    glyph = bent(glyph, press, push + 0.2 * (dice - 0.5));
+    // Some stand stiffer than others, so a gust is bent blades among the upright, never a solid block.
+    float soft = float(hash >> 22u & 255u) / 255.0;
+    glyph = bent(glyph, press, 1.4 * soft * push / max(1.0, u_wind));
     ink *= 1.0 + 0.5 * min(push, 1.0);
   }
   if (u_lamps > 0.0 && (water || puddle > 0.0) && mirrored(at)) {
-    glyph = dice < 0.5 ? '=' : '~';
+    // On a road an equals sign would be paint.
+    glyph = water && dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
     ink = vec3(1.0, 0.68, 0.28) * u_lamps;
   }
   int part = fish < 0 ? ringPart(opened.xy, opened.z) : fish;

@@ -49,8 +49,7 @@ it('is carried downwind and never back, wherever the place and however the wind 
     const next = carryGusts(offset, wind, 0.25);
     const moved = [next[0] - offset[0], next[1] - offset[1]];
     const along = moved[0]! * wind.dir[0] + moved[1]! * wind.dir[1];
-    // The sky wraps now and then.
-    if (Math.abs(along) < 100) expect(along).toBeCloseTo(wind.strength * GUST.speed * 0.25);
+    expect(along).toBeCloseTo(wind.strength * GUST.speed * 0.25);
     offset = next;
   }
 });

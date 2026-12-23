@@ -97,6 +97,11 @@
     }
   },
   "smoke_landmark": "Naga Metropolitan Cathedral",
+  "demo": {
+    "landmark": "osm:way/201276956",
+    "season": "christmas",
+    "tour": "tour/heritage-centro-walk"
+  },
   "focus": {
     "osm_id": "osm:way/201276958",
     "zoom": 17

@@ -6,7 +6,7 @@ import {
   Procession as ProcessionSchema,
   CityProcessions,
 } from '@atlas/shared/schemas';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Frame, type Locator, type Page } from '@playwright/test';
 
 /** Every registered city pack (ARCHITECTURE.md §9: the suite covers each one). */
 const citiesDir = new URL('../../../packages/content/cities/', import.meta.url);
@@ -17,6 +17,7 @@ export const cities = readdirSync(citiesDir)
     const city = JSON.parse(readFileSync(new URL(`${slug}/city.json`, citiesDir), 'utf8')) as {
       name: { en: string };
       smoke_landmark: string;
+      demo?: { landmark: string; season: string; tour: string };
       life?: CityLifeConfig;
       timezone?: string;
     };
@@ -121,6 +122,13 @@ export const cities = readdirSync(citiesDir)
       name: city.name.en,
       smokeLandmark: city.smoke_landmark,
       smokePlace,
+      demo: city.demo && {
+        season: city.demo.season,
+        tour: tours.find((tour) => tour.id === city.demo!.tour),
+        place: search?.entries
+          .filter((entry) => entry.type !== 'dish')
+          .find((entry) => entry.id === city.demo!.landmark),
+      },
       hasMeta,
       tours,
       food,
@@ -136,7 +144,11 @@ export const cities = readdirSync(citiesDir)
 export type TourFile = {
   id: string;
   title: { en: string };
-  steps: { narration: { en: string }; duration_ms: number }[];
+  steps: {
+    camera: { lat: number; lng: number; zoom: number };
+    narration: { en: string };
+    duration_ms: number;
+  }[];
 };
 
 /**
@@ -185,14 +197,14 @@ export const MIN_DRAWN = 0.15;
  * has left the boot shaders (shaders/boot.ts), so what a test looks at is the full map. The HUD
  * alone now shows before the first full draw, which holds the main thread on software WebGL.
  */
-export async function mapReady(page: Page) {
+export async function mapReady(page: Page | Frame) {
   await expect(page.getByLabel('Zoom')).toHaveText(/^z \d/, { timeout: 20_000 });
   // Not the atlas:detail mark: page.clock fakes performance's entry lists.
   await expect(page.locator('canvas[data-detail]').first()).toBeAttached({ timeout: 20_000 });
 }
 
 /** Open the map menu, which starts closed in a window under 1024 px wide. */
-export async function openMenu(page: Page) {
+export async function openMenu(page: Page | Frame) {
   const button = page.getByRole('button', { name: 'Menu', exact: true });
   // Not before there is a map to set.
   await expect(button).toBeEnabled();
