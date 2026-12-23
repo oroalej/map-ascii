@@ -5,6 +5,7 @@ export * from './attribution';
 export type * from './dialogue';
 export * from './dialogue-options';
 export * from './constants';
+export * from './history';
 export * from './detail-selection';
 export * from './life-sites';
 export * from './rhythm';
