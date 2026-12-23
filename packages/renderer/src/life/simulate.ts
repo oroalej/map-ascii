@@ -66,6 +66,7 @@ import { Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
+import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
@@ -752,8 +753,8 @@ export type LifeEnv = {
   gust?: CursorGust;
   pointerPeople?: ReadonlySet<object>;
   pointerDogs?: ReadonlySet<Mover>;
-  /** Who keeps still, and until when: pets under a hand, and whoever was just set down. */
-  still?: ReadonlyMap<Mover, number>;
+  /** Who keeps still: pets under a hand, whoever was just set down, and cats that stare into a light. */
+  still?: { has(m: Mover): boolean };
   /** Cats that don't mind the mouse (life/petting.ts). */
   fond?: ReadonlyMap<Mover, unknown>;
   diagnostics?: LifeDiagnostics;
@@ -1152,7 +1153,7 @@ export class TileLife {
         : gustStrength(metricGust(gust, this.tile, this.perMeter), cat.x, cat.y);
     return strength > PETTING.startles;
   }
-  private fleeing(m: Mover) {
+  fleeing(m: Mover) {
     return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
   }
   /** The answer to a poke: it takes the place of whatever they show or were just asked to say. */
@@ -10090,15 +10091,21 @@ export type VisibleAgent = {
    * [lng, lat] points, its cells painted in turn from `paints`, and a glyph at its tip.
    */
   line?: LifeLineShape;
-  /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
-  rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
+  /**
+   * Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). In the
+   * visitor's flashlight a cat hops, and stares into it (life/dazzle.ts).
+   */
+  rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr' | 'hop' | 'stare';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
   /** People nobody picks up, though they look like the rest (life/lifting.ts `liftable`). */
   stays?: true;
   /** Just set down by the visitor, and still seeing stars. */
   dizzy?: true;
-  /** People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold on. */
+  /**
+   * People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold
+   * on, as those do whom the flashlight dazzles.
+   */
   hat?: { of: number; at: number };
   brace?: true;
   /** Birds: which wing glyph (0 or 1). */
@@ -10869,6 +10876,30 @@ export class LifeWorld {
           (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd)),
       });
     }
+  }
+  private dazzle?: Dazzle;
+  /** The visitor's flashlight falls on whoever is in it, until the last has got over it. */
+  private shine(light: LifeLight | undefined, minutes = 720) {
+    if (!light && !this.dazzle) return;
+    this.dazzle ??= new Dazzle();
+    const along = light ? this.called.coming(this.emojiClock) : [];
+    this.dazzle.step(light, this.tiles.values(), {
+      clock: this.clock,
+      emojiClock: this.emojiClock,
+      minutes,
+      free: (life, m) =>
+        this.owns(life, m) &&
+        !this.inspection?.held(m) &&
+        !this.keepsStill(m) &&
+        life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+        (m.kind === 'cat'
+          ? !life.fleeing(m) && !this.petting.fond.has(m) && !along.includes(m)
+          : !m.vehicle &&
+            !m.crossingWait?.commitments.length &&
+            !life.engaged(m) &&
+            !life.scenes.held(m)),
+    });
+    if (!light && this.dazzle.over(this.clock)) this.dazzle = undefined;
   }
   private peddlerConfig: readonly PeddlerConfig[] = [];
   private readonly peddlers = new Map<TileLife, PeddlerPopulation>();
@@ -11764,6 +11795,7 @@ export class LifeWorld {
     this.called.clear();
     this.petting.clear();
     this.still.clear();
+    this.dazzle = undefined;
     this.lifted.clear();
     this.holdReceipt = undefined;
     this.tapSources?.clear();
@@ -13843,6 +13875,7 @@ export class LifeWorld {
     if (this.still.size || this.petting.fond.size) this.rouse();
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.shower(acts?.showers, zoom, cellMeters);
+    this.shine(acts?.light, weather?.minutes);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
@@ -13892,7 +13925,9 @@ export class LifeWorld {
     this.sampleFolklore(weather, Math.max(0, dt), pointer, cellMeters);
     const folklore = this.folklore.manananggal;
     if (folklore && folklore.alpha > 0.001) env.folkloreDisturber = folklore;
-    if (this.still.size) env.still = this.still;
+    const staring = this.dazzle?.staring;
+    if (staring?.size) env.still = { has: (m) => this.still.has(m) || staring.has(m) };
+    else if (this.still.size) env.still = this.still;
     if (this.petting.fond.size) env.fond = this.petting.fond;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
@@ -15303,6 +15338,7 @@ export class LifeWorld {
                 ? true
                 : undefined,
             ...this.blown?.look(m, this.clock),
+            ...(this.dazzle?.shades(m, this.clock) && { brace: true }),
           };
           if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
@@ -15310,7 +15346,8 @@ export class LifeWorld {
         } else if (m.kind === 'dog' || m.kind === 'cat') {
           // Standing, sniffing, or lying down, it keeps still.
           const purrs = this.still.has(m);
-          const still = purrs || m.pause > 0 || life.scenes.still(m);
+          const gaze = this.dazzle?.look(m, this.clock);
+          const still = purrs || !!gaze || m.pause > 0 || life.scenes.still(m);
           const cat = m.kind === 'cat';
           // Cats sit (2) or groom (3); lying dogs use their resting silhouette (2).
           const stillFlap = cat ? (m.grooming ? 3 : 2) : m.lying ? 2 : 0;
@@ -15323,7 +15360,7 @@ export class LifeWorld {
             ahead,
             paint: m.paint,
             flap,
-            ...(still && { rest: purrs ? 'purr' : petRest(m, life.scenes.still(m)) }),
+            ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
             ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
           });

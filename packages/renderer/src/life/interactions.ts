@@ -1754,7 +1754,7 @@ export class LocalScenes {
       pointerPeople?: ReadonlySet<object>;
       pointerRest?: number;
       cursorCatFlee?: (m: Mover) => boolean;
-      still?: ReadonlyMap<Mover, number>;
+      still?: { has(m: Mover): boolean };
     },
     near?: (x: number, y: number) => boolean,
     shows?: (kind: Mover['kind']) => boolean,

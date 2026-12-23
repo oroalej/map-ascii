@@ -1,5 +1,6 @@
 /** Whoever the visitor holds, pets or carries, as the main thread and the simulation tell each other. */
 import type { Cloudburst } from './cloudburst';
+import type { LifeLight } from './dazzle';
 import type { VisibleAgent } from './simulate';
 
 export type HoldAct = 'pet' | 'lift';
@@ -32,6 +33,8 @@ export type VisitorActs = {
   hold?: LifeHold;
   /** Where the little clouds rain (touch/cloud.ts). */
   showers?: readonly Cloudburst[];
+  /** Where their flashlight shines. */
+  light?: LifeLight;
 };
 
 /** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */
