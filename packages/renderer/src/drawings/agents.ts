@@ -894,6 +894,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         ? CREW.hat
         : CREW.vests[+(ownOf(who, 9) > 0.7)]!
       : paintOf(paint);
+    // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
+    // being close to another, or to the roller.
+    if (crew) flags |= Flag.bare;
     const does = work && labor(work, who, x, y);
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn);
     does?.();

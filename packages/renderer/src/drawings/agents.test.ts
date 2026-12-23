@@ -1219,6 +1219,12 @@ it('lays what is dug up under whoever is there, and on the characters of the gro
   const [pit, ...others] = draw(frameOf([digger, thing('pit')]));
   expect(pit!.cols).toBeGreaterThan(9);
   expect(others.length).toBeGreaterThan(1);
+  // Nor do they clear a margin out of it, or go missing beside each other or by the roller.
+  const parked = agent(0.8, 0, { kind: 'vehicle', vehicle: 'roller', parked: true });
+  const close = draw(frameOf([parked, agent(0, 0.1, crew('dig')), digger, agent(0.3, 0, crew())]));
+  const whole = close.filter(({ flags }) => flags & Flag.whole);
+  expect(whole.length).toBeGreaterThanOrEqual(3);
+  expect(whole.every(({ flags }) => flags & Flag.bare)).toBe(true);
   // Nor does it hide a car, or a car all of it.
   const { cols } = draw(frameOf([car(0, 0)]))[0]!;
   const both = draw(frameOf([car(0, 0), thing('pit')])).map((one) => one.cols);

@@ -76,7 +76,7 @@ export function worksStamp(
     // Broken asphalt all round, which has the light on the side away from it.
     if (left || right || up || down)
       return [
-        right || down ? Role.lit : Role.paint,
+        right || down ? Role.paint : Role.shade,
         dice < 0.3 ? (up ? '"' : down ? ',' : '%') : '#',
       ];
     // Its bottom is lost in the dark as it gets deeper.

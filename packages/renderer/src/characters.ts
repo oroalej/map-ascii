@@ -59,7 +59,7 @@ export const SERVED_COLORS = Object.values(SERVED).flatMap(([, ...colors]) => co
 
 /** What lies or stands where a street is dug up (life/street-works.ts). */
 export const WORKS = {
-  pit: 0x9a5830,
+  pit: 0x8c7060,
   soil: 0xc8985c,
   gravel: 0xa3a9b3,
   patch: 0x5d6b8c,

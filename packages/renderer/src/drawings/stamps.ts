@@ -348,7 +348,9 @@ export function craftStamp(
     if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
     else if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
     else if (side && up && down) glyph = beam ? (left ? '<' : '>') : left ? '[' : ']';
-    else if (side && (up || down)) glyph = up === left ? '/' : '\\';
+    // A small roller is its two drums.
+    else if (side && (up || down))
+      glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
     else if (side) glyph = way ? lean : cos > 0 === right && length < 8 ? (right ? ')' : '(') : '|';
     else if (outlined && (up || down)) glyph = up ? '-' : '_';
     if (role === Role.paint || role === Role.roof) {
