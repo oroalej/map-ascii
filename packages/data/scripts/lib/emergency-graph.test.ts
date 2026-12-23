@@ -99,6 +99,17 @@ describe('emergency graph bake', () => {
       result.targets.map((t) => [t.id, t.kind, t.side, t.road]),
     );
   });
+  it('answers calls at mapped buildings before machine-mapped ones in the same block', () => {
+    const calls = (...ids: string[]) =>
+      buildEmergencyGraph(
+        [...features, ...ids.map((id, i) => building(id, 210, 110 + i * 5, 'building'))],
+        config,
+      ).targets.map((t) => t.id);
+    expect(calls('open:0a')).toContain('open:0a');
+    const both = calls('open:0a', 'osm:way/99');
+    expect(both).toContain('osm:way/99');
+    expect(both).not.toContain('open:0a');
+  });
   it('fails loudly for missing configured stations and accepts a standalone cycle', () => {
     expect(() =>
       buildEmergencyGraph(
