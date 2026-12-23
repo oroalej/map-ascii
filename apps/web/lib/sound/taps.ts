@@ -1,5 +1,5 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { RuntimeLifeSounds } from '@atlas/shared';
+import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
@@ -250,9 +250,12 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }
 
+/** Moods that a cat has only in the beam of the visitor's flashlight. */
+const CAUGHT: ReadonlySet<EmojiMood | undefined> = new Set<EmojiMood>(['confused', 'gossip']);
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  if (agent.kind === 'cat' && CAUGHT.has(mood)) return { name: 'mrr' };
   if (mood === 'honk' || mood === 'bark' || (mood === 'scared' && agent.kind === 'cat'))
     return voiceOf(agent);
 }

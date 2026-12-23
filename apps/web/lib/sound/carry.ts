@@ -14,6 +14,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   swish: 45,
   musicBox: 50,
   meow: 60,
+  mrr: 60,
   flasher: 60,
   hiss: 60,
   grumble: 60,

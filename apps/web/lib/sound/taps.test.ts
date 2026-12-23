@@ -229,6 +229,18 @@ it('clicks the flashlight on and off, each in its own way, in any year', () => {
   expect(flick(true, true)).toEqual(on);
 });
 
+it('has a cat wonder at the light, and no other cat', () => {
+  const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood) =>
+    moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood } }))?.name;
+  for (const caught of ['confused', 'gossip'] as const) {
+    expect(mood('cat', caught)).toBe('mrr');
+    for (const other of ['dog', 'person'] as const) expect(mood(other, caught)).toBeUndefined();
+  }
+  expect(mood('cat', 'scared')).toBe('meow');
+  for (const quiet of ['happy', 'sleepy', 'angry', 'sideeye', 'love', 'hot', 'dizzy'] as const)
+    expect(mood('cat', quiet)).toBeUndefined();
+});
+
 it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;

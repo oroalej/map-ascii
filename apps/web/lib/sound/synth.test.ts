@@ -230,14 +230,14 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
   });
 
-  it('keeps relays, a flasher and a flashlight soft and low', () => {
+  it('keeps relays, a flasher, a flashlight and a surprised cat soft and low', () => {
     /** The share of its energy over 2.5 kHz, where hiss and rattle are. */
     const top = (x: Float32Array) => {
       const over = (y: Float32Array) => filter(y, 'high', 2500, 0.7, false);
       const high = over(over(x.slice()));
       return (rms(high) / rms(x)) ** 2;
     };
-    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch'])) {
+    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch', 'mrr'])) {
       const x = sound(name, take);
       expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(900);
       expect(top(x), `${name} ${take}`).toBeLessThan(0.005);
@@ -259,8 +259,13 @@ describe('synthesize', () => {
     }
   });
 
-  it('tocks lower than it ticks', () => {
+  it('tocks lower than it ticks, and turns the mrr up at its end', () => {
     expect(pitchOfEnergy(sound('flasher', 1))).toBeLessThan(0.9 * pitchOfEnergy(sound('flasher')));
+    const [first, last] = [
+      level(sound('mrr'), 320, 0.1, 0.12),
+      level(sound('mrr'), 320, 0.3, 0.12),
+    ];
+    expect(first).toBeGreaterThan(3 * last);
   });
 
   it('rings the basketball at the note of the air inside it', () => {

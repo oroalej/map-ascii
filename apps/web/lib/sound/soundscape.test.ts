@@ -1,5 +1,6 @@
 import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useEmojiStore } from '@/state/emoji';
 import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
@@ -380,6 +381,31 @@ it('ticks while a traffic light is broken, with a horn now and then, not a conce
   play.mockClear();
   await vi.advanceTimersByTimeAsync(3000);
   expect(play).not.toHaveBeenCalled();
+  stop();
+  play.mockRestore();
+});
+
+it('has a cat wonder once for each time the light finds it, unless Emoji is off', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const caught = (id: string) => {
+    const emoji = { id, subject: 'cat' as const, mood: 'confused' as const };
+    s = { ...s, agents: [{ kind: 'cat', lng: 0, lat: 0, inspectionId: 1, emoji }] };
+  };
+  const wonders = () => play.mock.calls.filter(([name]) => name === 'mrr').length;
+  caught('a');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(1);
+  caught('b');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: false });
+  caught('c');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: true });
   stop();
   play.mockRestore();
 });
