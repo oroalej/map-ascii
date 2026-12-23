@@ -725,6 +725,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The shower about now, if any (kept by `updateSun`). */
   let shower: Shower | undefined;
   let lastCloudAt = performance.now();
+  /** When the rain and the streets last moved on, which they also do while nobody watches. */
+  let wetAt = lastCloudAt;
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
   let emojiDate = {
@@ -1498,8 +1500,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !themeRes || !placement) return;
     let agents: VisibleAgent[] = [];
     if (lifeActive()) {
-      // How hard the wind blows in a tree's crown at a place, on the grid's cells (select pass);
-      // `wind` is the frame's, taken at this same `at`.
+      // The gusts the drawings show (life/gusts.ts), for the birds and the smoke; `wind` is the
+      // frame's, taken at this same `at`.
       const time = (at - start) / 1000;
       // Wind reactions and clearance use a schedule of their own, never the cells drawn.
       const cssCell = lifeCell();
@@ -2818,7 +2820,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), (now - lastCloudAt) / 1000);
+      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      wetAt = now;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;

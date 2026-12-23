@@ -2308,6 +2308,17 @@ export const City = z
     /** Name the e2e smoke test searches for. */
     smoke_landmark: z.string().min(1),
     /**
+     * What the README clip shows: a landmark, by its OSM id, for its street life, a season of
+     * `life.seasons` and a tour.
+     */
+    demo: z
+      .strictObject({
+        landmark: OsmId,
+        season: z.string().min(1),
+        tour: z.string().min(1),
+      })
+      .optional(),
+    /**
      * Where the city opens: an OSM feature (e.g. the main plaza) whose center the pipeline
      * resolves into the meta's default camera. Without it, the boundary centroid is used.
      */

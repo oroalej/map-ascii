@@ -471,7 +471,8 @@ export type Lamps = {
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
  * one character that changes its color would be lost on it, and a motorcycle has none to spare.
- * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it.
+ * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it; one
+ * character alone has no rear to light.
  */
 export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
   // One more all round, so a blinker too is kept clear of the ground.
@@ -509,19 +510,24 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
   const reach = Math.abs(cos) + Math.abs(sin) * tall,
     step = Math.abs(cos) * tall + Math.abs(sin);
   if (lamps.brake) {
-    const lit = new Set([left, right].map((side) => nearest(body, rear, side)));
-    for (const i of lit) cells[i * 2] = 35;
-    // Whatever else has nothing behind it.
     const [dx, dy] = [Math.round(cos), Math.round(sin)];
-    for (const i of body) {
-      const behind = cells[(i - dy * cols - dx) * 2 + 1]!;
-      if (behind > Role.clear || lit.has(i) || placeOf(i)[0] > rear + reach) continue;
-      lit.add(i);
-      cells[i * 2] = 61;
+    /** Where the character right behind one is kept. */
+    const behind = (i: number) => (i - dy * cols - dx) * 2;
+    const ends = new Set([left, right].map((side) => nearest(body, rear, side)));
+    // Its two corners, and whatever else has nothing behind it.
+    let lit = body.filter(
+      (i) => ends.has(i) || (cells[behind(i) + 1]! <= Role.clear && placeOf(i)[0] <= rear + reach),
+    );
+    const whole = lit.length === body.length;
+    if (whole) {
+      // So few characters that it would be red all over: it keeps its shape and whoever rides it.
+      const metal = body.filter((i) => cells[i * 2] !== 64);
+      lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
     for (const i of lit) {
+      if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;
-      const back = (i - dy * cols - dx) * 2;
+      const back = behind(i);
       if (cells[back + 1]! <= Role.clear) [cells[back], cells[back + 1]] = [58, Role.clear];
     }
   } else if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;

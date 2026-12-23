@@ -108,6 +108,21 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
   }
 });
 
+it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
+  const red: string[] = [];
+  for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)
+    for (const wide of [1, 1.4, 1.8, 2.2, 3.5])
+      for (let turn = 0; turn < 16; turn++) {
+        const angle = (turn * Math.PI) / 8;
+        const plain = craftStamp(craft, 0, angle, [wide, wide * 1.65]);
+        const lit = lamped(plain, angle, 1.65, { brake: true });
+        const body = having(lit, (role) => role > Role.clear);
+        const lamps = having(lit, (role) => role === Role.brake).length;
+        if (lamps === body.length || (body.length > 1 && !lamps)) red.push(`${craft} ${wide} ${turn}`); // prettier-ignore
+      }
+  expect(red).toEqual([]);
+});
+
 it('has small tail lamps on a tricycle, heavy ones as it brakes', () => {
   const [wide, tall] = sizes[0];
   const body = artStamp([

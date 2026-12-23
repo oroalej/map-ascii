@@ -32,7 +32,7 @@ beforeEach(() => vi.clearAllMocks());
 
 it('asks for the streets, the trees, the roofs and whoever moves, in that order', () => {
   const all = ['road-strips', 'ascii-ground', 'ink-trees', 'trees', 'ascii-roofs', 'agents'];
-  expect(asked(20)).toEqual([...all, 'ascii-walls', 'ascii-marks', 'ink-beds', 'ink-leaves']);
+  expect(asked(20)).toEqual([...all, 'ascii-walls', 'ascii-marks', 'ink-beds']);
   // From afar, or for a tier without the streets' strips, only what is drawn there.
   expect(asked(17)).toEqual(['ascii-lines', 'ink-trees', 'trees', 'ascii-roofs']);
   expect(asked(20, { streets: false })[0]).toBe('ink-trees');
@@ -40,5 +40,5 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
 
 it('waits for the one that compiles, but not for one that failed', () => {
   expect(asked(20, { pending: 'ascii-ground' })).toEqual(['road-strips', 'ascii-ground']);
-  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(10);
+  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(9);
 });

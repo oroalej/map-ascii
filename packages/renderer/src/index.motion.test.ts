@@ -594,6 +594,20 @@ describe('live motion preference', () => {
     expect(after.cloudCover).toBe(before.cloudCover);
     expect(chip.mock.calls).toEqual([[true], [false]]);
 
+    // Whoever leaves in the rain comes back to dry streets an hour after it.
+    clock = start + 60;
+    await open();
+    expect(at(60).rain).toBeGreaterThan(0);
+    visibility.watched = false;
+    visibility.changed!(false);
+    let later = 60 * 60;
+    while (passing(start + later) || passing(start + later - 200)) later += 5;
+    const now = vi.spyOn(performance, 'now').mockReturnValue((start + later - shift) * 1000 + 100);
+    visibility.watched = true;
+    visibility.changed!(true);
+    expect(at(later)).toMatchObject({ rain: 0, wet: 0 });
+    now.mockRestore();
+
     // Whoever opens the map in the middle of it finds it raining, on wet streets.
     clock = start + 60;
     await open();

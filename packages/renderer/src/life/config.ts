@@ -767,7 +767,7 @@ export const PET_COMPANY = {
 export const PEOPLE = { groups: [0.62, 0.88, 0.97, 1] as const, child: 0.4, stride: 0.7 };
 
 /**
- * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in a storm,
+ * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in the rain,
  * and against the sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
  */
 export const UMBRELLA = { base: 0.02, rain: 0.75, sun: 0.3, sunFrom: 35, sunFull: 65 } as const;
