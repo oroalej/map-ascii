@@ -428,8 +428,8 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 |---|---|---|
 | 1573 | Salcedo reaches the native village in today's Lerma, Balintawak and Tabuco | 500 houses; a chronicler's 3,000 buildings are disputed |
 | 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983); Gerona 2024 dates it to 27 May 1579 | 24 Spanish houses, after the 24 encomenderos of 1582 |
-| 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588); 30 Spanish citizens in 1588 | 30 Spanish houses; spots and outlines |
-| 1750 | Peñafrancia Church about 1750 (NHCP) on its present footprint; San Francisco in brick by 1653; the Chinese quarter along Padian Street by the 1730s is in the note only | 585 houses, to suit the counts of 1772 and 1776 |
+| 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588); 30 Spanish citizens in December 1586 | 30 Spanish houses; spots and outlines |
+| 1750 | Peñafrancia Church about 1750 (NHCP) on its present footprint; San Francisco in brick by the 1650s (an undated letter of Bishop San Gregorio; the map changes at 1653); the Chinese quarter along Padian Street by the 1730s is in the note only | 585 houses, to suit the counts of 1772 and 1776 |
 | 1792 | Two bridges by 1791; Bishop Collantes's description | 870 houses. Spots follow the order in his text |
 | 1840s | The cut, about 1839; cathedral blessed in 1843; the first stone seminary (about 1829–1860); 8,715 people in 1829 | 1,556 houses |
 | 1887 | Puya y Ruiz's building list, surviving ruins and churches; Bishop Gainza's boys' school (court case of 1913); 10,201 people in the poblacion in 1903 | 1,822 houses; Government House, tribunal, boys' school and barracks placed by street |
@@ -453,7 +453,7 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 - Cathedral at Padian: burned on 25–26 February 1768 (Calacday 2019) and in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
 - Seminary: founded on 7 March 1797 in wood and straw (NHCP). Its present site had a first building from about 1829, which burned on 22 August 1860; the present one dates from 1865.
 - San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker). Unused from 1915 until the present church of 1957.
-- Santa Isabel: opened in the convent of the cathedral on 12 April 1868 (Wikipedia). Its own building dates from 18 September 1870 (marker of 1939, followed) or 18 September 1875 (alumni history). Bombed in 1945, rebuilt from 1946 and drawn again from 1947.
+- Santa Isabel: opened on 12 April 1868, in the convent of the cathedral ([alumni history](https://www.geocities.ws/csiaa/csi_history.html)). Its own building dates from 18 September 1870 (marker of 1939, followed) or 18 September 1875 (alumni history). Bombed in 1945, rebuilt from 1946 and drawn again from 1947.
 - Calle Real: Elias Angeles Street (the city's land use plan) or General Luna Street (Gerona). The map leaves the old one unnamed.
 - Calle Igualdad is J. Hernandez Avenue, renamed on 22 June 1988 by Ordinance 88-015, not General Luna Street.
 - The town is called Naga again since Act No. 2390 of 28 February 1914. Many pages give 1919.
@@ -467,13 +467,20 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 **Barangay names** show from 1977. Ordinance No. 582 of 27 July 1977 names all 27, so earlier years say "Now barangay".
 
-**Moments** (`history/moments.json`) are the 52 events and buildings the timeline stops at. Each cites its sources in the file, all opened on 2026-12-23. What to know before changing them:
+**Moments** (`history/moments.json`) are the 52 events and buildings the timeline stops at. Each cites its sources in the file, all opened on 2026-12-23. Every text was checked once more the same day, sentence by sentence and by someone who had not written it; 29 were corrected. What to know before changing them:
 
-- The Magsaysay Bridge: no record of a collapse was found. The Bicol Mail (February 2020) only has plans to tear it down and rebuild it. The bridge that fell was Colgante, on 16 September 1972; a Naga newspaper counted 111 dead and other accounts give 138. A city tourism page has it falling in 1948 too, which nothing else confirms, so it is left out.
+- The Magsaysay Bridge: no record of a collapse was found. The Bicol Mail (February 2020) only has plans to tear it down and rebuild it. The bridge that fell was Colgante, on 16 September 1972; a Naga newspaper counted 111 dead and other accounts give 138. A city tourism page and [the Archdiocese](https://www.archdioceseofcaceres.org/post/alay-ki-ina-where-a-bridge-of-sorrow-becomes-a-pathway-of-grace) have an older bridge there falling in 1948 too, with about 30 dead. No record from the time was found, so it is left out.
 - The Capitol burned on 26 June 1976, in the year from which today's buildings stand in, so that moment has a spot but no building.
 - The market fire of 2008 was its fourth. The date of the one in 1988 was not found, nor any source for the first two.
 - No count of the dead in Naga was found for Typhoon Sening (1970). The 768 are for the whole country.
+- Salcedo in Naga: the city's history has him find the village in 1573; Gerona gives that to Pedro de Chaves in 1576, and Calleja Reyes's route for Salcedo leaves Naga out. The story tells both.
+- The Japanese reached Naga on 14 December 1941 by local accounts, and on 18 December by the US Army's history. The story gives both.
+- The fire of 1860 at the seminary is dated 1863 in one book, and 370 priests and four bishops are what the marker of 1939 counts for its first 75 years.
+- The first station: trains came in about 1920, on the line from Tabaco that reached Pamplona in October 1921; the line to Manila was joined in 1938.
+- The Traslacion of 2022: half a million people is the city's own estimate.
 - Told only on one source: Escuela Pía and the Ateneo as a university.
+
+**Scenes** (`history/scenes.json`) play on the map while a story is open, one for each moment. They are illustrations, and the dialog says so. What they show follows the story's text: what burned, fell or was built, who came, by day or by night, and which way. Clothes, numbers, faces, the order of small events and the weather are made up, within what is known of the time. These have no source and are only there to tell the story, so don't quote them: the candles for the fifteen martyrs, the lit windows, the confetti at the openings, the rowboats at Colgante, and the ships and flags of 1573. The eye of Typhoon Sening does have one: it passed right over Naga, so the wind stops and comes back from the other side.
 
 **An `end_year` of 2016** means the present-day map takes over, not that something was torn down. A start year after 2015 (Robinsons in 2017, the second LCC in 2022) keeps today's building away until it opened.
 

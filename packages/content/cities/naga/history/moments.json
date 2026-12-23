@@ -4,20 +4,30 @@
       "id": "moment/salcedo-reaches-naga",
       "stop": 1573,
       "year": 1573,
-      "certainty": "exact",
+      "certainty": "circa",
       "title": {
         "en": "Salcedo reaches Naga"
       },
       "text": {
-        "en": "In 1573 Captain Juan de Salcedo led about 120 Spanish soldiers up the Bicol River and came to a village called Naga. People already lived here, across the river from today's downtown, in what is now Lerma and Balintawak. The houses you see are illustrations. An old count of 3,000 buildings is disputed."
+        "en": "In 1573 Captain Juan de Salcedo led about 120 soldiers up the Bicol River. The city's own history says he found a village here called Naga. An article by historian Danilo Gerona has Pedro de Chaves find it in 1576 instead. It lay across the river from today's downtown, in what is now Lerma and Balintawak. An old count of 3,000 buildings is disputed, and the houses you see are illustrations."
       },
-      "at": [123.1886, 13.6237],
-      "zoom": 16.5,
+      "at": [123.18823, 13.62408],
+      "zoom": 17.9,
       "sources": [
         {
           "title": "Calleja Reyes 1978, Portrait of the Bikols at Spanish contact, Boletín Eclesiástico de Filipinas",
           "url": "https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/252061",
-          "note": "Page 172: about 120 soldiers under Salcedo entered the region from the north in 1573 and went up the Bicol River. Naga was a flourishing village on it."
+          "note": "Page 172: about 120 soldiers under Salcedo entered the region from the north in 1573 and went up the Bicol River. The route it lists for Salcedo does not name Naga, a village on that river."
+        },
+        {
+          "title": "City of Naga: Historical background",
+          "url": "https://www2.naga.gov.ph/historical-backgound/",
+          "note": "Says Salcedo came in 1573 and found a village called Naga."
+        },
+        {
+          "title": "Gerona 2024, Naga City's panoramic development (City of Naga)",
+          "url": "https://www2.naga.gov.ph/naga-citys-panoramic-development-from-a-glorious-past-to-a-towering-future/",
+          "note": "Has the force of Pedro de Chaves find Naga early in 1576, and does not mention Salcedo."
         },
         {
           "title": "City of Naga: Comprehensive Land Use Plan 2016-30, ecological profile",
@@ -45,7 +55,7 @@
         "en": "How Naga got its name"
       },
       "text": {
-        "en": "Naga is the Bikol word for the narra tree. The city's land use plan says Salcedo gave the village this name because so many narra trees grew here. The plan also notes another idea, from Father Raul Bonoan of the Ateneo de Naga. He linked the name to the Nagas, a people of northern India who worshipped snakes."
+        "en": "Naga is the Bikol word for the narra tree, and many narras grew here. The city's land use plan says Salcedo chose the name, but other accounts say the village was already called Naga. The plan also notes another idea, from Father Raul Bonoan of the Ateneo de Naga. He linked the name to the Nagas, a people of northern India who worshipped snakes."
       },
       "at": [123.1869, 13.6207],
       "zoom": 17,
@@ -54,6 +64,11 @@
           "title": "City of Naga: Comprehensive Land Use Plan 2016-30, ecological profile",
           "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf",
           "note": "Page 1: named by Salcedo for its many narra trees, naga in Bikol. A footnote gives Fr. Raul Bonoan's other theory, the serpent-worshipping Nagas of northern India."
+        },
+        {
+          "title": "City of Naga: Historical background",
+          "url": "https://www2.naga.gov.ph/historical-backgound/",
+          "note": "Says the village Salcedo found was already called Naga, for its many narra trees."
         },
         {
           "title": "Wikipedia: History of Naga, Camarines Sur",
@@ -105,8 +120,8 @@
       "text": {
         "en": "Most accounts say that Captain Pedro de Chaves, left behind by Salcedo with seventy soldiers, founded a Spanish town in 1575. It lay across the river from the village of Naga and was named after Cáceres in Spain, where Governor Sande came from. Historian Danilo Gerona gives 27 May 1579 and another captain instead. The 24 houses are illustrations."
       },
-      "at": [123.1843, 13.6228],
-      "zoom": 17,
+      "at": [123.1845, 13.62282],
+      "zoom": 18.4,
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -136,19 +151,19 @@
       "year": 1578,
       "certainty": "exact",
       "title": {
-        "en": "The oldest church in Naga"
+        "en": "The first church in Naga"
       },
       "text": {
-        "en": "Franciscan friars came in 1578 and built the church of San Francisco of light materials. A national marker calls it the oldest church in Naga. Historian Danilo Gerona says the old church faced the river, as if to serve the villagers on the other bank. The church has been rebuilt since, and the outline drawn here is an estimate."
+        "en": "Franciscan friars came in 1578 and built the church of San Francisco of light materials. A national marker calls it the first church in Naga. Historian Danilo Gerona says the old church faced the river, as if to serve the villagers on the other bank. The church has been rebuilt since, and the outline drawn here is an estimate."
       },
       "feature": "history/san-francisco-church-first",
-      "at": [123.18634, 13.62446],
-      "zoom": 18,
+      "at": [123.18634, 13.6242701],
+      "zoom": 19,
       "sources": [
         {
           "title": "NHCP historical marker: Simbahan ng San Francisco",
           "url": "https://philhistoricsites.nhcp.gov.ph/registry_database/simbahan-ng-san-francisco/",
-          "note": "Built in 1578, the oldest church in Naga and home of Franciscan missionaries. Enlarged in 1883, damaged in 1915, and replaced by the present church in 1957."
+          "note": "Built in 1578, the first church in Naga and one of the oldest in Bicol. Enlarged in 1883, damaged in 1915, and replaced by the present church in 1957."
         },
         {
           "title": "Wikipedia: List of historical markers of the Philippines in the Bicol Region",
@@ -170,22 +185,22 @@
     {
       "id": "moment/thirty-citizens",
       "stop": 1595,
-      "year": 1588,
+      "year": 1586,
       "certainty": "exact",
       "title": {
         "en": "Thirty citizens and thirty soldiers"
       },
       "text": {
-        "en": "A report of 1588 counts only thirty Spanish citizens in the town, with about thirty soldiers living among them. Twenty of the citizens were married, six of them to native women. There was one church, a Franciscan monastery and an alcalde mayor, who ran the province. His house, the Casa Real, is drawn at an estimated spot."
+        "en": "A report of December 1586 counts only thirty citizens in the Spanish town, with about thirty soldiers living among them. Twenty of the citizens were married, six of them to native women. There was one church, a Franciscan monastery and an alcalde mayor, who ran the province. His house, the Casa Real, is drawn at an estimated spot."
       },
       "feature": "history/casa-real-first",
-      "at": [123.18461, 13.62262],
-      "zoom": 17.5,
+      "at": [123.18461, 13.62245],
+      "zoom": 18.4,
       "sources": [
         {
-          "title": "Bishop Salazar 1588, in Blair and Robertson, vol. 7",
+          "title": "Council of Manila 1586, in Blair and Robertson, vol. 7",
           "url": "https://www.gutenberg.org/files/13701/13701-8.txt",
-          "note": "The city of Cáceres has thirty citizens, with thirty soldiers usually quartered among them. Twenty are married, six to native women. One church with a vicar, one Franciscan monastery, one alcalde mayor."
+          "note": "The council of Manila wrote it on the last day of December 1586, and Bishop Salazar sent on a copy in 1588. The city of Cáceres has thirty citizens, with thirty soldiers usually quartered among them. Twenty are married, six to native women. One church with a vicar, one Franciscan monastery, one alcalde mayor."
         },
         {
           "title": "Wikipedia: History of Naga, Camarines Sur",
@@ -203,11 +218,11 @@
         "en": "A bishop's city and its first cathedral"
       },
       "text": {
-        "en": "On 14 August 1595 Pope Clement VIII made the town the seat of a bishop. The first cathedral was built at Padian, where the public market is today. A bishop's letter of 1653 calls it only a small chapel of bamboo, burned by the Dutch years before. Its outline on the map is an estimate."
+        "en": "On 14 August 1595 Pope Clement VIII made the town the seat of a bishop. The first cathedral was built at Padian, where the public market is today. A bishop's letter from the 1650s calls it only a small chapel of bamboo, burned by the Dutch years before. Its outline on the map is an estimate."
       },
       "feature": "history/cathedral-padian",
       "at": [123.18372, 13.62108],
-      "zoom": 18,
+      "zoom": 19.2,
       "sources": [
         {
           "title": "NHCP historical marker: Cathedral of Naga",
@@ -227,7 +242,7 @@
         {
           "title": "Wikipedia: History of Naga, Camarines Sur",
           "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur",
-          "note": "Bishop San Gregorio's letter of 1653: a small bamboo chapel, burned by the Dutch years before."
+          "note": "Bishop San Gregorio's letter, which has no date but must be from the 1650s: a small bamboo chapel, burned by the Dutch years before."
         }
       ]
     },
@@ -246,7 +261,7 @@
         "en": "Around 1710 Father Miguel de Covarrubias built a small chapel of bamboo and palm for Our Lady of Peñafrancia. He had prayed to her since his student days, when he was often ill. The cimarrones, people who lived in the hills of Mount Isarog, had asked for a chapel. It stood near the river, about where the old shrine is now."
       },
       "at": [123.1957, 13.6344],
-      "zoom": 17,
+      "zoom": 19,
       "sources": [
         {
           "title": "Gorospe 1994, Peñafrancia Revisited, Philippine Studies 42:1",
@@ -272,10 +287,10 @@
         "en": "The Chinese quarter at Padian"
       },
       "text": {
-        "en": "A bishop's report of 1650 counted 10 or 12 houses of Chinese merchants in the town. By the 1730s they had a small quarter, the pariancillo, along Padian Street, which is now Caceres Street. Two historians think that the name Padian comes from parian, a word for a Chinese district. The exact spot is an estimate."
+        "en": "A bishop's report from about 1650 counted 10 or 12 houses of Chinese merchants in the town. By the 1730s they had a small quarter, the pariancillo, along Padian Street, which is now Caceres Street. Two historians think that the name Padian comes from parian, a word for a Chinese district. The exact spot is an estimate."
       },
-      "at": [123.1847, 13.6213],
-      "zoom": 17.5,
+      "at": [123.18525, 13.6214],
+      "zoom": 18.1,
       "sources": [
         {
           "title": "Gerona 2024, Naga City's panoramic development (City of Naga)",
@@ -310,7 +325,7 @@
       },
       "feature": "history/penafrancia-church",
       "at": [123.19569, 13.63441],
-      "zoom": 18,
+      "zoom": 18.7,
       "sources": [
         {
           "title": "NHCP historical marker: Church of Nuestra Señora de Peña de Francia",
@@ -346,11 +361,11 @@
         "en": "Fire nearly wipes out the town"
       },
       "text": {
-        "en": "On 25 and 26 February 1768 a fire swept through the town. It burned the cathedral at Padian and the bishop's palace. The church archives burned too, and that makes the early history of the church here hard to study. The map shows the cathedral after it was rebuilt."
+        "en": "On 25 and 26 February 1768 a fire swept through the town. It burned the cathedral at Padian and the bishop's palace. The archives of the diocese burned too, so the early history of its seminary is hard to trace. The map shows the cathedral after it was rebuilt."
       },
       "feature": "history/cathedral-padian-rebuilt",
       "at": [123.18374, 13.62112],
-      "zoom": 17.5,
+      "zoom": 17.15,
       "sources": [
         {
           "title": "Calacday 2019, When Was the Seminary of Nueva Caceres Founded?, Philippine Studies 67:2",
@@ -384,8 +399,8 @@
         "en": "By 1791 two bridges of wood and bamboo led out of the Spanish town. This one crossed to Tabuco and is drawn where the Tabuco bridge is today. The other crossed to the pueblo of Naga, at a spot that we can only estimate. Historian Francisco Mallari writes that bridges in the Bicol region were almost always in bad repair."
       },
       "feature": "history/tabuco-bridge",
-      "at": [123.18392, 13.61996],
-      "zoom": 17,
+      "at": [123.18405, 13.62],
+      "zoom": 18.2,
       "sources": [
         {
           "title": "Wikipedia: History of Naga, Camarines Sur",
@@ -408,11 +423,11 @@
         "en": "The bishop's palace and its street"
       },
       "text": {
-        "en": "Bishop Órbigo built this palace in the 1780s. In 1792 the next bishop, Domingo Collantes, described its street: the palace garden, the king's stone warehouse and a long row of houses. The Casa Real, the governor's stone house, faced the warehouse. Market days were Wednesday and Saturday, and the spots on the map are estimates."
+        "en": "Bishop Órbigo built a bishop's palace in the town in the 1780s. In 1792 the next bishop, Domingo Collantes, described a street with the palace garden, the king's stone warehouse and a long row of houses. The Casa Real, the governor's stone house, faced the warehouse. Market days were Wednesday and Saturday, and the spots on the map are estimates."
       },
       "feature": "history/episcopal-palace-old",
-      "at": [123.18398, 13.62222],
-      "zoom": 17.5,
+      "at": [123.1846, 13.62235],
+      "zoom": 18.4,
       "sources": [
         {
           "title": "José 2021, The Participation of the Local Clergy in late 18th Century Philippine Art, Philippiniana Sacra 56:169",
@@ -443,7 +458,7 @@
         "en": "The old cathedral stood here at Padian until earthquakes left it in ruins in 1811. An old catalogue lists a very strong one on 5 October that wrecked many churches in the province. The next bishop wrote to the king that he found the cathedral in ruins and his palace destroyed. The public market is here today."
       },
       "at": [123.18374, 13.62112],
-      "zoom": 17.5,
+      "zoom": 18.8,
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -474,11 +489,11 @@
         "en": "The river gets a new path"
       },
       "text": {
-        "en": "The Naga River used to loop through today's downtown, where it threatened the governor's house. Manuel Esquivel, who ran the province, had a straight channel dug and the old bend filled with earth. The plan was approved in 1834 and the work was finished by about 1839. The new ground became a market square, drawn here with an estimated shape."
+        "en": "The Naga River used to loop through today's downtown, where it threatened the governor's house. Manuel Esquivel, who ran the province, had a new channel dug and the old bend filled with earth. The plan was approved in 1834. No finishing date survives, but one local account gives 1839. The filled ground made room for a market square, drawn here with an estimated shape."
       },
       "feature": "history/plaza-reclaimed",
-      "at": [123.1858, 13.6232],
-      "zoom": 16.5,
+      "at": [123.18685, 13.6226],
+      "zoom": 16.6,
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -514,8 +529,8 @@
         "en": "In 1843 a new cathedral of stone, brick and tile was finished and blessed. It was built on higher ground at the edge of the town, away from the swampy site of the old one. A national marker says work began in 1808, but historian Francisco Mallari puts the start at about 1820. It is still the cathedral of Naga today."
       },
       "feature": "history/cathedral-present",
-      "at": [123.18735, 13.62836],
-      "zoom": 17.5,
+      "at": [123.18735, 13.62795],
+      "zoom": 18.2,
       "sources": [
         {
           "title": "NHCP historical marker: Cathedral of Naga",
@@ -546,7 +561,7 @@
         "en": "The seminary rises from a fire"
       },
       "text": {
-        "en": "Fire destroyed the school for priests on 22 August 1860. Bishop Francisco Gainza built it again, and in 1865 he handed it to the Vincentian Fathers. Its first 75 years produced 370 priests and four bishops. One book dates the fire to 1863, so the exact years are not certain."
+        "en": "Fire destroyed the school for priests on 22 August 1860. Bishop Francisco Gainza built it again, and in 1865 he handed it to the Vincentian Fathers. A marker of 1939 counts 370 priests and four bishops in the seminary's first 75 years. One book dates the fire to 1863, so the year of the fire is not certain."
       },
       "feature": "history/seminary-present",
       "at": [123.18645, 13.62816],
@@ -576,11 +591,11 @@
         "en": "A school for girls opens"
       },
       "text": {
-        "en": "Bishop Gainza brought six nuns, the Daughters of Charity, from Spain to teach girls. The Colegio de Santa Isabel opened on 12 April 1868 in the convent of the cathedral. Its own building, shown here, came later, in 1870 or 1875. The school also trained young women to be teachers."
+        "en": "Bishop Gainza brought six Catholic sisters, the Daughters of Charity, from Spain to teach girls. The Colegio de Santa Isabel opened on 12 April 1868. Its alumni say this was in the convent of the cathedral. Its own building, shown here, came later, in 1870 or 1875. The school also trained young women to be teachers."
       },
       "feature": "history/colegio-santa-isabel",
-      "at": [123.18828, 13.62822],
-      "zoom": 18,
+      "at": [123.18795, 13.6278],
+      "zoom": 18.5,
       "sources": [
         {
           "title": "Colegio de Santa Isabel alumni: school history",
@@ -616,11 +631,11 @@
         "en": "A school for every boy in town"
       },
       "text": {
-        "en": "Bishop Gainza founded this school for boys, whether or not their parents could pay. The house was built between about 1875 and 1878, partly with material left over from church buildings. People called it the Escuela Pía. Its spot is an estimate from an old court case about the lot."
+        "en": "Bishop Gainza founded this school for boys, whether or not their parents could pay. The house was built between about 1875 and 1878, partly with material left over from church buildings. Some people called it the Escuela Pía, others the Escuela Pública. Its spot is an estimate from an old court case about the lot."
       },
       "feature": "history/escuela-pia",
       "at": [123.18623, 13.62736],
-      "zoom": 18.5,
+      "zoom": 19.2,
       "sources": [
         {
           "title": "Supreme Court, G.R. No. L-7153, 26 March 1913, Municipality of Nueva Caceres v. Director of Lands",
@@ -645,7 +660,7 @@
       },
       "feature": "history/cathedral-present",
       "at": [123.18736, 13.62835],
-      "zoom": 18,
+      "zoom": 18.4,
       "sources": [
         {
           "title": "Saderra Masó, Catalogue of Violent and Destructive Earthquakes in the Philippines",
@@ -710,7 +725,7 @@
       },
       "feature": "history/san-francisco-church-closed",
       "at": [123.1864, 13.62454],
-      "zoom": 18,
+      "zoom": 18.2,
       "sources": [
         {
           "title": "Philippine Daily Inquirer, 15 September 2016: the revolt in Nueva Cáceres (Danilo Gerona)",
@@ -780,16 +795,21 @@
         "en": "The railway reaches Naga"
       },
       "text": {
-        "en": "Trains served Naga from about 1920, on a line from Tabaco in Albay to Pamplona. It was cut off from Manila, so from 1922 travellers went on by truck and ship. Direct trains between Manila and Bicol began in 1938. The shape of this first station is an estimate."
+        "en": "Trains reached Naga in about 1920, on a line from Tabaco in Albay that was soon extended to Pamplona. It was cut off from Manila, so from 1922 travellers went on by truck and ship. Direct trains between Manila and Bicol began in 1938. The shape of this first station is an estimate."
       },
       "feature": "history/naga-station-old",
-      "at": [123.18588, 13.61962],
-      "zoom": 17,
+      "at": [123.18623, 13.61962],
+      "zoom": 18.2,
       "sources": [
         {
           "title": "Wikipedia: Naga station",
           "url": "https://en.wikipedia.org/wiki/Naga_station",
           "note": "The station opened on 1 April 1920 on the Legazpi Division. The page cites no source for the day."
+        },
+        {
+          "title": "Wikipedia: Pamplona station",
+          "url": "https://en.wikipedia.org/wiki/Pamplona_station",
+          "note": "The line was open to Pamplona from October 1921."
         },
         {
           "title": "Supreme Court, G.R. No. L-24555, 16 March 1926, Manila Railroad Company v. A. L. Ammen Transportation",
@@ -824,7 +844,7 @@
       },
       "feature": "history/cathedral-square",
       "at": [123.18686, 13.62767],
-      "zoom": 17.5,
+      "zoom": 18.2,
       "sources": [
         {
           "title": "Bicol Mail 2021: Our Lady of Peñafrancia, 97 years since the coronation",
@@ -848,18 +868,18 @@
       "stop": 1945,
       "year": 1941,
       "date": {
-        "en": "14 December 1941"
+        "en": "December 1941"
       },
-      "certainty": "exact",
+      "certainty": "circa",
       "title": {
         "en": "Japanese troops enter Naga"
       },
       "text": {
-        "en": "Japanese soldiers entered Naga on 14 December 1941 without a fight. They came along Panganiban Street to Plaza Rizal and the Capitol. American Jesuit priests were locked in the town jail, and the new Ateneo school building became an army headquarters."
+        "en": "Japanese soldiers entered Naga without a fight, on 14 December 1941 by local accounts. The US Army's history says 18 December. They came along Panganiban Street to Plaza Rizal and the Capitol. American Jesuits were locked in the town jail, and the new Ateneo school building became an army headquarters."
       },
       "feature": "history/provincial-capitol",
-      "at": [123.18421, 13.62335],
-      "zoom": 17.5,
+      "at": [123.185, 13.6232],
+      "zoom": 18,
       "sources": [
         {
           "title": "Woodstock Letters, October 1945 (Jesuit account of the war in Naga)",
@@ -875,6 +895,11 @@
           "title": "Wikipedia: History of Naga, Camarines Sur",
           "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur",
           "note": "The convoy came from Pili along Calle Panganiban to Plaza Rizal and the Provincial Capitol on the morning of 14 December 1941."
+        },
+        {
+          "title": "Morton 1953, The Fall of the Philippines, chapter 6 (U.S. Army)",
+          "url": "https://www.ibiblio.org/hyperwar/USA/USA-P-PI/USA-P-PI-6.html",
+          "note": "Has the Japanese reach Naga on 18 December 1941."
         }
       ]
     },
@@ -928,7 +953,7 @@
         "en": "American planes bombed Naga in March 1945, when Japan still held the town. About 300 people are said to have died at the public market, and most of the town was flattened. One source says it was 21 March, another Good Friday. The market's site is an estimate."
       },
       "at": [123.18375, 13.62125],
-      "zoom": 17,
+      "zoom": 17.8,
       "sources": [
         {
           "title": "Bicol Mail 2018: World War II, the bombing and liberation of Naga",
@@ -964,7 +989,7 @@
         "en": "Santa Isabel in ruins"
       },
       "text": {
-        "en": "The bombs of March 1945 left the girls' school in ruins. After the war the Sisters taught at the Ateneo for nine months. Sixty students still graduated in January 1946, and then the rebuilding began. A spiral staircase from the old school is still there today."
+        "en": "The bombs of March 1945 left the girls' school in ruins. The Sisters opened it again at the Ateneo, where it stayed for nine months. Sixty students still graduated in January 1946, and then the rebuilding began. A spiral staircase from the old school is still there today."
       },
       "feature": "history/colegio-santa-isabel-ruins",
       "at": [123.18828, 13.62822],
@@ -999,11 +1024,11 @@
         "en": "Guerrillas free the town"
       },
       "text": {
-        "en": "Guerrillas fought the Japanese through the streets from 9 to 12 April 1945. Lieutenant Delfin Rosales was killed by this bridge on the first day, and it now bears his name. The Japanese left for Mount Isarog. American troops arrived on 28 April and met no resistance."
+        "en": "Guerrillas fought the Japanese through the streets from 9 to 12 April 1945. Lieutenant Delfin Rosales was killed near this bridge on the first day, and today's bridge bears his name. The Japanese left for Mount Isarog. American troops arrived on 28 April and met no resistance."
       },
       "feature": "history/puente-de-naga",
       "at": [123.18691, 13.62303],
-      "zoom": 17.5,
+      "zoom": 18.6,
       "sources": [
         {
           "title": "Bicol Mail 2019: Naga from the ashes",
@@ -1034,7 +1059,7 @@
         "en": "Naga becomes a city"
       },
       "text": {
-        "en": "A law of 18 June 1948 turned the town of Naga into a city with its own government. The President chose 15 December of that year as the day to celebrate the new start. The city's own history sees it as a return, because the old Spanish town of Nueva Cáceres had been a city too."
+        "en": "A law of 18 June 1948 turned the town of Naga into an independent city. The President set 15 December of that year as the day of its inauguration. The city's own history sees it as a return, because the old Spanish town of Nueva Cáceres had been a city too."
       },
       "at": [123.18488, 13.623358],
       "zoom": 15.8,
@@ -1065,11 +1090,11 @@
         "en": "A new San Francisco Church"
       },
       "text": {
-        "en": "The old church here was damaged in 1915 and stood unused for decades. In 1945 bombs hit it too. The present church was built in 1957. Part of the old bell tower still stands beside it, as a reminder of the first church of Naga."
+        "en": "The old church here was damaged in 1915 and stood unused for decades. In 1945 bombs hit it too. The present church was built in 1957. Part of the old brick bell tower still stands beside it, as a reminder of the church that was here before."
       },
       "feature": "history/san-francisco-parish-church",
       "at": [123.186418, 13.624449],
-      "zoom": 18,
+      "zoom": 18.9,
       "sources": [
         {
           "title": "NHCP historical marker: Simbahan ng San Francisco",
@@ -1100,15 +1125,20 @@
         "en": "Typhoon Sening hits Naga"
       },
       "text": {
-        "en": "Typhoon Sening, called Joan abroad, made a direct hit on Naga on 13 October 1970. Across the Philippines 768 people died. Two days later the President declared a state of calamity in Camarines Sur and other provinces. No separate count for Naga has been found."
+        "en": "Typhoon Sening, called Joan abroad, passed right over Naga on 13 October 1970. Many people died in the city, hit by debris and falling trees or caught in the floods. No exact count for Naga has been found. Across the Philippines 768 people died. Two days later the President declared a state of calamity in Camarines Sur and other provinces."
       },
       "at": [123.1868, 13.6236],
-      "zoom": 15.4,
+      "zoom": 16.8,
       "sources": [
         {
           "title": "Wikipedia: Typhoon Joan",
           "url": "https://en.wikipedia.org/wiki/Typhoon_Joan",
           "note": "Called Sening in the Philippines. It crossed Naga on 13 October 1970; 768 dead in the whole country."
+        },
+        {
+          "title": "Typhoon2000: the 11 worst typhoons of the Philippines",
+          "url": "https://www.typhoon2000.ph/stormstats/11WorstPhilippineTyphoons.htm",
+          "note": "The eye passed right over Naga at about 1:30 p.m. on 13 October 1970. It says scores died there from flying debris, falling trees and floods, and gives 768 dead in the whole country."
         },
         {
           "title": "Typhoon2000: the strongest typhoons of the Philippines",
@@ -1134,15 +1164,20 @@
         "en": "The Colgante Bridge falls"
       },
       "text": {
-        "en": "A crowd stood on this bridge to watch the boats bring Our Lady of Peñafrancia back to her shrine. The old bridge gave way under the weight, and people fell into the river and onto the boats. A Naga newspaper counted 111 dead, while other accounts say 138. The crossing on the map is today's."
+        "en": "A crowd stood on this bridge to watch the boats bring Our Lady of Peñafrancia back to her shrine. The old bridge gave way under the weight, and people fell into the river and onto the boats. A week later the official count was 111 dead. Many later accounts say 138. The crossing on the map is today's."
       },
-      "at": [123.1888486, 13.6273165],
-      "zoom": 18,
+      "at": [123.1888885, 13.6271674],
+      "zoom": 19.2,
       "sources": [
         {
           "title": "Inquirer 2013: Before martial law was a bridge tragedy",
           "url": "https://newsinfo.inquirer.net/495191/before-martial-law-was-a-bridge-tragedy",
           "note": "Quotes the Naga Times of 24 September 1972: 111 people died when the old bailey bridge fell under the spectators."
+        },
+        {
+          "title": "BusinessMirror 2021: Outside Manila, September 49 years ago",
+          "url": "https://businessmirror.com.ph/2021/09/23/outside-manila-september-49-years-ago/",
+          "note": "Quotes the Naga Times of 24 September 1972, which called 111 the official count of the dead."
         },
         {
           "title": "Naga City Tourism: The Colgante Bridge Tragedy",
@@ -1173,15 +1208,20 @@
         "en": "The Provincial Capitol burns"
       },
       "text": {
-        "en": "The government of Camarines Sur had its main building here, in the middle of Naga. A big fire destroyed it on 26 June 1976, along with important papers of the province. A new capitol was then built in Pili, about 15 km away. The old site, facing Plaza Rizal, is an estimate."
+        "en": "The government of Camarines Sur had its main building here, in the middle of Naga. A big fire destroyed it on 26 June 1976, along with important papers of the province. A law of 1955 had already chosen the nearby town of Pili for a new capitol, but it was only built after the fire. The old site, facing Plaza Rizal, is an estimate."
       },
       "at": [123.18421, 13.62335],
-      "zoom": 17.8,
+      "zoom": 18.4,
       "sources": [
         {
           "title": "Province of Camarines Sur: Capitol history",
           "url": "https://camarinessur.gov.ph/about/capitol-history",
-          "note": "The seat of the province was in downtown Naga. A big fire burned the provincial capitol and its records on 26 June 1976, which sped up the new building in Pili, 15 km south. The page does not say in so many words that the burned building was the one in Naga."
+          "note": "A big fire burned the provincial capitol and its records on 26 June 1976, which sped up the new building in Pili."
+        },
+        {
+          "title": "Supreme Court, G.R. No. 260415 (2025), Padayao v. Villafuerte",
+          "url": "https://lawphil.net/judjuris/juri2025/jan2025/pdf/gr_260415_2025.pdf",
+          "note": "Cites the Register of Deeds on the fire of 26 June 1976 that razed the Provincial Capitol in Naga City."
         },
         {
           "title": "The Historical Sites of Naga City (blog, 2010)",
@@ -1191,7 +1231,7 @@
         {
           "title": "Supreme Court, G.R. No. 175064 (2009), Province of Camarines Sur v. City of Naga",
           "url": "https://lawphil.net/judjuris/juri2009/sep2009/gr_175064_2009.html",
-          "note": "Plaza Rizal lies in front of the old provincial capitol."
+          "note": "Plaza Rizal lies in front of the old provincial capitol. Republic Act No. 1336 of 1955 moved the site of the capitol to Pili."
         }
       ]
     },
@@ -1211,7 +1251,7 @@
       },
       "feature": "history/penafrancia-church",
       "at": [123.195679, 13.634387],
-      "zoom": 18,
+      "zoom": 18.4,
       "sources": [
         {
           "title": "Philippine Information Agency 2023: Peñafrancia festivity",
@@ -1246,7 +1286,7 @@
       },
       "feature": "history/penafrancia-basilica",
       "at": [123.199938, 13.632082],
-      "zoom": 17.6,
+      "zoom": 18.1,
       "sources": [
         {
           "title": "Naga City Tourism: The Basilica Minore",
@@ -1316,7 +1356,7 @@
       },
       "feature": "history/ateneo",
       "at": [123.184903, 13.63054],
-      "zoom": 17,
+      "zoom": 17.7,
       "sources": [
         {
           "title": "Ateneo de Naga University: history",
@@ -1334,15 +1374,20 @@
       },
       "certainty": "exact",
       "title": {
-        "en": "The buses move out of downtown"
+        "en": "One terminal for all the buses"
       },
       "text": {
-        "en": "Buses and jeepneys used to jam the middle of Naga. In 1993 the city decided that all buses should use one central terminal. It was finished here, away from the old centre, in 1998 and was in use by 1999. Since 2014 it has been called Bicol Central Station."
+        "en": "Buses and jeepneys used to jam the middle of Naga, until the city moved their terminals out. In 1993 it decided that all buses should share one central terminal. That was finished here in 1998 and was in use by 1999. Since 2014 it has been called Bicol Central Station."
       },
       "feature": "history/central-bus-terminal",
-      "at": [123.189262, 13.61924],
-      "zoom": 17.4,
+      "at": [123.18968, 13.61924],
+      "zoom": 18,
       "sources": [
+        {
+          "title": "Naga City Ordinance No. 87-083 (1987)",
+          "url": "https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1987-083/",
+          "note": "Already kept bus terminals out of the central business district."
+        },
         {
           "title": "Naga City Ordinance No. 93-041, 9 June 1993",
           "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord1993-041.pdf",
@@ -1374,7 +1419,7 @@
         "en": "An Asian award for Jesse Robredo"
       },
       "text": {
-        "en": "Jesse Robredo was 29 when he was elected mayor in 1988, and he led Naga for ten years. More than 4,500 homeless families got a home lot of their own through a city program. In 2000, two years after he stepped down, he won the Ramon Magsaysay Award for Government Service."
+        "en": "Jesse Robredo was 29 when he was elected mayor in 1988. More than 4,500 homeless families got a home lot of their own through a city program. In 2000, two years after he stepped down, he won the Ramon Magsaysay Award for Government Service. He was mayor again from 2001 to 2010."
       },
       "feature": "history/city-hall",
       "at": [123.198655, 13.626088],
@@ -1404,7 +1449,7 @@
         "en": "Typhoon Reming"
       },
       "text": {
-        "en": "Typhoon Reming, called Durian abroad, crossed Bicol on 30 November 2006. The city counted 2,980 houses destroyed and 5,775 damaged in Naga. Fifteen people were hurt here, and nobody in the city died."
+        "en": "Typhoon Reming, called Durian abroad, crossed Bicol on 30 November 2006. By 6 December the city had counted 2,980 houses destroyed and 5,775 damaged in Naga. It reported 15 people hurt and no deaths in the city."
       },
       "at": [123.1905, 13.6225],
       "zoom": 14.8,
@@ -1430,10 +1475,10 @@
       },
       "certainty": "exact",
       "title": {
-        "en": "Fire guts the public market"
+        "en": "Fire in the public market"
       },
       "text": {
-        "en": "Late on 6 November 2008, during a blackout, a fire started in this market. It burned for about eight hours and took at least 1,500 stalls on the upper floors. Nobody was hurt. A candle or a lamp was suspected. It was the market's fourth fire; the one before was in 1988."
+        "en": "Late on 6 November 2008, during a blackout, a fire started in this market. It burned through the night on the two upper floors. Nobody was hurt. The mayor suspected a candle or a lamp. The Philippine Star reported at least 1,500 stalls lost, and called it the market's fourth fire, after one in 1988."
       },
       "feature": "osm:way/23674855",
       "at": [123.18378, 13.62115],
@@ -1442,12 +1487,17 @@
         {
           "title": "Philippine Star, 8 November 2008: Fire razes Naga public market",
           "url": "https://www.philstar.com/nation/2008/11/08/413234/fire-razes-naga-public-market",
-          "note": "From about 11 p.m. on Thursday, for eight hours. At least 1,500 stalls on the second and third floors, and damage of about 100 million pesos."
+          "note": "From about 11 p.m. on Thursday, for eight hours. At least 1,500 stalls on the second and third floors, and damage of about 100 million pesos. The fourth fire of this market, after one in 1988."
         },
         {
           "title": "GMA News, 7 November 2008: Fire hits Naga City public market",
           "url": "https://www.gmanetwork.com/news/topstories/regions/131996/fire-hits-naga-city-public-market-report/story/",
-          "note": "The second floor and the back burned. The fire was contained at 5:30 a.m., and nobody was reported hurt."
+          "note": "The second floor and the back burned. The fire was contained at 5:30 a.m., after about six hours, and nobody was reported hurt."
+        },
+        {
+          "title": "In the aftermath of the Naga public market fire (blog, 2008)",
+          "url": "https://ibalon.wordpress.com/2008/11/17/in-the-aftermath-of-the-naga-public-market-fire/",
+          "note": "The ground floor was less affected and kept trading."
         }
       ]
     },
@@ -1502,7 +1552,7 @@
       },
       "feature": "osm:way/358807129",
       "at": [123.186674, 13.627429],
-      "zoom": 18.3,
+      "zoom": 18.9,
       "sources": [
         {
           "title": "Philippine Star, 8 September 2010: Porta Mariae inaugurated tomorrow",
@@ -1532,7 +1582,7 @@
       },
       "feature": "osm:way/23670362",
       "at": [123.199938, 13.632082],
-      "zoom": 17.4,
+      "zoom": 18.1,
       "sources": [
         {
           "title": "GMA News, 28 August 2012: Robredo laid to rest in hometown of Naga City",
@@ -1593,11 +1643,11 @@
         "en": "A museum for a mayor"
       },
       "text": {
-        "en": "The Museo ni Jesse Robredo opened at the Civic Center on 18 August 2017, five years after he died. Its four galleries tell of his childhood, his public work and his last journey. It was built on an old playground, with a lawn on its roof where children could play."
+        "en": "The Museo ni Jesse Robredo opened at the Civic Center on 18 August 2017, five years after he died. Its four galleries tell of his childhood, his public work and his last journey. It was built on a former playground, and the lawn on its roof can be used as a play area."
       },
       "feature": "osm:way/462785043",
       "at": [123.197294, 13.62854],
-      "zoom": 18,
+      "zoom": 19,
       "sources": [
         {
           "title": "ABS-CBN, 18 August 2017: Museo ni Jesse Robredo opens in Naga",
@@ -1662,11 +1712,11 @@
         "en": "The great procession comes back"
       },
       "text": {
-        "en": "After two years without it, the procession called the Traslacion returned on 9 September 2022. It took Our Lady of Peñafrancia from the old shrine to this cathedral. The city counted more than half a million people. Nobody was allowed to touch or kiss the statue."
+        "en": "After two years without it, the procession called the Traslacion returned on 9 September 2022. It took Our Lady of Peñafrancia from the old shrine to this cathedral. The city estimated the crowd at more than half a million people. Touching or kissing the statue was not allowed, but people pressed close around it all the same."
       },
       "feature": "osm:way/23666715",
-      "at": [123.187357, 13.628352],
-      "zoom": 17.3,
+      "at": [123.18695, 13.62772],
+      "zoom": 18,
       "sources": [
         {
           "title": "Philippine Information Agency, 12 September 2022: Over 700K devotees join Peñafrancia traslacion",
@@ -1676,7 +1726,7 @@
         {
           "title": "Inquirer 2022: Ina devotees buck health protocols as Peñafrancia festival returns",
           "url": "https://newsinfo.inquirer.net/1661594/in-naga-city-ina-devotees-buck-health-protocols-as-penafrancia-festival-returns/amp",
-          "note": "More than half a million people, according to the same city office. Touching or kissing the image was not allowed."
+          "note": "More than half a million people, according to the same city office. Touching or kissing the image was not allowed, but devotees swarmed it."
         },
         {
           "title": "GMA News, 10 September 2022: Peñafrancia procession gathers devotees",
@@ -1697,11 +1747,11 @@
         "en": "Trains leave Naga for Albay again"
       },
       "text": {
-        "en": "No train had run between Naga and Albay since 2017. On 31 July 2023 they started again between Naga and Ligao, with stops in towns such as Pili and Iriga. By 27 December of the same year they went all the way to Legazpi, on a line of 101 km."
+        "en": "No passenger train had run between Naga and Albay since April 2017. On 31 July 2023 trains started again between Naga and Ligao, with stops such as the town of Pili and Iriga City. On 27 December of the same year they went all the way to Legazpi again, on a line of 101 km."
       },
       "feature": "osm:way/23662289",
-      "at": [123.185879, 13.619617],
-      "zoom": 17.8,
+      "at": [123.18618, 13.619617],
+      "zoom": 18.2,
       "sources": [
         {
           "title": "Inquirer, 31 July 2023: Albay-CamSur train trips resume after 6 years",
@@ -1712,6 +1762,11 @@
           "title": "Philippine Star, 27 December 2023: PNR Naga-Legazpi route resumes",
           "url": "https://www.philstar.com/headlines/2023/12/27/2321740/pnr-naga-legazpi-route-resumes-after-6-years-non-operation",
           "note": "The route of 101 km resumed on 27 December 2023. It had stopped in 2017 for lack of coaches and locomotives."
+        },
+        {
+          "title": "GMA News, 27 December 2023: PNR reopens Naga-Legazpi route",
+          "url": "https://www.gmanetwork.com/news/topstories/regions/892409/pnr-reopens-naga-legazpi-route-after-six-years/story",
+          "note": "Trains between Naga and Legazpi resumed on 27 December 2023."
         }
       ]
     },
@@ -1727,10 +1782,10 @@
         "en": "The Kristine flood"
       },
       "text": {
-        "en": "Storm Kristine dropped more than 700 mm of rain on Naga in 24 hours, about three times what falls in a normal month. Floods covered about 30 percent of the city's land and reached about 70 percent of its people. Downtown the water stood about 8 feet deep. Fifteen people died."
+        "en": "Storm Kristine dropped more than 700 mm of rain on Naga in 24 hours. By the city's figures a normal month has 230 to 235 mm. Floods covered about 30 percent of the land and affected about 70 percent of the people. Downtown the water was 2 metres deep or more. At least 15 people in the city died."
       },
       "at": [123.1862, 13.6228],
-      "zoom": 15.4,
+      "zoom": 18.1,
       "sources": [
         {
           "title": "GMA News, October 2024: rain in Naga in 24 hours",
@@ -1740,7 +1795,17 @@
         {
           "title": "Inquirer, 2024: Mounds of garbage still overwhelm Naga City",
           "url": "https://newsinfo.inquirer.net/2003288/mounds-of-garbage-still-overwhelm-naga-city/amp",
-          "note": "Floods 7 to 8 feet deep on average, about 8 feet downtown at 9 p.m., and 15 deaths."
+          "note": "Floods 7 to 8 feet deep on average, about 8 feet downtown at 9 p.m., and 15 deaths by 11 November."
+        },
+        {
+          "title": "Bicol Mail, 2024: Misleading claims on the flooding in Naga City",
+          "url": "https://www.bicolmail.net/single-post/misleading-claims-on-the-flooding-in-naga-city-a-response-to-alex-magno-s-column-entitled-misappro",
+          "note": "Gives a depth of 2 metres downtown."
+        },
+        {
+          "title": "Inquirer, November 2024: Body of teenage girl found",
+          "url": "https://newsinfo.inquirer.net/2004580/body-of-teenage-girl-found-3-weeks-after-kristine-hit-bicol/amp",
+          "note": "Another body was found in Naga on 13 November 2024, so the count of 15 may be too low."
         }
       ]
     }
