@@ -30,7 +30,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.beacon + 1) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.under) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }

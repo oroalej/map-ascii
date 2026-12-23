@@ -25,7 +25,7 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
 
-const STRIDE = 9;
+const STRIDE = 10;
 type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
 let drawn: Instance[][];
 /** The drawings put on the sheet, as text. */
@@ -40,7 +40,7 @@ const gl = new Proxy(
           ? (_: number, __: number, data: Float32Array) =>
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
-                  const [col, row, , , cols, rows, , , flags] = data.subarray(i * STRIDE);
+                  const [col, row, , , cols, rows, , , , flags] = data.subarray(i * STRIDE);
                   return { col, row, cols, rows, flags } as Instance;
                 }),
               )

@@ -34,17 +34,17 @@ import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
 import { ARTS, artStamp, craftStamp, FACINGS, Role, type FigureName, type Stamp } from './stamps';
 
 /**
- * From how many meters a character the drawings by hand are smaller, are marks of a character or
- * two, and are one: what `ARTS` has in turn.
+ * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
+ * a character or two, and are one: what `ARTS` has in turn.
  */
-const SIZES = [0.4, 0.7, 1.4];
+const SIZES = [0.34, 0.55, 0.9, 1.6];
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
  * hide the houses and streets they stand between. Whoever is part of an event stays.
  */
 const TINY = { foot: 5, parked: 9 };
-/** Numbers an instance: its place (2), its stamp (4), its two paints and its flags. */
-const STRIDE = 9;
+/** Numbers an instance: its place (2), its stamp (4), its three paints and its flags. */
+const STRIDE = 10;
 /** The stamps' texture. */
 const WIDTH = 1024,
   HEIGHT = 1024;
@@ -81,6 +81,7 @@ const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
 /** How far from the middle of a stall its vendor stands, in columns or rows, for each of `SIZES`. */
 const STALL_ROOM = [
   [6, 4],
+  [6, 4],
   [5, 3],
   [3, 2],
   [2, 1],
@@ -94,6 +95,7 @@ const PROPS: Readonly<Record<string, FigureName>> = {
 };
 /** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
 const CROWD = [
+  { cols: 7, rows: 5 },
   { cols: 5, rows: 4 },
   { cols: 5, rows: 3 },
   { cols: 3, rows: 2 },
@@ -125,7 +127,7 @@ const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
   const [buffer, vao] = [gl.createBuffer(), gl.createVertexArray()];
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  [2, 4, 3].forEach((size, i) => {
+  [2, 4, 4].forEach((size, i) => {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, [0, 8, 24][i]!);
     gl.vertexAttribDivisor(i, 1);
@@ -167,6 +169,35 @@ const vivid = (paints: ArrayLike<number>, at: number) => {
   }, 0);
 };
 const CREAM = 0xe9dcb8;
+const HAIR = 0x9a7a62;
+
+/**
+ * How long each agent has stood where it is, s, so whoever waits can shift their weight and look
+ * around, and what is parked or perched can stir. By the agent's id; without one nobody idles.
+ */
+type Rest = { lng: number; lat: number; since: number; frame: number };
+const rests = new Map<number, Rest>();
+let frames = 0;
+/** Closer than this is standing still, degrees: about a hand. */
+const STILL = 1e-6;
+function restOf({ inspectionId: id, lng, lat }: VisibleAgent, time: number): number {
+  if (id === undefined) return 0;
+  const rest = rests.get(id);
+  // A clock set back starts over.
+  if (!rest || time < rest.since || Math.abs(lng - rest.lng) + Math.abs(lat - rest.lat) > STILL) {
+    rests.set(id, { lng, lat, since: time, frame: frames });
+    return 0;
+  }
+  rest.frame = frames;
+  return time - rest.since;
+}
+/** Forgets who has left the view, now and then. */
+function forget() {
+  if (++frames % 256) return;
+  for (const [id, { frame }] of rests) if (frame < frames - 256) rests.delete(id);
+}
+/** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
+const ownOf = (id: number | undefined, tag: number) => (id === undefined ? 0 : sample(id, tag, 11));
 
 /** The frame's instances, what each draws, the order to draw them in, and them in that order. */
 const drawn: Slot[] = [];
@@ -245,6 +276,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     y: number,
     paint: number,
     accent: number,
+    crown: number,
     /** For drawings that are made for the size of the characters. */
     scale = 0,
   ) => {
@@ -267,7 +299,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
       // room are left out.
       const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, true));
-      if (!by && size) return;
+      if (!by && wide > 0.4) return;
       col += by?.[0] ?? 0;
       row += by?.[1] ?? 0;
       covered(slot, col, row, slots);
@@ -292,6 +324,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     list[at++] = rows;
     list[at++] = paint;
     list[at++] = accent;
+    list[at++] = crown;
     list[at] = flags;
   };
   /** A meter ahead of the agent being laid out, and a meter to its right, canvas px. */
@@ -317,6 +350,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     paint: number,
     accent = CREAM,
     turn = 0,
+    crown = HAIR,
   ) => {
     const drawings = ARTS[name][size] ?? ARTS[name].at(-1)!;
     let steps = drawings.length,
@@ -328,7 +362,15 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       turn += +turned!;
     }
     at += step % steps;
-    add(`${name}${size}/${at}/${turn}`, () => artStamp(drawings[at]!, turn), x, y, paint, accent);
+    add(
+      `${name}${size}/${at}/${turn}`,
+      () => artStamp(drawings[at]!, turn),
+      x,
+      y,
+      paint,
+      accent,
+      crown,
+    );
   };
 
   const standing = () => (flags & Flag.candle ? 'candle' : 'adult');
@@ -354,7 +396,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         least,
         Math.min((cols * wide * far) / Math.abs(x), (rows * tall * far) / Math.abs(y)),
       );
-    const room = size > 1 ? ([2, 1] as const) : ([4, 3] as const);
+    const room = size > 2 ? ([2, 1] as const) : size ? ([4, 3] as const) : ([5, 4] as const);
     const [across, along] = [apart(rx, ry, room), apart(fx, fy, room)];
     for (const look of looks) {
       // A vendor stands clear of the cart's side.
@@ -369,7 +411,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   /** One character, right on the ground: with a margin, those of a rope would rub each other out. */
   const mark = (glyph: string, x: number, y: number, paint: number) => {
     flags |= Flag.bare;
-    add(glyph, () => artStamp([[glyph, 'p']]), x, y, paint, paint);
+    add(glyph, () => artStamp([[glyph, 'p']]), x, y, paint, paint, paint);
   };
   /** A rope, a pole, a barrier: a character for each column or row it runs through. */
   const line = ({ points, paints: along }: NonNullable<VisibleAgent['line']>) => {
@@ -403,11 +445,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (beacon) flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
     } else if (agent.kind === 'train') flags |= CellBit.train;
     // A character or two are there or not, never half.
-    if (size === 3 && agent.kind !== 'train') flags |= Flag.whole;
+    if (size === 4 && agent.kind !== 'train') flags |= Flag.whole;
     body = agent.kind !== 'boat';
     const accent = paintOf(ACCENTS[name] ?? (paint + 3) % PAINT_COUNT);
     const byHand = BY_HAND[name];
-    if (byHand && (size < 3 || agent.kind !== 'vehicle')) {
+    if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
       // Nobody rides a parked one.
       const rider = agent.parked && byHand === 'motorcycle' ? 4 : 0;
       figure(byHand, 0, x, y, paintOf(paint), accent, rider);
@@ -426,6 +468,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       x,
       y,
       paintOf(paint),
+      accent,
       accent,
       wide + tall,
     );
@@ -463,7 +506,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const { length, width } = agent.eventFootprint;
       const cols = Math.round((Math.abs(fx) * length + Math.abs(rx) * width) / box[0]) || 1;
       const rows = Math.round((Math.abs(fy) * length + Math.abs(ry) * width) / box[1]) || 1;
-      add(`${cols}x${rows}`, () => stage(cols, rows), x, y, paint, paint);
+      add(`${cols}x${rows}`, () => stage(cols, rows), x, y, paint, paint, paint);
       return;
     }
     if (vehicle) {
@@ -497,6 +540,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     return !late;
   }
+  forget();
   taken.fill(0);
   // Always in the same order, or who gives way to whom would change as the map pans.
   frame.agents
@@ -514,7 +558,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
-    if (size && puffs[at] !== -1) continue;
+    if (size > 1 && puffs[at] !== -1) continue;
     const age = Math.min(1, Math.max(0, puffs[at + 3]!));
     const gray = Math.round(150 - 80 * age);
     flags = CellBit.vehicle | CellBit.person;
@@ -601,7 +645,7 @@ function shown(slots: readonly [number, number]) {
     taken.fill(0);
     for (const one of front) {
       if (solid[one] !== vehicles) continue;
-      const [col, row, , , cols, rows, , , flags] = list.subarray(one * STRIDE);
+      const [col, row, , , cols, rows, , , , flags] = list.subarray(one * STRIDE);
       if (flags! & Flag.whole && !(flags! & Flag.bare)) {
         const who = [drawn[one]!, col!, row!, slots] as const;
         const [c, r] = [col! + (cols! >> 1), row! + (rows! >> 1)];
@@ -653,6 +697,8 @@ const draw =
         u_bits: groundBits,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
+        // Wrapped, or a shader's own numbers would be too coarse for it.
+        u_time: (frame.time ?? 0) % 3600,
       },
       programs.fullUniforms,
     );
