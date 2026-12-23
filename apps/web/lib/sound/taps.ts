@@ -94,6 +94,10 @@ const STROKES = [
 /** The take of `knock` (touch.ts) with three quick raps, for whoever knocks again. */
 const QUICK = 1;
 
+/** The building it is, or is a part of: a tower rings its church's bell. */
+export const buildingOf = ({ id, parentId }: Pick<FeatureInfo, 'id' | 'parentId'>) =>
+  parentId ?? id;
+
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */
 export function voiceOf(agent: SoundingAgent): Answer | undefined {
   const { kind, vehicle } = agent;
@@ -114,15 +118,14 @@ export function answer(
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'bell') {
-    const { id, parentId } = tap.feature;
-    const bell: Answer = { name: 'bell', rate: castOf(parentId ?? id) };
+    const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
   }
   if (tap.kind === 'knock') {
     const { visitor, feature } = tap;
     if (!visitor) return [{ name: 'knock' }];
     const { mood, temper, comes } = visitor;
-    const who = numberOf(feature.parentId ?? feature.id);
+    const who = numberOf(buildingOf(feature));
     // A dog's yawn, slowed down, is a sleepy neighbor's.
     const woken: Answer[] = temper
       ? inTemper({ name: 'grumble' }, GRUMBLES, temper)

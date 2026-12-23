@@ -16,6 +16,8 @@ const LET_GO_MS = 4000;
 const LATE_MS = 1500;
 /** Shots sounding at once: more are dropped. */
 const MAX_SHOTS = 12;
+/** Whose last answers can still be ended. The ones before those are over, or as good as. */
+const MAX_ANSWERS = 12;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
 const CHANGE_AFTER = [14, 32] as const;
 const CHANGE_EASE = 0.6;
@@ -154,7 +156,9 @@ export class Player {
   private readonly loops = new Map<LoopName, Channel & { turn: Turn; quietSince: number | null }>();
   /** The take of each sound that plays next. */
   private readonly takes = new Map<SoundName, number>();
-  private shots = 0;
+  private readonly shots = new Set<AudioNode>();
+  /** What ends the last answer of each one who gave any. */
+  private readonly answers = new Map<string | number, AbortController>();
 
   /** Fading out, to suspend or close the context after. */
   private resting: ReturnType<typeof setTimeout> | undefined;
@@ -190,6 +194,9 @@ export class Player {
   }
 
   suspend() {
+    // Or the rest of an answer would sound when the map is back.
+    for (const answer of this.answers.values()) answer.abort();
+    this.answers.clear();
     if (this.running) this.rest(() => this.context.suspend());
   }
 
@@ -321,30 +328,48 @@ export class Player {
 
   /**
    * Play a sound once, `delay` seconds from now: the next take of it, or the one that is always
-   * `who`'s. Given `seconds`, it goes on that long, over and over if need be, and is cut short.
+   * `who`'s. Given `seconds`, it goes on that long, over and over if need be, and is cut short, as
+   * it is once `ended`, and then it doesn't start any more either.
    */
-  play(name: ShotName, level: Level, delay = 0, rate = 1, who?: number, seconds?: number) {
+  play(
+    name: ShotName,
+    level: Level,
+    delay = 0,
+    rate = 1,
+    who?: number,
+    seconds?: number,
+    ended?: AbortSignal,
+  ) {
     const take = who === undefined ? this.next(name) : who % takesOf(name);
     // The context's own clock stands still until the browser lets it run.
     const asked = performance.now();
     const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
     const start = (buffer: AudioBuffer) => {
-      if (!this.running || performance.now() - asked > LATE_MS || this.shots >= MAX_SHOTS) return;
+      if (ended?.aborted || !this.running || performance.now() - asked > LATE_MS) return;
+      if (this.shots.size >= MAX_SHOTS) return;
       const { far, gain, pan: end } = this.channel(name, level);
       const source = this.source(buffer);
       source.connect(far);
       source.playbackRate.value = rate;
-      this.shots++;
+      this.shots.add(source);
       source.onended = () => {
-        this.shots--;
+        this.shots.delete(source);
         end.disconnect();
       };
       const at = this.context.currentTime + due();
       source.start(at);
+      const cut = (time: number) => {
+        gain.gain.setTargetAtTime(0, time, FADE);
+        source.stop(time + 8 * FADE);
+      };
+      ended?.addEventListener('abort', () => {
+        cut(this.context.currentTime);
+        // What comes instead has its place at once.
+        this.shots.delete(source);
+      });
       if (seconds === undefined) return;
       source.loop = true;
-      gain.gain.setTargetAtTime(0, at + seconds, FADE);
-      source.stop(at + seconds + 8 * FADE);
+      cut(at + seconds);
     };
     const buffer = this.bank.get(name, take, start);
     if (buffer) start(buffer);
@@ -352,6 +377,26 @@ export class Player {
     // Have the one after it ready in time.
     this.played(name, take);
     this.prepare(name);
+  }
+
+  /**
+   * End what is left of the last answer of `whom`, also what has yet to sound, unless this `goesOn`
+   * from there. Returns what ends the parts of this one (`play`).
+   */
+  answerOf(whom: string | number, goesOn = false): AbortSignal {
+    let answer = this.answers.get(whom);
+    if (!answer || !goesOn) {
+      answer?.abort();
+      answer = new AbortController();
+    }
+    // To the end of the line.
+    this.answers.delete(whom);
+    this.answers.set(whom, answer);
+    for (const oldest of this.answers.keys()) {
+      if (this.answers.size <= MAX_ANSWERS) break;
+      this.answers.delete(oldest);
+    }
+    return answer.signal;
   }
 
   /** Play what answers a click, which may be the very one that lets the page make sound. */

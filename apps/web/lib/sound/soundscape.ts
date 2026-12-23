@@ -7,7 +7,7 @@ import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
-import { answer, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
 import { closeness, fade, hearFrom, nearness } from './view';
 
@@ -123,6 +123,7 @@ export function startSoundscape(
     at: { lng: number; lat: number },
     s: Surroundings,
     who?: number,
+    ended?: AbortSignal,
   ) =>
     void player.answer(
       name,
@@ -132,6 +133,7 @@ export function startSoundscape(
       name === 'bell' ? rate : vary(rate, who),
       who,
       seconds,
+      ended,
     );
   const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
     player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
@@ -150,23 +152,27 @@ export function startSoundscape(
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
     if (!sounds.length) return;
-    // Its first stroke may have been heard.
-    if (tap.kind === 'bell' && alreadyStruck('interact')) sounds.shift();
+    // Its first stroke may have been heard, and rings on.
+    const goesOn = tap.kind === 'bell' && alreadyStruck('interact');
+    if (goesOn) sounds.shift();
     let who: number | undefined;
+    let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const id = tap.agent.inspectionId;
+      const id = (whom = tap.agent.inspectionId);
       if (id !== undefined) answered.set(id, performance.now());
       // Whoever may be poked again has one voice, too.
       who = tap.reply ? id : hornOf(tap.agent);
-    }
-    for (const sound of sounds) reply(sound, tap, s, sound.who ?? who);
+    } else if ('feature' in tap) whom = buildingOf(tap.feature);
+    // Nobody speaks over themselves.
+    const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
+    for (const sound of sounds) reply(sound, tap, s, sound.who ?? who, ended);
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);
     if (!sound) return;
     const s = atlas.getSurroundings();
     if (sound.name === 'bell' && (s.past || alreadyStruck('click'))) return;
-    reply(sound, { lng, lat }, s);
+    reply(sound, { lng, lat }, s, undefined, player.answerOf(buildingOf(feature)));
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
