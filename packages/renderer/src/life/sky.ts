@@ -42,6 +42,13 @@ export const SKY = {
   rimPurpose: utilitySeed('sky:rim'),
 } as const;
 
+/** The noises a cloud is made of: its shape's two, then its rim's. */
+export const OCTAVES = [
+  { cells: SKY.coarseCells, weight: SKY.coarseWeight, purpose: SKY.coarsePurpose },
+  { cells: SKY.fineCells, weight: SKY.fineWeight, purpose: SKY.finePurpose },
+  ...SKY.rims.map((rim) => ({ ...rim, purpose: SKY.rimPurpose })),
+];
+
 /** Dawn mist over paddies and water (`mistAmount`, shaders/glyph.ts `mistOver`). */
 export const MIST = {
   /** Sun altitudes, degrees: it thickens to `full` and thins from `hold` until `gone`. */
@@ -158,13 +165,10 @@ export function shadowAt(meters: Meters, cover: number, offset: Meters, seed: nu
   if (cover <= 0) return 0;
   if (cover >= 1) return 1;
   const at: Meters = [meters[0] - offset[0], meters[1] - offset[1]];
-  const noise =
-    skyNoise(at, SKY.coarseCells, seed ^ SKY.coarsePurpose) * SKY.coarseWeight +
-    skyNoise(at, SKY.fineCells, seed ^ SKY.finePurpose) * SKY.fineWeight +
-    SKY.rims.reduce(
-      (sum, { cells, weight }) => sum + skyNoise(at, cells, seed ^ SKY.rimPurpose) * weight,
-      0,
-    );
+  const noise = OCTAVES.reduce(
+    (sum, { cells, weight, purpose }) => sum + skyNoise(at, cells, seed ^ purpose) * weight,
+    0,
+  );
   const line = cloudLine(cover);
   return smoothstep(line - SKY.rim, line + SKY.rim, noise);
 }
@@ -224,18 +228,19 @@ float skyNoise(vec2 meters, int size, uint seed) {
   vec2 row = mix(corner.xz, corner.yw, f.x);
   return mix(row.x, row.y, f.y);
 }
-float cloudShadow(vec2 meters, float cover, uint seed) {
+const int CLOUD_CELLS[${OCTAVES.length}] = int[](${OCTAVES.map(({ cells }) => cells).join(', ')});
+const float CLOUD_WEIGHTS[${OCTAVES.length}] = float[](${OCTAVES.map(({ weight }) => weight).join(', ')});
+const uint CLOUD_PURPOSES[${OCTAVES.length}] = uint[](${OCTAVES.map(({ purpose }) => `${purpose}u`).join(', ')});
+// With only the first two octaves, a cloud has its shape without the bulges of its rim.
+float cloudShadow(vec2 meters, float cover, uint seed, int octaves) {
   if (cover <= 0.0) return 0.0;
   if (cover >= 1.0) return 1.0;
   vec2 bend = max(1.0 - vec2(cover, 1.0 - cover) / 0.2, 0.0);
   bend *= bend * bend * 0.17;
   float line = 0.7 - 0.405 * cover + bend.x - bend.y; // cloudLine
-  float noise = skyNoise(meters, ${SKY.coarseCells}, seed ^ ${SKY.coarsePurpose}u) * ${SKY.coarseWeight} +
-    skyNoise(meters, ${SKY.fineCells}, seed ^ ${SKY.finePurpose}u) * ${SKY.fineWeight};
-  // Well inside or outside of it, no bulge of the rim matters.
-  if (noise > line + ${SKY.rim}) return 1.0;
-  if (noise < line - ${SKY.rim + SKY.rims.reduce((sum, { weight }) => sum + weight, 0)}) return 0.0;
-  noise += ${SKY.rims.map(({ cells, weight }) => `skyNoise(meters, ${cells}, seed ^ ${SKY.rimPurpose}u) * ${weight}`).join(' + ')};
+  float noise = octaves < ${OCTAVES.length} ? ${SKY.rims.reduce((sum, { weight }) => sum + weight, 0) / 2} : 0.0;
+  for (int i = 0; i < octaves; i++)
+    noise += skyNoise(meters, CLOUD_CELLS[i], seed ^ CLOUD_PURPOSES[i]) * CLOUD_WEIGHTS[i];
   return smoothstep(line - ${SKY.rim}, line + ${SKY.rim}, noise);
 }
 `;

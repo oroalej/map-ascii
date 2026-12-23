@@ -487,6 +487,23 @@ describe('live motion preference', () => {
     });
   });
 
+  it("closes the sky over a storm's story, whatever the day's own clouds", async () => {
+    atlas.setLife({ time: 'live', wind: 'live' });
+    const story = (kind: string) =>
+      atlas.setScene({ name: '', still: 0, length: 10, acts: [{ kind, winds: [] }] } as never);
+    const cover = (at: number) => {
+      draw(at);
+      return vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover;
+    };
+    story('rain');
+    expect(cover(100)).toBeLessThan(1);
+    story('storm');
+    expect(cover(200)).toBe(1);
+    atlas.setScene(null);
+    expect(cover(300)).toBeLessThan(1);
+    await vi.dynamicImportSettled();
+  });
+
   it('shows the shown morning its mist, drifts it slowly, and lifts it by storm, hour and quality', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     const open = async (time: number, strength: 'breeze' | 'storm' = 'breeze') => {

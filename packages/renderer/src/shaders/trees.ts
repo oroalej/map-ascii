@@ -5,8 +5,8 @@
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
-import { SKY, skyNoiseGlsl } from '../life/sky';
-import { ambientGlsl, cloudGlsl, cloudUniformsGlsl } from './glyph';
+import { SKY } from '../life/sky';
+import { ambientGlsl, closedSkyGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { roadDistanceGlsl } from './roads';
 
@@ -150,13 +150,12 @@ uniform float u_dpr;
 uniform vec3 u_noonLift;
 uniform float u_daylight;
 uniform float u_moon;
-${cloudUniformsGlsl}
+uniform float u_cloudCover;
 out vec4 o_color;
 
 float cloudShade = 1.0;
 ${cellHashGlsl}
-${skyNoiseGlsl}
-${cloudGlsl}
+${closedSkyGlsl}
 ${ambientGlsl}
 ${roadDistanceGlsl}
 
@@ -184,7 +183,7 @@ void main() {
   if (u_hasRoad && unpackInside(texelFetch(u_road, ivec2(gl_FragCoord.xy), 0).r) > -1.5 * u_dpr) discard;
   int ground = crowned ? int(texelFetch(u_baseClass, clamp(sub, ivec2(0), textureSize(u_baseClass, 0) - 1), 0).r * 255.0 + 0.5) : cls;
   vec4 fill = u_ground[min(ground, ${MAX_CLASSES - 1})];
-  cloudShade = cloudAt(inCells);
+  cloudShade = closedSky();
   float shade = texture(u_shade, inCells / vec2(textureSize(u_shade, 0))).r;
   o_color = vec4(mix(u_background * cloudShade, daylit(fill.rgb), fill.a) * shade, 0.0);
 }

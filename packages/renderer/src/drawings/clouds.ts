@@ -4,7 +4,8 @@
  * the copy of it that whoever moves is drawn over (ascii.ts), and never into the ground itself.
  */
 import type { CameraState } from '@atlas/shared';
-import { characterMeters, ramp } from '../characters';
+import { characterMeters, ramp, Stuff, STUFFS } from '../characters';
+import { classId, MAX_CLASSES } from '../classes';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
@@ -16,6 +17,12 @@ import { drawingUniforms, type DrawingFrame } from './frame';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
 const FAR = [13, 26] as const;
+
+/** The classes whose characters a shadow makes thinner: all that is made of these, as the ground is. */
+const GROWING: readonly number[] = [Stuff.earth, Stuff.grass, Stuff.tree, Stuff.crop];
+export const grows = new Int32Array(MAX_CLASSES).fill(1);
+for (const [name, stuff] of Object.entries(STUFFS))
+  if (!GROWING.includes(stuff)) grows[classId(name)] = 0;
 
 /**
  * How dark a cloud's shadow is now, 0–1: as dark as the sun is bright, until the sky has closed and
@@ -70,6 +77,7 @@ export function shadeGround(
       ...cloudUniforms(frame),
       u_ground: ground,
       u_shake: shake,
+      u_grows: grows,
     },
     programs.fullUniforms,
   );

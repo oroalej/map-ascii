@@ -12,10 +12,10 @@ import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
-import { drawingGlsl, letter } from '../drawings';
+import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
-import { cloudyGlsl, SHADED, asVec3 } from './clouds';
+import { cloudyGlsl, SHADED } from './clouds';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -32,7 +32,6 @@ export const Flag = {
   beacon: 14,
 } as const;
 
-const vec = (color: readonly number[]) => `vec3(${color.map((c) => c.toFixed(3)).join(', ')})`;
 const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
 const subAt = (at: string) =>
@@ -212,13 +211,13 @@ void main() {
     glyph = turn == 0 ? ${letter('|')} : turn == 1 ? ${letter('/')} : turn == 2 ? ${letter('-')} : ${letter('\\')};
     color = vec3(0.62, 0.65, 0.7);
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
-  else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
-  else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
+  else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = ${vec(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
@@ -228,7 +227,7 @@ void main() {
     color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
     if (lit) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
-    if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${vec(TURN_SIGNAL_COLOR)};
+    if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};
   }
   if ((v_flags & ${CellBit.vehicle | CellBit.train}) != 0) {
     // What it drives past shines in its glass and its bright edges, there on the ground: it slides

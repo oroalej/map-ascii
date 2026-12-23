@@ -1,12 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { FAR, LINES, RAMPS, Stuff } from '../characters';
+import { LINES } from '../characters';
+import { classId, type RenderClass } from '../classes';
 import type * as GpuModule from '../gpu';
 import { prepareProgram, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import { cloudFragment, THINNER } from '../shaders/drawings/clouds';
 import { LETTERS } from '../shaders/ascii';
-import { cloudDepth, shadeGround } from './clouds';
+import { cloudDepth, grows, shadeGround } from './clouds';
 import type { DrawingFrame } from './frame';
 
 vi.mock('../gpu', async (load) => ({
@@ -36,19 +37,15 @@ it('fades as the sky closes, when all of the ground is as dim', () => {
   expect(at(1)).toBe(0);
 });
 
-it('leaves the characters that tell streets, roofs and water from the rest', () => {
-  const kept = new Set<string>([
-    ...Object.values(LINES),
-    ...[FAR.road, FAR.roof, FAR.agent],
-    ...[Stuff.road, Stuff.lane, Stuff.paving, Stuff.roof, Stuff.water].flatMap((stuff) =>
-      RAMPS[stuff]!.filter((character) => character !== '.'),
-    ),
-  ]);
+it('thins only what grows and the bare earth, and never into a line', () => {
+  const thinned = (name: RenderClass) => grows[classId(name)] === 1;
+  expect((['terrain', 'grass', 'farmland', 'tree_crown'] as const).every(thinned)).toBe(true);
+  const kept = ['road_major', 'road_minor', 'path', 'parking', 'building', 'water_river'] as const;
+  expect(kept.some(thinned)).toBe(false);
   for (const [from, to] of THINNER) {
-    expect(kept, from).not.toContain(from);
-    // Whatever it is, the atlas has it, and it isn't a line either.
     expect(LETTERS).toContain(to);
-    expect(kept, to).not.toContain(to);
+    expect(Object.values(LINES), from).not.toContain(from);
+    expect(Object.values(LINES), from).not.toContain(to);
   }
   expect(cloudFragment()).toContain(`if (glyph == ${LETTERS.indexOf('"')})`);
 });
@@ -105,6 +102,7 @@ it('draws nothing until its program has linked', () => {
     u_meterOrigin: [1, 2],
     u_meterStep: [3, 4],
     u_shake: [0, 0],
+    u_grows: grows,
   });
   shade({}, [2, -1]);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });

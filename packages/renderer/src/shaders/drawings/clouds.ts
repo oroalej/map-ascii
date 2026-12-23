@@ -4,8 +4,9 @@
  * a thinner character. Its rim is ragged: whether a character there is in it, half or not yet goes by
  * a die of its own, so that a shadow passes over the city character by character.
  */
-import { skyNoiseGlsl } from '../../life/sky';
-import { drawingGlsl, letter } from '../drawings';
+import { MAX_CLASSES } from '../../classes';
+import { OCTAVES, skyNoiseGlsl } from '../../life/sky';
+import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 
 /** What is left of a color in a shadow: less of the warm light than of the sky's. */
@@ -16,8 +17,8 @@ export const SHADED = {
 } as const;
 
 /**
- * What grows and lies about has thinner characters there: what each becomes, and how many of them
- * do. Lines, walls and paint keep theirs, or a street and a roof would be something else in a shadow.
+ * What grows, and bare earth, has thinner characters there: what each becomes, and how many of them
+ * do. Streets, roofs, walls and water keep theirs, or they would be something else in a shadow.
  */
 export const THINNER: readonly (readonly [string, string, number])[] = [
   ['.', ' ', 0.3],
@@ -28,8 +29,6 @@ export const THINNER: readonly (readonly [string, string, number])[] = [
   ['W', 'w', 1],
 ];
 
-export const asVec3 = (color: readonly number[]) => `vec3(${color.join(', ')})`;
-
 /** The clouds over the ground, for whoever knows a place on it in meters. Needs `skyNoiseGlsl`. */
 export const cloudyGlsl = /* glsl */ `
 uniform float u_cloudCover;
@@ -37,7 +36,7 @@ uniform uint u_cloudSeed;
 uniform vec2 u_cloudOffset;
 uniform float u_cloudDepth;    // 0-1: how much the sun has to lose there
 float cloudedAt(vec2 meters) {
-  return u_cloudDepth > 0.0 ? cloudShadow(meters - u_cloudOffset, u_cloudCover, u_cloudSeed) : 0.0;
+  return u_cloudDepth > 0.0 ? cloudShadow(meters - u_cloudOffset, u_cloudCover, u_cloudSeed, ${OCTAVES.length}) : 0.0;
 }
 `;
 
@@ -46,6 +45,7 @@ uniform sampler2D u_ground;    // the picks of all that stands still
 uniform vec2 u_shake;          // how many characters it is off its place
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
+uniform int u_grows[${MAX_CLASSES}];   // whether a class has the characters below
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
@@ -68,7 +68,8 @@ void main() {
   shade += 0.5 * dice - 0.25;
   float level = shade > 0.74 ? 1.0 : shade > 0.25 ? 0.5 : 0.0;
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128;
-  int glyph = other < level * u_cloudDepth ? thinned(code - drawn, dice) : code - drawn;
+  bool thin = other < level * u_cloudDepth && u_grows[classAt(middle())] != 0;
+  int glyph = thin ? thinned(code - drawn, dice) : code - drawn;
   o_pick = vec4(pick.rgb * mix(vec3(1.0), ${asVec3(SHADED.color)}, level * u_cloudDepth), float(glyph + drawn) / 255.0);
 }
 `;

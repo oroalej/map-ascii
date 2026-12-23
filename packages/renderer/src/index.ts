@@ -2541,7 +2541,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     shower = passing;
     if (!!passing?.rain !== rained) emit('showerchange', !rained);
     const gathered = passing?.clouds ?? 0;
-    const nextCover = storm ? 1 : cloudCover(moment, sky.seed, gathered, next);
+    const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
+    const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
     const nextMoon = moonlight(moment, camera.lng, camera.lat) * (1 - SKY.moonLoss * nextCover);
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
