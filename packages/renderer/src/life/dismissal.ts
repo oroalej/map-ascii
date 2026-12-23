@@ -15,7 +15,7 @@ import {
 } from '@atlas/shared';
 import type { TilePoint } from '../raster/geometry';
 import { ROAD_MARGIN_M } from './config';
-import { sample } from './exhaust';
+import { drawSeedOf, sample } from './exhaust';
 import { LifeLine, placeCode, PLACE_STRIDE, type LifeGeometry } from './geometry';
 import type { PersonLook } from './people';
 import type { VisibleAgent } from './simulate';
@@ -260,6 +260,7 @@ function students(
       flap,
       people: [look],
       fieldLabel: STUDENT_LABEL,
+      drawSeed: drawSeedOf(seed, w),
     });
   }
 }
@@ -307,6 +308,7 @@ function tricycles(
       parked: true,
       flap: 0,
       fieldLabel: TRICYCLE_LABEL,
+      drawSeed: drawSeedOf(seed, -2 - t),
     });
   }
 }

@@ -1701,6 +1701,8 @@ describe('live motion preference', () => {
     const run = (frames: number) => {
       for (let i = 0; i < frames; i++) draw((at += 34));
     };
+    const answered = vi.fn();
+    beforeEach(() => answered.mockClear());
     /** Click the walking person, a feature lying under them. */
     const click = async () => {
       await usePauseMode('item');
@@ -1713,6 +1715,7 @@ describe('live motion preference', () => {
       );
       const followed = vi.fn();
       atlas.on('followchange', followed);
+      atlas.on('interact', answered);
       at = 240;
       input.intents!.tap([2, 3], 'mouse');
       return followed;
@@ -1738,6 +1741,12 @@ describe('live motion preference', () => {
       expect(off()).toBeLessThan(6);
       expect(select.mock.calls.every(([command]) => command.id === null)).toBe(true);
       expect(inputs).not.toHaveBeenCalled();
+      // Their click is reported once, for sound, though the simulation answers it too.
+      expect(answered).toHaveBeenCalledOnce();
+      expect(answered.mock.calls[0]![0]).toMatchObject({
+        kind: 'agent',
+        agent: { kind: 'person' },
+      });
       // Twice a second, not every frame.
       expect(moves.mock.calls.length).toBeLessThan(11);
       expect(followed).toHaveBeenCalledOnce();

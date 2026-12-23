@@ -45,7 +45,7 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
-  /** What their walk says of them (life/walker-kinds.ts): slow on their feet, or off to work. */
+  /** Grey, with a cane; or with a cap and a bag of tools (life/walker-kinds.ts). */
   kind?: 'elder' | 'worker';
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
@@ -272,12 +272,12 @@ export const POSE_MASTERS = {
   },
 } as const;
 
-/** These figures have one raised arm, whatever it is raised for. */
-const drawnPose = (pose?: PersonPose) => (pose === 'hail' ? 'gesture' : pose);
-const poseMasters = (figure: PersonFigure, pose?: PersonPose) => {
-  const drawn = drawnPose(pose);
-  return drawn && (figure === 'adult' || figure === 'child')
-    ? POSE_MASTERS[figure][drawn]
+/** Whoever hails is drawn as whoever talks with their hands. */
+const masterPose = (pose?: PersonPose) => (pose === 'hail' ? 'gesture' : pose);
+const poseMasters = (figure: PersonFigure, hails?: PersonPose) => {
+  const pose = masterPose(hails);
+  return pose && (figure === 'adult' || figure === 'child')
+    ? POSE_MASTERS[figure][pose]
     : undefined;
 };
 
@@ -507,7 +507,8 @@ const keyOf = ({
   stage,
 }: FigureGlyph) => {
   const at = slice === undefined ? `s${scale}` : `c${slice}`;
-  if (poseMasters(figure, pose)) return `${figure}:${pose}:${heading ?? (across ? 1 : 0)}:${at}`;
+  if (poseMasters(figure, pose))
+    return `${figure}:${masterPose(pose)}:${heading ?? (across ? 1 : 0)}:${at}`;
   if (figure === 'umbrella')
     return stage === undefined ? `umbrella:${at}` : `umbrella:${stage}:${at}`;
   if (figure === 'seated') return `seated:${heading ?? (across ? 1 : 0)}:${at}`;
@@ -531,7 +532,7 @@ export function figureGlyph(
 ): string {
   if (isCarrier(figure)) figure = 'adult';
   return byKey.get(
-    keyOf({ figure, across, frame, ...at, stroke, heading, pose: drawnPose(pose), stage }),
+    keyOf({ figure, across, frame, ...at, stroke, heading, pose: masterPose(pose), stage }),
   )!;
 }
 

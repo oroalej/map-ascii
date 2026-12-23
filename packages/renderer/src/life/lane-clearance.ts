@@ -14,12 +14,24 @@ export const LANE_BEND = {
   sampleM: 1,
   /** Sideways metres per metre of travel, at most (about 14°). */
   slope: 0.25,
+  /**
+   * What a driver with room does instead, the gentlest first: sideways metres per metre of travel,
+   * and the radius its bends are rounded over, m. The first that clears what is there is taken.
+   */
+  gentle: [
+    { slope: 0.05, smoothM: 8 },
+    { slope: 0.1, smoothM: 5 },
+  ],
   /** Candidate offsets are tried this far apart, m. */
   stepM: 0.25,
   /** A move between two lines' lanes takes at most this long, m. */
   handoffMaxM: 40,
+  /** And where the lines are long enough, it is this gentle, metres sideways per metre. */
+  handoff: 0.1,
   /** A bend is held across a dip shorter than this, m, instead of weaving. */
   holdM: 12,
+  /** And across one this long while that keeps it on its own side of the road. */
+  keepM: 50,
   /** Bends are rounded over this radius, m, so the nose turns gradually. */
   smoothM: 2,
   /** Extra room kept around the body while planning, m (width, length). */
@@ -173,6 +185,27 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
     }
   }
   if (!any) return;
+  // How far left it can keep without crossing the centre line; to the right is the curb.
+  const own = Math.max(0, base - spec.width / 2);
+  const yawAt = (profile: Float32Array, i: number) => {
+    const [a, b] = [Math.max(0, i - 1), Math.min(samples - 1, i + 1)];
+    return (profile[b]! - profile[a]!) / (b - a || 1) / LANE_BEND.sampleM;
+  };
+  for (const { slope, smoothM } of LANE_BEND.gentle) {
+    const step = slope * LANE_BEND.sampleM;
+    const profile = taper(need, step, smoothM, own);
+    let fits = true;
+    for (let i = 0; fits && i < samples; i++) {
+      // From one side straight to the other: that needs a steeper bend.
+      if (i && Math.abs(profile[i]! - profile[i - 1]!) > step + 1e-6) fits = false;
+      else if (profile[i]) {
+        const s = near(i);
+        // Where nothing clears, the movement guard stops it whichever way it bends.
+        fits = s === undefined || !!clear(s, profile[i]!, yawAt(profile, i)) || (!need[i] && !clear(s, 0)); // prettier-ignore
+      }
+    }
+    if (fits) return profile;
+  }
   const step = LANE_BEND.slope * LANE_BEND.sampleM;
   let profile = taper(need, step);
   // Turning the nose along the bend swings the body's ends sideways: check each sample as it
@@ -180,10 +213,7 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
   for (let pass = 0; pass < 3; pass++) {
     let changed = false;
     for (let i = 0; i < samples; i++) {
-      const yaw =
-        (profile[Math.min(samples - 1, i + 1)]! - profile[Math.max(0, i - 1)]!) /
-        (Math.min(samples - 1, i + 1) - Math.max(0, i - 1) || 1) /
-        LANE_BEND.sampleM;
+      const yaw = yawAt(profile, i);
       if (!yaw) continue;
       const s = near(i);
       if (s === undefined || clear(s, profile[i]!, yaw)) continue;
@@ -200,13 +230,19 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
 
 /**
  * A smooth profile that keeps each sample's required shift and changes by at most `step` per
- * sample. A shift to one side is kept until the other side's requirement outweighs it.
+ * sample. A shift to one side is kept until the other side's requirement outweighs it. `own` is how
+ * far left it may stay for longer (`keepM`), m.
  */
-export function taper(need: Float32Array, step: number): Float32Array {
+export function taper(
+  need: Float32Array,
+  step: number,
+  smoothM: number = LANE_BEND.smoothM,
+  own = 0,
+): Float32Array {
   const n = need.length;
   const right = new Float32Array(n),
     left = new Float32Array(n);
-  const r = Math.round(LANE_BEND.smoothM / LANE_BEND.sampleM);
+  const r = Math.round(smoothM / LANE_BEND.sampleM);
   for (let i = 0; i < n; i++) {
     // Widened by the smoothing radius, so the averaging below never falls short of it.
     for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) {
@@ -214,18 +250,12 @@ export function taper(need: Float32Array, step: number): Float32Array {
       left[i] = Math.max(left[i]!, -need[j]!);
     }
   }
-  const gap = Math.round(LANE_BEND.holdM / LANE_BEND.sampleM);
+  const [hold, keep] = [LANE_BEND.holdM, LANE_BEND.keepM].map((m) => m / LANE_BEND.sampleM);
   for (const side of [right, left]) {
-    // A short dip between two requirements is held: a driver doesn't weave between them.
-    const held = Float32Array.from(side);
-    for (let i = 0; i < n; i++) {
-      let before = 0,
-        after = 0;
-      for (let j = Math.max(0, i - gap); j <= i; j++) before = Math.max(before, side[j]!);
-      for (let j = i; j <= Math.min(n - 1, i + gap); j++) after = Math.max(after, side[j]!);
-      held[i] = Math.max(side[i]!, Math.min(before, after));
-    }
-    side.set(held);
+    // A dip between two requirements is held: a driver doesn't weave between them.
+    const [short, long] = [heldAcross(side, hold!), heldAcross(side, keep!)];
+    const most = side === left ? own : Infinity;
+    for (let i = 0; i < n; i++) side[i] = Math.max(short[i]!, Math.min(long[i]!, most));
     for (let i = 1; i < n; i++) side[i] = Math.max(side[i]!, side[i - 1]! - step);
     for (let i = n - 2; i >= 0; i--) side[i] = Math.max(side[i]!, side[i + 1]! - step);
     // Averaging rounds the bend's corners, so the nose turns gradually; it keeps the slope.
@@ -239,6 +269,18 @@ export function taper(need: Float32Array, step: number): Float32Array {
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = right[i]! >= left[i]! ? right[i]! : -left[i]!;
   return out;
+}
+
+/** `side` with every dip shorter than `gap` samples filled up to the lower of its two ends. */
+function heldAcross(side: Float32Array, gap: number): Float32Array {
+  const n = side.length;
+  return side.map((own, i) => {
+    let before = 0,
+      after = 0;
+    for (let j = Math.max(0, i - gap); j <= i; j++) before = Math.max(before, side[j]!);
+    for (let j = i; j <= Math.min(n - 1, i + gap); j++) after = Math.max(after, side[j]!);
+    return Math.max(own, Math.min(before, after));
+  });
 }
 
 /** A profile's value `s` metres along it, interpolated; its ends hold. */
