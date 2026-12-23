@@ -164,6 +164,7 @@ vi.mock('./drawings', () => ({
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
+  awakeRoofs: () => new Float32Array(1),
   createLookout: (report: LookFixture['report']) => {
     lookFixture.report = report;
     return lookFixture.look;

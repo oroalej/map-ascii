@@ -28,6 +28,7 @@ import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
 export { shadeGround } from './drawings/clouds';
+export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { treesReady } from './drawings/trees';

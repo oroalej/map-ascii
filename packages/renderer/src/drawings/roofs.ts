@@ -202,6 +202,28 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
   return lit;
 }
 
+/** How far it is night, 0-1. */
+const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
+/**
+ * How bright a roof is once all under it sleep, as a share of the evening's, and how many of its
+ * kind's windows are lit while it has all of its light.
+ */
+const ASLEEP = 0.55;
+const AWAKE = 0.4;
+/**
+ * How bright each class's roofs are by who is up under them: homes darken as the town falls asleep,
+ * a hospital never does. What is no building counts as homes, for the blocks of the map from afar.
+ */
+export function awakeRoofs(daylight: number, shares?: Float32Array): Float32Array {
+  const lit = litWindows(shares),
+    home = classId('building');
+  return Float32Array.from({ length: MAX_CLASSES }, (_, id) => {
+    const stands = BUILT[id]! > Built.none && BUILT[id]! < Built.ground;
+    const dark = 1 - ramp(lit[(stands ? id : home) * 2]!, [0, AWAKE]);
+    return 1 - (1 - ASLEEP) * dark * nightAt(daylight);
+  });
+}
+
 /**
  * How many of the washing lines have their clothes out: they are taken in for the night and with the
  * first drops, and come back as the streets dry.
@@ -239,9 +261,9 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_roofs: theme.uniforms.roofs,
     u_sun: sunward(frame.sun),
     u_air: airOf(frame.daylight, frame.moon),
-    u_night: clamp01((0.6 - frame.daylight) / 0.5),
+    u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
-    u_lit: litWindows(frame.weather.windowShare),
+    u_awake: awakeRoofs(frame.daylight, frame.weather.windowShare),
   };
   gl.useProgram(roof.program);
   setChangedUniforms(
@@ -250,6 +272,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       ...shared,
       u_light: targets.lightTex,
       u_cut: frame.cut,
+      u_lit: litWindows(frame.weather.windowShare),
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_spell: frame.weather.windowSpell ?? 0,
       u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),

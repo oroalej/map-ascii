@@ -3713,6 +3713,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
           ...(drawn && {
+            awake: drawings!.awakeRoofs(daylight, weather.windowShare),
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),

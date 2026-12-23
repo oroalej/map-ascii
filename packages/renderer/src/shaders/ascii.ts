@@ -51,16 +51,18 @@ uniform vec3 u_accent;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+uniform float u_awake[${MAX_CLASSES}]; // how bright a class's roofs are, by who is up (drawings/roofs.ts)
 out vec4 o_pick;               // color, and which character
 ${cellHashGlsl}
 ${moonlitGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
-int stuffAt(vec2 at) {
+int classAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   ivec2 subs = textureSize(u_subClass, 0) - 1;
-  return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+  return int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5);
 }
+int stuffAt(vec2 at) { return u_stuff[classAt(at)]; }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   vec2 corner = vec2(slot) * u_box - u_offset;
@@ -184,6 +186,7 @@ void main() {
   vec3 ink = hue * mix(0.4 - 0.2 * u_far, 1.0, light);
   // On water the moon has its glints.
   if (!u_focus && veil >= 0.9 && here != ${Stuff.water}) ink = moonlit(ink, mean);
+  if (!u_focus && veil >= 0.9 && here == ${Stuff.roof}) ink *= u_awake[classAt(mid)];
   o_pick = vec4(ink, float(glyph) / 255.0);
 }
 `;

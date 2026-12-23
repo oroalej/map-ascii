@@ -12,6 +12,7 @@ import type { DrawingFrame } from './frame';
 import { SHEET, stampSheet } from './furniture';
 import {
   airOf,
+  awakeRoofs,
   drawRoofs,
   KITS,
   litWindows,
@@ -260,6 +261,27 @@ it('leaves the lamps in the windows as they are at every phase of the moon', () 
     expect(full[name]).toEqual(dark[name]);
   // The moon is in the air, which a lamp does without.
   expect(roofFragment(KITS, 10)).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
+});
+
+it('darkens the roofs of a town that falls asleep, but not those of who stays up, nor by day', () => {
+  const shares = { home: 0.12, daytime: 0.01, market: 0.12, worship: 0.03, hospital: 0.25, station: 0.12 }; // prettier-ignore
+  const roofs = (home: number, daylight = 0) => {
+    const awake = awakeRoofs(daylight, windowShareUniform({ ...shares, home }));
+    return (name: RenderClass) => awake[classId(name)]!;
+  };
+  const evening = roofs(0.12),
+    midnight = roofs(0.02),
+    late = roofs(0.0075);
+  expect(evening('building')).toBe(1);
+  expect(evening('building_school')).toBeLessThan(0.7);
+  expect(midnight('building')).toBeLessThan(0.8);
+  expect(late('building')).toBeLessThan(midnight('building'));
+  // They are still there to be seen.
+  expect(late('building')).toBeGreaterThan(0.5);
+  expect(late('building_hospital')).toBe(1);
+  // From afar a character is a block of houses, with the lanes between them.
+  expect(late('road_minor')).toBe(late('building'));
+  expect(roofs(0.0075, 1)('building')).toBe(1);
 });
 
 it('draws the roofs, then domes, walls and marks of each tile that has them', () => {
