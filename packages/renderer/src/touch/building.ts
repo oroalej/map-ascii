@@ -3,15 +3,14 @@
  * out likes it less each time. A church with a bell rings it instead (bell.ts).
  */
 import { EMOJI_EVENING, localMetricProjection, type EmojiMood } from '@atlas/shared';
-import { asciiBox } from '../ascii';
 import { DAYTIME_KINDS } from '../classes';
-import { metersPerCssPx } from '../grid';
 import { sample } from '../life/exhaust';
 import { hashString } from '../life/random';
 import type { FeatureInfo } from '../raster/geometry';
 import { print } from './art';
 import { ringBell } from './bell';
 import type { TouchedGround } from './ground';
+import { characterMeters } from './ink';
 import type { Pen, React, Touch, TouchScene } from './touches';
 
 /** Where nobody is by night, besides `DAYTIME_KINDS`: shops, schools, churches. */
@@ -105,11 +104,7 @@ function wallNear(ground: TouchedGround, half: number) {
  * where no wall is near, in the roof under the click.
  */
 function windowPlace(ground: TouchedGround, zoom: number) {
-  const [lng, lat] = ground.at;
-  const [wide, tall] = asciiBox(zoom, 1).map((px) => px * metersPerCssPx({ lng, lat, zoom })) as [
-    number,
-    number,
-  ];
+  const [wide, tall] = characterMeters(ground, { zoom });
   const wall = wallNear(ground, wide * (wide < SMALL ? 3.5 : wide < FAR ? 2.5 : 0.5));
   // How far over it the bubble goes: clear of its lintel, where it has one.
   const up = wide < SMALL ? 2 : 1;
@@ -156,11 +151,11 @@ function drawLight(pen: Pen, visit: Visit) {
   print(pen, [close ? '.:":.' : '.:.'], LIT_FRAME, { down: close ? 2 : 1, glows: true });
 }
 
-/** Two short raps: a knuckle on the wood, and then the sound of it. */
-function drawKnocks(pen: Pen, again: number) {
+/** Two or three short raps, until someone comes: a knuckle on the wood, and then the sound of it. */
+function drawKnocks(pen: Pen, again: number, until: number) {
   const apart = again ? 0.17 : 0.26;
   const [rap, since] = [Math.floor(pen.age / apart), pen.age % apart];
-  if (rap > (again > 1 ? 2 : 1) || since > 0.2) return;
+  if (rap > (again > 1 ? 2 : 1) || rap * apart >= until || since > 0.2) return;
   if (pen.wide >= FAR || since < 0.07) print(pen, ['*'], KNOCK);
   else print(pen, ["·'·", '-·-', '·.·'], KNOCK);
 }
@@ -197,12 +192,13 @@ export const knock: React = (ground, scene) => {
   if (scene.factual(feature)) return undefined;
 
   const night = scene.night > 0.5;
-  const touches: Touch[] = [
-    { at, seconds: 0.55, layer: 'over', draw: (pen) => drawKnocks(pen, again) },
-  ];
   const visit = VISITS[again];
   const home = atHome(feature, scene, night);
   const mood = home && again < 3 ? moodOf(scene, night) : undefined;
+  const until = mood && visit ? visit.comes : Infinity;
+  const touches: Touch[] = [
+    { at, seconds: 0.55, layer: 'over', draw: (pen) => drawKnocks(pen, again, until) },
+  ];
   if (visit && home) {
     const { at: place, up } = windowPlace(ground, zoom);
     const { comes: from, goes, over: seconds } = visit;
@@ -223,6 +219,6 @@ export const knock: React = (ground, scene) => {
         draw: (pen) => drawLight(pen, visit),
       });
   }
-  const temper = mood ? (TEMPER[mood] ?? 0) : Math.min(3, again);
-  return { touches, reply: { kind: 'knock', answered: !!mood, temper } };
+  const visitor = visit && mood && { mood, temper: TEMPER[mood] ?? 0, comes: visit.comes };
+  return { touches, reply: { kind: 'knock', feature, ...(visitor && { visitor }) } };
 };

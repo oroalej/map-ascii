@@ -85,6 +85,21 @@ it('waits for a click, plays what is in view, rests unwatched, and ends when sto
   expect(context.state).toBe('closed');
 });
 
+it('can still be stopped, and plays on, when the map fails to answer at first', () => {
+  atlas.getSurroundings.mockImplementationOnce(() => {
+    throw new Error('not drawn yet');
+  });
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  expect(() => vi.advanceTimersByTime(250)).toThrow('not drawn yet');
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(1);
+  stop();
+  vi.advanceTimersByTime(250);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(handlers.size).toBe(0);
+});
+
 it('rings a listed church from its place in the search index, made in the worker', async () => {
   const wanted: string[] = [];
   let reply: ((event: { data: unknown }) => void) | undefined;
@@ -205,8 +220,9 @@ it('rings a church once for the click that wakes its bell and opens its facts', 
   expect(await strokes()).toBe(3);
   // With Life off only its facts open, at every click.
   facts();
+  expect(await strokes()).toBe(1);
   facts();
-  expect(await strokes()).toBe(2);
+  expect(await strokes()).toBe(1);
   s = { ...s, past: true };
   bell();
   facts();
@@ -248,6 +264,30 @@ it('keeps one horn for every part of an angry answer, and says nothing more for 
   ]);
   stop();
   play.mockRestore();
+});
+
+it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const feature = (id: string) => ({ id, class: 'building_religious' });
+  const bell = async (id: string) => {
+    emit('interact', { kind: 'bell', feature: feature(id), lng: 0, lat: 0 });
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every stroke so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  const [yes, no] = [true, false].map((value) => Array<boolean>(3).fill(value));
+  await bell('osm:way/1');
+  await bell('osm:way/2');
+  expect(cut()).toEqual([...no!, ...no!]);
+  // However often it is rung, there is room for all its strokes.
+  for (let i = 0; i < 4; i++) await bell('osm:way/1');
+  expect(cut()).toEqual([yes, no, yes, yes, yes, no].flat());
+  s = { ...s, watched: false };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(cut()).not.toContain(false);
+  stop();
 });
 
 it('answers the click that first lets the page make sound', async () => {

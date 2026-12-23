@@ -963,7 +963,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let gpuTimer = createGpuTimer();
 
   const cellDev = () => themeRes?.map.cellDev ?? { w: 1, h: 1 };
-  const cssSize = () => ({ width: canvas.width / dpr, height: canvas.height / dpr });
+  /** The canvas in CSS pixels. Until the first frame sizes it (`resize`), its place on the page. */
+  const cssSize = () =>
+    dpr > 0
+      ? { width: canvas.width / dpr, height: canvas.height / dpr }
+      : { width: Math.max(1, canvas.clientWidth), height: Math.max(1, canvas.clientHeight) };
   const view = (): View => ({
     camera,
     dpr,

@@ -1037,7 +1037,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         wide,
         tall,
         night: 1 - frame.daylight,
-        wind: frame.weather.wind,
         mark(glyph, across, down, color, glows) {
           flags = on;
           mark(glyph, ...at(across, down), color, glows);

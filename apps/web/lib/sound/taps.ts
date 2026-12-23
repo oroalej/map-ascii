@@ -1,6 +1,6 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
-import { castOf } from './bells';
+import { castOf, numberOf } from './bells';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
@@ -15,6 +15,8 @@ export type Answer = {
   after?: number;
   /** Kept up for so many seconds, over and over if need be, and then cut short. */
   seconds?: number;
+  /** Whose voice it is, if not that of whoever was clicked: always the same take at the same pitch. */
+  who?: number;
 };
 /** A sound as it is played at some temper, in one or more parts. */
 type Way = readonly Omit<Answer, 'name'>[];
@@ -89,8 +91,12 @@ const STROKES = [
   [0.9, 0.7],
   [1.8, 0.6],
 ] as const;
-/** It takes someone this long to come to the window, s. */
-const TO_WINDOW = 1.1;
+/** The take of `knock` (touch.ts) with three quick raps, for whoever knocks again. */
+const QUICK = 1;
+
+/** The building it is, or is a part of: a tower rings its church's bell. */
+export const buildingOf = ({ id, parentId }: Pick<FeatureInfo, 'id' | 'parentId'>) =>
+  parentId ?? id;
 
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */
 export function voiceOf(agent: SoundingAgent): Answer | undefined {
@@ -112,36 +118,40 @@ export function answer(
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'bell') {
-    const { id, parentId } = tap.feature;
-    const bell: Answer = { name: 'bell', rate: castOf(parentId ?? id) };
+    const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
   }
   if (tap.kind === 'knock') {
-    const knock: Answer = { name: 'knock' };
-    if (!tap.answered) return [knock];
+    const { visitor, feature } = tap;
+    if (!visitor) return [{ name: 'knock' }];
+    const { mood, temper, comes } = visitor;
+    const who = numberOf(buildingOf(feature));
     // A dog's yawn, slowed down, is a sleepy neighbor's.
-    const woken = tap.temper
-      ? inTemper({ name: 'grumble' }, GRUMBLES, tap.temper)
-      : [{ name: 'yawn', rate: 0.6 } as const];
-    return [knock, ...woken.map((sound) => ({ ...sound, after: TO_WINDOW }))];
+    const woken: Answer[] = temper
+      ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
+      : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
+    return [
+      // They come sooner each time, which ends the knocking.
+      { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
+      ...woken.map((sound) => ({ ...sound, after: comes, who })),
+    ];
   }
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
   if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
-  // In the rain an open cart sells nothing.
-  const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
-  if (vehicle === 'cart') return sale;
-  if (kind === 'boat') {
-    if (agent.event) return [{ name: cheerOf(event) }];
-    return [vehicle === 'motorboat' ? { name: 'carHorn', rate: 0.8 } : { name: 'splash' }];
-  }
-  if (kind !== 'person') return callOf(tap);
+  if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
+    return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
+  if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);
   if (vehicle === 'carabao') return [{ name: 'moo' }];
   // A child's voice is higher.
   const rate = agent.people?.[0]?.figure === 'child' ? 1.4 : 1;
   if (reply?.temper) return inTemper({ name: 'grumble', rate }, GRUMBLES, reply.temper);
+  // In the rain an open cart sells nothing.
+  const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
+  if (vehicle === 'cart') return sale;
   if (agent.event) return [{ name: cheerOf(event) }];
+  if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
     if (bellRingers?.has(peddler.id)) return [{ name: 'vendorBell' }];
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
