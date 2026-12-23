@@ -447,7 +447,7 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     paints: [P.green, P.white, P.orange],
     mini: BAR,
     // The hopper at the back, a closed ribbed body, the cab.
-    plan: ['TDBBBBBBBBDBBBGH', 'DDBBRRRRBBDBBRGB', 'TDBBBBBBBBDBBBGH'],
+    plan: ['TDRRBBRRBBRRDBGH', 'DDRRBBRRBBRRDBGB', 'TDRRBBRRBBRRDBGH'],
   },
   roller: {
     fine: FINE_PLANS.roller,

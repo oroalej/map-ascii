@@ -61,6 +61,12 @@ const TAKES: Partial<Record<SoundName, number>> = {
   whistle: 3,
   bounce: 3,
   splash: 3,
+  // Work on the streets.
+  truckBell: 2,
+  bagThud: 3,
+  compactor: 2,
+  jackhammer: 3,
+  shovel: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
   burst: 3,

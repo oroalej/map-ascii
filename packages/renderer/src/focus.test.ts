@@ -46,6 +46,14 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, kind: 'bird' })).toBe('birds');
   const fowl = { who: 'hen', does: 'pecks' } as const;
   expect(lifeFocusOf({ ...base, kind: 'bird', fowl })).toBe('chickens');
+  // A dug-up street goes with who digs it, and a bag of garbage with the truck that comes for it.
+  const thing = (kind: 'cone' | 'sack') =>
+    lifeFocusOf({ ...base, prop: 'works', works: { kind, length: 1, width: 1 } });
+  expect([thing('cone'), thing('sack')]).toEqual(['works', 'traffic']);
+  expect(lifeFocusOf({ ...base, work: 'dig' })).toBe('works');
+  expect(lifeFocusOf({ ...base, work: 'load' })).toBe('people');
+  expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'roller' })).toBe('works');
+  expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'garbagetruck' })).toBe('traffic');
   // A tow rope is the boats'; the barrier over a level crossing is the road's.
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [] } })).toBe('boats');
   const layer = { cls: 'life_vehicle', bit: CellBit.vehicle } as const;

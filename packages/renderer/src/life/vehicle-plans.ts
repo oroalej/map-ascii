@@ -255,22 +255,21 @@ export const FINE_PLANS = {
     ),
   ],
   garbagetruck: [
-    // Shut, two of the crew on the step behind it.
-    both(
-      'NNWWWBBrBBBBrBBBBrBBBWWWBmBBBB',
-      'AoNsRRRrRRRRrRRRRrRRRsBRRRVVVB',
-      'AANsRRRrRRRRrRRRRrRRRsBRRRVVVB',
-    ),
-    // Its hopper open, while they load it.
-    both(
-      'NEEWWBBrBBBBrBBBBrBBBWWWBmBBBB',
-      'NKXKsRRrRRRRrRRRRrRRRsBRRRVVVB',
-      'NXKXsRRrRRRRrRRRRrRRRsBRRRVVVB',
+    // Shut, with the step for its crew behind it; and its hopper open, bags in it.
+    ...[
+      ['NNNBW', 'AANNN', 'ANNNN'],
+      ['NXKNW', 'KXKXN', 'XKXKN'],
+    ].map((rear) =>
+      both(
+        `${rear[0]}WWBBBBBBBBBBBBBBWWWBmBBBB`,
+        `${rear[1]}RrPPPrRRRrPPPrRRsFFFVVVBB`,
+        `${rear[2]}RrPPPrRRRrPPPrRRsFFFVVVBB`,
+      ),
     ),
   ],
   roller: [
-    // Two drums, and the driver between them.
-    both('PPPsBBBBBsPPP', 'PPPsBAoABsPPP'),
+    // Two steel drums, and the seat between them.
+    both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),
   ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.

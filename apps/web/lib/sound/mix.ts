@@ -85,6 +85,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   openMass: 0.36,
   purr: 0.16,
   kite: 0.18,
+  roller: 0.34,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -186,6 +187,12 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batChirp: 0.03,
   batFlurry: 0.2,
   batScold: 0.08,
+  // Work on the streets (crews.ts). A bell that is meant to be heard; the rest stays under voices.
+  truckBell: 0.11,
+  bagThud: 0.3,
+  compactor: 0.14,
+  jackhammer: 0.15,
+  shovel: 0.1,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -199,6 +206,8 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   bus: 'bus',
   truck: 'truck',
   firetruck: 'truck',
+  garbagetruck: 'truck',
+  roller: 'roller',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -247,6 +256,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bicycle: 'bikeBell',
   bus: 'airBrake',
   truck: 'airBrake',
+  garbagetruck: 'airBrake',
 };
 const BIRD_CALLS: Partial<Record<string, ShotName>> = {
   maya: 'chirp',
@@ -291,7 +301,7 @@ const ROOFS = [
 ] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
 /** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat']);
+const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller']);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const LAWNS = ['grass', 'park'] as const;
 const FIELDS = ['farmland'] as const;

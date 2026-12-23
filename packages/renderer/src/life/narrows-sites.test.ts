@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import { tileToLngLat } from '../raster/geometry';
+import { lngLatToTile } from '../raster/tile-space';
+import { LifeLine } from './geometry';
+import { narrowFits, NARROWS } from './narrows';
+import type { LifeWorld, Mover } from './simulate';
+import {
+  driver,
+  inTheWay,
+  place,
+  placeOf,
+  spot,
+  stepStreet,
+  streetGeometry,
+  streetPm,
+  streetTile,
+  streetWorld,
+  trafficThrough,
+} from './testing/narrow-street';
+import { worldTiles } from './testing/scenarios';
+
+const street = (options: Parameters<typeof streetGeometry>[0]) =>
+  streetWorld(streetGeometry(options), options?.tile);
+const view = (x0: number, x1: number) => {
+  const [w, n] = place(x0, -40),
+    [e, s] = place(x1, 40);
+  return { bounds: [w, s, e, n] as [number, number, number, number], spawnMarginM: 0 };
+};
+
+/** Everyone who drives, and how far east of the middle of the street, m, whichever tile has them. */
+const everyone = (world: LifeWorld) =>
+  [...worldTiles(world).values()].flatMap((life) =>
+    life.movers
+      .filter((m) => m.vehicle)
+      .map((m) => {
+        const p = life.pose(m),
+          at = lngLatToTile(streetTile, ...tileToLngLat(life.tile, p));
+        return { m, at: (at.x - spot(0).x) / streetPm };
+      }),
+  );
+
+describe('where a street may be narrow', () => {
+  it('is on any straight road that two of the widest can pass each other on', () => {
+    for (const [width, fits] of [
+      [5, false],
+      [6, true],
+      [8, true],
+      [10, true],
+    ] as const) {
+      const { world, life } = street({ width });
+      const pit = inTheWay({ across: [0.3, width / 2] });
+      expect(narrowFits(life, pit), `${width} m`).toBe(fits);
+      world.narrows.set('test', [pit]);
+      stepStreet(world);
+      expect(world.narrows.get('pit'), `${width} m`).toMatchObject({ fits, placed: fits });
+    }
+  });
+
+  it('is never where it takes the whole road', () => {
+    const { world, life } = street({});
+    const pit = inTheWay({ across: [-2, 2] });
+    expect(narrowFits(life, pit)).toBe(false);
+    world.narrows.set('test', [pit]);
+    stepStreet(world);
+    expect(world.narrows.get('pit')).toMatchObject({ fits: false, placed: false });
+  });
+
+  it('keeps off junctions, dead ends, lights, rails and crossings', () => {
+    // How far from something the stops, some 21 m from the middle, still keep clear of it.
+    const near = 30,
+      far = 45;
+    const things: Record<string, (x: number) => Parameters<typeof streetGeometry>[0]> = {
+      'a dead end': (x) => ({ ends: [-160, x + 12] }),
+      'a junction': (x) => ({
+        ends: [-160, x],
+        more: (b) => {
+          for (const end of [spot(x + 100), spot(x, 100), spot(x, -100)])
+            b.line([spot(x), end], LifeLine.roadMinor, 6);
+        },
+      }),
+      lights: (x) => ({ more: (b) => b.signal(spot(x), 4, 0, 90, true) }),
+      rails: (x) => ({ more: (b) => b.line([spot(x, -100), spot(x, 100)], LifeLine.rail, 3) }),
+    };
+    for (const [name, at] of Object.entries(things)) {
+      expect(narrowFits(street(at(near)).life, inTheWay()), `${name} near`).toBe(false);
+      expect(narrowFits(street(at(far)).life, inTheWay()), `${name} further off`).toBe(true);
+    }
+    const crossing = (x: number) =>
+      street({
+        more: (b) => {
+          b.line([spot(x, -40), spot(x, 40)], LifeLine.path, 3);
+          b.area('crossing', [
+            [spot(x - 1.5, -3), spot(x + 1.5, -3), spot(x + 1.5, 3), spot(x - 1.5, 3)],
+          ]);
+        },
+      }).life;
+    expect(narrowFits(crossing(15), inTheWay())).toBe(false);
+    expect(narrowFits(crossing(45), inTheWay())).toBe(true);
+  });
+
+  it('keeps inside one tile of the deepest zoom, whatever the zoom', () => {
+    const edge = (4096 - 2048) / streetPm;
+    for (const tile of [streetTile, { z: 15, x: 27596, y: 15133 }]) {
+      const { life } = street({ ends: [-600, 600], tile });
+      expect(narrowFits(life, inTheWay({ at: place(edge - 35) }))).toBe(false);
+      expect(narrowFits(life, inTheWay({ at: place(edge - 60) }))).toBe(true);
+    }
+  });
+
+  it('is on the street that runs that way, and only on a road', () => {
+    const { life } = street({});
+    expect(narrowFits(life, inTheWay({ at: place(0, 4) }))).toBe(false);
+    expect(narrowFits(life, inTheWay({ heading: [0, 1] }))).toBe(false);
+    expect(narrowFits(life, inTheWay({ heading: [-1, 0] }))).toBe(true);
+    expect(narrowFits(street({ kind: LifeLine.path }).life, inTheWay())).toBe(false);
+  });
+});
+
+describe('a narrow that comes and goes', () => {
+  it('waits for the street to empty, and moves nobody aside', () => {
+    const { world, life } = street({});
+    const pit = inTheWay();
+    // Everyone sees the whole street.
+    world.updateView(view(-200, 200));
+    let asked = 0,
+      placed = 0,
+      gone = 0;
+    const { sideways, through } = trafficThrough(world, life, pit, {
+      hz: 20,
+      seconds: 80,
+      edge: 80,
+      tick: (time) => {
+        const state = world.narrows.get('pit');
+        if (time >= 15 && !asked) {
+          world.narrows.set('test', [pit]);
+          asked = time;
+        } else if (state?.placed) placed ||= time;
+        else if (placed && !state) gone ||= time;
+        if (time >= 50) world.narrows.set('test', []);
+      },
+    });
+    expect(placed - asked).toBeGreaterThan(1);
+    expect(placed - asked).toBeLessThan(NARROWS.patience.hold);
+    expect(gone).toBeGreaterThan(50);
+    expect(gone).toBeLessThan(80);
+    expect(sideways).toBeLessThanOrEqual(1.1);
+    expect(Math.min(through.east, through.west)).toBeGreaterThan(2);
+    // And nothing is left of it.
+    expect(world.narrows.size).toBe(0);
+    expect(life.narrows).toBeUndefined();
+  });
+
+  it('is there at once where nobody sees it, without those who were in the way', () => {
+    const { world, life } = street({});
+    world.updateView(view(-150, -60));
+    stepStreet(world);
+    const inWay = driver(life, 'car', -2, 1),
+      seen = driver(life, 'car', -80, 1);
+    life.movers.push(inWay, seen);
+    for (let i = 0; i < 10; i++) stepStreet(world);
+    world.narrows.set('test', [inTheWay()]);
+    for (let i = 0; i < 40; i++) stepStreet(world);
+    expect(world.narrows.get('pit')?.placed).toBe(true);
+    expect(life.movers).toEqual([seen]);
+  });
+
+  it('is not put on a vehicle parked in plain view, nor held back by one that nobody sees', () => {
+    for (const [seen, placed] of [
+      [true, false],
+      [false, true],
+    ] as const) {
+      const { world, life } = street({ width: 8 });
+      const parked = { ...spot(0, 3), hx: 1, hy: 0, vehicle: 'car' as const, paint: 0 };
+      life.parked.push(parked);
+      const pit = inTheWay({ across: [0.3, 4] });
+      expect(narrowFits(life, pit)).toBe(false);
+      world.updateView(seen ? view(-100, 100) : view(-150, -100));
+      for (let i = 0; i < 10; i++) stepStreet(world);
+      world.narrows.set('test', [pit]);
+      for (let i = 0; i < 40; i++) stepStreet(world);
+      expect(world.narrows.get('pit')?.placed).toBe(placed);
+      expect(life.parked).toHaveLength(seen ? 1 : 0);
+    }
+  });
+
+  it('stands where it is told next only once it has left', () => {
+    const { world, life } = street({});
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    world.updateView(view(-200, 200));
+    for (let i = 0; i < 10; i++) stepStreet(world);
+    const inWay = driver(life, 'car', 2, -1);
+    life.movers.push(inWay);
+    stepStreet(world);
+    world.narrows.set('test', [inTheWay({ at: place(12) })]);
+    stepStreet(world);
+    const rings = () => [...world.narrows.rings()].map((r) => r[0]![0]);
+    const [old] = rings();
+    expect(old).toBeLessThan(place(0)[0]);
+    let steps = 0;
+    while (rings()[0] === old && steps++ < 400) stepStreet(world);
+    expect(placeOf(life, inWay).x).toBeLessThan(-18);
+    for (let i = 0; i < 200 && !world.narrows.get('pit')?.placed; i++) stepStreet(world);
+    expect(rings()).toHaveLength(1);
+    expect(rings()[0]).toBeGreaterThan(place(0)[0]);
+  });
+
+  it('is asked for as often as one likes, for as long as nothing changes', () => {
+    const { world } = street({});
+    const pit = inTheWay();
+    world.narrows.set('test', [pit]);
+    stepStreet(world);
+    const { version } = world.narrows;
+    for (let i = 0; i < 20; i++) {
+      world.narrows.set('test', [{ ...pit }]);
+      stepStreet(world);
+    }
+    expect(world.narrows.version).toBe(version);
+    world.narrows.set('another', [inTheWay({ id: 'elsewhere', at: place(0, 500) })]);
+    stepStreet(world);
+    expect(world.narrows.get('pit')?.placed).toBe(true);
+    expect(world.narrows.get('elsewhere')).toBeUndefined();
+    expect(world.narrows.get('nothing')).toBeUndefined();
+  });
+
+  it('stays while the tiles change under it, and so does everyone by it', () => {
+    const { world } = street({});
+    world.updateView(view(-200, 200));
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    const lifeOf = (key: string) => worldTiles(world).get(key)!;
+    const life = lifeOf('street');
+    for (const [kind, at, dir] of [
+      ['car', -70, 1],
+      ['bus', -90, 1],
+      ['motorcycle', 60, -1],
+      ['jeepney', 75, -1],
+    ] as const)
+      life.movers.push(driver(life, kind, at, dir));
+    for (let i = 0; i < 160; i++) stepStreet(world);
+    const waiting = world.narrows.get('pit')!.waiting;
+    expect(waiting[0] + waiting[1]).toBeGreaterThan(0);
+    const where = () => new Map(everyone(world).map(({ m, at }) => [m.vehicle, at] as const));
+    const before = where();
+    const tile = { z: 15, x: 27596, y: 15133 };
+    world.sync([{ key: 'wider', tile, life: streetGeometry({ tile }) }]);
+    const wide = lifeOf('wider');
+    expect(world.narrows.get('pit')?.placed).toBe(true);
+    expect(wide.narrows).toBeDefined();
+    const after = where();
+    expect(after.size).toBe(before.size);
+    for (const [vehicle, x] of before)
+      expect(Math.abs(after.get(vehicle)! - x), `${vehicle}`).toBeLessThan(0.2);
+    const passed = new Set<Mover>();
+    for (let i = 0; i < 1200; i++) {
+      stepStreet(world);
+      for (const { m } of everyone(world)) if (wide.narrows!.inside(m)) passed.add(m);
+    }
+    expect(passed.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('has those from the next tile wait for it as well', () => {
+    const edge = 2048 / streetPm,
+      next = { ...streetTile, x: streetTile.x + 1 };
+    const { world, life } = street({ ends: [-100, edge + 8] });
+    world.sync([
+      { key: 'street', tile: streetTile, life: life.geo },
+      {
+        key: 'next',
+        tile: next,
+        life: streetGeometry({ tile: next, ends: [edge - 8, edge + 300] }),
+      },
+    ]);
+    const other = worldTiles(world).get('next')!;
+    life.movers.length = other.movers.length = other.parked.length = 0;
+    // As near to the edge as one may be.
+    const middle = edge - 50;
+    const pit = inTheWay({ at: place(middle) });
+    expect(narrowFits(life, pit)).toBe(true);
+    world.narrows.set('test', [pit]);
+    for (const at of [-26, -40, -52]) life.movers.push(driver(life, 'jeepney', middle + at, 1));
+    for (const at of [20, 34, 50]) {
+      const car = driver(life, 'bus', edge + at, -1);
+      const x = other.geo.coords[other.geo.starts[0]! * 2 + 2]!;
+      other.movers.push({ ...car, x: car.x - 4096, d: x - (car.x - 4096) });
+    }
+    const passed = new Set<Mover>();
+    let sides = 0;
+    for (let i = 0; i < 70 * 20; i++) {
+      stepStreet(world);
+      const inside = everyone(world).filter(({ at }) => Math.abs(at - middle) < 12);
+      if (new Set(inside.map(({ m }) => m.hx > 0)).size > 1) sides++;
+      for (const { m } of inside) passed.add(m);
+    }
+    expect(sides).toBe(0);
+    expect([...passed].map((m) => m.vehicle).sort()).toEqual([
+      'bus',
+      'bus',
+      'bus',
+      'jeepney',
+      'jeepney',
+      'jeepney',
+    ]);
+  });
+});

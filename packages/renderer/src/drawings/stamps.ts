@@ -123,7 +123,7 @@ const PARTS: Readonly<Record<string, readonly [Role, string]>> = {
 };
 
 /** `at` drawn with a margin of cleared ground round it, a character wide. */
-function framed(
+export function framed(
   cols: number,
   rows: number,
   at: (col: number, row: number) => readonly [Role, string] | undefined,
@@ -191,7 +191,10 @@ export function craftStamp(
   // all one body.
   const broadly = (width * (beam ?? 1)) / across;
   const outlined = broadly >= (beam ? 2.2 : 2.7);
-  const plan = ((beam ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
+  // What a garbage truck is shows from its outline on: before that, in how it is made in the large.
+  const garbage = craft === 'garbagetruck';
+  const plan =
+    ((beam || garbage ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
   // A small one takes every character it covers a good part of.
   const more = outlined ? 0 : wide * 0.4;
   // A slender one is still a character across, or it would have gaps.
@@ -291,6 +294,20 @@ export function craftStamp(
       ];
       if (near + over < 2) parts[i] = undefined;
     }
+  /** Whichever character is nearest to a place, `u` m ahead of its middle and `v` m to its right. */
+  const nearest = (u: number, v: number) => {
+    const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
+      y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
+    const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
+    let at = 0;
+    for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
+    return at;
+  };
+  // At the back of a garbage truck its crew ride along, or there are bags in it.
+  const aboard = new Set<number>();
+  if (garbage)
+    for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
+  if (craft === 'roller' && length > along * 2.2) aboard.add(nearest(0, 0));
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -300,19 +317,14 @@ export function craftStamp(
       [-1, Role.tail],
     ] as const)
       for (const side of [-1, 1]) {
-        const u = (end * (length - along)) / 2,
-          v = (side * (width - across)) / 2;
-        const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
-          y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
-        const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
-        let at = 0;
-        for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
+        const at = nearest((end * (length - along)) / 2, (side * (width - across)) / 2);
         // A tiny one shows only which end is its front.
         if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
+    if (aboard.has(row * cols + col)) return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];
     const lamp = lamps.get(row * cols + col);
     if (lamp && outlined) return [lamp, lamp < Role.tail ? '*' : ':'];
     const [left, right, up, down] = [
@@ -336,7 +348,9 @@ export function craftStamp(
     if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
     else if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
     else if (side && up && down) glyph = beam ? (left ? '<' : '>') : left ? '[' : ']';
-    else if (side && (up || down)) glyph = up === left ? '/' : '\\';
+    // A small roller is its two drums.
+    else if (side && (up || down))
+      glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
     else if (side) glyph = way ? lean : cos > 0 === right && length < 8 ? (right ? ')' : '(') : '|';
     else if (outlined && (up || down)) glyph = up ? '-' : '_';
     if (role === Role.paint || role === Role.roof) {
@@ -394,6 +408,7 @@ export type Worn =
   | 'cane'
   | 'phone'
   | 'candle'
+  | 'sack'
   | PeddlerServing
   | 'buckets'
   | CarrierFigure;
@@ -454,23 +469,30 @@ export const FACINGS = 3;
  */
 const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
 export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
+/**
+ * Drawings by hand as they are written down, by name and by size, each a list: a name after each
+ * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
+ * colors them.
+ */
+export const artsOf = <Name extends string>(text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n$ ')
+      .slice(1)
+      .map((drawn) => {
+        const [name, ...lines] = drawn.split('\n');
+        const sizes = lines.join('\n').split('\n=\n');
+        return [
+          name,
+          sizes.map((arts) =>
+            arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
+          ),
+        ];
+      }),
+  ) as unknown as Record<Name, readonly (readonly Art[])[]>;
+
 /** By name and by size, each a list. */
-export const ARTS = Object.fromEntries(
-  DRAWN.replaceAll('\n\n', '\n')
-    .trimEnd()
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name] = text.split('\n', 1) as [string];
-      const sizes = text.slice(name.length + 1).split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+export const ARTS = artsOf<FigureName>(DRAWN.replaceAll('\n\n', '\n').trimEnd());
 // What was bought is held as a candle is, and is one character at any size.
 for (const [name, [glyphs]] of Object.entries(SERVED))
   ARTS[name as PeddlerServing] = Array(4).fill(
@@ -565,7 +587,9 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    for (const i of lit) {
+    // Whoever rides at its rear stands before the lamps, if there is more of it to light.
+    const clear = lit.filter((i) => cells[i * 2 + 1] !== Role.crown);
+    for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;
       const back = behind(i);

@@ -15,6 +15,7 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import type { StreetWork, WorksThing } from '../life/street-works';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
@@ -41,6 +42,8 @@ type Instance = { col: number; row: number; cols: number; rows: number; flags: n
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
 let stampsAt: number[] = [];
+/** The same for everyone's. */
+let sheetAt: number[][] = [];
 /** The drawings put on the sheet, as text. */
 const stamps: string[] = [];
 const gl = new Proxy(
@@ -52,6 +55,9 @@ const gl = new Proxy(
         : name === 'bufferSubData'
           ? (_: number, __: number, data: Float32Array) => {
               stampsAt = [...data.subarray(2, 4)];
+              sheetAt = Array.from({ length: data.length / STRIDE }, (_, i) => [
+                ...data.subarray(i * STRIDE + 2, i * STRIDE + 4),
+              ]);
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
                   const [col, row, , , cols, rows, , , , flags] = data.subarray(i * STRIDE);
@@ -1155,6 +1161,115 @@ it('gives a vendor on foot no bag of their own, selling or not', () => {
       const drawn = stamps.slice(made).flatMap((stamp) => stamp.split(','));
       expect(drawn.filter((cell) => cell === String(letter('&')))).toEqual([]);
     }
+});
+
+/** What each work puts in someone's hands, and whether they are at it all the time. */
+const crew = (work?: StreetWork, inspectionId = 72500): Partial<VisibleAgent> => ({
+  ...person({ kind: 'crew' }),
+  work,
+  inspectionId,
+});
+
+it('has each of a crew at work in their own time, and none while the clock stands at 0', () => {
+  const at = (work: StreetWork, time: number, id?: number) => {
+    const parts = draw(frameOf([agent(0, 0, crew(work, id))], {}, { time }));
+    return JSON.stringify([parts, sheetAt]);
+  };
+  const idle = draw(frameOf([agent(0, 0, crew())])).length;
+  for (const work of ['dig', 'drill', 'rake', 'load', 'go'] as const) {
+    const times = [100, 100.3, 100.6, 100.9, 101.2];
+    expect(new Set(times.map((time) => at(work, time))).size, work).toBeGreaterThan(1);
+    expect(new Set([1, 2, 3, 4, 5].map((id) => at(work, 100, id))).size, work).toBeGreaterThan(1);
+    expect(draw(frameOf([agent(0, 0, crew(work))])).length, work).toBeGreaterThan(idle);
+    const still = [0, 0].map(() => at(work, 0));
+    expect(still[0], work).toBe(still[1]);
+  }
+  for (const work of ['lean', 'stop'] as const) expect(at(work, 100)).toBe(at(work, 104));
+});
+
+it('holds the flag of a flagger out beside them, however small they are', () => {
+  for (const zoom of [21, 20, 19, 18, 17.8]) {
+    const parts = draw(frameOf([agent(0, 0, crew('stop'))], { camera: { ...camera, zoom } }));
+    expect(parts.length, String(zoom)).toBeGreaterThan(1);
+    // Facing right, their right is down the screen.
+    expect(Math.max(...parts.map(({ row }) => row)), String(zoom)).toBeGreaterThan(parts[0]!.row);
+  }
+});
+
+it('has whoever brings out their garbage carry one bag, and nothing else', () => {
+  for (const zoom of [21, 20, 19.5]) {
+    const made = stamps.length;
+    for (let i = 0; i < 40; i++)
+      draw(
+        frameOf([agent(0, 0, { ...person(), bag: true, inspectionId: 72600 + i })], {
+          camera: { ...camera, zoom },
+        }),
+      );
+    const bags = stamps
+      .slice(made)
+      .map((stamp) => stamp.split(',').filter((cell) => cell === String(letter('&'))).length);
+    expect(new Set(bags), String(zoom)).toEqual(new Set([1]));
+  }
+});
+
+it('lays what is dug up under whoever is there, and on the characters of the ground', () => {
+  const thing = (kind: WorksThing['kind'], x = 0) =>
+    agent(x, 0, { prop: 'works', works: { kind, length: 4, width: 2, amount: 1 } });
+  const digger = agent(0, 0, crew('dig'));
+  const [pit, ...others] = draw(frameOf([digger, thing('pit')]));
+  expect(pit!.cols).toBeGreaterThan(9);
+  expect(others.length).toBeGreaterThan(1);
+  // Nor do they clear a margin out of it, or go missing beside each other or by the roller.
+  const parked = agent(0.8, 0, { kind: 'vehicle', vehicle: 'roller', parked: true });
+  const close = draw(frameOf([parked, agent(0, 0.1, crew('dig')), digger, agent(0.3, 0, crew())]));
+  const whole = close.filter(({ flags }) => flags & Flag.whole);
+  expect(whole.length).toBeGreaterThanOrEqual(3);
+  expect(whole.every(({ flags }) => flags & Flag.bare)).toBe(true);
+  // Nor does it hide a car, or a car all of it.
+  const { cols } = draw(frameOf([car(0, 0)]))[0]!;
+  const both = draw(frameOf([car(0, 0), thing('pit')])).map((one) => one.cols);
+  expect([both[0], both.at(-1)]).toEqual([pit!.cols, cols]);
+  // Each in whole characters of the ground, wherever the map has been moved to.
+  glide();
+  const [still] = draw(frameOf([thing('cone', 0.13)]));
+  expect([still!.col % 1, still!.row % 1]).toEqual([0, 0]);
+  // From afar there are only the pit and the patch.
+  const far = (kind: WorksThing['kind']) =>
+    draw(frameOf([thing(kind)], { camera: { ...camera, zoom: 17 } })).length;
+  expect((['pit', 'patch', 'soil', 'gravel', 'cone', 'sack'] as const).map(far)).toEqual([1, 1, 0, 0, 0, 0]); // prettier-ignore
+});
+
+it('draws a heap anew only now and then while it grows', () => {
+  const heap = (size: number) =>
+    agent(0, 0, { prop: 'works', works: { kind: 'soil', length: 3 * size, width: size, amount: size } }); // prettier-ignore
+  const made = stamps.length;
+  for (let i = 0; i <= 100; i++) draw(frameOf([heap(0.5 + i / 1000)]));
+  expect(stamps.length - made).toBeLessThan(6);
+});
+
+it('opens a garbage truck only while they load it, whoever it is', () => {
+  for (const inspectionId of [1, 2, 3, 4]) {
+    const truck = (loading?: true) =>
+      looks({ kind: 'vehicle', vehicle: 'garbagetruck', paint: 3, inspectionId, loading }, 0)[0];
+    const bags = (look = '') => look.split(',').filter((cell) => cell === String(letter('&')));
+    expect(bags(truck()).length).toBe(0);
+    expect(bags(truck(true)).length).toBeGreaterThan(1);
+  }
+});
+
+it('shows whoever pushes a cart behind it, whichever way it goes and however large it is', () => {
+  glide();
+  for (const prop of ['box-cart', 'fry-cart', 'flatbed-cart'] as const)
+    for (const zoom of [21, 20.6, 20, 19.5, 18.5])
+      for (let turn = 0; turn < 24; turn++) {
+        const [x, y] = [Math.cos((turn * Math.PI) / 12), Math.sin((turn * Math.PI) / 12)];
+        const seller = agent(0.13 * turn, 0, {
+          ...{ ahead: at(0.13 * turn + x, y), side: at(0.13 * turn - y, x) },
+          peddler: { id: 'x', label: 'X', prop, parasol: 0, lamp: 0 },
+        });
+        const shown = draw(frameOf([seller], { camera: { ...camera, zoom } }));
+        expect(shown, `${prop} ${zoom} ${turn}`).toHaveLength(2);
+      }
 });
 
 it('dresses people differently, and each always the same', () => {

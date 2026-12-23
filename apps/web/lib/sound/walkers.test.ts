@@ -48,7 +48,8 @@ it('keeps everyone in their own shoes, one foot after the other', () => {
       return Math.floor(listen((t) => ({ agents: [agent(t)] }), 3)[0]!.take / FEET);
     });
   expect(new Set(worn({})).size).toBe(SHOES.length);
-  expect(new Set(worn({ kind: 'worker' }))).toEqual(new Set([SHOES.indexOf('shoes')]));
+  for (const kind of ['worker', 'crew'])
+    expect(new Set(worn({ kind }))).toEqual(new Set([SHOES.indexOf('shoes')]));
 });
 
 it('changes with the ground on the way', () => {

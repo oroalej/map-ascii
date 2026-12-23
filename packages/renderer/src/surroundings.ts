@@ -1,11 +1,21 @@
 import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
-import type { EmojiMood, ProcessionRoute } from '@atlas/shared';
+import type {
+  EmojiMood,
+  HistoryPosition,
+  HistoryScene,
+  ProcessionRoute,
+  SceneAct,
+  SceneActKind,
+} from '@atlas/shared';
+import type { LifeFocus } from './focus';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
+import type { Playing } from './playbill';
+import { isShown, since } from './scenes/when';
 import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
 import type { Chorus } from './wildlife/scene';
@@ -49,6 +59,8 @@ export type Surroundings = {
   formation: readonly FormationPlace[];
   /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
   bursts: readonly { id: number; x: number; age: number }[];
+  /** What a scene of the timeline, or an old year's everyday life, is showing now. */
+  scene: readonly SoundingAct[];
   /** Loaded places that make a sound of their own, in view or not. */
   places: readonly SoundingPlace[];
   /** The view shows a year before today's map begins (`CityHistory.mapFrom`). */
@@ -90,6 +102,9 @@ export type SoundingAgent = Pick<
   | 'fowl'
   | 'emoji'
   | 'rider'
+  | 'bag'
+  | 'work'
+  | 'loading'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'
@@ -137,6 +152,85 @@ export type SoundingPlace = {
   lng: number;
   lat: number;
 };
+
+/** Something that happens in a scene: where, and how many seconds ago it began. */
+export type SoundingAct = { kind: SceneActKind; lng: number; lat: number; time: number };
+
+/**
+ * The acts that are on in what plays, seen at so many m a character: of a year's everyday life only
+ * what is drawn from there. A storm is wherever `middle` is.
+ */
+export function soundingActs(
+  { of, time, everyday }: Playing,
+  middle: HistoryPosition,
+  wide: number,
+): SoundingAct[] {
+  return of.acts.flatMap((act) => {
+    const at = since(act, time);
+    if (at === undefined || (everyday && !isShown(act, wide))) return [];
+    const [lng, lat] = placeOf(act) ?? middle;
+    return [{ kind: act.kind, lng, lat, time: at }];
+  });
+}
+/** What the legend calls who is in an act of everyday life; not everything has a row. */
+function groupsOf(act: SceneAct): readonly LifeFocus[] {
+  switch (act.kind) {
+    case 'crowd':
+    case 'walk':
+    case 'strollers':
+    case 'everyday':
+      return ['people'];
+    case 'stalls':
+      return ['people', 'vendors'];
+    case 'boats':
+      return ['boats'];
+    case 'drive':
+      return ['traffic'];
+    case 'train':
+      return ['trains'];
+    case 'animals':
+      if (act.of === 'dog') return ['pets'];
+      return act.of === 'bird' || act.of === 'egret' ? ['birds'] : [];
+    default:
+      return [];
+  }
+}
+/** Who of an old year's everyday life is in view, for the legend. */
+export function groupsInView(
+  { of, time, everyday }: Playing,
+  [west, south, east, north]: LngLatBounds,
+  wide: number,
+): LifeFocus[] {
+  if (!everyday) return [];
+  const seen = new Set<LifeFocus>();
+  for (const act of of.acts) {
+    const place = placeOf(act);
+    if (!place || since(act, time) === undefined || !isShown(act, wide)) continue;
+    const [lng, lat] = place;
+    if (lng < west || lng > east || lat < south || lat > north) continue;
+    for (const group of groupsOf(act)) seen.add(group);
+  }
+  return [...seen];
+}
+/** Where an act is: its middle, or halfway along its path. */
+function placeOf(act: HistoryScene['acts'][number]): HistoryPosition | undefined {
+  if ('at' in act) return act.at;
+  const line =
+    'path' in act
+      ? act.path
+      : 'line' in act
+        ? act.line
+        : 'along' in act
+          ? act.along
+          : 'ring' in act
+            ? act.ring
+            : 'spots' in act
+              ? act.spots
+              : 'shooters' in act
+                ? act.shooters
+                : undefined;
+  return line?.[line.length >> 1];
+}
 
 let placedFor: readonly StreetFixture[] | undefined;
 let placed: SoundingPlace[] = [];

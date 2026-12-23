@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { pointInPolygon } from '@atlas/shared';
-import { historyTimeline } from '@atlas/shared/schemas';
+import { historyMoments, HistoryScenes, historyTimeline } from '@atlas/shared/schemas';
 
 const file = Object.values(
   import.meta.glob('../cities/naga/history/timeline.json', { eager: true, import: 'default' }),
 )[0];
 const timeline = historyTimeline(['fil', 'bcl']).parse(file);
 const { stops, features, settlements } = timeline;
+const { moments } = historyMoments(['fil', 'bcl']).parse(
+  Object.values(
+    import.meta.glob('../cities/naga/history/moments.json', { eager: true, import: 'default' }),
+  )[0],
+);
+
+const { scenes, life = {} } = HistoryScenes.parse(
+  Object.values(
+    import.meta.glob('../cities/naga/history/scenes.json', { eager: true, import: 'default' }),
+  )[0],
+);
 
 /** The city's camera bounds (docs/cities/naga.md §1). */
 const [WEST, SOUTH, EAST, NORTH] = [123.1695, 13.602, 123.3764733, 13.6743613];
@@ -158,5 +169,94 @@ describe('the Naga year timeline', () => {
     expect(bend.end_year).toBe(1839);
     expect([bend.certainty, bend.placement]).toEqual(['circa', 'approximate']);
     expect(bend.replaces).toEqual(['osm:way/168706218']);
+  });
+});
+
+describe('the everyday life of the old years', () => {
+  /** From when on there was such a thing in the streets, or on the rails. */
+  const SINCE: Record<string, number> = {
+    'horse-cart': 1800,
+    bicycle: 1900,
+    car: 1910,
+    bus: 1920,
+    motorcycle: 1920,
+    train: 1920,
+    jeepney: 1946,
+    tricycle: 1950,
+  };
+
+  it('has nothing before its time, and no trains in the year they stood still', () => {
+    const wrong = Object.entries(life).flatMap(([year, { acts }]) =>
+      acts
+        .map((act) => (act.kind === 'drive' ? act.craft : act.kind))
+        .filter((what) => +year < (SINCE[what] ?? 0) || (what === 'train' && year === '1945'))
+        .map((what) => `${year} ${what}`),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('stays inside the map', () => {
+    const outside = Object.entries(life).flatMap(([year, { acts }]) =>
+      acts
+        .flatMap((act) => ('path' in act && act.path) || ('at' in act && act.at ? [act.at] : []))
+        .filter(([lng, lat]) => lng < WEST || lng > EAST || lat < SOUTH || lat > NORTH)
+        .map((at) => `${year} ${at.join()}`),
+    );
+    expect(outside).toEqual([]);
+  });
+});
+
+describe('the moments the Naga timeline visits', () => {
+  it('tells something at every stop of the old town', () => {
+    const told = new Set(moments.map((moment) => moment.stop));
+    expect(oldYears.filter((year) => !told.has(year))).toEqual([]);
+  });
+
+  it('keeps each story short, sourced and inside the map', () => {
+    for (const { id, title, text, at, sources } of moments) {
+      expect(title.en.length, id).toBeLessThanOrEqual(40);
+      expect(text.en.length, id).toBeLessThanOrEqual(400);
+      expect(at[0] > WEST && at[0] < EAST && at[1] > SOUTH && at[1] < NORTH, id).toBe(true);
+      expect(
+        sources.some((source) => source.url),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it('plays a scene for every story one could have seen, and keeps Play at none for long', () => {
+    // What a letter says of a whole region, and two new names: there the year's everyday life goes on.
+    const unseen = [
+      'a-friar-protests',
+      'igualdad-street-renamed',
+      'naga-again',
+      'naga-becomes-a-city',
+    ];
+    const played = moments.map(({ id }) => id).filter((id) => !unseen.includes(id.slice(7)));
+    expect(Object.keys(scenes).sort()).toEqual(played.sort());
+    // Play stays 3 s past `still`, the time by which a scene has shown what it is about.
+    for (const [id, { still }] of Object.entries(scenes)) expect(still, id).toBeLessThanOrEqual(20);
+  });
+
+  it('points the camera at the place a story is about', () => {
+    const far = moments.flatMap(({ id, feature, at, zoom }) => {
+      const place = features.find((f) => f.id === feature);
+      if (!place) return [];
+      const points = (
+        place.geometry.type === 'Point'
+          ? [place.geometry.coordinates]
+          : place.geometry.type === 'LineString'
+            ? place.geometry.coordinates
+            : polygonsOf(place.geometry).flat(2)
+      ) as Point[];
+      const nearest = Math.min(
+        ...points.map(([lng, lat]) => Math.hypot((lng - at[0]) * 0.972, lat - at[1]) * 111_320),
+      );
+      const inside = polygonsOf(place.geometry).some((polygon) => pointInPolygon(at, polygon));
+      // Within 120 m, or near enough to be in a picture as wide as this: 300 px from its middle.
+      const near = Math.max(120, (300 * 0.972 * 111_320 * 360) / (512 * 2 ** zoom));
+      return inside || nearest < near ? [] : [`${id}: ${Math.round(nearest)} m from ${feature}`];
+    });
+    expect(far).toEqual([]);
   });
 });

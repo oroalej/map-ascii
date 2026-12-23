@@ -9,6 +9,7 @@ import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } fr
 import { Player } from './player';
 import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
+import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
@@ -220,6 +221,7 @@ export function startSoundscape(
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
+  const crews = new Crews();
   const bats = new Bats();
   const frogs = new Frogs();
   const hush = new Hush();
@@ -303,6 +305,7 @@ export function startSoundscape(
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
+    crews.step(s, now / 1000).forEach(cry);
     bats.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);

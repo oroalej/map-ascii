@@ -1,4 +1,5 @@
-import type { BuiltUpGround, CityHistory } from '@atlas/shared';
+import { runtimeLife, runtimeScene } from '@atlas/shared/schemas';
+import type { BuiltUpGround, CityHistory, HistoryMoment, HistorySource } from '@atlas/shared';
 import type { CityPack } from './validate';
 
 type History = NonNullable<CityPack['history']>;
@@ -10,20 +11,27 @@ const span = ({ start_year, end_year }: { start_year: number; end_year?: number 
 });
 
 /**
- * A city's year timeline as the browser reads it (`CityHistory`): English text, sources without
- * their notes, and one mark for anything whose place or date is an estimate.
+ * A city's year timeline as the browser reads it (`CityHistory`): English text, one mark for
+ * anything whose place or date is an estimate, and sources, with their notes where a dialog
+ * tells what each one says.
  */
 export function runtimeHistory(pack: CityPack): CityHistory | undefined {
   if (!pack.history) return undefined;
-  const { timeline, builtUp, firstSeen } = pack.history;
+  const { timeline, moments, scenes, builtUp, firstSeen } = pack.history;
   return {
-    stops: timeline.stops.map(({ year, label, title, note, approximate, sources }) => ({
+    stops: timeline.stops.map(({ year, label, title, note, approximate, view, sources }) => ({
       year,
       ...(label && { label: label.en }),
       title: title.en,
       note: note.en,
       ...(approximate && { approximate }),
+      ...(view && { view }),
+      ...(scenes?.life?.[year] && { life: runtimeLife(scenes.life[year]) }),
       sources: sources.map(({ title, url }) => ({ title, ...(url && { url }) })),
+    })),
+    moments: (moments?.moments ?? []).map((moment) => ({
+      ...momentOf(moment),
+      ...(scenes?.scenes[moment.id] && { scene: runtimeScene(scenes.scenes[moment.id]!) }),
     })),
     mapFrom: timeline.map_from,
     keep: timeline.keep,
@@ -51,6 +59,24 @@ const groundOf = ({
   rows,
 }: NonNullable<History['builtUp']>): BuiltUpGround => ({ years, west, north, cell, rows });
 
+type Moment = NonNullable<History['moments']>['moments'][number];
+
+const sourcesOf = (sources: Moment['sources']): HistorySource[] =>
+  sources.map(({ title, url, note }) => ({ title, ...(url && { url }), ...(note && { note }) }));
+
+const momentOf = (moment: Moment): HistoryMoment => ({
+  id: moment.id,
+  stop: moment.stop,
+  when: moment.date?.en ?? String(moment.year),
+  ...(moment.certainty === 'circa' && { circa: true }),
+  title: moment.title.en,
+  text: moment.text.en,
+  ...(moment.feature && { feature: moment.feature }),
+  at: moment.at,
+  zoom: moment.zoom,
+  sources: sourcesOf(moment.sources),
+});
+
 const featureOf = (feature: Timeline['features'][number]): CityHistory['features'][number] => ({
   id: feature.id,
   class: feature.class,
@@ -63,5 +89,12 @@ const featureOf = (feature: Timeline['features'][number]): CityHistory['features
     approximate: true,
   }),
   ...(feature.replaces && { replaces: feature.replaces }),
+  ...(feature.name && {
+    about: {
+      ...(feature.certainty === 'circa' && { circa: true }),
+      ...(feature.placement === 'approximate' && { placed: 'approximate' as const }),
+      sources: sourcesOf(feature.sources),
+    },
+  }),
   geometry: feature.geometry,
 });
