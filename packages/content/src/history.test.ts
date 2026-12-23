@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { momentIssues } from '@atlas/shared/schemas';
 import { expect, it } from 'vitest';
 import { runtimeHistory } from './history';
 import { loadCityPacks, type CityPack } from './validate';
@@ -37,16 +38,44 @@ const builtUp = {
   source: { title: 'A survey', url: 'https://example.com/survey', license: 'CC BY 4.0' },
   method: 'Measured',
 };
+const moment = {
+  id: 'moment/fair',
+  stop: 1700,
+  year: 1698,
+  certainty: 'circa' as const,
+  title: { en: 'A fair', fil: 'Perya' },
+  text: { en: 'People came from far away.' },
+  feature: 'history/inn',
+  at: [1, 2] as [number, number],
+  zoom: 17,
+  sources,
+};
 const pack = {
   history: {
     builtUp,
+    moments: { moments: [moment] },
     timeline: {
       map_from: 2016,
       keep: ['water_river'],
-      stops: [{ year: 1700, title: { en: 'Then', fil: 'Noon' }, note: { en: 'A note' }, sources }],
+      stops: [
+        {
+          year: 1700,
+          title: { en: 'Then', fil: 'Noon' },
+          note: { en: 'A note' },
+          view: { at: [1, 2], zoom: 15 },
+          sources,
+        },
+      ],
       features: [
         { ...street, placement: 'mapped' },
         { ...street, id: 'history/guess', placement: 'approximate', end_year: 1800 },
+        {
+          ...street,
+          id: 'history/inn',
+          name: { en: 'Inn' },
+          certainty: 'circa',
+          placement: 'mapped',
+        },
       ],
       settlements: [
         {
@@ -63,14 +92,29 @@ const pack = {
   },
 } as unknown as CityPack;
 
-it('gives the browser English text, short sources and one mark for estimates', () => {
+it('gives the browser English text, one mark for estimates, and notes where a dialog cites them', () => {
   expect(runtimeHistory(pack)).toEqual({
     stops: [
       {
         year: 1700,
         title: 'Then',
         note: 'A note',
+        view: { at: [1, 2], zoom: 15 },
         sources: [{ title: 'A plan', url: 'https://example.com/plan' }],
+      },
+    ],
+    moments: [
+      {
+        id: 'moment/fair',
+        stop: 1700,
+        when: '1698',
+        circa: true,
+        title: 'A fair',
+        text: 'People came from far away.',
+        feature: 'history/inn',
+        at: [1, 2],
+        zoom: 17,
+        sources,
       },
     ],
     mapFrom: 2016,
@@ -85,6 +129,15 @@ it('gives the browser English text, short sources and one mark for estimates', (
         approximate: true,
         geometry: line,
       },
+      {
+        id: 'history/inn',
+        class: 'path',
+        name: 'Inn',
+        start_year: 1700,
+        approximate: true,
+        about: { circa: true, sources },
+        geometry: line,
+      },
     ],
     settlements: [
       { id: 'history/town', name: 'Town', start_year: 1700, houses: 9, iron: 0.5, ring },
@@ -96,6 +149,28 @@ it('gives the browser English text, short sources and one mark for estimates', (
 
 it('has nothing for a city without a timeline', () => {
   expect(runtimeHistory({} as CityPack)).toBeUndefined();
+});
+
+it('refuses moments that the map of their stop cannot show', () => {
+  const { timeline } = pack.history!;
+  const stops = [...timeline.stops, { ...timeline.stops[0]!, year: 1750 }];
+  const issues = (...moments: Partial<typeof moment>[]) =>
+    momentIssues({ ...timeline, stops }, { moments: moments.map((m) => ({ ...moment, ...m })) });
+  expect(issues({}, { id: 'moment/later', stop: 1750, year: 1701 })).toEqual([]);
+  expect(issues({}, {})).toEqual(['moment/fair: duplicate id']);
+  expect(issues({ stop: 1750, year: 1750 }, { id: 'moment/early' })).toEqual([
+    'moment/early: moments must be in the order of their stops',
+  ]);
+  expect(issues({ stop: 1720 })).toEqual(['moment/fair: the timeline has no stop 1720']);
+  expect(issues({ year: 1701 })).toEqual([
+    'moment/fair: 1701 is not between the stop before and 1700',
+  ]);
+  expect(issues({ stop: 1750, year: 1700 })).toEqual([
+    'moment/fair: 1700 is not between the stop before and 1750',
+  ]);
+  expect(issues({ feature: 'history/none' })).toEqual([
+    'moment/fair: history/none is not shown in 1700',
+  ]);
 });
 
 it('takes built-up ground from the pack, measured before the present map begins', async () => {

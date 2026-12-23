@@ -13,6 +13,10 @@
         "en": "Juan de Salcedo reached a village across the river from today's downtown, in Lerma, Balintawak and Tabuco. Its size is unknown: a chronicler's 3,000 buildings are disputed. The 500 houses are illustrated, beside an estimated old course of the river."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1876, 13.6222],
+        "zoom": 15.6
+      },
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -37,6 +41,10 @@
         "en": "By most accounts Pedro de Chaves founded the Spanish town in 1575, across the river from the native village. Historian Danilo Gerona dates it to 27 May 1579. A report of 1582 counts 24 encomenderos, so 24 houses are illustrated."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1862, 13.6226],
+        "zoom": 15.6
+      },
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -65,6 +73,10 @@
         "en": "The bull of 1595 made it a diocese, with its first church at Padian, now the public market. Thirty Spanish citizens were counted in 1588, so 30 houses are illustrated. San Francisco Church, the infirmary and the Casa Real are placed approximately."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1858, 13.623],
+        "zoom": 15.8
+      },
       "sources": [
         {
           "title": "NHCP historical marker: Cathedral of Naga",
@@ -93,6 +105,10 @@
         "en": "Peñafrancia Church was built upriver about 1750, on its present footprint. San Francisco had a convent of lime and brick by 1653, and a Chinese quarter lay along today's Padian Street by the 1730s. The houses are illustrated, in numbers that suit counts of 1772 and 1776."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1895, 13.6275],
+        "zoom": 15
+      },
       "sources": [
         {
           "title": "NHCP historical marker: Church of Nuestra Señora de Peña de Francia",
@@ -121,6 +137,10 @@
         "en": "By 1791 two bridges of wood, bamboo and palm leaves crossed to Naga and Tabuco. Bishop Collantes described a street with the palace, stone warehouse, seminary and Casa Real. Their order follows his text; exact spots and all houses are estimates."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1855, 13.6228],
+        "zoom": 15.6
+      },
       "sources": [
         {
           "title": "Wikipedia: History of Naga, Camarines Sur",
@@ -148,6 +168,10 @@
         "en": "Approved in 1834 and done by about 1839, a straight channel replaced the river bend and left room for a plaza. The present cathedral was blessed in 1843. The palm houses are illustrated, to suit the 8,715 people counted in 1829."
       },
       "approximate": true,
+      "view": {
+        "at": [123.186, 13.624],
+        "zoom": 15.6
+      },
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -172,6 +196,10 @@
         "en": "An 1887 description lists the cathedral, palace, seminary, girls' school, Government House, prison and tribunal, with houses of strong materials and of nipa side by side. The houses are illustrated, to suit the 10,201 people counted in the town in 1903."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1865, 13.6245],
+        "zoom": 15.2
+      },
       "sources": [
         {
           "title": "Puya y Ruiz 1887, Camarines Sur, translated by D. N. Marcaida Jr.",
@@ -204,6 +232,10 @@
         "en": "Called Naga again since 1914, with trains since about 1920 and 22,505 people. Schools, churches and monuments with known dates stand in place; the market, the theatre and the Capitol are placed by street. The houses are illustrated."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1865, 13.624],
+        "zoom": 15
+      },
       "sources": [
         {
           "title": "Act No. 2390, 28 February 1914 (Supreme Court E-Library)",
@@ -236,6 +268,10 @@
         "en": "Air raids in March 1945 levelled most of the town. The market burned, and Santa Isabel and the hospital lay in ruins; the cathedral, the Capitol, the seminary and the Peñafrancia shrine survived. No trains ran. The houses left were never counted, so those shown are illustrated."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1865, 13.624],
+        "zoom": 15
+      },
       "sources": [
         {
           "title": "Bicol Mail 2018: World War II, the bombing and liberation of Naga",
@@ -272,6 +308,10 @@
         "en": "Landsat pictures of 1976 show one dense strip on both banks, from Tabuco to Peñafrancia. Today's buildings and streets stand in for those of the time and are dimmed as estimates. Houses under trees or along the main roads are missing."
       },
       "approximate": true,
+      "view": {
+        "at": [123.189, 13.624],
+        "zoom": 14.6
+      },
       "sources": [
         {
           "title": "Landsat 2 pictures, January to August 1976 (image courtesy of the U.S. Geological Survey)",
@@ -304,6 +344,10 @@
         "en": "115,329 people. Today's buildings and streets are shown, dimmed as estimates, on ground that satellites measured as built-up by about 1990. Some houses are newer than that, and scattered ones are missed."
       },
       "approximate": true,
+      "view": {
+        "at": [123.193, 13.6235],
+        "zoom": 14.3
+      },
       "sources": [
         {
           "title": "GHSL built-up surface R2023A, European Commission, Joint Research Centre",
@@ -332,6 +376,10 @@
         "en": "137,810 people. Today's buildings and streets are shown, dimmed as estimates, on ground that satellites measured as built-up by about 2000. Some houses are newer than that, and scattered ones are missed."
       },
       "approximate": true,
+      "view": {
+        "at": [123.1945, 13.6235],
+        "zoom": 14.2
+      },
       "sources": [
         {
           "title": "GHSL built-up surface R2023A, European Commission, Joint Research Centre",
@@ -359,6 +407,10 @@
       "note": {
         "en": "The present-day map, without the buildings first seen by satellite after 2016. From here on, a picture a year is sharp enough to tell single buildings."
       },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
+      },
       "sources": [
         {
           "title": "Google Open Buildings 2.5D Temporal Dataset",
@@ -377,6 +429,10 @@
       },
       "note": {
         "en": "Adds the buildings first seen by satellite in 2017. The year a building is first seen is not the year it was built."
+      },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
       },
       "sources": [
         {
@@ -397,6 +453,10 @@
       "note": {
         "en": "Adds the buildings first seen by satellite in 2018. The year a building is first seen is not the year it was built."
       },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
+      },
       "sources": [
         {
           "title": "Google Open Buildings 2.5D Temporal Dataset",
@@ -415,6 +475,10 @@
       },
       "note": {
         "en": "Adds the buildings first seen by satellite in 2019. The year a building is first seen is not the year it was built."
+      },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
       },
       "sources": [
         {
@@ -435,6 +499,10 @@
       "note": {
         "en": "Adds the buildings first seen by satellite in 2020. The year a building is first seen is not the year it was built."
       },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
+      },
       "sources": [
         {
           "title": "Google Open Buildings 2.5D Temporal Dataset",
@@ -453,6 +521,10 @@
       },
       "note": {
         "en": "Adds the buildings first seen by satellite in 2021. The year a building is first seen is not the year it was built."
+      },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
       },
       "sources": [
         {
@@ -473,6 +545,10 @@
       "note": {
         "en": "Adds the buildings first seen by satellite in 2022. The year a building is first seen is not the year it was built."
       },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
+      },
       "sources": [
         {
           "title": "Google Open Buildings 2.5D Temporal Dataset",
@@ -492,6 +568,10 @@
       "note": {
         "en": "Adds the buildings first seen by satellite in 2023. The year a building is first seen is not the year it was built."
       },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
+      },
       "sources": [
         {
           "title": "Google Open Buildings 2.5D Temporal Dataset",
@@ -510,6 +590,10 @@
       },
       "note": {
         "en": "The present-day map. The yearly satellite data ends in 2023, so newer buildings carry no year."
+      },
+      "view": {
+        "at": [123.1945, 13.6215],
+        "zoom": 14
       },
       "sources": [
         {

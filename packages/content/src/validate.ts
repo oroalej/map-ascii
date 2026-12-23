@@ -13,8 +13,11 @@ import {
   contentSchemas,
   dialogueCatalog,
   FirstSeen,
+  historyMoments,
   historyTimeline,
+  momentIssues,
   TilesLock,
+  type HistoryMoments,
   type HistoryTimeline,
 } from '@atlas/shared/schemas';
 import type { z } from 'zod';
@@ -55,10 +58,15 @@ export type CityPack = {
   dialogue?: DialogueCatalog;
   tilesLock?: TilesLock;
   /**
-   * The year timeline (`history/`): the sourced past, the ground satellites measured as built-up,
-   * and when buildings were first seen.
+   * The year timeline (`history/`): the sourced past, the events and buildings it visits, the
+   * ground satellites measured as built-up, and when buildings were first seen.
    */
-  history?: { timeline: HistoryTimeline; builtUp?: BuiltUp; firstSeen?: FirstSeen };
+  history?: {
+    timeline: HistoryTimeline;
+    moments?: HistoryMoments;
+    builtUp?: BuiltUp;
+    firstSeen?: FirstSeen;
+  };
 };
 
 export type ContentError = { file: string; message: string };
@@ -273,6 +281,13 @@ export async function loadCityPacks(
     const timeline = (await exists(timelinePath))
       ? await readValid(timelinePath, historyTimeline(city.languages), toFile(timelinePath), errors)
       : undefined;
+    const momentsPath = join(dir, 'history', 'moments.json');
+    const moments = (await exists(momentsPath))
+      ? await readValid(momentsPath, historyMoments(city.languages), toFile(momentsPath), errors)
+      : undefined;
+    if (timeline && moments)
+      for (const message of momentIssues(timeline, moments))
+        errors.push({ file: toFile(momentsPath), message });
     const builtUpPath = join(dir, 'history', 'built-up.json');
     const builtUp = (await exists(builtUpPath))
       ? await readValid(builtUpPath, BuiltUp, toFile(builtUpPath), errors)
@@ -295,7 +310,12 @@ export async function loadCityPacks(
         ...(dialogue && { dialogue }),
         ...(tilesLock && { tilesLock }),
         ...(timeline && {
-          history: { timeline, ...(builtUp && { builtUp }), ...(firstSeen && { firstSeen }) },
+          history: {
+            timeline,
+            ...(moments && { moments }),
+            ...(builtUp && { builtUp }),
+            ...(firstSeen && { firstSeen }),
+          },
         }),
       });
   }

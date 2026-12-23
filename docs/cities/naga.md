@@ -467,6 +467,14 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 **Barangay names** show from 1977. Ordinance No. 582 of 27 July 1977 names all 27, so earlier years say "Now barangay".
 
+**Moments** (`history/moments.json`) are the 52 events and buildings the timeline stops at. Each cites its sources in the file, all opened on 2026-12-23. What to know before changing them:
+
+- The Magsaysay Bridge: no record of a collapse was found. The Bicol Mail (February 2020) only has plans to tear it down and rebuild it. The bridge that fell was Colgante, on 16 September 1972; a Naga newspaper counted 111 dead and other accounts give 138. A city tourism page has it falling in 1948 too, which nothing else confirms, so it is left out.
+- The Capitol burned on 26 June 1976, in the year from which today's buildings stand in, so that moment has a spot but no building.
+- The market fire of 2008 was its fourth. The date of the one in 1988 was not found, nor any source for the first two.
+- No count of the dead in Naga was found for Typhoon Sening (1970). The 768 are for the whole country.
+- Told only on one source: Escuela Pía and the Ateneo as a university.
+
 **An `end_year` of 2016** means the present-day map takes over, not that something was torn down. A start year after 2015 (Robinsons in 2017, the second LCC in 2022) keeps today's building away until it opened.
 
 **Missing, with the best next source**
