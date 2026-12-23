@@ -1029,10 +1029,10 @@ export const FORAGE = {
  * Birds in trees: a flock picking where to go next lands in a tree (a perch, raster/geometry.ts)
  * with its species' chance (life/birds.ts `BirdSpec.perch`), settles within `spread` m of its
  * trunk, and stays its `stay`. A gust in the crown of at least `flush` (life/wind.ts strength ×
- * glyphs/select.ts treeGust) sends it up at once, its birds scattering outward for `scatter`
+ * life/gusts.ts `gustAt`) sends it up at once, its birds scattering outward for `scatter`
  * seconds before they regroup.
  */
-export const PERCH = { spread: 2.5, flush: 0.7, scatter: 1.2 } as const;
+export const PERCH = { spread: 2.5, flush: 0.85, scatter: 1.2 } as const;
 
 /**
  * A circling flock's round is never a perfect circle: its radius and its pace drift by up to

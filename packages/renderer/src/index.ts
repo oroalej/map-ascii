@@ -157,6 +157,8 @@ import {
   skyGrid,
   type Meters,
 } from './life/sky';
+import { carryGusts } from './life/gusts';
+import { stepWetness, type Wetness } from './life/rain';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
@@ -694,6 +696,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const sky = skyAnchor(options.bounds);
   let cloudOffset: Meters = [0, 0];
   let mistOffset: Meters = [0, 0];
+  let gustOffset: Meters = [0, 0];
+  let wetness: Wetness | undefined;
   let lastCloudAt = performance.now();
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
@@ -740,9 +744,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const base = prevailingWind(life.wind, options.climate, cityMonth);
     return reducedMotion ? stillWind(base) : windAt(time, base);
   };
-  /** How hard it rains now: in a storm (the chosen or the season's), never with reduced motion. */
+  /** How hard it should rain now: in a storm (the chosen or the season's), never with reduced motion. */
   const currentRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion);
+  /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
+  const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
   let theme = themes[options.theme ?? 'dark'];
   let destroyed = false;
   /** The WebGL context is lost: nothing draws, and no GPU handle is valid. */
@@ -1472,14 +1478,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 },
               }
             : {}),
-          gust: { camera, size, cssCell: { w: cssCell.width, h: cssCell.height }, time, wind },
+          gust: {
+            camera,
+            size,
+            cssCell: { w: cssCell.width, h: cssCell.height },
+            time,
+            wind,
+            carried: { anchor: sky, offset: gustOffset },
+          },
           step: {
             dt: stepDelta,
             zoom: camera.zoom,
             bounds: viewBounds(),
             wind: worldWind(time),
             weather: {
-              rain: currentRain(),
+              rain: rainOnLife(),
               minutes: cityMinutes,
               season: season?.id ?? null,
               date: emojiDate,
@@ -1506,7 +1519,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             activity,
             [camera.lng, camera.lat],
             {
-              rain: currentRain(),
+              rain: rainOnLife(),
               sunAltitude: sun?.altitude ?? 0,
               // Real seconds, so a fixed hour still shows them at work.
               ...((activity.harvest || options.cityLife?.flyways || dismissal !== null) && {
@@ -2701,6 +2714,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (watch.watched() && !reducedMotion)
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
+        gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
+      wetness = stepWetness(wetness, currentRain(), (now - lastCloudAt) / 1000);
+      if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
       // Tree crowns go over the cells, and sway every frame while the wind blows through them.
@@ -2738,8 +2754,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
       if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
-        rain: currentRain(),
+        rain: wetness.rain,
+        wet: wetness.wet,
         wind,
+        gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],
         cursorWind: cursor,
         detail: cursorRipplesEnabled(),
@@ -3506,7 +3524,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       weekday: cityWeekday,
       month: cityMonth,
       sunAltitude: emojiSunAltitude ?? 90,
-      rain: currentRain(),
+      rain: wetness?.rain ?? currentRain(),
       wind: reducedMotion
         ? 0
         : WIND_PRESETS[prevailingWind(life.wind, options.climate, cityMonth).strength],

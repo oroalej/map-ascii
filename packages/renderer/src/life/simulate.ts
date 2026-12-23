@@ -13215,7 +13215,7 @@ export class LifeWorld {
 
   /**
    * Move every tile's agents on by `dt` seconds. `gustAt(lng, lat)` is how hard the wind blows
-   * in a tree's crown there (life/wind.ts strength × glyphs/select.ts treeGust); a strong gust
+   * in a tree's crown there (life/wind.ts strength × life/gusts.ts `gustAt`); a strong gust
    * flushes birds out of the tree. With `zoom`, only the kinds that show at it move (config.ts
    * `LIFE_ZOOM`): the others wait, unseen, until they show. With `bounds` (the view's), only
    * those near it move (`STEP_MARGIN_M`), trains aside. With `wind` (in world axes, x east and

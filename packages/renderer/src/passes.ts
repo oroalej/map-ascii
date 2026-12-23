@@ -1005,7 +1005,11 @@ export type Weather = {
   ripples?: readonly Ripple[];
   cursorWind?: CursorWind;
   rain: number;
+  /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
+  wet?: number;
   wind: WindNow | null;
+  /** How far the wind has carried its gusts, m (life/gusts.ts). */
+  gustOffset?: readonly [number, number];
   fish?: boolean;
   detail?: boolean;
   cloudCover?: number;

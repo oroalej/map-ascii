@@ -8,8 +8,8 @@ import type { SimulationSeason } from './seasonal-simulation';
 import { completeScenarioState, makeScenario, worldTiles } from './testing/scenarios';
 import { pedestrianEntry, seedPedestrians } from './testing/pedestrians';
 import { createLifeWorkerApi, runLifeFrame, type FrameInput } from './worker-api';
-import { placeGrid } from '../grid';
-import { treeGust } from '../glyphs/select';
+import { gustOverMap } from './gusts';
+import { skyAnchor } from './sky';
 import type { DialogueChoice, ProcessionRoute } from '@atlas/shared';
 import { LifeBuilder } from './geometry';
 import { activityLevels } from './config';
@@ -780,6 +780,7 @@ describe('life worker protocol', () => {
           cssCell: { w: 10, h: 18 },
           time: frame / 30,
           wind: { dir: [1, 0], strength: 0.8 },
+          carried: { anchor: skyAnchor(scenario.bounds!), offset: [frame * 0.3, 0] },
         },
         step: {
           dt: 1 / 30,
@@ -799,26 +800,9 @@ describe('life worker protocol', () => {
       };
       const { gust, step } = input;
       direct.setEmojiView(input.visible);
-      const { grid, toCell } = placeGrid(
-        { camera: gust.camera, dpr: 1, ...gust.size },
-        gust.cssCell,
-        1,
-        1,
-      );
       direct.step(
         step.dt,
-        (lng, lat) => {
-          const [col, row] = toCell(lng, lat);
-          return (
-            gust.wind.strength *
-            treeGust(
-              grid.originCol + Math.floor(col),
-              grid.originRow + Math.floor(row),
-              gust.time,
-              gust.wind.dir,
-            )
-          );
-        },
+        gustOverMap(gust.carried!, gust.wind),
         step.zoom,
         step.bounds,
         step.wind,
