@@ -780,7 +780,7 @@ describe('life worker protocol', () => {
           cssCell: { w: 10, h: 18 },
           time: frame / 30,
           wind: { dir: [1, 0], strength: 0.8 },
-          carried: { anchor: skyAnchor(scenario.bounds!), offset: [frame * 0.3, 0] },
+          carried: { anchor: skyAnchor(scenario.bounds), offset: [frame * 0.3, 0] },
         },
         step: {
           dt: 1 / 30,
