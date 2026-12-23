@@ -34,6 +34,8 @@ export type InputIntents = {
   zoom: (delta: number, anchor: [number, number]) => void;
   /** The mouse is over (x, y) CSS pixels from the canvas's top left, or has left (null). */
   hover: (point: [number, number] | null) => void;
+  /** The same at every moment, also while it presses or drags. A finger takes it away. */
+  mouse?: (point: [number, number] | null) => void;
   /** New idle mouse activity, distinct from pointerdown clearing hover. */
   pointerActivity?: (left: boolean) => void;
   /** A click or tap at (x, y): a press and release that barely moved. */
@@ -165,6 +167,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
 
   const onPointerDown = (e: PointerEvent) => {
     lastType = e.pointerType;
+    if (lastType !== 'mouse') intents.mouse?.(null);
     // Only the main mouse button drags; the map never tilts or rotates (SPEC.md §3).
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     intents.hover(null);
@@ -179,16 +182,16 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
   const onPointerMove = (e: PointerEvent) => {
     // The button was let go where no one told the canvas.
     if (e.pointerType === 'mouse' && e.buttons === 0 && pointers.has(e.pointerId)) onPointerUp(e);
+    const p = local(e);
+    if (e.pointerType === 'mouse') intents.mouse?.([p.x, p.y]);
     if (!pointers.has(e.pointerId)) {
       if (e.pointerType === 'mouse' && pointers.size === 0) {
         intents.pointerActivity?.(false);
-        const p = local(e);
         intents.hover([p.x, p.y]);
       }
       return;
     }
     const before = gesture();
-    const p = local(e);
     pointers.set(e.pointerId, p);
     if (press?.id === e.pointerId) {
       press.moved = Math.max(press.moved, Math.hypot(p.x - press.x, p.y - press.y));
@@ -239,6 +242,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
   };
 
   const onPointerLeave = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') intents.mouse?.(null);
     if (e.pointerType === 'mouse' && pointers.size === 0) {
       intents.pointerActivity?.(true);
       intents.hover(null);

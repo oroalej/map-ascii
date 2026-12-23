@@ -252,6 +252,21 @@ it('lets rain fall as characters that lean with the wind', () => {
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
+it('lights the printed characters with the flashlight, and picks none anew for it', () => {
+  const { pass } = setup();
+  pass(view());
+  // The print does nothing for a light with no strength.
+  expect((uniforms().print.u_light as number[]).at(-1)).toBe(0);
+  calls.useProgram!.mockClear();
+  const light = { at: [300, 200], reach: 180, strength: 0.5, day: [2, 1.8, 1.2] } as const;
+  pass(view(), 'Mono', { light, fresh: false });
+  expect(calls.useProgram!.mock.calls).toEqual([['print']]);
+  expect(uniforms().print).toMatchObject({
+    u_light: [300, 200, 180, 0.5],
+    u_lightDay: [2, 1.8, 1.2],
+  });
+});
+
 it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();

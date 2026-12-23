@@ -15,6 +15,7 @@ import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
 export { bubbleOf } from './carry';
+export { Flashlight, mightOf } from './touch/flashlight';
 export { readWay } from './touch/flying';
 export { OutageCrowd } from './power/people';
 export { LittleClouds } from './touch/cloud';

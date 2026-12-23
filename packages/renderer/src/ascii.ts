@@ -15,6 +15,7 @@ import { rainGlyphIndex } from './life/wind';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
 import { rainGlyphs } from './theme';
+import type { Beam } from './touch/flashlight';
 import { LETTERS } from './shaders/ascii';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
@@ -113,6 +114,8 @@ export type AsciiFrame = {
   lined: boolean;
   weather: Weather;
   time: number;
+  /** The visitor's flashlight, while it shines. */
+  light?: Beam | undefined;
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
   accent: ArrayLike<number>;
@@ -167,7 +170,7 @@ export function asciiPass(
   targets: CellTargets,
   frame: AsciiFrame,
 ): void {
-  const { view, grid, labelGrid, label, font, weather } = frame;
+  const { view, grid, labelGrid, label, font, weather, light } = frame;
   const { pick, print } = programs;
   const slant = weather.wind?.dir ?? [0, 0];
   const { width, height, dpr } = view;
@@ -263,6 +266,8 @@ export function asciiPass(
       u_rainSlant: slant[0],
       u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
       u_rainColor: frame.rainColor,
+      u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
+      u_lightDay: light?.day ?? [1, 1, 1],
       u_dpr: dpr,
     },
     programs.fullUniforms,

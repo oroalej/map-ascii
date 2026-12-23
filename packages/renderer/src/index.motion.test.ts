@@ -1398,6 +1398,119 @@ describe('live motion preference', () => {
       expect(vi.mocked(glyphPass).mock.calls.at(-1)?.[11]?.cursorWind).toBeUndefined();
     });
   });
+  describe('the flashlight', () => {
+    let at: number;
+    /** Zoomed in at this hour, with what each step was told, and what was heard. */
+    const open = async (more: Partial<AtlasOptions> = {}) => {
+      const steps: FrameInput['step'][] = [];
+      const createInline = InlineHosts.createConfiguredInlineHost;
+      vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockImplementation((...args) => {
+        const host = createInline(...args),
+          request = host.request.bind(host);
+        host.request = (frame) => (steps.push(frame.step), request(frame));
+        return host;
+      });
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lat: 0, lng: 0, zoom: 20 },
+        year: 2026,
+        life: { time: 1320 },
+        lifeWorker: false,
+        ...more,
+      });
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      await vi.dynamicImportSettled();
+      // It comes with the drawings, after the first frame.
+      draw(1000);
+      await vi.dynamicImportSettled();
+      draw((at = 1040));
+      return { steps, heard };
+    };
+    const run = (ms: number) => {
+      for (const end = at + ms; at < end;) draw((at += 40));
+    };
+    const point = (to: [number, number] | null) => input.intents!.mouse!(to);
+    const beam = () => vi.mocked(asciiPass).mock.lastCall![4].light;
+    const day = { life: { time: 720 } };
+
+    it('follows the mouse by night, and the simulation knows where it is', async () => {
+      const { steps, heard } = await open();
+      run(200);
+      expect([beam(), steps.at(-1)!.acts]).toEqual([undefined, undefined]);
+      point([120, 90]);
+      run(400);
+      expect(beam()).toMatchObject({ at: [120, 90], strength: 1 });
+      const { light } = steps.at(-1)!.acts!;
+      atlas.project([...light!.at]).forEach((px, i) => expect(px).toBeCloseTo([120, 90][i]!, 1));
+      point(null);
+      run(400);
+      expect([beam(), steps.at(-1)!.acts]).toEqual([undefined, undefined]);
+      expect(heard).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['by day', day, () => {}],
+      ['from far out', {}, () => atlas.setCamera({ zoom: 16 })],
+      ['once it is off', {}, () => atlas.setFlashlight(false)],
+      ['where it was off from the start', { flashlight: false }, () => {}],
+      ['under a legend focus', {}, () => atlas.setFocus({ classes: ['park'], life: [] })],
+    ])('does not shine %s', async (_name, more, change) => {
+      const { steps } = await open(more);
+      change();
+      point([120, 90]);
+      run(400);
+      expect([beam(), steps.at(-1)?.acts]).toEqual([undefined, undefined]);
+    });
+
+    it('shines with nobody to see it while the map is at rest', async () => {
+      vi.mocked(asciiPass).mockImplementation((_gl, programs) => {
+        programs.ascii ??= {} as never;
+      });
+      onTestFinished(() => void vi.mocked(asciiPass).mockReset());
+      const { steps } = await open({ reducedMotion: true });
+      const told = steps.length;
+      point([120, 90]);
+      draw((at += 16));
+      expect(beam()).toMatchObject({ at: [120, 90], strength: 1 });
+      const printed = vi.mocked(asciiPass).mock.calls.length;
+      // It costs a picture only when it moves, and what stands still is not drawn again for it.
+      run(400);
+      expect(asciiPass).toHaveBeenCalledTimes(printed);
+      const ground = vi.mocked(glyphPass).mock.calls.length;
+      point([140, 90]);
+      draw((at += 16));
+      expect(beam()).toMatchObject({ at: [140, 90] });
+      expect(asciiPass).toHaveBeenCalledTimes(printed + 1);
+      expect(vi.mocked(asciiPass).mock.lastCall![4].fresh).toBe(false);
+      expect(glyphPass).toHaveBeenCalledTimes(ground);
+      expect(steps).toHaveLength(told);
+    });
+
+    it('is heard when it is switched where it can shine', async () => {
+      const { heard } = await open();
+      point([120, 90]);
+      run(400);
+      atlas.setFlashlight(true);
+      expect(heard).not.toHaveBeenCalled();
+      atlas.setFlashlight(false);
+      atlas.setFlashlight(true);
+      expect(heard.mock.calls).toMatchObject([
+        [{ kind: 'flashlight', on: false }],
+        [{ kind: 'flashlight', on: true }],
+      ]);
+      const { lng, lat } = heard.mock.lastCall![0] as Record<'lng' | 'lat', number>;
+      atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo([120, 90][i]!, 1));
+    });
+
+    it('is switched by day without a sound', async () => {
+      const { heard } = await open(day);
+      atlas.setFlashlight(false);
+      expect(heard).not.toHaveBeenCalled();
+    });
+  });
   describe('the streetlights', () => {
     const [x, y] = [232, 170] as const;
     const lamp: [number, number] = [x, y];

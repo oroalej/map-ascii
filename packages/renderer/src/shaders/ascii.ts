@@ -24,6 +24,20 @@ export const LETTERS = [
 ];
 const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
 
+/** The flashlight's round: how bright its rim gets, character by character inward, and the rest of it. */
+const BEAM = {
+  rim: [0, 0.3, 0.55, 0.75],
+  around: 0.88,
+  /** So much of the way out from its middle it is brightest. */
+  middle: 0.5,
+  /** By so many characters its rim runs in and out. */
+  uneven: 1.4,
+  /** What is this bright by itself starts to shine, and does. */
+  shines: [0.45, 0.85],
+  /** The lower, the more it shows of what is dark. */
+  lift: 0.4,
+} as const;
+
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
@@ -207,6 +221,8 @@ uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
 uniform float u_rainSlant;
 uniform int u_rainGlyph;
 uniform vec3 u_rainColor;
+uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
+uniform vec3 u_lightDay;       // what takes the night off a color
 out vec4 o_color;
 ${cellHashGlsl}
 // A name's ink here, and whether one is.
@@ -220,6 +236,21 @@ vec2 labelInk(vec2 at) {
   return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+// How much of the flashlight falls on a character: in steps, the last ones along its rim a character
+// wide each, and uneven, as every character is lit as a whole.
+float litAt(ivec2 slot) {
+  float uneven = float(cellHash((u_base + slot) & 4095) & 255u) / 255.0 - 0.5;
+  float away = length((vec2(slot) + 0.5) * u_box - u_offset - u_light.xy);
+  float deep = (u_light.z - away) / u_box.x + ${float(BEAM.uneven)} * uneven;
+  return u_light.w * (${BEAM.rim.map((lit, i) => `deep < ${float(i)} ? ${float(lit)} : `).join('')}away < u_light.z * (${float(BEAM.middle)} + 0.15 * uneven) ? 1.0 : ${float(BEAM.around)});
+}
+// A color in that light: as by day, and all the brighter the darker it is. What shines by itself
+// keeps its own.
+vec3 relit(vec3 color, float lit) {
+  vec3 day = color * mix(u_lightDay, vec3(1.0), smoothstep(${float(BEAM.shines[0])}, ${float(BEAM.shines[1])}, peakOf(color)));
+  float peak = max(peakOf(day), 0.001);
+  return mix(color, day / peak * pow(min(peak, 1.0), ${float(BEAM.lift)}), lit);
+}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec2 all = u_size * ${SCENE}.0;
@@ -235,6 +266,12 @@ void main() {
   ivec2 box = ivec2(u_box);
   vec4 pick = texelFetch(u_picks, at / box, 0);
   int glyph = int(pick.a * 255.0 + 0.5);
+  float lit = u_light.w > 0.0 ? litAt(at / box) : 0.0;
+  if (lit > 0.0) {
+    // Bare ground shows its grain. Black is no ground: it is kept clear round someone, or an edge.
+    if ((glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph += lit > 0.8 ? ${LETTERS.indexOf(':')} : ${LETTERS.indexOf('.')};
+    pick.rgb = relit(pick.rgb, lit);
+  }
   // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
@@ -247,7 +284,7 @@ void main() {
     float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
     if (float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)}) {
       glyph = u_rainGlyph;
-      pick.rgb = u_rainColor * ${float(RAIN.ink)};
+      pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
     }
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;

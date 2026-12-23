@@ -12,6 +12,7 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
@@ -41,6 +42,8 @@ export type DrawingFrame = PickGrid & {
   puffs?: Float64Array | undefined;
   /** What answers the visitor's clicks (touch.ts). */
   touches?: readonly LiveTouch[] | undefined;
+  /** The visitor's flashlight, while it shines (touch/flashlight.ts): animals' eyes shine in it. */
+  light?: Beam | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
   carried?: CarriedLook | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */

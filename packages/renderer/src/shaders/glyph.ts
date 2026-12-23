@@ -173,6 +173,16 @@ float lampOn(int g, float time, vec2 sampleCell) {
   return lampStutter(g >> 3);
 }`;
 
+/** The night: from how much less than daylight on, its tint and the full moon's, and how much of it shows. */
+export const NIGHT = {
+  from: 0.3,
+  tint: [0.4, 0.48, 0.78],
+  moonlit: [0.6, 0.64, 0.76],
+  share: 0.85,
+  moonShare: 0.2,
+} as const;
+const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
+
 /**
  * Lighting helpers: darkness starts after twilight, daylit warms dusk and cools moonlit nights,
  * toned brightens foliage only by day, and fillOf tints each class's background. Lamps fade in
@@ -189,15 +199,15 @@ float lampOn(int g, float time, vec2 sampleCell) {
  */
 export const ambientGlsl = /* glsl */ `
 float darkness() {
-  return smoothstep(0.3, 1.0, 1.0 - u_daylight);
+  return smoothstep(${float(NIGHT.from)}, 1.0, 1.0 - u_daylight);
 }
 
 vec3 daylit(vec3 color) {
   float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
   color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
   color = min(color * (1.0 + u_noonLift * smoothstep(0.35, 0.9, u_daylight)), vec3(1.0));
-  vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
-  return mix(color, color * tint, darkness() * (0.85 - 0.2 * u_moon)) * cloudShade;
+  vec3 tint = mix(${vec3(NIGHT.tint)}, ${vec3(NIGHT.moonlit)}, u_moon);
+  return mix(color, color * tint, darkness() * (${float(NIGHT.share)} - ${float(NIGHT.moonShare)} * u_moon)) * cloudShade;
 }
 `;
 
