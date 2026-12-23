@@ -10,8 +10,9 @@ import {
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { LOW_SCREEN, SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
+import { LOW_SCREEN, MOUSE, SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
 import { useEmojiStore } from '@/state/emoji';
+import { useFlashlightStore } from '@/state/flashlight';
 import { useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { useQualityStore } from '@/state/quality';
@@ -74,7 +75,7 @@ const run = (progress = 0, id = 'street') => ({
 });
 
 let container: HTMLDivElement, map: HTMLCanvasElement, root: Root;
-let media: { width: number; low: boolean; reduced: boolean };
+let media: { width: number; low: boolean; reduced: boolean; mouse: boolean };
 const mediaListeners = new Set<() => void>();
 const stopProcession = vi.fn(() => useUiStore.setState({ procession: null }));
 
@@ -142,12 +143,13 @@ const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  media = { width: DESKTOP, low: false, reduced: false };
+  media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() {
       if (query === SMALL_SCREEN) return media.width <= 640;
       if (query === LOW_SCREEN) return media.low;
+      if (query === MOUSE) return media.mouse;
       return query === WIDE_SCREEN ? media.width >= 1024 : media.reduced;
     },
     addEventListener: (_: string, listener: () => void) => mediaListeners.add(listener),
@@ -182,6 +184,7 @@ beforeEach(() => {
   useSoundStore.setState({ enabled: false });
   useSpeechStore.setState({ enabled: true, translation: null });
   useEmojiStore.setState({ enabled: true });
+  useFlashlightStore.setState({ enabled: true });
   useTourStore.setState({ tours: [tour], dataStatus: 'ready', menuOpen: false });
   useUiStore.setState({ processions: [], procession: null, factsVisible: false });
   map = document.createElement('canvas');
@@ -238,6 +241,39 @@ it('opens and closes with M, except while typing or with a modifier, and keeps t
   expect(document.activeElement).toBe(map);
 });
 
+it('switches the flashlight with F too, open or closed, where a mouse can carry it', async () => {
+  await mount(DESKTOP);
+  const lit = () => useFlashlightStore.getState().enabled;
+  expect(button('Flashlight').getAttribute('aria-keyshortcuts')).toBe('F');
+  focus(map);
+  expect(press('f')).toBe(true);
+  expect([lit(), button('Flashlight').ariaPressed]).toEqual([false, 'false']);
+  click('Menu');
+  press('F', { shiftKey: true });
+  expect(lit()).toBe(true);
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'repeat'])
+    press('f', { [modifier]: true });
+  focus(search());
+  expect(press('f')).toBe(false);
+  expect(lit()).toBe(true);
+
+  // Life or not is nothing to it, but it needs a mouse, from close up, and says so.
+  click('Menu');
+  focus(map);
+  act(() => useLifeStore.setState({ enabled: false }));
+  expect(button('Flashlight').disabled).toBe(false);
+  act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 16.9 } }));
+  expect(button('Flashlight').disabled).toBe(true);
+  expect(described(button('Flashlight'))).toBe('Zoom in to z 17 for the flashlight.');
+  press('f');
+  act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
+  expect(described(button('Flashlight'))).toBeUndefined();
+  mediaChanged({ mouse: false });
+  expect(described(button('Flashlight'))).toBe('The flashlight needs a mouse.');
+  press('f');
+  expect(lit()).toBe(true);
+});
+
 it('sets the time, wind, season and quality in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
   act(() => radio('Time', '12:00').click());
@@ -260,6 +296,7 @@ it('sets the time, wind, season and quality in one click, and flips each toggle'
     ['Sound', useSoundStore],
     ['Speech', useSpeechStore],
     ['Emoji', useEmojiStore],
+    ['Flashlight', useFlashlightStore],
     ['Life', useLifeStore],
   ] as const) {
     const before = store.getState().enabled;

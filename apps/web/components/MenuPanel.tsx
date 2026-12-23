@@ -2,19 +2,22 @@
 
 import type { WindChoice } from '@atlas/renderer';
 import {
+  FLASHLIGHT_ZOOM,
   seasonalWind,
   windArrow,
   type ClimateConfig,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
 } from '@atlas/shared';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
+import { useMouse } from '@/lib/screen';
+import { flashlightNear, toggleFlashlight, useFlashlightStore } from '@/state/flashlight';
 import { TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
-import { useAtlasInstance } from '@/state/store';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
@@ -137,6 +140,47 @@ function QualityControl() {
   );
 }
 
+/** The readouts and the light of the map itself, and the link to it. */
+function MapToggles() {
+  const noteId = useId();
+  const coordinates = useMenuStore((s) => s.coordinates);
+  const flashlight = useFlashlightStore((s) => s.enabled);
+  const near = useAtlasStore((s) => flashlightNear(s.camera?.zoom));
+  const mouse = useMouse();
+  const note = !mouse
+    ? 'The flashlight needs a mouse.'
+    : !near
+      ? `Zoom in to z ${FLASHLIGHT_ZOOM} for the flashlight.`
+      : undefined;
+  return (
+    <>
+      <div className={styles.toggles}>
+        <Toggle
+          label="Coordinates"
+          on={coordinates}
+          title="The position of the middle of the view, by the scale"
+          onToggle={() => useMenuStore.setState({ coordinates: !coordinates })}
+        />
+        <Toggle
+          label="Flashlight"
+          on={flashlight}
+          disabled={note !== undefined}
+          title="After dark your mouse lights up the street"
+          describedBy={note && noteId}
+          shortcut="F"
+          onToggle={toggleFlashlight}
+        />
+        <CopyLink />
+      </div>
+      {note && (
+        <p id={noteId} className={styles.note}>
+          {note}
+        </p>
+      )}
+    </>
+  );
+}
+
 function CopyLink() {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => {
@@ -193,7 +237,6 @@ export function MenuPanel({
 }: MenuPanelProps & { id: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusReturn(ref, menuButton);
-  const coordinates = useMenuStore((s) => s.coordinates);
   // Seasons, events and conversations belong to the present-day city.
   const past = usePastShown();
   return (
@@ -214,15 +257,7 @@ export function MenuPanel({
       <LifeControls dialogue={dialogue} />
       <MenuSection title="Map">
         <QualityControl />
-        <div className={styles.toggles}>
-          <Toggle
-            label="Coordinates"
-            on={coordinates}
-            title="The position of the middle of the view, by the scale"
-            onToggle={() => useMenuStore.setState({ coordinates: !coordinates })}
-          />
-          <CopyLink />
-        </div>
+        <MapToggles />
       </MenuSection>
     </div>
   );
