@@ -3490,7 +3490,7 @@ describe('label focus in the renderer frame', () => {
     expect(request.mock.calls.at(-1)![0].step.dt).toBeCloseTo(0.099, 2);
   });
 
-  it('draws everyone on the way from one answer to the next, and follows them there', async () => {
+  it('draws everyone between two answers, holds whoever is hovered, and follows them', async () => {
     atlas.destroy();
     const answer = (at: number): Hosts.FrameView => ({
       // Ten meters a second, for a car.
@@ -3535,16 +3535,19 @@ describe('label focus in the renderer frame', () => {
     });
     await vi.dynamicImportSettled();
     const raster = {
-      owners: new Uint32Array(1),
-      life: new Uint8Array(4),
+      owners: new Uint32Array(20_000).fill(1),
+      life: Uint8Array.from(
+        { length: 80_000 },
+        (_, i) => [0, classId('life_vehicle'), 1, 0][i % 4]!,
+      ),
       crowdMask: undefined,
       revision: 0,
     } as unknown as ReturnType<typeof lifeRaster>;
     vi.mocked(lifeRaster).mockReturnValue(raster);
     onTestFinished(() => void vi.mocked(lifeRaster).mockReturnValue(null));
-    const run = (frames: number) =>
+    const run = (frames: number, ms = 17) =>
       Array.from({ length: frames }, () => {
-        draw((at += 17));
+        draw((at += ms));
         const [car] = atlas.getSurroundings().agents;
         return { lng: car?.lng ?? NaN, x: car ? atlas.project([car.lng, car.lat])[0] : NaN };
       });
@@ -3560,6 +3563,22 @@ describe('label focus in the renderer frame', () => {
     expect(known.some(({ view }) => view.agents === packed)).toBe(true);
     expect(packed[0]!.lng).toBeLessThanOrEqual(seen.at(-1)!.lng);
 
+    // The simulation here never stops them, but the picture does, from the frame after.
+    const road = classId('road_mid');
+    labelFixture.requests.mockImplementation(
+      (_fbo, _attachment, _rect, done: (bytes: Uint8Array) => void) =>
+        done(Uint8Array.of(road, road, 0, 0)),
+    );
+    onTestFinished(() => void labelFixture.requests.mockReset());
+    input.intents!.hover([2, 3]);
+    run(3);
+    const [held, ...still] = run(4).map(({ lng }) => lng);
+    for (const lng of still) expect(lng).toBeCloseTo(held!, 12);
+    input.intents!.hover(null);
+    const back = [held!, ...run(90).map(({ lng }) => lng)];
+    for (let i = 1; i < back.length; i++)
+      expect((back[i]! - back[i - 1]!) / (0.017 * 9e-5)).toBeLessThan(2.5);
+
     vi.spyOn(TapCapture, 'captureTap').mockImplementation(
       (_point, tap, _frame, _reads, _attachment, _current, done) => {
         done({ ...tap, agent: 0 });
@@ -3570,6 +3589,10 @@ describe('label focus in the renderer frame', () => {
     run(150);
     const places = run(30).map(({ x }) => x);
     expect(Math.max(...places) - Math.min(...places)).toBeLessThan(0.1);
+    // Nor do they shake where a picture is slow, and the camera moves only every so many frames.
+    run(60, 60);
+    const slow = run(30, 60).map(({ x }) => x);
+    expect(Math.max(...slow) - Math.min(...slow)).toBeLessThan(0.5);
   });
 
   it('paces idle hover gusts and ripples at the ordinary animation cadence', () => {

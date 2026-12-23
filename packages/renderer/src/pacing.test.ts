@@ -24,13 +24,13 @@ import {
 } from './pacing';
 
 it('moves a following camera with the animation, and less often where a picture is slow', () => {
-  expect(followDue(1033, 1000, 17)).toBe(true);
-  expect(followDue(1017, 1000, 17)).toBe(false);
-  expect(followDue(1017, 1000, 17, true)).toBe(true);
-  expect(followDue(1100, 1000, 100)).toBe(false);
-  expect(followDue(1150, 1000, 100)).toBe(true);
+  expect(followDue(1033, 1000, 17, IDLE_FRAME_MS)).toBe(true);
+  expect(followDue(1017, 1000, 17, IDLE_FRAME_MS)).toBe(false);
+  expect(followDue(1017, 1000, 17, ACTIVE_FRAME_MS)).toBe(true);
+  expect(followDue(1100, 1000, 100, IDLE_FRAME_MS)).toBe(false);
+  expect(followDue(1150, 1000, 100, IDLE_FRAME_MS)).toBe(true);
   // Never so seldom that they leave the picture.
-  expect(followDue(1250, 1000, 500)).toBe(true);
+  expect(followDue(1250, 1000, 500, IDLE_FRAME_MS)).toBe(true);
 });
 
 describe('animationDue', () => {

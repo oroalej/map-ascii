@@ -916,6 +916,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ? undefined
           : { id: agent.inspectionId, generation: drawnLife?.generation };
       inspectionRevision++;
+      glide.hold(agent?.inspectionId);
       drawDirty = true;
     },
   );
@@ -1564,10 +1565,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lifeAgents: VisibleAgent[] = [];
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
-  /** Everyone's poses for this moment (life/glide.ts); a held picture keeps those it has. */
+  /**
+   * Everyone's poses for this moment (life/glide.ts); a held picture keeps those it has, and one
+   * whose camera follows someone until that moves too, or they would shake in the middle.
+   */
   const easeLife = () => {
     if (!lifePause.inspecting) glide.accept(host.latest(), lifePause.time);
-    glide.advance(lifePause.time);
+    if (!ride || !rideWaits) glide.advance(lifePause.time);
   };
   const drawLife = (at: number, wind: WindNow) => {
     if (!targets || !themeRes || !placement) return;
@@ -2375,6 +2379,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     rideHeldUntil = 0,
     rideMovedAt = -Infinity,
     rideReportedAt = -Infinity;
+  /** Whether a slow machine draws this frame without having moved it. */
+  let rideWaits = false;
   /** How far a drag has pulled since the ride or the last pull, CSS px. */
   let pull = { x: 0, y: 0, at: -Infinity };
   /** Whether the last tap was on someone to follow, and so not on what lies under them. */
@@ -2403,17 +2409,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * machine moves it less often than it draws (pacing.ts `followInterval`).
    */
   const advanceRide = (now: number) => {
+    rideWaits = false;
     if (!ride) return;
     if (!lifeRunning()) {
       rideAt = now;
       return;
     }
-    if (
-      now < rideHeldUntil ||
-      !followDue(now, rideAt, stillCostMs, framesLight) ||
-      !cameraDue(now, frameAnchor, { reducedMotion, watched: true })
-    )
-      return;
+    if (now < rideHeldUntil) return;
+    rideWaits = !followDue(now, rideAt, stillCostMs, frameInterval(now, lastInput, framesLight));
+    if (rideWaits || !cameraDue(now, frameAnchor, { reducedMotion, watched: true })) return;
     const dt = Math.max(0, now - rideAt) / 1000;
     rideAt = now;
     // Where they are drawn next, so they stand still in the middle.

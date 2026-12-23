@@ -99,8 +99,9 @@ describe('Glide', () => {
     ['60 fps', 1 / 60, 0.05],
     ['30 fps', 1 / 30, 0.066],
     ['144 fps', 1 / 144, 0.04],
-  ])('goes evenly at %s though answers come unevenly', (_name, frameS, gapS) => {
-    const went = drive(frameS, gapS, (step) => 0.008 + 0.045 * Math.abs(dice(step)));
+    ['60 fps on a slow machine', 1 / 60, 0.09, 0.08],
+  ])('goes evenly at %s though answers come unevenly', (_name, frameS, gapS, tookS = 0.008) => {
+    const went = drive(frameS, gapS, (step) => tookS + 0.045 * Math.abs(dice(step)));
     const pace = went.slice(Math.ceil(5 / frameS)).map((far) => far / (frameS * 10));
     expect(Math.min(...went)).toBeGreaterThanOrEqual(-1e-6);
     // All but one frame in a hundred, when an answer is later than any before it.
@@ -221,14 +222,70 @@ describe('Glide', () => {
     expect(from.people![0]!.lateral).toBe(1);
   });
 
+  it('takes and adds at once whoever a command does, and has the rest go on as they were', () => {
+    const { glide, on } = between([agent(1, 0), agent(2, 5)], [agent(1, 1), agent(2, 6)]);
+    on(0.5);
+    // It leaves the time as it was, and so does an answer while Life's clock stands.
+    for (let i = 0; i < 2; i++) {
+      glide.accept(view(0.05, [agent(3, 9), agent(1, 1)]), 0.075);
+      glide.advance(0.075);
+      expect(glide.agents.map((a) => [a.inspectionId, +east(a).toFixed(2)])).toEqual([
+        [3, 9],
+        [1, 0.5],
+      ]);
+      expect(glide.view!.agents).toHaveLength(2);
+    }
+    let was = 0.5;
+    for (let i = 0; i < 9; i++) {
+      const at = east(on(0.2)[1]!);
+      expect(at).toBeGreaterThanOrEqual(was);
+      expect(at - was).toBeLessThan(0.3);
+      was = at;
+    }
+    expect(was).toBeCloseTo(1, 9);
+  });
+
+  it('holds whoever the pointer is on where they are drawn, and lets them catch up after', () => {
+    const glide = new Glide();
+    let [now, at, held] = [0, 0, false];
+    const seen: number[] = [];
+    const run = (steps: number) => {
+      for (let i = 0; i < steps * 3; i++) {
+        if (i % 3 === 0) {
+          glide.accept(view(now, [agent(1, at), agent(2, now * 10)]), now);
+          if (!held) at += 0.5;
+        }
+        glide.advance((now += 0.05 / 3));
+        expect(east(glide.agents[1]!)).toBeLessThanOrEqual(now * 10);
+        seen.push(east(glide.agents[0]!));
+      }
+      return seen.splice(0);
+    };
+    const place = run(20).at(-1)!;
+    const other = east(glide.agents[1]!);
+    glide.hold(1);
+    // The simulation takes a step more to hear of it, and has it well ahead.
+    expect(Math.max(...run(1).map((x) => Math.abs(x - place)))).toBeLessThan(1e-6);
+    held = true;
+    expect(Math.max(...run(20).map((x) => Math.abs(x - place)))).toBeLessThan(1e-6);
+    expect(at - place).toBeGreaterThan(0.5);
+    // The cells and the pointer go by the answer that is reached, which has it there too.
+    expect(east(glide.view!.agents[0]!)).toBeCloseTo(place, 6);
+    expect(east(glide.agents[1]!) - other).toBeCloseTo(10.5, 0);
+    glide.hold(undefined);
+    held = false;
+    const after = run(40);
+    const steps = after.map((x, i) => x - (after[i - 1] ?? place));
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-6);
+    // No hop: at most about twice its pace of half a meter in three frames.
+    expect(Math.max(...steps)).toBeLessThan(0.4);
+    expect(steps.at(-1)).toBeCloseTo(0.5 / 3, 3);
+    expect(at - after.at(-1)!).toBeLessThan(2);
+  });
+
   it('shows another season, city or event at once', () => {
     const { glide, on } = between([agent(1, 0)], [agent(1, 1)]);
     on(0.5);
-    // A command took someone away and left the time as it was.
-    const kept = view(0.05, []);
-    glide.accept(kept, 0.08);
-    glide.advance(0.08);
-    expect(glide.view).toBe(kept);
     const city = view(0.1, [agent(1, 9)], { generation: 2 });
     glide.accept(city, 0.12);
     expect(glide.agents).toBe(city.agents);

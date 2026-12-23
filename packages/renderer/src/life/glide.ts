@@ -10,7 +10,7 @@ import { MAX_STEP_S } from './config';
 
 export const GLIDE = {
   /** The furthest behind the simulation, seconds. */
-  maxLagS: 0.18,
+  maxLagS: 0.3,
   /**
    * Out of so many of the last answers, the one waited for longest says how far behind. Enough of
    * them that a hitch every few seconds is counted on, and doesn't hold everybody up again.
@@ -27,6 +27,8 @@ export const GLIDE = {
   /** Whoever got further than this, meters and meters a second, didn't drive there. */
   hopM: 2,
   hopMps: 40,
+  /** How long whoever was held takes to get to where the simulation stopped them, seconds. */
+  returnS: 0.8,
 } as const;
 
 const METERS_PER_DEGREE = 111_320;
@@ -38,12 +40,62 @@ type Part = (share: number) => void;
 
 const between = (from: number, to: number, share: number) => from + (to - from) * share;
 
-/**
- * Who shares an identity (the cars of a train) goes by their order. Only a line and a ball are
- * known without one.
- */
+/** Only a line and a ball are known without an identity. */
 const keyOf = ({ inspectionId, drawSeed, line, prop }: VisibleAgent) =>
   inspectionId ?? drawSeed ?? (line ? 'line' : prop === 'ball' ? prop : undefined);
+
+/**
+ * Who of `to` each of a list is, asked for one after the other. Who shares an identity (the cars of
+ * a train) goes by their order.
+ */
+const finder = (to: readonly VisibleAgent[]) => {
+  const first = new Map<number | string, number>();
+  const same = new Int32Array(to.length);
+  for (let i = to.length - 1; i >= 0; i--) {
+    const key = keyOf(to[i]!);
+    if (key === undefined) continue;
+    same[i] = first.get(key) ?? -1;
+    first.set(key, i);
+  }
+  return (agent: VisibleAgent) => {
+    const key = keyOf(agent);
+    const at = key === undefined ? undefined : first.get(key);
+    if (at === undefined || at < 0) return;
+    first.set(key!, same[at]!);
+    return to[at]!;
+  };
+};
+
+type Place = Pick<VisibleAgent, 'lng' | 'lat' | 'ahead' | 'side'>;
+/** Whom the pointer holds: where all of that identity were drawn, and since when they are let go. */
+type Stay = { id: number; places: Place[]; since?: number };
+type Point = [number, number];
+const mixed = (from: Point | undefined, to: Point | undefined, share: number): Point | undefined =>
+  from && to ? [between(from[0], to[0], share), between(from[1], to[1], share)] : from;
+
+/** An answer with whom it is about kept there, or part of the way back; none once that is over. */
+const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Stay) => {
+  const left = Math.min(1, 1 - (at - since) / GLIDE.returnS);
+  if (left <= 0) return;
+  const share = left * left * (3 - 2 * left);
+  let next = 0,
+    far = 0;
+  const agents = view.agents.map((agent) => {
+    const place = agent.inspectionId === id ? places[next++] : undefined;
+    if (!place) return agent;
+    const { lng, lat, ahead, side } = agent;
+    far = Math.max(far, Math.abs(place.lng - lng), Math.abs(place.lat - lat));
+    return {
+      ...agent,
+      lng: between(lng, place.lng, share),
+      lat: between(lat, place.lat, share),
+      ahead: mixed(ahead, place.ahead, share),
+      side: mixed(side, place.side, share),
+    };
+  });
+  // Further than they can have been ahead: the simulation doesn't hold them after all.
+  if (far * METERS_PER_DEGREE < GLIDE.hopMps * GLIDE.maxLagS) return { ...view, agents };
+};
 
 export class Glide {
   /** The answers from the last one reached on, and the clock: seconds of Life, less the stalls. */
@@ -54,6 +106,9 @@ export class Glide {
   private readonly waits = new Float64Array(GLIDE.waits);
   private waited = 0;
   private lag = 0;
+  /** The latest answer as it came. */
+  private latest: FrameView | undefined;
+  private stays: Stay[] = [];
 
   /** Whom the drawn poses belong to, in the same order as `view.agents`. */
   private shown: VisibleAgent[] = [];
@@ -65,7 +120,7 @@ export class Glide {
   /** How many degrees north a degree east is worth. */
   private wide = 1;
 
-  /** The answer the picture has reached: as it came, and never changed. */
+  /** The answer the picture has reached: as it came but for whom `hold` keeps, and never changed. */
   get view(): FrameView | undefined {
     return this.answers[0]?.view;
   }
@@ -79,7 +134,8 @@ export class Glide {
   }
 
   clear() {
-    this.answers.length = 0;
+    this.answers.length = this.stays.length = 0;
+    this.latest = undefined;
     this.show([]);
   }
 
@@ -89,21 +145,33 @@ export class Glide {
       this.clear();
       return;
     }
-    const last = this.answers.at(-1);
-    if (last && last.view.agents === view.agents && last.view.at === view.at) {
+    const last = this.answers.at(-1),
+      { latest } = this;
+    this.latest = view;
+    if (last && latest?.agents === view.agents && latest.at === view.at) {
       // Only what goes with them is new, such as the ground they may be seen on.
-      if (last.view.cellGuard !== view.cellGuard) last.view = view;
+      if (latest.cellGuard !== view.cellGuard) last.view = { ...view, agents: last.view.agents };
+      return;
+    }
+    const known = latest?.generation === view.generation ? latest?.at : undefined;
+    if (last && known !== undefined && view.at === known) {
+      // A command, or the clock stands: others may be there, and whoever was goes on from where
+      // they are drawn.
+      const seen = this.stay(view, last.at);
+      const drawn = finder(this.shown);
+      this.answers = [{ view: seen, at: last.at }];
+      if (this.clock < last.at)
+        this.answers.unshift({
+          view: { ...seen, agents: seen.agents.map((agent) => drawn(agent) ?? agent) },
+          at: this.clock,
+        });
+      this.show(this.answers[0]!.view.agents);
       return;
     }
     const at = (view.at ?? now) - this.stalled;
-    if (
-      !last ||
-      view.at === undefined ||
-      last.view.at === undefined ||
-      view.generation !== last.view.generation ||
-      at <= last.at
-    ) {
+    if (!last || view.at === undefined || known === undefined || at <= last.at) {
       // The first, or another city, season or event: as it is, at once.
+      this.stays.length = 0;
       this.answers = [{ view, at }];
       this.clock = at;
       this.seen = now;
@@ -115,7 +183,44 @@ export class Glide {
     this.waits[this.waited++ % GLIDE.waits] = now - this.stalled - last.at - over;
     this.lag = Math.min(GLIDE.maxLagS, Math.max(...this.waits) + GLIDE.spareS);
     this.stalled += over;
-    this.answers.push({ view, at: at - over });
+    this.answers.push({ view: this.stay(view, at - over), at: at - over });
+  }
+
+  /**
+   * Keeps whoever has this `id` where they are drawn: the simulation, which is ahead, stops them
+   * further on. Whoever was held before goes there once they are let go.
+   */
+  hold(id: number | undefined) {
+    const last = this.answers.at(-1);
+    // Without a time they are drawn right where the simulation has them.
+    if (!last || last.view.at === undefined) return;
+    for (const stay of this.stays) stay.since ??= last.at;
+    if (id === undefined) return;
+    const places = this.shown
+      .filter(({ inspectionId }) => inspectionId === id)
+      .map(({ lng, lat, ahead, side }) => ({
+        lng,
+        lat,
+        ahead: mixed(ahead, ahead, 0),
+        side: mixed(side, side, 0),
+      }));
+    if (!places.length) return;
+    const stay = { id, places };
+    this.stays = [...this.stays.filter((stay) => stay.id !== id), stay];
+    for (const answer of this.answers)
+      answer.view = keep(answer.view, answer.at, stay) ?? answer.view;
+    this.show(this.answers[0]!.view.agents);
+    this.advance(this.seen);
+  }
+
+  /** An answer with those who are held where they are, or on their way back from there. */
+  private stay(view: FrameView, at: number): FrameView {
+    this.stays = this.stays.filter((stay) => {
+      const kept = keep(view, at, stay);
+      if (kept) view = kept;
+      return !!kept;
+    });
+    return view;
   }
 
   /** Moves everyone on to `now`: never back, and never past the latest answer. */
@@ -149,14 +254,7 @@ export class Glide {
   /** Finds everyone in the next answer, `gap` seconds on. Who isn't there stays, and then is gone. */
   private pair(from: readonly VisibleAgent[], to: readonly VisibleAgent[], gap: number) {
     this.paired = true;
-    const first = new Map<number | string, number>();
-    const same = new Int32Array(to.length);
-    for (let i = to.length - 1; i >= 0; i--) {
-      const key = keyOf(to[i]!);
-      if (key === undefined) continue;
-      same[i] = first.get(key) ?? -1;
-      first.set(key, i);
-    }
+    const find = finder(to);
     this.wide = Math.cos(((from[0]?.lat ?? 0) * Math.PI) / 180);
     const reach = Math.max(GLIDE.hopM, GLIDE.hopMps * gap) / METERS_PER_DEGREE;
     if (this.poses.length < from.length * STRIDE)
@@ -164,11 +262,8 @@ export class Glide {
     this.shown = from.slice();
     for (let i = 0; i < from.length; i++) {
       const agent = from[i]!;
-      const key = keyOf(agent);
-      const at = key === undefined ? undefined : first.get(key);
-      if (at === undefined || at < 0) continue;
-      first.set(key!, same[at]!);
-      const next = to[at]!;
+      const next = find(agent);
+      if (!next) continue;
       if (next.kind !== agent.kind || next.vehicle !== agent.vehicle) continue;
       if (Math.hypot((next.lng - agent.lng) * this.wide, next.lat - agent.lat) > reach) continue;
       this.shown[i] = this.set(agent, next) ?? agent;

@@ -81,17 +81,15 @@ export const stillDue = (now: number, drawnAt: number, costMs: number, everyMs =
 const FOLLOW_REST = 1.5,
   FOLLOW_MOST_MS = 250;
 /**
- * How long a camera that follows someone waits between moves. Each one redraws the whole picture,
- * `costMs`; between them only whoever moves is drawn, so a slow machine keeps some time to itself.
+ * How long a camera that follows someone waits between moves: a frame of the animation
+ * (`frameInterval`), so that they never move without it. Each one redraws the whole picture,
+ * `costMs`, so a slow machine waits longer, to keep some time to itself.
  */
-export const followInterval = (costMs: number, light = false) =>
-  Math.max(
-    light ? ACTIVE_FRAME_MS : IDLE_FRAME_MS,
-    costMs > IDLE_FRAME_MS ? Math.min(FOLLOW_MOST_MS, costMs * FOLLOW_REST) : 0,
-  );
+export const followInterval = (costMs: number, frameMs: number) =>
+  Math.max(frameMs, costMs > IDLE_FRAME_MS ? Math.min(FOLLOW_MOST_MS, costMs * FOLLOW_REST) : 0);
 /** Whether that camera may move at `now`. */
-export const followDue = (now: number, movedAt: number, costMs: number, light = false) =>
-  due(now, movedAt, followInterval(costMs, light));
+export const followDue = (now: number, movedAt: number, costMs: number, frameMs: number) =>
+  due(now, movedAt, followInterval(costMs, frameMs));
 
 /**
  * The anchor after drawing at `now`. A frame drawn late keeps the ideal phase, so the next one

@@ -645,9 +645,9 @@ describe('tap arbitration', () => {
   });
   it('drops stale frame handles and invalid candidate indices without selecting an owner', () => {
     const f = fixture();
-    f.sources.finish([]);
+    for (let i = 0; i < 15; i++) f.sources.finish([]);
     expect(resolveTap({ ...f.tap, agent: 0 }, f.sources, f.handlers).action).toBe('agent');
-    for (let i = 0; i < 7; i++) f.sources.finish([]);
+    f.sources.finish([]);
     expect(resolveTap(f.tap, f.sources, f.handlers).action).toBeUndefined();
     expect(
       resolveTap({ ...f.tap, frame: f.sources.frame, agent: 5 }, f.sources, f.handlers).action,
