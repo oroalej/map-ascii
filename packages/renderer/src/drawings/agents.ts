@@ -38,6 +38,7 @@ import {
   ARTS,
   artStamp,
   craftStamp,
+  eyed,
   FACINGS,
   lamped,
   layered,
@@ -189,6 +190,8 @@ const PET_RATES: Partial<Record<NonNullable<VisibleAgent['rest']>, number>> = {
   groom: 1.6,
   purr: 3,
 };
+/** The color their eyes shine in. */
+const EYES = { cat: 0xd2ff6e, dog: 0xffdf8c };
 /** Wings down, half way, up and half way again. */
 const WINGS = [0, 1, 2, 1];
 /** Those that have a way of their own of standing around. */
@@ -587,6 +590,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let spin = 0;
   /** In the visitor's gust (life/blown.ts): how far through its flight their hat is; they hold on. */
   let hatAt: number | undefined, braced: boolean | undefined;
+  /** What an animal's eyes are drawn with while they shine (stamps.ts `eyed`). */
+  let eyes: string | undefined;
   /**
    * One drawn by hand, turned the way it heads, or as `turn` says; `step` picks among its steps, and
    * `worn` (`WORN`) goes over it.
@@ -617,11 +622,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     step %= steps;
     const drawing = drawings[facing * steps + step]!;
-    const plain = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
+    const own = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
+    const shining = eyes;
+    const plain = shining ? () => eyed(own(), shining) : own;
     // The way it is drawn, which is to the nearest eighth of a turn.
     const angle = (eighths * Math.PI) / 4;
     add(
-      `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}`,
+      `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}${eyes ?? ''}`,
       () => (lamps ? lamped(plain(), angle, box[1] / box[0], lamps) : plain()),
       x,
       y,
@@ -798,6 +805,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const whim = (agent: VisibleAgent, rate: number) =>
     time && idOf(agent) !== undefined ? ownOf(idOf(agent), 64 + beat(agent, rate)) : 1;
 
+  /** The way from a place to the middle of the visitor's flashlight, canvas px, if that lights it. */
+  const litFrom = (x: number, y: number): [number, number] | undefined => {
+    const { light } = frame;
+    if (!light || light.strength < 0.5) return;
+    const [dx, dy] = [light.at[0] - x, light.at[1] - y];
+    return Math.hypot(dx, dy) < light.reach ? [dx, dy] : undefined;
+  };
   /** A dog trots, then stands wagging its tail, sits and lies down; a cat grooms and curls up. */
   const pet = (agent: VisibleAgent, name: 'dog' | 'cat', x: number, y: number) => {
     const { flap } = agent;
@@ -805,12 +819,19 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const paint = paintOf(agent.paint);
     const own = ownOf(id, 21);
     const rest = restOf(agent, time);
+    const does = agent.rest;
+    const stares = does === 'stare' || does === 'hop';
+    const lit = (stares || (name === 'dog' && does !== 'purr')) && litFrom(x, y);
+    // One that keeps still looks into the light.
+    if (lit && does && Math.hypot(...lit) > 2 * box[0]) [fx, fy] = lit;
     const [dog, left] = [name === 'dog', fx < 0 ? 1 : 0];
     let pose: FigureName = name;
     let step = dog && !size ? GAIT[flap & 3]! : flap;
-    const does = agent.rest;
     const shake = agent.shakes && time ? beat(agent, 7) : undefined;
-    if (does && shake !== undefined) step = 3 + (shake & 1);
+    if (stares) {
+      step = 0;
+      if (does === 'hop' && size < SIZES.length) y -= box[1];
+    } else if (does && shake !== undefined) step = 3 + (shake & 1);
     else if (does && (does !== 'groom' || !dog))
       [pose, step] =
         does === 'sniff'
@@ -828,7 +849,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       else if (rest > 3 + 8 * own) [pose, step] = ['dog-sit', +(whim(agent, 0.8) < 0.35)];
       else step = whim(agent, 0.5) < 0.7 ? 3 + (beat(agent, 5) & 1) : 1;
     }
-    figure(pose, step, x, y, paint, CREAM, pose === name ? 0 : left, COATS[(own * 4) | 0] ?? paint);
+    // One above the other where the head is at its side, as in most of the drawings.
+    if (lit) eyes = pose !== name || Math.abs(fx) > 2 * Math.abs(fy) ? ':' : '"';
+    const [accent, crown] = [lit ? EYES[name] : CREAM, COATS[(own * 4) | 0] ?? paint];
+    figure(pose, step, x, y, paint, accent, pose === name ? 0 : left, crown);
+    eyes = undefined;
     if (shake === undefined) return;
     // The rain flies off to one side and then the other.
     for (let i = 0; i < 4; i++) {

@@ -183,10 +183,11 @@ void main() {
   else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
+  else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = ${vec(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${vec(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {

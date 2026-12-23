@@ -63,6 +63,8 @@ export const Role = {
   brake: 28,
   /** Its paint, shining by itself: a window that has just been lit. */
   glow: 29,
+  /** An animal's eyes in the visitor's flashlight, in its second color (`eyed`). */
+  eyes: 30,
 } as const;
 export type Role = number;
 
@@ -565,6 +567,21 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
         }
     }
   }
+  return { cols, rows, cells };
+}
+
+/** `stamp` of an animal whose eyes shine: `eyes` in place of its head, or of all there is of it. */
+export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
+  const cells = plain.slice();
+  const body = Array.from({ length: cols * rows }, (_, i) => i * 2).filter(
+    (at) => plain[at + 1]! > Role.clear,
+  );
+  // Its head is in the light, or is all that shows of one curled up small.
+  const head =
+    body.find((at) => plain[at + 1] === Role.lit) ??
+    body.find((at) => plain[at] === 64) ??
+    body[0]!;
+  [cells[head], cells[head + 1]] = [eyes.charCodeAt(0), Role.eyes];
   return { cols, rows, cells };
 }
 

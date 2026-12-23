@@ -20,6 +20,7 @@ import { themes } from '../theme';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
+import { Role } from './stamps';
 
 const raster = vi.hoisted(() => ({
   current: null as null | { crowd: { cells: object[] } },
@@ -867,4 +868,42 @@ it('has a cat and a dog that are petted lie and tremble', () => {
     expect(looks(pet, 1, 100)).toHaveLength(2);
     expect(looks(pet, 0)).not.toEqual(looks({ ...pet, rest: 'lie' }, 0));
   }
+});
+
+it("shines in a dog's eyes, which look its way, and in a cat's only while it stares", () => {
+  /** What it is drawn as with the light at so many px from it. */
+  const lit = (over: Partial<VisibleAgent>, dx: number, dy = 0, strength = 1) => {
+    const made = stamps.length;
+    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+    const frame = frameOf(
+      [agent(0, 0, over)],
+      {},
+      {
+        time: 100,
+        daylight: 0,
+        light: { at: [450 + dx, 350 + dy], reach: 180, strength, day: [2, 2, 1] },
+      },
+    );
+    const [first] = draw(frame);
+    return { stamp: stamps.slice(made)[0]!, row: first!.row };
+  };
+  const eyes = (stamp: string) =>
+    stamp.split(',').filter((role, i) => i % 2 && +role === Role.eyes).length;
+  for (const flap of [0, 1]) {
+    expect(eyes(lit({ kind: 'dog', flap }, 100).stamp)).toBe(1);
+    expect(eyes(lit({ kind: 'dog', flap }, 300).stamp)).toBe(0);
+    expect(eyes(lit({ kind: 'dog', flap }, 100, 0, 0.1).stamp)).toBe(0);
+  }
+  expect(eyes(lit({ kind: 'dog', rest: 'purr' }, 100).stamp)).toBe(0);
+  expect(eyes(lit({ kind: 'cat', rest: 'sit' }, 100).stamp)).toBe(0);
+  expect(eyes(lit({ kind: 'cat', rest: 'stare' }, 100).stamp)).toBe(1);
+  // One that stands turns its head to the light, and one that walks goes on as it was.
+  const [east, south] = [100, 0].map((dx) => lit({ kind: 'dog', rest: 'sniff' }, dx, 100 - dx));
+  expect(east!.stamp).not.toBe(south!.stamp);
+  const walks = [100, 0].map((dx) => lit({ kind: 'dog', flap: 0 }, dx, 100 - dx).stamp);
+  expect(walks[0]).toBe(walks[1]);
+  // It jumps a character up as it is startled.
+  const [hops, stares] = (['hop', 'stare'] as const).map((rest) => lit({ kind: 'cat', rest }, 100));
+  expect(hops!.stamp).toBe(stares!.stamp);
+  expect(stares!.row - hops!.row).toBe(1);
 });

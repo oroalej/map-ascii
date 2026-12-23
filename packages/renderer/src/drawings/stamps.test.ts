@@ -5,6 +5,7 @@ import {
   ARTS,
   artStamp,
   craftStamp,
+  eyed,
   lamped,
   FACINGS,
   layered,
@@ -370,4 +371,22 @@ it('keeps an animal in its place while its tail, wings or legs move', () => {
       expect([cols, rows], `${name} ${i}`).toEqual([first.cols, first.rows]);
     });
   }
+});
+
+it('has the eyes of every dog and cat shine in place of the head, and changes nothing else', () => {
+  const pets = (Object.keys(ARTS) as (keyof typeof ARTS)[]).filter((name) =>
+    /^(dog|cat)(-(sit|lie))?$/.test(name),
+  );
+  expect(pets).toHaveLength(6);
+  for (const name of pets)
+    for (const art of ARTS[name].flat()) {
+      const plain = artStamp(art);
+      const shining = eyed(plain, ':');
+      const changed = [...plain.cells.keys()].filter((i) => plain.cells[i] !== shining.cells[i]);
+      // One character, and what it is.
+      expect(new Set(changed.map((i) => i >> 1)).size).toBe(1);
+      const [at] = changed;
+      expect(shining.cells[(at! & ~1) + 1]).toBe(Role.eyes);
+      expect('o@,').toContain(String.fromCharCode(plain.cells[at! & ~1]!));
+    }
 });
