@@ -172,7 +172,18 @@ it('rings the bell of a listed church, and leaves the rest to their facts', () =
   expect(down).toContain('/_o_\\');
   expect(back).toContain('^-.');
   expect(down).toMatch(/\( +\.\^\. +\)/);
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 1.86, tall: 3.07 })).toMatch(/\( +A +\)/);
+  // It has room as long as a church is larger than it, and is one character from further away.
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('/_o_\\');
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +A +\)/);
+  // The roof is cleared all round it.
+  for (const age of [0.1, 0.55, 1]) {
+    const marks = marksAt(touches, age);
+    const drawn = new Set(marks.map(({ across, down }) => `${across} ${down}`));
+    for (const { glyph, across, down } of marks)
+      if (glyph !== ' ' && Math.abs(across) < 5 && Math.abs(down) < 2)
+        for (const dx of [-1, 0, 1])
+          for (const dy of [-1, 0, 1]) expect(drawn).toContain(`${across + dx} ${down + dy}`);
+  }
   // Rung again, it is one bell still.
   expect(click({ ...listed, again: 1 }, church).touches.map(({ key }) => key)).toEqual(
     touches.map(({ key }) => key),
