@@ -385,14 +385,17 @@ export type FigureName =
   | PersonFigure
   | 'idle'
   | 'child-idle'
+  | 'hang'
   | Worn
   | 'dog'
   | 'dog-sit'
   | 'dog-lie'
+  | 'dog-purr'
   | 'cat'
   | 'cat-sit'
   | 'cat-groom'
   | 'cat-lie'
+  | 'cat-purr'
   | 'carabao'
   | 'hand-tractor'
   | 'cart'

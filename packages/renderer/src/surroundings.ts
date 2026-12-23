@@ -81,6 +81,7 @@ export type SoundingAgent = Pick<
   | 'drawSeed'
   | 'aboard'
   | 'resting'
+  | 'rest'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
 export type Interaction = { lng: number; lat: number } &
@@ -93,6 +94,8 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'lamp'; on: boolean }
     /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
     | { kind: 'outage'; on: boolean; crowd: boolean }
+    /** Someone is petted, picked up, or down again; `water`: they fell into it. */
+    | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
     | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
   );
 export type SoundingPlace = {

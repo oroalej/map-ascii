@@ -169,7 +169,6 @@ import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
 import { describeAgent } from './life/describe';
-import { HoldLine, type HoldAct } from './life/hold';
 import { pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
@@ -232,6 +231,8 @@ import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
+import type { CarriedLook } from './carry';
+import type { Hand, HandMap } from './touch/hand';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
@@ -1412,8 +1413,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let hold: Hold | undefined;
   let holdGeneration: number | undefined;
   let carriedAt = -Infinity;
-  /** Whoever is petted or carried, as the simulation is told of it. */
-  const hands = new HoldLine();
+  /** The hand that pets or carries someone (touch/hand.ts), and how whoever is in it looks now. */
+  let hand: Hand | undefined;
+  let carried: CarriedLook | undefined;
   /** The brownout there is, if any. */
   const currentOutage = (): Outage | undefined => undefined;
   const isDark = () => {
@@ -1430,6 +1432,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     requestedFireworks = undefined;
     if (!lifeActive() || lost) {
       dropHold();
+      hand?.clear();
       touches?.clear();
       touching = [];
       reportTouchMoods();
@@ -1577,7 +1580,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const pointer = lifePointer(size);
       if (flight) clearTaps();
       const tapBatch = taps.batch(drawnLife?.generation);
-      const held = hands.message(drawnLife?.generation);
+      const held = hand?.message();
       const stepDelta = lifePause.delta;
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
@@ -1722,7 +1725,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
-      if (hands.consume(drawnLife?.hold)?.state === 'refused') dropHold();
+      hand?.answer(drawnLife?.hold);
       agents = drawnLife?.agents ?? [];
       folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
@@ -2436,7 +2439,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const advanceRide = (now: number) => {
     if (!ride) return;
-    if (!lifeRunning() || hold?.busy) {
+    if (!lifeRunning() || hold?.busy || hand?.full) {
       rideAt = now;
       return;
     }
@@ -2589,6 +2592,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           (modules) => {
             [surfaces, roads, drawings, touch] = modules;
             touches = new touch.Touches();
+            hand = new touch.Hand(handMap);
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2716,6 +2720,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       updateSun(now);
     }
     lifeAgents = [];
+    hand?.clear();
     touches?.clear();
     cellDirty = true;
     cellsFor = null;
@@ -2906,6 +2911,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       touching = touches?.now(now) ?? [];
       const ring = hold?.ring(now);
       if (ring) touching = [...touching, ring];
+      carried = hand?.full
+        ? hand.look(
+            now,
+            (at) => viewportFor(camera, cssSize()).unproject([...at]) as [number, number],
+          )
+        : undefined;
+      if (carried) {
+        carriedAt = now;
+        touching = [...touching, touch!.bubbleOf(carried, camera.zoom)];
+      }
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -3251,6 +3266,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             followed: ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() ? drawnLife?.puffs : undefined,
             touches: touching,
+            carried,
             fixtures,
             clock: {
               at: lifeView()?.signalClock ?? 0,
@@ -3389,6 +3405,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             owners: raster?.owners ?? EMPTY_OWNERS,
             life: raster?.life ?? EMPTY_LIFE_CELLS,
             agents: lifeAgents,
+            holds: !!touch && camera.zoom >= touch.TOUCH_ZOOM,
             folklore: folkloreQuads,
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
@@ -3559,13 +3576,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ...point,
     ]) as [number, number];
 
-  const hand = ({ act, agent }: { act: HoldAct; agent: VisibleAgent }, pointer: string): Grip => {
-    const at = [agent.lng, agent.lat] as const;
-    hands.begin({ act, who: agent.inspectionId!, at, pointer }, drawnLife?.generation);
-    return {
-      move: (point) => hands.move(groundAt(point)),
-      end: (broken) => hands.end(broken ? 'back' : 'down'),
-    };
+  const handMap: HandMap = {
+    groundAt,
+    generation: () => drawnLife?.generation,
+    zoom: () => camera.zoom,
+    find: (id) => lifeAgents.find(({ inspectionId }) => inspectionId === id),
+    drop: dropHold,
+    stir: (stirred, at) => touches!.add(stirred, at),
+    heard: (what) => emit('interact', what),
   };
   /** Who takes what a hold is on, each by its own rules. */
   const takers: {
@@ -3575,8 +3593,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       pointerType: string,
     ) => Grip | undefined;
   } = {
-    pet: (thing, _point, pointerType) => hand(thing, pointerType),
-    lift: (thing, _point, pointerType) => hand(thing, pointerType),
+    pet: (...on) => hand!.take(...on),
+    lift: (...on) => hand!.take(...on),
   };
 
   /** What a press that stays put is on (touch/hold.ts), and which part takes it. */
@@ -3588,7 +3606,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
       return agent && describeAgent(agent) ? agent : null;
     },
-    find: (id) => lifeAgents.find(({ inspectionId }) => inspectionId === id),
+    find: handMap.find,
     seen(agent, done) {
       const shown = shownFrame(),
         mine = hold;

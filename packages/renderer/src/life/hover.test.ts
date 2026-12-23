@@ -586,3 +586,21 @@ it('bounds evidence under uneven frames and rejects callbacks after a stalled se
   expect(emit).toHaveBeenLastCalledWith({ label: null, point: null });
   expect(requests).toHaveLength(0);
 });
+
+it('hints at a hold where holds work, and only on whom it would do something', () => {
+  const { hover, frame, emit, finish } = fixture();
+  hover.pointer([2, 3]);
+  const hint = (over: Partial<HoverFrame['agents'][number]>, holds: boolean) => {
+    frame.holds = holds;
+    frame.agents = [{ ...frame.agents[0]!, inspectionId: 10, ...over }];
+    hover.update(frame, 0);
+    finish();
+    hover.update(frame, 1);
+    const shown = emit.mock.lastCall![0];
+    return shown.label && shown.hold;
+  };
+  expect(hint({ vehicle: 'tricycle' }, true)).toBe('lift');
+  expect(hint({ vehicle: 'tricycle' }, false)).toBeUndefined();
+  expect(hint({ vehicle: 'jeepney' }, true)).toBeUndefined();
+  expect(hint({ kind: 'cat' }, true)).toBe('pet');
+});

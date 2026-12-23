@@ -44,7 +44,16 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
 const PLACES: Record<
   Exclude<
     Interaction['kind'],
-    'agent' | 'folklore' | 'procession' | 'knock' | 'bell' | 'lamp' | 'outage'
+    | 'agent'
+    | 'folklore'
+    | 'procession'
+    | 'knock'
+    | 'bell'
+    | 'lamp'
+    | 'outage'
+    | 'pet'
+    | 'lift'
+    | 'land'
   >,
   Answer
 > = {
@@ -140,6 +149,7 @@ export function answer(
       ...woken.map((sound) => ({ ...sound, after: comes, who })),
     ];
   }
+  if (tap.kind === 'pet' || tap.kind === 'lift' || tap.kind === 'land') return handled(tap);
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
@@ -162,6 +172,21 @@ export function answer(
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }
   return [{ name: 'greeting', rate }];
+}
+
+/** What is heard of whoever is petted, picked up or set down; a cat's purr goes on by itself (mix.ts). */
+function handled({
+  kind,
+  agent,
+  water,
+}: Extract<Interaction, { kind: 'pet' | 'lift' | 'land' }>): Answer[] {
+  // It stretches, half asleep already.
+  if (kind === 'pet') return agent.kind === 'dog' ? [{ name: 'yawn', rate: 1.2, gain: 0.6 }] : [];
+  // The heavier, the lower.
+  const rate = agent.vehicle ? 0.75 : agent.people?.[0]?.figure === 'child' ? 1.3 : 1;
+  // They have to fall there first.
+  if (water) return [{ name: 'plop', rate: 0.8 * rate, after: 0.2 }];
+  return [{ name: kind === 'lift' ? 'lift' : 'thump', rate }];
 }
 
 /** How a vehicle, a train or an animal answers, by how it took the click. */

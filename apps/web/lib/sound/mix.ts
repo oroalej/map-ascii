@@ -70,6 +70,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   devotees: 0.4,
   paddles: 0.36,
   openMass: 0.36,
+  purr: 0.16,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -141,6 +142,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepLeaves: 0.17,
   stepMud: 0.14,
   stepWet: 0.22,
+  lift: 0.12,
+  thump: 0.3,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -300,8 +303,10 @@ function listen(
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
     if (peddler && bellRingers?.has(peddler.id)) hear('vendorBell');
-  } else if (kind === 'dog') hear('bark');
-  else if (kind === 'cat') hear('meow');
+  } else if (kind === 'dog') {
+    // While it is petted it has nothing to bark at.
+    if (agent.rest !== 'purr') hear('bark');
+  } else if (kind === 'cat') hear(agent.rest === 'purr' ? 'purr' : 'meow');
   else if (kind === 'train') {
     if (agent.parked) return;
     hear('train');

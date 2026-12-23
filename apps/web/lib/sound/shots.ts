@@ -22,6 +22,7 @@ import {
 import { BREEZE_SHOTS } from './breeze';
 import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
+import { HAND_SHOTS } from './hands';
 import { PLACE_SHOTS } from './places';
 import type { ShotName } from './synth';
 import { TOUCH_SHOTS } from './touch';
@@ -1693,6 +1694,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...STEP_SHOTS,
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
+  ...HAND_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

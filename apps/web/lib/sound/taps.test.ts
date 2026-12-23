@@ -194,3 +194,26 @@ it('answers for a landmark by what it is', () => {
   expect(opened('osm:way/3', 'building_school')).toBe('schoolBell');
   expect(opened('osm:way/3', 'building_religious')).toBeUndefined();
 });
+
+it('hears whoever is petted, picked up and set down, lower the heavier they are', () => {
+  const hear = (kind: 'pet' | 'lift' | 'land', over: Partial<SoundingAgent>, water?: true) =>
+    answer({ kind, agent: agent(over), ...at, ...(water && { water }) });
+  expect(names(hear('pet', { kind: 'dog' }))).toEqual(['yawn']);
+  // A cat purrs for as long as it is petted (mix.ts).
+  expect(hear('pet', { kind: 'cat' })).toEqual([]);
+  const child = { people: [{ figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 }] } as const;
+  const tricycle = { kind: 'vehicle', vehicle: 'tricycle' } as const;
+  for (const [kind, name] of [
+    ['lift', 'lift'],
+    ['land', 'thump'],
+  ] as const) {
+    const [heavy, usual, light] = [tricycle, {}, child].map((who) => hear(kind, who as never)[0]!);
+    expect([heavy!.name, usual!.name, light!.name]).toEqual([name, name, name]);
+    expect(heavy!.rate).toBeLessThan(usual!.rate!);
+    expect(usual!.rate).toBeLessThan(light!.rate!);
+  }
+  // They fall there first.
+  const [plop, ...more] = hear('land', {}, true);
+  expect([plop!.name, more]).toEqual(['plop', []]);
+  expect(plop!.after).toBeGreaterThan(0);
+});

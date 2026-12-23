@@ -2,6 +2,7 @@ import { unpackGlyph } from '../glyphs/select';
 import type { Readback } from '../readback';
 import { describeAgent, describeFolklore } from './describe';
 import { followable } from '../follow';
+import { holdOf, type HoldAct } from './hold';
 import { pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
@@ -9,7 +10,8 @@ import { LIFE_AGENT_MASK } from './turn-signals';
 import { canReadLifeSurface, readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
 
 export type LifeHover =
-  { label: string; point: [number, number]; followable?: true } | { label: null; point: null };
+  | { label: string; point: [number, number]; followable?: true; hold?: HoldAct }
+  | { label: null; point: null };
 const HOVER_VALIDITY_MS = 250;
 const HOVER_RENEW_MS = HOVER_VALIDITY_MS / 2;
 const HOVER_MAX_VALIDITY_MS = 1000;
@@ -19,6 +21,8 @@ export type HoverFrame = LifeSurfaceFrame & {
   folklore?: readonly FolkloreQuad[];
   generation?: number;
   revision: number;
+  /** Whether a hold works here, so that it can be hinted at. */
+  holds?: boolean;
 };
 
 /** One bounded asynchronous visibility batch; no reads without a describable owner. */
@@ -91,16 +95,18 @@ export class LifeHoverController {
   private publish(label: string | null, agent?: VisibleAgent) {
     const point = label && this.point ? ([...this.point] as [number, number]) : null;
     const follow = label !== null && !!agent && followable(agent);
+    const hold = label !== null && agent && this.frame?.holds ? holdOf(agent) : undefined;
     if (
       label === this.output.label &&
       follow === (this.output.label !== null && !!this.output.followable) &&
+      hold === (this.output.label !== null ? this.output.hold : undefined) &&
       point?.[0] === this.output.point?.[0] &&
       point?.[1] === this.output.point?.[1]
     )
       return;
     this.output =
       label && point
-        ? { label, point, ...(follow && { followable: true }) }
+        ? { label, point, ...(follow && { followable: true }), ...(hold && { hold }) }
         : { label: null, point: null };
     this.emit(this.output);
   }

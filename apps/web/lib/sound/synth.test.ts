@@ -185,6 +185,13 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
   });
 
+  it('purrs low and soft, 25 times a second', () => {
+    const purr = sound('purr');
+    expect(pitchOfEnergy(purr)).toBeLessThan(400);
+    const loud = purr.map((v) => v * v);
+    expect(level(loud, 25, 0, 4)).toBeGreaterThan(5 * level(loud, 18, 0, 4));
+  });
+
   it('rings the basketball at the note of the air inside it', () => {
     const ring = (f: number) => level(sound('bounce'), f, 0.03, 0.08);
     expect(ring(950)).toBeGreaterThan(4 * ring(1230));
