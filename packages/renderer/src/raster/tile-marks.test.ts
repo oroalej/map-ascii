@@ -3,12 +3,13 @@ import { classId, Flags, type RenderClass } from '../classes';
 import { cellHash } from '../glyphs/select';
 import { RoadRank, RoadShape } from './road-records';
 import { RoadBuilder } from './roads';
-import { AWNING, HEDGE, MARK_STRIDE, TileMark, tileMarks, WALK } from './tile-marks';
+import { HEDGE, MARK_STRIDE, TileMark, tileMarks, WALK } from './tile-marks';
 import { wallRecords } from './wall-records';
 
 const pointsOf = (...points: [x: number, y: number, cls: RenderClass, variant: number][]) => ({
   positions: Int16Array.from(points.flatMap(([x, y]) => [x, y])),
   meta: Uint8Array.from(points.flatMap(([, , cls, variant]) => [classId(cls), 0, 0, variant])),
+  indices: new Uint32Array(),
 });
 const NONE = pointsOf();
 const list = (marks: Float32Array | undefined) =>
@@ -84,19 +85,27 @@ it('looks for a sidewalk past either kerb of a street, but not of a service road
 });
 
 it('follows a mapped sidewalk along its middle, and no other path', () => {
-  const corners = [10, 20, 10, 24, 50, 24, 50, 20];
-  const strip = (flags: number) => ({
-    positions: Int16Array.from(corners),
-    meta: Uint8Array.from(Array.from({ length: 4 }, () => [classId('path'), 0, flags, 0]).flat()),
+  // A pad at a crossing, which a street has cut to five corners, and two stretches after it.
+  const pad = [0, 0, 6, 0, 6, 3, 3, 6, 0, 6];
+  const strips = [10, 20, 10, 24, 50, 24, 50, 20, 60, 20, 60, 24, 90, 24, 90, 20];
+  const ground = (flags: number) => ({
+    positions: Int16Array.from([...pad, ...strips]),
+    meta: Uint8Array.from(Array.from({ length: 13 }, () => [classId('path'), 0, flags, 0]).flat()),
+    indices: Uint32Array.from([
+      ...[4, 0, 1, 1, 2, 3, 3, 4, 1],
+      ...[5, 9].flatMap((at) => [at, at + 1, at + 2, at, at + 2, at + 3]),
+    ]),
   });
   const walks = (flags: number) =>
-    of(TileMark.sidewalk, tileMarks({ points: NONE, fills: strip(flags) }));
-  expect(walks(Flags.corridor | Flags.sidewalk)).toEqual([[10, 22, 50, 22]]);
+    of(TileMark.sidewalk, tileMarks({ points: NONE, fills: ground(flags) }));
+  expect(walks(Flags.corridor | Flags.sidewalk)).toEqual([
+    [10, 22, 50, 22],
+    [60, 22, 90, 22],
+  ]);
   expect(walks(Flags.corridor)).toEqual([]);
 });
 
-it("reaches out from a shop's walls to where a street would be, and from no other's", () => {
-  // As the map shows it, its building is below it.
+it("keeps a shop's walls, where its awnings hang, and no other's", () => {
   const house = [
     { x: 300, y: 300 },
     { x: 340, y: 300 },
@@ -114,10 +123,9 @@ it("reaches out from a shop's walls to where a street would be, and from no othe
       }),
     );
   expect(awnings(false)).toEqual([]);
-  const before = awnings(true).flatMap(([, ay, , by]) => (ay === by && ay! < 300 ? [ay!] : []));
-  expect(awnings(true)).toHaveLength(4 * AWNING.steps);
-  expect(before).toHaveLength(AWNING.steps);
-  expect(Math.min(...before)).toBeCloseTo(300 - 2 * AWNING.steps * AWNING.step, 3);
+  expect(awnings(true)).toHaveLength(4);
+  // Its building is on the right of each: below the one along its top.
+  expect(awnings(true)).toContainEqual([300, 300, 340, 300]);
 });
 
 it('expects a row of plants before some of the walls that are long enough', () => {
@@ -142,5 +150,6 @@ it('expects a row of plants before some of the walls that are long enough', () =
     0,
   ) as [number[]];
   expect(ax).toBe(500);
-  expect([ay, by]).toEqual([500 - 2 * (1 + HEDGE.open), 500 - 2 * (1 + HEDGE.open)].map((y) => Math.fround(y))); // prettier-ignore
+  // A meter before it.
+  expect([ay, by]).toEqual([498, 498]);
 });

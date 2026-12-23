@@ -30,17 +30,20 @@ export const TileMark = {
   sidewalk: 6,
   /** Beside a street's kerb: a sidewalk is drawn there if nothing is mapped. */
   verge: 7,
-  /** Before a shop's wall: it has an awning if a street is there. */
+  /** A shop's wall: an awning hangs from it if a street is before it. */
   awning: 8,
-  /** Before a wall: a row of plants grows along it if the ground there is open. */
+  /** A meter before a wall: a row of plants grows there if the ground is open. */
   hedge: 9,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
 
+/** The corners of a sidewalk's two triangles, from its first. */
+const STRIP = [0, 1, 2, 0, 2, 3];
+
 type Drawn = Pick<TileGeometry, 'roads' | 'walls'> & {
   points: Pick<TileGeometry['points'], 'positions' | 'meta'>;
-  fills: Pick<TileGeometry['fills'], 'positions' | 'meta'>;
+  fills: Pick<TileGeometry['fills'], 'positions' | 'meta' | 'indices'>;
 };
 
 export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array | undefined {
@@ -51,14 +54,18 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
       const [x, y] = [points.positions[i * 2]!, points.positions[i * 2 + 1]!];
       out.push(TileMark.furniture, x, y, x, y);
     }
-  // A stretch of sidewalk has four corners, two at each end (raster/geometry.ts `addSideStrip`).
+  // A stretch of sidewalk has four corners, two at each end, in two triangles (raster/geometry.ts
+  // `addSideStrip`). The pads at crossings are cut to any shape, and are passed by.
   const walk = classId('path');
-  for (let i = 0; i * 4 < fills.meta.length; i++)
-    if (fills.meta[i * 4] === walk && fills.meta[i * 4 + 2]! & Flags.sidewalk) {
-      const [ax, ay, bx, by, cx, cy, dx, dy] = fills.positions.subarray(i * 2, i * 2 + 8);
-      out.push(TileMark.sidewalk, (ax! + bx!) / 2, (ay! + by!) / 2, (cx! + dx!) / 2, (cy! + dy!) / 2); // prettier-ignore
-      i += 3;
-    }
+  const { indices } = fills;
+  for (let at = 0; at + 6 <= indices.length; at += 3) {
+    const i = indices[at]!;
+    if (fills.meta[i * 4] !== walk || !(fills.meta[i * 4 + 2]! & Flags.sidewalk)) continue;
+    if (!STRIP.every((corner, k) => indices[at + k] === i + corner)) continue;
+    const [ax, ay, bx, by, cx, cy, dx, dy] = fills.positions.subarray(i * 2, i * 2 + 8);
+    out.push(TileMark.sidewalk, (ax! + bx!) / 2, (ay! + by!) / 2, (cx! + dx!) / 2, (cy! + dy!) / 2); // prettier-ignore
+    at += 3;
+  }
   if (!roads) return out.length ? Float32Array.from(out) : undefined;
 
   const { records, unitMeters } = roads;
@@ -89,13 +96,12 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   for (let at = 0; walls && at < walls.length; at += WALL_STRIDE) {
     const [ax = 0, ay = 0, bx = 0, by = 0, , shop] = walls.subarray(at);
     const wall = [ax, ay, bx, by];
-    if (shop)
-      for (let i = 1; i <= AWNING.steps; i++) beside(TileMark.awning, wall, i * AWNING.step);
+    if (shop) out.push(TileMark.awning, ...wall);
     if (
       Math.hypot(bx - ax, by - ay) * unitMeters >= HEDGE.least &&
       (cellHash(bx - ax, by - ay) & 255) <= HEDGE.share
     )
-      beside(TileMark.hedge, wall, 1 + HEDGE.open);
+      beside(TileMark.hedge, wall, 1);
   }
   return out.length ? Float32Array.from(out) : undefined;
 }

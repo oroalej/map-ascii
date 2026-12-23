@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
-import { createLookout, lookAround, type LookFrame } from './in-view';
+import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
 import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { TileMark } from './raster/tile-marks';
@@ -35,6 +35,7 @@ const frame = (
   const camera: CameraState = { lng: LNG, lat: LAT, zoom };
   return {
     camera,
+    dpr: 2,
     bounds: [west, south, east, north],
     read: {
       texels,
@@ -66,9 +67,9 @@ const agent = (
   const [lng, lat] = at(x, y);
   return { kind, lng, lat, flap: 0, ahead: [lng + lngOf(1), lat], ...over };
 };
-/** All that is seen, but for what is always there on such ground. */
-const seen = (of: LookFrame) =>
-  lookAround(of).seen.filter((name) => name !== 'details' && name !== 'plants');
+const ALWAYS: readonly Seen[] = ['details', 'standing', 'kerbs', 'plants'];
+/** All that is seen, but for what is always there on such ground from so near. */
+const seen = (of: LookFrame) => lookAround(of).seen.filter((name) => !ALWAYS.includes(name));
 
 it('sees who is on screen, and not the boat, the cart or the stall a loaded tile has elsewhere', () => {
   const around = [
@@ -155,8 +156,10 @@ it('finds the paint and the furniture on screen, each from where there is room f
   );
   const names = ['crosswalks', 'stop-lines', 'one-way', 'furniture'];
   expect(seen(frame('road_mid', { tiles: all }))).toEqual(names);
-  // On a low tier the cells make them.
-  expect(lookAround(frame('road_mid', { tiles: all, streets: false })).seen).toEqual(names);
+  // On a low tier the cells make them, and furniture from farther away than a drawing would.
+  const low = { tiles: all, streets: false };
+  expect(seen(frame('road_mid', low))).toEqual(names);
+  expect(seen(frame('road_mid', low, [], 18))).toContain('furniture');
   expect(lookAround(frame('road_mid', { tiles: all }, [], 16))).toEqual({
     seen: [],
     installations: [],
@@ -190,13 +193,36 @@ it('tells a sidewalk that is drawn from one that has no room, and from a path', 
 });
 
 it('finds a shop by an awning over the street before it, up close', () => {
-  const awning = { tiles: tiles(mark(TileMark.awning, [-6, 30], [3, 30])) };
-  expect(seen(frame('road_minor', awning))).toEqual(['shops']);
-  expect(seen(frame('path', awning))).toEqual(['shops']);
-  expect(seen(frame('road_minor', awning, [], 19))).toEqual([]);
-  // Its wall is over a yard, not a street.
-  expect(seen(frame('paving', awning))).toEqual([]);
-  expect(seen(frame('road_minor', { tiles: tiles(mark(TileMark.awning, [-9, 30], [-1, 30])) }))).toEqual([]); // prettier-ignore
+  // The upper wall of a house, which goes on past the screen. A cell is 2 m.
+  const wall = (y: number) => ({ tiles: tiles(mark(TileMark.awning, [-6, y], [3.5, y])) });
+  const street = (y: number, cls: RenderClass = 'road_minor') =>
+    [0, 1, 2, 3].map((x) => [x, y, cls] as const);
+  for (const cls of ['road_minor', 'path'] as const)
+    expect(seen(frame('building', wall(30), street(28, cls))), cls).toEqual(['shops']);
+  expect(seen(frame('building', wall(30), street(27)))).toEqual(['shops']);
+  expect(seen(frame('building', wall(30), street(28), 19))).toEqual([]);
+  // The street is too far from it, or behind the house; it looks over a yard; or a tree hides it.
+  expect(seen(frame('building', wall(30), street(25)))).toEqual([]);
+  expect(seen(frame('building', wall(30), street(32)))).toEqual([]);
+  expect(seen(frame('building', wall(30), street(28, 'paving')))).toEqual([]);
+  expect(seen(frame('building', wall(30), [...street(28), ...street(30, 'tree_crown')]))).toEqual([]); // prettier-ignore
+  // The street before it is all there is on the screen.
+  expect(seen(frame('road_minor', wall(61)))).toEqual([]);
+});
+
+it('has room for what a character of whole pixels leaves room for, as the drawings do', () => {
+  const room = (zoom: number, dpr: number, streets = true) =>
+    lookAround(frame('paving', { dpr, streets }, [], zoom)).seen.filter((name) =>
+      ['standing', 'kerbs'].includes(name),
+    );
+  // A character is rounded up to 7 px here on a plain screen, and to 6.5 on a sharp one.
+  expect(room(18.68, 1)).toEqual(['standing']);
+  expect(room(18.68, 2)).toEqual(['standing', 'kerbs']);
+  expect(room(18.4, 1)).toEqual([]);
+  expect(room(18.4, 2)).toEqual(['standing']);
+  // Without drawings what stands there is a cell, which shows from farther away.
+  expect(room(17.5, 1, false)).toEqual(['standing']);
+  expect(room(16, 1, false)).toEqual([]);
 });
 
 it('counts the crowd of an event, whom nobody simulates', () => {
@@ -225,7 +251,7 @@ it('finds flowers and shrubs where the ground is open and near enough to grow th
   const bare = Array.from({ length: 361 }, (_, i) => patch(i)).filter((at) => !grows('paving', {}, at)); // prettier-ignore
   expect(bare.some((at) => grows('building_part', {}, at))).toBe(true);
   // A row of plants grows along a wall with open ground before it.
-  const row = { tiles: tiles(mark(TileMark.hedge, [20, 30], [40, 30])) };
+  const row = { tiles: tiles(mark(TileMark.hedge, [20, 30.5], [40, 30.5])) };
   const yard = [28, 29, 30, 31].flatMap((x) => [29, 30, 31].map((y) => [x, y, 'grass'] as const));
   expect(grows('paving', row, yard)).toBe(true);
   expect(grows('paving', row, yard, 19)).toBe(false);
@@ -260,11 +286,14 @@ it('names the installations on screen, each from where it is drawn', () => {
     to: at(70, 30),
   });
   const names = (zoom: number, fixtures: StreetFixture[]) =>
-    lookAround(frame('park', { fixtures, installations, streets: false }, [], zoom)).installations;
+    lookAround(frame('park', { fixtures, installations }, [], zoom)).installations;
   const far = rides(90, [40, 40]);
   expect(names(20, [tree, far, lights])).toEqual(['Tree', 'Lights']);
   expect(names(18.5, [tree, far, lights])).toEqual(['Tree']);
   expect(names(18, [tree, far, lights])).toEqual([]);
+  // On a low tier the cells make them all.
+  const low = { fixtures: [tree, far, lights], installations, streets: false };
+  expect(lookAround(frame('park', low, [], 18)).installations).toEqual(['Tree', 'Lights']);
   // A fair reaches as far as its grounds: from 60 m off the edge, over all the screen, or turned.
   expect(names(18, [rides(90, [130, 10])])).toEqual(['Rides']);
   expect(names(18, [rides(30, [400, 400])])).toEqual(['Rides']);
@@ -293,7 +322,10 @@ it('reports only a change, and lets whoever moves out of sight linger a moment',
   const walker = frame('road_mid', { agents: [agent(30, 30, 'person')] });
   const empty = frame('road_mid');
   look(0, walker);
-  expect(last()).toEqual({ seen: ['details', 'people'], installations: [] });
+  expect(last()).toEqual({
+    seen: ['details', 'kerbs', 'people', 'standing'],
+    installations: [],
+  });
   look(250, walker);
   look(1000, empty);
   expect(report).toHaveBeenCalledTimes(1);
@@ -301,10 +333,10 @@ it('reports only a change, and lets whoever moves out of sight linger a moment',
   expect(report).toHaveBeenCalledTimes(1);
   look(2250, empty);
   expect(report).toHaveBeenCalledTimes(2);
-  expect(last().seen).toEqual(['details']);
+  expect(last().seen).toEqual(['details', 'kerbs', 'standing']);
   // What stands still goes at once.
   look(2500, { ...empty, streets: false });
-  expect(last().seen).toEqual([]);
+  expect(last().seen).toEqual(['kerbs', 'standing']);
   look(2750, { ...empty, streets: false });
   expect(report).toHaveBeenCalledTimes(3);
 });

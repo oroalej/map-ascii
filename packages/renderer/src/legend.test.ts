@@ -579,7 +579,7 @@ it('lists street details where they are painted, and sidewalks by the city polic
     'Sidewalks (partly derived)',
   );
   // There is no room for an arrow yet, nor for any of it from afar.
-  expect(details(18, ['road_mid'], { inView: all })).not.toContain('One-way');
+  expect(details(18, ['road_mid'])).not.toContain('One-way');
   expect(details(16, ['road_mid'], { inView: all })).toEqual([]);
 });
 
@@ -669,9 +669,22 @@ it('lists what stands in the street only where it is drawn, but the light of a l
   ] as const;
   expect(ids(20, false, looking())).toEqual(cells);
   expect(ids(18, false, looking('details'))).toEqual([...cells, 'info:season-lanterns']);
-  expect(ids(20, false, looking('details'))).toEqual(
-    expect.arrayContaining(['info:pedestrian-signals', 'info:utilities', 'info:season-bunting']),
+  const hung = 'info:season-bunting';
+  const near = [...cells.slice(0, 2), 'info:pedestrian-signals', 'info:utilities', 'info:palay'];
+  expect(ids(19, false, looking('details', 'standing'))).toEqual(
+    expect.arrayContaining(near) as string[],
   );
+  expect(ids(19, false, looking('details', 'standing'))).not.toContain(hung);
+  expect(ids(19, false, looking('details', 'standing', 'kerbs'))).toContain(hung);
+});
+
+it('lists a statue and an entrance while there is room for them, or a cell shows them', () => {
+  const ids = (...seen: Seen[]) =>
+    legendEntries('dark', 18, ['monument', 'entrance'], { inView: looking(...seen) }).map(
+      (e) => e.id,
+    );
+  expect(ids('details')).toEqual([]);
+  expect(ids('standing')).toEqual(['class:monument', 'class:entrance']);
 });
 
 it('describes memorial candles with Life off and gates informational seasonal crowds by person zoom', () => {

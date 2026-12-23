@@ -6,7 +6,9 @@
  * this is drawn.
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
-import { characterMeters, FITS, isFar } from './characters';
+import { asciiBox } from './ascii';
+import { FITS, isFar } from './characters';
+import { classId } from './classes';
 import { groundBits, TINY } from './drawings/agents';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
@@ -20,8 +22,8 @@ import { SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
-import { MARK_STRIDE, TileMark } from './raster/tile-marks';
-import { lngLatToTile } from './raster/tile-space';
+import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
+import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
@@ -31,8 +33,9 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
 /**
  * What the legend asks after: whoever moves, by group, the season's own of them, and the rest.
  * `details`: that what only has a drawing of its own shows at all, which a low tier goes without:
- * there the map's cells still make lamps, signals and paint, but no poles or pennants. `sidewalks`
- * are mapped, and `verges` drawn where nothing is.
+ * there the map's cells still make lamps, signals and paint, but no poles or pennants. `standing` and
+ * `kerbs`: that a character covers little enough ground for what stands in the streets, and for their
+ * kerbs and what hangs over them. `sidewalks` are mapped, and `verges` drawn where nothing is.
  */
 export type Seen =
   | LifeFocus
@@ -42,6 +45,8 @@ export type Seen =
   | 'moods'
   | 'fireworks'
   | 'details'
+  | 'standing'
+  | 'kerbs'
   | 'sidewalks'
   | 'verges'
   | 'crosswalks'
@@ -69,6 +74,8 @@ export type ClassRead = {
 
 export type LookFrame = {
   camera: CameraState;
+  /** Device px to a CSS px, as the map is drawn: characters take whole ones. */
+  dpr: number;
   bounds: LngLatBounds;
   read: ClassRead;
   agents: readonly VisibleAgent[];
@@ -117,23 +124,31 @@ function reaches({ lng, lat, ahead, vehicle }: VisibleAgent): Point[] {
   return half ? [[lng, lat], [lng + dx, lat + dy], [lng - dx, lat - dy]] : [[lng, lat]]; // prettier-ignore
 }
 
-type On = (cls: number | undefined) => boolean;
-const lies = (...grounds: number[]): On => {
-  return (cls) => cls !== undefined && grounds.includes(made[cls]!);
+type Class = number | undefined;
+const lies = (...grounds: number[]) => {
+  return (cls: Class) => cls !== undefined && grounds.includes(made[cls]!);
 };
-const open: On = (cls) => cls !== undefined && OPEN[cls] === 1;
+const open = (cls: Class) => cls !== undefined && OPEN[cls] === 1;
+const hung = lies(Ground.street, Ground.walk);
+const leaves = classId('tree_crown');
+/** Whether an awning shows on a wall here, with a street before it (`before`: so many m out). */
+function awning(cls: Class, before: (out: number) => Class): boolean {
+  if (cls === undefined || cls === leaves) return false;
+  for (let i = 1; i <= AWNING.steps; i++) if (hung(before(i * AWNING.step))) return true;
+  return false;
+}
 /**
  * What a tile's marks are (raster/tile-marks.ts): up to how many m a character they show, and on
  * what. The ground tells whether a sidewalk, an awning or a row of plants is there at all.
  */
-const MARKS: Readonly<Record<number, readonly [Seen, number, On]>> = {
+const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = {
   [TileMark.furniture]: ['furniture', FITS.standing, (cls) => !covered(cls)],
   [TileMark.crosswalk]: ['crosswalks', Infinity, (cls) => !covered(cls)],
   [TileMark.stop]: ['stop-lines', Infinity, (cls) => !covered(cls)],
   [TileMark.arrow]: ['one-way', FITS.arrows, (cls) => !covered(cls)],
   [TileMark.sidewalk]: ['sidewalks', Infinity, lies(Ground.walk)],
   [TileMark.verge]: ['verges', FITS.kerbs, lies(Ground.earth)],
-  [TileMark.awning]: ['shops', FITS.awnings, lies(Ground.street, Ground.walk)],
+  [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
 };
 /** How many cells apart a mark is looked for along its line. */
@@ -156,6 +171,7 @@ function findMarks(
     const { marks = [] } = mesh;
     const a = lngLatToTile(tile, west, north),
       b = lngLatToTile(tile, east, south);
+    const unit = metersPerUnit(tile);
     const place = (x: number, y: number): [number, number] => [
       ((x - a.x) / (b.x - a.x)) * cols,
       ((y - a.y) / (b.y - a.y)) * rows,
@@ -163,7 +179,9 @@ function findMarks(
     for (let i = 0; i < marks.length; i += MARK_STRIDE) {
       const kind = marks[i]!;
       const [name, most, shows] = MARKS[kind]!;
-      if (meters > most || seen.has(name)) continue;
+      // Without a drawing of its own, furniture shows as the cell it is in, from however far.
+      const cells = !streets && kind === TileMark.furniture;
+      if ((meters > most && !cells) || seen.has(name)) continue;
       if (kind === TileMark.verge ? !streets : kind === TileMark.hedge && !hedges) continue;
       const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
       // Most of a tile is off the screen.
@@ -172,16 +190,23 @@ function findMarks(
       const ends = [place(ax, ay), place(bx, by)] as const;
       const line = clipUtilityLine(...ends, cols, rows);
       if (!line) continue;
+      // The way out of a wall: its building is on the right.
+      const long = Math.hypot(bx - ax, by - ay) * unit || 1;
+      const out = place(a.x + (by - ay) / long, a.y + (ax - bx) / long);
+      const before = (x: number, y: number) => (meters: number) =>
+        at([x + out[0] * meters, y + out[1] * meters]);
       if (kind === TileMark.hedge) {
-        // The ground before the middle of a wall says whether there is a row along it.
-        const middle = at([(ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2]);
+        // The ground before its middle says whether there is a row at all.
+        const [x, y] = [0, 1].map((k) => (ends[0][k]! + ends[1][k]!) / 2) as [number, number];
+        const middle = before(x, y)(HEDGE.open);
         if (middle !== undefined && !open(middle)) continue;
       }
       const [[x0, y0], [x1, y1]] = line;
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / STRIDE);
       for (let k = 0; k <= steps && !seen.has(name); k++) {
         const along = steps ? k / steps : 0;
-        if (shows(at([x0 + (x1 - x0) * along, y0 + (y1 - y0) * along]))) seen.add(name);
+        const [x, y] = [x0 + (x1 - x0) * along, y0 + (y1 - y0) * along];
+        if (shows(at([x, y]), before(x, y))) seen.add(name);
       }
     }
   }
@@ -228,9 +253,11 @@ const crosses = ([west, south, east, north]: LngLatBounds, a: Point, b: Point) =
     north - south,
   );
 function installationsShown(
-  { bounds, fixtures, installations = [] }: LookFrame,
+  { bounds, fixtures, streets, installations = [] }: LookFrame,
   meters: number,
 ): string[] {
+  // Without drawings of their own, their cells show from however far.
+  const room = (most: number) => !streets || meters <= most;
   const names = new Map(installations.map(({ id, label }) => [id, label]));
   const shown = new Set<string>();
   const [west, south, east, north] = bounds;
@@ -249,8 +276,8 @@ function installationsShown(
       )
         shown.add(label);
     } else if (record.kind === 'light-string') {
-      if (meters <= FITS.kerbs && crosses(bounds, record.from, record.to)) shown.add(label);
-    } else if (record.kind === 'decorated-canopy' || meters <= FITS.standing) {
+      if (room(FITS.kerbs) && crosses(bounds, record.from, record.to)) shown.add(label);
+    } else if (record.kind === 'decorated-canopy' || room(FITS.standing)) {
       const { at, radius_m: reach } = record;
       const [lng, lat] = offsetUtility(at, reach, reach);
       const [dx, dy] = [lng - at[0], lat - at[1]];
@@ -262,9 +289,10 @@ function installationsShown(
 
 /** All that is on screen in this frame. */
 export function lookAround(frame: LookFrame): InView {
-  const { camera, bounds, read, agents, fireworks } = frame;
+  const { camera, dpr, bounds, read, agents, streets, fireworks } = frame;
   const seen = new Set<Seen>();
-  const meters = characterMeters(camera);
+  // As the shaders have it, whose characters are whole px large.
+  const meters = (metersPerCssPx(camera) * asciiBox(camera.zoom, dpr)[0]) / dpr;
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
@@ -288,7 +316,10 @@ export function lookAround(frame: LookFrame): InView {
   }
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) return { seen: [...seen], installations: [] };
-  if (frame.streets) seen.add('details');
+  if (streets) seen.add('details');
+  // Where the streets have no drawings, their cells show whatever the size.
+  if (!streets || meters <= FITS.standing) seen.add('standing');
+  if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
   findMarks(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters) };

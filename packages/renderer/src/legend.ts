@@ -217,8 +217,8 @@ const lifeGroups: Partial<Record<RenderClass, LifeFocus>> = {
 
 const ROADS = ['road_major', 'road_mid', 'road_minor'] as const satisfies readonly RenderClass[];
 
-/** What stands there small: drawn once a character covers no more than `FITS.standing`. */
-const STANDING: readonly RenderClass[] = ['monument', 'entrance', 'furniture'];
+/** What stands there small, and is drawn once there is room for it. */
+const STANDING: readonly RenderClass[] = ['monument', 'entrance'];
 
 /**
  * The legend entries for the classes the theme draws at `zoom`, in the theme's order. Classes
@@ -268,19 +268,25 @@ export function legendEntries(
   const theme = themes[themeName];
   const camera = { lng: 0, lat, zoom };
   const far = isFar(camera);
-  /** How much ground a character covers, m: what there is room to draw. */
+  /** How much ground a character covers, m, but for its rounding to a screen's pixels (in-view.ts). */
   const meters = characterMeters(camera);
   const thing = (hex: number) => css(Stuff.thing, hex);
   const onScreen = present && new Set(present);
   const has = (what: Seen) => !inView || inView.seen.includes(what) || focused === `life:${what}`;
+  const room = (what: 'standing' | 'kerbs' | 'arrows' | 'awnings', seen: Seen) =>
+    inView ? has(seen) : meters <= FITS[what];
+  /** Whether what stands in the streets shows, and the kerbs with what hangs over them. */
+  const standing = room('standing', 'standing');
+  const kerbs = room('kerbs', 'kerbs');
   /** Whether a class is drawn from this near or far, apart from its zoom band. */
   const drawn = (cls: RenderClass) =>
     cls === 'rail'
       ? !far // From afar the streets' lines leave the tracks out (shaders/drawings/streets.ts).
       : cls === 'admin_city'
         ? far // Up close it is lost among the ground's own characters.
-        : !STANDING.includes(cls) ||
-          (meters <= FITS.standing && (cls !== 'furniture' || has('furniture')));
+        : cls === 'furniture'
+          ? room('standing', 'furniture')
+          : standing || !STANDING.includes(cls);
   const byId = new Map<LegendEntryId, LegendEntry>();
   for (const [cls, style] of Object.entries(theme.styles) as [RenderClass, ClassStyle][]) {
     if (!life && (lifeClasses as readonly string[]).includes(cls)) continue;
@@ -325,7 +331,7 @@ export function legendEntries(
       glyphs: '*o%"',
       color: css(Stuff.grass, theme.styles.planting!.color),
     });
-  if (inView ? has('shops') : meters < FITS.awnings)
+  if (room('awnings', 'shops'))
     entries.push({
       id: 'info:shops',
       classes: [],
@@ -391,7 +397,6 @@ export function legendEntries(
       color: css(Stuff.road, theme.styles.road_mid!.color),
     });
   // Close in, a street has a sidewalk drawn wherever nothing is mapped beside it.
-  const kerbs = meters <= FITS.kerbs;
   const verges = inView ? has('verges') : kerbs;
   const walks = inView ? has('sidewalks') : !onScreen || onScreen.has('path');
   if (painted && (verges || walks))
@@ -410,7 +415,7 @@ export function legendEntries(
       glyphs: '===',
       color: css(Stuff.road, theme.styles.road_mid!.color),
     });
-  if (painted && meters <= FITS.arrows && has('one-way'))
+  if (painted && room('arrows', 'one-way'))
     entries.push({
       id: 'info:one-way',
       classes: [],
@@ -426,8 +431,7 @@ export function legendEntries(
       glyphs: zoom >= 19.4 ? '[@]' : '@',
       color: thing(theme.fixturePaints[5]!),
     });
-  const standing = detailed && meters <= FITS.standing;
-  if (standing && fixtures?.pedestrianSignals)
+  if (detailed && standing && fixtures?.pedestrianSignals)
     entries.push({
       id: 'info:pedestrian-signals',
       classes: [],
@@ -435,7 +439,7 @@ export function legendEntries(
       glyphs: '[i]',
       color: thing(theme.fixturePaints[5]!),
     });
-  if (standing && fixtures?.utilities)
+  if (detailed && standing && fixtures?.utilities)
     entries.push({
       id: 'info:utilities',
       classes: [],

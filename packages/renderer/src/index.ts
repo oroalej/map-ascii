@@ -1330,6 +1330,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const sparks = programs?.fireworks;
     lookout(now, {
       camera,
+      dpr,
       bounds: viewBounds(),
       read: classRead,
       agents: lifeAgents,
