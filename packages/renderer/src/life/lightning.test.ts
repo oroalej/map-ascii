@@ -1,0 +1,95 @@
+import { expect, it } from 'vitest';
+import { glowOf, LIGHTNING, strikeAt, type Strike } from './lightning';
+
+const { slot, over, nearest, farthest, sound, flicker } = LIGHTNING;
+const from = Date.UTC(2026, 11, 23) / 1000;
+const DAY = 86_400;
+/** Every strike of a day, and when it struck, seconds. */
+const strikes = (seed: number) => {
+  const found = new Map<number, Strike & { at: number }>();
+  for (let s = from; s < from + DAY; s += 6) {
+    const strike = strikeAt(s * 1000, seed);
+    if (strike) found.set(strike.id, { ...strike, at: s - strike.since });
+  }
+  return [...found.values()];
+};
+const day = strikes(5);
+
+it('has the same strike for everyone at one moment, and another over another city', () => {
+  const [one] = day;
+  const at = (seconds: number, seed = 5) => strikeAt((one!.at + seconds) * 1000, seed);
+  expect(at(0.1)).toEqual(at(0.1));
+  // One strike stays the same while time goes by.
+  expect(at(3)).toEqual({ ...at(0.5)!, since: expect.closeTo(3, 4) as number });
+  expect(at(-0.01)?.id).not.toBe(one!.id);
+  const other = strikes(6);
+  expect(other.slice(0, 20).map(({ far }) => far)).not.toEqual(
+    day.slice(0, 20).map(({ far }) => far),
+  );
+});
+
+it('strikes about twice a minute, near and far, on either side', () => {
+  const perMinute = day.length / (DAY / 60);
+  expect(perMinute).toBeGreaterThan(1.6);
+  expect(perMinute).toBeLessThan(2.1);
+  for (const { far, side, thunder } of day) {
+    expect(far).toBeGreaterThanOrEqual(0);
+    expect(far).toBeLessThanOrEqual(1);
+    expect(Math.abs(side)).toBeLessThanOrEqual(1);
+    // The farther, the later.
+    expect(thunder).toBeCloseTo((nearest + far * (farthest - nearest)) / 343);
+    expect(thunder).toBeGreaterThan(1.4);
+    expect(thunder).toBeLessThan(8.8);
+  }
+  const share = (test: (strike: Strike) => boolean) => day.filter(test).length / day.length;
+  expect(share(({ side }) => side < 0)).toBeCloseTo(0.5, 1);
+  expect(share(({ twice }) => twice)).toBeCloseTo(LIGHTNING.twice, 1);
+});
+
+it('leaves ten seconds between strikes, and lets each thunder come before the next', () => {
+  const longest = farthest / sound;
+  expect(slot - LIGHTNING.within).toBeGreaterThanOrEqual(10);
+  expect(slot - LIGHTNING.within).toBeGreaterThan(longest);
+  for (const [i, { at, thunder }] of day.slice(1).entries()) {
+    const gap = at - day[i]!.at;
+    expect(gap).toBeGreaterThanOrEqual(10);
+    expect(gap).toBeGreaterThan(thunder);
+  }
+});
+
+// WCAG 2.3.1 allows three flashes in a second. This is what keeps the map safe for those whom
+// flashing light harms and who have not asked for reduced motion: do not loosen it.
+it.each([120, 60, 30])('brightens at most twice in any second, at %i frames a second', (fps) => {
+  for (const { at } of day.slice(0, 100)) {
+    /** When it starts to get brighter. */
+    const rises: number[] = [];
+    let last = 0;
+    let rising = false;
+    for (let frame = -fps; frame < 3 * fps; frame++) {
+      const strike = strikeAt((at + frame / fps) * 1000, 5);
+      const glow = strike ? glowOf(strike, 0, 18) : 0;
+      expect(glow).toBeLessThanOrEqual(1);
+      if (glow > last && !rising) rises.push(frame / fps);
+      rising = glow > last;
+      last = glow;
+    }
+    expect(rises.length).toBeGreaterThan(0);
+    expect(rises.length).toBeLessThanOrEqual(2);
+  }
+});
+
+it('goes out, flickers on some strikes, and is weaker far off, by day and from high up', () => {
+  const strike: Strike = { id: 1, since: 0.04, far: 0, side: 0, thunder: 1.5, twice: true };
+  const at = (more: Partial<Strike>, daylight = 0, zoom = 18) =>
+    glowOf({ ...strike, ...more }, daylight, zoom);
+  expect(at({})).toBe(1);
+  expect(at({ since: 0 })).toBe(0);
+  for (const since of [over, 5, 40]) expect(at({ since })).toBe(0);
+  // The second time it lights up less, and only if it is one of those that do.
+  const again = flicker.at + LIGHTNING.rise;
+  expect(at({ since: again })).toBeCloseTo(flicker.light);
+  expect(at({ since: again, twice: false })).toBeLessThan(0.1);
+  expect(at({ far: 1 })).toBeCloseTo(LIGHTNING.dimmest);
+  expect(at({}, 1)).toBeCloseTo(0.45);
+  expect([14, 13, 12, 11].map((zoom) => at({}, 0, zoom))).toEqual([1, 0.5, 0, 0]);
+});

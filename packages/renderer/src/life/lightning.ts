@@ -1,0 +1,104 @@
+/**
+ * Lightning in a storm (SPEC.md §4): when it strikes, how far away, and how bright the map's
+ * characters are in its light. The real clock and the city's own sky (`skyAnchor`) decide, as they
+ * do for its showers (showers.ts), so every browser has the same strike at the same moment.
+ *
+ * Flashing light harms some people, and many of them never ask for reduced motion. So a strike is
+ * one rise of light or two, and never three in a second (WCAG 2.3.1); the next one comes
+ * `slot − within` seconds later at the earliest.
+ */
+import { utilitySeed } from '@atlas/shared';
+import { hashed, ramp } from './sky';
+
+export const LIGHTNING = {
+  /** Time is cut into slots this long, seconds, and so many of them have a strike, */
+  slot: 24,
+  chance: 0.75,
+  /** within this long of their start: about two a minute. */
+  within: 14,
+  /**
+   * How far away the nearest and the farthest strike, meters, from whatever the visitor looks at. The
+   * thunder of the farthest comes before the next strike, so only one is ever on its way.
+   */
+  nearest: 500,
+  farthest: 3000,
+  /** The speed of its thunder, meters a second. */
+  sound: 343,
+  /** The light is up in `rise` seconds, and dies away by e every `decay`. */
+  rise: 0.04,
+  decay: 0.13,
+  /** So many of them flicker: light up once more, weaker, `at` seconds after the first time. */
+  twice: 0.5,
+  flicker: { at: 0.38, light: 0.45, decay: 0.18 },
+  /** It is dark again after so long, seconds. */
+  over: 1.2,
+  /** How bright the farthest is; the nearest is 1. */
+  dimmest: 0.6,
+  /** How much of its light the day takes away. */
+  day: 0.55,
+  /**
+   * It turns a character this far toward this color, which its own brightness darkens by up to half:
+   * a roof still differs from a road, and nothing reaches white.
+   */
+  pale: 0.85,
+  color: [0.86, 0.93, 1],
+  /** Zoomed out, the map is not under the storm: none of it at `none`, all of it from `full` on. */
+  zoom: { none: 12, full: 14 },
+} as const;
+
+const DRAWS = {
+  comes: utilitySeed('lightning:comes'),
+  start: utilitySeed('lightning:start'),
+  far: utilitySeed('lightning:far'),
+  side: utilitySeed('lightning:side'),
+  twice: utilitySeed('lightning:twice'),
+} as const;
+
+export type Strike = {
+  /** Its slot: no other strike has the same. */
+  id: number;
+  /** Seconds since it struck. */
+  since: number;
+  /** How far away, from the nearest (0) to the farthest (1), and on which side: −1 (left) to 1. */
+  far: number;
+  side: number;
+  /** Seconds from its light to its thunder. */
+  thunder: number;
+  twice: boolean;
+};
+
+/** The last strike before `ms` (epoch), unless it is long gone. Called every frame. */
+export function strikeAt(ms: number, seed: number): Strike | undefined {
+  const { slot, chance, within, nearest, farthest, sound, twice } = LIGHTNING;
+  const seconds = ms / 1000;
+  const current = Math.floor(seconds / slot);
+  for (const id of [current, current - 1]) {
+    const draw = (what: keyof typeof DRAWS) => hashed(id, DRAWS[what] ^ seed);
+    const since = seconds - id * slot - within * draw('start');
+    if (since < 0 || draw('comes') >= chance) continue;
+    const far = draw('far');
+    return {
+      id,
+      since,
+      far,
+      side: 2 * draw('side') - 1,
+      thunder: (nearest + (farthest - nearest) * far) / sound,
+      twice: draw('twice') < twice,
+    };
+  }
+  return undefined;
+}
+
+/** How bright the characters are in a strike's light now, 0–1. */
+export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {
+  const { rise, decay, flicker, over, dimmest, day, zoom: seen } = LIGHTNING;
+  if (since >= over) return 0;
+  const pulse = (at: number, fall: number) =>
+    at < rise ? Math.max(0, at / rise) : Math.exp((rise - at) / fall);
+  const light = Math.max(
+    pulse(since, decay),
+    twice ? flicker.light * pulse(since - flicker.at, flicker.decay) : 0,
+  );
+  const strength = 1 - (1 - dimmest) * far;
+  return light * strength * (1 - day * daylight) * ramp(zoom, seen.none, seen.full);
+}

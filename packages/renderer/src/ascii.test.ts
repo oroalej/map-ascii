@@ -253,6 +253,17 @@ it('lets rain fall as characters that lean with the wind', () => {
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
+it("prints the map and whoever moves over it in a storm's lightning alike", () => {
+  const { pass } = setup();
+  const printMoving = vi.fn();
+  pass(view(), 'Mono', { flash: 0.6, printMoving });
+  expect(uniforms().print).toMatchObject({ u_flash: 0.6 });
+  expect(printMoving).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    expect.objectContaining({ u_flash: 0.6 }),
+  );
+});
+
 it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();

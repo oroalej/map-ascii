@@ -13,6 +13,7 @@ import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
+import { LIGHTNING } from '../life/lightning';
 import { RAIN } from '../life/wind';
 import { cellHashGlsl } from './hash';
 
@@ -183,7 +184,7 @@ void main() {
 `;
 
 /**
- * What lies over the map's characters: the names, and rain. The print of the map and that of whoever
+ * What lies over the map's characters: the names, rain, and a storm's lightning. The print of the map and that of whoever
  * glides over it (shaders/drawings/glide.ts) share it.
  */
 export const overGlsl = /* glsl */ `
@@ -198,6 +199,7 @@ uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
 uniform float u_rainSlant;
 uniform int u_rainGlyph;
 uniform vec3 u_rainColor;
+uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
 ${cellHashGlsl}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
@@ -226,6 +228,12 @@ bool dropAt(ivec2 site) {
   uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
   float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
   return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
+}
+// A character's color in lightning: pale, and the paler the brighter it is itself. The paper and the
+// names stay as they are, so the screen as a whole hardly brightens.
+vec3 flashed(vec3 color) {
+  float peak = max(color.r, max(color.g, color.b));
+  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * (0.5 + 0.5 * peak), ${float(LIGHTNING.pale)} * u_flash);
 }
 `;
 
@@ -271,7 +279,7 @@ void main() {
     pick.rgb = u_rainColor * ${float(RAIN.ink)};
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
-  vec3 color = mix(u_paper, pick.rgb, ink);
+  vec3 color = mix(u_paper, flashed(pick.rgb), ink);
   // A name dims the characters behind it, and keeps them off its own strokes.
   vec2 on = screen + u_labelShift;
   vec2 label = labelInk(on);

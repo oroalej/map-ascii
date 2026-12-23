@@ -114,6 +114,8 @@ export type AsciiFrame = {
   lined: boolean;
   weather: Weather;
   time: number;
+  /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
+  flash: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
   accent: ArrayLike<number>;
@@ -274,6 +276,7 @@ export function asciiPass(
     u_rainSlant: slant[0],
     u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
     u_rainColor: frame.rainColor,
+    u_flash: frame.flash,
     u_dpr: dpr,
   };
   setChangedUniforms(print, given, programs.fullUniforms);

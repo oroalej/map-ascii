@@ -164,6 +164,7 @@ import {
 } from './life/sky';
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
+import { glowOf, strikeAt } from './life/lightning';
 import { stepWetness, type Wetness } from './life/rain';
 import { showerAt, showerChance, type Shower } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
@@ -817,6 +818,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const currentRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+  /** Whether it storms: the visitor chose it, or it is the season's wind. */
+  const storming = (): boolean =>
+    prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
+  /** The storm's last lightning, by the real clock whatever hour the map shows; none with reduced motion. */
+  const lightning = () =>
+    storming() && !reducedMotion ? strikeAt(now().getTime(), sky.seed) : undefined;
+  /** How bright it was in the last frame. */
+  let flash = 0;
   /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
   const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
   let theme = themes[options.theme ?? 'dark'];
@@ -2466,8 +2475,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : atCityMinutes(now(), zone, life.time);
     const position = solarPosition(moment, camera.lng, camera.lat);
     const next = daylightAt(position.altitude);
-    const storm =
-      prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
+    cityMonth = cityTime(now(), zone).month;
+    const storm = storming();
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     const passing =
       life.wind === 'live' && !storm && !reducedMotion
@@ -2513,7 +2522,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cityMinutes = local.minutes;
     cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
-    cityMonth = cityTime(now(), zone).month;
     const nextActivity = activityLevels(
       next,
       {
@@ -3238,6 +3246,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
       wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
       wetAt = now;
+      // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
+      const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
+      flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
@@ -3568,6 +3579,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           fresh,
           weather,
           time,
+          flash,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
           ...(drawn && {
@@ -3788,6 +3800,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!watched) {
       dropHold();
       clearLifePointer();
+      // The map stands still from here on, and must not stay as lightning lit it.
+      if (flash > 0) drawDirty = true;
     }
     lifePause.tick(performance.now(), watched && lifeActive() && !lost);
     if (!watched) {
