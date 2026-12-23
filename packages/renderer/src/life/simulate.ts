@@ -2453,30 +2453,28 @@ export class TileLife {
   }
 
   /**
-   * Where a vehicle would be on its way, within so many m, when something fixed is first in the way
-   * of its body: a copy of it there. Others in traffic don't count.
+   * Has a copy of a vehicle go so many m along its way, unless its body hits something fixed before:
+   * whether it does. Others in traffic don't count.
    */
-  hitch(m: Mover, metres: number, step: number): Mover | undefined {
-    if (!this.laneTerrain) return;
-    const ghost = { ...m },
-      hits = (body: Body) => this.laneTerrain!.hits(body);
+  hitches(ghost: Mover, metres: number, step: number): boolean {
+    const hits = (body: Body) => !!this.laneTerrain?.hits(body);
     let before: Body | undefined;
-    for (let gone = 0; gone <= metres; gone += step) {
+    for (let gone = 0; ; gone += step) {
       this.prepareTurn(ghost);
       const body = { ...this.groundBodies(ghost)[0]! };
-      if (hits(body)) return ghost;
+      if (hits(body)) return true;
       // At the end of a street it turns on the spot, as the movement guard has it.
       if (before && before.hx * body.hx + before.hy * body.hy < -0.95)
         for (let i = 1; i < 8; i++) {
           const turned = Math.atan2(before.hy, before.hx) + (Math.PI * i) / 8,
             x = before.x + ((body.x - before.x) * i) / 8,
             y = before.y + ((body.y - before.y) * i) / 8;
-          if (hits({ ...body, x, y, hx: Math.cos(turned), hy: Math.sin(turned) })) return ghost;
+          if (hits({ ...body, x, y, hx: Math.cos(turned), hy: Math.sin(turned) })) return true;
         }
+      if (gone >= metres) return false;
       before = body;
       this.advance(ghost, step * this.perMeter);
     }
-    return;
   }
 
   /** All lane and corner queries fit inside these tile-metre bounds. Geometry is immutable. */

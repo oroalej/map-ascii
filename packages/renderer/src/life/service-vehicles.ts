@@ -11,7 +11,14 @@ import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
 import { INTERACTIONS } from './interactions';
 import { between, hashString, random } from './random';
-import { ServiceRoads, type Curb, type Place, type Street, type Way } from './service-roads';
+import {
+  SERVICE_ROADS,
+  ServiceRoads,
+  type Curb,
+  type Place,
+  type Street,
+  type Way,
+} from './service-roads';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type ServiceCraft } from './vehicles';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
@@ -266,8 +273,11 @@ export class ServiceVehicles {
     let gone = 0;
     for (const { street, at } of [here, ...legs]) {
       gone -= at;
-      const end = this.roads.endOf(street, at);
-      for (let there = Math.max(at, from - gone); there <= Math.min(end, to - gone); there += 3) {
+      const end = this.roads.endOf(street, at),
+        { step } = SERVICE_ROADS;
+      // The same places each time, as whether there is room at one is known from then on.
+      const first = Math.ceil(Math.max(at, from - gone) / step) * step;
+      for (let there = first; there <= Math.min(end, to - gone); there += step) {
         const spot = this.roads.curbAt(street, there);
         if (!spot || this.taken(job, street.life, spot)) continue;
         if (this.outside(street.life, this.roads.pointAt(street, there), view)) continue;
@@ -717,6 +727,7 @@ export class ServiceVehicles {
       if (!goal || this.roads.roomAt(goal)) return way;
       // Another curb of that street then, or none of them.
       const other = this.roads.curbBy(goal.street, at, SERVICE.reach);
+      if (this.roads.spent) return;
       if (other) Object.assign(goal, other);
       else goals.splice(goals.indexOf(goal), 1);
     }
