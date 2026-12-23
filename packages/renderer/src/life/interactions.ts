@@ -20,6 +20,7 @@ import {
   SHELTER_DEPARTURE,
   HAILING,
   HEAT,
+  DOG,
   POINTER,
   ERRANDS,
   hotAt,
@@ -947,7 +948,7 @@ export class LocalScenes {
   }
   wake(m: Mover) {
     const visit = this.visits.get(m);
-    if (visit?.site.kind === 'rest') this.requestReturn(m, visit);
+    if (visit && visit.state !== 'return') this.requestReturn(m, visit);
   }
 
   /** Whether it is raining hard enough to shelter (hysteresis: `INTERACTIONS.rainOn`/`rainOff`). */
@@ -982,6 +983,7 @@ export class LocalScenes {
   private pace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
+    if (m.pointerDog) return Math.max(m.speed, DOG.trot.speed * this.perMeter);
     return visit.state === 'approach' || visit.state === 'return'
       ? (this.dashPace(m) ?? m.speed)
       : m.speed;

@@ -58,8 +58,10 @@ import {
   resolveTap,
   type LifeTap,
   type TapReceipt,
+  type TapReply,
   type TapTarget,
 } from './tap';
+import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
@@ -989,6 +991,8 @@ export type Flock = {
   departureBlend?: number;
   /** Individual mouse-flush transitions share an elapsed clock, not a displacement. */
   takeoff?: Point & { age: number; seconds: number; extent: number };
+  /** Where it was just clicked, which it keeps clear of like the mouse for a moment. */
+  fright?: FlockPointer & { left: number };
   /** Bounds of independently flying members; absent during ordinary flock flight. */
   flightBounds?: { minX: number; minY: number; maxX: number; maxY: number };
   /** Seconds left of scattering, after a gust flushed it out of a tree. */
@@ -1099,6 +1103,25 @@ export class TileLife {
       },
       clock + delay,
     );
+  }
+  /** The same, over whatever bubble is up: a click is answered at once. */
+  answerEmoji(owner: object, subject: EmojiSubject, mood: EmojiMood, clock: number) {
+    this.emoji.release(owner);
+    const track = this.emoji.memory.get(owner);
+    if (track) track.requestedAt = undefined;
+    this.requestEmoji(owner, subject, mood, clock, 2.5, 0);
+  }
+  /** Cats on the run from a click (life/startle.ts). */
+  private readonly bolts = new Map<Mover, Bolt>();
+  /** Sends a cat running from `at`; one on the run just keeps going. */
+  bolt(m: Mover, at: Point) {
+    const { x, y } = at;
+    this.bolts.set(m, { ...(this.bolts.get(m) ?? { x, y }), left: STARTLE.cat.seconds });
+    this.catPointer?.delete(m);
+    this.scenes.wake(m);
+  }
+  private fleeing(m: Mover) {
+    return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
   }
   hurry(m: Mover, clock: number) {
     if (m.kind !== 'person') return;
@@ -1503,6 +1526,11 @@ export class TileLife {
     if (replace) this.release(replace);
     this.emoji.adopt(m, source.emoji);
     source.release(m, true);
+    if (source.followedDogs.delete(m)) this.followedDogs.add(m);
+    if (m.home) {
+      const f = frameBetween(source.tile, this.tile);
+      m.home = { ...m.home, x: f.x + m.home.x * f.scale, y: f.y + m.home.y * f.scale };
+    }
     m.line = preview.line;
     m.from = preview.from;
     m.dir = preview.dir;
@@ -1920,8 +1948,7 @@ export class TileLife {
       seed,
       this.stalls,
       (m) => this.canIdle(m),
-      (m) =>
-        this.momentHost.holds(m) || (m.kind === 'cat' && (this.catPointer?.get(m)?.left ?? 0) > 0),
+      (m) => this.momentHost.holds(m) || (m.kind === 'cat' && this.fleeing(m)),
       true,
       { x: tile.x * EXTENT, y: tile.y * EXTENT },
     );
@@ -7128,6 +7155,7 @@ export class TileLife {
       for (const [m, visit] of this.scenes.visits) {
         if (
           m.kind !== 'cat' ||
+          this.bolts.has(m) ||
           (pass?.owns && !pass.owns(m)) ||
           (near && !near(m.x, m.y)) ||
           (shows && !shows('cat'))
@@ -7149,8 +7177,8 @@ export class TileLife {
     this.scenes.step(
       dt,
       this.movers,
-      this.tilePointer
-        ? { ...env, cursorCatFlee: (m: Mover) => (this.catPointer?.get(m)?.left ?? 0) > 0 }
+      this.tilePointer || this.bolts.size
+        ? { ...env, cursorCatFlee: (m: Mover) => this.fleeing(m) }
         : (env ?? {}),
       near,
       shows,
@@ -7476,8 +7504,9 @@ export class TileLife {
       }
       if (m.kind === 'cat') {
         const pointer = this.tilePointer;
-        let flee = this.catPointer?.get(m);
-        if (pointer) {
+        const bolt = this.bolts.get(m);
+        let flee = bolt ?? this.catPointer?.get(m);
+        if (pointer && !bolt) {
           const close =
             (m.x - pointer.x) ** 2 + (m.y - pointer.y) ** 2 <
             (POINTER.cat * pointer.cellMeters * this.perMeter) ** 2;
@@ -7497,7 +7526,8 @@ export class TileLife {
           m.beat = m.turning = undefined;
           flee.left = Math.max(0, flee.left - dt);
           if (flee.left === 0) headHome(m);
-          if (pointer && (pointer.x - m.x) * m.hx + (pointer.y - m.y) * m.hy > 0) {
+          const from = bolt ? !bolt.off && bolt : pointer;
+          if (from && (from.x - m.x) * m.hx + (from.y - m.y) * m.hy > 0) {
             const before = snapshotMover(m);
             this.turnBack(m);
             this.advance(m, 0, false);
@@ -7506,7 +7536,13 @@ export class TileLife {
               continue;
             }
           }
-          speeds[i] = m.v = Math.max(m.speed, POINTER.fleePace * this.perMeter);
+          if (bolt) bolt.off = true;
+          if (bolt?.left === 0) {
+            this.bolts.delete(m);
+            m.pause = STARTLE.cat.wary;
+          }
+          const pace = bolt ? STARTLE.cat.pace : POINTER.fleePace;
+          speeds[i] = m.v = Math.max(m.speed, pace * this.perMeter);
         } else {
           const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
           const habit = this.habitOf(m, env);
@@ -9098,6 +9134,23 @@ export class TileLife {
       }
     }
   }
+  /**
+   * Someone clicked one of its birds. Those that sit burst out all ways from the middle of them, and
+   * those in the air make off from `at`.
+   */
+  frighten(flock: Flock, at: Point, cell: number, zoom: number) {
+    const { reach, seconds } = STARTLE.birds;
+    const sitting = flock.perched || flock.landed;
+    const { x, y } = sitting ? flock : at;
+    const cellMeters = Math.max(cell, reach / BIRD_POINTER.cells);
+    flock.fright = { x, y, cellMeters, left: seconds };
+    const observing = this.emoji.observes(zoom);
+    this.recordStartle(flock, observing);
+    if (!sitting) return;
+    this.beginBirdFlights(flock, flock.fright, observing);
+    for (const { flight } of flock.birds) if (flight) burst(flight, flock.fright);
+    this.flushFlock(flock, zoom);
+  }
   scatterFeed(at: Point, tap: LifeTap, clock: number) {
     const terrain = (this.forageTerrain ??= complete(
       prepareForageTerrainSteps(this.geo, this.perMeter, this.forageMode),
@@ -9392,9 +9445,8 @@ export class TileLife {
     const folklore =
       env?.folkloreDisturber &&
       lngLatToTile(this.tile, env.folkloreDisturber.lng, env.folkloreDisturber.lat);
-    const pointer = this.tilePointer;
+    const mouse = this.tilePointer;
     this.birdFlightStep.dt = dt;
-    if (pointer) this.pointerInside ??= new WeakSet();
     let feed = this.tapFeed;
     if (feed && (env?.emojiTime?.clock ?? env?.clock ?? this.time) >= feed.until)
       this.tapFeed = feed = undefined;
@@ -9406,16 +9458,18 @@ export class TileLife {
             .map((f) => BIRD_SPECIES[f.species].wary + this.flockExtent(f) / this.perMeter),
           BIRD_POINTER.cells * feed.cellMeters,
         ) * this.perMeter;
-      if (
-        env.tapPointer.left ||
-        (pointer && Math.hypot(pointer.x - feed.x, pointer.y - feed.y) > reach)
-      )
+      if (env.tapPointer.left || (mouse && Math.hypot(mouse.x - feed.x, mouse.y - feed.y) > reach))
         feed.inhibited = false;
     }
     for (const flock of this.flocks) {
-      if (pointer) pointer.radius = undefined;
+      const pointer = flock.fright ?? mouse;
+      if (pointer) {
+        this.pointerInside ??= new WeakSet();
+        pointer.radius = undefined;
+      }
       if (near && !near(flock.x, flock.y) && !flyingBirdNear(flock, near)) continue;
       if (this.ownership && !this.ownership(flock)) continue;
+      if (flock.fright && (flock.fright.left -= dt) <= 0) delete flock.fright;
       if (
         feed &&
         !feed.inhibited &&
@@ -10161,7 +10215,95 @@ export class LifeWorld {
       person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
     }
   }
-  private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0) {
+  /** Clicked dogs, which come along with the pointer (life/startle.ts). */
+  private readonly called = new CalledDogs();
+  /** How an animal takes a click, or nothing if it wasn't on one. */
+  private tapAnimal({ owner, agent }: TapTarget, tap: LifeTap, zoom = 19): TapReply | undefined {
+    for (const life of this.tiles.values()) {
+      const at = lngLatToTile(life.tile, ...tap.at);
+      const flock =
+        agent.kind === 'bird' &&
+        life.flocks.find(({ birds }) => birds.some((bird) => bird === owner));
+      if (flock) {
+        life.frighten(flock, at, tap.cellMeters, zoom);
+        return { mood: 'scared', temper: 1 };
+      }
+      const grazer =
+        agent.vehicle === 'carabao' && life.gatherers.find((gatherer) => gatherer === owner);
+      if (grazer) {
+        // Nothing frightens it: it takes a step, or stops one and swishes its tail.
+        grazer.pause = grazer.pause > 0 ? 0 : STARTLE.carabao;
+        return { mood: 'sideeye', temper: 0 };
+      }
+      const pet = life.movers.find((m) => m === owner);
+      if (pet?.kind === 'dog') return this.tapDog(life, pet, tap);
+      if (pet?.kind === 'cat') {
+        life.bolt(pet, at);
+        life.answerEmoji(pet, 'cat', 'scared', this.emojiClock);
+        return { mood: 'scared', temper: 1 };
+      }
+    }
+  }
+  /** It barks, or yawns first if it was resting, and comes along with the mouse if there is one. */
+  private tapDog(life: TileLife, dog: Mover, tap: LifeTap): TapReply {
+    const clock = this.emojiClock;
+    const resting = !dog.pointerDog && (dog.lying || dog.pause > 0);
+    const clicks = this.called.click(dog, clock, tap.pointer !== 'mouse');
+    if (resting) {
+      life.wake(dog, this.clock);
+      life.answerEmoji(dog, 'dog', 'yawn', clock);
+      return { mood: 'yawn', temper: 0 };
+    }
+    life.scenes.wake(dog);
+    if (clicks > 2) {
+      life.answerEmoji(dog, 'dog', 'angry', clock);
+      return { mood: 'angry', temper: 3 };
+    }
+    this.barkBack(life, dog);
+    return { mood: 'bark', temper: clicks > 1 ? 2 : 0 };
+  }
+  /** The other dogs around answer it, the nearest first. */
+  private barkBack(life: TileLife, dog: Mover) {
+    const clock = this.emojiClock;
+    const barking = (m: Mover) => (this.barkUntil?.get(m) ?? 0) > clock;
+    if (barking(dog)) return;
+    const dogs = life.movers
+      .map((m, index) => ({ m, index, distance: Math.hypot(m.x - dog.x, m.y - dog.y) }))
+      .filter(
+        ({ m, distance }) => m.kind === 'dog' && distance <= 40 * life.perMeter && !barking(m),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.m === dog) - Number(a.m === dog) ||
+          a.distance - b.distance ||
+          a.m.rank - b.m.rank ||
+          a.index - b.index,
+      )
+      .slice(0, 6);
+    this.barkUntil ??= new WeakMap();
+    dogs.forEach(({ m }, index) => {
+      const delay = index === 0 ? 0 : 0.4 + ((index - 1) * 0.8) / Math.max(1, dogs.length - 2);
+      this.barkUntil!.set(m, clock + delay + 2.5);
+      if (m === dog) life.answerEmoji(m, 'dog', 'bark', clock);
+      else life.requestEmoji(m, 'dog', 'bark', clock, 2.5, delay);
+    });
+  }
+  /** The clicked dogs on the map that are free to come; one that got there shows it is happy. */
+  private comingAlong() {
+    const dogs = this.called.coming(this.emojiClock);
+    if (!dogs.length) return dogs;
+    const here = new Set<Mover>();
+    for (const life of this.tiles.values())
+      for (const m of life.movers) {
+        if (m.kind !== 'dog' || !dogs.includes(m) || !this.owns(life, m)) continue;
+        const wait = this.called.greeting(m, this.emojiClock);
+        if (wait !== undefined) life.requestEmoji(m, 'dog', 'happy', this.emojiClock, 2.5, wait);
+        // One that was with a cart or a tree is on its way from there first (`LocalScenes.wake`).
+        if ((life.scenes.visits.get(m)?.state ?? 'return') === 'return') here.add(m);
+      }
+    return dogs.filter((dog) => here.has(dog));
+  }
+  private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0): TapReply | undefined {
     if (target.agent.vehicle === 'cart') {
       for (const life of this.tiles.values()) {
         const stall = [...life.allStalls()].find((s) => s === target.owner);
@@ -10200,36 +10342,6 @@ export class LifeWorld {
     const owned = this.tapOwner(target.owner);
     if (!owned) return;
     const { life, mover } = owned;
-    if (mover.kind === 'dog' || mover.kind === 'cat') {
-      if (mover.lying || mover.pause > 0) {
-        life.wake(mover, this.clock);
-        life.requestEmoji(mover, mover.kind, 'yawn', this.emojiClock);
-      } else if (mover.kind === 'dog' && !((this.barkUntil?.get(mover) ?? 0) > this.emojiClock)) {
-        const dogs = life.movers
-          .map((m, index) => ({ m, index, distance: Math.hypot(m.x - mover.x, m.y - mover.y) }))
-          .filter(
-            ({ m, distance }) =>
-              m.kind === 'dog' &&
-              distance <= 40 * life.perMeter &&
-              !((this.barkUntil?.get(m) ?? 0) > this.emojiClock),
-          )
-          .sort(
-            (a, b) =>
-              Number(b.m === mover) - Number(a.m === mover) ||
-              a.distance - b.distance ||
-              a.m.rank - b.m.rank ||
-              a.index - b.index,
-          )
-          .slice(0, 6);
-        this.barkUntil ??= new WeakMap();
-        dogs.forEach(({ m }, index) => {
-          const delay = index === 0 ? 0 : 0.4 + ((index - 1) * 0.8) / Math.max(1, dogs.length - 2);
-          this.barkUntil!.set(m, this.emojiClock + delay + 2.5);
-          life.requestEmoji(m, 'dog', 'bark', this.emojiClock, 2.5, delay);
-        });
-      }
-      return;
-    }
     if (mover.kind !== 'vehicle' && !mover.train) return;
     life.requestEmoji(mover, 'driver', 'honk', this.emojiClock);
     const at = mover.train
@@ -10266,22 +10378,33 @@ export class LifeWorld {
     }
   }
   private tapTree(tap: LifeTap, zoom: number) {
-    let selected: { life: TileLife; flock: Flock; distance: number } | undefined;
-    for (const life of this.tiles.values()) {
+    let selected: { life: TileLife; perch: number; distance: number } | undefined;
+    const offer = (life: TileLife, perch: number, x: number, y: number, reach: number) => {
       const at = lngLatToTile(life.tile, ...tap.at);
-      for (const flock of life.flocks) {
-        if (!flock.perched || !this.owns(life, flock)) continue;
-        const distance = Math.hypot(flock.x - at.x, flock.y - at.y) / life.perMeter;
-        if (distance <= 1.5 * tap.cellMeters && (!selected || distance < selected.distance))
-          selected = { life, flock, distance };
-      }
+      const distance = Math.hypot(x - at.x, y - at.y) / life.perMeter;
+      if (distance <= reach && (!selected || distance < selected.distance))
+        selected = { life, perch, distance };
+    };
+    for (const life of this.tiles.values()) {
+      const { perches } = life.geo;
+      // On a crown it is on the nearest tree, whoever sits in it; else on a flock.
+      if (tap.ground === 'crown')
+        for (let i = 0; i < perches.length; i += 2) {
+          const [x, y] = [perches[i]!, perches[i + 1]!];
+          if (this.owns(life, { x, y })) offer(life, i / 2, x, y, STARTLE.crown);
+        }
+      else
+        for (const flock of life.flocks)
+          if (flock.perched && this.owns(life, flock))
+            offer(life, flock.perch, flock.x, flock.y, 1.5 * tap.cellMeters);
     }
     if (!selected) return false;
-    const perch = selected.flock.perch;
-    for (const flock of selected.life.flocks)
-      if (flock.perched && flock.perch === perch && this.owns(selected.life, flock))
-        selected.life.flushFlock(flock, zoom);
-    return true;
+    const { life, perch } = selected;
+    const flocks = life.flocks.filter((f) => f.perched && f.perch === perch && this.owns(life, f));
+    for (const flock of flocks)
+      if (tap.ground === 'crown') life.frighten(flock, flock, tap.cellMeters, zoom);
+      else life.flushFlock(flock, zoom);
+    return flocks.length > 0;
   }
   private tapRice(tap: LifeTap) {
     for (const life of this.tiles.values()) {
@@ -10300,10 +10423,8 @@ export class LifeWorld {
                 this.tapPeople(tap, 10, 6, 'scared');
                 return true;
               },
-              agent: (target) => {
-                this.tapAgent(target, minutes, zoom, rain);
-                return undefined;
-              },
+              agent: (target, tap) =>
+                this.tapAnimal(target, tap, zoom) ?? this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
               procession: (tap) => this.tapProcession(tap, minutes, zoom),
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
@@ -11211,6 +11332,7 @@ export class LifeWorld {
     this.eventTaps = undefined;
     this.signalPresses = undefined;
     this.barkUntil = undefined;
+    this.called.clear();
     this.tapSources?.clear();
     this.tapReceipts = undefined;
     this.peddlerGeneration++;
@@ -13345,6 +13467,7 @@ export class LifeWorld {
     );
     const owners = [...this.tiles.values()].sort((a, b) => b.tile.z - a.tile.z);
     if (pointer) env.pointerPeople = guard.pointerPeople(pointer, POINTER.person * cellMeters);
+    const called = this.comingAlong();
     if (pointer && (!shows || shows('dog'))) {
       const candidates: { mover: Mover; tile: string; index: number; distance: number }[] = [];
       for (const [key, life] of this.tiles) {
@@ -13354,6 +13477,7 @@ export class LifeWorld {
           const m = life.movers[index]!;
           if (
             m.kind !== 'dog' ||
+            called.includes(m) ||
             !this.owns(life, m) ||
             !life.visibleMover(m, this.lastLevels, this.lastCrowd) ||
             life.scenes.visits.has(m)
@@ -13377,7 +13501,8 @@ export class LifeWorld {
           a.tile.localeCompare(b.tile) ||
           a.index - b.index,
       );
-      env.pointerDogs = new Set(candidates.slice(0, 2).map((c) => c.mover));
+      const others = candidates.slice(0, Math.max(0, 2 - called.length));
+      env.pointerDogs = new Set([...called, ...others.map((c) => c.mover)]);
     }
     const ownerAt = (source: TileLife, p: { x: number; y: number }) =>
       owners.find((life) => {
@@ -13701,6 +13826,21 @@ export class LifeWorld {
         guard.remove(m);
         if (m.kind === 'vehicle') guard(source, m);
       }
+    }
+    // A clicked dog goes on into the next tile, so that the visitor can lead it around the city.
+    for (const dog of called) {
+      const source = owners.find((life) => life.movers.includes(dog));
+      const target = source && ownerAt(source, dog);
+      if (!target || target === source) continue;
+      const moved = target.adoptFrom(
+        dog,
+        source,
+        { insideTile: true, crossingClock: this.clock, crossingMinimum: cellMeters },
+        (preview) =>
+          this.owns(target, preview) &&
+          guard(target, preview, dog, undefined, false, dog, undefined, source),
+      );
+      if (moved) guard.remove(dog);
     }
     for (const tile of this.tiles.values())
       tile.finishEffects(this.clock, clamped, wind, effectOwners, gust);
@@ -14719,7 +14859,7 @@ export class LifeWorld {
             paint: m.paint,
             flap,
             ...(still && { rest: petRest(m, life.scenes.still(m)) }),
-            ...((m.lying || m.pause > 0) && { resting: true }),
+            ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
           });
         } else {
           push(m, {

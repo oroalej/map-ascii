@@ -1,6 +1,7 @@
 import { tileToLngLat } from '../../raster/geometry';
 import { LifeLine } from '../geometry';
 import { LifeWorld, type Mover } from '../simulate';
+import type { LifeTap } from '../tap';
 import { continuityTile, continuityMover, left } from './continuity';
 
 export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
@@ -20,7 +21,12 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
       x: pet.x + dx * life.perMeter,
       y: pet.y + dy * life.perMeter,
     });
-  const step = (pointer?: readonly [number, number], rest?: number, dt = 0.1) => {
+  const step = (
+    pointer?: readonly [number, number],
+    rest?: number,
+    dt = 0.1,
+    taps?: readonly LifeTap[],
+  ) => {
     world.setEmojiView([19, 1, at()]);
     world.step(
       dt,
@@ -34,10 +40,19 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
       1,
       pointer,
       rest,
+      undefined,
+      taps,
     );
   };
+  /** A click on the pet as it is drawn now, `off` m further along its path. */
+  const tap = (pointer = 'mouse', off = 0): LifeTap => {
+    world.enableTaps();
+    const agent = world.visible(19, 1, at()).findIndex((shown) => shown.kind === kind);
+    const { frame } = world.tapSources!;
+    return { id: 1, generation: 1, frame, at: at(off), pointer, cellMeters: 1, agent };
+  };
   const stream = life as unknown as { catRng: () => number; dogRng: () => number };
-  return { world, life, pet, at, step, stream, entry };
+  return { world, life, pet, at, step, tap, stream, entry };
 }
 
 export function addPet(
