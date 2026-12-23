@@ -61,9 +61,14 @@ export function TourPlayer() {
   const ended = run.phase === 'ended';
 
   return (
-    <section className={styles.card} aria-label="Tour" data-speech-obstacle>
+    <section className={styles.card} aria-label="Tour" data-speech-obstacle data-follow-obstacle>
       {run.grabbed && !ended && (
-        <button type="button" className={styles.chip} onClick={tourControls.resume}>
+        <button
+          type="button"
+          className={styles.chip}
+          onClick={tourControls.resume}
+          data-follow-obstacle
+        >
           ▶ Resume tour
         </button>
       )}

@@ -71,6 +71,7 @@ export async function writeMetadata(
   for await (const feature of readFeatures(merged)) features.push(feature as AtlasFeature);
   const years = yearRange(tileRecords(features, territory), now);
   const meta = buildMeta(city, geography, years, [
+    ...(city.open_buildings ? [city.open_buildings.credit] : []),
     ...landcoverCredits(content.landcover),
     ...cemeteryCredits(content.cemeteries),
     ...detailCredits(content.details),

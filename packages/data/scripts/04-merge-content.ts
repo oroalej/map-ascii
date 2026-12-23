@@ -15,6 +15,8 @@ import { landcoverFeatures, applyLandcoverTreeOverrides } from './lib/landcover'
 import { mergeCemeteries } from './lib/cemeteries';
 import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
+import { openBuildingFeatures } from './lib/open-buildings';
+import type { OpenBuildings } from './lib/open-buildings-fetch';
 import { mergeTraffic } from './lib/traffic';
 import { applyRoadExclusions } from './lib/streets';
 import { readFeatures, readJson, writeFeatures, writeJson } from './lib/io';
@@ -258,7 +260,7 @@ export function checkTours(
 export const step: Step = {
   name: '04-merge-content',
   async run(ctx) {
-    const { city, content, buildDir, outDir } = ctx;
+    const { city, content, rawDir, buildDir, outDir } = ctx;
     let features: AtlasFeature[] = [];
     for await (const f of readFeatures(join(buildDir, files.normalized))) {
       features.push(f as AtlasFeature);
@@ -302,6 +304,24 @@ export const step: Step = {
     if (cemeteries.stats.length) console.log(`  cemeteries: ${JSON.stringify(cemeteries.stats)}`);
     for (const warning of [...warnings, ...landcover.warnings, ...detail.warnings]) {
       console.warn(`  warning: ${warning}`);
+    }
+    // Last, so every mapped or curated feature has already taken its ground.
+    if (city.open_buildings) {
+      const { buildings } = await readJson<OpenBuildings>(
+        join(rawDir, files.rawOpenBuildings),
+      ).catch((cause: unknown) => {
+        throw new Error('No saved open buildings to merge; rerun from step 01', { cause });
+      });
+      const open = openBuildingFeatures(
+        cemeteries.features,
+        buildings,
+        city.open_buildings,
+        territory,
+        subdivisions,
+        (city.life?.seasons ?? []).flatMap((s) => (s.grounds ?? []).map((g) => g.ring)),
+      );
+      for (const feature of open.features) cemeteries.features.push(feature);
+      console.log(`  open buildings: ${JSON.stringify(open.stats)}`);
     }
     const roofs = enrichRoofs(cemeteries.features);
     finalizeDetailSelections(cemeteries.features);

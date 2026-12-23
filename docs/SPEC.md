@@ -33,6 +33,13 @@ The map is strictly top-down and north-up: it never tilts or rotates, and there 
 
 **Fly-to.** A search result, a Places in view choice, or a tour step animates the camera along an eased arc: zoom out, travel, zoom in. Duration scales with distance and is clamped to 0.8–3 s. Any user input cancels the animation.
 
+**Following.** Clicking or tapping a visible simulated person, animal, vehicle, boat or train makes the camera ride along: it glides over, comes in to z19 if it was further out (a bird is watched from the current zoom), and keeps them in the middle, inside the bounds. The click still makes them react (§4 "Taps"), and whoever is clicked takes it before a landmark under them. Parked vehicles can't be followed. Accent `[ ]` brackets stand around the one followed, and a chip at the bottom center names them, "(simulated)" included, with a Stop button.
+- Scrolling, pinching and `+`/`-` zoom around them. Clicking someone else switches. Dragging, arrow keys, `Esc`, Stop, a flight, selecting a landmark, turning Life off or reduced motion ends it. A drag shorter than a tap's 5 px doesn't. While following, `Esc` does only that, so a paused tour stays.
+- If they are gone for 2.5 s (into a building, off the map), it ends and the chip says briefly that they went out of sight.
+- Starting pauses a running tour and closes open facts. Hover rests during a ride: nobody is held still, and neither landmarks nor agents show a tooltip.
+- Speech and mood bubbles rest while the camera moves, as in a drag, and return when the one followed stands still.
+- Following is not in the URL, which keeps only the camera: the people are simulated in each browser.
+
 **Bounds.** The camera is clamped to the current city's region bounding box, read from the city meta the pipeline emits (`<city>.meta.json`). Max zoom is 21 (the Place level's closest view, §2). Zooming out stops at the zoom where the region fills the viewport, so no space outside it shows (never below 15). On a screen shaped differently from the region, the widest view crops the region on one axis, and the visitor pans to see the rest.
 
 ## 4. Visual language
@@ -136,7 +143,7 @@ From z17, sidewalks are bands of `:` along the kerbs. Beside a street that is no
 
 **Hover and selection.** Only curated landmarks with facts respond to pointer hover or click. Hover brightens their cells and shows a pointer cursor and name tooltip. Clicking selects the landmark and opens its facts without moving the camera, cancelling any running flight and pausing the tour. Leaving it or dragging restores the normal cursor. Other landmarks retain their labels and drawings. Search, tours, Places in view and shared URLs can select any feature; the selected feature gets an accent color and a slow shimmer. Only a selection with facts opens a dialog.
 
-Visible simulated agents also show a mouse tooltip naming their craft, figure, species or activity, always ending in “(simulated)”. Agent hover uses the visible surface under the pointer rather than exact font ink: whoever is in the pointed ASCII cell, or else the nearest whose drawing reaches it, has priority over landmark tooltips, and changes neither cursor nor selection. Trees, roofs and label halos suppress hidden agents; birds remain above foliage. Ropes, poles and bird shadows have no tooltip. Dragging, leaving the canvas, turning Life off or enabling reduced motion clears it; touch interaction is unchanged.
+Visible simulated agents also show a mouse tooltip naming their craft, figure, species or activity, always ending in “(simulated)”. Agent hover uses the visible surface under the pointer rather than exact font ink: whoever is in the pointed ASCII cell, or else the nearest whose drawing reaches it, has priority over landmark tooltips, and changes neither cursor nor selection. If a click would follow them (§3 "Following"), it adds "click to follow". Trees, roofs and label halos suppress hidden agents; birds remain above foliage. Ropes, poles and bird shadows have no tooltip. Dragging, leaving the canvas, turning Life off or enabling reduced motion clears it; touch interaction is unchanged.
 
 A confirmed mouse hover pauses the hovered Life item for inspection. Its movement, gait, local activity timers, turn indicators and carried candle flicker stay still; other actors, traffic signals, fish and environmental motion continue. A walking group, train consist, vendor cart and attendant, farmer and carabao, or independent boat and crew form one item. A procession's pagoda, all rope-connected towing columns and their crews form one connected item, preserving rope spacing during and after inspection. Birds are never paused. A bird confirmed under the mouse shows its tooltip until it leaves the pointed cell. Held ground actors keep their collision and junction occupancy, so nearby traffic may wait safely behind them. An inspected vehicle retains its brake lamps and freezes its hazard blink phase; it emits no new exhaust while existing puffs continue drifting.
 
@@ -293,13 +300,14 @@ Shop areas without a building or another rendered area class receive one interio
 | Drag | Pan |
 | Scroll / pinch | Zoom (anchored at cursor) |
 | Click / tap landmark with facts | Open its facts beside it, keeping the camera in place (anywhere else: close it) |
+| Click / tap a simulated person or vehicle | Follow them (§3 "Following") |
 | Hover landmark with facts | Highlight and tooltip with the name |
 | `/` | Focus search |
 | `+` / `-` | Zoom |
 | `T` | Open tours menu |
 | `Y` | Toggle timeline |
 | `Space` | Pause/resume tour or timeline playback |
-| `Esc` | Close facts, cancel fly and clear legend focus together |
+| `Esc` | Stop following; otherwise close facts, cancel fly and clear legend focus together |
 
 **Search**
 - Fuzzy search over the current city's landmarks, streets, subdivisions, schools, places of worship, markets, and train stations.

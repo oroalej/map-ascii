@@ -12,6 +12,7 @@ import {
   includesBoundary,
 } from './lib/geo';
 import { writeJson } from './lib/io';
+import { fetchOpenBuildings } from './lib/open-buildings-fetch';
 import {
   onlyRelation,
   readCached,
@@ -344,6 +345,15 @@ export const step: Step = {
       cache,
     );
     console.log(`  waterfalls: ${waterfalls.elements.length} elements`);
+
+    if (city.open_buildings) {
+      const { release, buildings } = await fetchOpenBuildings(
+        detailBbox,
+        join(rawDir, files.rawOpenBuildings),
+        { offline, refresh },
+      );
+      console.log(`  open buildings: ${buildings.length} (Overture ${release})`);
+    }
 
     const parts: OverpassResponse[] = [];
     for (const [i, query] of regionQueries(city, regionBbox).entries()) {

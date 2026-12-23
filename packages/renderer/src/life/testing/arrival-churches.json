@@ -1,6 +1,6 @@
 {
   "source": "OpenStreetMap standing church footprints extracted from the source snapshot for the pinned Naga geometry archive; refresh from source extraction whenever geometrySha256 changes; test fixture only",
-  "geometrySha256": "c5ed5821de55d10197a4783f0ad6eba413a4f094cb0a238025c069925b0f38de",
+  "geometrySha256": "8d104ad6b988200b118c5a873e4750810182c492b647fb5e05ce8e6461331157",
   "buildings": {
     "osm:way/23666715": [
       [

@@ -10,6 +10,12 @@
     "within": "Bicol Region"
   },
   "detail_buffer_km": 2,
+  "open_buildings": {
+    "min_confidence": 0.7,
+    "offsets_m": { "Microsoft ML Buildings": [2, -1] },
+    "credit": "Buildings missing from OpenStreetMap: Google Open Buildings (CC BY 4.0) and Microsoft ML Buildings (ODbL), via Overture Maps Foundation (ODbL). Machine-mapped from imagery; undated.",
+    "source": "Overture Maps buildings, https://docs.overturemaps.org/attribution/ ; Google Open Buildings v3, https://sites.research.google/open-buildings/ . Google's scores start at 0.65; the 0.7 floor leaves out its least certain detections. The Microsoft shift is the one that keeps the most of a 3,500-footprint sample off OSM's carriageways (2026-12-23); Google's footprints need none."
+  },
   "region": {
     "bbox": [123.1695, 13.602, 123.213, 13.64],
     "include_boundary": true
