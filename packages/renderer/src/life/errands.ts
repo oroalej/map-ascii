@@ -115,9 +115,13 @@ const shoelace = (ring: readonly WalkPoint[]) => {
 };
 
 /** Houses by their size alone: too narrow is a parked bus or a wall, too big is no home. */
-export function homely(ring: readonly WalkPoint[], perMeter: number): boolean {
+export function homely(
+  ring: readonly WalkPoint[],
+  perMeter: number,
+  most: number = ERRANDS.homeArea[1],
+): boolean {
   const area = Math.abs(shoelace(ring)) / 2 / perMeter ** 2;
-  if (area < ERRANDS.homeArea[0] || area > ERRANDS.homeArea[1]) return false;
+  if (area < ERRANDS.homeArea[0] || area > most) return false;
   let around = 0;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!,

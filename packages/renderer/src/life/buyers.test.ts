@@ -45,13 +45,13 @@ let tile: LifeTile;
 let taps = 0;
 const minutes = { now: 480, rain: 0 };
 
-function town(homes: readonly Home[], config = vendor) {
+function town(homes: readonly Home[], config = vendor, [wide, deep] = [9, 8] as const) {
   const b = new LifeBuilder();
   b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
   b.line([at(-15, SIDEWALK), at(620, SIDEWALK)], LifeLine.path, 2.5);
   b.line([at(-15, FAR), at(620, FAR)], LifeLine.plaza, 3);
   for (const [x, y] of homes) {
-    const ring = [at(x, y), at(x + 9, y), at(x + 9, y + 8), at(x, y + 8), at(x, y)];
+    const ring = [at(x, y), at(x + wide, y), at(x + wide, y + deep), at(x, y + deep), at(x, y)];
     b.area('blocked', [ring], false);
     b.obstacle(ring, true);
   }
@@ -222,6 +222,18 @@ describe('a vendor who is asked to call', () => {
     expect(one.stand).toBe(stand);
     expect(one.callToken).toBe(5);
     expect(guests().length).toBeLessThan(6);
+  });
+
+  it('calls people out of a large building, but not out of a kiosk', () => {
+    const come = (size: readonly [number, number]) => {
+      town([[285, YARDS]], vendor, size);
+      vendorAt(300);
+      click();
+      run(8);
+      return guests().length;
+    };
+    expect(come([40, 30])).toBeGreaterThan(0);
+    expect(come([4, 3])).toBe(0);
   });
 
   it('calls once more where nobody lives, shrugs and goes on', () => {

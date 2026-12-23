@@ -566,7 +566,10 @@ function spotsRound(at: Point, clear: (at: Point) => boolean): Point[] {
     .filter(clear);
 }
 
-/** The doorsteps of the houses that can be reached, the nearest first: each where it is nearest. */
+/**
+ * The doorsteps of the houses and the larger buildings that can be reached, the nearest first: each
+ * where it is nearest.
+ */
 function doorsNear(
   geo: LifeGeometry,
   perMeter: number,
@@ -579,7 +582,7 @@ function doorsNear(
     const ring = rings[0];
     if (kind !== 'blocked' || water || seating || !ring || ring.length < 3) continue;
     if (!ring.some((p) => dist(scaled(p, 1 / perMeter), middle) < reach)) continue;
-    if (!homely(ring, perMeter)) continue;
+    if (!homely(ring, perMeter, Infinity)) continue;
     let best: { at: Point; way: number } | undefined;
     ring.forEach((p, i) => {
       const a = scaled(p, 1 / perMeter),
