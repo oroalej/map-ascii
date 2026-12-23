@@ -1,6 +1,6 @@
 # ASCII Atlas
 
-![ASCII Atlas: Naga City zooming from the region down to living streets, day into night](docs/media/demo.avif)
+![ASCII Atlas: Naga City drawn in text. Zooming into its streets, following someone, night and Christmas from the menu, the fiesta boats, search, a tour, and the city growing from 1573 to today](docs/media/demo.avif)
 
 An engine for explorable, ASCII-rendered city maps. Each city zooms seamlessly from its surrounding region down to individual streets, with guided tours and a year timeline that shows the city changing over time.
 
