@@ -130,6 +130,14 @@ describe('trees', () => {
     expect(given().u_litter).toBe(false);
   });
 
+  it('dries the beds and what grows wild with the rest of the grass', () => {
+    const year = { dry: 0.4, river: 0, kinds: [] };
+    drawBeds(context, programs(), targets, frame(20, [3], { weather: { rain: 0, wind: null, year } })); // prettier-ignore
+    const dry = vi.mocked(setChangedUniforms).mock.calls.flatMap(([, values]) => ('u_straw' in values ? [values.u_straw] : [])); // prettier-ignore
+    // The beds' program, and that of the trees and bushes.
+    expect(dry).toEqual([0.4, 0.4]);
+  });
+
   it('puts what lies and grows under them on the ground first', () => {
     const grown: unknown[] = [];
     vi.mocked(setChangedUniforms).mockImplementation((_, values) => {

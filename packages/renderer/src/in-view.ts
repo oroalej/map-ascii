@@ -77,6 +77,8 @@ export type InView = {
   seen: readonly Seen[];
   installations: readonly string[];
   blooms?: readonly { name: string; color: number }[];
+  /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
+  dry?: number;
 };
 
 type Point = readonly [number, number];
@@ -124,6 +126,8 @@ export type LookFrame = {
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
+  /** How much of the city's grass is dry, 0-1 (life/year.ts). */
+  dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly (TreeTile & { mesh: { marks?: Float32Array } })[];
@@ -546,10 +550,12 @@ export function createLookout(report: (view: InView) => void) {
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
       else if (now - (last.get(name) ?? -Infinity) < LINGER_MS) all.add(name);
-    const view = {
+    const dry = Math.round((frame.dry ?? 0) * 10) / 10;
+    const view: InView = {
       seen: [...all].sort(),
       installations: [...installations].sort(),
       ...(blooms && { blooms }),
+      ...(dry ? { dry } : {}),
     };
     const key = JSON.stringify(view);
     if (key === reported) return;

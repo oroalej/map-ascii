@@ -3,6 +3,7 @@
  * straw, dust, paper and drops of water, each from where it is on the ground; and now and then a loose
  * kite that was lying on a lawn.
  */
+import { strawAround } from '../life/patches';
 import { print } from './art';
 import { readPatch, type GroundFrame, type Patch } from './ground';
 import { frontAt, middleOf, placeOn, reachedAt, ROLL, type Roll } from './gust';
@@ -52,7 +53,7 @@ const KITE = {
 /** What it looks like as it comes up: a speck, folded, and open. */
 const KITES = [['.'], ['<>'], ['/^\\', '<+>', '\\v/']] as const;
 
-export type GustScene = Pick<TouchScene, 'zoom' | 'night' | 'past' | 'chance'> & {
+export type GustScene = Pick<TouchScene, 'zoom' | 'night' | 'past' | 'chance' | 'straw'> & {
   dry: boolean;
   /** One is in the air already. */
   kite: boolean;
@@ -74,7 +75,13 @@ export function readWay(
 const one = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
 
 /** What the wind takes from a place, if anything: roofs keep what is on them. */
-function litterAt(patch: Patch, place: readonly [number, number], paper: boolean) {
+function litterAt(
+  patch: Patch,
+  place: readonly [number, number],
+  paper: boolean,
+  straw: GustScene['straw'],
+) {
+  const cls = patch.classAt(...place);
   switch (patch.kindAt(...place)) {
     case 'building':
       return;
@@ -83,7 +90,9 @@ function litterAt(patch: Patch, place: readonly [number, number], paper: boolean
     case 'water':
       return 'drop';
     case 'grass':
-      return patch.classAt(...place) === 'farmland' ? 'straw' : 'blade';
+      return cls === 'farmland' || (straw && strawAround(straw, ...place, cls) > 0.5)
+        ? 'straw'
+        : 'blade';
     default:
       return paper ? 'paper' : 'dust';
   }
@@ -159,7 +168,7 @@ function kite(roll: Roll, along: number, aside: number, color: number): Touch {
 export function carried(
   roll: Roll,
   patch: Patch | undefined,
-  { zoom, night, past, dry, kite: aloft, chance }: GustScene,
+  { zoom, night, past, dry, kite: aloft, straw, chance }: GustScene,
 ) {
   const flying: ReturnType<typeof litter>[] = [];
   const lawns: (readonly [number, number])[] = [];
@@ -171,7 +180,7 @@ export function carried(
     const place = placeOn(roll, along - roll.length / 2, aside);
     if (!patch?.readAt(...place)) continue;
     read++;
-    const kind = litterAt(patch, place, !past && dice(9) < FLIES.paper);
+    const kind = litterAt(patch, place, !past && dice(9) < FLIES.paper, straw);
     if (kind === 'leaf') trees++;
     if (kind === 'blade' || kind === 'straw') lawns.push([along, aside]);
     if (kind) flying.push(litter(roll, kind, along, aside, dice));

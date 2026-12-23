@@ -3,6 +3,7 @@
  * again, and out of them leap grasshoppers, or in the dark fireflies rise.
  */
 import { cellHash } from '../glyphs/select';
+import { strawAround } from '../life/patches';
 import { RINGS } from '../life/rings';
 import type { TouchedGround } from './ground';
 import { between, easeOut, faded } from './ink';
@@ -19,8 +20,8 @@ const PARTED = {
   later: 0.09,
   rises: 0.16,
   bare: 0.22,
-  color: 0x9fd858,
-  crest: 0xd6f58a,
+  green: { color: 0x9fd858, crest: 0xd6f58a },
+  straw: { color: 0xe0b85c, crest: 0xf6e0a0 },
 } as const;
 /** How many, how far one leaps, characters, how high, how long it takes, s, and its rest before the next. */
 const HOPPERS = {
@@ -45,7 +46,11 @@ function leaning(dx: number, dy: number, dice: number): string {
   return dy > 0 ? (dice < 0.6 ? '_' : ',') : dice < 0.5 ? "'" : '"';
 }
 
-function parted({ kindAt }: TouchedGround, seed: number): Part {
+function parted(
+  { kindAt, classAt }: TouchedGround,
+  seed: number,
+  straw: TouchScene['straw'],
+): Part {
   const rows = Math.floor(PARTED.reach / RINGS.aspect);
   return ({ age, wide, tall, mark }) => {
     const open = PARTED.reach * easeOut(age / PARTED.opens);
@@ -60,16 +65,19 @@ function parted({ kindAt }: TouchedGround, seed: number): Part {
         if (up > PARTED.rises) continue;
         if (dice < PARTED.bare) {
           // Or the lawn's own blades would stand upright in it.
-          mark(' ', dx, dy, PARTED.color);
+          mark(' ', dx, dy, PARTED.green.color);
           continue;
         }
         const crest = age < PARTED.opens && open - far < 1.2;
+        const at = [dx * wide, dy * tall] as const;
+        const dry = straw && strawAround(straw, ...at, classAt(...at)) > 0.5;
+        const { [crest ? 'crest' : 'color']: color } = PARTED[dry ? 'straw' : 'green'];
         mark(
           up > 0 ? '|' : far < 1 ? '.' : leaning(dx, dy, ((hash >>> 16) & 255) / 256),
           dx,
           dy,
           // As they are by day: the night falls on them as on all that is on the ground.
-          faded(crest ? PARTED.crest : PARTED.color, up > 0 ? 1 : 0),
+          faded(color, up > 0 ? 1 : 0),
         );
       }
   };
@@ -130,7 +138,10 @@ function livesThere({ again, chance, night }: TouchScene): Part[] {
 }
 
 export const brush: React = (ground, scene) => {
-  const parts = [parted(ground, Math.floor(4096 * scene.chance(3))), ...livesThere(scene)];
+  const parts = [
+    parted(ground, Math.floor(4096 * scene.chance(3)), scene.straw),
+    ...livesThere(scene),
+  ];
   const lively = parts.length > 1;
   const seconds = !lively
     ? PARTED_SECONDS

@@ -411,6 +411,17 @@ it('gives the ground the wind, the rain and what they leave behind', () => {
   expect(showered.u_wet).toBeGreaterThan(0);
 });
 
+it('dries the grass by the day of the year, and all of it is green without one', () => {
+  const given = (weather: DrawingFrame['weather']) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawStreets(gl, programs(), targets, frame(19, { weather }));
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  };
+  expect(given({ rain: 0, wind: null }).u_straw).toBe(0);
+  const year = { dry: 0.4, river: 0, kinds: [] };
+  expect(given({ rain: 0, wind: null, year }).u_straw).toBe(0.4);
+});
+
 it('asks for nothing in the ground shader that it is not given', () => {
   drawStreets(gl, programs(), targets, frame(19));
   const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];

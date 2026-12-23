@@ -4,6 +4,7 @@
  */
 import type { EmojiMood } from '@atlas/shared';
 import type { FeatureInfo } from '../raster/geometry';
+import type { Dryness } from '../life/patches';
 import type { TapReply } from '../life/tap';
 import type { TreeThere } from '../species';
 import type { WindNow } from '../life/wind';
@@ -54,6 +55,8 @@ export type TouchScene = {
   wind: WindNow | null;
   /** The map shows a year before today's. */
   past: boolean;
+  /** How dry the grass is there. */
+  straw?: Dryness;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */

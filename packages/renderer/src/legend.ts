@@ -41,6 +41,7 @@ import type { FixtureVisibility } from './life/fixtures';
 import type { SeasonState } from './index';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
+import { driesHow } from './life/year';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
 
 export type LegendEntryId =
@@ -153,6 +154,21 @@ const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyp
 
 /** A color as the map's characters wear it. */
 const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;
+
+/** What of the ground is grass (life/year.ts). */
+const GRASS: readonly RenderClass[] = ['grass', 'park', 'pitch'];
+/** From how much of all grass its line says so. */
+const PARTLY = 0.2;
+/** Its color once `dry` of all grass is straw: green, straw, or what the two make from afar. */
+function grassy(cls: RenderClass, hex: number, dry: number): string {
+  const share = Math.min(1, 1.4 * dry * driesHow(cls));
+  const [green, straw] = [inked(STUFFS[cls]!, hex), inked(Stuff.straw, hex)];
+  const mixed = [16, 8, 0].reduce((out, shift) => {
+    const [a, b] = [(green >> shift) & 255, (straw >> shift) & 255];
+    return out * 256 + Math.round(a + (b - a) * share);
+  }, 0);
+  return `#${mixed.toString(16).padStart(6, '0')}`;
+}
 
 /**
  * Street vendors (life/simulate.ts `Stall`) aren't a map class of their own (their carts are
@@ -282,6 +298,7 @@ export function legendEntries(
   /** How much ground a character covers, m, but for its rounding to a screen's pixels (in-view.ts). */
   const meters = characterMeters(camera);
   const thing = (hex: number) => css(Stuff.thing, hex);
+  const dry = inView?.dry ?? 0;
   const onScreen = present && new Set(present);
   const has = (what: Seen) => !inView || inView.seen.includes(what) || focused === `life:${what}`;
   const room = (what: 'standing' | 'kerbs' | 'arrows' | 'awnings', seen: Seen) =>
@@ -314,7 +331,9 @@ export function legendEntries(
     const label =
       canonical === 'farmland' && riceCalendar
         ? 'Farmland (illustrative rice stages)'
-        : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
+        : canonical === 'grass' && dry >= PARTLY
+          ? 'Grass, partly dry'
+          : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
     const existing = byId.get(id);
     if (existing) {
       existing.classes.push(...presentMembers);
@@ -325,7 +344,9 @@ export function legendEntries(
         classes: isCellClass(cls) ? presentMembers : [cls],
         label,
         glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far, meters),
-        color: css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
+        color: GRASS.includes(cls)
+          ? grassy(cls, style.color, dry)
+          : css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
       });
   }
   const entries = [...byId.values()];

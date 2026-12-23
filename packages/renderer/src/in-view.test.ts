@@ -494,6 +494,18 @@ it.each([
   },
 );
 
+it('says how dry the grass is, in tenths, once any is', () => {
+  const report = vi.fn();
+  const look = createLookout(report);
+  for (const [i, dry] of [0, 0.04, 0.31, 0.33, 0.52].entries())
+    look(i * 250, { ...frame('park'), dry });
+  expect(report.mock.calls.map(([view]) => (view as { dry?: number }).dry)).toEqual([
+    undefined,
+    0.3,
+    0.5,
+  ]);
+});
+
 it('reports only a change, and lets whoever moves out of sight linger a moment', () => {
   const report = vi.fn();
   const look = createLookout(report);

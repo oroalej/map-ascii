@@ -16,7 +16,9 @@ import { SUB } from '../../glyphs/select';
 import { FixturePart } from '../../life/fixtures';
 import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState } from '../../life/lights';
+import { patchGlsl } from '../../life/patches';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
+import { DRIES, strawGlsl } from '../../life/year';
 import { CellState } from '../../picking';
 import { cutGlsl } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
@@ -68,6 +70,8 @@ const Is = Object.fromEntries(NAMES.map((kind, i) => [kind, i])) as Record<keyof
 /** What grows by itself on open ground, and by a house. */
 export const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
 export const TENDED = ['pot', 'urn', 'pot', 'taro', 'flowers', 'pot', 'shrub', 'fern'];
+/** What of the wild is grass, and dries with it (life/patches.ts): a bit each. */
+const GRASSY = WILD.reduce((all, name, i) => all | +['grass', 'tuft', 'weed'].includes(name) << i, 0); // prettier-ignore
 
 /** All that as `inkTreeVertex` reads it. */
 export const kindUniforms = {
@@ -128,6 +132,8 @@ flat out vec3 v_lit;
 flat out vec3 v_bloom;
 float cloudShade = 1.0;
 ${skyNoiseGlsl}
+${strawGlsl}
+${patchGlsl}
 ${ambientGlsl}
 ${gustGlsl}
 ${petalGlsl}
@@ -137,6 +143,7 @@ void main() {
   vec2 trunk = tree.trunk, heart, size;
   float radius = tree.radius, most = 2.0 * u_box.x; // the farthest it leans, canvas px
   float shaken = 0.0;
+  bool grassy = false;
   uint more = cellHash(ivec2(tree.seed, ${BUSH.sort}u)), sort = more >> 24u;
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
@@ -177,6 +184,7 @@ void main() {
       vec2 e = vec2(${BUSH.house.join()}) * u_perMeter;
       bool house = u_over[groundAt(trunk + e)] == 1 || u_over[groundAt(trunk - e)] == 1;
       int one = int(sort & 15u);
+      grassy = !(house && one < ${TENDED.length}) && (${GRASSY} >> one & 1) == 1;
       way = ${Way.stamp};
       form = u_low[house && one < ${TENDED.length} ? one + ${WILD.length} : one] + u_stamp;
       size = vec2(4.5, 5.5);
@@ -220,6 +228,12 @@ void main() {
   v_bloom = (own ? dyeOf(u_dyes[tree.kind].x) : petals(more)) * day;
   v_turned = own ? dyeOf(u_dyes[tree.kind].y) * day : v_mid;
   v_year = now.yzw;
+  if (grassy) {
+    float dry = 0.9 * strawOn(ground, ${float(DRIES.weeds)});
+    v_lit = strawed(v_lit * (1.0 - 0.3 * dry), dry);
+    v_mid = strawed(v_mid * (1.0 - 0.3 * dry), dry);
+    v_deep = strawed(v_deep * (1.0 - 0.3 * dry), dry);
+  }
   // Trees of a grove share their low dice.
   v_form = ivec4(way, form, u_kinds[kind].w, int(more & 4095u));
   // Flowers on bare boughs leave gaps.
@@ -560,6 +574,8 @@ uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 ${cellHashGlsl}
 ${skyNoiseGlsl}
+${strawGlsl}
+${patchGlsl}
 ${gustGlsl}
 void main() {
   vec2 at = middle();
@@ -576,16 +592,19 @@ void main() {
   vec3 hue = seen.rgb / max(max(seen.r, max(seen.g, seen.b)), 0.02);
   bool even = (here.y & 1) == 0;
   // How hard a gust blows over it, and which way a blade then leans.
-  vec2 press = vec2(0.0);
-  if (field || hedge || bed) press = pressAt(at, u_meterOrigin + (at + u_shift) / u_cell * u_meterStep);
+  vec2 press = vec2(0.0), meters = u_meterOrigin + (at + u_shift) / u_cell * u_meterStep;
+  if (field || hedge || bed) press = pressAt(at, meters);
+  // In the shade and under the hose little of it dries; a field has a year of its own.
+  float dry = field ? 0.0 : strawOn(meters, ${float(DRIES.bed)});
   float gust = length(press);
   int over = press.x < 0.0 ? '\\' : '/';
   bool turned = 0.1 + 1.05 * float(h >> 16u & 255u) / 255.0 < min(gust, 0.9);
   int glyph = grain < 0.2 ? ',' : grain < 0.35 ? '.' : ' ';
-  vec3 color = vec3(0.3, 0.46, 0.22) * light;
+  vec3 color = strawed(vec3(0.3, 0.46, 0.22), dry) * light;
   if (hedge) {
     glyph = grain < 0.75 ? '%' : '"';
     color = mix(vec3(0.26, 0.74, 0.3), vec3(0.5, 0.98, 0.4), float(h >> 8u & 255u) / 255.0) * light;
+    color = strawed(color, 0.6 * dry);
     if (turned) {
       glyph = glyph == '%' ? '&' : over;
       color = vec3(0.86, 1.0, 0.74) * light;
@@ -599,7 +618,7 @@ void main() {
       color = vec3(0.6, 0.45, 0.3) * light;
     } else if (kind < 5u) {
       glyph = plant ? (grain < 0.7 ? '*' : 'o') : grain < 0.7 ? '"' : ',';
-      color = (!plant ? vec3(0.34, 0.74, 0.3) : kind < 2u ? vec3(1.0, 0.45, 0.68) : kind < 3u ? vec3(1.0, 0.84, 0.3) : kind < 4u ? vec3(1.0, 0.4, 0.28) : vec3(0.92, 0.9, 1.0)) * light;
+      color = (!plant ? strawed(vec3(0.34, 0.74, 0.3), 0.6 * dry) : kind < 2u ? vec3(1.0, 0.45, 0.68) : kind < 3u ? vec3(1.0, 0.84, 0.3) : kind < 4u ? vec3(1.0, 0.4, 0.28) : vec3(0.92, 0.9, 1.0)) * light;
     } else {
       glyph = kind < 6u ? (plant ? '@' : ' ') : kind < 7u ? (plant ? '|' : '/') : plant ? '%' : '.';
       color = mix(vec3(0.36, 0.9, 0.5), vec3(0.7, 1.0, 0.35), grain) * light;
