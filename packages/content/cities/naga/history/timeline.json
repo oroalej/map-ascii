@@ -2,7 +2,7 @@
   "map_from": 2016,
   "keep": ["water_area", "water_river", "water_stream"],
   "countryside": true,
-  "subdivisions_from": 1990,
+  "subdivisions_from": 1977,
   "stops": [
     {
       "year": 1573,
@@ -34,13 +34,17 @@
         "en": "Nueva Cáceres is founded"
       },
       "note": {
-        "en": "Pedro de Chaves founded the Spanish town in 1575 in the present downtown, facing the native village. A report of 1582 counts 24 encomenderos, so 24 houses are illustrated."
+        "en": "By most accounts Pedro de Chaves founded the Spanish town in 1575, across the river from the native village. Historian Danilo Gerona dates it to 27 May 1579. A report of 1582 counts 24 encomenderos, so 24 houses are illustrated."
       },
       "approximate": true,
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
           "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1616&context=phstudies"
+        },
+        {
+          "title": "Gerona 2024, Naga City's panoramic development (City of Naga)",
+          "url": "https://www2.naga.gov.ph/naga-citys-panoramic-development-from-a-glorious-past-to-a-towering-future/"
         },
         {
           "title": "Loarca 1582, Relación de las Yslas Filipinas, in Blair and Robertson, vol. 5",
@@ -86,13 +90,17 @@
         "en": "The stone church at Peñafrancia"
       },
       "note": {
-        "en": "Peñafrancia Church was built upriver about 1750, on its present footprint. San Francisco had a convent of lime and brick by 1653. The houses are illustrated, in numbers that suit counts of 1772 and 1776."
+        "en": "Peñafrancia Church was built upriver about 1750, on its present footprint. San Francisco had a convent of lime and brick by 1653, and a Chinese quarter lay along today's Padian Street by the 1730s. The houses are illustrated, in numbers that suit counts of 1772 and 1776."
       },
       "approximate": true,
       "sources": [
         {
           "title": "NHCP historical marker: Church of Nuestra Señora de Peña de Francia",
           "url": "https://philhistoricsites.nhcp.gov.ph/registry_database/church-of-nuestra-senora-de-pena-de-francia/"
+        },
+        {
+          "title": "Gerona 2024, Naga City's panoramic development (City of Naga)",
+          "url": "https://www2.naga.gov.ph/naga-citys-panoramic-development-from-a-glorious-past-to-a-towering-future/"
         },
         {
           "title": "Calacday 2019, When Was the Seminary of Nueva Caceres Founded?, Philippine Studies 67:2",
@@ -225,7 +233,7 @@
         "en": "After the bombs"
       },
       "note": {
-        "en": "Air raids in March 1945 burned the public market, killed about 300 people and levelled most of the town. The cathedral, the Capitol, the seminary and the Peñafrancia shrine survived. Trains came back only about 1947. No count of the houses left was found, so those shown are illustrated."
+        "en": "Air raids in March 1945 levelled most of the town. The market burned, and Santa Isabel and the hospital lay in ruins; the cathedral, the Capitol, the seminary and the Peñafrancia shrine survived. No trains ran. The houses left were never counted, so those shown are illustrated."
       },
       "approximate": true,
       "sources": [
@@ -238,16 +246,20 @@
           "url": "https://www.bicolmail.net/single-post/2019/06/20/editorial-naga-from-the-ashes"
         },
         {
-          "title": "Wikipedia: History of Naga, Camarines Sur",
-          "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur"
+          "title": "Colegio de Santa Isabel alumni: school history",
+          "url": "https://www.geocities.ws/csiaa/csi_history.html"
+        },
+        {
+          "title": "Bicol Medical Center: history",
+          "url": "https://bmc.doh.gov.ph/transparency-seal/bicol-medical-center-history"
+        },
+        {
+          "title": "Smith 1963, Triumph in the Philippines, chapter 23 (U.S. Army)",
+          "url": "https://www.ibiblio.org/hyperwar/USA/USA-P-Triumph/USA-P-Triumph-23.html"
         },
         {
           "title": "Naga City Ordinance No. 89-072, 18 October 1989",
           "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord1989-072.pdf"
-        },
-        {
-          "title": "F. E. V. Sison, Manila Railroad Company, American Chamber of Commerce Journal, February 1947 (reposted)",
-          "url": "https://lagunarailways.blogspot.com/2007/07/manila-railroad-company-1947-report.html"
         }
       ]
     },
@@ -2048,9 +2060,9 @@
       "name": {
         "en": "Colegio de Santa Isabel"
       },
-      "start_year": 1868,
-      "end_year": 2016,
-      "certainty": "exact",
+      "start_year": 1870,
+      "end_year": 1945,
+      "certainty": "circa",
       "placement": "mapped",
       "height": 8,
       "geometry": {
@@ -2096,7 +2108,12 @@
         {
           "title": "Wikipedia: Universidad de Sta. Isabel de Naga",
           "url": "https://en.wikipedia.org/wiki/Universidad_de_Sta._Isabel_de_Naga",
-          "note": "Opened on 12 April 1868 near the cathedral. The marker of 1939 gives 18 September 1870, which no source explains."
+          "note": "The school opened on 12 April 1868 in the convent of the cathedral. The marker of 1939 gives 18 September 1870."
+        },
+        {
+          "title": "Colegio de Santa Isabel alumni: school history",
+          "url": "https://www.geocities.ws/csiaa/csi_history.html",
+          "note": "Building began on 19 July 1869; the page has it inaugurated on 18 September 1875."
         },
         {
           "title": "Puya y Ruiz 1887, Camarines Sur, translated by D. N. Marcaida Jr.",
@@ -2117,8 +2134,8 @@
       "name": {
         "en": "Bishop's palace"
       },
-      "start_year": 1792,
-      "end_year": 1816,
+      "start_year": 1785,
+      "end_year": 1811,
       "certainty": "circa",
       "placement": "approximate",
       "height": 8,
@@ -2141,6 +2158,16 @@
           "note": "Bishop Collantes in 1792: the palace garden stood beside the Royal Warehouse."
         },
         {
+          "title": "José 2021, The Participation of the Local Clergy in late 18th Century Philippine Art, Philippiniana Sacra 56:169",
+          "url": "https://philsacra.ust.edu.ph/admin/downloadarticle?id=AA8A785D333CF506FFABC0A280706F5E",
+          "note": "Built under Bishop Órbigo, in office from 1780 to 1788."
+        },
+        {
+          "title": "Mallari, The Bicol Region, 1565-1818 (University of Santo Tomas)",
+          "url": "https://philsacra.ust.edu.ph/admin/downloadarticle?id=3F7E9953A75C8C2305A34250B5515A92",
+          "note": "The earthquakes of 1811 destroyed it, by a bishop's letter to the king."
+        },
+        {
           "title": "Calacday 2019, When Was the Seminary of Nueva Caceres Founded?, Philippine Studies 67:2",
           "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1011&context=phstudies",
           "note": "The palace before it had burned in 1768."
@@ -2154,7 +2181,7 @@
         "en": "Bamboo building"
       },
       "start_year": 1792,
-      "end_year": 1816,
+      "end_year": 1811,
       "certainty": "circa",
       "placement": "approximate",
       "height": 5,
@@ -2184,7 +2211,7 @@
       "name": {
         "en": "Bishop's palace"
       },
-      "start_year": 1816,
+      "start_year": 1820,
       "end_year": 1945,
       "certainty": "circa",
       "placement": "approximate",
@@ -2215,19 +2242,24 @@
       },
       "sources": [
         {
+          "title": "Mallari, The Bicol Region, 1565-1818 (University of Santo Tomas)",
+          "url": "https://philsacra.ust.edu.ph/admin/downloadarticle?id=3F7E9953A75C8C2305A34250B5515A92",
+          "note": "The bishop in office from 1816 found no palace standing, so this one is later."
+        },
+        {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
           "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1616&context=phstudies",
           "note": "The bishop built a new cathedral, seminary and residence on higher ground at the edge of the city from about 1816."
         },
         {
-          "title": "Puya y Ruiz 1887, Camarines Sur, translated by D. N. Marcaida Jr.",
-          "url": "https://dominadornmarcaidajr.blogspot.com/2015/12/camarines-sur-general-description-of.html",
-          "note": "A palace of stone and wood with a metal roof."
-        },
-        {
           "title": "Bicol Mail 2019: Naga from the ashes",
           "url": "https://www.bicolmail.net/single-post/2019/06/20/editorial-naga-from-the-ashes",
           "note": "Destroyed by American bombs in 1945."
+        },
+        {
+          "title": "Puya y Ruiz 1887, Camarines Sur, translated by D. N. Marcaida Jr.",
+          "url": "https://dominadornmarcaidajr.blogspot.com/2015/12/camarines-sur-general-description-of.html",
+          "note": "A palace of stone and wood with a metal roof."
         },
         {
           "title": "OpenStreetMap way/23664929",
@@ -2603,7 +2635,7 @@
         "en": "Government House"
       },
       "start_year": 1887,
-      "end_year": 1910,
+      "end_year": 1901,
       "certainty": "circa",
       "placement": "approximate",
       "height": 10,
@@ -2640,7 +2672,7 @@
         "en": "Casa Tribunal"
       },
       "start_year": 1887,
-      "end_year": 1945,
+      "end_year": 1976,
       "certainty": "circa",
       "placement": "approximate",
       "height": 8,
@@ -2671,6 +2703,11 @@
           "title": "Barrameda 2008, landmarks of Naga (Bicol Mail, extract)",
           "url": "https://ibalon.wordpress.com/2008/07/27/a-torture-chamber-a-safe-house-for-travelers-a-street-named-after-a-bishopsome-of-naga-citys-notable-landmarks/",
           "note": "Of brick and wood, with free lodging for travellers."
+        },
+        {
+          "title": "City of Naga: 75th anniversary newsletter (2023)",
+          "url": "https://www2.naga.gov.ph/wp-content/uploads/2024/01/ANNNewsLetter-75TH-YEAR-CITY-OF-NAGA-2023_CEPPIO1.pdf",
+          "note": "A photograph of a parade soon after the war shows an old Spanish building on Elias Angeles Street by Plaza Quince Mártires, perhaps this one. Its end is not recorded."
         },
         {
           "title": "The Historical Sites of Naga City (blog, 2010)",
@@ -3409,6 +3446,246 @@
       ]
     },
     {
+      "id": "history/seminary-first-stone",
+      "class": "building_school",
+      "kind": "amenity=school",
+      "name": {
+        "en": "Conciliar Seminary"
+      },
+      "start_year": 1829,
+      "end_year": 1860,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 8,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.186028, 13.628172],
+            [123.186288, 13.628596],
+            [123.186641, 13.628391],
+            [123.186758, 13.628581],
+            [123.186872, 13.628516],
+            [123.186755, 13.628328],
+            [123.186778, 13.628314],
+            [123.186522, 13.627898],
+            [123.186501, 13.62791],
+            [123.186385, 13.62772],
+            [123.186296, 13.627772],
+            [123.186334, 13.627833],
+            [123.186322, 13.62784],
+            [123.186395, 13.62796],
+            [123.186028, 13.628172]
+          ],
+          [
+            [123.186334, 13.628408],
+            [123.186237, 13.628248],
+            [123.186456, 13.628123],
+            [123.186486, 13.628173],
+            [123.186421, 13.628211],
+            [123.186457, 13.62827],
+            [123.18652, 13.628233],
+            [123.186551, 13.628284],
+            [123.186334, 13.628408]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
+          "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1616&context=phstudies",
+          "note": "Built with the cathedral and the palace by the bishop in office from 1816, who died in 1829. Wikipedia gives 1840 for the move, without a source."
+        },
+        {
+          "title": "NHCP historical marker: Seminary of Nueva Caceres",
+          "url": "https://philhistoricsites.nhcp.gov.ph/registry_database/seminary-of-nueva-caceres/",
+          "note": "The first building stood near the present one; a typhoon damaged it in October 1856 and a fire destroyed it on 22 August 1860. Its outline here is an estimate."
+        }
+      ]
+    },
+    {
+      "id": "history/colegio-santa-isabel-ruins",
+      "class": "building",
+      "kind": "building=ruins",
+      "name": {
+        "en": "Colegio de Santa Isabel, in ruins"
+      },
+      "start_year": 1945,
+      "end_year": 1947,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 3,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.187716, 13.628065],
+            [123.18805, 13.628739],
+            [123.188148, 13.628695],
+            [123.187871, 13.628135],
+            [123.188059, 13.628047],
+            [123.188256, 13.628427],
+            [123.18828, 13.628416],
+            [123.188371, 13.628603],
+            [123.188469, 13.628558],
+            [123.188398, 13.628415],
+            [123.188434, 13.628399],
+            [123.188393, 13.628309],
+            [123.188446, 13.628283],
+            [123.188584, 13.628554],
+            [123.188671, 13.628512],
+            [123.188532, 13.628241],
+            [123.188656, 13.628181],
+            [123.188744, 13.628332],
+            [123.18884, 13.628279],
+            [123.188728, 13.628086],
+            [123.188652, 13.628127],
+            [123.188501, 13.627823],
+            [123.18856, 13.627795],
+            [123.188509, 13.627692],
+            [123.187716, 13.628065]
+          ],
+          [
+            [123.188259, 13.628141],
+            [123.188186, 13.627992],
+            [123.188382, 13.627901],
+            [123.188454, 13.62805],
+            [123.188259, 13.628141]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Colegio de Santa Isabel alumni: school history",
+          "url": "https://www.geocities.ws/csiaa/csi_history.html",
+          "note": "The bombs of March 1945 left the college in ruins; rebuilding began in 1946. The outline is the present one."
+        }
+      ],
+      "replaces": ["osm:relation/2418000"]
+    },
+    {
+      "id": "history/colegio-santa-isabel-rebuilt",
+      "class": "building_school",
+      "kind": "amenity=school",
+      "name": {
+        "en": "Colegio de Santa Isabel"
+      },
+      "start_year": 1947,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 8,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.187716, 13.628065],
+            [123.18805, 13.628739],
+            [123.188148, 13.628695],
+            [123.187871, 13.628135],
+            [123.188059, 13.628047],
+            [123.188256, 13.628427],
+            [123.18828, 13.628416],
+            [123.188371, 13.628603],
+            [123.188469, 13.628558],
+            [123.188398, 13.628415],
+            [123.188434, 13.628399],
+            [123.188393, 13.628309],
+            [123.188446, 13.628283],
+            [123.188584, 13.628554],
+            [123.188671, 13.628512],
+            [123.188532, 13.628241],
+            [123.188656, 13.628181],
+            [123.188744, 13.628332],
+            [123.18884, 13.628279],
+            [123.188728, 13.628086],
+            [123.188652, 13.628127],
+            [123.188501, 13.627823],
+            [123.18856, 13.627795],
+            [123.188509, 13.627692],
+            [123.187716, 13.628065]
+          ],
+          [
+            [123.188259, 13.628141],
+            [123.188186, 13.627992],
+            [123.188382, 13.627901],
+            [123.188454, 13.62805],
+            [123.188259, 13.628141]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Colegio de Santa Isabel alumni: school history",
+          "url": "https://www.geocities.ws/csiaa/csi_history.html",
+          "note": "Rebuilt from 1946, after nine months of classes at the Ateneo. When it was finished is not recorded."
+        },
+        {
+          "title": "OpenStreetMap relation/2418000",
+          "url": "https://www.openstreetmap.org/relation/2418000",
+          "note": "Present footprint, used for the outline only."
+        }
+      ],
+      "replaces": ["osm:relation/2418000"]
+    },
+    {
+      "id": "history/provincial-capitol",
+      "class": "building",
+      "kind": "amenity=townhall",
+      "name": {
+        "en": "Provincial Capitol"
+      },
+      "start_year": 1901,
+      "end_year": 1976,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 10,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.184338, 13.623477],
+            [123.184158, 13.623521],
+            [123.184082, 13.623223],
+            [123.184262, 13.623179],
+            [123.184338, 13.623477]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Marius John, Philippine Saga, chapter 10 (Dateline Ibalon, January 2025)",
+          "url": "https://dateline-ibalon.com/2025/01/marius-john-thomasite-teacher-and-adopted-father-of-baao/",
+          "note": "A teacher found the provincial capitol, an imposing building not far from the cathedral, in use about 1901."
+        },
+        {
+          "title": "Supreme Court, G.R. No. 175064 (2009), Province of Camarines Sur v. City of Naga",
+          "url": "https://lawphil.net/judjuris/juri2009/sep2009/gr_175064_2009.html",
+          "note": "Plaza Rizal lies in front of the old provincial capitol."
+        },
+        {
+          "title": "Leo Paulo Imperial, Naga under the Stars and Stripes (Dateline Ibalon, July 2025)",
+          "url": "https://dateline-ibalon.com/2025/07/american-colonial-era-in-the-1900s-with-excerpts-from-leo-paulo-imperials-lecture-naga-under-the-stars-and-stripes/",
+          "note": "Rebuilt in the early 1900s."
+        },
+        {
+          "title": "Bicol Mail 2018: World War II, the bombing and liberation of Naga",
+          "url": "https://bicolmail.net/single-post/2018/04/05/world-war-ii-the-bombing-and-liberation-of-naga",
+          "note": "It escaped the raids of 1945."
+        },
+        {
+          "title": "The Bicol Star, Naga City, 25 April 1970",
+          "url": "https://repository.mainlib.upd.edu.ph/omekas/files/original/3028faca4e3baafc4209ecf5c0ba16fb1abaa6c7.pdf",
+          "note": "Auctions were held on the second floor of the Provincial Capitol in Naga City in April 1970."
+        },
+        {
+          "title": "Province of Camarines Sur: Capitol history",
+          "url": "https://camarinessur.gov.ph/about/capitol-history",
+          "note": "The provincial capitol burned on 26 June 1976."
+        }
+      ]
+    },
+    {
       "id": "history/barlin-street-old",
       "class": "path",
       "kind": "highway=footway",
@@ -3750,6 +4027,72 @@
       ]
     },
     {
+      "id": "history/calle-santa-cruz",
+      "class": "path",
+      "name": {
+        "en": "Calle Santa Cruz"
+      },
+      "start_year": 1875,
+      "end_year": 1976,
+      "certainty": "circa",
+      "placement": "approximate",
+      "width": 5,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [123.18633, 13.62702],
+          [123.185595, 13.627475],
+          [123.184513, 13.628064],
+          [123.183712, 13.628521],
+          [123.183192, 13.628805]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Supreme Court, G.R. No. L-7153, 26 March 1913, Municipality of Nueva Caceres v. Director of Lands",
+          "url": "https://lawphil.net/judjuris/juri1913/mar1913/gr_l-7153_1913.html",
+          "note": "Calle Santa Cruz bounds the lot of the boys' school on the west, by a case of 1913."
+        },
+        {
+          "title": "OpenStreetMap contributors",
+          "url": "https://www.openstreetmap.org/copyright",
+          "note": "Follows the line of the present Santa Cruz Street."
+        }
+      ]
+    },
+    {
+      "id": "history/escuela-pia",
+      "class": "building_school",
+      "kind": "amenity=school",
+      "name": {
+        "en": "Escuela Pía"
+      },
+      "start_year": 1878,
+      "end_year": 1914,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 6,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.186132, 13.627355],
+            [123.186273, 13.62727],
+            [123.186336, 13.627369],
+            [123.186195, 13.627454],
+            [123.186132, 13.627355]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Supreme Court, G.R. No. L-7153, 26 March 1913, Municipality of Nueva Caceres v. Director of Lands",
+          "url": "https://lawphil.net/judjuris/juri1913/mar1913/gr_l-7153_1913.html",
+          "note": "Built of strong materials between 1875 and 1878 for Bishop Gainza's free school for boys, on a lot of 376 square metres between Calle Santa Cruz and the cathedral's land. A municipal school in 1913."
+        }
+      ]
+    },
+    {
       "id": "history/san-francisco-church-closed",
       "class": "building_religious",
       "kind": "building=ruins",
@@ -3799,9 +4142,9 @@
           "note": "Damaged in 1915 and unused until the present church was built in 1957."
         },
         {
-          "title": "The Historical Sites of Naga City (blog, 2010)",
-          "url": "https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html",
-          "note": "Unsourced blog: bombs left it in rubble in the war."
+          "title": "NHCP historical marker of 1950: Church of San Francisco (text)",
+          "url": "https://nhcphistoricsites.blogspot.com/2025/03/church-of-san-francisco-naga-city.html",
+          "note": "Damaged by bombs in 1945."
         }
       ]
     },
@@ -3949,9 +4292,9 @@
           "note": "The station opened on 1 April 1920; the page cites no source for the day."
         },
         {
-          "title": "Wikipedia: Pamplona station",
-          "url": "https://en.wikipedia.org/wiki/Pamplona_station",
-          "note": "The line reached Pamplona on 18 October 1921."
+          "title": "Supreme Court, G.R. No. L-24555, 16 March 1926, Manila Railroad Company v. A. L. Ammen Transportation",
+          "url": "https://lawphil.net/judjuris/juri1926/mar1926/gr_l-24555_1926.html",
+          "note": "The line ran from Tabaco past Naga to Pamplona, and trucks went on from there since 1922."
         },
         {
           "title": "OpenStreetMap contributors",
@@ -4062,6 +4405,11 @@
           "title": "Wikipedia: History of Naga, Camarines Sur",
           "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur",
           "note": "American planes wrecked the station and some 500 metres of track on 31 December 1944."
+        },
+        {
+          "title": "Smith 1963, Triumph in the Philippines, chapter 23 (U.S. Army)",
+          "url": "https://www.ibiblio.org/hyperwar/USA/USA-P-Triumph/USA-P-Triumph-23.html",
+          "note": "The line through Bicol had been unusable since at least December 1944."
         },
         {
           "title": "F. E. V. Sison, Manila Railroad Company, American Chamber of Commerce Journal, February 1947 (reposted)",
@@ -4263,7 +4611,7 @@
       },
       "start_year": 1919,
       "end_year": 2016,
-      "certainty": "exact",
+      "certainty": "circa",
       "placement": "mapped",
       "geometry": {
         "type": "Point",
@@ -4271,9 +4619,14 @@
       },
       "sources": [
         {
-          "title": "Wikipedia: History of Naga, Camarines Sur",
-          "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur",
-          "note": "A Rizal monument by Crispulo Zamora replaced that of Alfonso XII in 1919."
+          "title": "Leo Paulo Imperial, Naga under the Stars and Stripes (Dateline Ibalon, July 2025)",
+          "url": "https://dateline-ibalon.com/2025/07/american-colonial-era-in-the-1900s-with-excerpts-from-leo-paulo-imperials-lecture-naga-under-the-stars-and-stripes/",
+          "note": "Made by Crispulo Zamora in 1919, in front of the provincial government building."
+        },
+        {
+          "title": "Supreme Court, G.R. No. 175064 (2009), Province of Camarines Sur v. City of Naga",
+          "url": "https://lawphil.net/judjuris/juri2009/sep2009/gr_175064_2009.html",
+          "note": "The Province claimed in court that it built the monument in 1911."
         },
         {
           "title": "OpenStreetMap contributors",
@@ -4470,7 +4823,12 @@
         {
           "title": "Wikipedia: Camarines Sur National High School",
           "url": "https://en.wikipedia.org/wiki/Camarines_Sur_National_High_School",
-          "note": "The provincial high school moved here in 1915, says its student handbook. The year of this building is not given."
+          "note": "The provincial high school moved here in 1915, says its student handbook."
+        },
+        {
+          "title": "Leo Paulo Imperial, Naga under the Stars and Stripes (Dateline Ibalon, July 2025)",
+          "url": "https://dateline-ibalon.com/2025/07/american-colonial-era-in-the-1900s-with-excerpts-from-leo-paulo-imperials-lecture-naga-under-the-stars-and-stripes/",
+          "note": "A Gabaldon school building of 1915."
         },
         {
           "title": "OpenStreetMap way/23677020",
@@ -4526,10 +4884,11 @@
         "en": "Bichara Theatre"
       },
       "start_year": 1923,
-      "end_year": 1976,
+      "end_year": 1942,
       "certainty": "circa",
       "placement": "approximate",
       "height": 8,
+      "replaces": ["osm:way/23671040"],
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -4544,14 +4903,93 @@
       },
       "sources": [
         {
+          "title": "Romano 2022, Mula Gitnang Silangan Hanggang Lupaing Bikol, Katipunan 9:1",
+          "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1204&context=katipunan",
+          "note": "Cine Bichara opened in 1923 on General Luna Street. Guerrillas burned it on 1 May 1942."
+        },
+        {
           "title": "Wikipedia: History of Naga, Camarines Sur",
           "url": "https://en.wikipedia.org/wiki/History_of_Naga,_Camarines_Sur",
-          "note": "The first theatre in Naga opened in 1923 on a lot beside the Capitol."
+          "note": "On a lot beside the Capitol."
+        },
+        {
+          "title": "OpenStreetMap way/23671040",
+          "url": "https://www.openstreetmap.org/way/23671040",
+          "note": "The present building stands in for the old outline."
+        }
+      ]
+    },
+    {
+      "id": "history/bichara-theatre-closed",
+      "class": "building",
+      "name": {
+        "en": "Bichara Theatre, closed"
+      },
+      "start_year": 1942,
+      "end_year": 1946,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 5,
+      "replaces": ["osm:way/23671040"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183823, 13.622716],
+            [123.184323, 13.622609],
+            [123.184357, 13.622755],
+            [123.183857, 13.622862],
+            [123.183823, 13.622716]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Romano 2022, Mula Gitnang Silangan Hanggang Lupaing Bikol, Katipunan 9:1",
+          "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1204&context=katipunan",
+          "note": "Repaired without its second floor after the fire of 1942, and closed by the air raids from 15 December 1944. What the raids left of it is not clear."
+        },
+        {
+          "title": "OpenStreetMap way/23671040",
+          "url": "https://www.openstreetmap.org/way/23671040",
+          "note": "The present building stands in for the old outline."
+        }
+      ]
+    },
+    {
+      "id": "history/bichara-theatre-rebuilt",
+      "class": "building",
+      "name": {
+        "en": "Bichara Theatre"
+      },
+      "start_year": 1946,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 6,
+      "replaces": ["osm:way/23671040"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183823, 13.622716],
+            [123.184323, 13.622609],
+            [123.184357, 13.622755],
+            [123.183857, 13.622862],
+            [123.183823, 13.622716]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Romano 2022, Mula Gitnang Silangan Hanggang Lupaing Bikol, Katipunan 9:1",
+          "url": "https://archium.ateneo.edu/cgi/viewcontent.cgi?article=1204&context=katipunan",
+          "note": "Rebuilt with a loan and reopened in 1948; a second hall was added in 1993."
         },
         {
           "title": "City of Naga: 75th anniversary newsletter (2023)",
           "url": "https://www2.naga.gov.ph/wp-content/uploads/2024/01/ANNNewsLetter-75TH-YEAR-CITY-OF-NAGA-2023_CEPPIO1.pdf",
-          "note": "The Bicharas opened movie houses in the 1920s; the Bichara Theatre ran again from early 1946."
+          "note": "The Bichara Theatre ran again from early 1946."
         },
         {
           "title": "OpenStreetMap way/23671040",
@@ -4638,9 +5076,9 @@
       },
       "sources": [
         {
-          "title": "Dateline Ibalon: Ateneo de Naga University, 85 years (June 2025)",
-          "url": "https://dateline-ibalon.com/2025/06/ateneo-de-naga-university-85-years-of-academic-excellence-in-bicol/",
-          "note": "Nearly finished in December 1941; the Japanese made it a prison camp."
+          "title": "Ateneo de Naga University: brief history (staff manual)",
+          "url": "https://www.adnu.edu.ph/adnu-manual/Staff-Manual/staff/smc1_B_Brief_History_of_Ateneo_de_Naga.pdf",
+          "note": "The school was to move in after Christmas 1941. The Japanese occupied it and held the Jesuits prisoner."
         },
         {
           "title": "OpenStreetMap way/23675846",
@@ -4677,7 +5115,7 @@
         {
           "title": "Naga City Tourism: The Colgante Bridge tragedy",
           "url": "https://tourism.naga.gov.ph/the-colgante-bridge-tragedy/",
-          "note": "It fell during the river procession of September 1948."
+          "note": "It fell in 1948; about 30 people are said to have died."
         },
         {
           "title": "OpenStreetMap contributors",
@@ -4693,9 +5131,9 @@
       "name": {
         "en": "Naga City Public Market"
       },
-      "start_year": 1969,
+      "start_year": 1968,
       "end_year": 2016,
-      "certainty": "exact",
+      "certainty": "circa",
       "placement": "mapped",
       "height": 12,
       "replaces": ["osm:way/23674855"],
@@ -4727,6 +5165,11 @@
           "note": "Begun in 1964 and in use from 1969."
         },
         {
+          "title": "The Bicol Star, Naga City, 14 December 1968",
+          "url": "https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/116011",
+          "note": "The new Naga Supermarket was already a landmark in December 1968."
+        },
+        {
           "title": "OpenStreetMap way/23674855",
           "url": "https://www.openstreetmap.org/way/23674855",
           "note": "Present footprint, used for the outline only."
@@ -4740,7 +5183,7 @@
       "name": {
         "en": "Naga City Hall"
       },
-      "start_year": 1962,
+      "start_year": 1970,
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
@@ -4771,7 +5214,17 @@
         {
           "title": "Supreme Court, G.R. No. 197743 (2018), City Heights and the City Hall site",
           "url": "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/1/64040",
-          "note": "The city took the site in 1954, authorized the building contract in 1959, and had the land titled as the City Hall site in 1962. No opening date was found."
+          "note": "The city took the site in 1954, authorized the building contract in 1959, and had the land titled as the City Hall site in 1962."
+        },
+        {
+          "title": "The Bicol Star, Naga City, 10 February 1968",
+          "url": "https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/116321",
+          "note": "Officials were still looking for money to finish it in February 1968."
+        },
+        {
+          "title": "The Bicol Star, Naga City, 25 April 1970",
+          "url": "https://repository.mainlib.upd.edu.ph/omekas/files/original/3028faca4e3baafc4209ecf5c0ba16fb1abaa6c7.pdf",
+          "note": "A city office at City Hall gave out forms in April 1970."
         },
         {
           "title": "OpenStreetMap way/23669724",
@@ -4832,13 +5285,51 @@
       ]
     },
     {
+      "id": "history/provincial-hospital-ruins",
+      "class": "building",
+      "kind": "building=ruins",
+      "name": {
+        "en": "Provincial Hospital, in ruins"
+      },
+      "start_year": 1941,
+      "end_year": 1946,
+      "certainty": "circa",
+      "placement": "approximate",
+      "height": 3,
+      "replaces": ["osm:way/619023157"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.198368, 13.623131],
+            [123.1983, 13.622715],
+            [123.198958, 13.622616],
+            [123.199025, 13.623032],
+            [123.198368, 13.623131]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bicol Medical Center: history",
+          "url": "https://bmc.doh.gov.ph/transparency-seal/bicol-medical-center-history",
+          "note": "Built in 1941 and never opened: the Japanese used it as barracks, and the bombs left it in ruins."
+        },
+        {
+          "title": "OpenStreetMap way/619023157",
+          "url": "https://www.openstreetmap.org/way/619023157",
+          "note": "A present building of the hospital stands in for the old outline."
+        }
+      ]
+    },
+    {
       "id": "history/provincial-hospital",
       "class": "building_hospital",
       "kind": "amenity=hospital",
       "name": {
         "en": "Provincial Hospital"
       },
-      "start_year": 1941,
+      "start_year": 1946,
       "end_year": 1992,
       "certainty": "circa",
       "placement": "approximate",
@@ -4858,9 +5349,9 @@
       },
       "sources": [
         {
-          "title": "Bicol Medical Center: hospital profile (PhilJobNet)",
-          "url": "https://philjobnet.gov.ph/job-vacancies/company/bicol-medical-center-368341",
-          "note": "A hospital of one storey was built on today's Panganiban Drive in 1941, ruined in the war and rebuilt from 1945. It became the Bicol Regional Training and Teaching Hospital in 1992."
+          "title": "Bicol Medical Center: history",
+          "url": "https://bmc.doh.gov.ph/transparency-seal/bicol-medical-center-history",
+          "note": "Rebuilt with American help from 1945. It became the Bicol Regional Training and Teaching Hospital in 1992."
         },
         {
           "title": "OpenStreetMap way/619023157",
@@ -4958,14 +5449,14 @@
       ]
     },
     {
-      "id": "history/bicol-central-station",
+      "id": "history/central-bus-terminal",
       "class": "building_station",
       "name": {
-        "en": "Bicol Central Station"
+        "en": "Naga City Central Bus Terminal"
       },
-      "start_year": 2001,
-      "end_year": 2016,
-      "certainty": "circa",
+      "start_year": 1998,
+      "end_year": 2014,
+      "certainty": "exact",
       "placement": "mapped",
       "height": 8,
       "replaces": ["osm:way/73532108"],
@@ -4987,18 +5478,388 @@
       },
       "sources": [
         {
-          "title": "Naga City Ordinance No. 93-041, 9 June 1993",
-          "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord1993-041.pdf",
-          "note": "Ordered a central bus terminal for a new commercial centre."
-        },
-        {
-          "title": "Philippine Daily Inquirer, 28 March 2016: Naga City shows way in managing transport terminal",
-          "url": "https://newsinfo.inquirer.net/776388/naga-city-shows-way-in-managing-transport-terminal",
-          "note": "Built under Mayor Sulpicio Roco Jr., who served until 2001. No opening day was found."
+          "title": "Naga City Ordinance No. 2014-061",
+          "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2014-061.pdf",
+          "note": "Completed in 1998 as the Naga City Central Bus Terminal."
         },
         {
           "title": "OpenStreetMap way/73532108",
           "url": "https://www.openstreetmap.org/way/73532108",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/bicol-central-station",
+      "class": "building_station",
+      "name": {
+        "en": "Bicol Central Station"
+      },
+      "start_year": 2014,
+      "end_year": 2016,
+      "certainty": "exact",
+      "placement": "mapped",
+      "height": 8,
+      "replaces": ["osm:way/73532108"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.189193, 13.619605],
+            [123.189028, 13.61908],
+            [123.189157, 13.619042],
+            [123.189111, 13.618897],
+            [123.189185, 13.618875],
+            [123.189338, 13.61936],
+            [123.189437, 13.61933],
+            [123.189496, 13.619515],
+            [123.189193, 13.619605]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Naga City Ordinance No. 2014-061",
+          "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2014-061.pdf",
+          "note": "Renamed Bicol Central Station in 2014."
+        },
+        {
+          "title": "OpenStreetMap way/73532108",
+          "url": "https://www.openstreetmap.org/way/73532108",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-santos",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "Pedro Santos Building"
+      },
+      "start_year": 1961,
+      "end_year": 2016,
+      "certainty": "exact",
+      "placement": "mapped",
+      "height": 9,
+      "replaces": ["osm:way/23671008"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.184172, 13.63039],
+            [123.184204, 13.630376],
+            [123.184829, 13.63011],
+            [123.184767, 13.629976],
+            [123.184204, 13.630217],
+            [123.184112, 13.630257],
+            [123.184172, 13.63039]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: brief history (staff manual)",
+          "url": "https://www.adnu.edu.ph/adnu-manual/Staff-Manual/staff/smc1_B_Brief_History_of_Ateneo_de_Naga.pdf",
+          "note": "Built in 1961."
+        },
+        {
+          "title": "OpenStreetMap way/23671008",
+          "url": "https://www.openstreetmap.org/way/23671008",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-phelan",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "John Phelan Building"
+      },
+      "start_year": 1993,
+      "end_year": 2016,
+      "certainty": "exact",
+      "placement": "mapped",
+      "height": 9,
+      "replaces": ["osm:way/23664969"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.184732, 13.629874],
+            [123.183981, 13.630208],
+            [123.183928, 13.630094],
+            [123.18468, 13.629763],
+            [123.184732, 13.629874]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: brief history (staff manual)",
+          "url": "https://www.adnu.edu.ph/adnu-manual/Staff-Manual/staff/smc1_B_Brief_History_of_Ateneo_de_Naga.pdf",
+          "note": "Built in 1993."
+        },
+        {
+          "title": "OpenStreetMap way/23664969",
+          "url": "https://www.openstreetmap.org/way/23664969",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-adriatico",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "Adriatico Building"
+      },
+      "start_year": 1994,
+      "end_year": 2016,
+      "certainty": "exact",
+      "placement": "mapped",
+      "height": 6,
+      "replaces": ["osm:way/23617308"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183567, 13.630659],
+            [123.184094, 13.630409],
+            [123.184047, 13.630315],
+            [123.18352, 13.630566],
+            [123.183567, 13.630659]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: brief history (staff manual)",
+          "url": "https://www.adnu.edu.ph/adnu-manual/Staff-Manual/staff/smc1_B_Brief_History_of_Ateneo_de_Naga.pdf",
+          "note": "Built in 1994."
+        },
+        {
+          "title": "OpenStreetMap way/23617308",
+          "url": "https://www.openstreetmap.org/way/23617308",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-dolan",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "Dolan Building"
+      },
+      "start_year": 1995,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "mapped",
+      "height": 12,
+      "replaces": ["osm:way/219499948"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183475, 13.630441],
+            [123.183635, 13.630367],
+            [123.18356, 13.630213],
+            [123.183713, 13.630143],
+            [123.183776, 13.63027],
+            [123.1839, 13.630213],
+            [123.183782, 13.629972],
+            [123.183774, 13.629955],
+            [123.183736, 13.629972],
+            [123.183336, 13.630156],
+            [123.183475, 13.630441]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: history",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "Among the buildings of the 1990s, under Fr. Raul Bonoan; its year is not given."
+        },
+        {
+          "title": "OpenStreetMap way/219499948",
+          "url": "https://www.openstreetmap.org/way/219499948",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-library",
+      "class": "building",
+      "kind": "amenity=library",
+      "name": {
+        "en": "James O'Brien Library"
+      },
+      "start_year": 1995,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "mapped",
+      "height": 9,
+      "replaces": ["osm:way/219499949"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183803, 13.631187],
+            [123.184059, 13.631078],
+            [123.184077, 13.631071],
+            [123.184012, 13.630929],
+            [123.184061, 13.63091],
+            [123.184039, 13.630865],
+            [123.183994, 13.630884],
+            [123.183918, 13.63071],
+            [123.18363, 13.63083],
+            [123.183803, 13.631187]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: history",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "Among the buildings of the 1990s, under Fr. Raul Bonoan; its year is not given."
+        },
+        {
+          "title": "OpenStreetMap way/219499949",
+          "url": "https://www.openstreetmap.org/way/219499949",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-church",
+      "class": "building_religious",
+      "kind": "amenity=place_of_worship",
+      "name": {
+        "en": "Christ the King Church"
+      },
+      "start_year": 2005,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "mapped",
+      "height": 15,
+      "replaces": ["osm:way/221696624"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.185569, 13.631094],
+            [123.185638, 13.63109],
+            [123.185686, 13.631073],
+            [123.185746, 13.631037],
+            [123.185766, 13.631007],
+            [123.185622, 13.630685],
+            [123.185505, 13.630714],
+            [123.185453, 13.630742],
+            [123.18543, 13.630776],
+            [123.185569, 13.631094]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: history",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "Built between 1999 and 2011, under Fr. Joel Tabora; its year is not given, so 2005 stands for it."
+        },
+        {
+          "title": "OpenStreetMap way/221696624",
+          "url": "https://www.openstreetmap.org/way/221696624",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-xavier",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "Xavier Hall"
+      },
+      "start_year": 2005,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "mapped",
+      "height": 6,
+      "replaces": ["osm:way/221694244"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.184967, 13.629932],
+            [123.185214, 13.629822],
+            [123.185132, 13.62964],
+            [123.185164, 13.629624],
+            [123.18514, 13.629578],
+            [123.185109, 13.62959],
+            [123.185095, 13.629563],
+            [123.184842, 13.629677],
+            [123.184967, 13.629932]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: history",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "Built between 1999 and 2011, under Fr. Joel Tabora; its year is not given, so 2005 stands for it."
+        },
+        {
+          "title": "OpenStreetMap way/221694244",
+          "url": "https://www.openstreetmap.org/way/221694244",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
+      "id": "history/ateneo-arrupe",
+      "class": "building_school",
+      "kind": "building=school",
+      "name": {
+        "en": "Arrupe Building"
+      },
+      "start_year": 2005,
+      "end_year": 2016,
+      "certainty": "circa",
+      "placement": "mapped",
+      "height": 12,
+      "replaces": ["osm:way/23663694"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.183673, 13.631742],
+            [123.183886, 13.631658],
+            [123.183857, 13.6316],
+            [123.183908, 13.631579],
+            [123.18374, 13.631208],
+            [123.183721, 13.631214],
+            [123.183696, 13.631165],
+            [123.183609, 13.631208],
+            [123.183752, 13.631528],
+            [123.183669, 13.631562],
+            [123.183703, 13.63164],
+            [123.183638, 13.631665],
+            [123.183673, 13.631742]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Ateneo de Naga University: history",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "Built between 1999 and 2011, under Fr. Joel Tabora; its year is not given, so 2005 stands for it."
+        },
+        {
+          "title": "OpenStreetMap way/23663694",
+          "url": "https://www.openstreetmap.org/way/23663694",
           "note": "Present footprint, used for the outline only."
         }
       ]

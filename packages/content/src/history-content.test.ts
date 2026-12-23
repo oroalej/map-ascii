@@ -92,6 +92,31 @@ describe('the Naga year timeline', () => {
     },
   );
 
+  it("draws the buildings that a year's note names", () => {
+    const named = [
+      [/cathedral/i, 'cathedral-'],
+      [/palace/, 'episcopal-palace-'],
+      [/seminary/, 'seminary-'],
+      [/Capitol/, 'provincial-capitol'],
+      [/Government House/, 'casa-de-gobierno'],
+      [/Santa Isabel|girls' school/, 'colegio-santa-isabel'],
+      [/hospital/, 'provincial-hospital'],
+      [/tribunal/, 'casa-tribunal'],
+      [/theatre/, 'bichara-theatre'],
+      [/Peñafrancia (Church|shrine)/, 'penafrancia-church'],
+    ] as const;
+    const missing = oldYears.flatMap((year) => {
+      const note = stops.find((stop) => stop.year === year)!.note.en;
+      return named
+        .filter(([words]) => words.test(note))
+        .filter(
+          ([, id]) => !features.some((f) => f.id.startsWith(`history/${id}`) && shownIn(f, year)),
+        )
+        .map(([, id]) => `${year} ${id}`);
+    });
+    expect(missing).toEqual([]);
+  });
+
   it('draws more houses at each stop until the war, then what the raids left', () => {
     const houses = oldYears
       .filter((year) => year <= 1945)

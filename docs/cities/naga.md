@@ -422,21 +422,21 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 ## Year timeline
 
-`packages/content/cities/naga/history/timeline.json` holds the years before the present-day map (from 2016). Each stop, building, street and settlement cites its source in the file. Until 1945 the project owner chose illustrated houses, always labelled as illustration (2026-12). Churches, bridges, streets and the river need a source. The sources were checked again on 2026-12-23, and weak claims were corrected, dated or removed.
+`packages/content/cities/naga/history/timeline.json` holds the years before the present-day map (from 2016). Each stop, building, street and settlement cites its source in the file. Until 1945 the project owner chose illustrated houses, always labelled as illustration (2026-12). Churches, bridges, streets and the river need a source. The sources were checked twice more on 2026-12-23, and weak claims were corrected, dated or removed. The second check searched for old photographs, maps and articles. It could read captions and articles but not open the pictures, so nothing is drawn from a photograph yet.
 
 | Stop | Based on | Illustrated or estimated |
 |---|---|---|
 | 1573 | Salcedo reaches the native village in today's Lerma, Balintawak and Tabuco | 500 houses; a chronicler's 3,000 buildings are disputed |
-| 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983) | 24 Spanish houses, after the 24 encomenderos of 1582 |
+| 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983); Gerona 2024 dates it to 27 May 1579 | 24 Spanish houses, after the 24 encomenderos of 1582 |
 | 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588); 30 Spanish citizens in 1588 | 30 Spanish houses; spots and outlines |
-| 1750 | Peñafrancia Church about 1750 (NHCP) on its present footprint; San Francisco in brick by 1653 | 585 houses, to suit the counts of 1772 and 1776 |
+| 1750 | Peñafrancia Church about 1750 (NHCP) on its present footprint; San Francisco in brick by 1653; the Chinese quarter along Padian Street by the 1730s is in the note only | 585 houses, to suit the counts of 1772 and 1776 |
 | 1792 | Two bridges by 1791; Bishop Collantes's description | 870 houses. Spots follow the order in his text |
-| 1840s | The cut, about 1839; cathedral blessed in 1843; 8,715 people in 1829 | 1,556 houses |
-| 1887 | Puya y Ruiz's building list, surviving ruins and churches; 10,201 people in the poblacion in 1903 | 1,822 houses; Government House, tribunal and barracks placed by street |
-| 1939 | 22,505 people (census); dated schools, monuments, railway, theatre and market | 2,300 houses, fewer than the count suggests because the town covers only part of the municipality |
-| 1945 | The raids of March 1945; what survived and what burned | 710 houses. No count of what was left was found |
-| 1976 | Eleven Landsat 2 pictures: one dense strip on both banks | The outline, drawn by hand from them. Today's buildings and streets stand in |
-| 1990, 2000 | GHSL built-up surface, a grid of about 90 m; census counts | Today's buildings and streets stand in on ground built-up by then |
+| 1840s | The cut, about 1839; cathedral blessed in 1843; the first stone seminary (about 1829–1860); 8,715 people in 1829 | 1,556 houses |
+| 1887 | Puya y Ruiz's building list, surviving ruins and churches; Bishop Gainza's boys' school (court case of 1913); 10,201 people in the poblacion in 1903 | 1,822 houses; Government House, tribunal, boys' school and barracks placed by street |
+| 1939 | 22,505 people (census); dated schools, monuments, railway, theatre and market; the Provincial Capitol of the 1900s, placed by street | 2,300 houses, fewer than the count suggests because the town covers only part of the municipality |
+| 1945 | The raids of March 1945; what survived, what burned, and the ruins of Santa Isabel and the hospital | 710 houses. No count of what was left was found |
+| 1976 | Eleven Landsat 2 pictures: one dense strip on both banks; the market of about 1968 and the City Hall of about 1970 | The outline, drawn by hand from them. Today's buildings and streets stand in |
+| 1990, 2000 | GHSL built-up surface, a grid of about 90 m; census counts; dated Ateneo buildings, and the bus terminal of 1998 | Today's buildings and streets stand in on ground built-up by then |
 | 2016–2023 | Google Open Buildings yearly data: "first seen by satellite", never "built in" | — |
 | 2026 | The present-day map | — |
 
@@ -446,26 +446,35 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 **Conflicting sources**
 
+- Founding: 1575 (Mallari and most others, followed) or 27 May 1579 (Gerona, on the city's website).
+- Bishop's palace: one of the 1780s was ruined by the earthquakes of 1811. The next is drawn from about 1820, a date no source gives exactly.
 - Cut: approved on 2 September 1834, paid for in 1838–39, and the new ground settled in 1840 (Mallari). No completion date was found. The map changes at 1839, `circa`.
 - Cathedral: the NHCP marker has it begun in 1808, but names a bishop who came in 1816. The map uses only the finish, 1843.
 - Cathedral at Padian: burned on 25–26 February 1768 (Calacday 2019) and in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
 - Seminary: founded on 7 March 1797 in wood and straw (NHCP). Its present site had a first building from about 1829, which burned on 22 August 1860; the present one dates from 1865.
 - San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker). Unused from 1915 until the present church of 1957.
-- Santa Isabel opened: 12 April 1868 (followed) or 18 September 1870 (1939 marker).
+- Santa Isabel: opened in the convent of the cathedral on 12 April 1868 (Wikipedia). Its own building dates from 18 September 1870 (marker of 1939, followed) or 18 September 1875 (alumni history). Bombed in 1945, rebuilt from 1946 and drawn again from 1947.
 - Calle Real: Elias Angeles Street (the city's land use plan) or General Luna Street (Gerona). The map leaves the old one unnamed.
 - Calle Igualdad is J. Hernandez Avenue, renamed on 22 June 1988 by Ordinance 88-015, not General Luna Street.
 - The town is called Naga again since Act No. 2390 of 28 February 1914. Many pages give 1919.
-- Railway: Wikipedia has Naga station open on 1 April 1920 without a source, so `circa`. Wrecked on 31 December 1944. The railroad's general manager wrote in February 1947 that the army had reopened the south line only as far as Laguna and that through trains reached Bicol again on 20 February 1947, so none run in 1945.
+- Tribunal: the 2010 blog has it destroyed in the war, but the caption of a post-war parade picture suggests that it still stood. No source gives its end, so the map keeps it, `circa`, until today's buildings take over in 1976.
+- Rizal Monument: 1919 (followed, `circa`) or 1911 (the province's claim in G.R. No. 175064).
+- Railway: Wikipedia has Naga station open on 1 April 1920 without a source, so `circa`. A Supreme Court case of 1926 confirms trains past Naga to Pamplona by 1922. Wrecked on 31 December 1944. The railroad's general manager wrote in February 1947 that the army had reopened the south line only as far as Laguna and that through trains reached Bicol again on 20 February 1947, so none run in 1945.
 
-**Weakest claims.** The unsourced blog [Historical Sites of Naga City](https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html) alone supports the site of the bend bridge, the name Calle de Legaspi, 1870 for the barracks, 1839 for the new bridge and the loss of the tribunal in the war. Wikipedia alone supports the counts of 1772 and 1776, the bridges of 1791 and Collantes's text of 1792, whose source it does not name. All are `circa` or `approximate`.
+**Weakest claims.** The unsourced blog [Historical Sites of Naga City](https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html) alone supports the site of the bend bridge, the name Calle de Legaspi, 1870 for the barracks and 1839 for the new bridge. Wikipedia alone supports the counts of 1772 and 1776, the bridges of 1791, the road of 1764, the infirmary of 1586 and Collantes's text of 1792, whose source it does not name. All are `circa` or `approximate`.
 
-**Schools.** The dates OSM gives for school grounds are those of the schools, which may have started elsewhere, so the years before 2016 leave the grounds out. Only schools with a source for the place are drawn: the high school (1915), the central school (by 1930), the Ateneo (1941) and the University of Nueva Caceres (1952).
+**Schools.** The dates OSM gives for school grounds are those of the schools, which may have started elsewhere, so the years before 2016 leave the grounds out. Only schools with a source for the place are drawn: the high school (1915), the central school (by 1930), the Ateneo (1941; its later buildings appear as they were built) and the University of Nueva Caceres (1952).
+
+**Barangay names** show from 1977. Ordinance No. 582 of 27 July 1977 names all 27, so earlier years say "Now barangay".
 
 **An `end_year` of 2016** means the present-day map takes over, not that something was torn down. A start year after 2015 (Robinsons in 2017, the second LCC in 2022) keeps today's building away until it opened.
 
 **Missing, with the best next source**
 
-- An exact plan of the prewar town: the US Army town plan of 1944, drawn from a map of 1939 (Princeton and UT Austin), or an aerial photo of 7 April 1935 (US National Archives).
+- An exact plan of the prewar town: the US Army town plan of 1944, drawn from a map of 1939 ([record](https://geodiscovery.uwm.edu/catalog/princeton-08612p94x); Princeton and UT Austin), or an aerial photo of 7 April 1935 (US National Archives), printed in the city's [75th anniversary newsletter](https://www2.naga.gov.ph/wp-content/uploads/2024/01/ANNNewsLetter-75TH-YEAR-CITY-OF-NAGA-2023_CEPPIO1.pdf), page 29. The photo would test the houses and streets of 1939 best.
+- Buildings from photographs: the same newsletter has the Capitol (pages 16–17), the Tabuco bridge in the war (9), Plaza Rizal in 1934 (10) and General Luna Street in 1958 (6). Nobody on this project has studied them yet.
+- 1945–1976: the Bicol Star of 1969–70 (University of the Philippines Diliman).
+- 1573–1840s: Collantes's report of 1796 (Philippiniana Sacra 5, 1970) and Abella's Bikol Annals.
 - The line of the old river: Mallari's maps 1 and 2.
 - 1946–1975 and single buildings before 2016: the 1978 town plan in the land use plan for 2021–30 (figure 1.8). Satellites before 1990 are too coarse to tell buildings apart.
 - Rice land: no source places fields near the town.
