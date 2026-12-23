@@ -436,7 +436,7 @@ it.each(['dog', 'cat'] as const)(
     );
     expect(f.vehicle.pause).toBe(0);
     expect(f.vehicle.lying || f.vehicle.grooming).toBe(false);
-    expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe('yawn');
+    expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe(kind === 'dog' ? 'yawn' : 'scared');
   },
 );
 it('answers a bark nearest-first with deterministic delays, six dogs maximum and no restart', () => {
