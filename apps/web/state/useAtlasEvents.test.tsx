@@ -183,3 +183,94 @@ it('Escape clears selection and legend focus together, cancels flight, and respe
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(setCamera).not.toHaveBeenCalled();
 });
+
+it('following pauses a tour, clears the selection, and tracks switches, losses and stops', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let follow!: (event: AtlasEventMap['followchange']) => void;
+  const atlas = {
+    getStats: () => ({ readyMs: null }),
+    setSelected: vi.fn(),
+    setHighlighted: vi.fn(),
+    on: (event: string, handler: unknown) => {
+      if (event === 'followchange') follow = handler as typeof follow;
+      return () => {};
+    },
+  } as unknown as Atlas;
+  setTourRunner({ show: vi.fn(), hold: vi.fn(), cancelHold: vi.fn(), stop: vi.fn() });
+  useTourStore.setState({
+    tours: [
+      {
+        id: 'tour/test',
+        title: { en: 'Test' },
+        status: 'draft',
+        steps: [
+          { camera: { lng: 1, lat: 2, zoom: 18 }, duration_ms: 1000, narration: { en: 'Test' } },
+        ],
+      },
+    ],
+  });
+  tourControls.start('test');
+  function Listener() {
+    useAtlasEvents();
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  const following = () => useUiStore.getState().following;
+  act(() => {
+    useAtlasInstance.setState({ atlas });
+    root.render(createElement(Listener));
+  });
+  act(() => selectPlace('place'));
+  act(() => follow({ label: 'Jeepney (simulated)' }));
+  expect(following()).toEqual({ label: 'Jeepney (simulated)' });
+  expect(useTourStore.getState().active?.run).toMatchObject({ grabbed: true, paused: true });
+  expect(useAtlasStore.getState().selectedId).toBeNull();
+  const { selectionSequence } = useUiStore.getState();
+  act(() => follow({ label: 'Person (simulated)' }));
+  expect(following()).toEqual({ label: 'Person (simulated)' });
+  expect(useUiStore.getState().selectionSequence).toBe(selectionSequence);
+  act(() => follow({ label: null, reason: 'lost' }));
+  expect(following()).toEqual({ label: 'Person (simulated)', lost: true });
+  act(() => follow({ label: 'Bus (simulated)' }));
+  act(() => follow({ label: null, reason: 'stopped' }));
+  expect(following()).toBeNull();
+  act(() => follow({ label: 'Bus (simulated)' }));
+  act(() => useAtlasInstance.setState({ atlas: { ...atlas } }));
+  expect(following()).toBeNull();
+  act(() => follow({ label: 'Bus (simulated)' }));
+  act(() => root.unmount());
+  expect(following()).toBeNull();
+});
+
+it('Escape gets off a ride before it closes anything', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const stopFollowing = vi.fn();
+  const setCamera = vi.fn();
+  const atlas = {
+    getStats: () => ({ readyMs: null }),
+    setSelected: vi.fn(),
+    getCamera: vi.fn(),
+    setCamera,
+    stopFollowing,
+    on: () => () => {},
+  } as unknown as Atlas;
+  function Listener() {
+    useAtlasEvents();
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  act(() => {
+    useAtlasInstance.setState({ atlas });
+    root.render(createElement(Listener));
+  });
+  act(() =>
+    useUiStore.setState({ following: { label: 'Bus (simulated)' }, legendFocus: 'class:road_mid' }),
+  );
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+  act(() => void window.dispatchEvent(escape));
+  expect(stopFollowing).toHaveBeenCalledOnce();
+  expect(escape.defaultPrevented).toBe(true);
+  expect(setCamera).not.toHaveBeenCalled();
+  expect(useUiStore.getState().legendFocus).toBe('class:road_mid');
+  act(() => root.unmount());
+});

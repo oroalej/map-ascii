@@ -32,6 +32,8 @@ export type DrawingFrame = PickGrid & {
   /** The tiles' records: streets, tracks, walls and trees. */
   layers: RoadLayers;
   agents: readonly VisibleAgent[];
+  /** Whom the camera follows, one of `agents`. */
+  followed?: VisibleAgent | undefined;
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
   puffs?: Float64Array | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */

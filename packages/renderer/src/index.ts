@@ -91,6 +91,7 @@ import {
   type BloomTarget,
 } from './bloom';
 import { startFlight, stepFlight, type Flight } from './flight';
+import { FOLLOW, followable, Ride, type FollowState } from './follow';
 import {
   createMorphSnapshot,
   morphFragment,
@@ -100,7 +101,7 @@ import {
 } from './morph';
 import { linking, optionalProgram } from './optional-programs';
 import { fullscreenVertex } from './shaders/fullscreen';
-import { attachInput } from './input';
+import { attachInput, TAP_SLOP } from './input';
 import {
   cellPass,
   crownPass,
@@ -223,6 +224,7 @@ import {
 import {
   animationDue,
   cameraDue,
+  followDue,
   frameInterval,
   LIGHT_FRAME_GUARD,
   LIVELY_FRAME_MS,
@@ -262,6 +264,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
+export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
 export type { AtlasProfile } from './profile';
@@ -423,6 +426,8 @@ export type AtlasEventMap = {
   folklorechange: boolean;
   /** A visible simulated agent under the mouse, in canvas CSS pixels. */
   lifehover: LifeHover;
+  /** The camera began to follow whoever was clicked (`label`), or no longer does. */
+  followchange: FollowState;
   /** Visible simulated speakers, anchored in CSS pixels from the canvas top left. */
   speechchange: SpeechInView[];
   emojichange: EmojiInView[];
@@ -537,6 +542,8 @@ export type Atlas = {
   /** Fly to a camera (SPEC.md §3): zoom out, travel, zoom in. Any input cancels it. */
   flyTo(target: Partial<CameraState>, opts?: FlyOptions): void;
   getCamera(): CameraState;
+  /** Stop riding along with whoever was clicked. Input and other camera moves do so too. */
+  stopFollowing(): void;
   /** Project a ground point into current canvas CSS pixels, including before the first frame. */
   project(lngLat: readonly [number, number]): [number, number];
   /** Apply a changed motion preference without recreating the map or changing Life settings. */
@@ -1597,7 +1604,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       !raster ||
       programs?.boot ||
       (kind === 'speech' ? !speechEnabled || !options.dialogue : !emojiEnabled) ||
-      now - lastInput < 150 ||
+      now - Math.max(lastInput, rideMovedAt) < 150 ||
       !lifeActive() ||
       !watch.watched() ||
       camera.zoom < (kind === 'speech' ? MOMENTS.zoom : EMOJI_ZOOM) ||
@@ -2172,7 +2179,73 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // Flights (SPEC.md §3 "Fly-to").
   let flight: Flight | null = null;
 
+  // Following someone (SPEC.md §3 "Following").
+  let ride: Ride | null = null;
+  /** When the camera last looked for them, may move again, last moved, and was last reported. */
+  let rideAt = 0,
+    rideHeldUntil = 0,
+    rideMovedAt = -Infinity,
+    rideReportedAt = -Infinity;
+  /** How far a drag has pulled since the ride or the last pull, CSS px. */
+  let pull = { x: 0, y: 0, at: -Infinity };
+  /** Whether the last tap was on someone to follow, and so not on what lies under them. */
+  let tapFollowed = false;
+  const endRide = (reason: 'stopped' | 'lost' = 'stopped') => {
+    if (!ride) return;
+    ride = null;
+    drawDirty = true;
+    emit('camerachange', { ...camera });
+    emit('followchange', { label: null, reason });
+  };
+  const startRide = (agent: VisibleAgent) => {
+    if (ride?.is(agent)) return;
+    ride = new Ride(agent, drawnLife?.generation, camera, limits.maxZoom);
+    rideAt = performance.now();
+    pull = { x: 0, y: 0, at: -Infinity };
+    // Whoever the mouse is on is held still: nobody is during a ride. And nothing under it lights
+    // up, as the map slides away beneath.
+    clearLifePointer();
+    clearHover();
+    drawDirty = true;
+    emit('followchange', { label: ride.label });
+  };
+  /**
+   * Move the camera with them. Not as input, so Auto quality may still change its tier; and a slow
+   * machine moves it less often than it draws (pacing.ts `followInterval`).
+   */
+  const advanceRide = (now: number) => {
+    if (!ride) return;
+    if (!lifeRunning()) {
+      rideAt = now;
+      return;
+    }
+    if (
+      now < rideHeldUntil ||
+      !followDue(now, rideAt, stillCostMs, framesLight) ||
+      !cameraDue(now, frameAnchor, { reducedMotion, watched: true })
+    )
+      return;
+    const dt = Math.max(0, now - rideAt) / 1000;
+    rideAt = now;
+    if (!ride.see(drawnLife?.agents ?? [], drawnLife?.generation, dt)) {
+      endRide('lost');
+      return;
+    }
+    const next = clampCamera(ride.step(camera, dt, dpr || 1), limits, cssSize());
+    if (!sameCamera(next, camera)) {
+      camera = next;
+      cellDirty = true;
+      cameraPending = true;
+      rideMovedAt = now;
+    }
+    if (rideMovedAt > rideReportedAt && now - rideReportedAt >= FOLLOW.reportMs) {
+      rideReportedAt = now;
+      emit('camerachange', { ...camera });
+    }
+  };
+
   const flyTo = (target: Partial<CameraState>, opts: FlyOptions = {}) => {
+    endRide();
     clearTaps();
     clearLifePointer();
     const now = performance.now();
@@ -2206,7 +2279,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     () => targetsGeneration,
     ({ point, click, index: hit, camera: at, size }: PickResult) => {
       // A feature that isn't interactive counts as a miss: no highlight, and no feature reported.
-      const picked = source.feature(hit);
+      const picked = click && tapFollowed ? undefined : source.feature(hit);
       const found = picked?.parentId ? source.featureById(picked.parentId) : picked;
       const feature = found && interactive(found) ? found : null;
       const featureId = feature?.id ?? null;
@@ -2222,6 +2295,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
     },
   );
+
+  const clearHover = () => {
+    pointerOver = false;
+    canvas.style.cursor = '';
+    picker.cancelHover();
+    if (hoverIndex === 0) return;
+    hoverIndex = 0;
+    drawDirty = true;
+    emit('hover', { featureId: null, feature: null, point: null });
+  };
 
   let raf = 0;
   let glyphPrebuild = false;
@@ -2438,6 +2521,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       resize();
     }
     advanceFlight(now);
+    advanceRide(now);
     const deviceDpr = window.devicePixelRatio || 1;
     // A tier with another pixel ratio or cell floor resizes the targets, so it waits for quiet.
     const nextTier = quality.decide(
@@ -2880,6 +2964,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement: placement,
             layers: layersShown()!,
             agents: lifeAgents,
+            followed: ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() ? drawnLife?.puffs : undefined,
             fixtures,
             clock: {
@@ -3043,6 +3128,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     event.preventDefault();
     if (lost) return;
     lost = true;
+    endRide('lost');
     clearTaps();
     readyMs = null;
     detailReadyMs = null;
@@ -3146,16 +3232,29 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
 
   const detachInput = attachInput(canvas, {
-    pan: byUser((dx: number, dy: number) => applyCamera(panBy(camera, dx, dy), true)),
+    pan: (dx, dy, pinch) => {
+      if (ride) {
+        if (pinch) return;
+        // A tap that slips a little still arrives here first.
+        const at = performance.now();
+        const more = at - pull.at < FOLLOW.pullMs;
+        pull = { x: dx + (more ? pull.x : 0), y: dy + (more ? pull.y : 0), at };
+        if (Math.hypot(pull.x, pull.y) < TAP_SLOP) return;
+        endRide();
+      }
+      byUser(() => applyCamera(panBy(camera, dx, dy), true))();
+    },
     zoom: byUser((delta: number, anchor: [number, number]) => {
       const zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, camera.zoom + delta));
-      applyCamera(zoomAround(camera, zoom, anchor), true);
+      ride?.keepZoom();
+      // Whoever is followed stays in the middle.
+      applyCamera(zoomAround(camera, zoom, ride ? [0, 0] : anchor), true);
     }),
     pointerActivity: (left) => {
       tapPointer = { revision: tapPointer.revision + 1, left };
     },
     hover: (point) => {
-      if (point && !flight && lifeRunning()) {
+      if (point && !flight && !ride && lifeRunning()) {
         lifeHover.pointer(point);
         const at = dpr > 0 ? lifePointer(cssSize()) : undefined,
           css = stepCell(schedule, step ?? 0);
@@ -3168,18 +3267,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             cursorRipplesEnabled(),
           );
       } else clearLifePointer();
-      pointerOver = point !== null;
-      if (!point) canvas.style.cursor = '';
-      if (point) {
+      if (point && !ride) {
+        pointerOver = true;
         picker.hover(point);
-      } else {
-        picker.cancelHover();
-        if (hoverIndex !== 0) {
-          hoverIndex = 0;
-          drawDirty = true;
-          emit('hover', { featureId: null, feature: null, point: null });
-        }
-      }
+      } else clearHover();
     },
     tap: (point, pointerType) => {
       const eligible =
@@ -3203,9 +3294,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const carnival =
         placement && tapCarnivalFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
+      tapFollowed = false;
       picker.click(point);
       if (!eligible || !target || !source || !raster) return;
-      captureTap(
+      const agents = lifeAgents;
+      rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
+      const reading = captureTap(
         point,
         {
           generation: source.generation!,
@@ -3233,7 +3327,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           owners: raster.owners,
           crowdMask: raster.crowdMask,
           life: raster.life,
-          agents: lifeAgents,
+          agents,
           generation: source.generation!,
           frame: source.tapFrame!,
           folklore: folkloreQuads,
@@ -3257,10 +3351,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           camera === capturedCamera &&
           drawnLife?.generation === source.generation,
         (tap) => {
+          rideHeldUntil = 0;
+          const agent = tap.agent === undefined ? undefined : agents[tap.agent];
+          if (agent && followable(agent)) {
+            tapFollowed = true;
+            startRide(agent);
+          }
           taps.add(tap);
           drawDirty = true;
         },
       );
+      if (!reading) rideHeldUntil = 0;
     },
   });
 
@@ -3295,8 +3396,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         return;
       }
       flight = null;
+      endRide();
       applyCamera({ ...camera, ...partial });
     },
+    stopFollowing: () => endRide(),
     flyTo,
     getCamera: () => ({ ...camera }),
     project: (lngLat) =>
@@ -3309,6 +3412,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emoji.clear();
       if (reducedMotion === enabled) return;
       reducedMotion = enabled;
+      if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();
       else cancelHostTurn();
@@ -3374,6 +3478,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (settings.time !== undefined && settings.time !== life.time) livePause.reset();
       const wasEnabled = life.enabled;
       life = { ...life, ...settings };
+      if (!life.enabled) endRide();
       if (!wasEnabled && life.enabled) host.start();
       if (!life.enabled) cancelHostTurn();
       updateSeason();

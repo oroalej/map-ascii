@@ -4,8 +4,8 @@
  */
 
 export type InputIntents = {
-  /** Move the map content by (dx, dy) CSS pixels. */
-  pan: (dx: number, dy: number) => void;
+  /** Move the map content by (dx, dy) CSS pixels; `pinch`: as the middle of a zoom does. */
+  pan: (dx: number, dy: number, pinch?: boolean) => void;
   /** Change zoom by `delta` around `anchor`, the offset from the canvas center in CSS pixels. */
   zoom: (delta: number, anchor: [number, number]) => void;
   /** The mouse is over (x, y) CSS pixels from the canvas's top left, or has left (null). */
@@ -85,7 +85,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
     pointers.set(e.pointerId, p);
     const after = gesture();
     const [dx, dy] = [after.mid.x - before.mid.x, after.mid.y - before.mid.y];
-    intents.pan(dx, dy);
+    intents.pan(dx, dy, pointers.size > 1);
     if (pointers.size === 2 && before.spread > 0 && after.spread > 0) {
       intents.zoom(Math.log2(after.spread / before.spread), fromCenter(after.mid));
     }

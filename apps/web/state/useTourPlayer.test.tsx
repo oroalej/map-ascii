@@ -2,7 +2,8 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useAtlasInstance } from './store';
-import { useTourStore } from './tour';
+import { tourControls, useTourStore } from './tour';
+import { useUiStore } from './ui';
 import { useTourPlayer } from './useTourPlayer';
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,3 +53,27 @@ it.each([false, true])(
     expect(useTourStore.getState().city).toBeNull();
   },
 );
+
+it('leaves a paused tour open when Escape gets off a ride', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const exit = vi.spyOn(tourControls, 'exit').mockImplementation(() => {});
+  useAtlasInstance.setState({ atlas: null });
+  function Probe() {
+    useTourPlayer('ride', true);
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  const escape = () =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  act(() => root.render(createElement(Probe)));
+  act(() => useUiStore.setState({ following: { label: 'Jeepney (simulated)' } }));
+  exit.mockClear();
+  act(() => void escape());
+  expect(exit).not.toHaveBeenCalled();
+  act(() => useUiStore.setState({ following: { label: 'Jeepney (simulated)', lost: true } }));
+  act(() => void escape());
+  expect(exit).toHaveBeenCalledOnce();
+  act(() => root.unmount());
+  useUiStore.setState({ following: null });
+  exit.mockRestore();
+});

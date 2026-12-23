@@ -19,7 +19,10 @@ export type TapCaptureFrame = LifeSurfaceFrame & {
   crowdMask?: Uint32Array;
 };
 
-/** Captures the displayed frame independently of mouse hover and inspection. */
+/**
+ * Captures the displayed frame independently of mouse hover and inspection. False when a label
+ * takes the tap, so nothing will come of it.
+ */
 export function captureTap(
   point: readonly [number, number],
   tap: Omit<LifeTap, 'id' | 'agent' | 'folklore'>,
@@ -28,12 +31,12 @@ export function captureTap(
   attachment: number,
   current: () => boolean,
   done: (tap: Omit<LifeTap, 'id'>) => void,
-) {
-  if (f.labelsCover(point)) return;
+): boolean {
+  if (f.labelsCover(point)) return false;
   const folklore = folkloreHit(f.folklore, point, f.dpr);
   if (folklore && folklore.kind !== 'lower-half') {
     if (current()) done({ ...tap, folklore: folklore.id });
-    return;
+    return true;
   }
   // Whoever is in the pointed cell first, then its crowd and fixtures, then whose drawing is there.
   const own = pointedAgent(point, { ...f, reach: undefined });
@@ -90,14 +93,14 @@ export function captureTap(
           else fixture();
         },
       );
-      return;
+      return true;
     }
     if (!own.agent && !tap.signal && !tap.carnival && !tap.candle) pointed = pointedAgent(point, f);
   }
   const { agent } = pointed;
   if (!agent || !describeAgent(agent)) {
     fixture();
-    return;
+    return true;
   }
   const offset = (pointed.row * f.targets.cols + pointed.col) * 4;
   readLifeSurface(
@@ -118,4 +121,5 @@ export function captureTap(
       else fixture();
     },
   );
+  return true;
 }
