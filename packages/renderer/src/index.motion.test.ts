@@ -2072,6 +2072,41 @@ describe('live motion preference', () => {
       expect(input.intents!.press!([200, 150], 'mouse')).toBeUndefined();
     });
 
+    it('waits for them while the visitor carries them, and tells when they are up and down', async () => {
+      const followed = await click();
+      run(10);
+      await vi.dynamicImportSettled();
+      const moods = vi.fn();
+      atlas.on('emojichange', moods);
+      vi.spyOn(LifeWorld.prototype, 'step').mockImplementation(function (this: LifeWorld, ...args) {
+        const hold = args[14]?.hold;
+        this.holdReceipt = hold && {
+          id: hold.id,
+          ...(hold.done ? { state: 'over', landed: 'near' } : { state: 'held' }),
+        };
+      });
+      const them = { kind: 'person', inspectionId: 99, lng: 0, lat: 0, flap: 0 } as const;
+      vi.spyOn(LifeWorld.prototype, 'visible').mockImplementation(function (this: LifeWorld) {
+        return this.holdReceipt?.state === 'held' ? [] : [them];
+      });
+      const press = input.intents!.press!([200, 150], 'mouse')!;
+      press.waits();
+      run(1);
+      const grip = press.holds()!;
+      // Longer than whoever is followed may be out of sight.
+      run(90);
+      expect(followed).toHaveBeenCalledOnce();
+      expect(moods.mock.calls.flat(2)).toContainEqual(expect.objectContaining({ mood: 'scared' }));
+      grip.move!([260, 150]);
+      grip.end(false);
+      const kinds = () => answered.mock.calls.map(([{ kind }]) => kind as string);
+      run(3);
+      expect(kinds()).toEqual(['agent', 'lift']);
+      run(30);
+      expect(kinds()).toEqual(['agent', 'lift', 'land']);
+      expect(followed).toHaveBeenCalledOnce();
+    });
+
     it('zooms around them, and ends when the visitor drags, not when a tap slips', async () => {
       const followed = await click();
       run(60);
