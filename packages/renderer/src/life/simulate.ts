@@ -269,7 +269,7 @@ import {
   type PetHome,
 } from './pet-habits';
 import { petRest, plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
-import { isPet, PETTING, Petting } from './petting';
+import { isPet, leadPace, PETTING, Petting } from './petting';
 import {
   liftable,
   LIFTING,
@@ -753,8 +753,8 @@ export type LifeEnv = {
   pointerDogs?: ReadonlySet<Mover>;
   /** Who keeps still, and until when: pets under a hand, and whoever was just set down. */
   still?: ReadonlyMap<Mover, number>;
-  /** Cats that don't mind the mouse, and until when (life/petting.ts). */
-  fond?: ReadonlyMap<Mover, number>;
+  /** Cats that don't mind the mouse (life/petting.ts). */
+  fond?: ReadonlyMap<Mover, unknown>;
   diagnostics?: LifeDiagnostics;
   /** Actual render scale, independent of synthetic movement clearance in benchmarks. */
   effectCellMeters?: number;
@@ -1142,7 +1142,14 @@ export class TileLife {
   }
   /** Whether a resting cat runs from the mouse: not when it is fond of it, or the mouse comes softly. */
   private shy(cat: Mover, env: LifeEnv | undefined) {
-    return (env?.gust?.strength ?? 0) > PETTING.startles && !env?.fond?.has(cat);
+    const gust = env?.gust;
+    if (!gust || env.fond?.has(cat)) return false;
+    // A gust that rolls comes in place of the mouse's own breeze, and may be far from here.
+    const strength =
+      gust.roll === undefined
+        ? gust.strength
+        : gustStrength(metricGust(gust, this.tile, this.perMeter), cat.x, cat.y);
+    return strength > PETTING.startles;
   }
   private fleeing(m: Mover) {
     return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
@@ -9068,8 +9075,7 @@ export class TileLife {
       dx = pointer.x - pose.x,
       dy = pointer.y - pose.y;
     const distance = Math.hypot(dx, dy),
-      pace = m.kind === 'cat' ? PETTING.follow.pace : DOG.trot.speed,
-      speed = Math.max(m.speed, pace * this.perMeter),
+      speed = Math.max(m.speed, leadPace(m.kind) * this.perMeter),
       tolerance = Math.max(0.5 * this.perMeter, speed * dt),
       along = dx * m.hx + dy * m.hy,
       to = m.from + m.dir;

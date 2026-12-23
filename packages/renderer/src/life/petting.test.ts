@@ -141,7 +141,7 @@ it('a cat that was petted minds neither the mouse nor the next click', () => {
   expect(f.pet.pause).toBeGreaterThan(30);
   expect(click(f)).toEqual({ mood: 'happy', temper: 0 });
   const x = f.pet.x;
-  run(f, 1);
+  run(f, 1, undefined, f.at(1), 1);
   expect(f.pet.x).toBe(x);
   expect(click(f)).toEqual({ mood: 'scared', temper: 1 });
   run(f, 1);
@@ -165,6 +165,23 @@ it.each([
   expect(f.pet.pointerDog).toBe('follow');
   run(f, seconds - 2.5, undefined, goal);
   expect(f.pet.pointerDog).toBeUndefined();
+});
+
+it('a cat goes no faster on its way from a stall than along with the mouse', () => {
+  const f = strolling('cat');
+  f.restAtStall(12);
+  const hold = hand(f);
+  run(f, 1, hold);
+  run(f, PETTING.after, { ...hold, done: 'down' }, f.at(-30));
+  const goal = f.at(-30);
+  let far = 0;
+  for (let i = 0; i < 40; i++) {
+    const { x, y } = f.pet;
+    f.step(goal);
+    far = Math.max(far, Math.hypot(f.pet.x - x, f.pet.y - y) / f.life.perMeter);
+  }
+  expect(f.life.scenes.visits.get(f.pet)?.state).toBe('return');
+  expect(far * 10).toBeCloseTo(PETTING.follow.pace, 1);
 });
 
 it('leaves nothing to follow after a finger', () => {

@@ -2,6 +2,7 @@ import { tileToLngLat } from '../../raster/geometry';
 import { LifeLine } from '../geometry';
 import { LifeWorld, type Mover } from '../simulate';
 import type { LifeHold } from '../hold';
+import type { CursorGust } from '../pointer';
 import type { Visit } from '../interactions';
 import type { LifeTap } from '../tap';
 import { continuityTile, continuityMover, left } from './continuity';
@@ -28,8 +29,8 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
     rest?: number,
     dt = 0.1,
     taps?: readonly LifeTap[],
-    /** How hard the mouse stirs up the air (life/pointer.ts), 0–1. */
-    strength = 0,
+    /** How hard the mouse stirs up the air (life/pointer.ts), 0–1, or another gust instead. */
+    wind: number | CursorGust = 0,
     hold?: LifeHold,
   ) => {
     world.setEmojiView([19, 1, at()]);
@@ -45,7 +46,11 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
       1,
       pointer,
       rest,
-      pointer && strength ? { lngLat: pointer, dir: [1, 0], strength, radiusM: 8 } : undefined,
+      typeof wind === 'object'
+        ? wind
+        : pointer && wind
+          ? { lngLat: pointer, dir: [1, 0], strength: wind, radiusM: 8 }
+          : undefined,
       taps,
       undefined,
       hold && { hold },
@@ -58,9 +63,10 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
     const { frame } = world.tapSources!;
     return { id: 1, generation: 1, frame, at: at(off), pointer, cellMeters: 1, agent };
   };
-  /** It is off its walking line, dozing beside a stall. */
-  const restAtStall = () => {
+  /** It is off its walking line, dozing beside a stall `off` m from it. */
+  const restAtStall = (off = 0) => {
     const { x, y } = pet;
+    pet.y += off * life.perMeter;
     life.scenes.visits.set(pet, {
       site: { kind: 'rest', x, y, hx: 0, hy: 1, queue: [pet] } as unknown as Visit['site'],
       state: 'rest',
