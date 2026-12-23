@@ -3398,6 +3398,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             owners: raster?.owners ?? EMPTY_OWNERS,
             life: raster?.life ?? EMPTY_LIFE_CELLS,
             agents: lifeAgents,
+            holds: !!touch && camera.zoom >= touch.TOUCH_ZOOM,
             folklore: folkloreQuads,
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
