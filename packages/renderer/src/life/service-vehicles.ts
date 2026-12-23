@@ -95,7 +95,9 @@ export const SERVICE = Object.freeze({
   pace: [5, 6.5],
   /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
   entry: { every: 0.5, ways: 4, within: 30 },
-  /** It comes in no farther than this outside the view, m: farther out nothing moves. */
+  /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
+  still: 100,
+  /** It keeps well within that, m, where it comes in and on its ways. */
   outside: 70,
   /** Told to drive on, it is asked again after so many s. */
   ask: 1,
@@ -116,8 +118,13 @@ export const SERVICE = Object.freeze({
   streets: 8,
   roam: 600,
   whim: 40,
-  /** Out of sight for so long it is gone, s: when it leaves, when it drives, and when it stands. */
-  gone: { leaving: 4, driving: 20, standing: 60 },
+  /** What a way outside the view counts, as it does nothing there that anyone sees. */
+  unseen: 3,
+  /**
+   * Out of sight for so long it is gone, s: when it leaves, when it is so far off that nothing moves
+   * there, when it drives, and when it stands.
+   */
+  gone: { leaving: 4, far: 15, driving: 45, standing: 60 },
 } as const);
 /** Its own streams, apart from everyone else's. */
 const SALT = 0x5e3d1c97;
@@ -226,12 +233,13 @@ export class ServiceVehicles {
   }
 
   /**
-   * The first curb on its way where it could stop, no nearer than `from` m and no farther than `to`
-   * m from where it is.
+   * The first curb on its way where it could stop, in view, no nearer than `from` m and no farther
+   * than `to` m from where it is.
    */
   spotAhead(run: ServiceRun, from = 30, to = 60): ServiceSpot | undefined {
-    const job = this.jobs.get(run.id);
-    if (!job || !driving(job)) return;
+    const job = this.jobs.get(run.id),
+      view = this.world.view();
+    if (!job || !driving(job) || !view) return;
     const here = this.roads.placeOf(job.life, job.mover);
     const legs = job.way ? job.way.streets.slice(job.way.leg + 1) : [];
     let gone = 0;
@@ -241,6 +249,7 @@ export class ServiceVehicles {
       for (let there = Math.max(at, from - gone); there <= Math.min(end, to - gone); there += 3) {
         const spot = this.roads.curbAt(street, there);
         if (!spot || this.taken(job, street.life, spot)) continue;
+        if (this.outside(street.life, this.roads.pointAt(street, there), view)) continue;
         return {
           at: tileToLngLat(street.life.tile, spot),
           life: street.life,
@@ -412,18 +421,22 @@ export class ServiceVehicles {
     const { life, mover } = job;
     const seen = inTile(mover) && !outsideView(life, life.groundBodies(mover), view, 0);
     job.away = seen ? 0 : job.away + dt;
-    const { gone } = SERVICE;
-    if (
-      job.away <
-      (job.leaving ? gone.leaving : job.standing === undefined ? gone.driving : gone.standing)
-    )
-      return false;
+    if (seen || job.away < this.patience(job, view)) return false;
     if (job.leaving) this.end(job, job.leaving);
     else {
       this.world.takeAway(life, mover);
       this.end(job, 'lost');
     }
     return true;
+  }
+
+  /** How long it can be out of sight before it is gone, s. */
+  private patience({ life, mover, leaving, standing }: Driving, view: LifeViewContext): number {
+    const { gone } = SERVICE;
+    if (leaving) return gone.leaving;
+    if (standing !== undefined) return gone.standing;
+    const at = { x: mover.x / life.perMeter, y: mover.y / life.perMeter };
+    return this.outside(life, at, view) > SERVICE.still ? gone.far : gone.driving;
   }
 
   /** Pulling over, standing, and setting off again. Whether that is what it is at. */
@@ -513,6 +526,8 @@ export class ServiceVehicles {
       way = this.wayTo(job, goals);
       const last = way?.streets.at(-1);
       job.goal = goals.find(({ street }) => street === last?.street);
+      // It settles on an exit there before it has its next stop.
+      if (way && last!.street.life === life) way = this.wayAbout(job, view, way);
     } else if (job.leaving) way = this.wayOut(job, view);
     way ??= this.wayAbout(job, view);
     job.way = { ...(way ?? { streets: [this.roads.placeOf(life, m)], exits: [], cost: 0 }), life, leg: 0 }; // prettier-ignore
@@ -567,7 +582,7 @@ export class ServiceVehicles {
   private near(view: LifeViewContext) {
     return ({ street, at }: Place) => {
       const out = this.outside(street.life, this.roads.pointAt(street, this.roads.endOf(street, at)), view); // prettier-ignore
-      return out > SERVICE.outside ? Infinity : out > 0 ? 1.5 : 1;
+      return out > SERVICE.outside ? Infinity : out > 0 ? SERVICE.unseen : 1;
     };
   }
 
@@ -604,22 +619,25 @@ export class ServiceVehicles {
     );
   }
 
-  /** About the streets in view, first those it has not been on. */
-  private wayAbout(job: Driving, view: LifeViewContext): Way | undefined {
+  /** About the streets in view, first those it has not been on; after `first`, if it goes that way. */
+  private wayAbout(job: Driving, view: LifeViewContext, first?: Way): Way | undefined {
     const near = this.near(view),
-      { length } = VEHICLES[job.order.craft];
-    let way: Way | undefined;
-    const names = new Set(job.been.keys());
+      names = new Set(job.been.keys());
+    let way = first,
+      gone = 0;
+    for (const { street } of first?.streets ?? []) names.add(this.nameOf(street));
     const fresh = ({ street, at }: Place) => {
       const name = this.nameOf(street);
       if (names.has(name) || this.roads.deadEnd(street, at)) return;
-      const middle = this.roads.pointAt(street, (at + this.roads.endOf(street, at)) / 2);
-      if (this.outside(street.life, middle, view) > length) return;
-      return SERVICE.whim * random(hashString(`${job.order.seed}/${name}`))();
+      const end = this.roads.endOf(street, at),
+        out = (at: number) => this.outside(street.life, this.roads.pointAt(street, at), view);
+      if (out((at + end) / 2)) return;
+      // From one that leads out of the view it would have to come back.
+      const back = out(end) * SERVICE.unseen;
+      return back + SERVICE.whim * random(hashString(`${job.order.seed}/${name}`))();
     };
-    const from = this.roads.placeOf(job.life, job.mover);
-    let start = from,
-      settled = this.planned(job);
+    let start = first?.streets.at(-1) ?? this.roads.placeOf(job.life, job.mover),
+      settled = first ? (first.streets.length > 1 ? [] : this.settled(job)) : this.planned(job);
     for (let i = 0; i < SERVICE.streets; i++) {
       const next = this.roads.way(start, settled, fresh, near);
       if (!next || next.cost > SERVICE.roam) break;
@@ -634,7 +652,7 @@ export class ServiceVehicles {
       settled = [];
       names.add(this.nameOf(start.street));
       // Beyond its own tile it finds its way once it is there.
-      if (start.street.life !== job.life || way.cost > SERVICE.ahead) break;
+      if (start.street.life !== job.life || (gone += next.cost) > SERVICE.ahead) break;
     }
     return way ?? this.wayAgain(job, near);
   }

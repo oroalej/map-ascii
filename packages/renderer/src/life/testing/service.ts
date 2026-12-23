@@ -54,6 +54,8 @@ export function streetTile(streets: Streets, tile: TileId = home, buffer = 20): 
     });
     flush();
   }
+  // Traffic can turn off at every corner, as in the tiles of a city.
+  b.splitRoadJunctions(homePm * scale, 0);
   return { key: `${tile.z}/${tile.x}/${tile.y}`, tile, life: b.finish() };
 }
 
