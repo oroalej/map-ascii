@@ -159,6 +159,7 @@ import {
   STRANDED_WALK_M,
   CROSSING_WALK_PAST_M,
   WALK_GAP,
+  SWING,
   TURN_AROUND,
   WALK_LANE,
   WALK_PACE,
@@ -8344,7 +8345,7 @@ export class TileLife {
       }
       const walkingRecovery = isWalker(m.kind) ? this.walkerRecoveryProgress.get(m) : undefined;
       this.recordFilterStep(m, before);
-      if (m.vehicle && (m.line !== before.line || m.from !== before.from || m.dir !== before.dir))
+      if (m.vehicle && m.hx * before.hx + m.hy * before.hy <= SWING.cos)
         this.comeAbout(m, { ...this.pose(before, undefined, m) });
       if (walkingRecovery !== undefined) {
         if (moved > 0) {
