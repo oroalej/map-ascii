@@ -1,13 +1,14 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
- * carabao, frogs after rain, and bats at dusk. They are drawn with whoever the simulation shows, which
- * never hears of them: they come after everyone else in the list, and draw none of its random numbers.
- * Loaded by itself after the drawings.
+ * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk. They are drawn with
+ * whoever the simulation shows, which never hears of them: they come after everyone else in the list,
+ * and draw none of its random numbers. Loaded by itself after the drawings.
  */
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bats } from './bats';
 import { Egrets } from './egrets';
+import { Flocks } from './flock';
 import { Frogs } from './frogs';
 import type { Chorus, LngLat, Troop, WildScene } from './scene';
 
@@ -15,7 +16,7 @@ export { MistTrail } from './mist-trail';
 
 export class Wildlife {
   private frogs = new Frogs();
-  private troops: readonly Troop[] = [new Egrets(), this.frogs, new Bats()];
+  private troops: readonly Troop[] = [new Egrets(), this.frogs, new Flocks(), new Bats()];
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that are in the air, m/s (pacing.ts `outpacesIdle`). */

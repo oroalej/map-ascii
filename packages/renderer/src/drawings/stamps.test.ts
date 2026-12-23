@@ -8,6 +8,7 @@ import {
   facingsOf,
   lamped,
   FACINGS,
+  FLOCKING,
   layered,
   Role,
   type Art,
@@ -451,6 +452,25 @@ it('draws egrets and bats from straight above: they are the same on both sides o
         const other = inked.map(([x, y]) => (across ? [x, ends - y] : [ends - x, y]).join());
         expect(new Set(other), `${name} ${i}`).toEqual(new Set(inked.map((at) => at.join())));
       }
+    }
+});
+
+it('draws a flock from straight above too: each bird is the same on both sides of its way', () => {
+  for (const [glyph, looks] of Object.entries(FLOCKING))
+    for (const rows of looks) {
+      const inked = rows.flatMap((row, y) =>
+        [...row].flatMap((mark, x) => (mark === ' ' ? [] : [[x, y] as const])),
+      );
+      const [right, down] = [rows[0]!.length - 1, rows.length - 1];
+      // One that banks is a line across its way: `-` heads up or down, and `/` up and to the left.
+      const other = inked.map(([x, y]) => {
+        if ('^v-'.includes(glyph)) return [right - x, y];
+        if ('><|'.includes(glyph)) return [x, down - y];
+        return glyph === '/' ? [y, x] : [down - y, right - x];
+      });
+      expect(new Set(other.map(String)), glyph).toEqual(new Set(inked.map(String)));
+      for (const row of rows)
+        for (const mark of row) expect(mark === ' ' || letters.has(mark), mark).toBe(true);
     }
 });
 
