@@ -24,6 +24,11 @@ export const PEDDLER_PROPS = [
 ] as const;
 export type PeddlerProp = (typeof PEDDLER_PROPS)[number];
 export type PeddlerHours = { from: number; to: number };
+/** What a buyer walks off with, in one hand. */
+export const PEDDLER_SERVINGS = ['cup', 'cone', 'stick'] as const;
+export type PeddlerServing = (typeof PEDDLER_SERVINGS)[number];
+/** A syllable a peddler can sing out: a vowel, with a consonant before it, after it, or both. */
+export const SHOUT_SYLLABLE = /^[bdghklmnpt]?[aeiou][klmnpt]?$/;
 export type PeddlerConfig = {
   id: string;
   label: string;
@@ -33,6 +38,10 @@ export type PeddlerConfig = {
   perTile: 1 | 2;
   share?: number;
   call?: 'voice' | 'bell';
+  /** The syllables of the call they sing out; the last one is long. */
+  shout?: string[];
+  /** What those who come to the call get; without it nobody comes. */
+  serves?: PeddlerServing;
   weather?: { rain?: number; heat?: number; wind?: number };
   near?: { kind: 'stop' | 'terminal'; reach: number };
   lamp?: boolean;

@@ -4,7 +4,7 @@ import type {
   UtilityRecord as UtilityRecordType,
 } from './utilities';
 import * as z from 'zod';
-import { PEDDLER_PROPS, peddlerHourParts } from './peddlers';
+import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
@@ -1908,6 +1908,8 @@ export const Peddler = z.strictObject({
   perTile: z.union([z.literal(1), z.literal(2)]),
   share: z.number().min(0).max(1).optional(),
   call: z.enum(['voice', 'bell']).optional(),
+  shout: z.array(z.string().regex(SHOUT_SYLLABLE)).min(1).max(4).optional(),
+  serves: z.enum(PEDDLER_SERVINGS).optional(),
   weather: z
     .strictObject({
       rain: z.number().min(0).max(1).optional(),

@@ -36,7 +36,18 @@ describe('peddler city configuration', () => {
     ])
       expect(Peddler.safeParse({ ...example, hours }).success).toBe(true);
   });
+  it('takes a call that is sung out, and what the buyers get', () => {
+    expect(Peddler.safeParse({ ...example, shout: ['ta', 'ho'], serves: 'cup' }).success).toBe(
+      true,
+    );
+    expect(Peddler.safeParse({ ...example, shout: ['ba', 'lut'] }).success).toBe(true);
+  });
   it.each([
+    { shout: [] },
+    { shout: ['tahoo'] },
+    { shout: ['strong'] },
+    { shout: ['a', 'a', 'a', 'a', 'a'] },
+    { serves: 'soup' },
     { hours: [] },
     { hours: { from: 24, to: 2 } },
     { hours: { from: 3, to: 3 } },
