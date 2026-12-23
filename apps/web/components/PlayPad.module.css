@@ -1,0 +1,69 @@
+.pad {
+  --size: 120px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  background: rgb(4 5 10 / 80%);
+  border: 1px solid var(--fg-dim);
+  border-radius: 50%;
+  color: var(--fg-dim);
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: auto;
+  /* A push moves neither the page nor the map, and selects nothing. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad[data-fast] {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+/* One on each side: up, left, right, down. */
+.marks {
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+}
+
+.marks span:nth-child(1) {
+  grid-area: 1 / 2;
+  place-self: start center;
+}
+
+.marks span:nth-child(2) {
+  grid-area: 2 / 1;
+  place-self: center start;
+}
+
+.marks span:nth-child(3) {
+  grid-area: 2 / 3;
+  place-self: center end;
+}
+
+.marks span:nth-child(4) {
+  grid-area: 3 / 2;
+  place-self: end center;
+}
+
+/* Where the thumb pushes, up to the rim (PlayPad.tsx sets --x and --y, up is more). */
+.knob {
+  position: absolute;
+  top: calc(50% - 22px);
+  left: calc(50% - 22px);
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  color: var(--fg);
+  font-weight: bold;
+  transform: translate(calc(var(--x, 0) * 37px), calc(var(--y, 0) * -37px));
+}

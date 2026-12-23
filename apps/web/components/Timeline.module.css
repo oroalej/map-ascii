@@ -40,7 +40,7 @@
   color: var(--fg-dim);
 }
 
-/* Phones, while a sheet covers the bar: under the corner's buttons (MapMenu.tsx). */
+/* While something else takes the bar's place: under the corner's buttons (MapMenu.tsx). */
 .floating {
   position: fixed;
   top: calc(var(--menu-bottom, 108px) + 8px);

@@ -8,6 +8,7 @@ import { useAtlasStore, initialAtlasState, useAtlasInstance } from '@/state/stor
 import { useUiStore } from '@/state/ui';
 import { useTourStore } from '@/state/tour';
 import { useLifeStore } from '@/state/life';
+import { usePlayStore } from '@/state/play';
 import fixture from '@/lib/__fixtures__/ui-payloads.json';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
 import { CityAtlas, type CityAtlasProps } from './CityAtlas';
@@ -71,6 +72,7 @@ const props: CityAtlasProps = {
 afterEach(() => {
   vi.unstubAllGlobals();
   useAtlasInstance.setState({ atlas: null });
+  usePlayStore.setState({ kind: null });
   useUiStore.setState({
     startup: null,
     selection: null,
@@ -198,6 +200,9 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     expect(container.querySelector('[data-lazy=FollowChip]')).toBeNull();
     act(() => useUiStore.setState({ following: { label: 'Person (simulated)' } }));
     expect(container.querySelector('[data-lazy=FollowChip]')).not.toBeNull();
+    expect(container.querySelector('[data-lazy=PlayLayer]')).toBeNull();
+    act(() => usePlayStore.setState({ kind: 'person' }));
+    expect(container.querySelector('[data-lazy=PlayLayer]')).not.toBeNull();
     const atlas = {} as Atlas;
     act(() => {
       useAtlasInstance.setState({ atlas });

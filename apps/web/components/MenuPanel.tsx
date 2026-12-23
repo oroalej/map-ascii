@@ -21,6 +21,7 @@ import { currentUrl } from '@/state/useUrlSync';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { Choices, MenuSection, Toggle } from './MenuControls';
+import { PlayControls } from './PlayControls';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
@@ -178,6 +179,7 @@ export function MenuPanel({
   const past = usePastShown();
   return (
     <div ref={ref} id={id} className={styles.panel}>
+      <PlayControls />
       <MenuSection title="Sky and season">
         <TimeControl />
         <WindControl climate={climate} timezone={timezone} />

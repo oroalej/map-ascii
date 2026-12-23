@@ -1,6 +1,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import { usePlayStore } from './play';
 import { useAtlasInstance } from './store';
 import { tourControls, useTourStore } from './tour';
 import { useUiStore } from './ui';
@@ -82,4 +83,38 @@ it('ends a tour with Escape from a list too, but not when Escape gets off a ride
   act(() => root.unmount());
   useUiStore.setState({ following: null });
   exit.mockRestore();
+});
+
+it('leaves a tour that waits behind the play alone', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const exit = vi.spyOn(tourControls, 'exit').mockImplementation(() => {});
+  const toggle = vi.spyOn(tourControls, 'toggle').mockImplementation(() => {});
+  useAtlasInstance.setState({ atlas: null });
+  function Probe() {
+    useTourPlayer('play', true);
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  const press = (key: string) =>
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true })));
+  act(() => root.render(createElement(Probe)));
+  act(() => {
+    useUiStore.setState({ following: null });
+    useTourStore.setState({ active: {} as never });
+    usePlayStore.setState({ kind: 'person' });
+  });
+  exit.mockClear();
+  press('Escape');
+  press(' ');
+  expect(exit).not.toHaveBeenCalled();
+  expect(toggle).not.toHaveBeenCalled();
+  act(() => usePlayStore.setState({ kind: null }));
+  press(' ');
+  press('Escape');
+  expect(toggle).toHaveBeenCalledOnce();
+  expect(exit).toHaveBeenCalledOnce();
+  act(() => {
+    useTourStore.setState({ active: null });
+    root.unmount();
+  });
 });

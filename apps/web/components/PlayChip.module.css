@@ -1,0 +1,47 @@
+/* The look of the follow chip (FollowChip.module.css), with a line for the keys. */
+.chip {
+  --chip-width: 520px;
+  position: relative;
+  min-width: 0;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.keys {
+  margin: -2px 0 0;
+  padding: 0 6px 4px 0;
+  color: var(--fg-dim);
+  font-size: 11px;
+  text-wrap: balance;
+}
+
+.action {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chip[data-touch='true'] button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Over the chip, at the thumb of the other hand. */
+.chip[data-touch='true'] .action {
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% + 8px);
+  min-width: 88px;
+  min-height: 56px;
+  background: rgb(4 5 10 / 94%);
+  border-color: var(--fg-dim);
+  font-size: 15px;
+}
+
+.chip[data-touch='true'] .action:active {
+  background: var(--fg);
+  color: var(--bg);
+}

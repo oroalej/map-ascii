@@ -23,6 +23,7 @@ import { PlacesInView } from './PlacesInView';
 import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
+import { usePlayStore } from '@/state/play';
 import { isDebugRequested } from '@/lib/debug';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
@@ -60,6 +61,8 @@ const HoverTooltip = dynamic(() => import('./InteractionCues').then((m) => m.Hov
 const FollowChip = dynamic(() => import('./InteractionCues').then((m) => m.FollowChip), {
   ssr: false,
 });
+// Apart from the cues, which load for nearly everyone.
+const PlayLayer = dynamic(() => import('./PlayLayer').then((m) => m.PlayLayer), { ssr: false });
 const subscribeNoop = () => () => {};
 
 export type CityAtlasProps = {
@@ -119,6 +122,7 @@ export function CityAtlas({
   const selection = useUiStore((s) => s.selection);
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
   const following = useUiStore((s) => s.following !== null);
+  const playing = usePlayStore((s) => s.kind !== null);
   const touring = useTourStore((s) => s.active !== null);
   const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
   const lifeShown = useLifeShown();
@@ -225,6 +229,7 @@ export function CityAtlas({
       {timeline && <Timeline />}
       {touring && <TourPlayer />}
       {following && <FollowChip />}
+      {playing && <PlayLayer />}
       <Attribution />
       {debug && <DebugStats />}
     </>

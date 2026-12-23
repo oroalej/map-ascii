@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { chipLift } from '@/lib/follow-chip';
+import { useEffect, useRef } from 'react';
 import { useSmallScreen } from '@/lib/screen';
 import { useAtlasInstance } from '@/state/store';
-import { useTourStore } from '@/state/tour';
 import { useUiStore } from '@/state/ui';
+import { useChipLift } from './useChipLift';
 import styles from './FollowChip.module.css';
 
 const LOST_NOTICE_MS = 4000;
@@ -29,37 +28,10 @@ export function FollowChip() {
 
 function Chip({ label, lost }: { label: string; lost: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const touring = useTourStore((s) => s.active !== null);
-  const grabbed = useTourStore((s) => s.active?.run.grabbed ?? false);
-
-  // Sit above the HUD and the tour card wherever they reach the bottom center.
-  useLayoutEffect(() => {
-    const chip = ref.current;
-    if (!chip) return;
-    const obstacles = [...document.querySelectorAll('[data-follow-obstacle]')];
-    let lift = 0;
-    const place = () => {
-      const { left, right, top, bottom } = chip.getBoundingClientRect();
-      const resting = { left, right, top: top + lift, bottom: bottom + lift };
-      lift = chipLift(
-        resting,
-        obstacles.map((element) => element.getBoundingClientRect()),
-      );
-      chip.style.setProperty('--follow-lift', `${lift}px`);
-    };
-    chip.style.setProperty('--follow-lift', '0px');
-    place();
-    const observer = new ResizeObserver(place);
-    for (const element of [chip, ...obstacles]) observer.observe(element);
-    window.addEventListener('resize', place);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', place);
-    };
-  }, [touring, grabbed]);
+  useChipLift(ref);
 
   return (
-    <div ref={ref} className={styles.chip} data-speech-obstacle>
+    <div ref={ref} className={`${styles.place} ${styles.chip}`} data-speech-obstacle>
       <p className={styles.text} role="status">
         {lost ? `${label.replace(/ \(simulated\)$/, '')} went out of sight` : `Following: ${label}`}
       </p>

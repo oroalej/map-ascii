@@ -1,6 +1,8 @@
 import type { Atlas } from '@atlas/renderer';
 import type { Tour } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useLifeStore } from './life';
+import { playControls, usePlayStore } from './play';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from './store';
 import { setTourRunner, tourControls, useTourStore } from './tour';
 import { attachUrlSync } from './useUrlSync';
@@ -15,12 +17,15 @@ const tour: Tour = {
   status: 'draft',
   steps: [0, 1].map((i) => ({ camera, duration_ms: 1000, narration: { en: String(i) } })),
 };
-const atlas = { setCamera: vi.fn(), setHighlighted: vi.fn() };
+const atlas = { setCamera: vi.fn(), setHighlighted: vi.fn(), stopFollowing: vi.fn() };
 const runner = { show: vi.fn(), hold: vi.fn(), cancelHold: vi.fn(), stop: vi.fn() };
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  usePlayStore.setState({ kind: null, perched: false });
+  useLifeStore.setState({ enabled: true });
   window.history.replaceState(null, '', '/example?lat=1&lng=2&z=15');
   useAtlasStore.setState({ ...initialAtlasState(), camera });
   useAtlasInstance.setState({ atlas: atlas as unknown as Atlas });
@@ -39,6 +44,7 @@ afterEach(() => {
   useAtlasInstance.setState({ atlas: null });
   setTourRunner(null);
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -103,4 +109,70 @@ it('resumes normal URL updates after history restoration and removes its listene
   atlas.setCamera.mockClear();
   window.dispatchEvent(new PopStateEvent('popstate'));
   expect(atlas.setCamera).not.toHaveBeenCalled();
+});
+
+const kind = () => usePlayStore.getState().kind;
+/** Load the page anew at a link. */
+const load = (search: string) => {
+  detach?.();
+  window.history.replaceState(null, '', `/example?${search}`);
+  detach = attachUrlSync();
+};
+
+it('opens a link as whoever it names, with its facts, and writes nothing yet', () => {
+  const push = vi.spyOn(window.history, 'pushState');
+  load('lat=1&lng=2&z=15&sel=osm:way/1&play=person');
+  expect(kind()).toBe('person');
+  expect(useAtlasStore.getState().selectedId).toBe('osm:way/1');
+  useAtlasStore.getState().setCamera({ zoom: 20 });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=20&sel=osm:way/1&play=person');
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('lets a tour in the same link win, and ignores someone who cannot be', () => {
+  load('lat=1&lng=2&z=15&tour=example&step=1&play=person');
+  expect(kind()).toBeNull();
+  expect(useTourStore.getState().active?.run.step).toBe(1);
+  useLifeStore.setState({ enabled: false });
+  load('lat=1&lng=2&z=15&play=bird');
+  expect(kind()).toBeNull();
+  load('lat=1&lng=2&z=15&play=dog');
+  expect(kind()).toBeNull();
+});
+
+it('gives playing one history entry, however far one goes and whoever one becomes', () => {
+  const push = vi.spyOn(window.history, 'pushState');
+  const replace = vi.spyOn(window.history, 'replaceState');
+  playControls.start('person');
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15&play=person');
+  expect(push).toHaveBeenCalledOnce();
+  for (let i = 1; i <= 4; i++) {
+    useAtlasStore.getState().setCamera({ lng: 2 + i / 1000 });
+    vi.advanceTimersByTime(500);
+  }
+  expect(replace).toHaveBeenCalledTimes(4);
+  playControls.start('car');
+  usePlayStore.setState({ perched: true });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2.004&z=15&play=car');
+  playControls.stop();
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2.004&z=15');
+  expect(push).toHaveBeenCalledOnce();
+});
+
+it('stops before Back moves the camera, and starts again from there', () => {
+  playControls.start('car');
+  const kinds: unknown[] = [];
+  const off = usePlayStore.subscribe((s) => kinds.push(s.kind));
+  atlas.setCamera.mockImplementationOnce(() => kinds.push('camera'));
+  const { push, replace } = history('lat=3&lng=4&z=19&play=car');
+  expect(kinds).toEqual([null, 'camera', 'car']);
+  vi.advanceTimersByTime(1000);
+  expect(push).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+  history('lat=1&lng=2&z=15');
+  expect(kind()).toBeNull();
+  off();
 });

@@ -1,14 +1,16 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LOW_SCREEN } from '@/lib/screen';
 import { PRESENT_YEAR } from '@/lib/timeline';
+import { usePlayStore } from '@/state/play';
 import { initialAtlasState, useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { historyFixture } from './history-fixtures.test-utils';
 import { Timeline } from './Timeline';
 
-let container: HTMLDivElement, root: Root, small: boolean, width: number;
+let container: HTMLDivElement, root: Root, small: boolean, low: boolean, width: number;
 const render = () => act(() => root.render(createElement(Timeline)));
 const slider = () => container.querySelector<HTMLInputElement>('input[type="range"]')!;
 const height = () => document.documentElement.style.getPropertyValue('--timeline-height');
@@ -17,10 +19,10 @@ const tickLabels = () =>
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  small = false;
+  small = low = false;
   width = 900;
-  vi.stubGlobal('matchMedia', () => ({
-    matches: small,
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === LOW_SCREEN ? low : small,
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -49,6 +51,7 @@ afterEach(() => {
   timelineControls.configure(null, false);
   useAtlasStore.setState({ tour: null });
   useUiStore.setState({ factsVisible: false });
+  usePlayStore.setState({ kind: null });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -109,6 +112,24 @@ it('lifts the panels above it, and leaves phones only the year beside an open sh
   act(() => useAtlasStore.setState({ year: PRESENT_YEAR }));
   expect(container.textContent).toBe('');
   act(() => useUiStore.setState({ factsVisible: false }));
+  expect(slider()).not.toBeNull();
+});
+
+it('makes way on low screens while the visitor is someone in the city', () => {
+  low = true;
+  useAtlasStore.setState({ year: 1845 });
+  render();
+  expect(height()).toBe('148px');
+  act(() => usePlayStore.setState({ kind: 'person' }));
+  expect(container.textContent).toBe('1840s');
+  expect(height()).toBe('');
+  act(() => usePlayStore.setState({ kind: null }));
+  expect(slider()).not.toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  low = false;
+  usePlayStore.setState({ kind: 'person' });
+  render();
   expect(slider()).not.toBeNull();
 });
 

@@ -14,62 +14,116 @@ export function MenuSection({ title, children }: { title: string; children: Reac
   );
 }
 
-/** A setting with every choice on show: the chosen one is in inverse video. */
-export function Choices<T extends string>({
-  label,
-  mark,
-  value,
-  options,
-  disabled = false,
-  title,
-  note,
-  onChoose,
-}: {
+type SettingProps<T extends string> = {
   label: string;
   /** Shown after the label, and left out of its accessible name. */
   mark?: string | undefined;
   value: T;
-  options: readonly { value: T; label: string; title?: string | undefined }[];
+  options: readonly {
+    value: T;
+    label: string;
+    title?: string | undefined;
+    /** Only this one can't be chosen now. */
+    disabled?: boolean;
+  }[];
   disabled?: boolean;
   title?: string | undefined;
   /** What a visitor needs to know about the setting now, such as why it can't change. */
   note?: string | undefined;
   onChoose: (value: T) => void;
+};
+
+function Setting({
+  role,
+  label,
+  mark,
+  title,
+  note,
+  children,
+}: Pick<SettingProps<string>, 'label' | 'mark' | 'title' | 'note'> & {
+  role: 'radiogroup' | 'group';
+  children: ReactNode;
 }) {
   const id = useId();
   return (
     <div
-      role="radiogroup"
+      role={role}
       className={styles.setting}
       aria-label={label}
       title={title}
-      aria-describedby={note ? `${id}-note` : undefined}
+      aria-describedby={note ? id : undefined}
     >
       <span className={styles.label} aria-hidden="true">
         {label}
         {mark && ` ${mark}`}
       </span>
       <div className={styles.options}>
-        {options.map((option) => (
-          <label key={option.value} className={styles.option}>
-            <input
-              type="radio"
-              name={id}
-              checked={option.value === value}
-              disabled={disabled}
-              title={option.title}
-              onChange={() => onChoose(option.value)}
-            />
-            <span className={styles.choice}>{option.label}</span>
-          </label>
-        ))}
+        {children}
         {note && (
-          <p id={`${id}-note`} className={styles.note}>
+          <p id={id} className={styles.note}>
             {note}
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+/** A setting with every choice on show: the chosen one is in inverse video. */
+export function Choices<T extends string>({
+  value,
+  options,
+  disabled = false,
+  onChoose,
+  ...setting
+}: SettingProps<T>) {
+  const id = useId();
+  return (
+    <Setting role="radiogroup" {...setting}>
+      {options.map((option) => (
+        <label key={option.value} className={styles.option}>
+          <input
+            type="radio"
+            name={id}
+            checked={option.value === value}
+            disabled={disabled || option.disabled}
+            title={option.title}
+            onChange={() => onChoose(option.value)}
+          />
+          <span className={styles.choice}>{option.label}</span>
+        </label>
+      ))}
+    </Setting>
+  );
+}
+
+/**
+ * The same with a button for each: for what starts at once and takes the focus along, where the
+ * arrow keys of radio buttons would start the first on the way to the second.
+ */
+export function Picks<T extends string>({
+  value,
+  options,
+  disabled = false,
+  onChoose,
+  ...setting
+}: SettingProps<T>) {
+  return (
+    <Setting role="group" {...setting}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={styles.action}
+          aria-pressed={option.value === value}
+          disabled={disabled || option.disabled}
+          title={option.title}
+          onClick={() => onChoose(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </Setting>
   );
 }
 

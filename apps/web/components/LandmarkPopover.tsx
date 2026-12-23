@@ -11,6 +11,7 @@ import {
   type Side,
 } from '@/lib/popover';
 import { TOOLTIP_INSET } from '@/lib/tooltip';
+import { usePlayStore } from '@/state/play';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { LandmarkDetails, type LandmarkDetailsProps } from './LandmarkDetails';
 import { focusFacts, publishFactsVisible } from './facts-visibility';
@@ -37,6 +38,8 @@ export function LandmarkPopover({
     };
     const place = () => {
       frame = null;
+      // Playing moves the camera with every frame, but `camerachange` comes only now and then.
+      if (usePlayStore.getState().kind !== null) schedule();
       if (!atlas || !canvas || !anchor) {
         hide();
         return;
@@ -116,6 +119,7 @@ export function LandmarkPopover({
     const offTimeline = useAtlasStore.subscribe((s, prev) => {
       if (s.timelineOpen !== prev.timelineOpen) schedule();
     });
+    const offPlay = usePlayStore.subscribe(schedule);
     window.addEventListener('resize', schedule);
     const visual = window.visualViewport;
     visual?.addEventListener('resize', schedule);
@@ -129,6 +133,7 @@ export function LandmarkPopover({
       if (frame !== null) cancelAnimationFrame(frame);
       off?.();
       offTimeline();
+      offPlay();
       observer.disconnect();
       window.removeEventListener('resize', schedule);
       visual?.removeEventListener('resize', schedule);

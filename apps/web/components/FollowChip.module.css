@@ -1,24 +1,27 @@
 /*
  * Bottom center, above the attribution and the open timeline (Attribution.tsx and Timeline.tsx
- * publish their heights), and lifted clear of the HUD and the tour card (FollowChip.tsx measures
- * them).
+ * publish their heights), and lifted clear of the HUD and the tour card (useChipLift.ts measures
+ * them). PlayLayer.tsx sits here too, and its chip looks the same.
  */
-.chip {
+.place {
   position: fixed;
   left: 50%;
   bottom: calc(var(--attribution-height, 16px) + var(--timeline-height, 0px) + 36px);
   transform: translate(-50%, calc(-1 * var(--follow-lift, 0px)));
+  z-index: 12;
+}
+
+.chip {
   display: flex;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(480px, calc(100vw - 24px));
+  max-width: min(var(--chip-width, 480px), calc(100vw - 24px));
   padding: 4px 4px 4px 10px;
   background: rgb(4 5 10 / 94%);
   border: 1px solid #2a2c36;
   font-size: 13px;
-  z-index: 12;
   pointer-events: none;
 }
 
@@ -48,7 +51,7 @@
 }
 
 @media (max-width: 640px) {
-  .chip {
+  .place {
     bottom: calc(var(--attribution-height, 52px) + var(--timeline-height, 0px) + 12px);
   }
 

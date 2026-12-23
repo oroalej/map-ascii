@@ -88,7 +88,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.option input:checked + .choice {
+.option input:checked + .choice,
+.action[aria-pressed='true'] {
   background: var(--fg);
   border-color: var(--fg);
   color: var(--bg);
@@ -197,7 +198,8 @@
 
 /* The chosen one, where the system's colors replace the inverse video. */
 @media (forced-colors: active) {
-  .option input:checked + .choice {
+  .option input:checked + .choice,
+  .action[aria-pressed='true'] {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
@@ -237,7 +239,8 @@
     min-height: 44px;
   }
 
-  .choice {
+  .choice,
+  .action {
     min-width: 44px;
     justify-content: center;
   }

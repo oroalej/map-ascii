@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import type { TourRun } from '@/lib/tour';
 import { useUiStore } from '@/state/ui';
 import { useSmallScreen } from '@/lib/screen';
+import { usePlayStore } from '@/state/play';
 import { tourControls, useTourStore } from '@/state/tour';
 import styles from './TourPlayer.module.css';
 
@@ -59,13 +60,15 @@ function publishHeight(card: HTMLElement) {
 /**
  * The tour's caption card (SPEC.md §6): the step's narration, progress, and controls, plus a
  * "Resume tour" chip once the visitor has taken the camera. Draft narration is shown as
- * written, `TODO(verify)` and all, so unchecked text stays visibly unchecked.
+ * written, `TODO(verify)` and all, so unchecked text stays visibly unchecked. It is away
+ * while the visitor plays (SPEC.md §3 "Playing"), which paused the tour, and back when they stop.
  */
 export function TourPlayer() {
   const active = useTourStore((s) => s.active);
   const factsVisible = useUiStore((s) => s.factsVisible);
   const small = useSmallScreen();
-  if (!active || (small && factsVisible)) return null;
+  const playing = usePlayStore((s) => s.kind !== null);
+  if (!active || playing || (small && factsVisible)) return null;
 
   const { tour, run } = active;
   const step = tour.steps[run.step];

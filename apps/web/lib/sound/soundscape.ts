@@ -203,7 +203,8 @@ export function startSoundscape(
   };
   const unlock = () => void player.resume();
   const gestures = ['pointerup', 'click', 'keydown'] as const;
-  for (const gesture of gestures) window.addEventListener(gesture, unlock);
+  // Before anyone else has them: the keys of whoever is played go no further (play-keys.ts).
+  for (const gesture of gestures) window.addEventListener(gesture, unlock, true);
   const timer = window.setInterval(tick, TICK_MS);
   tick();
   return () => {
@@ -211,7 +212,7 @@ export function startSoundscape(
     offInteract();
     offClick();
     window.clearInterval(timer);
-    for (const gesture of gestures) window.removeEventListener(gesture, unlock);
+    for (const gesture of gestures) window.removeEventListener(gesture, unlock, true);
     player.close();
   };
 }

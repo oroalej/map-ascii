@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { spacePresses, typingInField } from '@/lib/dom';
 import { PRESENT_YEAR } from '@/lib/timeline';
 import { tourYear } from '@/lib/tour';
+import { usePlayStore } from './play';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { timelineControls } from './timeline';
 import { setTourRunner, tourControls, useTourStore } from './tour';
@@ -101,11 +102,13 @@ export function useTourPlayer(city: string, hasTours: boolean) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key !== 'Escape' && typingInField()) return;
       const { active, menuOpen } = useTourStore.getState();
+      // The tour waits unseen while the visitor plays.
+      const waiting = usePlayStore.getState().kind !== null;
       if (e.key === 't' || e.key === 'T') {
         if (!useTourStore.getState().hasTours) return;
         e.preventDefault();
         tourControls.setMenuOpen(!menuOpen);
-      } else if (e.key === ' ' && active) {
+      } else if (e.key === ' ' && active && !waiting) {
         // Space on a focused button presses it instead.
         if (spacePresses()) return;
         e.preventDefault();
@@ -115,7 +118,7 @@ export function useTourPlayer(city: string, hasTours: boolean) {
         // This press stops the ride (useAtlasEvents.ts), whichever of the two hears it first.
         if (following && !following.lost) return;
         if (menuOpen) tourControls.setMenuOpen(false);
-        else tourControls.exit();
+        else if (!waiting) tourControls.exit();
       }
     };
     window.addEventListener('keydown', onKeyDown);

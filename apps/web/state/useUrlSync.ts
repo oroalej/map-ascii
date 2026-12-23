@@ -3,9 +3,10 @@
 import { useEffect } from 'react';
 import { PRESENT_YEAR } from '@/lib/timeline';
 import { useAtlasInstance, useAtlasStore } from './store';
+import { playControls, usePlayStore } from './play';
 import { timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
-import { parseViewParams, serializeViewParams } from './url';
+import { parseViewParams, serializeViewParams, type ViewParams } from './url';
 import { selectPlace } from './selection';
 
 /** Camera changes settle this long before the URL follows (ARCHITECTURE.md §6). */
@@ -25,17 +26,23 @@ export function currentUrl(): string | null {
       (useTourStore.getState().pending
         ? { ...useTourStore.getState().pending!, paused: true }
         : null),
+    play: usePlayStore.getState().kind,
   });
   return `${window.location.pathname}?${query}${window.location.hash}`;
 }
 
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
+/** A tour in the same link wins, as it takes the camera along. */
+const restorePlay = ({ tour, play }: ViewParams) =>
+  playControls.restoreFromUrl(tour ? null : (play ?? null));
+
 /**
  * Mirror the view in the URL (ARCHITECTURE.md §6):
  * - on load, the selection and year come from the URL (the camera is read when the atlas is
  *   created, since it needs the city's meta as a fallback);
  * - camera, year, and tour changes `replaceState`, debounced;
+ * - becoming someone in the city `pushState`s, so Back stops being them;
  * - a new selection or a tour start `pushState`s, so Back returns to the previous one (during a
  *   tour, its steps' selections replace instead, so a tour is one history entry);
  * - Back and Forward apply the URL to the store, the tour player, and the atlas.
@@ -45,10 +52,20 @@ export function attachUrlSync() {
   tourControls.restoreFromUrl(initial.tour ?? null, initial.step ?? 0);
   selectPlace(initial.sel ?? null);
   if (initial.year !== undefined) timelineControls.setYear(initial.year, { animate: false });
+  restorePlay(initial);
 
   let timer: number | undefined;
   /** Set while applying Back/Forward, so that doesn't push a new entry. */
   let fromHistory = false;
+  const write = (how: 'pushState' | 'replaceState') => {
+    window.clearTimeout(timer);
+    const next = currentUrl();
+    if (next && next !== here()) window.history[how](null, '', next);
+  };
+  const replaceSoon = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(write, REPLACE_DELAY_MS, 'replaceState');
+  };
 
   const unsubscribe = useAtlasStore.subscribe((s, prev) => {
     if (fromHistory) return;
@@ -59,9 +76,7 @@ export function attachUrlSync() {
       new URLSearchParams(window.location.search).get('tour') !== s.tour.id;
     const newSelection = s.selectedId !== prev.selectedId && s.tour === null && prev.tour === null;
     if (tourStarted || newSelection) {
-      window.clearTimeout(timer);
-      const next = currentUrl();
-      if (next && next !== here()) window.history.pushState(null, '', next);
+      write('pushState');
       return;
     }
     if (
@@ -69,22 +84,19 @@ export function attachUrlSync() {
       s.year !== prev.year ||
       s.tour !== prev.tour ||
       s.selectedId !== prev.selectedId
-    ) {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const next = currentUrl();
-        if (next && next !== here()) window.history.replaceState(null, '', next);
-      }, REPLACE_DELAY_MS);
-    }
+    )
+      replaceSoon();
   });
 
   const offPending = useTourStore.subscribe((state, previous) => {
     if (fromHistory || state.pending === previous.pending) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      const next = currentUrl();
-      if (next && next !== here()) window.history.replaceState(null, '', next);
-    }, REPLACE_DELAY_MS);
+    replaceSoon();
+  });
+
+  const offPlay = usePlayStore.subscribe((state, previous) => {
+    if (fromHistory || state.kind === previous.kind) return;
+    if (previous.kind === null) write('pushState');
+    else replaceSoon();
   });
 
   const onPopState = () => {
@@ -92,6 +104,8 @@ export function attachUrlSync() {
     const params = parseViewParams(window.location.search);
     fromHistory = true;
     try {
+      // Whoever comes next starts from the camera of this entry.
+      playControls.stop();
       const atlas = useAtlasInstance.getState().atlas;
       // Even an empty camera update stops a flight from the history entry just left.
       atlas?.setCamera(params.camera);
@@ -99,6 +113,7 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       selectPlace(params.sel ?? null);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
+      restorePlay(params);
     } finally {
       fromHistory = false;
     }
@@ -109,6 +124,7 @@ export function attachUrlSync() {
     window.clearTimeout(timer);
     unsubscribe();
     offPending();
+    offPlay();
     window.removeEventListener('popstate', onPopState);
   };
 }

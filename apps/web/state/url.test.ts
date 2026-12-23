@@ -29,6 +29,12 @@ describe('serializeViewParams', () => {
     });
   });
 
+  it('names who the visitor is after the tour, and nobody when there is nobody', () => {
+    const tour = { id: 't', step: 1 };
+    expect(serializeViewParams({ ...view, tour, play: 'bird' })).toMatch(/&step=1&play=bird$/);
+    expect(serializeViewParams({ ...view, play: null })).not.toContain('play');
+  });
+
   it('keeps feature ids readable', () => {
     expect(serializeViewParams({ ...view, sel: 'osm:way/1' })).toContain('sel=osm:way/1');
   });
@@ -45,6 +51,7 @@ describe('parseViewParams', () => {
       year: 1990,
       sel: 'osm:node/9',
       tour: { id: 't', step: 1 },
+      play: 'car',
     };
     expect(parseViewParams(`?${serializeViewParams(full)}`)).toEqual({
       camera: full.camera,
@@ -52,7 +59,15 @@ describe('parseViewParams', () => {
       sel: 'osm:node/9',
       tour: 't',
       step: 1,
+      play: 'car',
     });
+  });
+
+  it.each(['person', 'car', 'bird'])('reads who the visitor is: %s', (play) => {
+    expect(parseViewParams(`play=${play}`).play).toBe(play);
+  });
+  it.each(['', 'Person', 'dog', 'person ', 'null'])('knows nobody called "%s"', (play) => {
+    expect(parseViewParams(new URLSearchParams({ play }).toString())).toEqual({ camera: {} });
   });
 
   it('drops garbage and out-of-range values instead of throwing', () => {

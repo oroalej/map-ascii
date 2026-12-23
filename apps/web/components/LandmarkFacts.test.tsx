@@ -5,6 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/store';
+import { usePlayStore } from '@/state/play';
 import { selectPlace } from '@/state/selection';
 import { useUiStore } from '@/state/ui';
 import { useAtlasEvents } from '@/state/useAtlasEvents';
@@ -273,6 +274,7 @@ afterEach(async () => {
   footer?.remove();
   useAtlasInstance.setState({ atlas: null, canvas: null });
   useTourStore.setState({ active: null });
+  usePlayStore.setState({ kind: null });
   selectPlace(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -307,6 +309,35 @@ it('shows sourced facts, follows the camera, hides offscreen and remeasures on r
   expect(shownMeasures).toBe(measured + 1);
   expect(useUiStore.getState().factsVisible).toBe(true);
   expect(useAtlasStore.getState().selectedId).toBe(landmark.osm_id);
+});
+it('keeps up with the map in every frame while the visitor plays, and rests again after', () => {
+  usePlayStore.setState({ kind: 'car' });
+  clickSelection();
+  render();
+  flush();
+  const placed = () => dialog()!.style.transform;
+  const before = placed();
+  projected = [210, 220];
+  flush();
+  expect(placed()).not.toBe(before);
+  // Out of sight and back.
+  projected = [-100, 200];
+  flush();
+  expect(dialog()!.hidden).toBe(true);
+  projected = [200, 200];
+  flush();
+  expect(placed()).toBe(before);
+  act(() => usePlayStore.setState({ kind: null }));
+  expect(frames.size).toBe(1);
+  flush();
+  expect(frames.size).toBe(0);
+  act(() => usePlayStore.setState({ kind: 'bird' }));
+  flush();
+  expect(frames.size).toBe(1);
+  act(() => selectPlace(null));
+  expect(frames.size).toBe(0);
+  act(() => usePlayStore.setState({ kind: 'person' }));
+  expect(frames.size).toBe(0);
 });
 it('labels a listed site of another type as heritage too', () => {
   testLandmarks = [{ ...landmark, heritage: true }, other];

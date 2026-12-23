@@ -1,4 +1,6 @@
+import type { PlayKind } from '@atlas/renderer';
 import { CAMERA_RANGES, YEAR_RANGE, type CameraState } from '@atlas/shared';
+import { PLAY_CHOICES } from './play';
 
 /**
  * The view in the query string (ARCHITECTURE.md §6 "URL sync"). The city is the path, so
@@ -13,6 +15,8 @@ export type ViewParams = {
   sel?: string;
   tour?: string;
   step?: number;
+  /** Who the visitor is in the city. */
+  play?: PlayKind;
 };
 
 /** A number in `[min, max]` (an integer with `integer`), or undefined. */
@@ -50,6 +54,8 @@ export function parseViewParams(search: string): ViewParams {
   if (tour) params.tour = tour;
   const step = number([0, Number.MAX_SAFE_INTEGER], true)(q.get('step'));
   if (step !== undefined && tour) params.step = step;
+  const play = PLAY_CHOICES.find((kind) => kind === q.get('play'));
+  if (play) params.play = play;
   return params;
 }
 
@@ -66,6 +72,7 @@ export type SerializableView = {
   defaultYear: number;
   sel?: string | null;
   tour?: { id: string; step: number } | null;
+  play?: PlayKind | null;
 };
 
 /**
@@ -85,6 +92,7 @@ export function serializeViewParams(view: SerializableView): string {
     q.set('tour', view.tour.id);
     q.set('step', String(view.tour.step));
   }
+  if (view.play) q.set('play', view.play);
   // Feature ids ("osm:way/1") read better with their punctuation left as is.
   return q.toString().replace(/%3A/gi, ':').replace(/%2F/gi, '/');
 }

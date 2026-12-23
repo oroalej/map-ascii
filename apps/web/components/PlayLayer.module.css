@@ -1,0 +1,25 @@
+/* Where the follow chip sits (FollowChip.module.css), but on touch out of the middle of the map. */
+.layer {
+  pointer-events: none;
+}
+
+/*
+ * The pad at the left hand's thumb, and the chip with its action beside it: the legend stands open
+ * on the right.
+ */
+.layer[data-touch='true'] {
+  left: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  transform: translateY(calc(-1 * var(--follow-lift, 0px)));
+}
+
+/* Phones: the pad at the thumb of the hand that holds it, and the rest at the other one. */
+@media (max-width: 640px) {
+  .layer[data-touch='true'] {
+    right: 12px;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+}

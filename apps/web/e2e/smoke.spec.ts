@@ -516,6 +516,53 @@ for (const city of cities) {
         expect(errors).toEqual([]);
       });
 
+      test('a link opens as a person; then a car, and a bird until Esc', async ({ page }) => {
+        // Bound software-WebGL work; how they move is in the renderer's unit tests.
+        await page.setViewportSize({ width: 641, height: 480 });
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.goto(`/${city.slug}?play=person&z=19`);
+        await mapReady(page);
+        const who = (doing: string) => page.getByRole('status').filter({ hasText: doing });
+        /** Hold keys until the camera has gone some 5 m along with them. */
+        const moves = async (...keys: string[]) => {
+          const from = query(page);
+          for (const key of keys) await page.keyboard.down(key);
+          await expect
+            .poll(
+              () => {
+                const { lat, lng } = query(page);
+                return Math.hypot(Number(lat) - Number(from.lat), Number(lng) - Number(from.lng));
+              },
+              { timeout: 20_000 },
+            )
+            .toBeGreaterThan(5e-5);
+          for (const key of keys) await page.keyboard.up(key);
+        };
+        const become = async (name: string) => {
+          await openMenu(page);
+          await page.getByRole('button', { name, exact: true }).click();
+        };
+
+        await expect(who('You are walking')).toBeVisible();
+        // The camera comes closer, and then goes along. Whatever is in the way, they slide along it.
+        await expect(page.getByLabel('Zoom')).toHaveText(/^z 20/, { timeout: 20_000 });
+        await moves('w', 'd');
+        await become('Car');
+        await expect(who('You are driving')).toBeVisible();
+        await moves('w');
+        await become('Bird');
+        await moves('a');
+        await page.keyboard.press('Space');
+        await expect(who('You are sitting')).toBeVisible();
+        expect(query(page).play).toBe('bird');
+        await page.keyboard.press('Escape');
+        await expect(who('You are')).toHaveCount(0);
+        await expect.poll(() => query(page).play).toBeUndefined();
+        expect(errors).toEqual([]);
+      });
+
       test('Sound is off at first, then plays what is in view', async ({ page }) => {
         await page.addInitScript(() => {
           // A storm is heard anywhere, whatever the hour.
