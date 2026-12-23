@@ -69,6 +69,7 @@ export type FrogCue = { id: number; lng: number; lat: number; at: number };
  */
 export type Chorus = {
   calls: readonly FrogCue[];
+  /** One for each leap, at where and when it lands. */
   hops: readonly (FrogCue & { wet: boolean })[];
   hush: number;
   /** How many there are, whether or not they call. */

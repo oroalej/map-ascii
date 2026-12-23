@@ -371,6 +371,14 @@ $ carabao
  _/ :  hh
 /#/ : lpd
 =
+(#@ : lph
+-
+ @  :  h 
+(#) : lpd
+-
+  @ :   h
+(#) : lpd
+=
 # : p
 $ maya
  , :  p
@@ -569,37 +577,45 @@ v : p
 -
 - : p
 $ bat
-^o^ : pap
+\> : pp
+ < :  l
+/> : pp
 -
-/o\ : pap
+\  : p 
+ < :  l
+/  : p 
 -
-'o' : pap
+_  : p 
+ < :  l
+"  : p 
 -
-{ : p
-o : a
-{ : p
+/^v^\ : pplpp
 -
-< : p
-o : a
-< : p
+ ^v^  :  plp 
 -
--o : pa
+ \v/  :  plp 
 -
-"\ : pp
- > :  p
+^\   : pp  
+ \v  :  pl 
+  \> :   pp
 -
--o : pa
- ' :  p
+ \   :  p  
+  v  :   l 
+   \ :    p
 -
-.o : pa
+ 'v, :  plp
 =
-^v^ : pap
+^v^ : plp
 -
-/v\ : pap
+\v/ : plp
+=
+^v^ : plp
+-
+\v/ : plp
 =
 ^ : p
 -
-- : p
+v : p
 $ maya-sits
 -o> : dpb
 -
@@ -690,6 +706,12 @@ $ egret-sits
 <#o') : dppap
   '   :   w  
 -
+<##~o- : dppppa
+  /    :   w   
+-
+<##=o- : dppppa
+   \   :    w  
+-
  !  :  a 
  o  :  p 
 (#) : ppp
@@ -709,6 +731,16 @@ $ egret-sits
 (#) : ppp
  "  :  w 
 -
+ !  :  a 
+ o  :  p 
+(#) : ppp
+|   : w  
+-
+ !  :  a 
+ 8  :  p 
+(#) : ppp
+  | :   w
+-
   o/ :   pa
 /#'  : ppp 
 '    : w   
@@ -724,10 +756,39 @@ $ egret-sits
 .o  : ap 
 /#) : ppp
 '   : w  
+-
+  o/ :   pa
+/#'  : ppp 
+|    : w   
+-
+  o/ :   pa
+/#=  : ppp 
+ \   :  w  
 =
 (#~- : pppa
+-
+(#o- : pppa
+-
+ i  :  p 
+(#) : ppp
+-
+ '  :  p 
+(#) : ppp
+-
+ ./ :  pa
+(#  : pp 
+-
+ .- :  pa
+(#  : pp 
 =
-o : p
+#- : pa
+-
+. : a
+# : p
+-
+#' : pa
+=
+v : p
 $ duck-sits
 (#)o= : dpdab
 -

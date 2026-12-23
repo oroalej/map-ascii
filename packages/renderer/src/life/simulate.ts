@@ -10109,7 +10109,14 @@ export type VisibleAgent = {
     pose: BirdPose;
     /** On its way out of the pointer's reach, or off a perch where someone tapped. */
     flees?: true;
+    /** Just off, or about to come down: its wings beat hard, and it never glides. */
+    flutters?: true;
   };
+  /**
+   * Carabaos: the egret that sits on its back, so many m behind its middle, set on the main thread
+   * only (wildlife/egrets.ts).
+   */
+  rider?: { drawSeed: number; back: number };
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */

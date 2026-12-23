@@ -198,6 +198,9 @@ const SITS: Partial<Record<BirdSpecies, FigureName>> = {
   duck: 'duck-sits',
 };
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
+/** Steps a second of an egret that walks, and drawings of a bat, or a bird that beats its wings hard. */
+const STALK = 2.4,
+  FLUTTER = 10;
 /** A slow walker takes this long to be seen to move, s. */
 const HALT = 0.6;
 /** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
@@ -840,6 +843,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { species, pose } = agent.bird ?? { species: 'maya', pose: agent.flap };
     const at = Math.max(0, BIRD_SPECIES_ORDER.indexOf(species)) * 6;
     const { flap } = BIRD_SPECIES[species];
+    // Down to a mark, the margin round an egret would wipe out the animal it goes with.
+    const { flees, flutters } = agent.bird ?? {};
+    if (species === 'egret' && size > 1 && (pose === BirdPose.perched || flees || flutters))
+      flags |= Flag.bare;
     let name: FigureName = species === 'duck' ? 'pigeon' : species;
     let step: number = pose;
     if (pose === BirdPose.perched) {
@@ -847,7 +854,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // It stands, and at times it turns its head, pecks or preens.
       const does = whim(agent, flap * 0.4);
       step = does > 0.45 ? 0 : does > 0.3 ? 1 : does > 0.1 ? 2 : 3;
-    } else if (time && idOf(agent) !== undefined)
+      // An egret stalks along, one leg after the other, but for one that is carried.
+      if (species === 'egret' && !riding && time && restOf(agent, time) < HALT)
+        step = 4 + (beat(agent, STALK) & 1);
+    } else if (time && (species === 'bat' || flutters)) step = WINGS[beat(agent, FLUTTER) & 3]!;
+    else if (time && idOf(agent) !== undefined)
       // Between beats it glides, the longer the slower its wings.
       step =
         whim(agent, 0.5) < 0.15 + 0.5 / flap ? 0 : WINGS[beat(agent, Math.min(6, flap * 1.5)) & 3]!;
@@ -911,11 +922,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
       }
       figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
-      // An egret likes to ride on one, on its back.
-      if (name === 'carabao' && !size && own && own < 0.3) {
+      // An egret on its back, unless it is a single character.
+      if (agent.rider && size < 4) {
+        const { lng, lat, flap } = agent;
+        const { drawSeed, back } = agent.rider;
         flags |= Flag.bare;
         riding = true;
-        birdLook({ ...agent, bird: RIDER }, x - fx * 0.3, y - fy * 0.3);
+        birdLook(
+          { kind: 'bird', lng, lat, flap, drawSeed, bird: RIDER },
+          x - fx * back,
+          y - fy * back,
+        );
         riding = false;
       }
       return;
