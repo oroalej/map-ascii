@@ -284,6 +284,10 @@ export function birthFits(
     reject?.('geometry');
     return false;
   }
+  if (life.wading?.floods(m)) {
+    reject?.('terrain');
+    return false;
+  }
   if (
     m.kind === 'person' &&
     life

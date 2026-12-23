@@ -26,7 +26,8 @@ import { Narrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { LineRepair, type Boom } from './line-repair';
-import type { Flood } from './flood';
+import { WADE, type Flood } from './flood';
+import { onCall, Wading } from './wade';
 import {
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
@@ -1811,6 +1812,8 @@ export class TileLife {
   /** Tile units per meter. */
   readonly perMeter: number;
   roadTerrain!: PreparedRoadTerrain;
+  /** While water stands in the low streets. */
+  wading?: Wading;
   private idleGuard?: (owner: GroundAgent, minimum?: number) => boolean;
   private readonly idleBodies: Body[] = [];
   private readonly rng: () => number;
@@ -2145,6 +2148,7 @@ export class TileLife {
         m.routing = { ...m.routing, route: { from: m.routing.turns, exits: route } };
     };
     this.scenes.relocated = (m) => this.relocated(m);
+    this.scenes.stride = (m) => this.stride(m);
     this.scenes.cell = () => this.crossingMinimum;
     yield* this.scenes.prepare(geo, this.stalls);
     yield* this.spawnCats();
@@ -3319,6 +3323,10 @@ export class TileLife {
 
   /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
+    const speed = this.dryCruise(m);
+    return this.wading?.drive(m, speed) ?? speed;
+  }
+  private dryCruise(m: Mover): number {
     const speed = cruise(m, this.scenes.raining);
     if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
     const eased = speed * paceDrift(m, this.crossingClock),
@@ -3916,6 +3924,14 @@ export class TileLife {
    * Idle opportunities require every physical body to be entirely off the carriageway, or even a
    * space `minimum` m wide round each.
    */
+  /** Whether somebody on foot stands in the water: they go slowly there, and don't linger. */
+  wades(owner: GroundAgent): boolean {
+    return !!this.wading && this.wading.afoot(owner) > WADE.wet;
+  }
+  /** How fast they get on in it at most, tile units per second. */
+  stride(owner: GroundAgent): number {
+    return this.wading?.stride(owner) ?? Infinity;
+  }
   canIdle(owner: GroundAgent, minimum = 0): boolean {
     return this.idleGuard
       ? this.idleGuard(owner, minimum)
@@ -4602,7 +4618,7 @@ export class TileLife {
         this.perMeter,
         (before, minimum) => this.canIdle(g, minimum) && (!guard || guard(g, before, false)),
       );
-      if (!this.canIdle(g)) g.pause = 0;
+      if (!this.canIdle(g) || this.wades(g)) g.pause = 0;
       if (g.pause > 0) {
         g.pace = 0;
         g.pause -= dt;
@@ -4627,7 +4643,7 @@ export class TileLife {
       const move = this.crossingWaits.limit(
         g,
         this.crossingTarget,
-        wanted,
+        Math.min(wanted, this.stride(g) * dt),
         this.crossingClock,
         this.crossingMinimum,
       );
@@ -5267,6 +5283,23 @@ export class TileLife {
     return moved;
   }
 
+  /** The exits a vehicle chooses from: a light one shuns deep water. */
+  private openExits(m: Mover, vertex: number): readonly number[] {
+    const options = this.exitOptions(m, vertex);
+    return this.wading?.open(m, options, vertex) ?? options;
+  }
+  /** A street that has filled up since a light vehicle chose it is no longer its choice. */
+  private replanForWater(m: Mover) {
+    const exit = m.routing?.plan?.exit ?? m.next;
+    if (exit === undefined || exit < 0 || m.junctionRoute || onCall(m)) return;
+    const vertex = m.dir === 1 ? this.last(m.line) : this.first(m.line);
+    if (this.junctionTable?.granted(m) || !this.wading!.shut(m, exit, vertex)) return;
+    if (this.openExits(m, vertex).includes(exit)) return;
+    m.next = undefined;
+    if (m.routing?.plan)
+      m.routing = { ...m.routing, plan: undefined, signal: undefined, indicating: false };
+  }
+
   private exitOptions(m: Pick<Mover, 'kind' | 'line' | 'dir'>, vertex: number): number[] {
     const options: number[] = [];
     this.writeExitOptions(m.kind, m.line, m.dir, vertex, options);
@@ -5401,12 +5434,13 @@ export class TileLife {
         m.emergency.target,
       );
     const { route, turns } = m.routing,
-      called = route?.exits[turns - route.from];
+      called = route?.exits[turns - route.from],
+      open = this.wading?.open(m, options, vertex) ?? options;
     const exit = routed
       ? routed.option
       : called !== undefined && options.includes(called)
         ? called
-        : options[Math.floor((pick / 0x1_0000_0000) * options.length)]!;
+        : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
     const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
     const back = this.endHeading(arrived, vertex);
     const outward = [arrived, ...options].map((code) => this.endHeading(code, vertex));
@@ -5449,7 +5483,7 @@ export class TileLife {
     );
     if (!hasTurnSignals(m.vehicle)) {
       if (remaining <= reach && m.next === undefined) {
-        const options = this.exitOptions(m, vertex);
+        const options = this.openExits(m, vertex);
         const key = m.line * 2 + (m.dir === 1 ? 1 : 0);
         m.next =
           enteredExits?.get(key) ??
@@ -5486,11 +5520,12 @@ export class TileLife {
       m.routing = { ...m.routing, plan: this.plannedExit(m, end, options) };
     let code = m.routing?.plan?.exit ?? m.next;
     if (code === undefined && options.length) {
+      const open = this.wading?.open(m, options, end) ?? options;
       code =
-        options[
+        open[
           Math.floor(
             (hashString(`${this.routingSeed}/${m.rank}/${m.line}/${m.dir}`) / 0x1_0000_0000) *
-              options.length,
+              open.length,
           )
         ];
       m.next = code;
@@ -5584,6 +5619,7 @@ export class TileLife {
       }
       return;
     }
+    const open = this.wading?.open(m, options, vertex) ?? options;
     const code =
       this.committedExit(
         options,
@@ -5595,7 +5631,7 @@ export class TileLife {
       (m.train
         ? this.straightest(m, options)
         : m.vehicle
-          ? options[Math.floor(this.vehicleExitDraw(m, vertex) * options.length)]!
+          ? open[Math.floor(this.vehicleExitDraw(m, vertex) * open.length)]!
           : this.walkerExit(
               m,
               options,
@@ -5918,8 +5954,10 @@ export class TileLife {
   }
 
   /** Route plans and lane progress are prepared for every tile before world arbitration. */
-  prepareTraffic(active: (m: Mover) => boolean) {
+  prepareTraffic(active: (m: Mover) => boolean, flood?: Flood) {
     const { movers, perMeter: pm } = this;
+    this.wading = flood && (this.wading ?? new Wading(this, this.along, flood));
+    if (flood) this.wading!.rise(flood.level);
     if (this.speeds.length < movers.length) {
       const size = Math.max(movers.length, 2 * this.speeds.length);
       this.speeds = new Float64Array(size);
@@ -5949,6 +5987,7 @@ export class TileLife {
         );
       }
       if (isUrgent(m)) this.urgentCount++;
+      if (this.wading) this.replanForWater(m);
       this.prepareTurn(m, i);
       if (this.junctionIndex.hasLinked) this.prepareSignalRoute(m);
       this.progress[i] = (m.dir * this.along[m.from]! + m.d) / pm;
@@ -7321,7 +7360,7 @@ export class TileLife {
       (!near || near(m.x, m.y)) &&
       (!env?.levels || m.rank < moverShare(m, env.levels)) &&
       !this.scenes.hidden(m);
-    this.prepareTraffic(active);
+    this.prepareTraffic(active, env?.flood);
     table.begin(new Set([this]));
     this.requestJunctions(
       table,
@@ -7810,6 +7849,7 @@ export class TileLife {
       }
       let intentionalHold = false;
       let otherRoadLimit = false;
+      let turnsBack = false;
       if (m.kind === 'vehicle') {
         if (!this.scenes.held(m)) this.updateFilter(i, table);
         if (m.vehicle) {
@@ -7925,6 +7965,7 @@ export class TileLife {
           );
           if (this.railCrossings.vehicleLimit(m, dt, limit, env?.diagnostics, this.movers))
             intentionalHold = true;
+          turnsBack = !!this.wading?.halt(m, dt, limit) && !m.maneuver;
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -7979,7 +8020,7 @@ export class TileLife {
             : this.dogSpeed(
                 m,
                 dt,
-                this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock),
+                this.canIdle(m) && !this.wades(m) && !((this.tapWake?.get(m) ?? 0) > clock),
                 fitsGround,
                 env,
               );
@@ -8036,7 +8077,7 @@ export class TileLife {
           if (speed === undefined) continue;
           speeds[i] = speed;
         } else {
-          const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
+          const idle = this.canIdle(m) && !this.wades(m) && !((this.tapWake?.get(m) ?? 0) > clock);
           const habit = this.habitOf(m, env);
           // Not back past a mouse that is still where it chased the cat from.
           if (flee) habit.turn = false;
@@ -8071,7 +8112,7 @@ export class TileLife {
             continue;
           }
         }
-        const idle = this.canIdle(m);
+        const idle = this.canIdle(m) && !this.wades(m);
         const dash =
           this.scenes.dashPace(m) ??
           ((this.tapDash?.get(m) ?? 0) > clock ? runPace(m, RUN.speed, this.perMeter) : undefined);
@@ -8140,7 +8181,7 @@ export class TileLife {
         const behind = quick ? undefined : this.overtaking.of(m)?.pace;
         const target = stopping
           ? 0
-          : Math.min(speeds[i]! * share, (behind ?? Infinity) * this.perMeter);
+          : Math.min(speeds[i]! * share, (behind ?? Infinity) * this.perMeter, this.stride(m));
         speeds[i] =
           easeSpeed(
             (m.v ?? target) / this.perMeter,
@@ -8152,6 +8193,8 @@ export class TileLife {
       }
       const walking = isWalker(m.kind);
       if (walking) {
+        if (this.wading && m.kind !== 'person')
+          speeds[i] = m.v = Math.min(speeds[i]!, this.stride(m));
         if (m.kind === 'person' && speeds[i]! > 0 && this.trafficTooClose(m, speeds[i]! * dt))
           speeds[i] = m.v = 0;
       }
@@ -8246,7 +8289,7 @@ export class TileLife {
         m.v = 0;
         continue;
       }
-      if (this.recoveryApproaches.has(m)) {
+      if (turnsBack || this.recoveryApproaches.has(m)) {
         // Retain the selected retreat instead of returning to the blocked nose
         // between attempts. Signal/service holds freeze it. A following cap
         // limits forward travel, while this already selected retreat stays swept.
@@ -8255,6 +8298,7 @@ export class TileLife {
           if (this.recoverVehicle(m, guard, table, recoveredLines, pass?.owns, dt)) {
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
+            if (turnsBack) this.wading!.turned(m);
           }
         }
         m.v = 0;
@@ -10473,7 +10517,7 @@ export type VisibleAgent = {
   lat: number;
   /** A point 1 m ahead, for the heading on screen (movers only). */
   ahead?: [number, number];
-  /** How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray. */
+  /** How fast it goes, m/s: a locomotive, a motor vehicle throwing up spray, and all who go through water. */
   speed?: number;
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
@@ -14604,7 +14648,7 @@ export class LifeWorld {
       }
     }
     section('stepEligibility');
-    for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!);
+    for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!, env.flood);
     this.junctionTraffic.begin(this.tiles.values().next().value!);
     for (const tile of this.tiles.values())
       for (const m of tile.movers) if (eligibility.get(tile)!(m)) this.junctionTraffic.add(tile, m);
@@ -15818,6 +15862,10 @@ export class LifeWorld {
             (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)
           )
             agent.speed = speed;
+          else if (m.kind === 'vehicle') {
+            const wading = life.wading?.pace(m, inspection?.owner === m);
+            if (wading !== undefined) agent.speed = wading;
+          }
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(
@@ -15833,6 +15881,7 @@ export class LifeWorld {
           push(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
+          const wading = life.wading?.pace(m, inspection?.owner === m || this.still.has(m));
           // Steering and turning change the drawn facing, while every member
           // retains the centre accepted in the physical formation's frame.
           const place = (w: { lateral: number; back: number }, member: number) => {
@@ -15892,6 +15941,7 @@ export class LifeWorld {
                 : undefined,
             ...this.blown?.look(m, this.clock),
             ...(this.dazzle?.shades(m, this.clock) && { brace: true }),
+            ...(wading !== undefined && { speed: wading }),
           };
           if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
@@ -15906,6 +15956,7 @@ export class LifeWorld {
           const stillFlap = cat ? (m.grooming ? 3 : 2) : m.lying ? 2 : 0;
           const stride = cat ? CAT.stride : DOG.stride;
           const flap = still ? stillFlap : Math.floor((m.walked ?? 0) / stride) & 1;
+          const wading = life.wading?.pace(m, still);
           push(m, {
             kind: m.kind,
             lng,
@@ -15916,6 +15967,7 @@ export class LifeWorld {
             ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
             ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
+            ...(wading !== undefined && { speed: wading }),
           });
         } else {
           push(m, {
@@ -16009,6 +16061,7 @@ export class LifeWorld {
             const [lng, lat] = at(gx, gy);
             const { hx, hy } = wait ?? g.momentFacing ?? g;
             const ahead = at(gx + hx * perMeter, gy + hy * perMeter);
+            const wading = life.wading?.pace(g, still);
             const agent: VisibleAgent = {
               kind: 'person',
               lng,
@@ -16016,6 +16069,7 @@ export class LifeWorld {
               ahead,
               flap: 0,
               ...(g.seasonal && { season: g.seasonal }),
+              ...(wading !== undefined && { speed: wading }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
               ...(!liftable(g) && { stays: true }),

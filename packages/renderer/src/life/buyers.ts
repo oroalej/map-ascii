@@ -514,7 +514,7 @@ export class Buyers {
       guard.remove(person);
       return;
     }
-    const move = steerGatherer(person, dt, perMeter, true);
+    const move = Math.min(steerGatherer(person, dt, perMeter, true), life.stride(person) * dt);
     const { hx, hy, pace } = person;
     const legal = life.canIdle(before);
     for (const turn of [0, 0.8, -0.8, 1.5, -1.5]) {

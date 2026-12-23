@@ -1,0 +1,323 @@
+/**
+ * How whoever is out takes the water in the low streets (SPEC.md §4 "Storms", life/flood.ts). All go
+ * slower the deeper it is, and nobody lingers in it. Light vehicles stay out of the deep: they take
+ * another street where they have the choice, and one that comes to it on the way stops, looks and
+ * turns round. Where that can't be done it creeps through, as the heavy ones do, so nobody ever waits
+ * for the water to go. Only while there is water does a tile have a `Wading` at all, and no random
+ * stream is drawn from for it.
+ */
+import { tileToLngLat } from '../raster/tile-space';
+import { kinematicsOf } from './config';
+import { share } from './driving';
+import { depthAt, FLOOD, lowAt, metersFrom, WADE, type Flood } from './flood';
+import { approach } from './motion';
+import type { Gatherer, GroundAgent, Mover, TileLife } from './simulate';
+import { ramp } from './sky';
+import { VEHICLES } from './vehicles';
+
+const WADING = {
+  /** How deep, m, and what share of their speed vehicles keep there. */
+  drive: [
+    [WADE.wet, 1],
+    [0.1, 0.7],
+    [0.25, 0.45],
+    [0.4, 0.3],
+  ],
+  /** How deep, m, and how fast people and animals get on there at most, m/s. */
+  walk: [
+    [WADE.wet, 1.2],
+    [0.1, 0.75],
+    [0.32, 0.45],
+  ],
+  /** The land is looked at this often along a street, and beside it in squares this wide, m. */
+  station: 3,
+  square: 1.5,
+  /** So far along the next street a light vehicle's driver sees deep water before turning in, m. */
+  sight: 90,
+  /** What it leaves between its nose and the deep, m. */
+  short: 0.8,
+  /** How long it looks, s, and how much longer it tries to turn before it goes through. */
+  look: [1, 2],
+  lookSalt: 2741.337,
+  patience: 4,
+  /** Shut in between two waters on one street, it goes through instead of turning once more. */
+  turns: 2,
+} as const;
+
+/** Half a tire deep, their engines are under water (the MMDA's flood gauge). */
+const LIGHT: ReadonlySet<string | undefined> = new Set([
+  'car',
+  'motorcycle',
+  'tricycle',
+  'bicycle',
+]);
+
+type Steps = readonly (readonly [depth: number, value: number])[];
+/** Between two steps a mix of both, and before the first and past the last as there. */
+function between(steps: Steps, depth: number): number {
+  for (let i = 1; i < steps.length; i++) {
+    const [to, value] = steps[i]!;
+    if (depth >= to) continue;
+    const [from, was] = steps[i - 1]!;
+    return was + (value - was) * ramp(depth, from, to);
+  }
+  return steps[steps.length - 1]![1];
+}
+/** The share of its speed a vehicle keeps in water so deep. */
+export const drivingShare = (depth: number): number => between(WADING.drive, depth);
+/** How fast people and animals get on in it at most, m/s. */
+export const wadingPace = (depth: number): number =>
+  depth <= WADE.wet ? Infinity : between(WADING.walk, depth);
+
+/** Whether a vehicle has somebody waiting for it somewhere, whatever is on the way. */
+export const onCall = ({ routing }: Mover): boolean =>
+  !!routing?.route && routing.turns < routing.route.from + routing.route.exits.length;
+
+/** Where a street is entered: how far along its line (tile units), and which way. */
+type Entry = { line: number; dir: 1 | -1; along: number };
+/** What a light vehicle that has come to deep water is about. */
+type Look = { line: number; waited: number; turned: number; through: boolean };
+
+export class Wading {
+  private level = 0;
+  /** How low the land lies along each line, and in the squares beside; that never changes. */
+  private readonly lines = new Map<number, Float32Array>();
+  private readonly squares = new Map<number, number>();
+  private readonly looks = new WeakMap<Mover, Look>();
+  /** The tile's corner, m from the flood's anchor, and how many of those a tile unit is. */
+  private readonly origin: readonly [number, number];
+  private readonly scale: number;
+
+  constructor(
+    private readonly life: TileLife,
+    private readonly along: Float64Array,
+    private readonly flood: Flood,
+  ) {
+    const corner = (x: number, y: number) =>
+      metersFrom(flood.anchor, ...tileToLngLat(life.tile, { x, y }));
+    this.origin = corner(0, 0);
+    this.scale = (corner(1024, 0)[0] - this.origin[0]) / 1024;
+  }
+
+  /** The water stands so high now. */
+  rise(level: number) {
+    this.level = level;
+  }
+
+  private low(x: number, y: number): number {
+    const { origin, scale } = this;
+    return lowAt([origin[0] + x * scale, origin[1] + y * scale], this.flood.lowlands);
+  }
+  /** How deep the street is under water at a place (tile units), m; dry from 0 down. */
+  depth(x: number, y: number): number {
+    const size = WADING.square * this.life.perMeter;
+    const i = Math.round(x / size),
+      j = Math.round(y / size),
+      key = i * 65536 + j;
+    let low = this.squares.get(key);
+    if (low === undefined) this.squares.set(key, (low = this.low(i * size, j * size)));
+    return depthAt(low, this.level);
+  }
+  /** The same where somebody on foot stands: beside the streets the ground is a kerb higher. */
+  afoot(who: GroundAgent): number {
+    const street = this.depth(who.x, who.y);
+    return street > WADE.wet && this.life.canIdle(who) ? street - FLOOD.kerb : street;
+  }
+  /** How fast somebody on foot gets on at most, tile units per second. */
+  stride(who: GroundAgent): number {
+    return wadingPace(this.afoot(who)) * this.life.perMeter;
+  }
+
+  /** How low a street lies every `WADING.station` meters from its line's start. */
+  private lowsOf(line: number): Float32Array {
+    let lows = this.lines.get(line);
+    if (lows) return lows;
+    const { coords, starts } = this.life.geo,
+      { along } = this;
+    const last = starts[line + 1]! - 1,
+      step = WADING.station * this.life.perMeter;
+    lows = new Float32Array(Math.ceil(along[last]! / step) + 1);
+    for (let i = 0, v = starts[line]!; i < lows.length; i++) {
+      const at = Math.min(along[last]!, i * step);
+      while (v < last - 1 && along[v + 1]! < at) v++;
+      const t = (at - along[v]!) / (along[v + 1]! - along[v]! || 1);
+      const x = coords[v * 2]!,
+        y = coords[v * 2 + 1]!;
+      lows[i] = this.low(x + (coords[v * 2 + 2]! - x) * t, y + (coords[v * 2 + 3]! - y) * t);
+    }
+    this.lines.set(line, lows);
+    return lows;
+  }
+  /** How deep it is so far (tile units) along a line, m. */
+  private depthOn(line: number, at: number): number {
+    const lows = this.lowsOf(line);
+    const i = Math.max(0, Math.min(lows.length - 1, at / (WADING.station * this.life.perMeter)));
+    const from = lows[Math.floor(i)]!;
+    return depthAt(from + (lows[Math.ceil(i)]! - from) * (i % 1), this.level);
+  }
+  private progress(m: Mover): number {
+    return this.along[m.from]! + m.dir * m.d;
+  }
+  /** How far it is to the line's end, tile units. */
+  private left({ line, dir, along }: Entry): number {
+    return dir === 1 ? this.life.lineLength(line) - along : along;
+  }
+  /** How far the street goes on until it is too deep for a light vehicle, m, within `reach`. */
+  private deepAhead(entry: Entry, reach: number): number | undefined {
+    const pm = this.life.perMeter,
+      end = Math.min(reach, this.left(entry) / pm);
+    let was = 0;
+    for (let s = 0; s <= end; s += WADING.station) {
+      const depth = this.depthOn(entry.line, entry.along + entry.dir * s * pm);
+      if (depth > WADE.light)
+        return s && s - (WADING.station * (depth - WADE.light)) / (depth - was);
+      was = depth;
+    }
+    return undefined;
+  }
+
+  /** The street a vehicle has chosen to go on by. */
+  private next(m: Mover): Entry | undefined {
+    const exit = m.routing?.plan?.exit ?? m.next;
+    if (exit === undefined || exit < 0) return undefined;
+    const { starts } = this.life.geo;
+    return this.life.directedExit(exit, m.dir === 1 ? starts[m.line + 1]! - 1 : starts[m.line]!);
+  }
+  /** The speed a vehicle that would go at `speed` has for the water it is in and comes to. */
+  drive(m: Mover, speed: number): number {
+    if (m.kind !== 'vehicle' || !m.vehicle) return speed;
+    const pm = this.life.perMeter,
+      brake = kinematicsOf(m.vehicle).brake,
+      half = VEHICLES[m.vehicle].length / 2;
+    const at = this.progress(m),
+      left = this.left({ line: m.line, dir: m.dir, along: at });
+    const reach = ((m.v ?? m.speed) / pm) ** 2 / (2 * brake) + half + WADING.station;
+    const next = reach * pm > left ? this.next(m) : undefined;
+    // Nobody rushes through water.
+    const own = Math.min(speed, m.speed);
+    let pace = speed;
+    for (let s = 0; s <= reach; s += WADING.station) {
+      const over = s * pm - left;
+      if (over > 0 && !next) break;
+      const depth =
+        over > 0
+          ? this.depthOn(next!.line, next!.along + next!.dir * over)
+          : this.depthOn(m.line, at + m.dir * s * pm);
+      if (depth > WADE.wet)
+        pace = Math.min(
+          pace,
+          approach(Math.max(0, s - half) * pm, own * drivingShare(depth), brake * pm),
+        );
+    }
+    return pace;
+  }
+
+  /** How fast somebody goes through the water, m/s, for the wake they leave; undefined out of it. */
+  pace(who: Mover | Gatherer, still: boolean): number | undefined {
+    if (this.depth(who.x, who.y) <= WADE.wet) return undefined;
+    if (still || who.pause > 0) return 0;
+    const { perMeter: pm, scenes } = this.life;
+    if (!('kind' in who)) return (who.pace ?? 0) / pm;
+    // On a visit nobody counts their speed.
+    const speed = scenes.visits.has(who)
+      ? scenes.still(who)
+        ? 0
+        : Math.min(who.speed, this.stride(who))
+      : (who.v ?? who.speed);
+    return speed / pm;
+  }
+  /** Whether water stands here in which a light vehicle isn't to be found. */
+  floods(m: Mover): boolean {
+    return LIGHT.has(m.vehicle) && this.depthOn(m.line, this.progress(m)) > WADE.light;
+  }
+  /** Whether deep water is in sight along the way on that a light vehicle has chosen. */
+  shut(m: Mover, exit: number, vertex: number): boolean {
+    return (
+      LIGHT.has(m.vehicle) &&
+      this.deepAhead(this.life.directedExit(exit, vertex), WADING.sight) !== undefined
+    );
+  }
+  /** Of the ways on, those without deep water in sight; all of them if there is none, or it is no matter. */
+  open(m: Mover, exits: readonly number[], vertex: number): readonly number[] {
+    if (exits.length < 2 || !LIGHT.has(m.vehicle)) return exits;
+    const dry = exits.filter(
+      (code) => this.deepAhead(this.life.directedExit(code, vertex), WADING.sight) === undefined,
+    );
+    return dry.length ? dry : exits;
+  }
+
+  /** How far ahead a light vehicle stops for deep water, m, so that it can turn round there. */
+  private room(m: Mover, deep: number): number | undefined {
+    const { geo, junctionIndex, railCrossings, perMeter: pm } = this.life;
+    const length = VEHICLES[m.vehicle!].length,
+      at = this.progress(m);
+    // A meter back each time: off a junction or the rails, and with its own length of straight
+    // street behind it, which `recoverVehicle` asks for.
+    for (let room = deep - length / 2 - WADING.short; room > -WADING.short; room--) {
+      const stop = at + m.dir * room * pm;
+      let v = m.from;
+      while (
+        m.dir * (stop - this.along[v + m.dir]!) > 0 &&
+        v + m.dir > geo.starts[m.line]! &&
+        v + m.dir < geo.starts[m.line + 1]! - 1
+      )
+        v += m.dir;
+      if (
+        m.dir * (stop - this.along[v]!) > (length + 0.1) * pm &&
+        !junctionIndex.near(m.line, stop, (length / 2 + 0.5) * pm) &&
+        !railCrossings.near(m.line, stop, length * 1.5 * pm)
+      )
+        return Math.max(0, room);
+    }
+    return undefined;
+  }
+  /** Where turning round is out of the question from the start. */
+  private bound(m: Mover): boolean {
+    return (
+      !!this.life.geo.oneway?.[m.line] ||
+      !!m.emergency ||
+      onCall(m) ||
+      this.life.scenes.services.has(m)
+    );
+  }
+  /**
+   * Stop a light vehicle short of deep water. Whether it has looked long enough to turn round now;
+   * one that is already in it, or can't turn, goes through.
+   */
+  halt(m: Mover, dt: number, out: { target: number }): boolean {
+    if (!LIGHT.has(m.vehicle)) return false;
+    const pm = this.life.perMeter,
+      brake = kinematicsOf(m.vehicle).brake,
+      { length } = VEHICLES[m.vehicle!];
+    const deep = this.deepAhead(
+      { line: m.line, dir: m.dir, along: this.progress(m) },
+      ((m.v ?? m.speed) / pm) ** 2 / (2 * brake) + 1.5 * length + 2 * WADING.station,
+    );
+    let look = this.looks.get(m);
+    if (!deep) {
+      // Out of it, or away from it: the next water is a new one.
+      if (look?.through && deep === undefined) this.looks.delete(m);
+      else if (look) look.waited = 0;
+      return false;
+    }
+    if (!look || look.line !== m.line)
+      this.looks.set(m, (look = { line: m.line, waited: 0, turned: 0, through: false }));
+    const room =
+      look.through || look.turned >= WADING.turns || this.bound(m) ? undefined : this.room(m, deep);
+    if (room === undefined) {
+      look.through = true;
+      return false;
+    }
+    out.target = Math.min(out.target, approach(room * pm, 0, brake * pm));
+    if (room > WADING.short || (m.v ?? 0) > 0.3 * pm) return false;
+    look.waited += dt;
+    const seen = share(m, WADING.look, WADING.lookSalt);
+    look.through = look.waited > seen + WADING.patience;
+    return look.waited >= seen;
+  }
+  /** It has turned round. */
+  turned(m: Mover) {
+    const look = this.looks.get(m);
+    if (look) Object.assign(look, { waited: 0, turned: look.turned + 1 });
+  }
+}

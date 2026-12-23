@@ -78,7 +78,8 @@ export type Flood = {
   lowlands: readonly Lowland[];
 };
 
-const metersFrom = ({ point, meters }: Anchor, lng: number, lat: number): Meters => {
+/** Meters east and south of the anchor. */
+export const metersFrom = ({ point, meters }: Anchor, lng: number, lat: number): Meters => {
   const [x, y] = project(lng, lat, 0);
   return [(x - point[0]) * meters, (y - point[1]) * meters];
 };

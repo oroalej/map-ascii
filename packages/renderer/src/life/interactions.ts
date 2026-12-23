@@ -303,6 +303,8 @@ export class LocalScenes {
   cell: () => number = () => 0;
   /** Forget what a walker was held up by, now that they are somewhere else; set by the tile. */
   relocated: (m: Mover) => void = () => {};
+  /** How fast someone gets on at most where they are, tile units per second. */
+  stride: (m: Mover) => number = () => Infinity;
   private readonly hailing: Hailing;
   private readonly landings: Landings;
   /** The `curb` sites people wait at, which are in `sites` too. */
@@ -1004,6 +1006,9 @@ export class LocalScenes {
 
   /** Exposed people run on scene approaches and returns while it rains; everyone else walks. */
   private pace(m: Mover, visit: Visit): number {
+    return Math.min(this.dryPace(m, visit), this.stride(m));
+  }
+  private dryPace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
     if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
