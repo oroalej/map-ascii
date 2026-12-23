@@ -295,10 +295,16 @@ export type NearBuildings = (
   reach?: number,
 ) => Iterable<readonly (readonly TilePoint[])[]>;
 
+/** How near its kerb a vehicle on the inside of a bend comes, m. */
+const KERB_M = 0.5;
+
 /** A tile's buildings, to ask which are near a place. */
 export function buildingsNear(
   buildings: readonly (readonly (readonly TilePoint[])[])[],
+  unitMeters: number,
 ): NearBuildings {
+  // A coarse tile's rounding is more than what streets look for beside them.
+  if (unitMeters > KERB_M) return () => [];
   const squares: { rings: (typeof buildings)[number]; bounds: ReturnType<typeof boundsOf> }[][] =
     [];
   for (const rings of buildings) {
@@ -319,9 +325,6 @@ export function buildingsNear(
   };
 }
 
-/** How near its kerb a vehicle on the inside of a bend comes, m. */
-const KERB_M = 0.5;
-
 /**
  * Whether a curve leaves the vehicles on the inside of it clear of the buildings, in a street
  * `width` m wide. The street itself may reach a little farther: they hide that.
@@ -330,8 +333,6 @@ export function roomBeside(
   buildings: NearBuildings,
   unitMeters: number,
 ): (curve: Curve, width: number) => boolean {
-  // A coarse tile's rounding is more than what this looks for.
-  if (unitMeters > KERB_M) return () => true;
   return (curve, width) => {
     const { x0, y0, x1, y1, x2, y2, before, after } = curve;
     const reach = Math.max(0, width / 2 - KERB_M) / unitMeters;

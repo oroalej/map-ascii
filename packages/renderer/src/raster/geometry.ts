@@ -1045,8 +1045,8 @@ export function buildTileGeometry(
       }),
   );
   const features = [...read.values()].flat();
-  const buildings = buildingsNear(standing(features));
-  const streets = unitMeters === undefined ? undefined : tileRoads(features, buildings, unitMeters);
+  const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
+  const streets = buildings && tileRoads(features, buildings, unitMeters!);
 
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {

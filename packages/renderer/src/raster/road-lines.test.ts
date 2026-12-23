@@ -151,6 +151,21 @@ describe('the curve at a bend', () => {
     expect(met).toBeCloseTo(last! * unit);
   });
 
+  it('is one curve for two streets, no longer than either has room for', () => {
+    // Traffic keeps half of a street without bends for the corner at its other end.
+    const long = [p(1000, 1000), p(1400, 1000)],
+      short = [p(1400, 1000), p(1400, 1040)];
+    for (const lines of [
+      [long, short],
+      [short, long],
+      [[...long].reverse(), short],
+    ]) {
+      const met = bendRoads(lines, unit).flatMap(({ bends }) => bends.filter((b) => !!b));
+      expect(met).toHaveLength(2);
+      for (const { curve } of met) expect(curve.before).toBeCloseTo(20);
+    }
+  });
+
   it('turns a little at a time, and leaves the straights where they were', () => {
     const { points, at } = roundLine(bendRoads([corner], unit)[0]!, unit, smooth);
     expect(points[0]).toEqual(corner[0]);
@@ -247,14 +262,14 @@ describe('the curve at a bend', () => {
       [p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)],
     ];
     const room = (x: number, y: number, width = 6) =>
-      roomBeside(buildingsNear([house(3000, 3000), house(x, y)]), unit)(curve, width);
+      roomBeside(buildingsNear([house(3000, 3000), house(x, y)], unit), unit)(curve, width);
     // The bend turns right, about a corner at 1400, 1000: its inside is below and to the left.
     expect(room(1345, 1025)).toBe(false);
     expect(room(1345, 1045)).toBe(true);
     expect(room(1345, 1045, 14)).toBe(false);
     expect(room(1390, 980)).toBe(true);
     // Nor does it matter where a unit is more than what is left beside them.
-    expect(roomBeside(buildingsNear([house(1345, 1025)]), 0.6)(curve, 6)).toBe(true);
+    expect(roomBeside(buildingsNear([house(1345, 1025)], 0.6), 0.6)(curve, 6)).toBe(true);
   });
 
   it('is not followed on the inside of a bend too tight for it', () => {

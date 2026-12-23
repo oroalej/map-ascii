@@ -116,7 +116,10 @@ describe('road records', () => {
     const corners = (lines: Line[], buildings: Point[][] = [], extent = 1000) => {
       const roads = new RoadBuilder();
       add(roads, lines);
-      const near = buildingsNear(buildings.map((ring) => [ring]));
+      const near = buildingsNear(
+        buildings.map((ring) => [ring]),
+        0.1,
+      );
       return of(roads.finish(1, extent, near), RoadShape.corner);
     };
     const house = (x: number, y: number, size: number) => [
