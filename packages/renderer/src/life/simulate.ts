@@ -10018,6 +10018,8 @@ export type VisibleAgent = {
   lamps?: VehicleLamps;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
+  /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
+  torch?: true;
   /**
    * People walking together, or a vendor beside their cart (life/draw.ts `drawPeople`). Without
    * it, a person is one adult in `paint` (or the theme's person color), stepping with `flap`.
@@ -10243,7 +10245,7 @@ export class LifeWorld {
     tap: LifeTap,
     reach: number,
     cap: number,
-    mood: EmojiMood,
+    moods: EmojiMood | readonly EmojiMood[],
     duration = 2.5,
     eligible?: (target: TapTarget) => boolean,
   ) {
@@ -10271,8 +10273,9 @@ export class LifeWorld {
       })
       .sort((a, b) => a.distance - b.distance || a.index - b.index)
       .slice(0, cap);
-    for (const { target } of people) {
+    for (const [i, { target }] of people.entries()) {
       const person = this.tapPerson(target.owner);
+      const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
       person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
     }
   }
@@ -10598,6 +10601,7 @@ export class LifeWorld {
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
+              feel: (tap, { moods, reach, cap }) => this.tapPeople(tap, reach, cap, moods),
             }),
           )
         : undefined;

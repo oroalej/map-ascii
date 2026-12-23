@@ -11,7 +11,7 @@ import { placeLampSupports, type LitLine } from '@atlas/shared';
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT } from './config';
+import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT, TORCH } from './config';
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -656,4 +656,25 @@ export function packCandles(
     lit++;
   });
   return lit;
+}
+
+/** The flashlights people carry in a brownout (config.ts `TORCH`), white on the ground before them. */
+export function packTorches(
+  out: Uint8Array,
+  grid: LightGrid,
+  agents: readonly VisibleAgent[],
+  cellsPerMeter: number,
+  clocks?: (cell: number, token: number) => void,
+) {
+  const g = lightByte(LampState.beam, 0);
+  for (const { torch, lng, lat, ahead } of agents) {
+    if (!torch || !ahead) continue;
+    const [x, y] = grid.toCell(lng, lat);
+    const [ax, ay] = grid.toCell(...ahead);
+    for (const at of TORCH) {
+      const r = Math.max(1, at.radius * cellsPerMeter);
+      const [cx, cy] = [x + (ax - x) * at.ahead, y + (ay - y) * at.ahead];
+      pool(out, grid, cx, cy, r, r, at.strength, g, clocks);
+    }
+  }
 }

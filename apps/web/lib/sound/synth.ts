@@ -137,6 +137,11 @@ export const SHOT_NAMES = [
   'stepWet',
   'lift',
   'thump',
+  'lampSwitch',
+  'ballast',
+  'clunk',
+  'aww',
+  'hum',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];

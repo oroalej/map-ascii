@@ -30,7 +30,11 @@ export type LifeTap = {
   firework?: boolean;
   /** What lies there, when it answers by itself (touch.ts) and nobody is in the way. */
   ground?: GroundKind;
+  /** Not a click: something happened at `at`, and whoever is near shows what they make of it. */
+  feel?: Feel;
 };
+/** The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. */
+export type Feel = { moods: readonly EmojiMood[]; reach: number; cap: number };
 /** How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. */
 export type TapReply = { mood: EmojiMood; temper: number };
 export type TapReceipt = { id: number; action?: TapAction; reply?: TapReply };
@@ -94,12 +98,17 @@ export type TapHandlers = {
   candle: (tap: LifeTap) => void;
   tree: (tap: LifeTap) => boolean;
   rice: (tap: LifeTap) => boolean;
+  feel: (tap: LifeTap, feel: Feel) => void;
 };
 
 /** A matched but busy subject consumes its tap. Only absent subjects can fall through. */
 export function resolveTap(tap: LifeTap, sources: TapSources, h: TapHandlers): TapReceipt {
   const source = sources.read(tap);
   if (!source || (tap.agent !== undefined && !source.target)) return { id: tap.id };
+  if (tap.feel) {
+    h.feel(tap, tap.feel);
+    return { id: tap.id };
+  }
   let action: TapAction | undefined, reply: TapReply | undefined;
   if (tap.folklore && h.folklore(tap.folklore, tap)) action = 'folklore';
   else if (source.target) {

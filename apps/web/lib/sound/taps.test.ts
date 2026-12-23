@@ -188,6 +188,22 @@ it('strikes the bell of the church three times at its own note, but none in the 
   expect(ring({}, true)).toEqual([]);
 });
 
+it('switches a streetlight, and a block with its neighbors, but nothing in the past', () => {
+  const lamp = (on: boolean, past = false) => answer({ kind: 'lamp', on, ...at }, {}, { past });
+  expect(names(lamp(true))).toEqual(['lampSwitch', 'ballast']);
+  expect(names(lamp(false))).toEqual(['lampSwitch']);
+  const outage = (on: boolean, crowd = true, past = false) =>
+    answer({ kind: 'outage', on, crowd, ...at }, {}, { past });
+  expect(names(outage(true))).toEqual(['clunk', 'aww']);
+  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  // They need a moment to see it.
+  for (const on of [true, false]) expect(outage(on)[1]!.after).toBeGreaterThan(0.3);
+  expect(names(outage(true, false))).toEqual(['clunk']);
+  expect(names(outage(false, false))).toEqual(['hum']);
+  for (const on of [true, false])
+    expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
+});
+
 it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;

@@ -102,3 +102,15 @@ it('has videoke only in the pack’s hours, song by song', () => {
   expect(loop('videoke', at(18.5), service).level).toBe(0);
   expect(loop('videoke', at(20), service).level).toBeGreaterThan(0.5);
 });
+
+it('has no radio, videoke or mall in a brownout, while the market goes on', () => {
+  const local = {
+    videoke: { hours: { from: 16, to: 21 } },
+    markets: { sites: [site], hours: { from: 5, to: 21 } },
+  };
+  const evening = scene({ minutes: 19 * 60, ...ground({ building: 0.3, building_market: 0.05 }) });
+  const levels = (s: Surroundings) =>
+    ['homes', 'videoke', 'mall', 'market'].map((name) => loop(name, s, local).level > 0);
+  expect(levels(evening)).toEqual([true, true, true, true]);
+  expect(levels({ ...evening, dark: true })).toEqual([false, false, false, true]);
+});

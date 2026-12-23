@@ -145,6 +145,11 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepWet: 0.22,
   lift: 0.12,
   thump: 0.3,
+  lampSwitch: 0.1,
+  ballast: 0.06,
+  clunk: 0.2,
+  aww: 0.14,
+  hum: 0.12,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */

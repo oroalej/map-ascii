@@ -265,6 +265,34 @@ it('a chosen carnival tap requests party from at most eight people within fiftee
   expect(request.mock.calls.length).toBeLessThanOrEqual(8);
   expect(request.mock.calls.every((c) => c[2] === 'party')).toBe(true);
 });
+it('has the nearest take what happened in turn, which nobody clicked', () => {
+  const f = vehicleWorld();
+  const near = f.world.visible(19, 1, [0, 0]).find((a) => a.kind === 'person')!;
+  const people = Array.from({ length: 6 }, (_, i) => {
+    const person = continuityMover(f.life, f.person.x + i * f.life.perMeter * 2, 'person');
+    return Object.assign(person, { y: f.person.y, group: f.person.group });
+  });
+  f.life.movers.splice(0, f.life.movers.length, ...people);
+  f.world.visible(19, 1, [0, 0]);
+  const request = vi.spyOn(f.life, 'requestEmoji');
+  const felt = (reach: number, cap: number) => {
+    request.mockClear();
+    const { frame } = f.world.tapSources!;
+    const feel = { moods: ['confused', 'scared'], reach, cap } as const;
+    const tap = { ...f.tap, frame, agent: undefined, at: [near.lng, near.lat] as const, feel };
+    const none = undefined;
+    f.world.step(0, none, 19, none, none, none, 1, 1.8, 1, none, none, none, [tap]);
+    // There is no sound to it, nor anyone to follow.
+    expect(f.world.tapReceipts).toEqual([{ id: 11 }]);
+    return request.mock.calls.map(([owner, , mood]) => [people.indexOf(owner as never), mood]);
+  };
+  expect(felt(60, 3)).toEqual([
+    [0, 'confused'],
+    [1, 'scared'],
+    [2, 'confused'],
+  ]);
+  expect(felt(3, 3)).toHaveLength(2);
+});
 it('a ghost tap requests fear from at most six nearby visible people', () => {
   const world = new LifeWorld(undefined, undefined, { enabled: false });
   world.enableTaps();
@@ -595,6 +623,7 @@ function fixture() {
     candle: vi.fn(),
     tree: vi.fn(() => false),
     rice: vi.fn(() => true),
+    feel: vi.fn(),
   };
   return { sources, tap, handlers };
 }

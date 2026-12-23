@@ -649,6 +649,14 @@ it('has whoever waits look around in their own time, and nobody while the clock 
   expect(looks({ ...person({ figure: 'seated' }), inspectionId: 72102 }, 40, 100).length).toBeGreaterThan(2); // prettier-ignore
 });
 
+it('puts something in the hand of whoever has a flashlight, walking or not', () => {
+  const by = (over: Partial<VisibleAgent>, from?: number) =>
+    looks({ ...person(), inspectionId: 72200, ...over }, 2, from);
+  expect(by({ torch: true })[0]).not.toBe(by({ inspectionId: 72200 })[0]);
+  // Whoever waits holds it up and does nothing else.
+  expect(by({ torch: true, inspectionId: 72201 }, 100)).toHaveLength(2);
+});
+
 it('dresses people differently, and each always the same', () => {
   const dress = (inspectionId: number) => looks({ ...person(), inspectionId }, 0)[0];
   const [first, again] = [0, 1].map(() => Array.from({ length: 40 }, (_, i) => dress(73000 + i)));

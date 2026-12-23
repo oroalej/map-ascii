@@ -40,6 +40,7 @@ import type {
   TrafficMix,
   EmergencyData,
   CropNow,
+  EmojiMood,
 } from '@atlas/shared';
 import {
   clampCamera,
@@ -269,6 +270,7 @@ import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
 import { outAt, type Outage } from './power/outage';
+import type { OutageCrowd } from './power/people';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
   QUALITY,
@@ -1423,6 +1425,29 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const outage = currentOutage();
     return !!outage && outAt(outage, [camera.lng, camera.lat], performance.now());
   };
+  /** Has those near a place, the nearest first, show what they make of what just happened there. */
+  const feelAt = (
+    at: readonly [number, number],
+    moods: readonly EmojiMood[],
+    reach: number,
+    cap: number,
+  ) => {
+    const { generation, tapFrame: frame } = drawnLife ?? {};
+    if (!lifeActive() || generation === undefined || frame === undefined) return;
+    const feel = { moods, reach, cap };
+    taps.add({ generation, frame, at, pointer: 'feel', cellMeters: 1, feel });
+  };
+  /** The people of the brownout there is, or was until a moment ago. */
+  let outageCrowd: OutageCrowd | undefined;
+  const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
+    const outage = currentOutage();
+    if (touch && outage && outageCrowd?.id !== outage.id)
+      outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
+    const scene = { now, rain: rainOnLife(), minutes: cityMinutes, tiles: lifeInputs };
+    const joined = outageCrowd?.join(agents, outage, scene);
+    if (!joined) outageCrowd = undefined;
+    return joined ?? agents;
+  };
   const dropHold = () => {
     hold?.drop();
     hold = undefined;
@@ -1730,6 +1755,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       hand?.answer(drawnLife?.hold);
       agents = drawnLife?.agents ?? [];
+      if (outageCrowd || currentOutage()) agents = inOutage(agents, at);
       folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
@@ -2151,7 +2177,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
-    const beams = on && lifeAgents.length > 0 && knobs.beams;
+    // In a brownout candles and flashlights are all there is to see by.
+    const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd);
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again.
     const key = on ? litNow().key : '';
@@ -2728,6 +2755,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     lifeAgents = [];
     hand?.clear();
+    outageCrowd = undefined;
     touches?.clear();
     gusts?.clear();
     cellDirty = true;
