@@ -69,6 +69,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   alarm: 2,
   hiss: 2,
   aww: 2,
+  shout: 3,
+  scoop: 3,
+  mm: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,
@@ -118,7 +121,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   march: 2,
   drums: 2,
 };
-export const takesOf = (name: SoundName) => TAKES[name] ?? 1;
+/** The words of a shout make no difference to that. */
+export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
 
 /** Tunes whose takes are parts of one piece, or go well together: the next follows on the beat. */
 export const PARTS: ReadonlySet<SoundName> = new Set([

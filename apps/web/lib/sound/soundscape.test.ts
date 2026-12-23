@@ -266,6 +266,46 @@ it('keeps one horn for every part of an angry answer, and says nothing more for 
   play.mockRestore();
 });
 
+it('has a vendor call in the words of the pack, always in the same voice, and serve', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const broth = { id: 'broth', label: 'Broth', prop: 'pole-buckets' as const };
+  const life = {
+    peddlers: [
+      { ...broth, hours: [], lines: [], perTile: 1 as const, shout: ['he', 'yo'], source: [] },
+    ],
+  };
+  const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
+  const vendor = (calls: number, served: number) => ({
+    ...{ kind: 'person' as const, lng: 0, lat: 0, inspectionId: 5 },
+    peddler: { ...broth, parasol: 0, lamp: 0, calls, stand: { ready: true, served } },
+  });
+  const look = async (calls: number, served: number, ms = 250) => {
+    s = { ...s, agents: [vendor(calls, served)] };
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+  const heard = () => {
+    const names = play.mock.calls.map(([name, , , , who]) => [name, who]);
+    play.mockClear();
+    return names.filter(([name]) => /shout|scoop|mm/.test(String(name)));
+  };
+  await look(1, 0);
+  const reply = { mood: 'happy' as const, temper: 0 };
+  const agent = vendor(1, 0);
+  emit('interact', { kind: 'agent', agent, reply, lng: 0, lat: 0 } satisfies Interaction);
+  await look(2, 0);
+  expect(heard()).toEqual([['shout:he-yo', 5]]);
+  await look(2, 1);
+  expect(heard().map(([name]) => name)).toEqual(['scoop', 'mm']);
+  await look(2, 1, 5000);
+  expect(heard()).toEqual([]);
+  await look(3, 1);
+  expect(heard()).toEqual([['shout:he-yo', 5]]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

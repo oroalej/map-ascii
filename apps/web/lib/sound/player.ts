@@ -1,6 +1,13 @@
 import { brightness } from './air';
 import type { Level } from './mix';
-import { SOUND_RATE, synthesize, type LoopName, type ShotName, type SoundName } from './synth';
+import {
+  SOUND_RATE,
+  synthesize,
+  type LoopName,
+  type ShotName,
+  type SoundName,
+  type Worded,
+} from './synth';
 import { PARTS, takesOf, KEPT } from './takes';
 import { clamp } from './view';
 
@@ -361,7 +368,7 @@ export class Player {
    * it is once `ended`, and then it doesn't start any more either.
    */
   play(
-    name: ShotName,
+    name: ShotName | Worded,
     level: Level,
     delay = 0,
     rate = 1,

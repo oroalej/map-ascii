@@ -23,6 +23,7 @@ import { BREEZE_SHOTS } from './breeze';
 import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
 import { HAND_SHOTS } from './hands';
+import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import type { ShotName } from './synth';
@@ -1676,6 +1677,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
   ...HAND_SHOTS,
+  ...HAWKER_SHOTS,
   ...POWER_SHOTS,
   ...WING_SHOTS,
 };
