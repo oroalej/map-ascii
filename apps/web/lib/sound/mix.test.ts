@@ -353,3 +353,15 @@ it('leaves today’s radios, classes and hum out of a past year', () => {
   expect(names).toEqual(expect.arrayContaining(['kids', 'pots']));
   expect(names).not.toContain('chime');
 });
+
+it('hears a cat purr while it is petted, and no dog bark that is', () => {
+  const pet = (kind: 'cat' | 'dog', rest?: SoundingAgent['rest']) =>
+    [...crowds(scene({ agents: [person({ kind, rest })] })).keys()].join();
+  expect([pet('cat', 'purr'), pet('cat', 'lie')]).toEqual(['purr', 'meow']);
+  expect([pet('dog', 'purr'), pet('dog', 'lie')]).toEqual(['', 'bark']);
+  const cat = (lng: number) =>
+    gain('purr', scene({ agents: [person({ kind: 'cat', rest: 'purr', lng: lng * HALF })] }));
+  expect(cat(0)).toBeGreaterThan(0);
+  // It is for whoever is close by.
+  expect(cat(0.5)).toBe(0);
+});
