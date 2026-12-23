@@ -233,8 +233,8 @@ export function startSoundscape(
   const unlock = () => void player.resume();
   const gestures = ['pointerup', 'click', 'keydown'] as const;
   for (const gesture of gestures) window.addEventListener(gesture, unlock);
+  // The first tick waits its turn: an error in it here would leave nobody able to stop the rest.
   const timer = window.setInterval(tick, TICK_MS);
-  tick();
   return () => {
     stopped = true;
     offInteract();

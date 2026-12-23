@@ -274,6 +274,17 @@ it.each(['view', 'region'] as const)(
     expect(cellPass).toHaveBeenCalled();
   },
 );
+it('knows its view before the first frame, which a background tab holds back', () => {
+  const [west, south, east, north] = atlas.getSurroundings().bounds;
+  expect(east).toBeGreaterThan(0);
+  expect(west).toBeCloseTo(-east);
+  expect((east - west) / (north - south)).toBeCloseTo(400 / 300, 1);
+  atlas.flyTo({ lng: 0.01, zoom: 19 });
+  draw(100);
+  draw(10_000);
+  expect(atlas.getCamera().lng).toBeCloseTo(0.01);
+  expect(atlas.getCamera().zoom).toBeCloseTo(19);
+});
 it('draws boot frames while the full shaders compile, and marks each readiness once', () => {
   atlas.destroy();
   vi.clearAllMocks();
