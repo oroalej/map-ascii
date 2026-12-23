@@ -42,6 +42,8 @@ export const REPAIR_SITES = {
   /** Between two places looked at along a street, m, and how many are looked at in one go. */
   every: 4,
   breath: 30,
+  /** Among how many streets of a tile they take turns at least, if it has as many. */
+  streets: 3,
   /**
    * How far they keep from where people wait for a ride, from a bridge, from the way out of a hospital
    * or a station, and from where an event goes, m.
@@ -337,11 +339,12 @@ export function repairSite(
 ): RepairSite | undefined {
   const { tile, geo } = life;
   if (tile.z !== REPAIR_SITES.tileZoom || !digsOn(tile, day, share)) return;
-  const any = complete(lookAround(life));
   // Where several of its streets carry more traffic they keep to those: they wear out first, and
   // there someone comes along to wait their turn.
-  const busy = any.filter(({ line }) => geo.kinds[line]! < LifeLine.roadMinor),
-    all = busy.length > 1 ? busy : any,
+  const quiet = ({ line }: Stretch) => +(geo.kinds[line]! >= LifeLine.roadMinor);
+  const any = [...complete(lookAround(life))].sort((a, b) => quiet(a) - quiet(b)),
+    busy = any.filter((stretch) => !quiet(stretch)),
+    all = busy.length > 1 ? any.slice(0, Math.max(REPAIR_SITES.streets, busy.length)) : any,
     count = all.length;
   const seed = seedOf(`${day}/${tile.x}/${tile.y}`);
   // They work their way through the tile, a street a day, and rest a day where there is only one:
