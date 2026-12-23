@@ -921,7 +921,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (size > WADING.whole || at >= count || !wades(depthOf(agent))) return;
     const walks = restOf(agent, time) < WAITS;
     const steps = { heading: heading(), own, time, ...(walks && { flap }) };
+    // They open over the kerb as well.
+    flags |= CellBit.vehicle;
     stir(ripplesOf(drawn[at]!, steps), x, y);
+    flags &= ~CellBit.vehicle;
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
     flags |= Flag.whole;
