@@ -4,7 +4,9 @@ import type { Cloudburst, TileShower } from './cloudburst';
 import { RUN, SHELTER_DEPARTURE } from './config';
 import { DRENCHED } from './drenched';
 import { LifeBuilder, LifeLine } from './geometry';
+import type { LifeHold } from './hold';
 import { LocalScenes } from './interactions';
+import { PETTING } from './petting';
 import type { LifeWorld, Mover, Stall, Walker } from './simulate';
 import { birdFixture, birdLngLat } from './testing/bird-fixture';
 import { continuityMover } from './testing/continuity';
@@ -95,11 +97,20 @@ describe('whoever a cloud catches', () => {
   const burst = (at: readonly [number, number], rain = 1): Cloudburst[] => [
     { id: 1, at, radiusM: 8, rain, wet: 1 },
   ];
-  const step = (world: LifeWorld, showers: Cloudburst[], seconds = 0.1) => {
+  const step = (world: LifeWorld, showers: Cloudburst[], seconds = 0.1, hold?: LifeHold) => {
     for (let t = 0; t < seconds; t += 0.1)
       world.step(
         ...([0.1, undefined, 19, undefined, undefined, { rain: 0, minutes: 720 }, 1] as const),
-        ...([1.8, 1, undefined, undefined, undefined, undefined, undefined, { showers }] as const),
+        ...([
+          1.8,
+          1,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { showers, hold },
+        ] as const),
       );
   };
   const drawn = (f: ReturnType<typeof petPointer>, weather = { rain: 0, sunAltitude: 0 }) =>
@@ -196,6 +207,19 @@ describe('whoever a cloud catches', () => {
     f.world.inspection!.held = (owner) => owner === f.pet;
     step(f.world, burst(f.at()));
     expect(drawn(f)[0]!.shakes).toBeUndefined();
+  });
+
+  it('lets a cat lie that is petted, also once let go, until it gets up', () => {
+    const f = petPointer('cat');
+    const [at, who] = [f.at(), drawn(f)[0]!.inspectionId!];
+    const hold = { id: 1, act: 'pet', who, at, pointer: 'mouse' } as const;
+    const [bolt, from] = [vi.spyOn(f.life, 'bolt'), f.pet.x];
+    step(f.world, burst(at), 2, hold);
+    step(f.world, burst(at), PETTING.after - 0.3, { ...hold, done: 'down' });
+    expect([f.pet.x, f.pet.lying]).toEqual([from, true]);
+    expect(bolt).not.toHaveBeenCalled();
+    step(f.world, burst(at), 1);
+    expect(bolt).toHaveBeenCalledOnce();
   });
 
   it('puts up the birds that sit there, and no others', () => {

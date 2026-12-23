@@ -10425,6 +10425,7 @@ export class LifeWorld {
   }
   /** Who keeps still, and until when on `emojiClock`: petted animals, and whoever was set down. */
   private readonly still = new Map<Mover, number>();
+  private readonly keepsStill = (owner: object) => this.still.has(owner as Mover);
   private readonly petting = new Petting();
   private readonly lifted = new Set<Lifted>();
   /** Takes up, goes on with or ends what the visitor holds, and says how that stands. */
@@ -10666,7 +10667,7 @@ export class LifeWorld {
       const { x, y } = lngLatToTile(ref.tile, agent.lng, agent.lat);
       if (gustStrength(front, x, y) < BLOWN.from || !blown.meets(owner, roll, this.clock)) continue;
       const found = this.tapPerson(owner);
-      if (!found || found.life.engaged(found.person)) continue;
+      if (!found || this.keepsStill(owner) || found.life.engaged(found.person)) continue;
       const { life, person } = found;
       if ('kind' in person && !person.crossingWait?.commitments.length) {
         const hat = hatOn(agent);
@@ -10845,6 +10846,7 @@ export class LifeWorld {
         free: (owner) =>
           this.owns(life, owner) &&
           !this.inspection?.held(owner) &&
+          !this.keepsStill(owner) &&
           (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd)),
       });
     }
