@@ -4,7 +4,8 @@ import { useEffect } from 'react';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
-import { timelineControls } from './timeline';
+import { isMomentId, isPastId } from '@/lib/timeline';
+import { timelineControls, useTimelineStore } from './timeline';
 import { tourControls } from './tour';
 
 /** Search and Places in view approach a landmark at least this close. */
@@ -13,7 +14,7 @@ export const PLACE_ZOOM = 17.5;
 /**
  * Connect the renderer to the app (ARCHITECTURE.md §2: the app owns state, the renderer emits
  * events):
- * - landmarks with facts respond to hover and click; clicks keep the current camera;
+ * - landmarks with facts and the timeline's old places respond to hover and click; clicks keep the current camera;
  * - the selection in the store (from clicks, search, or the URL) drives the renderer's;
  * - following someone pauses a tour and clears the selection;
  * - Esc gets off a ride, or else cancels a flight and closes the facts dialog.
@@ -24,25 +25,31 @@ export function useAtlasEvents() {
   useEffect(() => {
     useUiStore.setState({ lifeHover: null, hover: null, following: null, ready: false });
     if (!atlas) return;
-    const mapSelection = (id: string | null) => (id?.startsWith('dish/') ? null : id);
+    const mapSelection = (id: string | null) => {
+      if (isMomentId(id))
+        return (
+          useTimelineStore.getState().history?.moments.find((m) => m.id === id)?.feature ?? null
+        );
+      return id?.startsWith('dish/') ? null : id;
+    };
     const offReady = atlas.on('ready', () => useUiStore.setState({ ready: true }));
     const offLost = atlas.on('contextlost', () => useUiStore.setState({ ready: false }));
     useUiStore.setState({ ready: atlas.getStats().readyMs !== null });
     atlas.setSelected(mapSelection(useAtlasStore.getState().selectedId));
     const offHover = atlas.on('hover', ({ feature, point }) => {
-      const hover =
-        isPickable(feature, useUiStore.getState().clickable) && point ? { feature, point } : null;
+      const hover = isPickable(feature, useUiStore.getState()) && point ? { feature, point } : null;
       useUiStore.setState({ hover });
       useAtlasStore.getState().setHover(hover?.feature.id ?? null);
     });
     const offClick = atlas.on('click', ({ feature, lngLat }) => {
-      if (!isPickable(feature, useUiStore.getState().clickable)) {
+      if (!isPickable(feature, useUiStore.getState())) {
         selectPlace(null);
         return;
       }
       tourControls.grab();
       atlas.setCamera(atlas.getCamera());
-      timelineControls.toPresent();
+      // The dialog of a present-day place describes it as it is now.
+      if (!isPastId(feature.id)) timelineControls.toPresent();
       selectPlace(feature.id, { origin: 'pointer', anchor: lngLat, picked: feature });
     });
     const offLifeHover = atlas.on('lifehover', (hover) => {

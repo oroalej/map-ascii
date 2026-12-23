@@ -307,6 +307,27 @@ it('has a vendor call in the words of the pack, always in the same voice, and se
   play.mockRestore();
 });
 
+it('hears those who mend the road for as long as they are on the map', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const worker = (work: 'dig' | 'drill', inspectionId: number) => ({
+    ...{ kind: 'person' as const, lng: 0, lat: 0, inspectionId, work },
+  });
+  s = { ...s, agents: [worker('dig', 1), worker('drill', 2)] };
+  await vi.advanceTimersByTimeAsync(20_000);
+  const heard = () => play.mock.calls.map(([name]) => name);
+  expect(new Set(heard())).toEqual(new Set(['shovel', 'jackhammer']));
+  // With Life off there is nobody.
+  s = { ...s, agents: [] };
+  play.mockClear();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(heard()).toEqual([]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

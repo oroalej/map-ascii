@@ -526,7 +526,8 @@ export class PeddlerPopulation {
         }
     return routes;
   }
-  private fits(owner: PeddlerOwner, target: Point, hx = owner.hx, hy = owner.hy) {
+  /** Whether they can go to `target`, or turn there: with `room`, only where all of a cart can swing round. */
+  private fits(owner: PeddlerOwner, target: Point, hx = owner.hx, hy = owner.hy, room = true) {
     if (!this.safe(owner.config, owner, target, hx, hy, owner.route.site)) return false;
     const from = peddlerBodies(owner.config.prop, owner, hx, hy),
       to = peddlerBodies(owner.config.prop, target, hx, hy);
@@ -541,7 +542,7 @@ export class PeddlerPopulation {
       )
         return false;
     // A heading change is checked with a conservative rotation envelope, not a snapping shortcut.
-    if (hx !== owner.hx || hy !== owner.hy) {
+    if (room && (hx !== owner.hx || hy !== owner.hy)) {
       const envelope = turnaroundBody(owner.config.prop, owner);
       if (
         !this.context.safe([envelope], [envelope]) ||
@@ -918,7 +919,9 @@ export class PeddlerPopulation {
         };
       if (!this.fits(owner, target)) {
         owner.waiting += dt;
-        if (owner.waiting >= 2 && this.fits(owner, owner, -owner.hx, -owner.hy)) {
+        // Two carts nose to nose have no such room, and would stand there for good.
+        const room = owner.waiting < 6;
+        if (owner.waiting >= 2 && this.fits(owner, owner, -owner.hx, -owner.hy, room)) {
           owner.dir = owner.dir === 1 ? -1 : 1;
           owner.hx = -owner.hx;
           owner.hy = -owner.hy;

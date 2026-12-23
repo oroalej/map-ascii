@@ -130,8 +130,11 @@ export function hide(
           hidden.fill(0, start, used);
         }
         hidden[start + at] = 255;
-      } else if (role > Role.clear) board[r * across + c] = one + 1;
-      else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
+      } else if (role > Role.clear) {
+        // Whoever is in front hides the character on the next line as well.
+        const who = board[r * across + c]!;
+        if (!who || who & MARGIN) board[r * across + c] = one + 1;
+      } else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
     }
     starts[one] = start;
   }

@@ -36,7 +36,15 @@ export type ContinuitySample = {
 export const PackingOutcome = { outside: 0, drawn: 1, collision: 2, cellGuard: 3 } as const;
 export type MotionKind = 'vehicle' | 'person';
 export type LifeHold =
-  'inspection' | 'pause' | 'moment' | 'signal' | 'rail' | 'service' | 'visit' | 'terminal';
+  | 'inspection'
+  | 'pause'
+  | 'moment'
+  | 'signal'
+  | 'rail'
+  | 'narrow'
+  | 'service'
+  | 'visit'
+  | 'terminal';
 export type LifeRejection = 'occupancy' | 'building' | 'water' | 'road';
 export type MotionReport = {
   eligibleFrames: number;
@@ -303,6 +311,7 @@ export class LifeDiagnostics {
         if (
           hold === 'signal' ||
           hold === 'rail' ||
+          hold === 'narrow' ||
           hold === 'service' ||
           hold === 'inspection' ||
           (hold === 'terminal' && stopped !== undefined && Math.abs(stopped) < 1e-8)

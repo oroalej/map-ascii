@@ -127,6 +127,16 @@ it('sees a chicken as it does a dog: not under a crown, nor under a roof', () =>
     expect(seen(frame(cls, { agents })), cls).toEqual([]);
 });
 
+it('sees road works while there is a pit or a cone, but not for a bag or an old patch', () => {
+  const thing = (kind: 'pit' | 'cone' | 'patch' | 'sack') =>
+    agent(30, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
+  const crew = agent(32, 30, 'person', { work: 'dig' });
+  for (const there of [thing('pit'), thing('cone'), crew])
+    expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['works']);
+  expect(seen(frame('road_mid', { agents: [thing('patch'), thing('sack')] }))).toEqual([]);
+  expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
+});
+
 it('sees a kite over the trees, but not by its string alone', () => {
   const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
   const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });

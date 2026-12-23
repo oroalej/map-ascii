@@ -30,6 +30,7 @@ import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
+import { WORK_LOOPS } from './works';
 import type { LoopName } from './synth';
 
 const TAU = 2 * Math.PI;
@@ -520,4 +521,5 @@ export const LOOPS: Record<LoopName, Build> = {
   ...DEVOTION_LOOPS,
   ...BREEZE_LOOPS,
   ...HAND_LOOPS,
+  ...WORK_LOOPS,
 };

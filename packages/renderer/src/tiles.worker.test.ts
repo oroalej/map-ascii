@@ -155,6 +155,7 @@ it('builds a tile of another year even where the archive has none', async () => 
     type: 'history',
     history: {
       stops: [],
+      moments: [],
       mapFrom: 2016,
       keep: [],
       countryside: true,

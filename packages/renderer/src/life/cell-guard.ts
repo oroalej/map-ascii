@@ -42,7 +42,8 @@ export function makeCellGuard(
   const sample = [body];
   const ordinaryTerrain = blocked ?? NO_BLOCKED;
   const guard = (agent: VisibleAgent, col: number, row: number) => {
-    if (agent.aboard) return true;
+    // Whoever works on the street, or brings out their garbage, is on the road where others may not.
+    if (agent.aboard || agent.work || agent.works || agent.bag) return true;
     if (agent.eventGround) {
       const base = grounds?.get(agent.eventGround);
       const ground =

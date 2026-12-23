@@ -4,7 +4,7 @@ export const SMALL_SCREEN = '(max-width: 640px)';
 /** Room for the open menu beside the map and the legend. */
 export const WIDE_SCREEN = '(min-width: 1024px)';
 /** No room for the menu above the open timeline. */
-export const LOW_SCREEN = '(max-height: 480px)';
+export const LOW_SCREEN = '(max-height: 512px)';
 /** A mouse or the like, which can point at the map without pressing it. */
 export const MOUSE = '(any-hover: hover) and (any-pointer: fine)';
 function useMedia(query: string) {

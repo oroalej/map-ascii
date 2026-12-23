@@ -22,9 +22,12 @@ import {
 } from '@atlas/shared';
 import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } from '@atlas/shared';
 import { Buyers, type Buying } from './buyers';
-import { Narrows } from './narrows';
+import type { FootWorld } from './on-foot';
+import { Outings, outForAWhile, type Sent } from './outings';
+import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
+  peddlerBodies,
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
   type BodyBox,
@@ -362,7 +365,14 @@ import {
 } from './curves';
 import { swingFrom, swingPose, type Swing } from './swing';
 import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
-import { bendAt, bendSlope, laneBend, LANE_BEND, type LaneTerrain } from './lane-clearance';
+import {
+  bendAt,
+  bendSlope,
+  laneBend,
+  LANE_BEND,
+  type LaneSpec,
+  type LaneTerrain,
+} from './lane-clearance';
 import {
   boxAhead,
   JunctionIndex,
@@ -954,6 +964,8 @@ export type Gatherer = {
   gazeAt?: number;
   /** Came to a vendor who called: `Buyers` moves them. */
   buys?: Buying;
+  /** Came out to do something: `Outings` moves them. */
+  sent?: Sent;
 };
 
 /**
@@ -1262,6 +1274,7 @@ export class TileLife {
     if ('kind' in person) return this.scenes.visits.has(person);
     return (
       !!person.buys ||
+      !!person.sent ||
       ['sit', 'work'].includes(person.behavior) ||
       person.place === 'worship' ||
       !!person.seasonal
@@ -2431,6 +2444,7 @@ export class TileLife {
     if (terrain === this.laneTerrain) return;
     this.laneTerrain = terrain;
     this.laneBends.clear();
+    this.narrows?.reground();
     this.clearCorners.clear();
     this.transientCorners = new WeakMap();
     this.laneNear = new Uint8Array(this.geo.kinds.length);
@@ -2460,10 +2474,60 @@ export class TileLife {
     return (this.laneQueryRegion = [x0, y0, x1, y1]);
   }
 
-  /** How a vehicle's lane bends around fixed obstacles along `line` (lane-clearance.ts). */
+  /** How a vehicle's lane bends around all that is in its way along `line` (lane-clearance.ts). */
   private laneBendOf(m: Mover, line: number, dir: 1 | -1): Float32Array | undefined {
     if (!this.laneTerrain || m.kind !== 'vehicle' || !m.vehicle) return;
     if (this.geo.kinds[line]! > LifeLine.roadMinor) return;
+    const preference = m.chosenLane ?? m.lane,
+      bend = this.fixedBend(m.vehicle, line, dir, preference);
+    return this.narrows ? this.narrows.bend(m.vehicle, line, dir, preference, bend) : bend;
+  }
+
+  /** Whatever stands in the streets here for a while, if anything does (narrows.ts). */
+  narrows?: TileNarrows;
+
+  /** How a craft drives along a road before anyone puts something in its way, and round what. */
+  laneOn(vehicle: CraftType, line: number, dir: 1 | -1, preference: number) {
+    return {
+      lane: this.laneSpec(vehicle, line, dir, preference),
+      bend: this.laneTerrain && this.fixedBend(vehicle, line, dir, preference),
+      terrain: this.laneTerrain,
+    };
+  }
+
+  /** How far along its line a mover is, whichever way it goes, tile units. */
+  alongLine(m: Mover): number {
+    return this.along[m.from]! + m.dir * m.d;
+  }
+
+  private laneSpec(vehicle: CraftType, line: number, dir: 1 | -1, preference: number): LaneSpec {
+    const spec = VEHICLES[vehicle],
+      base = laneOffset(
+        this.roadWidth(line),
+        spec.width,
+        preference,
+        spec.curb,
+        this.geo.oneway?.[line] ?? 0,
+      );
+    const [lo, hi] = this.laneBounds(spec.width, line);
+    return {
+      points: this.travelPoints(line, dir),
+      perMeter: this.perMeter,
+      base,
+      lo: Math.min(lo, base),
+      hi: Math.max(hi, base),
+      length: spec.length,
+      width: spec.width,
+    };
+  }
+
+  /** How a lane bends around the fixed obstacles along `line`. */
+  private fixedBend(
+    vehicle: CraftType,
+    line: number,
+    dir: 1 | -1,
+    preference: number,
+  ): Float32Array | undefined {
     if (this.laneNear[line] === 0) {
       // Any lane of any vehicle reaches at most this far from the centre line.
       const reach = this.roadWidth(line) / 2 + ROAD_AVOID.shoulder + LONGEST_ROAD_VEHICLE_M;
@@ -2479,7 +2543,7 @@ export class TileLife {
         y1 = Math.max(y1, c[v * 2 + 1]!);
       }
       const pm = this.perMeter;
-      this.laneNear[line] = this.laneTerrain.near(
+      this.laneNear[line] = this.laneTerrain!.near(
         x0 / pm - reach,
         y0 / pm - reach,
         x1 / pm + reach,
@@ -2489,33 +2553,17 @@ export class TileLife {
         : 1;
     }
     if (this.laneNear[line] === 1) return;
-    const spec = VEHICLES[m.vehicle];
-    const road = this.roadWidth(line);
-    const oneway = this.geo.oneway?.[line] ?? 0;
-    const lanes = laneLayout(road, oneway).count;
-    const preference = m.chosenLane ?? m.lane;
-    const index = spec.curb ? lanes : Math.min(lanes - 1, Math.floor(preference * lanes));
+    const lanes = laneLayout(this.roadWidth(line), this.geo.oneway?.[line] ?? 0).count;
+    const index = VEHICLES[vehicle].curb
+      ? lanes
+      : Math.min(lanes - 1, Math.floor(preference * lanes));
     const key =
       (line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length +
-      VEHICLE_KINDS.indexOf(m.vehicle) +
+      VEHICLE_KINDS.indexOf(vehicle) +
       index / (lanes + 1);
     let bend = this.laneBends.get(key);
     if (bend === undefined) {
-      const base = laneOffset(road, spec.width, preference, spec.curb, oneway);
-      const [lo, hi] = this.laneBounds(spec.width, line);
-      bend =
-        laneBend(
-          {
-            points: this.travelPoints(line, dir),
-            perMeter: this.perMeter,
-            base,
-            lo: Math.min(lo, base),
-            hi: Math.max(hi, base),
-            length: spec.length,
-            width: spec.width,
-          },
-          this.laneTerrain,
-        ) ?? null;
+      bend = laneBend(this.laneSpec(vehicle, line, dir, preference), this.laneTerrain!) ?? null;
       this.laneBends.set(key, bend);
     }
     return bend ?? undefined;
@@ -3846,7 +3894,11 @@ export class TileLife {
       out.length = 1;
       return out;
     }
-    const walkers = mover ? (a.group ?? []) : [a.walker];
+    const sent = mover ? undefined : a.sent;
+    const walkers = mover ? (a.group ?? []) : (sent?.company ?? [a.walker]);
+    // Whoever is out to do something takes no more room than they do, however wide a character is,
+    // and nobody brakes for them unless they are in the street.
+    if (sent) minimum = 0;
     let { hx, hy } = a.momentFacing ?? cursor;
     if (mover && a.bend && !a.momentFacing) {
       // The company swings round a bend with its leader (life/walking.ts).
@@ -3866,7 +3918,7 @@ export class TileLife {
       b.hy = hy;
       b.length = Math.max(memberSize(w.figure).length, minimum);
       b.width = Math.max(memberSize(w.figure).width, minimum);
-      b.kind = BODY_KIND.human;
+      b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -4576,7 +4628,7 @@ export class TileLife {
   /** People at places walk to their next spot, and stand there a while (`PLACES` `pause`). */
   private stepGatherers(dt: number, near?: (x: number, y: number) => boolean, guard?: GroundGuard) {
     for (const g of this.gatherers) {
-      if (g.buys) continue;
+      if (g.buys || g.sent) continue;
       const rng = this.gathererRng(g);
       if (this.inspected === g) continue;
       if (this.ownership && !this.ownership(g)) continue;
@@ -5966,6 +6018,8 @@ export class TileLife {
       const mark = (source: Mover, index: number, behind: number) => {
         const m = movers[index]!;
         if (m === source || isUrgent(m) || behind <= 0 || behind > EMERGENCY.yieldAheadM) return;
+        // Aside is where the street is narrow: everyone goes on in line, and gets the turn at once.
+        if (this.narrows?.ahead(source) || this.narrows?.ahead(m)) return;
         const old = this.emergencyYielders.get(m);
         if (old && old.behind <= behind) return;
         const bounds = this.roadShiftBounds(m),
@@ -6112,6 +6166,7 @@ export class TileLife {
         movement.junction.radius,
         Math.max(0, movement.ahead),
       ) &&
+      !this.narrows?.entryBlocked(m, movement.exit, movement.junction.radius) &&
       (this.signals.allows(
         m,
         movement.entry?.x ?? movement.junction.x,
@@ -6530,6 +6585,7 @@ export class TileLife {
       !this.junctionIndex.near(line, along, reach) &&
       !this.signals.near(line, along, reach) &&
       !this.railCrossings.near(line, along, reach) &&
+      !this.narrows?.near(line, along, reach) &&
       !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, HAILING.clear) &&
       !this.parked.some(
         (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
@@ -6542,6 +6598,7 @@ export class TileLife {
     let room = this.lineLength(m.line) / this.perMeter - this.travelled(m);
     room = Math.min(room, this.signals.protectedRoom(m) / this.perMeter);
     room = Math.min(room, this.railCrossings.protectedRoom(m) / this.perMeter);
+    if (this.narrows) room = Math.min(room, this.narrows.room(m));
     for (const r of table.holds(m)) {
       if (r.inside) return 0;
       if (r.movement.ahead >= -JUNCTION.insideToleranceM * this.perMeter)
@@ -6821,6 +6878,7 @@ export class TileLife {
       const request =
         state.returning ||
         (velocity ?? 0) > FILTER.leave ||
+        this.narrows?.room(m) === 0 ||
         (transit?.road === m.line && this.roadProtectedRoom(m, table) < FILTER.clear);
       if (request && state.kind === 'filter') {
         if (this.roadGapSafe(m, original)) {
@@ -7920,6 +7978,7 @@ export class TileLife {
           );
           if (this.railCrossings.vehicleLimit(m, dt, limit, env?.diagnostics, this.movers))
             intentionalHold = true;
+          if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -9150,7 +9209,7 @@ export class TileLife {
       this.recoveryProgress.has(m)
     )
       return false;
-    if (this.junctionFootprint(m)) return false;
+    if (this.junctionFootprint(m) || this.narrows?.keeps(m)) return false;
     const before = { ...m };
     const sourceOwned = (previous = m) => {
       const bodies = this.groundBodies(m),
@@ -10963,6 +11022,7 @@ export class LifeWorld {
       life.releaseGatherer(someone);
       this.inspection!.handOver(someone, mover);
       this.buyers.lifted(someone, mover);
+      this.outings.lifted(someone, mover);
     }
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
@@ -11157,7 +11217,7 @@ export class LifeWorld {
         // They call for whoever asks, and only find it funny.
         const mood = HAILED[this.patience.poke(owner, clock)]!;
         owner.hailed = mood;
-        if (!life.scenes.raining && this.buyers.call(life, owner, this.effectCellMeters)) {
+        if (!life.scenes.raining && this.buyers.call(life, owner)) {
           // In the dark a dog has something to say about it, once the call has died away.
           const dark = (this.peddlerWeather?.sunAltitude ?? 0) < 0;
           const near = dark && this.dogNear(target.agent, 120);
@@ -11463,6 +11523,49 @@ export class LifeWorld {
   }
   /** Whatever is in the way over part of a street. */
   readonly narrows = new Narrows();
+  private narrowWorld(shown: boolean, drop: (life: TileLife, m: Mover) => void): NarrowWorld {
+    return {
+      clock: this.clock,
+      tiles: [...this.tiles.values()],
+      owns: (life, p) => this.owns(life, p),
+      shown,
+      out: (life, m) =>
+        (!this.lastLevels || m.rank < moverShare(m, this.lastLevels)) && !life.scenes.hidden(m),
+      unseen: (life, body) =>
+        life.elapsed < NARROWS.unseen ||
+        (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
+      drop: (life, m) => {
+        if (this.inspection?.held(m)) return;
+        drop(life, m);
+      },
+    };
+  }
+  /** The street goes on without a vehicle that nobody sees leave it. */
+  private dropVehicle(life: TileLife, m: Mover) {
+    this.junctions.release(m);
+    if (m.emergency) this.releaseEmergency({ life, mover: m });
+    else life.release(m);
+  }
+  private narrowRings?: { terrain: GroundTerrain; version: number; index: PolygonIndex };
+  /** Where the streets are narrow now, which vehicles keep out of (`trafficClosure`). */
+  private narrowIndex(): PolygonIndex | undefined {
+    const terrain = this.groundTerrain,
+      { version } = this.narrows;
+    if (!this.narrows.size || !terrain?.ref) return;
+    if (this.narrowRings?.terrain !== terrain || this.narrowRings.version !== version) {
+      const { ref } = terrain,
+        index = new PolygonIndex();
+      for (const ring of this.narrows.rings())
+        index.add([
+          ring.map(([lng, lat]) => {
+            const q = lngLatToTile(ref.tile, lng, lat);
+            return { x: q.x / ref.perMeter, y: q.y / ref.perMeter };
+          }),
+        ]);
+      this.narrowRings = { terrain, version, index };
+    }
+    return this.narrowRings.index;
+  }
   /** The garbage round and road repairs, where the pack has them. */
   private works?: StreetWorks;
   setWorks(config: RuntimeStreetWorks | undefined) {
@@ -11552,16 +11655,31 @@ export class LifeWorld {
     }
     this.peddlerOrdinarySnapshot = undefined;
   }
-  /** Whoever comes to a vendor the visitor asked to call. */
-  private readonly buyers = new Buyers({
-    open: (life, at) => this.openGround(life, at),
-    fixed: (life) => [
+  /** What people who walk over open ground ask of it. */
+  private readonly onFoot: FootWorld = {
+    open: (life, at, side, street) => this.openGround(life, at, side, street),
+    fixed: (life, caller) => [
+      ...((caller && this.peddlers.get(life)?.owners) ?? [])
+        .filter((other) => other !== caller)
+        .flatMap((other) => peddlerBodies(other.config.prop, other, other.hx, other.hy)),
       ...life.parked.map((p) => {
         const { length, width } = VEHICLES[p.vehicle];
         return { ...p, x: p.x / life.perMeter, y: p.y / life.perMeter, length, width };
       }),
       ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
     ],
+    held: (owner) => !!this.inspection?.held(owner),
+    state: (life) => {
+      if ([...this.tiles.values()].includes(life)) return 'here';
+      return [...this.retired.values()].some((one) => one.life === life) ? 'kept' : 'gone';
+    },
+    dismiss: (m) => this.dismiss(m),
+  };
+  /** People who come out to do something and go back. */
+  readonly outings = new Outings(this.onFoot);
+  /** Whoever comes to a vendor the visitor asked to call. */
+  private readonly buyers = new Buyers({
+    ...this.onFoot,
     free: (life, m) =>
       m.group?.length === 1 &&
       !m.vehicle &&
@@ -11575,7 +11693,6 @@ export class LifeWorld {
       !this.inspection?.held(m) &&
       life.canIdle(m),
     now: () => this.peddlerWeather!,
-    held: (owner) => !!this.inspection?.held(owner),
     handOver: (life, from, to) => {
       if ('kind' in from) this.takeOff(life, from);
       this.inspection?.handOver(from, to);
@@ -11584,24 +11701,23 @@ export class LifeWorld {
     shrug: (owner) => {
       for (const { emoji } of this.peddlers.values()) emoji.poke(owner, 'confused');
     },
-    state: (life) => {
-      if ([...this.tiles.values()].includes(life)) return 'here';
-      return [...this.retired.values()].some((one) => one.life === life) ? 'kept' : 'gone';
-    },
-    dismiss: (m) => this.dismiss(m),
   });
-  /** Where in a tile, in its meters, someone could stand: on no street, track, wall or water. */
-  private openGround(life: TileLife, at: Point): boolean {
+  /**
+   * Where in a tile, in its meters, there is a space so wide for someone to stand: on no track, wall
+   * or water, and on no street unless they may be there.
+   */
+  private openGround(life: TileLife, at: Point, wide = 1.05, street = false): boolean {
     const terrain = this.groundTerrain,
       frame = terrain?.origins.get(life);
     const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
     if (!terrain || !frame || !inTile(p) || !this.owns(life, p)) return false;
-    const side = 1.05 * frame.scale;
+    const side = wide * frame.scale;
     const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
     const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];
     const { blocked, water, seasonal, roadAccess } = terrain;
     return (
-      ![blocked, water, seasonal, roadAccess.roads].some((index) => index.hits(body)) &&
+      ![blocked, water, seasonal].some((index) => index.hits(body)) &&
+      (street || !roadAccess.roads.hits(body)) &&
       !nearTracks(life, at)
     );
   }
@@ -12331,6 +12447,7 @@ export class LifeWorld {
     this.peddlers.clear();
     this.peddlerWeather = undefined;
     this.buyers.clear();
+    this.outings.clear();
     this.folklore.clear();
     this.emergencyDispatch?.clear();
     this.emergencyRegions = undefined;
@@ -12573,6 +12690,16 @@ export class LifeWorld {
           // Only those still here once the checks above are done may be indoors.
           if (!gradual) life.scenes.settleIndoors(life.movers);
         }
+      }
+      if (changed && this.narrows.size) {
+        if (!this.groundTerrain) this.groundGuard();
+        this.narrows.attach(
+          this.narrowWorld(true, (life, m) => {
+            activationGuard?.remove(m);
+            this.dropVehicle(life, m);
+          }),
+          (life) => !previous.has(life),
+        );
       }
       if (changed) {
         const destinations = [...this.tiles.values()].sort(
@@ -13778,6 +13905,9 @@ export class LifeWorld {
       const closureNear = !onFoot && !!closure?.near(x0, y0, x1, y1);
       const curbNear =
         !onFoot && vehicleBlocked.polygons.length > 0 && vehicleBlocked.near(x0, y0, x1, y1);
+      const narrow = onFoot ? undefined : this.narrowIndex();
+      // Whoever is in one after all may drive out of it.
+      const narrowNear = !!narrow?.near(x0, y0, x1, y1) && !(before && narrow.hits(previous));
       const waterNear = onFoot && water.near(x0, y0, x1, y1);
       const roadNear = onFoot && roadAccess.near(x0, y0, x1, y1, crossing);
       const steps = Math.max(1, Math.ceil(distance / 0.3), turns);
@@ -13812,6 +13942,7 @@ export class LifeWorld {
           (blockedNear && blocked.hits(sample)) ||
           (closureNear && closure!.hits(sample)) ||
           (curbNear && vehicleBlocked.hits(sample)) ||
+          (narrowNear && narrow!.hits(sample)) ||
           (waterNear && water.hits(sample)) ||
           (roadNear && !roadAccess.allows(sample, crossing))
         ) {
@@ -13833,6 +13964,7 @@ export class LifeWorld {
                   (!blockedNear || !blocked.hits(terrainPhysical)) &&
                   (!closureNear || !closure!.hits(terrainPhysical)) &&
                   (!curbNear || !vehicleBlocked.hits(terrainPhysical)) &&
+                  (!narrowNear || !narrow!.hits(terrainPhysical)) &&
                   (!waterNear || !water.hits(terrainPhysical)) &&
                   (!roadNear || roadAccess.allows(terrainPhysical, crossing))
                 );
@@ -14414,7 +14546,10 @@ export class LifeWorld {
     if (!this.tiles.size) {
       this.folklore.clear(true);
       this.arrivals.clear();
-      if (!this.retired.size) this.buyers.clear();
+      if (!this.retired.size) {
+        this.buyers.clear();
+        this.outings.clear();
+      }
       return;
     }
     if (this.emergencyDispatch) {
@@ -14543,6 +14678,7 @@ export class LifeWorld {
         !life.scenes.transferable(m) ||
         (m.kind === 'vehicle' &&
           (life.signals.vehicleLimit(m, clamped, this.clock, { target: m.speed, cap: Infinity }) ||
+            life.narrows?.holds(m) ||
             life.courtesyHeld(m, guard.pedestrians(life), clamped)))
       )
         return true;
@@ -14551,6 +14687,13 @@ export class LifeWorld {
       this.clearSeamRecovery(m);
       return true;
     };
+    if (this.narrows.size)
+      this.narrows.step(
+        this.narrowWorld(!shows || shows('vehicle'), (life, m) => {
+          guard.remove(m);
+          this.dropVehicle(life, m);
+        }),
+      );
     section('stepSetup');
     for (const tile of this.tiles.values()) {
       const near = this.activityNear(tile, bounds, STEP_MARGIN_M * tile.perMeter);
@@ -14932,6 +15075,7 @@ export class LifeWorld {
     this.stepPeddlers(clamped, zoom, env);
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
+    if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
@@ -16004,6 +16148,7 @@ export class LifeWorld {
               ...(g.seasonal && { season: g.seasonal }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.sent && outForAWhile(g, look)),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };

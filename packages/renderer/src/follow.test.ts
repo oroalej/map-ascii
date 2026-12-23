@@ -21,6 +21,8 @@ describe('followable', () => {
     expect(followable(jeepney(0, { parked: true }))).toBe(false);
     expect(followable(jeepney(0, { inspectionId: undefined }))).toBe(false);
     expect(followable(jeepney(0, { prop: 'ball' }))).toBe(false);
+    const works = { kind: 'pit', length: 3, width: 2 } as const;
+    expect(followable(jeepney(0, { prop: 'works', works }))).toBe(false);
   });
 });
 

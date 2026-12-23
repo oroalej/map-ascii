@@ -260,6 +260,37 @@ describe('isolated peddler population', () => {
       expect(population.owners).toContain(owner);
     }
   });
+  it('lets two carts that meet head on turn round after a while, for all the room they lack', () => {
+    const b = new LifeBuilder();
+    b.line([{ x: 1000, y: 1500 }, { x: 1000 + 60 * peddlerPM, y: 1500 }], LifeLine.path, 6); // prettier-ignore
+    const { population } = peddlerFixture(
+      [{ ...peddlerConfig, prop: 'box-cart', hours: { from: 0, to: 24 }, share: 1 }],
+      b.finish(),
+    );
+    for (let i = 0; i < 400 && population.owners.length < 2; i++)
+      population.step(0.1, peddlerWeather, 0);
+    const [one, other] = population.owners as [PeddlerOwner, PeddlerOwner];
+    [one, other].forEach((owner, i) => {
+      const { route } = owner;
+      const distance = Math.abs((i ? 34 : 26) + 1000 / peddlerPM - route.a.x);
+      const dir = (i ? -1 : 1) * Math.sign(route.hx) > 0 ? 1 : -1;
+      Object.assign(owner, { distance, dir, pause: 0, nextCall: 1e6, transitionWait: 0 });
+      Object.assign(owner, { hx: route.hx * dir, hy: route.hy * dir, waiting: 0 });
+      Object.assign(owner, { x: route.a.x + route.hx * distance, y: route.a.y });
+    });
+    let still = 0,
+      most = 0;
+    for (let t = 0, before = one.x; t < 60; t += 0.1) {
+      population.step(0.1, peddlerWeather, 0);
+      still = one.x === before ? still + 0.1 : 0;
+      before = one.x;
+      most = Math.max(most, still);
+      const [mine, theirs] = [one, other].map((o) => peddlerBodies('box-cart', o, o.hx, o.hy));
+      expect(mine!.some((a) => theirs!.some((c) => bodiesOverlap(a, c, -0.05)))).toBe(false);
+    }
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThan(8);
+  });
   it('rejects cart admission where straight travel fits but static turnaround hits a parallel carriageway', () => {
     const b = new LifeBuilder(),
       pm = peddlerPM;

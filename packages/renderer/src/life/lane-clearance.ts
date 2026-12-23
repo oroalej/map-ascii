@@ -49,7 +49,68 @@ export type LaneSpec = {
   hi: number;
   length: number;
   width: number;
+  /**
+   * Only round one more thing than the lane goes round already, by `under` if it bends: what comes
+   * back is that much more. It moves over as late as `LANE_BEND.slope` allows, and nowhere else.
+   */
+  round?: { under?: Float32Array };
 };
+
+type Segment = { x: number; y: number; hx: number; hy: number; start: number; length: number };
+
+/** A line's straight pieces in metres, and how long it is. */
+function segmentsOf({ points, perMeter }: LaneSpec): { segments: Segment[]; total: number } {
+  const segments: Segment[] = [];
+  let total = 0;
+  for (let i = 0; i < points.length / 2 - 1; i++) {
+    const x = points[i * 2]! / perMeter,
+      y = points[i * 2 + 1]! / perMeter;
+    const dx = points[i * 2 + 2]! / perMeter - x,
+      dy = points[i * 2 + 3]! / perMeter - y;
+    const l = Math.hypot(dx, dy);
+    if (l <= 1e-9) continue;
+    segments.push({ x, y, hx: dx / l, hy: dy / l, start: total, length: l });
+    total += l;
+  }
+  return { segments, total };
+}
+
+/** Turn a body's nose along a lane that moves sideways so fast. */
+function yawBody(b: Body, yaw: number) {
+  const hx = b.hx - b.hy * yaw,
+    hy = b.hy + b.hx * yaw;
+  const norm = Math.hypot(hx, hy);
+  b.hx = hx / norm;
+  b.hy = hy / norm;
+}
+
+/** Whether a vehicle that follows a lane so bent touches nothing between two places on it, m. */
+export function bendClears(
+  spec: LaneSpec,
+  bend: Float32Array | undefined,
+  terrain: LaneTerrain,
+  from: number,
+  to: number,
+): boolean {
+  const { segments, total } = segmentsOf(spec);
+  let g = 0;
+  for (let s = Math.max(0, from); s <= Math.min(total, to); s += LANE_BEND.sampleM / 2) {
+    while (g < segments.length - 1 && s >= segments[g + 1]!.start) g++;
+    const { x, y, hx, hy, start } = segments[g]!,
+      offset = spec.base + (bend ? bendAt(bend, s) : 0);
+    const body: Body = {
+      x: x + hx * (s - start) - hy * offset,
+      y: y + hy * (s - start) + hx * offset,
+      hx,
+      hy,
+      length: spec.length,
+      width: spec.width,
+    };
+    if (bend) yawBody(body, bendSlope(bend, s));
+    if (terrain.hits(body)) return false;
+  }
+  return true;
+}
 
 /**
  * Sideways metres to add to a lane at each `LANE_BEND.sampleM` along a line so a vehicle's body
@@ -58,7 +119,7 @@ export type LaneSpec = {
  * keeps its ordinary lane and the movement guard stops the vehicle there as before.
  */
 export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | undefined {
-  const { points, perMeter, base, lo, hi } = spec;
+  const { points, perMeter, base, lo, hi, round } = spec;
   const width = spec.width + LANE_BEND.pad.width,
     length = spec.length + LANE_BEND.pad.length;
   const count = points.length / 2;
@@ -78,29 +139,12 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
     y1 = Math.max(y1, y);
   }
   if (!terrain.near(x0 - reach, y0 - reach, x1 + reach, y1 + reach)) return;
-  const segments: {
-    x: number;
-    y: number;
-    hx: number;
-    hy: number;
-    start: number;
-    length: number;
-  }[] = [];
-  let total = 0;
-  for (let i = 0; i < count - 1; i++) {
-    const x = points[i * 2]! / perMeter,
-      y = points[i * 2 + 1]! / perMeter;
-    const dx = points[i * 2 + 2]! / perMeter - x,
-      dy = points[i * 2 + 3]! / perMeter - y;
-    const l = Math.hypot(dx, dy);
-    if (l <= 1e-9) continue;
-    segments.push({ x, y, hx: dx / l, hy: dy / l, start: total, length: l });
-    total += l;
-  }
+  const { segments, total } = segmentsOf(spec);
   if (!segments.length) return;
   // The padded ordinary body sweeps this corridor. Off-road buildings inside the broad bbox
   // cannot require a bend when no segment's ordinary lane touches them.
   if (
+    !round &&
     !segments.some((g) =>
       terrain.hits({
         x: g.x + (g.hx * g.length) / 2 - g.hy * base,
@@ -116,10 +160,12 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
   const samples = Math.floor(total / LANE_BEND.sampleM) + 1;
   const need = new Float32Array(samples);
   const body: Body = { x: 0, y: 0, hx: 0, hy: 0, length, width };
+  const under = round?.under;
   let segment = 0,
     any = false;
-  const at = (s: number, offset: number) => {
-    const g = segments[segment]!;
+  const at = (s: number, shifted: number) => {
+    const g = segments[segment]!,
+      offset = under ? shifted + bendAt(under, s) : shifted;
     const t = s - g.start;
     body.x = g.x + g.hx * t - g.hy * offset;
     body.y = g.y + g.hy * t + g.hx * offset;
@@ -129,24 +175,26 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
   };
   // Candidates nearest the lane first; at equal distance, the right (own) side first.
   const candidates: number[] = [];
-  for (let k = 1; base - k * LANE_BEND.stepM >= lo || base + k * LANE_BEND.stepM <= hi; k++) {
-    if (base + k * LANE_BEND.stepM <= hi) candidates.push(k * LANE_BEND.stepM);
-    if (base - k * LANE_BEND.stepM >= lo) candidates.push(-k * LANE_BEND.stepM);
-  }
+  if (round)
+    for (let shift = LANE_BEND.stepM; shift <= hi - lo; shift += LANE_BEND.stepM)
+      candidates.push(shift, -shift);
+  else
+    for (let k = 1; base - k * LANE_BEND.stepM >= lo || base + k * LANE_BEND.stepM <= hi; k++) {
+      if (base + k * LANE_BEND.stepM <= hi) candidates.push(k * LANE_BEND.stepM);
+      if (base - k * LANE_BEND.stepM >= lo) candidates.push(-k * LANE_BEND.stepM);
+    }
   const clear = (s: number, shift: number, yaw = 0) => {
+    if (round && shift) {
+      const offset = base + shift + (under ? bendAt(under, s) : 0);
+      if (offset < lo - 1e-6 || offset > hi + 1e-6) return 0;
+    }
     // Padded room first; where only the exact body fits, the guard's own test decides.
     for (const pad of [1, 0]) {
       body.width = spec.width + pad * LANE_BEND.pad.width;
       body.length = spec.length + pad * LANE_BEND.pad.length;
       const b = at(s, base + shift);
-      if (yaw) {
-        // The body as drawn while the lane moves sideways: its nose turned along the bend.
-        const hx = b.hx - b.hy * yaw,
-          hy = b.hy + b.hx * yaw;
-        const norm = Math.hypot(hx, hy);
-        b.hx = hx / norm;
-        b.hy = hy / norm;
-      }
+      // The body as drawn while the lane moves sideways: its nose turned along the bend.
+      if (yaw) yawBody(b, yaw);
       if (!terrain.hits(b)) return pad === 1 ? 2 : 1;
     }
     return 0;
@@ -187,11 +235,13 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
   if (!any) return;
   // How far left it can keep without crossing the centre line; to the right is the curb.
   const own = Math.max(0, base - spec.width / 2);
-  const yawAt = (profile: Float32Array, i: number) => {
+  const slopeAt = (profile: Float32Array, i: number) => {
     const [a, b] = [Math.max(0, i - 1), Math.min(samples - 1, i + 1)];
     return (profile[b]! - profile[a]!) / (b - a || 1) / LANE_BEND.sampleM;
   };
-  for (const { slope, smoothM } of LANE_BEND.gentle) {
+  const yawAt = (profile: Float32Array, i: number) =>
+    under ? slopeAt(profile, i) + slopeAt(under, i) : slopeAt(profile, i);
+  for (const { slope, smoothM } of round ? [] : LANE_BEND.gentle) {
     const step = slope * LANE_BEND.sampleM;
     const profile = taper(need, step, smoothM, own);
     let fits = true;

@@ -14,9 +14,9 @@ import {
   type PeddlerServing,
 } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { FITS, isFar } from './characters';
+import { FITS, isFar, TINY } from './characters';
 import { classId } from './classes';
-import { groundBits, isAloft, isKite, TINY } from './drawings/agents';
+import { groundBits, isAloft, isKite } from './drawings/agents';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
@@ -102,6 +102,8 @@ export type LookFrame = {
   bounds: LngLatBounds;
   read: ClassRead;
   agents: readonly VisibleAgent[];
+  /** Whom an old year's everyday life shows there (surroundings.ts `groupsInView`). */
+  everyday?: readonly LifeFocus[];
   /** Whoever the visitor carries, over everything else (carry.ts). */
   carried?: VisibleAgent;
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
@@ -169,6 +171,8 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
  */
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
+  // A bag at the curb is no work site, nor is a patch, which stays after it.
+  if (agent.works) return ['sack', 'patch'].includes(agent.works.kind) ? [] : ['works'];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
@@ -487,6 +491,7 @@ export function lookAround(frame: LookFrame): InView {
   const meters = (metersPerCssPx(camera) * asciiBox(camera.zoom, dpr)[0]) / dpr;
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
+  for (const group of frame.everyday ?? []) seen.add(group);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried, meters)) seen.add(name);
   for (const agent of agents) {
@@ -530,8 +535,8 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
-  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
+  'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
 ]; // prettier-ignore
 
