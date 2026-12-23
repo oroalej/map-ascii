@@ -10490,7 +10490,8 @@ export type VisibleAgent = {
   known?: Known;
 };
 /** What the wild scenes of the main thread go by in the legend (wildlife/, legend.ts `WILD`). */
-export type Known = 'bathers' | 'net-fishing' | 'lamp-fishing' | 'hyacinths';
+export type Known =
+  'bathers' | 'net-fishing' | 'lamp-fishing' | 'hyacinths' | 'scarecrows' | 'straw-fires';
 
 export type LifeTile = { key: string; tile: TileId; life: LifeGeometry };
 type LifeHistory = { ceded: TileId[]; quotas: Partial<Record<Mover['kind'], number>> };
@@ -10507,10 +10508,9 @@ export type LifeWeather = {
   /** How wet the streets are, 0–1 (life/rain.ts), if not as wet as it rains. */
   wet?: number;
   sunAltitude: number;
-  /** Shared time and the wind's way for stateless actors (life/dismissal.ts, life/flyways.ts). */
+  /** Shared time for stateless actors (life/dismissal.ts, life/flyways.ts). */
   field?: {
     time: number;
-    wind: readonly [number, number];
     /** Local minutes past midnight, for those that keep to the clock. */
     minutes?: number;
     /** Minutes since classes ended, while school is letting out (rhythm.ts `dismissalNow`). */

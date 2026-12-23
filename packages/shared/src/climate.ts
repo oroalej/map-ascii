@@ -85,9 +85,6 @@ export type HarvestNow = {
   spread: boolean;
   /** Share of working farmers on a hand tractor rather than behind a carabao, 0–1. */
   tractors: number;
-  /** Share of flocks out on the harvested paddies, 0–1. */
-  ducks: number;
-  burning: boolean;
 };
 
 const inHours = ([start, end]: HourSpan, minutes: number) =>
@@ -97,10 +94,8 @@ const inHours = ([start, end]: HourSpan, minutes: number) =>
 const ramp = (at: number, from: number, to: number) =>
   Math.min(1, Math.max(0, (at - from) / (to - from)));
 
-/** Progress of `harvested` by which drying, hauling and straw burning are over. */
+/** Progress of `harvested` by which drying and hauling are over. */
 const DRYING_FADE_END = 0.6;
-/** Progress of `harvested` at which straw piled after threshing starts to burn. */
-const STRAW_BURNING_START = 0.1;
 /**
  * The least of the harvest's drying there is on any day of the year, for each share of the farms that
  * plant at a time of their own: some of those have always just reaped.
@@ -132,12 +127,6 @@ export function harvestAt(
     drying,
     spread: inHours(harvest.dryingHours, minutes),
     tractors: harvest.tractors && (stage === 'flooded' || early) ? HAND_TRACTOR_SHARE : 0,
-    ducks: harvest.ducks && reaped ? 1 : 0,
-    burning:
-      harvest.burningHours !== undefined &&
-      early &&
-      progress >= STRAW_BURNING_START &&
-      inHours(harvest.burningHours, minutes),
   };
 }
 

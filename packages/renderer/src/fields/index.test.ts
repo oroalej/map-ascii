@@ -119,16 +119,16 @@ describe('the agents', () => {
     const harvests: Harvest[] = [
       { touches: [touch], fastest: 4, puffs: [1, 2] },
       { touches: [touch], fastest: 9, cues: [cue], puffs: [3] },
-      { fastest: 2, seen: ['mist'] },
+      { fastest: 2 },
     ];
     const crews = harvests.map(crewOf);
     const fields = new Fields(anchor, CROPS.rice, crews);
     fields.look(viewOf());
     fields.update(scene);
-    expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], puffs: [1, 2, 3], seen: ['mist'], fastest: 9 }); // prettier-ignore
+    expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], puffs: [1, 2, 3], fastest: 9 }); // prettier-ignore
     for (const crew of crews) crew.update.mockReturnValue({});
     fields.update(scene);
-    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], seen: [], fastest: 0 });
+    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], fastest: 0 });
   });
 });
 
@@ -277,11 +277,34 @@ describe('the ground', () => {
     const [all, farms] = [draw(fields), crew.seen[0]!.farms];
     fields.clear();
     expect(crew.clear).toHaveBeenCalledTimes(1);
-    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], seen: [], fastest: 0 });
+    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], fastest: 0 });
     expect(draw(fields)).toEqual(all);
     fields.update(scene);
     crew.seen[1]!.farms.forEach((farm, i) => expect(farm).toBe(farms[i]));
   });
+});
+
+it('says what stands in the view beside the rice, on farmland only, and with nobody there', () => {
+  /** With one other crop on `share` of the farms, all at the same stage. */
+  const crops = (
+    plant: 'corn' | 'sugarcane',
+    dayOfYear: number,
+    { share = 1, tiles = tilesOf() } = {},
+  ) => {
+    // prettier-ignore
+    const [corn] = CROPS.others;
+    const others = [{ ...corn!, plant, areas: [{ share }], stagger: undefined }];
+    const fields = new Fields(anchor, CROPS.rice, []);
+    fields.look(viewOf({ tiles, time: undefined, calendar: { crops: { ...CROPS, others } as never, year: 2026, dayOfYear } })); // prettier-ignore
+    return fields.crops();
+  };
+  const [bare, ripe] = [20, 230];
+  expect(crops('corn', ripe)).toEqual(['corn']);
+  expect(crops('sugarcane', ripe)).toEqual(['sugarcane']);
+  expect(crops('corn', bare)).toEqual([]);
+  expect(crops('corn', ripe, { share: 0 })).toEqual([]);
+  expect(crops('corn', ripe, { tiles: tilesOf(false) })).toEqual([]);
+  expect(new Fields(anchor, CROPS.rice, []).crops()).toEqual([]);
 });
 
 it('passes a click on to every crew', () => {

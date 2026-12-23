@@ -480,6 +480,7 @@ export class Fires implements Crew {
           kind: 'person',
           // Neither somebody, nor in anybody's way: people go over it.
           prop: 'ball',
+          known: 'straw-fires',
           ...facing(heap, 2 * Math.PI * sample(seed, 0, 59)),
           flap: 0,
           drawn: [

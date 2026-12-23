@@ -1464,7 +1464,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wet: wetness?.wet,
       showers,
       frogs: !!wildlife?.chorus.count,
-      wild: [...(wildlife?.seen ?? []), ...(fields?.seen ?? [])],
+      wild: [...(wildlife?.seen ?? []), ...((!inPast() && fields?.crops()) || [])],
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       streets: !!programs?.roads,
@@ -1876,11 +1876,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               rain: rainOnLife(),
               wet: wetness?.wet ?? 0,
               sunAltitude: sun?.altitude ?? 0,
-              // Real seconds, so a fixed hour still shows them at work.
-              ...((activity.harvest || options.cityLife?.flyways || dismissal !== null) && {
+              // Real seconds, so a fixed hour still shows them on their way.
+              ...((options.cityLife?.flyways || dismissal !== null) && {
                 field: {
                   time: now().getTime() / 1000,
-                  wind: stillWind(prevailingWind(life.wind, options.climate, cityMonth)).dir,
                   minutes: cityMinutes,
                   ...(dismissal !== null && { dismissal }),
                 },

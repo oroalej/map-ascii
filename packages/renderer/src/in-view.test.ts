@@ -114,6 +114,9 @@ it('sees what someone is known as, not as one more boat, and what drifts by with
   expect(seen(frame('water_river', { agents }))).toEqual(['net-fishing']);
   expect(seen(frame('park', { agents }))).toEqual([]);
   expect(seen(frame('water_river', { wild: ['hyacinths'] }))).toEqual(['hyacinths']);
+  // What stands or burns in a field is nobody, and listed all the same.
+  const straw = agent(10, 10, 'person', { prop: 'ball', known: 'straw-fires' });
+  expect(seen(frame('farmland', { agents: [straw] }))).toEqual(['straw-fires']);
 });
 
 it('sees whoever is in the hand, also over a roof', () => {

@@ -55,6 +55,8 @@ export type Seen =
   | 'puddles'
   | 'frogs'
   | Known
+  | 'corn'
+  | 'sugarcane'
   | 'mist'
   | 'fireworks'
   | 'details'
@@ -159,9 +161,9 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
 
 /** What the legend calls an agent: nothing for a rope, a barrier, a stage or a ball. */
 function namesOf(agent: VisibleAgent): readonly Seen[] {
+  if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
-  if (agent.known) return [agent.known];
   return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
 }
 /** An agent's middle, and the ends of a long one. */
@@ -523,7 +525,7 @@ const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
   'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks',
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

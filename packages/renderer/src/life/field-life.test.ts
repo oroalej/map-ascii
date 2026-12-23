@@ -48,8 +48,8 @@ it('leaves whoever works in the paddies to the main thread', () => {
   const world = new LifeWorld();
   world.sync([{ key: 'f', tile: { z, x, y }, life: field.finish() }]);
   const center: [number, number] = [((x + 0.5) / 2 ** z) * 360 - 180, 13.6];
-  const weather = { rain: 0, sunAltitude: 20, field: { time: 100, wind: [1, 0] as const } };
-  const harvest: HarvestNow = { drying: 1, spread: true, tractors: 0, ducks: 1, burning: true };
+  const weather = { rain: 0, sunAltitude: 20, field: { time: 100 } };
+  const harvest: HarvestNow = { drying: 1, spread: true, tractors: 0 };
   const before = world.visible(19, activityLevels(1), center, weather);
   const during = world.visible(19, { ...activityLevels(1), harvest }, center, weather);
   expect(during).toEqual(before);

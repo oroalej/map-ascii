@@ -38,21 +38,14 @@ describe("Naga's harvest scene", () => {
       expect(scene(month, day).drying).toBe(0);
   });
 
-  it('has ducks on the paddies on Nov 5, and tractors on the flooded fields of Nov 20', () => {
-    expect(scene(11, 5).ducks).toBe(1);
+  it('has tractors on the flooded fields of Nov 20', () => {
+    expect(scene(11, 5).tractors).toBe(0);
     expect(scene(11, 20).tractors).toBeGreaterThan(0);
-    expect(scene(11, 20).ducks).toBe(0);
   });
 
   it('covers palay overnight', () => {
     expect(scene(9, 20, 8 * 60).spread).toBe(true);
     expect(scene(9, 20, 22 * 60).spread).toBe(false);
-  });
-
-  it('burns straw by day in the early harvest', () => {
-    expect(scene(10, 1, 16 * 60).burning).toBe(true);
-    expect(scene(10, 1, 7 * 60).burning).toBe(false);
-    expect(scene(11, 5, 16 * 60).burning).toBe(false);
   });
 
   it('can show mist in any month', () => {

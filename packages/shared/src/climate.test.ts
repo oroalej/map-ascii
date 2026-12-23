@@ -258,23 +258,7 @@ describe('harvestAt', () => {
       harvestAt({ stage: 'flooded', progress: 0 }, { ...harvest, tractors: false }, 720),
     ).toMatchObject({ tractors: 0 });
   });
-  it('lets ducks out on harvested fields only', () => {
-    expect(at('harvested', 0.95).ducks).toBe(1);
-    expect(at('flooded', 0).ducks).toBe(0);
-    expect(
-      harvestAt({ stage: 'harvested', progress: 0 }, { ...harvest, ducks: false }, 720),
-    ).toMatchObject({ ducks: 0 });
-  });
-  it('burns straw between 10 % and 60 % of harvested, inside its hours', () => {
-    expect(at('harvested', 0.09, 16).burning).toBe(false);
-    expect(at('harvested', 0.1, 16).burning).toBe(true);
-    expect(at('harvested', 0.59, 16).burning).toBe(true);
-    expect(at('harvested', 0.6, 16).burning).toBe(false);
-    expect(at('harvested', 0.3, 12).burning).toBe(false);
-  });
-  it('shows no smoke without burning hours and no scene without a config or a crop', () => {
-    const { burningHours: _, ...noSmoke } = harvest;
-    expect(harvestAt({ stage: 'harvested', progress: 0.3 }, noSmoke, 16 * 60)?.burning).toBe(false);
+  it('has no scene without a config or a crop', () => {
     expect(harvestAt({ stage: 'harvested', progress: 0.3 }, undefined, 720)).toBeUndefined();
     expect(harvestAt(undefined, harvest, 720)).toBeUndefined();
   });

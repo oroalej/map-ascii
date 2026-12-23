@@ -30,6 +30,7 @@ import {
   atWork,
   Farms,
   isToil,
+  Look,
   middleOf,
   plotLook,
   workClock,
@@ -65,6 +66,14 @@ const everybody = (): Crew[] => [
   new Mayas(),
 ];
 
+/** What the legend calls the crops that are not rice, by how they look while they stand. */
+const STANDS: Readonly<Partial<Record<Look, Seen>>> = {
+  [Look.corn]: 'corn',
+  [Look.tassels]: 'corn',
+  [Look.cane]: 'sugarcane',
+  [Look.plumes]: 'sugarcane',
+};
+
 /** The bounds of a tile, and as much more round it as the farms at its edge reach out of it. */
 function roundTile(tile: TileId): LngLatBounds {
   const more = (0.75 * LAND.block) / metersPerUnit(tile);
@@ -96,7 +105,6 @@ export class Fields {
   private still = new WeakMap<Farm, Uint8Array>();
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
-  seen: readonly Seen[] = [];
   puffs: readonly number[] = [];
   fastest = 0;
   /** The people and animals of the last frame, and how much ground a character had, m. */
@@ -191,7 +199,6 @@ export class Fields {
     const { view, ground, cover } = this;
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
-    const seen: Seen[] = [];
     const puffs: number[] = [];
     let { agents } = scene;
     this.fastest = 0;
@@ -224,11 +231,10 @@ export class Fields {
         if (added?.length) agents.push(...added);
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
-        if (more.seen) seen.push(...more.seen);
         if (more.puffs) puffs.push(...more.puffs);
       }
     }
-    Object.assign(this, { touches, cues, seen, puffs, wide: scene.wide });
+    Object.assign(this, { touches, cues, puffs, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -257,12 +263,32 @@ export class Fields {
     return undefined;
   }
 
+  /** What stands in the view beside the rice, for the legend. */
+  crops(): Seen[] {
+    const { view, ground } = this;
+    if (!view) return [];
+    const [west, south, east, north] = view.bounds;
+    const shows = (farm: Farm) =>
+      farm.order.some(({ at, size }) => {
+        const [lng, lat] = ground.mapIn(farm, [at[0] + size[0] / 2, at[1] + size[1] / 2]);
+        return lng >= west && lng <= east && lat >= south && lat <= north;
+      });
+    const seen = new Set<Seen>();
+    for (const block of this.blocks(view))
+      for (const half of [0, 1] as const) {
+        const farm = this.farms.at(...block, half);
+        const crop = STANDS[farm.look];
+        if (crop && !seen.has(crop) && shows(farm)) seen.add(crop);
+      }
+    return [...seen];
+  }
+
   /** The visitor clicked there. */
   poke(at: LngLat) {
     for (const crew of this.crews) crew.poke?.(at);
   }
   clear() {
-    this.touches = this.cues = this.seen = this.puffs = this.folk = [];
+    this.touches = this.cues = this.puffs = this.folk = [];
     this.fastest = 0;
     for (const crew of this.crews) crew.clear();
   }

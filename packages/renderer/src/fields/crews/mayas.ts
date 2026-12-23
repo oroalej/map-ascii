@@ -989,7 +989,7 @@ export class Mayas implements Crew {
       drawn.push({ figure: FIGURES['old-hat'], colors: [COLORS.straw, COLORS.wood], bare: true });
     return {
       ...place,
-      ...{ kind: 'person', prop: 'ball', parked: true, stays: true, flap: 0 },
+      ...{ kind: 'person', prop: 'ball', known: 'scarecrows', parked: true, stays: true, flap: 0 },
       drawSeed: drawSeedOf(farm.seed, 999),
       drawn,
       fieldLabel: LABELS.scarecrow,
