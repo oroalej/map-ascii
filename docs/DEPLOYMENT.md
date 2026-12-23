@@ -15,7 +15,7 @@ Import `oroalej/map-ascii` through Vercel's GitHub integration. Use these settin
 | Build Command | `pnpm build && pnpm check:budgets` (committed in `apps/web/vercel.json`) |
 | Output Directory | Framework default; leave the override disabled |
 | Node.js Version | 24.x; `engines.node` in `apps/web/package.json` allows 22.13+ or 24 and overrides this setting, and Vercel picks the newest match |
-| Production Branch | `main` |
+| Production Branch | `production` (Settings > Environments > Production > Branch Tracking); see "When the site deploys" |
 | Skip unaffected projects | Disable initially: the build reads root scripts and the data package as well as runtime workspace dependencies |
 
 Enable `ENABLE_EXPERIMENTAL_COREPACK=1` in Preview and Production so Vercel uses the root `packageManager` pin, currently `pnpm@9.15.1`. Install the full workspace including development dependencies: the build needs `tsx` and the data package. Keep the Next.js framework's output detection; the app already sets `output: 'export'` and writes `apps/web/out`.
@@ -28,15 +28,31 @@ The repository-root `vercel.json` retains equivalent tile headers for other tool
 
 References: [Vercel build settings](https://vercel.com/docs/builds/configure-a-build), [monorepos](https://vercel.com/docs/monorepos), [Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
 
+## When the site deploys
+
+Merging to `main` doesn't deploy, and neither does pushing to a PR. Vercel's free plan allows [100 deployments a day](https://vercel.com/docs/limits) across the whole account, and a deployment for every push used them up. `git.deploymentEnabled` in `apps/web/vercel.json` limits Vercel to two kinds of branch, and `.github/workflows/deploy.yml` is what moves them:
+
+| Branch | Moves when | Result |
+| --- | --- | --- |
+| `production` | About 6 PM Manila time each day, or on **Run workflow** in the [Deploy workflow](https://github.com/oroalej/map-ascii/actions/workflows/deploy.yml) | The live site shows the latest `main`. Without new merges nothing is deployed |
+| `preview/<PR number>` | The `preview` label is added to a PR | Vercel builds a preview of the PR's current head, linked from the PR's checks. The workflow takes the label off again, so adding it later previews newer commits |
+
+- Don't commit to these branches; each one only points at a commit from `main` or a PR.
+- To change the hour, edit the `cron` line in `deploy.yml`. It is in UTC, and GitHub can start scheduled runs late. GitHub also pauses schedules in a public repository after 60 days without activity; re-enable the workflow on its page.
+- Don't replace the branch rule with an Ignored Build Step: builds it cancels [still count](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step) toward the 100 a day.
+- Vercel reuses the deployment of a commit it has already built, so a commit that was previewed isn't built again.
+- `main` must not require the `Vercel` status check, because a PR without a preview never gets one.
+- A branch cut before this rule was added still deploys on every push until `main` is merged into it.
+
 ## Preview and launch
 
-1. Push the deployment branch and open a PR. Verify the Vercel preview's commit matches the PR head. For the initial setup, validate this preview before publishing the production site.
+1. Push the deployment branch, open a PR and add the `preview` label. Verify the Vercel preview's commit matches the PR head. For the initial setup, validate this preview before publishing the production site.
 2. Check that the build uses Node 24 and pnpm 9.15.1, downloads the pinned assets and passes `check:budgets`. A missing or invalid release asset fails the build; fix publication or the lock through the normal data workflow.
 3. Open `/`, `/naga`, and a shared view copied from the app. Verify the root redirect preserves parameters, refreshing a city URL works, and an unknown city returns 404.
 4. Verify the map draws with OSM attribution, and try search, landmark facts, a verified tour, and a shared URL. Check browser Network and Console for missing workers, scripts, sidecars or errors. Repeat on a phone for launch acceptance; use the existing smoke tests for automated checks.
 5. Check PMTiles range delivery and cache headers as described below. Reload the same view to confirm the worker reuses its CacheStorage ranges when browser storage is available.
-6. Wait for all PR CI checks and the preview deployment to pass. Merge through `$merge-pr`. Vercel's Git integration deploys `main` independently of GitHub Actions, so enforce PR checks before merging; do not assume Vercel waits for main's CI.
-7. Verify the production deployment uses the merged commit, then repeat route and tile-response checks on its production URL. Start with the assigned `vercel.app` address; add a custom domain through project Domains when one is chosen.
+6. Wait for all PR CI checks to pass, and the preview if you asked for one. Merge through `$merge-pr`. The Deploy workflow publishes `main` without waiting for main's CI, so enforce PR checks before merging.
+7. After the next Deploy run, verify the production deployment uses the merged commit, then repeat route and tile-response checks on its production URL. Start with the assigned `vercel.app` address; add a custom domain through project Domains when one is chosen.
 
 Use the existing targeted desktop smoke tests locally. Full unit and browser suites remain in PR CI. No screenshots or additional capture harnesses are needed.
 
@@ -58,9 +74,9 @@ The worker keeps exact ranges in CacheStorage separately from the browser's HTTP
 
 ## Releases and recovery
 
-Normal updates use branch previews and a reviewed merge to `main`. Publish changed geographic data and lazy facts/tours through `pnpm data:publish`, commit the resulting lock, and deploy the code and lock together. Publishing a GitHub release alone does not update the website.
+Normal updates use a reviewed merge to `main`, with a preview when one is asked for, and go live with the next Deploy run. Publish changed geographic data and lazy facts/tours through `pnpm data:publish`, commit the resulting lock, and deploy the code and lock together. Publishing a GitHub release alone does not update the website.
 
-Record the production URL, deployment ID and Git commit in the task's progress notes. Keep the previous successful deployment available. For a production regression, use Vercel's rollback to a known-good deployment, then fix the branch and redeploy. The previous deployment contains its own exported map assets. On the initial launch there is no previous production deployment to roll back to.
+Record the production URL, deployment ID and Git commit in the task's progress notes. Keep the previous successful deployment available. For a production regression, use Vercel's rollback to a known-good deployment, then merge the fix and run the Deploy workflow. After a rollback Vercel [stops assigning new production deployments to the domain](https://vercel.com/docs/instant-rollback) until you undo the rollback or promote one. The previous deployment contains its own exported map assets. On the initial launch there is no previous production deployment to roll back to.
 
 For the hover inspection fallback, rebuild with `NEXT_PUBLIC_LIFE_HOVER_PAUSE=all`; changing an environment variable alone does not modify an existing export.
 

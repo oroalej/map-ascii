@@ -1,0 +1,61 @@
+name: Deploy
+
+# Vercel only builds the `production` and `preview/**` branches (apps/web/vercel.json), because a
+# deployment for every push used up the 100 a day its free plan allows. This workflow moves those
+# branches. See docs/DEPLOYMENT.md "When the site deploys".
+on:
+  schedule:
+    # 5:53 PM in Manila (UTC+8). GitHub delays runs most at the start of an hour.
+    - cron: '53 9 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, closed]
+
+permissions: {}
+
+jobs:
+  production:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # Pushing the commit that is already there does nothing, so a day without merges doesn't deploy.
+      - run: git push --force origin HEAD:refs/heads/production
+
+  preview:
+    if: github.event.action == 'labeled' && github.event.label.name == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - run: git push --force origin "HEAD:refs/heads/preview/$PR"
+
+      - name: Take the label off, so adding it again makes a new preview
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/preview"
+
+  remove-preview-branch:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.number }}
+    steps:
+      - run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/preview/$PR" || echo "This PR had no preview."

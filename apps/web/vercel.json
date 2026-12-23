@@ -3,6 +3,13 @@
   "framework": "nextjs",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build && pnpm check:budgets",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "production": true,
+      "preview/**": true
+    }
+  },
   "headers": [
     {
       "source": "/tiles/(.*)\\.pmtiles",
