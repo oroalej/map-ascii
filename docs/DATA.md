@@ -195,7 +195,16 @@ City {                           // cities/<slug>/city.json
         ducks: boolean;
         source: string;
       };
-    } }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
+      // How far farms keep to dates of their own (SPEC.md §4 "Rice plots"): up to `days` round the
+      // calendar, and the share `offSeason` of them at any time of the year. Without it all are alike.
+      stagger?: { days: number; offSeason: number; source: string };
+    }; others?: { // what some farms grow instead of rice: the share of them in the first area they are in
+      plant: 'corn' | 'sugarcane';
+      areas: { share: number; bounds?: [west, south, east, north] }[]; // no bounds: anywhere
+      calendar: { from: string; stage: 'bare' | 'sprouting' | 'growing' | 'ripe' | 'cut' }[];
+      stagger?: { days: number; offSeason: number; source: string };
+      source: string; notes?: string;
+    }[] }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
     // Dawn mist (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
     mist?: { months: number[]; source: string };
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
