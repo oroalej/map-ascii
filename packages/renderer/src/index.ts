@@ -1,5 +1,5 @@
 import { CursorEffects } from './life/cursor-effects';
-import { asciiBox, asciiPass } from './ascii';
+import { asciiBox, asciiGrid, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
@@ -214,9 +214,11 @@ import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
+import type { ClassRead, InView } from './in-view';
 import {
   FIREWORKS,
   clearRequestedFireworks,
+  fireworkShellCount,
   fireworkTapEligible,
   type FireworkRequest,
 } from './fireworks-layout';
@@ -283,6 +285,7 @@ export { DEFAULT_CELLS, type CellSchedule } from './density';
 export { legendEntries, legendGroup, type LegendEntry, type LegendEntryId } from './legend';
 export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
+export type { InView, Seen } from './in-view';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
 export type { Interaction, SoundingAgent, Surroundings, Underfoot } from './surroundings';
@@ -490,6 +493,11 @@ export type AtlasEventMap = {
    * class id order. Checked at most every 250 ms, a frame or two after drawing.
    */
   classeschange: RenderClass[];
+  /**
+   * What else is on screen changed (for the legend): whoever moves, by group, and what small things
+   * the classes don't tell apart. Checked as often.
+   */
+  inviewchange: InView;
   /** A procession started, ended, or went from played to live (null: none is under way). */
   procession: ProcessionRun | null;
   /** The streetlights came on (dusk or night, close enough to see them) or went (for the legend). */
@@ -1308,6 +1316,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastClassRead = -Infinity;
   let presentKey = '';
   let classShares: Surroundings['cover'] = {};
+  /** The last read, and what else is on screen (in-view.ts), which comes with the drawings. */
+  let classRead: ClassRead | undefined;
+  let lookout: ReturnType<typeof DrawingsModule.createLookout> | undefined;
+  let lastLook = -Infinity;
   /** What lies around the middle of the last read, worked out when it is first asked for. */
   let classesAround: () => Surroundings['nearby'] = () => ({});
   let underfoot: Surroundings['underfoot'] = () => undefined;
@@ -1323,7 +1335,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const height = Math.min(targets.rows, area.bottom) - top;
     if (width <= 0 || height <= 0) return;
     const generation = targetsGeneration;
-    const { toCell } = placement;
+    const { toCell, world } = placement;
+    const ground = world && skyGrid(sky, world);
     const { w, h } = cellDev();
     const perPixel = metersPerCssPx(camera) / dpr;
     const cellMeters = { w: w * perPixel, h: h * perPixel };
@@ -1336,6 +1349,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           classesStale = true;
           return;
         }
+        classRead = { texels, left, top, width, height, toCell, ground };
         const tally = classTally(texels);
         classShares = classCover(tally);
         let around: Surroundings['nearby'] | undefined;
@@ -1351,6 +1365,41 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         emit('classeschange', classes);
       },
     );
+  };
+
+  const fishLeap = () => lifeActive() && camera.zoom >= 18 && knobs.fish;
+  const lookInView = (now: number) => {
+    if (!lookout || !classRead || now - lastLook < CLASS_READ_MS) return;
+    lastLook = now;
+    const sparks = programs?.fireworks;
+    lookout(now, {
+      camera,
+      dpr,
+      bounds: viewBounds(),
+      read: classRead,
+      agents: lifeAgents,
+      crowd: targets ? lifeRaster(targets)?.crowd?.cells : undefined,
+      moods: moods.length + touchMoods.length > 0,
+      fish: fishLeap()
+        ? {
+            ...asciiGrid(view(), grid),
+            width: canvas.width,
+            height: canvas.height,
+            time: (now - start) / 1000,
+          }
+        : undefined,
+      wet: wetness?.wet,
+      streets: !!programs?.roads,
+      tiles: crownTiles,
+      fixtures,
+      lit: lampsShown,
+      installations: season?.installations,
+      // Its shells stay as they were once none are drawn.
+      fireworks:
+        sparks && season?.fireworks && (fireworkShellCount(camera.zoom) || sparks.display.requested)
+          ? { shells: sparks.shells, width: canvas.width, height: canvas.height }
+          : undefined,
+    });
   };
 
   // The life layer (life/simulate.ts): agents for the tiles on screen, stepped every drawn frame.
@@ -2104,7 +2153,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
     if (key !== fixturesKey) {
       fixturesKey = key;
-      emit('fixtureschange', visible);
+      // The pass goes on writing into its own, where whoever listens would see no change.
+      const { seasonal } = visible;
+      emit('fixtureschange', { ...visible, ...(seasonal && { seasonal: { ...seasonal } }) });
     }
   };
   /** Whether the light texture holds headlight beams (so they are cleared once they go). */
@@ -2561,6 +2612,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           (modules) => {
             [surfaces, roads, drawings, touch] = modules;
             touches = new touch.Touches();
+            lookout = drawings.createLookout((view) => emit('inviewchange', view));
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2968,7 +3020,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],
         cursorWind: cursor,
         detail: cursorRipplesEnabled(),
-        fish: lifeActive() && camera.zoom >= 18 && knobs.fish,
+        fish: fishLeap(),
         cloudCover: cover,
         cloudSeed: sky.seed,
         cloudDetail:
@@ -3330,6 +3382,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
     if (readyMs !== null && !host.started && mapSettled(now)) scheduleHost();
     readClasses(now);
+    lookInView(now);
     // Deliver reads after drawing and issuing prioritized picks/class queries so a slow
     // frame cannot consume freshly confirmed speech before it is published.
     readback.poll();

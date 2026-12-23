@@ -40,6 +40,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { TileMark } from './tile-marks';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
   extent,
@@ -1227,6 +1228,10 @@ describe('buildTileGeometry', () => {
     expect(near.roads!.records).toHaveLength(ROAD_STRIDE);
     expect(transferables(near)).toContain(near.roads!.records.buffer);
     expect(built(13).roads).toBeUndefined();
+    // What the legend asks after goes with it, from the worker.
+    expect(near.marks![0]).toBe(TileMark.verge);
+    expect(transferables(near)).toContain(near.marks!.buffer);
+    expect(built(13).marks).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {
@@ -1337,6 +1342,11 @@ describe('buildTileGeometry', () => {
     // As high as the cells hold it, or a roof would lie in its own shadow.
     expect(house.walls![4]).toBe(7);
     expect(transferables(house)).toContain(house.walls!.buffer);
+    // A shop's are told from the others, for its awnings in the legend.
+    const shops = (walls?: Int16Array) => walls!.filter((_, i) => i % WALL_STRIDE === 5);
+    expect([...shops(house.walls)]).toEqual([0, 0, 0, 0]);
+    const shop = build({ class: 'building', height: 7.4, frontage: 'food' });
+    expect([...shops(shop.walls)]).toEqual([1, 1, 1, 1]);
     expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
     expect(build({ class: 'grass' }).walls).toBeUndefined();
     expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();

@@ -10040,6 +10040,8 @@ export type VisibleAgent = {
   };
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
+  /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
+  season?: 'visitors' | 'congregations' | 'stalls';
 };
 
 export type LifeTile = { key: string; tile: TileId; life: LifeGeometry };
@@ -15016,6 +15018,7 @@ export class LifeWorld {
             covered: s.covered,
             paint: s.paint,
             flap: 0,
+            ...(life.seasonalStalls.includes(s) && { season: 'stalls' }),
             people: [
               {
                 figure: 'adult',
@@ -15084,6 +15087,7 @@ export class LifeWorld {
               lat,
               ahead,
               flap: 0,
+              ...(g.seasonal && { season: g.seasonal }),
               people: [look],
             };
             const speech = life.momentHost.moments.speech(g) ?? life.momentHost.scenes.speech(g);

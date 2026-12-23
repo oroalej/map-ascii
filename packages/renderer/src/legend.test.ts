@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { legendEntries, legendGroup } from './legend';
+import type { InView, Seen } from './in-view';
+import { legendEntries, legendGroup, type LegendEntryId } from './legend';
 import { FAR, inked, LINES, RAMPS, Stuff, STUFFS } from './characters';
 import { classId, type RenderClass } from './classes';
 import { normalizeFocus } from './focus';
 import { LETTERS } from './shaders/ascii';
 import { themes } from './theme';
-import { MOOD_GLYPHS } from '@atlas/shared';
+import { ATLAS_CLASSES, MOOD_GLYPHS } from '@atlas/shared';
 
 const labels = (zoom: number) => legendEntries('dark', zoom).map((e) => e.label);
+/** What the renderer looked around and saw. */
+const looking = (...seen: Seen[]): InView => ({ seen, installations: [] });
 const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;
 
 it.each(['dark', 'light'] as const)(
@@ -108,7 +111,7 @@ it.each(['dark', 'light'] as const)(
     const entries = legendEntries(name, 19, ['path'], { life: true, emoji: true, folklore: true }),
       index = entries.findIndex((e) => e.id === 'info:folklore');
     expect(index).toBeGreaterThan(0);
-    expect(entries[index - 1]!.id).toMatch(/^(life:|info:(emoji|fish))/);
+    expect(entries[index - 1]!.id).toMatch(/^(life:|info:emoji)/);
     expect(entries[index]).toMatchObject({
       color: css(Stuff.thing, themes[name].folkloreLegend),
       focus: { classes: [], life: [], folklore: true },
@@ -191,7 +194,7 @@ it('names visible installations with Life off and drops the entry after leaving 
     ),
   ).toBe(false);
 });
-it('reports seasonal hardware with Life off and temporary vendors only where paths can support them', () => {
+it('reports seasonal hardware with Life off and temporary vendors only where they stand', () => {
   const season = {
     id: 'winter',
     title: 'Winter',
@@ -219,7 +222,7 @@ it('reports seasonal hardware with Life off and temporary vendors only where pat
     )?.label,
   ).toBe('Fair carts (simulated)');
   expect(
-    legendEntries('dark', 20, ['water_river'], { season, life: true }).some(
+    legendEntries('dark', 20, ['path', 'park'], { season, life: true, inView: looking() }).some(
       (e) => e.id === 'info:season-stalls',
     ),
   ).toBe(false);
@@ -290,14 +293,18 @@ it('keeps category identity through themes, class membership and changing explan
         },
       });
       expect(entries.find((e) => e.id === 'info:sidewalks')?.label).toBe(
-        sidewalksDerived ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
+        'Sidewalks (partly derived)',
       );
       expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
       expect(entries.find((e) => e.id === 'class:tree')?.classes).toEqual(
         expect.arrayContaining(['tree', 'tree_crown']),
       );
       expect(entries.find((e) => e.id === 'class:building_market')?.label).toBe('Market or shop');
-      expect(entries.find((e) => e.id === 'class:marker_market')?.label).toBe('Market');
+      // One market is one entry, its mark included.
+      expect(entries.find((e) => e.id === 'class:building_market')?.classes).toContain(
+        'marker_market',
+      );
+      expect(entries.some((e) => e.id === 'class:marker_market')).toBe(false);
     }
   }
 });
@@ -360,12 +367,13 @@ describe("the map's characters", () => {
         }
   });
 
-  it("takes a roof's and a tree's from its material, and draws a street between its kerbs", () => {
+  it("takes a tree's from its material, and draws a roof and a street as they are up close", () => {
     const entries = legendEntries('dark', 20);
     for (const { id, glyphs } of entries.filter((e) => e.id.startsWith('class:'))) {
       const stuff = STUFFS[id.slice('class:'.length) as RenderClass] ?? Stuff.earth;
       if (id.startsWith('class:road_')) expect(glyphs, id).toMatch(/^\|[.|]+\|$/);
-      if (stuff !== Stuff.roof && stuff !== Stuff.tree) continue;
+      if (stuff === Stuff.roof) expect(glyphs, id).toBe('=-|#');
+      if (stuff !== Stuff.tree) continue;
       expect(new Set(glyphs).size, id).toBe(glyphs.length);
       for (const glyph of glyphs) expect(RAMPS[stuff], id).toContain(glyph);
     }
@@ -378,7 +386,7 @@ describe("the map's characters", () => {
 
   it('follows the map from afar: roofs are blocks, streets lines, and what moves one mark', () => {
     expect(new Set(glyphs('class:building', 16))).toEqual(new Set(FAR.roof));
-    expect(glyphs('class:building', 19)).not.toContain(FAR.roof);
+    expect(new Set(glyphs('class:building', 19)).size).toBeGreaterThan(1);
     expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.under, LINES.rising]));
     expect(glyphs('life:traffic', 16).replaceAll(' ', '')).toMatch(/^o+$/);
     expect(glyphs('life:traffic', 19)).not.toContain(FAR.agent);
@@ -475,10 +483,60 @@ describe('legendEntries life', () => {
     );
   });
 
-  it('lists no traffic where no road is on screen', () => {
-    const labels = legendEntries('dark', 16, ['path'], { life: true }).map((e) => e.label);
-    expect(labels).not.toContain('Traffic (simulated)');
-    expect(labels).toContain('Birds (simulated)');
+  it('lists no one who is not on screen, whatever the ground could support', () => {
+    // A park by a river, with only someone and a dog in it.
+    const ground = ['park', 'tree', 'path', 'road_mid', 'rail', 'water_river'] as const;
+    const simulated = (zoom: number, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ground, {
+        life: true,
+        emoji: true,
+        season: { id: 'fair', title: 'Fair', labels: { stalls: 'Fair carts', visitors: 'Crowds' } },
+        inView: looking('details', ...seen),
+      })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map((e) => e.id);
+    expect(simulated(21, 'people', 'pets')).toEqual(['life:people', 'life:pets']);
+    expect(simulated(21)).toEqual([]);
+    expect(simulated(21, 'boats')).toEqual(['life:boats']);
+    // Someone selling is not one of the people passing by, nor is a cart of the season's an ordinary one.
+    expect(simulated(21, 'vendors')).toEqual(['life:vendors']);
+    expect(simulated(21, 'stalls')).toEqual(['info:season-stalls']);
+    expect(simulated(21, 'people', 'visitors', 'vendors', 'traffic', 'moods')).toEqual([
+      'life:traffic',
+      'life:people',
+      'life:vendors',
+      'info:emoji',
+      'info:season-visitors',
+    ]);
+    // Nobody's zoom has come, however many there are.
+    expect(simulated(16, 'people', 'pets', 'vendors', 'stalls', 'moods')).toEqual([]);
+  });
+
+  it('lists fish and puddles once there are some, never for the water or the street alone', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river', 'road_mid'], { life, inView: looking(...seen) })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map(({ id, label, focus }) => ({ id, label, focus }));
+    const fish = { id: 'info:fish', label: 'Fish (simulated)', focus: undefined };
+    const puddles = { id: 'info:puddles', label: 'Puddles (simulated)', focus: undefined };
+    expect(of(true)).toEqual([]);
+    expect(of(true, 'fish', 'puddles')).toEqual([fish, puddles]);
+    // It rains with Life off as well.
+    expect(of(false, 'fish', 'puddles')).toEqual([puddles]);
+    // Before anything has looked, they are not promised.
+    const ids = legendEntries('dark', 20, ['water_river'], { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('info:fish');
+    expect(ids).not.toContain('info:puddles');
+  });
+
+  it('keeps whoever is in focus while they are off the screen', () => {
+    const ids = (focused: LegendEntryId | null) =>
+      legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(
+        (e) => e.id,
+      );
+    expect(ids(null)).toEqual(['life:people']);
+    expect(ids('life:pets')).toEqual(['life:people', 'life:pets']);
+    expect(ids('life:boats')).toEqual(['life:people', 'life:boats']);
   });
 
   it('lists streetlights while they are lit, where the roads they line are on screen', () => {
@@ -506,22 +564,150 @@ it('lists visible hardware during daytime with Life off and honors explicit abse
   expect(absent.map((e) => e.label)).not.toContain('Traffic signals (simulated phases)');
 });
 
-it('lists static street details at strip zoom with the city sidewalk policy', () => {
-  const details = (zoom: number, roads: boolean, sidewalksDerived: boolean) =>
-    legendEntries('dark', zoom, roads ? ['road_mid'] : ['building'], {
-      life: false,
-      sidewalksDerived,
-    }).map((e) => e.label);
-  expect(details(18, true, false)).toEqual(
-    expect.arrayContaining(['Sidewalks (mapped)', 'Stop lines', 'One-way']),
+it('lists street details where they are painted, and sidewalks by the city policy', () => {
+  const details = (
+    zoom: number,
+    present: readonly RenderClass[],
+    { sidewalksDerived = false, inView }: { sidewalksDerived?: boolean; inView?: InView } = {},
+  ) =>
+    legendEntries('dark', zoom, present, { life: false, sidewalksDerived, inView })
+      .filter((e) => e.id.startsWith('info:'))
+      .map((e) => e.label);
+  const all = looking('crosswalks', 'verges', 'stop-lines', 'one-way');
+  expect(details(19.5, ['road_mid'], { inView: all })).toEqual([
+    'Crosswalks (mapped or simulated)',
+    'Sidewalks (partly derived)',
+    'Stop lines',
+    'One-way',
+  ]);
+  // A street has no sidewalk, nor has a path beside it, unless one is seen; and which decides its name.
+  expect(details(19.5, ['road_mid', 'path'], { inView: looking() })).toEqual([]);
+  expect(details(19.5, ['road_mid', 'path'], { inView: looking('sidewalks') })).toEqual([
+    'Sidewalks (mapped)',
+  ]);
+  expect(details(19.5, ['road_mid'], { inView: looking('sidewalks', 'verges') })).toEqual([
+    'Sidewalks (partly derived)',
+  ]);
+  // With nothing reported, the ones there may be: before the streets have room for one of their
+  // own, only the mapped.
+  expect(details(18, ['road_mid'])).not.toContain('Sidewalks (mapped)');
+  expect(details(18, ['road_mid', 'path'])).toContain('Sidewalks (mapped)');
+  expect(details(18, ['road_mid', 'path'], { sidewalksDerived: true })).toContain(
+    'Sidewalks (partly derived)',
   );
-  expect(details(18, true, true)).toContain('Sidewalks (partly derived)');
-  for (const entries of [details(16, true, false), details(18, false, false)]) {
-    expect(entries).not.toContain('Sidewalks (mapped)');
-    expect(entries).not.toContain('Stop lines');
-    expect(entries).not.toContain('One-way');
-  }
+  // There is no room for an arrow yet, nor for any of it from afar.
+  expect(details(18, ['road_mid'])).not.toContain('One-way');
+  expect(details(16, ['road_mid'], { inView: all })).toEqual([]);
 });
+
+it('lists what has a drawing at this zoom, and not what is lost in it', () => {
+  const ids = (zoom: number, inView?: InView) =>
+    legendEntries('dark', zoom, ATLAS_CLASSES, { inView }).map((e) => e.id);
+  // Tracks, statues and benches are left out of a street that is a line; the city's edge shows there.
+  for (const id of ['class:rail', 'class:monument'] as const) {
+    expect(ids(17)).not.toContain(id);
+    expect(ids(19.5)).toContain(id);
+  }
+  for (const id of ['class:entrance', 'class:furniture'] as const) {
+    expect(ids(18)).not.toContain(id);
+    expect(ids(19.5)).toContain(id);
+  }
+  expect(ids(16)).toContain('class:admin_city');
+  expect(ids(19)).not.toContain('class:admin_city');
+});
+
+it('tells shops by their awnings, furniture by its drawing, and names what grows by itself', () => {
+  const ids = (...seen: Seen[]) =>
+    legendEntries('dark', 20, ['furniture', 'park'], { inView: looking(...seen) }).map((e) => e.id);
+  // A shop is mapped as furniture too, where there is nothing to see.
+  expect(ids()).toEqual(['class:park']);
+  expect(ids('furniture')).toContain('class:furniture');
+  expect(ids('shops')).toEqual(['class:park', 'info:shops']);
+  expect(ids('plants')).toEqual(['class:park', 'info:plants']);
+  const plants = legendEntries('dark', 20, ['park'], { inView: looking('plants') }).at(-1)!;
+  expect(plants.label).toBe('Flowers and shrubs (illustrative)');
+  expect(legendGroup(plants)).toBe('Map');
+  expect(plants.focus).toBeUndefined();
+});
+
+it('calls a river mapped from bank to bank more than a lake, in one entry with its middle', () => {
+  const water = (...present: RenderClass[]) =>
+    legendEntries('dark', 19, present).map(({ id, label, classes }) => ({ id, label, classes }));
+  const id = 'class:water_river';
+  expect(water('water_river')).toEqual([{ id, label: 'River', classes: ['water_river'] }]);
+  for (const classes of [['water_area'], ['water_river', 'water_area']] as RenderClass[][])
+    expect(water(...classes)).toEqual([{ id, label: 'River, lake or pond', classes }]);
+});
+
+it('names only the installations in view, and lists a requested shell past their zoom', () => {
+  const season = {
+    id: 'winter',
+    title: 'Winter',
+    labels: { installations: 'Trees, Lights and Rides', fireworks: 'Fireworks' },
+  };
+  const fixtures = {
+    streetlights: false,
+    trafficSignals: false,
+    seasonal: { lanterns: false, bunting: false, installations: true },
+  };
+  const names = (inView: InView) =>
+    legendEntries('dark', 21, [], { season, fixtures, inView }).map((e) => e.label);
+  expect(names({ seen: [], installations: ['Lights', 'Rides'] })).toEqual([
+    'Lights, Rides (illustrative)',
+  ]);
+  expect(names(looking())).toEqual([]);
+  expect(names(looking('fireworks'))).toEqual(['Fireworks (illustrative)']);
+});
+
+it('lists what stands in the street only where it is drawn, but the light of a lamp from afar', () => {
+  const fixtures = {
+    streetlights: true,
+    trafficSignals: true,
+    pedestrianSignals: true,
+    utilities: true,
+    palay: true,
+    seasonal: { lanterns: true, bunting: true, installations: false, candles: true },
+  };
+  const season = {
+    id: 'winter',
+    title: 'Winter',
+    labels: { lanterns: 'Parols', bunting: 'Pennants', candles: 'Candles' },
+  };
+  const ids = (zoom: number, lights: boolean, inView?: InView) =>
+    legendEntries('dark', zoom, [], { fixtures, season, lights, inView }).map((e) => e.id);
+  expect(ids(17, false)).toEqual([]);
+  expect(ids(17, true)).toEqual(['info:streetlights']);
+  // A low tier has only what the map's cells make of it.
+  const cells = [
+    'info:streetlights',
+    'info:traffic-signals',
+    'info:palay',
+    'info:season-candles',
+  ] as const;
+  expect(ids(20, false, looking())).toEqual(cells);
+  // With drawings a broken lamp has none, though its cell is on screen.
+  expect(ids(18, false, looking('details'))).toEqual([...cells.slice(1), 'info:season-lanterns']);
+  expect(ids(18, false, looking('details', 'lamps'))).toEqual([...cells, 'info:season-lanterns']);
+  expect(ids(18, true, looking('details'))).not.toContain('info:streetlights');
+  expect(ids(17, true, looking())).toEqual(['info:streetlights']);
+  const hung = 'info:season-bunting';
+  const near = [...cells.slice(0, 2), 'info:pedestrian-signals', 'info:utilities', 'info:palay'];
+  expect(ids(19, false, looking('details', 'lamps', 'standing'))).toEqual(
+    expect.arrayContaining(near) as string[],
+  );
+  expect(ids(19, false, looking('details', 'standing'))).not.toContain(hung);
+  expect(ids(19, false, looking('details', 'standing', 'kerbs'))).toContain(hung);
+});
+
+it('lists a statue and an entrance while there is room for them, or a cell shows them', () => {
+  const ids = (...seen: Seen[]) =>
+    legendEntries('dark', 18, ['monument', 'entrance'], { inView: looking(...seen) }).map(
+      (e) => e.id,
+    );
+  expect(ids('details')).toEqual([]);
+  expect(ids('standing')).toEqual(['class:monument', 'class:entrance']);
+});
+
 it('describes memorial candles with Life off and gates informational seasonal crowds by person zoom', () => {
   const season = {
     id: 'memorial',

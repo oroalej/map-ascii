@@ -15,6 +15,8 @@ export function focusPulse(time: number, shimmer: boolean): number {
 const groups = ['traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds'] as const;
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
+  // A level crossing's barrier is a line too, over the road and not the water.
+  if (agent.line?.layer) return 'traffic';
   if (agent.line || agent.kind === 'boat') return 'boats';
   if (agent.vehicle === 'cart' || agent.peddler) return 'vendors';
   if (agent.kind === 'vehicle' || agent.vehicle === 'carabao' || agent.vehicle === 'hand-tractor')
