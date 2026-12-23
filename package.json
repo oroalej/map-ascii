@@ -22,6 +22,7 @@
     "check:e2e-budget": "tsx apps/web/scripts/check-e2e-budget.ts",
     "data:build": "pnpm --filter @atlas/data build",
     "data:fetch": "pnpm --filter @atlas/data fetch-tiles",
+    "data:first-seen": "pnpm --filter @atlas/data first-seen",
     "data:publish": "pnpm --filter @atlas/data publish-tiles",
     "test": "vitest run",
     "test:related": "vitest related --run",

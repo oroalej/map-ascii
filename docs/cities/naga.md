@@ -418,6 +418,43 @@ Tarosanan–San Francisco Elementary School follow-up (draft, 2026-10-03): mappe
 The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mapped Elementary School grounds `1044674447` and National High School grounds `1044674442`. The Elementary School receives eight modest edge crowns, approximately 241 m² of grass, 194 m² of low planting, an open paved courtyard apron, six walking connections and a small 20 m² parking pocket beside its eastern approach. The High School receives twelve spaced crowns, approximately 1,607 m² of open lawns, 168 m² of low planting, eight walking connections and 75 m² of schematic parking near its northwestern approach. Both fits retain their complete grounds, all seven/two standing source classroom roofs and full road/path widths, including rounded ends. The supplied Elementary School image guides restrained outdoor detail; no separate High School image was supplied, so its additions use conservative source-relative estimates. Positions, dimensions and foliage counts remain undated drafts, without surveyed boundaries, species, court markings, reconstructed roofs, construction history or an exact vehicle inventory. The reference bitmap remains ignored evidence. At that stage, the city had 67 curated landmarks, 66 landcover packs and 63 site-detail packs.
 
 
+## Year timeline
+
+`packages/content/cities/naga/history/timeline.json` holds the years before the present-day map (from 2016). Each stop, building, street and settlement cites its source in the file. Before 1939 the project owner chose illustrated nipa houses, always labelled as illustration (2026-12). Churches, bridges, streets and the river need a source.
+
+| Stop | Based on | Illustrated or estimated |
+|---|---|---|
+| 1573 | Salcedo reaches the native village in today's Lerma, Balintawak and Tabuco | 500 houses; San Agustín's 3,000 buildings are disputed |
+| 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983) | 24 Spanish houses, after the 24 encomenderos of 1581 |
+| 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588) | Spots and outlines |
+| 1750 | Peñafrancia stone church (1742–1750) on its present footprint; San Francisco in brick by 1653 | Houses; no count survives |
+| 1792 | Two bridges by 1791; Bishop Collantes's description; the four pueblos of 1772 | Spots follow the order in his text. Camaligan lies outside the map |
+| 1840s | Cut approved in 1834, cathedral blessed in 1843, 8,715 people in 1829 | 1,960 houses; stall count |
+| 1887 | Puya y Ruiz's building list, surviving ruins and churches | 2,730 houses; Government House, tribunal and barracks placed by street |
+| 2016–2023 | Google Open Buildings yearly data: "first seen by satellite", never "built in" | — |
+| 2026 | The present-day map | — |
+
+**The old river bend.** Until the cut, the Naga River is drawn along its old course, with the rest of the river taken from today's outline. Mallari has it swerve northwest, then plunge southwest back to its course. He bounds the filled ground by the river, P. Burgos and General Luna, with Dinaga Street in it. A 2010 blog without sources gives the same line street by street: right after San Francisco Church along P. Burgos, beside Elias Angeles Street, and east at the end of Dinaga Street. The width (29 m) is today's. Mallari cites a sketch by Governor Esquivel that would settle the exact line; it has not been seen.
+
+**Conflicting sources**
+
+- Cut: approved on 2 September 1834. Mallari found no completion date; the blog says about 1839. The map changes at 1834.
+- Present cathedral begun: 1808 (NHCP marker, followed), about 1816 (Mallari), the 1820s (blog). The marker gives 1843 for the finish.
+- Cathedral at Padian: burned in 1768 (NHCP marker), in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
+- Seminary move from Padian: 1840 (Wikipedia, followed), about 1816 (Mallari), the 1820s (blog).
+- San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker).
+- Santa Isabel opened: 12 April 1868 (followed) or 18 September 1870 (1939 marker).
+
+**Weakest claims.** The unsourced blog [Historical Sites of Naga City](https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html) alone supports the Calle Real, Vía Gainza, Calle de Legaspi, Calle Padian, the 1839 bridge and the site of the bend bridge; all are `circa` and `approximate`. The registry texts for San Francisco (1883, 1915) and the seminary (1785, 1793) were read for the landmark records in October 2026 and could not be reopened in December.
+
+**An `end_year` of 2016** means the present-day map takes over, not that something was torn down.
+
+**Missing**
+
+- 1888–2015: a scan of the 1939 map, the 1945 war damage, and the 1960s to 2015. Nothing is drawn for them.
+- Rice land: no source places fields near the town.
+- The Franciscan infirmary of 1887, the children's school, the lazaretto and Camaligan, for lack of a position on this map.
+
 ## Undas (All Saints’ and All Souls’ days)
 
 The pack adds an October 31–November 2 illustrative preview: candles on existing representative grave markers, candle and flower carts near mapped cemetery edges, lingering families and congregations at the Cathedral, Basilica, old Shrine, Immaculate Conception and San Francisco parishes. Naga City Bible Church is outside this Catholic church selection. Life off retains the candles; visitor/congregation attendance follows illustrative daily curves.

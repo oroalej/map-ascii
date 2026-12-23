@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsx scripts/build.ts",
     "fetch-tiles": "tsx scripts/fetch-tiles.ts",
+    "first-seen": "tsx scripts/first-seen.ts",
     "publish-tiles": "tsx scripts/publish-tiles.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -31,6 +31,15 @@ The generated files are gitignored too. `pnpm data:publish -- --city <slug>` upl
 
 Overpass: the public instances are tried in turn, with backoff when they are busy (HTTP 429/5xx). One that answers HTTP 500 or can't be reached is skipped for the rest of the run. Set `OVERPASS_URL` to pin one.
 
+## First-seen years
+
+`pnpm data:first-seen [-- --city <slug>] [--offline]` writes the city pack's `history/first-seen.json`: the buildings that Google's [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal) pictures (one a year, 2016–2023, CC BY 4.0) first show after 2016. The year timeline hides each until then. Commit the file, and run the command again after publishing new tiles, since it names buildings by the ids in `<city>.pmtiles`.
+
+- **Download:** only the presence band over the city's buildings, at 1 m (about four minutes for Naga). Each year is saved in `raw/<city>/open-buildings-temporal/` and reused; `--offline` uses only those.
+- **Shift:** each year's picture is off by 1 to 10 m against the map, by a different amount in each year and part of the city. The command measures that per 1 km block from the footprints and reads each building where that year's picture has it.
+- **Rule:** a building is listed only when one step splits its years into clearly absent and clearly present (thresholds in `scripts/lib/first-seen.ts`). Flickering, faint and blurred-together ones are counted as `unseen`, not listed, and so show from 2016. Buildings the map already dates, building parts and school or church grounds are skipped.
+- **Meaning:** "first seen" is not "built in". A picture covers a whole year, so a house can appear a year late, and a new building on the site of an old one looks old.
+
 ## Tests
 
 `scripts/pipeline.test.ts` runs steps 02–04 on a small fixture extract (`scripts/__fixtures__/raw/`) with a fixture city, so it needs no network. `scripts/lib/lib.test.ts` covers the class mapping, date parsing, and bbox math.
