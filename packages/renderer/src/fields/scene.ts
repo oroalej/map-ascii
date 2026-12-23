@@ -3,7 +3,7 @@
  * animals' scene (wildlife/scene.ts) with the farms in view, whose work the ground is drawn from too.
  */
 import type { HarvestConfig } from '@atlas/shared';
-import type { Troop, Wild, WildScene } from '../wildlife/scene';
+import type { LngLat, Troop, Wild, WildScene } from '../wildlife/scene';
 import type { WindNow } from '../life/wind';
 import type { Cover } from './cover';
 import type { Farm, Job } from './farms';
@@ -33,7 +33,11 @@ export type Harvest = Wild & {
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
   puffs?: readonly number[];
 };
-export type Crew = Omit<Troop, 'update'> & { update(scene: FieldScene): Harvest };
+export type Crew = Omit<Troop, 'update'> & {
+  update(scene: FieldScene): Harvest;
+  /** Whether something of theirs lies there, which answers a click by itself. */
+  minds?(at: LngLat): boolean;
+};
 
 /** Those of the farms that have this to do. */
 export const farmsWith = ({ farms }: FieldScene, ...jobs: Job[]): Farm[] =>

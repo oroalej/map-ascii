@@ -156,8 +156,7 @@ describe('stageAt', () => {
 describe('crops beside rice', () => {
   const corn = {
     plant: 'corn',
-    share: 0.35,
-    where: [[123.2, 13.6, 123.3, 13.7]],
+    areas: [{ share: 0.35, bounds: [123.2, 13.6, 123.3, 13.7] }, { share: 0 }],
     calendar: [
       { from: '02-01', stage: 'sprouting' },
       { from: '05-01', stage: 'ripe' },
@@ -169,19 +168,19 @@ describe('crops beside rice', () => {
   const parses = (change: object = {}) => FieldCropSchema.safeParse({ ...corn, ...change }).success;
   it('takes a good one, with as little as it needs', () => {
     expect(FieldCropSchema.parse(corn)).toEqual(corn);
-    expect(parses({ where: undefined, stagger: undefined, notes: undefined })).toBe(true);
+    expect(parses({ stagger: undefined, notes: undefined })).toBe(true);
     for (const plant of FIELD_PLANTS) expect(parses({ plant })).toBe(true);
-    for (const share of [0, 1]) expect(parses({ share })).toBe(true);
+    for (const share of [0, 1]) expect(parses({ areas: [{ share }] })).toBe(true);
     const calendar = FIELD_STAGES.map((stage, i) => ({ from: `0${i + 1}-15`, stage }));
     expect(parses({ calendar })).toBe(true);
   });
   it.each([
-    ['a share over 1', { share: 1.01 }],
-    ['a share below 0', { share: -0.1 }],
-    ['no share', { share: undefined }],
+    ['a share over 1', { areas: [{ share: 1.01 }] }],
+    ['a share below 0', { areas: [{ share: -0.1 }] }],
+    ['no share', { areas: [{ bounds: [123.2, 13.6, 123.3, 13.7] }] }],
     ['a plant nobody can draw', { plant: 'abaca' }],
-    ['nowhere to grow', { where: [] }],
-    ['half a place', { where: [[123.2, 13.6]] }],
+    ['nowhere to grow', { areas: [] }],
+    ['half a place', { areas: [{ share: 1, bounds: [123.2, 13.6] }] }],
     ['two stages that start on one day', { calendar: [corn.calendar[0], { from: '02-01', stage: 'cut' }] }], // prettier-ignore
     ['a stage of rice', { calendar: [corn.calendar[0], { from: '03-01', stage: 'flooded' }] }],
     ['a stage nobody knows', { calendar: [corn.calendar[0], { from: '03-01', stage: 'silking' }] }],

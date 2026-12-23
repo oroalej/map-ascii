@@ -3,7 +3,7 @@
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
 import type { CameraState } from '@atlas/shared';
-import { isFar } from '../characters';
+import { isFar, ramp } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
   createTexture,
@@ -16,6 +16,7 @@ import {
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/gather';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
@@ -96,6 +97,8 @@ type Held = Records & {
   /** The records of all but the signals, and when these were last sent. */
   still: number[];
   clock?: number;
+  /** The palay's own, which changes with every picture while somebody is at it. */
+  grain?: Records & { buffer: WebGLBuffer | null; sent: readonly number[] };
 };
 const holds = new WeakMap<Programs, Held>();
 function held(gl: GL, programs: Programs): Held {
@@ -156,6 +159,22 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
           0,
           Number(!!fixture.out),
         );
+    }
+  return records;
+}
+
+/** How many sacks of palay stand beside its heap for the night. */
+const SACKS = 4;
+/** The records of the palay that lies along the roads in this frame. */
+export function drying(fixtures: readonly StreetFixture[], tile: TileId): number[] {
+  const { line, records } = recorder(tile);
+  for (const fixture of fixtures)
+    if (fixture.kind === 'palay' && fixture.now) {
+      const { from, to, now, raked } = fixture;
+      // Bagged once it is in one heap, a sack at a time.
+      const sacks = now.sacks ? Math.round(SACKS * ramp(now.share, [SWEPT, 1])) : 0;
+      const over = tarpOf(now.share) + 2 * sacks;
+      line(Mark.palay, from, to, sweepOf(now.share), over, ownOf(fixture), raked ? raked.at : -1);
     }
   return records;
 }
@@ -314,6 +333,22 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, hardware.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(records), gl.DYNAMIC_DRAW);
     Object.assign(hardware, { clock: at, count: records.length / ROAD_STRIDE });
+  }
+  // The palay lies on the ground, under all that stands there.
+  const strips = drying(fixtures, hardware.tile!);
+  if (strips.length) {
+    if (!hardware.grain) {
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      hardware.grain = { buffer, vao: roadRecords(gl), count: 0, sent: [] };
+    }
+    const { grain } = hardware;
+    if (strips.length !== grain.sent.length || strips.some((at, i) => at !== grain.sent[i])) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, grain.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(strips), gl.DYNAMIC_DRAW);
+      Object.assign(grain, { sent: strips, count: strips.length / ROAD_STRIDE });
+    }
+    draw(From.records, hardware.tile!, grain);
   }
   draw(From.records, hardware.tile!, hardware);
 };

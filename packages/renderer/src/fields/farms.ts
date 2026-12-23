@@ -17,7 +17,7 @@ import {
   type FieldStage,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
-import { Front, type Corner } from './fronts';
+import { Front, lanesOf, type Corner } from './fronts';
 import { apart, farmShape, inFarm, LAND, type FarmShape, type Plot, type Spot } from './land';
 
 /** What a paddy is covered with (shader.ts draws each). */
@@ -84,12 +84,14 @@ type Work = {
   /** How many times as long as a plot they rest after the last one, while the farm starts over. */
   rest: number;
   lane: number;
+  /** At the end of each lane but the last it stands still for so long, s, while they get to the next. */
+  turn?: number;
 };
 /** The work that changes the ground: plot after plot, and then from the start. */
 export const WORK = {
   fill: { front: Front.flow, before: Look.dry, after: Look.water, seconds: 90, walk: 14, rest: 4, lane: 1 }, // prettier-ignore
   plow: { front: Front.lanes, before: Look.soaked, after: Look.mud, seconds: 640, walk: 50, rest: 1, lane: 2 }, // prettier-ignore
-  plant: { front: Front.lanes, before: Look.water, after: Look.seedlings, seconds: 740, walk: 50, rest: 1, lane: 8 }, // prettier-ignore
+  plant: { front: Front.lanes, before: Look.water, after: Look.seedlings, seconds: 755, walk: 65, rest: 1, lane: 8, turn: 10 }, // prettier-ignore
   reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 680, walk: 50, rest: 1, lane: 6 }, // prettier-ignore
   pick: { front: Front.lanes, before: Look.tassels, after: Look.stalks, seconds: 620, walk: 50, rest: 1, lane: 6 }, // prettier-ignore
   cut: { front: Front.lanes, before: Look.plumes, after: Look.trash, seconds: 900, walk: 50, rest: 1, lane: 5 }, // prettier-ignore
@@ -120,7 +122,8 @@ const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
 };
 const FIELD_CHORES: Readonly<Record<FieldPlant, Partial<Record<FieldStage, readonly Chore[]>>>> = {
   corn: { ripe: [['pick', 0.6, 0.5, 1]] },
-  sugarcane: { ripe: [['cut', 0.6, 0.3, 1]] },
+  // It stands in flower for months before anybody comes to cut it.
+  sugarcane: { ripe: [['cut', 0.8, 0.75, 1]] },
 };
 /** What a farm looks like at each stage while nobody works there. */
 const LOOKS: Readonly<Record<CropStage, Look>> = {
@@ -220,6 +223,22 @@ export type Shift = {
 };
 /** How long a farm of so many plots goes round, s. */
 export const roundOf = (job: Toil, plots: number) => (plots + WORK[job].rest) * WORK[job].seconds;
+/**
+ * How many lanes a plot of such a size has, how long each takes, s, and how long they then have to get
+ * to the next one (`Work.turn`), s. The first begins `walk` s after they left the last plot.
+ */
+export function laneTimes(job: Toil, size: Spot): { count: number; takes: number; turn: number } {
+  const { seconds, walk, lane, turn = 0 }: Work = WORK[job];
+  const { count } = lanesOf(size, lane);
+  return { count, takes: (seconds - walk - (count - 1) * turn) / count, turn };
+}
+/** How far a plot is, 0-1, so many s after its first lane began: it goes on only while they are in one. */
+function doneAfter(job: Toil, size: Spot, worked: number): number {
+  const { count, takes, turn } = laneTimes(job, size);
+  const lane = Math.min(count - 1, Math.floor(worked / (takes + turn)));
+  const along = (worked - lane * (takes + turn)) / takes;
+  return (lane + Math.min(1, Math.max(0, along))) / count;
+}
 export function shiftOf(
   { seed, order }: Pick<Farm, 'seed' | 'order'>,
   job: Toil,
@@ -232,7 +251,7 @@ export function shiftOf(
   if (at >= order.length)
     return { turn, since: seconds, done: 1, rests: (at - order.length) / rest };
   const since = (at - turn) * seconds;
-  return { turn, since, done: Math.max(0, (since - walk) / (seconds - walk)) };
+  return { turn, since, done: doneAfter(job, order[turn]!.size, Math.max(0, since - walk)) };
 }
 
 /** From which end and side of a plot its work starts: water from the ditch between the rows. */
@@ -306,10 +325,14 @@ export class Farms {
     private lies: (farm: FarmShape, bounds: readonly number[]) => boolean,
   ) {}
 
-  /** Forgets which plots are on farmland. */
-  recover(covered: (farm: FarmShape, at: Spot) => boolean | undefined) {
+  /** More of the map is in, or less: forgets the farms within any of these bounds of it. */
+  recover(
+    covered: (farm: FarmShape, at: Spot) => boolean | undefined,
+    news: readonly (readonly number[])[],
+  ) {
     this.covered = covered;
-    this.farms.clear();
+    for (const [key, farm] of this.farms)
+      if (news.some((bounds) => this.lies(farm, bounds))) this.farms.delete(key);
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -326,9 +349,9 @@ export class Farms {
     const { crops, year, dayOfYear } = this.calendar!;
     // Whole blocks of them, as whoever grows it has neighbors who do.
     let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
-    for (const { plant, share, where, calendar, stagger } of crops?.others ?? []) {
-      if (where && !where.some((bounds) => this.lies(shape, bounds))) continue;
-      if ((dice -= share) >= 0) continue;
+    for (const { plant, areas, calendar, stagger } of crops?.others ?? []) {
+      const area = areas.find(({ bounds }) => !bounds || this.lies(shape, bounds));
+      if (!area || (dice -= area.share) >= 0) continue;
       const { stage, progress } = stageAt(calendar, year, dayOfYear + farmDays(shape, stagger));
       const tone =
         stage === 'sprouting'

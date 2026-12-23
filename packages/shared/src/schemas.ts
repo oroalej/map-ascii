@@ -1444,8 +1444,9 @@ const startsYearly = (
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
-    share: z.number().min(0).max(1),
-    where: z.array(BBox).min(1).optional(),
+    areas: z
+      .array(z.strictObject({ share: z.number().min(0).max(1), bounds: BBox.optional() }))
+      .min(1),
     calendar: calendarOf(FIELD_STAGES),
     stagger: StaggerSchema.optional(),
     source: z.string().min(1),

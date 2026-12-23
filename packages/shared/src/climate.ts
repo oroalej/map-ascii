@@ -42,10 +42,11 @@ export type CropNow = { stage: CropStage; progress: number };
 /** A crop that some of the city's farms grow instead of rice. */
 export type FieldCropConfig = {
   plant: FieldPlant;
-  /** How many of the farms grow it, 0–1. */
-  share: number;
-  /** Where they do, `[west, south, east, north]` each; absent means anywhere. */
-  where?: [number, number, number, number][];
+  /**
+   * How many of the farms grow it, 0–1, within which bounds, `[west, south, east, north]`; absent
+   * means anywhere. The first that a farm is in counts.
+   */
+  areas: { share: number; bounds?: [number, number, number, number] }[];
   calendar: { from: string; stage: FieldStage }[];
   stagger?: StaggerConfig;
   source: string;
@@ -100,24 +101,32 @@ const ramp = (at: number, from: number, to: number) =>
 const DRYING_FADE_END = 0.6;
 /** Progress of `harvested` at which straw piled after threshing starts to burn. */
 const STRAW_BURNING_START = 0.1;
+/**
+ * The least of the harvest's drying there is on any day of the year, for each share of the farms that
+ * plant at a time of their own: some of those have always just reaped.
+ */
+const DRYING_OFF_SEASON = 0.5;
 /** Share of farmers who plow or haul with a hand tractor while the stage calls for one. */
 const HAND_TRACTOR_SHARE = 0.5;
 
 /**
  * The harvest scene for a crop stage at `minutes` past midnight. Drying swells through the last
  * half of `ripe` and fades over the first 60 % of `harvested`, so the window follows the calendar
- * rather than dates of its own.
+ * rather than dates of its own. Where farms keep other dates than the calendar's (`stagger`), some
+ * palay dries all through the year.
  */
 export function harvestAt(
   crop: CropNow | undefined,
   harvest: HarvestConfig | undefined,
   minutes: number,
+  stagger?: Pick<StaggerConfig, 'offSeason'>,
 ): HarvestNow | undefined {
   if (!harvest || !crop) return undefined;
   const { stage, progress } = crop;
   const reaped = stage === 'harvested';
-  const drying =
+  const season =
     stage === 'ripe' ? ramp(progress, 0.5, 1) : reaped ? 1 - ramp(progress, 0, DRYING_FADE_END) : 0;
+  const drying = Math.max(season, (stagger?.offSeason ?? 0) * DRYING_OFF_SEASON);
   const early = reaped && progress < DRYING_FADE_END;
   return {
     drying,

@@ -13,7 +13,7 @@ import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import type { LiveTouch } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
-import { cornerOf, roundOf, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, laneTimes, roundOf, shiftOf, WORK, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
 import { laneAt, lanesOf } from '../fronts';
 import { inFarm, type Plot, type Spot } from '../land';
@@ -36,20 +36,22 @@ export const ROW = {
 } as const;
 /** From one post to the next. */
 const WALK = {
-  /** m/s: from lane to lane, from plot to plot, to where they rest, and at most, if it is far. */
-  lane: 1.3,
-  plot: 1.05,
+  /** m/s: at ease, to where they rest, and as fast as they like to. A long way to a plot takes more. */
+  ease: 1.05,
   rest: 1,
-  most: 1.6,
+  brisk: 1.3,
   /** To straighten up, to turn round where they get to and to bend down again, s. */
   rise: 0.45,
   turn: 0.55,
   bend: 0.3,
   /** Each goes so much after the one ahead, s. */
   apart: 0.55,
-  /** The first is at the next lane so long before its planting starts, s, and at the next plot. */
-  soon: 0.7,
+  /** Nobody goes sooner than so long after the last seedling, s, and some take a little longer to rise. */
+  done: 0.1,
+  whim: 0.8,
+  /** The last is at the next plot so long before its planting starts, s, or if they must, so long after. */
   early: 1.5,
+  late: 1.5,
   /** How far along the dike they get onto it, and off again, m. */
   slant: 1.2,
   /** The way they face is taken over so much of the way, m, to either side of where they are. */
@@ -121,7 +123,16 @@ type Post = {
   aside?: readonly number[];
 };
 /** The way somebody walks from one post to the next, and when. */
-type Leg = { from: number; to: number; path: Spot[]; ends: number[]; before: Spot; after: Spot };
+type Leg = {
+  from: number;
+  to: number;
+  path: Spot[];
+  ends: number[];
+  before: Spot;
+  after: Spot;
+  /** Whether they are still bent over when they go. */
+  bent: boolean;
+};
 type Person = { id: number; phase: number; colors: readonly [number, number, number]; legs: Leg[] };
 type Sheaf = { id: number; at: Spot; from: number; to: number };
 export type Plan = {
@@ -159,6 +170,9 @@ function spotAt(post: Post, { phase }: Pick<Person, 'phase'>, i: number, n: numb
   const along = post.rests ? first : clamp(pace(post, phase, at).along, first, last);
   return [post.start + post.way * along, across(post, i, n)] as Spot;
 }
+/** When somebody is done with a lane and gets up from it: long ago, if a road cuts theirs short. */
+const doneAt = ({ to, open, length }: Post, { phase }: Pick<Person, 'phase'>, i: number) =>
+  open[i]![1] < length ? -Infinity : to + WALK.done + phase * WALK.whim;
 /** At work they face what is planted, and at rest what is yet to be. */
 const facing = ({ rests, way }: Post): Spot => [rests ? way : -way, 0];
 const dikeAt = (post: Post) => (post.rests ? post.start : post.start + post.way * post.length);
@@ -201,12 +215,12 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
   order.forEach((plot, turn) => {
     const { count, wide } = lanes[turn]!;
     const corner = cornerOf('plant', plot);
-    const each = (TURN - BREAK) / count;
+    const { takes, turn: between } = laneTimes('plant', plot.size);
     for (let lane = 0; lane < count; lane++) {
       const { at, way } = laneAt(plot.size, LANE, corner, (lane + 0.5) / count);
-      const from = turn * TURN + BREAK + lane * each;
+      const from = turn * TURN + BREAK + lane * (takes + between);
       const start = plot.at[0] + (way > 0 ? 0 : plot.size[0]);
-      posts.push({ plot, rests: false, from, to: from + each, way, start, length: plot.size[0], middle: plot.at[1] + at[1], spacing: wide / n, flipped: false, open: [] }); // prettier-ignore
+      posts.push({ plot, rests: false, from, to: from + takes, way, start, length: plot.size[0], middle: plot.at[1] + at[1], spacing: wide / n, flipped: false, open: [] }); // prettier-ignore
     }
   });
   const round = roundOf('plant', order.length);
@@ -251,12 +265,14 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
     const [from, to] = [all[k]!, all[k + 1]!];
     /** Whether they stay in the plot, and go straight on in the next lane. */
     const near = from.plot === to.plot && !from.rests && !to.rests;
-    const paths = people.map((person, i) => {
+    const stops = WALK.rise + WALK.turn + WALK.bend;
+    const queue = (n - 1) * WALK.apart;
+    /** How long each may walk if all of them see the last lane through, s. */
+    const time = to.from - from.to + WALK.late - WALK.done - queue - stops;
+    /** `through` the water of the next plot, which is a shorter way than round it on the dikes. */
+    const pathOf = (person: Person, i: number, through: boolean) => {
       const [a, b] = [across(from, i, n), across(to, i, n)];
-      // Where the last lane has got to when they leave it: they are off it before it is all planted.
-      const off = spotAt(from, person, i, n, near ? from.to - 7 : from.to);
-      const on = spotAt(to, person, i, n, near ? to.from + 1 : to.from);
-      const path: Spot[] = [off];
+      const path: Spot[] = [spotAt(from, person, i, n, from.to)];
       // The dikes they walk on, or the edge of the farmland where that ends before them.
       const line = from.start + from.way * from.open[i]![from.rests ? 0 : 1],
         goal = to.start + to.way * to.open[i]![0];
@@ -266,13 +282,23 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
       if (by === undefined && Math.abs(b - a) > 2 * WALK.slant)
         path.push([line, a + side * WALK.slant], [goal, b - side * past]);
       else if (by !== undefined) {
+        path.push([line, a], [line, by]);
+        const { at, size } = to.plot;
         const last = Math.sign(b - by) * Math.min(WALK.slant, Math.abs(b - by));
-        path.push([line, a], [line, by], [goal, by], [goal, b - last]);
+        if (through) path.push([clamp(line, at[0], at[0] + size[0]), by]);
+        else path.push([goal, by], [goal, b - last]);
       }
-      path.push(on);
+      // In the next lane some come when it has begun: as far as they are after their first step there.
+      path.push(spotAt(to, person, i, n, to.from + (near ? ROW.step : 0)));
       return path;
-    });
-    const longest = Math.max(...paths.map((path) => lengths(path).at(-1)!));
+    };
+    const pathsOf = (through: boolean) => {
+      const paths = people.map((person, i) => pathOf(person, i, through));
+      return { paths, longest: Math.max(...paths.map((path) => lengths(path).at(-1)!)) };
+    };
+    const dry = pathsOf(false);
+    const hurry = !to.rests && dry.longest > time * WALK.brisk;
+    const { paths, longest } = hurry && by === farm.border ? pathsOf(true) : dry;
     // Whoever has the least way to the first corner, or is furthest ahead, goes first.
     const ahead = (i: number) => {
       const a = across(from, i, n);
@@ -280,25 +306,19 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
       return by === undefined ? -Math.sign(side) * a : Math.abs(side);
     };
     const file = people.map((_, i) => i).sort((i, j) => ahead(i) - ahead(j) || i - j);
-    const stops = WALK.rise + WALK.turn + WALK.bend;
-    const queue = (n - 1) * WALK.apart;
-    const time = BREAK - WALK.early - queue - stops - 1;
-    const speed = near
-      ? WALK.lane
-      : to.rests
-        ? WALK.rest
-        : clamp(longest / time, WALK.plot, WALK.most);
+    const speed = to.rests ? WALK.rest : clamp(longest / time, WALK.ease, near ? WALK.brisk : Infinity); // prettier-ignore
     file.forEach((i, rank) => {
       const person = people[i]!;
       const path = paths[i]!;
       const after = rank * WALK.apart;
       const takes = stops + lengths(path).at(-1)! / speed;
-      const starts = to.rests
-        ? from.to + 0.6 + after
-        : near
-          ? to.from - WALK.soon + after - takes
-          : to.from - WALK.early - queue + after - takes;
-      const leg: Leg = { from: starts, to: starts + takes, path, ends: [], before: facing(from), after: facing(to) }; // prettier-ignore
+      const soonest = from.to + WALK.done + after;
+      const starts =
+        near || to.rests
+          ? soonest
+          : Math.max(soonest, to.from - WALK.early - queue + after - takes);
+      const bent = !from.rests && starts < doneAt(from, person, i) + WALK.bend;
+      const leg: Leg = { from: starts, to: starts + takes, path, ends: [], before: facing(from), after: facing(to), bent }; // prettier-ignore
       // From and to exactly where their work has them at those moments.
       path[0] = spotAt(from, person, i, n, leg.from);
       path[path.length - 1] = spotAt(to, person, i, n, leg.to);
@@ -388,9 +408,9 @@ export function doingAt(plan: Plan, seed: number, i: number, at: number): Doing 
   }
   const { into, dice } = beat(STRETCH.every, Dice.stretch);
   const aches = Math.floor((dice / STRETCH.share) * n) === i;
-  if (at > post.to + 0.1) {
+  if (at > post.to + WALK.done) {
     // The plot is done, and it is not yet time to go: they stand up on the dike.
-    const since = at - post.to - 0.1 - person.phase * 0.8;
+    const since = at - doneAt(post, person, i);
     if (since < 0) return { at: spot, way, act: 'plants', step: Plants.takes };
     if (since < WALK.bend) return { at: spot, way, act: 'plants', step: Plants.half };
     if (aches && into < STRETCH.lasts && into < since)
@@ -428,7 +448,7 @@ export function doingAt(plan: Plan, seed: number, i: number, at: number): Doing 
 
 /** Up from what they were doing, along the dikes, round to face their work, and down to it. */
 function walking(leg: Leg, at: number, from: Post, to: Post): Doing {
-  const { path, ends, before, after } = leg;
+  const { path, ends, before, after, bent } = leg;
   const far = ends.at(-1)!;
   const onto = (along: number): Spot => {
     let i = 1;
@@ -446,8 +466,6 @@ function walking(leg: Leg, at: number, from: Post, to: Post): Doing {
     left = leg.to - at;
   if (since < WALK.rise) {
     const spot = path[0]!;
-    // Whoever waited on the dike stands already.
-    const bent = !from.rests && leg.from < from.to + 0.4;
     if (since < WALK.bend / 2 && (bent || from.rests))
       return { at: spot, way: before, act: bent ? 'plants' : 'sits', step: bent ? Plants.half : 0 };
     const way = turning(before, heading(0), smooth(since / WALK.rise));

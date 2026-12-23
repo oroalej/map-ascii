@@ -16,6 +16,7 @@ import {
   isToil,
   jobOf,
   JOBS,
+  laneTimes,
   Look,
   plotLook,
   roundOf,
@@ -148,7 +149,7 @@ describe('jobs', () => {
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
     expect(farms.at(1, 1, 0).order).toHaveLength(6);
     // Once the map is in, they are worked out anew.
-    farms.recover(() => false);
+    farms.recover(() => false, [[0, 0, 1, 1]]);
     expect(farms.at(1, 1, 0).order).toHaveLength(0);
   });
 
@@ -220,14 +221,18 @@ describe('what grows', () => {
 
   it('is something else on as many farms as the pack says, by whole blocks', () => {
     const { rice } = CROPS;
-    const plants = plantsOf({ rice, others: others([{ share: 0.25 }, { plant: 'sugarcane', share: 0.1 }]) }); // prettier-ignore
+    const plants = plantsOf({ rice, others: others([{ areas: [{ share: 0.25 }] }, { plant: 'sugarcane', areas: [{ share: 0.1 }] }]) }); // prettier-ignore
     for (const [one, other] of plants) expect(one).toBe(other);
     expect(shareOf(plants, 'corn')).toBeCloseTo(0.25, 1);
     expect(shareOf(plants, 'sugarcane')).toBeCloseTo(0.1, 1);
     expect(shareOf(plants, 'rice')).toBeCloseTo(0.65, 1);
     expect(shareOf(plantsOf({ rice }), 'rice')).toBe(1);
-    expect(shareOf(plantsOf({ rice, others: others([{ share: 0 }]) }), 'rice')).toBe(1);
-    expect(shareOf(plantsOf({ rice, others: others([{ share: 1 }]) }), 'corn')).toBe(1);
+    expect(shareOf(plantsOf({ rice, others: others([{ areas: [{ share: 0 }] }]) }), 'rice')).toBe(
+      1,
+    );
+    expect(shareOf(plantsOf({ rice, others: others([{ areas: [{ share: 1 }] }]) }), 'corn')).toBe(
+      1,
+    );
   });
 
   it('is that only where the pack says', () => {
@@ -239,8 +244,8 @@ describe('what grows', () => {
     const crops = {
       rice,
       others: others([
-        { share: 1, where: [west!, east!] },
-        { plant: 'sugarcane', share: 0.5 },
+        { areas: [{ share: 1, bounds: west! }, { share: 1, bounds: east! }] }, // prettier-ignore
+        { plant: 'sugarcane', areas: [{ share: 0.5 }] },
       ]),
     };
     const farms = new Farms(
@@ -264,7 +269,7 @@ describe('what grows', () => {
     for (const plant of [undefined, ...FIELD_PLANTS]) {
       const crops = {
         rice: { ...CROPS.rice, stagger: { days: 0, offSeason: 0, source: 'test' } },
-        ...(plant && { others: others([{ plant, share: 1, stagger: { days: 0, offSeason: 0, source: 'test' } }]) }), // prettier-ignore
+        ...(plant && { others: others([{ plant, areas: [{ share: 1 }], stagger: { days: 0, offSeason: 0, source: 'test' } }]) }), // prettier-ignore
       };
       const farms = new Farms(
         () => true,
@@ -297,11 +302,18 @@ describe('what grows', () => {
 
 describe('a round of a farm', () => {
   const farmOf = (job: Toil, nth = 0) => farmWith(job, nth, farmsOn(150));
+  /** How much of a plot they get done in a second, while they are in a lane. */
+  const speedOf = (job: Toil, size: Spot) => {
+    const { count, takes } = laneTimes(job, size);
+    return 1 / (count * takes);
+  };
 
   it('goes from plot to plot without a jump, rests, and starts over', () => {
     for (const job of TOILS) {
       const farm = farmOf(job, 1);
       const { seconds, walk, rest } = WORK[job];
+      /** The most they get done in a second. */
+      const fastest = Math.max(...farm.order.map(({ size }) => speedOf(job, size)));
       const round = roundOf(job, farm.order.length);
       expect(round).toBe((farm.order.length + rest) * seconds);
       const from = 1.7e9;
@@ -314,18 +326,18 @@ describe('a round of a farm', () => {
         if (now.rests !== undefined) {
           rested++;
           expect(now).toMatchObject({ turn: farm.order.length - 1, done: 1 });
-          if (last.rests === undefined) expect(last.done).toBeGreaterThan(1 - 2 / (seconds - walk));
+          if (last.rests === undefined) expect(last.done).toBeGreaterThan(1 - 2 * fastest);
           else expect(now.rests - last.rests).toBeCloseTo(1 / (rest * seconds), 6);
         } else if (now.turn === last.turn && last.rests === undefined) {
           expect(now.since - last.since).toBeCloseTo(1, 4);
           expect(now.done).toBeGreaterThanOrEqual(last.done);
-          expect(now.done - last.done).toBeLessThan(1.01 / (seconds - walk));
+          expect(now.done - last.done).toBeLessThan(1.01 * fastest);
           // Nothing is done while they are still on their way.
           if (now.since <= walk) expect(now.done).toBe(0);
         } else {
           expect(now.turn).toBe(last.rests === undefined ? last.turn + 1 : 0);
           expect(now.since).toBeLessThan(1.001);
-          if (last.rests === undefined) expect(last.done).toBeGreaterThan(1 - 2 / (seconds - walk));
+          if (last.rests === undefined) expect(last.done).toBeGreaterThan(1 - 2 * fastest);
           else expect(last.rests).toBeGreaterThan(1 - 2 / (rest * seconds));
         }
         last = now;
@@ -336,6 +348,34 @@ describe('a round of a farm', () => {
       const [one, again] = [from, from + round].map((time) => shiftOf(farm, job, time));
       expect(again!.turn).toBe(one!.turn);
       expect(again!.since).toBeCloseTo(one!.since, 3);
+    }
+  });
+
+  it('stands still while they get from one lane to the next, and goes on evenly in each', () => {
+    const waits = TOILS.filter((job) => 'turn' in WORK[job]);
+    expect(waits).toContain('plant');
+    for (const job of TOILS) {
+      const farm = farmOf(job, 1);
+      const { seconds, walk } = WORK[job];
+      const first = shiftOf(farm, job, 0);
+      const begins = -(first.turn + (first.rests ?? 0) * WORK[job].rest) * seconds - first.since;
+      farm.order.forEach(({ size }, turn) => {
+        const { count, takes, turn: wait } = laneTimes(job, size);
+        expect(wait > 0).toBe(waits.includes(job));
+        expect(walk + count * takes + (count - 1) * wait).toBeCloseTo(seconds, 6);
+        const doneAt = (since: number) => shiftOf(farm, job, begins + turn * seconds + since).done;
+        for (let lane = 0; lane < Math.min(count, 5); lane++) {
+          const from = walk + lane * (takes + wait);
+          for (const share of [0.01, 0.3, 0.8, 0.99])
+            expect(doneAt(from + share * takes)).toBeCloseTo((lane + share) / count, 6);
+          // All of the lane is done, and nothing of the next one.
+          if (lane < count - 1)
+            for (const share of [0.01, 0.5, 0.99])
+              expect(doneAt(from + takes + share * wait)).toBeCloseTo((lane + 1) / count, 6);
+        }
+        expect(doneAt(seconds - 0.01)).toBeCloseTo(1, 3);
+        expect(doneAt(seconds - 0.01)).toBeLessThanOrEqual(1);
+      });
     }
   });
 

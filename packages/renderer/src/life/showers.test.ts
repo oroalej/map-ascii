@@ -1,6 +1,6 @@
 import type { ShowersConfig } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { showerAt, showerChance, SHOWERS } from './showers';
+import { showerAt, showerChance, showersBetween, SHOWERS } from './showers';
 
 const { slot, shortest, longest, drizzle, gather, clear, front } = SHOWERS;
 const showers: ShowersConfig = {
@@ -101,4 +101,23 @@ it('asks for the chance at the start of the slot, so a new month cuts no shower 
   for (const s of [0, 300, slot - 1])
     showerAt(new Date((first * slot + s) * 1000), 5, (start) => at.push(start.getTime()));
   expect(at).toEqual([first * slot * 1000, first * slot * 1000, first * slot * 1000]);
+});
+
+it('tells when each shower falls ahead of time, to the second, and in order', () => {
+  const chance = () => 0.5;
+  const from = first * slot;
+  const falls = showersBetween(from, from + 40 * slot - 1, 5, chance);
+  expect(falls.length).toBeGreaterThan(10);
+  falls.forEach((fall, i) => {
+    expect(fall.from).toBeGreaterThan(i ? falls[i - 1]!.to : from);
+    const rainAt = (seconds: number) => showerAt(new Date(seconds * 1000), 5, chance)?.rain ?? 0;
+    expect(rainAt(fall.from - 0.5)).toBe(0);
+    expect(rainAt(fall.from + 0.5)).toBeGreaterThan(0);
+    expect(rainAt(fall.to - 0.5)).toBeGreaterThan(0);
+    expect(rainAt(fall.to + 0.5)).toBe(0);
+  });
+  // And nothing rains that it did not tell of.
+  const wet = (seconds: number) => falls.some((fall) => seconds >= fall.from && seconds < fall.to);
+  for (let at = from + 0.5; at < from + 40 * slot; at += 37)
+    expect(!!showerAt(new Date(at * 1000), 5, chance)?.rain).toBe(wet(at));
 });

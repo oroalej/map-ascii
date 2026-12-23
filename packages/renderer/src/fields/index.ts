@@ -12,6 +12,8 @@ import type { Programs } from '../gpu-context';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { skyAnchor } from '../life/sky';
+import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import type { TileId } from '../tiles';
 import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
@@ -34,9 +36,10 @@ import {
   type Calendar,
   type Farm,
 } from './farms';
-import { Ground, inFarm, LAND, type Spot } from './land';
+import { Ground, inFarm, LAND, ofFarm, type Spot } from './land';
 import { packBlock } from './plots';
 import type { Crew, FieldScene } from './scene';
+import { lookAt, underOf, type Under } from './under';
 
 /** How far out of the view the ground is worked out: as far as a pan may show it, m. */
 const AROUND = 24;
@@ -45,6 +48,8 @@ const AROUND = 24;
  * for them then: zoomed out to the whole region there are tens of thousands.
  */
 const NOBODY = 6;
+/** Whoever is out there answers a click this close to them, m, or so many characters. */
+const NEAR = { meters: 1.3, characters: 2 } as const;
 
 /**
  * Whoever is out in the fields, in the order they are drawn and clicked in: birds come after those
@@ -59,6 +64,14 @@ const everybody = (): Crew[] => [
   new Drying(),
   new Mayas(),
 ];
+
+/** The bounds of a tile, and as much more round it as the farms at its edge reach out of it. */
+function roundTile(tile: TileId): LngLatBounds {
+  const more = (0.75 * LAND.block) / metersPerUnit(tile);
+  const [west, north] = tileToLngLat(tile, { x: -more, y: -more });
+  const [east, south] = tileToLngLat(tile, { x: EXTENT + more, y: EXTENT + more });
+  return [west, south, east, north];
+}
 
 /** What the fields are asked for the ground's sake, in every frame. */
 export type FieldView = {
@@ -76,7 +89,7 @@ export class Fields {
   private ground: Ground;
   private farms: Farms;
   private cover = new Cover([]);
-  private tiles: readonly LifeTile[] | undefined;
+  private tiles: readonly LifeTile[] = [];
   private view: FieldView | undefined;
   private crews: readonly Crew[];
   /** The texels of the blocks that nobody works, by their first farm: they stay as they are. */
@@ -86,6 +99,9 @@ export class Fields {
   seen: readonly Seen[] = [];
   puffs: readonly number[] = [];
   fastest = 0;
+  /** The people and animals of the last frame, and how much ground a character had, m. */
+  private folk: readonly VisibleAgent[] = [];
+  private wide = Infinity;
 
   constructor(
     anchor: ReturnType<typeof skyAnchor>,
@@ -107,11 +123,19 @@ export class Fields {
   look(view: FieldView) {
     this.view = view;
     this.farms.update(view.calendar);
-    const { tiles } = this;
-    if (tiles && tiles.length === view.tiles.length && tiles.every((t, i) => t.life === view.tiles[i]!.life)) return; // prettier-ignore
+    const known = new Set(this.tiles.map(({ life }) => life)),
+      now = new Set(view.tiles.map(({ life }) => life));
+    const news = [
+      ...view.tiles.filter(({ life }) => !known.has(life)),
+      ...this.tiles.filter(({ life }) => !now.has(life)),
+    ];
+    if (!news.length) return;
     this.tiles = [...view.tiles];
     this.cover = new Cover(view.tiles);
-    this.farms.recover((farm, at) => this.cover.at(this.ground.mapIn(farm, at)));
+    this.farms.recover(
+      (farm, at) => this.cover.at(this.ground.mapIn(farm, at)),
+      news.map(({ tile }) => roundTile(tile)),
+    );
   }
 
   /** The blocks that a view, `AROUND` it included, has something of. */
@@ -204,8 +228,33 @@ export class Fields {
         if (more.puffs) puffs.push(...more.puffs);
       }
     }
-    Object.assign(this, { touches, cues, seen, puffs });
+    Object.assign(this, { touches, cues, seen, puffs, wide: scene.wide });
+    this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
+  }
+
+  /**
+   * What a click there is on, if it is on a farm: whoever is out answers by themselves, and the plot
+   * by what covers it. Nothing where the farmland is not drawn as plots.
+   */
+  under(at: LngLat): Under | 'somebody' | undefined {
+    const { view, ground, wide } = this;
+    if (!view || wide > NOBODY) return undefined;
+    if (this.crews.some((crew) => crew.minds?.(at))) return 'somebody';
+    const [x, y] = ground.meters(at);
+    const near = Math.max(NEAR.meters, NEAR.characters * wide);
+    for (const { lng, lat } of this.folk) {
+      const [u, v] = ground.meters([lng, lat]);
+      if (Math.hypot(u - x, v - y) < near) return 'somebody';
+    }
+    const land = ground.land(at);
+    const block = land.map((v) => Math.floor(v / LAND.block)) as [number, number];
+    for (const half of [0, 1] as const) {
+      const farm = this.farms.at(...block, half);
+      const look = lookAt(farm, ofFarm(farm, land), this.clockOf(farm, view));
+      if (look !== undefined) return underOf(look);
+    }
+    return undefined;
   }
 
   /** The visitor clicked there. */
@@ -213,7 +262,7 @@ export class Fields {
     for (const crew of this.crews) crew.poke?.(at);
   }
   clear() {
-    this.touches = this.cues = this.seen = this.puffs = [];
+    this.touches = this.cues = this.seen = this.puffs = this.folk = [];
     this.fastest = 0;
     for (const crew of this.crews) crew.clear();
   }

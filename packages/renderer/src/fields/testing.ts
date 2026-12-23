@@ -32,7 +32,7 @@ export const CROPS = {
   others: [
     {
       plant: 'corn',
-      share: 0.2,
+      areas: [{ share: 0.2 }],
       calendar: [
         { from: '01-01', stage: 'bare' },
         { from: '03-01', stage: 'sprouting' },
@@ -45,7 +45,7 @@ export const CROPS = {
     },
     {
       plant: 'sugarcane',
-      share: 0.2,
+      areas: [{ share: 0.2 }],
       calendar: [
         { from: '01-01', stage: 'bare' },
         { from: '03-01', stage: 'sprouting' },

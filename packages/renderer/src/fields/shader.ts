@@ -187,21 +187,23 @@ void main() {
     // Standing rice from above: up close the blades of a plant go out to every side, two rows of
     // strokes to each; from farther off a plant is a character. Ripe, the heads hang between them.
     bool gold = look == ${Look.gold};
-    int part = (here.x + ((here.y & 2) == 0 ? 2 : 0)) & 3;
+    int over_ = here.x + ((here.y & 2) == 0 ? 2 : 0), part = over_ & 3;
+    // No plant is quite like the next one.
+    float own_ = close ? float(cellHash(ivec2(over_ >> 2, here.y >> 1)) & 255u) / 255.0 : speck;
     bool top = close ? part != 3 : ((here.x + here.y) & 1) == 0;
     if (!close) glyph = top ? (grain < (gold ? 0.45 : 0.4 * tone) ? '*' : '"') : gold ? (grain < 0.5 ? ';' : ':') : tone > 0.5 && grain < 0.4 ? ''' : grain < 0.4 ? ',' : '.';
-    else if (!top) glyph = gold ? (even ? ';' : ':') : speck < 0.4 ? '.' : ' ';
-    else glyph = part == 1 ? (gold ? '*' : '|') : (part == 0) == even ? '\\' : '/';
+    else if (!top || speck < 0.16) glyph = gold ? (even ? ';' : ':') : speck < 0.4 ? '.' : ' ';
+    else glyph = part == 1 ? (own_ < (gold ? 0.6 : 0.25) ? '*' : '|') : (part == 0) == even ? '\\' : '/';
     vec3 deep, tip;
     if (gold) {
-      deep = mix(vec3(0.72, 0.78, 0.26), vec3(1.0, 0.76, 0.24), smoothstep(0.0, 0.45, tone + 0.2 * (plot - 0.5)));
-      tip = vec3(1.0, 0.95, 0.62);
+      deep = mix(vec3(0.88, 0.82, 0.26), vec3(1.0, 0.74, 0.22), smoothstep(0.0, 0.4, tone + 0.2 * (plot - 0.5)));
+      tip = vec3(1.0, 0.96, 0.66);
     } else {
       float age = clamp(tone + 0.12 * (plot - 0.5), 0.0, 1.0);
       deep = mix(mix(vec3(0.52, 0.92, 0.32), vec3(0.2, 0.74, 0.26), smoothstep(0.0, 0.45, age)), vec3(0.56, 0.8, 0.24), smoothstep(0.6, 1.0, age));
       tip = vec3(0.84, 1.0, 0.6);
     }
-    color = deep * (top ? 0.8 + 0.2 * speck : 0.55);
+    color = deep * (top ? 0.7 + 0.3 * own_ : 0.55);
     // It bends, and shows its pale side, where a wave goes over.
     if (wave > 0.3 && glyph != ' ') glyph = wave > 0.75 + 0.4 * grain ? '~' : top ? over : glyph;
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));

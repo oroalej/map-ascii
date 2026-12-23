@@ -15,11 +15,12 @@ import { between, easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { drawRing, RING } from '../../wildlife/frog-look';
 import type { LngLat, WildCue } from '../../wildlife/scene';
-import { cornerOf, Look, plotLook, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
 import { FIGURES } from '../figures/till';
-import { Front, lanesOf, reach } from '../fronts';
+import { lanesOf } from '../fronts';
 import { fromLand, inFarm, LAND, ofFarm, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
+import { lookAt, underOf } from '../under';
 
 /** From how many meters a character drawings have less in them (drawings/agents.ts `SIZES`). */
 const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
@@ -679,25 +680,6 @@ function drawRush(
   if (strength > 0.4) put(mod(time * 2.3, 1) < 0.5 ? 'o' : '*', [0, into * 0.35], COLORS.water[0]);
 }
 
-/** Whether there is water in a paddy there, in the farm's own coordinates, as the ground has it. */
-function floods(farm: Farm, at: Spot, time: number): boolean {
-  const index = farm.order.findIndex(
-    ({ at: [x, y], size: [w, h] }) => at[0] >= x && at[0] < x + w && at[1] >= y && at[1] < y + h,
-  );
-  if (index < 0) return false;
-  const plot = farm.order[index]!;
-  const { before, after, front, corner, done } = plotLook(farm, plot, index, time);
-  let there = done > 0.5;
-  if (front === Front.flow) {
-    const [a, b] = ([0, 1] as const).map((axis) => {
-      const share = (at[axis] - plot.at[axis]) / plot.size[axis];
-      return corner[axis] ? 1 - share : share;
-    }) as [number, number];
-    there = Math.hypot(a, b) < reach(done);
-  }
-  return (there ? after : before) === Look.water;
-}
-
 /** What the visitor did, and when (`FieldScene.time`). */
 type Click = { at: LngLat; since: number };
 type Frame = {
@@ -1028,11 +1010,11 @@ export class Till implements Crew {
   private ripple({ scene, poked, touches }: Frame) {
     const { time, wide, ground, farms } = scene;
     if (poked && wide < FAR.ring) {
-      const wet = farms.some(
-        (farm) =>
-          (farm.job === 'fill' || !farm.job) &&
-          floods(farm, ofFarm(farm, ground.land(poked)), scene.worked(farm)),
-      );
+      const at = ground.land(poked);
+      const wet = farms.some((farm) => {
+        const look = lookAt(farm, ofFarm(farm, at), scene.worked(farm));
+        return look !== undefined && underOf(look) === 'water';
+      });
       if (wet) this.ripples.push({ at: poked, since: time });
     }
     this.ripples = this.ripples

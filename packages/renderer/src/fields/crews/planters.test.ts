@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { artStamp, FACINGS, Role } from '../../drawings/stamps';
 import type { VisibleAgent } from '../../life/simulate';
-import { cornerOf, plotLook, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, laneTimes, plotLook, shiftOf, WORK, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
 import { laneAt, lanesOf } from '../fronts';
 import type { Spot } from '../land';
@@ -50,10 +50,11 @@ describe('a row of planters', () => {
     for (const of of farms)
       for (let turn = 0; turn < of.order.length; turn++) {
         const plot = of.order[turn]!;
-        const { count, wide } = lanesOf(plot.size, LANE);
+        const { wide } = lanesOf(plot.size, LANE);
+        const { count, takes, turn: wait } = laneTimes('plant', plot.size);
         for (let lane = 0; lane < count; lane++)
           for (const share of [0.1, 0.35, 0.5, 0.85]) {
-            const into = turn * TURN + BREAK + ((lane + share) / count) * (TURN - BREAK);
+            const into = turn * TURN + BREAK + lane * (takes + wait) + share * takes;
             const scene = at(into, {}, of);
             const row = rowOf(scene);
             expect(row.length).toBeGreaterThanOrEqual(ROW.people[0]);
@@ -121,6 +122,29 @@ describe('a row of planters', () => {
         expect(starts.at[1]).toBeCloseTo(ends.at[1]);
       }
     }
+  });
+
+  it('sees each lane through to its end, and then walks over in time for the next', () => {
+    for (const of of farms) {
+      const { people, posts } = planOf(of);
+      for (const { legs } of people)
+        legs.forEach((leg, k) => {
+          const [from, to] = [posts[k]!, posts[k + 1]!];
+          expect(leg.from).toBeGreaterThan(from.to);
+          if (from.rests || to.rests || from.plot !== to.plot) return;
+          // They do not run, and the front is hardly under way when the last of them bends down.
+          expect(leg.ends.at(-1)! / (leg.to - leg.from - 1.3)).toBeLessThan(1.33);
+          expect(leg.to).toBeLessThan(to.from + 3);
+        });
+    }
+    const { people, posts } = planOf(farm);
+    const { to: end } = posts[1]!;
+    people.forEach((_, i) => {
+      const { at: spot, act } = doingAt(planOf(farm), farm.seed, i, end - 0.05);
+      expect(act).toBe('plants');
+      // With their feet on the dike.
+      expect(spot[0]).toBeCloseTo(posts[1]!.start + posts[1]!.way * posts[1]!.length, 1);
+    });
   });
 
   it('steps back one after another, some every 2.5 s, and never the other way', () => {
