@@ -593,7 +593,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   /**
    * One person; `who` picks what never changes about them, `rest` is how long they have stood there,
-   * s, and `crowd` says they are one of many.
+   * s, `crowd` says they are one of many, and `torch` that they hold a flashlight.
    */
   const person = (
     look: PersonLook,
@@ -603,6 +603,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     rest: number,
     stroke = 0,
     crowd = false,
+    torch = false,
   ) => {
     const { canopy, flap, pose, kind } = look;
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
@@ -617,7 +618,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       seated = name === 'seated',
       aboard = name === 'rower';
     const load = name in WORN ? WORN[name as Worn] : 0;
-    let worn: number = load | (flags & Flag.candle ? WORN.candle : 0);
+    let worn: number = load | (flags & Flag.candle ? WORN.candle : 0) | (torch ? WORN.phone : 0);
     let crown = HAIRS[Math.floor(ownOf(who, 1) * HAIRS.length)]!;
     const [head, pack] = [ownOf(who, 2), ownOf(who, 3)];
     // Never the color of the shirt.
@@ -645,7 +646,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (load) step = step > 2 ? 0 : step;
       // A child hops where a grown-up would use their hands.
       else if (child) step = step > 6 && step !== 8 ? 0 : Math.min(step, 3);
-      else if (!pose && !crowd && ownOf(who, 4) < 0.2) {
+      else if (!pose && !crowd && (torch || ownOf(who, 4) < 0.2)) {
         step = 10;
         worn |= WORN.phone;
       }
@@ -683,7 +684,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const back = look.back * along;
       // Without a name of their own, their shirt tells them apart.
       const who = (idOf(agent) ?? agent.candleSeed ?? look.paint) * 8 + i;
-      person(look, x + rx * right - fx * back, y + ry * right - fy * back, who, rest, agent.stroke);
+      const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
+      person(look, px, py, who, rest, agent.stroke, false, agent.torch);
     });
   };
 

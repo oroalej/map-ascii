@@ -10012,6 +10012,8 @@ export type VisibleAgent = {
   lamps?: VehicleLamps;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
+  /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
+  torch?: true;
   /**
    * People walking together, or a vendor beside their cart (life/draw.ts `drawPeople`). Without
    * it, a person is one adult in `paint` (or the theme's person color), stepping with `flap`.

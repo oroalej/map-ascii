@@ -10,6 +10,7 @@ import {
   packBeams,
   packCandles,
   packLights,
+  packTorches,
   createConePackingScratch,
   placeTileLamps,
   SIDE_CELLS,
@@ -479,4 +480,23 @@ describe('packBeams', () => {
     expect(at(out, 14, 10)).toEqual([0, LampState.dead, 255, 0]);
     expect(at(out, 16, 10)[1]).toBe(LampState.working);
   });
+});
+
+it('throws the light of a flashlight before whoever holds it, and none for the others', () => {
+  const grid: LightGrid = { cols: 30, rows: 20, toCell: (lng, lat) => [lng, lat] };
+  const out = new Uint8Array(grid.cols * grid.rows * 4);
+  const cell = (col: number, row: number) => out.subarray((row * 30 + col) * 4).subarray(0, 4);
+  const person: VisibleAgent = { kind: 'person', lng: 10.5, lat: 10.5, ahead: [11.5, 10.5], flap: 0 }; // prettier-ignore
+  packTorches(out, grid, [{ ...person, lat: 2.5, ahead: [11.5, 2.5] }], 1);
+  expect(out.some(Boolean)).toBe(false);
+  packTorches(out, grid, [{ ...person, torch: true }], 1);
+  const beam = lightByte(LampState.beam, 0);
+  // It fades and widens with the distance.
+  const [near, mid, far] = [12, 14, 17].map((col) => cell(col, 10)[0]!);
+  expect(near).toBeGreaterThan(mid!);
+  expect(mid).toBeGreaterThan(far!);
+  expect(far).toBeGreaterThan(40);
+  expect([...cell(17, 10)].slice(1)).toEqual([beam, 0, 255]);
+  expect([cell(12, 12)[0], cell(17, 12)[0]! > 0]).toEqual([0, true]);
+  expect(cell(8, 10)[0]).toBe(0);
 });

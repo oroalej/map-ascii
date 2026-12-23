@@ -103,6 +103,7 @@ import {
   packBrakeGlow,
   packCandles,
   packLights,
+  packTorches,
   createConePackingScratch,
   type ConePackingScratch,
   type VisibleLamp,
@@ -977,6 +978,7 @@ export function lightPass(
   const clocks = buffers.clocks;
   clocks?.begin();
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
+  packTorches(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   clocks?.finish();
   uploadLights(gl, targets, lightTexels);
   effectClockPass(gl, targets);
