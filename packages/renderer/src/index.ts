@@ -299,7 +299,7 @@ import { themes, type ThemeName } from './theme';
 import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
-import type { Waters } from './storm';
+import type { Cuts, Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 
 const EMPTY_OWNERS = new Uint32Array(0);
@@ -1532,7 +1532,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const outage = currentOutage();
     if (touch && outage && outageCrowd?.id !== outage.id)
       outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
-    const scene = { now, rain: rainOnLife(), minutes: cityMinutes, tiles: lifeInputs };
+    const scene = {
+      now,
+      rain: rainOnLife(),
+      daylight,
+      minutes: cityMinutes,
+      tiles: lifeInputs,
+    };
     const joined = outageCrowd?.join(agents, outage, scene);
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
@@ -1756,6 +1762,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const light = flight ? undefined : flashlight?.shines();
       const stepDelta = lifePause.delta;
       const flood = flooding();
+      const repair = cuts?.call;
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
@@ -1821,11 +1828,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light) && {
+            ...((held || showers.length > 0 || light || repair) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
+                ...(repair && { repair }),
               },
             }),
           },
@@ -2409,7 +2417,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
     // In a brownout candles and flashlights are all there is to see by.
-    const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd);
+    const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd?.lights);
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
@@ -2876,12 +2884,23 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The map does without.
       () => {},
     );
-  /** The water in the low streets (storm/waters.ts). */
+  /** The water in the low streets (storm/waters.ts), and the lines a storm brings down (storm/cuts.ts). */
   let waters: Waters | undefined;
+  let cuts: Cuts | undefined;
   const loadStorm = () =>
     void import('./storm').then(
       (storm) => {
         waters = new storm.Waters(sky, options.climate?.floods);
+        cuts = new storm.Cuts({
+          power: power!,
+          seed: sky.seed,
+          fixtures: () => fixtures,
+          poles: () => (options.utilities?.derive ? fixtureInputs : []),
+          streets: streetsAround,
+          stir: (touch) => touches!.add([touch], performance.now()),
+          report: reportOutage,
+          crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
+        });
         drawDirty = true;
       },
       // It rains, and no more than that.
@@ -2900,6 +2919,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const { flood } = waters;
     if (flood && wetness)
       wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
+  };
+  const stepCuts = (at: number) => {
+    const changed = cuts?.step({
+      time: lifePause.time,
+      now: at,
+      camera,
+      bounds: viewBounds(),
+      lively: lifeActive() && !inPast(),
+      open: handsOn() && !inPast(),
+      storm: prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
+      shower,
+      moment: now().getTime() / 1000,
+      receipt: lifeView()?.repair,
+    });
+    if (changed) drawDirty = true;
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
   const flooding = () => (knobs.surfaces && programs?.roads ? waters?.flood : undefined);
@@ -3229,6 +3263,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs.waiting = false;
       drawDirty = true;
     }
+    stepCuts(now);
     if (power?.busy) {
       const { version } = power;
       if (power.tick(now, !lifeActive())) reportOutage(false);
@@ -4050,17 +4085,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
   };
   const reportOutage = (on: boolean) => {
-    const [lng, lat] = power!.outage!.lamp;
-    emit('interact', { kind: 'outage', on, crowd: power!.crowd(lifeAgents), lng, lat });
+    const { lamp, fault } = power!.outage!;
+    const [lng, lat] = fault?.at ?? lamp;
+    const crowd = power!.crowd(lifeAgents);
+    emit('interact', { kind: 'outage', on, crowd, ...(fault && { cause: 'storm' }), lng, lat });
   };
-  const cutPower = (lamp: LampFixture) => {
-    // Of the whole window: the block may go on past the screen.
-    const tiles = tileCache.tilesToDraw(windowTiles.camera, windowTiles.size, false);
-    const streets = tiles.flatMap((tile) => {
+  /** The streets of the whole window: a block may go on past the screen. */
+  const streetsAround = () =>
+    tileCache.tilesToDraw(windowTiles.camera, windowTiles.size, false).flatMap((tile) => {
       const loaded = tile.z >= LIFE_TILE_MIN_ZOOM && tileCache.get(tile);
       return loaded ? [{ tile, life: loaded.life }] : [];
     });
-    power!.cut(lamp, streets, performance.now(), !lifeActive());
+  const cutPower = (lamp: LampFixture) => {
+    power!.cut(lamp, streetsAround(), performance.now(), !lifeActive());
     drawDirty = true;
     reportOutage(true);
   };

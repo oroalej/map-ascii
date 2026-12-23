@@ -24,6 +24,8 @@ export type Outage = {
   /** When it began, and when the power began to come back, ms on `performance.now()`. */
   since: number;
   back?: number;
+  /** Where a storm brought down its line, and when: it is dark until somebody has mended that (storm/cuts.ts). */
+  fault?: { at: LngLat; since: number };
 };
 
 export const OUTAGE = {
