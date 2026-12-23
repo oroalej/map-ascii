@@ -20,6 +20,7 @@ import {
   voice,
 } from './dsp';
 import { BREEZE_SHOTS } from './breeze';
+import { BOUGH_SHOTS } from './boughs';
 import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
@@ -1711,6 +1712,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...STEP_SHOTS,
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
+  ...BOUGH_SHOTS,
   ...HAND_SHOTS,
   ...HAWKER_SHOTS,
   ...POWER_SHOTS,

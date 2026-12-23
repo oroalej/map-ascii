@@ -63,6 +63,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   splash: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
+  limbFall: 3,
+  limbDrag: 3,
   burst: 3,
   launch: 2,
   creak: 3,

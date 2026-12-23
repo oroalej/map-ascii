@@ -133,7 +133,7 @@ const FLIT_GAP = [1.3, 3.6] as const;
 /** The same for the squeak of one of them. */
 const SQUEAK_GAP = [9, 24] as const;
 
-const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+export const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
 /** The bats close by: now and then the wings of one, however many there are, and rarely a squeak. */
 export class Bats {
