@@ -56,7 +56,8 @@ it('answers as whoever was clicked', () => {
   const child: Interaction = { kind: 'agent', agent: agent({ people: [look] }), ...at };
   expect(answer(child)[0]!.rate).toBeGreaterThan(1);
   expect(answer({ kind: 'folklore', figure: 'manananggal', ...at })[0]!.name).toBe('screech');
-  expect(answer({ kind: 'tree', ...at })[0]!.name).toBe('flutter');
+  // Its birds are heard as they take off.
+  expect(answer({ kind: 'tree', ...at })).toEqual([]);
   const cheer = (event?: Surroundings['event']) =>
     answer({ kind: 'procession', ...at }, {}, event && { event })[0]!.name;
   expect(cheer('fluvial')).toBe('viva');
@@ -114,7 +115,7 @@ it('gives every animal its own way to take it', () => {
   const pigeon = { kind: 'bird', bird: { species: 'pigeon', pose: 'wings' } as never } as const;
   expect(names(poke({ kind: 'cat' }, 0, 'scared'))).toEqual(['hiss']);
   expect(names(poke({ kind: 'cat' }, 0, 'happy'))).toEqual(['meow']);
-  expect(names(poke(pigeon, 0, 'scared'))).toEqual(['flutter', 'coo']);
+  expect(names(poke(pigeon, 0, 'scared'))).toEqual(['coo']);
   expect(names(poke({ kind: 'dog', resting: true }, 0, 'sleepy'))).toEqual(['yawn']);
   const barks = [0, 1, 2, 3].map((temper) => poke({ kind: 'dog', resting: temper > 0 }, temper));
   for (const sounds of barks) expect(names(sounds)).toEqual(['bark']);

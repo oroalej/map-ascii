@@ -41,14 +41,14 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   egret: { name: 'quack', rate: 0.7 },
   bat: { name: 'screech', rate: 1.6 },
 };
+/** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
 const PLACES: Record<
-  Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession' | 'knock' | 'bell'>,
+  Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession' | 'tree' | 'knock' | 'bell'>,
   Answer
 > = {
   signal: { name: 'button' },
   carnival: { name: 'rideBell' },
   candle: { name: 'flame' },
-  tree: { name: 'flutter' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
   crown: { name: 'shake' },
@@ -117,6 +117,7 @@ export function answer(
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
+  if (tap.kind === 'tree') return [];
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
@@ -172,7 +173,8 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   if (kind === 'cat' && mood === 'scared') return [{ name: 'hiss' }];
   const voice = voiceOf(agent);
   if (!voice) return [];
-  if (kind === 'bird' && mood === 'scared') return [{ name: 'flutter' }, { ...voice, after: 0.15 }];
+  // Its wings are heard as it takes off (flights.ts).
+  if (kind === 'bird' && mood === 'scared') return [{ ...voice, after: 0.15 }];
   if (kind === 'vehicle') return inTemper(voice, HONKS, temper);
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }

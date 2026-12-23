@@ -22,7 +22,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   moo: 2,
   gecko: 2,
   yawn: 2,
-  flutter: 2,
+  wingsSmall: 4,
+  wingsPigeon: 4,
+  wingsBroad: 3,
   // Horns and bells.
   jeepHorn: 4,
   tricycleHorn: 4,

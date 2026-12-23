@@ -171,6 +171,29 @@ describe('synthesize', () => {
     expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepGravel'));
   });
 
+  it('beats wings one stroke at a time, the larger the bird the slower and lower', () => {
+    /** Strokes a second as it sets off: the rhythm that the ups and downs of its level keep best. */
+    const strokes = (x: Float32Array) => {
+      const n = Math.round(SOUND_RATE / 200);
+      const loud = Array.from({ length: 110 }, (_, i) => Math.sqrt(rms(x.slice(i * n, i * n + n))));
+      const mean = loud.reduce((sum, v) => sum + v, 0) / loud.length;
+      const kept = (lag: number) =>
+        loud.reduce((sum, v, i) => sum + (i < lag ? 0 : (v - mean) * (loud[i - lag]! - mean)), 0) /
+        (loud.length - lag);
+      const lags = Array.from({ length: 52 }, (_, i) => i + 6);
+      return 200 / lags.reduce((best, lag) => (kept(lag) > kept(best) ? lag : best));
+    };
+    const of = (name: SoundName, measure: (x: Float32Array) => number) =>
+      sounds.get(name)!.reduce((sum, x) => sum + measure(x), 0) / takesOf(name);
+    expect(of('wingsSmall', strokes)).toBeGreaterThan(1.3 * of('wingsPigeon', strokes));
+    expect(of('wingsPigeon', strokes)).toBeGreaterThan(1.3 * of('wingsBroad', strokes));
+    expect(of('wingsSmall', pitchOfEnergy)).toBeGreaterThan(1.2 * of('wingsPigeon', pitchOfEnergy));
+    expect(of('wingsPigeon', pitchOfEnergy)).toBeGreaterThan(1.2 * of('wingsBroad', pitchOfEnergy));
+    // Feathers, not hiss.
+    for (const [name, take] of all(['wingsSmall', 'wingsPigeon', 'wingsBroad']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(2200);
+  });
+
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
     const engines = [
       'tricycle',
