@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest';
+
+const sources = import.meta.glob('./**/*.ts', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+/** What comes along with a module: all it imports, but for types and what it asks for later. */
+const reach = (entry: string) => {
+  const found = new Set([entry]);
+  for (const from of found)
+    for (const [, path] of sources[from]!.matchAll(
+      /^(?:import|export) (?!type )(?:[^;']* from )?'(\.[^']+)';/gm,
+    ))
+      found.add(`.${new URL(path!, `file:///${from}`).pathname}.ts`);
+  return found;
+};
+
+it('starts the canvas without what only the simulation or a later import needs', () => {
+  const canvas = reach('./index.ts');
+  for (const name of ['life/host', 'life/fixtures', 'passes'])
+    expect(canvas).toContain(`./${name}.ts`);
+  // A single constant from one of them brings all of it along.
+  for (const name of ['simulate', 'moments', 'dialogue', 'births', 'folklore'])
+    expect(canvas, name).not.toContain(`./life/${name}.ts`);
+  for (const name of ['drawings', 'power', 'raster/geometry', 'roads', 'surfaces', 'touch'])
+    expect(canvas, name).not.toContain(`./${name}.ts`);
+});
+
+it('keeps the tile worker from what starts it, which a build would follow without end', () => {
+  expect(reach('./tiles.worker.ts')).not.toContain('./tiles.ts');
+});
