@@ -2,7 +2,7 @@
  * What the map does where the visitor clicks it (SPEC.md §4 "Taps"): short things of their own, drawn
  * in single characters over the picture (drawings/agents.ts), which nothing simulates.
  */
-import type { EmojiMood, EmojiSubject } from '@atlas/shared';
+import type { EmojiMood } from '@atlas/shared';
 import type { FeatureInfo } from '../raster/geometry';
 import type { WindNow } from '../life/wind';
 import type { TouchedGround } from './ground';
@@ -16,7 +16,6 @@ export type Pen = {
   tall: number;
   /** 0 by day, 1 in the dark. */
   night: number;
-  wind: WindNow | null;
   /** `glows`: it shines by itself in the dark, like a lit window. */
   mark: (glyph: string, across: number, down: number, color: number, glows?: boolean) => void;
   /** A small brown bird on the wing, heading so far east and south; `wings` counts their beats. */
@@ -40,7 +39,7 @@ export type Touch = {
   /** A new one takes the place of the one with the same key. */
   key?: string;
   /** An emoji bubble over `at`, between two ages, so many characters up. */
-  bubble?: { mood: EmojiMood; subject?: EmojiSubject; from: number; to: number; up?: number };
+  bubble?: { mood: EmojiMood; from: number; to: number; up?: number };
 };
 export type LiveTouch = Touch & { id: number; age: number };
 

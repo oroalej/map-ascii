@@ -3,15 +3,14 @@
  * out likes it less each time. A church with a bell rings it instead (bell.ts).
  */
 import { EMOJI_EVENING, localMetricProjection, type EmojiMood } from '@atlas/shared';
-import { asciiBox } from '../ascii';
 import { DAYTIME_KINDS } from '../classes';
-import { metersPerCssPx } from '../grid';
 import { sample } from '../life/exhaust';
 import { hashString } from '../life/random';
 import type { FeatureInfo } from '../raster/geometry';
 import { print } from './art';
 import { ringBell } from './bell';
 import type { TouchedGround } from './ground';
+import { characterMeters } from './ink';
 import type { Pen, React, Touch, TouchScene } from './touches';
 
 /** Where nobody is by night, besides `DAYTIME_KINDS`: shops, schools, churches. */
@@ -101,11 +100,7 @@ function wallNear(ground: TouchedGround, half: number) {
  * where no wall is near, in the roof under the click.
  */
 function windowPlace(ground: TouchedGround, zoom: number) {
-  const [lng, lat] = ground.at;
-  const [wide, tall] = asciiBox(zoom, 1).map((px) => px * metersPerCssPx({ lng, lat, zoom })) as [
-    number,
-    number,
-  ];
+  const [wide, tall] = characterMeters(ground, { zoom });
   const wall = wallNear(ground, wide * (wide < SMALL ? 3.5 : wide < FAR ? 2.5 : 0.5));
   // How far over it the bubble goes: clear of its lintel, where it has one.
   const up = wide < SMALL ? 2 : 1;

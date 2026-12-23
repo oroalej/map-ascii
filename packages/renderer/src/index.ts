@@ -1787,7 +1787,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const up = (bubble.up ?? 1) * asciiBox(camera.zoom, 1)[1];
       next.push({
         id: `touch/${id}`,
-        subject: bubble.subject ?? 'person',
+        subject: 'person',
         mood: bubble.mood,
         point: [Math.round(x), Math.round(y - up)],
       });

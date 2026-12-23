@@ -1,5 +1,4 @@
 /** Clicks on made-up ground, and what they look like, for the tests of touch.ts. */
-import { classId } from '../classes';
 import type { FeatureInfo } from '../raster/geometry';
 import type { GroundKind, TouchedGround } from './ground';
 import type { Pen, Touch, TouchScene } from './touches';
@@ -27,7 +26,6 @@ export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo
     at: [123.19, 13.62],
     feature: { id: 'osm:way/1', class: LETTERS[letterAt(0, 0)]![1], height: 4, ...feature },
     kindAt,
-    classAt: (east, south) => classId(LETTERS[letterAt(east, south)]![1]),
     sameAt: (east, south) => kindAt(east, south) === kind,
     readAt: () => true,
   };
@@ -58,7 +56,6 @@ export function marksAt(touches: readonly Touch[], age: number, pen: Partial<Pen
         wide: 0.7,
         tall: 1.26,
         night: 0,
-        wind: null,
         mark: (glyph, across, down, color, glows = false) =>
           marks.push({ glyph, across: Math.round(across), down: Math.round(down), color, glows }),
         bird: (across, down) =>

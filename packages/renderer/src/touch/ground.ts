@@ -32,8 +32,6 @@ export type TouchedGround = {
   feature: FeatureInfo | null;
   /** What lies so many meters east and south of the click; undefined past what was read. */
   kindAt: (east: number, south: number) => GroundKind | undefined;
-  /** The class there (classes.ts `classId`), 0 where nothing is or was read. */
-  classAt: (east: number, south: number) => number;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
   sameAt: (east: number, south: number) => boolean;
   /** Whether anything was read there. */
@@ -90,13 +88,12 @@ export function readGround(
       ];
       return col < 0 || row < 0 || col >= width || row >= height ? -1 : (row * width + col) * 4;
     };
-    const classAt = (east: number, south: number) => classes[texelAt(east, south)] ?? 0;
     const found = (east: number, south: number) => {
       const texel = texelAt(east, south);
       return texel < 0 ? null : featureAt(featureIndex(unpackId(ids.subarray(texel, texel + 4))));
     };
     const kindAt = (east: number, south: number) => {
-      const kind = kindOf.get(classAt(east, south));
+      const kind = kindOf.get(classes[texelAt(east, south)] ?? 0);
       // Without a height it is a campus or a churchyard, which is ground.
       return kind === 'building' && !found(east, south)?.height ? undefined : kind;
     };
@@ -115,7 +112,6 @@ export function readGround(
       kind,
       at,
       feature,
-      classAt,
       kindAt,
       sameAt: (east, south) => own !== undefined && idAt(east, south) === own,
       readAt: (east, south) => texelAt(east, south) >= 0,
