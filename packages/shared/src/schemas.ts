@@ -1994,15 +1994,23 @@ const LifeSounds = z.strictObject({
 const WorkHours = z
   .strictObject({ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) })
   .refine((h) => h.from < h.to, 'work must end after it starts, on the same day');
-/** The garbage round and road repairs (works.ts). */
+/** The garbage round, road repairs and construction sites (works.ts). */
 const StreetWorks = z
   .strictObject({
     collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
     repairs: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
+    construction: z
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        days: z.number().int().min(14).max(365).optional(),
+        source: Sources.optional(),
+      })
+      .optional(),
   })
-  .refine((works) => !!(works.collection || works.repairs), 'no work at all');
+  .refine((works) => Object.values(works).some(Boolean), 'no work at all');
 
 export const CityLife = z
   .strictObject({
