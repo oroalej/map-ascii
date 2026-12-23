@@ -300,8 +300,7 @@ export function craftStamp(
       y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
     const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
     let at = 0;
-    for (let i = 0; i < parts.length; i++)
-      if (parts[i] && !aboard.has(i) && apart(i) < apart(at)) at = i;
+    for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
     return at;
   };
   // At the back of a garbage truck its crew ride along, or there are bags in it.
@@ -579,7 +578,9 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    for (const i of lit) {
+    // Whoever rides at its rear stands before the lamps, if there is more of it to light.
+    const clear = lit.filter((i) => cells[i * 2 + 1] !== Role.crown);
+    for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;
       const back = behind(i);

@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { SERVED, SERVED_COLORS } from '../characters';
+import { SERVED, SERVED_COLORS, WORKS } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -66,7 +66,7 @@ import {
   type Stamp,
   type Worn,
 } from './stamps';
-import { CREW, WORK, WORKS, worksStamp } from './works';
+import { CREW, WORK, worksStamp } from './works';
 
 /**
  * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
@@ -921,13 +921,14 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const eighths = (dx: number, dy: number) => Math.round((Math.atan2(dy, dx) * 4) / Math.PI);
     const way = eighths(fx, fy);
     let turn = turned;
-    // They dig onto the heap that is near them.
-    if (work === 'dig' && turned)
+    // They dig beside the heap that is near them, and swing round to throw onto it.
+    if (work === 'dig')
       for (const { works, lng, lat } of frame.agents) {
         if (works?.kind !== 'soil') continue;
         const [hx, hy] = pxOf(lng, lat);
-        if (Math.hypot(hx - x, hy - y) * metersPerPx < HEAP)
-          turn = Math.round(((((eighths(hx - x, hy - y) - way + 20) & 7) - 4) * turned) / 2);
+        if (Math.hypot(hx - x, hy - y) * metersPerPx > HEAP) continue;
+        const heap = ((eighths(hx - x, hy - y) - way + 20) & 7) - 4;
+        turn = heap + (heap < 0 ? 2 - turned : turned - 2);
       }
     if (pose) aside = turn;
     const to = way + turn;
@@ -1300,17 +1301,21 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   /** What lies where the street is dug up: on the ground's own characters, under all who move. */
   const works = (thing: WorksThing, x: number, y: number) => {
-    const { kind, length, width, amount = 1 } = thing;
+    const { kind, amount = 1 } = thing;
     const lies = kind !== 'cone' && kind !== 'sack';
     // From afar only what fills some of the street.
     if (wide > 2.4 && kind !== 'pit' && kind !== 'patch') return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
-    const much = Math.ceil(amount * 4) / 4;
+    // A heap grows all the time, and isn't drawn anew for each grain.
+    const [length, width, much] = [thing.length, thing.width, amount].map(
+      (of) => Math.ceil(of * 4) / 4,
+    ) as [number, number, number];
     const way = lies ? wayOf(32) % 16 : 0;
     below = lies;
     add(
       lies ? `${kind}${way}/${length}/${width}/${much}` : `${kind}${size}`,
-      () => worksStamp({ ...thing, amount: much }, size, (way / 16) * Math.PI, [wide, tall]),
+      () =>
+        worksStamp({ kind, length, width, amount: much }, size, (way / 16) * Math.PI, [wide, tall]),
       x,
       y,
       WORKS[kind],

@@ -2,6 +2,7 @@
  * Where a crew digs up a street, from straight above: the hole, what came out of it, the new
  * asphalt and the cones (`WorksThing`), and what each of the crew does with their hands.
  */
+import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
@@ -10,20 +11,11 @@ import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
 export const CREW = {
   hat: 0xffd92e,
   vests: [0xff8a2c, 0xc8f04a],
-  bag: 0x808594,
+  bag: WORKS.sack,
   steel: 0xc4ced8,
   stop: 0xff4438,
   go: 0x46e06c,
 } as const;
-/** The color of each, and of the pale middle of a cone. */
-export const WORKS: Readonly<Record<WorksThing['kind'], number>> = {
-  pit: 0x9a5830,
-  soil: 0xc8985c,
-  gravel: 0xa3a9b3,
-  patch: 0x5d6b8c,
-  cone: 0xff7a1c,
-  sack: CREW.bag,
-};
 /** What is as small as a person, for each of `SIZES` (agents.ts). */
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
   cone: [[['(o)', 'php']], [['o', 'p']], [['o', 'p']], [['*', 'p']]],
@@ -47,10 +39,9 @@ export function worksStamp(
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
   const heap = kind === 'soil' || kind === 'gravel';
-  // A heap grows as it gets higher. None is so narrow that it would have gaps.
-  const grown = heap ? 0.5 + 0.5 * amount : 1;
-  const long = Math.max(length * grown, (ax * wide + ay * tall) * 0.95),
-    broad = Math.max(width * grown, (ax * tall + ay * wide) * 0.95);
+  // None is so narrow that it would have gaps.
+  const long = Math.max(length, (ax * wide + ay * tall) * 0.95),
+    broad = Math.max(width, (ax * tall + ay * wide) * 0.95);
   const cols = Math.max(1, Math.round((ax * long + ay * broad) / wide)),
     rows = Math.max(1, Math.round((ay * long + ax * broad) / tall));
   /** How far in from its edge a character is, 0 to 1 in its middle, and less than 0 outside. */
@@ -68,7 +59,9 @@ export function worksStamp(
     const dice = sample(col, row, 5);
     if (heap || kind === 'patch') {
       const ramp = THICK[kind];
-      const at = heap ? (deep * 1.3 + dice * 0.25) * ramp.length : amount * (ramp.length - 1);
+      const at = heap
+        ? (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length
+        : amount * (ramp.length - 1);
       const glyph = ramp[Math.min(ramp.length - 1, Math.floor(at))]!;
       // The light comes from the upper left.
       const side = heap ? (col + 0.5) / cols + (row + 0.5) / rows - 1 : 0;

@@ -112,6 +112,28 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
   }
 });
 
+it('has two of the crew ride at the back of a garbage truck, or bags in it while it is open', () => {
+  for (const size of sizes.slice(0, 3))
+    for (let turn = 0; turn < 8; turn++) {
+      const angle = (turn * Math.PI) / 4;
+      const [shut, open] = [0, 1].map((look) => craftStamp('garbagetruck', look, angle, size));
+      const label = `${size[0]} m, ${turn}`;
+      const heads = (stamp: Stamp) =>
+        having(stamp, (role) => role === Role.crown).map(([, , glyph]) => glyph);
+      // One line of characters has room for one.
+      const riders = ['', '@', '@@'][Math.min(2, shut!.rows - 2)]!;
+      const drawn = size[0] < 0.9 ? riders : riders.replaceAll('@', 'o');
+      expect(heads(shut!).join(''), label).toBe(drawn);
+      const bags = having(open!, () => true).filter(([, , glyph]) => glyph === '&');
+      expect(bags.length, label).toBeGreaterThanOrEqual(riders.length);
+      // Up close they stay there as it brakes; smaller, its whole rear is those two characters.
+      if (size[0] > 0.9) continue;
+      const lit = lamped(shut!, angle, size[1] / size[0], { brake: true, left: true, right: true });
+      expect(heads(lit).join(''), label).toBe(drawn);
+      expect(having(lit, (role) => role === Role.brake).length, label).toBeGreaterThan(0);
+    }
+});
+
 it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
   const red: string[] = [];
   for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)
