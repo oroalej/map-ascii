@@ -92,7 +92,7 @@ it('breaks down by five clicks, puzzles people, and pleases them when it works a
     const now = moods();
     const broken = f.world.signalClock < until;
     if (broken) {
-      expect(f.click()).toBe('busy');
+      expect(f.click()).toBe('dead');
       expect(phase(f)).toMatchObject({ a: 'blink', b: 'blink' });
     }
     const horns = now.filter((mood) => mood === 'honk').length;

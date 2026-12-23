@@ -23,8 +23,11 @@ const stampOf = ({ kind }: SignalFixture): StampKind => (kind === 'signal' ? 're
 const rowsOf = (kind: StampKind, size: number) => (STAMPS[kind][size + 2] ?? '').split('\n');
 const nameOf = ({ seed, midBlock }: SignalFixture) => signalIdentity(seed, midBlock);
 
-/** The picture on screen, in CSS px: where a place is, a character's box, and the ground in one, m. */
-export type Sight = { project: (at: Point) => Point; box: Point; meters: number };
+/**
+ * The picture on screen, in CSS px: where a place is, a character's box, and the ground in one, m.
+ * `walk`: whether it has the lights for people, which Low quality leaves out.
+ */
+export type Sight = { project: (at: Point) => Point; box: Point; meters: number; walk: boolean };
 /** How far a point is from the drawing of what stands somewhere, CSS px: 0 on it. */
 function away([px, py]: Point, kind: StampKind, at: Point, sight: Sight): number {
   const [wide, tall] = sight.box;
@@ -73,6 +76,7 @@ export class TrafficLights {
     let least = Math.min(finger ? REACH.finger : REACH.mouse, REACH.meters / sight.meters),
       signal: SignalFixture | undefined;
     for (const head of this.among(fixtures)) {
+      if (head.kind === 'pedestrian-signal' && !sight.walk) continue;
       const off = away(point, stampOf(head), head.base, sight);
       if (off > least || (signal && off === least)) continue;
       least = off;

@@ -21,8 +21,8 @@ export type SignalColor = 'green' | 'amber' | 'red' | 'blink';
 /** What visitors did to a controller: how far ahead its cycle runs, s, and until when it is broken. */
 export type SignalShift = { readonly ahead: number; readonly broken?: number };
 export type SignalOffsets = Readonly<Record<string, SignalShift>>;
-/** What came of a click on a head: the green ended, it was clearing or broken already, or it broke. */
-export type SignalWent = 'changed' | 'busy' | 'broke';
+/** What came of a click on a head: the green ended, it was clearing, it broke, or it was broken. */
+export type SignalWent = 'changed' | 'busy' | 'broke' | 'dead';
 export const signalIdentity = (seed: number, midBlock: boolean) => `${seed}/${Number(midBlock)}`;
 
 export const FAULT = {
@@ -49,7 +49,7 @@ export class SignalPresses {
   press(seed: number, midBlock: boolean, clock: number): SignalWent {
     const key = signalIdentity(seed, midBlock);
     const phase = signalState(seed, clock, midBlock, this.offsets);
-    if (phase.a === 'blink') return 'busy';
+    if (phase.a === 'blink') return 'dead';
     const clicks = (this.clicks.get(key) ?? []).filter((at) => clock - at <= FAULT.within);
     clicks.push(clock);
     this.clicks.set(key, clicks);

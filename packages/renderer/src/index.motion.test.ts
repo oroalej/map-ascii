@@ -1869,7 +1869,7 @@ describe('live motion preference', () => {
           tap(light);
           run(200);
         }
-        expect(signals(heard)).toEqual(['changed', 'busy', 'busy', 'busy', 'broke', 'busy']);
+        expect(signals(heard)).toEqual(['changed', 'busy', 'busy', 'busy', 'broke', 'dead']);
         const { faults } = atlas.getSurroundings();
         expect(faults).toHaveLength(1);
         const [x, y] = atlas.project([faults[0]!.lng, faults[0]!.lat]);
@@ -1885,6 +1885,9 @@ describe('live motion preference', () => {
       it('leave a click to whoever is there, to a landmark and to a nearer streetlight', async () => {
         const heard = await corner({ interactive: ({ id }) => id === 'feature/7' });
         const queued = vi.spyOn(TapQueue.prototype, 'add');
+        const shown = vi.spyOn(TouchModule.Touches.prototype, 'add');
+        const somebody = vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([person]);
+        run(400);
         vi.mocked(TapCapture.captureTap).mockImplementationOnce(
           (_point, tap, _frame, _reads, _attachment, _current, done) => {
             done({ ...tap, agent: 0 });
@@ -1894,6 +1897,7 @@ describe('live motion preference', () => {
         tap(light);
         expect(queued.mock.lastCall![0]).toMatchObject({ agent: 0 });
         queued.mockClear();
+        somebody.mockRestore();
         atlas.setCamera({ lng: 0 });
         run(3000);
         under = { id: 'feature/7', class: 'building' };
@@ -1904,9 +1908,32 @@ describe('live motion preference', () => {
         expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'lamp' });
         run(400);
         expect(signals(heard)).toEqual([]);
+        // Nor did the light look pressed.
+        expect(shown).not.toHaveBeenCalled();
         tap(light);
+        expect(shown).toHaveBeenCalledOnce();
         run(400);
         expect(signals(heard)).toEqual(['changed']);
+      });
+
+      it('leave a click to the tree whose crown hides them', async () => {
+        const heard = await corner();
+        const shown = vi.spyOn(TouchModule.Touches.prototype, 'add');
+        const leaf = { at: [0, 0], seconds: 1, layer: 'over', key: 'leaf' } as const;
+        vi.spyOn(TouchModule, 'react').mockReturnValue({
+          touches: [{ ...leaf, draw: () => {} }],
+          reply: { kind: 'crown' },
+        });
+        vi.mocked(TouchModule.readGround).mockImplementation((_reads, at, _frame, done) =>
+          done({ kind: 'crown', at, feature: null } as never, null),
+        );
+        for (const beside of [0, 20]) tap([light[0] + beside, light[1]]);
+        run(400);
+        expect(heard.mock.calls).toMatchObject([[{ kind: 'crown' }], [{ kind: 'crown' }]]);
+        expect(shown.mock.calls.flatMap(([touches]) => touches.map(({ key }) => key))).toEqual([
+          'leaf',
+          'leaf',
+        ]);
       });
 
       it.each([
@@ -2833,6 +2860,19 @@ describe('live motion preference', () => {
       input.intents!.tap([12, 9], 'mouse');
       expect(added.mock.lastCall![0]).not.toHaveProperty('agent');
       clock.mockRestore();
+    });
+
+    it('takes quick clicks on a child with a kite for pokes too, not for a double tap', async () => {
+      await click();
+      atlas.stopFollowing();
+      // They are known by their looks alone, and nobody follows them.
+      const child = { kind: 'person', drawSeed: 5, lng: 0, lat: 0, flap: 0 } as const;
+      vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
+        { ...child, fieldLabel: 'Child flying a kite' },
+      ]);
+      run(12);
+      input.intents!.tap([200, 150], 'mouse');
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(true);
     });
 
     it('knows them where they are by now, and shows their mood while the camera moves', async () => {

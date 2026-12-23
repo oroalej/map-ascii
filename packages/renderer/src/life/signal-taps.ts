@@ -72,7 +72,7 @@ export class SignalTaps {
     const { seed, midBlock } = light;
     if (![...streets.tiles()].some(({ signals }) => signals.find(seed, midBlock))) return undefined;
     const went = this.presses.press(seed, midBlock, streets.clock);
-    if (went === 'busy') return went;
+    if (went === 'busy' || went === 'dead') return went;
     for (const life of streets.tiles()) this.adopt(life);
     const key = signalIdentity(seed, midBlock);
     this.due = this.due.filter((other) => signalIdentity(other.seed, other.midBlock) !== key);

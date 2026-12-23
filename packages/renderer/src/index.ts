@@ -1466,9 +1466,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const taps = new TapQueue();
   /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
-  /** By what they are known again: a chicken has no more than its looks (touch/chickens.ts). */
-  const pokedAs = ({ inspectionId, fowl, drawSeed }: VisibleAgent) =>
-    inspectionId ?? (fowl && drawSeed);
+  /** By what they are known again: some, such as a chicken or a child with a kite, by their looks. */
+  const pokedAs = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
   /** Where a place is in the picture on screen, CSS px. */
   const onScreen = (at: readonly [number, number]) =>
     viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
@@ -3930,6 +3929,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       project: (at: readonly [number, number]) => shown.project([...at]) as [number, number],
       box: [wide / dpr, tall / dpr],
       meters: metersPerCssPx(camera),
+      walk: !!programs?.roads,
     } as const;
     return lights!.under(fixtures, point, sight, pointerType !== 'mouse', () =>
       lampAt(point, pointerType),
@@ -4106,19 +4106,30 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
 
   /**
-   * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
-   * where nothing can be read, and the tap is only the simulation's.
+   * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
+   * light it is for. False where nothing can be read, and the tap is only the simulation's.
    */
   const tapGround = (
     tap: Parameters<TapQueue['add']>[0],
     target: CellTargets,
     standing: () => boolean,
     lamp: LampFixture | undefined,
+    light: ReturnType<typeof signalAt>,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
       if (lampAnswers(lamp, feature) || !standing()) return;
       const at = performance.now();
+      // A crown hides whatever is under it, and is what was clicked.
+      if (light && ground?.kind !== 'crown') {
+        if (feature && factual(feature)) return;
+        const { seed, midBlock, base } = light.signal;
+        // It shows the click before its junction answers.
+        touches!.add([touch!.pressed(light.signal)], at);
+        drawDirty = true;
+        taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
+        return;
+      }
       const reaction =
         ground &&
         touch!.react(ground, {
@@ -4226,15 +4237,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
       tapFollowed = tapFactual = false;
       picker.click(point);
-      // It shows the click at once, unless that is for whoever stands there or for a landmark.
-      if (
-        light &&
-        !holdMap.whoAt(point, light.on ? 0 : 1) &&
-        !(pointerType === 'mouse' && hoverIndex)
-      ) {
-        touches!.add([touch!.pressed(light.signal)], performance.now());
-        drawDirty = true;
-      }
       if (!eligible || !target || !source || !shown) {
         // The light is no part of Life: it answers without it.
         if (lamp && target)
@@ -4288,12 +4290,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const id = agent && pokedAs(agent);
           poked = id === undefined ? undefined : { id, point, at };
           if (!agent) {
-            if (light && !tap.crowd && !tap.folklore)
-              readTapped(tap.at, target, (_ground, feature) => {
-                if (standing() && !(feature && factual(feature)))
-                  taps.add({ ...tap, signal }, { at: light.signal.base });
-              });
-            else if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
+            const lit = tap.crowd || tap.folklore ? undefined : light;
+            // What is drawn there says whether it is the light's.
+            const open = { ...tap, signal: undefined };
+            if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit)) taps.add(tap);
             return;
           }
           if (agent.fowl) {

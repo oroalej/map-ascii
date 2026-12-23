@@ -103,9 +103,10 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'outage'; on: boolean; crowd: boolean }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
-     * and nothing changes; or its controller breaks down, and later works again without a click.
+     * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
+     * again without one.
      */
-    | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'mended' }
+    | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended' }
     /** The visitor's flashlight was switched, where it shines (touch/flashlight.ts). */
     | { kind: 'flashlight'; on: boolean }
     /**
