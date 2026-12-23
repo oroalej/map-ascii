@@ -87,7 +87,7 @@ export function moonlight(date: Date, lng: number, lat: number): number {
  * What a full moon makes of a character's color: paler, and cooler. A night without a moon stays as
  * dark as it is; all that the moon changes is up from there, and well short of noon.
  */
-export const MOONLIT = [1.15, 1.22, 1.3] as const;
+export const MOONLIT = [1.2, 1.3, 1.45] as const;
 
 /** How much of that there is, 0–1: as much as `moonlight` falls, once it is dark; none by day. */
 export const moonShown = (moon: number, daylight: number): number =>
