@@ -2046,6 +2046,32 @@ describe('live motion preference', () => {
       expect(added).toHaveBeenCalledOnce();
     });
 
+    it('waits with the camera, and keeps them still, while a press may become a hold', async () => {
+      const followed = await click();
+      run(10);
+      await vi.dynamicImportSettled();
+      const select = vi.spyOn(LifeInspection.prototype, 'select');
+      const press = input.intents!.press!([200, 150], 'mouse')!;
+      press.waits();
+      run(1);
+      const { lng } = atlas.getCamera();
+      run(30);
+      expect(atlas.getCamera().lng).toBe(lng);
+      expect(select.mock.lastCall![0]).toMatchObject({ id: 99, pressed: true });
+      press.over();
+      run(10);
+      expect(select.mock.lastCall![0].id).toBeNull();
+      expect(atlas.getCamera().lng).toBeGreaterThan(lng);
+      expect(followed).toHaveBeenCalledOnce();
+      // Far out, and without Life, a press is only a click or a drag.
+      atlas.setCamera({ zoom: 16 });
+      expect(input.intents!.press!([200, 150], 'mouse')).toBeUndefined();
+      atlas.setCamera({ zoom: 19 });
+      expect(input.intents!.press!([200, 150], 'mouse')).toBeDefined();
+      atlas.setLife({ enabled: false });
+      expect(input.intents!.press!([200, 150], 'mouse')).toBeUndefined();
+    });
+
     it('zooms around them, and ends when the visitor drags, not when a tap slips', async () => {
       const followed = await click();
       run(60);

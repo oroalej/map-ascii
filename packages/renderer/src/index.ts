@@ -113,7 +113,7 @@ import {
 } from './morph';
 import { linking, optionalProgram } from './optional-programs';
 import { fullscreenVertex } from './shaders/fullscreen';
-import { attachInput, TAP_SLOP } from './input';
+import { attachInput, TAP_SLOP, type Grip } from './input';
 import {
   cellPass,
   crownPass,
@@ -167,7 +167,9 @@ import { showerAt, showerChance, type Shower } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
-import { captureTap } from './life/tap-capture';
+import { describeAgent } from './life/describe';
+import { pointedAgent } from './life/pointed';
+import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
@@ -208,7 +210,7 @@ import { candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
-import { folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
+import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
@@ -228,6 +230,7 @@ import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
+import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
@@ -1392,11 +1395,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let tapPointer = { revision: 0, left: false };
   let acceptedPointerRevision = 0;
   let tapEpoch = 0;
+  /** The press under way, once it may become a hold, and when what it carries last moved. */
+  let hold: Hold | undefined;
+  let holdGeneration: number | undefined;
+  let carriedAt = -Infinity;
+  const dropHold = () => {
+    hold?.drop();
+    hold = undefined;
+  };
   const clearTaps = () => {
     tapEpoch++;
     taps.clear();
     requestedFireworks = undefined;
     if (!lifeActive() || lost) {
+      dropHold();
       touches?.clear();
       touching = [];
       reportTouchMoods();
@@ -1562,7 +1574,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ...(itemInspection
             ? {
                 inspection: {
-                  id: inspected?.id ?? null,
+                  id: hold?.still ?? inspected?.id ?? null,
+                  ...(hold?.still !== undefined && { pressed: true as const }),
                   revision: inspectionRevision,
                   time: lifePause.time,
                   ...(ride && { followed: ride.id }),
@@ -1685,6 +1698,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
+      if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       agents = drawnLife?.agents ?? [];
       folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
@@ -2398,7 +2412,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const advanceRide = (now: number) => {
     if (!ride) return;
-    if (!lifeRunning()) {
+    if (!lifeRunning() || hold?.busy) {
       rideAt = now;
       return;
     }
@@ -2429,6 +2443,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   const flyTo = (target: Partial<CameraState>, opts: FlyOptions = {}) => {
     endRide();
+    dropHold();
     clearTaps();
     clearLifePointer();
     const now = performance.now();
@@ -2662,6 +2677,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     era = next.era;
     tileCache.setEra(era);
     endRide();
+    dropHold();
     clearHover();
     clearLifePointer();
     if (inPast() !== wasPast) {
@@ -2821,7 +2837,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs.waiting = false;
       drawDirty = true;
     }
-    const animating = animationDue(now, frameAnchor, lastInput, {
+    const animating = animationDue(now, frameAnchor, Math.max(lastInput, carriedAt), {
       reducedMotion,
       watched: watch.watched(),
       light: framesLight,
@@ -2864,6 +2880,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       const v = view();
       touching = touches?.now(now) ?? [];
+      const ring = hold?.ring(now);
+      if (ring) touching = [...touching, ring];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -3442,7 +3460,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const watch = watchVisibility(canvas, (watched) => {
     lastCloudAt = performance.now();
     resetQualitySamples();
-    if (!watched) clearLifePointer();
+    if (!watched) {
+      dropHold();
+      clearLifePointer();
+    }
     lifePause.tick(performance.now(), watched && lifeActive() && !lost);
     if (!watched) {
       speech.clear();
@@ -3474,6 +3495,101 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       action(...args);
       emit('input', { ...camera });
     };
+
+  /** Who is where in the picture on screen, for a click or a hold. */
+  const shownFrame = (): TapCaptureFrame | undefined => {
+    const target = targets,
+      raster = target && lifeRaster(target);
+    if (!raster || drawnLife?.generation === undefined || drawnLife.tapFrame === undefined) return;
+    return {
+      targets: target,
+      grid: {
+        shiftX: grid.shiftX,
+        shiftY: grid.shiftY,
+        cellWidth: cellDev().w,
+        cellHeight: cellDev().h,
+      },
+      dpr,
+      reach: drawingReach(),
+      geometry: `${speechGeometry}`,
+      owners: raster.owners,
+      crowdMask: raster.crowdMask,
+      life: raster.life,
+      agents: lifeAgents,
+      generation: drawnLife.generation,
+      frame: drawnLife.tapFrame,
+      folklore: folkloreQuads,
+      labelsCover: (p) =>
+        labelsCoverPoint(target, p, dpr, {
+          shiftX: labelGrid.shiftX,
+          shiftY: labelGrid.shiftY,
+          cellWidth: view().labelDev.w,
+          cellHeight: view().labelDev.h,
+        }),
+    };
+  };
+
+  /** Where a point on the canvas is on the ground, by the picture on screen. */
+  const groundAt = (point: readonly [number, number]) =>
+    viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).unproject([
+      ...point,
+    ]) as [number, number];
+
+  /** Who takes what a hold is on, each by its own rules. */
+  const takers: {
+    [Act in HoldThing['act']]?: (
+      thing: Extract<HoldThing, { act: Act }>,
+      point: [number, number],
+      pointerType: string,
+    ) => Grip | undefined;
+  } = {};
+
+  /** What a press that stays put is on (touch/hold.ts), and which part takes it. */
+  const holdMap: HoldMap = {
+    whoAt(point, reach) {
+      const shown = shownFrame();
+      if (!shown || shown.labelsCover(point) || folkloreHit(folkloreQuads, point, dpr)) return;
+      const [across, down] = shown.reach!;
+      const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
+      return agent && describeAgent(agent) ? agent : null;
+    },
+    find: (id) => lifeAgents.find(({ inspectionId }) => inspectionId === id),
+    seen(agent, done) {
+      const shown = shownFrame(),
+        mine = hold;
+      if (!shown) return;
+      const { generation, frame } = shown;
+      const at = [agent.lng, agent.lat] as const;
+      captureTap(
+        onScreen(at),
+        { generation, frame, at, pointer: 'hold', cellMeters: 1 },
+        shown,
+        readback,
+        gl.COLOR_ATTACHMENT0,
+        () => hold === mine,
+        ({ agent: found }) => done(found !== undefined),
+      );
+    },
+    groundAt,
+    groundAct: () => 'rain',
+    take(thing, point, pointerType) {
+      const grip = takers[thing.act]?.(thing as never, point, pointerType);
+      if (!grip) return;
+      emit('input', { ...camera });
+      if (!grip.move) return grip;
+      canvas.style.cursor = 'grabbing';
+      return {
+        move(at) {
+          carriedAt = performance.now();
+          grip.move!(at);
+        },
+        end(broken) {
+          canvas.style.cursor = '';
+          grip.end(broken);
+        },
+      };
+    },
+  };
 
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
@@ -3575,6 +3691,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       } else clearHover();
     },
     poking: (point) => poking(point, performance.now()),
+    press: (point, pointerType) => {
+      dropHold();
+      if (!touch || !lifeRunning() || flight || camera.zoom < touch.TOUCH_ZOOM) return;
+      holdGeneration = drawnLife?.generation;
+      return (hold = new touch.Hold(point, pointerType, holdMap));
+    },
     tap: (point, pointerType) => {
       const eligible =
         lifeActive() &&
@@ -3586,20 +3708,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const target = targets;
       const source = drawnLife;
       // Where the tap lands on the map as drawn, even while a newer camera waits to draw.
-      const at = viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).unproject([
-        ...point,
-      ]);
+      const at = groundAt(point);
       const epoch = tapEpoch;
       const geometry = speechGeometry;
       const capturedCamera = camera;
-      const raster = target && lifeRaster(target);
+      const shown = shownFrame();
       const signal = placement && tapSignalFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
       const carnival =
         placement && tapCarnivalFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0]!, at[1]!], placement.toCell);
       tapFollowed = false;
       picker.click(point);
-      if (!eligible || !target || !source || !raster) return;
+      if (!eligible || !target || !source || !shown) return;
       const agents = lifeAgents;
       const standing = () =>
         epoch === tapEpoch &&
@@ -3627,32 +3747,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ...(candle && { candle }),
           ...(fireworkTapEligible(season?.fireworks, emojiSunAltitude ?? 90) && { firework: true }),
         },
-        {
-          targets: target,
-          grid: {
-            shiftX: grid.shiftX,
-            shiftY: grid.shiftY,
-            cellWidth: cellDev().w,
-            cellHeight: cellDev().h,
-          },
-          dpr,
-          reach: drawingReach(),
-          geometry: `${geometry}`,
-          owners: raster.owners,
-          crowdMask: raster.crowdMask,
-          life: raster.life,
-          agents,
-          generation: source.generation!,
-          frame: source.tapFrame!,
-          folklore: folkloreQuads,
-          labelsCover: (p) =>
-            labelsCoverPoint(target, p, dpr, {
-              shiftX: labelGrid.shiftX,
-              shiftY: labelGrid.shiftY,
-              cellWidth: view().labelDev.w,
-              cellHeight: view().labelDev.h,
-            }),
-        },
+        shown,
         readback,
         gl.COLOR_ATTACHMENT0,
         current,
@@ -3717,6 +3812,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       flight = null;
       endRide();
+      dropHold();
       applyCamera({ ...camera, ...partial });
     },
     stopFollowing: () => endRide(),
@@ -3941,6 +4037,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       };
     },
     destroy() {
+      dropHold();
       endMorph();
       endBloom();
       crowdPool?.destroy();

@@ -245,6 +245,7 @@ import {
 } from './forage';
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
+import type { VisitorActs } from './hold';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -13491,6 +13492,7 @@ export class LifeWorld {
     gust?: CursorGust,
     taps?: readonly LifeTap[],
     tapPointer?: TapPointer,
+    acts?: VisitorActs,
   ) {
     this.tapReceipts = undefined;
     this.syncSeason(weather?.season);

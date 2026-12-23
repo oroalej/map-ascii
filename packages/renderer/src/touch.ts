@@ -12,6 +12,7 @@ import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
 export { readGround } from './touch/ground';
+export { Hold } from './touch/hold';
 export { Touches } from './touch/touches';
 
 const REACT: Record<GroundKind, React> = {

@@ -5,6 +5,8 @@ export type InspectionCommand = {
   id: number | null;
   revision: number;
   time: number;
+  /** Someone the visitor is about to hold (touch/hold.ts), so cats and dogs keep still too. */
+  pressed?: true;
   /** Whom the camera follows (follow.ts). */
   followed?: number;
 };
@@ -77,7 +79,8 @@ export class LifeInspection {
     this.release(clock);
     const actor =
       command.id === null ? undefined : this.visible.find((actor) => actor.id === command.id);
-    if (!actor || actor.kind === 'bird' || actor.kind === 'cat' || actor.kind === 'dog') return;
+    if (!actor || actor.kind === 'bird') return;
+    if (!command.pressed && (actor.kind === 'cat' || actor.kind === 'dog')) return;
     const { owner } = actor;
     this.selected = { owner, actor, at: clock, effects: command.time };
     this.clockHistory = true;

@@ -23,6 +23,7 @@ import { packAgents, packedTransferables, unpackAgents, type PackedAgents } from
 import { RecentKeys } from './recent-keys';
 import { spawnMargin, type LifeViewContext } from './births';
 import { LifePreparation } from './preparation';
+import type { VisitorActs } from './hold';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
@@ -59,6 +60,7 @@ export type FrameInput = {
     gust?: Step[11];
     taps?: readonly LifeTap[];
     tapPointer?: TapPointer;
+    acts?: VisitorActs;
   };
   visible: Parameters<LifeWorld['visible']>;
 };
@@ -174,6 +176,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     step.gust,
     step.taps,
     step.tapPointer,
+    step.acts,
   );
   if (start !== undefined) profiler!.add('step', profiler!.time() - start);
   const visibleStart = profiler?.time();
