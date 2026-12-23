@@ -478,8 +478,8 @@ void draw(vec2 mid) {
     if (glyph == 0) discard;
     if (glyph < 128) mark(glyph, clear(stamp.rgb));
     else {
-      // A lamp that is out, or blinks, leaves its street dark.
-      float on = max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
+      // A lamp that is broken, or blinks, leaves its street dark; one without power is dark itself.
+      float on = v_half.x < 0.0 ? 0.0 : max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
       mark(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on));
     }
     return;
