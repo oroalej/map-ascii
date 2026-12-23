@@ -1,7 +1,7 @@
 /**
  * The lines a storm brings down (SPEC.md §4 "Storms"): sparks fly at a pole, and its block goes dark
  * (power.ts). A crew is sent for (life/line-repair.ts), and once they have mended it the light comes
- * back. Which line it is and when is hashed, never drawn at random.
+ * back: it is a line they can get to, if there is one. Which line it is and when is hashed, never drawn at random.
  */
 import { localMetricProjection, type UtilityPole, type UtilityRecord } from '@atlas/shared';
 import { sample } from '../life/exhaust';
@@ -47,8 +47,10 @@ export const CUTS = {
   /** How far from its lamp a pole may be, and how far beside the middle of its street, m. */
   reach: 22,
   beside: [1.5, 14],
-  /** How many lines it tries for one whose block has no traffic light. */
+  /** How many lines it looks at, near the middle and farther out, and how long a crew has to say
+   * whether they could get to one, s. */
   tries: 8,
+  asks: 3,
 } as const;
 
 /** What the map is like now, for whatever the storm may do. */
@@ -85,6 +87,8 @@ export type Grid = {
 
 /** A line that may come down: its lamp, its pole or that lamp, and the middle of the street beside it. */
 type Line = { lamp: LampFixture; at: LngLat; street: LngLat; rank: number };
+/** The lines there are to choose from, and the one a crew is asked about. */
+type Plan = { lines: Line[]; any?: Line; asked?: { line: Line; id: number; since: number } };
 type Fault = {
   /** The brownout's. */
   id: number;
@@ -132,6 +136,8 @@ function lineAt(lamp: LampFixture, poles: readonly UtilityPole[]): Line {
 export class Cuts {
   /** What the simulation is to be asked for, if anything. */
   call: RepairCall | undefined;
+  private plan: Plan | undefined;
+  private asks = 0;
   private fault: Fault | undefined;
   private count = 0;
   /** From where on the storm has blown over which view, and since when that is at rest. */
@@ -148,7 +154,8 @@ export class Cuts {
   step(scene: StormScene): boolean {
     const { version } = this.grid.power;
     if (this.fault) this.follow(this.fault, scene);
-    else if (this.due(scene)) this.bringDown(scene);
+    else if (this.due(scene)) this.scout(scene);
+    else this.call = this.plan = undefined;
     return this.grid.power.version !== version;
   }
 
@@ -187,20 +194,36 @@ export class Cuts {
     );
   }
 
-  private bringDown(scene: StormScene) {
-    const { time, now, moment, bounds } = scene;
-    const { power, streets, stir, report } = this.grid;
-    const tiles = streets();
-    const [near, further] = CUTS.edges;
-    const line =
-      this.choose(inner(bounds, near), tiles) ?? this.choose(inner(bounds, further), tiles);
-    if (!line) {
-      this.notBefore = time + CUTS.again;
-      return;
+  /** Asks a crew about one line after the other, and brings down the first they could get to. */
+  private scout(scene: StormScene) {
+    const { time, receipt, bounds } = scene;
+    const plan = (this.plan ??= { lines: this.linesIn(bounds) });
+    const { asked, lines } = plan;
+    if (asked) {
+      const state = receipt?.id === asked.id ? receipt.state : undefined;
+      if (!state && time - asked.since < CUTS.asks) return;
+      if (state !== 'refused') return this.bringDown(asked.line, scene);
     }
-    const { at, street, lamp } = line;
+    let line = lines.shift();
+    while (line && !this.spares(line)) line = lines.shift();
+    if (line) {
+      plan.any ??= line;
+      const { at, street } = line;
+      const call = { id: --this.asks, at, street, scout: true } as const;
+      plan.asked = { line, id: call.id, since: time };
+      this.call = call;
+    } else if (plan.any) this.bringDown(plan.any, scene);
+    else {
+      this.call = this.plan = undefined;
+      this.notBefore = time + CUTS.again;
+    }
+  }
+
+  private bringDown({ at, street, lamp }: Line, { time, now, moment }: StormScene) {
+    const { power, streets, stir, report } = this.grid;
+    this.call = this.plan = undefined;
     this.spent = Math.floor(moment / SHOWERS.slot);
-    power.cut(lamp, tiles, now, false, { at });
+    power.cut(lamp, streets(), now, false, { at });
     const { id } = power.outage!;
     this.fault = {
       id,
@@ -216,37 +239,44 @@ export class Cuts {
     report(true);
   }
 
-  /** A streetlight well in view and the line to it, in a block without a traffic light. */
-  private choose(view: LngLatBounds, tiles: readonly StreetTile[]): Line | undefined {
+  /** The lines to the streetlights that are well in view, the best first. */
+  private linesIn(bounds: LngLatBounds): Line[] {
     const { power, fixtures, poles } = this.grid;
-    const lamps: LampFixture[] = [];
-    const signals: LngLat[] = [];
-    for (const fixture of fixtures())
-      if (fixture.kind === 'signal' || fixture.kind === 'pedestrian-signal')
-        signals.push(fixture.base);
-      else if (
+    const [near, further] = CUTS.edges.map((edge) => inner(bounds, edge)) as [
+      LngLatBounds,
+      LngLatBounds,
+    ];
+    const lamps = fixtures().filter(
+      (fixture): fixture is LampFixture =>
         fixture.kind === 'streetlight' &&
         fixture.state !== LampState.dead &&
-        within(view, fixture.base) &&
-        power.mayCut(fixture)
-      )
-        lamps.push(fixture);
-    if (!lamps.length) return undefined;
-    const near = poles().flatMap(({ utilities = [] }) =>
+        within(further, fixture.base) &&
+        power.mayCut(fixture),
+    );
+    if (!lamps.length) return [];
+    const stand = poles().flatMap(({ utilities = [] }) =>
       utilities.flatMap((record) =>
         record.kind === 'pole' && !record.pole.partner ? [record.pole] : [],
       ),
     );
     const dice = ({ lamp: { base } }: Line) =>
       sample(placeSeed(base[0] * 1e5, base[1] * 1e5), this.count, 5);
-    return lamps
-      .map((lamp) => lineAt(lamp, near))
-      .sort((a, b) => b.rank - a.rank || dice(a) - dice(b))
-      .slice(0, CUTS.tries)
-      .find(({ lamp }) => {
-        const block = blockAround({ at: lamp.base, center: lamp.roadCenter }, tiles);
-        return signals.every((at) => orderAt(block, at) === 0);
-      });
+    const lines = lamps
+      .map((lamp) => lineAt(lamp, stand))
+      .sort((a, b) => b.rank - a.rank || dice(a) - dice(b));
+    return [true, false].flatMap((middle) =>
+      lines.filter(({ lamp }) => within(near, lamp.base) === middle).slice(0, CUTS.tries),
+    );
+  }
+  /** Whether no traffic light goes out with a line. */
+  private spares({ lamp }: Line) {
+    const { fixtures, streets } = this.grid;
+    const block = blockAround({ at: lamp.base, center: lamp.roadCenter }, streets());
+    return fixtures().every(
+      (fixture) =>
+        (fixture.kind !== 'signal' && fixture.kind !== 'pedestrian-signal') ||
+        orderAt(block, fixture.base) === 0,
+    );
   }
 
   private follow(fault: Fault, { time, now, lively, bounds, receipt }: StormScene) {
@@ -287,7 +317,7 @@ export class Cuts {
 
   /** It is over: nothing more happens for a while. */
   private rest(time: number) {
-    this.call = this.fault = undefined;
+    this.call = this.plan = this.fault = undefined;
     this.over = undefined;
     this.notBefore = time + between(CUTS.next, this.chance(8));
   }

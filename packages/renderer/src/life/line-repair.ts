@@ -8,34 +8,33 @@ import { LIFE_ZOOM, PEOPLE } from './config';
 import { walkFlap } from './people';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, hashString } from './random';
-import type { ServiceOrder, ServiceRun } from './service-vehicles';
+import type { ServiceRun } from './service-vehicles';
 import type { LifeWorld, VisibleAgent } from './simulate';
 import { Paint } from './vehicles';
 
-/** Sent with every step from the moment a line is down until the crew is `done` or `refused`. */
+/**
+ * Sent with every step from the moment a line is down until the crew is `done` or `refused`; and
+ * before that for each line that might come down, to `scout` whether they could get to it at all.
+ */
 export type RepairCall = {
   /** New for every one. */
   id: number;
   /** The pole that lost its line, and the middle of the street beside it, [lng, lat]. */
   at: readonly [number, number];
   street: readonly [number, number];
+  scout?: true;
 };
 /** How far they are, with every frame while the call is sent. */
 export type RepairReceipt = {
   id: number;
-  /** `refused`: nobody can come. `done`: the line is up again, and they pack up. */
-  state: 'coming' | 'working' | 'done' | 'refused';
+  /**
+   * `refused`: nobody can come. `done`: the line is up again, and they pack up. `able`: they could
+   * come, for all that is known before they set out.
+   */
+  state: 'able' | 'coming' | 'working' | 'done' | 'refused';
 };
 /** A line truck's arm, as it is seen from above: where its basket is, [lng, lat], and whether they work on the line. */
 export type Boom = { to: [number, number]; works: boolean };
-
-/** Who drives the city's trucks (life/service-vehicles.ts). */
-type Fleet = {
-  /** It is a live object: how it goes is read off it at every step. */
-  send(order: ServiceOrder): Pick<ServiceRun, 'standing' | 'over'>;
-  release(id: string): void;
-  cancel(id: string): void;
-};
 
 /** What they do once the truck stands at the pole, s from then: the boom swings out, is there, is folded back, lies on the truck again, and off they go. */
 export const SHIFT = { swings: 1.2, up: 4.4, folds: 18.4, folded: 21.6, leaves: 24.5 } as const;
@@ -56,12 +55,19 @@ function outAt(standing: number) {
   return share * share * (3 - 2 * share);
 }
 
-/** Where the truck is to stop: with the pole to its right, and a little ahead. */
+/** Where the truck is best to stop: with the pole to its right, and a little ahead. */
 function stopFor({ at, street }: RepairCall): [number, number] {
   const { to, from } = localMetricProjection(at);
   const [x, y] = to(street);
   const back = BOOM.before / Math.max(1e-6, Math.hypot(x, y));
   return from([-y * back, x * back]);
+}
+/** The curb where it can stop, from where the boom gets to the pole. */
+function curbFor(call: RepairCall, { service }: LifeWorld): [number, number] | undefined {
+  const curb = service.curbBy(stopFor(call), 'linetruck', BOOM.reach);
+  if (!curb) return undefined;
+  const [x, y] = localMetricProjection(call.at).to(curb);
+  return Math.hypot(x, y) < BOOM.reach ? curb : undefined;
 }
 /** Places on and round the truck, m ahead of its middle and to its right. */
 function aboutTruck({ lng, lat, ahead, side }: VisibleAgent) {
@@ -92,7 +98,7 @@ type Job = {
   call: RepairCall;
   /** The truck's. */
   id: string;
-  run: Pick<ServiceRun, 'standing' | 'over'>;
+  run: ServiceRun;
   /** The line is up; and the truck may go. */
   done: boolean;
   released: boolean;
@@ -101,12 +107,9 @@ type Job = {
 export class LineRepair {
   receipt: RepairReceipt | undefined;
   private job: Job | undefined;
+  private scouted: RepairReceipt | undefined;
 
   constructor(private readonly world: LifeWorld) {}
-
-  private get service() {
-    return (this.world as LifeWorld & { service?: Fleet }).service;
-  }
 
   /** Who is called just now, if anyone. */
   answer(call: RepairCall | undefined) {
@@ -115,25 +118,32 @@ export class LineRepair {
     // Whoever has mended it still packs up by themselves.
     if (job && job.call.id !== call?.id && (call || !job.done || job.released)) this.drop(job);
     if (!call) return;
+    if (call.scout) {
+      if (this.scouted?.id !== call.id)
+        this.scouted = { id: call.id, state: curbFor(call, this.world) ? 'able' : 'refused' };
+      this.receipt = this.scouted;
+      return;
+    }
     this.job ??= this.send(call);
-    this.receipt = { id: call.id, state: this.job ? stateOf(this.job) : 'refused' };
+    this.receipt = { id: call.id, state: stateOf(this.job) };
   }
   private drop({ id, done, released }: Job) {
-    if (!done) this.service?.cancel(id);
-    else if (!released) this.service?.release(id);
+    if (!done) this.world.service.cancel(id);
+    else if (!released) this.world.service.release(id);
     this.job = undefined;
   }
-  private send(call: RepairCall): Job | undefined {
-    const { service } = this;
-    if (!service) return undefined;
+  private send(call: RepairCall): Job {
     const id = `line/${call.id}`;
     const job: Omit<Job, 'run'> = { call, id, done: false, released: false };
-    const run = service.send({
+    const run = this.world.service.send({
       id,
       craft: 'linetruck',
       paint: Paint.white,
       seed: hashString(id),
-      next: () => (job.done ? 'done' : { at: stopFor(call), seconds: Infinity }),
+      next: () => {
+        const at = !job.done && curbFor(call, this.world);
+        return at ? { at, seconds: Infinity } : 'done';
+      },
     });
     return Object.assign(job, { run });
   }
@@ -143,7 +153,7 @@ export class LineRepair {
     if (job?.run.standing === undefined) return;
     if (job.run.standing >= SHIFT.folded) job.done = true;
     if (job.released || job.run.standing < SHIFT.leaves) return;
-    this.service?.release(job.id);
+    this.world.service.release(job.id);
     job.released = true;
   }
 
@@ -171,7 +181,7 @@ export class LineRepair {
   }
   clear() {
     if (this.job) this.drop(this.job);
-    this.receipt = undefined;
+    this.receipt = this.scouted = undefined;
   }
 }
 

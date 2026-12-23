@@ -1831,7 +1831,7 @@ describe('live motion preference', () => {
         call,
       ) {
         calls.push(call);
-        this.receipt = call && { id: call.id, state };
+        this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
       });
       const heard = await night({ life: { time: 1320, wind: 'storm' } });
       const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
@@ -1852,7 +1852,8 @@ describe('live motion preference', () => {
       expect(outages()).toMatchObject([{ on: true }, { on: false, cause: 'storm' }]);
       expect([lit(), atlas.getSurroundings().dark]).toEqual([1, false]);
       expect(calls.at(-1)).toBeUndefined();
-      expect(new Set(calls)).toEqual(new Set([undefined, call]));
+      // First whether they could come, and then they are called.
+      expect([...new Set(calls)]).toEqual([undefined, { ...call, id: -1, scout: true }, call]);
     });
 
     it.each([

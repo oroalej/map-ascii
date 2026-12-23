@@ -1,7 +1,7 @@
 import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOM, LineRepair, SHIFT, type RepairCall } from './line-repair';
-import type { ServiceOrder, ServiceRun, ServiceStop } from './service-vehicles';
+import type { DrivingRun, ServiceOrder, ServiceRun, ServiceStop } from './service-vehicles';
 import type { LifeWorld, VisibleAgent } from './simulate';
 
 const { from, to } = localMetricProjection([123, 13]);
@@ -12,15 +12,19 @@ type Run = Pick<ServiceRun, 'standing' | 'over'>;
 let orders: ServiceOrder[], run: Run;
 const release = vi.fn(),
   cancel = vi.fn();
-let world: { service?: unknown };
+/** Where the nearest curb is, m, if there is one. */
+let curb: [number, number] | undefined;
+const curbBy = vi.fn(() => curb && from(curb));
 let repair: LineRepair;
 beforeEach(() => {
   orders = [];
   run = {};
   release.mockClear();
   cancel.mockClear();
+  curbBy.mockClear();
+  curb = [1 - BOOM.before, -8];
   const send = (order: ServiceOrder) => (orders.push(order), run);
-  world = { service: { send, release, cancel } };
+  const world = { service: { send, release, cancel, curbBy } };
   repair = new LineRepair(world as unknown as LifeWorld);
 });
 /** One step of the simulation, with the truck standing at the pole for so long by now. */
@@ -58,11 +62,12 @@ describe('the call', () => {
     expect(step()).toBe('coming');
     expect(orders).toHaveLength(1);
     expect(orders[0]).toMatchObject({ craft: 'linetruck' });
-    const next = () => orders[0]!.next({} as ServiceRun);
+    const next = () => orders[0]!.next({} as DrivingRun);
     expect(next()).toMatchObject({ seconds: Infinity });
     // On the pole's side of the street, a little before it: whoever drives there has it to the right.
-    const [x, y] = to((next() as ServiceStop).at);
-    expect([x, y].map(Math.round)).toEqual([1 - BOOM.before, -9]);
+    const [looked] = curbBy.mock.lastCall as unknown as [[number, number]];
+    expect(to(looked).map(Math.round)).toEqual([1 - BOOM.before, -9]);
+    expect(to((next() as ServiceStop).at).map(Math.round)).toEqual([1 - BOOM.before, -8]);
     expect(step(0)).toBe('working');
     expect(step(SHIFT.folds)).toBe('working');
     expect(step(SHIFT.folded)).toBe('done');
@@ -87,10 +92,20 @@ describe('the call', () => {
     step();
     run.over = 'no-way';
     expect(step()).toBe('refused');
-    world.service = undefined;
-    repair = new LineRepair(world as unknown as LifeWorld);
-    expect(step()).toBe('refused');
-    expect(orders).toHaveLength(1);
+    // The curb is taken by now, and there is no other from where they could get to it.
+    curb = [1 - BOOM.reach, 0];
+    expect(orders[0]!.next({} as DrivingRun)).toBe('done');
+  });
+
+  it('only looks whether they could get there while the line may still come down', () => {
+    const scout = (id: number) => step(undefined, { ...call, id, scout: true });
+    expect([scout(-1), scout(-1)]).toEqual(['able', 'able']);
+    curb = undefined;
+    expect(scout(-1)).toBe('able');
+    expect(curbBy).toHaveBeenCalledOnce();
+    expect(scout(-2)).toBe('refused');
+    expect(orders).toHaveLength(0);
+    expect(show()).toEqual([truck()]);
   });
 
   it('has them turn back when it is withdrawn, or the map begins anew', () => {

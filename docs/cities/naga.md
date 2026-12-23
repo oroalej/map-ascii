@@ -85,6 +85,7 @@ Harvest and dawn mist (2026-11-05): `climate.crops.rice.harvest` and `climate.mi
 - **Straw burning.** Open burning of rice straw is illegal under [RA 9003 Sec. 48(3)](https://lawphil.net/statutes/repacts/ra2001/ra_9003_2001.html), which counts agricultural waste as solid waste and sets P300–P1,000 and/or 1–15 days. [RA 8749 Sec. 20](https://lawphil.net/statutes/repacts/ra1999/ra_8749_1999.html) is a ban on incineration and exempts traditional agricultural burning, so it isn't the basis here. The map shows burning because [PhilRice](https://www.philrice.gov.ph/dont-burn-rice-straw-philrice/) and others report it as common nationally, not because it is allowed. No source gives a time of day: 15:00–18:00 is illustrative. Remove `burningHours` to show none.
 - **Mist.** No monthly fog record was found for Bicol or any Philippine station. The densities are illustrative, scaled from 1991–2020 PAGASA humidity and minimum temperature at [Daet](https://en.wikipedia.org/wiki/Daet) and [Legazpi](https://en.wikipedia.org/wiki/Legazpi,_Albay), a weak proxy: humidity varies only 82–90 %.
 - **Showers.** (2026-12-23) Days with rain (at least 1 mm) are PAGASA's 1991–2020 normals for [Daet](https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf), about 60 km to the north-northwest. PAGASA lists no normals for Naga or Pili; Legazpi, the next nearest, has 195 such days a year to Daet's 183. How long a shower lasts and how often one comes on the map are illustrative.
+- **Floods.** (2026-12-24) `climate.floods` has 13 barangays from the City Government of Naga's [Contingency Plan 2023–2028](https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf), Table 10, "Estimated Population at Risk from Regular to Frequent Flooding". Each is a circle as large as the hectares given there, round the middle of the barangay, since the plan doesn't say where in it the water stands. The fourteenth is Ninoy and Cory Avenue, from [Executive Order No. 051, s. 2025](https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf), on recurrent flooding there. Which streets fill in and between them, how deep and how fast is illustrative. A real map of low ground exists (Project NOAH's flood hazard maps), but could not be reached.
 - **Calendar.** September–October drying fits the sources. [NFA Bicol](https://www.bicolmail.net/single-post/nfa-beats-traders-in-buying-farmers-harvest) puts the dry-season peak in April with harvest into May, later than the calendar's Mar 10–Apr 8 drying window, which still needs checking with farmers.
 
 The owner's two Google Maps screenshots establish requested Carolina/Panicuason/San Isidro and Pacol/Cararayan coverage only. Geometry is independently derived from Copernicus Sentinel-2 L2A tile 51PWR acquisitions 2026-04-05, 2026-04-18 and 2026-09-25, using its native UTM 51N transforms under the [Sentinel data licence](https://cds.climate.copernicus.eu/licences/ec-sentinel). The two draft packs retain approximately 150.34 and 337.87 hectares respectively, with agricultural rather than crop-specific evidence. Clear seasonal vegetation change and field structure distinguish open fields from permanent canopy; cloudy, persistently green, built-up and uncertain patches are omitted. Complete OSM buildings, full-width roads/paths, water, woods, farmland and a separately cached built-up extract are excluded. Territory clipping, simplification and hole-preserving decomposition retain only disjoint simple rings. Boundaries are 10 m imagery estimates, not surveyed parcels. Future OSM farmland mapping requires removing/subtracting curated overlaps because the current merge only warns. Raw imagery identifiers, queries, frozen input hashes, derivation scripts and omission notes remain in the task's `source-inputs/` until cleanup; the actual Copernicus source is credited in the map attribution.
@@ -560,3 +561,40 @@ For the balut vendor, set the Time to 22:00 (or 18:00 from September to April, w
 For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot here in every month, and only the live wind brings showers. Click the cart: four or five children run over at `/naga?lat=13.609874&lng=123.173194&z=19`, and four at `/naga?lat=13.619336&lng=123.176378&z=19`. It stays hot until 14:30 where the sun is 45° up that long, so in December until about 13:25, and from February to September all the while. With the Time on Live before noon or later in the afternoon the bell rings and one child comes, or nobody.
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
+
+## Street works
+
+The pack's `life.works` has a garbage round from 05:00 to 11:00 and road repairs from 07:00 to 17:00 (SPEC §4 "Street works"). Both are illustrative simulations, not the city's collection schedule or a record of real projects.
+
+- **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
+- **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+
+With `share` 0.42 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 63% of days, two on 33% and none on 4%, never three (120 days from December 24, 2026, in the simulation).
+
+For owner review in `pnpm dev`, one place for each day, in today's city. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
+
+| Day | Where |
+| --- | --- |
+| December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
+| December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
+| December 26 | `/naga?lat=13.62346&lng=123.18024&z=19` |
+| December 27 | `/naga?lat=13.62505&lng=123.18864&z=19` |
+| December 28 | `/naga?lat=13.62304&lng=123.18192&z=19` |
+| December 29 | `/naga?lat=13.62344&lng=123.18031&z=19` |
+| December 30 | `/naga?lat=13.62654&lng=123.18275&z=19` |
+| December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
+| January 1, 2027 | `/naga?lat=13.62375&lng=123.18789&z=19` |
+| January 2 | `/naga?lat=13.62505&lng=123.18864&z=19` |
+
+## Storms
+
+What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). The depth from which small vehicles stay out, 33 cm or half a tire, is the gauge used in Metro Manila ("not passable to all types of light vehicles"); no gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it.
+
+For owner review in `pnpm dev`, set the Wind to Storm in the menu:
+
+| What | Where |
+| --- | --- |
+| Flooded streets, full after two and a half minutes | `/naga?lat=13.62201&lng=123.18757&z=19.5` and `/naga?lat=13.61662&lng=123.19312&z=19` |
+| The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
+| A line that comes down, at 22:00 | `/naga?lat=13.62635&lng=123.18330&z=19` |
+| A fallen branch | `/naga?lat=13.62603&lng=123.18208&z=19.5` |

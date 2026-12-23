@@ -50,6 +50,8 @@ const report = vi.fn();
 const crackled = vi.fn();
 let time: number;
 let scene: Partial<StormScene>;
+/** What a crew says when it is asked about a line, by how far east it is, m. */
+let scouts: (x: number) => RepairReceipt['state'] | undefined;
 beforeEach(() => {
   report.mockClear();
   crackled.mockClear();
@@ -58,6 +60,7 @@ beforeEach(() => {
   poles = [];
   touches = [];
   scene = {};
+  scouts = () => 'able';
   time = 0;
   cuts = open();
 });
@@ -79,6 +82,8 @@ const run = (seconds: number, until = () => false) => {
   for (const end = time + seconds; time < end && !until();) {
     time += 0.25;
     const now = time * 1000;
+    const { call } = cuts;
+    const state = call?.scout && scouts(Math.round(to(call.at)[0]));
     cuts.step({
       time,
       now,
@@ -89,6 +94,7 @@ const run = (seconds: number, until = () => false) => {
       storm: true,
       moment: time,
       ...scene,
+      ...(state && { receipt: { id: call.id, state } }),
     });
     power.tick(now, false);
   }
@@ -205,6 +211,47 @@ describe('where it comes down', () => {
   it('is nearer to the middle if there is a lamp', () => {
     fixtures = [80, -80, 85, -85, 90, -90, 50].map((x) => post(x));
     expect(where()).toEqual([50, 0]);
+  });
+});
+
+describe('whom it asks first', () => {
+  const at = () => power.outage?.fault && Math.round(to(power.outage.fault.at)[0]);
+
+  it('is a crew, about each line until they could get to one', () => {
+    const asked: number[] = [];
+    scouts = (x) => (asked.push(x), x === 45 ? 'able' : 'refused');
+    first();
+    expect(at()).toBe(45);
+    expect(asked.at(-1)).toBe(45);
+    expect(new Set(asked).size).toBe(asked.length);
+    // Nobody is on their way yet.
+    expect(cuts.call).toBeUndefined();
+  });
+
+  it('brings one down all the same if they can get to none, or don’t say', () => {
+    const asked: number[] = [];
+    scouts = (x) => (asked.push(x), 'refused');
+    first();
+    expect(asked).toHaveLength(3);
+    expect(at()).toBe(asked[0]);
+
+    [power, time] = [new Power(), 0];
+    cuts = open();
+    scouts = () => undefined;
+    run(400, () => !!cuts.call?.scout);
+    const since = time;
+    run(400, cut);
+    expect(time - since).toBeCloseTo(CUTS.asks, 0);
+  });
+
+  it('asks no more once the view moves or the storm is over', () => {
+    scouts = () => undefined;
+    run(400, () => !!cuts.call?.scout);
+    scene = { storm: false };
+    run(0.25);
+    expect(cuts.call).toBeUndefined();
+    run(CUTS.asks + 1);
+    expect(cut()).toBe(false);
   });
 });
 

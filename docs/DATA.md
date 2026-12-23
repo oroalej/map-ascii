@@ -148,6 +148,8 @@ Optional `life.peddlers` contains at most eight unique sourced goods IDs, each w
 
 Optional `life.emergency` supplies per-kind `max` (0–3) and `[min,max]` simulated-second intervals. Ambulance/fire include `dwell_s`; police include `call_every_s` and `call_s`. At least one kind and a `source` are required. `exclude` lists station OSM identities to omit. These are illustrative settings, without dispatch or construction-history claims. Step 08 validates the generated `CityEmergency` payload and its graph/target references; the browser uses the corresponding plain codec guard.
 
+Optional `life.works` is what the city does on its streets, with at least one of two parts. `collection` is the garbage round: `hours` as `{ from, to }`, local hours within one day (`from` before `to`). `repairs` is the road repairs: `hours`, in which a crew goes through all its stages, and `share`, how much of the city has one on a day, above 0 and up to 1. It is the share of the squares of about 600 m (tiles of zoom 16) that would have one if there were room everywhere; those without a fitting street go without. Each part has its own `source` list, which stays in the pack. Say in the notes what a source really shows: which street is dug up when, the route of the truck, the crews and how many people come out are illustrative. No configuration means none of it.
+
 Optional `life.parking` holds daily curves `lot`, `centre` and `home` (each a share of the parked cars already placed, in the rhythm curve's format) and a required `source`. Without it, every parked car stays.
 
 Optional `life.flyways` lists at most eight roosts: `species` (`egret` or `bat`), `roost` as `[lng, lat]`, one to eight `bearings` in degrees, `distance_m` (500–30,000), `dusk` and `dawn` windows as `[from, to]` local times, and a required `source`. Write an unsourced site or hour as illustrative in `source`.
@@ -201,6 +203,9 @@ City {                           // cities/<slug>/city.json
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
     // counts them, January first. Without it, it rains only in a storm.
     showers?: { rainyDays: number[]; source: string };
+    // Low ground whose streets fill first after long rain (SPEC.md §4 "Storms"): up to 24 circles,
+    // [lng, lat] and m. Without it, water stands wherever chance has put a hollow.
+    floods?: { lowlands: { name: string; at: [number, number]; radius: number }[]; source: string; notes?: string };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: { mix: Partial<Record<'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle', number>>; source: string };

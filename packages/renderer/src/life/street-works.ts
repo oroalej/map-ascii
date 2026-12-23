@@ -4,7 +4,9 @@
  * runs, and nobody's day is any different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
+import { GarbageRound } from './garbage-round';
 import type { LngLatBounds } from './procession';
+import { RoadRepair } from './road-repair';
 import type { LifeEnv, LifeWorld, VisibleAgent } from './simulate';
 
 /**
@@ -26,13 +28,16 @@ export type WorksThing = {
 };
 
 export class StreetWorks {
-  constructor(
-    private readonly config: RuntimeStreetWorks,
-    private readonly world: LifeWorld,
-  ) {}
+  private readonly round?: GarbageRound | undefined;
+  private readonly repairs?: RoadRepair | undefined;
+  constructor(config: RuntimeStreetWorks, world: LifeWorld) {
+    this.round = config.collection && new GarbageRound(config.collection, world);
+    this.repairs = config.repairs && new RoadRepair(config.repairs, world);
+  }
 
   step(dt: number, env: LifeEnv, zoom: number | undefined) {
-    void [dt, env, zoom, this.config, this.world];
+    this.round?.step(dt, env, zoom);
+    this.repairs?.step(dt, env);
   }
   /** Adds whoever and whatever is to be seen of them. */
   show(
@@ -41,7 +46,11 @@ export class StreetWorks {
     bounds: LngLatBounds | undefined,
     maxAgents: number,
   ) {
-    void [admitted, zoom, bounds, maxAgents];
+    this.round?.show(admitted, maxAgents);
+    this.repairs?.show(admitted, zoom, bounds, maxAgents);
   }
-  clear() {}
+  clear() {
+    this.round?.clear();
+    this.repairs?.clear();
+  }
 }
