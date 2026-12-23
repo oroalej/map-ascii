@@ -453,6 +453,8 @@ void main() {
   }
   // The scene has no mapped crowns to say so.
   if (u_grow == ${Grow.mapped}) seen.a = float(u_held);
+  // Its shade is no bare ground, which would show its grain in the flashlight.
+  if (glyph == ' ') color = vec3(0.0);
   // Brighter than a character can be, it keeps its hue.
   put(glyph, color / max(1.0, max(color.r, max(color.g, color.b))), seen);
 }

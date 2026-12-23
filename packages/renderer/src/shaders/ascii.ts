@@ -296,7 +296,7 @@ void main() {
   int glyph = int(pick.a * 255.0 + 0.5);
   float lit = litAt(at / box);
   if (lit > 0.0) {
-    // Bare ground shows its grain. Black is no ground: it is kept clear round someone, or an edge.
+    // Bare ground shows its grain. Black is no ground: a gap, or kept clear round someone.
     if ((glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph += lit > 0.8 ? ${LETTERS.indexOf(':')} : ${LETTERS.indexOf('.')};
     pick.rgb = relit(pick.rgb, lit);
   }

@@ -1,15 +1,14 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
-import { MOMENTS } from './life/moments';
 export type { EmojiCue } from './life/emoji';
-import { spawnMargin } from './life/births';
 import {
   bandVisibility,
   CLASS_ZOOM,
   UTILITY_ZOOM,
   SEASON_ZOOM,
   EMOJI_ZOOM,
+  SPEECH_ZOOM,
   shopHours,
   shopOpen,
   resolveSeason,
@@ -185,6 +184,7 @@ import {
   LIFE_TILE_MIN_ZOOM,
   FLOOD,
   SHOP,
+  spawnMargin,
   STREETLIGHT,
   windowShareUniform,
   type Activity,
@@ -213,7 +213,8 @@ import { installationLamps, type InstallationFixture } from './life/seasonal-ins
 import { candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
-import { EMPTY_FOLKLORE, type FolklorePacket, type FolkloreCalendar } from './life/folklore';
+import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
+import { EMPTY_FOLKLORE } from './life/folklore-config';
 import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
@@ -231,7 +232,7 @@ import { NO_FIREWORK_SITES, residentialFireworkSites } from './fireworks-sites';
 import { createInlineHostLazy, createWorkerHost, type FrameView } from './life/host';
 import { createThrongPool } from './life/throng-pool';
 import { deferredHost } from './life/deferred-host';
-import { Glide, sameOrder } from './life/glide';
+import type { Glide } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
@@ -876,7 +877,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const livePause = new LivePauseOffset();
   /** The answer that is drawn; its agents are drawn further along (`lifeAgents`). */
   let drawnLife: FrameView | undefined;
-  const glide = new Glide();
+  let glide: Glide | undefined;
+  /** Everyone as they are drawn. Before what draws them has come, that is the latest answer. */
+  const posed = (): Pick<Glide, 'view' | 'agents' | 'fastest'> => {
+    if (glide) return glide;
+    const view = lifeView();
+    return { view, agents: view?.agents ?? [], fastest: 0 };
+  };
   /** Timing stats (`getStats`): when recent frames were drawn, and smoothed durations. */
   const drawTimes: number[] = [];
   let frameMs = 0;
@@ -1682,6 +1689,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * whose camera follows someone until that moves too, or they would shake in the middle.
    */
   const easeLife = () => {
+    if (!glide) return;
     if (carried) glide.forget(carried.id);
     glide.hold(hold?.still ?? inspected?.id ?? hand?.petting);
     if (!lifePause.inspecting) glide.accept(host.latest(), lifePause.time);
@@ -1806,7 +1814,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.accepted(tapBatch);
       }
       easeLife();
-      drawnLife = glide.view;
+      drawnLife = posed().view;
       // What is no agent doesn't wait for them.
       const latest = lifeView();
       for (const { tap, action, reply, went, note } of taps.consume(
@@ -1869,7 +1877,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The hand hears of it at once too: the picture may have them a little later (Hand.look).
       hand?.answer(latest?.hold);
       agents = drawnLife?.agents ?? [];
-      eased = glide.agents;
+      eased = posed().agents;
       // Whoever is in the hand is drawn by itself, and leaves no light or shadow behind.
       const inHand = carried?.id;
       if (inHand !== undefined && eased.some(({ inspectionId }) => inspectionId === inHand)) {
@@ -1881,7 +1889,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const answered = agents;
       if (outageCrowd || currentOutage()) {
         eased = inOutage(eased, at);
-        agents = packedFor === answered && sameOrder(eased, outageCells) ? outageCells : eased;
+        agents =
+          packedFor === answered && touch!.sameOrder(eased, outageCells) ? outageCells : eased;
       }
       packedFor = answered;
       outageCells = agents;
@@ -1905,7 +1914,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     } else {
       clearTaps();
       clearFolklore();
-      glide.clear();
+      glide?.clear();
       if (!lifeShown) return;
     }
     // Nothing out, and the texture already empty: nothing to upload.
@@ -1917,7 +1926,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return;
     }
     const trackSpeech =
-      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= MOMENTS.zoom) ||
+      (options.dialogue && speechEnabled && !inPast() && camera.zoom >= SPEECH_ZOOM) ||
       (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM);
     if (trackSpeech && speechSpeakers.members.length !== targets.cols * targets.rows)
       speechSpeakers.members = new Uint8Array(targets.cols * targets.rows);
@@ -1966,7 +1975,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       now - Math.max(lastInput, rideMovedAt) < CUES_REST_MS ||
       !lifeActive() ||
       !watch.watched() ||
-      camera.zoom < (kind === 'speech' ? MOMENTS.zoom : EMOJI_ZOOM) ||
+      camera.zoom < (kind === 'speech' ? SPEECH_ZOOM : EMOJI_ZOOM) ||
       !targets ||
       !placement ||
       !lifeAgents.length ||
@@ -2665,7 +2674,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     rideAnchor = nextAnchor(now, rideAnchor, followInterval(stillCostMs, frameEvery));
     // Where they are drawn next, so they stand still in the middle.
     easeLife();
-    if (!ride.see(glide.agents, glide.view?.generation, dt)) {
+    const { agents, view: seen } = posed();
+    if (!ride.see(agents, seen?.generation, dt)) {
       endRide('lost');
       return;
     }
@@ -2828,6 +2838,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ]).then(
           (modules) => {
             [surfaces, roads, drawings, touch] = modules;
+            glide = new touch.Glide();
+            // Whom the pointer holds already stays there.
+            glide.accept(lifeView(), lifePause.time);
             touches = new touch.Touches();
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
@@ -3132,7 +3145,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         size: cssSize(),
         dpr,
         daylight,
-        moon,
         lively: lifeRunning(),
         reducedMotion,
       });
@@ -3205,9 +3217,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       showers = clouds?.bursts(now) ?? showers;
       if (showers.length) touching = [...touching, ...clouds!.drawn(now)];
-      const moths = lifeRunning() && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
+      // By the clock, like the rest here: a window without the focus still draws a light that moves.
+      const lively = lifeActive() && !lost;
+      const moths = lively && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
-      if (fireflies && !fireflies.idle(1 - daylight, camera.zoom) && lifeRunning())
+      if (lively && fireflies && !fireflies.idle(1 - daylight, camera.zoom))
         touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
@@ -3649,7 +3663,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (now - rideMovedAt < ACTIVE_MS ||
           touching.some(({ draw }) => draw) ||
           wetness.rain > 0 ||
-          outpacesIdle(glide.fastest, metersPerCssPx(camera) / dpr));
+          outpacesIdle(posed().fastest, metersPerCssPx(camera) / dpr));
       // Only whole pictures say what the tier costs: the rest are only whoever moves.
       if (!qualityWarmupDraw && fresh)
         previousDraw = { at: now, cpuMs: performance.now() - frameStart };
@@ -3883,7 +3897,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     generation: () => drawnLife?.generation,
     zoom: () => camera.zoom,
     find: (id) => lifeView()?.agents.find(({ inspectionId }) => inspectionId === id),
-    shown: (id) => glide.agents.some(({ inspectionId }) => inspectionId === id),
+    shown: (id) => posed().agents.some(({ inspectionId }) => inspectionId === id),
     drop: dropHold,
     stir: (stirred, at) => touches!.add(stirred, at),
     heard: (what) => emit('interact', what),

@@ -16,7 +16,6 @@ const view: FlashlightView = {
   size: { width: 800, height: 600 },
   dpr: 2,
   daylight: 0,
-  moon: 0,
   lively: true,
   reducedMotion: false,
 };
@@ -47,16 +46,14 @@ it('reaches as far on the ground at every zoom, but neither a dot nor the whole 
 });
 
 it('gives back what the night takes from a color, a touch warmer', () => {
-  const warm = dayOver(1, 0);
-  expect(warm).toEqual([...FLASHLIGHT.warmth]);
-  // The night takes the most from red and the least from blue, and less under a full moon.
-  const [night, moonlit] = [dayOver(0, 0), dayOver(0, 1)];
-  for (const [r, g, b] of [night, moonlit]) {
-    expect(r).toBeGreaterThan(g);
-    expect(g).toBeGreaterThan(b);
-    expect(b).toBeGreaterThan(1);
-  }
-  expect(night[0]).toBeGreaterThan(moonlit[0]);
+  expect(dayOver(1)).toEqual([...FLASHLIGHT.warmth]);
+  // The night takes the most from red and the least from blue.
+  const [r, g, b] = dayOver(0);
+  expect(r).toBeGreaterThan(g);
+  expect(g).toBeGreaterThan(b);
+  expect(b).toBeGreaterThan(1);
+  // Not so much more that what is gray by night too turns yellow.
+  expect(r / b).toBeLessThan(1.5);
 });
 
 describe('in the hand', () => {

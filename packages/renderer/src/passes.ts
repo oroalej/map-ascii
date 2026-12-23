@@ -12,7 +12,8 @@ import {
 import { LIFE_AGENT_MASK } from './life/turn-signals';
 import type { ProcessionRoute } from '@atlas/shared';
 import { project } from './camera';
-import { EMPTY_FOLKLORE, type FolklorePacket } from './life/folklore';
+import type { FolklorePacket } from './life/folklore';
+import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
 import type { SignalOffsets } from './life/signals';

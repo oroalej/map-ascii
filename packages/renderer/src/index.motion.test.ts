@@ -40,6 +40,7 @@ import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
 import { asciiPass } from './ascii';
+import { drawMoving } from './drawings';
 import {
   cellPass,
   crownPass,
@@ -1034,6 +1035,23 @@ describe('live motion preference', () => {
     expect(out.length).toBeGreaterThan(0);
     expect(out.length).toBeLessThanOrEqual(6);
     for (const [, lat] of out) expect(lat).toBeLessThan(0);
+    // In a window without the focus too, where the flashlight still follows the mouse. The light is
+    // still enough for its moths to stay.
+    const touches = () => {
+      vi.mocked(asciiPass).mock.lastCall![4].drawMoving!({} as never);
+      return vi.mocked(drawMoving).mock.lastCall![3].touches!.map(({ id, at }) => [id, at]);
+    };
+    input.intents!.mouse!([150, 10]);
+    trees();
+    const flying = touches();
+    expect(flying.length).toBeGreaterThan(1);
+    visibility.watched = false;
+    input.intents!.mouse!([150.5, 10]);
+    draw(at + 16);
+    expect(vi.mocked(asciiPass).mock.lastCall![4].light!.at).toEqual([150.5, 10]);
+    expect(touches()).toHaveLength(flying.length);
+    visibility.watched = true;
+    input.intents!.mouse!(null);
     atlas.setLife({ wind: 'storm' });
     expect(trees()).toEqual([]);
     // Once the last drops have fallen.
@@ -4456,6 +4474,9 @@ describe('label focus in the renderer frame', () => {
       lifeWorker: false,
       stepPace: true,
     });
+    await vi.dynamicImportSettled();
+    // Gliding comes with the drawings, after the first frame.
+    draw(at);
     await vi.dynamicImportSettled();
     const raster = {
       owners: new Uint32Array(20_000).fill(1),
