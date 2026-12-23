@@ -1,10 +1,13 @@
 import { beforeEach, expect, it } from 'vitest';
 import { metersPerUnit, tileToLngLat, lngLatToTile } from '../raster/geometry';
+import { activityLevels } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
-import type { HoldReceipt, LifeHold } from './hold';
-import { LIFTING } from './lifting';
+import { holdOf, type HoldReceipt, type LifeHold } from './hold';
+import { liftable, LIFTING } from './lifting';
 import { LifeWorld, type Gatherer, type LifeTile, type Mover, type TileLife } from './simulate';
 import { left, parent } from './testing/continuity';
+import { RAIL_CROSSING } from './rail-crossings';
+import { VEHICLES } from './vehicles';
 
 const WALK = 1.2,
   DRIVE = 5;
@@ -12,10 +15,16 @@ const WALK = 1.2,
 const SIDEWALK = 206.5,
   STREET = 200,
   PARK = 300,
-  FAR_BANK = 430;
+  FAR_BANK = 430,
+  TRACK = 500;
 
+type At = readonly [number, number];
 /** A street with a sidewalk and a crossing, a path through a park, and another across the river. */
-function town(tile = left, oneway: -1 | 0 | 1 = 0): LifeTile {
+function town(
+  tile = left,
+  oneway: -1 | 0 | 1 = 0,
+  tracks?: { kind: LifeLine; from: At; to: At },
+): LifeTile {
   const b = new LifeBuilder(),
     pm = 1 / metersPerUnit(tile),
     corner = lngLatToTile(tile, ...tileToLngLat(left, { x: 0, y: 0 }));
@@ -34,6 +43,7 @@ function town(tile = left, oneway: -1 | 0 | 1 = 0): LifeTile {
   line(FAR_BANK, LifeLine.path, 3);
   b.line([at(400, 150), at(400, PARK)], LifeLine.path, 3, 7);
   b.area('crossing', [[at(396, 194), at(404, 194), at(404, 205), at(396, 205), at(396, 194)]]);
+  if (tracks) b.line([at(...tracks.from), at(...tracks.to)], tracks.kind);
   block(100, false);
   block(200, true);
   b.obstacle([at(150, 312), at(180, 312)], false);
@@ -43,6 +53,8 @@ function town(tile = left, oneway: -1 | 0 | 1 = 0): LifeTile {
 let world: LifeWorld;
 let life: TileLife;
 const load = (tile: LifeTile) => {
+  // One with the same key would stay.
+  world.clearTiles();
   world.sync([tile]);
   life = world.resident(tile.key)!;
   life.movers.length = life.gatherers.length = life.stalls.length = life.parked.length = 0;
@@ -219,6 +231,28 @@ it('lets nobody stand about on a crossing', () => {
 });
 
 it.each([
+  ['a person', 'between the rails', LifeLine.rail, PARK - 15, PARK],
+  ['a person', 'where a path leads over them', LifeLine.rail, PARK, PARK],
+  ['a person', 'on a train that stands by', LifeLine.siding, PARK - 15, PARK],
+  ['a tricycle', 'on a level crossing', LifeLine.rail, STREET, STREET],
+] as const)('sets %s let go %s down clear of the trains', (who, _where, kind, y, beside) => {
+  load(town(left, 0, { kind, from: [TRACK, -15], to: [TRACK, 620] }));
+  const m = who === 'a person' ? walker(50) : vehicle(50);
+  expect(drop(grab(m), TRACK, y)).toBe('near');
+  const at = spot(m);
+  expect(Math.abs(at.y - beside)).toBeLessThan(3);
+  // A tricycle that faces the tracks can still stop for a train.
+  const nose = who === 'a person' ? 0 : VEHICLES.tricycle.length / 2 + RAIL_CROSSING.stopBack;
+  expect(Math.abs(at.x - TRACK)).toBeGreaterThan(LIFTING.track + nose * +(at.x < TRACK));
+});
+
+it('sets a tricycle down on a street along the tracks', () => {
+  const beside = STREET - 8;
+  load(town(left, 0, { kind: LifeLine.rail, from: [-15, beside], to: [620, beside] }));
+  expect(drop(grab(vehicle(50)), 300, STREET)).toBe('there');
+});
+
+it.each([
   ['out of reach of a path', 400, 520],
   ['off the loaded map', 400, 5000],
 ])('takes someone let go %s back', (_where, x, y) => {
@@ -227,6 +261,16 @@ it.each([
     from = spot(m);
   expect(drop(hold, x, y)).toBe('back');
   expect(away(m, from.x, from.y)).toBeLessThan(LIFTING.there);
+});
+
+it('puts someone back right where they were, however far from a path', () => {
+  const g = sitter(300, PARK + 40);
+  expect(drop(grab(g), 300, 200, 'back')).toBe('back');
+  const [m] = life.movers;
+  expect(away(m!, 300, PARK + 40)).toBeLessThan(0.1);
+  run(45);
+  expect(Math.abs(spot(m!).y - PARK)).toBeLessThan(1.5);
+  expect(life.scenes.visits.size).toBe(0);
 });
 
 it('leaves someone on open ground exactly there, and they walk back to the path', () => {
@@ -373,6 +417,19 @@ it.each<[string, () => Mover | Gatherer, Partial<LifeHold>?]>([
   expect([...life.movers, ...life.gatherers]).toEqual([m]);
   run(0.5);
   expect(settled()).toBe(true);
+});
+
+it.each<[string, () => Mover | Gatherer]>([
+  ['a jeepney', () => vehicle(50, { vehicle: 'jeepney' })],
+  ['someone at worship', () => Object.assign(sitter(250, 308), { place: 'worship' })],
+  ['a visitor in season', () => Object.assign(sitter(250, 308), { seasonal: 'visitors' })],
+  ['someone with a carabao', () => Object.assign(sitter(250, 308), { carabao: 1 })],
+])('does not offer to lift %s', (_who, spawn) => {
+  expect(liftable(spawn())).toBe(false);
+  const levels = { ...activityLevels(1), season: { visitors: 1, congregations: 1 } };
+  const [agent] = world.visible(19, levels, place(300, 300));
+  expect(agent!.inspectionId).toBeDefined();
+  expect(holdOf(agent!)).toBeUndefined();
 });
 
 it('puts someone back when the hold just stops, or another one begins', () => {

@@ -349,6 +349,18 @@ export class RailCrossings {
     return false;
   }
 
+  /** Whether a vehicle is past its stop, where nothing holds it any more, and not yet clear of the rails. */
+  onCrossing(m: Mover): boolean {
+    const { perMeter } = this;
+    const progress = this.along[m.from]! + m.dir * m.d;
+    const length = (m.vehicle ? VEHICLES[m.vehicle].length : 4) * perMeter;
+    const clear = (RAIL_CROSSING.stopBack + RAIL_CROSSING.pathReach) * perMeter + length;
+    return (this.stops.get(m.line) ?? []).some((stop) => {
+      const past = m.dir * (progress - stop.along) + length / 2;
+      return stop.dir === m.dir && past > 0 && past < clear;
+    });
+  }
+
   /** Whether a point `along` a road (tile units) is within `reach` of a stop at the rails. */
   near(line: number, along: number, reach: number): boolean {
     return (this.stops.get(line) ?? []).some((stop) => Math.abs(stop.along - along) < reach);

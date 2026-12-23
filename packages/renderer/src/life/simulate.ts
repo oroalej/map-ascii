@@ -269,10 +269,11 @@ import {
   type PetHome,
 } from './pet-habits';
 import { petRest, plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
-import { isPet, PETTING, Petting } from './petting';
+import { isPet, leadPace, PETTING, Petting } from './petting';
 import {
   liftable,
   LIFTING,
+  onTracks,
   overWater,
   passerBy,
   pickUp,
@@ -753,8 +754,8 @@ export type LifeEnv = {
   pointerDogs?: ReadonlySet<Mover>;
   /** Who keeps still, and until when: pets under a hand, and whoever was just set down. */
   still?: ReadonlyMap<Mover, number>;
-  /** Cats that don't mind the mouse, and until when (life/petting.ts). */
-  fond?: ReadonlyMap<Mover, number>;
+  /** Cats that don't mind the mouse (life/petting.ts). */
+  fond?: ReadonlyMap<Mover, unknown>;
   diagnostics?: LifeDiagnostics;
   /** Actual render scale, independent of synthetic movement clearance in benchmarks. */
   effectCellMeters?: number;
@@ -1142,7 +1143,14 @@ export class TileLife {
   }
   /** Whether a resting cat runs from the mouse: not when it is fond of it, or the mouse comes softly. */
   private shy(cat: Mover, env: LifeEnv | undefined) {
-    return (env?.gust?.strength ?? 0) > PETTING.startles && !env?.fond?.has(cat);
+    const gust = env?.gust;
+    if (!gust || env.fond?.has(cat)) return false;
+    // A gust that rolls comes in place of the mouse's own breeze, and may be far from here.
+    const strength =
+      gust.roll === undefined
+        ? gust.strength
+        : gustStrength(metricGust(gust, this.tile, this.perMeter), cat.x, cat.y);
+    return strength > PETTING.startles;
   }
   private fleeing(m: Mover) {
     return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
@@ -9068,8 +9076,7 @@ export class TileLife {
       dx = pointer.x - pose.x,
       dy = pointer.y - pose.y;
     const distance = Math.hypot(dx, dy),
-      pace = m.kind === 'cat' ? PETTING.follow.pace : DOG.trot.speed,
-      speed = Math.max(m.speed, pace * this.perMeter),
+      speed = Math.max(m.speed, leadPace(m.kind) * this.perMeter),
       tolerance = Math.max(0.5 * this.perMeter, speed * dt),
       along = dx * m.hx + dy * m.hy,
       to = m.from + m.dir;
@@ -10087,6 +10094,8 @@ export type VisibleAgent = {
   rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
+  /** People nobody picks up, though they look like the rest (life/lifting.ts `liftable`). */
+  stays?: true;
   /** Just set down by the visitor, and still seeing stars. */
   dizzy?: true;
   /** People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold on. */
@@ -10583,6 +10592,7 @@ export class LifeWorld {
     if (life.population >= MAX_TILE_AGENTS) return false;
     if (mover.kind === 'vehicle' && !life.junctionIndex.canSpawnVehicle(trial)) return false;
     if (mover.kind === 'person' && !this.canIdle(life, trial)) return false;
+    if (onTracks(life, trial)) return false;
     if (open && !life.scenes.canCross(trial, place)) return false;
     // Drawn larger than life where cells are wide, they only need the room they really take up.
     if (!guard(life, trial, trial, undefined, false, mover)) return false;
@@ -15411,6 +15421,7 @@ export class LifeWorld {
               ahead,
               flap: 0,
               people: [look],
+              ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };
             const speech = life.momentHost.moments.speech(g) ?? life.momentHost.scenes.speech(g);

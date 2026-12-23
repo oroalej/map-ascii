@@ -2,6 +2,7 @@
  * Petting a cat or a dog (SPEC.md §4 "Holds"): it lies down, and is friendly for a while afterwards.
  * Where animals may go, and what they wait for, stays in `simulate.ts`.
  */
+import { DOG } from './config';
 import type { Mover } from './simulate';
 import type { CalledDogs } from './startle';
 
@@ -22,6 +23,10 @@ export const PETTING = {
 type Pet = Mover & { kind: 'cat' | 'dog' };
 export const isPet = (m: Mover): m is Pet => m.kind === 'cat' || m.kind === 'dog';
 
+/** How fast one that comes along with the visitor goes, m/s. */
+export const leadPace = (kind: Mover['kind']) =>
+  kind === 'cat' ? PETTING.follow.pace : DOG.trot.speed;
+
 /** Whatever it was at, it lies down here. */
 function lieDown(pet: Mover) {
   pet.lying = true;
@@ -31,8 +36,8 @@ function lieDown(pet: Mover) {
 }
 
 export class Petting {
-  /** Cats that were petted, and until when they are fond of the visitor. */
-  readonly fond = new Map<Mover, number>();
+  /** Cats that were petted: until when they are fond of the visitor, and whether they were clicked since. */
+  readonly fond = new Map<Mover, { until: number; clicked: boolean }>();
   private now?: { pet: Pet; mouse: boolean; heart: number };
 
   /** The one under the visitor's hand. */
@@ -57,17 +62,20 @@ export class Petting {
     const { pet, mouse } = this.now!;
     this.now = undefined;
     const up = clock + PETTING.after;
-    if (pet.kind === 'cat') this.fond.set(pet, up + PETTING.fond);
+    if (pet.kind === 'cat') this.fond.set(pet, { until: up + PETTING.fond, clicked: false });
     if (mouse) called.invite(pet, up, pet.kind === 'cat' ? PETTING.follow.seconds : undefined);
   }
 
-  /** Whether a click on this cat is still one it likes, which uses that up. */
+  /** Whether a click on this cat is the one it likes. The next one is too much, and ends all fondness. */
   likes(cat: Mover) {
-    return this.fond.delete(cat);
+    const fond = this.fond.get(cat);
+    if (fond && !fond.clicked) return (fond.clicked = true);
+    this.fond.delete(cat);
+    return false;
   }
 
   tick(clock: number) {
-    for (const [cat, until] of this.fond) if (until <= clock) this.fond.delete(cat);
+    for (const [cat, { until }] of this.fond) if (until <= clock) this.fond.delete(cat);
   }
 
   clear() {

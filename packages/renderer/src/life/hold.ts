@@ -78,7 +78,7 @@ export const LIGHT: ReadonlySet<VisibleAgent['vehicle']> = new Set([
 export function holdOf(agent: VisibleAgent): HoldAct | undefined {
   if (agent.inspectionId === undefined) return;
   if (agent.kind === 'cat' || agent.kind === 'dog') return 'pet';
-  if (agent.parked || agent.event || agent.eventScenery || agent.aboard) return;
+  if (agent.parked || agent.stays || agent.event || agent.eventScenery || agent.aboard) return;
   if (agent.prop || agent.line || agent.consist !== undefined) return;
   // Someone with a cart, a carabao or a tray to sell from stays with it.
   if (agent.kind === 'person' && (agent.vehicle || agent.peddler)) return;

@@ -20,7 +20,6 @@ import {
   SHELTER_DEPARTURE,
   HAILING,
   HEAT,
-  DOG,
   POINTER,
   ERRANDS,
   hotAt,
@@ -34,6 +33,7 @@ import { exposed, runPace } from './running';
 import { showerOver, type TileShower } from './cloudburst';
 import { animalSize, memberSize } from './occupancy';
 import { withinGround } from './pet-habits';
+import { leadPace } from './petting';
 import type { Mover, Stall } from './simulate';
 import { faceGroup, headFor, restoreMover, snapshotMover, turnsSharply } from './mover-pose';
 import { facingNow, headingTurn, walkerFacing } from './walking';
@@ -1006,7 +1006,7 @@ export class LocalScenes {
   private pace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
-    if (m.pointerDog) return Math.max(m.speed, DOG.trot.speed * this.perMeter);
+    if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
     // Those out from under a cloud run on, all the way to cover.
     const flees = visit.state === 'approach' && visit.sheltering && this.pours && !this.wet;
     if (flees && exposed(m.group, 1)) return this.dash(m);

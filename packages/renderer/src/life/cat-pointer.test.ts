@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { petPointer } from './testing/pet-pointer';
 import { POINTER } from './config';
 import { PETTING } from './petting';
+import type { CursorGust } from './pointer';
 
 type Pet = ReturnType<typeof petPointer>;
 /** The mouse gets there in a hurry, which is what a resting cat runs from. */
@@ -67,4 +68,16 @@ it.each(['on its walk', 'at a stall'])('lets a mouse that comes softly near %s',
   expect(f.pet.pause).toBeGreaterThan(0);
   dart(f, f.at(1));
   expect(f.pet.pause).toBe(0);
+});
+
+it.each([
+  ['over it', 0, true],
+  ['far away', 300, false],
+])('minds a gust that rolls %s: %s m off', (_where, off, bolts) => {
+  const f = petPointer('cat');
+  Object.assign(f.pet, { pause: 20, grooming: true });
+  const gust: CursorGust = { lngLat: f.at(off), dir: [1, 0], strength: 1.2, radiusM: 10, roll: 1 };
+  for (let i = 0; i < 5; i++) f.step(f.at(0.5), undefined, 0.1, undefined, gust);
+  expect(f.pet.pause === 0).toBe(bolts);
+  expect(f.life.emoji.cue(f.pet)?.mood === 'scared').toBe(bolts);
 });
