@@ -90,9 +90,7 @@ export function CueBubbles({ catalog }: { catalog?: RuntimeDialogueCatalog }) {
       if (now - lastMeasure >= 200) {
         lastMeasure = now;
         obstacles = [
-          ...document.querySelectorAll<HTMLElement>(
-            '[data-speech-obstacle], main input, main [role="dialog"]',
-          ),
+          ...document.querySelectorAll<HTMLElement>('[data-speech-obstacle], main [role="dialog"]'),
         ]
           .filter((element) => !element.hidden && element.getClientRects().length > 0)
           .map((element) => {

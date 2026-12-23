@@ -40,6 +40,10 @@ export const cities = readdirSync(citiesDir)
     if (hasMeta && !smokePlace) {
       throw new Error(`${slug}: no landmark search entry for "${city.smoke_landmark}"`);
     }
+    const historyFile = new URL(`${slug}/history/timeline.json`, citiesDir);
+    const firstStop = existsSync(historyFile)
+      ? (JSON.parse(readFileSync(historyFile, 'utf8')) as { stops: { year: number }[] }).stops[0]
+      : undefined;
     const toursDir = new URL(`${slug}/tours/`, citiesDir);
     const runtimeLife = city.life ? RuntimeCityLifeSchema.parse(city.life) : undefined;
     const cemeteryDir = new URL(`${slug}/cemeteries/`, citiesDir);
@@ -109,6 +113,7 @@ export const cities = readdirSync(citiesDir)
       .filter((entry) => entry.type !== 'dish')
       .find((entry) => entry.id === (food?.osm_id ?? food?.id));
     return {
+      firstYear: firstStop && String(firstStop.year),
       slug,
       folklore: !!runtimeLife?.folklore,
       timezone: city.timezone,
@@ -184,4 +189,13 @@ export async function mapReady(page: Page) {
   await expect(page.getByLabel('Zoom')).toHaveText(/^z \d/, { timeout: 20_000 });
   // Not the atlas:detail mark: page.clock fakes performance's entry lists.
   await expect(page.locator('canvas[data-detail]').first()).toBeAttached({ timeout: 20_000 });
+}
+
+/** Open the map menu, which starts closed in a window under 1024 px wide. */
+export async function openMenu(page: Page) {
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  // Not before there is a map to set.
+  await expect(button).toBeEnabled();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
 }

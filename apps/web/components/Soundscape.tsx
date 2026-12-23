@@ -2,12 +2,14 @@
 
 import type { RuntimeCityLife } from '@atlas/shared';
 import { useEffect } from 'react';
-import { loadSoundPref, setSound, useSoundStore } from '@/state/sound';
+import { loadSoundPref, useSoundStore } from '@/state/sound';
 import { useAtlasInstance } from '@/state/store';
-import styles from './Hud.module.css';
 
-/** Turns the ambient sound on and off (SPEC.md §4 "Sound"), and plays it while it is on. */
-export function SoundControl({
+/**
+ * Plays the ambient sound (SPEC.md §4 "Sound") while it is on. Apart from its switch, which goes
+ * away with the menu.
+ */
+export function Soundscape({
   city,
   life,
 }: {
@@ -41,15 +43,5 @@ export function SoundControl({
       else if (context.state !== 'closed') close();
     };
   }, [enabled, atlas, city, life]);
-  return (
-    <button
-      type="button"
-      className={`${styles.button} ${styles.toggle}`}
-      aria-pressed={enabled}
-      title="Simulated sounds of what is in view and of what you click, by weather and time of day"
-      onClick={() => setSound(!enabled)}
-    >
-      Sound
-    </button>
-  );
+  return null;
 }

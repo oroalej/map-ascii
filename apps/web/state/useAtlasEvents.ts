@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
+import { timelineControls } from './timeline';
 import { tourControls } from './tour';
 
 /** Search and Places in view approach a landmark at least this close. */
@@ -41,6 +42,7 @@ export function useAtlasEvents() {
       }
       tourControls.grab();
       atlas.setCamera(atlas.getCamera());
+      timelineControls.toPresent();
       selectPlace(feature.id, { origin: 'pointer', anchor: lngLat, picked: feature });
     });
     const offLifeHover = atlas.on('lifehover', (hover) => {

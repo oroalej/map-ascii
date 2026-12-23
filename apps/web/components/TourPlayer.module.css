@@ -1,10 +1,11 @@
 /*
- * Bottom center, above the attribution (Attribution.tsx publishes its height).
+ * Bottom center, above the attribution and the open timeline (Attribution.tsx and Timeline.tsx
+ * publish their heights).
  */
 .card {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--attribution-height, 16px) + 36px);
+  bottom: calc(var(--attribution-height, 16px) + var(--timeline-height, 0px) + 36px);
   transform: translateX(-50%);
   width: min(560px, calc(100vw - 24px));
   padding: 10px 14px 12px;
@@ -169,6 +170,6 @@
   .chip {
     position: fixed;
     bottom: auto;
-    top: 100px;
+    top: calc(var(--menu-bottom, 108px) + 8px);
   }
 }

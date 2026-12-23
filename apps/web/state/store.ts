@@ -1,6 +1,7 @@
 import type { Atlas } from '@atlas/renderer';
 import type { CameraState } from '@atlas/shared';
 import { create } from 'zustand';
+import { PRESENT_YEAR } from '@/lib/timeline';
 
 export type Underlay = { kind: 'imagery' | 'historic-map'; id: string };
 
@@ -35,7 +36,7 @@ export type AtlasActions = {
 export const initialAtlasState = (): AtlasState => ({
   city: null,
   camera: null,
-  year: new Date().getFullYear(),
+  year: PRESENT_YEAR,
   timelineOpen: false,
   playing: false,
   selectedId: null,

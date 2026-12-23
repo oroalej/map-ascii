@@ -475,6 +475,12 @@ describe('legendEntries life', () => {
     );
   });
 
+  it('lists no traffic where no road is on screen', () => {
+    const labels = legendEntries('dark', 16, ['path'], { life: true }).map((e) => e.label);
+    expect(labels).not.toContain('Traffic (simulated)');
+    expect(labels).toContain('Birds (simulated)');
+  });
+
   it('lists streetlights while they are lit, where the roads they line are on screen', () => {
     const lit = (present: readonly string[] | undefined, lights: boolean) =>
       legendEntries('dark', 17, present as never, { lights }).map((e) => e.label);

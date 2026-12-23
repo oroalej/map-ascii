@@ -5,3 +5,4 @@ export {
   type ContentBundle,
   type ContentError,
 } from './validate';
+export { runtimeHistory } from './history';

@@ -15,6 +15,7 @@ import {
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
+import { createEraTiles, type EraTiles } from './history/era';
 
 // The package compiles with the DOM lib, where `self` is a Window; this file runs in a worker.
 const scope = self as unknown as {
@@ -29,6 +30,7 @@ let fireworksActive = false;
 let memorials = false;
 let folklore = false;
 let harvest = false;
+let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
 async function handle(request: WorkerRequest) {
@@ -55,10 +57,15 @@ async function handle(request: WorkerRequest) {
     fireworksActive = fireworks && request.active;
     return;
   }
-  const { key, z, x, y } = request;
+  if (request.type === 'history') {
+    eras = createEraTiles(request.history);
+    return;
+  }
+  const { key, z, x, y, era } = request;
   if (!archive) throw new Error('tile requested before init');
   const response = await archive.getZxy(z, x, y);
-  if (!response) {
+  // Another year has ground of its own where the archive has none.
+  if (!response && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }
@@ -67,10 +74,16 @@ async function handle(request: WorkerRequest) {
     return;
   }
   const start = performance.now();
-  const tile = new VectorTile(new PbfReader(new Uint8Array(response.data)));
+  const present = response
+    ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
+    : {};
+  const layers =
+    era !== undefined && eras && maxZoom !== undefined
+      ? eras.layers(present, { z, x, y }, era, maxZoom)
+      : present;
   if (request.type === 'residential') {
     const sites = fireworks
-      ? buildResidentialSites(tile.layers, registry, { z, x, y })
+      ? buildResidentialSites(layers, registry, { z, x, y })
       : new Float64Array();
     scope.postMessage({ type: 'residential', key, sites, newFeatures: registry.takeNew() }, [
       sites.buffer as ArrayBuffer,
@@ -78,7 +91,7 @@ async function handle(request: WorkerRequest) {
     return;
   }
   const geometry = buildTileGeometry(
-    tile.layers,
+    layers,
     registry,
     { z, x, y },
     maxZoom,
@@ -100,7 +113,7 @@ scope.onmessage = (event) => {
   handle(request).catch((err: unknown) => {
     scope.postMessage({
       type: 'error',
-      key: request.type === 'init' || request.type === 'fireworks' ? null : request.key,
+      key: 'key' in request ? request.key : null,
       message: err instanceof Error ? err.message : String(err),
     });
   });

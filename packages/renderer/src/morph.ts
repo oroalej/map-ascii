@@ -13,6 +13,8 @@ import { cellHashGlsl } from './shaders/hash';
 import type { ProgramInfo } from './program-info';
 
 export const MORPH_MS = 280;
+/** The same between two years of the timeline: slow enough to see which cells change. */
+export const YEAR_MORPH_MS = 800;
 
 export const morphFragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -68,6 +70,8 @@ export function morphMapping(
 
 export type MorphSnapshot = {
   startedAt: number;
+  /** How long the dissolve takes, ms. */
+  duration: number;
   camera: Camera;
   width: number;
   height: number;
@@ -81,6 +85,7 @@ export function createMorphSnapshot(
   camera: Camera,
   width: number,
   height: number,
+  duration = MORPH_MS,
 ): MorphSnapshot {
   const texture = createTexture(gl, gl.RGBA8, gl.RGBA, width, height);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -88,7 +93,7 @@ export function createMorphSnapshot(
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  return { startedAt, camera, width, height, texture, framebuffer };
+  return { startedAt, duration, camera, width, height, texture, framebuffer };
 }
 
 export function releaseMorph(gl: GL, morph: MorphSnapshot): void {
@@ -96,8 +101,10 @@ export function releaseMorph(gl: GL, morph: MorphSnapshot): void {
   gl.deleteTexture(morph.texture);
 }
 
-export const morphProgress = (morph: Pick<MorphSnapshot, 'startedAt'>, now: number): number =>
-  Math.max(0, (now - morph.startedAt) / MORPH_MS);
+export const morphProgress = (
+  morph: Pick<MorphSnapshot, 'startedAt' | 'duration'>,
+  now: number,
+): number => Math.max(0, (now - morph.startedAt) / morph.duration);
 
 /** Draw the rest of the snapshot over the frame. False once it has gone, or no longer fits. */
 export function morphPass(

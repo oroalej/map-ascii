@@ -138,6 +138,40 @@ it.each([false, true])(
   },
 );
 
+it('builds a tile of another year even where the archive has none', async () => {
+  fixtures.fetch.mockResolvedValue(undefined);
+  const scope = {
+    postMessage: vi.fn(),
+    onmessage: null as ((event: MessageEvent<WorkerRequest>) => void) | null,
+  };
+  vi.stubGlobal('self', scope);
+  await import('./tiles.worker');
+  const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
+  send({ type: 'init', url: '/test.pmtiles' });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
+  send({
+    type: 'history',
+    history: {
+      stops: [],
+      mapFrom: 2016,
+      keep: [],
+      countryside: true,
+      features: [],
+      settlements: [],
+      firstSeen: {},
+    },
+  });
+  send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
+  send({ type: 'tile', key: '1573@16/1/2', z: 16, x: 1, y: 2, era: 1573 });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(3));
+  expect(scope.postMessage).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ key: '16/1/2', geometry: null }),
+  );
+  expect(fixtures.geometry).toHaveBeenCalledOnce();
+  expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
+});
+
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {
   const scope = {
     postMessage: vi.fn(),

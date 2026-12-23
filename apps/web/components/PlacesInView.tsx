@@ -4,12 +4,16 @@ import type { Atlas, LabelInView } from '@atlas/renderer';
 import { useEffect, useId, useState } from 'react';
 import { useAtlasInstance } from '@/state/store';
 import { PLACE_ZOOM } from '@/state/useAtlasEvents';
-import type { SelectionOrigin } from '@/state/ui';
+import { isPickable, useUiStore, type SelectionOrigin } from '@/state/ui';
 import { selectPlace } from '@/state/selection';
+import { timelineControls } from '@/state/timeline';
 import styles from './PlacesInView.module.css';
 
 /** Select and fly to any named feature; landmarks with facts also open their dialog. */
 function goToLabel(atlas: Atlas, label: LabelInView, origin: SelectionOrigin) {
+  // Facts describe the place as it is now, as after a click on the map.
+  if (isPickable(atlas.getFeature(label.featureId) ?? null, useUiStore.getState().clickable))
+    timelineControls.toPresent();
   selectPlace(label.featureId, { origin });
   const [lng, lat] = label.lngLat;
   const zoom = atlas.getCamera().zoom;

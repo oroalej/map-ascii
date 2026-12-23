@@ -270,4 +270,39 @@ describe('TileCache', () => {
       vi.restoreAllMocks();
     }
   });
+
+  it('keeps drawing one year until every tile of the next is here', () => {
+    const { cache, source } = setup();
+    const load = () => {
+      const asked = source.request.mock.calls.map(([t]) => t);
+      source.request.mockClear();
+      for (const tile of asked) source.handlers.tile(tileKey(tile), geometry);
+      return asked;
+    };
+    cache.tilesToDraw(camera, size);
+    load();
+    const today = cache.tilesToDraw(camera, size);
+    expect(cache.prepare(1887, camera, size)).toBe(false);
+    expect(cache.tilesToDraw(camera, size)).toEqual(today);
+    const asked = load();
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((tile) => tile.era === 1887)).toBe(true);
+    // The coarse tile that holds the region's water comes along.
+    expect(asked.some((tile) => tile.z === 11)).toBe(true);
+    expect(cache.prepare(1887, camera, size)).toBe(true);
+    cache.setEra(1887);
+    expect(cache.tilesToDraw(camera, size).every((tile) => tile.era === 1887)).toBe(true);
+    cache.setEra(undefined);
+    expect(cache.tilesToDraw(camera, size)).toEqual(today);
+  });
+
+  it('does not wait for a tile of another year that failed', () => {
+    const { cache, source } = setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    cache.prepare(1887, camera, size);
+    for (const [tile] of source.request.mock.calls) source.handlers.error('network', tileKey(tile));
+    expect(cache.prepare(1887, camera, size)).toBe(true);
+    cache.destroy();
+    vi.restoreAllMocks();
+  });
 });
