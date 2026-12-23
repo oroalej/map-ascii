@@ -40,6 +40,8 @@ export type ServiceRun = {
   standing?: number;
   /** How many stops it has made. */
   made: number;
+  /** It has left for good, or never found a way in: nothing more comes of this order. */
+  over?: 'done' | 'no-way';
 };
 
 export type ServiceBody = {
