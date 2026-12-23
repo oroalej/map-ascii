@@ -1,3 +1,164 @@
-import type { React } from './touches';
+/**
+ * A click on water: a plop, three rings one after the other, and the fish that were there dart off,
+ * each a few characters that swims to where there is water for it.
+ */
+import { ringPart, RINGS } from '../life/rings';
+import type { TouchedGround } from './ground';
+import { between, characterMeters, easeOut, faded } from './ink';
+import type { Pen, React, TouchScene } from './touches';
 
-export const splash: React = () => ({ touches: [], reply: { kind: 'water' } });
+const PLOP = { seconds: 0.35, color: 0xf2f8ff } as const;
+/** `reach`: how far each ring opens in its time, characters; `gaps`: from there on it has some. */
+const OPENING = {
+  reach: [4.9, 3.6, 2.3],
+  apart: 0.35,
+  seconds: 1.7,
+  gaps: 2.8,
+  color: 0xc9e6ff,
+} as const;
+/**
+ * How long a fish is seen and how long after the click it starts, s; how far it swims, m, but at
+ * least and at most so many characters; and with less room than `room` characters there is none.
+ */
+const FISH = {
+  seconds: 1.6,
+  after: 0.12,
+  swims: [3, 5],
+  least: 8,
+  most: 13,
+  room: 4,
+  silver: 0xe4edf5,
+  orange: 0xff9a3c,
+  wake: 0x86aed0,
+} as const;
+const SECONDS = Math.max(
+  OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds,
+  FISH.after + FISH.seconds,
+);
+
+/** The drops thrown up from the middle, by how far aside and up they go, characters a second. */
+const DROPS = [
+  [-7, 7, "'"],
+  [6, 8, '.'],
+  [-3, 11, '.'],
+  [2, 9, ':'],
+  [9, 4, "'"],
+] as const;
+
+function plop({ age, mark }: Pen) {
+  if (age >= PLOP.seconds) return;
+  mark(age < 0.12 ? 'o' : ':', 0, 0, PLOP.color);
+  for (const [aside, up, glyph] of DROPS)
+    mark(glyph, aside * age, -(up * age - 26 * age * age), PLOP.color);
+}
+
+function rings({ age, mark }: Pen) {
+  OPENING.reach.forEach((reach, ring) => {
+    const t = (age - ring * OPENING.apart) / OPENING.seconds;
+    if (t < 0 || t >= 1) return;
+    const radius = 0.2 + (reach - 0.2) * easeOut(t, 1.4);
+    const color = faded(OPENING.color, Math.max(Math.floor(t * 3), ring - 1));
+    const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
+    for (let dy = -rows; dy <= rows; dy++)
+      for (let dx = -cols; dx <= cols; dx++) {
+        const part = ringPart(dx, dy, radius);
+        if (!part) continue;
+        // A wide one breaks up, a twelfth of the way round at a time.
+        const twelfth = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 6);
+        if (radius > OPENING.gaps && (twelfth * 5 + ring * 3) % 4 === 0) continue;
+        mark(part, dx, dy, color);
+      }
+  });
+}
+
+/** What of a fish reaches how far from its middle, characters. */
+const ROUND = [[-1.7, 0], [1.7, 0], [0, -1.2], [0, 1.2]] as const; // prettier-ignore
+
+type Fish = { way: readonly [number, number]; swims: number; color: number };
+
+/** How far a fish can swim that `way` from the click, up to `most`: all of it stays on water. */
+function room(
+  { kindAt }: TouchedGround,
+  [wide, tall]: readonly [number, number],
+  [x, y]: readonly [number, number],
+  most: number,
+): number {
+  const step = 0.5 * wide;
+  for (let far = 0; far <= most; far += step)
+    for (const [across, down] of ROUND)
+      if (kindAt(x * far + across * wide, y * far + down * tall) !== 'water')
+        return Math.max(0, far - step);
+  return most;
+}
+
+/** The fish that were there: each has a direction to itself. Once they are gone, hardly any is left. */
+function shoal(ground: TouchedGround, scene: TouchScene): Fish[] {
+  const { again, chance } = scene;
+  const box = characterMeters(ground, scene);
+  const count = again ? +(chance(1) < 0.35) : 3 + Math.floor(4 * chance(1));
+  const first = 2 * Math.PI * chance(2);
+  const fish: Fish[] = [];
+  for (let i = 0; i < count; i++) {
+    const swims = Math.min(
+      FISH.most * box[0],
+      Math.max(FISH.least * box[0], between(FISH.swims, chance(10 + i * 4))),
+    );
+    // A little to either side, where the bank is in its way.
+    for (const aside of [0, 0.4, -0.4]) {
+      const turn = first + ((i + 0.5 * chance(11 + i * 4) + aside) * 2 * Math.PI) / count;
+      const way = [Math.cos(turn), Math.sin(turn)] as const;
+      const far = room(ground, box, way, swims);
+      if (far < FISH.room * box[0]) continue;
+      fish.push({ way, swims: far, color: chance(12 + i * 4) < 0.15 ? FISH.orange : FISH.silver });
+      break;
+    }
+  }
+  return fish;
+}
+
+function swim({ way: [x, y], swims, color }: Fish, which: number, { age, wide, tall, mark }: Pen) {
+  const t = (age - FISH.after) / FISH.seconds;
+  if (t < 0 || t >= 1) return;
+  const at = (t: number) => {
+    const far = swims * easeOut(t, 2);
+    return [(x * far) / wide, (y * far) / tall] as const;
+  };
+  const [across, down] = at(t);
+  for (const ago of [0.12, 0.24]) {
+    const [left, over] = at(t - ago);
+    if (Math.hypot(across - left, ((down - over) * tall) / wide) >= 2)
+      mark('.', left, over, faded(FISH.wake, ago > 0.12 ? 1 : 0));
+  }
+  // It dives in the end, dimmer and dimmer.
+  const paint = faded(color, t > 0.88 ? 2 : t > 0.74 ? 1 : 0);
+  const flick = Math.floor(age * (t < 0.5 ? 14 : 7) + which) & 1;
+  if (Math.abs(y) > 1.6 * Math.abs(x)) {
+    const head = y < 0 ? 0 : 1;
+    mark(y < 0 ? '^' : 'v', across, down + 1 - head, paint);
+    mark('0', across, down + head, paint);
+    return;
+  }
+  const ahead = x > 0 ? 1 : 0;
+  mark(x > 0 ? (flick ? ')' : '>') : flick ? '(' : '<', across + 1 - 2 * ahead, down, paint);
+  mark('<', across + ahead - 1, down, paint);
+  mark('>', across + ahead, down, paint);
+}
+
+export const splash: React = (ground, scene) => {
+  const fish = shoal(ground, scene);
+  return {
+    touches: [
+      {
+        at: ground.at,
+        seconds: SECONDS,
+        layer: 'water',
+        draw(pen) {
+          rings(pen);
+          plop(pen);
+          fish.forEach((one, i) => swim(one, i, pen));
+        },
+      },
+    ],
+    reply: { kind: 'water' },
+  };
+};

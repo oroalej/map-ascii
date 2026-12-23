@@ -31,11 +31,11 @@ export type TouchedGround = {
   /** What is there: a tree, a stretch of water, a building or a part of one. */
   feature: FeatureInfo | null;
   /** What lies so many meters east and south of the click; undefined past what was read. */
-  kindAt(east: number, south: number): GroundKind | undefined;
+  kindAt: (east: number, south: number) => GroundKind | undefined;
   /** The class there (classes.ts `classId`), 0 where nothing is or was read. */
-  classAt(east: number, south: number): number;
+  classAt: (east: number, south: number) => number;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
-  sameAt(east: number, south: number): boolean;
+  sameAt: (east: number, south: number) => boolean;
 };
 
 export type GroundFrame = {

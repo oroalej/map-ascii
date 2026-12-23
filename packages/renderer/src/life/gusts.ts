@@ -102,7 +102,9 @@ float gustOver(vec2 meters) {
 // Which way and how hard the air presses on what stands at a place, canvas px and m: 0 in a lull,
 // and a length of 0.7 at the crest of a breeze's gust, of 1 at a gusty wind's.
 vec2 pressAt(vec2 at, vec2 meters) {
-  float near = u_stir.z > 0.0 ? u_stir.z * max(0.0, 1.0 - distance(at, u_stir.xy) / u_stir.w) : 0.0;
+  // Most of its round is hard enough to lay the grass over: it is soon past.
+  vec2 off = (at - u_stir.xy) / u_stir.w;
+  float near = u_stir.z > 0.0 ? u_stir.z * max(0.0, 1.0 - dot(off, off)) : 0.0;
   return (u_wind > 0.0 ? u_wind * gustOver(meters) : 0.0) * u_windDir + near * u_stirDir;
 }
 `;

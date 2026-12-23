@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest';
+import { sample } from '../life/exhaust';
+import { letter } from '../shaders/drawings';
+import { groundFrom, marksAt, sceneOf } from './testing';
+import type { Touch, TouchScene } from './touches';
+import { shakeTree } from './tree';
+
+/** A crown so many meters across, on a lawn; the click is on its middle. */
+const crown = (radius: number) =>
+  Array.from({ length: 41 }, (_, y) =>
+    Array.from({ length: 41 }, (_, x) => (Math.hypot(x - 20, y - 20) < radius ? 't' : 'g')).join(
+      '',
+    ),
+  );
+const SEEDS = Array.from({ length: 60 }, (_, i) => i * 7919);
+const AGES = Array.from({ length: 45 }, (_, i) => i * 0.1);
+
+const click = (radius: number, seed: number, more: Partial<TouchScene> = {}) =>
+  shakeTree(
+    groundFrom(crown(radius)),
+    sceneOf({ zoom: 19.6, chance: (tag) => sample(seed, tag, 0), ...more }),
+  )!.touches;
+/** The most leaves, and birds, there are at once. */
+const most = (touches: readonly Touch[], birds = false) =>
+  Math.max(
+    ...[0.4, 0.8, 1.2, 1.6].map(
+      (age) => marksAt(touches, age).filter(({ glyph }) => (glyph === 'v') === birds).length,
+    ),
+  );
+const mean = (counts: readonly number[]) => counts.reduce((sum, n) => sum + n, 0) / counts.length;
+
+it('shakes the tree back and forth, less and less, and then lets it be', () => {
+  const [{ shake, seconds, layer }] = click(4, 1) as [Touch];
+  expect(layer).toBe('over');
+  const lean = Array.from({ length: 141 }, (_, i) => shake!(i / 100));
+  expect(Math.abs(lean[0]!)).toBe(1);
+  // A few swings a second, so the drawn frames can show them.
+  const turns = lean.filter((at, i) => i && at < 0 !== lean[i - 1]! < 0).length;
+  expect(turns).toBeGreaterThanOrEqual(5);
+  expect(turns).toBeLessThanOrEqual(9);
+  const hard = (from: number) => Math.max(...lean.slice(from, from + 40).map(Math.abs));
+  expect(hard(0)).toBeGreaterThan(hard(40));
+  expect(hard(40)).toBeGreaterThan(hard(80));
+  expect(Math.abs(shake!(seconds))).toBe(0);
+});
+
+it('lets leaves flutter down to the rim: fewer from a small crown, and with each click', () => {
+  const leaves = (radius: number, again = 0) =>
+    mean(SEEDS.map((seed) => most(click(radius, seed, { again }))));
+  expect(leaves(4)).toBeGreaterThan(9);
+  expect(leaves(4)).toBeLessThan(19);
+  expect(leaves(1.5)).toBeLessThan(0.75 * leaves(4));
+  expect(leaves(4, 1)).toBeLessThan(0.8 * leaves(4));
+  expect(leaves(4, 3)).toBeLessThan(0.8 * leaves(4, 1));
+  // They come to lie below the click, in a crescent, and downwind of there.
+  const lain = (more: Partial<TouchScene> = {}) =>
+    SEEDS.flatMap((seed) =>
+      marksAt(click(4, seed, more), 2.7).filter(({ glyph }) => glyph === ','),
+    );
+  expect(mean(lain().map(({ down }) => down))).toBeGreaterThan(1);
+  for (const { across, down } of lain())
+    expect(Math.hypot(across * 0.7, down * 1.26)).toBeGreaterThan(3);
+  const wind = { from: 270, dir: [1, 0], strength: 1 } as const;
+  expect(mean(lain({ wind }).map(({ across }) => across))).toBeGreaterThan(
+    mean(lain().map(({ across }) => across)) + 0.5,
+  );
+});
+
+it('flushes a few birds from some trees, the first time only', () => {
+  const flocks = SEEDS.map((seed) => most(click(4, seed), true)).filter(Boolean);
+  expect(flocks.length / SEEDS.length).toBeGreaterThan(0.25);
+  expect(flocks.length / SEEDS.length).toBeLessThan(0.55);
+  expect(Math.min(...flocks)).toBeGreaterThanOrEqual(2);
+  expect(Math.max(...flocks)).toBeLessThanOrEqual(4);
+  expect(Math.max(...SEEDS.map((seed) => most(click(4, seed, { again: 1 }), true)))).toBe(0);
+});
+
+it('drops a fruit now and then, which falls, bounces and rolls until it lies', () => {
+  const dropping = SEEDS.map((seed) => click(4, seed)).filter((touches) =>
+    marksAt(touches, 0.5).some(({ glyph }) => glyph === 'o'),
+  );
+  expect(dropping.length).toBeGreaterThan(0);
+  expect(dropping.length).toBeLessThan(SEEDS.length / 4);
+  const at = (age: number) => marksAt(dropping[0]!, age).find(({ glyph }) => glyph === 'o')!;
+  expect(at(0.7).down).toBeGreaterThan(at(0.35).down);
+  expect(at(0.9).down).toBeLessThan(at(1.2).down);
+  expect(at(1.9).across).not.toBe(at(1.15).across);
+  expect(at(2.4).across).toBe(at(2.1).across);
+});
+
+it('is over in its time, in characters the map can print', () => {
+  for (const seed of SEEDS) {
+    const touches = click(4, seed);
+    const glyphs = AGES.flatMap((age) => marksAt(touches, age).map(({ glyph }) => glyph));
+    for (const glyph of new Set(glyphs)) expect(() => letter(glyph)).not.toThrow();
+    const falling = touches[1]!;
+    expect(marksAt([{ ...falling, seconds: 99 }], falling.seconds + 0.001)).toEqual([]);
+  }
+});

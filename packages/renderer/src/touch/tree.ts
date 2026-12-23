@@ -1,3 +1,213 @@
-import type { React } from './touches';
+/**
+ * A click on a crown shakes the tree under it (shaders/drawings/trees.ts `u_shaken`): leaves flutter
+ * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down.
+ */
+import { cellHash } from '../glyphs/select';
+import { hashString } from '../raster/tile-space';
+import type { TouchedGround } from './ground';
+import { between, characterMeters, easeOut, faded } from './ink';
+import type { Pen, React, TouchScene } from './touches';
 
-export const shakeTree: React = () => ({ touches: [], reply: { kind: 'crown' } });
+/** How long it swings, s, and how often a second. */
+const SHAKE = { seconds: 1.4, swings: 2.8 } as const;
+/** How far round the click its crown is looked for, m, and in what steps. */
+const CROWN = { most: 6, step: 0.4 } as const;
+/**
+ * Leaves of a crown that is `full` characters from its middle to its rim, and `left` of them the next
+ * time; how long after the click they come off and how long they fall, s; how far a wind of strength
+ * 1 takes them, m; and how long each of the two dimmer steps of one that lies there takes, s.
+ */
+const LEAVES = {
+  count: [10, 18],
+  full: 5,
+  left: 0.55,
+  after: 0.5,
+  falls: [1.2, 2.3],
+  drift: 1.6,
+  rests: 0.45,
+  greens: [0xcdf25c, 0xffd64d, 0x9ee04a, 0xe8f07a, 0xf2994d],
+  /** The clicks that also take petals off, and how many of what falls then are. */
+  petals: [0.25, 0.6],
+} as const;
+/** A tree's flowers, by its hash as they are drawn (shaders/drawings/trees.ts `petals`). */
+const [RED, YELLOW, PINK, VIOLET] = [0xff5733, 0xffd140, 0xff6bb8, 0xcc99ff];
+const PETALS = [RED, RED, RED, YELLOW, YELLOW, PINK, PINK, VIOLET];
+const petalsOf = (id: string) => PETALS[(cellHash(hashString(id) & 0xffffff, 5) >>> 9) & 7]!;
+/** Every way a leaf turns as it falls, one after the other; the last is how it lies. */
+const TURNS = ["'~,~,", "\"'~',", '*~"~,'] as const;
+const PETAL_TURNS = "*'+'.";
+/** The trees with birds in them, how many, how long they are seen, s, and how fast they get away. */
+const BIRDS = { share: 0.4, count: [2, 4], seconds: 2.5, speed: 3.5, faster: 2.8 } as const;
+/** The trees that drop one; its fall, its bounce, how it rolls and how it lies, s. */
+const FRUIT = {
+  share: 0.1,
+  after: 0.3,
+  falls: 0.45,
+  bounces: 0.35,
+  rolls: 0.9,
+  lies: 1.6,
+  colors: [0xffb03a, 0xff6a3c, 0xb8e04a],
+} as const;
+
+/** At once as far as it goes, and then back and forth less and less. */
+const swing = (age: number) =>
+  Math.cos(2 * Math.PI * SHAKE.swings * age) * Math.max(0, 1 - age / SHAKE.seconds) ** 1.5;
+
+const one = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
+
+/** The middle of the crown round the click, m from it, and how far it reaches: looked up eight ways. */
+function crownOf({ kindAt }: TouchedGround) {
+  const ends = Array.from({ length: 8 }, (_, i) => {
+    const [x, y] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
+    let far = 0;
+    while (far < CROWN.most && kindAt(x * (far + CROWN.step), y * (far + CROWN.step)) === 'crown')
+      far += CROWN.step;
+    return [x * far, y * far] as const;
+  });
+  const east = ends.reduce((sum, [x]) => sum + x, 0) / 8,
+    south = ends.reduce((sum, [, y]) => sum + y, 0) / 8;
+  const radius = ends.reduce((sum, [x, y]) => sum + Math.hypot(x - east, y - south), 0) / 8;
+  return { east, south, radius: Math.max(CROWN.step, radius) };
+}
+type Crown = ReturnType<typeof crownOf>;
+/** One thing that comes out of it, and until when, s. */
+type Part = { until: number; draw: (pen: Pen) => void };
+
+/** One leaf, which comes down over the lower rim: `side` 0-1 is where, from the right to the left. */
+function leaf(
+  { east, south, radius }: Crown,
+  { wind }: TouchScene,
+  wide: number,
+  side: number,
+  petals: number | undefined,
+  dice: (k: number) => number,
+): Part {
+  const turn = Math.PI * (1.25 * side - 0.125);
+  const lands = Math.max(radius, wide) * (1 + 0.45 * dice(0)) + wide;
+  const blown = LEAVES.drift * (wind?.strength ?? 0) * (0.4 + dice(1));
+  const [toX, toY] = [
+    Math.cos(turn) * lands + blown * (wind?.dir[0] ?? 0),
+    Math.sin(turn) * lands + blown * (wind?.dir[1] ?? 0),
+  ];
+  const [fromX, fromY] = [
+    radius * (0.55 * Math.cos(turn) + 0.5 * (dice(2) - 0.5)),
+    radius * (0.55 * Math.sin(turn) - 0.75 * dice(3)),
+  ];
+  const [after, falls] = [LEAVES.after * dice(4) ** 1.5, between(LEAVES.falls, dice(5))];
+  const petal = petals !== undefined && dice(6) < LEAVES.petals[1];
+  const turns = petal ? PETAL_TURNS : one(TURNS, dice(7));
+  const color = petal ? petals : one(LEAVES.greens, dice(6));
+  return {
+    until: after + falls + 2 * LEAVES.rests,
+    draw({ age, wide, tall, mark }) {
+      const t = Math.min(1, (age - after) / falls),
+        lain = age - after - falls;
+      if (t < 0 || lain >= 2 * LEAVES.rests) return;
+      // From side to side, less as it nears the ground.
+      const sway = Math.sin(age * 5 + 7 * dice(8)) * Math.max(0.35, 1.1 * wide) * (1 - t * t);
+      const glyph = t < 1 ? turns[Math.floor(age * 6 + 4 * dice(9)) & 3]! : turns[4]!;
+      mark(
+        glyph,
+        (east + fromX + (toX - fromX) * easeOut(t, 1.3) + sway) / wide,
+        (south + fromY + (toY - fromY) * t) / tall,
+        faded(color, lain < 0 ? 0 : lain < LEAVES.rests ? 1 : 2),
+      );
+    },
+  };
+}
+
+/** One bird, that bursts out `turn` way and bends off a little. */
+function flushed({ east, south, radius }: Crown, turn: number, dice: (k: number) => number): Part {
+  const [after, bend] = [0.05 + 0.25 * dice(0), 0.5 * (dice(1) - 0.5)];
+  return {
+    until: after + BIRDS.seconds,
+    draw({ age, wide, tall, bird }) {
+      const t = age - after;
+      if (t < 0 || t >= BIRDS.seconds) return;
+      const far = 0.4 * radius + BIRDS.speed * t + BIRDS.faster * t * t;
+      const [way, heads] = [turn + 0.5 * bend * t, turn + bend * t];
+      bird(
+        (east + far * Math.cos(way)) / wide,
+        (south + far * Math.sin(way)) / tall,
+        [Math.cos(heads), Math.sin(heads)],
+        Math.floor((age + dice(2)) * 12),
+      );
+    },
+  };
+}
+
+/** A fruit: it falls, bounces once and rolls until it lies still. */
+function fruit({ east, south, radius }: Crown, dice: (k: number) => number): Part {
+  const color = one(FRUIT.colors, dice(0));
+  const [side, x] = [dice(1) < 0.5 ? -1 : 1, 0.8 * (dice(1) - 0.5) * radius];
+  const { after, falls, bounces, rolls, lies } = FRUIT;
+  return {
+    until: after + falls + bounces + rolls + lies,
+    draw({ age, wide, tall, mark }) {
+      const t = age - after;
+      if (t < 0) return;
+      const [down, up, on] = [t / falls, (t - falls) / bounces, (t - falls - bounces) / rolls];
+      const lain = (t - falls - bounces - rolls) / lies;
+      if (lain >= 1) return;
+      const ground = radius + 1.2 * tall;
+      const high = up <= 0 || up >= 1 ? 0 : 4 * up * (1 - up) * Math.max(0.6, 1.3 * tall);
+      const along = Math.max(0.6, 2 * wide) * Math.min(1, Math.max(0, up));
+      const rolled = Math.max(1, 4 * wide) * easeOut(on);
+      mark(
+        'o',
+        (east + x + side * (along + rolled)) / wide,
+        (south + 0.2 * radius + (ground - 0.2 * radius) * Math.min(1, down) ** 2 - high) / tall,
+        faded(color, lain < 0.5 ? 0 : lain < 0.75 ? 1 : 2),
+      );
+    },
+  };
+}
+
+/** What comes out of the crown: with each click fewer leaves, and birds only the first time. */
+function falling(ground: TouchedGround, scene: TouchScene): Part[] {
+  const { again, chance } = scene;
+  const crown = crownOf(ground);
+  const [wide] = characterMeters(ground, scene);
+  const diceOf = (of: number) => (k: number) => chance(100 * of + k);
+  const most = between(LEAVES.count, chance(1)) * LEAVES.left ** again;
+  const count = Math.max(2, Math.round(most * Math.min(1, crown.radius / wide / LEAVES.full)));
+  const petals = chance(2) < LEAVES.petals[0] ? petalsOf(ground.feature?.id ?? '') : undefined;
+  const parts = Array.from({ length: count }, (_, i) =>
+    leaf(crown, scene, wide, (i + chance(50 + i)) / count, petals, diceOf(i + 1)),
+  );
+  if (chance(3) < FRUIT.share) parts.push(fruit(crown, diceOf(40)));
+  if (!again && chance(4) < BIRDS.share) {
+    const birds = Math.round(between(BIRDS.count, chance(5)));
+    for (let i = 0; i < birds; i++) {
+      const dice = diceOf(41 + i);
+      const turn = ((i + chance(6) + 0.5 * dice(3)) * 2 * Math.PI) / birds;
+      parts.push(flushed(crown, turn, dice));
+    }
+  }
+  return parts;
+}
+
+export const shakeTree: React = (ground, scene) => {
+  const parts = falling(ground, scene);
+  const first = scene.chance(7) < 0.5 ? -1 : 1;
+  return {
+    touches: [
+      // By itself, since the trees are drawn more often for as long as one shakes (index.ts).
+      {
+        at: ground.at,
+        seconds: SHAKE.seconds,
+        layer: 'over',
+        shake: (age) => first * swing(age),
+      },
+      {
+        at: ground.at,
+        seconds: Math.max(...parts.map(({ until }) => until)),
+        layer: 'over',
+        draw(pen) {
+          for (const part of parts) part.draw(pen);
+        },
+      },
+    ],
+    reply: { kind: 'crown' },
+  };
+};
