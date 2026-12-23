@@ -18,6 +18,7 @@ import {
   usableLines,
   kinematicsOf,
   SHELTER_DEPARTURE,
+  HAILING,
   HEAT,
   POINTER,
   hotAt,
@@ -33,6 +34,7 @@ import { facingNow, walkerFacing } from './walking';
 import { stopBefore, stoppingReach, type MotionLimit } from './motion';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
+import { Curbs, HAILABLE, Hailing, isFull, type CurbSpot } from './hailing';
 
 export const INTERACTIONS = {
   stopQueue: 6,
@@ -62,7 +64,8 @@ export const INTERACTIONS = {
   visitChance: 0.12,
 } as const;
 type Site = WalkPoint & {
-  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade';
+  /** `curb` is a passing stop of its own: where someone waves down a ride, or gets off. */
+  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade' | 'curb';
   modes: number;
   covered: boolean;
   queue: Mover[];
@@ -76,6 +79,8 @@ type Site = WalkPoint & {
   clearingShower?: number;
   /** How far the stop stands off its road's centre line, m, measured from its nearest segment. */
   roadGap?: number;
+  /** Which way people wait here, if not the way the traffic goes. */
+  facing?: { hx: number; hy: number };
 };
 export type Visit = {
   site: Site;
@@ -115,6 +120,8 @@ export type Visit = {
     hy: number;
     progress: number;
   };
+  /** Where on their own line someone at a curb walks on from. */
+  home?: WalkPoint;
   /** Cancellation waits for the full footprint to leave the crossing before reversing. */
   returnPending?: boolean;
 };
@@ -124,6 +131,10 @@ type Service = {
   boarded: number;
   arriving: boolean;
   passenger?: Mover;
+  /** At a curb: seconds left to get there, and who gets off once `time` is down to `out`. */
+  patience?: number;
+  rider?: Mover;
+  out?: number;
   /** Metres from the stop when the service began: the curb move has only this much road. */
   from?: number;
 };
@@ -150,6 +161,29 @@ export function departureDelay(m: Mover, shower: number): number {
     ? between(() => u, SHELTER_DEPARTURE.umbrella)
     : SHELTER_DEPARTURE.first + (SHELTER_DEPARTURE.last - SHELTER_DEPARTURE.first) * u * u;
 }
+
+/**
+ * How far off a road's edge a party stands or steps down. A diagonal adult reaches farther than
+ * half its width: this leaves the full rotating footprint and collision gap outside a vehicle.
+ */
+const curbClearance = (person: Mover): number =>
+  Math.max(
+    0.75,
+    ...(person.group ?? []).map((w) => {
+      const size = memberSize(w.figure);
+      return Math.hypot(w.lateral, w.back) + Math.hypot(size.length, size.width) / 2 + 0.17;
+    }),
+  );
+
+const curbSite = (spot: CurbSpot, capacity: number, facing?: Site['facing']): Site => ({
+  ...spot,
+  kind: 'curb',
+  modes: HAILABLE,
+  covered: false,
+  queue: [],
+  capacity,
+  facing,
+});
 
 /** Reservations and small local scenes, using the tile's existing inhabitants. */
 export class LocalScenes {
@@ -213,6 +247,15 @@ export class LocalScenes {
   private readonly stopCooldown = new Map<Mover, Site>();
   /** Metres a vehicle must move sideways to reach the curb; set by the tile that owns it. */
   curbShift: (m: Mover) => number = () => 0;
+  /**
+   * Whether a vehicle may pull over at a curb, clear of anything it would hold up; set by the tile
+   * that owns it. Without one, nobody waves down a ride.
+   */
+  curbside: (spot: CurbSpot) => boolean = () => false;
+  private readonly hailing: Hailing;
+  private readonly curbs: Curbs;
+  /** The `curb` sites people wait at, which are in `sites` too. */
+  private readonly hails: Site[] = [];
   private wet = false;
   private showers = 0;
   private rain = 0;
@@ -238,6 +281,8 @@ export class LocalScenes {
   ) {
     this.graph = new WalkingGraph(geo, perMeter, true);
     this.rng = random(seed ^ 0xb5297a4d);
+    this.hailing = new Hailing(seed);
+    this.curbs = new Curbs(geo, perMeter);
     if (!deferred) complete(this.prepare(geo, stalls));
   }
   *prepare(geo: LifeGeometry, stalls: readonly Stall[]): Generator<void, void, void> {
@@ -349,7 +394,11 @@ export class LocalScenes {
       const visit = this.visits.get(service.passenger);
       if (visit?.state === 'board') this.returning(service.passenger, visit);
     }
-    for (const s of this.services.values()) if (s.passenger === m) s.passenger = undefined;
+    for (const s of this.services.values()) {
+      if (s.passenger === m) s.passenger = undefined;
+      if (s.rider === m) s.rider = undefined;
+    }
+    this.hailing.release(m);
     for (const site of this.sites) site.queue = site.queue.filter((p) => p !== m);
     this.services.delete(m);
     this.visits.delete(m);
@@ -457,9 +506,9 @@ export class LocalScenes {
     const path = this.route(start, point);
     if (!path || !path.every(inTile)) return false;
     if (
-      shading &&
+      (shading || site.kind === 'curb') &&
       path.reduce((length, p, i) => length + (i ? dist(path[i - 1]!, p) : 0), 0) >
-        HEAT.reach * this.perMeter
+        (shading ? HEAT.reach : HAILING.walk) * this.perMeter
     )
       return false;
     site.queue.push(m);
@@ -507,6 +556,7 @@ export class LocalScenes {
 
   private returning(m: Mover, visit: Visit) {
     visit.site.queue = visit.site.queue.filter((p) => p !== m);
+    if (visit.home && this.graph.clear(m, visit.home)) visit.trail = [visit.home];
     // Retrace the actual approach, including partial approaches, without unsafe shortcuts.
     visit.path = [{ x: m.x, y: m.y }, ...visit.trail.slice().reverse()];
     visit.next = 1;
@@ -1480,6 +1530,7 @@ export class LocalScenes {
         this.shadeCooldown.delete(m);
       } else this.cooldown.set(m, seconds - dt);
     }
+    this.settleHails(dt, near, owns);
     for (const [m, visit] of this.visits) {
       if (inspecting === m) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
@@ -1557,7 +1608,10 @@ export class LocalScenes {
           m.pause = 0;
           m.lying = false;
           this.visits.delete(m);
-          const cooldown = 20 + this.rng() * 20;
+          const cooldown =
+            visit.site.kind === 'curb'
+              ? between(this.hailing.rng, HAILING.cooldown)
+              : 20 + this.rng() * 20;
           this.shadeCooldown.delete(m);
           if (visit.shading) {
             if (!this.wet) {
@@ -1571,6 +1625,11 @@ export class LocalScenes {
         } else if (visit.state === 'board') {
           visit.state = 'aboard';
           visit.time = 3;
+          if (visit.site.kind === 'curb') {
+            // They leave with the vehicle, until one lets them off.
+            visit.time = Infinity;
+            this.hailing.board(m, this.carrierOf(m));
+          }
           m.pause = 1;
         } else {
           const before = snapshotMover(m);
@@ -1581,14 +1640,17 @@ export class LocalScenes {
               : visit.site.kind === 'rest'
                 ? 'rest'
                 : 'wait';
-          const arrival = this.rng();
-          visit.time =
-            visit.state === 'shade'
+          const curb = visit.site.kind === 'curb';
+          const arrival = curb ? 0 : this.rng();
+          visit.time = curb
+            ? between(this.hailing.rng, HAILING.patience)
+            : visit.state === 'shade'
               ? between(() => personSample(m, visit.shadeWindow!, 'shade-dwell'), HEAT.dwell)
               : visit.state === 'rest'
                 ? 30 + arrival * 60
                 : 60 + arrival * 30;
-          faceGroup(m, visit.site.hx, visit.site.hy);
+          const { hx, hy } = visit.site.facing ?? visit.site;
+          faceGroup(m, hx, hy);
           m.pause = 1;
           m.lying = m.kind === 'dog';
           if (isWalker(m.kind) && (!this.canIdle(m) || (guard && !guard(m, before)))) {
@@ -1609,7 +1671,12 @@ export class LocalScenes {
         visit.state = 'purchase';
         visit.time = between(this.rng, INTERACTIONS.purchase);
         this.speechEvent('purchase', m, visit);
-      } else if (visit.time <= 0 && visit.state !== 'shelter') {
+      } else if (
+        visit.time <= 0 &&
+        visit.state !== 'shelter' &&
+        // Nobody walks off from a ride that is pulling over for them.
+        !(visit.site.kind === 'curb' && this.bound(visit.site))
+      ) {
         if (
           visit.state === 'purchase' &&
           !visit.returnPending &&
@@ -1626,6 +1693,17 @@ export class LocalScenes {
       if (owns && !owns(m)) continue;
       if ((shows && !shows('vehicle')) || (near && !near(m.x, m.y))) continue;
       if (service.arriving) {
+        if (
+          service.patience !== undefined &&
+          ((service.patience -= dt) <= 0 ||
+            !(service.rider
+              ? this.hailing.riders.has(service.rider)
+              : service.site.queue.length > 0))
+        ) {
+          this.services.delete(m);
+          this.stopCooldown.set(m, service.site);
+          continue;
+        }
         // A stop left behind (past a bend, or on another line) can no longer be reached.
         if (m.line !== service.site.road || ahead(service.site, m) < -0.8 * this.perMeter) {
           this.services.delete(m);
@@ -1658,28 +1736,11 @@ export class LocalScenes {
         );
       if (person && service.time < 12 - service.boarded * 2) {
         const visit = this.visits.get(person)!;
-        const width = VEHICLES[m.vehicle!].width;
-        // The curb door, outside the vehicle body, approached on the walking graph.
-        // A diagonal adult reaches farther than half its width. Leave the full
-        // rotating footprint and collision gap outside the stopped vehicle.
-        const clearance = Math.max(
-          0.75,
-          ...(person.group ?? []).map((w) => {
-            const size = memberSize(w.figure);
-            return Math.hypot(w.lateral, w.back) + Math.hypot(size.length, size.width) / 2 + 0.17;
-          }),
-        );
-        const right =
-          Math.max(
-            (vehicleOffset?.(m) ?? Math.max(0, service.site.roadWidth / 2 - width / 2 - 0.2)) +
-              width / 2,
-            service.site.roadWidth / 2,
-          ) + clearance;
-        const door = {
-          x: m.x - m.hy * right * this.perMeter,
-          y: m.y + m.hx * right * this.perMeter,
-        };
-        const path = this.route(person, door);
+        const door = this.door(m, service.site, person, vehicleOffset);
+        const path =
+          service.site.kind === 'curb' && this.graph.clear(person, door)
+            ? [{ x: person.x, y: person.y }, door]
+            : this.route(person, door);
         if (path) {
           visit.state = 'board';
           visit.path = path;
@@ -1690,6 +1751,8 @@ export class LocalScenes {
           service.passenger = person;
         }
       }
+      if (service.rider && service.time <= service.out!)
+        this.letOut(m, service, guard, vehicleOffset, owns);
       if (service.time <= 0) {
         const passenger = service.passenger && this.visits.get(service.passenger);
         if (passenger?.state === 'board') {
@@ -1699,6 +1762,7 @@ export class LocalScenes {
         }
         this.services.delete(m);
         this.stopCooldown.set(m, service.site);
+        if (service.site.kind === 'curb') this.hailing.stopped(m);
         m.pause = 0;
       }
     }
@@ -1751,7 +1815,8 @@ export class LocalScenes {
               ) +
                 velocity ||
             // Too close to steer across to the curb: drive on to the next stop.
-            from < INTERACTIONS.curbTightest * this.curbShift(m)
+            from < INTERACTIONS.curbTightest * this.curbShift(m) ||
+            (site.kind === 'curb' && !this.answers(m, site, movers))
           )
             continue;
           const services = [...this.services].filter(
@@ -1762,11 +1827,20 @@ export class LocalScenes {
           this.services.set(m, {
             site,
             arriving: true,
-            time: between(this.rng, INTERACTIONS.dwell),
             boarded: 0,
             from,
+            ...(site.kind === 'curb'
+              ? {
+                  time: between(this.hailing.rng, HAILING.dwell),
+                  patience: HAILING.arrival,
+                }
+              : { time: between(this.rng, INTERACTIONS.dwell) }),
           });
           break;
+        }
+        if (modes & HAILABLE) {
+          this.hailing.passes(m);
+          if (!this.services.has(m)) this.letOff(m, movers, brakingRoom, owns);
         }
       } else if (
         (m.kind === 'person' || m.kind === 'dog' || m.kind === 'cat') &&
@@ -1826,8 +1900,235 @@ export class LocalScenes {
             .slice(0, 3)
             .some(({ index }) => this.reserve(m, index, true));
         }
+        if (m.kind === 'person' && !this.visits.has(m)) this.hail(m, owns);
       }
     }
+  }
+
+  /** The curb door, outside the vehicle body, approached on the walking graph. */
+  private door(
+    m: Mover,
+    site: Site,
+    person: Mover,
+    vehicleOffset?: (mover: Mover) => number,
+  ): WalkPoint {
+    const width = VEHICLES[m.vehicle!].width;
+    const right =
+      Math.max(
+        (vehicleOffset?.(m) ?? Math.max(0, site.roadWidth / 2 - width / 2 - 0.2)) + width / 2,
+        site.roadWidth / 2,
+      ) + curbClearance(person);
+    return {
+      x: m.x - m.hy * right * this.perMeter,
+      y: m.y + m.hx * right * this.perMeter,
+    };
+  }
+
+  /** The vehicle someone is stepping into. */
+  private carrierOf(person: Mover): Mover | undefined {
+    for (const [m, service] of this.services) if (service.passenger === person) return m;
+  }
+  /** Whether a vehicle is on its way to a site, or standing at it. */
+  private bound(site: Site): boolean {
+    for (const service of this.services.values()) if (service.site === site) return true;
+    return false;
+  }
+
+  /** Riders whose own corner is out of sight are back at it, and curbs nobody uses are gone. */
+  private settleHails(
+    dt: number,
+    near?: (x: number, y: number) => boolean,
+    owns?: (p: WalkPoint) => boolean,
+  ) {
+    this.hailing.tick(dt);
+    for (const m of this.hailing.riders.keys()) {
+      const visit = this.visits.get(m);
+      if (visit?.state === 'aboard' && (!near || near(m.x, m.y)) && (!owns || owns(m))) continue;
+      this.hailing.riders.delete(m);
+      if (visit?.state === 'aboard') this.returning(m, visit);
+    }
+    for (let i = this.hails.length - 1; i >= 0; i--) {
+      const site = this.hails[i]!;
+      if (site.queue.length || this.bound(site)) continue;
+      this.hails.splice(i, 1);
+      const at = this.sites.indexOf(site);
+      if (at >= 0) this.sites.splice(at, 1);
+    }
+  }
+
+  /** Whether traffic can spare a stop at this curb: on the map, legal, and away from the others. */
+  private freeCurb(spot: CurbSpot, owns?: (p: WalkPoint) => boolean): boolean {
+    const apart = HAILING.spacing * this.perMeter;
+    if (!inTile(spot) || (owns && !owns(spot)) || !this.curbside(spot)) return false;
+    for (const site of this.sites) if (site.modes && dist(site, spot) < apart) return false;
+    for (const { site } of this.services.values())
+      if (site.kind === 'curb' && dist(site, spot) < apart) return false;
+    return true;
+  }
+
+  /** Someone beside a road that rides come along may step to its curb and wave one down. */
+  private hail(m: Mover, owns?: (p: WalkPoint) => boolean) {
+    const { hailing } = this;
+    if (
+      !hailing.wants(m) ||
+      this.hails.length >= HAILING.waiting ||
+      hailing.riders.size >= HAILING.riders ||
+      (m.group?.length ?? 1) > HAILING.party ||
+      this.caught(m)
+    )
+      return;
+    let spot: CurbSpot | undefined;
+    for (const lead of HAILING.lead) {
+      spot = this.curbs.beside(m, curbClearance(m), lead);
+      if (!spot || !hailing.served(spot)) return;
+      if (this.freeCurb(spot, owns)) break;
+      spot = undefined;
+    }
+    if (!spot) return;
+    // Half towards the traffic, half towards the road.
+    const facing = {
+      hx: (-spot.hx + spot.hy) * Math.SQRT1_2,
+      hy: (-spot.hy - spot.hx) * Math.SQRT1_2,
+    };
+    const site = curbSite(spot, HAILING.party, facing);
+    this.sites.push(site);
+    if (this.reserve(m, this.sites.length - 1)) {
+      this.hails.push(site);
+      this.visits.get(m)!.home = this.curbs.abeam(m, spot);
+    } else this.sites.pop();
+  }
+
+  /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
+  private pullsOver(m: Mover, movers: readonly Mover[]): boolean {
+    const { behind } = HAILING;
+    if (
+      (m.v ?? m.speed) < HAILING.rolling * this.perMeter ||
+      m.maneuver ||
+      m.roadShift !== undefined ||
+      this.curbs.turning(m) ||
+      this.stopCooldown.has(m) ||
+      !this.hailing.rested(m)
+    )
+      return false;
+    let standing = 0,
+      following = 0;
+    for (const service of this.services.values()) if (service.site.kind === 'curb') standing++;
+    if (standing >= HAILING.stops) return false;
+    for (const other of movers) {
+      if (other.line !== m.line || other.dir !== m.dir || other === m || !other.vehicle) continue;
+      const back = -ahead(other, m) / this.perMeter;
+      if (back <= 0 || back > behind.reach) continue;
+      if (
+        ++following > behind.most ||
+        (other.v ?? other.speed) < Math.min(behind.slow * this.perMeter, other.speed / 2)
+      )
+        return false;
+    }
+    return true;
+  }
+
+  /** Whether a driver stops for whoever waits at a curb. */
+  private answers(m: Mover, site: Site, movers: readonly Mover[]): boolean {
+    return (
+      this.visits.get(site.queue[0]!)?.state === 'wait' &&
+      !isFull(m) &&
+      !this.hailing.carries(m) &&
+      m.hx * site.hx + m.hy * site.hy >= HAILING.straight &&
+      this.pullsOver(m, movers)
+    );
+  }
+
+  /** Someone aboard may call out to get off at the next good curb. */
+  private letOff(
+    m: Mover,
+    movers: readonly Mover[],
+    brakingRoom: number,
+    owns?: (p: WalkPoint) => boolean,
+  ) {
+    const { hailing } = this;
+    const rider = hailing.due(m);
+    if (!rider || this.leaving(rider)) return;
+    const from = Math.max(
+      this.curbReach(m),
+      brakingRoom / this.perMeter + INTERACTIONS.stopPad,
+      INTERACTIONS.curbTightest * this.curbShift(m),
+    );
+    const spot = this.curbs.ahead(m, from, curbClearance(rider));
+    if (!spot || m.hx * spot.hx + m.hy * spot.hy < HAILING.straight) return;
+    const footing = this.curbs.footing(spot, 0);
+    if (
+      !footing ||
+      !inTile(footing) ||
+      !this.freeCurb(spot, owns) ||
+      !this.graph.clear(spot, footing) ||
+      !this.pullsOver(m, movers)
+    )
+      return;
+    const time = between(hailing.rng, HAILING.dwell);
+    this.services.set(m, {
+      site: curbSite(spot, 0),
+      arriving: true,
+      boarded: 0,
+      from,
+      time,
+      patience: HAILING.arrival,
+      rider,
+      out: time - HAILING.out,
+    });
+  }
+  /** Whether a vehicle is already pulling over to let this rider off. */
+  private leaving(rider: Mover): boolean {
+    for (const service of this.services.values()) if (service.rider === rider) return true;
+    return false;
+  }
+
+  /** Step a rider down at the curb door, from where they walk on along the nearest path. */
+  private letOut(
+    m: Mover,
+    service: Service,
+    guard?: MoveGuard,
+    vehicleOffset?: (mover: Mover) => number,
+    owns?: (p: WalkPoint) => boolean,
+  ) {
+    const rider = service.rider!,
+      visit = this.visits.get(rider);
+    if (visit?.state !== 'aboard') {
+      service.rider = undefined;
+      return;
+    }
+    const door = this.door(m, service.site, rider, vehicleOffset);
+    const footing = this.curbs.footing(door, personSample(rider, service.time, 'alight'));
+    const d = footing ? dist(door, footing) : 0;
+    // Someone in the way at the door usually walks on within a moment.
+    service.out! -= HAILING.out / 2;
+    if (
+      !footing ||
+      !d ||
+      !inTile(door) ||
+      (owns && !owns(door)) ||
+      !this.graph.clear(door, footing)
+    )
+      return;
+    const aboard = snapshotMover(rider);
+    const { line, from, dir } = footing;
+    Object.assign(rider, { ...door, line, from, dir, d: footing.d, avoid: 0 });
+    rider.next = rider.came = undefined;
+    // Nobody saw them turn while they rode, so their company keeps its places beside them.
+    rider.momentFacing = rider.bend = rider.turning = rider.roadYaw = undefined;
+    rider.hx = (footing.x - door.x) / d;
+    rider.hy = (footing.y - door.y) / d;
+    if (!this.canIdle(rider) || (guard && !guard(rider, snapshotMover(rider)))) {
+      restoreMover(rider, aboard);
+      return;
+    }
+    const home = { x: footing.x, y: footing.y };
+    Object.assign(visit, { site: service.site, home, trail: [home], blocked: 0 });
+    delete visit.progress;
+    delete visit.retryAt;
+    this.hailing.riders.delete(rider);
+    this.hailing.stopped(m);
+    service.rider = undefined;
+    this.returning(rider, visit);
   }
 
   speed(m: Mover, dt: number): number {

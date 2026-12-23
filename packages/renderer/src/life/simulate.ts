@@ -163,6 +163,7 @@ import {
   WALK_PACE,
   WALK_TURN,
   GATHERER_MOTION,
+  HAILING,
   MINGLE,
   FILLET,
   FILLET_RUN_ON_M,
@@ -235,6 +236,7 @@ import {
   type GroundForager,
 } from './forage';
 import { CAT_PAINTS } from './cats';
+import type { CurbSpot } from './hailing';
 import { LocalScenes, type YieldHooks } from './interactions';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
 import { stepCat, stepDog } from './pet-motion';
@@ -1871,6 +1873,7 @@ export class TileLife {
       true,
     );
     this.scenes.curbShift = (m) => Math.abs(this.curbLane(m) - this.mergeLane(m));
+    this.scenes.curbside = (spot) => this.curbside(spot);
     yield* this.scenes.prepare(geo, this.stalls);
     yield* this.spawnCats();
     return this;
@@ -5877,6 +5880,26 @@ export class TileLife {
     m.maneuver = undefined;
     m.laneSignal = undefined;
     m.laneCooldown = LANE.cooldown;
+  }
+
+  /** Whether a curb is clear of junctions, lights, crossings, road ends and parked vehicles. */
+  private curbside({ road: line, along, x, y }: CurbSpot): boolean {
+    const pm = this.perMeter,
+      reach = HAILING.clear * pm,
+      room = [along, this.lineLength(line) - along] as const;
+    if (Math.min(...room) < reach) return false;
+    for (const i of [0, 1] as const)
+      if (room[i] < HAILING.deadEnd * pm && !this.continuesRoad(line, i === 0)) return false;
+    const middle = this.pointAt(line, along);
+    return (
+      !this.junctionIndex.near(line, along, reach) &&
+      !this.signals.near(line, along, reach) &&
+      !this.railCrossings.near(line, along, reach) &&
+      !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, HAILING.clear) &&
+      !this.parked.some(
+        (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
+      )
+    );
   }
 
   /** Next protected approach in metres; following room is deliberately excluded. */
