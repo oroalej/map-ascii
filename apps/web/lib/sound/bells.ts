@@ -29,6 +29,14 @@ const FROM_ZOOM = 14.5;
 /** A visitor this close to a church, m, is at it. */
 const AT_CHURCH = 90;
 
+/** Every church's bell is cast to a note of its own: semitones over or under the one we make. */
+const CASTS = [0, -3, 2, -5, 4, -1];
+/** How fast the bell of this church is played, for its note. */
+export const castOf = (id: string) => {
+  const sum = [...id].reduce((total, c) => (total * 31 + c.charCodeAt(0)) % 9973, 0);
+  return 2 ** (CASTS[sum % CASTS.length]! / 12);
+};
+
 type Stroke = { at: number; tower: Site; gain: number };
 
 /** The strokes of the nearest church's bell, by the clock and by where the visitor looks. */
@@ -67,8 +75,8 @@ export class Bells {
     this.strokes = pattern.map((s) => ({ at: now + s * 1000, tower, gain }));
   }
 
-  /** The strokes that fall before `now + ahead` ms, `delay` seconds from now. */
-  step(s: Surroundings, now: number, ahead: number): (Level & { delay: number })[] {
+  /** The strokes that fall before `now + ahead` ms, `delay` seconds from now, at each bell's `rate`. */
+  step(s: Surroundings, now: number, ahead: number): (Level & { delay: number; rate: number })[] {
     const nearest = this.plan.towers
       .map((tower) => ({ tower, ...this.hear(s, tower) }))
       .sort((a, b) => b.gain - a.gain || a.distance - b.distance)[0];
@@ -93,7 +101,7 @@ export class Bells {
       this.greeted.set(here.id, now);
       this.ring(here, now, GREETING, GREETING_GAIN);
     }
-    const out: (Level & { delay: number })[] = [];
+    const out: (Level & { delay: number; rate: number })[] = [];
     while (this.strokes[0] && this.strokes[0].at < now + ahead) {
       const { at, tower, gain } = this.strokes.shift()!;
       if (at < now - LATE_MS) continue;
@@ -103,6 +111,7 @@ export class Bells {
           gain: level.gain * gain,
           pan: level.pan,
           near: level.near,
+          rate: castOf(tower.id),
           delay: Math.max(0, at - now) / 1000,
         });
     }

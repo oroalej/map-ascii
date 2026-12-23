@@ -9,6 +9,7 @@ import {
   filter,
   mix,
   noise,
+  nth,
   puff,
   type Rand,
   resonate,
@@ -225,14 +226,85 @@ function talk(
   return speak(clip, words, size, 0.4, false);
 }
 
-/** A slow processional tune of our own in F, four bars: `[note, beats, …]`, 0 rests. */
+/** A slow processional tune of our own in F, two verses of four bars: `[note, beats, …]`, 0 rests. */
 const PROCESSIONAL = [
-  [60, 1, 65, 1.5, 64, 0.5, 67, 1],
-  [69, 2, 62, 1.5, 0, 0.5],
-  [62, 1, 70, 1.5, 69, 0.5, 64, 1],
-  [65, 3.25, 0, 0.75],
-].flat();
-const PROCESSIONAL_VOWELS = 'aeiaao-oeiaa-';
+  [
+    [60, 1, 65, 1.5, 64, 0.5, 67, 1],
+    [69, 2, 62, 1.5, 0, 0.5],
+    [62, 1, 70, 1.5, 69, 0.5, 64, 1],
+    [65, 3.25, 0, 0.75],
+  ].flat(),
+  [
+    [69, 1, 70, 1.5, 69, 0.5, 67, 1],
+    [72, 2, 69, 1.5, 0, 0.5],
+    [70, 1, 67, 1.5, 65, 0.5, 64, 1],
+    [65, 3.25, 0, 0.75],
+  ].flat(),
+];
+const PROCESSIONAL_VOWELS = ['aeiaao-oeiaa-', 'oaeiao-aeioa-'];
+
+/** The halves of a prayer: the leader's, when the crowd comes in on it, and how long they take. */
+const ROSARY = [
+  {
+    lead: 'aiO:aIa,aUoaAia,oEaiaO:ai,eAoaaIo:',
+    led: 3.75,
+    turn: 3.72,
+    answer: 'AaaIa,iAoiO:,iaAaioOaaA:a,aoAiaOaaAoaaI:o',
+    answered: 4.75,
+  },
+  {
+    lead: 'oaIaeO:,iAaoIa,aoEiaA:oa,iaOaiaE:a,oAi:a',
+    led: 4.3,
+    turn: 4.27,
+    answer: 'aOiaA:,iaoEaAaoI:a,oaAiaeOaaIoaA:o,aIoA:',
+    answered: 4.2,
+  },
+];
+
+/** What the priest reads: `[words, seconds, the pause after them]`. In one, the crowd responds. */
+const READINGS: readonly {
+  lines: readonly (readonly [words: string, seconds: number, pause: number])[];
+  /** When somebody coughs. */
+  cough: number;
+  /** When the crowd responds. */
+  response?: number;
+}[] = [
+  {
+    lines: [
+      ['aAio:eaOaI:a', 2.35, 0.85],
+      ['iaOaaEia,oaAi:o', 3, 0.95],
+      ['aoIaA:e', 1.4, 0.75],
+    ],
+    cough: 6.72,
+  },
+  {
+    lines: [
+      ['aiOaeA:a,ioaEaoIa,aOaiaeA:o', 5.3, 0.75],
+      ['oAiE:a', 1.15, 2.1],
+    ],
+    cough: 5.6,
+    response: 7.4,
+  },
+];
+
+/** Adds everyone saying `words`, men and women, on one low note: in step but never exactly. */
+function respond(out: Float32Array, words: readonly Syllable[], gain: number, rand: Rand): void {
+  const [deep, high] = throats();
+  for (const [throat, size, pitches] of [
+    [deep, 1, [98, 104, 110, 117]],
+    [high, 1.16, [185, 194, 204, 212]],
+  ] as const) {
+    const side = new Float32Array(out.length);
+    for (const pitch of pitches)
+      recite(side, throat, words, pitch, between(rand, 0.7, 1), rand, {
+        late: 0.09 * rand(),
+        loose: 0.05,
+        breath: 0.25,
+        legato: 0.25,
+      });
+    mix(out, many(speak(side, words, size, 0.12), 4, 0.13, 1100, rand), gain);
+  }
+}
 
 /** Prayers and crowds of a Marian fiesta, on the river and in the streets. */
 export const DEVOTION_LOOPS = {
@@ -277,37 +349,22 @@ export const DEVOTION_LOOPS = {
   },
 
   // The rosary: a woman leads with her half of the prayer, and before she is quite done everyone
-  // answers with the longer half, on one low note, in step but never exactly.
-  rosary(rand) {
+  // answers with the other half, on one low note, in step but never exactly.
+  rosary(rand, take) {
     const out = buffer(9);
-    const [deep, high] = throats();
-    const lead: Syllable[] = [
-      ...prayer('aiO:aIa,aUoaAia,oEaiaO:ai,eAoaaIo:', 3.75),
-      ['-', 0, 5.25],
-    ];
+    const said = nth(ROSARY, take);
+    const [, high] = throats();
+    const lead: Syllable[] = [...prayer(said.lead, said.led), ['-', 0, 9 - said.led]];
     const leader = new Float32Array(out.length);
     recite(leader, high, lead, 196, 1, rand, { breath: 0.4 });
     mix(out, speak(leader, lead, 1.16, 0.45), 1.1);
     const answer: Syllable[] = [
-      ['-', 0, 3.72],
-      ...prayer('AaaIa,iAoiO:,iaAaioOaaA:a,aoAiaOaaAoaaI:o', 4.75),
-      ['-', 0, 0.53],
+      ['-', 0, said.turn],
+      ...prayer(said.answer, said.answered),
+      ['-', 0, 9 - said.turn - said.answered],
     ];
     const sibilants = filter(noise(8192, rand), 'band', 4300, 1.1);
-    for (const [throat, size, pitches] of [
-      [deep, 1, [98, 104, 110, 117]],
-      [high, 1.16, [185, 194, 204, 212]],
-    ] as const) {
-      const side = new Float32Array(out.length);
-      for (const pitch of pitches)
-        recite(side, throat, answer, pitch, between(rand, 0.7, 1), rand, {
-          late: 0.09 * rand(),
-          loose: 0.05,
-          breath: 0.25,
-          legato: 0.25,
-        });
-      mix(out, many(speak(side, answer, size, 0.12), 4, 0.13, 1100, rand), 0.42);
-    }
+    respond(out, answer, 0.42, rand);
     // Hundreds of tongues on the same "s".
     let time = 0;
     answer.forEach(([vowel, , seconds], k) => {
@@ -322,14 +379,15 @@ export const DEVOTION_LOOPS = {
 
   // Devotees singing as they walk: a plain tune with nothing to hold it together, women over men an
   // octave down, each in their own time and near enough in tune, and their feet on the street.
-  devotees(rand) {
+  devotees(rand, take) {
     const beat = 0.6;
     const out = buffer(16 * beat);
+    const tune = nth(PROCESSIONAL, take);
     const [deep, high] = throats();
-    const words = [...PROCESSIONAL_VOWELS].map((vowel, k): Syllable => [
+    const words = [...nth(PROCESSIONAL_VOWELS, take)].map((vowel, k): Syllable => [
       vowel as Vowel | '-',
       0,
-      PROCESSIONAL[2 * k + 1]! * beat,
+      tune[2 * k + 1]! * beat,
     ]);
     for (const [throat, size, down, gains] of [
       [high, 1.16, 0, [1, 0.85, 0.75, 0.6]],
@@ -337,7 +395,7 @@ export const DEVOTION_LOOPS = {
     ] as const) {
       const side = new Float32Array(out.length);
       for (const gain of gains)
-        sing(side, throat, PROCESSIONAL, beat, gain, rand, {
+        sing(side, throat, tune, beat, gain, rand, {
           late: between(rand, 0.02, 0.28),
           down,
           miss: 0.3,
@@ -414,19 +472,18 @@ export const DEVOTION_LOOPS = {
   },
 
   // Mass in the plaza: the priest over horn loudspeakers, which have no bass and little top, his
-  // words coming back off the buildings, and a crowd keeping quiet.
-  openMass(rand) {
+  // words coming back off the buildings, and a crowd keeping quiet until it is time to respond.
+  openMass(rand, take) {
     const out = buffer(9.4);
     const n = out.length;
+    const { lines, cough, response } = nth(READINGS, take);
     const [deep, high] = throats();
     const words: Syllable[] = [
       ['-', 0, 0.1],
-      ...prayer('aAio:eaOaI:a', 2.35),
-      ['-', 0, 0.85],
-      ...prayer('iaOaaEia,oaAi:o', 3),
-      ['-', 0, 0.95],
-      ...prayer('aoIaA:e', 1.4),
-      ['-', 0, 0.75],
+      ...lines.flatMap(([line, seconds, pause]): Syllable[] => [
+        ...prayer(line, seconds),
+        ['-', 0, pause],
+      ]),
     ];
     const priest = new Float32Array(n);
     recite(priest, deep, words, 122, 1, rand, { breath: 0.12 });
@@ -462,49 +519,89 @@ export const DEVOTION_LOOPS = {
       mix(people, clips[k % 4]!, between(rand, 0.2, 0.7), ((k + rand()) / 28) * n);
     mix(out, filter(people, 'low', 520, 0.6), 0.16);
     const throat = filter(noise(8192, rand), 'band', 620, 1);
-    puff(out, throat, 6.72, 0.006, 0.035, 0.3, rand);
-    puff(out, throat, 6.95, 0.006, 0.045, 0.22, rand);
+    puff(out, throat, cough, 0.006, 0.035, 0.3, rand);
+    puff(out, throat, cough + 0.23, 0.006, 0.045, 0.22, rand);
+    if (response !== undefined) {
+      const reply = buffer(2);
+      respond(reply, [...prayer('AiaO:a', 1.5), ['-', 0, 0.5]], 0.3, rand);
+      mix(out, reply, 1, response * SOUND_RATE);
+    }
     return filter(out, 'high', 100);
   },
 } satisfies Record<string, Build>;
 
 export const DEVOTION_SHOTS = {
-  // "Ee-ah!": one man calls it out, climbing, and the whole crowd throws it back and goes on
-  // cheering.
-  viva(rand) {
+  // "Ee-ah!": one person calls it out, climbing, and the whole crowd throws it back and goes on
+  // cheering. A man; then a woman, who draws it out and leaps higher, to a crowd of mostly women;
+  // then an older man, short and hoarse, whose crowd is on him at once, larger and longer.
+  viva(rand, take) {
     const out = buffer(2.5);
     const [deep, high] = throats();
+    const { voice, pitch, body, breath, ee, ah, leap } = nth(
+      [
+        { voice: deep, pitch: 208, body: 1.04, breath: 0.25, ee: 0.21, ah: 0.46, leap: 4.5 },
+        { voice: high, pitch: 322, body: 1.2, breath: 0.2, ee: 0.36, ah: 0.5, leap: 7 },
+        { voice: deep, pitch: 156, body: 1, breath: 0.6, ee: 0.14, ah: 0.3, leap: 3 },
+      ],
+      take,
+    );
+    // When the crowd answers, how high it leaps, how long it goes on and how far it straggles.
+    const [start, up, long, late, roars] = nth(
+      [
+        [1, 4, 1, 0.12, 0.8],
+        [1.08, 5.5, 1, 0.12, 0.6],
+        [0.62, 3, 1.3, 0.2, 1],
+      ] as const,
+      take,
+    );
+    const [men, women] = nth(
+      [
+        [
+          [165, 182, 196, 214, 178],
+          [290, 318, 345, 372],
+        ],
+        [
+          [170, 188, 205],
+          [284, 306, 330, 352, 381, 420],
+        ],
+        [
+          [138, 149, 160, 171, 186, 197],
+          [262, 288, 311],
+        ],
+      ] as const,
+      take,
+    );
     const call: Syllable[] = [
       ['-', 0, 0.02],
-      ['i', 0, 0.21],
-      ['a', 4.5, 0.46],
-      ['-', 0, 1.81],
+      ['i', 0, ee],
+      ['a', leap, ah],
+      ['-', 0, 2.48 - ee - ah],
     ];
     const caller = new Float32Array(out.length);
-    recite(caller, deep, call, 208, 1, rand, { breath: 0.25, legato: 0.5 });
-    const alone = speak(caller, call, 1.04, 0.8, false);
+    recite(caller, voice, call, pitch, 1, rand, { breath, legato: 0.5 });
+    const alone = speak(caller, call, body, 0.8, false);
     mix(out, echo(alone, [[0.11, 0.16]], 1500, false), 0.9);
     for (const [throat, size, pitches] of [
-      [deep, 1.04, [165, 182, 196, 214, 178]],
-      [high, 1.2, [290, 318, 345, 372]],
+      [deep, 1.04, men],
+      [high, 1.2, women],
     ] as const) {
       const side = new Float32Array(out.length);
       const shape: Syllable[] = [
-        ['-', 0, 1],
+        ['-', 0, start],
         ['i', 0, 0.2],
-        ['a', 4, 1.3],
+        ['a', up, 2.3 - start],
       ];
       for (const pitch of pitches) {
-        const held = between(rand, 0.36, 0.6);
-        const cheer = between(rand, 0.35, 0.5);
+        const held = between(rand, 0.36, 0.6) * long;
+        const cheer = between(rand, 0.35, 0.5) * long;
         const words: Syllable[] = [
-          ['-', 0, 1],
+          ['-', 0, start],
           ['i', 0, 0.2],
-          ['a', 4, held],
+          ['a', up, held],
           ['-', 0, 0.06],
           ['a', between(rand, 2, 6), 0.55 * cheer, 0.42],
           ['a', between(rand, -3, 1), 0.45 * cheer, 0.25],
-          ['-', 0, 1.24 - held - cheer],
+          ['-', 0, 2.24 - start - held - cheer],
         ];
         recite(side, throat, words, pitch, between(rand, 0.7, 1), rand, {
           late: 0.06 * rand(),
@@ -513,7 +610,7 @@ export const DEVOTION_SHOTS = {
           legato: 0.35,
         });
       }
-      mix(out, many(speak(side, shape, size, 0.45, false), 5, 0.12, 1900, rand, false), 0.3);
+      mix(out, many(speak(side, shape, size, 0.45, false), 5, late, 1900, rand, false), 0.3);
     }
     // The crowd behind them, too many to hear apart.
     const roar = resonate(
@@ -526,26 +623,60 @@ export const DEVOTION_SHOTS = {
       0,
       false,
     );
-    const swells: Curve = [0, 0, 0.4, 0, 0.5, 0.35, 0.58, 1, 0.7, 0.75, 1, 0];
-    for (let i = 0; i < roar.length; i++) out[i]! += 0.8 * roar[i]! * at(swells, i / roar.length);
+    const swells: Curve = nth(
+      [
+        [0, 0, 0.4, 0, 0.5, 0.35, 0.58, 1, 0.7, 0.75, 1, 0],
+        [0, 0, 0.43, 0, 0.53, 0.35, 0.62, 1, 0.74, 0.7, 1, 0],
+        [0, 0, 0.25, 0, 0.34, 0.5, 0.42, 0.9, 0.52, 0.7, 0.68, 1, 1, 0],
+      ],
+      take,
+    );
+    for (let i = 0; i < roar.length; i++) out[i]! += roars * roar[i]! * at(swells, i / roar.length);
     return out;
   },
 
-  // "Ah-men": a congregation, low and unhurried, humming from one syllable into the next.
-  amen(rand) {
-    const out = buffer(1.8);
+  // "Ah-men": a congregation says it, low and unhurried, humming from one syllable into the next.
+  // Another one, mostly women, sings it: a held note, and up a tone for a longer one.
+  amen(rand, take) {
+    const out = buffer(nth([1.8, 2.3], take));
     const [deep, high] = throats();
-    const words: Syllable[] = [
-      ['-', 0, 0.02],
-      ['a', 0, 0.58],
-      ['m', -0.5, 0.13],
-      ['e', -2, 0.5, 0.95],
-      ['m', -2.5, 0.2],
-      ['-', 0, 0.37],
-    ];
+    const words = nth<Syllable[]>(
+      [
+        [
+          ['-', 0, 0.02],
+          ['a', 0, 0.58],
+          ['m', -0.5, 0.13],
+          ['e', -2, 0.5, 0.95],
+          ['m', -2.5, 0.2],
+          ['-', 0, 0.37],
+        ],
+        [
+          ['-', 0, 0.02],
+          ['a', 0, 0.62],
+          ['m', 0.5, 0.12],
+          ['e', 2, 0.84],
+          ['m', 2, 0.3],
+          ['-', 2, 0.4],
+        ],
+      ],
+      take,
+    );
+    const [men, women] = nth(
+      [
+        [
+          [96, 104, 110, 118, 125],
+          [186, 197, 208, 221],
+        ],
+        [
+          [145, 147],
+          [289, 292, 294, 297, 301],
+        ],
+      ] as const,
+      take,
+    );
     for (const [throat, size, pitches] of [
-      [deep, 1, [96, 104, 110, 118, 125]],
-      [high, 1.16, [186, 197, 208, 221]],
+      [deep, 1, men],
+      [high, 1.16, women],
     ] as const) {
       const side = new Float32Array(out.length);
       for (const pitch of pitches)

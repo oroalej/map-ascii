@@ -57,6 +57,12 @@ it('follows the view: panned to the church, silent once it is far off', () => {
   expect(listen(new Bells(plan), scene(12 * 60, { zoom: 13 }))).toHaveLength(0);
 });
 
+it('gives each church its own bell', () => {
+  const [near] = listen(new Bells(plan), scene(12 * 60));
+  const [east] = listen(new Bells(plan), scene(12 * 60, { bounds: bounds(1, 2) }));
+  expect(near!.rate).not.toBe(east!.rate);
+});
+
 it('drops the strokes that fell while the map was unwatched', () => {
   const bells = new Bells(plan);
   bells.step(scene(12 * 60), 0, TICK);

@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
@@ -109,11 +109,26 @@ export function startSoundscape(
     }
     burst = new Set(s.bursts.map(({ id }) => id));
   };
-  const vary = (rate: number) => rate * (0.96 + 0.08 * Math.random());
-  const reply = ({ name, rate = 1 }: Answer, at: { lng: number; lat: number }, s: Surroundings) =>
-    void player.answer(name, { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) }, vary(rate));
-  const say = ({ name, rate = 1 }: Answer, level: Level) =>
-    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate));
+  /** Every vehicle keeps its own horn, and its pitch. Whoever has a throat is never quite the same. */
+  const hornOf = (agent: SoundingAgent) =>
+    agent.kind === 'vehicle' ? agent.inspectionId : undefined;
+  const vary = (rate: number, who?: number) =>
+    rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
+  const reply = (
+    { name, rate = 1 }: Answer,
+    at: { lng: number; lat: number },
+    s: Surroundings,
+    who?: number,
+  ) =>
+    void player.answer(
+      name,
+      { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) },
+      // A bell is cast to its note.
+      name === 'bell' ? rate : vary(rate, who),
+      who,
+    );
+  const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
+    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
   const answered = new Map<number, number>();
@@ -123,7 +138,7 @@ export function startSoundscape(
     if (!sound) return;
     const id = tap.kind === 'agent' ? tap.agent.inspectionId : undefined;
     if (id !== undefined) answered.set(id, performance.now());
-    reply(sound, tap, s);
+    reply(sound, tap, s, tap.kind === 'agent' ? hornOf(tap.agent) : undefined);
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);
@@ -146,7 +161,7 @@ export function startSoundscape(
       const gain = nearness(s.zoom) * fade(near);
       if (gain < 0.05) continue;
       played++;
-      say(sound, { gain, near, pan: panOf(s, agent) });
+      say(sound, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
     }
     moods = showing;
   };
@@ -187,8 +202,11 @@ export function startSoundscape(
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
-    for (const { delay, ...level } of (!s.past && !s.replay && bells?.step(s, now, TICK_MS)) || [])
-      player.play('bell', level, delay);
+    for (const { delay, rate, ...level } of (!s.past &&
+      !s.replay &&
+      bells?.step(s, now, TICK_MS)) ||
+      [])
+      player.play('bell', level, delay, rate);
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;

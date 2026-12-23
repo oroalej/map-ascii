@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { MARCH_TEMPO } from './parade';
 import { LOOP_NAMES, SHOT_NAMES, SOUND_RATE, synthesize, type SoundName } from './synth';
+import { takesOf } from './takes';
 
 const NAMES: readonly SoundName[] = [...LOOP_NAMES, ...SHOT_NAMES];
-const sounds = new Map(NAMES.map((name) => [name, synthesize(name)]));
-const sound = (name: SoundName) => sounds.get(name)!;
+const sounds = new Map(
+  NAMES.map((name) => [
+    name,
+    Array.from({ length: takesOf(name) }, (_, take) => synthesize(name, take)),
+  ]),
+);
+const sound = (name: SoundName, take = 0) => sounds.get(name)![take]!;
+/** Every take of these, by name and number. */
+const all = <T extends SoundName>(names: readonly T[]) =>
+  names.flatMap((name) => sounds.get(name)!.map((_, take) => [name, take] as const));
 
 /** The longest a sound may last in seconds, where it is more than the usual 6 (loops) or 2.5 (shots). */
 const LONG: Partial<Record<SoundName, number>> = {
@@ -52,18 +61,18 @@ function level(x: Float32Array, f: number, from: number, seconds: number): numbe
   return Math.hypot(re, im) / n;
 }
 
-describe.each(NAMES)('%s', (name) => {
+describe.each(all(NAMES))('%s, take %i', (name, take) => {
   it('is finite, centered and below full scale', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.every(Number.isFinite)).toBe(true);
     expect(peak(x)).toBeLessThanOrEqual(0.9);
     expect(Math.abs(mean(x))).toBeLessThan(0.002);
   });
 });
 
-describe.each(LOOP_NAMES)('loop %s', (name) => {
+describe.each(all(LOOP_NAMES))('loop %s, take %i', (name, take) => {
   it('lasts a few seconds at the common loudness', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.length / SOUND_RATE).toBeGreaterThanOrEqual(3);
     expect(x.length / SOUND_RATE).toBeLessThanOrEqual(LONG[name] ?? 6);
     expect(rms(x)).toBeGreaterThan(0.1);
@@ -71,16 +80,16 @@ describe.each(LOOP_NAMES)('loop %s', (name) => {
   });
 
   it('wraps without a click', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     const steps = x.map((v, i) => Math.abs(v - x.at(i - 1)!));
     const wrap = steps[0]!;
     expect(wrap).toBeLessThanOrEqual(steps.slice(1).sort()[Math.floor(x.length * 0.99)]!);
   });
 });
 
-describe.each(SHOT_NAMES)('shot %s', (name) => {
+describe.each(all(SHOT_NAMES))('shot %s, take %i', (name, take) => {
   it('rises from silence and dies away', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.length / SOUND_RATE).toBeGreaterThanOrEqual(0.15);
     expect(x.length / SOUND_RATE).toBeLessThanOrEqual(LONG[name] ?? 2.5);
     expect(peak(x)).toBeCloseTo(0.8, 5);
@@ -127,11 +136,12 @@ describe('synthesize', () => {
   });
 
   it('keeps the parade in step: a whole number of beats in every loop', () => {
-    for (const name of ['march', 'marching', 'drums'] as const)
-      expect(((sound(name).length / SOUND_RATE) * MARCH_TEMPO) / 60).toBeCloseTo(
-        Math.round(((sound(name).length / SOUND_RATE) * MARCH_TEMPO) / 60),
-        3,
-      );
+    for (const [name, take] of all(['march', 'marching', 'drums'])) {
+      const beats = ((sound(name, take).length / SOUND_RATE) * MARCH_TEMPO) / 60;
+      expect(beats).toBeCloseTo(Math.round(beats), 3);
+      // One part takes the place of another.
+      expect(sound(name, take)).toHaveLength(sound(name).length);
+    }
   });
 
   it('tells wind, water and rain apart', () => {

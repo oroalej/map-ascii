@@ -7,6 +7,7 @@ import {
   hertz,
   mix,
   noise,
+  nth,
   puff,
   radiate,
   type Rand,
@@ -103,55 +104,112 @@ function blow(
   }
 }
 
-/** The band's march: eight bars of our own in B flat, not a tune that exists. `[note, beats, …]`. */
+/**
+ * The band's march, our own and not a tune that exists: eight bars in B flat, then a broader eight
+ * in E flat that end on the way to either. `[note, beats, …]`.
+ */
 const MARCH = [
-  [70, 0.75, 72, 0.25, 74, 0.5, 79, 0.5],
-  [77, 0.5, 76, 0.25, 77, 0.25, 74, 1],
-  [75, 0.5, 79, 0.25, 77, 0.25, 75, 0.5, 72, 0.5],
-  [69, 0.5, 72, 0.5, 77, 1],
-  [70, 0.75, 72, 0.25, 74, 0.5, 82, 0.5],
-  [79, 1, 75, 0.5, 79, 0.5],
-  [77, 0.25, 75, 0.25, 74, 0.25, 72, 0.25, 69, 0.5, 72, 0.5],
-  [70, 1, 0, 0.5, 65, 0.25, 69, 0.25],
-].flat();
+  [
+    [70, 0.75, 72, 0.25, 74, 0.5, 79, 0.5],
+    [77, 0.5, 76, 0.25, 77, 0.25, 74, 1],
+    [75, 0.5, 79, 0.25, 77, 0.25, 75, 0.5, 72, 0.5],
+    [69, 0.5, 72, 0.5, 77, 1],
+    [70, 0.75, 72, 0.25, 74, 0.5, 82, 0.5],
+    [79, 1, 75, 0.5, 79, 0.5],
+    [77, 0.25, 75, 0.25, 74, 0.25, 72, 0.25, 69, 0.5, 72, 0.5],
+    [70, 1, 0, 0.5, 65, 0.25, 69, 0.25],
+  ].flat(),
+  [
+    [70, 1.5, 75, 0.5],
+    [74, 0.5, 75, 0.5, 79, 1],
+    [77, 1, 75, 0.5, 72, 0.5],
+    [74, 0.75, 72, 0.25, 70, 1],
+    [72, 1.5, 75, 0.5],
+    [79, 1, 75, 0.5, 70, 0.5],
+    [77, 0.5, 75, 0.25, 77, 0.25, 72, 0.5, 69, 0.5],
+    [70, 1, 0, 0.5, 65, 0.25, 69, 0.25],
+  ].flat(),
+];
 /** The second cornets under it. */
 const SECONDS = [
-  [65, 0.75, 69, 0.25, 70, 0.5, 74, 0.5],
-  [74, 0.5, 73, 0.25, 74, 0.25, 70, 1],
-  [72, 0.5, 75, 0.25, 74, 0.25, 72, 0.5, 67, 0.5],
-  [63, 0.5, 69, 0.5, 72, 1],
-  [65, 0.75, 69, 0.25, 70, 0.5, 74, 0.5],
-  [75, 1, 70, 0.5, 75, 0.5],
-  [74, 0.25, 72, 0.25, 70, 0.25, 69, 0.25, 63, 0.5, 69, 0.5],
-  [62, 1, 0, 0.5, 60, 0.25, 63, 0.25],
-].flat();
+  [
+    [65, 0.75, 69, 0.25, 70, 0.5, 74, 0.5],
+    [74, 0.5, 73, 0.25, 74, 0.25, 70, 1],
+    [72, 0.5, 75, 0.25, 74, 0.25, 72, 0.5, 67, 0.5],
+    [63, 0.5, 69, 0.5, 72, 1],
+    [65, 0.75, 69, 0.25, 70, 0.5, 74, 0.5],
+    [75, 1, 70, 0.5, 75, 0.5],
+    [74, 0.25, 72, 0.25, 70, 0.25, 69, 0.25, 63, 0.5, 69, 0.5],
+    [62, 1, 0, 0.5, 60, 0.25, 63, 0.25],
+  ].flat(),
+  [
+    [67, 1.5, 70, 0.5],
+    [70, 0.5, 70, 0.5, 75, 1],
+    [72, 1, 72, 0.5, 68, 0.5],
+    [70, 0.75, 68, 0.25, 65, 1],
+    [68, 1.5, 72, 0.5],
+    [75, 1, 70, 0.5, 67, 0.5],
+    [72, 0.5, 69, 0.25, 72, 0.25, 69, 0.5, 63, 0.5],
+    [62, 1, 0, 0.5, 60, 0.25, 63, 0.25],
+  ].flat(),
+];
 /** The euphonium's slow line in the middle. */
 const TENOR = [
-  [58, 1, 62, 1],
-  [65, 1.5, 62, 0.5],
-  [63, 1, 60, 1],
-  [57, 1.5, 60, 0.5],
-  [62, 1.5, 65, 0.5],
-  [63, 1, 58, 1],
-  [57, 1, 63, 1],
-  [62, 1.5, 0, 0.5],
-].flat();
+  [
+    [58, 1, 62, 1],
+    [65, 1.5, 62, 0.5],
+    [63, 1, 60, 1],
+    [57, 1.5, 60, 0.5],
+    [62, 1.5, 65, 0.5],
+    [63, 1, 58, 1],
+    [57, 1, 63, 1],
+    [62, 1.5, 0, 0.5],
+  ].flat(),
+  [
+    [63, 1, 58, 1],
+    [55, 1, 58, 0.5, 63, 0.5],
+    [60, 1.5, 56, 0.5],
+    [58, 1, 62, 0.5, 65, 0.5],
+    [63, 1.5, 60, 0.5],
+    [58, 1, 63, 1],
+    [57, 1, 60, 1],
+    [62, 1.5, 0, 0.5],
+  ].flat(),
+];
 /** A bar each: the tuba's "oom" on the two beats, then the horns' chord for the "pah" after both. */
-const CHORDS = [
-  [46, 41, 58, 62, 65],
-  [46, 43, 58, 62, 65],
-  [48, 43, 60, 63, 67],
-  [41, 48, 57, 60, 63],
-  [46, 41, 58, 62, 65],
-  [51, 46, 58, 63, 67],
-  [41, 48, 57, 60, 63],
-  [46, 41, 58, 62, 65],
-] as const;
+const CHORDS: readonly (readonly (readonly [number, number, number, number, number])[])[] = [
+  [
+    [46, 41, 58, 62, 65],
+    [46, 43, 58, 62, 65],
+    [48, 43, 60, 63, 67],
+    [41, 48, 57, 60, 63],
+    [46, 41, 58, 62, 65],
+    [51, 46, 58, 63, 67],
+    [41, 48, 57, 60, 63],
+    [46, 41, 58, 62, 65],
+  ],
+  [
+    [51, 46, 58, 63, 67],
+    [51, 46, 58, 63, 67],
+    [41, 48, 56, 60, 65],
+    [46, 41, 56, 62, 65],
+    [44, 51, 56, 60, 63],
+    [51, 46, 58, 63, 67],
+    [41, 48, 57, 60, 63],
+    [46, 41, 58, 62, 65],
+  ],
+];
 
 /** Eight bars of street beat, in sixteenths: X accent, x tap, r roll. */
-const SNARES = 'x.X.x.Xxx.X.xxXxx.X.x.Xxx.X.rrrrX.X.x.Xxx.X.xxXxx.X.x.XxX...rrrr';
+const SNARES = [
+  'x.X.x.Xxx.X.xxXxx.X.x.Xxx.X.rrrrX.X.x.Xxx.X.xxXxx.X.x.XxX...rrrr',
+  'X..xX.x.X..xX.x.X.xxX.x.X.X.rrrrX..xX.x.X..xX.x.X.xXxxX.X...rrrr',
+];
 const BASS_DRUM = 'X...x...X...x...X...x...X...x...X...x...X...x...X...x...X...X...';
-const CYMBALS = 'X.......x...x...x...x...x.......X.......x...x...x...x...X.......';
+const CYMBALS = [
+  'X.......x...x...x...x...x.......X.......x...x...x...x...X.......',
+  'X...............x.......x...x...X...............x...x...X.......',
+];
 
 /** Calls `play` with each hit of a pattern: its time in seconds, its mark and its sixteenth. */
 function each(pattern: string, play: (time: number, mark: string, i: number) => void): void {
@@ -178,8 +236,10 @@ export const PARADE_LOOPS = {
   // A brass band on the march: three cornets on the tune that do not quite agree on its pitch, two
   // more under them, a euphonium through the middle, tuba and horns going oom-pah, and behind them
   // bass drum, snares and cymbals. House fronts send a blurred copy back; the air takes the top.
-  march(rand) {
-    const out = buffer(CHORDS.length * 2 * BEAT);
+  march(rand, take) {
+    const tune = nth(MARCH, take);
+    const chords = nth(CHORDS, take);
+    const out = buffer(chords.length * 2 * BEAT);
     const n = out.length;
     const cornet = brass(
       [1, 0.5, 0.22, 0.1, 0.04],
@@ -193,18 +253,24 @@ export const PARADE_LOOPS = {
       [0.22, 0.1],
       [0.19, -0.12],
     ] as const)
-      blow(out, cornet, MARCH, rand, { gain, off, late: 0.014 * rand() });
+      blow(out, cornet, tune, rand, { gain, off, late: 0.014 * rand() });
     for (const off of [0.05, -0.08])
-      blow(out, cornet, SECONDS, rand, { gain: 0.1, off, late: 0.018 * rand() });
-    blow(out, horn, TENOR, rand, { gain: 0.17, off: -0.04, late: 0.01, rise: 0.035, hold: 0.94 });
+      blow(out, cornet, nth(SECONDS, take), rand, { gain: 0.1, off, late: 0.018 * rand() });
+    blow(out, horn, nth(TENOR, take), rand, {
+      gain: 0.17,
+      off: -0.04,
+      late: 0.01,
+      rise: 0.035,
+      hold: 0.94,
+    });
 
-    const oom = CHORDS.flatMap(([first, second]) => [first, 1, second, 1]);
+    const oom = chords.flatMap(([first, second]) => [first, 1, second, 1]);
     blow(out, tuba, oom, rand, { gain: 0.34, rise: 0.03, hold: 0.62 });
     // A second tuba an octave down, for those with speakers that reach it.
     const deep = oom.map((v, i) => (i % 2 === 0 ? v - 12 : v));
     blow(out, tuba, deep, rand, { gain: 0.16, off: 0.05, late: 0.006, rise: 0.035, hold: 0.6 });
     for (const k of [2, 3, 4] as const) {
-      const pah = CHORDS.flatMap((bar) => [0, 0.5, bar[k], 0.5, 0, 0.5, bar[k], 0.5]);
+      const pah = chords.flatMap((bar) => [0, 0.5, bar[k], 0.5, 0, 0.5, bar[k], 0.5]);
       blow(out, horn, pah, rand, { gain: 0.13, off: 0.1 * (rand() - 0.5), rise: 0.016, hold: 0.6 });
     }
 
@@ -218,7 +284,7 @@ export const PARADE_LOOPS = {
         gain * between(rand, 0.85, 1.1),
         (time + 0.005 * rand()) * SOUND_RATE,
       );
-    each(SNARES, (time, mark, i) => {
+    each(nth(SNARES, take), (time, mark, i) => {
       if (mark === 'X') mix(out, accents[(i >> 2) % 2]!, 1.1, (time + 0.004 * rand()) * SOUND_RATE);
       else if (mark === 'x') tap(time, 0.6);
       // A roll: each stick bounces, and the strokes swell toward the beat.
@@ -233,7 +299,7 @@ export const PARADE_LOOPS = {
       puff(out, skin, time, 0.0015, 0.012, 1.5 * g, rand);
     });
     const plates = filter(filter(noise(32768, rand), 'high', 2600, 0.6), 'low', 6500);
-    each(CYMBALS, (time, mark) => {
+    each(nth(CYMBALS, take), (time, mark) => {
       const crash = mark === 'X';
       puff(out, plates, time, 0.003, crash ? 0.32 : 0.07, crash ? 0.55 : 0.36, rand);
       for (let k = 0; k < 7; k++)

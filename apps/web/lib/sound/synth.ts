@@ -145,11 +145,11 @@ function finishShot(x: Float32Array): Float32Array {
   return x;
 }
 
-/** Builds one sound: mono samples at `SOUND_RATE`, the same on every call. */
-export function synthesize(name: SoundName): Float32Array {
+/** Builds one take of a sound: mono samples at `SOUND_RATE`, the same on every call. */
+export function synthesize(name: SoundName, take = 0): Float32Array {
   // Any seed works; the name's letters give each sound a different one.
-  const rand = seeded([...name].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7));
+  const rand = seeded([...name].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7) + take);
   return name in LOOPS
-    ? finishLoop(LOOPS[name as LoopName](rand))
-    : finishShot(SHOTS[name as ShotName](rand));
+    ? finishLoop(LOOPS[name as LoopName](rand, take))
+    : finishShot(SHOTS[name as ShotName](rand, take));
 }
