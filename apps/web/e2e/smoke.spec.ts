@@ -520,49 +520,27 @@ for (const city of cities) {
         expect(errors).toEqual([]);
       });
 
-      test('a link opens as a person; then a car, and a bird until Esc', async ({ page }) => {
-        // Bound software-WebGL work; how they move is in the renderer's unit tests.
+      test('a link opens as a person, who walks until Esc', async ({ page }) => {
+        // Bound software-WebGL work; the car, the bird and how all of them move are in unit tests.
         await page.setViewportSize({ width: 641, height: 480 });
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.goto(`/${city.slug}?play=person&z=19`);
         await mapReady(page);
-        const who = (doing: string) => page.getByRole('status').filter({ hasText: doing });
-        /** Hold a key until the camera has gone some 5 m along with them. */
-        const moves = async (key: string) => {
-          const from = query(page);
-          await page.keyboard.down(key);
-          await expect
-            .poll(
-              () => {
-                const { lat, lng } = query(page);
-                return Math.hypot(Number(lat) - Number(from.lat), Number(lng) - Number(from.lng));
-              },
-              { timeout: 20_000 },
-            )
-            .toBeGreaterThan(5e-5);
-          await page.keyboard.up(key);
-        };
-        const become = async (name: string) => {
-          await openMenu(page);
-          await page.getByRole('button', { name, exact: true }).click();
-        };
-
-        await expect(who('You are walking')).toBeVisible();
+        const playing = page.getByRole('status').filter({ hasText: 'You are walking' });
+        await expect(playing).toBeVisible();
         // The camera comes closer, and then goes along.
         await expect(page.getByLabel('Zoom')).toHaveText(/^z 20/, { timeout: 20_000 });
-        await moves('s');
-        await become('Car');
-        await expect(who('You are driving')).toBeVisible();
-        await moves('w');
-        await become('Bird');
-        await moves('w');
-        await page.keyboard.press('Space');
-        await expect(who('You are sitting')).toBeVisible();
-        expect(query(page).play).toBe('bird');
+        const from = query(page);
+        await page.keyboard.down('s');
+        await expect
+          .poll(() => Number(from.lat) - Number(query(page).lat), { timeout: 20_000 })
+          .toBeGreaterThan(1e-5);
+        await page.keyboard.up('s');
+        expect(query(page).play).toBe('person');
         await page.keyboard.press('Escape');
-        await expect(who('You are')).toHaveCount(0);
+        await expect(playing).toHaveCount(0);
         await expect.poll(() => query(page).play).toBeUndefined();
         expect(errors).toEqual([]);
       });
