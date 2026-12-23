@@ -2,8 +2,9 @@ import type { LoopName, ShotName } from './synth';
 
 /**
  * How far each sound carries, in meters from the middle of the view: past that it is silent,
- * whatever the zoom. An impression, and shorter than in life, so that what is heard is always
- * something close by. What isn't here carries as far as an engine.
+ * whatever the zoom, unless the visitor has a hand in it (view.ts `atHand`). An impression, and
+ * shorter than in life, so that what is heard is always something close by. What isn't here carries
+ * as far as an engine.
  */
 const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Close by only.
