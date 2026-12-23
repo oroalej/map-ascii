@@ -170,6 +170,7 @@ City {                           // cities/<slug>/city.json
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]
   tour_groups?: { id: string; label: LocalizedText }[]; // nonempty, unique slug ids, menu order
   smoke_landmark: string;        // name the e2e test searches for
+  demo?: { landmark: string; season: string; tour: string };  // what the README clip shows: a landmark (its osm_id), a season and a tour (their ids)
   focus?: { osm_id: string; zoom: number };  // where the city opens, e.g. its main plaza
   // The life layer's vehicle mix: per road class, relative weights of car, motorcycle,
   // tricycle, jeepney, bus, and truck. A road class left out uses the default mix.

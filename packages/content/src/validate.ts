@@ -259,6 +259,20 @@ export async function loadCityPacks(
             file: configFile,
             message: `life.sounds.${sound}.places: no ${type} landmark at "${id}"`,
           });
+    if (city.demo) {
+      const { landmark, season, tour } = city.demo;
+      const known = {
+        landmark: content.landmarks.some((l) => l.osm_id === landmark),
+        season: city.life?.seasons?.some((s) => s.id === season),
+        tour: content.tours.some((t) => t.id === tour),
+      };
+      for (const key of ['landmark', 'season', 'tour'] as const)
+        if (!known[key])
+          errors.push({
+            file: configFile,
+            message: `demo.${key}: no ${key} "${city.demo[key]}" in this city`,
+          });
+    }
 
     const dialoguePath = join(dir, 'dialogue.json');
     const dialogue = (await exists(dialoguePath))
