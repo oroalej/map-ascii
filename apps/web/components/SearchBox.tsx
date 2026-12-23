@@ -1,7 +1,7 @@
 'use client';
 
 import type { SearchEntry } from '@atlas/shared';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { typingInField } from '@/lib/dom';
 import { loadSearch, search, TYPE_LABELS, type CitySearch } from '@/lib/search';
 import { useAtlasInstance } from '@/state/store';
@@ -35,7 +35,7 @@ export function SearchBox({
 }: {
   city: string;
   subdivisionLabel: string;
-  /** The search took the keyboard, and its results are about to cover what is below it. */
+  /** The visitor is searching. Tab only passing through the field is not. */
   onOpen?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,11 +54,13 @@ export function SearchBox({
     );
   };
 
+  const searching = useEffectEvent(() => onOpen?.());
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typingInField()) return;
       e.preventDefault();
       inputRef.current?.focus();
+      searching();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -118,13 +120,14 @@ export function SearchBox({
         onFocus={() => {
           ensureLoaded();
           setOpen(true);
-          onOpen?.();
         }}
+        onPointerDown={onOpen}
         onBlur={() => setOpen(false)}
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
+          onOpen?.();
         }}
         onKeyDown={onKeyDown}
         spellCheck={false}

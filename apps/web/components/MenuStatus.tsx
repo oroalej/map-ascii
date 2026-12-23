@@ -1,43 +1,17 @@
 'use client';
 
-import type { ProcessionRun } from '@atlas/renderer';
-import type { ProcessionRoute, RuntimeSeasonConfig } from '@atlas/shared';
+import type { RuntimeSeasonConfig } from '@atlas/shared';
 import { useRef } from 'react';
 import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore, type LifePrefs } from '@/state/life';
-import { useAtlasInstance } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
+import { EventStatus } from './EventStatus';
 import { TIME_LABELS } from './MenuPanel';
 import styles from './MapMenu.module.css';
 
-/** The event under way: what it is, whether it is a replay, and whether its record is a draft. */
-function EventStatus({ event, run }: { event: ProcessionRoute; run: ProcessionRun }) {
-  const atlas = useAtlasInstance((s) => s.atlas);
-  const ref = useRef<HTMLDivElement>(null);
-  useFocusReturn(ref, mapCanvas);
-  return (
-    <div className={styles.status} ref={ref}>
-      <p role="status">
-        {event.title.en} (simulated){run.live ? ' · happening now' : ''}
-        {event.status === 'draft'
-          ? ` · draft: ${event.kind === 'mass' ? 'gathering' : 'route'} and schedule not yet verified`
-          : ''}
-      </p>
-      {!run.live && (
-        <>
-          {run.time && <span className={styles.clock}>{run.time.time} · event</span>}
-          <button type="button" className={styles.button} onClick={() => atlas?.stopProcession()}>
-            Stop
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** With the menu closed, what it was left at that isn't the city now, and the way back. */
+/** What the menu was left at that isn't the city now, and the way back. */
 function ChangedStatus({ seasons }: { seasons: readonly RuntimeSeasonConfig[] | undefined }) {
   const time = useLifeStore((s) => s.time);
   const wind = useLifeStore((s) => s.wind);
@@ -78,21 +52,14 @@ function BackToLive({ labels, onLive }: { labels: readonly string[]; onLive: () 
   );
 }
 
-/** What on the map is not simply the city now, whether or not the menu is open. */
-export function MenuStatus({
-  seasons,
-  menuShown,
-}: {
-  seasons?: readonly RuntimeSeasonConfig[] | undefined;
-  menuShown: boolean;
-}) {
-  const past = usePastShown();
-  const run = useUiStore((s) => s.procession);
-  const event = useUiStore((s) => s.processions.find((p) => p.id === s.procession?.id));
+/** While the menu doesn't show it: what on the map is not simply the city now. */
+export function MenuStatus({ seasons }: { seasons?: readonly RuntimeSeasonConfig[] | undefined }) {
+  // A replay has its own time, and its own way back.
+  const replaying = useUiStore((s) => s.procession?.live === false);
   return (
     <>
-      {!past && run && event && <EventStatus event={event} run={run} />}
-      {!menuShown && (!run || run.live) && <ChangedStatus seasons={seasons} />}
+      <EventStatus />
+      {!replaying && <ChangedStatus seasons={seasons} />}
     </>
   );
 }

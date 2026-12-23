@@ -120,7 +120,7 @@ export function CityAtlas({
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
   const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
-  const zoom = useAtlasStore((s) => s.camera?.zoom ?? 0);
+  const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
   const lifeShown = useLifeShown();
   const timeline = useAtlasStore((s) => s.timelineOpen);
   const past = usePastShown();
@@ -210,9 +210,7 @@ export function CityAtlas({
         cityLife={cityLife}
       />
       {hover && <HoverTooltip />}
-      {lifeShown && !past && zoom >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM) && (
-        <CueBubbles catalog={dialogue} />
-      )}
+      {lifeShown && !past && near && <CueBubbles catalog={dialogue} />}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />

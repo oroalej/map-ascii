@@ -7,7 +7,7 @@ import {
   resolveSeason,
   type RuntimeSeasonConfig,
 } from '@atlas/shared';
-import { useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import { useReducedMotion } from '@/lib/motion';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
@@ -71,6 +71,7 @@ export function SeasonControl({ seasons, timezone }: SeasonProps) {
 
 /** The shown season's events in the order they happen, then the events of no season. */
 export function SeasonEvents({ seasons, timezone }: SeasonProps) {
+  const noteId = useId();
   const choice = useLifeStore((s) => s.season);
   const { year, day } = useCityToday(timezone);
   const shown = resolveSeason(seasons, choice, year, day);
@@ -87,8 +88,18 @@ export function SeasonEvents({ seasons, timezone }: SeasonProps) {
     ...processions.filter((p) => !p.season).map((p) => ({ id: p.id, label: p.title.en })),
   ];
   if (!events.length) return null;
+  const note = reduced
+    ? 'Off while your system asks for reduced motion.'
+    : life
+      ? undefined
+      : 'Turn Life on to play one.';
   return (
-    <div role="group" className={styles.setting} aria-label="Events">
+    <div
+      role="group"
+      className={styles.setting}
+      aria-label="Events"
+      aria-describedby={note && noteId}
+    >
       <span className={styles.label} aria-hidden="true">
         Events
       </span>
@@ -96,11 +107,9 @@ export function SeasonEvents({ seasons, timezone }: SeasonProps) {
         {events.map((event) => (
           <ProcessionPlayButton key={event.id} {...event} />
         ))}
-        {(reduced || !life) && (
-          <p className={styles.note}>
-            {reduced
-              ? 'Off while your system asks for reduced motion.'
-              : 'Turn Life on to play one.'}
+        {note && (
+          <p id={noteId} className={styles.note}>
+            {note}
           </p>
         )}
       </div>

@@ -158,10 +158,7 @@ for (const city of cities) {
         await expect.poll(() => query(page).lng).toBeTruthy();
         const before = query(page),
           first = city.seasons[0]!;
-        await page
-          .getByTitle('Preview seasonal decorations', { exact: true })
-          .getByRole('radio', { name: first.title.en, exact: true })
-          .check();
+        await seasonChoice(first.title.en).check();
         if (first.lanterns)
           await expect(page.getByText(first.lanterns.label, { exact: true })).toBeVisible();
         if (first.fireworks)
@@ -606,8 +603,9 @@ for (const city of cities) {
           // slow rendering cannot move to the next step between the two assertions below.
           await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
           await start.click();
-          // Flush the lazy player's mount without letting real wall time advance playback.
-          await page.clock.fastForward(16);
+          // Flush the lazy player's mount without letting real wall time advance playback. React can
+          // hold it for 300 ms after the page's last lazy part, which this clock counts too.
+          await page.clock.fastForward(300);
           const card = page.getByRole('region', { name: 'Tour' });
           for (let step = 1; step <= count; step++) {
             await expect(card.getByLabel(`Step ${step} of ${count}`)).toBeVisible();

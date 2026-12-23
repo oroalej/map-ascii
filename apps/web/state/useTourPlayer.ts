@@ -98,7 +98,8 @@ export function useTourPlayer(city: string, hasTours: boolean) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typingInField()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== 'Escape' && typingInField()) return;
       const { active, menuOpen } = useTourStore.getState();
       if (e.key === 't' || e.key === 'T') {
         if (!useTourStore.getState().hasTours) return;

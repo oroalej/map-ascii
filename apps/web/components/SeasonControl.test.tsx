@@ -102,9 +102,11 @@ it('shows the five events in occurrence order for picked and Today seasons, then
   act(() => buttons()[0]!.click());
   expect(fly).not.toHaveBeenCalled();
   expect(events().querySelector('p')).toBeNull();
+  expect(events().hasAttribute('aria-describedby')).toBe(false);
   act(() => useLifeStore.setState({ enabled: false }));
   expect(buttons().every((b) => b.disabled)).toBe(true);
   expect(events().querySelector('p')!.textContent).toBe('Turn Life on to play one.');
+  expect(events().getAttribute('aria-describedby')).toBe(events().querySelector('p')!.id);
   reduced = true;
   act(() => useLifeStore.setState({ enabled: true }));
   expect(buttons().every((b) => b.disabled)).toBe(true);
@@ -122,7 +124,7 @@ it('offers Today and each pack title in one click, keeps the season of today on 
   expect(container.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Season');
   expect(options()).toEqual(['Today · Winter', 'Winter', 'Feast']);
   expect(chosen()).toEqual(['Today · Winter']);
-  expect(option(radios()[2]!).title).toBe('Preview seasonal decorations');
+  expect(radios()[2]!.title).toBe('Preview seasonal decorations');
   choose('Feast');
   expect(useLifeStore.getState().season).toBe('feast');
   expect(chosen()).toEqual(['Feast']);

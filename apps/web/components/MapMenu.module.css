@@ -13,8 +13,8 @@
   pointer-events: none;
 }
 
-/* Over the facts while it has the keyboard, for the search results. */
-.corner:focus-within {
+/* Over the facts and the tour, for the search results. */
+.corner:has(input[type='search']:focus) {
   z-index: 15;
 }
 
@@ -53,6 +53,11 @@
 .button:hover,
 .button[aria-expanded='true'] {
   border-color: var(--fg-dim);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .button:focus-visible {
@@ -104,7 +109,7 @@
   }
 
   /* A focused legend entry adds a row beside the buttons (Hud.module.css). */
-  .status {
+  .head .status {
     margin-top: max(0px, calc(var(--focus-header-bottom, 0px) - 108px));
   }
 }

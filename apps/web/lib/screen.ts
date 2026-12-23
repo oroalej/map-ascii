@@ -3,6 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 export const SMALL_SCREEN = '(max-width: 640px)';
 /** Room for the open menu beside the map and the legend. */
 export const WIDE_SCREEN = '(min-width: 1024px)';
+/** No room for the menu above the open timeline. */
+export const LOW_SCREEN = '(max-height: 480px)';
 function useMedia(query: string) {
   const subscribe = useCallback(
     (changed: () => void) => {
@@ -20,3 +22,4 @@ function useMedia(query: string) {
 }
 export const useSmallScreen = () => useMedia(SMALL_SCREEN);
 export const useWideScreen = () => useMedia(WIDE_SCREEN);
+export const useLowScreen = () => useMedia(LOW_SCREEN);

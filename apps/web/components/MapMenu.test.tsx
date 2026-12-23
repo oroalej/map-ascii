@@ -10,7 +10,7 @@ import {
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
+import { LOW_SCREEN, SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
 import { useEmojiStore } from '@/state/emoji';
 import { useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
@@ -74,7 +74,7 @@ const run = (progress = 0, id = 'street') => ({
 });
 
 let container: HTMLDivElement, map: HTMLCanvasElement, root: Root;
-let media: { width: number; reduced: boolean };
+let media: { width: number; low: boolean; reduced: boolean };
 const mediaListeners = new Set<() => void>();
 const stopProcession = vi.fn(() => useUiStore.setState({ procession: null }));
 
@@ -133,15 +133,21 @@ const press = (key: string, modifiers: KeyboardEventInit = {}) => {
   act(() => void document.activeElement!.dispatchEvent(event));
   return event.defaultPrevented;
 };
+const mediaChanged = (next: Partial<typeof media>) =>
+  act(() => {
+    Object.assign(media, next);
+    for (const changed of mediaListeners) changed();
+  });
 const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  media = { width: DESKTOP, reduced: false };
+  media = { width: DESKTOP, low: false, reduced: false };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() {
       if (query === SMALL_SCREEN) return media.width <= 640;
+      if (query === LOW_SCREEN) return media.low;
       return query === WIDE_SCREEN ? media.width >= 1024 : media.reduced;
     },
     addEventListener: (_: string, listener: () => void) => mediaListeners.add(listener),
@@ -285,8 +291,15 @@ it('gives its place to the tours, and on desktop stays open while the map is use
   expect(shown()).toBe(true);
   pointerDown(map);
   act(() => useUiStore.setState({ factsVisible: true }));
-  focus(search());
+  press('/');
+  expect(document.activeElement).toBe(search());
   expect(shown()).toBe(true);
+  // Tab passes through the search on its way to the list; a search takes its place.
+  click('Tours');
+  focus(search());
+  expect(toursListed()).toBe(true);
+  pointerDown(search());
+  expect(toursListed()).toBe(false);
   // Closing around the focus, as when a tour starts, the list leaves it to the map.
   click('Tours');
   focus(container.querySelector<HTMLElement>('ul[aria-label=Tours] button')!);
@@ -303,16 +316,24 @@ it('on phones, makes way for the map, the search and whatever opens next', async
   expect(shown()).toBe(false);
   click('Menu');
   focus(search());
+  expect(shown()).toBe(true);
+  pointerDown(search());
+  expect(shown()).toBe(false);
+  click('Menu');
+  focus(radio('Time', 'Live'));
+  focus(map);
   expect(shown()).toBe(false);
   click('Menu');
   // Not a replay: it happens at its own time, with nothing to stop.
   act(() => useUiStore.setState({ procession: { ...run(), live: true } }));
   expect(shown()).toBe(true);
   const sheets = [
+    () => useAtlasStore.setState({ tour: { id: 'ride', step: 0, paused: false } }),
     () => useAtlasStore.setState({ tour: { id: 'walk', step: 0, paused: false } }),
     () => useUiStore.setState({ factsVisible: true }),
     () => useAtlasStore.setState({ timelineOpen: true }),
     () => useUiStore.setState({ procession: run() }),
+    () => useUiStore.setState({ procession: run(0, 'cathedral') }),
   ];
   for (const open of sheets) {
     act(open);
@@ -322,7 +343,42 @@ it('on phones, makes way for the map, the search and whatever opens next', async
     expect(shown()).toBe(true);
   }
   act(() => useAtlasStore.setState({ tour: { id: 'walk', step: 1, paused: false } }));
-  act(() => useUiStore.setState({ factsVisible: false }));
+  act(() => useUiStore.setState({ factsVisible: false, procession: run(0.5, 'cathedral') }));
+  expect(shown()).toBe(true);
+});
+
+it('makes way for the timeline on a low screen, which is not the choice it remembers', async () => {
+  await mount(DESKTOP);
+  mediaChanged({ low: true });
+  act(() => useUiStore.setState({ factsVisible: true }));
+  expect(shown()).toBe(true);
+  act(() => useAtlasStore.setState({ timelineOpen: true }));
+  expect(shown()).toBe(false);
+  expect(localStorage.getItem('atlas.menu')).toBeNull();
+});
+
+it('goes back to what it was left at when the window is widened from the width of a phone', async () => {
+  await mount(PHONE);
+  mediaChanged({ width: DESKTOP });
+  expect(shown()).toBe(true);
+  click('Menu');
+  mediaChanged({ width: PHONE });
+  click('Menu');
+  expect(shown()).toBe(true);
+  mediaChanged({ width: DESKTOP });
+  expect(shown()).toBe(false);
+});
+
+it('has nothing to open without a map', async () => {
+  useAtlasStore.setState({ camera: null });
+  timelineControls.configure('test', true);
+  await mount(DESKTOP);
+  expect(shown()).toBe(false);
+  expect(button('Menu').disabled).toBe(true);
+  expect(names()).not.toContain('Timeline');
+  expect(press('m')).toBe(false);
+  expect(localStorage.getItem('atlas.menu')).toBeNull();
+  act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
   expect(shown()).toBe(true);
 });
 
@@ -384,17 +440,14 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(events()).toBeUndefined();
 
   act(() => useAtlasStore.getState().setCamera({ zoom: SPEECH_ZOOM - 1 }));
-  expect(bubbles()).toBe(`Speech and emoji show from z ${SPEECH_ZOOM}.`);
+  expect(bubbles()).toBe(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`);
   click('Life');
   expect(bubbles()).toBe('Speech and emoji need Life on.');
   expect(events()).toBe('Turn Life on to play one.');
   expect(button('▶ Illustrative event').disabled).toBe(true);
   click('Life');
 
-  act(() => {
-    media.reduced = true;
-    for (const changed of mediaListeners) changed();
-  });
+  mediaChanged({ reduced: true });
   expect(bubbles()).toBe('Life is off while your system asks for reduced motion.');
   expect(described(button('Life'))).toBe(bubbles());
   expect(button('Life').disabled).toBe(true);
@@ -466,7 +519,11 @@ it('lists the events in order, keeps the caption across seasons and restores the
   );
   expect(clock()).toBe('12:00 · event');
   expect(radio('Time', '12:00').disabled).toBe(true);
-  expect(described(group('Time'))).toBe('The event sets the time while it plays.');
+  for (const element of [group('Time')!, radio('Time', 'Live')])
+    expect(element.getAttribute('title')).toBe('The event sets the time while it plays.');
+  // Under what started it, so nothing moves away from the pointer.
+  const played = () => container.querySelector('[role=group][aria-label=Events]')!;
+  expect(played().nextElementSibling!.contains(button('Stop'))).toBe(true);
   act(() => useUiStore.setState({ procession: run(0.25) }));
   expect(clock()).toBe('13:00 · event');
   act(() => useLifeStore.setState({ season: 'winter' }));

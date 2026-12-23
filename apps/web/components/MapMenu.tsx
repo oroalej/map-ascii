@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { typingInField } from '@/lib/dom';
-import { useSmallScreen, useWideScreen } from '@/lib/screen';
+import { useLowScreen, useSmallScreen, useWideScreen } from '@/lib/screen';
 import { menuControls, useMenuStore } from '@/state/menu';
 import { useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
@@ -22,14 +22,14 @@ const TourList = dynamic(() => import('./InteractionDetails').then((m) => m.Tour
 /** Where the buttons and the status end, for what sits below them. */
 const BOTTOM_VAR = '--menu-bottom';
 
-/** What takes the lower half of a phone's screen, as bits, so that a new one can be told. */
-const useSheets = () => {
-  const tour = useAtlasStore((s) => s.tour !== null);
-  const timeline = useAtlasStore((s) => s.timelineOpen);
-  const facts = useUiStore((s) => s.factsVisible);
-  const replay = useUiStore((s) => s.procession !== null && !s.procession.live);
-  return Number(tour) | (Number(timeline) << 1) | (Number(facts) << 2) | (Number(replay) << 3);
-};
+/** Hide the menu for a `sheet` over the lower part of the screen: when it opens or is another. */
+function useMakeWay(crowded: boolean, sheet: string | boolean | undefined) {
+  const before = useRef(sheet);
+  useEffect(() => {
+    if (crowded && sheet && sheet !== before.current) menuControls.hide();
+    before.current = sheet;
+  }, [crowded, sheet]);
+}
 
 /**
  * The top left corner (SPEC.md §5): the menu with the map's settings (`M`), the search (`/`), the
@@ -49,25 +49,29 @@ export function MapMenu({
   tourGroups?: readonly TourGroup[] | undefined;
 } & MenuPanelProps) {
   const hasCamera = useAtlasStore((s) => s.camera !== null);
-  const hasHistory = useTimelineStore((s) => s.hasHistory);
+  const hasHistory = useTimelineStore((s) => s.hasHistory) && hasCamera;
   const timeline = useAtlasStore((s) => s.timelineOpen);
   const tours = useTourStore((s) => s.menuOpen) && hasTours;
   const small = useSmallScreen();
   const wide = useWideScreen();
+  const low = useLowScreen();
   const open = useMenuStore((s) => s.open) ?? wide;
-  const shown = open && !tours;
+  // Its settings have nothing to change until there is a map.
+  const shown = open && !tours && hasCamera;
   const menuId = useId();
   const toursId = useId();
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const toursButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => menuControls.load(), []);
+  // Again on crossing the width of a phone, which leaves what is remembered alone.
+  useEffect(() => menuControls.load(), [small]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'm' && e.key !== 'M') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingInField()) return;
+      if (!useAtlasStore.getState().camera) return;
       e.preventDefault();
       menuControls.toggle();
     };
@@ -81,18 +85,25 @@ export function MapMenu({
     const onPointerDown = (e: PointerEvent) => {
       if (root.current?.contains(e.target as Node)) return;
       tourControls.setMenuOpen(false);
-      if (small) menuControls.show(false);
+      if (small) menuControls.hide();
     };
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [closes, small]);
 
-  const sheets = useSheets();
-  const before = useRef(sheets);
-  useEffect(() => {
-    if (small && sheets & ~before.current) menuControls.show(false);
-    before.current = sheets;
-  }, [small, sheets]);
+  useMakeWay(
+    small,
+    useAtlasStore((s) => s.tour?.id),
+  );
+  useMakeWay(
+    small,
+    useUiStore((s) => s.factsVisible),
+  );
+  useMakeWay(
+    small,
+    useUiStore((s) => (s.procession?.live === false ? s.procession.id : undefined)),
+  );
+  useMakeWay(small || low, timeline);
 
   useLayoutEffect(() => {
     const element = head.current;
@@ -116,11 +127,23 @@ export function MapMenu({
     if (tours) {
       toursButton.current?.focus();
       tourControls.setMenuOpen(false);
-    } else menuControls.show(false);
+    } else menuControls.hide();
+  };
+
+  // Tabbing on from the menu on a phone would leave the focus behind it.
+  const onBlur = (e: React.FocusEvent) => {
+    const { relatedTarget: next } = e;
+    if (small && open && next && !root.current?.contains(next)) menuControls.hide();
   };
 
   return (
-    <div ref={root} className={styles.corner} data-speech-obstacle onKeyDown={onKeyDown}>
+    <div
+      ref={root}
+      className={styles.corner}
+      data-speech-obstacle
+      onKeyDown={onKeyDown}
+      onBlur={onBlur}
+    >
       <div ref={head} className={styles.head}>
         <div className={styles.search}>
           <button
@@ -129,6 +152,7 @@ export function MapMenu({
             aria-expanded={shown}
             aria-controls={menuId}
             aria-keyshortcuts="M"
+            disabled={!hasCamera}
             onClick={menuControls.toggle}
           >
             Menu <kbd aria-hidden="true">M</kbd>
@@ -138,7 +162,7 @@ export function MapMenu({
             subdivisionLabel={subdivisionLabel}
             onOpen={() => {
               tourControls.setMenuOpen(false);
-              if (small) menuControls.show(false);
+              if (small) menuControls.hide();
             }}
           />
         </div>
@@ -171,10 +195,10 @@ export function MapMenu({
             )}
           </div>
         )}
-        {hasCamera && <MenuStatus seasons={settings.seasons} menuShown={shown} />}
+        {hasCamera && !shown && <MenuStatus seasons={settings.seasons} />}
       </div>
       {tours && <TourList id={toursId} tourGroups={tourGroups} />}
-      {shown && hasCamera && <MenuPanel id={menuId} {...settings} />}
+      {shown && <MenuPanel id={menuId} {...settings} />}
     </div>
   );
 }

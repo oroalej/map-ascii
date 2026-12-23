@@ -18,6 +18,7 @@ import { useAtlasInstance } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
+import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { Choices, MenuSection, Toggle } from './MenuControls';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
@@ -34,6 +35,11 @@ export const TIME_LABELS: Record<TimeChoice, string> = {
   night: '22:00',
 };
 
+const TIME_TITLES = {
+  live: 'The time of day in the city now',
+  fixed: 'A fixed time of day in the city: its light and its traffic',
+};
+
 const WIND_TITLES: Record<WindChoice, string> = {
   live: "The season's wind in the city",
   calm: 'A calm day',
@@ -45,14 +51,20 @@ const WIND_TITLES: Record<WindChoice, string> = {
 /** The time of day in the city, its light and its traffic. An event being played has its own. */
 function TimeControl() {
   const time = useLifeStore((s) => s.time);
-  const replaying = useUiStore((s) => s.procession !== null && !s.procession.live);
+  const replaying = useUiStore((s) => s.procession?.live === false);
+  // Not a note: its line would move the events from under the pointer that starts one.
+  const why = replaying ? 'The event sets the time while it plays.' : undefined;
   return (
     <Choices
       label="Time"
       value={time}
-      options={TIME_CHOICES.map((value) => ({ value, label: TIME_LABELS[value] }))}
+      title={why}
+      options={TIME_CHOICES.map((value) => ({
+        value,
+        label: TIME_LABELS[value],
+        title: why ?? TIME_TITLES[value === 'live' ? 'live' : 'fixed'],
+      }))}
       disabled={replaying}
-      note={replaying ? 'The event sets the time while it plays.' : undefined}
       onChoose={(next) => useLifeStore.setState({ time: next })}
     />
   );
@@ -175,6 +187,7 @@ export function MenuPanel({
           <>
             <SeasonControl seasons={seasons} timezone={timezone} />
             <SeasonEvents seasons={seasons} timezone={timezone} />
+            <EventStatus />
           </>
         )}
       </MenuSection>

@@ -485,7 +485,8 @@ type AtlasState = {
 
 **The menu** (SPEC §5).
 - `MapMenu.tsx` is the top left corner: the buttons, `SearchBox`, `MenuStatus`, and under them either `TourList` or `MenuPanel`. `Hud.tsx` has only readouts and the legend.
-- `state/menu.ts` holds whether the menu is open and whether the coordinates show. `open` is null until the visitor opens or closes it, and the screen's width decides until then. The browser remembers it as `atlas.menu` (`open` or `closed`), never on phones.
+- `state/menu.ts` holds whether the menu is open and whether the coordinates show. `open` is null until the visitor opens or closes it, and the screen's width decides until then. The browser remembers it as `atlas.menu` (`open` or `closed`), never on phones and never when the menu closed by itself (`menuControls.hide`).
+- `EventStatus`, the event under way, is in `MenuPanel` while that is open and in `MenuStatus` otherwise, so starting an event doesn't move the choices above it.
 - `MenuPanel` is mounted only while the menu is open, so nothing in it owns what outlives it. The settings live in their stores, and `Soundscape.tsx`, which plays the sound, is mounted by `Hud`.
 - The season choices come from the calendar (`activeSeason`, `resolveSeason`), not from the atlas. The legend follows the atlas's season.
 

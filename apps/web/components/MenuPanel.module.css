@@ -1,10 +1,12 @@
 /* Between the buttons and the readouts at the bottom left (Hud.module.css). */
 .panel {
+  /* What is raised in it stays under the search results. */
+  isolation: isolate;
   max-height: max(
     160px,
     calc(
       100dvh - var(--menu-bottom, 84px) - var(--attribution-height, 16px) -
-        var(--timeline-height, 0px) - 92px
+        var(--timeline-height, 0px) - var(--below, 92px)
     )
   );
   margin-top: 8px;
@@ -191,6 +193,23 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The chosen one, where the system's colors replace the inverse video. */
+@media (forced-colors: active) {
+  .option input:checked + .choice {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* The centered tour card reaches under it here (TourPlayer.tsx publishes its height). */
+@media (max-width: 1360px) {
+  .panel {
+    --below: max(92px, calc(var(--tour-height, 0px) + 52px));
+  }
 }
 
 /* Phones: at most half the screen, with every target tall enough for a finger. */

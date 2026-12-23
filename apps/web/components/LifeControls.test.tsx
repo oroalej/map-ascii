@@ -78,7 +78,7 @@ it('lists Speech and Emoji as disabled with the reason, and keeps their preferen
   unavailable('Speech and emoji need Life on.', true);
   act(() => toggle('Life').click());
   act(() => zoomTo(17));
-  unavailable(`Speech and emoji show from z ${SPEECH_ZOOM}.`, true);
+  unavailable(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`, true);
   act(() => zoomTo(SPEECH_ZOOM));
   available(true);
 
@@ -86,7 +86,7 @@ it('lists Speech and Emoji as disabled with the reason, and keeps their preferen
   act(() => toggle('Emoji').click());
   available(false);
   act(() => zoomTo(17));
-  unavailable(`Speech and emoji show from z ${SPEECH_ZOOM}.`, false);
+  unavailable(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`, false);
   act(() => zoomTo(SPEECH_ZOOM));
   available(false);
 });
@@ -115,7 +115,7 @@ it('leaves Speech out of a pack without a dialogue catalog', () => {
     root.render(createElement(LifeControls));
   });
   expect(labels()).toEqual(['[x] Life', '[ ] Sound', '[x] Emoji']);
-  expect(reason('Emoji')).toBe(`Emoji show from z ${SPEECH_ZOOM}.`);
+  expect(reason('Emoji')).toBe(`Zoom in to z ${SPEECH_ZOOM} for emoji.`);
   act(() => useLifeStore.setState({ enabled: false }));
   expect(reason('Emoji')).toBe('Emoji need Life on.');
   act(() => {

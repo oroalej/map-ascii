@@ -15,16 +15,17 @@ const KEY = 'atlas.menu';
 const phone = () => window.matchMedia(SMALL_SCREEN).matches;
 
 export const menuControls = {
-  /** Open or closed as last left in this browser. Phones always start closed. */
+  /** Open or closed as last left in this browser. Phones start closed. */
   load: () => {
-    if (phone()) return;
+    let saved: string | null = null;
     try {
-      const saved = localStorage.getItem(KEY);
-      if (saved) useMenuStore.setState({ open: saved === 'open' });
+      if (!phone()) saved = localStorage.getItem(KEY);
     } catch {
       // Storage is blocked: the screen's width decides.
     }
+    useMenuStore.setState({ open: saved ? saved === 'open' : null });
   },
+  /** The visitor opened or closed it. */
   show: (open: boolean) => {
     useMenuStore.setState({ open });
     if (phone()) return;
@@ -34,6 +35,8 @@ export const menuControls = {
       // Not remembered; the choice still applies until the page closes.
     }
   },
+  /** It makes way for something else, which is no choice to remember. */
+  hide: () => useMenuStore.setState({ open: false }),
   /** The tours list takes the menu's place while it is open, so this brings the menu back. */
   toggle: () => {
     if (useTourStore.getState().menuOpen) {

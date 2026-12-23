@@ -21,6 +21,7 @@ export function Choices<T extends string>({
   value,
   options,
   disabled = false,
+  title,
   note,
   onChoose,
 }: {
@@ -30,6 +31,7 @@ export function Choices<T extends string>({
   value: T;
   options: readonly { value: T; label: string; title?: string | undefined }[];
   disabled?: boolean;
+  title?: string | undefined;
   /** What a visitor needs to know about the setting now, such as why it can't change. */
   note?: string | undefined;
   onChoose: (value: T) => void;
@@ -40,6 +42,7 @@ export function Choices<T extends string>({
       role="radiogroup"
       className={styles.setting}
       aria-label={label}
+      title={title}
       aria-describedby={note ? `${id}-note` : undefined}
     >
       <span className={styles.label} aria-hidden="true">
@@ -48,12 +51,13 @@ export function Choices<T extends string>({
       </span>
       <div className={styles.options}>
         {options.map((option) => (
-          <label key={option.value} className={styles.option} title={option.title}>
+          <label key={option.value} className={styles.option}>
             <input
               type="radio"
               name={id}
               checked={option.value === value}
               disabled={disabled}
+              title={option.title}
               onChange={() => onChoose(option.value)}
             />
             <span className={styles.choice}>{option.label}</span>

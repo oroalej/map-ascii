@@ -35,7 +35,7 @@ export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog |
       : !life
         ? `${bubbles} need Life on.`
         : !near
-          ? `${bubbles} show from z ${SPEECH_ZOOM}.`
+          ? `Zoom in to z ${SPEECH_ZOOM} for ${bubbles.toLowerCase()}.`
           : undefined;
   const describedBy = note && noteId;
   return (
