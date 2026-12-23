@@ -1667,6 +1667,19 @@ describe('live motion preference', () => {
       expect(queued).not.toHaveBeenCalled();
       draw(1200);
       expect(drawn().at(-1)!.fowl).toEqual({ who: 'rooster', does: 'crows' });
+      // A quick second click is no double-tap zoom, and one just beside it still means him.
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(true);
+      vi.mocked(TapCapture.captureTap).mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      input.intents!.tap([206, 150], 'mouse');
+      expect(heard).toHaveBeenCalledTimes(2);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'crow', seed: 7 });
+      draw(3200);
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(false);
     });
 
     it.each([

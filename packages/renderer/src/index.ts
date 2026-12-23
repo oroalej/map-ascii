@@ -1450,6 +1450,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const taps = new TapQueue();
   /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
+  /** By what they are known again: a chicken has no more than its looks (touch/chickens.ts). */
+  const pokedAs = ({ inspectionId, fowl, drawSeed }: VisibleAgent) =>
+    inspectionId ?? (fowl && drawSeed);
   /** Where a place is in the picture on screen, CSS px. */
   const onScreen = (at: readonly [number, number]) =>
     viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
@@ -1462,7 +1465,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const { id, point: last } = poked;
     const near = ([x, y]: readonly [number, number]) =>
       Math.hypot(point[0] - x, point[1] - y) < POKE.slop;
-    const now = lifeAgents.find(({ inspectionId }) => inspectionId === id);
+    const now = lifeAgents.find((agent) => pokedAs(agent) === id);
     return near(last) || (!!now && !!drawnCamera && near(onScreen([now.lng, now.lat])));
   };
   let carnivalBoosts: CarnivalBoosts | undefined;
@@ -4094,12 +4097,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           // Whoever is poked again has moved a little since, or the camera has with them.
           const again =
             tap.agent === undefined && !placed && poking(point, at)
-              ? agents.findIndex(({ inspectionId }) => inspectionId === poked!.id)
+              ? agents.findIndex((agent) => pokedAs(agent) === poked!.id)
               : -1;
           const who = tap.agent ?? (again < 0 ? undefined : again);
           const agent = who === undefined ? undefined : agents[who];
-          poked =
-            agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
+          const id = agent && pokedAs(agent);
+          poked = id === undefined ? undefined : { id, point, at };
           if (!agent) {
             if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
             return;
