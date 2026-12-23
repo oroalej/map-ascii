@@ -691,7 +691,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
     const over =
-      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 + nearer : below ? 0 : 1; // prettier-ignore
+      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1 + nearer) : flags & Flag.whole ? row + rows + 1 + nearer : below ? 0 : 1; // prettier-ignore
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
@@ -1240,8 +1240,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
     const [x, y] = pxOf(agent.lng, agent.lat);
     const { arm, joint: hinge, basket, hat, vest, cone } = BOOM_COLORS;
-    const over = CellBit.vehicle | CellBit.person | Flag.whole | held('traffic');
-    body = glides = false;
+    const over = CellBit.vehicle | CellBit.person | held('traffic');
+    // It counts as a body, which people go under, and comes after all the others. It keeps to its
+    // truck's own characters.
+    body = true;
     const put = (glyph: string, px: number, py: number, color: number) => {
       flags = over;
       mark(glyph, px, py, color);
@@ -1255,12 +1257,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
     for (const { glyph, col, row, joint } of armMarks(reach, size))
       put(glyph, left + col * box[0], top + row * box[1], joint ? hinge : arm);
-    flags = over;
+    // Bare, or its margin would cut the arm off it.
+    flags = over | Flag.bare;
     nearer++;
     add(`basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
     nearer = 0;
     if (!works || !time) return;
-    for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0)) {
+    for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0, BASKETS[size]!)) {
       flags = CellBit.bird;
       mark(glyph, tipX + col * box[0], tipY + row * box[1], color, true);
     }

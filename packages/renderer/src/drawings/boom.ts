@@ -56,17 +56,21 @@ export function armMarks([across, down]: readonly [number, number], size: number
 }
 
 /** Little sparks at the line while they work on it: how many times a second it may, how often it does, for how long of that, and how far they fly, in characters. */
-const ARC = { rate: 1.6, share: 0.6, burns: 0.7, reach: 3.2, sparks: 5 } as const;
+const ARC = { rate: 1.6, share: 0.6, burns: 0.7, reach: 4, sparks: 7 } as const;
 const HOT = [0xffffff, 0xfff0a0, 0xffb040] as const;
-export function arcMarks(time: number, seed: number): (Mark & { color: number })[] {
+/** They come off one side of the `basket` or the other, and leave who is in it to be seen. */
+export function arcMarks(time: number, seed: number, basket: Art): (Mark & { color: number })[] {
   const beat = Math.floor(time * ARC.rate);
   const age = (time * ARC.rate - beat) / ARC.burns;
   if (age >= 1 || sample(seed, beat, 1) >= ARC.share) return [];
   const step = Math.floor(age * HOT.length);
+  const color = HOT[step]!;
+  const [wide, tall] = [basket[0]![0].length / 2, basket.length / 2];
   const sparks = Array.from({ length: ARC.sparks }, (_, i) => {
     const way = ((i + sample(seed, beat, 8 + i)) / ARC.sparks) * 2 * Math.PI;
-    const off = ARC.reach * (0.4 + 0.6 * sample(seed, beat, 16 + i)) * Math.sqrt(age);
-    return { glyph: "+'."[step]!, col: Math.cos(way) * off, row: Math.sin(way) * off * 0.6, color: HOT[step]! }; // prettier-ignore
-  });
-  return step ? sparks : [{ glyph: '*', col: 0, row: 0, color: HOT[0] }, ...sparks];
+    const off = wide + ARC.reach * (0.3 + 0.7 * sample(seed, beat, 16 + i)) * Math.sqrt(age);
+    return { glyph: "+'."[step]!, col: Math.cos(way) * off, row: Math.sin(way) * off * 0.6, color };
+  }).filter(({ col, row }) => Math.abs(col) > wide || Math.abs(row) > tall);
+  const side = sample(seed, beat, 2) < 0.5 ? -1 : 1;
+  return step ? sparks : [{ glyph: '*', col: side * (wide + 0.5), row: 0, color }, ...sparks];
 }
