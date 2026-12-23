@@ -4,13 +4,14 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { ASCII, characterWidth, ramp, STUFFS } from './characters';
+import { ASCII, characterWidth, ramp, Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
+import { riverTone } from './life/river-level';
 import { rainGlyphIndex } from './life/wind';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
@@ -42,6 +43,14 @@ export function asciiGrid(
 
 const stuffs = new Int32Array(MAX_CLASSES);
 for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
+
+/** What the water of a river leans to, instead of any other's (`ASCII.tint`). */
+export function riverTint(river = 0): number[] {
+  const [r, g, b, lean] = ASCII.tint[Stuff.water];
+  const [red, green, blue, far] = riverTone(river);
+  const mix = (from: number, to: number) => from + (to - from) * far;
+  return [mix(r, red), mix(g, green), mix(b, blue), mix(lean, 1)];
+}
 
 type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
 type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };
@@ -229,6 +238,7 @@ export function asciiPass(
         u_stuff: stuffs,
         u_tone: ASCII.tone.flat(),
         u_tint: ASCII.tint.flat(),
+        u_riverTint: riverTint(weather.year?.river),
       },
       programs.fullUniforms,
     );

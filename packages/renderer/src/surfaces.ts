@@ -23,6 +23,7 @@ const KEEP: readonly (readonly [number, readonly RenderClass[]])[] = [
   [0.6, ['tree_crown']],
   [0.15, ['trees', 'shrubs']],
   [0.3, ['water_river', 'water_area', 'water_sea']],
+  [0.2, ['river_bed']],
   // A stream is often one cell wide: its strokes are the most of it.
   [0.85, ['water_stream']],
   [0.25, ['farmland']],

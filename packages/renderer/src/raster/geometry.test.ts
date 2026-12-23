@@ -7,6 +7,7 @@ import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
 import { curvePose, fillet } from '../life/curves';
+import { RiverPart } from '../life/river-level';
 import { pointInside } from '../life/occupancy';
 import { swayOffset } from '../glyphs/select';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
@@ -2275,6 +2276,65 @@ describe('buildTileGeometry life', () => {
       tile,
     );
     expect(g.life.roosts).toHaveLength(0);
+  });
+});
+
+describe('a river’s banks', () => {
+  const tile = { z: 16, x: 55192, y: 30266 };
+  const across: [number, number][] = [
+    [-80, 1800],
+    [4176, 1800],
+    [4176, 2300],
+    [-80, 2300],
+    [-80, 1800],
+  ];
+  const line: [number, number][] = [
+    [-80, 2050],
+    [4176, 2050],
+  ];
+  const river = { id: 'osm:way/1', class: 'water_area', kind: 'natural=water' };
+  const pond = { id: 'osm:way/2', class: 'water_area', kind: 'natural=water' };
+  const middle = { id: 'osm:way/3', class: 'water_river', kind: 'waterway=river' };
+  const build = (features: TileFeatureLike[], z = 16) =>
+    buildTileGeometry({ water: layer(features) }, createIdRegistry(), { ...tile, z }, z);
+
+  it('go with the tile and with Life, for the river and not for the pond beside it', () => {
+    const geometry = build([
+      feature(3, river, [across]),
+      feature(3, pond, [square(500, 500, 200)]),
+      feature(2, middle, [line]),
+    ]);
+    const { banks, life } = geometry;
+    expect(new Set(banks!.ids).size).toBe(1);
+    const ys = banks!.positions.filter((_, i) => i % 2 === 1);
+    expect(Math.min(...ys)).toBeGreaterThan(1700);
+    expect(life.banks!.length).toBeGreaterThan(0);
+    const buffers = transferables(geometry);
+    expect(buffers).toContain(banks!.indices.buffer);
+    expect(lifeTransferables(life)).toContain(life.banks!.buffer);
+    expect(new Set(buffers).size).toBe(buffers.length);
+  });
+
+  it('are not there without a river', () => {
+    const { banks, life } = build([feature(3, pond, [square(500, 500, 200)])]);
+    expect(banks).toBeUndefined();
+    expect(life.banks).toBeUndefined();
+  });
+
+  it('mark the water of a river, and where it is no more than a line', () => {
+    const variants = (features: TileFeatureLike[], part: 'fills' | 'lines', cls: string) => {
+      const { meta } = build(features)[part];
+      const of = new Set<number>();
+      for (let i = 0; i < meta.length; i += 4) if (meta[i] === classId(cls)) of.add(meta[i + 3]!);
+      return [...of].sort();
+    };
+    const lined = feature(2, middle, [line]);
+    expect(variants([feature(3, river, [across]), lined], 'fills', 'water_area')).toEqual([
+      RiverPart.water,
+    ]);
+    expect(variants([feature(3, pond, [square(5, 5, 200)])], 'fills', 'water_area')).toEqual([0]);
+    expect(variants([lined], 'lines', 'water_river')).toEqual([RiverPart.brook]);
+    expect(variants([feature(3, river, [across]), lined], 'lines', 'water_river')).toEqual([0]);
   });
 });
 

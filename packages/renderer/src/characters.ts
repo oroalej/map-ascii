@@ -38,7 +38,7 @@ export const RAMPS: readonly (readonly string[])[] = [
   ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
   ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
   ['.', "'", ',', ':', "'", ';', '|', '"', '!', '|'],
-  ['.', '.', ':', '.', ':', ':', ';', ':', ';', '%'],
+  ['.', ':', '.', ':', ';', ':', ';', '%', ':', '%'],
 ];
 /** What draws the border of a road, a roof or water, by the way it runs. */
 export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling: '\\' } as const;
@@ -72,7 +72,7 @@ export const ASCII = {
     [1.4, 0.9, 1.6],
     [1.6, 1.3, 1.1],
     [2.3, 1.25, 1.3],
-    [1.8, 1.2, 1],
+    [1.6, 1.2, 1.1],
   ],
   /** The color each leans to, and how far. */
   tint: [
@@ -87,7 +87,7 @@ export const ASCII = {
     [1, 1, 1, 0],
     [0.55, 0.68, 0.95, 0.6],
     [0.92, 0.7, 0.36, 0.72],
-    [0.78, 0.68, 0.52, 0.7],
+    [0.86, 0.7, 0.5, 0.4],
   ],
   columns: 16,
 } as const;
@@ -116,6 +116,7 @@ export const STUFFS: Partial<Record<RenderClass, number>> = {
   water_stream: Stuff.water,
   water_area: Stuff.water,
   water_sea: Stuff.water,
+  river_bed: Stuff.bed,
   building: Stuff.roof,
   building_daytime: Stuff.roof,
   building_religious: Stuff.roof,

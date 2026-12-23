@@ -21,6 +21,7 @@ import { CROWN_MASS, ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { ROOF_REACH } from '../raster/roofs';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-level';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 
 /** Matches the strength used by raster geometry's reserved crown sweep. */
@@ -57,6 +58,7 @@ out vec4 v_surface;
 flat out int v_crown;
 flat out float v_layer; // crowns: the attribute alpha (glyphs/select.ts crownLayer)
 flat out float v_half; // roofs: ridge to eaves, m
+flat out int v_river; // raster/banks.ts RiverPart
 
 // Features' depths fall in [0.2, 1); anything past 1 is clipped.
 const float SPLIT = 0.2;
@@ -96,6 +98,8 @@ void main() {
   if (cls == ${classId('paving')} && a_meta.w > 0.0) depth -= ${TIER_STEP * 0.01};
   if (cls == ${classId('paving')} && a_meta.w == ${float(PavingVariant.override)})
     depth = ${float(pavingOverrideDepth())};
+  // High water goes over grass and soil, but under the crowns of the trees that stand in it.
+  if (cls == ${classId('water_area')} && a_meta.w == ${float(RiverPart.flood)}) depth = u_depth[u_crownClass] + ${float(TIER_STEP * 0.5)};
   if ((int(a_meta.z + 0.5) & ${Flags.crossing}) != 0) depth -= ${TIER_STEP * 0.01};
   // Grounds (no height) go under the grass, parks, and water on them.
   if (u_ground[cls] == 1 && a_meta.y == 0.0) depth = u_groundDepth;
@@ -116,6 +120,9 @@ void main() {
   v_surface = crown ? a_surface : a_surface * vec4(vec3(u_surfaceScale.x), u_surfaceScale.y);
   v_crown = crown ? 1 : 0;
   v_half = a_ridge / ${ROOF_REACH}.0;
+  v_river = cls == ${classId('river_bed')} ? ${RiverPart.bed} :
+    cls == ${classId('water_river')} ? (a_meta.w > 0.0 ? ${RiverPart.brook} : ${RiverPart.water}) :
+    cls == ${classId('water_area')} ? int(a_meta.w + 0.5) : 0;
   float tier = mass ? a_surface.z : ${float(CROWN_MASS.top)} - floor(${float(CROWN_MASS.top)} * massFade + 0.5);
   v_layer = crown ? tier + 4.0 * floor(a_surface.w + 0.5) : 0.0;
 }
@@ -132,7 +139,9 @@ in vec4 v_surface;
 flat in int v_crown;
 flat in float v_layer;
 flat in float v_half;
+flat in int v_river;
 
+uniform float u_river;  // how high the rivers stand (life/year.ts)
 uniform ivec2 u_origin; // world cell of texel (0, 0)
 uniform ivec2 u_sub;    // samples per cell: 1 x 1, or SUB for the sub-cell targets
 uniform sampler2D u_crownBaseClass;
@@ -166,7 +175,10 @@ void main() {
     uint h = cellHash(u_origin + ivec2(gl_FragCoord.xy) / u_sub);
     if (float(h >> 8u) / 16777216.0 >= v_vis) discard;
   }
-  o_class = vec4(v_meta.x / 255.0, 0.0, 0.0, 1.0);
+  // A river's banks: as much of their strips as it has drawn back, or risen over them.
+  if (v_river == ${RiverPart.bed} && v_surface.x > -u_river) discard;
+  if (v_river == ${RiverPart.flood} && v_surface.x > u_river) discard;
+  o_class = vec4(v_meta.x / 255.0, v_river == 0 ? 0.0 : 1.0, 0.0, 1.0);
   // Where on a pitched roof this is (glyphs/roofs.ts): what the roofs are drawn from.
   float roof = 0.0;
   if ((int(v_meta.z + 0.5) & ${Flags.ridged}) != 0) {
@@ -182,6 +194,14 @@ void main() {
   if (v_crown == 1) {
     o_attr.gb = v_surface.xy * 0.5 + 0.5;
     o_attr.a = v_layer / 255.0;
+  }
+  if (v_river == ${RiverPart.bed})
+    // How much sand is in it, and how far it is from the water.
+    o_attr = vec4(0.0, 0.0, v_surface.z, clamp((-u_river - v_surface.x) * v_surface.y / ${float(BED_RISE_M)}, 0.0, 1.0));
+  else if (v_river == ${RiverPart.brook} && float(cellHash(u_origin + ivec2(gl_FragCoord.xy) / u_sub) & 255u) < -${float(BROOK_GRAVEL * 255)} * u_river) {
+    // One that is only a line breaks up over its gravel.
+    o_class.r = ${float(classId('river_bed'))} / 255.0;
+    o_attr = vec4(0.0, 0.0, 0.2, 0.3);
   }
   o_id = vec4(uvec4(v_id, v_id >> 8u, v_id >> 16u, v_id >> 24u) & 255u) / 255.0;
 }

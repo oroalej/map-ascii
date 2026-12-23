@@ -116,6 +116,7 @@ const SAMPLES: Partial<Record<RenderClass, string>> = {
   water_stream: waves,
   water_area: waves,
   water_sea: waves,
+  river_bed: ':.:.:',
   barrier: '--+--',
   monument: '[@]',
   entrance: '.--.',

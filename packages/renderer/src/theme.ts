@@ -372,6 +372,13 @@ function makeTheme(background: number, c: Palette): Theme {
         color: c.farmland,
         fill: 0.08,
       },
+      // Pale where it is sand; mud is darker (shaders/glyph.ts `bedded`).
+      river_bed: {
+        kind: 'scatter',
+        glyphs: ['.', ':', '·', '.'],
+        color: background > 0x7fffff ? 0xd9c49a : 0xd6bf98,
+        fill: 0.62,
+      },
       marker_religious: { kind: 'single', glyphs: ['†'], color: c.religious },
       marker_school: { kind: 'single', glyphs: ['⌂'], color: c.school },
       marker_hospital: { kind: 'single', glyphs: ['+'], color: c.hospital },
@@ -542,6 +549,7 @@ export const CLASS_LABELS: Readonly<Record<RenderClass, string>> = {
   water_stream: 'Stream or canal',
   water_area: 'River, lake or pond',
   water_sea: 'Sea',
+  river_bed: 'River bed',
   coastline: 'Coastline',
   terrain: 'Terrain (by elevation)',
   road_major: 'Major road',

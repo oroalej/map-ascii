@@ -49,15 +49,17 @@ uniform vec3 u_accent;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+uniform vec4 u_riverTint;      // and a river's water, by the time of the year
 out vec4 o_pick;               // color, and which character
 ${cellHashGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
-int stuffAt(vec2 at) {
+vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   ivec2 subs = textureSize(u_subClass, 0) - 1;
-  return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+  return texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0);
 }
+int stuffAt(vec2 at) { return u_stuff[int(cellAt(at).r * 255.0 + 0.5)]; }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   vec2 corner = vec2(slot) * u_box - u_offset;
@@ -114,6 +116,7 @@ void main() {
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = 0;
   float gap = (high - low) * tone.x;
@@ -169,7 +172,8 @@ void main() {
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
-  hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
+  vec4 tint = stuff == ${Stuff.water} && cellAt(mid).g > 0.5 ? u_riverTint : u_tint[stuff];
+  hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {
     if (held > 0.4) hue = u_accent;

@@ -651,6 +651,13 @@ it('calls a river mapped from bank to bank more than a lake, in one entry with i
     expect(water(...classes)).toEqual([{ id, label: 'River, lake or pond', classes }]);
 });
 
+it('lists the bed of a river only while some of it is dry', () => {
+  const labels = (...present: RenderClass[]) =>
+    legendEntries('dark', 17, present).map(({ label }) => label);
+  expect(labels('water_area')).not.toContain('River bed');
+  expect(labels('water_area', 'river_bed')).toContain('River bed');
+});
+
 it('names only the installations in view, and lists a requested shell past their zoom', () => {
   const season = {
     id: 'winter',
