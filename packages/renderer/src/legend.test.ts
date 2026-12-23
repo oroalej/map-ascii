@@ -529,6 +529,22 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:puddles');
   });
 
+  it('lists kites while one is in the air, which light up with their strings', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 18, [], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'life:kites',
+      );
+    expect(of(true, 'kites')).toMatchObject({
+      label: 'Kites (simulated)',
+      focus: { classes: [], life: ['kites'] },
+    });
+    expect(of(true, 'birds', 'people')).toBeUndefined();
+    expect(of(false, 'kites')).toBeUndefined();
+    // Before anything has looked, none are promised.
+    const ids = legendEntries('dark', 18, undefined, { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('life:kites');
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(

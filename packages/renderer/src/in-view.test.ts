@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
 import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
+import { CellBit } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { leapAt, LEAPS } from './life/rings';
@@ -117,6 +118,14 @@ it('leaves out who is under a crown or a roof, and keeps a bird over them', () =
   // A building's class covers its grounds as well, and nobody walks through the building itself.
   expect(seen(frame('building_school', { agents }))).toEqual(['people', 'pets', 'birds']);
   expect(seen(frame('park', { agents }, [[30, 30, 'tree_crown']]))).toEqual(['birds']);
+});
+
+it('sees a kite over the trees, but not by its string alone', () => {
+  const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });
+  const kite = agent(30, 30, 'bird', { kite: { pull: 1 } });
+  expect(seen(frame('tree_crown', { agents: [string, kite] }))).toEqual(['kites']);
+  expect(seen(frame('farmland', { agents: [string] }))).toEqual([]);
 });
 
 it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {
