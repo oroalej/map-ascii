@@ -277,6 +277,7 @@ import { GpuTimer } from './gpu-timer';
 import type { LampFixture, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
+import type { Chickens } from './touch/chickens';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
   QUALITY,
@@ -1099,6 +1100,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
     !!options.cityLife?.folklore,
     !!options.climate?.crops?.rice?.harvest,
+    !!options.cityLife?.sounds?.roosters,
   );
   const { source } = tileCache;
 
@@ -1505,6 +1507,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
   };
+  /** The chickens beside the houses. */
+  let chickens: Chickens | undefined;
   const dropHold = () => {
     hold?.drop();
     hold = undefined;
@@ -1518,6 +1522,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       hand?.clear();
       touches?.clear();
       gusts?.clear();
+      chickens?.clear();
       touching = [];
       clouds?.clear();
       showers = [];
@@ -1820,6 +1825,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       hand?.answer(drawnLife?.hold);
       agents = drawnLife?.agents ?? [];
       if (outageCrowd || currentOutage()) agents = inOutage(agents, at);
+      if (chickens && camera.zoom >= touch!.CHICKEN_ZOOM)
+        agents = chickens.join(agents, {
+          now: at,
+          time: now().getTime() / 1000,
+          bounds: viewBounds(),
+          tiles: lifeInputs,
+          daylight,
+          rain: rainOnLife(),
+          crowd: knobs.crowd,
+        });
       folklorePacket = drawnLife?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);
@@ -2730,6 +2745,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             gusts = new touch.RollingGust();
             power = new modules[4].Power();
             clouds = new touch.LittleClouds();
+            chickens = new touch.Chickens(feelAt, (shown) =>
+              touches!.add(shown, performance.now()),
+            );
             lookout = drawings.createLookout((view) => emit('inviewchange', view));
             surfacesLoaded = drawDirty = true;
           },
@@ -4084,6 +4102,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
           if (!agent) {
             if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
+            return;
+          }
+          if (agent.fowl) {
+            const scene = { minutes: cityMinutes, dark: isDark(tap.at), zoom: camera.zoom };
+            const crow = chickens?.press(agent, at, scene);
+            if (crow) emit('interact', crow);
             return;
           }
           if (followable(agent)) {

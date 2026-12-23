@@ -17,6 +17,7 @@ import { splash } from './touch/water';
 export { bubbleOf } from './carry';
 export { readWay } from './touch/flying';
 export { OutageCrowd } from './power/people';
+export { CHICKEN_ZOOM, Chickens } from './touch/chickens';
 export { LittleClouds } from './touch/cloud';
 export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';

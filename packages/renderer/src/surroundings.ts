@@ -1,11 +1,12 @@
 import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { EmojiMood, ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
+import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
@@ -81,6 +82,7 @@ export type SoundingAgent = Pick<
   | 'peddler'
   | 'fieldLabel'
   | 'kite'
+  | 'fowl'
   | 'emoji'
   | 'inspectionId'
   | 'drawSeed'
@@ -106,6 +108,19 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'mended' }
     /** The visitor's flashlight was switched, where it shines (touch/flashlight.ts). */
     | { kind: 'flashlight'; on: boolean }
+    /**
+     * A chicken was clicked (touch/chickens.ts): the rooster of its yard crows so many s after, unless
+     * they need a rest, and then the others that answer him, each with its own voice, its `seed`.
+     * `woken`: who looks out of a window because of it, and when.
+     */
+    | {
+        kind: 'crow';
+        who: Fowl['who'];
+        seed: number;
+        after?: number;
+        answers: readonly { seed: number; lng: number; lat: number; after: number }[];
+        woken?: { mood: EmojiMood; comes: number };
+      }
     /** Someone is petted, picked up, or down again; `water`: they fell into it. */
     | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
