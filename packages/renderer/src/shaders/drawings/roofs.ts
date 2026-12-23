@@ -153,7 +153,8 @@ vec3 lampAt(ivec2 of, vec2 meters) {
   uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) ^ ivec2(idAt(of)));
   uint now = cellHash(ivec2(room, int(u_time / ${ROOM.seconds}.0 + float(room & 255u) / 256.0)));
   if (float(now & 255u) / 256.0 >= lit.x * u_night) return vec3(0.0);
-  if (float(room >> 8u & 255u) / 256.0 >= lit.y) return vec3(1.0, 0.78, 0.36);
+  bool past = (paintByte(of) & ${PastBit.past}) != 0;
+  if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return vec3(1.0, 0.78, 0.36);
   // What a television shows is another blue every second or so.
   uint shown = cellHash(ivec2(room, int(u_time * 0.9 + float(room >> 16u & 255u) / 256.0)));
   return mix(vec3(0.24, 0.42, 1.0), vec3(0.7, 0.92, 1.0), float(shown & 3u) / 3.0);
