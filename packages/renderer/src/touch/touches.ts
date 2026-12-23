@@ -57,6 +57,8 @@ export type TouchScene = {
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
+  /** Whether a brownout has taken the power there (power/outage.ts). */
+  dark: boolean;
   /** How many times the same thing was clicked just before this. */
   again: number;
   /** New for each click, 0-1, another one for each `tag`. */

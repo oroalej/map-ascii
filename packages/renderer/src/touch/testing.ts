@@ -54,6 +54,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
   past: false,
   factual: () => false,
   rings: () => false,
+  dark: false,
   again: 0,
   chance: (tag) => (tag * 0.37 + 0.21) % 1,
   ...more,

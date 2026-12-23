@@ -238,6 +238,7 @@ import type { Hand, HandMap } from './touch/hand';
 import type { RollingGust } from './touch/gust';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LittleClouds } from './touch/cloud';
+import type { GroundFrame } from './touch/ground';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
@@ -1426,9 +1427,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let carried: CarriedLook | undefined;
   /** The brownout there is, if any. */
   const currentOutage = (): Outage | undefined => power?.outage;
-  const isDark = () => {
+  const isDark = (at: readonly [number, number] = [camera.lng, camera.lat]) => {
     const outage = currentOutage();
-    return !!outage && outAt(outage, [camera.lng, camera.lat], performance.now());
+    return !!outage && outAt(outage, at, performance.now());
   };
   /** Has those near a place, the nearest first, show what they make of what just happened there. */
   const feelAt = (
@@ -3805,6 +3806,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
   };
 
+  /** The picture round a place, to be read back from these cells (touch/ground.ts). */
+  const groundFrame = (at: readonly [number, number], cells: CellTargets): GroundFrame => {
+    const perPx = metersPerCssPx(camera) / dpr;
+    return {
+      targets: cells,
+      cell: placement!.toCell(...at),
+      cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
+      attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
+      featureAt: (index) => source.feature(index) ?? null,
+    };
+  };
+
   /** A quick drag lets the wind loose along its way, and whatever lies there flies (touch/gust.ts). */
   const blow = ({ from, to, speed }: Flick) => {
     if (!touch || !targets || !placement || !handsOn()) return;
@@ -3813,15 +3826,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const roll = gusts!.blow(groundAt(from), groundAt(to), speed, zoom, at);
     if (!roll) return;
     const middle = touch.middleOf(roll);
-    const perPx = metersPerCssPx(camera) / dpr;
-    const ground = {
-      targets,
-      cell: placement.toCell(...middle),
-      cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
-      attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
-      featureAt: (index: number) => source.feature(index) ?? null,
-    } as const;
-    touch.readWay(readback, roll, ground, (patch) => {
+    touch.readWay(readback, roll, groundFrame(middle, targets), (patch) => {
       if (!lifeActive() || lost) return;
       const { touches: flying, ...heard } = touch!.carry(roll, patch, {
         zoom,
@@ -3842,17 +3847,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     at: readonly [number, number],
     target: CellTargets,
     done: Parameters<typeof TouchModule.readGround>[3],
-  ) => {
-    const perPx = metersPerCssPx(camera) / dpr;
-    const ground = {
-      targets: target,
-      cell: placement!.toCell(...at),
-      cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
-      attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
-      featureAt: (index: number) => source.feature(index) ?? null,
-    } as const;
-    touch!.readGround(readback, at, ground, done);
-  };
+  ) => touch!.readGround(readback, at, groundFrame(at, target), done);
   /** A part of a landmark opens the landmark's facts, as it does for the picker. */
   const factual = (feature: FeatureInfo) =>
     interactive((feature.parentId && source.featureById(feature.parentId)) || feature);
@@ -3885,6 +3880,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           minutes: cityMinutes,
           wind: worldWind((at - start) / 1000),
           past: inPast(),
+          dark: isDark(tap.at),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),

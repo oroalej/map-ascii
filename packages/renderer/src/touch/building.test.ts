@@ -105,6 +105,24 @@ it('lights up at night, and someone looks about in it', () => {
   expect(windowIn(click({ minutes: 17 * 60 }).touches)!.bubble!.mood).toBe('happy');
 });
 
+it('has only a candle in a brownout, which lights no street', () => {
+  const colors = (dark: boolean, more: Partial<TouchScene> = NIGHT) => {
+    const { touches } = click({ ...more, dark, chance: () => 0.1 });
+    expect(touches.some(({ layer }) => layer === 'ground')).toBe(!dark && more === NIGHT);
+    // The empty window, whoever looks out of it, and the one character of it from afar.
+    const window = windowIn(touches)!;
+    const far = marksAt([window], 1, { wide: 1.86, tall: 3.07 });
+    return [...marksAt([window], 1), ...marksAt([window], 2.3), ...far].filter(
+      ({ glows }) => glows,
+    );
+  };
+  const [lamp, candle] = [colors(false), colors(true)];
+  expect(candle.map(({ glyph }) => glyph)).toEqual(lamp.map(({ glyph }) => glyph));
+  const shades = new Set(lamp.map(({ color }) => color));
+  expect(candle.filter(({ glyph, color }) => glyph !== ' ' && shades.has(color))).toEqual([]);
+  expect(colors(true, {})).toEqual([]);
+});
+
 it('is one character from afar', () => {
   const window = windowIn(click({ ...NIGHT, zoom: 18 }).touches)!;
   const far = { wide: 1.86, tall: 3.07 };
