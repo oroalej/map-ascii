@@ -4,6 +4,7 @@
  */
 import { cellHash } from '../glyphs/select';
 import { RINGS } from '../life/rings';
+import { DUSK, FIREFLY, glow } from './fireflies';
 import type { TouchedGround } from './ground';
 import { between, easeOut, faded } from './ink';
 import type { Pen, React, TouchScene } from './touches';
@@ -32,9 +33,7 @@ const HOPPERS = {
   color: 0xdcff5a,
 } as const;
 /** How many, for how long, s, how far they rise in it, characters, and how far they stray. */
-const FIREFLIES = { count: [4, 7], seconds: 4, rise: 3.5, stray: 4, color: 0xe2f56a } as const;
-/** Darker than this, 0-1, the fireflies are out. */
-const DUSK = 0.5;
+const FIREFLIES = { count: [4, 7], seconds: 4, rise: 3.5, stray: 4 } as const;
 
 type Part = (pen: Pen) => void;
 
@@ -106,11 +105,12 @@ function firefly(dice: (k: number) => number): Part {
     // Lit for somewhat more than half of the time, and brightest in the middle of that.
     const light = Math.sin(age * pace * 5 + 7 * dice(6));
     if (light < -0.2) return;
+    const [glyph, dimmer] = glow((light + 0.2) / 1.2);
     mark(
-      light > 0.5 ? '*' : '.',
+      glyph,
       across + 0.5 * FIREFLIES.stray * strays(0),
       down - FIREFLIES.rise * t + 0.8 * strays(1),
-      faded(FIREFLIES.color, light > 0.5 && t < 0.85 ? 0 : 1),
+      faded(FIREFLY, t < 0.85 ? dimmer : dimmer + 1),
       true,
     );
   };

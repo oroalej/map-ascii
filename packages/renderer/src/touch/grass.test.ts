@@ -56,6 +56,8 @@ it('has two or three grasshoppers by day, and fireflies that shine in the dark',
     const night = AGES.map((age) =>
       marksAt(click(LAWN, seed, { night: 1 }), age).filter(({ glows }) => glows),
     );
+    // They come and go as those in the trees do (fireflies.ts).
+    expect(new Set(night.flat().map(({ glyph }) => glyph))).toEqual(new Set(['.', ':', '*']));
     const lit = Math.max(...night.map((marks) => marks.length));
     expect(lit).toBeGreaterThanOrEqual(2);
     expect(lit).toBeLessThanOrEqual(7);
