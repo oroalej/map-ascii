@@ -89,6 +89,9 @@ atlas.setCamera(partial, { animate?: boolean, duration?: number });
 atlas.flyTo(target: Partial<CameraState>, { duration?: number });  // duration overrides 0.8–3 s
 atlas.getCamera(): CameraState;
 atlas.stopFollowing(): void;          // ends a ride started by a click (`followchange`)
+atlas.play(kind: 'person' | 'car' | 'bird' | null): void; // be someone in the city, or stop (`playchange`)
+atlas.steer({ x, y, by: 'aim' | 'wheel', fast }): void; // what the visitor's controls ask for, until the next call
+atlas.playAction(): void;             // wave, honk, or land and take off
 atlas.project(lngLat: readonly [number, number]): [number, number]; // current canvas CSS pixels, before the first frame too
 atlas.setYear(year: number, { animate?: boolean });
 atlas.setEmergency(data?: EmergencyData); // late installation/replacement; undefined removes emergencies
@@ -107,7 +110,7 @@ atlas.stopProcession(): void;                         // stop playback; live eve
 atlas.getSeason(): SeasonState | null;               // immutable resolved calendar snapshot
 atlas.getStats(): AtlasStats;                         // fps, frame and cell-pass ms, tiles, decode ms
 atlas.setUnderlay(null | { kind: 'imagery' | 'historic-map', id: string });
-atlas.on('camerachange' | 'hover' | 'lifehover' | 'followchange' | 'click' | 'flyend' | 'input'
+atlas.on('camerachange' | 'hover' | 'lifehover' | 'followchange' | 'playchange' | 'click' | 'flyend' | 'input'
   | 'procession' | 'classeschange' | 'labelschange' | 'fixtureschange' | 'seasonchange' | 'speechchange' | 'emojichange' | 'folklorechange' | 'contextlost' | 'contextrestored', handler);
 atlas.destroy();
 ```
@@ -121,6 +124,13 @@ Metadata loads independently of optional event geography. `setProcessions` insta
 The web app owns app state (Zustand) and pushes it into the renderer. The renderer emits events back. The renderer never reads the URL or the DOM outside its canvas, and it knows nothing about specific cities. Switching cities destroys the atlas and creates a new one with the other city's tiles and meta.
 
 `followchange` reports whom the camera follows (`{ label }`), or that it no longer does (`{ label: null, reason: 'stopped' | 'lost' }`). A ride (`follow.ts`) tracks one `inspectionId`, which stays with a mover across tile seams, through a critically damped spring that is exact for any frame time. It isn't input: the interactive rate, Auto quality's quiet second and `input` ignore it, and `camerachange` goes out at most twice a second, once more when it ends. Each move redraws the whole picture, so a ride moves the camera at the animation's own rate, and where a picture takes longer than 33 ms, only every 1.5 times that (250 ms at most): in between, only agents are drawn (`pacing.ts` `followInterval`). A camera under a pixel off stays put, so following someone who stands still costs what a resting map does. A tap holds the camera until its surface read answers. The one followed is exempt from the crowd share of Auto quality's tiers (`LifeInspection.crowd`), so they stay while the rest thin out. Following needs per-item identities, so it is off with `lifeHoverPause: 'all'`.
+
+`playchange` reports who the visitor is (`{ kind, perched }`, with `kind: null` once it is over or refused). Everything but the types loads with the first `play()` (`import('./play/session')`), outside the map's startup chunks:
+- **`play/avatar.ts`** moves the figure in place, from steering, ground, neighbors and time alone (no DOM, no camera), in parts of at most 1/120 s, so every frame rate feels alike.
+- **`play/ground.ts`** answers what is in the way from the Life geometry the main thread already holds for the drawn tiles: solid and water areas, streets, and bridges as streets over water. A tile is sorted into squares the first time someone stands on it, and a square's shapes are unpacked when someone comes near, because indexing a whole tile takes tens of milliseconds.
+- **`play/session.ts`** ties them to the camera (the ride's spring and pacing, so `lastInput` and Auto quality don't see it) and makes the figure's `VisibleAgent`, marked `you`. It is always the last in the drawn agents, so taps and smoke keep finding everyone else at their index, and the drawings get a newer copy every frame than the hidden cells do.
+- **The simulation** learns of the visitor through the optional `FrameInput.step.player` (`life/player.ts`): a body in every ground guard, a pedestrian for drivers to brake for, and a count of waves and horns. Their place also goes out as the `pointer`, which dogs, cats and birds already mind. Without it, a step does exactly what it did.
+- The page keeps who the visitor is in `state/play.ts` and loads `PlayLayer` (the chip, the keys and the pad), a chunk of its own, once somebody is chosen. `lib/play-keys.ts` listens on `window` before anyone else and keeps the keys it uses from the map, the tour and the timeline. Only `Esc` waits on `document` until the components have heard it, so an open list or panel closes first.
 
 `AtlasOptions.utilities?: { derive: boolean }` controls static overhead hardware independently of Life. `fixtureschange` reports `{ streetlights: boolean, trafficSignals: boolean, pedestrianSignals?: boolean, utilities: boolean }` when viewport-packed hardware changes; `utilities` says that a pole or a wire is in view, before roofs and trees hide it. `pedestrianSignals` is present when a pedestrian head is in view and drives the independent `info:pedestrian-signals` legend entry; it is omitted when none are visible. `legendEntries` accepts that fixture report, including an omitted `utilities` field for older callers. Utility record version 1 is unchanged: pipeline validation remains strict, while the worker skips malformed or unsupported individual records using a Zod-free shape validator, retaining ordinary tile geometry.
 
@@ -479,9 +489,9 @@ type AtlasState = {
 **URL sync.**
 - The city is the path (`/<city>`), and everything else is in the query string.
 - Debounced (250 ms) `history.replaceState` for camera changes.
-- `pushState` for selections and tour starts, so the back button works.
+- `pushState` for selections, tour starts and starting to play, so the back button works.
 - "Copy link to this view" takes `currentUrl()` from the store, so it doesn't wait for the debounce.
-- Parameters: `lat, lng, z, year, sel, tour, step`. Links from before the map went flat may carry `pitch`, `bearing`, or `mode`; they are ignored.
+- Parameters: `lat, lng, z, year, sel, tour, step, play`. Links from before the map went flat may carry `pitch`, `bearing`, or `mode`; they are ignored.
 
 **The menu** (SPEC §5).
 - `MapMenu.tsx` is the top left corner: the buttons, `SearchBox`, `MenuStatus`, and under them either `TourList` or `MenuPanel`. `Hud.tsx` has only readouts and the legend.

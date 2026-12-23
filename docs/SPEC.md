@@ -40,6 +40,16 @@ The map is strictly top-down and north-up: it never tilts or rotates, and there 
 - Speech and mood bubbles rest while the camera moves, as in a drag, and return when the one followed stands still.
 - Following is not in the URL, which keeps only the camera: the people are simulated in each browser.
 
+**Playing.** "Be a local" in the menu lets the visitor be a person, a car or a bird in the middle of the view. The camera comes in until the figure can be made out (z20 or so), glides along with it, and the same `[ ]` brackets as in following stand around it. They show over trees and roofs, where the figure itself hides like everyone else.
+- **Keys.** Arrows or WASD move, `Shift` is faster, `Space` waves, honks, or lands and takes off, and `Esc` stops. A person and a bird go where the keys point on the screen. A car is driven: up is the gas, down brakes and then reverses, left and right turn the wheel. The keys work wherever the focus is, except where they already do something: all of them in a field or a dialog, the arrows on a slider, radio buttons or a text that scrolls, and `Space` on a button. `Esc` first closes a tours list or Sources panel in use, and the play goes on.
+- **Touch.** A round pad is pushed toward where to go, all the way out for faster, with the action button at the other thumb. A car finds its own way there: it turns, goes around parked cars, and backs up when it has to.
+- A chip at the bottom center says who the visitor is and which keys to use, with the action and a Stop button.
+- **What is in the way.** Buildings and water stop a person and a car, and bridges carry them. They slide along walls and always get out again. Off the street a car goes at most 20 km/h or so. It brakes by itself for whoever is ahead and never hits anyone. A bird flies over everything and lands anywhere. Fences don't stop anyone yet. A person starts on the nearest free ground and a car in the nearest lane.
+- **The city answers.** Drivers brake for the visitor, and go around one who stays in the road. Walkers step aside, dogs come along, cats and sitting birds make way (not for a bird). The nearest people wave back at a wave, and a horn makes those ahead hurry and birds fly up. What is heard is what a click on such a person, car or bird sounds like.
+- Scrolling, pinching and `+`/`-` zoom around the figure, as far out as it can still be seen (z18, for a bird z16.5). Dragging looks around, and the next step brings the camera back. Clicking others makes them react but follows nobody; clicking oneself is the same as `Space`.
+- Starting pauses a tour, closes facts and ends following. The tour's card is hidden meanwhile and comes back, still paused, when the visitor stops. A flight (search, a tour step), turning Life off, reduced motion and Back end it. A change of year doesn't, but the car is only for the present-day city.
+- `play=person`, `car` or `bird` in the URL opens the view as one.
+
 **Bounds.** The camera is clamped to the current city's region bounding box, read from the city meta the pipeline emits (`<city>.meta.json`). Max zoom is 21 (the Place level's closest view, §2). Zooming out stops at the zoom where the region fills the viewport, so no space outside it shows (never below 15). On a screen shaped differently from the region, the widest view crops the region on one axis, and the visitor pans to see the rest.
 
 ## 4. Visual language
@@ -325,6 +335,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 | Scroll / pinch | Zoom (anchored at cursor) |
 | Click / tap landmark with facts | Open its facts beside it, keeping the camera in place (anywhere else: close it) |
 | Click / tap a simulated person or vehicle | Follow them (§3 "Following") |
+| Arrows / WASD, `Shift`, `Space` while playing | Move, faster, and wave, honk or land (§3 "Playing") |
 | Hover landmark with facts | Highlight and tooltip with the name |
 | `/` | Focus search |
 | `+` / `-` | Zoom |
@@ -332,7 +343,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 | `T` | Open or close the tours list |
 | `Y` | Toggle timeline |
 | `Space` | Pause/resume tour or timeline playback |
-| `Esc` | Stop following; otherwise close facts, cancel fly and clear legend focus together |
+| `Esc` | Stop playing or following; otherwise close facts, cancel fly and clear legend focus together |
 
 **Search**
 - Fuzzy search over the current city's landmarks, streets, subdivisions, schools, places of worship, markets, and train stations.
@@ -347,16 +358,17 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 
 **Share**
 - "Copy link to this view" in the menu copies the view as it is at that moment, even before the address bar catches up with the camera.
-- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `tour`, `step`, and `sel` (selected feature id).
+- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `tour`, `step`, `sel` (selected feature id), and `play` (who the visitor is, §3 "Playing").
 - Loading that URL or using Back/Forward restores its encoded camera and highlights its selection without another flight. Unlisted selections open no facts dialog.
 
 **Menu**
 - The map's controls are in the top left corner. Its first row has the Menu button and the search, and its second has Tours and, for a city with a history, Timeline (§7). The gaps between them let map gestures through.
 - Every choice is on show and takes one click, apart from the speech translation:
+  - *Be a local*: Off, Person, Car or Bird (§3 "Playing").
   - *Sky and season*: Time (live, 05:30, 08:00, 12:00, 18:00 or 22:00, in the city's local time), Wind, Season for packs with seasons, and Events (§4). Season offers Today, which names the active season when there is one, and the pack's titles.
   - *Simulated life*: toggles for Life, Sound, Speech and Emoji, and a drop-down list for the speech translation (§4).
   - *Map*: Quality (§8), Coordinates, and "Copy link to this view".
-- A control that can't be used is listed, disabled, with its reason: Time while an event is replayed, Wind and Life with reduced motion, events with Life off, and Speech and Emoji with Life off or below z18. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji.
+- A control that can't be used is listed, disabled, with its reason: Be a local with Life off or reduced motion, and its Car in the years before the present-day map, Time while an event is replayed, Wind and Life with reduced motion, events with Life off, and Speech and Emoji with Life off or below z18. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji.
 - The menu starts open on screens at least 1024 CSS pixels wide and closed on narrower ones. The browser remembers it as last left, except on phones (640 CSS pixels or below), where it always starts closed.
 - It stays open while the map is used, except that on screens at most 480 CSS pixels high it closes for the timeline. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
 - The tours list takes the menu's place while it is open. It closes with `Esc` or a press elsewhere.
@@ -410,7 +422,7 @@ A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" b
 - The bar shows the year large in its corner, the stop's title and note, and its sources. A stop with anything estimated is tagged "Approximate", with the line "Dimmed buildings are illustration or estimates, and so are the trees, grass and old streets."
 - ▶ (or `Space`, while no tour is open) shows each stop for 2.6 seconds, counted from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
 - Closing the bar (× or `Y`) returns to the present.
-- On phones the bar gives way to the tour card and the facts sheet, leaving only the year on screen.
+- On phones the bar gives way to the tour card and the facts sheet, and on screens at most 480 CSS pixels high to playing (§3), leaving only the year on screen.
 
 **What a year shows**
 - **Between stops** the map holds the last one: `?year=1700` shows the stop at or before 1700. The last stop is the present-day map.
@@ -435,7 +447,7 @@ Quality in the menu is Auto (default), High or Low, remembered in this browser r
 - **First visit.** A browser's first load has to compile the full shaders, which can take most of a minute on some GPUs. Until they are ready, the map draws at once from small shaders: streets, places, labels and panning all work, without lamps, shadows, walls, Life or weather. The full map then dissolves in. Return visits skip this.
 - Mobile first-class: touch gestures, bottom-sheet panels, a larger minimum map cell size on small screens.
 - On phones the menu starts closed and the legend collapsed. The menu's buttons and choices are at least 44 CSS pixels high. The scale, the subdivision and the coordinates give way to the tour card and the facts sheet.
-- `prefers-reduced-motion`: no water animation, no wind (Wind is disabled in the menu) and no rain, instant cell transitions, shorter fly-to, and no life layer agents (the "Life" toggle is disabled). The time-of-day lighting still applies, without the window flicker, including soft shadows, contact shade and grass thinning in shade.
+- `prefers-reduced-motion`: no water animation, no wind (Wind is disabled in the menu) and no rain, instant cell transitions, shorter fly-to, and no life layer agents (the "Life" toggle and "Be a local" are disabled). The time-of-day lighting still applies, without the window flicker, including soft shadows, contact shade and grass thinning in shade.
 - Cloud shadows freeze in place with reduced motion; cover can update only on the one-second lighting tick. Hidden or unwatched intervals do not accumulate drift.
 - While the tab is hidden or not focused, or the map is scrolled off screen, nothing on it moves on its own: water, wind, rain, and the life layer's agents pause, and pick up where they were when it is watched again. The map still redraws for anything new (tiles arriving, the camera, the time of day).
 - Full keyboard navigation. Search results and the facts dialog are real DOM, readable by screen readers. The canvas has an `aria-label` describing the current view.
