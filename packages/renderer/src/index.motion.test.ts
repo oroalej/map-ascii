@@ -801,12 +801,13 @@ describe('live motion preference', () => {
     atlas.setFocus(null);
     expect(flash()).toBe(lit);
     // A typhoon's story brings its own, and two at once could flash too often.
-    atlas.setScene({
+    const typhoon = {
       name: '',
       still: 0,
       length: 10,
       acts: [{ kind: 'storm', winds: [] }],
-    } as never);
+    } as never;
+    atlas.setScene(typhoon);
     expect(flash()).toBe(0);
     expect(atlas.getSurroundings().strike).toBeUndefined();
     atlas.setScene(null);
@@ -817,7 +818,6 @@ describe('live motion preference', () => {
     const draws = vi.mocked(asciiPass).mock.calls.length;
     expect([flash(), flash()]).toEqual([0, 0]);
     expect(vi.mocked(asciiPass)).toHaveBeenCalledTimes(draws + 1);
-    expect(atlas.getSurroundings().strike).toEqual(strike);
     visibility.watched = true;
     visibility.changed!(true);
     expect(flash()).toBe(lit);
@@ -831,6 +831,43 @@ describe('live motion preference', () => {
     };
     expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
     expect(flash()).toBe(lit);
+    // A strike that never lit the map has none, whatever the map shows by the time it would come.
+    const strikes = () => {
+      while ((strikeAt(clock, seed)?.since ?? 1) > 0.01) clock += 5;
+      clock += 1000 * LIGHTNING.rise;
+      return strikeAt(clock, seed)!;
+    };
+    for (const [hide, show] of [
+      [() => atlas.setCamera({ zoom: 12 }), () => atlas.setCamera({ zoom: 18 })],
+      [() => atlas.setFocus({ classes: ['park'], life: [] }), () => atlas.setFocus(null)],
+      [() => atlas.setScene(typhoon), () => atlas.setScene(null)],
+    ] as const) {
+      hide();
+      const hidden = strikes();
+      expect(flash()).toBe(0);
+      clock += 1000 * LIGHTNING.over;
+      show();
+      expect(flash()).toBe(0);
+      expect(atlas.getSurroundings().strike).toBeUndefined();
+      expect(thunder(hidden.thunder - LIGHTNING.over)).toBeUndefined();
+    }
+    // One that did is heard, unless the visitor looks away before its thunder comes.
+    const seen = strikes();
+    expect(flash()).toBeGreaterThan(0.5);
+    atlas.setFocus({ classes: ['park'], life: [] });
+    expect(thunder(seen.thunder)).toBe(seen.id);
+    expect(atlas.getSurroundings().strike).toEqual(seen);
+    clock += 1000 * LIGHTNING.over;
+    for (const watched of [false, true]) {
+      visibility.watched = watched;
+      visibility.changed!(watched);
+    }
+    expect(thunder(seen.thunder - LIGHTNING.over)).toBeUndefined();
+    expect(atlas.getSurroundings().strike).toBeUndefined();
+    // Back at its light.
+    clock -= 1000 * LIGHTNING.over;
+    atlas.setFocus(null);
+    expect(flash()).toBeGreaterThan(0.5);
     atlas.setReducedMotion(true);
     expect(flash()).toBe(0);
     expect(atlas.getSurroundings().strike).toBeUndefined();

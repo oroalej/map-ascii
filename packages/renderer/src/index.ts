@@ -867,8 +867,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     storming() && !reducedMotion && !playbill.story
       ? strikeAt(now().getTime(), sky.seed)
       : undefined;
-  /** How bright it was in the last frame. */
+  /** How bright it was in the last frame, and the last strike that lit the map in the visitor's sight. */
   let flash = 0;
+  let struck: number | undefined;
+  /** The one whose thunder Sound and the dogs hear: a strike that nobody saw has none. */
+  const thundering = () => {
+    const strike = lightning();
+    return strike?.id === struck ? strike : undefined;
+  };
   /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
   const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
   let theme = themes[options.theme ?? 'dark'];
@@ -1851,7 +1857,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               folkloreDate,
               sunAltitude: emojiSunAltitude,
               windPreset: prevailingWind(life.wind, options.climate, cityMonth).strength,
-              thunder: rollingIn(lightning()),
+              thunder: rollingIn(thundering()),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,
@@ -3375,6 +3381,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
       flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
+      if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
@@ -3938,6 +3945,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       clearLifePointer();
       // The map stands still from here on, and must not stay as lightning lit it.
       if (flash > 0) drawDirty = true;
+      // Nor does its thunder wait for whoever comes back.
+      struck = undefined;
     }
     lifePause.tick(performance.now(), watched && lifeActive() && !lost);
     if (!watched) {
@@ -4513,7 +4522,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             { anchor: sky, offset: gustOffset },
             { dir: worldWind((performance.now() - start) / 1000).dir, strength: 1 },
           )(camera.lng, camera.lat),
-      strike: lightning(),
+      strike: thundering(),
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
       agents: lifeActive() ? agentsShown() : [],
       ...eventNow(),
