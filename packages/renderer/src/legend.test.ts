@@ -661,7 +661,10 @@ it('lists the dry weeds of open ground, which has no class of its own', () => {
     legendEntries('dark', 15, ['building'], { inView: looking(...seen) });
   expect(of().map(({ id }) => id)).toEqual(['class:building']);
   const line = of('weeds').at(-1)!;
-  expect(line).toMatchObject({ id: 'info:weeds', label: 'Dry weeds on open ground (illustrative)' });
+  expect(line).toMatchObject({
+    id: 'info:weeds',
+    label: 'Dry weeds on open ground (illustrative)',
+  });
   expect(legendGroup(line)).toBe('Map');
   const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
   expect(red).toBeGreaterThan(green!);
