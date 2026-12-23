@@ -73,7 +73,11 @@ const sizeOf = ({ metersPerPx, box }: DrawingFrame) =>
   SIZES.findIndex((most) => metersPerPx * box[0] < most);
 
 /** What `placeGlsl` asks for: the streets' strips, and how far the streetlights are on. */
-export function placeUniforms({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFrame) {
+export function placeUniforms(
+  { texture }: Pick<RoadTarget, 'texture'>,
+  targets: CellTargets,
+  frame: DrawingFrame,
+) {
   const { view, lighting, daylight } = frame;
   return {
     ...drawingUniforms(targets, frame),

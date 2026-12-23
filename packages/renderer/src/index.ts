@@ -690,6 +690,8 @@ const sameCamera = (a: CameraState, b: CameraState) =>
   a.lat === b.lat && a.lng === b.lng && a.zoom === b.zoom;
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
+/** The ground that the dawn's fog gathers by (shaders/drawings/fog.ts `WET`). */
+const LOW_CLASSES = ['farmland', 'water_river', 'water_stream', 'water_area', 'water_sea'] as const;
 /** How far beside a streetlight a click may still be, m: they stand every 30 m along a street. */
 const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
@@ -1392,6 +1394,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastClassRead = -Infinity;
   let presentKey = '';
   let classShares: Surroundings['cover'] = {};
+  /** Some of `LOW_CLASSES` has been on screen: until then, as amid a town, the fog can wait. */
+  let lowSeen = false;
   /** The last read, and what else is on screen (in-view.ts), which comes with the drawings. */
   let classRead: ClassRead | undefined;
   let lookout: ReturnType<typeof DrawingsModule.createLookout> | undefined;
@@ -1428,6 +1432,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         classRead = { texels, left, top, width, height, toCell, ground };
         const tally = classTally(texels);
         classShares = classCover(tally);
+        lowSeen ||= LOW_CLASSES.some((name) => classShares[name]);
         let around: Surroundings['nearby'] | undefined;
         classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
         underfoot = (lng, lat) => {
@@ -3432,7 +3437,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Off wherever clouds are, and without the world grid its patches are anchored to.
         mist: knobs.clouds && placement?.world ? mist : 0,
         mistOffset,
-        fog: knobs.clouds && placement?.world ? fog : 0,
+        fog: lowSeen && knobs.clouds && placement?.world ? fog : 0,
         fogOffset: fogOffset(),
         mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
         mistDetail:

@@ -54,10 +54,12 @@ import {
   lightPass,
   selectPass,
 } from './passes';
-import { classId } from './classes';
+import { classId, type RenderClass } from './classes';
 import type * as InputModule from './input';
 import type { InputIntents } from './input';
 const input = vi.hoisted(() => ({ intents: undefined as InputIntents | undefined }));
+/** What the class buffer holds, wherever it is read. */
+const ground = vi.hoisted((): { cls: RenderClass } => ({ cls: 'road_mid' }));
 const visibility = vi.hoisted(() => ({
   watched: true,
   changed: undefined as ((watched: boolean) => void) | undefined,
@@ -315,7 +317,7 @@ vi.mock('./readback', () => ({
           new Uint8Array(
             (fbo as unknown) === 'glyph'
               ? [0, classId('road_mid'), 0, 0]
-              : [attachment === 100 ? classId('road_mid') : 0, 0, 0, 0],
+              : [attachment === 100 ? classId(ground.cls) : 0, 0, 0, 0],
           ),
         ),
       );
@@ -578,16 +580,22 @@ describe('live motion preference', () => {
         ...options,
       });
       await vi.dynamicImportSettled();
+      // The classes on screen are read in the first frame, and known in the next.
+      draw(100);
+      draw(300);
     };
     const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
     const early = 5 * 60 + 40,
       late = 6 * 60 + 50;
+    // Amid a town it can wait.
     await open(early);
-    draw(100);
+    expect(weather().fog).toBe(0);
+    ground.cls = 'farmland';
+    await open(early);
+    expect(weather().fog).toBeGreaterThan(0);
     expect(weather().fog).toBe(weather().mist);
     const { fogOffset } = weather();
     await open(late);
-    draw(100);
     expect(weather().mist).toBe(0);
     expect(weather().fog).toBeGreaterThan(0.05);
     // However long the map has been open, it is where the clock has it.
@@ -596,7 +604,7 @@ describe('live motion preference', () => {
     await vi.dynamicImportSettled();
     expect(weather().mistTrail).toEqual([]);
     input.intents!.hover([120, 90]);
-    draw(200);
+    draw(400);
     expect(weather().mistTrail).toHaveLength(1);
     draw(60_000);
     expect(weather().fogOffset).toEqual(fogOffset);
@@ -611,15 +619,13 @@ describe('live motion preference', () => {
     expect(weather().fogOffset).toEqual(held);
     for (const time of [12 * 60, 18 * 60]) {
       await open(time);
-      draw(100);
       expect(weather().fog).toBe(0);
     }
     await open(early, { climate: undefined });
-    draw(100);
     expect(weather().fog).toBe(0);
     await open(early);
     atlas.setQuality('low');
-    draw(100);
+    draw(500);
     expect(weather().fog).toBe(0);
   });
 
@@ -1207,6 +1213,7 @@ describe('live motion preference', () => {
     folkloreCapture.quads = undefined;
     folkloreCapture.packet = undefined;
     labelFixture.enabled = false;
+    ground.cls = 'road_mid';
     vi.mocked(overlayPass).mockReset().mockReturnValue([]);
     visibility.watched = true;
     vi.mocked(lifeRaster).mockReturnValue(null);
