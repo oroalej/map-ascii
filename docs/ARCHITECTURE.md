@@ -52,7 +52,7 @@ ascii-atlas/
 │  │     ├─ landmarks/*.json
 │  │     ├─ events/*.json
 │  │     ├─ name-history/*.json
-│  │     ├─ history/{timeline,first-seen}.json
+│  │     ├─ history/{timeline,built-up,first-seen}.json
 │  │     ├─ tours/*.json
 │  │     ├─ plans/*.json, art/*.json   landmark plan-view parts, front-view art
 │  │     ├─ landcover/*.json   trees, grass, parking OSM doesn't map yet, traced from imagery (dropped as OSM catches up)
@@ -450,7 +450,7 @@ The rules live in `glyphs/select.ts` and mirror the shader logic, so they can be
   - `name_history?: { name, from?, to? }[]`
 - The pipeline writes these into tile feature properties.
 - **The timeline is separate from the tiles.** A pack's `history/` compiles to `CityHistory` (`packages/shared/src/history.ts`), exported as `/history/<slug>.json` and loaded when someone first looks at another year. The app gives it to the renderer once (`setHistory`).
-- **Visibility.** Each stop but the last is an *era*, and a tile of an era is a tile of its own: `TileId.era`, keyed `1887@16/x/y`. The worker takes the archive's tile and `history/era.ts` returns the layers of that year, which go through the same `buildTileGeometry`. From `mapFrom` on, those are the archive's without the buildings first seen later. Before it, they are the water in `keep`, the history's features where `start_year <= year < end_year`, houses laid out in its settlements (`history/houses.ts`), and countryside. Because geometry, labels, lamps and Life sites all come out of the same layers, none of them needs to know about years, and the present day carries no extra test or byte per feature.
+- **Visibility.** Each stop but the last is an *era*, and a tile of an era is a tile of its own: `TileId.era`, keyed `1887@16/x/y`. The worker takes the archive's tile and `history/era.ts` returns the layers of that year, which go through the same `buildTileGeometry`. From `mapFrom` on, those are the archive's without the buildings first seen later. Before it, they are the water in `keep`, the history's features where `start_year <= year < end_year`, houses laid out in its settlements (`history/houses.ts`), and countryside. In a measured year (`builtUp`, or a settlement of today's houses) they are also the archive's buildings and streets on the ground reached by then, the streets cut to it, without names and marked as a guess. Because geometry, labels, lamps and Life sites all come out of the same layers, none of them needs to know about years, and the present day carries no extra test or byte per feature.
 - **Settled scatter.** Houses and countryside come from a hash of their place on the ground, never of the tile, so they join across tile edges and stay put between years.
 - **Transitions.** `setYear` keeps the picture while `TileCache.prepare` asks for the next era's tiles, then changes in one frame. The old frame dissolves into the new one cell by cell (`morph.ts`, `YEAR_MORPH_MS`). `yearchange` reports both moments, and playback waits for the second.
 - **Marks.** Over a roof's paint, the id buffer's top byte holds `PastBit`: nothing of today stands on that roof, and a guess has every other character dimmed.

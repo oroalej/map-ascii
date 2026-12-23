@@ -420,38 +420,52 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 ## Year timeline
 
-`packages/content/cities/naga/history/timeline.json` holds the years before the present-day map (from 2016). Each stop, building, street and settlement cites its source in the file. Before 1939 the project owner chose illustrated nipa houses, always labelled as illustration (2026-12). Churches, bridges, streets and the river need a source.
+`packages/content/cities/naga/history/timeline.json` holds the years before the present-day map (from 2016). Each stop, building, street and settlement cites its source in the file. Until 1945 the project owner chose illustrated houses, always labelled as illustration (2026-12). Churches, bridges, streets and the river need a source. The sources were checked again on 2026-12-23, and weak claims were corrected, dated or removed.
 
 | Stop | Based on | Illustrated or estimated |
 |---|---|---|
-| 1573 | Salcedo reaches the native village in today's Lerma, Balintawak and Tabuco | 500 houses; San Agustín's 3,000 buildings are disputed |
-| 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983) | 24 Spanish houses, after the 24 encomenderos of 1581 |
-| 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588) | Spots and outlines |
-| 1750 | Peñafrancia stone church (1742–1750) on its present footprint; San Francisco in brick by 1653 | Houses; no count survives |
-| 1792 | Two bridges by 1791; Bishop Collantes's description; the four pueblos of 1772 | Spots follow the order in his text. Camaligan lies outside the map |
-| 1840s | Cut approved in 1834, cathedral blessed in 1843, 8,715 people in 1829 | 1,960 houses; stall count |
-| 1887 | Puya y Ruiz's building list, surviving ruins and churches | 2,730 houses; Government House, tribunal and barracks placed by street |
+| 1573 | Salcedo reaches the native village in today's Lerma, Balintawak and Tabuco | 500 houses; a chronicler's 3,000 buildings are disputed |
+| 1575 | Pedro de Chaves founds Nueva Cáceres in today's downtown (Mallari 1983) | 24 Spanish houses, after the 24 encomenderos of 1582 |
+| 1595 | Diocese and first cathedral at Padian; San Francisco (1578), infirmary (1586), Casa Real (by 1588); 30 Spanish citizens in 1588 | 30 Spanish houses; spots and outlines |
+| 1750 | Peñafrancia Church about 1750 (NHCP) on its present footprint; San Francisco in brick by 1653 | 585 houses, to suit the counts of 1772 and 1776 |
+| 1792 | Two bridges by 1791; Bishop Collantes's description | 870 houses. Spots follow the order in his text |
+| 1840s | The cut, about 1839; cathedral blessed in 1843; 8,715 people in 1829 | 1,556 houses |
+| 1887 | Puya y Ruiz's building list, surviving ruins and churches; 10,201 people in the poblacion in 1903 | 1,822 houses; Government House, tribunal and barracks placed by street |
+| 1939 | 22,505 people (census); dated schools, monuments, railway, theatre and market | 2,300 houses, fewer than the count suggests because the town covers only part of the municipality |
+| 1945 | The raids of March 1945; what survived and what burned | 710 houses. No count of what was left was found |
+| 1976 | Eleven Landsat 2 pictures: one dense strip on both banks | The outline, drawn by hand from them. Today's buildings and streets stand in |
+| 1990, 2000 | GHSL built-up surface, a grid of about 90 m; census counts | Today's buildings and streets stand in on ground built-up by then |
 | 2016–2023 | Google Open Buildings yearly data: "first seen by satellite", never "built in" | — |
 | 2026 | The present-day map | — |
+
+**House counts** follow one rule wherever people were counted: 5.6 people to a house, the size of a household in Naga in 1990, the oldest figure found.
 
 **The old river bend.** Until the cut, the Naga River is drawn along its old course, with the rest of the river taken from today's outline. Mallari has it swerve northwest, then plunge southwest back to its course. He bounds the filled ground by the river, P. Burgos and General Luna, with Dinaga Street in it. A 2010 blog without sources gives the same line street by street: right after San Francisco Church along P. Burgos, beside Elias Angeles Street, and east at the end of Dinaga Street. The width (29 m) is today's. Mallari cites a sketch by Governor Esquivel that would settle the exact line; it has not been seen.
 
 **Conflicting sources**
 
-- Cut: approved on 2 September 1834. Mallari found no completion date; the blog says about 1839. The map changes at 1834.
-- Present cathedral begun: 1808 (NHCP marker, followed), about 1816 (Mallari), the 1820s (blog). The marker gives 1843 for the finish.
-- Cathedral at Padian: burned in 1768 (NHCP marker), in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
-- Seminary move from Padian: 1840 (Wikipedia, followed), about 1816 (Mallari), the 1820s (blog).
-- San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker).
+- Cut: approved on 2 September 1834, paid for in 1838–39, and the new ground settled in 1840 (Mallari). No completion date was found. The map changes at 1839, `circa`.
+- Cathedral: the NHCP marker has it begun in 1808, but names a bishop who came in 1816. The map uses only the finish, 1843.
+- Cathedral at Padian: burned on 25–26 February 1768 (Calacday 2019) and in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
+- Seminary: founded on 7 March 1797 in wood and straw (NHCP). Its present site had a first building from about 1829, which burned on 22 August 1860; the present one dates from 1865.
+- San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker). Unused from 1915 until the present church of 1957.
 - Santa Isabel opened: 12 April 1868 (followed) or 18 September 1870 (1939 marker).
+- Calle Real: Elias Angeles Street (the city's land use plan) or General Luna Street (Gerona). The map leaves the old one unnamed.
+- Calle Igualdad is J. Hernandez Avenue, renamed on 22 June 1988 by Ordinance 88-015, not General Luna Street.
+- The town is called Naga again since Act No. 2390 of 28 February 1914. Many pages give 1919.
+- Railway: Wikipedia has Naga station open on 1 April 1920 without a source, so `circa`. Wrecked on 31 December 1944. The railroad's general manager wrote in February 1947 that the army had reopened the south line only as far as Laguna and that through trains reached Bicol again on 20 February 1947, so none run in 1945.
 
-**Weakest claims.** The unsourced blog [Historical Sites of Naga City](https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html) alone supports the Calle Real, Vía Gainza, Calle de Legaspi, Calle Padian, the 1839 bridge and the site of the bend bridge; all are `circa` and `approximate`. The registry texts for San Francisco (1883, 1915) and the seminary (1785, 1793) were read for the landmark records in October 2026 and could not be reopened in December.
+**Weakest claims.** The unsourced blog [Historical Sites of Naga City](https://adenu1980.blogspot.com/2010/02/historical-sites-of-naga-city.html) alone supports the site of the bend bridge, the name Calle de Legaspi, 1870 for the barracks, 1839 for the new bridge and the loss of the tribunal in the war. Wikipedia alone supports the counts of 1772 and 1776, the bridges of 1791 and Collantes's text of 1792, whose source it does not name. All are `circa` or `approximate`.
 
-**An `end_year` of 2016** means the present-day map takes over, not that something was torn down.
+**Schools.** The dates OSM gives for school grounds are those of the schools, which may have started elsewhere, so the years before 2016 leave the grounds out. Only schools with a source for the place are drawn: the high school (1915), the central school (by 1930), the Ateneo (1941) and the University of Nueva Caceres (1952).
 
-**Missing**
+**An `end_year` of 2016** means the present-day map takes over, not that something was torn down. A start year after 2015 (Robinsons in 2017, the second LCC in 2022) keeps today's building away until it opened.
 
-- 1888–2015: a scan of the 1939 map, the 1945 war damage, and the 1960s to 2015. Nothing is drawn for them.
+**Missing, with the best next source**
+
+- An exact plan of the prewar town: the US Army town plan of 1944, drawn from a map of 1939 (Princeton and UT Austin), or an aerial photo of 7 April 1935 (US National Archives).
+- The line of the old river: Mallari's maps 1 and 2.
+- 1946–1975 and single buildings before 2016: the 1978 town plan in the land use plan for 2021–30 (figure 1.8). Satellites before 1990 are too coarse to tell buildings apart.
 - Rice land: no source places fields near the town.
 - The Franciscan infirmary of 1887, the children's school, the lazaretto and Camaligan, for lack of a position on this map.
 
