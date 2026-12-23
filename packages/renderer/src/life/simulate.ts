@@ -1869,6 +1869,7 @@ export class TileLife {
         this.momentHost.moments.busy(m) ||
         (m.kind === 'cat' && (this.catPointer?.get(m)?.left ?? 0) > 0),
       true,
+      { x: tile.x * EXTENT, y: tile.y * EXTENT },
     );
     this.scenes.curbShift = (m) => Math.abs(this.curbLane(m) - this.mergeLane(m));
     yield* this.scenes.prepare(geo, this.stalls);
@@ -11104,7 +11105,10 @@ export class LifeWorld {
           const quotas = this.history.get(life)!.quotas;
           for (const m of life.residentMovers())
             if (inTile(m)) quotas[m.kind] = (quotas[m.kind] ?? 0) + 1;
-          if (!gradual) this.profiler?.countContinuity('births', life.movers.length);
+          if (!gradual) {
+            this.profiler?.countContinuity('births', life.movers.length);
+            life.scenes.settleIndoors(life.movers);
+          }
           if (gradual)
             for (const m of [...life.movers]) {
               if (

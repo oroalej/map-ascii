@@ -581,6 +581,37 @@ export function underUmbrella(
 }
 
 /**
+ * Errands: people go into the shops and homes beside their walk (life/errands.ts), metres and
+ * seconds unless noted. A doorway stands `step` off its wall with `front` free on both sides, tried
+ * every `wall` along it and at most `reach` from the walk. Homes are the buildings of `homeArea` m²
+ * at least `homeWidth` wide. A door shows from `sight` along the way there, and each second its
+ * `chance` is to be gone in by (`rain`: by those caught with no umbrella). At most `share` of the
+ * people about are indoors, in small tiles by turns of `window`. They `stay`, `places` to a door,
+ * wait inside while there is no room to come out (`look`), join their walk `onward` of the door,
+ * and go in nowhere `again` for a while.
+ */
+export const ERRANDS = {
+  step: 1,
+  front: 0.7,
+  wall: 5,
+  reach: 8,
+  homeArea: [20, 400],
+  homeWidth: 3.5,
+  maxHomes: 64,
+  shopsPerBuilding: 4,
+  sight: 12,
+  chance: { shop: 0.1, home: 0.03, rain: 0.5 },
+  share: 0.1,
+  window: 90,
+  stay: { shop: [20, 90], home: [60, 180] },
+  closing: 10,
+  places: { shop: 6, home: 4 },
+  look: 1,
+  onward: 1.5,
+  again: [120, 300],
+} as const;
+
+/**
  * People running (life/running.ts): now and then someone walking alone runs at `speed` m/s for
  * `seconds` (`chance` per second), at most `maxPerTile` at once. In the rain those with no
  * umbrella run at `dash` m/s, on their way or to a covered shelter within `shelter.reach` m,
