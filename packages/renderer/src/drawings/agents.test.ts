@@ -317,6 +317,14 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(parked! & (Flag.left | Flag.off)).toBe(Flag.off);
 });
 
+it('flashes both sides of a parked car while its alarm goes', () => {
+  const sides = [true, false].map((on) => {
+    const alarm = car(0, 0, { parked: true, lamps: { kind: 'hazard', on } });
+    return draw(frameOf([alarm]))[0]!.flags & (Flag.left | Flag.right | Flag.off);
+  });
+  expect(sides).toEqual([Flag.left | Flag.right | Flag.off, Flag.off]);
+});
+
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
 const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });

@@ -35,8 +35,9 @@ function turnToward(g: Gatherer, dx: number, dy: number, limit: number) {
  * Turn someone toward where they are going and ease their pace, returning how far they go this
  * step along their heading. They round what they stand about (`inner`) instead of crossing it.
  */
-export function steerGatherer(g: Gatherer, dt: number, perMeter: number): number {
-  const rule = GATHERER_MOTION[g.behavior];
+export function steerGatherer(g: Gatherer, dt: number, perMeter: number, hurried = false): number {
+  // In a hurry they turn and set off as quickly as at play.
+  const rule = GATHERER_MOTION[hurried ? 'play' : g.behavior];
   let dx = g.tx - g.x,
     dy = g.ty - g.y;
   const dist = Math.hypot(dx, dy) || 1;

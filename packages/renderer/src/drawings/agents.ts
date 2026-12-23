@@ -788,7 +788,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (agent.kind === 'vehicle') {
       flags |= CellBit.vehicle;
       if (agent.parked) flags |= Flag.off;
-      else if (hasTurnSignals(name)) {
+      // A parked one's flash only while its alarm goes.
+      if (hasTurnSignals(name) && (!agent.parked || lamps)) {
         const [left, right] = (['left', 'right'] as const).map((side) =>
           lamps?.kind === 'hazard' ? lamps.on : !!turnSignal?.on && turnSignal.side === side,
         );

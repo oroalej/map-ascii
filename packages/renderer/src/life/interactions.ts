@@ -973,6 +973,11 @@ export class LocalScenes {
     return (this.cursorHolds.get(m) ?? 0) > 0;
   }
 
+  /** Someone who has to go no longer lingers in the cursor's shade. */
+  letGo(m: Mover) {
+    if (this.cursorHolds.has(m)) this.cursorHolds.set(m, 0);
+  }
+
   /** A caught person's dash pace, or undefined when the group stays dry. */
   dashPace(m: Mover): number | undefined {
     if (!this.caught(m)) return;
@@ -2083,9 +2088,7 @@ export class LocalScenes {
             (this.returnAfterInspection ??= new WeakSet()).add(service.passenger!);
           else this.returning(service.passenger!, passenger);
         }
-        this.leaveStop(m, service);
-        if (service.site.kind === 'curb') this.hailing.stopped(m);
-        m.pause = 0;
+        this.pullAway(m, service);
       }
     }
     this.lookOut(dt, movers, near, owns, inspecting);
@@ -2289,6 +2292,18 @@ export class LocalScenes {
   private bound(site: Site): boolean {
     for (const service of this.services.values()) if (service.site === site) return true;
     return false;
+  }
+
+  /** A driver told to move on leaves the stop there and then, unless someone is just getting in. */
+  cutShort(m: Mover) {
+    const service = this.services.get(m);
+    if (service && !service.passenger) this.pullAway(m, service);
+  }
+
+  private pullAway(m: Mover, service: Service) {
+    this.leaveStop(m, service);
+    if (service.site.kind === 'curb') this.hailing.stopped(m);
+    m.pause = 0;
   }
 
   /** A stop is over, or given up. */

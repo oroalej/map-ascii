@@ -35,5 +35,7 @@ export function visibleLamps(
 ): VehicleLamps | undefined {
   if (!hasTurnSignals(vehicle)) return;
   if (!held) return brake && brake > 1e-9 ? BRAKING : undefined;
-  return blinkOn(routing?.seed ?? 0, clock) ? HAZARD_ON : HAZARD_OFF;
+  return hazard(clock, routing?.seed);
 }
+export const hazard = (clock: number, seed = 0): VehicleLamps =>
+  blinkOn(seed, clock) ? HAZARD_ON : HAZARD_OFF;
