@@ -54,3 +54,23 @@ it('tells the pan of a pinch from a drag', () => {
   expect(zoom).toHaveBeenCalledOnce();
   detach();
 });
+
+it('leaves a key alone that someone else has taken', () => {
+  const canvas = document.createElement('canvas');
+  const pan = vi.fn();
+  const detach = attachInput(canvas, { pan, zoom: vi.fn(), hover: vi.fn(), tap: vi.fn() });
+  const press = () =>
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true }),
+    );
+  press();
+  expect(pan).toHaveBeenCalledOnce();
+  const take = (event: Event) => event.preventDefault();
+  document.body.append(canvas);
+  window.addEventListener('keydown', take, true);
+  press();
+  expect(pan).toHaveBeenCalledOnce();
+  window.removeEventListener('keydown', take, true);
+  detach();
+  canvas.remove();
+});

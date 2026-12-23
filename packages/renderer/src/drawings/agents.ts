@@ -353,6 +353,8 @@ const drawn: Slot[] = [];
 const solid: boolean[] = [];
 /** Which one it rides on, or -1: it stays on top of that. */
 const rides: number[] = [];
+/** Which one is the visitor (`VisibleAgent.you`), or -1: whoever is around never hides them. */
+let yours = -1;
 let list = new Float32Array(512 * STRIDE);
 let order = new Float64Array(512);
 let sorted = new Float32Array(0);
@@ -387,6 +389,8 @@ function covered(
  */
 function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame, birds: boolean) {
   const { placement, grid, view, box, offset, slots, metersPerPx, focused, puffs = [] } = frame;
+  const { followed } = frame;
+  const you = followed?.you && followed;
   const { paints: colors, birds: feathers } = frame.theme.uniforms;
   // Rounded, so a slow zoom doesn't draw everything again every frame.
   const wide = 2 ** (Math.round(Math.log2(box[0] * metersPerPx) * 12) / 12);
@@ -406,6 +410,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
   count = 0;
+  yours = -1;
   let flags = 0,
     body = false,
     riding = false,
@@ -894,15 +899,23 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     count = from;
     if (left > right) return;
-    const y = pxOf(agent.lng, agent.lat)[1];
-    flags = agent.kind === 'bird' ? CellBit.bird : CellBit.person | Flag.whole;
+    // The visitor's are level with what is drawn of them, which may be a row off their place.
+    const y = you
+      ? (list[from * STRIDE + 1]! + (drawn[from]!.rows >> 1) + 0.5) * box[1] - offset[1]!
+      : pxOf(agent.lng, agent.lat)[1];
+    flags = agent.kind === 'bird' || you ? CellBit.bird : CellBit.person | Flag.whole;
+    // Bright while the legend has something else in focus.
+    if (you) flags |= Flag.held;
     mark('[', (left - 0.5) * box[0] - offset[0]!, y, FOLLOWED);
     mark(']', (right + 0.5) * box[0] - offset[0]!, y, FOLLOWED);
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
-    if (frame.followed?.kind === 'bird') bracket(frame.followed);
+    // The visitor's brackets are up here too: they show where a tree or a roof hides the visitor.
+    // Their car's lamps are left out, which would push them apart as they come and go.
+    if (you) bracket({ ...you, lamps: undefined, turnSignal: undefined });
+    else if (followed?.kind === 'bird') bracket(followed);
     return !late;
   }
   forget();
@@ -916,6 +929,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   for (const agent of frame.agents)
     if (
       !agent.parked &&
+      agent !== you &&
       agent.kind !== 'bird' &&
       (wide <= TINY.foot || agent.event || !afoot(agent))
     )
@@ -969,7 +983,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const look: PersonLook = { figure: 'adult', paint, lateral: 0, back: 0, flap: 0 };
     person(look, px, py, Math.floor(dice * 2 ** 31), 0, 0, true);
   }
-  if (frame.followed && frame.followed.kind !== 'bird') bracket(frame.followed);
+  if (you && you.kind !== 'bird') {
+    // Last, so over everyone else, and however many of those had to wait for the next frame.
+    fresh = Infinity;
+    const at = count;
+    one(you);
+    if (count > at) {
+      yours = at;
+      // In front of the people, whom the row they stand in puts in order.
+      if (!solid[at]) order[at] = 2 ** 40 + at;
+    }
+  } else if (followed && followed.kind !== 'bird') bracket(followed);
   return !late;
 }
 
@@ -1044,16 +1068,17 @@ function shown(slots: readonly [number, number]) {
         const who = [drawn[one]!, col!, row!, slots] as const;
         const [c, r] = [col! + (cols! >> 1), row! + (rows! >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
-        if (under || covered(...who, true) >= 0.5) {
+        if (one !== yours && (under || covered(...who, true) >= 0.5)) {
           gone.add(one);
           continue;
         }
         covered(...who);
       }
       if (vehicles) each(one, (place) => (bodies[place] ||= one + 1));
-      else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
+      else if (one !== yours) each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
     }
   }
+  if (yours >= 0 && over.size) over.add(yours);
   const kept = front.filter((one) => !gone.has(one)).reverse();
   return { kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }
@@ -1072,7 +1097,8 @@ const draw =
     if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
     [...kept, ...over].forEach((one, i) => {
       sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), i * STRIDE);
-      if (i >= kept.length) sorted[(i + 1) * STRIDE - 1]! |= Flag.bare;
+      // The visitor on foot is whole again; a margin round a vehicle would cut into the people.
+      if (i >= kept.length && solid[one]) sorted[(i + 1) * STRIDE - 1]! |= Flag.bare;
     });
     const instances = sorted.subarray(0, total);
     gl.useProgram(info.program);

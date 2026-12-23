@@ -414,8 +414,114 @@ it('puts brackets close round whom the camera follows, whatever their size', () 
   }
 });
 
+/** The visitor's own, as the page adds them: last, and followed. */
+const asYou = (you: VisibleAgent, others: VisibleAgent[] = [], zoom = camera.zoom) => {
+  const visitor: VisibleAgent = { drawSeed: -0x2000001, ...you, you: true };
+  const over = { camera: { ...camera, zoom } };
+  return frameOf([...others, visitor], over, { followed: visitor, time: 100 });
+};
 const egret = (x: number, y: number) =>
   agent(x, y, { kind: 'bird', bird: { species: 'egret', pose: 0 } });
+
+it('never hides the visitor in a crowd or under a vehicle', () => {
+  const [alone] = draw(asYou(agent(0, 0, {})));
+  const around = [car(0, 0), ...[0.05, -0.05, 0.4].map((y) => agent(0, y, {}))];
+  const shown = draw(asYou(agent(0, 0, {}), around));
+  // The car, and the visitor over it: the rest give way.
+  expect(shown).toHaveLength(2);
+  expect(shown[1]).toEqual(alone);
+  // A car drawn again over whoever is at its edge is still under them.
+  const edge = draw(asYou(agent(0, 0, {}), [agent(0, 1.25, {}), car(0, 0)]));
+  expect(edge).toHaveLength(5);
+  expect(edge.at(-1)).toEqual(alone);
+  // Anyone else would be gone.
+  expect(draw(frameOf([car(0, 0), agent(0, 0, {})]))).toHaveLength(1);
+});
+
+it('has the visitor drive over other cars, and past people as any car does', () => {
+  // One stands at the edge of the other car, and one under the visitor's.
+  const people = [agent(0.5, -1.75, {}), agent(0, 0, {})];
+  const shown = draw(asYou(car(0, 0), [...people, car(0.5, -0.5)]));
+  const [own] = draw(asYou(car(0, 0)));
+  const { col, row, flags } = own!;
+  // Both cars, who is beside them, and both again over that one's edge, without their margins.
+  expect(shown.map((one) => one.col === col && one.row === row)).toEqual([false, true, false, false, true]); // prettier-ignore
+  expect(shown.map((one) => !!(one.flags & Flag.whole))).toEqual([false, false, true, false, false]); // prettier-ignore
+  expect(shown.at(-1)!.flags).toBe(flags | Flag.bare);
+});
+
+it('puts the brackets of the visitor over trees and roofs, clear of them at any size', () => {
+  const ways = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
+  for (const you of [agent(0, 0, {}), car(0, 0), egret(0, 0)])
+    for (const zoom of [16.5, 18, 18.5, 19.3, 20, 21])
+      for (const way of ways) {
+        const turned = { ahead: at(Math.cos(way), Math.sin(way)), side: at(-Math.sin(way), Math.cos(way)) }; // prettier-ignore
+        const frame = asYou({ ...you, ...turned }, [], zoom);
+        const below = draw(frame),
+          above = draw(frame, drawBirds);
+        const [figure, left, right] = [...below, ...above];
+        expect(below).toHaveLength(you.kind === 'bird' ? 0 : 1);
+        expect(above).toHaveLength(you.kind === 'bird' ? 3 : 2);
+        // Each has a margin round it: right beside it, in its middle row.
+        expect(left!.col + 2).toBe(figure!.col);
+        expect(right!.col + 1).toBe(figure!.col + figure!.cols);
+        for (const mark of [left!, right!]) {
+          expect(mark.row + 1).toBe(figure!.row + (figure!.rows >> 1));
+          expect(mark.flags & CellBit.bird).toBe(CellBit.bird);
+          expect(mark.flags & (Flag.whole | CellBit.person)).toBe(0);
+        }
+      }
+});
+
+it('draws the visitor from afar, and while everyone else waits for a frame of their own', () => {
+  const far = asYou(agent(0, 0, {}), [agent(0, 40, {})], 16);
+  expect(draw(far)).toHaveLength(1);
+  const street = Array.from({ length: 150 }, (_, i) => {
+    const turn = (i / 150) * 2 * Math.PI;
+    const [x, y] = [((i % 15) - 7) * 6, Math.floor(i / 15) * 4 - 20];
+    return car(x, y, { ahead: at(x + Math.cos(turn), y + Math.sin(turn)), vehicle: 'bus' });
+  });
+  draw(asYou(car(0, 0), street, 21));
+  programs.waiting = false;
+  const shown = draw(asYou(car(0, 0), street, 20.5));
+  expect(programs.waiting).toBe(true);
+  const last = shown.at(-1)!;
+  programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+  expect(draw(asYou(car(0, 0), [], 20.5))).toEqual([last]);
+});
+
+it('walks, waits, waves and brakes as the visitor does, though nobody knows them', () => {
+  const steps = (move: number, over: Partial<VisibleAgent> = {}) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const flap = move && [0, 2, 1, 3][i & 3]!;
+      const frame = asYou(agent(i * move, 0, { flap, drawSeed: -0x2000100, ...over }));
+      draw({ ...frame, time: 200 + i / 10 });
+      seen.add(stampsAt.join());
+    }
+    return seen.size;
+  };
+  // The four steps of a walk, some of those who wait, and the two of a wave.
+  expect(steps(0.3)).toBe(4);
+  expect(steps(0)).toBeGreaterThan(1);
+  expect(steps(0, person({ pose: 'hail' }))).toBe(2);
+  const drives = (over: Partial<VisibleAgent> = {}) => {
+    const frame = asYou(car(0, 0, over));
+    return { body: [draw(frame)[0], stampsAt], brackets: draw(frame, drawBirds) };
+  };
+  const [plain, brakes, turns] = [drives(), drives({ lamps: { kind: 'brake' } }), drives({ turnSignal: { side: 'left', on: true } })]; // prettier-ignore
+  expect(brakes.body).not.toEqual(plain.body);
+  expect(turns.body).not.toEqual(plain.body);
+  // Lamps that come and go don't push the brackets about.
+  expect(brakes.brackets).toEqual(plain.brackets);
+  expect(turns.brackets).toEqual(plain.brackets);
+});
+
+it('keeps the brackets of the visitor bright whatever the legend has in focus', () => {
+  const frame = { ...asYou(agent(0, 0, {})), focused: true, heldLife: new Set(['traffic']) };
+  const marks = draw(frame as DrawingFrame, drawBirds);
+  expect(marks.map(({ flags }) => flags & Flag.held)).toEqual([Flag.held, Flag.held]);
+});
 
 it('draws a bird along the way it flies', () => {
   const [east, north] = [at(1, 0), at(0, 1)].map(

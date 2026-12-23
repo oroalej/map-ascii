@@ -1,0 +1,452 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { CityHistory } from '@atlas/shared';
+import { asciiPass } from './ascii';
+import { viewportFor } from './camera';
+import type * as DrawingsModule from './drawings';
+import type { DrawingFrame } from './drawings/frame';
+import type * as GpuModule from './gpu';
+import { createAtlas, type Atlas, type AtlasOptions, type PlaySteer } from './index';
+import type { InputIntents } from './input';
+import type * as InputModule from './input';
+import type { FrameView } from './life/host';
+import * as InlineHosts from './life/inline-host';
+import * as TapCapture from './life/tap-capture';
+import type { VisibleAgent } from './life/simulate';
+import type { FrameInput } from './life/worker-api';
+import type * as PacingModule from './pacing';
+import { lifePass, lifeRaster } from './passes';
+import type * as PassesModule from './passes';
+import { QualityController } from './quality';
+import type * as SceneModule from './scene';
+
+const fake = vi.hoisted(() => ({
+  intents: undefined as InputIntents | undefined,
+  drawn: undefined as DrawingFrame | undefined,
+  clicks: vi.fn(),
+  ground: { ready: vi.fn(() => true), refresh: vi.fn() },
+}));
+vi.mock('./gpu-context', () => ({
+  createPrograms: () => ({ streetText: { count: 0 } }),
+  deletePrograms: vi.fn(),
+  focusLinked: () => true,
+  createMapGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
+  createLabelGlyphs: () => ({ cellDev: { w: 10, h: 18 }, atlas: { index: () => 0 } }),
+  deleteMapGlyphs: vi.fn(),
+  deleteLabelGlyphs: vi.fn(),
+}));
+vi.mock('./scene', async (load) => ({
+  ...(await load<typeof SceneModule>()),
+  sceneTarget: () => ({ width: 1, height: 1, texture: 'scene', framebuffer: 'scene fbo' }),
+}));
+vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
+vi.mock('./drawings', () => ({
+  linkDrawings: () => 0,
+  treesReady: () => false,
+  streetsLined: () => false,
+  drawGround: vi.fn(),
+  drawMoving: vi.fn<typeof DrawingsModule.drawMoving>((_gl, _programs, _targets, frame) => {
+    fake.drawn = frame;
+  }),
+}));
+vi.mock('./roads', async (load) => ({
+  ...(await load<object>()),
+  roadProgram: vi.fn(),
+  shadowPrograms: vi.fn(),
+  roadStripPass: vi.fn(),
+  releaseRoads: vi.fn(),
+}));
+vi.mock('./gpu', async (load) => ({
+  ...(await load<typeof GpuModule>()),
+  createCellTargets: (_gl: unknown, cols: number, rows: number, wide: number, tall: number) => ({
+    cols,
+    rows,
+    labelCols: wide,
+    labelRows: tall,
+  }),
+  deleteCellTargets: vi.fn(),
+  uploadEffectClocks: vi.fn(),
+}));
+vi.mock('./passes', async (load) => ({
+  ...(await load<typeof PassesModule>()),
+  cellPass: vi.fn(),
+  crownPass: vi.fn(),
+  selectPass: vi.fn(),
+  glyphPass: vi.fn(),
+  streetTextPass: vi.fn(),
+  overlayPass: vi.fn(() => []),
+  lifePass: vi.fn(() => 0),
+  effectClockPass: vi.fn(),
+  lifeRaster: vi.fn(() => null),
+  lightPass: vi.fn(),
+  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
+}));
+vi.mock('./tile-cache', () => ({
+  TileCache: class {
+    source = {
+      indexOf: () => 0,
+      featureById: () => undefined,
+      setHistory() {},
+      setFireworksActive() {},
+    };
+    size = 0;
+    tilesToDraw = () => [];
+    regionTilesForView = () => [];
+    residentialSitesFor = () => [];
+    get() {}
+    prepare = () => true;
+    setEra() {}
+    suspend() {}
+    resume() {}
+    destroy() {}
+  },
+}));
+vi.mock('./readback', () => ({
+  MAX_PENDING_READS: 8,
+  Readback: class {
+    size = 0;
+    poll() {}
+    reset() {}
+    request() {}
+  },
+}));
+vi.mock('./picking', async (load) => ({
+  ...(await load<object>()),
+  Picker: class {
+    click = fake.clicks;
+    issue() {}
+    hover() {}
+    cancelHover() {}
+  },
+}));
+vi.mock('./input', async (load) => ({
+  ...(await load<typeof InputModule>()),
+  attachInput: (_canvas: HTMLCanvasElement, intents: InputIntents) => {
+    fake.intents = intents;
+    return () => {};
+  },
+}));
+vi.mock('./pacing', async (load) => ({
+  ...(await load<typeof PacingModule>()),
+  watchVisibility: () => ({ watched: () => true, detach() {} }),
+}));
+// An open field, with the map of it loaded or not.
+vi.mock('./play/ground', () => ({
+  createPlayGround: () => ({
+    ...fake.ground,
+    blocked: () => false,
+    sweeps: () => false,
+    onStreet: () => true,
+    nearestLane: () => undefined,
+  }),
+}));
+
+const EAST: PlaySteer = { x: 1, y: 0, by: 'aim', fast: false };
+const STILL: PlaySteer = { ...EAST, x: 0 };
+const passerby: VisibleAgent = { kind: 'person', inspectionId: 7, lng: 0.0001, lat: 0, flap: 0 };
+
+let canvas: HTMLCanvasElement, atlas: Atlas, time: number, next: FrameRequestCallback;
+/** What the simulation has made last, and what it is asked for. */
+let latest: FrameView;
+const request = vi.fn<(input: FrameInput) => boolean>(() => true);
+const played = vi.fn(),
+  moved = vi.fn(),
+  answered = vi.fn();
+
+const run = (seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) next((time += 1000 / 60));
+};
+const start = async (options: Partial<AtlasOptions> = {}) => {
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/tiles/test.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 20.5 },
+    year: 2026,
+    life: { time: 720 },
+    lifeWorker: false,
+    stepPace: false,
+    ...options,
+  });
+  atlas.on('playchange', played);
+  atlas.on('camerachange', moved);
+  atlas.on('interact', answered);
+  if (options.life?.enabled !== false) {
+    atlas.setLife({ enabled: false });
+    atlas.setLife({ enabled: true });
+  }
+  await vi.dynamicImportSettled();
+  run(0.1);
+};
+const play = async (kind: Parameters<Atlas['play']>[0]) => {
+  atlas.play(kind);
+  await vi.dynamicImportSettled();
+  run(0.1);
+};
+const agents = () => vi.mocked(lifePass).mock.calls.at(-1)![6];
+const asked = () => request.mock.calls.at(-1)![0].step;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  request.mockReturnValue(true);
+  fake.ground.ready.mockReturnValue(true);
+  time = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => time);
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    next = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.mocked(asciiPass).mockImplementation((_gl, _programs, _scene, _targets, frame) =>
+    frame.drawMoving?.({} as Parameters<typeof frame.drawMoving>[0]),
+  );
+  canvas = document.createElement('canvas');
+  Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+  vi.spyOn(canvas, 'getContext').mockReturnValue({
+    getExtension: () => null,
+    isContextLost: () => false,
+  } as unknown as WebGL2RenderingContext);
+  latest = {
+    agents: [passerby],
+    generation: 1,
+    tapFrame: 1,
+    procession: undefined,
+    puffs: new Float64Array(0),
+    folklore: { sprites: [], haunts: [] },
+    signalClock: 0,
+    cellGuard: () => undefined,
+  };
+  vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockReturnValue({
+    invalidateFrame() {},
+    invalidateFolklore() {},
+    sync() {},
+    clearTiles() {},
+    request,
+    latest: () => latest,
+    setProcessions() {},
+    setEmergency() {},
+    setLive() {},
+    play: () => false,
+    stop() {},
+    dispose() {},
+  });
+});
+afterEach(() => {
+  atlas.destroy();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('changes nothing while nobody plays', async () => {
+  await start();
+  expect(agents()).toBe(latest.agents);
+  atlas.steer(EAST);
+  atlas.playAction();
+  await play(null);
+  expect(played).not.toHaveBeenCalled();
+  expect(answered).not.toHaveBeenCalled();
+  expect(agents()).toBe(latest.agents);
+  expect(fake.drawn?.followed).toBeUndefined();
+  expect(asked()).not.toHaveProperty('player');
+  expect(asked()).not.toHaveProperty('pointer');
+});
+
+it('draws the visitor last, in the middle, and tells the simulation of them', async () => {
+  await start();
+  await play('person');
+  expect(played.mock.calls).toEqual([[{ kind: 'person', perched: false }]]);
+  expect(latest.agents).toEqual([passerby]);
+  expect(agents()).toEqual([passerby, expect.objectContaining({ kind: 'person', you: true })]);
+  expect(fake.drawn?.agents).toBe(agents());
+  expect(fake.drawn?.followed).toBe(agents()[1]);
+  expect(atlas.getSurroundings().agents).toBe(agents());
+
+  // The controls move them, the camera goes along, and none of it is input.
+  const input = vi.fn();
+  atlas.on('input', input);
+  const decide = vi.spyOn(QualityController.prototype, 'decide');
+  moved.mockClear();
+  atlas.steer(EAST);
+  run(3);
+  const you = fake.drawn!.agents.at(-1)!;
+  expect(fake.drawn!.followed).toBe(you);
+  expect(you.lng).toBeGreaterThan(0.00003);
+  expect(Math.abs(atlas.project([you.lng, you.lat])[0] - 200)).toBeLessThan(8);
+  expect(input).not.toHaveBeenCalled();
+  expect(decide.mock.calls.at(-1)![1]).toBe(true);
+  expect(moved.mock.calls.length).toBeGreaterThan(2);
+  expect(moved.mock.calls.length).toBeLessThan(8);
+  expect(asked().player).toMatchObject({ kind: 'person', heading: [1, 0], calls: 0 });
+  expect(asked().pointer).toEqual(asked().player!.at);
+  expect(asked().pointerRest).toBeUndefined();
+  expect(asked().gust).toBeUndefined();
+
+  await play(null);
+  expect(played).toHaveBeenLastCalledWith({ kind: null, perched: false });
+  expect(agents()).toBe(latest.agents);
+  expect(asked()).not.toHaveProperty('player');
+});
+
+it('becomes whoever was asked for last, with what was steered meanwhile', async () => {
+  await start();
+  atlas.play('person');
+  atlas.play('car');
+  atlas.steer(EAST);
+  atlas.play('bird');
+  await vi.dynamicImportSettled();
+  expect(played.mock.calls).toEqual([[{ kind: 'bird', perched: false }]]);
+  run(1);
+  expect(agents()[1]!.lng).toBeGreaterThan(0);
+  expect(asked()).not.toHaveProperty('pointer');
+  await play('car');
+  expect(played).toHaveBeenLastCalledWith({ kind: 'car', perched: false });
+  expect(agents()).toHaveLength(2);
+  expect(agents()[1]).toMatchObject({ vehicle: 'car', you: true });
+});
+
+it('begins nothing once it was stopped or destroyed while it loaded', async () => {
+  await start();
+  atlas.play('person');
+  atlas.play(null);
+  await vi.dynamicImportSettled();
+  run(0.1);
+  expect(played.mock.calls).toEqual([[{ kind: null, perched: false }]]);
+  expect(agents()).toBe(latest.agents);
+  atlas.play('person');
+  atlas.destroy();
+  await vi.dynamicImportSettled();
+  expect(played).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['Life is off', { life: { enabled: false } }],
+  ['motion is reduced', { reducedMotion: true }],
+] as const)('says no while %s', async (_name, options) => {
+  await start(options);
+  await play('person');
+  expect(played.mock.calls).toEqual([[{ kind: null, perched: false }]]);
+});
+
+it.each([
+  ['a flight', () => atlas.flyTo({ lng: 0.01 })],
+  ['a camera elsewhere', () => atlas.setCamera({ lng: 0.01 })],
+  ['Life going off', () => atlas.setLife({ enabled: false })],
+  ['reduced motion', () => atlas.setReducedMotion(true)],
+  ['a lost context', () => canvas.dispatchEvent(new Event('webglcontextlost'))],
+] as const)('ends with %s', async (_name, end) => {
+  await start();
+  await play('person');
+  end();
+  expect(played).toHaveBeenLastCalledWith({ kind: null, perched: false });
+  expect(played).toHaveBeenCalledTimes(2);
+});
+
+it('goes on in another year and with the camera where it is', async () => {
+  await start();
+  const history: CityHistory = {
+    mapFrom: 1950,
+    stops: [{ year: 1900 }, { year: 2026 }],
+  } as unknown as CityHistory;
+  atlas.setHistory(history);
+  await play('person');
+  const years = vi.fn();
+  atlas.on('yearchange', years);
+  run(0.1);
+  fake.ground.ready.mockClear();
+  run(0.1);
+  expect(fake.ground.ready).not.toHaveBeenCalled();
+  atlas.setYear(1900);
+  run(0.1);
+  expect(years).toHaveBeenLastCalledWith({ year: 1900, ready: true });
+  // Looks whether they stand in something of that year.
+  expect(fake.ground.ready).toHaveBeenCalled();
+  atlas.setCamera(atlas.getCamera());
+  run(0.1);
+  expect(played).toHaveBeenCalledOnce();
+  expect(agents().at(-1)!.you).toBe(true);
+});
+
+it('lets the visitor zoom around them and look around', async () => {
+  await start();
+  await play('person');
+  const { lng } = atlas.getCamera();
+  fake.intents!.zoom(-9, [150, 100]);
+  expect(atlas.getCamera().zoom).toBe(18);
+  expect(atlas.getCamera().lng).toBeCloseTo(lng, 7);
+  // A tap that slips, or the middle of a pinch, isn't a drag.
+  fake.intents!.pan(2, 0);
+  fake.intents!.pan(40, 0, true);
+  run(0.1);
+  expect(atlas.getCamera().lng).toBeCloseTo(lng, 7);
+  fake.intents!.pan(-60, 0);
+  const away = atlas.getCamera().lng;
+  expect(away).toBeGreaterThan(lng);
+  run(0.5);
+  atlas.steer(STILL);
+  run(0.5);
+  expect(atlas.getCamera().lng).toBe(away);
+  expect(agents()[1]!.lng).toBeCloseTo(lng, 7);
+  atlas.steer(EAST);
+  run(2);
+  const you = fake.drawn!.followed!;
+  expect(Math.abs(atlas.project([you.lng, you.lat])[0] - 200)).toBeLessThan(8);
+  expect(played).toHaveBeenCalledOnce();
+});
+
+it('answers a tap without following, and takes one on the visitor for a wave', async () => {
+  await start();
+  await play('person');
+  vi.mocked(lifeRaster).mockReturnValue({
+    owners: new Uint32Array(0),
+    life: new Uint8Array(0),
+  } as NonNullable<ReturnType<typeof lifeRaster>>);
+  const capture = vi
+    .spyOn(TapCapture, 'captureTap')
+    .mockImplementation((_point, tap, _frame, _reads, _attachment, _current, done) => {
+      done({ ...tap, agent: 0 });
+      return true;
+    });
+  const followed = vi.fn();
+  atlas.on('followchange', followed);
+  const [x, y] = viewportFor(atlas.getCamera(), { width: 400, height: 300 }).project([
+    passerby.lng,
+    passerby.lat,
+  ]);
+  fake.intents!.tap([x!, y!], 'mouse');
+  expect(answered).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ kind: 'agent', agent: passerby }),
+  );
+  expect(followed).not.toHaveBeenCalled();
+  expect(fake.clicks).toHaveBeenCalledOnce();
+  run(0.1);
+  expect(request.mock.calls.some(([{ step }]) => step.taps?.length)).toBe(true);
+
+  request.mockClear();
+  answered.mockClear();
+  fake.intents!.tap([200, 150], 'mouse');
+  expect(capture).toHaveBeenCalledOnce();
+  expect(fake.clicks).toHaveBeenCalledOnce();
+  expect(answered).toHaveBeenCalledOnce();
+  expect(answered.mock.calls[0]![0]).toMatchObject({ kind: 'agent', agent: { you: true } });
+  run(0.1);
+  expect(asked().player!.calls).toBe(1);
+  expect(request.mock.calls.some(([{ step }]) => step.taps?.length)).toBe(false);
+});
+
+it('tells when their bird sits down and takes off', async () => {
+  await start();
+  await play('bird');
+  atlas.playAction();
+  expect(played).toHaveBeenLastCalledWith({ kind: 'bird', perched: true });
+  run(1);
+  atlas.steer(EAST);
+  run(0.2);
+  expect(played).toHaveBeenLastCalledWith({ kind: 'bird', perched: false });
+  expect(answered).toHaveBeenCalledOnce();
+});

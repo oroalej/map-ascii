@@ -134,7 +134,8 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Whoever took the key first (the page, while the visitor plays) keeps it.
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const actions: Record<string, () => void> = {
       '+': () => intents.zoom(1, [0, 0]),
       '=': () => intents.zoom(1, [0, 0]),

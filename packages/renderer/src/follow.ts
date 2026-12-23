@@ -33,10 +33,10 @@ export const followable = (agent: VisibleAgent): boolean =>
   !agent.eventScenery &&
   describeAgent(agent) !== null;
 
-type Spring = { at: number; v: number };
+export type Spring = { at: number; v: number };
 /** A critically damped spring towards `to`, exact for any `dt`, so a slow frame can't overshoot. */
-const ease = (spring: Spring, to: number, dt: number) => {
-  const rate = 2 / FOLLOW.smoothS;
+export const ease = (spring: Spring, to: number, dt: number, smoothS: number = FOLLOW.smoothS) => {
+  const rate = 2 / smoothS;
   const off = spring.at - to,
     push = (spring.v + rate * off) * dt,
     fade = Math.exp(-rate * dt);
