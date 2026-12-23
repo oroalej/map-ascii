@@ -153,6 +153,8 @@ export type ClimateConfig = {
   crops?: { rice?: CropCalendar };
   /** Dawn mist over paddies and water; absent means none. */
   mist?: MistConfig;
+  /** Showers that pass by themselves; absent means it rains only in a storm. */
+  showers?: ShowersConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
   trees?: { mix: TreeMix; source: string };
 };
@@ -161,6 +163,13 @@ export type ClimateConfig = {
 export type MistConfig = {
   /** Density by month, January first: twelve values in 0–1. */
   months: number[];
+  source: string;
+};
+
+/** How often it rains through the year. */
+export type ShowersConfig = {
+  /** Days with rain in an average month, January first: twelve counts, as the source gives them. */
+  rainyDays: number[];
   source: string;
 };
 
