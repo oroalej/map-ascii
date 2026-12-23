@@ -12,6 +12,7 @@ import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import { rainGlyphIndex } from './life/wind';
+import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
 import { rainGlyphs } from './theme';
@@ -229,6 +230,9 @@ export function asciiPass(
         u_stuff: stuffs,
         u_tone: ASCII.tone.flat(),
         u_tint: ASCII.tint.flat(),
+        u_meterOrigin: weather.meterOrigin ?? [0, 0],
+        u_meterStep: weather.meterStep ?? [0, 0],
+        ...strawUniforms(weather.year),
       },
       programs.fullUniforms,
     );

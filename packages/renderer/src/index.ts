@@ -160,6 +160,7 @@ import {
   SKY,
   skyAnchor,
   skyGrid,
+  skyMeters,
   type Meters,
 } from './life/sky';
 import { formationPlaces } from './life/formation-places';
@@ -1418,6 +1419,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       frogs: !!wildlife?.chorus.count,
       mist: knobs.clouds ? mist : 0,
       mistOffset,
+      dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
       fixtures: shownFixtures(),
@@ -4057,6 +4059,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         past: inPast(),
         dry: !rainOnLife(),
         kite: touching.some(({ key }) => key === 'kite'),
+        straw: { share: nature.dry, at: skyMeters(sky, middle) },
       });
       touches!.add(flying, at);
       drawDirty = true;
@@ -4103,6 +4106,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           minutes: cityMinutes,
           wind: worldWind((at - start) / 1000),
           past: inPast(),
+          straw: { share: nature.dry, at: skyMeters(sky, tap.at) },
           dark: isDark(tap.at),
           factual,
           rings: ({ id, parentId }) =>

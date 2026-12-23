@@ -40,6 +40,7 @@ export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo
     at: [123.19, 13.62],
     feature: { id: 'osm:way/1', class: classAt(0, 0)!, height: 4, ...feature },
     kindAt,
+    classAt,
     sameAt: (east, south) => kindAt(east, south) === kind,
     readAt,
   };

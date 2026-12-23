@@ -48,6 +48,17 @@ it('parts only what is grass', () => {
   expect(beyond(VERGE)).toBe(0);
 });
 
+it('parts straw where the lawn has dried, and green blades where it has not', () => {
+  const colors = (share: number) => {
+    const straw = { share, at: [0, 0] as const };
+    const marks = marksAt(click(LAWN, 1, { again: 9, straw }), 0.8);
+    return new Set(marks.filter(({ glyph }) => glyph !== ' ').map(({ color }) => color));
+  };
+  const [green, dry] = [colors(0), colors(1)];
+  expect([...green].some((color) => dry.has(color))).toBe(false);
+  for (const color of dry) expect(color >> 16).toBeGreaterThan((color >> 8) & 255);
+});
+
 it('has two or three grasshoppers by day, and fireflies that shine in the dark', () => {
   for (const seed of SEEDS) {
     const leaping = marksAt(click(LAWN, seed), 0.5).filter(({ color }) => color === 0xdcff5a);

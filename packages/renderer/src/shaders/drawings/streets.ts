@@ -15,9 +15,11 @@ import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
 import { gustGlsl } from '../../life/gusts';
 import { BANKS, mistGlsl } from '../../life/mist';
+import { patchGlsl } from '../../life/patches';
 import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
 import { skyNoiseGlsl } from '../../life/sky';
+import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
@@ -120,7 +122,7 @@ uniform float u_wet;
 uniform bool u_fish;
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
 ${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival, candles and drying rice are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -147,6 +149,10 @@ float drift(ivec2 at) {
 int bent(int blade, vec2 press, float push) {
   if (push < 0.16 || (blade == '.' && push < 0.62)) return blade;
   return abs(press.x) < 0.3 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
+}
+// Dry grass is thinner and lies lower than green.
+int withered(int blade, float dice) {
+  return dice > 0.88 ? ' ' : blade == '"' && dice < 0.4 ? ''' : blade == 'v' ? ';' : blade == ';' && dice < 0.5 ? ':' : blade;
 }
 // The ring over this character, if any: how far from its middle, and how wide it has opened.
 vec3 opened = vec3(99.0);
@@ -262,6 +268,12 @@ void main() {
   bool blades = made == ${Ground.grass} || (soil && patchy > 0.56);
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
+  // How dry the grass is here: least beside water.
+  float dry = 0.0;
+  if (u_straw > 0.0 && (blades || made == ${Ground.court})) {
+    dry = strawOn(meters, soil ? ${float(DRIES.weeds)} : driesHow(classAt(mid)));
+    if (dry > 0.0 && ashore(mid)) dry *= 0.3;
+  }
   int fish = water ? leaping(mid, at) : -1;
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower);
@@ -303,6 +315,9 @@ void main() {
       glyph = '*';
       ink = clear((hash >> 27) % 3u == 0u ? vec3(0.95, 0.55, 0.7) : (hash >> 27) % 3u == 1u ? vec3(0.95, 0.85, 0.35) : vec3(0.9));
       blades = false;
+    } else if (dry > 0.0) {
+      if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+      ink = strawed(ink, dry);
     }
   } else if (made == ${Ground.field}) {
     // Rows of a crop, in the color of its stage.
@@ -313,17 +328,18 @@ void main() {
     ink = quiet(vec3(0.8, 0.62, 0.4), 2.5);
   } else if (made == ${Ground.court}) {
     glyph = stagger % 4 == 0 ? '.' : ' ';
-    ink = quiet(vec3(0.4, 0.6, 0.33), 5.0);
+    ink = strawed(quiet(vec3(0.4, 0.6, 0.33), 5.0), dry);
   } else if (made == ${Ground.parking}) {
     glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
     ink = quiet(vec3(0.42, 0.44, 0.52), 6.0) * (0.75 + 0.3 * patchy);
   } else if (blades) {
     // Between the houses the weeds come up in patches, on trodden earth.
     glyph = dice < 0.2 ? ',' : dice < 0.38 ? '"' : dice < 0.52 ? ''' : dice < 0.58 ? ';' : dice < 0.75 ? '.' : ' ';
-    ink = quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone;
+    if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+    ink = strawed(quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone, dry);
   } else {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
-    ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
+    ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';

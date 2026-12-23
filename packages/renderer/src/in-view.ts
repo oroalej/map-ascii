@@ -69,7 +69,12 @@ export type Seen =
   | 'shops'
   | 'plants';
 /** All of it on screen, and the names of the season's installations there. */
-export type InView = { seen: readonly Seen[]; installations: readonly string[] };
+export type InView = {
+  seen: readonly Seen[];
+  installations: readonly string[];
+  /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
+  dry?: number;
+};
 
 type Point = readonly [number, number];
 /** The part of the class buffer that was on screen when it was last read. */
@@ -114,6 +119,8 @@ export type LookFrame = {
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
+  /** How much of the city's grass is dry, 0-1 (life/year.ts). */
+  dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -527,7 +534,12 @@ export function createLookout(report: (view: InView) => void) {
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
       else if (now - (last.get(name) ?? -Infinity) < LINGER_MS) all.add(name);
-    const view = { seen: [...all].sort(), installations: [...installations].sort() };
+    const dry = Math.round((frame.dry ?? 0) * 10) / 10;
+    const view: InView = {
+      seen: [...all].sort(),
+      installations: [...installations].sort(),
+      ...(dry ? { dry } : {}),
+    };
     const key = JSON.stringify(view);
     if (key === reported) return;
     reported = key;

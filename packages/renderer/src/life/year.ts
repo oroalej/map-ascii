@@ -82,24 +82,43 @@ const TURN = 0.3;
 export const turned = (share: number, dice: number): number =>
   Math.min(1, Math.max(0, (share * (1 + TURN) - dice) / TURN));
 
+/**
+ * How soon what grows dries, times the share of the grass that has: weeds on open ground first, then
+ * rough grass, a lawn that is looked after, a pitch; hedges, beds and the floor of a wood hardly do.
+ */
+export const DRIES = { weeds: 1.6, grass: 1.2, park: 1, pitch: 0.75, bed: 0.4 } as const;
+/** The same by the class of the ground (classes.ts); weeds are on ground without one. */
+export const driesHow = (cls: string | undefined): number =>
+  cls === 'grass' || cls === 'park' || cls === 'pitch' ? DRIES[cls] : DRIES.bed;
 /** Dry grass; and how light it is for the green it was. */
-export const STRAW = [0.86, 0.66, 0.34] as const;
-const PALE = 1.15;
+export const STRAW = [0.9, 0.71, 0.36] as const;
+const PALE = 1.65;
 
-/** `turned`, for shaders. */
-export const turnedGlsl = /* glsl */ `
-float turned(float share, float dice) { return clamp((share * ${1 + TURN} - dice) / ${TURN}, 0.0, 1.0); }
+/** A part of a shader that more than one thing it draws may bring along: only the first one counts. */
+const once = (name: string, glsl: string) => `
+#ifndef ${name}
+#define ${name}${glsl}#endif
 `;
+/** `turned`, for shaders. */
+export const turnedGlsl = once(
+  'TURNED',
+  /* glsl */ `
+float turned(float share, float dice) { return clamp((share * ${1 + TURN} - dice) / ${TURN}, 0.0, 1.0); }
+`,
+);
 /**
  * Grass through the year, for shaders: `strawAt` is how far a tuft or a patch with these dice has
  * dried, and `strawed` a green that has by so much. `strawUniforms` sets what it asks for.
  */
-export const strawGlsl = /* glsl */ `
+export const strawGlsl = once(
+  'STRAW',
+  /* glsl */ `
 uniform float u_straw;         // 0-1: the share of the grass that has dried
 ${turnedGlsl}
 float strawAt(float dice) { return turned(u_straw, dice); }
 vec3 strawed(vec3 green, float straw) {
   return mix(green, vec3(${STRAW.join()}) * ${PALE} * max(green.r, max(green.g, green.b)), straw);
 }
-`;
+`,
+);
 export const strawUniforms = (year: YearNow = EVERGREEN) => ({ u_straw: year.dry });

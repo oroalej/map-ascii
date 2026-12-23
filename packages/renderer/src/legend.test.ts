@@ -416,6 +416,20 @@ describe("the map's characters", () => {
 });
 
 describe('legendEntries', () => {
+  it('shows and names the grass as dry as it is', () => {
+    const grass = (dry: number | undefined, id = 'class:grass') => {
+      const inView = { seen: [], installations: [], ...(dry && { dry }) };
+      const { label, color } = legendEntries('dark', 18, undefined, { inView }).find((e) => e.id === id)!; // prettier-ignore
+      const [red, green] = [1, 3].map((at) => parseInt(color.slice(at, at + 2), 16));
+      return { label, straw: red! > green! };
+    };
+    expect(grass(undefined)).toEqual({ label: 'Grass', straw: false });
+    expect(grass(0.1)).toEqual({ label: 'Grass', straw: false });
+    expect(grass(0.5)).toEqual({ label: 'Grass, partly dry', straw: true });
+    // Woods have nothing to dry.
+    expect(grass(0.5, 'class:trees')).toEqual(grass(0, 'class:trees'));
+  });
+
   it('lists only what the map shows at the zoom', () => {
     expect(labels(7)).toContain('Terrain (by elevation)');
     expect(labels(7)).toContain('Sea');

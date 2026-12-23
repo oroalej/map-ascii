@@ -252,6 +252,25 @@ it('lets rain fall as characters that lean with the wind', () => {
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
+it('dries the grass by the day of the year, where on the ground it lies', () => {
+  const { pass } = setup();
+  pass(view());
+  expect(uniforms().pick).toMatchObject({ u_straw: 0, u_meterOrigin: [0, 0] });
+  const weather = {
+    rain: 0,
+    wind: null,
+    year: { dry: 0.4, river: 0, kinds: [] },
+    meterOrigin: [12, 34],
+    meterStep: [0.5, 0.9],
+  } as const;
+  pass(view(), 'Mono', { weather });
+  expect(uniforms().pick).toMatchObject({
+    u_straw: 0.4,
+    u_meterOrigin: [12, 34],
+    u_meterStep: [0.5, 0.9],
+  });
+});
+
 it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();
@@ -307,8 +326,8 @@ it('knows what every class of the ground is made of', () => {
   for (const name of priority.flat())
     if (!plain.has(name))
       expect(u_stuff[classId(name)], `${name} has no material`).not.toBe(Stuff.earth);
-  // Every material is somewhere on the map.
-  expect(new Set(u_stuff)).toEqual(new Set(Object.values(Stuff)));
+  // Every material is somewhere on the map; dry grass where the shader finds it (life/patches.ts).
+  expect(new Set(u_stuff).add(Stuff.straw)).toEqual(new Set(Object.values(Stuff)));
 });
 
 it('measures each character’s ink in the six parts of its box', () => {

@@ -21,6 +21,7 @@ import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalState } from '../life/signals';
+import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -277,6 +278,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
+      ...strawUniforms(weather.year),
     },
     programs.fullUniforms,
   );

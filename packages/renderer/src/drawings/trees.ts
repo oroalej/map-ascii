@@ -10,6 +10,7 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from '..
 import type { Programs } from '../gpu-context';
 import { metersPerCssPx } from '../grid';
 import { optionalProgram } from '../optional-programs';
+import { strawUniforms } from '../life/year';
 import type { ProgramInfo } from '../program-info';
 import {
   bedFragment,
@@ -111,6 +112,7 @@ function planted(
       ...stands.uniforms,
       ...windUniforms(frame),
       ...kindUniforms,
+      ...strawUniforms(frame.weather.year),
       u_shaken: shaken(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
@@ -141,7 +143,12 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
     gl.useProgram(beds.program);
     setChangedUniforms(
       beds,
-      { ...drawingUniforms(targets, frame), ...windUniforms(frame), u_life: targets.lifeTex },
+      {
+        ...drawingUniforms(targets, frame),
+        ...windUniforms(frame),
+        ...strawUniforms(frame.weather.year),
+        u_life: targets.lifeTex,
+      },
       programs.fullUniforms,
     );
     gl.bindVertexArray(programs.emptyVao);
