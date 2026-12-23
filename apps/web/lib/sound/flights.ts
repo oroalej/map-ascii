@@ -12,7 +12,7 @@ export type Takeoff = { name: ShotName; delay: number; rate: number; level: Leve
 export const WINGS: Record<Species, { name: ShotName; rate: number }> = {
   maya: { name: 'wingsSmall', rate: 1 },
   swallow: { name: 'wingsSmall', rate: 0.9 },
-  bat: { name: 'wingsBat', rate: 1.1 },
+  bat: { name: 'batFlurry', rate: 1 },
   pigeon: { name: 'wingsPigeon', rate: 1 },
   duck: { name: 'wingsBroad', rate: 1.35 },
   egret: { name: 'wingsBroad', rate: 1 },
@@ -22,6 +22,7 @@ const CRIES: Partial<Record<Species, { name: ShotName; share: number }>> = {
   maya: { name: 'chirp', share: 0.6 },
   swallow: { name: 'twitter', share: 0.6 },
   egret: { name: 'egretCroak', share: 0.35 },
+  bat: { name: 'batScold', share: 0.8 },
 };
 const CRY_GAP = 5;
 /** The answer to a click may come this long after its birds are off, s. */
@@ -130,7 +131,7 @@ export class Flights {
       const perched = bird.pose === PERCHED;
       const flees = !!bird.flees;
       let heard = last?.heard ?? -Infinity;
-      // A stream of bats that leave their tree is heard by a few of them (wild.ts).
+      // A stream of bats that leave their tree is heard by a few of them (wild.ts), the shooed here.
       const goes = !!last?.perched && species !== 'bat';
       const leaves = !!last && !perched && (goes || (flees && !last.flees));
       const flutters = !flees && !!agent.fieldLabel;

@@ -39,7 +39,7 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   pigeon: { name: 'coo' },
   duck: { name: 'quack' },
   egret: { name: 'egretCroak' },
-  bat: { name: 'batChirp', gain: 2 },
+  bat: { name: 'batScold' },
 };
 /** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
 const PLACES: Record<

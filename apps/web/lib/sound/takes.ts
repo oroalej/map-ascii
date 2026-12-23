@@ -31,6 +31,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   frogHop: 2,
   egretCroak: 3,
   batChirp: 2,
+  batFlurry: 3,
+  batScold: 3,
   // Horns and bells.
   jeepHorn: 4,
   tricycleHorn: 4,

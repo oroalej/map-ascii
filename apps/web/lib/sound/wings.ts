@@ -1,6 +1,6 @@
 /**
  * Birds that fly off (flights.ts): the wingbeats of one bird a take, from its first to out of earshot.
- * And of a bat, which only passes (wild.ts).
+ * And of a bat, which passes (wild.ts) or is shooed.
  */
 import {
   at,
@@ -95,6 +95,8 @@ const PIGEON: Wing = { push: [260, 720], rustle: [1500, 0.35], dull: 2800 };
 const BROAD: Wing = { push: [150, 430], rustle: [900, 0.3], dull: 1700 };
 /** Skin instead of feathers: nothing rustles, and little of it is sharp. */
 const SKIN: Wing = { push: [230, 620], rustle: [780, 0.12], dull: 1500 };
+/** The same, beaten for its life: each stroke claps a little. */
+const TAUT: Wing = { push: [300, 980], rustle: [1100, 0.16], dull: 2600 };
 
 export const WING_SHOTS = {
   // A sparrow or a swallow: too fast to count, a soft "frrrp".
@@ -185,6 +187,25 @@ export const WING_SHOTS = {
             force: [0, 0.15, 0.3, 0.9, 0.42, 0.15, 0.6, 0.8, 1, 0.1],
           },
           { seconds: 0.55, rate: [0, 11.5, 1, 10.5], force: [0, 0.2, 0.35, 1, 1, 0.15] },
+        ],
+        take,
+      ),
+      rand,
+    ),
+  // A bat that is shooed throws itself aside: a few hard strokes at once, "flap-flap-flap", and gone.
+  batFlurry: (rand, take) =>
+    wingbeats(
+      TAUT,
+      nth<Flight>(
+        [
+          { seconds: 0.6, rate: [0, 15, 0.5, 13, 1, 11], force: [0, 1, 0.4, 0.8, 1, 0.15] },
+          // It tumbles, catches itself and is off.
+          {
+            seconds: 0.75,
+            rate: [0, 16, 0.4, 12, 1, 14],
+            force: [0, 1, 0.25, 0.7, 0.38, 0.1, 0.52, 0.9, 1, 0.15],
+          },
+          { seconds: 0.5, rate: [0, 17, 1, 13], force: [0, 0.8, 0.2, 1, 1, 0.2] },
         ],
         take,
       ),

@@ -163,13 +163,15 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   clunk: 0.2,
   aww: 0.14,
   hum: 0.12,
-  // The wild ones are soft (wild.ts), and nobody is softer than a bat.
+  // The wild ones are soft (wild.ts), and nobody is softer than a bat, unless it is shooed.
   frogCroak: 0.15,
   frogPip: 0.07,
   frogHop: 0.1,
   egretCroak: 0.2,
   wingsBat: 0.1,
   batChirp: 0.03,
+  batFlurry: 0.2,
+  batScold: 0.08,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */

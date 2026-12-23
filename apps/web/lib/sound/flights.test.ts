@@ -97,6 +97,20 @@ it('has an egret complain once in a while, and leaves bats that set out by thems
   expect(streaming).toEqual([]);
 });
 
+it('hears bats that are shooed flap off, and one of them scold', () => {
+  const stream = (doing: Doing) => flock(doing, 4, 'bat');
+  const [passing, shooed, swerving] = looks({}, stream(FLIES), stream(FLEES), stream(FLEES));
+  expect(passing).toEqual([]);
+  expect(shooed!.map(({ name }) => name)).toEqual([
+    ...Array.from({ length: 4 }, () => 'batFlurry'),
+    'batScold',
+  ]);
+  expect(swerving).toEqual([]);
+  // Off to the side of the view as well: that is where the cursor is.
+  const [, aside] = looks({}, [bird(1, FLIES, 60, 'bat')], [bird(1, FLEES, 60, 'bat')]);
+  expect(aside).toHaveLength(2);
+});
+
 it('hears an egret flutter after its carabao softly, and not every time', () => {
   const egret = (doing: Doing, fieldLabel?: string): SoundingAgent[] => [
     { ...bird(1, doing, 0, 'egret'), ...(fieldLabel && { fieldLabel }) },

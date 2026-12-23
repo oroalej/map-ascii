@@ -213,6 +213,11 @@ describe('synthesize', () => {
     expect(Math.max(...register('frogCroak'))).toBeLessThan(800);
     expect(Math.min(...register('frogPip'))).toBeGreaterThan(1.5 * register('frogCroak')[0]!);
     expect(Math.max(...register('frogPip'))).toBeLessThan(1700);
+    // Whoever shoos a bat hears it at once.
+    for (const [name, take] of all(['batFlurry', 'batScold']))
+      expect(rms(sound(name, take).slice(0, 0.1 * SOUND_RATE)), `${name} ${take}`).toBeGreaterThan(
+        0.05,
+      );
     for (const name of ['frogHop', 'egretCroak', 'wingsBat'] as const)
       expect(Math.max(...register(name)), name).toBeLessThan(1000);
     // Every croak swells: none starts with a knock.
@@ -220,7 +225,7 @@ describe('synthesize', () => {
       expect(peak(sound(name, take).slice(0, 0.012 * SOUND_RATE))).toBeLessThan(0.3);
   });
 
-  it('keeps bats under every other animal', () => {
+  it('keeps bats under every other animal, until they are shooed', () => {
     /** The loudest tenth of a second of it, as loud as it is played. */
     const loudest = (name: ShotName) => {
       const n = Math.round(SOUND_RATE / 10);
@@ -238,6 +243,11 @@ describe('synthesize', () => {
     const bats = Math.max(loudest('wingsBat'), loudest('batChirp'));
     for (const name of ['frogCroak', 'frogPip', 'wingsSmall', 'egretCroak', 'chirp'] as const)
       expect(loudest(name), name).toBeGreaterThan(bats);
+    // Shooed they are heard, about as well as a sparrow.
+    expect(loudest('batFlurry')).toBeGreaterThan(1.5 * bats);
+    expect(loudest('batFlurry')).toBeLessThan(1.3 * loudest('wingsSmall'));
+    expect(loudest('batScold')).toBeGreaterThan(2 * loudest('batChirp'));
+    expect(loudest('batScold')).toBeLessThan(loudest('chirp'));
   });
 
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {

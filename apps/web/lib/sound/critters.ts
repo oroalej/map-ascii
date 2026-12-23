@@ -182,4 +182,66 @@ export const CRITTER_SHOTS = {
     }
     return out;
   },
+
+  // One that is shooed scolds: a hurried string of squeaks, lower and hoarser, "tik-ik-ik-ik".
+  batScold(rand, take) {
+    const { seconds, note, squeaks } = nth(
+      [
+        {
+          seconds: 0.5,
+          note: 3500,
+          squeaks: [
+            [0.01, 0.6],
+            [0.085, 0.9],
+            [0.15, 1],
+            [0.21, 0.8],
+            [0.275, 0.55],
+            [0.35, 0.3],
+          ],
+        },
+        // Two sharp ones, a breath, and the rest of it.
+        {
+          seconds: 0.55,
+          note: 3800,
+          squeaks: [
+            [0.01, 1],
+            [0.07, 0.8],
+            [0.22, 0.9],
+            [0.275, 0.7],
+            [0.33, 0.5],
+            [0.39, 0.3],
+          ],
+        },
+        {
+          seconds: 0.35,
+          note: 3250,
+          squeaks: [
+            [0.01, 0.8],
+            [0.08, 1],
+            [0.155, 0.7],
+            [0.24, 0.35],
+          ],
+        },
+      ] as const,
+      take,
+    );
+    const out = buffer(seconds);
+    for (const [time, level] of squeaks) {
+      const f = note * between(rand, 0.95, 1.05);
+      // Two notes so close together that they rub: that is what makes it hoarse.
+      for (const [by, share] of [
+        [1, 0.62],
+        [1.045, 0.38],
+      ] as const)
+        tone(
+          out,
+          time,
+          0.045,
+          [0, 0.84 * f * by, 0.3, 1.1 * f * by, 1, 0.72 * f * by],
+          [0, 0, 0.22, level * share, 0.6, 0.7 * level * share, 1, 0],
+          [1, 0.2],
+        );
+    }
+    return out;
+  },
 } satisfies Record<string, Build>;

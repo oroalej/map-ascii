@@ -11,6 +11,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   bicycle: 30,
   frogHop: 35,
   wingsBat: 40,
+  batFlurry: 50,
+  batScold: 50,
   purr: 40,
   sizzle: 45,
   swish: 45,
