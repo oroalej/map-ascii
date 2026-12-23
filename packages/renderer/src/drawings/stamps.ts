@@ -55,6 +55,8 @@ export const Role = {
   /** A fan, turning; and cloth in its third color, which ripples as it drives. */
   spin: 25,
   cloth: 26,
+  /** A blinker while it is lit, beside whom it belongs to (`lamped`). */
+  signal: 27,
 } as const;
 export type Role = number;
 
@@ -448,6 +450,74 @@ export function layered(arts: readonly Art[]): Art {
       ),
     );
   return all.map(([glyphs, roles]) => [glyphs!.join(''), roles!.join('')]);
+}
+
+/** What burns on a vehicle: its blinkers, and with `tails` that many lamps behind. */
+export type Lamps = { left?: boolean; right?: boolean; tails?: 0 | 1 | 2 };
+/**
+ * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
+ * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
+ * one character that changes its color would be lost on it, and a motorcycle has none to spare.
+ */
+export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
+  // One more all round, so a blinker too is kept clear of the ground.
+  const cols = stamp.cols + 2,
+    rows = stamp.rows + 2;
+  const cells = new Uint8Array(cols * rows * 2);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  /** How far along it a character is, and how far to its right, in characters. */
+  const placeOf = (i: number): [number, number] => {
+    const x = (i % cols) - (cols - 1) / 2,
+      y = (Math.floor(i / cols) - (rows - 1) / 2) * tall;
+    return [x * cos + y * sin, y * cos - x * sin];
+  };
+  const body: number[] = [];
+  for (let row = 0; row < stamp.rows; row++)
+    for (let col = 0; col < stamp.cols; col++) {
+      const from = (row * stamp.cols + col) * 2,
+        to = (row + 1) * cols + col + 1;
+      cells[to * 2] = stamp.cells[from]!;
+      cells[to * 2 + 1] = stamp.cells[from + 1]!;
+      if (stamp.cells[from + 1]! > Role.clear) body.push(to);
+    }
+  const [along, across] = [0, 1].map((axis) => body.map((i) => placeOf(i)[axis as 0 | 1]));
+  const [rear, front] = [Math.min(...along!), Math.max(...along!)];
+  const [left, right] = [Math.min(...across!), Math.max(...across!)];
+  /** Which of `among` is nearest to a place, `u` along it and `v` to its right. */
+  const nearest = (among: readonly number[], u: number, v: number) => {
+    const apart = (i: number) => {
+      const [a, b] = placeOf(i);
+      return Math.hypot(a - u, b - v);
+    };
+    return among.reduce((best, i) => (apart(i) < apart(best) ? i : best));
+  };
+  if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;
+  if (lamps.tails === 2)
+    for (const side of [0, 1]) {
+      const at = nearest(body, rear, side ? right : left) * 2;
+      cells[at] = 42;
+      cells[at + 1] = Role.tail + side;
+    }
+  const beside = Array.from({ length: cols * rows }, (_, i) => i).filter(
+    (i) => cells[i * 2 + 1]! <= Role.clear && i % cols && (i + 1) % cols && i >= cols && i < cols * (rows - 1), // prettier-ignore
+  );
+  // A character's own reach across its way.
+  const step = Math.abs(cos) * tall + Math.abs(sin);
+  const inset = (front - rear) * 0.12;
+  for (const side of [-1, 1]) {
+    if (!(side < 0 ? lamps.left : lamps.right)) continue;
+    for (const u of [front - inset, rear + inset]) {
+      const at = nearest(beside, u, side < 0 ? left - step : right + step);
+      cells[at * 2] = 42;
+      cells[at * 2 + 1] = Role.signal;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const near = (at + dy * cols + dx) * 2;
+          if (cells[near + 1] === Role.none) [cells[near], cells[near + 1]] = [32, Role.clear];
+        }
+    }
+  }
+  return { cols, rows, cells };
 }
 
 /**

@@ -36,10 +36,12 @@ import {
   artStamp,
   craftStamp,
   FACINGS,
+  lamped,
   layered,
   Role,
   type Art,
   type FigureName,
+  type Lamps,
   type Stamp,
   type Worn,
 } from './stamps';
@@ -72,6 +74,10 @@ const ASIDE = [
   [0, 1],
   [0, -1],
 ] as const;
+/** Up to which of the `SIZES` blinkers show beside a vehicle, and its smoke behind it. */
+const LAMPED = 2;
+const burning = (lamps?: Lamps) =>
+  lamps ? `/${+!!lamps.left}${+!!lamps.right}${lamps.tails ?? 0}` : '';
 /** Smoke, from fresh to thin: up close it swells as it goes. */
 const PUFFS = ['o', ':', '.'];
 const SMOKE: readonly Art[] = [
@@ -519,6 +525,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     crown = HAIR,
     worn = 0,
     as = size,
+    lamps?: Lamps,
   ) => {
     const drawings = ARTS[name][as] ?? ARTS[name].at(-1)!;
     let steps = drawings.length,
@@ -532,9 +539,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     step %= steps;
     const drawing = drawings[facing * steps + step]!;
+    const plain = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
+    // The way it is drawn, which is to the nearest eighth of a turn.
+    const angle = (Math.round(heading() * 8) * Math.PI) / 4;
     add(
-      `${name}${as}/${facing * steps + step}/${turn}/${worn}`,
-      () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn),
+      `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}`,
+      () => (lamps ? lamped(plain(), angle, box[1] / box[0], lamps) : plain()),
       x,
       y,
       paint,
@@ -721,13 +731,19 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
     const { paint = 0, lamps, turnSignal, beacon } = agent;
     const id = idOf(agent);
+    let lit: Lamps | undefined;
     if (agent.kind === 'vehicle') {
       flags |= CellBit.vehicle;
       if (agent.parked) flags |= Flag.off;
       else if (hasTurnSignals(name)) {
         if (lamps?.kind === 'brake') flags |= Flag.brake;
-        if (lamps?.kind === 'hazard') flags |= lamps.on ? Flag.left | Flag.right : 0;
-        else if (turnSignal?.on) flags |= Flag[turnSignal.side];
+        const [left, right] = (['left', 'right'] as const).map((side) =>
+          lamps?.kind === 'hazard' ? lamps.on : !!turnSignal?.on && turnSignal.side === side,
+        );
+        if (left) flags |= Flag.left;
+        if (right) flags |= Flag.right;
+        // Seen from further away, its lamps are all it has room for.
+        if (size <= LAMPED && (left || right)) lit = { left, right };
       }
       if (beacon) flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
     } else if (agent.kind === 'train') flags |= CellBit.train | (agent.parked ? Flag.off : 0);
@@ -755,7 +771,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // It plods, or stands and swishes its tail.
       if (grazes) step = whim(agent, 1) < 0.4 ? (size ? 1 : 2) : 0;
       else if (name === 'carabao') step = beat(agent, 1.6) & 1;
-      figure(byHand, step, x, y, paintOf(paint), accent, rider, crown);
+      // Its drawing has a lamp in front only.
+      if (size <= LAMPED && hasTurnSignals(name)) {
+        flags &= ~(Flag.left | Flag.right);
+        lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
+      }
+      figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
       // An egret likes to ride on one, on its back.
       if (name === 'carabao' && !size && own && own < 0.3) {
         flags |= Flag.bare;
@@ -775,8 +796,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     const load = LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
     add(
-      `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}`,
-      () => craftStamp(name, look, (way / ways) * 2 * Math.PI, [wide, tall], wake, stroke),
+      `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}`,
+      () => {
+        const angle = (way / ways) * 2 * Math.PI;
+        const plain = craftStamp(name, look, angle, [wide, tall], wake, stroke);
+        return lit ? lamped(plain, angle, tall / wide, lit) : plain;
+      },
       x,
       y,
       paintOf(paint),
@@ -900,15 +925,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
-    if (size > 1 && puffs[at] !== -1) continue;
+    if (size > LAMPED && puffs[at] !== -1) continue;
     const age = Math.min(1, Math.max(0, puffs[at + 3]!));
-    const gray = Math.round(160 - 70 * age);
+    // Lighter than the road, or it is lost on it, and a small engine's is the paler.
+    const gray = Math.round((puffs[at + 4] ? 215 : 195) - 75 * age);
     const paint = (gray + 10) * 65536 + gray * 256 + gray - 12;
     flags = CellBit.vehicle | CellBit.person;
     body = false;
     const place = pxOf(puffs[at + 1]!, puffs[at + 2]!);
     // A small engine's is a wisp.
-    if (size || puffs[at + 4]) mark(PUFFS[Math.min(2, Math.floor(age * 3))]!, ...place, paint);
+    if (size > 1 || puffs[at + 4]) mark(PUFFS[Math.min(2, Math.floor(age * 3))]!, ...place, paint);
     else {
       const stage = Math.min(SMOKE.length - 1, Math.floor(age * SMOKE.length));
       flags |= Flag.bare;

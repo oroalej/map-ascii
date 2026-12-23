@@ -172,6 +172,7 @@ void main() {
     glyph = turn == 0 ? ${letter('|')} : turn == 1 ? ${letter('/')} : turn == 2 ? ${letter('-')} : ${letter('\\')};
     color = vec3(0.62, 0.65, 0.7);
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(site().x + site().y) * 1.3));
+  else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
     // Lamps: white ahead, red behind, brighter as it brakes, and amber on the side it turns to.

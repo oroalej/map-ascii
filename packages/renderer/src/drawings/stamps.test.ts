@@ -1,7 +1,17 @@
 import { expect, it } from 'vitest';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
-import { ARTS, artStamp, craftStamp, FACINGS, layered, Role, type Art, type Stamp } from './stamps';
+import {
+  ARTS,
+  artStamp,
+  craftStamp,
+  lamped,
+  FACINGS,
+  layered,
+  Role,
+  type Art,
+  type Stamp,
+} from './stamps';
 
 const lines = ({ cols, rows, cells }: Stamp) =>
   Array.from({ length: rows }, (_, row) =>
@@ -30,7 +40,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.cloth) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.signal) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -43,6 +53,36 @@ it('draws every craft, turned any way, from its plan in the characters of the ma
     for (const size of sizes)
       for (const angle of [0, 0.4, 2.2, -1.57])
         expectSound(craftStamp(craft, 0, angle, size, true));
+});
+
+it('lights a blinker front and rear, beside the vehicle on the side it turns to', () => {
+  const tall = sizes[0][1] / sizes[0][0];
+  for (const [angle, side] of [
+    [0, 'right'],
+    [0, 'left'],
+    [-Math.PI / 2, 'right'],
+    [-Math.PI / 4, 'left'],
+    [Math.PI, 'left'],
+  ] as const) {
+    const lit = lamped(craftStamp('car', 0, angle, sizes[0]), angle, tall, { [side]: true });
+    expectSound(lit);
+    const found: [number, number][] = [];
+    let least = Infinity,
+      most = -Infinity;
+    for (let i = 0; i < lit.cols * lit.rows; i++) {
+      const role = lit.cells[i * 2 + 1]!;
+      const x = (i % lit.cols) - (lit.cols - 1) / 2,
+        y = (Math.floor(i / lit.cols) - (lit.rows - 1) / 2) * tall;
+      const along = x * Math.cos(angle) + y * Math.sin(angle),
+        right = y * Math.cos(angle) - x * Math.sin(angle);
+      if (role === Role.signal) found.push([along, side === 'right' ? right : -right]);
+      else if (role > Role.clear) [least, most] = [Math.min(least, along), Math.max(most, along)];
+    }
+    expect(found).toHaveLength(2);
+    const [rear, front] = found.sort((a, b) => a[0] - b[0]);
+    expect(front![0] - rear![0]).toBeGreaterThan((most - least) * 0.5);
+    for (const [, out] of found) expect(out).toBeGreaterThan(0);
+  }
 });
 
 it('draws a craft at its real size', () => {

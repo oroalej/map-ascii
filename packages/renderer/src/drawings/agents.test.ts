@@ -318,6 +318,19 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(braking & Flag.brake).toBe(Flag.brake);
 });
 
+it('blinks on both sides of a motorcycle and a tricycle', () => {
+  for (const vehicle of ['motorcycle', 'tricycle'] as const) {
+    const look = (side?: 'left' | 'right') => {
+      stamps.length = 0;
+      const signal = side && { turnSignal: { side, on: true } };
+      draw(frameOf([car(0, 0, { vehicle, ...signal })]));
+      return stamps.at(-1);
+    };
+    const [none, left, right] = [look(), look('left'), look('right')];
+    expect(new Set([none, left, right]).size).toBe(3);
+  }
+});
+
 it('flashes one half of a beacon and then the other, while it has one', () => {
   const ambulance = (half?: 0 | 1) =>
     draw(
@@ -337,7 +350,7 @@ it('draws the smoke of a fire from afar, and of a tailpipe only up close', () =>
   const smoke = (zoom: number) =>
     draw(frameOf([], { camera: { ...camera, zoom } }, { puffs })).length;
   expect(puffs).toHaveLength(2 * PUFF_STRIDE);
-  expect([smoke(19), smoke(21)]).toEqual([1, 2]);
+  expect([smoke(18.5), smoke(19.5), smoke(21)]).toEqual([1, 2, 2]);
 });
 
 it('swells smoke up close as it ages, and keeps a small engine a wisp', () => {
