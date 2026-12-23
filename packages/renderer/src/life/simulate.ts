@@ -239,7 +239,7 @@ import {
   type GroundForager,
 } from './forage';
 import { CAT_PAINTS } from './cats';
-import type { CurbSpot } from './hailing';
+import type { CurbSpot, RoadAhead } from './hailing';
 import { LocalScenes, type YieldHooks } from './interactions';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
 import {
@@ -1907,8 +1907,15 @@ export class TileLife {
       true,
       { x: tile.x * EXTENT, y: tile.y * EXTENT },
     );
-    this.scenes.curbShift = (m) => Math.abs(this.curbLane(m) - this.mergeLane(m));
+    this.scenes.curbShift = (m, line) => Math.abs(this.curbLane(m, line) - this.mergeLane(m, line));
     this.scenes.curbside = (spot) => this.curbside(spot);
+    this.scenes.roadsAhead = (m, metres) => this.roadsAhead(m, metres);
+    this.scenes.takeRoad = (m, { route }) => {
+      if (m.routing && route.length)
+        m.routing = { ...m.routing, route: { from: m.routing.turns, exits: route } };
+    };
+    this.scenes.relocated = (m) => this.relocated(m);
+    this.scenes.cell = () => this.crossingMinimum;
     yield* this.scenes.prepare(geo, this.stalls);
     yield* this.spawnCats();
     return this;
@@ -4854,9 +4861,13 @@ export class TileLife {
         (code) => this.endHeading(code, vertex),
         m.emergency.target,
       );
+    const { route, turns } = m.routing,
+      called = route?.exits[turns - route.from];
     const exit = routed
       ? routed.option
-      : options[Math.floor((pick / 0x1_0000_0000) * options.length)]!;
+      : called !== undefined && options.includes(called)
+        ? called
+        : options[Math.floor((pick / 0x1_0000_0000) * options.length)]!;
     const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
     const back = this.endHeading(arrived, vertex);
     const outward = [arrived, ...options].map((code) => this.endHeading(code, vertex));
@@ -5923,6 +5934,41 @@ export class TileLife {
     m.maneuver = undefined;
     m.laneSignal = undefined;
     m.laneCooldown = LANE.cooldown;
+  }
+
+  /** The roads a vehicle can get to within `metres`, its own first, then nearest first. */
+  private roadsAhead(m: Mover, metres: number): RoadAhead[] {
+    const own = m.line * 2 + (m.dir === 1 ? 0 : 1);
+    const roads: RoadAhead[] = [
+      { code: own, along: this.along[m.from]! + m.dir * m.d, at: 0, route: [] },
+    ];
+    for (let i = 0; i < roads.length && roads.length < 40; i++) {
+      const { code, along, at, route } = roads[i]!,
+        line = code >> 1,
+        vertex = code & 1 ? this.first(line) : this.last(line);
+      const there = at + Math.abs(this.along[vertex]! - along) / this.perMeter;
+      if (there >= metres) continue;
+      const options = this.exitOptions({ kind: 'vehicle', line, dir: code & 1 ? -1 : 1 }, vertex);
+      const settled = i === 0 ? (m.routing?.plan?.exit ?? m.next) : undefined;
+      for (const exit of options)
+        if (settled === undefined || exit === settled)
+          roads.push({
+            code: exit,
+            along: this.directedExit(exit, vertex).along,
+            at: there,
+            route: [...route, exit],
+          });
+    }
+    return roads.sort((a, b) => a.at - b.at);
+  }
+
+  /** Someone who stands elsewhere now has nothing to do with what was in their way before. */
+  private relocated(m: Mover) {
+    m.waiting = 0;
+    this.blockedProgress.delete(m);
+    this.walkerRecoveryProgress.delete(m);
+    this.recoverySearchRetry.delete(m);
+    this.overtaking.forget(m);
   }
 
   /** Whether a curb is clear of junctions, lights, crossings, road ends and parked vehicles. */

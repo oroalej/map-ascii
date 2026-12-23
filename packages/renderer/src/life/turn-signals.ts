@@ -58,6 +58,8 @@ export type VehicleRouting = Readonly<{
   /** Planning may precede the visible 20 m / two-second indication window. */
   indicating?: boolean;
   signal?: Readonly<{ side: TurnSide; remaining: number }>;
+  /** Exits a driver has already settled on, to get to a fare, from the turn numbered `from`. */
+  route?: Readonly<{ from: number; exits: readonly number[] }>;
 }>;
 
 /** World x is east and y south, so a positive signed angle turns right. */

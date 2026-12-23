@@ -1,7 +1,9 @@
+import { TRANSIT_BITS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { HAILING, kinematicsOf } from './config';
+import { complete } from './cooperate';
 import { LifeBuilder, LifeLine } from './geometry';
-import { Curbs, isFull, type Hailing } from './hailing';
+import { isFull, Landings, type Hailing } from './hailing';
 import { LocalScenes, type Visit } from './interactions';
 import { nextSpeed } from './motion';
 import type { Mover, Walker } from './simulate';
@@ -54,7 +56,7 @@ const vehicle = (x = 5, craft: Mover['vehicle'] = 'jeepney', rank = rankOf(false
 });
 
 /** One metre to the unit: a sidewalk 3 m off the edge of a 6 m road, and no mapped stop. */
-function street() {
+function street(extra?: (b: LifeBuilder) => void) {
   const b = new LifeBuilder();
   const line = (y: number) => [
     { x: 0, y },
@@ -62,13 +64,15 @@ function street() {
   ];
   b.line(line(30), LifeLine.path);
   b.line(line(24), LifeLine.roadMinor, 6);
-  const scene = new LocalScenes(b.finish(), 1, 8, []);
+  extra?.(b);
+  const geo = b.finish(),
+    scene = new LocalScenes(geo, 1, 8, [], undefined, undefined, true);
   scene.curbside = () => true;
-  // Everyone who may wave does, and every wait, ride and stop is as short as they come.
-  Object.assign((scene as unknown as { hailing: Hailing }).hailing, {
-    rng: () => 0,
-    wants: () => true,
-  });
+  // The street is all there is to drive along.
+  scene.roadsAhead = (m) => [{ code: 2, along: m.x, at: 0, route: [] }];
+  complete(scene.prepare(geo, []));
+  // Every wait, ride and stop is as short as they come.
+  Object.assign((scene as unknown as { hailing: Hailing }).hailing, { rng: () => 0 });
   return scene;
 }
 /** Drives the vehicles as the tile would: to a stop, and on when the scene lets them. */
@@ -93,26 +97,31 @@ function drive(
     if (each()) return;
   }
 }
-/** Lets a ride come by, so people know there are some, and sends it off the map. */
-function serve(scene: LocalScenes) {
-  const seen = vehicle(20, 'tricycle', rankOf(true));
-  drive(scene, [seen], 1.5);
-  scene.release(seen);
+/** Someone at the curb for a ride that is still on its way. */
+function waiting(scene: LocalScenes, p = person(100), v = vehicle()) {
+  drive(scene, [p, v], 12, () => scene.visits.get(p)?.state === 'wait');
+  expect(scene.visits.get(p)?.state).toBe('wait');
+  expect(v.x).toBeLessThan(p.x - 25);
+  return { p, v };
+}
+/** Someone at the curb whose ride has gone another way. */
+function stranded(scene: LocalScenes, p?: Mover) {
+  const called = waiting(scene, p);
+  scene.release(called.v);
+  return called.p;
 }
 const curbs = (scene: LocalScenes) => scene.sites.filter((site) => site.kind === 'curb');
 
 describe('waving down a ride', () => {
   it('puts an arm out only while a ride comes along, whether or not it has a seat', () => {
     const scene = street();
-    serve(scene);
-    const p = person(100),
+    const p = stranded(scene),
       v = vehicle(0, 'jeepney', rankOf(true));
-    drive(scene, [p], 6, () => scene.visits.get(p)?.state === 'wait');
-    drive(scene, [p], 1);
+    drive(scene, [p], HAILING.wave.seconds);
     expect(scene.waving(p)).toBe(false);
     const waved: number[] = [];
     drive(scene, [p, v], 40, () => {
-      if (scene.waving(p)) waved.push(p.x - v.x);
+      if (scene.waving(p)) waved.push(Math.hypot(p.x - v.x, 3.75) - 3.75);
       return v.x > p.x + 40;
     });
     expect(waved.length).toBeGreaterThan(10);
@@ -122,11 +131,7 @@ describe('waving down a ride', () => {
 
   it('waits at the curb facing the traffic, rides along and gets off farther on', () => {
     const scene = street();
-    serve(scene);
-    const p = person(),
-      v = vehicle();
-    drive(scene, [p], 6, () => scene.visits.get(p)?.state === 'wait');
-    expect(scene.visits.get(p)?.state).toBe('wait');
+    const { p, v } = waiting(scene);
     // Off the carriageway, nearer to it than the sidewalk, looking back up the road and into it.
     expect(p.y).toBeGreaterThan(27.5);
     expect(p.y).toBeLessThan(28.5);
@@ -170,8 +175,8 @@ describe('waving down a ride', () => {
 
   it('gives up after a while and walks on from beside the curb', () => {
     const scene = street();
-    serve(scene);
-    const p = person();
+    const p = stranded(scene),
+      curb = p.x;
     let waited = 0;
     drive(scene, [p], 60, () => {
       if (scene.visits.get(p)?.state === 'wait') waited += 0.1;
@@ -180,22 +185,21 @@ describe('waving down a ride', () => {
     expect(waited).toBeGreaterThan(HAILING.patience[0] - 0.2);
     expect(waited).toBeLessThan(HAILING.patience[0] + 0.2);
     // On ahead of where they left the sidewalk, not back at it.
-    expect([p.x, p.y]).toEqual([40 + HAILING.lead[0], 30]);
+    expect([p.x, p.y]).toEqual([curb, 30]);
     expect(curbs(scene)).toEqual([]);
     drive(scene, [p], 20);
     expect(scene.visits.has(p)).toBe(false);
   });
 
-  it('only waves where rides come by, and only down the ones that stop anywhere', () => {
+  it('only waves for a ride with room on its way, and only down the ones that stop anywhere', () => {
     const scene = street();
-    const p = person();
-    drive(scene, [p, vehicle(5, 'bus'), vehicle(30, 'car')], 5);
-    expect(scene.visits.has(p)).toBe(false);
-    serve(scene);
-    drive(scene, [p], 6);
-    expect(scene.visits.get(p)?.state).toBe('wait');
-    for (const passing of [vehicle(5, 'bus'), vehicle(5, 'jeepney', rankOf(true))]) {
-      drive(scene, [p, passing], 8, () => {
+    const others = [vehicle(5, 'bus'), vehicle(30, 'car'), vehicle(50, 'jeepney', rankOf(true))];
+    const walking = person(100);
+    drive(scene, [walking, ...others], 15);
+    expect(scene.visits.has(walking)).toBe(false);
+    const p = stranded(scene);
+    for (const passing of [vehicle(50, 'bus'), vehicle(50, 'jeepney', rankOf(true))]) {
+      drive(scene, [p, passing], 10, () => {
         expect(scene.services.size).toBe(0);
       });
       expect(passing.x).toBeGreaterThan(p.x);
@@ -205,16 +209,13 @@ describe('waving down a ride', () => {
 
   it('never stops with traffic pressing behind it', () => {
     const scene = street();
-    serve(scene);
-    const p = person(60);
-    drive(scene, [p], 6);
-    expect(scene.visits.get(p)?.state).toBe('wait');
-    const queue = [vehicle(25), vehicle(15, 'car'), vehicle(6, 'car')];
+    const p = stranded(scene);
+    const queue = [vehicle(65), vehicle(55, 'car'), vehicle(46, 'car')];
     drive(scene, [p, ...queue], 8, () => {
       expect(scene.services.size).toBe(0);
     });
     // The last of them has the road behind it to itself.
-    drive(scene, [p, vehicle(20)], 5);
+    drive(scene, [p, vehicle(60)], 5);
     expect(scene.services.size).toBe(1);
   });
 
@@ -228,7 +229,7 @@ describe('waving down a ride', () => {
       );
     road([0, 0], [100, 0], [200, 0], [200, 100]);
     road([100, 80], [100, 0]);
-    const curbs = new Curbs(b.finish(), 1);
+    const curbs = new Landings(b.finish(), 1);
     const at = (from: number, d: number, hx: number, came?: number) =>
       curbs.turning({ ...vehicle(), line: 0, from, d, hx, hy: 1 - hx, came });
     const late = HAILING.turned + 1;
@@ -240,17 +241,120 @@ describe('waving down a ride', () => {
 
   it('keeps the curb legal: the tile and the stops around it have a say', () => {
     const scene = street();
-    serve(scene);
     scene.curbside = () => false;
-    const p = person();
-    drive(scene, [p], 5);
+    const p = person(100);
+    drive(scene, [p, vehicle()], 5);
     expect(scene.visits.has(p)).toBe(false);
     scene.curbside = () => true;
-    const others = [person(40), person(60), person(100)];
-    drive(scene, others, 5);
+    const others = [person(90), person(110), person(150)];
+    drive(scene, [...others, vehicle(5), vehicle(20)], 9);
     const [a, b] = curbs(scene);
     expect(curbs(scene)).toHaveLength(2);
     expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(HAILING.spacing);
+  });
+});
+
+describe('pulling over', () => {
+  const shift = 1.5;
+  /** The most a vehicle ever moves sideways beyond what it can steer, m a frame. */
+  function sidestep(scene: LocalScenes, movers: Mover[], v: Mover, seconds: number) {
+    let was = { x: v.x, off: 0 },
+      worst = 0,
+      most = 0;
+    drive(scene, movers, seconds, () => {
+      const off = scene.offset(v, 0, shift);
+      worst = Math.max(worst, Math.abs(off - was.off) - Math.tan(Math.PI / 12) * (v.x - was.x));
+      most = Math.max(most, off);
+      was = { x: v.x, off };
+    });
+    expect(most).toBeGreaterThan(0.1);
+    return worst;
+  }
+
+  it('steers to a let-off and back from where it is', () => {
+    const scene = street();
+    scene.curbShift = () => shift;
+    const { p, v } = waiting(scene);
+    expect(sidestep(scene, [p, v], v, 45)).toBeLessThan(0.001);
+    expect(scene.visits.has(p)).toBe(false);
+  });
+
+  it('comes back from one curb before it goes over to the next', () => {
+    // A mapped stop, too close to the curb to be out of its way in between.
+    const scene = street((b) => b.site({ x: 122, y: 28 }, 0, TRANSIT_BITS.jeepney, false));
+    scene.curbShift = () => shift;
+    const { p, v } = waiting(scene, person(85));
+    expect(sidestep(scene, [p, v], v, 60)).toBeLessThan(0.001);
+    expect(v.x).toBeGreaterThan(150);
+  });
+
+  it('gives up a stop halfway over without a jump', () => {
+    const scene = street();
+    scene.curbShift = () => shift;
+    const { p, v } = waiting(scene);
+    // They step up late, so there is less road left than it would take.
+    const visit = scene.visits.get(p)!;
+    visit.state = 'inside';
+    drive(scene, [p, v], 20, () => p.x - v.x < 17);
+    visit.state = 'wait';
+    drive(scene, [p, v], 5, () => p.x - v.x < 9);
+    expect(scene.services.get(v)?.from).toBeLessThan(16);
+    const before = scene.offset(v, 0, shift);
+    scene.release(p);
+    scene.step(0, [v], { rain: 0 });
+    expect(scene.services.has(v)).toBe(false);
+    expect(before).toBeGreaterThan(0.1);
+    expect(scene.offset(v, 0, shift)).toBeCloseTo(before);
+  });
+});
+
+describe('going over to the curb', () => {
+  /** A wall along the sidewalk, with gaps that one person fits through. */
+  const wall = (b: LifeBuilder) => {
+    for (let x = 3; x < 400; x += 12)
+      b.obstacle(
+        [
+          { x: x + 0.7, y: 29 },
+          { x: x + 11.3, y: 29 },
+        ],
+        false,
+      );
+  };
+  const pair = (x: number): Mover => ({
+    ...person(x),
+    group: [
+      { ...walker, lateral: -0.5 },
+      { ...walker, lateral: 0.5 },
+    ],
+  });
+
+  it('only takes a company where all of it fits', () => {
+    const alone = street(wall);
+    waiting(alone);
+    const scene = street(wall);
+    const two = pair(100);
+    drive(scene, [two, vehicle()], 15, () => {
+      expect(scene.visits.has(two)).toBe(false);
+    });
+  });
+
+  it('leaves alone whoever is busy with something else', () => {
+    for (const busy of [{ pause: 60 }, { waiting: 1 }]) {
+      const scene = street();
+      const p = { ...person(100), ...busy };
+      drive(scene, [p, vehicle()], 12);
+      expect(scene.visits.has(p)).toBe(false);
+    }
+  });
+
+  it('waits where drivers in coarse cells can still come up', () => {
+    for (const p of [person(100), pair(100)]) {
+      const scene = street();
+      scene.cell = () => 2.9;
+      waiting(scene, p);
+      const reach = Math.max(...p.group!.map((w) => Math.abs(w.lateral)));
+      expect(p.y - 27).toBeGreaterThan(reach + 2.9 * Math.SQRT1_2);
+    }
   });
 });
 
@@ -258,10 +362,7 @@ describe('riders', () => {
   /** Someone who has just left on a jeepney. */
   function aboard() {
     const scene = street();
-    serve(scene);
-    const p = person(),
-      v = vehicle();
-    drive(scene, [p], 6);
+    const { p, v } = waiting(scene);
     drive(scene, [p, v], 20, () => scene.hidden(p) && !scene.services.has(v));
     expect(scene.hidden(p)).toBe(true);
     expect(scene.transferable(v)).toBe(true);
@@ -303,6 +404,27 @@ describe('riders', () => {
     expect(p.y).toBe(30);
   });
 
+  it('stay aboard while someone else stands at their corner', () => {
+    const { scene, p } = aboard();
+    const away = (x: number) => x > 200;
+    const step = (free: boolean) =>
+      scene.step(0.1, [p], { rain: 0 }, away, undefined, (m) => m !== p || free);
+    step(false);
+    expect(scene.hidden(p)).toBe(true);
+    step(true);
+    expect(scene.hidden(p)).toBe(false);
+  });
+
+  it('start afresh where they get off', () => {
+    const { scene, p, v } = aboard();
+    const moved: Mover[] = [];
+    scene.relocated = (m) => moved.push(m);
+    Object.assign(p, { avoid: 0.4, v: 1 });
+    drive(scene, [p, v], 60, () => !scene.hidden(p));
+    expect(moved).toEqual([p]);
+    expect([p.avoid, p.v]).toEqual([0, 0]);
+  });
+
   it('leave nothing behind when they are gone themselves', () => {
     const { scene, p, v } = aboard();
     drive(scene, [p, v], 60, () => scene.services.has(v));
@@ -316,6 +438,42 @@ describe('riders', () => {
 });
 
 describe('hailing in a town', () => {
+  it('has forgotten what held up someone who is somewhere else now', () => {
+    const { life } = makeTown(1, 1, { person: 1, vehicle: 0 });
+    const m = life.movers.find((m) => m.kind === 'person')!;
+    const held = life as unknown as Record<
+      'blockedProgress' | 'walkerRecoveryProgress' | 'recoverySearchRetry',
+      WeakMap<Mover, unknown>
+    >;
+    const maps = [held.blockedProgress, held.walkerRecoveryProgress, held.recoverySearchRetry];
+    m.waiting = 3;
+    for (const map of maps) map.set(m, 1);
+    life.scenes.relocated(m);
+    expect(m.waiting).toBe(0);
+    expect(maps.some((map) => map.has(m))).toBe(false);
+  });
+
+  it('has a driver take the way to whoever called', () => {
+    /** A vehicle on its own, coming up to a street it can take either way. */
+    const driver = () => {
+      const { life, step } = makeTown(2, 2, { person: 0 });
+      step();
+      const ahead = (m: Mover) =>
+        life.scenes.roadsAhead(m, 1000).filter((road) => road.route.length === 1);
+      const m = life.movers.find((m) => m.kind === 'vehicle' && ahead(m).length > 1)!;
+      life.movers.splice(0, life.movers.length, m);
+      return { life, step, m, ways: ahead(m) };
+    };
+    const { ways } = driver();
+    for (const way of ways) {
+      const { life, step, m } = driver();
+      life.scenes.takeRoad(m, way);
+      const line = m.line;
+      for (let i = 0; i < 900 && m.line === line; i++) step();
+      expect(m.line * 2 + (m.dir === 1 ? 0 : 1)).toBe(way.code);
+    }
+  });
+
   it('pulls over clear of corners and road ends', () => {
     const { life } = makeTown(1, 1, { person: 0, vehicle: 0 });
     const legal = (metres: number) =>
@@ -341,7 +499,8 @@ describe('hailing in a town', () => {
     const at = new Map<Mover, { x: number; y: number }>();
     const sites = new Set<string>();
     // The worst of the whole run, as an assertion per agent and frame would take most of its time.
-    const most = { hidden: 0, standing: 0, dwell: 0, yaw: 0, side: 0, step: 0 };
+    const most = { hidden: 0, standing: 0, dwell: 0, yaw: 0, side: 0, step: 0, sidestep: 0 };
+    const lanes = new Map<Mover, { x: number; y: number; line: number; off: number }>();
     const worst = (key: keyof typeof most, value: number) => {
       most[key] = Math.max(most[key], value);
     };
@@ -352,6 +511,13 @@ describe('hailing in a town', () => {
       for (const m of life.movers) {
         if (m.kind === 'vehicle') {
           const service = life.scenes.services.get(m);
+          const off = life.offsetOf(m),
+            was = lanes.get(m);
+          if (was && was.line === m.line && life.scenes.curbSite(m)) {
+            const on = Math.hypot(m.x - was.x, m.y - was.y) / townPm;
+            worst('sidestep', Math.abs(off - was.off) - Math.tan(Math.PI / 12) * on);
+          }
+          lanes.set(m, { x: m.x, y: m.y, line: m.line, off });
           if (!service) continue;
           sites.add(service.site.kind);
           standing++;
@@ -386,6 +552,7 @@ describe('hailing in a town', () => {
     expect(most.dwell).toBeLessThanOrEqual(HAILING.dwell[1]);
     // Never sideways, wholly on its own side of the road, and nobody seen jumping.
     expect(most.yaw).toBeLessThan(Math.PI / 12);
+    expect(most.sidestep).toBeLessThan(0.01);
     expect(most.side).toBeLessThanOrEqual(4.5);
     expect(most.step).toBeLessThan(0.45);
   });

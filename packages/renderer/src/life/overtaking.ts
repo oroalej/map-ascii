@@ -68,6 +68,10 @@ export class Overtaking {
   of(m: Mover): Pass | undefined {
     return this.passes.get(m);
   }
+  /** Someone set down elsewhere is no longer passing anyone. */
+  forget(m: Mover): void {
+    this.passes.delete(m);
+  }
 
   /**
    * Look again, every `OVERTAKE.every` s: one pass over the tile's movers, then each walker only at

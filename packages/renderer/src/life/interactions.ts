@@ -37,7 +37,14 @@ import { stopBefore, stoppingReach, type MotionLimit } from './motion';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
 import { Errands, findDoorways, type Doorway } from './errands';
-import { Curbs, HAILABLE, Hailing, isFull, type CurbSpot } from './hailing';
+import {
+  HAILABLE,
+  Hailing,
+  Landings,
+  type CurbSpot,
+  type Landing,
+  type RoadAhead,
+} from './hailing';
 
 export const INTERACTIONS = {
   stopQueue: 6,
@@ -87,6 +94,10 @@ export type Site = WalkPoint & {
   facing?: { hx: number; hy: number };
   /** Seconds left of waving at a ride that is coming along. */
   wave?: number;
+  /** Where to walk on from a curb. */
+  footing?: Landing['footing'];
+  /** The ride that is on its way to a curb. */
+  ride?: Mover;
 };
 export type Visit = {
   site: Site;
@@ -146,7 +157,7 @@ type Service = {
   boarded: number;
   arriving: boolean;
   passenger?: Mover;
-  /** At a curb: seconds left to get there, and who gets off once `time` is down to `out`. */
+  /** At a curb: seconds left to wait for, and who gets off once `time` is down to `out`. */
   patience?: number;
   rider?: Mover;
   out?: number;
@@ -163,6 +174,11 @@ export type YieldHooks<Prefix extends unknown[] = []> = {
 };
 type MoveGuard = ((mover: Mover, before: Mover, reserve?: boolean) => boolean) & YieldHooks;
 const dist = (a: WalkPoint, b: WalkPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+/** The length of a way, tile units. */
+const wayLeft = (path: readonly WalkPoint[]) =>
+  path.reduce((length, p, i) => length + (i ? dist(path[i - 1]!, p) : 0), 0);
+/** `fromStop` as road, for a stop `gap` m off its centre line. */
+const roadOf = (from: number, gap: number) => Math.sqrt(from * (from + 2 * gap));
 /** How far `p` lies ahead of a mover along its heading (negative: behind it). */
 const ahead = (p: WalkPoint, m: Mover) => (p.x - m.x) * m.hx + (p.y - m.y) * m.hy;
 
@@ -263,16 +279,24 @@ export class LocalScenes {
     }
   >();
   private readonly yieldHeld = new WeakSet<Mover>();
-  private readonly stopCooldown = new Map<Mover, Site>();
-  /** Metres a vehicle must move sideways to reach the curb; set by the tile that owns it. */
-  curbShift: (m: Mover) => number = () => 0;
+  private readonly stopCooldown = new Map<Mover, Pick<Service, 'site' | 'from'>>();
+  /** Metres a vehicle must move sideways to a road's curb, or its own; set by the tile. */
+  curbShift: (m: Mover, line?: number) => number = () => 0;
   /**
    * Whether a vehicle may pull over at a curb, clear of anything it would hold up; set by the tile
    * that owns it. Without one, nobody waves down a ride.
    */
   curbside: (spot: CurbSpot) => boolean = () => false;
+  /** The roads a vehicle will take over so many metres, its own first; set by the tile. */
+  roadsAhead: (m: Mover, metres: number) => readonly RoadAhead[] = () => [];
+  /** Have a vehicle turn that way next; set by the tile. */
+  takeRoad: (m: Mover, road: RoadAhead) => void = () => {};
+  /** The ground a cell covers, m, which is the least anyone takes up; set by the tile. */
+  cell: () => number = () => 0;
+  /** Forget what a walker was held up by, now that they are somewhere else; set by the tile. */
+  relocated: (m: Mover) => void = () => {};
   private readonly hailing: Hailing;
-  private readonly curbs: Curbs;
+  private readonly landings: Landings;
   /** The `curb` sites people wait at, which are in `sites` too. */
   private readonly hails: Site[] = [];
   private wet = false;
@@ -304,7 +328,7 @@ export class LocalScenes {
     this.rng = random(seed ^ 0xb5297a4d);
     this.errands = new Errands(seed, perMeter, geo.coords);
     this.hailing = new Hailing(seed);
-    this.curbs = new Curbs(geo, perMeter);
+    this.landings = new Landings(geo, perMeter);
     if (!deferred) complete(this.prepare(geo, stalls));
   }
   *prepare(geo: LifeGeometry, stalls: readonly Stall[]): Generator<void, void, void> {
@@ -360,6 +384,10 @@ export class LocalScenes {
     }
     for (const door of yield* findDoorways(geo, this.perMeter, this.graph, this.origin))
       this.errands.add(door);
+    yield* this.landings.prepare(
+      (a, b) => this.graph.clear(a, b),
+      (spot) => this.curbside(spot),
+    );
   }
 
   addStall(stall: Stall) {
@@ -423,6 +451,7 @@ export class LocalScenes {
       if (s.rider === m) s.rider = undefined;
     }
     this.hailing.release(m);
+    for (const site of this.hails) if (site.ride === m) site.ride = undefined;
     for (const site of this.sites) site.queue = site.queue.filter((p) => p !== m);
     const door = this.visits.get(m)?.site;
     if (door?.door) door.queue = door.queue.filter((p) => p !== m);
@@ -520,12 +549,7 @@ export class LocalScenes {
     if (lane && (!inTile(start) || !this.onSegment(m))) return false;
     const path = this.route(start, point);
     if (!path || !path.every(inTile)) return false;
-    if (
-      (shading || site.kind === 'curb') &&
-      path.reduce((length, p, i) => length + (i ? dist(path[i - 1]!, p) : 0), 0) >
-        (shading ? HEAT.reach : HAILING.walk) * this.perMeter
-    )
-      return false;
+    if (shading && wayLeft(path) > HEAT.reach * this.perMeter) return false;
     this.begin(m, site, seat, path, shading);
     return true;
   }
@@ -579,17 +603,21 @@ export class LocalScenes {
     m.pause = 0;
   }
 
-  /** Turn off the walk to a door just ahead, when the whole company can walk up to it. */
-  private errand(m: Mover, guard?: MoveGuard, owns?: (p: WalkPoint) => boolean): void {
-    if (
+  /** Whether a walker is simply walking on, with nothing else in hand to finish first. */
+  private free(m: Mover): boolean {
+    return !(
       m.pause > 0 ||
       m.turning ||
       this.yielding.has(m) ||
       this.busy?.(m) ||
       m.crossingWait?.waiting ||
       m.crossingWait?.commitments.length
-    )
-      return;
+    );
+  }
+
+  /** Turn off the walk to a door just ahead, when the whole company can walk up to it. */
+  private errand(m: Mover, guard?: MoveGuard, owns?: (p: WalkPoint) => boolean): void {
+    if (!this.free(m)) return;
     const site = this.errands.pick(m, this.caught(m), owns);
     if (!site?.door || !this.onSegment(m) || !this.canIdle(m)) return;
     // One at a time through a doorway.
@@ -645,6 +673,45 @@ export class LocalScenes {
     } finally {
       restoreMover(m, original);
     }
+  }
+
+  /** Whether nothing fixed is in a company's way, all as wide as it is. */
+  private wideEnough(m: Mover, path: readonly WalkPoint[]): boolean {
+    const reach =
+      this.perMeter *
+      Math.max(
+        0,
+        ...(m.group ?? []).map((w) => Math.abs(w.lateral) + memberSize(w.figure).width / 2),
+      );
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!,
+        b = path[i]!,
+        d = dist(a, b);
+      if (d <= 1e-8 * this.perMeter) continue;
+      for (const side of [-reach / d, reach / d]) {
+        const x = (a.y - b.y) * side,
+          y = (b.x - a.x) * side;
+        if (!this.graph.clear({ x: a.x + x, y: a.y + y }, { x: b.x + x, y: b.y + y })) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether a company could stand at a point facing that way, as things are. */
+  private standsAt(
+    m: Mover,
+    at: WalkPoint,
+    { hx, hy }: { hx: number; hy: number },
+    guard?: MoveGuard,
+  ): boolean {
+    const original = snapshotMover(m);
+    m.avoid = 0;
+    m.x = at.x;
+    m.y = at.y;
+    faceGroup(m, hx, hy);
+    const stands = this.canIdle(m) && (!guard || guard(m, snapshotMover(m), false));
+    restoreMover(m, original);
+    return stands;
   }
 
   /** Through the door: out of sight until their errand is done. */
@@ -1738,7 +1805,7 @@ export class LocalScenes {
         this.shadeCooldown.delete(m);
       } else this.cooldown.set(m, seconds - dt);
     }
-    this.settleHails(dt, near, owns);
+    this.settleHails(dt, near, guard, owns);
     for (const [m, visit] of this.visits) {
       if (inspecting === m) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
@@ -1921,14 +1988,12 @@ export class LocalScenes {
               ? this.hailing.riders.has(service.rider)
               : service.site.queue.length > 0))
         ) {
-          this.services.delete(m);
-          this.stopCooldown.set(m, service.site);
+          this.leaveStop(m, service);
           continue;
         }
         // A stop left behind (past a bend, or on another line) can no longer be reached.
         if (m.line !== service.site.road || ahead(service.site, m) < -0.8 * this.perMeter) {
-          this.services.delete(m);
-          this.stopCooldown.set(m, service.site);
+          this.leaveStop(m, service);
           continue;
         }
         if (
@@ -1947,7 +2012,15 @@ export class LocalScenes {
         }
         m.pause = service.time;
       }
-      service.time -= dt;
+      // Drivers wait for whoever is on the last steps to them, but not forever.
+      if (
+        service.site.kind === 'curb' &&
+        service.patience! > 0 &&
+        (service.passenger ||
+          service.site.queue.some((p) => this.visits.get(p)?.state === 'approach'))
+      )
+        service.patience! -= dt;
+      else service.time -= dt;
       if (service.passenger && this.visits.get(service.passenger)?.state !== 'board')
         service.passenger = undefined;
       const person =
@@ -1981,12 +2054,12 @@ export class LocalScenes {
             (this.returnAfterInspection ??= new WeakSet()).add(service.passenger!);
           else this.returning(service.passenger!, passenger);
         }
-        this.services.delete(m);
-        this.stopCooldown.set(m, service.site);
+        this.leaveStop(m, service);
         if (service.site.kind === 'curb') this.hailing.stopped(m);
         m.pause = 0;
       }
     }
+    this.lookOut(dt, movers, near, owns, inspecting);
     // Spread site searches over frames rather than scanning the whole tile on one beat.
     this.scan += dt * movers.length;
     const batch = Math.min(12, Math.floor(this.scan));
@@ -2005,65 +2078,17 @@ export class LocalScenes {
       if (m.kind === 'vehicle' && m.vehicle) {
         const modes = TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0;
         if (!modes || this.services.has(m)) continue;
-        const previous = this.stopCooldown.get(m);
+        const previous = this.stopCooldown.get(m)?.site;
         if (previous && this.fromStop(m, previous) > Math.max(40, this.curbReach(m)))
           this.stopCooldown.delete(m);
-        const velocity = m.v ?? 0;
-        const brakingRoom = stoppingReach(
-          velocity,
-          kinematicsOf(m.vehicle).brake * this.perMeter,
-          0,
-          velocity * dt,
-        );
-        for (const site of this.sites) {
-          if (
-            (owns && !owns(site)) ||
-            site === previous ||
-            !(site.modes & modes) ||
-            site.road !== m.line ||
-            site.direction !== m.dir ||
-            ahead(site, m) < brakingRoom
-          )
-            continue;
-          const from = this.fromStop(m, site);
-          // They can't tell who is full, or in a hurry, until it has gone by.
-          if (site.kind === 'curb' && from < HAILING.wave.reach) site.wave = HAILING.wave.seconds;
-          if (
-            // Searches come round about once a second, so a vehicle can arrive a second's
-            // travel inside the move's start.
-            from * this.perMeter >
-              Math.max(
-                this.curbReach(m) * this.perMeter,
-                brakingRoom + INTERACTIONS.stopPad * this.perMeter,
-              ) +
-                velocity ||
-            // Too close to steer across to the curb: drive on to the next stop.
-            from < INTERACTIONS.curbTightest * this.curbShift(m) ||
-            (site.kind === 'curb' && !this.answers(m, site, movers))
-          )
-            continue;
-          const services = [...this.services].filter(
-            ([owner, s]) => s.site === site && (!owns || owns(owner)),
-          );
-          if (services.length >= (site.kind === 'terminal' ? INTERACTIONS.terminalQueue : 1))
-            continue;
-          this.services.set(m, {
-            site,
-            arriving: true,
-            boarded: 0,
-            from,
-            ...(site.kind === 'curb'
-              ? {
-                  time: between(this.hailing.rng, HAILING.dwell),
-                  patience: HAILING.arrival,
-                }
-              : { time: between(this.rng, INTERACTIONS.dwell) }),
-          });
-          break;
-        }
-        if (modes & HAILABLE) {
-          this.hailing.passes(m);
-          if (!this.services.has(m)) this.letOff(m, movers, brakingRoom, owns);
+        // One curb move at a time: the next would start from where this one is still coming back.
+        if (this.merging(m)) continue;
+        for (const site of this.sites)
+          if (site !== previous && this.serve(m, site, movers, dt, owns)) break;
+        if (modes & HAILABLE && !this.services.has(m)) {
+          this.headFor(m, dt, near, owns);
+          this.letOff(m, movers, dt, owns);
+          this.callOver(m, movers, dt, guard, near, owns);
         }
       } else if (
         (m.kind === 'person' || m.kind === 'dog' || m.kind === 'cat') &&
@@ -2123,11 +2148,89 @@ export class LocalScenes {
             .slice(0, 3)
             .some(({ index }) => this.reserve(m, index, true));
         }
-        if (m.kind === 'person' && !this.visits.has(m)) this.hail(m, owns);
-        if (m.kind === 'person' && !this.visits.has(m) && !this.cooldown.has(m))
+        if (m.kind === 'person' && !this.visits.has(m) && !this.cooldown.has(m)) {
           this.errand(m, guard, owns);
+          if (!this.visits.has(m) && this.free(m))
+            this.landings.offer(m, this.hailing.clock, (a, b) => this.graph.clear(a, b));
+        }
       }
     }
+  }
+
+  /** The road a vehicle needs to stop, tile units. */
+  private brakingRoom(m: Mover, dt: number, velocity = m.v ?? 0): number {
+    return stoppingReach(velocity, kinematicsOf(m.vehicle).brake * this.perMeter, 0, velocity * dt);
+  }
+
+  /** Have a vehicle pull over at a stop just ahead on its road, if it is one of its own. */
+  private serve(
+    m: Mover,
+    site: Site,
+    movers: readonly Mover[],
+    dt: number,
+    owns?: (p: WalkPoint) => boolean,
+  ): boolean {
+    if (
+      (owns && !owns(site)) ||
+      !(site.modes & (TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0)) ||
+      site.road !== m.line ||
+      site.direction !== m.dir
+    )
+      return false;
+    const brakingRoom = this.brakingRoom(m, dt);
+    if (ahead(site, m) < brakingRoom) return false;
+    const from = this.fromStop(m, site);
+    // They can't tell who is full, or in a hurry, until it has gone by.
+    if (site.kind === 'curb' && from < HAILING.wave.reach) site.wave = HAILING.wave.seconds;
+    if (
+      // Searches come round about once a second, so a vehicle can arrive a second's
+      // travel inside the move's start.
+      from * this.perMeter >
+        Math.max(
+          this.curbReach(m) * this.perMeter,
+          brakingRoom + INTERACTIONS.stopPad * this.perMeter,
+        ) +
+          (m.v ?? 0) ||
+      // Too close to steer across to the curb: drive on to the next stop.
+      from < INTERACTIONS.curbTightest * this.curbShift(m) ||
+      (site.kind === 'curb' && !this.answers(m, site, movers))
+    )
+      return false;
+    const services = [...this.services].filter(
+      ([owner, s]) => s.site === site && (!owns || owns(owner)),
+    );
+    if (services.length >= (site.kind === 'terminal' ? INTERACTIONS.terminalQueue : 1))
+      return false;
+    this.services.set(m, {
+      site,
+      arriving: true,
+      boarded: 0,
+      from,
+      ...(site.kind === 'curb'
+        ? { time: between(this.hailing.rng, HAILING.dwell), patience: HAILING.arrival }
+        : { time: between(this.rng, INTERACTIONS.dwell) }),
+    });
+    return true;
+  }
+
+  /** Rides on their way to a curb, or with someone to let off, look out for it all the time. */
+  private lookOut(
+    dt: number,
+    movers: readonly Mover[],
+    near?: (x: number, y: number) => boolean,
+    owns?: (p: WalkPoint) => boolean,
+    inspecting?: object,
+  ) {
+    const driving = (m: Mover) =>
+      inspecting !== m &&
+      !this.services.has(m) &&
+      !this.merging(m) &&
+      (!owns || owns(m)) &&
+      (!near || near(m.x, m.y));
+    for (const site of this.hails)
+      if (site.ride && driving(site.ride)) this.serve(site.ride, site, movers, dt, owns);
+    for (const { carrier, left } of this.hailing.riders.values())
+      if (carrier && left <= 0 && driving(carrier)) this.letOff(carrier, movers, dt, owns);
   }
 
   /** The curb door, outside the vehicle body, approached on the walking graph. */
@@ -2159,18 +2262,39 @@ export class LocalScenes {
     return false;
   }
 
+  /** A stop is over, or given up. */
+  private leaveStop(m: Mover, service: Service) {
+    this.services.delete(m);
+    this.stopCooldown.set(m, {
+      site: service.site,
+      // Halfway through the move another reach would shift it. From a curb, which can be close to a
+      // corner, the way back is as short as it can be.
+      from: service.arriving
+        ? service.from
+        : service.site.kind === 'curb'
+          ? Math.max(HAILING.turned, INTERACTIONS.curbTightest * this.curbShift(m))
+          : undefined,
+    });
+  }
+
   /** Riders whose own corner is out of sight are back at it, and curbs nobody uses are gone. */
   private settleHails(
     dt: number,
     near?: (x: number, y: number) => boolean,
+    guard?: MoveGuard,
     owns?: (p: WalkPoint) => boolean,
   ) {
     this.hailing.tick(dt);
     for (const m of this.hailing.riders.keys()) {
       const visit = this.visits.get(m);
-      if (visit?.state === 'aboard' && (!near || near(m.x, m.y)) && (!owns || owns(m))) continue;
+      if (visit?.state === 'aboard') {
+        if ((!near || near(m.x, m.y)) && (!owns || owns(m))) continue;
+        // Someone else may stand there now.
+        if (!this.canIdle(m) || (guard && !guard(m, snapshotMover(m)))) continue;
+        this.returning(m, visit);
+        this.relocated(m);
+      }
       this.hailing.riders.delete(m);
-      if (visit?.state === 'aboard') this.returning(m, visit);
     }
     for (let i = this.hails.length - 1; i >= 0; i--) {
       const site = this.hails[i]!;
@@ -2192,36 +2316,149 @@ export class LocalScenes {
     return true;
   }
 
-  /** Someone beside a road that rides come along may step to its curb and wave one down. */
-  private hail(m: Mover, owns?: (p: WalkPoint) => boolean) {
+  /**
+   * The curbs a vehicle can pull over at within so many s, going at an easy pace; the road to each;
+   * and how many s it has at the least until it must start to.
+   */
+  private *curbsAhead(
+    m: Mover,
+    seconds: number,
+    dt: number,
+  ): Generator<[Landing, RoadAhead, left: number]> {
+    const speed = Math.max(m.v ?? 0, m.speed) / this.perMeter,
+      pace = Math.max(m.v ?? 0, m.speed * HAILING.pace) / this.perMeter;
+    for (const road of this.roadsAhead(m, pace * seconds)) {
+      const landings = this.landings.along(road.code);
+      if (!landings) continue;
+      const way = road.code & 1 ? -1 : 1;
+      // What it needs to come over to the curb and stop there, and to go back, `fromStop`.
+      const back = INTERACTIONS.curbTightest * this.curbShift(m, road.code >> 1);
+      const from = Math.max(
+        this.brakingRoom(m, dt, m.speed) / this.perMeter + INTERACTIONS.stopPad,
+        back,
+      );
+      for (const landing of landings) {
+        const on = ((landing.along - road.along) * way) / this.perMeter;
+        if (road.at + on > pace * seconds) break;
+        const gap = landing.roadGap + (landing.near ? this.standOff(landing.near) : 0),
+          run = roadOf(from, gap);
+        if (
+          on >= run + (road.at > 0 ? HAILING.turned : 0) &&
+          landing.before >= run &&
+          landing.after >= roadOf(back, gap)
+        )
+          yield [landing, road, (road.at + on - run) / speed];
+      }
+    }
+  }
+
+  /**
+   * A ride with room comes along: someone near a curb it can get to, who can be there about when it
+   * is, goes over to wave it down.
+   */
+  private callOver(
+    m: Mover,
+    movers: readonly Mover[],
+    dt: number,
+    guard?: MoveGuard,
+    near?: (x: number, y: number) => boolean,
+    owns?: (p: WalkPoint) => boolean,
+  ) {
     const { hailing } = this;
     if (
-      !hailing.wants(m) ||
+      !hailing.due ||
+      hailing.clock - this.landings.offered > HAILING.fresh ||
+      this.hails.some((site) => site.ride === m) ||
       this.hails.length >= HAILING.waiting ||
       hailing.riders.size >= HAILING.riders ||
-      (m.group?.length ?? 1) > HAILING.party ||
-      this.caught(m)
+      !hailing.rested(m) ||
+      !hailing.room(m)
     )
       return;
-    let spot: CurbSpot | undefined;
-    for (const lead of HAILING.lead) {
-      spot = this.curbs.beside(m, curbClearance(m), lead);
-      if (!spot || !hailing.served(spot)) return;
-      if (this.freeCurb(spot, owns)) break;
-      spot = undefined;
+    // As far as someone gets in that time, and the driver still stops for them (`answers`).
+    const within = (person: Mover, left: number) =>
+      (person.speed / this.perMeter) * left + HAILING.last;
+    const waiting = [...this.curbsAhead(m, HAILING.coming, dt)].filter(
+      ([landing, , left]) =>
+        landing.near &&
+        hailing.clock - landing.seen <= HAILING.fresh &&
+        landing.walk <= within(landing.near, left) &&
+        // Out of view nothing moves.
+        (!near || near(landing.x, landing.y)) &&
+        movers.includes(landing.near),
+    );
+    // Whoever has the shortest way over.
+    waiting.sort(([a], [b]) => a.walk - b.walk);
+    for (const [landing, road, left] of waiting.slice(0, HAILING.tries)) {
+      const person = landing.near!;
+      const site = this.hail(person, landing, within(person, left), guard, owns);
+      if (site) {
+        site.ride = m;
+        this.takeRoad(m, road);
+        return;
+      }
+      landing.near = undefined;
     }
-    if (!spot) return;
+  }
+
+  private hail(
+    m: Mover,
+    landing: Landing,
+    most: number,
+    guard?: MoveGuard,
+    owns?: (p: WalkPoint) => boolean,
+  ): Site | undefined {
+    if (
+      this.visits.has(m) ||
+      this.cooldown.has(m) ||
+      (m.group?.length ?? 1) > HAILING.party ||
+      this.caught(m) ||
+      !this.free(m) ||
+      (m.waiting ?? 0) > 0 ||
+      !this.canIdle(m) ||
+      !this.onSegment(m) ||
+      !this.freeCurb(landing, owns)
+    )
+      return;
+    const back = this.standOff(m);
+    const spot = {
+      ...landing,
+      x: landing.x - landing.hy * back * this.perMeter,
+      y: landing.y + landing.hx * back * this.perMeter,
+      roadGap: landing.roadGap + back,
+    };
+    const lane = (m.avoid ?? 0) * this.perMeter;
+    const start = { x: m.x - m.hy * lane, y: m.y + m.hx * lane },
+      end = { x: spot.x, y: spot.y };
+    const { x, y } = landing.footing;
+    const home = this.landings.abeam(m, spot);
     // Half towards the traffic, half towards the road.
     const facing = {
       hx: (-spot.hx + spot.hy) * Math.SQRT1_2,
       hy: (-spot.hy - spot.hx) * Math.SQRT1_2,
     };
+    // Straight across to the curb, or else along the walk until it is beside them, and back again.
+    // Only fixed things and the place itself count: whoever is on the way now won't be by then.
+    const path = [
+      [start, end],
+      [start, { x, y }, end],
+    ].find((way) => {
+      const there = home ? [...way, home] : way;
+      return (
+        wayLeft(way) <= most * this.perMeter &&
+        this.wideEnough(m, there) &&
+        this.fits(m, there, undefined, owns) &&
+        this.standsAt(m, end, facing, guard)
+      );
+    });
+    if (!path) return;
     const site = curbSite(spot, HAILING.party, facing);
     this.sites.push(site);
-    if (this.reserve(m, this.sites.length - 1)) {
-      this.hails.push(site);
-      this.visits.get(m)!.home = this.curbs.abeam(m, spot);
-    } else this.sites.pop();
+    this.hails.push(site);
+    this.begin(m, site, 0, path);
+    this.visits.get(m)!.home = home;
+    this.hailing.set();
+    return site;
   }
 
   /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
@@ -2231,8 +2468,7 @@ export class LocalScenes {
       (m.v ?? m.speed) < HAILING.rolling * this.perMeter ||
       m.maneuver ||
       m.roadShift !== undefined ||
-      this.curbs.turning(m) ||
-      this.stopCooldown.has(m) ||
+      this.landings.turning(m) ||
       !this.hailing.rested(m)
     )
       return false;
@@ -2253,57 +2489,74 @@ export class LocalScenes {
     return true;
   }
 
-  /** Whether a driver stops for whoever waits at a curb. */
+  /** Whether a driver stops for whoever waits at a curb, or is just coming up to it. */
   private answers(m: Mover, site: Site, movers: readonly Mover[]): boolean {
+    const person = site.queue[0]!,
+      visit = this.visits.get(person);
     return (
-      this.visits.get(site.queue[0]!)?.state === 'wait' &&
-      !isFull(m) &&
-      !this.hailing.carries(m) &&
+      (visit?.state === 'wait' ||
+        (visit?.state === 'approach' &&
+          wayLeft([person, ...visit.path.slice(visit.next)]) < HAILING.last * this.perMeter)) &&
+      this.hailing.room(m) &&
       m.hx * site.hx + m.hy * site.hy >= HAILING.straight &&
       this.pullsOver(m, movers)
     );
   }
 
-  /** Someone aboard may call out to get off at the next good curb. */
-  private letOff(
+  /** With someone to let off, a driver takes the way to the nearest curb for it. */
+  private headFor(
     m: Mover,
-    movers: readonly Mover[],
-    brakingRoom: number,
+    dt: number,
+    near?: (x: number, y: number) => boolean,
     owns?: (p: WalkPoint) => boolean,
   ) {
+    const { hailing } = this,
+      rider = hailing.leaving(m),
+      ride = rider && hailing.riders.get(rider);
+    if (!ride || hailing.clock < (ride.look ?? 0)) return;
+    ride.look = hailing.clock + HAILING.look;
+    for (const [landing, road] of this.curbsAhead(m, HAILING.search, dt))
+      if ((!near || near(landing.x, landing.y)) && this.freeCurb(landing, owns))
+        return this.takeRoad(m, road);
+  }
+
+  /** Someone aboard may call out to get off at the next good curb. */
+  private letOff(m: Mover, movers: readonly Mover[], dt: number, owns?: (p: WalkPoint) => boolean) {
     const { hailing } = this;
-    const rider = hailing.due(m);
-    if (!rider || this.leaving(rider)) return;
-    const from = Math.max(
-      this.curbReach(m),
-      brakingRoom / this.perMeter + INTERACTIONS.stopPad,
-      INTERACTIONS.curbTightest * this.curbShift(m),
-    );
-    const spot = this.curbs.ahead(m, from, curbClearance(rider));
-    if (!spot || m.hx * spot.hx + m.hy * spot.hy < HAILING.straight) return;
-    const footing = this.curbs.footing(spot, 0);
-    if (
-      !footing ||
-      !inTile(footing) ||
-      !this.freeCurb(spot, owns) ||
-      !this.graph.clear(spot, footing) ||
-      !this.pullsOver(m, movers)
-    )
+    const rider = hailing.leaving(m);
+    if (!rider || this.alighting(rider)) return;
+    const [road] = this.roadsAhead(m, 0),
+      back = INTERACTIONS.curbTightest * this.curbShift(m);
+    const least = Math.max(this.brakingRoom(m, dt) / this.perMeter + INTERACTIONS.stopPad, back);
+    const most = Math.max(this.curbReach(m), least) + (m.v ?? 0) / this.perMeter;
+    for (const landing of (road && this.landings.along(road.code)) ?? []) {
+      const from = this.fromStop(m, landing);
+      if (ahead(landing, m) <= 0 || from < least) continue;
+      if (from > most) return;
+      if (
+        m.hx * landing.hx + m.hy * landing.hy < HAILING.straight ||
+        landing.after < roadOf(back, landing.roadGap) ||
+        !this.freeCurb(landing, owns) ||
+        !this.wideEnough(rider, [landing, landing.footing])
+      )
+        continue;
+      if (!this.pullsOver(m, movers)) return;
+      const time = between(hailing.rng, HAILING.dwell);
+      this.services.set(m, {
+        site: { ...curbSite(landing, 0), footing: landing.footing },
+        arriving: true,
+        boarded: 0,
+        from,
+        time,
+        patience: HAILING.arrival,
+        rider,
+        out: time - HAILING.out,
+      });
       return;
-    const time = between(hailing.rng, HAILING.dwell);
-    this.services.set(m, {
-      site: curbSite(spot, 0),
-      arriving: true,
-      boarded: 0,
-      from,
-      time,
-      patience: HAILING.arrival,
-      rider,
-      out: time - HAILING.out,
-    });
+    }
   }
   /** Whether a vehicle is already pulling over to let this rider off. */
-  private leaving(rider: Mover): boolean {
+  private alighting(rider: Mover): boolean {
     for (const service of this.services.values()) if (service.rider === rider) return true;
     return false;
   }
@@ -2322,22 +2575,23 @@ export class LocalScenes {
       service.rider = undefined;
       return;
     }
-    const door = this.door(m, service.site, rider, vehicleOffset);
-    const footing = this.curbs.footing(door, personSample(rider, service.time, 'alight'));
-    const d = footing ? dist(door, footing) : 0;
+    const door = this.door(m, service.site, rider, vehicleOffset),
+      footing = service.site.footing!;
+    const d = dist(door, footing);
     // Someone in the way at the door usually walks on within a moment.
     service.out! -= HAILING.out / 2;
-    if (
-      !footing ||
-      !d ||
-      !inTile(door) ||
-      (owns && !owns(door)) ||
-      !this.graph.clear(door, footing)
-    )
-      return;
+    if (!d || !inTile(door) || (owns && !owns(door)) || !this.graph.clear(door, footing)) return;
     const aboard = snapshotMover(rider);
-    const { line, from, dir } = footing;
-    Object.assign(rider, { ...door, line, from, dir, d: footing.d, avoid: 0 });
+    const dir = personSample(rider, service.time, 'alight') < 0.5 ? 1 : -1;
+    Object.assign(rider, {
+      ...door,
+      line: footing.line,
+      from: dir === 1 ? footing.v : footing.v + 1,
+      dir,
+      d: dir === 1 ? footing.d : footing.length - footing.d,
+      avoid: 0,
+      v: 0,
+    });
     rider.next = rider.came = undefined;
     // Nobody saw them turn while they rode, so their company keeps its places beside them.
     rider.momentFacing = rider.bend = rider.turning = rider.roadYaw = undefined;
@@ -2355,6 +2609,7 @@ export class LocalScenes {
     this.hailing.stopped(m);
     service.rider = undefined;
     this.returning(rider, visit);
+    this.relocated(rider);
   }
 
   speed(m: Mover, dt: number): number {
@@ -2381,20 +2636,31 @@ export class LocalScenes {
     return this.offsetAt(m, pose, normal, curb);
   }
   curbSite(m: Mover): WalkPoint | undefined {
-    return this.services.get(m)?.site ?? this.stopCooldown.get(m);
+    return (this.services.get(m) ?? this.stopCooldown.get(m))?.site;
   }
   /** Evaluate a future pose without substituting a copy for the service owner. */
   offsetAt(m: Mover, at: WalkPoint, normal: number, curb: number): number {
-    const site = this.curbSite(m);
-    if (!site) return normal;
-    const reach = Math.min(this.curbReach(m), this.services.get(m)?.from ?? Infinity);
-    const u = Math.max(0, 1 - this.fromStop(at, site) / reach);
+    const stop = this.services.get(m) ?? this.stopCooldown.get(m);
+    if (!stop) return normal;
+    const reach = Math.min(this.curbReach(m), stop.from ?? Infinity);
+    const u = Math.max(0, 1 - this.fromStop(at, stop.site) / reach);
     // A smoothstep, so the nose is straight both at the stop and where the move begins.
     return normal + (curb - normal) * u * u * (3 - 2 * u);
   }
   /** Road a curb move takes for this vehicle, m. */
   private curbReach(m: Mover): number {
     return Math.max(INTERACTIONS.curbBlend, INTERACTIONS.curbRun * this.curbShift(m));
+  }
+  /**
+   * How much farther off the road than a curb a party waits, m. A company needs more room than one
+   * person, and in coarse cells so does anyone: drivers brake for people whose cells reach into
+   * their way.
+   */
+  private standOff(m: Mover): number {
+    const reach = Math.max(0, ...(m.group ?? []).map((w) => Math.hypot(w.lateral, w.back)));
+    return (
+      Math.max(curbClearance(m), reach + this.cell() * Math.SQRT1_2 + HAILING.berth) - HAILING.curb
+    );
   }
   /** Metres to a stop, not counting how far it stands off the road. */
   private fromStop(at: WalkPoint, site: WalkPoint & Pick<Site, 'roadGap'>): number {
@@ -2404,8 +2670,10 @@ export class LocalScenes {
     return this.services.size > 0 || this.stopCooldown.size > 0;
   }
   merging(m: Mover): boolean {
-    const site = this.curbSite(m);
-    return !!site && this.fromStop(m, site) < this.curbReach(m);
+    const stop = this.services.get(m) ?? this.stopCooldown.get(m);
+    return (
+      !!stop && this.fromStop(m, stop.site) <= Math.min(this.curbReach(m), stop.from ?? Infinity)
+    );
   }
   hidden(m: Mover): boolean {
     const state = this.visits.get(m)?.state;
