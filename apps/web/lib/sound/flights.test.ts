@@ -1,0 +1,85 @@
+// @vitest-environment node
+import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Flights } from './flights';
+import { scene } from './scene.test-utils';
+
+const METER = 1 / 111_200;
+type BirdView = NonNullable<SoundingAgent['bird']>;
+const SITS = { pose: 2 } as const;
+const FLIES = { pose: 0 } as const;
+const FLEES = { pose: 1, flees: true } as const;
+type Doing = Omit<BirdView, 'species'>;
+const bird = (
+  id: number,
+  doing: Doing,
+  east = 0,
+  species: BirdView['species'] = 'maya',
+): SoundingAgent => ({
+  ...{ kind: 'bird', inspectionId: id, lng: east * METER, lat: 0 },
+  bird: { species, ...doing },
+});
+const flock = (doing: Doing, size = 8, species?: BirdView['species']) =>
+  Array.from({ length: size }, (_, id) => bird(id, doing, id, species));
+
+/** What is heard at each look, a quarter of a second apart. */
+const looks = (over: Partial<Surroundings>, ...agents: readonly SoundingAgent[][]) => {
+  const flights = new Flights();
+  return agents.map((seen, i) => flights.step(scene({ ...over, agents: seen }), i / 4));
+};
+
+beforeEach(() => void vi.spyOn(Math, 'random').mockReturnValue(0.5));
+afterEach(() => void vi.restoreAllMocks());
+
+it('hears a flock leave: the nearest few, one after another, and a scolding', () => {
+  const [sitting, leaving, gone] = looks({}, flock(SITS), flock(FLEES), flock(FLEES));
+  expect(sitting).toEqual([]);
+  const wings = leaving!.filter(({ name }) => name === 'wingsSmall');
+  expect(wings).toHaveLength(5);
+  wings.slice(1).forEach(({ delay }, i) => expect(delay).toBeGreaterThan(wings[i]!.delay));
+  expect(wings[0]!.delay).toBe(0);
+  expect(leaving!.at(-1)!.name).toBe('chirp');
+  expect(gone).toEqual([]);
+});
+
+it('gives each species its own wings', () => {
+  const heard = (species: BirdView['species']) =>
+    looks({}, flock(SITS, 1, species), flock(FLEES, 1, species))[1]!.map(({ name }) => name);
+  expect(heard('pigeon')).toEqual(['wingsPigeon']);
+  expect(heard('egret')).toEqual(['wingsBroad']);
+  expect(heard('swallow')).toEqual(['wingsSmall', 'twitter']);
+});
+
+it('hears birds in the air only as they start to swerve, and not again at once', () => {
+  const swerves = looks({}, [bird(1, FLIES)], [bird(1, FLEES)], [bird(1, FLIES)], [bird(1, FLEES)]);
+  expect(swerves.map((heard) => heard.length > 0)).toEqual([false, true, false, false]);
+  expect(looks({}, [bird(1, FLIES)], [bird(1, FLIES, 1)])).toEqual([[], []]);
+  // One that comes into view on the run was never seen to start.
+  expect(looks({}, [], [bird(1, FLEES)])).toEqual([[], []]);
+});
+
+it('is quieter for birds that go by themselves, and for those far off, unless pointed at', () => {
+  const gain = (doing: Doing, east = 0, zoom = 19) =>
+    looks({ zoom }, [bird(1, SITS, east)], [bird(1, doing, east)])[1]![0]?.level.gain ?? 0;
+  expect(gain(FLIES)).toBeGreaterThan(0);
+  expect(gain(FLIES)).toBeLessThan(gain(FLEES));
+  expect(gain(FLIES, 30)).toBeLessThan(gain(FLIES));
+  expect(gain(FLIES, 75)).toBe(0);
+  expect(gain(FLEES, 75)).toBeGreaterThan(0.2 * gain(FLEES));
+  expect(gain(FLEES, 0, 16)).toBeLessThan(gain(FLEES));
+  const east = looks({}, [bird(1, SITS, 60)], [bird(1, FLEES, 60)])[1]![0]!;
+  expect(east.level.pan).toBeGreaterThan(0.2);
+});
+
+it('leaves the crying to a bird that has just answered a click', () => {
+  const flights = new Flights();
+  flights.step(scene({ agents: flock(SITS) }), 0);
+  const heard = flights.step(scene({ agents: flock(FLEES) }), 0.25, new Set([3]));
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['wingsSmall']));
+});
+
+it('makes nothing of what happened while nobody was looking', () => {
+  const flights = new Flights();
+  flights.step(scene({ agents: flock(SITS) }), 0);
+  expect(flights.step(scene({ agents: flock(FLIES) }), 60)).toEqual([]);
+});

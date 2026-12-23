@@ -3,6 +3,7 @@ import { localMetricProjection, PROCESSION_GEOMETRY, type StreetRoute } from '@a
 import { ProcessionGlyph } from './procession-glyphs';
 import { eventActor } from './event-actors';
 import { formationLayout } from './formation-layout';
+import { formationPlaces } from './formation-places';
 import { GroundProcessionScene } from './procession-street';
 const street: StreetRoute = {
   id: 'test',
@@ -127,4 +128,27 @@ it('shares all 72 blocks, six bands and complete tail with the simulated actors'
       layout.blocks[i - 1]!.back + layout.blocks[i - 1]!.length,
     );
   expect(layout.tail).toBeGreaterThan(layout.blocks.at(-1)!.back + layout.blocks.at(-1)!.length);
+});
+
+it('places those who are drawn but not simulated along the formation, for sound', () => {
+  const devotees = formationPlaces(street, 0.5);
+  expect(devotees.length).toBeGreaterThan(1);
+  expect(devotees[0]!.lng).toBeGreaterThan(devotees.at(-1)!.lng);
+  const parade: StreetRoute = {
+    ...street,
+    kind: 'parade',
+    formation: {
+      columns: 6,
+      bands: 2,
+      contingents: 6,
+      ranks: 20,
+      band: 20,
+      color_guard: 6,
+      vehicles: [],
+    },
+  };
+  const marchers = formationPlaces(parade, 0.5);
+  expect(marchers.reduce((sum, { people }) => sum + people, 0)).toBeCloseTo(6 * 20 * 6);
+  // Nobody is on the route before it starts.
+  expect(formationPlaces(parade, 0)).toEqual([]);
 });
