@@ -116,6 +116,8 @@ const DONE: Progress = { stage: 'open', pit: 0, soil: 0, gravel: 0, surfaced: tr
 
 /** A place inside what is fenced off: m along the street from its middle, and right of the center line. */
 type Spot = readonly [along: number, across: number];
+const AHEAD: Spot = [1, 0];
+const BACK: Spot = [-1, 0];
 /** What someone does, where, and what they face there: along the street and across it. */
 type Task = { at: Spot; faces: Spot; work?: StreetWork };
 type Hand = { at: Spot; walked: number; task: Task; way?: Spot };
@@ -136,7 +138,7 @@ class Crew {
   private readonly curb: number;
   private readonly pit: { from: number; to: number; middle: number; lane: number; width: number };
   private readonly hands: Hand[] = [];
-  private readonly roller: { at: number; lane: number; passes: number };
+  private readonly roller: { at: number; lane: number; passes: number; runs: boolean };
 
   constructor(
     readonly site: RepairSite,
@@ -155,17 +157,13 @@ class Crew {
       lane: (inner + outer) / 2,
       width: outer - inner,
     };
-    this.roller = { at: to + PLACE.roller, lane: this.pit.lane, passes: 0 };
+    this.roller = { at: to + PLACE.roller, lane: this.pit.lane, passes: 0, runs: false };
   }
 
   /** Three jobs at each stage: whoever has each of them changes, what there is to do doesn't. */
   private tasks({ stage }: Progress, time: number, rains: boolean): readonly Task[] {
     const { pit, end, site } = this;
     const turn = Math.floor(time / REPAIR.shift);
-    const [back, ahead]: Spot[] = [
-      [-1, 0],
-      [1, 0],
-    ];
     if (rains)
       return [-1.4, 0, 1.4].map((by) => ({
         at: [pit.middle + by, this.curb - 0.4],
@@ -175,28 +173,28 @@ class Crew {
       // Out of the roller's way, where the soil was.
       const at = -end + PLACE.pit - 0.7;
       return [
-        { at: [at, pit.lane - 0.7], faces: ahead!, work: 'rake' },
-        { at: [at, pit.lane + 0.7], faces: ahead!, work: 'lean' },
-        { at: [at - 1.2, pit.lane], faces: ahead! },
+        { at: [at, pit.lane - 0.7], faces: AHEAD, work: 'rake' },
+        { at: [at, pit.lane + 0.7], faces: AHEAD, work: 'lean' },
+        { at: [at - 1.2, pit.lane], faces: AHEAD },
       ];
     }
     const leans = sample(site.seed, turn, 11) < REPAIR.leans;
     const digs: Task[] = [-0.3, 0.05].map((by, i) => ({
       at: [pit.middle + by * site.dig, pit.lane + (i ? 0.3 : -0.3)],
-      faces: back!,
+      faces: BACK,
       work: i && (leans || stage === 'cut') ? 'lean' : 'dig',
     }));
     if (stage !== 'cut')
       return [
         ...digs,
-        { at: [pit.to - 0.5, pit.lane], faces: stage === 'fill' ? back! : ahead!, work: 'rake' },
+        { at: [pit.to - 0.5, pit.lane], faces: stage === 'fill' ? BACK : AHEAD, work: 'rake' },
       ];
     // Along one edge and back along the other.
     const share = (Math.floor(time / REPAIR.drills) % 8) / 8,
       out = share < 0.5;
     const along = pit.from + 0.4 + (site.dig - 0.8) * (out ? 2 * share : 2 - 2 * share);
     const across = pit.lane + ((out ? -1 : 1) * pit.width) / 2;
-    return [...digs, { at: [along, across], faces: out ? ahead! : back!, work: 'drill' }];
+    return [...digs, { at: [along, across], faces: out ? AHEAD : BACK, work: 'drill' }];
   }
 
   /** Whether it takes the place of another, or a part of it. */
@@ -231,6 +229,7 @@ class Crew {
     const ends = [pit.from + reach, pit.to + reach] as const;
     const goal = rolls ? ends[roller.passes % 2]! : pit.to + PLACE.roller;
     const left = goal - roller.at;
+    roller.runs = rolls || Math.abs(left) >= REPAIR.there;
     if (Math.abs(left) < REPAIR.there) {
       if (rolls) roller.passes++;
       return;
@@ -266,8 +265,10 @@ class Crew {
       apart = Math.ceil(side / PLACE.cones);
     for (let i = 1; i < apart; i++) yield this.cone([side * (i / apart - 0.5), inner]);
     const driver: VisibleAgent = {
-      ...this.at([roller.at, roller.lane], [-1, 0], 1),
+      ...this.at([roller.at, roller.lane], BACK, 1),
       ...{ kind: 'vehicle', vehicle: 'roller', paint: Paint.yellow, flap: 0 },
+      // Its engine is off while it only stands there.
+      ...(!roller.runs && { parked: true }),
     };
     yield driver;
     for (const by of [-1, 1]) {
@@ -321,11 +322,7 @@ class Crew {
     amount: number,
   ): VisibleAgent {
     return {
-      ...this.at(
-        [along, this.pit.lane],
-        [1, 0],
-        { pit: 10, soil: 11, gravel: 12, patch: 13 }[kind],
-      ),
+      ...this.at([along, this.pit.lane], AHEAD, { pit: 10, soil: 11, gravel: 12, patch: 13 }[kind]),
       kind: 'person',
       flap: 0,
       prop: 'works',
@@ -335,7 +332,7 @@ class Crew {
   }
   private cone(at: Spot): VisibleAgent {
     return {
-      ...this.at(at, [1, 0], 20 + Math.round((at[0] + this.end) * 10)),
+      ...this.at(at, AHEAD, 20 + Math.round((at[0] + this.end) * 10)),
       kind: 'person',
       flap: 0,
       prop: 'works',
