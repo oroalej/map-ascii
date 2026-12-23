@@ -70,13 +70,13 @@ describe('where a street is dug up', () => {
       );
     expect(near({})).toBeLessThan(15);
     const north = [{ x: at.x, y: 1900 }, { x: at.x, y: 2100 }]; // prettier-ignore
-    const { reach, clear } = REPAIR_SITES;
+    const { reach, clear, walls } = REPAIR_SITES;
     const cases = {
       crossing: [(b) => b.area('crossing', [box(10, 25)]), reach],
       rails: [(b) => b.line(north, LifeLine.rail), reach],
       lights: [(b) => b.signal(at, 5, 0, Math.PI / 2, true), reach],
-      river: [(b) => b.line(north, LifeLine.river), clear.wall],
-      wall: [(b) => b.area('blocked', [box(20, 40)]), clear.wall],
+      river: [(b) => b.line(north, LifeLine.river), clear.bridge],
+      wall: [(b) => b.area('blocked', [box(20, 40)]), walls.own],
       hospital: [(b) => b.hospital('h', at, 20), clear.station],
       stop: [(b) => b.site({ x: at.x, y: at.y + 25 }, 0, 1), clear.stop - 1],
     } satisfies Record<
@@ -85,6 +85,26 @@ describe('where a street is dug up', () => {
     >;
     for (const [what, [more, meters]] of Object.entries(cases))
       expect(near({ more }), what).toBeGreaterThan(meters);
+  });
+
+  it('leaves room for a bus to swing round them where a house stands at the curb', () => {
+    const house = { x: 3000, reaches: 20 };
+    const corners = [[-1, 2015], [1, 2015], [1, 2080], [-1, 2080], [-1, 2015]] as const; // prettier-ignore
+    const life = town({
+      streets: [2000],
+      more: (b) => {
+        const ring = corners.map(([by, y]) => ({ x: house.x + by * house.reaches, y }));
+        b.area('blocked', [ring]);
+      },
+    });
+    const { own, other } = REPAIR_SITES.walls;
+    const all = places(life).filter(({ x }) => Math.abs(x - house.x) / perMeter < own);
+    expect(all.length).toBeGreaterThan(0);
+    for (const { x, hx } of all) {
+      // On the side across from it: south is on the right of whoever goes east.
+      expect(hx).toBeLessThan(0);
+      expect(Math.abs(x - house.x) / perMeter).toBeGreaterThan(other);
+    }
   });
 
   it('keeps off the streets of events, and out of the way of emergency crews', () => {

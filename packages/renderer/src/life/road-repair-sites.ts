@@ -47,11 +47,15 @@ export const REPAIR_SITES = {
   /** Between two places looked at along a street, m. */
   every: 4,
   /**
-   * How far they keep from where people wait for a ride, from a bridge or a wall that stands in the
-   * street by more than `curb` in all, from the way out of a hospital or a station, and from where
-   * an event goes, m.
+   * How far they keep from where people wait for a ride, from a bridge, from the way out of a hospital
+   * or a station, and from where an event goes, m.
    */
-  clear: { stop: 40, wall: 8, curb: 0.6, station: 45, event: 24 },
+  clear: { stop: 40, bridge: 8, station: 45, event: 24 },
+  /**
+   * No wall is this near the curb, m, for so far either way from the middle: on their own side, and on
+   * the other one, where a bus has to swing round them.
+   */
+  walls: { curb: 0.1, own: 36, other: 24 },
   /** How long the dig itself is, m, and how much more they fence off, for their heaps and tools. */
   dig: [5.5, 7],
   around: 12,
@@ -125,11 +129,12 @@ export const narrowOf = (
   across: [REPAIR_SITES.inner, site.width / 2 + REPAIR_SITES.beyond],
 });
 
-/**
- * A piece of street with room for a crew and a queue: between two junctions, say. Its places are m from
- * the street's start.
- */
-type Stretch = { seed: number; line: number; places: number[] };
+/** Along its line (1) or against it: with the lane to dig up on the right. */
+type Side = 1 | -1;
+/** m from a street's start, and the sides with room for a crew. */
+type Place = { at: number; sides: Side[] };
+/** A piece of street with room for a crew and a queue: between two junctions, say. */
+type Stretch = { seed: number; line: number; places: Place[] };
 type Line = { points: Point[]; along: number[] };
 
 function lineOf({ geo, perMeter }: RepairTile, line: number): Line {
@@ -171,6 +176,7 @@ function straightAt(road: Line, at: number, half: number, perMeter: number): Poi
   return { x: hx, y: hy };
 }
 
+const SIDES: readonly Side[] = [1, -1];
 const LONGEST = REPAIR_SITES.dig[1] + REPAIR_SITES.around;
 
 type Wall = { rings: Polygon; box: ReturnType<typeof boundsOf> };
@@ -197,8 +203,8 @@ const barriersIn = ({ geo }: RepairTile): Barriers => ({
     .filter(({ water, kind }) => water || kind === 'blocked' || kind === 'vehicle-blocked')
     .map(({ rings }) => wallOf(rings)),
 });
-/** Whether what the tile itself has is in the way of a crew: water or walls, or people who wait. */
-function builtOver({ geo, perMeter }: RepairTile, road: Body, { rivers, walls }: Barriers) {
+/** Whether a crew would be on a bridge, by people who wait or before a hospital. */
+function occupied({ geo, perMeter }: RepairTile, road: Body, rivers: readonly number[]) {
   const { clear } = REPAIR_SITES;
   const near = (x: number, y: number, meters: number) =>
     Math.hypot(x - road.x, y - road.y) < meters * perMeter;
@@ -214,7 +220,21 @@ function builtOver({ geo, perMeter }: RepairTile, road: Body, { rivers, walls }:
   for (const line of rivers)
     for (let v = geo.starts[line]! + 1; v < geo.starts[line + 1]!; v++)
       if (segmentCrossing(from, to, vertex(v - 1), vertex(v))) return true;
-  return meets(road, walls);
+  return false;
+}
+/** Whether no wall keeps a crew from the right side of a street, or traffic from the left one. */
+function clearOfWalls({ x, y, hx, hy, width }: Omit<Body, 'length'>, pm: number, walls: Wall[]) {
+  const { curb, own, other } = REPAIR_SITES.walls;
+  const half = width / 2 + curb * pm;
+  return (
+    [
+      [1, own],
+      [-1, other],
+    ] as const
+  ).every(([right, reach]) => {
+    const middle = { x: x - (right * hy * half) / 2, y: y + (right * hx * half) / 2 };
+    return !meets({ ...middle, hx, hy, length: 2 * reach * pm, width: half }, walls);
+  });
 }
 
 const stretches = new WeakMap<RepairTile['geo'], readonly Stretch[]>();
@@ -263,10 +283,13 @@ function stretchesIn(life: RepairTile): readonly Stretch[] {
         out.push((stretch = { seed: seedOf(id), line, places: [] }));
       }
       const way = straightAt(road, at, LONGEST / 2, perMeter);
-      const length = (LONGEST + 2 * clear.wall) * perMeter,
-        across = (wide - clear.curb) * perMeter;
-      const fenced = way && { ...p, hx: way.x, hy: way.y, length, width: across };
-      if (fenced && !builtOver(life, fenced, barriers)) stretch.places.push(at);
+      const length = (LONGEST + 2 * clear.bridge) * perMeter;
+      const here = way && { ...p, hx: way.x, hy: way.y, length, width: wide * perMeter };
+      if (!here || occupied(life, here, barriers.rivers)) continue;
+      const sides = SIDES.filter((side) =>
+        clearOfWalls({ ...here, hx: here.hx * side, hy: here.hy * side }, perMeter, barriers.walls),
+      );
+      if (sides.length) stretch.places.push({ at, sides });
     }
   }
   const found = out.filter(({ places }) => places.length);
@@ -303,20 +326,21 @@ function freeStretches(life: RepairTile, kept: KeptClear): readonly Stretch[] {
   const found = all.flatMap((stretch) => {
     const { line } = stretch,
       road = lineOf(life, line);
-    const places = stretch.places.filter((at) => {
+    const places = stretch.places.flatMap(({ at, sides }): Place[] => {
       const p = pointAt(road, at),
         { x: hx, y: hy } = straightAt(road, at, LONGEST / 2, perMeter)!;
       const wide = geo.widths[line]!,
         length = (LONGEST + 2 * clear.event) * perMeter;
-      return (
-        !stations.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < clear.station * perMeter) &&
-        !meets({ ...p, hx, hy, length, width: wide * perMeter }, events) &&
-        (kept.fits?.(
-          life,
-          narrowOf(life, { id: '', ...p, hx, hy, width: wide, length: LONGEST }),
-        ) ??
-          true)
-      );
+      if (
+        stations.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < clear.station * perMeter) ||
+        meets({ ...p, hx, hy, length, width: wide * perMeter }, events)
+      )
+        return [];
+      const free = sides.filter((side) => {
+        const site = { id: '', ...p, hx: hx * side, hy: hy * side, width: wide, length: LONGEST };
+        return kept.fits?.(life, narrowOf(life, site)) ?? true;
+      });
+      return free.length ? [{ at, sides: free }] : [];
     });
     return places.length ? [{ ...stretch, places }] : [];
   });
@@ -343,11 +367,10 @@ export function repairSite(
   const { line, places } = all[turn % count]!,
     road = lineOf(life, line),
     own = (tag: number) => sample(seed, 0, tag);
-  const at = places[Math.floor(own(1) * places.length)]!,
+  const { at, sides } = places[Math.floor(own(1) * places.length)]!,
     { x, y } = pointAt(road, at),
     way = straightAt(road, at, LONGEST / 2, perMeter)!,
-    // Which of its two lanes.
-    side = own(2) < 0.5 ? 1 : -1;
+    side = sides[Math.floor(own(2) * sides.length)]!;
   const dig = between(own.bind(undefined, 3), REPAIR_SITES.dig);
   return {
     id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(x)}/${Math.round(y)}`,
