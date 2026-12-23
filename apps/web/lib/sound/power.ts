@@ -1,6 +1,6 @@
 /** What the power sounds like: a streetlight that is switched, and a block that loses it. */
-import { between, buffer, type Build, filter, nth, strike, tone } from './dsp';
-import { replay, say, tune } from './places';
+import { between, buffer, type Build, filter, noise, nth, puff, strike, tone } from './dsp';
+import { crackle, replay, say, tune } from './places';
 
 /** How loud each harmonic of the mains is. A small speaker plays only the higher ones. */
 export const HUM = [1, 0.7, 0.45, 0.2, 0.08] as const;
@@ -59,6 +59,28 @@ export const POWER_SHOTS = {
     strike(out, 0.012, 690, 0.018, 0.25, false);
     tone(out, 0.05, 0.9, [0, 120, 0.25, 114, 1, 50], [0, 0, 0.06, 0.5, 0.5, 0.35, 1, 0], HUM);
     return filter(out, 'low', 1800, 0.6, false);
+  },
+
+  // A line comes down in a storm: a dull bang up the street, and the arc that spits after it.
+  bang(rand) {
+    const out = buffer(1.3);
+    const low = filter(noise(16384, rand), 'low', 380, 0.7);
+    strike(out, 0.01, 72, 0.07, 0.5, false);
+    strike(out, 0.01, 131, 0.04, 0.45, false);
+    puff(out, low, 0.01, 0.002, 0.09, 2.2, rand);
+    // It buzzes at twice the mains for as long as it burns, and goes out in ticks.
+    tone(out, 0.05, 0.34, 120, [0, 0, 0.1, 0.5, 0.6, 0.3, 1, 0], HUM);
+    crackle(out, 0.06, 0.95, 60, [900, 3400], 0.5, rand);
+    return filter(out, 'low', 2600, 0.6, false);
+  },
+
+  // The line spits: a short buzz, and a few ticks with it.
+  arc(rand, take) {
+    const out = buffer(0.6);
+    const burns = nth([0.16, 0.24, 0.1], take);
+    tone(out, 0.01, burns, 120, [0, 0, 0.1, 0.8, 0.5, 0.35, 0.7, 0.7, 1, 0], HUM);
+    crackle(out, 0.01, burns + 0.22, 26, [900, 3200], 0.5, rand);
+    return filter(out, 'low', 2400, 0.6, false);
   },
 
   // And it comes back: the same hum climbs to its note.

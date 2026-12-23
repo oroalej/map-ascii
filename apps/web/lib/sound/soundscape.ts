@@ -7,7 +7,7 @@ import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
-import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, buildingOf, byItself, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
@@ -170,9 +170,10 @@ export function startSoundscape(
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
     if (!sounds.length) return;
-    if (tap.kind === 'signal' && tap.went === 'mended') {
-      // Nobody clicked: it is heard from where it stands, like the flasher that stops.
-      const near = closeness(hearFrom(s, tap), carryOf('flasher'));
+    const unasked = byItself(tap);
+    if (unasked) {
+      // Nobody clicked: it is heard from where it stands.
+      const near = closeness(hearFrom(s, tap), carryOf(unasked));
       const gain = nearness(s.zoom) * fade(near);
       if (gain > 0) for (const sound of sounds) say(sound, { gain, near, pan: panOf(s, tap) });
       return;

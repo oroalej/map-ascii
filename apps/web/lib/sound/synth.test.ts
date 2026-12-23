@@ -280,6 +280,8 @@ describe('synthesize', () => {
     for (const [name, take] of all([
       'ballast',
       'clunk',
+      'bang',
+      'arc',
       'hum',
       'aww',
       'shout',
