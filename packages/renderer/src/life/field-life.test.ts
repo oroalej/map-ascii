@@ -29,7 +29,7 @@ import {
   type FieldInput,
 } from './field-life';
 import { VEHICLES } from './vehicles';
-import { PUFF_STRIDE } from './exhaust';
+import { PUFF_STRIDE, puffLook } from './exhaust';
 import { PALAY_SHOW_SHARE } from './config';
 
 const TILE: TileAddress = { z: 16, x: 55_800, y: 30_200 };
@@ -259,7 +259,7 @@ describe('straw smoke', () => {
       expect((p.x - origin.x) * perUnit).toBeCloseTo(age * FIELD_LIFE.smokeLength, 0);
       expect(age).toBeGreaterThanOrEqual(0);
       expect(age).toBeLessThan(1);
-      expect(frame.puffs[i + 4]).toBe(1);
+      expect(frame.puffs[i + 4]).toBe(puffLook('straw', true));
     }
   });
 

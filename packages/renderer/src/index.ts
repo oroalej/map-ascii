@@ -1558,6 +1558,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             [camera.lng, camera.lat],
             {
               rain: rainOnLife(),
+              wet: wetness?.wet ?? 0,
               sunAltitude: sun?.altitude ?? 0,
               // Real seconds, so a fixed hour still shows them at work.
               ...((activity.harvest || options.cityLife?.flyways || dismissal !== null) && {

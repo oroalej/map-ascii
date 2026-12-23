@@ -4,6 +4,7 @@ import { LifeBuilder, LifeLine } from './geometry';
 import { hashString, LifeWorld, TileLife, type Mover } from './simulate';
 import { signalState } from './signals';
 import {
+  TURN_SIGNAL,
   hasTurnSignals,
   SIGNAL_VEHICLES,
   turnSide,
@@ -216,13 +217,14 @@ describe('turn indicators', () => {
     expect(outputs[2]).toEqual(outputs[0]);
   });
 
-  it('blinks on the simulation clock with a seeded half-second duty cycle', () => {
+  it('blinks on the simulation clock with a seeded duty cycle', () => {
     const routing = { seed: 0, turns: 1, signal: { side: 'right' as const, remaining: 10 } };
     expect(visibleTurnSignal(routing, 0)).toEqual({ side: 'right', on: true });
-    expect(visibleTurnSignal(routing, 0.49)?.on).toBe(true);
-    expect(visibleTurnSignal(routing, 0.5)?.on).toBe(false);
-    expect(visibleTurnSignal(routing, 1)?.on).toBe(true);
-    expect(visibleTurnSignal({ ...routing, seed: 0x8000_0000 }, 0)?.on).toBe(false);
+    const { period, duty } = TURN_SIGNAL;
+    expect(visibleTurnSignal(routing, period * duty - 0.01)?.on).toBe(true);
+    expect(visibleTurnSignal(routing, period * duty + 0.01)?.on).toBe(false);
+    expect(visibleTurnSignal(routing, period + 0.01)?.on).toBe(true);
+    expect(visibleTurnSignal({ ...routing, seed: 0x8000_0000 }, 0.01)?.on).toBe(false);
   });
 
   it('exposes turn phases through visible agents and releases tile-owned state', () => {

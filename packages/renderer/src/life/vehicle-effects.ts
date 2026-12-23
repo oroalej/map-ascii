@@ -9,6 +9,7 @@ import {
   exhaustKind,
   PUFF,
   type ExhaustEmitter,
+  type Blow,
   type PuffKind,
   type Wind,
 } from './exhaust';
@@ -20,6 +21,9 @@ import { frameBetween } from './frames';
 import { hashString } from './random';
 import type { Mover, TileLife } from './simulate';
 import { metricGust, type CursorGust } from './pointer';
+
+/** How wet a street has to be for wheels to throw up spray (life/rain.ts), and how fast they turn, m/s. */
+export const SPRAY = { wet: 0.35, from: 2.5 } as const;
 
 export type VehicleEffects = {
   brake: number;
@@ -105,6 +109,7 @@ export class VehicleEffectTracker {
     wind: Wind,
     nextSourceId?: () => number,
     gust?: CursorGust,
+    blow?: Blow,
   ) {
     this.count = 0;
     this.clock = clock;
@@ -129,6 +134,7 @@ export class VehicleEffectTracker {
       wind,
       this.tile.perMeter,
       gust ? metricGust(gust, this.tile.tile, this.tile.perMeter) : undefined,
+      blow,
     );
     if (this.minimum > MAX_MOTOR_LENGTH) {
       if (this.enabled) this.pause(clock - dt);
@@ -296,16 +302,12 @@ export class VehicleEffectTracker {
       const brake = brakeHold(state.brake, r.v, v, dt, held);
       if (state.brake !== brake) state.brake = brake;
       const kind = c.kind;
-      if (
-        kind &&
-        (r.v < PUFF.pullAway.v ||
-          v < PUFF.pullAway.v ||
-          (state.exhaust && state.exhaust.burstNext < state.exhaust.burstCount))
-      ) {
+      if (kind) {
         const e = (state.exhaust ??= emitter(
           m.routing?.seed ??
             hashString(`${this.seed()}/exhaust/${m.vehicle}/${m.line}/${m.x}/${m.y}`),
           clock - dt,
+          m.vehicle,
         ));
         const due =
           e.nextIdle <= clock + 1e-9 ||
@@ -313,7 +315,7 @@ export class VehicleEffectTracker {
           (r.v < PUFF.pullAway.v &&
             v >= PUFF.pullAway.v &&
             stoppedFor(e, clock) >= PUFF.pullAway.minStop - 1e-9) ||
-          dt >= PUFF.idle[0];
+          dt >= PUFF.trail.heavy[0];
         stepEmitter(
           e,
           kind,
@@ -322,14 +324,14 @@ export class VehicleEffectTracker {
           clock,
           dt,
           due
-            ? (at, life, spread) => {
+            ? (at, life, spread, thick) => {
                 const end = owner.pose(m);
                 const frame = frameBetween(this.tile.tile, owner.tile);
                 owner.puffs.add(
                   spawnPuff(
                     state.sourceId!,
                     m.vehicle!,
-                    kind,
+                    { kind, thick },
                     {
                       x: frame.x + r.x * frame.scale,
                       y: frame.y + r.y * frame.scale,
@@ -350,10 +352,6 @@ export class VehicleEffectTracker {
               }
             : NO_PUFF,
         );
-      } else if (state.exhaust) {
-        state.exhaust.clock = clock;
-        state.exhaust.stoppedSince = undefined;
-        state.exhaust.nextIdle = Infinity;
       }
       if (owner !== this.tile) owner.effects.adopt(m, clock, state);
       c.wake = state.exhaust ? emitterWake(state.exhaust) : Infinity;
