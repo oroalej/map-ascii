@@ -514,6 +514,66 @@ describe('cross-zoom continuity', () => {
 });
 
 describe('transactional adoption', () => {
+  it.each([
+    ['on the way into', 0],
+    ['on the way out of', 1],
+  ] as const)('keeps a vehicle in its lane %s a turn at a seam', (_, line) => {
+    // The same junction, just past the edge of one tile and just inside the next.
+    const next = { ...left, x: left.x + 1 };
+    const build = (x: number, ids: number[]) => {
+      const b = new LifeBuilder();
+      const arms: Record<number, { x: number; y: number }[]> = {
+        77: [
+          { x: x - 900, y: 2000 },
+          { x, y: 2000 },
+        ],
+        88: [
+          { x, y: 2000 },
+          { x: x + 200, y: 2900 },
+        ],
+        99: [
+          { x, y: 2000 },
+          { x: x + 900, y: 1900 },
+        ],
+      };
+      for (const id of ids) b.line(arms[id]!, LifeLine.roadMajor, id === 88 ? 14 : 8, id);
+      return b.finish();
+    };
+    const source = new TileLife(left, build(4100, [77, 88, 99]), 1),
+      target = new TileLife(next, build(4, [99, 88, 77]), 2);
+    source.movers.length = target.movers.length = 0;
+    const m = continuityMover(source, 0);
+    const pm = source.perMeter,
+      d = line ? 2 * pm : 900 - 2 * pm,
+      way = line ? Math.hypot(200, 900) : 900;
+    Object.assign(m, {
+      line,
+      from: line * 2,
+      d,
+      hx: line ? 200 / way : 1,
+      hy: line ? 900 / way : 0,
+      came: line ? 1 : undefined,
+      next: line ? undefined : 2,
+      routing: undefined,
+    });
+    m.x = (line ? 4100 : 3200) + m.hx * d;
+    m.y = 2000 + m.hy * d;
+    source.movers.push(m);
+    const was = source.pose(m),
+      from = tileToLngLat(left, was);
+    // It is round part of the turn.
+    expect(was.hy).toBeGreaterThan(0.1);
+    expect(was.hx).toBeGreaterThan(0.3);
+    expect(target.adoptFrom(m, source)).toBe(true);
+    const now = target.pose(m),
+      to = tileToLngLat(next, now);
+    expect(m.came).toBe(line ? 5 : undefined);
+    expect(m.next).toBe(line ? undefined : 2);
+    expect(to[0]).toBeCloseTo(from[0], 8);
+    expect(to[1]).toBeCloseTo(from[1], 8);
+    expect(now.hx).toBeCloseTo(was.hx, 5);
+    expect(now.hy).toBeCloseTo(was.hy, 5);
+  });
   it.each([1, -1] as const)(
     'keeps repeated-coordinate routing on the first matching arm (direction %i)',
     (dir) => {

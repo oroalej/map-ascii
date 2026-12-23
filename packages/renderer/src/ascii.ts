@@ -126,6 +126,8 @@ export type AsciiFrame = {
   drawMoving?: (grid: PickGrid) => void;
   /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
   shake?: readonly [number, number];
+  /** Whoever glides between those characters, over the printed map, with what the print is given. */
+  printMoving?: (grid: PickGrid, given: Record<string, unknown>) => void;
   font: string;
 };
 
@@ -161,7 +163,10 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
   };
 }
 
-/** Turn the scene into characters, on the canvas, and set the names over them. */
+/**
+ * Turn the scene into characters, on the canvas, and set the names over them. Whoever glides comes
+ * last, and keeps off the names (drawings/glide.ts).
+ */
 export function asciiPass(
   gl: GL,
   programs: Programs,
@@ -194,6 +199,8 @@ export function asciiPass(
     base,
     offset,
     metersPerPx: metersPerCssPx(view.camera) / dpr,
+    picks: target.picks,
+    framebuffer: target.framebuffer,
   };
   if (frame.fresh) {
     gl.activeTexture(gl.TEXTURE0);
@@ -253,34 +260,32 @@ export function asciiPass(
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);
   gl.useProgram(print.program);
-  setChangedUniforms(
-    print,
-    {
-      u_picks: target.picks,
-      u_scene: scene.texture,
-      u_size: [scene.width, scene.height],
-      u_letters: target.letters.ink,
-      u_overlay: targets.overlayTex,
-      u_height: height,
-      u_box: box,
-      u_offset: offset,
-      u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
-      u_labelCell: [view.labelDev.w, view.labelDev.h],
-      u_paper: ASCII.paper,
-      u_columns: ASCII.columns,
-      u_labels: label.atlasTex,
-      u_labelColumns: label.atlas.columns,
-      u_labelColor: frame.labelColor,
-      u_base: ground,
-      u_time: frame.time,
-      u_rain: weather.rain,
-      u_rainSlant: slant[0],
-      u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
-      u_rainColor: frame.rainColor,
-      u_dpr: dpr,
-    },
-    programs.fullUniforms,
-  );
+  const given = {
+    u_picks: target.picks,
+    u_scene: scene.texture,
+    u_size: [scene.width, scene.height],
+    u_letters: target.letters.ink,
+    u_overlay: targets.overlayTex,
+    u_height: height,
+    u_box: box,
+    u_offset: offset,
+    u_labelShift: [labelGrid.shiftX, labelGrid.shiftY],
+    u_labelCell: [view.labelDev.w, view.labelDev.h],
+    u_paper: ASCII.paper,
+    u_columns: ASCII.columns,
+    u_labels: label.atlasTex,
+    u_labelColumns: label.atlas.columns,
+    u_labelColor: frame.labelColor,
+    u_base: ground,
+    u_time: frame.time,
+    u_rain: weather.rain,
+    u_rainSlant: slant[0],
+    u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
+    u_rainColor: frame.rainColor,
+    u_dpr: dpr,
+  };
+  setChangedUniforms(print, given, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  frame.printMoving?.(at, given);
   gl.bindVertexArray(null);
 }

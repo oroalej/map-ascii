@@ -1,6 +1,13 @@
 import { pointInPolygon, type CityHistory, type SceneAct } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import type { TileFeatureLike, TileLayerLike } from '../raster/geometry';
+import {
+  buildTileGeometry,
+  createIdRegistry,
+  type TileFeatureLike,
+  type TileLayerLike,
+} from '../raster/geometry';
+import { onSegment } from '../raster/road-lines';
+import { ROAD_STRIDE, RoadShape } from '../raster/road-records';
 import { EXTENT, signedArea, tileToLngLat, type TilePoint } from '../raster/tile-space';
 import { centerOf, cutOut } from './clearings';
 import { clipLine, clipRing, createEraTiles, cutLine } from './era';
@@ -296,6 +303,73 @@ it("stands today's buildings and streets in for the old ones on ground the town 
   });
   const inside = propertiesIn(seen.layers({ town }, tile, 1976, 16)).map((p) => p.id);
   expect(inside).toEqual(['known', 'street', 'old', 'satellite', 'dated', 'history/town#name']);
+});
+
+it('draws the streets of a past year whole, along the curves of their bends', () => {
+  const [west, north] = at(0, 0);
+  const cell = at(2000, 0)[0] - west;
+  const road = (id: string, line: [number, number][], width?: number) => ({
+    ...{ id, class: 'road_mid' as const, start_year: 1954, width },
+    geometry: { type: 'LineString' as const, coordinates: line.map(([x, y]) => at(x, y)) },
+  });
+  const corner: [number, number][] = [
+    [300, 1500],
+    [1500, 1500],
+    [1500, 2700],
+  ];
+  const street: TileFeatureLike = {
+    type: 2,
+    properties: { id: 'street', class: 'road_minor', width: 6 },
+    // It bends 43 units before the ground the town had reached by 1990 ends.
+    loadGeometry: () => [
+      [
+        { x: 1957, y: 700 },
+        { x: 1957, y: 300 },
+        { x: 3900, y: 300 },
+      ],
+    ],
+  };
+  const measured = createEraTiles({
+    ...{ ...history, settlements: [] },
+    features: [road('history/avenue', corner), road('history/side', [corner[1]!, [2500, 900]], 5)],
+    builtUp: { years: [1990, 2000], west, north, cell, rows: ['01'] },
+  });
+  const town = { extent: EXTENT, length: 1, feature: () => street };
+  const drawn = (year: number) => {
+    const { roads } = buildTileGeometry(
+      measured.layers({ town }, tile, year, 16),
+      createIdRegistry(),
+      tile,
+      16,
+    );
+    const { records, unitMeters } = roads!;
+    expect(records.every(Number.isFinite)).toBe(true);
+    const all = Array.from({ length: records.length / ROAD_STRIDE }, (_, i) =>
+      records.slice(i * ROAD_STRIDE, (i + 1) * ROAD_STRIDE),
+    ).filter((r) => (r[6]! & 7) === RoadShape.carriageway);
+    /** How far a place is from the middle of a street, m, and how wide that is. */
+    return (x: number, y: number) =>
+      all
+        .map(([ax, ay, bx, by, half]) => ({
+          off: onSegment({ x, y }, { x: ax!, y: ay! }, { x: bx!, y: by! }).off * unitMeters,
+          half: half!,
+        }))
+        .reduce((a, b) => (b.off < a.off ? b : a));
+  };
+  // The pack gives the avenue no width: it is as wide as the pipeline makes such a street.
+  const before = drawn(1960);
+  for (const [x, y] of [...corner, [900, 1500], [2000, 1200]] as const)
+    expect(before(x, y).off).toBeLessThan(0.1);
+  expect(before(900, 1500).half).toBe(5);
+  expect(before(2000, 1200).half).toBe(2.5);
+  expect(before(1957, 500).off).toBeGreaterThan(50);
+  // By 1990 the town has its street as far as it reached, and by 2000 the whole bend, rounded.
+  const [first, later] = [drawn(1990), drawn(2000)];
+  expect(first(1957, 500).off).toBeLessThan(0.1);
+  expect(first(3000, 300).off).toBeGreaterThan(50);
+  expect(later(3000, 300).off).toBeLessThan(0.1);
+  expect(later(1957, 300).off).toBeGreaterThan(3);
+  expect(later(1957, 300).off).toBeLessThan(4);
 });
 
 it('cuts a line to the ground it may cross', () => {

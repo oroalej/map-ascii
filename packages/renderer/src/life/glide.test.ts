@@ -1,0 +1,331 @@
+import { describe, expect, it } from 'vitest';
+import { GLIDE, Glide, sameOrder } from './glide';
+import type { FrameView } from './host';
+import type { VisibleAgent } from './simulate';
+
+const METER = 1 / 111_320;
+const LAT = 13.6;
+const WIDE = Math.cos((LAT * Math.PI) / 180);
+/** Someone so many meters east and north, heading so many degrees counterclockwise from east. */
+const agent = (
+  id: number | undefined,
+  east: number,
+  {
+    north = 0,
+    heading = 0,
+    ...over
+  }: Partial<VisibleAgent> & { north?: number; heading?: number } = {},
+): VisibleAgent => {
+  const [c, s] = [Math.cos((heading * Math.PI) / 180), Math.sin((heading * Math.PI) / 180)];
+  const at = (x: number, y: number): [number, number] => [(x * METER) / WIDE, LAT + y * METER];
+  const [lng, lat] = at(east, north);
+  return {
+    kind: 'vehicle',
+    vehicle: 'car',
+    lng,
+    lat,
+    ahead: at(east + c, north + s),
+    side: at(east + s, north - c),
+    flap: 0,
+    ...(id !== undefined && { inspectionId: id }),
+    ...over,
+  };
+};
+const view = (at: number | undefined, agents: VisibleAgent[], over: Partial<FrameView> = {}) => ({
+  agents,
+  at,
+  generation: 1,
+  folklore: { sprites: [], haunts: [] },
+  puffs: new Float64Array(0),
+  procession: undefined,
+  signalClock: 0,
+  cellGuard: () => undefined,
+  ...over,
+});
+const east = ({ lng }: VisibleAgent) => (lng * WIDE) / METER;
+const heading = ({ lng, lat, ahead }: VisibleAgent) =>
+  (Math.atan2(ahead![1] - lat, (ahead![0] - lng) * WIDE) * 180) / Math.PI;
+
+/** One answer reached, and the next one in `gap` later. */
+const between = (from: VisibleAgent[], to: VisibleAgent[], gap = 0.05) => {
+  const glide = new Glide();
+  glide.accept(view(0, from), 0);
+  glide.advance(gap);
+  glide.accept(view(gap, to), gap);
+  let now = gap;
+  return {
+    glide,
+    /** Goes on by this share of the gap; the clock is a touch slow until it has its `spareS`. */
+    on: (share: number) => {
+      glide.advance((now += (share * gap) / (1 - GLIDE.spareS / GLIDE.settleS)));
+      return glide.agents;
+    },
+  };
+};
+
+/**
+ * Frames `frameS` apart, with a step asked for every `gapS` or as soon as the last is
+ * answered, `late()` seconds after: how far a car at 10 m/s is seen to go in each frame.
+ */
+const drive = (frameS: number, gapS: number, late: (step: number) => number, seconds = 20) => {
+  const glide = new Glide();
+  const went: number[] = [];
+  let pending: { view: FrameView; due: number } | undefined;
+  let [asked, step, was] = [-Infinity, 0, NaN];
+  for (let now = 0; now < seconds; now += frameS) {
+    if (pending && now >= pending.due) {
+      glide.accept(pending.view, now);
+      pending = undefined;
+    }
+    if (!pending && now - asked >= gapS - 0.004) {
+      asked = now;
+      pending = { view: view(now, [agent(1, now * 10)]), due: now + late(step++) };
+    }
+    glide.advance(now);
+    const seen = glide.agents[0];
+    if (!seen) continue;
+    // Never ahead of the simulation, nor far behind it.
+    expect(east(seen)).toBeLessThanOrEqual(now * 10 + 1e-6);
+    if (!Number.isNaN(was)) went.push(east(seen) - was);
+    was = east(seen);
+  }
+  return went;
+};
+/** Pseudo-random and the same every time, 0-1. */
+const dice = (step: number) => (Math.sin(step * 12.9898) * 43758.5453) % 1;
+
+describe('Glide', () => {
+  it.each([
+    ['60 fps', 1 / 60, 0.05],
+    ['30 fps', 1 / 30, 0.066],
+    ['144 fps', 1 / 144, 0.04],
+    ['60 fps on a slow machine', 1 / 60, 0.09, 0.08],
+  ])('goes evenly at %s though answers come unevenly', (_name, frameS, gapS, tookS = 0.008) => {
+    const went = drive(frameS, gapS, (step) => tookS + 0.045 * Math.abs(dice(step)));
+    const pace = went.slice(Math.ceil(5 / frameS)).map((far) => far / (frameS * 10));
+    expect(Math.min(...went)).toBeGreaterThanOrEqual(-1e-6);
+    // All but one frame in a hundred, when an answer is later than any before it.
+    expect(pace.filter((of) => Math.abs(of - 1) > 0.08).length).toBeLessThan(pace.length / 100);
+    expect(Math.max(...pace)).toBeLessThan(1.1);
+  });
+
+  it('neither goes back nor hops when an answer is late, and catches up gently', () => {
+    const went = drive(1 / 60, 0.05, (step) => (step === 100 ? 1 : 0.015));
+    const even = 10 / 60;
+    expect(Math.min(...went)).toBeGreaterThanOrEqual(-1e-6);
+    // The wait: they stand, and then go on from there.
+    expect(went.filter((far) => far < 1e-6).length).toBeGreaterThan(40);
+    // A stall is asked to make up for no more than a step can, and here the car did it all.
+    const after = went.filter((far) => far > even * (1 + GLIDE.faster) + 1e-6);
+    expect(after.length).toBeLessThan(10);
+    expect(Math.max(...went.slice(-200))).toBeLessThan(even * 1.02);
+    expect(Math.min(...went.slice(-200))).toBeGreaterThan(even * 0.98);
+  });
+
+  it('stops at the latest answer and holds still while Life does', () => {
+    const { glide, on } = between([agent(1, 0)], [agent(1, 0.5)]);
+    expect(east(on(0.5)[0]!)).toBeCloseTo(0.25);
+    const { lng } = glide.agents[0]!;
+    for (let i = 0; i < 5; i++) glide.advance(0.075);
+    expect(glide.agents[0]!.lng).toBe(lng);
+    for (let i = 0; i < 9; i++) on(1);
+    expect(east(glide.agents[0]!)).toBeCloseTo(0.5, 9);
+  });
+
+  it('turns the short way round, at full length and square', () => {
+    for (const [from, to, half] of [
+      [359, 1, 0],
+      [1, 359, 0],
+      [170, 190, 180],
+      [0, 175, 87.5],
+    ] as const) {
+      const [seen] = between([agent(1, 0, { heading: from })], [agent(1, 0, { heading: to })]).on(
+        0.5,
+      );
+      const off = heading(seen!) - half;
+      expect(off - Math.round(off / 360) * 360).toBeCloseTo(0, 5);
+      const { lng, lat, ahead, side } = seen!;
+      const [ax, ay] = [(ahead![0] - lng) * WIDE, ahead![1] - lat];
+      const [bx, by] = [(side![0] - lng) * WIDE, side![1] - lat];
+      expect(Math.hypot(ax, ay) / METER).toBeCloseTo(1, 5);
+      expect(Math.hypot(bx, by) / METER).toBeCloseTo(1, 5);
+      expect((ax * bx + ay * by) / METER ** 2).toBeCloseTo(0, 5);
+    }
+  });
+
+  it('lets whoever got too far to have driven jump', () => {
+    const { glide, on } = between([agent(1, 0), agent(2, 0)], [agent(1, 60), agent(2, 1)]);
+    const [far, near] = on(0.5);
+    expect(east(far!)).toBeCloseTo(0);
+    expect(east(near!)).toBeCloseTo(0.5);
+    for (let i = 0; i < 9; i++) on(1);
+    expect(glide.agents.map((a) => Math.round(east(a)))).toEqual([60, 1]);
+  });
+
+  it('knows everyone by identity, whoever comes and goes', () => {
+    const from = [agent(1, 0), agent(2, 10), agent(3, 20)];
+    const to = [agent(4, 5), agent(3, 21), agent(1, 1)];
+    const { glide, on } = between(from, to);
+    // The list, and so whoever a tap is on, is the reached answer's until the next is.
+    expect(on(0.5).map((a) => [a.inspectionId, east(a).toFixed(1)])).toEqual([
+      [1, '0.5'],
+      [2, '10.0'],
+      [3, '20.5'],
+    ]);
+    expect(glide.view!.agents).toBe(from);
+    for (let i = 0; i < 9; i++) on(1);
+    expect(glide.agents).toBe(to);
+    expect(glide.view!.agents).toBe(to);
+    // The answers themselves are left as they came.
+    expect(east(from[0]!)).toBeCloseTo(0);
+  });
+
+  it('keeps the cars of a train apart, and another vehicle of the same name', () => {
+    const car = (at: number, vehicle: VisibleAgent['vehicle']) =>
+      agent(1, at, { kind: 'train', vehicle });
+    const seen = between(
+      [car(0, 'locomotive'), car(-2, 'coach'), car(-4, 'coach')],
+      [car(1, 'locomotive'), car(-1, 'coach'), car(-3, 'coach')],
+    ).on(0.5);
+    expect(seen.map((a) => +east(a).toFixed(3))).toEqual([0.5, -1.5, -3.5]);
+    const [other] = between([car(0, 'locomotive')], [car(1, 'coach')]).on(0.5);
+    expect(east(other!)).toBeCloseTo(0);
+  });
+
+  it('moves those without an identity only if they are a line or a ball', () => {
+    const points = (at: number): [number, number][] => [
+      [at * METER, LAT],
+      [(at + 3) * METER, LAT],
+    ];
+    const rope = (at: number) =>
+      agent(undefined, at, { kind: 'boat', line: { points: points(at), paints: [0] } });
+    const [plain, line] = between(
+      [agent(undefined, 0), rope(0)],
+      [agent(undefined, 1), rope(1)],
+    ).on(0.5);
+    expect(east(plain!)).toBeCloseTo(0);
+    expect(line!.line!.points[1]![0] / METER).toBeCloseTo(3.5);
+  });
+
+  it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
+    const group = (lateral: number, wake: number) =>
+      agent(1, 0, {
+        kind: 'person',
+        vehicle: undefined,
+        wake,
+        people: [{ figure: 'adult', paint: 1, lateral, back: 0, flap: 0 }],
+      });
+    const from = group(1, 0.2);
+    const [seen] = between([from], [group(0, 0.6)]).on(0.5);
+    expect(seen!.people![0]!.lateral).toBeCloseTo(0.5);
+    expect(seen!.wake).toBeCloseTo(0.4);
+    expect(from.people![0]!.lateral).toBe(1);
+  });
+
+  it('takes and adds at once whoever a command does, and has the rest go on as they were', () => {
+    const { glide, on } = between([agent(1, 0), agent(2, 5)], [agent(1, 1), agent(2, 6)]);
+    on(0.5);
+    // It leaves the time as it was, and so does an answer while Life's clock stands.
+    for (let i = 0; i < 2; i++) {
+      glide.accept(view(0.05, [agent(3, 9), agent(1, 1)]), 0.075);
+      glide.advance(0.075);
+      expect(glide.agents.map((a) => [a.inspectionId, +east(a).toFixed(2)])).toEqual([
+        [3, 9],
+        [1, 0.5],
+      ]);
+      expect(glide.view!.agents).toHaveLength(2);
+    }
+    let was = 0.5;
+    for (let i = 0; i < 9; i++) {
+      const at = east(on(0.2)[1]!);
+      expect(at).toBeGreaterThanOrEqual(was);
+      expect(at - was).toBeLessThan(0.3);
+      was = at;
+    }
+    expect(was).toBeCloseTo(1, 9);
+  });
+
+  it('holds whoever the pointer is on where they are drawn, and lets them catch up after', () => {
+    const glide = new Glide();
+    let [now, at, held] = [0, 0, false];
+    const seen: number[] = [];
+    const run = (steps: number) => {
+      for (let i = 0; i < steps * 3; i++) {
+        if (i % 3 === 0) {
+          glide.accept(view(now, [agent(1, at), agent(2, now * 10)]), now);
+          if (!held) at += 0.5;
+        }
+        glide.advance((now += 0.05 / 3));
+        expect(east(glide.agents[1]!)).toBeLessThanOrEqual(now * 10);
+        seen.push(east(glide.agents[0]!));
+      }
+      return seen.splice(0);
+    };
+    const place = run(20).at(-1)!;
+    const other = east(glide.agents[1]!);
+    glide.hold(1);
+    // The simulation takes a step more to hear of it, and has it well ahead.
+    expect(Math.max(...run(1).map((x) => Math.abs(x - place)))).toBeLessThan(1e-6);
+    held = true;
+    expect(Math.max(...run(20).map((x) => Math.abs(x - place)))).toBeLessThan(1e-6);
+    expect(at - place).toBeGreaterThan(0.5);
+    // The cells and the pointer go by the answer that is reached, which has it there too.
+    expect(east(glide.view!.agents[0]!)).toBeCloseTo(place, 6);
+    expect(east(glide.agents[1]!) - other).toBeCloseTo(10.5, 0);
+    glide.hold(undefined);
+    held = false;
+    const after = run(40);
+    const steps = after.map((x, i) => x - (after[i - 1] ?? place));
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-6);
+    // No hop: at most about twice its pace of half a meter in three frames.
+    expect(Math.max(...steps)).toBeLessThan(0.4);
+    expect(steps.at(-1)).toBeCloseTo(0.5 / 3, 3);
+    expect(at - after.at(-1)!).toBeLessThan(2);
+  });
+
+  it('has whoever was picked up land where they are put, not where they were held', () => {
+    const { glide, on } = between([agent(1, 0), agent(2, 0)], [agent(1, 1), agent(2, 1)]);
+    on(0.5);
+    glide.hold(1);
+    glide.accept(view(0.2, [agent(2, 2)]), 0.2);
+    glide.forget(1);
+    glide.hold(undefined);
+    glide.accept(view(0.3, [agent(1, 5), agent(2, 3)]), 0.3);
+    for (let now = 0.3; now < 1.2; now += 0.05) glide.advance(now);
+    expect(east(glide.agents[0]!)).toBeCloseTo(5, 6);
+  });
+
+  it('knows how fast the fastest goes', () => {
+    const { glide, on } = between(
+      [agent(1, 0), agent(2, 0), agent(3, 0)],
+      [agent(1, 0.1), agent(2, 0.5), agent(3, 90)],
+    );
+    on(0.5);
+    // Whoever jumped didn't drive.
+    expect(glide.fastest).toBeCloseTo(10, 6);
+    glide.accept(undefined, 1);
+    expect(glide.fastest).toBe(0);
+  });
+
+  it('shows another season, city or event at once', () => {
+    const { glide, on } = between([agent(1, 0)], [agent(1, 1)]);
+    on(0.5);
+    const city = view(0.1, [agent(1, 9)], { generation: 2 });
+    glide.accept(city, 0.12);
+    expect(glide.agents).toBe(city.agents);
+    // Without a time there is nothing to go by.
+    const plain = view(undefined, [agent(1, 3)]);
+    glide.accept(plain, 0.2);
+    expect(glide.agents).toBe(plain.agents);
+    glide.accept(undefined, 0.3);
+    expect(glide.view).toBeUndefined();
+    expect(glide.agents).toEqual([]);
+  });
+});
+
+it('tells whether two lists have the same agents in the same order', () => {
+  const list = [agent(1, 0), agent(2, 0)];
+  expect(sameOrder(list, [agent(1, 5), agent(2, 6)])).toBe(true);
+  expect(sameOrder(list, [agent(2, 0), agent(1, 0)])).toBe(false);
+  expect(sameOrder(list, [agent(1, 0)])).toBe(false);
+});

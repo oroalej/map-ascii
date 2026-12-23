@@ -13,6 +13,7 @@
  */
 import {
   pointInPolygon,
+  ROAD_WIDTHS_M,
   shownIn,
   type CityHistory,
   type HistoryFeature,
@@ -370,7 +371,9 @@ function propertiesOf(feature: HistoryFeature): Properties {
   if (kind) properties.kind = kind;
   if (name) properties.name = name;
   if (height) properties.height = height;
-  if (width) properties.width = width;
+  // As the pipeline does, or a street without a width would have no surface to draw.
+  const wide = width ?? ROAD_WIDTHS_M[className];
+  if (wide) properties.width = wide;
   // Water is named along itself, as on the present-day map.
   if (name && geometry.type !== 'LineString' && !className.startsWith('water_')) {
     const outline =

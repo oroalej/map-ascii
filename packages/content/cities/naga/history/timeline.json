@@ -6223,6 +6223,7 @@
       "end_year": 1988,
       "certainty": "exact",
       "placement": "mapped",
+      "width": 6,
       "replaces": [
         "osm:way/1017413433",
         "osm:way/1017413434",
@@ -6273,6 +6274,7 @@
       "end_year": 2016,
       "certainty": "exact",
       "placement": "mapped",
+      "width": 6,
       "replaces": [
         "osm:way/1017413433",
         "osm:way/1017413434",
@@ -6323,6 +6325,7 @@
       "end_year": 1995,
       "certainty": "exact",
       "placement": "mapped",
+      "width": 6,
       "replaces": ["osm:way/23520783"],
       "geometry": {
         "type": "LineString",
@@ -6358,6 +6361,7 @@
       "end_year": 2016,
       "certainty": "exact",
       "placement": "mapped",
+      "width": 6,
       "replaces": ["osm:way/23520783"],
       "geometry": {
         "type": "LineString",
@@ -6393,6 +6397,7 @@
       "end_year": 2016,
       "certainty": "exact",
       "placement": "mapped",
+      "width": 8,
       "replaces": [
         "osm:way/1529540511",
         "osm:way/1529540512",
@@ -6470,6 +6475,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 10,
       "replaces": [
         "osm:way/1553212752",
         "osm:way/23518904",
@@ -6540,6 +6546,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 8,
       "replaces": [
         "osm:way/1053485826",
         "osm:way/1373537377",
@@ -6597,6 +6604,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 8,
       "replaces": [
         "osm:way/1529540510",
         "osm:way/1553212755",
@@ -6658,6 +6666,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 12,
       "replaces": [
         "osm:way/241595632",
         "osm:way/252222953",
@@ -6754,6 +6763,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 8,
       "replaces": ["osm:way/23520886", "osm:way/733429690"],
       "geometry": {
         "type": "LineString",
@@ -6812,6 +6822,7 @@
       "end_year": 2016,
       "certainty": "circa",
       "placement": "mapped",
+      "width": 6,
       "replaces": ["osm:way/274215515"],
       "geometry": {
         "type": "LineString",

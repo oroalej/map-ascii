@@ -1,8 +1,8 @@
 /**
  * Whoever moves or is parked, as ASCII drawings (drawings.ts): vehicles, boats and trains, people,
  * animals and stalls. Each is one quad of whole characters with its drawing (stamps.ts) taken from a
- * small texture, which holds every one drawn so far at this zoom. Birds fly over the trees, so they
- * are a drawing of their own.
+ * small texture, which holds every one drawn so far at this zoom. What is parked goes into the picks,
+ * on the ground's own characters; whoever moves glides between them (glide.ts).
  */
 import type { CarriedLook } from '../carry';
 import { SIZES, TINY } from '../characters';
@@ -34,11 +34,23 @@ import { lifeCellBits, lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
-import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
+import {
+  gliderOf,
+  GLIDES,
+  hide,
+  linkGlide,
+  pack,
+  readyTray,
+  TRAY,
+  type Mover,
+  type Tray,
+} from './glide';
 import {
   ARTS,
   artStamp,
   craftStamp,
+  facingsOf,
   FACINGS,
   lamped,
   layered,
@@ -50,8 +62,12 @@ import {
   type Worn,
 } from './stamps';
 
-/** Numbers an instance: its place (2), its stamp (4), its three paints and its flags. */
-const STRIDE = 10;
+/**
+ * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
+ * the tray (2) and what of it is hidden (glide.ts).
+ */
+const PARTS = [2, 4, 4, 3] as const;
+const STRIDE = 13;
 /** The stamps' texture. */
 const WIDTH = 1024,
   HEIGHT = 1024;
@@ -137,10 +153,14 @@ const BY_HAND: Partial<Record<CraftType, FigureName>> = {
   'hand-tractor': 'hand-tractor',
 };
 /**
- * Which of its `FACINGS` a drawing takes for each eighth of a turn it heads, clockwise from facing
- * right, and how turned (`artStamp`).
+ * Which of its facings a drawing takes for each step of a turn it heads, clockwise from facing
+ * right, and how turned (`artStamp`), by how many facings it has (`facingsOf`).
  */
-const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
+const TURNS: Readonly<Record<number, readonly string[]>> = {
+  3: '00 23 12 22 02 21 10 20'.split(' '),
+  5: '00 33 23 43 12 42 22 32 02 31 21 41 10 40 20 30'.split(' '),
+  8: '00 72 62 52 12 42 22 32 02 70 60 50 10 40 20 30'.split(' '),
+};
 /** How far from the middle of a stall its vendor stands, in columns or rows, for each of `SIZES`. */
 const STALL_ROOM = [
   [7, 5],
@@ -217,6 +237,9 @@ type Sheet = {
   buffer: WebGLBuffer;
   vao: WebGLVertexArrayObject;
   bytes: number;
+  /** Those that glide in this frame, from which instance on and how many, once they are laid out. */
+  tray?: Tray;
+  gliding: { from: number; count: number };
   /** Every drawing made so far, and where the next one goes. */
   slots: Map<string, Slot>;
   next: { x: number; y: number; tallest: number };
@@ -247,13 +270,20 @@ const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
   const [buffer, vao] = [gl.createBuffer(), gl.createVertexArray()];
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  [2, 4, 4].forEach((size, i) => {
+  PARTS.forEach((_, i) => {
     gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, [0, 8, 24][i]!);
     gl.vertexAttribDivisor(i, 1);
   });
   const texture = createTexture(gl, gl.RG8, gl.RG, WIDTH, HEIGHT);
-  sheet = { texture, buffer, vao, bytes: 0, slots: new Map(), next: { x: 0, y: 0, tallest: 0 } };
+  sheet = {
+    texture,
+    buffer,
+    vao,
+    bytes: 0,
+    gliding: { from: 0, count: 0 },
+    slots: new Map(),
+    next: { x: 0, y: 0, tallest: 0 },
+  };
   sheets.set(info, sheet);
   return sheet;
 };
@@ -324,10 +354,31 @@ function restOf(agent: VisibleAgent, time: number): number {
   }
   return time - rest.since;
 }
+/** How each vehicle was drawn last: heading which of so many `ways`. */
+type Course = { ways: number; way: number; frame: number };
+const courses = new Map<number, Course>();
+/**
+ * How far past the half that parts two drawings a vehicle keeps the one it has, of a step it turns.
+ * Its way is never quite steady, and it would flicker between the two.
+ */
+const HOLD = 0.15;
+/** Whoever was gone for so many frames starts over. */
+const GONE = 30;
+function courseOf(agent: VisibleAgent): Course | undefined {
+  const id = idOf(agent);
+  // The cars of a train all go by one id.
+  if (id === undefined || agent.kind === 'train') return undefined;
+  let course = courses.get(id);
+  if (!course) courses.set(id, (course = { ways: 0, way: 0, frame: frames }));
+  if (course.frame < frames - GONE) course.ways = 0;
+  course.frame = frames;
+  return course;
+}
 /** Forgets who has left the view, now and then. */
 function forget() {
   if (++frames % 256) return;
-  for (const [id, { frame }] of rests) if (frame < frames - 256) rests.delete(id);
+  for (const known of [rests, courses])
+    for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
 const ownOf = (id: number | undefined, tag: number) => (id === undefined ? 0 : sample(id, tag, 11));
@@ -409,6 +460,15 @@ const drawn: Slot[] = [];
 const solid: boolean[] = [];
 /** Which one it rides on, or -1: it stays on top of that. */
 const rides: number[] = [];
+/** Which of them are part of the ground, and keep to its characters: what is parked, and stages. */
+const stands: boolean[] = [];
+/** What birds are drawn after. */
+const OVER_ALL = 1 << 12;
+/**
+ * Two parts of one mover that are exactly half a character apart are always rounded the same way,
+ * wherever it is, by this much of one.
+ */
+const TIE = 1e-3;
 let list = new Float32Array(512 * STRIDE);
 let order = new Float64Array(512);
 let sorted = new Float32Array(0);
@@ -438,10 +498,11 @@ function covered(
 }
 
 /**
- * Lays the frame's agents out in characters, `birds` or everyone else, into `list`. Returns whether
- * all of them are as they should be, or some have to wait for the next frame.
+ * Lays the frame's agents out in characters into `list`, those who glide between the ground's own if
+ * `gliding`. Returns whether all of them are as they should be, or some have to wait for the next
+ * frame.
  */
-function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame, birds: boolean) {
+function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame, gliding: boolean) {
   const { placement, grid, view, box, offset, slots, metersPerPx, focused, puffs = [] } = frame;
   const { paints: colors, birds: feathers } = frame.theme.uniforms;
   // Rounded, so a slow zoom doesn't draw everything again every frame.
@@ -465,8 +526,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let flags = 0,
     body = false,
     riding = false,
-    /** Whether it drives, so its way is a line it has to be seen on. */
-    driven = false,
+    /** Whether it lies under all who move. */
+    below = false,
+    /** Whether it is part of the ground, and whether it glides over it. */
+    standing = false,
+    glides = false,
+    /** Whether the camera follows it. */
+    followed = false,
+    /**
+     * Where the first thing drawn of a mover is, in characters: as it should be (2), and in whole px
+     * (2). The rest of it is whole characters from there, so that its parts never rub on each other.
+     */
+    anchor: [number, number, number, number] | undefined,
+    /** How it was drawn last, if it is a vehicle. */
+    course: Course | undefined,
     /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
     alarmed = false,
     /** The one the visitor carries, while they are laid out. */
@@ -483,6 +556,18 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const [origin, corner] = [pxOf(lng0, lat0), pxOf(lng0 + 1e-3, lat0 + 1e-3)];
   const east = (corner[0] - origin[0]) * 1e3,
     south = (corner[1] - origin[1]) * 1e3;
+
+  /**
+   * A place in characters, on the nearest px of the ground, which itself moves by whole ones. Whom
+   * the camera follows goes by the screen's, or the two would take turns and it would shiver.
+   */
+  const inPx = (at: number, axis: 0 | 1) => {
+    const [size, off] = [box[axis], offset[axis]!];
+    return (
+      (followed ? Math.round(at * size - off) + Math.floor(off + 0.5) : Math.round(at * size)) /
+      size
+    );
+  };
 
   const add = (
     key: string,
@@ -506,18 +591,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       }
     }
     const { cols, rows } = slot;
-    // Whole characters, so it steps over the ground and keeps its shape.
-    let col = Math.round((x + offset[0]!) / box[0] - cols / 2);
     // Up in the hand it stands clear of its shadow, however tall it is.
     const up = aloft ? aloft.up * ((rows + 1) / 2 + (aloft.clear * view.dpr) / box[1]) : 0;
-    let row = Math.round((y + offset[1]!) / box[1] - rows / 2 - up);
-    if (driven) {
-      // It keeps to its line, whichever character along it that puts it in: were each way rounded by
-      // itself, one that drives aslant would swerve left and right.
-      const [ox, oy] = [(col + cols / 2) * box[0] - offset[0]! - x, (row + rows / 2) * box[1] - offset[1]! - y]; // prettier-ignore
-      if (Math.abs(fx) > Math.abs(fy))
-        row = Math.round((y + (ox * fy) / fx + offset[1]!) / box[1] - rows / 2);
-      else if (fy) col = Math.round((x + (oy * fx) / fy + offset[0]!) / box[0] - cols / 2);
+    const u = (x + offset[0]!) / box[0] - cols / 2,
+      v = (y + offset[1]!) / box[1] - rows / 2 - up;
+    let col = Math.round(u),
+      row = Math.round(v);
+    if (glides) {
+      anchor ??= [u, v, inPx(u, 0), inPx(v, 1)];
+      col = anchor[2] + Math.round(u - anchor[0] + TIE);
+      row = anchor[3] + Math.round(v - anchor[1] + TIE);
     }
     if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
     const parked = flags & Flag.off && flags & CellBit.vehicle;
@@ -541,11 +624,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
-    const over = body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : 1;
-    order[count] = over * 65536 + count;
+    const over =
+      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : below ? 0 : 1; // prettier-ignore
+    order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
     rides[count] = riding ? count - 1 : -1;
+    stands[count] = standing;
     let at = count++ * STRIDE;
     list[at++] = col;
     list[at++] = row;
@@ -556,7 +641,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     list[at++] = paint;
     list[at++] = accent;
     list[at++] = crown;
-    list[at] = flags;
+    list[at++] = flags;
+    list[at++] = list[at++] = 0;
+    list[at] = -1;
   };
   /** A meter ahead of the agent being laid out, and a meter to its right, canvas px. */
   let fx = 0,
@@ -572,6 +659,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** The way it heads, turns clockwise from facing right. */
   const heading = () => Math.atan2(fy, fx) / (2 * Math.PI) + 1;
+  /** Which of so many `ways` it is drawn heading, clockwise from facing right. */
+  const wayOf = (ways: number) => {
+    const turn = heading() * ways;
+    let way = Math.round(turn) % ways;
+    if (course) {
+      // How far it has turned from where it was drawn heading, either way round.
+      let off = turn - course.way;
+      off -= Math.round(off / ways) * ways;
+      if (course.ways === ways && Math.abs(off) < 0.5 + HOLD) way = course.way;
+      course.ways = ways;
+      course.way = way;
+    }
+    return way;
+  };
   /** How many eighths of a turn whoever is being laid out has turned aside from where they head. */
   let aside = 0;
   /** The same for whoever is dizzy, and a vehicle that swings from the visitor's hand. */
@@ -596,21 +697,24 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     lamps?: Lamps,
   ) => {
     const drawings = ARTS[name][as] ?? ARTS[name].at(-1)!;
+    const facings = facingsOf(name);
     let steps = drawings.length,
-      facing = 0;
-    const eighths = Math.round(heading() * 8) + aside + spin;
+      facing = 0,
+      angle = 0;
     // A stall looks the same whichever way it faces: its many drawings are what it sells.
-    if (steps >= FACINGS && name !== 'cart') {
-      const eighth = EIGHTHS[eighths & 7]!;
-      steps /= FACINGS;
-      facing = +eighth[0]!;
-      turn += +eighth[1]!;
+    if (steps >= facings && name !== 'cart') {
+      const turns = TURNS[facings]!;
+      const ways = turns.length;
+      const way = wayOf(ways) + ((aside + spin) * ways) / 8;
+      const looks = turns[((way % ways) + ways) % ways]!;
+      steps /= facings;
+      facing = +looks[0]!;
+      turn += +looks[1]!;
+      angle = (way / ways) * 2 * Math.PI;
     }
     step %= steps;
     const drawing = drawings[facing * steps + step]!;
     const plain = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
-    // The way it is drawn, which is to the nearest eighth of a turn.
-    const angle = (eighths * Math.PI) / 4;
     add(
       `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}`,
       () => (lamps ? lamped(plain(), angle, box[1] / box[0], lamps) : plain()),
@@ -703,7 +807,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const before = flags;
     const far = Math.max(HAT.farM, HAT.far * wide) * Math.sin(Math.PI * hatAt);
     const up = HAT.high * Math.abs(Math.sin(HAT.hops * Math.PI * hatAt)) * box[1];
+    const theirs = anchor;
+    anchor = undefined;
     mark('O', x + fx * far, y + fy * far - up, hat === 'straw' ? STRAW : cap);
+    anchor = theirs;
     flags = before;
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
@@ -760,7 +867,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const stage = Math.min(puff.length - 1, Math.max(0, Math.floor(age * puff.length)));
     const paint = mixed(fresh, thin, age);
     flags = CellBit.vehicle | CellBit.person | Flag.bare;
-    body = false;
+    body = standing = followed = false;
+    glides = gliding && GLIDES.vehicles;
+    anchor = undefined;
     add(`${name}${stage}`, () => artStamp(puff[stage]!), x, y, paint, paint, paint);
   };
   /** A rope, a pole, a barrier: a character for each column or row it runs through. */
@@ -776,6 +885,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       for (let i = n ? 1 : 0; i <= steps; i++) {
         const paint = paintOf(along[n++ % along.length]);
         const [x, y] = [from[0] + (dx * i) / steps, from[1] + (dy * i) / steps];
+        // Each where the rope is, whoever pulls at its ends.
+        anchor = undefined;
         mark(lean, x, y, paint);
       }
       from = to;
@@ -906,16 +1017,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (name === 'carabao' && !size && own && own < 0.3) {
         flags |= Flag.bare;
         riding = true;
+        // It has a place of its own.
+        course = undefined;
         birdLook({ ...agent, bird: RIDER }, x - fx * 0.3, y - fy * 0.3);
         riding = false;
       }
       return;
     }
-    const turn = heading();
     // The longer it is, the finer it turns: its ends then move a character or so at a time.
     const { length, fine } = VEHICLES[name];
-    const ways = length > 24 * wide ? 64 : length > 10 * wide ? 32 : 16;
-    const way = Math.round(turn * ways) % ways;
+    const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
+    const way = wayOf(ways);
     const look = id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
@@ -978,13 +1090,24 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const one = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
-    body = driven = false;
+    body = false;
+    // A stall stays where it is as well, with its vendor.
+    standing =
+      !aloft && !!(agent.parked || agent.eventFootprint || agent.line?.layer || vehicle === 'cart');
+    glides = gliding && !standing && GLIDES[gliderOf(agent)];
+    followed =
+      agent.inspectionId !== undefined && agent.inspectionId === frame.followed?.inspectionId;
+    // A boat's crew is laid out right after it, and keeps to its seats.
+    if (!agent.aboard) anchor = undefined;
     const swung = aloft || agent.dizzy ? Math.floor((aloft?.age ?? time) * SWING) : 0;
     // On foot they turn round and round, on wheels it only rocks.
     spin = vehicle ? WOBBLE[swung & 3]! : swung;
     if (agent.line) {
       flags |= agent.line.layer?.bit ?? CellBit.boat;
+      // Its ends are under the boats it is tied to.
+      below = true;
       line(agent.line);
+      below = false;
       return;
     }
     const [x, y] = pxOf(agent.lng, agent.lat);
@@ -1022,7 +1145,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (vehicle) {
       const terrain = flags,
         before = count;
-      driven = !agent.parked && !aloft;
+      course = courseOf(agent);
       const { lamps } = agent;
       const alarm = agent.parked && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
@@ -1035,7 +1158,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         alarmed = false;
       }
       flags = terrain;
-      body = driven = false;
+      body = false;
+      course = undefined;
       if (agent.speed && kind === 'vehicle' && time) {
         flags = CellBit.vehicle | held('traffic');
         spray(agent, vehicle, x, y, agent.speed);
@@ -1084,15 +1208,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     mark('[', (left - 0.5) * box[0] - offset[0]!, y, FOLLOWED);
     mark(']', (right + 0.5) * box[0] - offset[0]!, y, FOLLOWED);
   };
-  /** What answers the visitor's clicks, in the layers that go with these agents. */
-  const touched = () => {
+  /** What answers the visitor's clicks: right on the ground, or `over` everyone. */
+  const touched = (over: boolean) => {
     for (const touch of frame.touches ?? []) {
-      if (!touch.draw || (touch.layer === 'over') !== birds) continue;
+      if (!touch.draw || (touch.layer === 'over') !== over) continue;
       const [x, y] = pxOf(...touch.at);
       const on = { water: CellBit.boat, ground: CellBit.person, over: CellBit.bird }[touch.layer];
       const at = (across: number, down: number) =>
         [x + across * box[0], y + down * box[1]] as const;
-      body = driven = false;
+      // They are part of the ground, or lie over whoever moves; only their birds glide.
+      body = followed = false;
+      standing = !over;
       touch.draw({
         age: touch.age,
         wide,
@@ -1100,10 +1226,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         night: 1 - frame.daylight,
         mark(glyph, across, down, color, glows) {
           flags = on;
+          glides = false;
           mark(glyph, ...at(across, down), color, glows);
         },
         bird(across, down, [east, south], wings) {
           flags = CellBit.bird;
+          glides = gliding && GLIDES.birds;
+          anchor = undefined;
           [fx, fy] = [east / metersPerPx, south / metersPerPx];
           const maya = BIRD_SPECIES_ORDER.indexOf('maya') * 6;
           const paints = [vivid(feathers, maya), vivid(feathers, maya + 3)] as const;
@@ -1117,10 +1246,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const [x, y] = pxOf(agent.lng, agent.lat);
     const wider = agent.vehicle ? 1.5 : 1;
     const [cols, rows] = STARS.round[size]!;
+    body = standing = followed = false;
+    glides = gliding && GLIDES[gliderOf(agent)];
     STARS.marks.forEach((star, i) => {
       const turn = 2 * Math.PI * (time * STARS.turns + i / STARS.marks.length);
       const [across, down] = [Math.cos(turn) * cols * wider, Math.sin(turn) * rows * wider];
       flags = CellBit.bird;
+      anchor = undefined;
       mark(star, x + across * box[0], y + down * box[1], STARS.color, true);
     });
   };
@@ -1136,7 +1268,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       ((agent.people?.length ?? 1) - 1) * SHADOW.more[size]!;
     const rows = size ? 1 : 2;
     flags = CellBit.bird | Flag.bare;
-    body = driven = false;
+    body = standing = followed = false;
+    glides = gliding && GLIDES[gliderOf(agent)];
+    anchor = undefined;
     // Its first row is where they stand.
     const down = y + ((rows - 1) / 2) * box[1];
     add(`shadow${cols}/${rows}`, () => shadow(cols, rows), x, down, SHADE, SHADE, SHADE);
@@ -1145,16 +1279,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     aloft = undefined;
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
-  if (birds) {
-    // Under the birds: some take off right where the leaves fall.
-    touched();
-    for (const agent of frame.agents)
-      if (agent.kind === 'bird') one(agent);
-      else if (agent.dizzy && !isCarried(agent)) stars(agent);
-    if (frame.followed?.kind === 'bird') bracket(frame.followed);
-    if (frame.carried) inHand(frame.carried);
-    return !late;
-  }
   forget();
   taken.fill(0);
   // Always in the same order, or who gives way to whom would change as the map pans.
@@ -1211,6 +1335,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   spin = 0;
   for (const { agent, x, y } of patches.values()) {
     flags = CellBit.person | Flag.whole | (agent.candle ? Flag.candle : 0) | held('people');
+    standing = glides = false;
     const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
     const dice = sample(Math.floor(x), Math.floor(y), 7);
     if (dice > 0.93) continue;
@@ -1222,9 +1347,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const look: PersonLook = { figure: 'adult', paint, lateral: 0, back: 0, flap: 0 };
     person(look, px, py, Math.floor(dice * 2 ** 31), 0, 0, true);
   }
-  const { followed } = frame;
-  if (followed && followed.kind !== 'bird' && !isCarried(followed)) bracket(followed);
-  touched();
+  const { followed: leader } = frame;
+  if (leader && leader.kind !== 'bird' && !isCarried(leader)) bracket(leader);
+  touched(false);
+  // Under the birds: some take off right where the leaves fall.
+  touched(true);
+  for (const agent of frame.agents)
+    if (agent.kind === 'bird') one(agent);
+    else if (agent.dizzy && !isCarried(agent)) stars(agent);
+  if (leader?.kind === 'bird') bracket(leader);
+  if (frame.carried) inHand(frame.carried);
   return !late;
 }
 
@@ -1277,6 +1409,10 @@ export const linkAgents = (gl: GL, programs: Programs) =>
 
 /** The instance whose vehicle or stall each character of the screen is, plus one. */
 let bodies = new Uint32Array(0);
+/** The nearest character of the ground to where an instance is. */
+const placeOf = (one: number) =>
+  [Math.round(list[one * STRIDE]!), Math.round(list[one * STRIDE + 1]!)] as const;
+const flagsOf = (one: number) => list[one * STRIDE + 9]!;
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
  * `over` the people who are partly under them. Whoever has their middle under one is not to be
@@ -1292,7 +1428,7 @@ function shown(slots: readonly [number, number]) {
   /** Each character of an instance that is on the screen, by its place there. */
   const each = (one: number, visit: (place: number) => void) => {
     const { cols, rows, cells } = drawn[one]!;
-    const [col, row] = [list[one * STRIDE]!, list[one * STRIDE + 1]!];
+    const [col, row] = placeOf(one);
     for (let at = 0; at < cols * rows; at++) {
       const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
       if (cells[at * 2 + 1]! > Role.clear && c >= 0 && r >= 0 && c < wide && r < tall)
@@ -1302,11 +1438,14 @@ function shown(slots: readonly [number, number]) {
   for (const vehicles of [true, false]) {
     taken.fill(0);
     for (const one of front) {
-      if (solid[one] !== vehicles) continue;
-      const [col, row, , , cols, rows, , , , flags] = list.subarray(one * STRIDE);
-      if (flags! & Flag.whole && !(flags! & Flag.bare)) {
-        const who = [drawn[one]!, col!, row!, slots] as const;
-        const [c, r] = [col! + (cols! >> 1), row! + (rows! >> 1)];
+      const flags = flagsOf(one);
+      // Birds are over everybody.
+      if (solid[one] !== vehicles || flags & CellBit.bird) continue;
+      if (flags & Flag.whole && !(flags & Flag.bare)) {
+        const { cols, rows } = drawn[one]!;
+        const [col, row] = placeOf(one);
+        const who = [drawn[one]!, col, row, slots] as const;
+        const [c, r] = [col + (cols >> 1), row + (rows >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
         if (under || covered(...who, true) >= 0.5) {
           gone.add(one);
@@ -1322,29 +1461,48 @@ function shown(slots: readonly [number, number]) {
   return { kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }
 
-const draw =
-  (birds: boolean): Drawing =>
-  (gl, programs, targets, frame) => {
-    const info = linkAgents(gl, programs);
-    if (!info) return;
-    const sheet = sheetOf(gl, info);
-    if (!layOut(gl, sheet, targets, frame, birds)) programs.waiting = true;
-    if (!count) return;
-    order.subarray(0, count).sort();
-    const { kept, over } = shown(frame.slots);
-    const total = (kept.length + over.length) * STRIDE;
-    if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
-    [...kept, ...over].forEach((one, i) => {
-      sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), i * STRIDE);
-      if (i >= kept.length) sorted[(i + 1) * STRIDE - 1]! |= Flag.bare;
-    });
-    const instances = sorted.subarray(0, total);
+/** Whoever moves, under the trees, and the birds over them. */
+export const drawMoving: Drawing = (gl, programs, targets, frame) => {
+  const info = linkAgents(gl, programs);
+  if (!info) return;
+  const sheet = sheetOf(gl, info);
+  sheet.gliding.count = 0;
+  const glide = linkGlide(gl, programs);
+  if (!layOut(gl, sheet, targets, frame, !!glide)) programs.waiting = true;
+  if (!count) return;
+  order.subarray(0, count).sort();
+  const { kept, over } = shown(frame.slots);
+  const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
+  const birds = kept.filter(flies);
+  // In the order they are drawn: each group goes over the one before. Those who don't glide come
+  // first, bodies and then people and the `over` once more.
+  const stays = (one: number) => !glide || stands[one]!;
+  const groups = [kept.filter((one) => stays(one) && !flies(one)), over.filter(stays)];
+  if (glide)
+    for (const body of [false, true])
+      groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
+  groups.push(birds);
+  if (glide) seat(gl, sheet, groups, frame);
+  const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
+  if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
+  let at = 0;
+  for (const group of groups)
+    for (const one of group) {
+      sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), at);
+      // Those drawn once more leave their margin to the people there.
+      if (group === groups[1]) sorted[at + 9]! |= Flag.bare;
+      at += STRIDE;
+    }
+  gl.bindVertexArray(sheet.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
+  if (sheet.bytes < sorted.byteLength)
+    gl.bufferData(gl.ARRAY_BUFFER, (sheet.bytes = sorted.byteLength), gl.DYNAMIC_DRAW);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, sorted.subarray(0, total));
+
+  const paint = (group: number, u_apart = false, last = group) => {
+    const [from, end] = [spanOf(groups, group).from, spanOf(groups, last).end];
+    if (from === end) return;
     gl.useProgram(info.program);
-    gl.bindVertexArray(sheet.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
-    if (sheet.bytes < sorted.byteLength)
-      gl.bufferData(gl.ARRAY_BUFFER, (sheet.bytes = sorted.byteLength), gl.DYNAMIC_DRAW);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances);
     setChangedUniforms(
       info,
       {
@@ -1352,7 +1510,9 @@ const draw =
         u_stamps: sheet.texture,
         u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
         u_crowns: targets.sub.classTex,
-        u_slots: frame.slots,
+        u_apart,
+        u_hidden: sheet.tray?.hidden ?? sheet.texture,
+        u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
         u_bits: groundBits,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
@@ -1363,7 +1523,119 @@ const draw =
       },
       programs.fullUniforms,
     );
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, instances.length / STRIDE);
+    drawFrom(gl, from, end - from);
   };
-export const drawAgents = draw(false);
-export const drawBirds = draw(true);
+  /** Whoever moves in these clears the ground, and what is parked, from under them. */
+  const clear = (group: number) => {
+    const { from, end } = spanOf(groups, group);
+    if (from === end) return;
+    const movers = sheet.tray!.texture;
+    gl.useProgram(glide!.program);
+    setChangedUniforms(
+      glide!,
+      {
+        u_clears: true,
+        u_movers: movers,
+        // What the print reads and this does not: the picks themselves are what is drawn into.
+        ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
+        u_slots: frame.slots,
+        u_box: frame.box,
+        u_offset: frame.offset,
+      },
+      programs.fullUniforms,
+    );
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+    drawFrom(gl, from, end - from);
+    gl.disable(gl.BLEND);
+  };
+
+  if (sheet.gliding.count) {
+    paint(2, true, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
+    gl.viewport(0, 0, ...frame.slots);
+  }
+  // Trees are over all but birds.
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.EQUAL, 0, 1);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  // People go by behind what stands and its vendor, and leave it whole; one that drives by does not.
+  if (glide) clear(2);
+  paint(0, false, 1);
+  if (glide) clear(3);
+  gl.disable(gl.STENCIL_TEST);
+  if (glide) clear(4);
+  else paint(2);
+};
+
+/** From which instance on one of the groups is, and where it ends. */
+const spanOf = (groups: readonly (readonly number[])[], group: number) => {
+  const from = groups.slice(0, group).reduce((sum, { length }) => sum + length, 0);
+  return { from, end: from + groups[group]!.length };
+};
+/** Draws so many of the instances, which are bound. */
+function drawFrom(gl: GL, from: number, count: number) {
+  let at = from * STRIDE * 4;
+  PARTS.forEach((size, i) => {
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, at);
+    at += size * 4;
+  });
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+}
+
+/** Gives those that glide their places on the tray, and finds who of them hides whom. */
+function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
+  const [still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[]]; // prettier-ignore
+  const from = spanOf(groups, 2).from;
+  const all = [...others, ...vehicles, ...birds];
+  sheet.gliding = { from, count: all.length };
+  if (!all.length) return;
+  // Front to back.
+  const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
+  const movers = front.map((one): Mover => {
+    const at = one * STRIDE;
+    return {
+      stamp: drawn[one]!,
+      x: Math.round(list[at]! * box[0]),
+      y: Math.round(list[at + 1]! * box[1]),
+      solid: solid[one]!,
+      bare: !!(flagsOf(one) & Flag.bare),
+      stands: stands[one]!,
+    };
+  });
+  const starts: number[] = [];
+  const behind = hide(movers, box, slots, starts);
+  front.forEach((one, i) => (list[one * STRIDE + 12] = starts[i]!));
+  const places: [number, number][] = [];
+  const rows = pack(
+    all.map((one) => drawn[one]!),
+    places,
+  );
+  all.forEach((one, i) => list.set(places[i]!, one * STRIDE + 10));
+  sheet.tray = readyTray(gl, sheet.tray, rows, behind);
+}
+
+/** Those that glide, over the printed map: their characters are in between the ground's. */
+export const printMoving: Printing = (gl, programs, frame, given) => {
+  const info = programs.optional?.get('agents')?.info;
+  const glide = programs.optional?.get('glide')?.info;
+  const sheet = info && sheets.get(info);
+  if (!glide || !sheet?.gliding.count) return;
+  gl.bindVertexArray(sheet.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
+  gl.useProgram(glide.program);
+  setChangedUniforms(
+    glide,
+    {
+      ...given,
+      u_clears: false,
+      u_movers: sheet.tray!.texture,
+      u_canvas: [frame.view.width, frame.view.height],
+    },
+    programs.fullUniforms,
+  );
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+  drawFrom(gl, sheet.gliding.from, sheet.gliding.count);
+  gl.disable(gl.BLEND);
+};

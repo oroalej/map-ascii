@@ -1,4 +1,4 @@
-import type { AtlasClass, TileLayer } from '@atlas/shared';
+import { ROAD_WIDTHS_M, type AtlasClass, type TileLayer } from '@atlas/shared';
 import { siteOfTags } from './life-sites';
 import { frontageOf } from './frontage';
 
@@ -218,13 +218,6 @@ export function classify(
   return null;
 }
 
-/** Typical carriageway widths in meters, when OSM gives neither `width` nor `lanes`. */
-export const defaultRoadWidths: Readonly<Partial<Record<AtlasClass, number>>> = {
-  road_major: 14,
-  road_mid: 10,
-  road_minor: 6,
-};
-
 export function onewayOf(tags: Tags): -1 | 0 | 1 {
   if (oneOf(tags.oneway, 'yes', 'true', '1')) return 1;
   if (oneOf(tags.oneway, '-1', 'reverse')) return -1;
@@ -274,7 +267,7 @@ export function sidewalkOf(tags: Tags):
 
 /** Road width in meters: `width`, else `lanes` × 3.2, else a class default. */
 export function roadWidth(tags: Tags, atlasClass: AtlasClass): number | undefined {
-  const fallback = defaultRoadWidths[atlasClass];
+  const fallback = ROAD_WIDTHS_M[atlasClass];
   if (fallback === undefined) return undefined;
   const width = Number.parseFloat(tags.width ?? '');
   if (Number.isFinite(width) && width > 0) return Math.round(width * 10) / 10;

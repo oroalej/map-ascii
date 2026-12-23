@@ -148,6 +148,13 @@ describe('the Naga year timeline', () => {
     }
   });
 
+  it('says how wide a street along one of today is, or it would change by class alone', () => {
+    const unsaid = features.filter(
+      (f) => f.class.startsWith('road_') && f.placement === 'mapped' && !f.width,
+    );
+    expect(unsaid.map((f) => f.id)).toEqual([]);
+  });
+
   it('stays inside the city region', () => {
     const outside = [...features, ...settlements].filter((record) =>
       (record.geometry.coordinates.flat(Infinity) as number[]).some((value, i) =>

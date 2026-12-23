@@ -36,7 +36,7 @@ it('lays a crosswalk and a stop line across the street, and an arrow along it', 
     { x: 100, y: 100 },
     { x: 200, y: 100 },
   ];
-  roads.line({ points: street, width: 8, rank: RoadRank.mid, oneway: true, tag: 0 });
+  roads.line({ points: street, bends: [], width: 8, rank: RoadRank.mid, oneway: true, tag: 0 });
   const shapes = [RoadShape.crosswalk, RoadShape.stop, RoadShape.arrow];
   shapes.forEach((shape, i) =>
     roads.mark({ shape, at: { x: 120 + i * 30, y: 100 }, bearing: 90, width: 8 }),
@@ -67,7 +67,7 @@ const street = (rank: RoadRank) => {
     { x: 100, y: 100 },
     { x: 200, y: 100 },
   ];
-  roads.line({ points, width: 8, rank, oneway: false, tag: 0 });
+  roads.line({ points, bends: [], width: 8, rank, oneway: false, tag: 0 });
   return roads.finish(0.5, 1000);
 };
 
