@@ -476,6 +476,8 @@ export type TileMesh = GroundMesh & {
   woods?: true;
   /** Where its street paint and furniture are (raster/tile-marks.ts), for the legend. */
   marks?: Float32Array;
+  /** Its crowns beside water (raster/shore-trees.ts), where fireflies gather. */
+  shoreTrees?: Float32Array;
 };
 
 /** A tile's trees or walls, an instance each (shaders/trees.ts, shaders/shadows.ts). */
@@ -617,6 +619,7 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.walls && { walls: uploadRecords(gl, geometry.walls, WALL_STRIDE) }),
     ...(geometry.woods && { woods: geometry.woods }),
     ...(geometry.marks && { marks: geometry.marks }),
+    ...(geometry.shoreTrees && { shoreTrees: geometry.shoreTrees }),
   };
 }
 
