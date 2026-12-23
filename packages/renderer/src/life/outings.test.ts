@@ -327,9 +327,9 @@ describe('who could come', () => {
 
 describe('some who go as one', () => {
   const looks: Outing['looks'] = [
-    { lateral: -0.6, back: 0 },
+    { lateral: -0.6, back: 0, figure: 'child' },
     { lateral: 0.6, back: 0 },
-    { lateral: 0, back: 1.2, figure: 'child' },
+    { lateral: 0, back: 1.2 },
   ];
   it('keep their places, and are one to look at', () => {
     const to = { x: 306, y: CURB + 1.5 };
@@ -346,6 +346,7 @@ describe('some who go as one', () => {
       expect(agent!.people!.map(({ lateral, back }) => [lateral, back])).toEqual(
         looks.map(({ lateral, back }) => [lateral, back]),
       );
+      expect(agent!.people!.map(({ figure }) => figure)).toEqual(['child', 'adult', 'adult']);
       const [one, two, three] = bodies() as [Body, Body, Body];
       expect(dist(one, two)).toBeCloseTo(1.2);
       expect(dist(one, three)).toBeCloseTo(Math.hypot(0.6, 1.2));

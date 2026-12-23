@@ -127,13 +127,13 @@ export function outForAWhile(
     const one = company?.[i];
     return {
       ...look,
-      ...(figure && look.figure !== 'umbrella' && { figure }),
       ...(kind && { kind }),
       ...(pose && still && { pose }),
       ...(one && {
-        ...{ paint: one.shirt, lateral: one.lateral, back: one.back },
+        ...{ figure: one.figure, paint: one.shirt, lateral: one.lateral, back: one.back },
         flap: still ? 0 : walkFlap(walked, PEOPLE.stride, one.step),
       }),
+      ...(figure && look.figure !== 'umbrella' && { figure }),
     };
   });
   return {
