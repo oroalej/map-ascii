@@ -15,7 +15,8 @@ import {
 import { FINE_PLANS, lookOf } from './vehicle-plans';
 import { VEHICLES, type CraftType } from './vehicles';
 
-const LETTERS = /^[BRGHTDALW.]+$/;
+/** A thin part, a small letter, has something ahead of it. */
+const LETTERS = /^[BRGVQHTDALWEPIXKOYZCFNsrzxnvhoedm.]*[A-Z.]$/;
 
 describe('close-up plans', () => {
   it('gives every craft a rectangular plan of known letters, about twice as fine', () => {
@@ -49,9 +50,9 @@ describe('individual looks', () => {
 
   it('varies cars, trucks, jeepneys and motorcycles from their identity', () => {
     for (const [craft, count] of [
-      ['car', 4],
-      ['truck', 3],
-      ['jeepney', 2],
+      ['car', 5],
+      ['truck', 6],
+      ['jeepney', 3],
       ['motorcycle', 2],
     ] as const) {
       const looks = new Set<string>();

@@ -19,9 +19,9 @@ function boxTerrain(x0: number, x1: number, y0: number, y1: number): LaneTerrain
   };
 }
 
-// A straight 60 m road along +x in tile units of 2 per metre; travel right is +y (y points down).
+// A straight 160 m road along +x in tile units of 2 per metre; travel right is +y (y points down).
 const perMeter = 2;
-const road = { points: [0, 0, 60 * perMeter, 0], perMeter, base: 2, lo: -4, hi: 4 };
+const road = { points: [0, 0, 160 * perMeter, 0], perMeter, base: 2, lo: -4, hi: 4 };
 const car = { ...road, length: 4.4, width: 1.8 };
 
 describe('lane bends', () => {
@@ -67,7 +67,27 @@ describe('lane bends', () => {
         LANE_BEND.slope * LANE_BEND.sampleM + 1e-6,
       );
     // Back in its lane well past the curb.
-    expect(at(55)).toBe(0);
+    expect(at(road.points[2]! / perMeter)).toBe(0);
+  });
+
+  it('moves over gently where there is room, and more steeply where there is not', () => {
+    const curb = boxTerrain(80, 90, 0.5, 4);
+    const steepest = (terrain: LaneTerrain) => {
+      const bend = laneBend(car, terrain)!;
+      return Math.max(...bend.slice(1).map((shift, i) => Math.abs(shift - bend[i]!)));
+    };
+    expect(steepest(curb)).toBeLessThanOrEqual(LANE_BEND.gentle[0].slope + 1e-6);
+    // Something on the other side, too close to move over that slowly.
+    const other = boxTerrain(64, 70, -4, 0.4);
+    const both: LaneTerrain = {
+      near: (...at) => curb.near(...at) || other.near(...at),
+      hits: (body) => curb.hits(body) || other.hits(body),
+    };
+    expect(steepest(both)).toBeGreaterThan(LANE_BEND.gentle[0].slope);
+    const bend = laneBend(car, both)!;
+    const clear = (x: number) =>
+      !both.hits({ ...car, x, y: car.base + bendAt(bend, x), hx: 1, hy: 0 });
+    expect([67, 85].map(clear)).toEqual([true, true]);
   });
 
   it('stays within the road and keeps its lane where nothing clears', () => {
@@ -81,5 +101,13 @@ describe('lane bends', () => {
     need[12] = -3;
     const profile = taper(need, 0.25);
     for (let i = 5; i <= 12; i++) expect(profile[i]).toBe(-3);
+  });
+
+  it('holds one longer while that keeps it on its own side of the road', () => {
+    const need = new Float32Array(60);
+    need[5] = need[45] = -3;
+    const [weaves, holds] = [0, 1].map((own) => taper(need, 0.25, 2, own)[25]);
+    expect(weaves).toBeCloseTo(0);
+    expect(holds).toBeCloseTo(-1);
   });
 });
