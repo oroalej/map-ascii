@@ -113,6 +113,13 @@ export const SHOT_NAMES = [
   'handbells',
   'creak',
   'rattle',
+  'plop',
+  'shake',
+  'swish',
+  'knock',
+  'grumble',
+  'alarm',
+  'hiss',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];

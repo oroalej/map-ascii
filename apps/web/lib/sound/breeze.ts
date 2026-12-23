@@ -16,7 +16,7 @@ import {
 } from './dsp';
 
 /** Noise made of separate grains over a faint hiss: `share` is how many samples hold one. */
-function grains(n: number, share: number, rand: Rand): Float32Array {
+export function grains(n: number, share: number, rand: Rand): Float32Array {
   const x = noise(n, rand);
   for (let i = 0; i < n; i++) if (rand() > share) x[i]! *= 0.12;
   return x;

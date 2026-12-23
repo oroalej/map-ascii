@@ -120,6 +120,13 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   handbells: 0.12,
   creak: 0.2,
   rattle: 0.2,
+  plop: 0.2,
+  shake: 0.2,
+  swish: 0.14,
+  knock: 0.4,
+  grumble: 0.2,
+  alarm: 0.08,
+  hiss: 0.18,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */

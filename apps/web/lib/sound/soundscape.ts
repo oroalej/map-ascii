@@ -24,6 +24,8 @@ const TAP_GAIN = 1.6;
 const MOODS_A_TICK = 2;
 /** Whoever was clicked has answered: their bubble is silent for this long. */
 const ANSWERED_MS = 3000;
+/** What a click woke and the facts it opened are reported within this long of each other. */
+const SAME_CLICK_MS = 1000;
 /** A school bell may ring this long after its time, min. */
 const SCHOOL_BELL_MINUTES = 2;
 
@@ -115,34 +117,54 @@ export function startSoundscape(
   const vary = (rate: number, who?: number) =>
     rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
   const reply = (
-    { name, rate = 1 }: Answer,
+    { name, rate = 1, gain = 1, after, seconds }: Answer,
     at: { lng: number; lat: number },
     s: Surroundings,
     who?: number,
   ) =>
     void player.answer(
       name,
-      { gain: SHOT_GAIN[name] * TAP_GAIN, pan: panOf(s, at) },
+      { gain: SHOT_GAIN[name] * TAP_GAIN * gain, pan: panOf(s, at) },
+      after,
       // A bell is cast to its note.
       name === 'bell' ? rate : vary(rate, who),
       who,
+      seconds,
     );
   const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
     player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
+  /** A click on a church rings its bell and opens its facts too, whichever is reported first. */
+  let struck: { by: 'interact' | 'click'; at: number } | undefined;
+  const alreadyStruck = (by: 'interact' | 'click') => {
+    const now = performance.now();
+    const already = !!struck && struck.by !== by && now - struck.at < SAME_CLICK_MS;
+    struck = already ? undefined : { by, at: now };
+    return already;
+  };
   const answered = new Map<number, number>();
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
-    const sound = answer(tap, local, s);
-    if (!sound) return;
-    const id = tap.kind === 'agent' ? tap.agent.inspectionId : undefined;
-    if (id !== undefined) answered.set(id, performance.now());
-    reply(sound, tap, s, tap.kind === 'agent' ? hornOf(tap.agent) : undefined);
+    const sounds = answer(tap, local, s);
+    if (!sounds.length) return;
+    // Its first stroke may have been heard.
+    if (tap.kind === 'bell' && alreadyStruck('interact')) sounds.shift();
+    let who: number | undefined;
+    if (tap.kind === 'agent') {
+      const id = tap.agent.inspectionId;
+      if (id !== undefined) answered.set(id, performance.now());
+      // Whoever may be poked again has one voice, too.
+      who = tap.reply ? id : hornOf(tap.agent);
+    }
+    for (const sound of sounds) reply(sound, tap, s, who);
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);
-    if (sound) reply(sound, { lng, lat }, atlas.getSurroundings());
+    if (!sound) return;
+    const s = atlas.getSurroundings();
+    if (sound.name === 'bell' && (s.past || alreadyStruck('click'))) return;
+    reply(sound, { lng, lat }, s);
   });
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
