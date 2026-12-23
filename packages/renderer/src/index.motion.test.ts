@@ -993,6 +993,57 @@ describe('live motion preference', () => {
     expect(later).toMatchObject({ agents: [], lit: false, fish: undefined });
     expect(later.installations ?? []).toEqual([]);
   });
+  it('has fireflies by the water after dark, but not by day, in rain or with Life off', async () => {
+    atlas.destroy();
+    // A row of trees south of the view's middle, 9 m from the water.
+    const shoreTrees = Float32Array.from(
+      Array.from({ length: 24 }, (_, i) => [20 + 16 * i, 60, 4, 0, 9]).flat(),
+    );
+    labelFixture.enabled = true;
+    labelFixture.loaded = {
+      mesh: { crowns: { count: 0 }, shoreTrees } as TileMesh,
+      labels: [],
+      life: new LifeBuilder().finish(),
+    };
+    labelFixture.requests.mockImplementation(
+      (_fbo: unknown, _attachment: unknown, _rect: unknown, done: (bytes: Uint8Array) => void) =>
+        done(Uint8Array.from([classId('grass'), 0, 0, 0])),
+    );
+    onTestFinished(() => void labelFixture.requests.mockReset());
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lng: 0, lat: 0, zoom: 18 },
+      year: 2026,
+      lifeWorker: false,
+      life: { time: 1200, wind: 'calm' },
+      now: () => new Date('2026-06-01T12:00:00Z'),
+    });
+    await vi.dynamicImportSettled();
+    draw(100);
+    await vi.dynamicImportSettled();
+    let at = 100;
+    /** Where there are any after another 8 s. */
+    const trees = () => {
+      for (const until = at + 8000; at < until;) draw((at += 250));
+      return lookFixture.look.mock.calls.at(-1)![1].fireflies ?? [];
+    };
+    const out = trees();
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThanOrEqual(6);
+    for (const [, lat] of out) expect(lat).toBeLessThan(0);
+    atlas.setLife({ wind: 'storm' });
+    expect(trees()).toEqual([]);
+    // Once the last drops have fallen.
+    atlas.setLife({ wind: 'calm' });
+    trees();
+    trees();
+    expect(trees()).toHaveLength(out.length);
+    atlas.setLife({ time: 720 });
+    expect(trees()).toEqual([]);
+    atlas.setLife({ time: 1200, enabled: false });
+    expect(trees()).toEqual([]);
+  });
   const defaultGetExtension = vi.fn(() => null);
   let canvas: HTMLCanvasElement,
     gl: WebGL2RenderingContext,

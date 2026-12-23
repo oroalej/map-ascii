@@ -18,6 +18,7 @@ export { bubbleOf } from './carry';
 export { readWay } from './touch/flying';
 export { OutageCrowd } from './power/people';
 export { LittleClouds } from './touch/cloud';
+export { Fireflies } from './touch/fireflies';
 export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
 export { Hand } from './touch/hand';

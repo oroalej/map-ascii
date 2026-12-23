@@ -52,6 +52,7 @@ export type Seen =
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'fireflies'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -106,6 +107,8 @@ export type LookFrame = {
   wet: number | undefined;
   /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
   showers?: readonly Cloudburst[];
+  /** The trees where fireflies are out (touch/fireflies.ts). */
+  fireflies?: readonly Point[] | undefined;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -453,6 +456,7 @@ export function lookAround(frame: LookFrame): InView {
     if (reaches(agent).some(shows)) for (const name of names) seen.add(name);
   }
   if (frame.moods) seen.add('moods');
+  if (frame.fireflies?.some((at) => within(bounds, at))) seen.add('fireflies');
   if (fireworks) {
     const { shells, width, height } = fireworks;
     for (let i = 0; i < shells.length; i += 4) {
@@ -482,7 +486,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'fireworks',
+  'congregations', 'moods', 'fish', 'fireworks', 'fireflies',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

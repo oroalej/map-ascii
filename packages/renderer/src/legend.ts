@@ -49,7 +49,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'puddles' | 'fireflies' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -72,6 +72,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:folklore' ||
     entry.id === 'info:fish' ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:fireflies' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -170,6 +171,8 @@ const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** Fireflies, as they are drawn (touch/fireflies.ts). */
+const FIREFLIES = '#e2f56a';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -364,6 +367,14 @@ export function legendEntries(
       label: 'Fish (simulated)',
       glyphs: '><>',
       color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
+    });
+  if (life && inView && has('fireflies'))
+    simulated({
+      id: 'info:fireflies',
+      classes: [],
+      label: 'Fireflies (simulated)',
+      glyphs: '. * :',
+      color: FIREFLIES,
     });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({

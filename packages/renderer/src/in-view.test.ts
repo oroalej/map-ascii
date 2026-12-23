@@ -407,6 +407,12 @@ it('sees a fish where one breaks the water, and the ring it leaves, but none on 
   expect(seen(frame('water_river', { fish: { ...fish, time: at }, streets: false }))).toEqual([]);
 });
 
+it('sees fireflies where their trees are on the screen', () => {
+  const [here, away] = [at(20, 20), at(-20, 20)];
+  expect(seen(frame('grass', { fireflies: [away, here] }))).toEqual(['fireflies']);
+  expect(seen(frame('grass', { fireflies: [away] }))).toEqual([]);
+});
+
 it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass or soil', () => {
   for (const cls of ['road_mid', 'paving', 'path', 'parking'] as const) {
     expect(seen(frame(cls, { wet: 1 })), cls).toContain('puddles');
