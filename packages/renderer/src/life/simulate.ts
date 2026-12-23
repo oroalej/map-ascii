@@ -10111,6 +10111,8 @@ export type VisibleAgent = {
     flees?: true;
     /** Just off, or about to come down: its wings beat hard, and it never glides. */
     flutters?: true;
+    /** It walks on open ground, so trees are over it as over people. */
+    afoot?: true;
   };
   /**
    * Carabaos: the egret that sits on its back, so many m behind its middle, set on the main thread

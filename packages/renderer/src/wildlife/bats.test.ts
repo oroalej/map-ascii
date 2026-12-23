@@ -138,7 +138,7 @@ it('lets them out as the sun goes down, and only then', () => {
   expect(leaving(-8.5)).toBeGreaterThan(0.4);
   expect(leaving(2.5)).toBeGreaterThan(0.2);
   expect(seen(new Bats(), scene(0)).size).toBeGreaterThan(18);
-  for (const over of [{ minutes: 6 * 60 }, { rain: 0.6 }, { zoom: 15.9 }, { sunAltitude: 30 }])
+  for (const over of [{ minutes: 6 * 60 }, { rain: 0.6 }, { zoom: 16.9 }, { sunAltitude: 30 }])
     expect(seen(new Bats(), scene(0, over)).size).toBe(0);
 });
 
@@ -297,7 +297,7 @@ it('leaves a lamp that goes out, and comes back once it is lit', () => {
   }); // prettier-ignore
   expect(counts[4]).toBe(0);
   expect(counts[13]).toBe(counts[0]);
-  for (const over of [{ rain: 0.6 }, { lit: false }, { zoom: 16.5 }])
+  for (const over of [{ rain: 0.6 }, { lit: false }, { zoom: 17.7 }])
     expect(seen(new Bats(), atNight(0, over)).size).toBe(0);
 });
 

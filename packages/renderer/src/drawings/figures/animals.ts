@@ -569,11 +569,27 @@ $ egret
 .O/ : ppa
 '   : w  
 =
-=O= : ppp
+"O- : wpa
+-
+-O- : wpa
+-
+/O\ : ppp
 -
 (O) : ppp
+-
+,O/ : wpp
+-
+,O' : wpa
 =
-v : p
+> : p
+-
+- : p
+-
+^ : p
+-
+' : p
+-
+> : p
 -
 - : p
 $ bat
@@ -593,7 +609,7 @@ _  : p
 -
  ^v^  :  plp 
 -
- \v/  :  plp 
+ /v\  :  plp 
 -
 ^\   : pp  
  \v  :  pl 
@@ -605,17 +621,45 @@ _  : p
 -
  'v, :  plp
 =
+-} : lp
+-
+-) : lp
+-
 ^v^ : plp
 -
-\v/ : plp
-=
-^v^ : plp
+/v\ : plp
 -
-\v/ : plp
+^v, : plp
+-
+'v. : plp
 =
+} : p
+-
+) : p
+-
+/\ : pp
+-
+^^ : pp
+-
+^> : pp
+-
+'> : pp
+=
+> : p
+-
+- : p
+-
 ^ : p
 -
-v : p
+' : p
+-
+> : p
+-
+- : p
+=
+' : p
+-
+. : p
 $ maya-sits
 -o> : dpb
 -
@@ -695,75 +739,48 @@ $ pigeon-sits
 . : p
 $ egret-sits
 <##~o- : dppppa
-  '    :   w   
 -
-<##=o- : dppppa
-   '   :    w  
+<##o-  : dpppa 
 -
-<##~~_ : dppppa
-  '    :   w   
+<##~~o : dppppp
 -
-<#o') : dppap
-  '   :   w  
--
-<##~o- : dppppa
-  /    :   w   
--
-<##=o- : dppppa
-   \   :    w  
+<#o')  : dppap 
 -
  !  :  a 
  o  :  p 
 (#) : ppp
- "  :  w 
+ v  :  d 
 -
- |  :  a 
- 8  :  p 
-(#) : ppp
-"   : w  
--
+    :    
  !  :  a 
+(o) : ppp
+ v  :  d 
+-
+ o  :  p 
  (  :  p 
 (#) : ppp
- "  :  w 
+ v  :  d 
 -
+    :    
 'o  : ap 
 (#) : ppp
- "  :  w 
--
- !  :  a 
- o  :  p 
-(#) : ppp
-|   : w  
--
- !  :  a 
- 8  :  p 
-(#) : ppp
-  | :   w
+ v  :  d 
 -
   o/ :   pa
 /#'  : ppp 
-'    : w   
+'    : d   
 -
-  o- :   pa
+     :     
+/#o' : pppa
+'    : d   
+-
+  ~o :   pp
 /#'  : ppp 
- '   :  w  
+'    : d   
 -
-  ~/ :   pa
-/#'  : ppp 
-'    : w   
--
-.o  : ap 
-/#) : ppp
-'   : w  
--
-  o/ :   pa
-/#'  : ppp 
-|    : w   
--
-  o/ :   pa
-/#=  : ppp 
- \   :  w  
+.o   : ap  
+/#)  : ppp 
+'    : d   
 =
 (#~- : pppa
 -
@@ -788,7 +805,7 @@ $ egret-sits
 -
 #' : pa
 =
-v : p
+. : p
 $ duck-sits
 (#)o= : dpdab
 -

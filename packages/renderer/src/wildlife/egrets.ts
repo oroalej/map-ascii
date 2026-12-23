@@ -658,6 +658,7 @@ function look({ from, lead }: Party, bird: Egret, clock: number): VisibleAgent {
       pose: flies ? (flap ? BirdPose.raised : BirdPose.spread) : BirdPose.perched,
       ...(flees && { flees }),
       ...(flutters && { flutters }),
+      ...(mode === 'ground' && { afoot: true }),
     },
     drawSeed,
     fieldLabel: LABELS[lead],

@@ -847,7 +847,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { flap } = BIRD_SPECIES[species];
     // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
     // round a bat those it flies with.
-    const { flees, flutters } = agent.bird ?? {};
+    const { flees, flutters, afoot } = agent.bird ?? {};
     const close =
       species === 'bat' ||
       (species === 'egret' && (pose === BirdPose.perched || flees || flutters));
@@ -859,9 +859,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // It stands, and at times it turns its head, pecks or preens.
       const does = whim(agent, flap * 0.4);
       step = does > 0.45 ? 0 : does > 0.3 ? 1 : does > 0.1 ? 2 : 3;
-      // An egret stalks along, one leg after the other, but for one that is carried.
+      // An egret draws in its neck at each step, but for one that is carried.
       if (species === 'egret' && !riding && time && restOf(agent, time) < HALT)
-        step = 4 + (beat(agent, STALK) & 1);
+        step = beat(agent, STALK) & 1;
+      if (afoot) flags = (flags & ~CellBit.bird) | CellBit.person;
     } else if (time && (species === 'bat' || flutters)) step = WINGS[beat(agent, FLUTTER) & 3]!;
     else if (time && idOf(agent) !== undefined)
       // Between beats it glides, the longer the slower its wings.

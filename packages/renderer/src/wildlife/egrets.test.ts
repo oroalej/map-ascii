@@ -137,6 +137,8 @@ it('changes the ridden carabao where it is in the list, and nobody else', () => 
   expect(rider).toBeDefined();
   expect(rest).toEqual(agents[1]);
   expect(added!.every(({ kind, fieldLabel }) => kind === 'bird' && fieldLabel)).toBe(true);
+  // Those on the ground go under the trees.
+  for (const { bird } of added!) expect(!!bird!.afoot).toBe(bird!.pose === BirdPose.perched);
   // Behind a machine they go too, but nobody rides on it.
   const egrets = new Egrets();
   const behind = play(egrets, 0, 150, (clock) => scene(clock, [leads(ridden, 0, 'hand-tractor')]));

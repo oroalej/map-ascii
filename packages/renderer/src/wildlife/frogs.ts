@@ -488,7 +488,7 @@ export class Frogs implements Troop {
       if (clock >= gone) return;
       if (now && t < 1) {
         const [x, y] = [now.to[0] - now.from[0], now.to[1] - now.from[1]];
-        drawLeaping(pen, [now.from[0] + x * t, now.from[1] + y * t], t, look);
+        drawLeaping(pen, [now.from[0] + x * t, now.from[1] + y * t], look);
       } else drawSitting(pen, now?.to ?? [0, 0], look);
     };
     const rings = (pen: Pen, into: 'water' | 'puddle') => {

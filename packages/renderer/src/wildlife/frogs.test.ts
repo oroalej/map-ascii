@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { stepWetness, type Wetness } from '../life/rain';
 import { marksAt } from '../touch/testing';
-import type { LiveTouch } from '../touch/touches';
+import type { LiveTouch, Pen } from '../touch/touches';
+import { drawLeaping, drawRing, RING } from './frog-look';
 import { CALLS, FROGS, Frogs, SHY } from './frogs';
 import { metersTo, placeAt, sceneOn, type Land } from './frog-testing';
 import type { FrogCue, WildScene } from './scene';
@@ -194,6 +195,21 @@ it('leaps into the water from a cursor that comes too close, and is back there l
   expect(calls().length).toBeGreaterThan(before);
   const { lng, lat } = calls().at(-1)!;
   expect(metersTo([lng, lat])).toEqual(at);
+});
+
+it('leaps along the ground as seen from above, and drops fly off all round where it goes in', () => {
+  const look = { face: 0, green: 0, out: 1, blinks: false, croaked: Infinity } as const;
+  const marks: { glyph: string; across: number; down: number }[] = [];
+  const pen: Pen = {
+    ...{ age: 0, wide: 0.5, tall: 1, night: 0, bird: () => {} },
+    mark: (glyph, across, down) => marks.push({ glyph, across, down }),
+  };
+  drawLeaping(pen, [0, 2], look);
+  expect(new Set(marks.map(({ down }) => down))).toEqual(new Set([2]));
+  marks.length = 0;
+  drawRing(pen, [0, 0], RING.splash / 2, RING.water);
+  const drops = marks.slice(-4).map(({ across, down }) => [Math.sign(across), Math.sign(down)]);
+  expect(new Set(drops.map(String))).toEqual(new Set(['-1,-1', '-1,1', '1,-1', '1,1']));
 });
 
 it('leaps from a click beside it, and from under the feet of whoever comes along', () => {

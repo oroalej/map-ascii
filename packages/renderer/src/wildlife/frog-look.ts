@@ -17,8 +17,7 @@ const INKS = { l: 0xb8ee6c, d: 0x6fa348, e: 0xffd34d } as const;
 export const GREENS = [0x8fdc4c, 0x74cf58, 0xabd840];
 const THROAT = 0xf6f3d2,
   SOUND = 0x94b07c,
-  RIPPLE = 0xc9e6ff,
-  SHADOW = 0x46504c;
+  RIPPLE = 0xc9e6ff;
 
 /** From how many meters a character it has less in it, and is two characters and no more. */
 const SIZES = [0.45, 0.8];
@@ -86,8 +85,6 @@ const THROATS: readonly (readonly (readonly [half: Bubble, full: Bubble])[])[] =
  * on either side, when each of the two starts, and how long it takes.
  */
 const CROAK = { swells: 0.05, full: 0.2, falls: 0.27, arcs: [0.05, 0.14], opens: 0.3 } as const;
-/** How high it leaps, in rows, for each of the sizes. */
-const HIGH = [1.3, 0.9, 0.6];
 /** How far the ring opens that it leaves where it goes in, characters, and for how long, s. */
 export const RING = { water: 3.4, puddle: 2.2, seconds: 1.2, splash: 0.28 } as const;
 
@@ -109,11 +106,10 @@ function drawArt(
   { mark, tall, wide }: Pen,
   art: Art,
   [east, south]: readonly [number, number],
-  lift: number,
   { green, out, blinks }: FrogLook,
 ): number {
   const left = east / wide - (art.rows[0]![0].length - 1) / 2;
-  const down = south / tall - lift;
+  const down = south / tall;
   art.rows.forEach(([text, inks], row) => {
     // A character of clear ground on either side of it.
     for (let i = -1; i <= text.length; i++) {
@@ -132,7 +128,7 @@ function drawArt(
 export function drawSitting(pen: Pen, at: readonly [number, number], look: FrogLook) {
   const size = sizeOf(pen.wide);
   const art = SITS[size]![look.face]!;
-  const left = drawArt(pen, art, at, 0, look);
+  const left = drawArt(pen, art, at, look);
   const { croaked } = look;
   if (croaked >= CROAK.arcs[1] + CROAK.opens || look.out < 1) return;
   const down = at[1] / pen.tall;
@@ -155,15 +151,9 @@ export function drawSitting(pen: Pen, at: readonly [number, number], look: FrogL
   }
 }
 
-/** One in the air, `t` 0-1 of the way through its leap. */
-export function drawLeaping(pen: Pen, at: readonly [number, number], t: number, look: FrogLook) {
-  const size = sizeOf(pen.wide);
-  const lift = HIGH[size]! * 4 * t * (1 - t);
-  // What light it takes, once it is off the ground.
-  if (lift > 0.5 && size < 2)
-    for (const across of [-0.5, 0.5])
-      pen.mark('.', at[0] / pen.wide + across, at[1] / pen.tall, SHADOW);
-  drawArt(pen, LEAPS[size]![look.face]!, at, lift, look);
+/** One in the air: from above that is all in the way it stretches. */
+export function drawLeaping(pen: Pen, at: readonly [number, number], look: FrogLook) {
+  drawArt(pen, LEAPS[sizeOf(pen.wide)]![look.face]!, at, look);
 }
 
 /** The ring where it went in, `age` seconds ago, as far as `reach` characters. */
@@ -185,7 +175,9 @@ export function drawRing(
       if (part) mark(part, across + dx, down + dy, color);
     }
   if (age >= RING.splash) return;
-  // A drop to either side, up and down again.
-  const up = 1 + Math.sin((Math.PI * age) / RING.splash);
-  for (const side of [-1, 1]) mark("'", across + side * (1 + 6 * age), down - up, RIPPLE);
+  // Drops fly off all round.
+  const off = 1 + 6 * age;
+  for (const x of [-1, 1])
+    for (const y of [-1, 1])
+      mark(y < 0 ? "'" : '.', across + x * off, down + (y * off) / RINGS.aspect, RIPPLE);
 }

@@ -773,6 +773,14 @@ it('shows an egret on a carabao as long as there is more to that than one charac
   }
 });
 
+it('has an egret on foot walk under the trees, and one in the air fly over them', () => {
+  const on = (bird: VisibleAgent['bird']) =>
+    draw(frameOf([agent(0, 0, { kind: 'bird', drawSeed: -9, bird: bird! })]), drawBirds)[0]!.flags &
+    (CellBit.bird | CellBit.person);
+  expect(on({ species: 'egret', pose: 0 })).toBe(CellBit.bird);
+  expect(on({ species: 'egret', pose: 2, afoot: true })).toBe(CellBit.person);
+});
+
 it('keeps the carabao whole under an egret that is only a mark', () => {
   const bird = (zoom: number, more: object) =>
     draw(
@@ -828,11 +836,10 @@ it('has an egret step along while it walks, and beat its wings hard as it takes 
     }
     return { seen, turns };
   };
-  const walks = sheets(4, 0.5, perched).seen;
-  expect(walks.size).toBe(2);
-  // Whoever stands has its feet together, once it has stopped.
-  const stands = sheets(8, 0, perched).seen;
-  expect([...stands].filter((one) => walks.has(one)).length).toBeLessThan(stands.size);
+  // Its neck goes in and out at each step; whoever stands looks about now and then.
+  const [walks, stands] = [0.5, 0].map((move) => sheets(4, move, perched));
+  expect(walks!.seen.size).toBe(2);
+  expect(walks!.turns).toBeGreaterThan(2 * stands!.turns);
   const [glides, flutters] = [{}, { flutters: true } as const].map(
     (more) => sheets(6, 6, { species: 'egret', pose: 0, ...more }).turns,
   );

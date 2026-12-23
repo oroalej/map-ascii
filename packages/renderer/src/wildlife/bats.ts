@@ -18,9 +18,9 @@ import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 export const BATS = {
   /** No single tree is on the map before the first of these zooms; from the second they are all out. */
-  zoom: [16, 16.4],
+  zoom: [17, 17.4],
   /** Lamps have bats from here on: further out they would be nothing but a lamp that blinks. */
-  lampZoom: 16.8,
+  lampZoom: 17.8,
   /**
    * How many leave by the sun, degrees above the horizon: the first ones, all of them from here to
    * here, then only so large a share, and the last ones.
@@ -312,8 +312,6 @@ export class Bats implements Troop {
     const { streams, here, next } = this;
     const share = rain > BATS.rain ? 0 : leaving(sunAltitude) * crowd;
     const near = smooth(ramp(zoom, BATS.zoom[0], BATS.zoom[1]));
-    // From further away more trees are in view than anyone wants to see bats leave.
-    const last = 0.4 + 0.6 * ramp(zoom, 16.2, 17);
     const { m, rows, most } = BATS.lane;
     const lane = Math.min(most, Math.max(m, rows * tall));
     this.roosts = roostsIn(scene.tiles, bounds) ?? this.roosts;
@@ -324,8 +322,7 @@ export class Bats implements Troop {
     let trees = 0;
     for (const { roost, shut } of roosts) {
       const [lng, lat] = roost.at;
-      if (!shut && roost.rank < last)
-        trees += lng > west && lng < east && lat > south && lat < north ? 1 : 0.4;
+      if (!shut) trees += lng > west && lng < east && lat > south && lat < north ? 1 : 0.4;
     }
     const aim = Math.min(1, (0.92 * BATS.most) / BATS.stream / Math.max(1, trees));
     const step = BATS.thin * this.dt;
@@ -336,7 +333,7 @@ export class Bats implements Troop {
     for (const { roost, shut } of roosts) {
       let stream = streams.get(roost.seed);
       if (!stream) streams.set(roost.seed, (stream = new Map<number, Flier | undefined>()));
-      this.leave(roost, stream, time, !shut && roost.rank < last ? share : 0);
+      this.leave(roost, stream, time, shut ? 0 : share);
       const flat = localMetricProjection(roost.at);
       const mouse = cursor && flat.to(cursor);
       const [across, up] = roost.spans;
