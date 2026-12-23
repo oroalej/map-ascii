@@ -7166,10 +7166,16 @@ export class TileLife {
       )
         gap = Math.min(gap, separation - envelope(i).length - envelope(j).length);
       if (
-        m.roadShift !== undefined ||
-        leader.roadShift !== undefined ||
-        m.latYaw ||
-        leader.latYaw
+        (m.roadShift !== undefined ||
+          leader.roadShift !== undefined ||
+          m.latYaw ||
+          leader.latYaw) &&
+        // For one who went round the visitor, those who drive away behind a corner aren't ahead.
+        !(
+          (this.goingRound.has(m) || this.goingRound.has(leader)) &&
+          leader.hx * m.hx + leader.hy * m.hy < 0.7 &&
+          Math.hypot(leader.x - m.x, leader.y - m.y) > 15 * pm
+        )
       ) {
         // Offset turns compress centreline progress. Leave room behind the actual rear
         // footprint so a following vehicle cannot pin a terrain recovery against its curb.

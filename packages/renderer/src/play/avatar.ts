@@ -106,6 +106,8 @@ export const PLAY = {
     behind: 2,
     /** So near to where it turns to, or with the pad as near to straight on, that turn is over. */
     turned: 0.2,
+    /** This far from where it began to turn, and hardly turned, it has missed the street there. */
+    missed: 12,
     /**
      * Along a street it makes for its lane, this far ahead and as many seconds at its speed. It
      * looks for that on its right too, within so many meters, and where the street ends not much
@@ -133,6 +135,8 @@ export const PLAY = {
     /** How long it stands before it backs out to turn, and to go around something. */
     turnAfterS: 0.3,
     aroundAfterS: 2.5,
+    /** Told to go aside behind someone who stands, it waits this long before it turns round. */
+    patienceS: 10,
     /** How far it backs out at once, at most, and how often in the same place to turn. */
     back: 6,
     tries: 3,
@@ -173,8 +177,13 @@ type Memory = {
   /** Where an autopilot makes for, a unit vector, and how far to the right it was told to, rad. */
   goal: Point;
   asked: number;
-  /** Whether it is turning to there, and so keeps to it until it has turned. */
-  turning: boolean;
+  /**
+   * That it is turning to there, and so keeps to it until it has turned: into the street that it
+   * saw there, or round, as it can't go on.
+   */
+  turning: 'in' | 'round' | undefined;
+  /** Where it began to turn in. */
+  began: Point;
   /** Its plan: the wheel, whether only until it points the right way, and how fast. */
   wheel: number;
   toward: boolean;
@@ -183,6 +192,8 @@ type Memory = {
   wait: number;
   /** How long it has stood with nowhere to go, s. */
   stuck: number;
+  /** How long it has stood because of others, s; `Infinity` where it couldn't go on without them. */
+  held: number;
   /** How far it still backs out, and has, m. */
   back: number;
   backed: number;
@@ -200,12 +211,14 @@ const newMemory = (): Memory => ({
   home: undefined,
   goal: { x: 1, y: 0 },
   asked: Infinity,
-  turning: false,
+  turning: undefined,
+  began: { x: 0, y: 0 },
   wheel: 0,
   toward: true,
   speed: 0,
   wait: 0,
   stuck: 0,
+  held: 0,
   back: 0,
   backed: 0,
   tried: undefined,
@@ -880,6 +893,15 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
   return best;
 }
 
+/** Whether it would stand here with nobody else about, too. */
+function endsHere(): boolean {
+  const { near } = room;
+  room.near = [];
+  const { free } = bestWay(here, 0, 0);
+  room.near = near;
+  return free < PLAY.autopilot.room;
+}
+
 /** Whether a car is still about where it once was. */
 const isAround = ({ x, y }: Point) => Math.hypot(x - here.x, y - here.y) < PLAY.autopilot.back;
 /** Whether it has backed out here to go around something, and didn't get past. */
@@ -904,6 +926,10 @@ function backToGoAround(): number {
   return way.whole && way.gain >= free + 2 ? free : 0;
 }
 
+/** Whether there is street so far ahead. */
+const goesOn = (far: number) =>
+  room.ground.onStreet({ x: here.x + aim.x * far, y: here.y + aim.y * far });
+
 /** Not even that: on for a moment, as with the keys, along what it stands against. */
 function onWithoutPlan(memory: Memory) {
   memory.toward = false;
@@ -913,16 +939,21 @@ function onWithoutPlan(memory: Memory) {
 
 /** Back out, so that the car turns to where it should go or at least gets out of where it is. */
 function backOut(memory: Memory) {
-  const { aligned, back, turning, leg, tries } = PLAY.autopilot;
+  const { aligned, back, turning, leg, tries, ends } = PLAY.autopilot;
   const signed = offAim(here);
   const off = Math.abs(signed);
   memory.back = memory.backed = memory.wheel = 0;
   if (off < aligned) {
+    if (memory.turning) {
+      // That is as good as turned.
+      memory.turning = undefined;
+      return;
+    }
     if (triedHere(memory)) return;
     memory.back = backToGoAround();
     memory.tried = { x: here.x, y: here.y };
-    if (memory.back) return;
-    onWithoutPlan(memory);
+    // At a dead end it would go along the wall there until it faced the way it came.
+    if (!memory.back && goesOn(ends)) onWithoutPlan(memory);
     return;
   }
   // It did that here a few times, and it is here again: nothing opens up, so it stands.
@@ -958,14 +989,15 @@ function staysBacking(avatar: Avatar, memory: Memory, best: Way): boolean {
 
 /** Look around, and decide on the way. */
 function choose(avatar: Avatar, memory: Memory, top: number) {
-  const { everyS, aligned, room: least, seek, turnAfterS, aroundAfterS } = PLAY.autopilot;
+  const { everyS, aligned, room: least, seek } = PLAY.autopilot;
+  const { turnAfterS, aroundAfterS, patienceS } = PLAY.autopilot;
   const best = bestWay(here, Math.max(0, avatar.speed), memory.back ? 0 : memory.wheel);
   if (memory.back) {
     if (staysBacking(avatar, memory, best)) return;
     memory.back = memory.stuck = 0;
   }
   if (best.free >= least) {
-    memory.stuck = 0;
+    memory.stuck = memory.held = 0;
     memory.wheel = best.wheel;
     memory.toward = best.toward;
     const seen = best.whole
@@ -980,16 +1012,19 @@ function choose(avatar: Avatar, memory: Memory, top: number) {
   memory.speed = 0;
   if (Math.abs(avatar.speed) > 0.1) return;
   memory.stuck += everyS;
-  if (memory.stuck < (Math.abs(offAim(here)) < aligned ? aroundAfterS : turnAfterS)) return;
+  memory.held = endsHere() ? Infinity : memory.held + everyS;
+  // Those in its way may well go on, and a wall won't.
+  const waits = memory.held < patienceS || Math.abs(offAim(here)) < aligned;
+  if (memory.stuck < (waits ? aroundAfterS : turnAfterS)) return;
   memory.stuck = 0;
   backOut(memory);
 }
 
 function dropPlan(memory: Memory) {
-  memory.back = memory.wait = memory.stuck = memory.wheel = 0;
+  memory.back = memory.wait = memory.stuck = memory.held = memory.wheel = 0;
   memory.tried = memory.turned = undefined;
   memory.asked = Infinity;
-  memory.turning = false;
+  memory.turning = undefined;
 }
 
 /** How far to the right it is to its lane ahead, rad, if the street goes on there. */
@@ -998,12 +1033,9 @@ function offLane(speed: number): number | undefined {
   const { ground } = room;
   const { x, y, hx, hy } = here;
   const on = (laneM + laneS * speed) / 2;
-  const end = on + ends;
-  const goesOn =
-    !ground.onStreet(here) || ground.onStreet({ x: x + aim.x * end, y: y + aim.y * end });
   // Its own lane first, which from the wrong side of the street is the next one on the right. One
   // that leads aside is for a street with a corner, or that ends at another.
-  for (const least of goesOn ? [0.4] : [0.4, -0.7])
+  for (const least of !ground.onStreet(here) || goesOn(on + ends) ? [0.4] : [0.4, -0.7])
     for (const aside of least > 0 ? [0, right] : [right, -right]) {
       const at = { x: x + aim.x * on - hy * aside, y: y + aim.y * on + hx * aside };
       const lane = ground.nearestLane(at, within);
@@ -1025,16 +1057,22 @@ function aimAside(angle: number) {
   aim.y = head.hy;
 }
 
+/** Whether it is past the street that it was turning into, as someone was in its way. */
+const missed = ({ turning, began }: Memory) =>
+  turning === 'in' &&
+  Math.hypot(here.x - began.x, here.y - began.y) > PLAY.autopilot.missed &&
+  Math.abs(offAim(here)) > PLAY.autopilot.corner;
+
 /** Decide where to make for, told how far to the right of where the car points that is, rad. */
 function setGoal(avatar: Avatar, memory: Memory, asked: number) {
-  const { corner, turned } = PLAY.autopilot;
+  const { corner, turned, patienceS } = PLAY.autopilot;
   const speed = Math.max(0, avatar.speed);
   const { turning, asked: before } = memory;
   const onItsWay = turning && Math.abs(offAim(here)) > turned;
   // The pad may ease off on the way, as long as it still points to that side.
-  if (onItsWay && asked * Math.sign(before) > turned) return;
+  if (onItsWay && asked * Math.sign(before) > turned && !missed(memory)) return;
   memory.asked = asked;
-  memory.turning = false;
+  memory.turning = undefined;
   // Straight on is where it points now, and stays that way past whatever it goes around.
   if (onItsWay || before === Infinity) aimAside(0);
   const lane = offLane(speed);
@@ -1045,7 +1083,11 @@ function setGoal(avatar: Avatar, memory: Memory, asked: number) {
     const { toward, whole, street } = bestWay(here, speed, memory.wheel);
     // It turns where a street leads there, and where it can't go on. Else it goes on until it can.
     const opens = toward && whole && (street || !along);
-    memory.turning = (opens && along) || memory.back > 0 || memory.stuck > 0;
+    if (memory.held >= patienceS) memory.turning = 'round';
+    else if (opens && along) {
+      memory.turning = 'in';
+      memory.began = { x: here.x, y: here.y };
+    }
     if (opens || memory.turning) return;
     aim.x = x;
     aim.y = y;

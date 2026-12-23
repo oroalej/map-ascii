@@ -783,6 +783,40 @@ describe('a car that is told where to go', () => {
     }
   });
 
+  it('stands at one that is round, or askew, instead of driving back along its wall', () => {
+    const round = streetsOf(
+      [
+        [
+          [-100, 0],
+          [40, 0],
+        ],
+      ],
+      true,
+    );
+    const askew: Polygon = [
+      [
+        { x: 30, y: -30 },
+        { x: 60, y: -30 },
+        { x: 60, y: 30 },
+        { x: 50, y: 30 },
+        { x: 30, y: -30 },
+      ],
+    ];
+    const street = [box(-100, -4, 42, 4)];
+    const slanted = worldOf({
+      solid: [box(-100, -20, 60, -4), box(-100, 4, 60, 20), askew],
+      streets: street,
+    });
+    for (const world of [round, slanted]) {
+      const driver = car(0, 2);
+      expect(run(driver, UP, world, 10)).toBe(0);
+      const { x, y } = driver;
+      expect(x).toBeGreaterThan(30);
+      run(driver, UP, world, 20);
+      expect(driver).toMatchObject({ x, y, speed: 0 });
+    }
+  });
+
   it('gives up turning where nothing opens, and stands', () => {
     const yard = worldOf({
       solid: [box(-9, -9, 9, -1.5), box(-9, 1.5, 9, 9), box(-9, -9, -4, 9), box(4, -9, 9, 9)],
@@ -827,6 +861,83 @@ describe('a car that is told where to go', () => {
     expect(run(driver, pad(-90), world, 10)).toBe(0);
     expect(driver.y).toBeLessThan(-20);
     expect(driver.x).toBeGreaterThan(30);
+  });
+
+  describe('told to turn, with others about', () => {
+    /** A street to the east that others cross at 60 m, and at 160 m. */
+    const street = (walled = false) =>
+      streetsOf(
+        [
+          [
+            [-100, 0],
+            [900, 0],
+          ],
+          ...[60, 160].map((x): [number, number][] => [
+            [x, -100],
+            [x, 100],
+          ]),
+        ],
+        walled,
+      );
+    /** Whether a car is about where one gets to by turning at a crossing. */
+    const atCrossing = ({ x }: Avatar) => [60, 160].some((at) => Math.abs(x - at) < 12);
+
+    it.each([1, 2, 4])('waits behind someone who stops for %d s, and turns later', (stops) => {
+      for (const degrees of [90, -90]) {
+        const world = street();
+        const lead = someone('vehicle', 12, 2);
+        // They leave no room to get past.
+        const oncoming = Array.from({ length: 6 }, (_, i) => someone('vehicle', 14 + i * 9, -2));
+        world.neighbors = [lead, ...oncoming];
+        const driver = car(0, 2);
+        let speed = 6,
+          stood = 0;
+        for (let t = 0; t < 40 && Math.abs(driver.y) < 20; t += 1 / 60) {
+          const stands = lead.body.x > 27 && stood < stops;
+          speed = stands ? Math.max(0, speed - 0.1) : Math.min(9, speed + 0.05);
+          if (!speed) stood += 1 / 60;
+          lead.body.x += speed / 60;
+          for (const { body } of oncoming) body.x -= 3 / 60;
+          expect(run(driver, pad(degrees), world, 1 / 60)).toBe(0);
+          expect(driver.speed).toBeGreaterThanOrEqual(0);
+          if (!atCrossing(driver)) expect(world.ground.onStreet(driver)).toBe(true);
+        }
+        expect(driver.y * degrees).toBeGreaterThan(0);
+        expect(Math.abs(driver.y)).toBeGreaterThan(19);
+      }
+    });
+
+    it.each([
+      [15, 0.75],
+      [40, 0.25],
+    ])('keeps to the street when it misses one for those who overtake it', (gap, first) => {
+      const world = street();
+      world.neighbors = Array.from({ length: 20 }, (_, i) =>
+        someone('vehicle', -20 - (i + first) * gap, 3.9, { length: 2, width: 0.8 }),
+      );
+      const driver = car(0, 2);
+      for (let t = 0; t < 50 && Math.abs(driver.y) < 20; t += 1 / 60) {
+        for (const { body } of world.neighbors) body.x += 10 / 60;
+        run(driver, pad(90), world, 1 / 60);
+        if (!atCrossing(driver)) expect(world.ground.onStreet(driver)).toBe(true);
+      }
+      expect(driver.walked).toBeGreaterThan(70);
+    });
+
+    it('turns round in the end where they never go on', () => {
+      const world = street(true);
+      world.neighbors = [0, 4].flatMap((x) => [
+        someone('vehicle', 25 + x, 2.6),
+        someone('vehicle', 25 + x, -0.2),
+        someone('vehicle', 25 + x, -3),
+      ]);
+      const driver = car(0, 2);
+      run(driver, pad(-90), world, 9);
+      expect(driver.x).toBeGreaterThan(15);
+      expect(headingOf(driver)).toBeCloseTo(0, 0);
+      run(driver, pad(-90), world, 40);
+      expect(driver.x).toBeLessThan(0);
+    });
   });
 
   it('stops at a wall right ahead, and stays there', () => {

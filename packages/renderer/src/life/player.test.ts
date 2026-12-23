@@ -372,6 +372,46 @@ describe('traffic and the visitor', () => {
     expect(t).toBeLessThan(45);
   });
 
+  it.each([
+    ['on the street there', false],
+    ['round the bend', true],
+  ])('turns the corner behind them though others drive away %s', (_, bend) => {
+    const b = new LifeBuilder();
+    if (bend) b.line([point(-280, 0), point(0, 0), point(0, 250)], LifeLine.roadMid, 6);
+    else {
+      b.line([point(-280, 0), point(0, 0)], LifeLine.roadMid, 6);
+      b.line([point(0, -250), point(0, 0), point(0, 250)], LifeLine.roadMid, 6);
+    }
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    world.sync([{ key: 'street', tile, life: b.finish() }]);
+    const life = empty(worldTiles(world).get('street')!);
+    const car = { ...street().car(0), ...point(-60, 0), d: 220 * pm };
+    // However far they are, seen from the corner they are right beside it.
+    const away = [1, ...(bend ? [] : [-1])].flatMap((side) =>
+      [15, 45, 75, 105, 135].map((y) => ({
+        ...car,
+        ...point(0, side * y),
+        line: bend ? 0 : 1,
+        from: life.geo.starts[bend ? 0 : 1]! + 1,
+        dir: side as 1 | -1,
+        d: y * pm,
+        hx: 0,
+        hy: side,
+      })),
+    );
+    life.movers.push(car, ...away);
+    stepWorld(world);
+    const player = presence(-16, laneOf(life, car));
+    let t = 0;
+    for (; t < 60 && Math.abs(car.y - point(0, 0).y) < 10 * pm; t += 0.05) {
+      // They never get to the end of the street.
+      for (const one of away)
+        if (one.d > 170 * pm) Object.assign(one, point(0, one.hy * 60), { d: 60 * pm });
+      stepWorld(world, player);
+    }
+    expect(t).toBeLessThan(25);
+  });
+
   it('comes back to its lane without a jump when they leave', () => {
     const f = street({ width: 7 });
     const car = f.car(-60);
