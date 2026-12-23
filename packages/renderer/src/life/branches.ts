@@ -353,8 +353,10 @@ export class Branches {
       ...{ lateral: 0, back: 1, paint: shirt(2) },
       ...(rain > 0.25 && { figure: 'umbrella' as const, paint: UMBRELLA_PAINTS[canopy]! }),
     };
-    const { land, rest, way } = spot;
+    const { land, rest, way, length } = spot;
     const drags = { pace: BRANCHES.drag, work: 'haul', backward: true } as const;
+    // Along the roadside it trails behind them: where it comes to lie is still ahead at first.
+    const behind = { x: way[0].x + length * rest.hx, y: way[0].y + length * rest.hy };
     branch.outing = neighbors.send({
       ...{ life, seed, from: door, pace: BRANCHES.walk, who: 'crew' },
       looks: sample(seed, 0, 137) < 0.5 ? two : [...two, third],
@@ -364,7 +366,7 @@ export class Branches {
           ...{ pace: BRANCHES.walk, stay: Infinity, work: 'haul' },
         },
         { ...drags, to: way[0], facing: { x: land.x, y: land.y }, stay: 0 },
-        { ...drags, to: way[1], facing: { x: rest.x, y: rest.y }, stay: 0.5 },
+        { ...drags, to: way[1], facing: behind, stay: 0.5 },
         // They let go of it, and see that it lies well.
         {
           ...{ to: { x: way[1].x - 0.7 * rest.hx, y: way[1].y - 0.7 * rest.hy } },

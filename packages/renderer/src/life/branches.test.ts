@@ -55,6 +55,9 @@ class Crew {
       const go = Math.min(far, stop.pace * dt);
       if (far > 0)
         Object.assign(state, { x: state.x + (x / far) * go, y: state.y + (y / far) * go });
+      const { x: tx, y: ty } = stop.facing ?? stop.to;
+      const look = Math.hypot(tx - state.x, ty - state.y) || 1;
+      Object.assign(state, { hx: (tx - state.x) / look, hy: (ty - state.y) / look });
       this.stays = far > go ? 0 : this.stays + dt;
       state.state = this.stays ? 'there' : 'going';
       if (this.stays <= stop.stay) continue;
@@ -299,6 +302,8 @@ describe('a branch', () => {
         const heading = headingOf(one!);
         const far = Math.hypot(now.x - state.x, now.y - state.y);
         expect(((now.x - state.x) * heading.x + (now.y - state.y) * heading.y) / far).toBeGreaterThan(0.97); // prettier-ignore
+        // They walk backwards, and look at it.
+        expect((now.x - state.x) * state.hx + (now.y - state.y) * state.hy).toBeGreaterThan(0.6 * far); // prettier-ignore
       }
       if (!narrows.length) freed ??= { ...state };
       return state.stop > 2;

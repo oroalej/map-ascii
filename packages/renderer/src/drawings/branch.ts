@@ -71,7 +71,7 @@ export function branchPlan({
     });
   }
   const leaves: Plan['leaves'] = [];
-  const all = Math.round(BRANCH.leaf.perM2 * length * width * 0.6);
+  const all = Math.round(BRANCH.leaf.perM2 * length * width * 0.85);
   for (let i = 0; i < all; i++) {
     const twig = twigs[1 + (i % (twigs.length - 1))]!;
     const at = along(twig, twig.bare * 0.6 + (1.08 - twig.bare * 0.6) * dice(i, 145) ** 0.8);
