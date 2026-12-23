@@ -227,7 +227,9 @@ it('shows the same to everyone, and nobody where nobody is out', () => {
       expect(agent.fieldLabel).toMatch(/\(simulated\)$/);
     }
     expect(new Set(added.map(({ drawSeed }) => drawSeed)).size).toBe(added.length);
-    expect(other.update({ ...scene, out: () => false }).added).toEqual([]);
+    // Nobody is there, but the plow stays in its furrow.
+    const { added: left = [] } = other.update({ ...scene, out: () => false });
+    expect(left.map(({ fieldLabel }) => fieldLabel)).toEqual(job === 'plow' ? ['Plow (simulated)'] : []); // prettier-ignore
     expect(other.update({ ...scene, wide: 6, tall: 10 }).added ?? []).toEqual([]);
     const [west, south] = scene.bounds;
     const away = [west - 1, south - 1, west - 0.99, south - 0.99] as const;

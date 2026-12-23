@@ -13,6 +13,7 @@ import type { Patch } from './drawing';
 import { Ducks } from './crews/ducks';
 import { Fires } from './crews/fires';
 import { Planters } from './crews/planters';
+import { Till } from './crews/till';
 import { Reapers } from './crews/reapers';
 import { atWork, Farms, isToil, middleOf, type Farm, type Job } from './farms';
 import { Fields, type FieldView } from './index';
@@ -170,7 +171,8 @@ describe('whoever works there', () => {
           }
         }
       last = now;
-      return [...now.values()].filter(inside).length;
+      // A plow stays where it is.
+      return [...now.values()].filter((one) => inside(one) && !/^Plow/.test(one.fieldLabel ?? '')).length; // prettier-ignore
     });
     return { from: seen[0]!, to: seen.at(-1)!, wrong: pops + jumps };
   };
@@ -183,7 +185,14 @@ describe('whoever works there', () => {
       ...(i < 4 ? before : after),
     }));
 
-  const crews = { plant: Planters, reap: Reapers, herd: Ducks, burn: Fires };
+  const crews = {
+    plow: Till,
+    fill: Till,
+    plant: Planters,
+    reap: Reapers,
+    herd: Ducks,
+    burn: Fires,
+  };
   it.each(Object.entries(crews))(
     'goes home and comes back, and never in plain view: %s',
     (job, Their) => {

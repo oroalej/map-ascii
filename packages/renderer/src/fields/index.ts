@@ -38,7 +38,7 @@ import {
   type Calendar,
   type Farm,
 } from './farms';
-import { around, cornersOf, Ground, LAND, meet, ofFarm, type Box, type Spot } from './land';
+import { around, cornersOf, Ground, LAND, meet, ofFarm, type Box } from './land';
 import { packBlock } from './plots';
 import type { Crew, FieldScene } from './scene';
 import { lookAt, underOf, type Under } from './under';

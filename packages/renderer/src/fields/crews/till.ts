@@ -19,6 +19,7 @@ import type { LngLat, WildCue } from '../../wildlife/scene';
 import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
 import { FIGURES } from '../figures/till';
 import { lanesOf } from '../fronts';
+import { onTrip, type Trip } from '../commute';
 import { fromLand, inFarm, LAND, ofFarm, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { lookAt, underOf } from '../under';
@@ -49,6 +50,8 @@ export const TEAM = {
   long: 66,
   /** From the middle of the animal to either end, m: it turns as whatever is so long does on a bend. */
   body: 0.9,
+  /** On their way home they go past the plow, which stays there, so far to its side, m. */
+  passes: 1.2,
 } as const;
 /**
  * While the farm rests: the animal is let go after so many s, ambles off to where it wallows, so far
@@ -456,6 +459,23 @@ function takeRest({ order }: Farm, team: Team, time: number, leave: number) {
   team.holds = time <= sits.after || time >= leave - sits.back;
 }
 
+/** How they go home and come back: they leave the plow where it is, and pass beside it. */
+function onWay({ plow, animal, farmer, walked }: Team, trip: Trip): Team {
+  const [u, v] = plow.way;
+  const by = TEAM.passes * trip.turned;
+  const goes = ({ at: [x, y], way }: Pose) => onTrip(trip, [x - v * by, y + u * by], way);
+  return {
+    plow,
+    animal: goes(animal),
+    farmer: goes(farmer),
+    walked: { animal: walked.animal + trip.walked, farmer: walked.farmer + trip.walked },
+    works: false,
+    holds: false,
+    sits: false,
+    wallows: 0,
+  };
+}
+
 /** What whoever lets the water in does for a while, and where on the dike between the rows, m along it. */
 type Errand = {
   does: 'walks' | 'lifts' | 'watches' | 'sits';
@@ -697,10 +717,17 @@ type Frame = {
   poked: LngLat | undefined;
 };
 
+/** Whoever is on their way to the field or home from it. */
+const LABELS = {
+  farmer: 'Farmer on the way (simulated)',
+  carabao: 'Carabao on the way (simulated)',
+} as const;
+
 const steadily = (seed: number, tag: number, among: readonly number[]) =>
   among[Math.floor(sample(seed, 0, tag) * among.length)]!;
 
 export class Till implements Crew {
+  readonly commutes = true;
   private rounds = new WeakMap<Farm, Round>();
   private watches = new WeakMap<Farm, Watch>();
   /** What each farm's clock said in the last frame, s, by its key: what happened since is heard once. */
@@ -728,7 +755,7 @@ export class Till implements Crew {
       const past = last !== undefined && time >= last && time - last < GAP ? time - last : 0;
       this.clocks.set(farm.key, time);
       if (farm.job === 'fill') this.water(frame, farm, time, past);
-      else if (scene.out(farm)) this.plow(frame, farm, time, past);
+      else this.plow(frame, farm, time, past);
     }
     this.ripple(frame);
     const { added, touches, cues } = frame;
@@ -771,15 +798,17 @@ export class Till implements Crew {
       });
     if (!out || this.missing(scene, farm)) return;
     const opened = watch.gates.find(({ opens }) => at >= opens && at - past < opens);
-    if (opened)
+    if (opened && !scene.trip(farm))
       this.hear(frame, 'gate', drawSeedOf(farm.seed, 0), axesOf(scene, farm, opened.at).at);
 
-    const farmer = watcherAt(watch, farm.border, at);
+    const trip = scene.trip(farm);
+    const stands = watcherAt(watch, farm.border, at);
+    const farmer = { ...stands, ...onTrip(trip, stands.at, stands.way) };
     const spot = scene.ground.mapIn(farm, farmer.at);
     if (!this.near(scene, spot)) return;
     const wave = this.clicked(frame, this.waves, farm, farmer.at, REACH.person, WAVE);
     let { way } = farmer;
-    const { does } = farmer;
+    const does = trip ? 'walks' : farmer.does;
     if (wave)
       // They look up at whoever it was.
       way = turning(
@@ -806,16 +835,18 @@ export class Till implements Crew {
           figure: does === 'sits' && !wave ? 'seated' : 'adult',
           // Whoever stands still for a while turns to look round, but not with a gate in hand.
           flap: walks
-            ? walkFlap(farmer.walked, 0.7)
+            ? walkFlap(farmer.walked + (trip?.walked ?? 0), 0.7)
             : does === 'lifts'
               ? 2 * (Math.floor(at / GATE.heaves) & 1)
               : 0,
           wears,
           ...(wave && { pose: 'hail' }),
         },
-        does === 'sits'
-          ? 'Farmer resting on the dike (simulated)'
-          : 'Farmer letting water into the paddies (simulated)',
+        trip
+          ? LABELS.farmer
+          : does === 'sits'
+            ? 'Farmer resting on the dike (simulated)'
+            : 'Farmer letting water into the paddies (simulated)',
       ),
     );
   }
@@ -829,15 +860,35 @@ export class Till implements Crew {
     if (!round) this.rounds.set(farm, (round = roundOf(farm)));
     const gaps = gapsAt(farm, wide, tall);
     const known = this.balks.get(farm.key);
-    let team = teamAt(farm, round, time, gaps, known && lagAt(scene.time - known.since));
-    const here = ground.mapIn(farm, team.plow.at);
-    if (!this.near(scene, here, 14)) return;
+    const trip = scene.trip(farm);
+    const teamWith = (lag?: number) => {
+      const team = teamAt(farm, round, time, gaps, lag);
+      return trip ? onWay(team, trip) : team;
+    };
+    let team = teamWith(known && lagAt(scene.time - known.since));
     const { seed } = farm;
+    const lies = (): VisibleAgent => ({
+      kind: 'person',
+      ...stand(ground, farm, team.plow.at, team.plow.way),
+      flap: 0,
+      drawSeed: drawSeedOf(seed, 2),
+      stays: true,
+      drawn: this.tackle(scene, farm, team),
+      fieldLabel: 'Plow (simulated)',
+    });
+    const small = sizeOf(wide) === SIZES.length;
+    // It stays in its furrow while they are at home.
+    if (!scene.out(farm)) {
+      team = { ...team, holds: false };
+      if (!small && this.near(scene, ground.mapIn(farm, team.plow.at))) added.push(lies());
+      return;
+    }
+    if (!trip && !this.near(scene, ground.mapIn(farm, team.plow.at), 14)) return;
     const id = drawSeedOf(seed, 1);
     const balk = this.clicked(frame, this.balks, farm, team.animal.at, REACH.animal, BALK.over);
     const snorts = !!balk && balk.since === scene.time;
-    if (balk && !known) team = teamAt(farm, round, time, gaps, lagAt(scene.time - balk.since));
-    const { animal, farmer, plow } = team;
+    if (balk && !known) team = teamWith(lagAt(scene.time - balk.since));
+    const { animal, farmer } = team;
     let { way } = animal;
     if (balk) {
       const age = scene.time - balk.since;
@@ -858,14 +909,17 @@ export class Till implements Crew {
       flap: Math.floor(team.walked.animal / 0.25) & 1,
       drawSeed: id,
       stays: true,
-      fieldLabel:
-        team.works || team.holds ? 'Carabao plowing (simulated)' : 'Carabao wallowing (simulated)',
+      fieldLabel: trip
+        ? LABELS.carabao
+        : team.holds
+          ? 'Carabao plowing (simulated)'
+          : 'Carabao wallowing (simulated)',
     });
     // The farmer waves too, whoever of them was clicked.
     const wave =
       this.clicked(frame, this.waves, farm, farmer.at, REACH.person, WAVE) ??
       (balk && scene.time - balk.since < WAVE ? balk : undefined);
-    if (sizeOf(wide) < SIZES.length)
+    if (!small)
       added.push(
         this.person(
           scene,
@@ -877,7 +931,11 @@ export class Till implements Crew {
             wears: team.holds && !wave ? [FIGURES.holds] : [],
             ...(wave && { pose: 'hail' }),
           },
-          team.sits ? 'Farmer resting on the dike (simulated)' : 'Farmer plowing (simulated)',
+          trip
+            ? LABELS.farmer
+            : team.sits
+              ? 'Farmer resting on the dike (simulated)'
+              : 'Farmer plowing (simulated)',
         ),
       );
     else
@@ -889,18 +947,9 @@ export class Till implements Crew {
         drawSeed: drawSeedOf(seed, 0),
         stays: true,
         drawn: [{ figure: FIGURES.speck, colors: [COLORS.straw], bare: true }],
-        fieldLabel: 'Farmer plowing (simulated)',
+        fieldLabel: trip ? LABELS.farmer : 'Farmer plowing (simulated)',
       });
-    if (sizeOf(wide) < SIZES.length)
-      added.push({
-        kind: 'person',
-        ...stand(ground, farm, plow.at, plow.way),
-        flap: 0,
-        drawSeed: drawSeedOf(seed, 2),
-        stays: true,
-        drawn: this.tackle(scene, farm, team),
-        fieldLabel: 'Plow (simulated)',
-      });
+    if (!small) added.push(lies());
 
     if (team.works && wide < FAR.clods) this.clods(touches, scene, farm, round, time, gaps);
     if (team.wallows && wide < FAR.mire) {
