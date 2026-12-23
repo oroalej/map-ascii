@@ -70,6 +70,7 @@ import { glyphProgram } from './gpu-context';
 import {
   copyRaster,
   drawCrowns,
+  drawBanks,
   drawGround,
   uploadLife,
   uploadEffectClocks,
@@ -301,6 +302,8 @@ export function cellPass(
   view: View,
   placement: GridPlacement,
   layers: { region: readonly TileDraw[]; tiles: readonly TileDraw[] },
+  /** How high the rivers stand (life/year.ts `YearNow.river`). */
+  river = 0,
 ) {
   const { cols, rows } = targets;
   const { camera } = view;
@@ -318,6 +321,7 @@ export function cellPass(
     u_origin: [placement.grid.originCol, placement.grid.originRow],
     u_crownClass: crownClass,
     u_wind: 0,
+    u_river: river,
     // Bind separate cached textures even during the base draw: no framebuffer feedback.
     u_crownBaseClass: targets.classTex,
     u_crownBaseAttr: targets.attrTex,
@@ -342,6 +346,10 @@ export function cellPass(
           mesh.fills.surfaceScale !== undefined ? [mesh.fills.surfaceScale, 1 / 32767] : [1, 1],
       });
       drawGround(gl, mesh);
+      if (river !== 0 && mesh.banks) {
+        setUniforms(program, { u_surfaceScale: [1, 1] });
+        drawBanks(gl, mesh, river);
+      }
     });
   };
   const begin = (fbo: WebGLFramebuffer, width: number, height: number, sub: [number, number]) => {

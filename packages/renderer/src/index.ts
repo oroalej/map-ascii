@@ -1308,7 +1308,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     roadLayers = { region, tiles: crownTiles };
     drawableBuffers = region.length > 0 || crownTiles.length > 0;
     timed('cellPass', () =>
-      cellPass(gl, programs!, targets!, v, placement!, { region, tiles: crownTiles }),
+      cellPass(gl, programs!, targets!, v, placement!, { region, tiles: crownTiles }, nature.river),
     );
     timed('labels', () => {
       names.collect(targets!, v, labelWindow!, labels);
@@ -1820,6 +1820,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              river: nature.river,
               minutes: cityMinutes,
               season: season?.id ?? null,
               date: emojiDate,
