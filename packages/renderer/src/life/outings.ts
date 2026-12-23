@@ -103,6 +103,8 @@ export type OutingState = {
    * not once they are back in. */
   bag: boolean;
   out: boolean;
+  /** The visitor holds them where they are (`FootWorld.held`). */
+  held?: boolean;
 };
 
 /** What someone who is out has to do with it (`Gatherer.sent`). */
@@ -294,7 +296,7 @@ export class Outings {
       const { person } = walk;
       if (life.hides(person)) continue;
       if (!life.gatherers.includes(person)) this.end(trip, 'lost');
-      else if (!world.held(person)) this.goOn(trip, walk, dt, guard, seen);
+      else if (!(trip.how.held = world.held(person))) this.goOn(trip, walk, dt, guard, seen);
     }
     for (const mover of this.strays) if (world.dismiss(mover)) this.strays.delete(mover);
   }

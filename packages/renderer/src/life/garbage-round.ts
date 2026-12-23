@@ -28,9 +28,11 @@ export const ROUND = {
   looks: 0.5,
   least: 24,
   nobody: 3,
-  /** Neighbors come out once it is this near, m, one after another within so many s. */
+  /** Neighbors come out once it has no more than this to go, m, one after another within so many s;
+   * and in again if it still isn't there after so many. */
   near: 32,
   within: 7,
+  late: 25,
   /** How many of them have something to bring, and at most. */
   share: 0.7,
   neighbors: 4,
@@ -41,7 +43,9 @@ export const ROUND = {
   /** How long it takes to put a bag down, and to throw it in after that, s. */
   puts: 1.1,
   throws: [1.6, 3],
-  /** It stands so long at least and at most, s, and then so long at most for its crew to get in. */
+  /** Standing no further than this from where they were told to come, m, it stands so long at least
+   * and at most, s, and then so long at most for its crew to get in. */
+  off: 4.5,
   stands: [6, 28],
   boards: 7,
 } as const;
@@ -68,9 +72,9 @@ const over = ({ state }: OutingState) => state === 'over' || state === 'lost';
 export type RoundWorld = {
   readonly service: Pick<
     ServiceVehicles,
-    'send' | 'cancel' | 'release' | 'bodyOf' | 'spotAhead' | 'remove'
+    'send' | 'release' | 'bodyOf' | 'spotAhead' | 'wayLeft' | 'remove'
   >;
-  readonly outings: Pick<Outings, 'send' | 'onward' | 'recall' | 'callOut' | 'room'>;
+  readonly outings: Pick<Outings, 'send' | 'onward' | 'recall' | 'callOut'>;
 };
 
 /** Someone with a bag: when they come out, and whether it is, or was, their turn at the truck. */
@@ -82,7 +86,12 @@ type Stop = {
   call: Call;
   /** The truck has been told to stop there. */
   told?: boolean;
-  neighbors?: Neighbor[];
+  neighbors?: Neighbor[] | undefined;
+  /** How long they have been expecting it, s; and whether they no longer do. */
+  expected: number;
+  late?: boolean;
+  /** It stands there. */
+  stood?: boolean;
   crew: OutingState[];
   sacks: Sack[];
   /** The crew is at the back of the truck, and it is open. */
@@ -90,12 +99,15 @@ type Stop = {
   /** How long the crew has been getting in again, s. */
   boarding?: number;
 };
-type Truck = { run: ServiceRun; seed: number; stops: number; idle: number; wait: number };
+type Truck = { run: ServiceRun; idle: number; wait: number; done?: boolean };
 
 export class GarbageRound {
   private truck?: Truck | undefined;
   private stop?: Stop | undefined;
-  /** How many there have been, and seconds until the next. */
+  /** The round under way, which the same truck goes on with if it was out of sight for a while: its
+   * chances, and how many stops are left. */
+  private round?: { seed: number; stops: number } | undefined;
+  /** How often one has been sent, and seconds until the next time. */
   private sent = 0;
   private wait?: number;
   private open = false;
@@ -111,15 +123,20 @@ export class GarbageRound {
     this.open = minutes >= from * 60 && minutes < to * 60;
     const { truck } = this;
     if (!truck) this.next(dt, today, zoom);
-    else if (truck.run.over) {
-      this.leave();
-      this.truck = undefined;
-      this.wait = this.between(ROUND.again[truck.run.over], 3);
-    } else if (truck.run.life) this.drive(truck, dt, today);
+    else if (truck.run.over) this.gone(truck.run, truck.run.over);
+    else if (truck.run.life) this.drive(truck, dt, today);
   }
 
   private between([least, most]: readonly [number, number], tag: number) {
     return least + (most - least) * sample(SALT, this.sent, tag);
+  }
+
+  /** It is out of sight. Unless its round is done, it goes on with it before long. */
+  private gone({ made }: ServiceRun, over: NonNullable<ServiceRun['over']>) {
+    this.leave();
+    this.truck = undefined;
+    if (over === 'done' || (this.round!.stops -= made) <= 0) this.round = undefined;
+    this.wait = this.between(ROUND.again[this.round ? over : 'done'], 3);
   }
 
   /** Sends the next one, when it is time for that. */
@@ -127,32 +144,35 @@ export class GarbageRound {
     this.wait ??= this.between(ROUND.first, 1);
     if (this.wait > 0) this.wait -= dt;
     if (!this.open || zoom < ROUND.zoom || this.wait > 0) return;
-    const id = `garbage/${today}/${++this.sent}`,
-      seed = hashString(id) >>> 0;
+    const id = `garbage/${today}/${++this.sent}`;
+    const { seed } = (this.round ??= this.start(hashString(id) >>> 0));
     const run = this.world.service.send({
       ...{ id, seed, craft: ROUND.craft },
       paint: PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!,
       next: (run) => this.where(run),
     });
+    this.truck = { run, idle: 0, wait: 0 };
+  }
+  private start(seed: number) {
     const [least, most] = ROUND.stops;
-    const stops = least + Math.floor(sample(seed, 0, 2) * (most - least + 1));
-    this.truck = { run, seed, stops, idle: 0, wait: 0 };
+    return { seed, stops: least + Math.floor(sample(seed, 0, 2) * (most - least + 1)) };
   }
 
   /** What the driver is told: on to the next stop once there is one. */
   private where(run: ServiceRun): ReturnType<Parameters<ServiceVehicles['send']>[0]['next']> {
-    const { truck, stop } = this;
-    if (!truck || !this.open || run.made >= truck.stops || truck.idle > ROUND.patience)
+    const { truck, stop, round } = this;
+    if (!truck) return 'on';
+    if (!this.open || run.made >= round!.stops || truck.idle > ROUND.patience) {
+      truck.done = true;
       return 'done';
-    // It couldn't stop where it was told to.
-    if (stop?.told) this.leave();
-    if (!this.stop?.call.doors?.length) return 'on';
-    if (this.left(run, stop!) < ROUND.least) {
+    }
+    if (!stop?.call.doors?.length) return 'on';
+    if (this.left(run, stop) < ROUND.least) {
       this.leave();
       return 'on';
     }
-    stop!.told = true;
-    return { at: stop!.spot.at, seconds: Infinity };
+    stop.told = true;
+    return { at: stop.spot.at, seconds: Infinity };
   }
 
   private drive(truck: Truck, dt: number, today: number) {
@@ -160,22 +180,33 @@ export class GarbageRound {
       { stop } = this,
       body = this.world.service.bodyOf(run);
     if (!body) return;
-    if (run.standing !== undefined && stop) {
+    if (run.standing !== undefined) {
       truck.idle = 0;
-      this.stand(truck, stop, body, run.standing, dt);
+      if (stop) this.stand(run, stop, body, run.standing, dt, today);
       return;
     }
     truck.idle += dt;
-    if (!stop) this.look(truck, dt);
-    else if (!stop.told) {
+    if (!stop) {
+      if (!truck.done) this.look(truck, dt);
+    } else if (!stop.told) {
       if (stop.call.doors?.length !== 0) return;
       this.stop = undefined;
       truck.wait = ROUND.nobody;
-    } else {
-      if (this.left(run, stop) < ROUND.near)
-        stop.neighbors ??= this.neighbors(stop, truck.seed, today);
-      this.comeOut(stop, dt);
-    }
+    } else if (run.stop) this.expect(run, stop, dt, today);
+    // It couldn't stop there, or isn't coming any more.
+    else this.leave();
+  }
+
+  /** Those who live there come out as it comes near, but not to wait for one that is stuck. */
+  private expect(run: ServiceRun, stop: Stop, dt: number, today: number) {
+    if (!stop.late && (this.world.service.wayLeft(run) ?? Infinity) < ROUND.near)
+      stop.neighbors ??= this.neighbors(stop, today);
+    if (!stop.neighbors) return;
+    this.comeOut(stop, dt);
+    if ((stop.expected += dt) < ROUND.late) return;
+    this.home(stop);
+    stop.neighbors = undefined;
+    stop.late = true;
   }
 
   /** How far it still is to a stop, m, as the crow flies: the truck may be in another tile yet. */
@@ -201,13 +232,14 @@ export class GarbageRound {
       back = HALF + PLACE.corner;
     const corner = { x: x - spot.hx * back, y: y - spot.hy * back };
     const call = outings.callOut(spot.life, corner);
-    this.stop = { spot, call, crew: [], sacks: [] };
+    this.stop = { spot, call, expected: 0, crew: [], sacks: [] };
   }
 
   /** Whose turn it is to bring something out today, by their doors. */
-  private neighbors({ spot, call }: Stop, seed: number, today: number): Neighbor[] {
+  private neighbors({ spot, call }: Stop, today: number): Neighbor[] {
     const { life } = spot,
-      { perMeter } = life;
+      { perMeter } = life,
+      seed = hashString(this.truck!.run.id) >>> 0;
     const wait = (i: number) => ROUND.within * sample(seed, this.truck!.run.made * 8 + i, 5);
     const some = call.doors!.filter(({ x, y }) => {
       const [lng, lat] = tileToLngLat(life.tile, { x: x * perMeter, y: y * perMeter });
@@ -245,20 +277,32 @@ export class GarbageRound {
   }
 
   /** The crew gets down, takes one bag after another, and gets in again. */
-  private stand(truck: Truck, stop: Stop, body: ServiceBody, standing: number, dt: number) {
-    const { outings, service } = this.world,
-      { run } = truck,
-      { crew, sacks } = stop;
+  private stand(
+    run: ServiceRun,
+    stop: Stop,
+    body: ServiceBody,
+    standing: number,
+    dt: number,
+    today: number,
+  ) {
+    const { outings } = this.world,
+      { crew, sacks, spot } = stop;
+    if (!stop.stood) {
+      // It had to stop somewhere else: nobody takes their bags that far.
+      if (run.life !== spot.life || dist(body, spot) > ROUND.off) return this.release(run);
+      stop.stood = true;
+    }
     // The ground here may be another tile's by now: then they have nobody to wait for.
     const here = run.life === stop.spot.life;
     if (here && !stop.boarding) {
-      stop.neighbors ??= [];
+      stop.neighbors ??= this.neighbors(stop, today);
       this.comeOut(stop, dt);
-      if (!crew.length) crew.push(...this.getDown(truck, body));
+      if (!crew.length) crew.push(...this.getDown(run, body));
     }
     const ready = (stop.ready ||=
       crew.some(({ state }) => state === 'there') || standing > ROUND.stands[0]);
-    run.loading = ready && stop.boarding === undefined;
+    // Open from when they get down until they are back on it.
+    run.loading = (ready && stop.boarding === undefined) || !crew.every(over);
     const neighbors = stop.neighbors ?? [];
     for (const sack of [...sacks]) {
       if (ready) sack.left -= dt;
@@ -290,14 +334,17 @@ export class GarbageRound {
       for (const mate of crew) outings.recall(mate);
       stop.boarding = 0;
     }
-    stop.boarding += dt;
-    if (!crew.every(over) && stop.boarding < ROUND.boards) return;
-    service.release(run.id);
+    // Nor does it leave anyone behind whom the visitor holds.
+    if (!crew.some(({ held }) => held)) stop.boarding += dt;
+    if (crew.every(over) || stop.boarding >= ROUND.boards) this.release(run);
+  }
+  private release({ id }: ServiceRun) {
+    this.world.service.release(id);
     this.leave();
   }
 
   /** Two of them, down from the back of the truck. */
-  private getDown({ run }: Truck, { x, y, hx, hy }: ServiceBody): OutingState[] {
+  private getDown(run: ServiceRun, { x, y, hx, hy }: ServiceBody): OutingState[] {
     const at = (behind: number, aside: number): Point => ({
       x: x - hx * (HALF + behind) - hy * aside,
       y: y - hy * (HALF + behind) + hx * aside,
@@ -357,6 +404,7 @@ export class GarbageRound {
       admitted.push({
         ...{ kind: 'person', lng, lat, ahead: [lng, lat], flap: 0, prop: 'works' },
         works: { kind: 'sack', length: 0.6, width: 0.5 },
+        fieldLabel: 'Garbage bag (simulated)',
         drawSeed: drawSeedOf(seed, 0),
       });
     }
@@ -365,6 +413,6 @@ export class GarbageRound {
   clear() {
     this.leave();
     if (this.truck) this.world.service.remove(this.truck.run.id);
-    this.truck = this.wait = undefined;
+    this.truck = this.round = this.wait = undefined;
   }
 }

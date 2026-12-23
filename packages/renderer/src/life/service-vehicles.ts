@@ -258,6 +258,20 @@ export class ServiceVehicles {
     );
   }
 
+  /** How far it still is to the curb it goes to, m along its way; none while it has no way there. */
+  wayLeft({ id }: ServiceRun): number | undefined {
+    const job = this.jobs.get(id);
+    if (!job?.way || !job.goal || !driving(job)) return;
+    const { street, at } = job.goal,
+      [, ...next] = job.way.streets.slice(job.way.leg);
+    let gone = 0;
+    for (const place of [this.roads.placeOf(job.life, job.mover), ...next]) {
+      if (place.street === street) return gone + at - place.at;
+      gone += this.roads.endOf(place.street, place.at) - place.at;
+    }
+    return;
+  }
+
   /**
    * The first curb on its way where it could stop, in view, no nearer than `from` m and no farther
    * than `to` m from where it is.
