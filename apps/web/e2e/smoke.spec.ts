@@ -489,6 +489,41 @@ for (const city of cities) {
         expect(errors).toEqual([]);
       });
 
+      test('Sound is off at first, then plays what is in view', async ({ page }) => {
+        await page.addInitScript(() => {
+          // A storm is heard anywhere, whatever the hour.
+          localStorage.setItem('atlas.life', JSON.stringify({ wind: 'storm' }));
+          // Listen in on whatever reaches the speakers.
+          // eslint-disable-next-line @typescript-eslint/unbound-method -- always called with a node
+          const connect = AudioNode.prototype.connect as (this: AudioNode, to: unknown) => unknown;
+          Object.assign(AudioNode.prototype, {
+            connect(this: AudioNode, to: unknown) {
+              if (to instanceof AudioDestinationNode) {
+                const analyser = this.context.createAnalyser();
+                connect.call(this, analyser);
+                Object.assign(window, { analyser });
+              }
+              return connect.call(this, to);
+            },
+          });
+        });
+        const loudness = () =>
+          page.evaluate(() => {
+            const { analyser } = window as unknown as { analyser?: AnalyserNode };
+            if (!analyser) return -1;
+            const samples = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(samples);
+            return Math.hypot(...samples) / Math.sqrt(samples.length);
+          });
+        await page.goto(`/${city.slug}`);
+        await mapReady(page);
+        const button = page.getByRole('button', { name: 'Sound', exact: true });
+        await expect(button).toHaveAttribute('aria-pressed', 'false');
+        expect(await loudness()).toBe(-1);
+        await button.click();
+        await expect.poll(loudness).toBeGreaterThan(0.005);
+      });
+
       test('captures and downloads a bounded CPU stage profile', async ({ page }) => {
         // Bound software-WebGL work; this checks capture/download, not desktop GPU speed.
         await page.setViewportSize({ width: 640, height: 480 });

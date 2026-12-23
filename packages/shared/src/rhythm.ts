@@ -130,6 +130,26 @@ export type FlywayConfig = {
   source: string;
 };
 
+/** Ambient sounds only the pack can place or time; the rest follow what is in view. */
+export type LifeSoundsConfig = {
+  /** Churches that ring (OSM ids), at `schedules.worship` times and at each `angelus` time. */
+  bells?: { places: string[]; angelus?: string[]; source: string };
+  /** When roosters crow most, in local hours (0–24); `to` before `from` wraps midnight. */
+  roosters?: { hours: { from: number; to: number }; source: string };
+  /** When tokay geckos call, in local hours like `roosters`. */
+  geckos?: { hours: { from: number; to: number }; source: string };
+  /** When cicadas sing in the trees, in local hours like `roosters`; `months` (1–12), default all. */
+  cicadas?: { hours: { from: number; to: number }; months?: number[]; source: string };
+  /** Public markets (OSM ids) with vendors calling, and when they are open. */
+  market?: { places: string[]; hours: { from: number; to: number }; source: string };
+  /** When neighbors sing videoke around houses, in local hours like `roosters`. */
+  videoke?: { hours: { from: number; to: number }; source: string };
+};
+/** `LifeSoundsConfig` without its editorial sources. */
+export type RuntimeLifeSounds = {
+  [K in keyof LifeSoundsConfig]: Omit<NonNullable<LifeSoundsConfig[K]>, 'source'>;
+};
+
 /** Kinds of building that keep their own window hours. */
 export const WINDOW_GROUPS = [
   'home',
@@ -172,15 +192,45 @@ export type CityLifeConfig = {
   flyways?: FlywayConfig[];
   /** Presence turns on students walking home from schools; its `source` covers the scene. */
   dismissal?: { source: string };
+  /** Bells, animals, markets and videoke for the ambient sound; none is heard unless given. */
+  sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons'> & { seasons?: RuntimeSeasonConfig[] };
+export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons' | 'sounds'> & {
+  seasons?: RuntimeSeasonConfig[];
+  sounds?: RuntimeLifeSounds;
+};
+function runtimeLifeSounds({
+  bells,
+  roosters,
+  geckos,
+  cicadas,
+  market,
+  videoke,
+}: LifeSoundsConfig): RuntimeLifeSounds {
+  return {
+    ...(bells && {
+      bells: { places: bells.places, ...(bells.angelus && { angelus: bells.angelus }) },
+    }),
+    ...(roosters && { roosters: { hours: roosters.hours } }),
+    ...(geckos && { geckos: { hours: geckos.hours } }),
+    ...(cicadas && {
+      cicadas: { hours: cicadas.hours, ...(cicadas.months && { months: cicadas.months }) },
+    }),
+    ...(market && { market: { places: market.places, hours: market.hours } }),
+    ...(videoke && { videoke: { hours: videoke.hours } }),
+  };
+}
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { seasons, ...general } = life;
-  return { ...general, ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }) };
+  const { seasons, sounds, ...general } = life;
+  return {
+    ...general,
+    ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
+    ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
+  };
 }
 
 /**
