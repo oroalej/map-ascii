@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CursorEffects } from './cursor-effects';
+import { CursorEffects, cursorWindOf } from './cursor-effects';
 import { placeGrid } from '../grid';
 it('retains four geographic rings, subtracts a large origin before upload and expires/clears them', () => {
   const effects = new CursorEffects(),
@@ -53,4 +53,15 @@ it('omits and clears disabled rings while retaining cursor wind and rest samplin
   expect(effects.gust(120, 1)!.strength).toBeGreaterThan(0);
   effects.move([50, 0], [123, 13], 220, cell, false);
   expect(effects.rest(220)).toBe(0.1);
+});
+
+it('hands the shaders a gust that rolls by itself in cells, turned the way the cells are', () => {
+  const at = [123, 13] as const;
+  const view = { camera: { lng: 123, lat: 13, zoom: 20 }, dpr: 1, width: 800, height: 600 };
+  const grid = placeGrid(view, { w: 5, h: 10 }, 160, 60);
+  const gust = { lngLat: at, dir: [0.6, 0.8], strength: 1.2, radiusM: 9 } as const;
+  const wind = cursorWindOf({ ...gust, roll: 4 }, grid, 2, 0.75);
+  expect(wind).toMatchObject({ at: grid.toCell(...at), strength: 1.2, radius: 12, roll: true });
+  expect(wind.dir[1] / wind.dir[0]).toBeCloseTo(0.8 / 2 / 0.6);
+  expect(cursorWindOf(gust, grid, 2, 1)).not.toHaveProperty('roll');
 });
