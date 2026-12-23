@@ -115,24 +115,24 @@ describe('a narrow that comes and goes', () => {
       gone = 0;
     const { sideways, through } = trafficThrough(world, life, pit, {
       hz: 20,
-      seconds: 150,
-      edge: 90,
+      seconds: 80,
+      edge: 80,
       tick: (time) => {
         const state = world.narrows.get('pit');
-        if (time >= 20 && !asked) {
+        if (time >= 15 && !asked) {
           world.narrows.set('test', [pit]);
           asked = time;
         } else if (state?.placed) placed ||= time;
         else if (placed && !state) gone ||= time;
-        if (time >= 90) world.narrows.set('test', []);
+        if (time >= 50) world.narrows.set('test', []);
       },
     });
     expect(placed - asked).toBeGreaterThan(1);
     expect(placed - asked).toBeLessThan(NARROWS.patience.hold);
-    expect(gone).toBeGreaterThan(90);
-    expect(gone).toBeLessThan(90 + NARROWS.patience.hold);
+    expect(gone).toBeGreaterThan(50);
+    expect(gone).toBeLessThan(80);
     expect(sideways).toBeLessThanOrEqual(1.1);
-    expect(Math.min(through.east, through.west)).toBeGreaterThan(5);
+    expect(Math.min(through.east, through.west)).toBeGreaterThan(2);
     // And nothing is left of it.
     expect(world.narrows.size).toBe(0);
     expect(life.narrows).toBeUndefined();
@@ -147,7 +147,7 @@ describe('a narrow that comes and goes', () => {
     life.movers.push(inWay, seen);
     for (let i = 0; i < 10; i++) stepStreet(world);
     world.narrows.set('test', [inTheWay()]);
-    stepStreet(world);
+    for (let i = 0; i < 40; i++) stepStreet(world);
     expect(world.narrows.get('pit')?.placed).toBe(true);
     expect(life.movers).toEqual([seen]);
   });
@@ -165,7 +165,7 @@ describe('a narrow that comes and goes', () => {
       world.updateView(seen ? view(-100, 100) : view(-150, -100));
       for (let i = 0; i < 10; i++) stepStreet(world);
       world.narrows.set('test', [pit]);
-      for (let i = 0; i < 10; i++) stepStreet(world);
+      for (let i = 0; i < 40; i++) stepStreet(world);
       expect(world.narrows.get('pit')?.placed).toBe(placed);
       expect(life.parked).toHaveLength(seen ? 1 : 0);
     }

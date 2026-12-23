@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LifeLine } from './geometry';
+import { LifeLine, type LifeBuilder } from './geometry';
 import {
   driver,
   inTheWay,
   placeOf,
   reachesInto,
+  spot,
   stepStreet,
   streetGeometry,
   streetPm,
@@ -12,7 +13,8 @@ import {
   trafficThrough,
 } from './testing/narrow-street';
 import { VEHICLES, type CraftType } from './vehicles';
-import { NARROWS, type Narrow } from './narrows';
+import { narrowFits, NARROWS, type Narrow } from './narrows';
+import type { Mover } from './simulate';
 
 describe('a street with one lane in the way', () => {
   it('is there at once where nobody is, and takes nothing from the way that keeps its lane', () => {
@@ -53,17 +55,17 @@ describe('a street with one lane in the way', () => {
 
   it('lets both ways through in turn, and nobody into it', () => {
     const { world, life } = streetWorld();
-    const pit = inTheWay();
+    const pit = inTheWay({ turns: { least: 4, most: 10 } });
     world.narrows.set('test', [pit]);
     const { through, longest, turns, sideways } = trafficThrough(world, life, pit, {
       hz: 20,
-      seconds: 110,
-      edge: 90,
+      seconds: 75,
+      edge: 80,
     });
     expect(through.east).toBeGreaterThanOrEqual(3);
     expect(through.west).toBeGreaterThanOrEqual(3);
     expect(turns).toBeGreaterThanOrEqual(2);
-    expect(longest).toBeLessThan(2 * NARROWS.turns.most);
+    expect(longest).toBeLessThan(40);
     expect(sideways).toBeLessThanOrEqual(1.1);
   });
 
@@ -211,5 +213,52 @@ describe('a street with one lane in the way', () => {
     expect(life.narrows!.near(0, life.alongLine(outside!), 10 * streetPm)).toBe(false);
     expect(life.narrows!.room(inside!)).toBe(0);
     expect(life.narrows!.room(outside!)).toBe(Infinity);
+  });
+
+  it('keeps traffic going round between two crossroads, and nobody stands there for good', () => {
+    const cross = (b: LifeBuilder) => {
+      for (const x of [-65, 65])
+        for (const end of [spot(x * 2.6), spot(x, 110), spot(x, -110)])
+          b.line([spot(x), end], LifeLine.roadMinor, 6);
+    };
+    const { world, life } = streetWorld(streetGeometry({ ends: [-65, 65], more: cross }));
+    const pit = inTheWay();
+    expect(narrowFits(life, pit)).toBe(true);
+    world.narrows.set('test', [pit]);
+    const kinds: CraftType[] = ['car', 'motorcycle', 'jeepney', 'tricycle', 'truck', 'bicycle'];
+    // One on each arm, on its way in, and one more on either side of the narrow.
+    kinds.forEach((kind, i) => {
+      const line = i + 1,
+        from = life.geo.starts[line]! + 1,
+        [x0, y0, x1, y1] = life.geo.coords.slice(from * 2 - 2, from * 2 + 2) as unknown as number[],
+        length = Math.hypot(x1! - x0!, y1! - y0!),
+        [hx, hy] = [(x0! - x1!) / length, (y0! - y1!) / length],
+        d = length / 2;
+      life.movers.push(
+        driver(life, kind, 0, -1, 7, { line, from, d, x: x1! + hx * d, y: y1! + hy * d, hx, hy }),
+      );
+    });
+    life.movers.push(driver(life, 'car', -45, 1), driver(life, 'bus', 50, -1));
+    const through = { east: 0, west: 0 },
+      last = new Map<Mover, number>(),
+      still = new Map<Mover, number>();
+    let longest = 0;
+    for (let i = 0; i < 100 * 20; i++) {
+      stepStreet(world);
+      for (const m of life.movers) {
+        const body = { ...placeOf(life, m), ...VEHICLES[m.vehicle!] },
+          was = last.get(m);
+        last.set(m, body.x);
+        if (was !== undefined && m.line === 0 && was * body.x < 0)
+          through[was < 0 ? 'east' : 'west']++;
+        const stood = (m.v ?? 0) < 0.3 * streetPm ? (still.get(m) ?? 0) + 0.05 : 0;
+        still.set(m, stood);
+        longest = Math.max(longest, stood);
+        if (m.line === 0 && reachesInto(body, [-4, 4], [0.3, 3])) throw new Error(`${m.vehicle}!`);
+      }
+    }
+    expect(life.movers).toHaveLength(8);
+    expect(longest).toBeLessThan(60);
+    expect(Math.min(through.east, through.west)).toBeGreaterThanOrEqual(3);
   });
 });

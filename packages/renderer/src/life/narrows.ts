@@ -145,7 +145,6 @@ type Site = {
   polygon: Polygon;
   obstacle: LaneTerrain;
   suits: boolean;
-  shape?: Shape;
 };
 
 /** One of them, whichever tiles are loaded. */
@@ -167,6 +166,9 @@ type Run = {
   waiting: [number, number];
   sites: Map<TileLife, Site | null>;
   live?: Site;
+  /** The same in whichever tile it is, and what is still being worked out of it. */
+  shape?: Shape;
+  shaping?: Generator<void, Shape | undefined, void>;
 };
 
 /** One of a site's vehicles, by where it is on its own way: m past the middle, or to its stop. */
@@ -302,7 +304,45 @@ export function narrowFits(
   narrow: Pick<Narrow, 'at' | 'heading' | 'length' | 'across'>,
 ): boolean {
   const road = findRoad(life, narrow);
-  return !!road && suits(life, road, narrow) && !parkedIn(life, ringOf(life, road, narrow));
+  if (!road || !suits(life, road, narrow)) return false;
+  const polygon = ringOf(life, road, narrow);
+  return !parkedIn(life, polygon) && roomBeside(life, road, narrow, obstacleOf(polygon));
+}
+
+/** So near, m, two outlines touch. */
+const TOUCH = 0.02;
+
+/** Whether the longest gets past beside it, for all that always stands by the road. */
+function roomBeside(
+  life: TileLife,
+  { line, along, sign }: NonNullable<ReturnType<typeof findRoad>>,
+  narrow: Pick<Narrow, 'length' | 'across'>,
+  obstacle: LaneTerrain,
+): boolean {
+  const [from, to] = widened(life, line, narrow.across);
+  return ([1, -1] as const).every((dir) => {
+    if (life.geo.oneway?.[line] && life.geo.oneway[line] !== dir) return true;
+    const { lane, bend, terrain } = life.laneOn('bus', line, dir, 0.5);
+    if (!terrain) return true;
+    const total = life.lineLength(line) / life.perMeter,
+      middle = dir === 1 ? along / life.perMeter : total - along / life.perMeter,
+      half = (narrow.length + lane.length) / 2,
+      under = bend ?? new Float32Array(Math.floor(total / LANE_BEND.sampleM) + 1),
+      center = lane.base + bendAt(under, middle),
+      [a, b] = dir * sign === 1 ? [from, to] : [-to, -from];
+    return [0, a - center - lane.width / 2 - TOUCH, b - center + lane.width / 2 + TOUCH].some(
+      (shift) =>
+        center + shift >= lane.lo &&
+        center + shift <= lane.hi &&
+        bendClears(
+          lane,
+          under.map((v) => v + shift),
+          both(obstacle, terrain),
+          middle - half,
+          middle + half,
+        ),
+    );
+  });
 }
 
 /** Whether the widest two can pass each other on a road, as whoever waits and whoever comes out do. */
@@ -439,9 +479,10 @@ const sum = (under: Float32Array | undefined, more: Float32Array) =>
 
 /**
  * Where each way has to stop, from how every kind of vehicle really gets past: short enough of it
- * that nobody waiting there is bent at all, or in the way of whoever comes out.
+ * that nobody waiting there is bent at all, or in the way of whoever comes out. It pauses after each
+ * kind, as each has a whole street to be bent along.
  */
-function shapeOf(site: Site): Shape | undefined {
+function* shapeOf(site: Site): Generator<void, Shape | undefined, void> {
   const { life, line, along, sign } = site,
     { perMeter: pm } = life;
   const end = site.run.narrow.length / 2 + NARROWS.clear;
@@ -451,6 +492,7 @@ function shapeOf(site: Site): Shape | undefined {
   for (const { vehicle, dir, preference } of passers(life, line)) {
     const { lane, bend: under, terrain } = life.laneOn(vehicle, line, dir, preference);
     if (!terrain) return;
+    yield;
     const middle = (dir === 1 ? along : life.lineLength(line) - along) / pm,
       more = roundBend(lane, under, site, terrain),
       bend = more ? sum(under, more) : under,
@@ -529,7 +571,7 @@ export class TileNarrows {
   reground() {
     this.rebend();
     for (const sites of this.byLine.values())
-      for (const site of sites) if (!site.run.placed) site.shape = undefined;
+      for (const { run } of sites) if (!run.placed) run.shape = run.shaping = undefined;
   }
 
   /** How a lane runs that bends like that without them. */
@@ -558,7 +600,8 @@ export class TileNarrows {
   /** Those along a line that matter to the traffic there, and how far before each a place is, m. */
   private *along(line: number, along: number, dir: Way) {
     for (const site of this.byLine.get(line) ?? []) {
-      const { run, shape } = site;
+      const { run } = site,
+        { shape } = run;
       if (!shape || !(run.placed || run.holding !== undefined)) continue;
       const way = side((site.sign * dir) as Way);
       yield {
@@ -650,7 +693,7 @@ export class TileNarrows {
 /** Whether one way may drive in. */
 const open = (run: Run, way: number) =>
   run.holding === undefined &&
-  (!run.placed || !run.live?.shape?.shared || (run.turn !== 0 && side(run.turn) === way));
+  (!run.placed || !run.shape?.shared || (run.turn !== 0 && side(run.turn) === way));
 
 export class Narrows {
   private readonly owners = new Map<string, readonly Narrow[]>();
@@ -698,11 +741,11 @@ export class Narrows {
   /** How one is doing; undefined where no loaded tile has its street. */
   get(id: string): NarrowState | undefined {
     const run = this.runs.get(id),
-      shape = run?.live?.shape;
-    if (!run || !shape) return;
+      { live, shape } = run ?? {};
+    if (!run || !live || !shape) return;
     return {
       placed: run.placed,
-      fits: run.live!.suits && shape.fits,
+      fits: live.suits && shape.fits,
       shared: shape.shared,
       turn: run.turn,
       waiting: [...run.waiting],
@@ -783,20 +826,29 @@ export class Narrows {
           run.sites.set(life, site);
           if (site) {
             (life.narrows ??= new TileNarrows(life)).add(site);
-            if (run.placed && fresh?.(life)) {
-              site.shape = shapeOf(site);
-              this.empty(site, world);
-            }
+            if (run.placed && fresh?.(life)) this.empty(site, world);
           }
         }
         if (site && world.owns(life, { x: site.x, y: site.y })) live = site;
       }
       if (live !== run.live) {
         run.live = live;
+        run.shaping = undefined;
         if (run.placed) this.version++;
       }
-      if (live) live.shape ??= shapeOf(live);
+      if (live && !run.shape) this.shape(run, live);
     }
+  }
+  /** Work out how everyone gets past, one kind a step, or at once where nobody saw the street yet. */
+  private shape(run: Run, site: Site) {
+    run.shaping ??= shapeOf(site);
+    do {
+      const { done, value } = run.shaping.next();
+      if (!done) continue;
+      run.shape = value ?? undefined;
+      run.shaping = undefined;
+      return;
+    } while (site.life.elapsed < NARROWS.unseen);
   }
   private detach(site: Site) {
     const narrows = site.life.narrows!;
@@ -809,8 +861,8 @@ export class Narrows {
     this.attach(world);
     for (const life of world.tiles) life.narrows?.limits.clear();
     for (const [id, run] of this.runs) {
-      const { live: site } = run;
-      if (site?.shape) this.stepOne(run, site, site.shape, world);
+      const { live: site, shape } = run;
+      if (site && shape) this.stepOne(run, site, shape, world);
       else run.waiting = [0, 0];
       // Nobody is there to be moved aside by its going, or it has gone.
       if (run.leaving && !(run.placed && site)) this.end(id, run);
@@ -874,10 +926,11 @@ export class Narrows {
     // Two are never so close that the queue for one stands in the other.
     for (const other of this.runs.values()) {
       const at = other.live;
-      if (other === run || !at?.shape || at.life !== site.life || at.line !== site.line) continue;
+      if (other === run || !at || !other.shape) continue;
+      if (at.life !== site.life || at.line !== site.line) continue;
       if (!other.placed && other.holding === undefined) continue;
       const apart = Math.abs(at.along - site.along) / site.life.perMeter;
-      if (apart < Math.max(...at.shape.stops) + Math.max(...shape.stops) + NARROWS.site.room)
+      if (apart < Math.max(...other.shape.stops) + Math.max(...shape.stops) + NARROWS.site.room)
         return false;
     }
     if (!parkedIn(site.life, site.polygon)) return true;
@@ -889,9 +942,10 @@ export class Narrows {
 
   /** Take whoever is between the stops off the street, and whoever is parked in the way. */
   private empty(site: Site, world: NarrowWorld) {
-    if (!site.shape) return;
+    const { shape } = site.run;
+    if (!shape) return;
     dropParked(site);
-    const { inside } = this.survey(site, site.shape, world, true);
+    const { inside } = this.survey(site, shape, world, true);
     for (const { m } of [...inside[0], ...inside[1]]) world.drop(site.life, m);
   }
 
