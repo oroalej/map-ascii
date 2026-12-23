@@ -224,6 +224,15 @@ const curbSite = (spot: CurbSpot, capacity: number, facing?: Site['facing']): Si
   facing,
 });
 
+/** A stop of a crew's vehicle, from where it begins to come over to the curb, m. */
+const workAt = (spot: CurbSpot, from: number): Service => ({
+  site: { ...curbSite(spot, 0), kind: 'work', modes: 0 },
+  arriving: true,
+  boarded: 0,
+  from,
+  time: Infinity,
+});
+
 /** Reservations and small local scenes, using the tile's existing inhabitants. */
 export class LocalScenes {
   private returningToRoute?: Mover;
@@ -2356,14 +2365,17 @@ export class LocalScenes {
     // One curb move at a time, as for the others.
     if (from > Math.max(this.curbReach(m), least + INTERACTIONS.stopPad) || this.merging(m))
       return 'ahead';
-    this.services.set(m, {
-      site: { ...curbSite(spot, 0), kind: 'work', modes: 0 },
-      arriving: true,
-      boarded: 0,
-      from,
-      time: Infinity,
-    });
+    this.services.set(m, workAt(spot, from));
     return 'pulling';
+  }
+  /** What `see` makes of one that comes over to that curb within `from` m, or goes back from it. */
+  asPulledOver<T>(m: Mover, spot: CurbSpot, from: number, see: () => T): T {
+    this.services.set(m, workAt(spot, from));
+    try {
+      return see();
+    } finally {
+      this.services.delete(m);
+    }
   }
   /** The work is done, or called off: back into the lane and on. */
   driveOn(m: Mover) {
@@ -2404,9 +2416,13 @@ export class LocalScenes {
       from: service.arriving
         ? service.from
         : service.site.kind === 'curb' || service.site.kind === 'work'
-          ? Math.max(HAILING.turned, INTERACTIONS.curbTightest * this.curbShift(m))
+          ? this.curbBack(m)
           : undefined,
     });
+  }
+  /** And the way back into its lane from one, at the least. */
+  curbBack(m: Mover): number {
+    return Math.max(HAILING.turned, INTERACTIONS.curbTightest * this.curbShift(m));
   }
 
   /** Riders whose own corner is out of sight are back at it, and curbs nobody uses are gone. */
@@ -2809,7 +2825,7 @@ export class LocalScenes {
     return normal + (curb - normal) * u * u * (3 - 2 * u);
   }
   /** Road a curb move takes for this vehicle, m. */
-  private curbReach(m: Mover): number {
+  curbReach(m: Mover): number {
     return Math.max(INTERACTIONS.curbBlend, INTERACTIONS.curbRun * this.curbShift(m));
   }
   /**

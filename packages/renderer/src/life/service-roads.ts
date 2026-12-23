@@ -3,7 +3,14 @@
  * the loaded tiles as one network, across their borders, and the curbs along them where a big
  * vehicle can stand for a while. Everything is found from the geometry of the tiles alone.
  */
-import { DEFAULT_ROAD_WIDTH_M, HAILING, laneLayout, ROAD_MARGIN_M, usableLines } from './config';
+import {
+  DEFAULT_ROAD_WIDTH_M,
+  FILLET,
+  HAILING,
+  laneLayout,
+  ROAD_MARGIN_M,
+  usableLines,
+} from './config';
 import { frameBetween } from './frames';
 import { inTile, type LifeLine } from './geometry';
 import type { CurbSpot } from './hailing';
@@ -20,6 +27,8 @@ export const SERVICE_ROADS = Object.freeze({
   back: 120,
   /** How far apart a street is looked at for where its tile ends, m. */
   look: 2,
+  /** The next tile has the same street no farther off than this, m. */
+  same: 2,
   /** So many streets are tried at most for a way. */
   tries: 3000,
   /**
@@ -36,6 +45,14 @@ export const SERVICE_ROADS = Object.freeze({
   narrow: 45,
   /** Along a street, curbs are looked for so far apart, m. */
   step: 3,
+  /**
+   * Whether something fixed is in the way is looked at every so many m. So near a corner, m, it is the
+   * turn that doesn't fit.
+   */
+  trial: 1.5,
+  corner: 12,
+  /** So many streets are tried that way in a step, as each takes a while. */
+  trials: 4,
 } as const);
 
 /** A street in one direction, as far as its tile has it. Its points are in the order driven, m. */
@@ -56,16 +73,25 @@ type Border = { at: number; on?: Link };
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** A place on a street, m along it. */
 export type Place = { street: Street; at: number };
+/** A curb on a street, and how far it is from where one wants to be, m. */
+export type Curb = Place & { spot: CurbSpot; off: number };
+type LngLat = readonly [number, number];
 export type Way = {
   /** The streets one after another, from the one it starts on, and where each is got on. */
   streets: Place[];
-  /** The exits there in the tile it starts in (`VehicleRouting.route`). */
-  exits: number[];
   cost: number;
 };
 
+/**
+ * What has been found of a tile with what stands in it by then: turns (`code>code`) and whole streets
+ * (`>code`) that are shut to them, as something fixed is in the way, ways that are open, and
+ * whether there is room at a curb.
+ */
+type Trials = { by: unknown; shut: Set<string>; open: Set<string>; curbs: Map<string, boolean> };
+
+const curbKey = ({ street, at }: Place) => `${street.code}/${at.toFixed(1)}`;
 const roadWidth = (life: TileLife, line: number) => life.geo.widths[line] || DEFAULT_ROAD_WIDTH_M;
-/** Something that looks for its place across a border: as wide as whatever may be sent. */
+/** Something as big as whatever may be sent. */
 const PROBE = {
   kind: 'vehicle',
   vehicle: 'truck',
@@ -85,7 +111,10 @@ const PROBE = {
 export class ServiceRoads {
   private readonly streets = new WeakMap<TileLife, Map<number, Street>>();
   private borders = new WeakMap<Street, readonly Border[]>();
+  private readonly trials = new WeakMap<TileLife, Trials>();
   lives: readonly TileLife[] = [];
+  /** Streets that can still be tried in this step; below 0, one had to wait for the next. */
+  private left = 0;
 
   constructor(
     private readonly owns: (life: TileLife, p: Point) => boolean,
@@ -94,6 +123,7 @@ export class ServiceRoads {
 
   /** The tiles there are by now; whether they are others than before. */
   update(lives: Iterable<TileLife>): boolean {
+    this.left = SERVICE_ROADS.trials;
     const now = [...lives];
     if (now.length === this.lives.length && now.every((life) => this.lives.includes(life)))
       return false;
@@ -106,7 +136,7 @@ export class ServiceRoads {
 
   street(life: TileLife, code: number): Street {
     let streets = this.streets.get(life);
-    if (!streets) this.streets.set(life, (streets = new Map()));
+    if (!streets) this.streets.set(life, (streets = new Map<number, Street>()));
     let street = streets.get(code);
     if (street) return street;
     const { starts, coords } = life.geo,
@@ -162,31 +192,48 @@ export class ServiceRoads {
       const at = Math.min(street.length, i * SERVICE_ROADS.look),
         p = this.pointAt(street, at),
         owned = this.owned(street.life, p);
-      if (inside && !owned) borders.push({ at, on: this.across(street, at, p) });
+      if (inside && !owned) borders.push({ at, on: this.across(street, p) });
       inside = owned;
     }
     return borders;
   }
 
   /** The same street in the tile next to its own, from just past the border on. */
-  private across({ life, code, length }: Street, at: number, p: Point): Link | undefined {
-    const tileUnits = { x: p.x * life.perMeter, y: p.y * life.perMeter };
-    const next = this.lives.find((other) => {
-      if (other === life) return false;
+  private across({ life, code }: Street, p: Point & { hx: number; hy: number }): Link | undefined {
+    const place = (other: TileLife) => {
       const f = frameBetween(life.tile, other.tile);
-      const q = { x: f.x + tileUnits.x * f.scale, y: f.y + tileUnits.y * f.scale };
-      return inTile(q) && this.owns(other, q);
+      return {
+        x: f.x + p.x * life.perMeter * f.scale,
+        y: f.y + p.y * life.perMeter * f.scale,
+      };
+    };
+    const next = this.lives.find((other) => {
+      const q = other !== life && place(other);
+      return q && inTile(q) && this.owns(other, q);
     });
     if (!next) return;
-    const back = !!(code & 1);
-    const probe = life.placeSeed(
-      { ...PROBE, line: code >> 1, dir: back ? -1 : 1 },
-      (back ? length - at : at) * life.perMeter,
-    );
-    const there = probe && next.projectFrom(probe, life, { insideTile: true });
-    if (!there) return;
-    const { street, at: entry } = this.placeOf(next, there);
-    return { to: street, at: entry, cost: 0 };
+    const { x, y } = place(next),
+      q = { x: x / next.perMeter, y: y / next.perMeter },
+      { kinds, lineIds } = next.geo,
+      id = life.geo.lineIds?.[code >> 1];
+    let on: Link | undefined,
+      off: number = SERVICE_ROADS.same;
+    for (let line = 0; line < kinds.length; line++) {
+      if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
+      if (id && lineIds?.[line] !== id) continue;
+      const forward = this.street(next, line * 2),
+        near = this.nearest(forward, q);
+      if (near.off >= off) continue;
+      const { hx, hy } = this.pointAt(forward, near.at),
+        along = hx * p.hx + hy * p.hy;
+      if (Math.abs(along) < HAILING.straight) continue;
+      off = near.off;
+      on =
+        along > 0
+          ? { to: forward, at: near.at, cost: 0 }
+          : { to: this.street(next, line * 2 + 1), at: forward.length - near.at, cost: 0 };
+    }
+    return on;
   }
 
   /** The border it comes to next from `at`, if it leaves the tile before it ends. */
@@ -196,6 +243,12 @@ export class ServiceRoads {
   /** How far it can be driven in its tile from `at`, m along. */
   endOf(street: Street, at: number): number {
     return this.borderAfter(street, at)?.at ?? street.length;
+  }
+
+  /** Whether a street goes on where no tile is loaded. */
+  leavesMap({ street, at }: Place): boolean {
+    const border = this.borderAfter(street, at);
+    return !!border && !border.on;
   }
 
   private onward(street: Street, at: number): readonly Link[] {
@@ -233,6 +286,97 @@ export class ServiceRoads {
     return !on.length || (on.length === 1 && on[0]!.to.code === (street.code ^ 1));
   }
 
+  /** What is known of a tile, until what stands in it changes. */
+  private trialsIn(life: TileLife): Trials {
+    let trials = this.trials.get(life);
+    if (!trials || trials.by !== life.laneTerrain)
+      this.trials.set(
+        life,
+        (trials = { by: life.laneTerrain, shut: new Set(), open: new Set(), curbs: new Map() }),
+      );
+    return trials;
+  }
+  /** Leaves a street out of every way from now on, or only the turn into it from another. */
+  close(street: Street, from?: Street) {
+    this.trialsIn(street.life).shut.add(`${from?.code ?? ''}>${street.code}`);
+  }
+  isShut(street: Street, from?: Street): boolean {
+    const { shut } = this.trialsIn(street.life);
+    return (
+      shut.has(`>${street.code}`) ||
+      (from?.life === street.life && shut.has(`${from.code}>${street.code}`))
+    );
+  }
+
+  /** Whether something is still open, for the next step. */
+  get spent(): boolean {
+    return this.left < 0;
+  }
+  /**
+   * Whether a vehicle would get along a way past everything fixed. If not, what stops it is shut from
+   * now on: asked again, `way` finds another. Unless it is `spent`: then this goes on in the next step.
+   */
+  clears(m: Mover, streets: readonly Place[]): boolean {
+    return streets.every((_, i) => this.clearsLeg(m, streets, i));
+  }
+  /** Along one street of the way, and round the corner into the next. */
+  private clearsLeg(m: Mover, streets: readonly Place[], leg: number): boolean {
+    const { corner, trial } = SERVICE_ROADS,
+      { street } = streets[leg]!,
+      { life } = street,
+      on = streets[leg + 1]?.street.life === life ? streets[leg + 1] : undefined;
+    // It comes round the last corner, and round the one before if that is as near.
+    let first = leg,
+      run = 0;
+    const lengthOf = (i: number) => this.endOf(streets[i]!.street, streets[i]!.at) - streets[i]!.at;
+    while (first > 0 && streets[first - 1]!.street.life === life && run < corner)
+      run += lengthOf(--first);
+    const codes = streets.slice(first, leg + 2).map((s) => s.street.code),
+      key = `${codes.join('>')}${on ? '' : '.'}`,
+      { open } = this.trialsIn(life);
+    const after = `${street.code}>${on?.street.code ?? ''}`;
+    if (open.has(key) || (first === leg && open.has(after))) return true;
+    if (--this.left < 0) return false;
+    const from = streets[first]!,
+      { code, length } = from.street,
+      back = !!(code & 1);
+    // On the street before, only the end of it matters.
+    const start = from.at + (first < leg ? Math.max(0, lengthOf(first) - corner) : 0);
+    const runner = life.placeSeed(
+      {
+        ...m,
+        line: code >> 1,
+        dir: back ? -1 : 1,
+        maneuver: undefined,
+        lat: undefined,
+        roadShift: undefined,
+      },
+      (back ? length - start : start) * life.perMeter,
+    );
+    if (!runner?.routing) return true;
+    runner.routing = {
+      ...runner.routing,
+      route: { from: runner.routing.turns, exits: codes.slice(1) },
+    };
+    let metres = lengthOf(leg) + (on ? corner : -corner) - (start - from.at);
+    for (let i = first; i < leg; i++) metres += lengthOf(i);
+    const stuck = life.hitch(runner, metres, trial);
+    if (!stuck) {
+      open.add(key).add(after);
+      return true;
+    }
+    const place = this.placeOf(life, stuck),
+      where = streets.findIndex((s, i) => i >= first && i <= leg + 1 && s.street === place.street);
+    // It went another way than told: whatever there is in that one says nothing about this.
+    if (where < 0) return true;
+    const near = place.at - streets[where]!.at < corner;
+    if (where > first && near) this.close(place.street, streets[where - 1]!.street);
+    else if (on && where === leg && this.endOf(street, place.at) - place.at < corner)
+      this.close(on.street, street);
+    else this.close(place.street);
+    return false;
+  }
+
   /**
    * The cheapest way from a place on, by the exits already `settled` first. `worth` says what it
    * takes to be content on a street that is got on at a place, m, if one can be; `pass`, what
@@ -241,14 +385,14 @@ export class ServiceRoads {
   way(
     from: Place,
     settled: readonly number[],
-    worth: (place: Place) => number | undefined,
+    worth: (place: Place, cost: number) => number | undefined,
     pass: (place: Place) => number = () => 1,
   ): Way | undefined {
-    type Node = Place & { cost: number; code?: number; before?: Node };
+    type Node = Place & { cost: number; before?: Node };
     let node: Node = { ...from, cost: 0 };
     let best: { cost: number; node: Node } | undefined;
     const consider = (n: Node) => {
-      const extra = worth(n);
+      const extra = worth(n, n.cost);
       if (extra !== undefined && n.cost + extra < (best?.cost ?? Infinity))
         best = { cost: n.cost + extra, node: n };
     };
@@ -264,12 +408,21 @@ export class ServiceRoads {
         street: link.to,
         at: link.at,
         cost: node.cost + (this.endOf(node.street, node.at) - node.at) + link.cost,
-        code: link.code,
         before: node,
       };
       consider(node);
-      // What was settled in this tile says nothing about the next.
-      if (link.code === undefined) break;
+      if (link.code !== undefined) continue;
+      // It is settled about the corner just past the border, too, but about nothing else there.
+      const from = node.before!.street,
+        next = this.onward(link.to, link.at).find((on) => this.exitTo(from, on) === left[0]);
+      if (next)
+        node = {
+          street: next.to,
+          at: next.at,
+          cost: node.cost + (this.endOf(link.to, link.at) - link.at) + next.cost,
+          before: node,
+        };
+      break;
     }
     const open: Node[] = [node],
       closed = new Set<Street>();
@@ -289,12 +442,11 @@ export class ServiceRoads {
       const across = cross(here);
       if (!(across < Infinity)) continue;
       for (const link of this.onward(here.street, here.at))
-        if (!closed.has(link.to))
+        if (!closed.has(link.to) && !this.isShut(link.to, here.street))
           open.push({
             street: link.to,
             at: link.at,
             cost: here.cost + across + link.cost,
-            code: link.code,
             before: here,
           });
     }
@@ -303,39 +455,32 @@ export class ServiceRoads {
     for (let n: Node | undefined = best.node; n; n = n.before) nodes.unshift(n);
     return {
       streets: nodes.map(({ street, at }) => ({ street, at })),
-      exits: this.exitsOf(nodes),
       cost: best.cost,
     };
   }
 
   /**
-   * The exits a driver takes on this way, as the tile it starts in knows them. A corner just past
-   * the border counts too: it is chosen before the vehicle gets there.
+   * The exits a driver takes on a way, as the tile it starts in knows them (`VehicleRouting.route`). A
+   * corner just past the border counts too: it is chosen before the vehicle gets there.
    */
-  private exitsOf(nodes: readonly (Place & { code?: number })[]): number[] {
-    const exits: number[] = [];
-    for (let i = 1; i < nodes.length; i++) {
-      const { code } = nodes[i]!;
-      if (code !== undefined) {
-        exits.push(code);
-        continue;
-      }
-      const before = nodes[i - 1]!.street,
-        after = nodes[i + 1];
-      if (after?.code === undefined) break;
-      const { life } = before,
-        line = before.code >> 1,
-        dir = before.code & 1 ? -1 : 1;
-      const end = dir === 1 ? life.geo.starts[line + 1]! - 1 : life.geo.starts[line]!;
-      const way = this.pointAt(after.street, after.at + 1);
-      const same = life
-        .exitOptions({ kind: 'vehicle', line, dir }, end)
-        .map((exit) => ({ exit, heading: life.endHeading(exit, end) }))
-        .find(({ heading: [hx, hy] }) => hx * way.hx + hy * way.hy > 0.95);
-      if (same) exits.push(same.exit);
-      break;
-    }
-    return exits;
+  exitsOf(streets: readonly Place[]): number[] {
+    const { life } = streets[0]!.street,
+      over = streets.findIndex(({ street }) => street.life !== life);
+    const exits = streets.slice(1, over < 0 ? undefined : over).map(({ street }) => street.code);
+    const past = over > 0 && streets[over + 1],
+      exit = past && this.exitTo(streets[over - 1]!.street, { ...past, to: past.street });
+    return typeof exit === 'number' ? [...exits, exit] : exits;
+  }
+  /** The exit from the end of a street that goes the way another tile has it. */
+  private exitTo({ life, code }: Street, { to, at }: Pick<Link, 'to' | 'at'>): number | undefined {
+    const line = code >> 1,
+      dir = code & 1 ? -1 : 1,
+      end = dir === 1 ? life.geo.starts[line + 1]! - 1 : life.geo.starts[line]!,
+      way = this.pointAt(to, at + 1);
+    return life.exitOptions({ kind: 'vehicle', line, dir }, end).find((exit) => {
+      const [hx, hy] = life.endHeading(exit, end);
+      return hx * way.hx + hy * way.hy > 0.95;
+    });
   }
 
   /**
@@ -344,6 +489,11 @@ export class ServiceRoads {
    * those who wait.
    */
   curbAt(street: Street, at: number): CurbSpot | undefined {
+    const spot = this.legalAt(street, at);
+    return spot && this.roomAt({ street, at, spot }) ? spot : undefined;
+  }
+  /** That, but for whether a vehicle fits in there (`roomAt`), which takes longer to find out. */
+  private legalAt(street: Street, at: number): CurbSpot | undefined {
     const { life, code } = street,
       { perMeter } = life,
       line = code >> 1,
@@ -353,7 +503,10 @@ export class ServiceRoads {
       lanes = laneLayout(width, life.geo.oneway?.[line] ?? 0);
     // Out of the innermost lane it takes the more road to get to the curb the wider the street is.
     const across = width / 2 - ROAD_MARGIN_M - (lanes.start + lanes.width / 2);
-    const before = Math.max(SERVICE_ROADS.before, INTERACTIONS.curbTightest * across);
+    const before = Math.max(
+      SERVICE_ROADS.before,
+      FILLET.maxM + INTERACTIONS.curbTightest * across + INTERACTIONS.stopPad,
+    );
     const start = at - before;
     if (start < 0 || at + after > street.length) return;
     const middle = this.pointAt(street, at),
@@ -400,6 +553,39 @@ export class ServiceRoads {
     }
     return spot;
   }
+  /** Whether nothing fixed is in the way there, nor all the way over to it and back into the lane. */
+  roomAt(curb: Pick<Curb, 'street' | 'at' | 'spot'>): boolean {
+    const { street, at, spot } = curb,
+      { life, code, length } = street,
+      { scenes, laneTerrain: terrain } = life,
+      { curbs } = this.trialsIn(life),
+      known = curbs.get(curbKey(curb));
+    if (!terrain || known !== undefined) return known ?? true;
+    const clear = (way: 1 | -1, reach: (probe: Mover) => number): boolean => {
+      for (let run = 0, most = 0; run <= most; run += SERVICE_ROADS.trial) {
+        const there = at + way * run,
+          probe = life.placeSeed(
+            { ...PROBE, line: code >> 1, dir: code & 1 ? -1 : 1 },
+            (code & 1 ? length - there : there) * life.perMeter,
+          );
+        if (!probe) return false;
+        most = reach(probe);
+        const hits = () => life.groundBodies(probe).some((body) => terrain.hits(body));
+        if (scenes.asPulledOver(probe, spot, most, hits)) return false;
+      }
+      return true;
+    };
+    // It doesn't begin before it is out of the last corner.
+    const room =
+      clear(-1, (m) => Math.min(scenes.curbReach(m), at - FILLET.maxM)) &&
+      clear(1, (m) => scenes.curbBack(m));
+    curbs.set(curbKey(curb), room);
+    return room;
+  }
+  /** Something was in the way there after all. */
+  closeCurb(curb: Curb) {
+    this.trialsIn(curb.street.life).curbs.set(curbKey(curb), false);
+  }
 
   /**
    * Where the streets that are wide enough come in over the edge of a part of each tile, m: just
@@ -445,48 +631,60 @@ export class ServiceRoads {
   }
 
   /**
-   * The nearest curbs to a place in the city within `reach` m, one to each street and direction, and
-   * all of them within a `range` of something, if there is one.
+   * The nearest curbs to a place in the city within `reach` m, one to each street and direction, all
+   * of them within a `range` of something, if there is one. A vehicle may not fit in there: ask
+   * `roomAt`, and `curbBy` for another on that street.
    */
-  curbsNear(at: readonly [number, number], reach: number, width: number, range?: StopRange) {
-    const found: (Place & { spot: CurbSpot; off: number })[] = [];
+  curbsNear(at: LngLat, reach: number, width: number, range?: StopRange): Curb[] {
+    const found: Curb[] = [];
     for (const life of this.lives) {
-      const { x, y } = lngLatToTile(life.tile, ...at),
-        p = { x: x / life.perMeter, y: y / life.perMeter },
-        near = range && lngLatToTile(life.tile, ...range.of);
-      const inRange = (spot: Point) => {
-        if (!near) return true;
-        const off = Math.hypot(spot.x - near.x, spot.y - near.y) / life.perMeter;
-        return off >= range!.from && off < range!.to;
-      };
       const { kinds, oneway } = life.geo;
       for (let line = 0; line < kinds.length; line++) {
         if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
         if (roadWidth(life, line) < width) continue;
-        const forward = this.street(life, line * 2);
-        const nearest = this.nearest(forward, p);
-        if (nearest.off > reach) continue;
+        const { x, y } = lngLatToTile(life.tile, ...at),
+          p = { x: x / life.perMeter, y: y / life.perMeter };
+        if (this.nearest(this.street(life, line * 2), p).off > reach) continue;
         for (const code of [line * 2, line * 2 + 1]) {
           if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
           const street = this.street(life, code),
-            middle = code & 1 ? forward.length - nearest.at : nearest.at;
-          let best: (typeof found)[number] | undefined;
-          for (let i = 0; i * SERVICE_ROADS.step <= reach; i++)
-            for (const side of i ? [-1, 1] : [1]) {
-              const there = middle + i * side * SERVICE_ROADS.step,
-                spot = this.curbAt(street, there);
-              if (!spot || !inRange(spot)) continue;
-              const off = Math.hypot(spot.x - x, spot.y - y) / life.perMeter;
-              if (off <= reach && off < (best?.off ?? Infinity))
-                best = { street, at: there, spot, off };
-              // Farther along, a straight street only gets farther away.
-              else if (best) i = Infinity;
-            }
-          if (best) found.push(best);
+            curb = this.curbBy(street, at, reach, range, (there) => this.legalAt(street, there));
+          if (curb) found.push(curb);
         }
       }
     }
     return found.sort((a, b) => a.off - b.off);
+  }
+  /** The nearest curb on one street. */
+  curbBy(
+    street: Street,
+    at: LngLat,
+    reach: number,
+    range?: StopRange,
+    curbAt = (there: number) => this.curbAt(street, there),
+  ): Curb | undefined {
+    const { tile, perMeter } = street.life,
+      { x, y } = lngLatToTile(tile, ...at),
+      middle = this.nearest(street, { x: x / perMeter, y: y / perMeter }).at,
+      of = range && lngLatToTile(tile, ...range.of);
+    const inRange = (spot: Point) => {
+      if (!of) return true;
+      const off = Math.hypot(spot.x - of.x, spot.y - of.y) / perMeter;
+      return off >= range.from && off < range.to;
+    };
+    let best: Curb | undefined;
+    for (let i = 0; i * SERVICE_ROADS.step <= reach; i++) {
+      for (const side of i ? [-1, 1] : [1]) {
+        const there = middle + i * side * SERVICE_ROADS.step,
+          spot = curbAt(there);
+        if (!spot || !inRange(spot)) continue;
+        const off = Math.hypot(spot.x - x, spot.y - y) / perMeter;
+        if (off <= reach && off < (best?.off ?? Infinity)) best = { street, at: there, spot, off };
+      }
+      // Farther along, a straight street only gets farther away.
+      if (best) return best;
+    }
+    return;
   }
   private nearest({ x, y, along }: Street, p: Point): { at: number; off: number } {
     let best = { at: 0, off: Infinity };

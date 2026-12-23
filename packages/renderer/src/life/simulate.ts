@@ -1961,7 +1961,7 @@ export class TileLife {
   private readonly seamExitOptions: number[] = [];
   private readonly curvable: Uint8Array;
   /** Fixed obstacles lanes bend around (`setLaneTerrain`); none without a world guard. */
-  private laneTerrain?: LaneTerrain;
+  laneTerrain?: LaneTerrain;
   /** Per road vertex, how far its bend runs either way, tile units (`bendReaches`); by line. */
   private readonly reaches: (Float64Array | undefined)[] = [];
   /** Where the road turns: at a line's own vertices, and from one line into another. */
@@ -2476,6 +2476,33 @@ export class TileLife {
     this.transientCorners = new WeakMap();
     this.laneNear = new Uint8Array(this.geo.kinds.length);
     this.cornerNear = new Uint8Array(this.geo.coords.length / 2);
+  }
+
+  /**
+   * Where a vehicle would be on its way, within so many m, when something fixed is first in the way
+   * of its body: a copy of it there. Others in traffic don't count.
+   */
+  hitch(m: Mover, metres: number, step: number): Mover | undefined {
+    if (!this.laneTerrain) return;
+    const ghost = { ...m },
+      hits = (body: Body) => this.laneTerrain!.hits(body);
+    let before: Body | undefined;
+    for (let gone = 0; gone <= metres; gone += step) {
+      this.prepareTurn(ghost);
+      const body = { ...this.groundBodies(ghost)[0]! };
+      if (hits(body)) return ghost;
+      // At the end of a street it turns on the spot, as the movement guard has it.
+      if (before && before.hx * body.hx + before.hy * body.hy < -0.95)
+        for (let i = 1; i < 8; i++) {
+          const turned = Math.atan2(before.hy, before.hx) + (Math.PI * i) / 8,
+            x = before.x + ((body.x - before.x) * i) / 8,
+            y = before.y + ((body.y - before.y) * i) / 8;
+          if (hits({ ...body, x, y, hx: Math.cos(turned), hy: Math.sin(turned) })) return ghost;
+        }
+      before = body;
+      this.advance(ghost, step * this.perMeter);
+    }
+    return;
   }
 
   /** All lane and corner queries fit inside these tile-metre bounds. Geometry is immutable. */
