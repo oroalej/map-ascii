@@ -108,6 +108,7 @@ describe('random runners', () => {
     const since = new Map<Mover, number>();
     for (let t = 0; t < 1000; t++) {
       const walked = life.movers.map((m) => m.walked ?? 0);
+      const across = life.movers.map((m) => m.avoid ?? 0);
       const was = life.movers.map((m) => (m.run ?? 0) > 0);
       life.step(0.1, undefined, undefined, undefined, { rain: 0 });
       let running = 0;
@@ -121,8 +122,12 @@ describe('random runners', () => {
         since.set(m, frames);
         if (!was[i]) runs++;
         groupViolations += Number(m.group?.length !== 1);
-        // Up to a run's pace within a second.
-        if (frames > 10) leastAdvance = Math.min(leastAdvance, (m.walked ?? 0) - walked[i]!);
+        // Up to a run's pace within a second, counting what goes into drifting across the way.
+        if (frames > 10)
+          leastAdvance = Math.min(
+            leastAdvance,
+            Math.hypot((m.walked ?? 0) - walked[i]!, (m.avoid ?? 0) - across[i]!),
+          );
       });
       most = Math.max(most, running);
     }

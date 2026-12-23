@@ -23,16 +23,19 @@ import {
   POINTER,
   ERRANDS,
   hotAt,
+  TURN_AROUND,
   underUmbrella,
   umbrellaShare,
+  WALK_TURN,
   type Activity,
 } from './config';
 import { exposed, runPace } from './running';
 import { animalSize, memberSize } from './occupancy';
 import { withinGround } from './pet-habits';
 import type { Mover, Stall } from './simulate';
-import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
-import { facingNow, walkerFacing } from './walking';
+import { faceGroup, headFor, restoreMover, snapshotMover, turnsSharply } from './mover-pose';
+import { facingNow, headingTurn, walkerFacing } from './walking';
+import { walkerKind } from './walker-kinds';
 import { stopBefore, stoppingReach, type MotionLimit } from './motion';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
@@ -557,11 +560,7 @@ export class LocalScenes {
       m.momentFacing ??= walkerFacing(m);
       m.bend = undefined;
     }
-    // Nothing eases these during a visit, so none may be left half done.
-    if (m.turning) {
-      if (!m.group) m.momentFacing ??= { hx: m.turning.hx, hy: m.turning.hy };
-      m.turning = undefined;
-    }
+    // Nothing eases this during a visit, so it may not be left half done.
     m.roadYaw = undefined;
     this.visits.set(m, {
       site,
@@ -904,7 +903,8 @@ export class LocalScenes {
 
   /** A caught person's dash pace, or undefined when the group stays dry. */
   dashPace(m: Mover): number | undefined {
-    return this.caught(m) ? runPace(m, RUN.dash, this.perMeter) : undefined;
+    if (!this.caught(m)) return;
+    return runPace(m, walkerKind(m) === 'elder' ? RUN.elderDash : RUN.dash, this.perMeter);
   }
 
   /** Exposed people run on scene approaches and returns while it rains; everyone else walks. */
@@ -926,6 +926,7 @@ export class LocalScenes {
   ) {
     if (guard?.passing?.(m)) this.clearBypass(m);
     if (this.yieldStep(m, dt, guard, walkLimit, owns)) return false;
+    if (turnsSharply(m)) return false;
     const before = guard && isWalker(m.kind) ? snapshotMover(m) : undefined;
     const next = visit.next;
     const bypassBefore = visit.bypass;
@@ -953,7 +954,8 @@ export class LocalScenes {
         break;
       }
       if (d > 0.001 && visit.bypass?.side !== target && visit.bypass?.retreat !== target) {
-        faceGroup(m, (target.x - m.x) / d, (target.y - m.y) / d);
+        if (isWalker(m.kind)) headFor(m, dx, dy, step / this.perMeter);
+        else faceGroup(m, dx, dy);
       }
       m.x += dx * step;
       m.y += dy * step;
@@ -995,14 +997,15 @@ export class LocalScenes {
       // A pedestrian can take a checked backward/sideways step when a heading
       // change has too little room. Keep the member frame and the exact route
       // progress; this is bounded by the same speed and swept physical guard.
-      const facing = before.momentFacing ?? before,
-        trialFacing = trial.momentFacing ?? trial;
+      const facing = facingNow(before),
+        trialFacing = walkerFacing(trial);
       if (
         Math.hypot(trial.x - before.x, trial.y - before.y) > 1e-8 * this.perMeter &&
         Math.hypot(trialFacing.hx - facing.hx, trialFacing.hy - facing.hy) > 1e-8
       ) {
         restoreMover(m, trial);
         faceGroup(m, facing.hx, facing.hy);
+        m.turning = undefined;
         if (guard(m, before)) {
           visit.next = trialNext;
           visit.trail.push(...addedTrail);
@@ -1043,7 +1046,7 @@ export class LocalScenes {
           restoreMover(m, before);
           m.x += dx * share - trial.hy * lateral;
           m.y += dy * share + trial.hx * lateral;
-          faceGroup(m, share < 0 ? before.hx : trial.hx, share < 0 ? before.hy : trial.hy);
+          if (share >= 0) headFor(m, trial.hx, trial.hy);
           const t = length
             ? Math.max(0, Math.min(1, ((m.x - a.x) * vx + (m.y - a.y) * vy) / length))
             : 0;
@@ -1125,7 +1128,7 @@ export class LocalScenes {
               break;
             }
             this.blockedProgress(m, visit, dt, guard, owns);
-            if (visit.state !== 'return') visit.trail.push({ x: m.x, y: m.y });
+            if (visit.state !== 'return') this.retrace(visit, m);
             return false;
           }
         }
@@ -1153,7 +1156,18 @@ export class LocalScenes {
       this.returning(m, visit);
       return false;
     }
-    return visit.next >= visit.path.length;
+    return visit.next >= visit.path.length && !turnsSharply(m);
+  }
+
+  /** Add to the way back; stepping to and fro in front of something isn't worth walking again. */
+  private retrace(visit: Visit, { x, y }: WalkPoint) {
+    const { trail } = visit;
+    for (let i = trail.length - 1; i >= Math.max(0, trail.length - 8); i--)
+      if (dist(trail[i]!, { x, y }) <= 0.02 * this.perMeter) {
+        trail.length = i + 1;
+        return;
+      }
+    trail.push({ x, y });
   }
 
   private blockedProgress(
@@ -1527,7 +1541,7 @@ export class LocalScenes {
         m.hx = best.hx;
         m.hy = best.hy;
         m.momentFacing = { hx: heading.hx, hy: heading.hy };
-      } else faceGroup(m, best.hx, best.hy, heading);
+      } else headFor(m, best.hx, best.hy);
       if (
         (!owns || owns(m)) &&
         this.graph.allowsBodies(this.walkingBodies(m, m, m.avoid), true) &&
@@ -1586,7 +1600,7 @@ export class LocalScenes {
           m.hx = hx;
           m.hy = hy;
           m.momentFacing = { hx: heading.hx, hy: heading.hy };
-        } else faceGroup(m, hx, hy);
+        } else headFor(m, hx, hy);
         if (distance !== 0) {
           const target = { x: m.x + hx * distance, y: m.y + hy * distance };
           const requested = Math.abs(distance);
@@ -1748,6 +1762,8 @@ export class LocalScenes {
         m.grooming = false;
         this.requestReturn(m, visit);
       }
+      // Whoever has just turned sharply comes round before they go on, as on their own walk.
+      if (m.turning && (m.turning.left -= dt) <= 0) m.turning = undefined;
       diagnostics?.eligible(m, m.kind);
       if (visit.state !== 'approach' && visit.state !== 'return') diagnostics?.hold(m, 'visit');
       if (visit.state === 'return' && visit.blocked > 0) diagnostics?.tag(m, 'blockedReturn');
@@ -1878,6 +1894,12 @@ export class LocalScenes {
           } else if (m.kind === 'person' && m.group?.length === 1)
             // They come round to it from the way they came (`TileLife.lookAbout`).
             m.momentFacing = facingNow(before);
+          else if (isWalker(m.kind)) {
+            // A company or an animal turns to it at once, where it stands.
+            const from = facingNow(before);
+            if (Math.abs(headingTurn(from.hx, from.hy, m.hx, m.hy)) > WALK_TURN.done)
+              m.turning = { ...from, left: TURN_AROUND.seconds };
+          }
           if (visit.state === 'wait' || visit.state === 'shelter' || visit.state === 'shade')
             this.speechEvent(visit.state, m, visit);
         }

@@ -56,23 +56,27 @@ export class Overtaking {
   private readonly next: number[] = [];
   /** Those of them on their way to or waiting at a stop, a stall or cover, off the line's width. */
   private readonly aside = new Set<Mover>();
-  private readonly passes = new Map<Mover, Pass>();
+  private readonly passes = new Map<Mover, { pass: Pass; line: number; dir: 1 | -1 }>();
   private readonly mine: Span = { lo: 0, hi: 0 };
   private readonly theirs: Span = { lo: 0, hi: 0 };
   private readonly room: Span = { lo: 0, hi: 0 };
   /** How far the company being planned for reaches behind its leader, m. */
   private tail = 0;
+  private held?: object;
 
   constructor(private readonly perMeter: number) {}
 
+  /** What was planned for `m`, unless they have since turned round or left the line it was for. */
   of(m: Mover): Pass | undefined {
-    return this.passes.get(m);
+    const planned = this.passes.get(m);
+    return planned && planned.line === m.line && planned.dir === m.dir ? planned.pass : undefined;
   }
 
   /**
    * Look again, every `OVERTAKE.every` s: one pass over the tile's movers, then each walker only at
    * those on its own line. `out` tells who is there, `visiting` who has left the line for a visit,
-   * and `want` how fast someone means to go, tile units per second (0 to leave them be).
+   * and `want` how fast someone means to go, tile units per second (0 to leave them be). `held` is
+   * whoever inspection keeps standing where they are, whatever speed they had.
    */
   step(
     dt: number,
@@ -81,10 +85,12 @@ export class Overtaking {
     out: (m: Mover, index: number) => boolean,
     visiting: (m: Mover) => boolean,
     want: (m: Mover) => number,
+    held?: object,
   ) {
     this.due -= dt;
     if (this.due > 0) return;
     this.due = Math.max(0, this.due + OVERTAKE.every);
+    this.held = held;
     const { heads, next, passes, aside } = this;
     heads.clear();
     passes.clear();
@@ -107,7 +113,7 @@ export class Overtaking {
         const pace = want(m) / this.perMeter;
         if (pace <= OVERTAKE.gain) continue;
         const pass = this.plan(m, pace, movers, head, widths[m.line] || 4);
-        if (pass) passes.set(m, pass);
+        if (pass) passes.set(m, { pass, line: m.line, dir: m.dir });
       }
     }
   }
@@ -231,6 +237,7 @@ export class Overtaking {
 
   /** `other`'s speed the way `m` goes, m/s. */
   private speedAlong(m: Mover, other: Mover): number {
+    if (other === this.held) return 0;
     if (this.aside.has(other))
       return other.pause > 0
         ? 0

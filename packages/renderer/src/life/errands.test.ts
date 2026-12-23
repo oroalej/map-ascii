@@ -8,9 +8,10 @@ import { LocalScenes } from './interactions';
 import { placeSeed } from './lights';
 import { WalkingGraph } from './navigation';
 import { bodyHitsPolygon, pointInside } from './occupancy';
-import { LifeWorld, type Mover, type Walker } from './simulate';
+import { LifeWorld, type Mover, type TileLife, type Walker } from './simulate';
 import { valid } from './testing/scenario-checks';
 import { worldTiles } from './testing/scenarios';
+import { headingTurn } from './walking';
 
 const box = (x: number, y: number, w: number, h: number) => [
   { x, y },
@@ -167,7 +168,7 @@ describe('errands', () => {
     let most = 0,
       fastest = 0,
       walls = 0;
-    for (let t = 0; t < 1200; t += dt) {
+    for (let t = 0; t < 1500; t += dt) {
       const before = people.map((m) => ({ x: m.x, y: m.y, hidden: scene.hidden(m) }));
       scene.step(dt, people, {});
       people.forEach((m, i) => {
@@ -344,11 +345,12 @@ describe('errands in a world', () => {
       samples = 0,
       total = 0,
       fastest = 0,
+      sharpest = 0,
       hits = 0;
     const entered = new Set<Mover>(),
       left = new Set<Mover>();
     let was = new Set<Mover>();
-    let last = new Map<Mover, { x: number; y: number }>();
+    let last = new Map<Mover, ReturnType<TileLife['pose']>>();
     const walls = town().areas!.map((a) => [
       a.rings[0]!.map((p) => ({ x: p.x / pm, y: p.y / pm })),
     ]);
@@ -361,13 +363,17 @@ describe('errands in a world', () => {
         for (const m of now) if (!was.has(m)) entered.add(m);
         for (const m of was) if (!now.has(m)) left.add(m);
       }
-      const poses = new Map<Mover, { x: number; y: number }>();
+      const poses: typeof last = new Map();
       for (const m of people) {
         if (now.has(m)) continue;
-        const { x, y } = life.pose(m),
+        const pose = { ...life.pose(m) },
           before = last.get(m);
-        poses.set(m, { x, y });
-        if (before) fastest = Math.max(fastest, Math.hypot(x - before.x, y - before.y) / pm);
+        poses.set(m, pose);
+        if (before) {
+          fastest = Math.max(fastest, Math.hypot(pose.x - before.x, pose.y - before.y) / pm);
+          const { hx, hy } = before;
+          sharpest = Math.max(sharpest, Math.abs(headingTurn(hx, hy, pose.hx, pose.hy)));
+        }
         if (life.scenes.visits.get(m)?.site.door && frame % 5 === 0)
           for (const body of life.groundBodies(m))
             if (walls.some((wall) => bodyHitsPolygon(body, wall))) hits++;
@@ -383,6 +389,8 @@ describe('errands in a world', () => {
     // At most a runner's stride per step, plus a sidestep; and no body in a wall.
     expect(fastest).toBeLessThan(RUN.speed[1] * 0.1 + 0.2);
     expect(hits).toBe(0);
+    // Nobody flips round at a door, or on joining the walk again.
+    expect(sharpest).toBeLessThan(1);
     expect(first).toBeGreaterThan(0);
     expect(entered.size).toBeGreaterThan(1);
     expect(left.size).toBeGreaterThan(1);

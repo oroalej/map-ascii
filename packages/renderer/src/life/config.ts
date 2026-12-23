@@ -252,8 +252,15 @@ export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 /**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
+ * Someone shut in, who turned back less than `pocketM` ago, stands about for `linger` seconds
+ * instead of pacing to and fro.
  */
-export const WALK_RECOVERY = { blockedTurnSeconds: 4, terrainMinWalkM: 1 } as const;
+export const WALK_RECOVERY = {
+  blockedTurnSeconds: 4,
+  terrainMinWalkM: 1,
+  pocketM: 12,
+  linger: [5, 16],
+} as const;
 /**
  * People wait at the curb while a vehicle moving faster than `movingMs` (m/s) couldn't stop
  * `marginM` short of the crossing.
@@ -287,8 +294,11 @@ export const WALK_PACE = {
   withChild: 0.85,
   blockedShare: 0.6,
 } as const;
-/** How a facing follows a bend: the share closed per metre, a group's limit, and when it is done. */
-export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02 } as const;
+/**
+ * How a facing follows a bend: the share closed per metre, a group's limit, and when it is done.
+ * Past `onSpot` radians people heading another way turn where they stand (`TURN_AROUND`).
+ */
+export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02, onSpot: 2 } as const;
 /**
  * Kinds of walkers (life/walker-kinds.ts), read from `rank`. Shares are of people walking alone or
  * in twos (`stroller`: of anyone) with no child. `pace` is a share of their drawn speed, never
@@ -805,8 +815,8 @@ export const ERRANDS = {
  * People running (life/running.ts): now and then someone walking alone runs at `speed` m/s for
  * `seconds` (`chance` per second), at most `maxPerTile` at once. In the rain those with no
  * umbrella run at `dash` m/s, on their way or to a covered shelter within `shelter.reach` m,
- * which they head for with `shelter.chance` (life/interactions.ts). Unreachable cover waits
- * `shelter.retry` seconds before another route search.
+ * which they head for with `shelter.chance` (life/interactions.ts); elders only step out at
+ * `elderDash`. Unreachable cover waits `shelter.retry` seconds before another route search.
  */
 export const RUN = {
   chance: 0.004,
@@ -814,6 +824,7 @@ export const RUN = {
   speed: [2.6, 3.4] as const,
   maxPerTile: 2,
   dash: [2.8, 3.6] as const,
+  elderDash: [1.3, 1.7] as const,
   shelter: { reach: 60, chance: 0.9, retry: 5 },
 } as const;
 

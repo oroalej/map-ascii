@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Overtaking } from './overtaking';
-import { LifeWorld, type Mover, type Walker } from './simulate';
+import { LifeWorld, type Mover, type VisibleAgent, type Walker } from './simulate';
 import { worldTiles } from './testing/scenarios';
 
 const tile = { z: 16, x: 55192, y: 30266 };
@@ -20,7 +20,7 @@ const adult = (umbrella = 0.5, lateral = 0): Walker => ({
 });
 
 /** One path `width` m wide with only these people on it, starting `at` m along it. */
-function path(width: number, starts: Start[]) {
+function path(width: number, starts: Start[], inspectable = false) {
   const b = new LifeBuilder();
   b.line(
     [
@@ -30,7 +30,7 @@ function path(width: number, starts: Start[]) {
     LifeLine.path,
     width,
   );
-  const world = new LifeWorld(undefined, undefined, { enabled: false });
+  const world = new LifeWorld(undefined, undefined, { enabled: false }, inspectable);
   world.sync([{ key: 'path', tile, life: b.finish() }]);
   const life = worldTiles(world).get('path')!;
   life.stalls.length = life.gatherers.length = life.flocks.length = 0;
@@ -60,7 +60,7 @@ function path(width: number, starts: Start[]) {
   const step = (dt = 0.05) => {
     world.step(dt, undefined, 21, undefined, undefined, { rain: 0, minutes: 720 }, 0.2);
   };
-  return { life, movers, step };
+  return { life, movers, step, world };
 }
 /** How far apart `a` and `b` are along the path, m. */
 const apart = (a: Mover, b: Mover) => Math.abs(a.x - b.x) / pm;
@@ -155,6 +155,48 @@ describe('getting past each other', () => {
       expect(scene.movers[0]!.x).toBeGreaterThan(scene.movers[1]!.x);
     }
   });
+  it('goes round someone held where they are while the cursor inspects them', () => {
+    for (const side of [0.2, 0.5, 0.8]) {
+      const scene = path(
+        4,
+        [
+          { at: 20, speed: 1.3, side },
+          { at: 26, speed: 1.3, side },
+        ],
+        true,
+      );
+      const { world, movers } = scene;
+      for (let i = 0; i < 20; i++) scene.step();
+      const inspection = world.inspection!;
+      const id = inspection.present(movers[1]!, { kind: 'person' } as VisibleAgent).inspectionId!;
+      inspection.select({ id, revision: 1, time: world.signalClock }, world.signalClock);
+      expect(inspection.held(movers[1]!)).toBe(true);
+      const { x } = movers[1]!;
+      let held = 0;
+      for (let i = 0; i < 20 * 14; i++) {
+        scene.step();
+        held += Number((movers[0]!.waiting ?? 0) > 0);
+      }
+      expect(movers[1]!.x).toBe(x);
+      expect(held).toBe(0);
+      expect(movers[0]!.x).toBeGreaterThan(x + 2 * pm);
+    }
+  });
+
+  it('drops a way round once someone turns back or takes another line', () => {
+    const scene = path(4, [
+      { at: 20, speed: 1.6 },
+      { at: 26, speed: 0.7 },
+    ]);
+    const { overtaking } = scene.life as unknown as { overtaking: Pick<Overtaking, 'of'> };
+    for (let i = 0; i < 40; i++) scene.step();
+    const [m] = scene.movers;
+    expect(overtaking.of(m!)).toBeDefined();
+    expect(overtaking.of(Object.assign(m!, { dir: -1 }))).toBeUndefined();
+    expect(overtaking.of(Object.assign(m!, { dir: 1, line: 1 }))).toBeUndefined();
+    expect(overtaking.of(Object.assign(m!, { line: 0 }))).toBeDefined();
+  });
+
   it('looks only now and then, not at runners, and the same way every time', () => {
     const start: Start[] = [
       { at: 20, speed: 1.6 },

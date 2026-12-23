@@ -218,6 +218,10 @@ export class MomentHost {
     this.turns.set(owner, { to, seconds: 0 });
     return true;
   }
+  /** Someone who left the tile turns back in the one they went to, as they walk on. */
+  forget(owner: Owner) {
+    this.turns.delete(owner);
+  }
   private leave(owner: Owner) {
     if (owner.momentFacing) this.turns.set(owner, { seconds: 0 });
     else this.turns.delete(owner);

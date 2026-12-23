@@ -7,7 +7,15 @@ import { tileToLngLat, metersPerUnit } from '../raster/geometry';
 import { JunctionTable } from './junctions';
 import { packLife } from './draw';
 import { themes } from '../theme';
-import { FOLLOW, WALK_RECOVERY, ROAD_AVOID, PEDESTRIAN, RECOVERY, activityLevels } from './config';
+import {
+  FOLLOW,
+  WALK_RECOVERY,
+  ROAD_AVOID,
+  PEDESTRIAN,
+  RECOVERY,
+  TURN_AROUND,
+  activityLevels,
+} from './config';
 import { VEHICLES } from './vehicles';
 import { snapshotMover, restoreMover } from './mover-pose';
 import { bodiesOverlap, PolygonIndex } from './occupancy';
@@ -1382,7 +1390,8 @@ it.each([30, 60])(
       expect(
         Math.hypot(after[i]!.x - before[i]!.x, after[i]!.y - before[i]!.y),
       ).toBeLessThanOrEqual(m.speed / pm / rate + 1e-8);
-    for (let frame = 0; frame < 5 * rate; frame++)
+    // Once clear of the wall they turn where they stand, and then walk off.
+    for (let frame = 0; frame < (5 + TURN_AROUND.seconds) * rate; frame++)
       world.step(1 / rate, undefined, 17, undefined, undefined, undefined, 2.9);
     expect(m.waiting).toBe(0);
     expect((m.x - 1000) / pm).toBeLessThan(65);
