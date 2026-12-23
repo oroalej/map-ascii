@@ -234,7 +234,7 @@ const found = new WeakMap<TileLife['geo'], Found>();
 export function* lookAround(
   life: TileLife,
   { routes, targets }: KeptClear,
-): Generator<void, readonly Stretch[]> {
+): Generator<void, readonly Stretch[], void> {
   const { tile, geo, perMeter } = life;
   const saved = found.get(geo);
   if (saved?.kept.routes === routes && saved.kept.targets === targets) return saved.stretches;
