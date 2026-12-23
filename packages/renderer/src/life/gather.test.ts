@@ -77,6 +77,61 @@ describe('how a strip lies', () => {
     for (let time = 1050; time < 1500; time += 5) expect(gatheredAt(near, 0, time).share).toBe(1);
   });
 
+  describe.each([0.05, 0.5, 0.95])(
+    'where it rains right before the end of the day (own %s)',
+    (own) => {
+      const end = 10_000;
+      const night: Spell = { from: end - GATHER.early, to: end + 5000, starts: 'day', ends: 'day' };
+      /** As the first strip hears of it, and then its drops, s before the end of the day. */
+      const dropsAt = (before: number, length = 240) =>
+        shower(end - before - GATHER.lead, end - before + length + GATHER.dries);
+      const spellsOf = (...showers: Spell[]) => [night, ...showers].sort((a, b) => a.from - b.from);
+
+      it('is under its tarp while it rains, whenever that is, and stays there', () => {
+        for (let before = 660; before > 30; before -= 7) {
+          const spells = spellsOf(dropsAt(before));
+          const of = (time: number) => gatheredAt(spells, own, time).share;
+          const covered = end - before + PACES.rain.gather - GATHER.lead + PACES.rain.apart;
+          for (let time = covered; time < end - before + 240; time += 20)
+            expect(of(time)).toBeGreaterThanOrEqual(COVERED);
+          expect(of(end + PACES.day.gather)).toBe(1);
+        }
+      });
+
+      it('never jumps, and hurries only from when the rain comes', () => {
+        for (const before of [640, 560, 480, 330, 200, 60]) {
+          const spells = spellsOf(dropsAt(before));
+          const of = (time: number) => gatheredAt(spells, own, time).share;
+          expect(steps(end - 800, end + 400, 0.5, of)).toBeLessThan(0.5 / PACES.rain.gather + 1e-6);
+        }
+      });
+    },
+  );
+
+  it('hurries with what was begun without a hurry, from as far as that has come', () => {
+    const night: Spell = { from: 1000, to: 5000, starts: 'day', ends: 'day' };
+    const spells = [night, shower(1060, 1300)];
+    const day = gatheredAt(spells, 0, 1059);
+    expect(day).toMatchObject({ pace: 'day', since: 1000, inward: true });
+    const now = gatheredAt(spells, 0, 1065);
+    expect(now).toMatchObject({ pace: 'rain', since: 1060, inward: true, sacks: true });
+    expect(now.base).toBeCloseTo(60 / PACES.day.gather);
+    // Whoever walks to it from the raking goes on from there.
+    expect(now.before).toMatchObject({ pace: 'day', before: { inward: false } });
+    expect(gatheredAt(spells, 0, 1300)).toMatchObject({ share: 1, inward: true });
+    expect(gatheredAt(spells, 0, 5001)).toMatchObject({ pace: 'day', inward: false });
+    // What already lies under its tarp is left alone.
+    expect(gatheredAt([night, shower(1160, 1300)], 0, 1200).since).toBe(1000);
+  });
+
+  it('packs up for the night only, and not in rain without an end', () => {
+    const night: Spell = { from: 9000, to: 20_000, starts: 'day', ends: 'day' };
+    const storm = shower(1000, Infinity);
+    expect(gatheredAt([storm, night], 0, 2000)).toMatchObject({ share: 1, sacks: false });
+    expect(gatheredAt([storm, night], 0, 9500)).toMatchObject({ share: 1, sacks: true });
+    expect(gatheredAt([night, shower(9500, Infinity)], 0, 9600).sacks).toBe(true);
+  });
+
   it('knows when it comes to a share, which is what the people there go by', () => {
     for (const time of [1010, 1320]) {
       const now = gatheredAt(rain, 0.4, time);

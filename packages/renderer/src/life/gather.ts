@@ -56,7 +56,7 @@ export type Gathered = {
   pace: Pace;
   /** Some of it stands beside the heap in sacks: the day is over, not only the sun gone. */
   sacks: boolean;
-  /** What went on before that. */
+  /** What went on before that; where they only hurry from then on, with what was before it, too. */
   before: Gathered | undefined;
 };
 const OUT: Gathered = {
@@ -91,32 +91,43 @@ export const ownOf = ({ hash }: Pick<PalayFixture, 'hash'>) => (hash * 977) % 1;
 
 /**
  * How a strip with this of its `own` lies at a `time`. The `spells` are in the order they start; two
- * that meet, or nearly, are one.
+ * that meet, or nearly, are one, and rain makes them hurry with what they began at their ease.
  */
 export function gatheredAt(spells: readonly Spell[], own: number, time: number): Gathered {
   let now = OUT;
-  /** What of them runs together, and whether a night is in it. */
-  let open: (Spell & { sacks: boolean }) | undefined;
+  /** What of them runs together, whether a night is in it, and from when on they hurry. */
+  let open: (Spell & { sacks: boolean; hurry: number }) | undefined;
   const turn = (inward: boolean, since: number, pace: Pace, sacks: boolean) => {
     if (since > time) return false;
     const base = since === -Infinity ? +inward : shareAt(now, since);
     // Only what went on right before is of any use to those who are still on their way.
-    now = { share: base, inward, since, base, pace, sacks, before: { ...now, before: undefined } };
+    const before = inward && now.inward ? now : { ...now, before: undefined };
+    now = { share: base, inward, since, base, pace, sacks, before };
     return true;
   };
-  const close = () =>
-    !open ||
-    (turn(true, open.from, open.starts, open.sacks) && turn(false, open.to, open.ends, open.sacks));
+  const close = () => {
+    if (!open) return true;
+    const { from, to, starts, ends, sacks, hurry } = open;
+    if (!turn(true, from, starts, sacks)) return false;
+    // Under its tarp there is nothing left to hurry for.
+    if (shareAt(now, hurry) < COVERED && !turn(true, hurry, 'rain', sacks)) return false;
+    return turn(false, to, ends, sacks);
+  };
   for (const { from, to, starts, ends } of spells) {
     const [begins, over] = [from + own * PACES[starts].apart, to + own * PACES[ends].apart];
     const sacks = starts === 'day';
     if (open && begins <= open.to + GATHER.brief) {
+      // In the evening each strip has its own time, and the rain may be there before that.
+      if (begins < open.from) Object.assign(open, { from: begins, starts });
+      else if (starts === 'rain' && open.starts === 'day')
+        open.hurry = Math.min(open.hurry, begins);
+      // Rain that nobody knows the end of is no reason to pack up before the evening.
+      open.sacks ||= sacks && (open.to < Infinity || begins <= time);
       if (over > open.to) Object.assign(open, { to: over, ends });
-      open.sacks ||= sacks;
       continue;
     }
     if (!close()) return { ...now, share: shareAt(now, time) };
-    open = { from: begins, to: over, starts, ends, sacks };
+    open = { from: begins, to: over, starts, ends, sacks, hurry: Infinity };
   }
   close();
   return { ...now, share: shareAt(now, time) };
