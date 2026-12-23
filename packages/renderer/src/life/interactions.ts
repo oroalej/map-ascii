@@ -20,6 +20,7 @@ import {
   SHELTER_DEPARTURE,
   HEAT,
   POINTER,
+  ERRANDS,
   hotAt,
   underUmbrella,
   umbrellaShare,
@@ -34,6 +35,7 @@ import { facingNow, walkerFacing } from './walking';
 import { stopBefore, stoppingReach, type MotionLimit } from './motion';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
+import { Errands, findDoorways, type Doorway } from './errands';
 
 export const INTERACTIONS = {
   stopQueue: 6,
@@ -62,8 +64,8 @@ export const INTERACTIONS = {
   shelterChance: 0.7,
   visitChance: 0.12,
 } as const;
-type Site = WalkPoint & {
-  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade';
+export type Site = WalkPoint & {
+  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade' | 'door';
   modes: number;
   covered: boolean;
   queue: Mover[];
@@ -74,6 +76,7 @@ type Site = WalkPoint & {
   roadWidth: number;
   direction: number;
   stall?: Stall;
+  door?: Doorway;
   clearingShower?: number;
   /** How far the stop stands off its road's centre line, m, measured from its nearest segment. */
   roadGap?: number;
@@ -81,7 +84,16 @@ type Site = WalkPoint & {
 export type Visit = {
   site: Site;
   state:
-    'approach' | 'wait' | 'purchase' | 'board' | 'aboard' | 'shelter' | 'rest' | 'shade' | 'return';
+    | 'approach'
+    | 'wait'
+    | 'purchase'
+    | 'board'
+    | 'aboard'
+    | 'inside'
+    | 'shelter'
+    | 'rest'
+    | 'shade'
+    | 'return';
   path: WalkPoint[];
   trail: WalkPoint[];
   next: number;
@@ -192,6 +204,10 @@ export class LocalScenes {
   readonly visits = new Map<Mover, Visit>();
   readonly sites: Site[] = [];
   readonly services = new Map<Mover, Service>();
+  /** Kept apart from `sites`: only a walker's own line leads to them (`Errands.pick`). */
+  readonly errands: Errands;
+  /** Residents who start out indoors, unseen until the first step places them. */
+  private settling?: Set<Mover>;
   private readonly graph: WalkingGraph;
   private readonly rng: () => number;
   private readonly cooldown = new Map<Mover, number>();
@@ -236,9 +252,12 @@ export class LocalScenes {
     private readonly idleGuard?: (mover: Mover) => boolean,
     private readonly busy?: (mover: Mover) => boolean,
     deferred = false,
+    /** The tile's place in the world, tile units: a shop keeps the hours its light does. */
+    private readonly origin?: WalkPoint,
   ) {
     this.graph = new WalkingGraph(geo, perMeter, true);
     this.rng = random(seed ^ 0xb5297a4d);
+    this.errands = new Errands(seed, perMeter, geo.coords);
     if (!deferred) complete(this.prepare(geo, stalls));
   }
   *prepare(geo: LifeGeometry, stalls: readonly Stall[]): Generator<void, void, void> {
@@ -292,6 +311,8 @@ export class LocalScenes {
       yield* this.attachRoad(site, geo);
       this.sites.push(site);
     }
+    for (const door of yield* findDoorways(geo, this.perMeter, this.graph, this.origin))
+      this.errands.add(door);
   }
 
   addStall(stall: Stall) {
@@ -352,6 +373,9 @@ export class LocalScenes {
     }
     for (const s of this.services.values()) if (s.passenger === m) s.passenger = undefined;
     for (const site of this.sites) site.queue = site.queue.filter((p) => p !== m);
+    const door = this.visits.get(m)?.site;
+    if (door?.door) door.queue = door.queue.filter((p) => p !== m);
+    this.settling?.delete(m);
     this.services.delete(m);
     this.visits.delete(m);
     this.cooldown.delete(m);
@@ -433,20 +457,8 @@ export class LocalScenes {
       (isWalker(m.kind) && !this.canIdle(m))
     )
       return false;
-    const size = m.group?.length ?? 1;
-    const occupied = new Set(
-      site.queue.flatMap((p) => {
-        const seat = this.visits.get(p)!.seat;
-        return Array.from({ length: p.group?.length ?? 1 }, (_, i) => seat + i);
-      }),
-    );
-    let seat = 0;
-    while (
-      seat < site.capacity &&
-      Array.from({ length: size }, (_, i) => seat + i).some((s) => occupied.has(s))
-    )
-      seat++;
-    if (seat + size > site.capacity) return false;
+    const seat = this.freeSeat(m, site);
+    if (seat === undefined) return false;
     const point = this.queuePoint(site, seat);
     if (!inTile(point)) return false;
     if (isWalker(m.kind) && !this.canIdle({ ...m, ...point, hx: site.hx, hy: site.hy, avoid: 0 }))
@@ -463,10 +475,31 @@ export class LocalScenes {
         HEAT.reach * this.perMeter
     )
       return false;
+    this.begin(m, site, seat, path, shading);
+    return true;
+  }
+
+  /** The first run of free places for the whole company, or undefined when they don't all fit. */
+  private freeSeat(m: Mover, site: Site): number | undefined {
+    const size = m.group?.length ?? 1;
+    const occupied = new Set(
+      site.queue.flatMap((p) => {
+        const seat = this.visits.get(p)!.seat;
+        return Array.from({ length: p.group?.length ?? 1 }, (_, i) => seat + i);
+      }),
+    );
+    for (let seat = 0; seat + size <= site.capacity; seat++)
+      if (!Array.from({ length: size }, (_, i) => seat + i).some((s) => occupied.has(s)))
+        return seat;
+    return undefined;
+  }
+
+  /** Start walking a checked `path`, which sets out from where the walker's body stands. */
+  private begin(m: Mover, site: Site, seat: number, path: WalkPoint[], shading = false) {
     site.queue.push(m);
-    if (lane) {
-      m.x = start.x;
-      m.y = start.y;
+    if (isWalker(m.kind) && m.avoid) {
+      m.x = path[0]!.x;
+      m.y = path[0]!.y;
       m.avoid = 0;
     }
     if (m.bend) {
@@ -493,7 +526,176 @@ export class LocalScenes {
       blocked: 0,
     });
     m.pause = 0;
-    return true;
+  }
+
+  /** Turn off the walk to a door just ahead, when the whole company can walk up to it. */
+  private errand(m: Mover, guard?: MoveGuard, owns?: (p: WalkPoint) => boolean): void {
+    if (
+      m.pause > 0 ||
+      m.turning ||
+      this.yielding.has(m) ||
+      this.busy?.(m) ||
+      m.crossingWait?.waiting ||
+      m.crossingWait?.commitments.length
+    )
+      return;
+    const site = this.errands.pick(m, this.caught(m), owns);
+    if (!site?.door || !this.onSegment(m) || !this.canIdle(m)) return;
+    // One at a time through a doorway.
+    if (site.queue.some((p) => this.visits.get(p)!.state === 'approach')) return;
+    const seat = this.freeSeat(m, site);
+    if (seat === undefined) return;
+    const lane = (m.avoid ?? 0) * this.perMeter;
+    const start = { x: m.x - m.hy * lane, y: m.y + m.hx * lane },
+      door = this.errands.standing(m, site.door);
+    // Straight across to the door, or else along the walk until it is beside them.
+    for (const path of [
+      [start, door],
+      [start, { ...site.door.walk }, door],
+    ])
+      if (this.fits(m, path, guard, owns)) {
+        this.begin(m, site, seat, path);
+        this.errands.inside++;
+        return;
+      }
+  }
+
+  /** Whether the whole company, as it stands, can walk every leg of `path` and stop at its end. */
+  private fits(
+    m: Mover,
+    path: readonly WalkPoint[],
+    guard?: MoveGuard,
+    owns?: (p: WalkPoint) => boolean,
+  ): boolean {
+    const original = snapshotMover(m);
+    try {
+      m.avoid = 0;
+      Object.assign(m, path[0]);
+      for (let i = 1; i < path.length; i++) {
+        const from = path[i - 1]!,
+          to = path[i]!,
+          d = dist(from, to);
+        if (d <= 1e-8 * this.perMeter) continue;
+        if (!this.graph.clear(from, to)) return false;
+        const before = snapshotMover(m);
+        faceGroup(m, (to.x - from.x) / d, (to.y - from.y) / d);
+        m.x = to.x;
+        m.y = to.y;
+        const bodies = this.walkingBodies(m, m);
+        if (
+          !inTile(m) ||
+          !bodies.every((body) => inTile(body) && (!owns || owns(body))) ||
+          !this.graph.allowsBodies(bodies, true) ||
+          (guard && !guard(m, before, false))
+        )
+          return false;
+      }
+      return this.canIdle(m);
+    } finally {
+      restoreMover(m, original);
+    }
+  }
+
+  /** Through the door: out of sight until their errand is done. */
+  private goIn(
+    m: Mover,
+    visit: Visit,
+    door: Doorway,
+    guard?: MoveGuard,
+    owns?: (p: WalkPoint) => boolean,
+  ): boolean {
+    const at = { x: m.x, y: m.y };
+    // They come out onto their walk going on, not back to where they turned off, if there is a way.
+    const on = this.errands
+      .rejoins(m, door)
+      .find((p) => this.fits(m, [at, { x: p.x, y: p.y }], guard, owns));
+    if (on) {
+      this.errands.moveUp(m, door, on.d);
+      visit.trail = [{ x: on.x, y: on.y }, at];
+    }
+    visit.state = 'inside';
+    visit.time = this.errands.stay(door);
+    visit.blocked = 0;
+    visit.returnPending = false;
+    delete visit.progress;
+    delete visit.retryAt;
+    delete visit.bypass;
+    m.pause = 1;
+    return !!on;
+  }
+
+  /**
+   * Time indoors, and then out by the same door as soon as the doorway has room for everyone. Those
+   * whose hour is over stay in, and so do people with no umbrella while it rains.
+   */
+  private indoors(
+    m: Mover,
+    visit: Visit,
+    dt: number,
+    out: boolean,
+    guard?: MoveGuard,
+    owns?: (p: WalkPoint) => boolean,
+  ) {
+    if (!out) return;
+    this.errands.inside++;
+    visit.time -= dt;
+    if (visit.time > 0) return;
+    visit.time = ERRANDS.look;
+    if (
+      this.caught(m) ||
+      visit.site.queue.some(
+        (p) =>
+          this.visits.get(p)!.state === 'approach' && dist(p, m) < ERRANDS.sight * this.perMeter,
+      )
+    )
+      return;
+    const to = visit.trail.at(-2)!;
+    if (!this.fits(m, [{ x: m.x, y: m.y }, to], guard, owns)) return;
+    const before = snapshotMover(m),
+      d = dist(m, to);
+    if (d > 0) faceGroup(m, (to.x - m.x) / d, (to.y - m.y) / d);
+    if (this.canIdle(m) && (!guard || guard(m, snapshotMover(m)))) this.returning(m, visit);
+    else restoreMover(m, before);
+  }
+
+  /**
+   * Some of a tile's people are indoors when it first comes to life, so doors let people out from
+   * the start. Called before anyone is drawn; the first step, which knows the hour, places them.
+   */
+  settleIndoors(movers: readonly Mover[]) {
+    if (!this.errands.doors.length) return;
+    const people = movers.filter((m) => m.kind === 'person');
+    const near = people.filter((m) => this.errands.on(m.line));
+    const share = Math.min(0.5, (ERRANDS.share * people.length) / Math.max(1, near.length));
+    this.settling = new Set(near.filter((m) => personSample(m, 0, 'indoors') < share));
+  }
+
+  private settle(guard?: MoveGuard, owns?: (p: WalkPoint) => boolean) {
+    for (const m of this.settling!) {
+      if (this.visits.has(m) || this.busy?.(m)) continue;
+      const sites = this.errands
+        .on(m.line)!
+        .filter((site) => site.door.open && (!owns || owns(site)));
+      const site = sites[Math.floor(personSample(m, 1, 'indoors') * sites.length)];
+      const seat = site && this.freeSeat(m, site);
+      if (seat === undefined) continue;
+      const before = snapshotMover(m);
+      m.bend = m.turning = undefined;
+      m.avoid = 0;
+      Object.assign(m, this.errands.standing(m, site!.door));
+      if (!this.canIdle(m) || (guard && !guard(m, snapshotMover(m), false))) {
+        restoreMover(m, before);
+        continue;
+      }
+      this.begin(m, site!, seat, [{ x: m.x, y: m.y }]);
+      const visit = this.visits.get(m)!;
+      if (this.goIn(m, visit, site!.door, guard, owns)) visit.time *= this.errands.rng();
+      else {
+        this.release(m);
+        restoreMover(m, before);
+      }
+    }
+    this.settling = undefined;
   }
 
   /** Whether a walker's cursor lies on its segment: just round a corner it can still be short of it. */
@@ -1473,6 +1675,9 @@ export class LocalScenes {
               env.minutes,
             );
       }
+    if (hoursChanged) this.errands.schedule(env.minutes, env.cityLife);
+    this.errands.tick(dt);
+    if (this.settling) this.settle(guard, owns);
     for (const [m, seconds] of this.cooldown) {
       if (inspecting === m) continue;
       if (owns && !owns(m)) continue;
@@ -1493,12 +1698,21 @@ export class LocalScenes {
       diagnostics?.eligible(m, m.kind);
       if (visit.state !== 'approach' && visit.state !== 'return') diagnostics?.hold(m, 'visit');
       if (visit.state === 'return' && visit.blocked > 0) diagnostics?.tag(m, 'blockedReturn');
-      const { kind } = visit.site;
+      const { kind, door } = visit.site;
+      if (visit.state === 'inside') {
+        // Customers are out soon after a shop closes.
+        if (hoursChanged && !door!.open)
+          visit.time = Math.min(visit.time, ERRANDS.closing * personSample(m, minutes, 'closing'));
+        this.indoors(m, visit, dt, !env.levels || m.rank < peopleShare(m, env.levels), guard, owns);
+        continue;
+      }
+      if (door && visit.state === 'approach') this.errands.inside++;
       if (
         visit.state !== 'return' &&
         ((env.levels && m.rank >= moverShare(m, env.levels)) ||
           (this.wet && (kind === 'vendor' || kind === 'rest')) ||
           (kind === 'vendor' && visit.site.stall?.open === false) ||
+          door?.open === false ||
           (!this.wet && visit.sheltering && (m.kind !== 'person' || visit.state !== 'shelter')))
       )
         this.requestReturn(m, visit);
@@ -1558,7 +1772,8 @@ export class LocalScenes {
           m.pause = 0;
           m.lying = false;
           this.visits.delete(m);
-          const cooldown = 20 + this.rng() * 20;
+          if (door) this.errands.rest(m);
+          const cooldown = 20 + (door ? this.errands.rng : this.rng)() * 20;
           this.shadeCooldown.delete(m);
           if (visit.shading) {
             if (!this.wet) {
@@ -1573,7 +1788,8 @@ export class LocalScenes {
           visit.state = 'aboard';
           visit.time = 3;
           m.pause = 1;
-        } else {
+        } else if (door) this.goIn(m, visit, door, guard, owns);
+        else {
           const before = snapshotMover(m);
           visit.state = visit.sheltering
             ? 'shelter'
@@ -1711,15 +1927,15 @@ export class LocalScenes {
     this.scan = Math.min(12, this.scan - batch);
     for (let i = 0; i < batch && movers.length; i++) {
       const m = movers[this.cursor++ % movers.length]!;
-      if (
-        inspecting === m ||
-        this.cursorHolding(m) ||
-        (owns && !owns(m)) ||
-        (shows && !shows(m.kind)) ||
-        (near && !near(m.x, m.y)) ||
-        (env.levels && m.rank >= moverShare(m, env.levels))
-      )
-        continue;
+      const out =
+        inspecting !== m &&
+        !this.cursorHolding(m) &&
+        (!owns || owns(m)) &&
+        (!shows || shows(m.kind)) &&
+        (!near || near(m.x, m.y)) &&
+        (!env.levels || m.rank < moverShare(m, env.levels));
+      this.errands.count(out && m.kind === 'person', movers.length);
+      if (!out) continue;
       if (m.kind === 'vehicle' && m.vehicle) {
         const modes = TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0;
         if (!modes || this.services.has(m)) continue;
@@ -1829,6 +2045,8 @@ export class LocalScenes {
             .slice(0, 3)
             .some(({ index }) => this.reserve(m, index, true));
         }
+        if (m.kind === 'person' && !this.visits.has(m) && !this.cooldown.has(m))
+          this.errand(m, guard, owns);
       }
     }
   }
@@ -1884,7 +2102,8 @@ export class LocalScenes {
     return !!site && this.fromStop(m, site) < this.curbReach(m);
   }
   hidden(m: Mover): boolean {
-    return this.visits.get(m)?.state === 'aboard';
+    const state = this.visits.get(m)?.state;
+    return state === 'aboard' || state === 'inside' || !!this.settling?.has(m);
   }
   still(m: Mover): boolean {
     const state = this.visits.get(m)?.state;
