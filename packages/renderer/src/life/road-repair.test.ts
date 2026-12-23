@@ -1,0 +1,258 @@
+import { describe, expect, it, vi } from 'vitest';
+import { lngLatToTile } from '../raster/tile-space';
+import { LifeWorld, type VisibleAgent } from './simulate';
+import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
+import { narrowOf, repairSite } from './road-repair-sites';
+import { TILE, town, worldOf } from './testing/road-repair';
+
+const DAY = 20_811;
+const hours = { from: 7, to: 17 };
+const config = { hours, share: 1 };
+/** An hour at which they do each part. */
+const AT = { cut: 7.5, dig: 10, fill: 13.5, roll: 15.5, open: 16.8 };
+
+function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
+  const life = town();
+  const { world, tiles, narrows } = worldOf(life);
+  const repair = new RoadRepair(config, world);
+  const env = { today: past ? undefined : DAY, minutes: hour * 60, rain };
+  const step = (seconds: number, now: Partial<typeof env> = {}) => {
+    Object.assign(env, now);
+    for (let t = 0; t < seconds; t += 0.1) repair.step(0.1, env);
+  };
+  const site = repairSite(life, DAY, 1, { routes: [] })!;
+  const narrow = narrowOf(life, site);
+  /** What there is at today's place; the patches of the days before are elsewhere. */
+  const show = (zoom = 18, max = 500, east = 0) => {
+    const [lng, lat] = [narrow.at[0] + east / 111_000, narrow.at[1]];
+    const bounds = [lng, lat, lng, lat] as const;
+    const agents: VisibleAgent[] = [];
+    repair.show(agents, zoom, bounds, max);
+    return agents;
+  };
+  step(0.1);
+  return { repair, life, tiles, narrows, step, show, site, narrow };
+}
+const things = (agents: VisibleAgent[]) => agents.map(({ works }) => works?.kind ?? 'other');
+const count = (agents: VisibleAgent[], kind: string) =>
+  things(agents).filter((k) => k === kind).length;
+const labeled = (agents: VisibleAgent[], label: string) =>
+  agents.filter(({ fieldLabel }) => fieldLabel === label);
+const crewOf = (agents: VisibleAgent[]) => labeled(agents, REPAIR_LABELS.worker);
+
+describe('how far a repair is', () => {
+  it('follows from the hour alone', () => {
+    for (const [stage, hour] of Object.entries(AT))
+      expect(repairAt(hour, hours)?.stage).toBe(stage);
+    for (const hour of [0, 6.9, 17, 23]) expect(repairAt(hour, hours)).toBeUndefined();
+  });
+
+  it('digs deeper and piles up the soil, then fills it in with gravel and covers it', () => {
+    const [cut, dug, filled, rolled] = [7.5, 12.5, 14, 16].map((hour) => repairAt(hour, hours)!);
+    expect(cut!.pit).toBeLessThan(dug!.pit);
+    expect(cut!.soil).toBeLessThan(dug!.soil);
+    expect([cut!.gravel, dug!.gravel > 0]).toEqual([0, true]);
+    expect(filled!.pit).toBeLessThan(dug!.pit);
+    expect(filled!.soil).toBeLessThan(dug!.soil);
+    expect([rolled!.soil, rolled!.gravel, rolled!.surfaced]).toEqual([0, 0, true]);
+    expect([dug!.surfaced, filled!.surfaced]).toEqual([false, false]);
+  });
+});
+
+describe('a crew that repairs a street', () => {
+  it('fences off its place through the working hours, and no longer', () => {
+    const { narrows, narrow, step } = crewAt(6);
+    expect(narrows.wanted).toEqual([]);
+    step(0.1, { minutes: AT.cut * 60 });
+    expect(narrows.wanted).toEqual([narrow]);
+    const { calls } = narrows;
+    step(5, { minutes: AT.roll * 60 });
+    expect(narrows.calls).toBe(calls);
+    step(0.1, { minutes: AT.open * 60 });
+    expect(narrows.wanted).toEqual([]);
+  });
+
+  it('is only there once the traffic goes round it, and until the last car has', () => {
+    const { narrows, step, show } = crewAt();
+    narrows.placed = false;
+    expect(show()).toEqual([]);
+    narrows.placed = true;
+    expect(count(show(), 'pit')).toBe(1);
+    step(0.1, { minutes: AT.open * 60 });
+    expect(labeled(show(), REPAIR_LABELS.flagger)).toHaveLength(2);
+    narrows.placed = false;
+    step(0.1);
+    expect(things(show())).toEqual(['patch']);
+  });
+
+  it('keeps everyone and everything inside what is fenced off, all day long', () => {
+    const { step, show, life, site, narrow } = crewAt(AT.cut);
+    const [along, across] = [narrow.length / 2 + 0.01, narrow.across];
+    for (let hour = 7; hour < 16.5; hour += 0.25) {
+      step(6, { minutes: hour * 60 });
+      const agents = show();
+      expect(agents.length).toBeLessThanOrEqual(25);
+      for (const agent of agents) {
+        const { x, y } = lngLatToTile(TILE, agent.lng, agent.lat);
+        const [dx, dy] = [x - site.x, y - site.y].map((d) => d / life.perMeter) as [number, number];
+        const place = [dx * site.hx + dy * site.hy, dy * site.hx - dx * site.hy] as const;
+        const [length, width] = agent.works
+          ? [agent.works.length / 2, agent.works.width / 2]
+          : agent.vehicle
+            ? [1.4, 0.7]
+            : [0.25, 0.25];
+        const what = `${agent.fieldLabel ?? agent.vehicle} at ${hour}`;
+        expect(Math.abs(place[0]) + length, what).toBeLessThanOrEqual(along);
+        expect(place[1] - width, what).toBeGreaterThanOrEqual(across[0] - 0.01);
+        expect(place[1] + width, what).toBeLessThanOrEqual(across[1] + 0.01);
+      }
+    }
+  });
+
+  it('is five people and a roller, each of whom can be told apart', () => {
+    for (const hour of Object.values(AT).slice(0, 4)) {
+      const { show } = crewAt(hour);
+      const agents = show();
+      expect(crewOf(agents)).toHaveLength(3);
+      expect(labeled(agents, REPAIR_LABELS.flagger)).toHaveLength(2);
+      expect(agents.filter(({ vehicle }) => vehicle === 'roller')).toHaveLength(1);
+      expect(agents.filter(({ people }) => people).every(({ stays }) => stays)).toBe(true);
+      const seeds = agents.map(({ drawSeed }) => drawSeed);
+      expect(new Set(seeds).size).toBe(agents.length);
+      expect(seeds).not.toContain(undefined);
+    }
+  });
+
+  it('does what there is to do by then, and takes turns at it', () => {
+    const doing = (hour: number, rain = 0) => {
+      const { step, show } = crewAt(hour, { rain });
+      const seen = new Set<string>();
+      const drills = new Set<number | undefined>();
+      for (let i = 0; i < 60; i++) {
+        step(2);
+        for (const { work, drawSeed } of crewOf(show())) {
+          if (work) seen.add(work);
+          if (work === 'drill') drills.add(drawSeed);
+        }
+      }
+      return { seen, drills: drills.size };
+    };
+    const cut = doing(AT.cut);
+    expect(cut.seen).toEqual(new Set(['dig', 'lean', 'drill']));
+    expect(cut.drills).toBe(3);
+    expect(doing(AT.dig).seen).toEqual(new Set(['dig', 'lean', 'rake']));
+    expect(doing(AT.roll).seen).toEqual(new Set(['rake', 'lean']));
+    // It rains too hard to dig; the street stays closed.
+    expect(doing(AT.dig, 1).seen).toEqual(new Set());
+    const { narrows } = crewAt(AT.dig, { rain: 1 });
+    expect(narrows.wanted).toHaveLength(1);
+  });
+
+  it('rolls the gravel flat, and leaves the roller standing otherwise', () => {
+    const roller = (hour: number) => {
+      const { step, show, life } = crewAt(hour);
+      const xs: number[] = [];
+      let parked = 0;
+      for (let i = 0; i < 80; i++) {
+        step(0.5);
+        const agent = show().find(({ vehicle }) => vehicle === 'roller')!;
+        xs.push(lngLatToTile(TILE, agent.lng, agent.lat).x / life.perMeter);
+        parked += +!!agent.parked;
+      }
+      const steps = xs.slice(1).map((x, i) => x - xs[i]!);
+      return { parked, steps, turns: steps.filter((d, i) => i && d * steps[i - 1]! < 0).length };
+    };
+    const still = roller(AT.dig);
+    expect(still.parked).toBe(80);
+    expect(Math.max(...still.steps.map(Math.abs))).toBe(0);
+    const rolling = roller(AT.roll);
+    expect(rolling.parked).toBe(0);
+    expect(rolling.turns).toBeGreaterThan(2);
+    expect(Math.max(...rolling.steps.map(Math.abs))).toBeLessThanOrEqual(REPAIR.rolls * 0.51);
+  });
+
+  it('shows the cars at each end whose turn it is', () => {
+    const { narrows, show, site } = crewAt();
+    for (const [turn, works] of [
+      [1, ['go', 'stop']],
+      [-1, ['stop', 'go']],
+      [0, ['stop', 'stop']],
+    ] as const) {
+      narrows.turn = turn;
+      const flaggers = labeled(show(), REPAIR_LABELS.flagger);
+      const along = flaggers.map(({ lng, lat, ahead, work }) => {
+        const [at, to] = [lngLatToTile(TILE, lng, lat), lngLatToTile(TILE, ahead![0], ahead![1])];
+        const end = Math.sign((at.x - site.x) * site.hx);
+        // They look at whoever waits.
+        expect(Math.sign((to.x - at.x) * site.hx)).toBe(end);
+        return [end, work];
+      });
+      expect(along).toEqual([[-1, works[0]], [1, works[1]]]); // prettier-ignore
+    }
+  });
+
+  it('leaves a dark patch, which fades over the next two days', () => {
+    const { narrows, step, show } = crewAt(AT.roll);
+    narrows.placed = false;
+    const patchOn = (hour: number, today: number) => {
+      step(0.5, { minutes: hour * 60, today });
+      const agents = show();
+      expect(things(agents).every((kind) => kind === 'patch')).toBe(true);
+      return agents[0]?.works?.amount ?? 0;
+    };
+    const amounts = [[18, 0], [8, 1], [8, 2], [20, 3]].map(([hour, d]) => patchOn(hour!, DAY + d!)); // prettier-ignore
+    expect(amounts).toEqual([...new Set(amounts)].sort((x, y) => y - x));
+    expect(amounts[0]).toBeGreaterThan(0.9);
+    expect(amounts[2]).toBeGreaterThan(0.2);
+    expect(amounts[3]).toBe(0);
+  });
+
+  it('shows only the hole and its two ends from afar, and nobody out of view', () => {
+    const { show } = crewAt();
+    expect(things(show(17))).toEqual(['pit', 'cone', 'cone']);
+    expect(show(18, 4)).toHaveLength(4);
+    expect(show(18, 500, 50)).toEqual([]);
+  });
+});
+
+describe('when there is no road repair', () => {
+  it('fences off nothing in a past year, and clears up when it ends', () => {
+    const { narrows, show, step, repair, tiles } = crewAt(AT.dig, { past: true });
+    expect([narrows.wanted, show()]).toEqual([[], []]);
+    const again = () => step(0.1, { today: DAY });
+    for (const end of [
+      () => step(0.1, { today: undefined }),
+      () => repair.clear(),
+      () => (tiles.clear(), step(0.1)),
+    ]) {
+      // prettier-ignore
+      narrows.placed = true;
+      again();
+      expect(narrows.wanted).toHaveLength(1);
+      expect(show().length).toBeGreaterThan(5);
+      end();
+      expect(narrows.wanted).toEqual([]);
+      narrows.placed = false;
+      step(0.1);
+      if (!tiles.size) expect(show()).toEqual([]);
+    }
+  });
+
+  it('is nowhere in a world whose city has none, and goes when it is turned off', () => {
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    const { tile, geo } = town();
+    world.sync([{ key: 'practice', tile, life: geo }]);
+    const weather = { today: DAY, minutes: AT.dig * 60, rain: 0 };
+    const set = vi.spyOn(world.narrows, 'set');
+    const step = () => world.step(0.1, undefined, undefined, undefined, undefined, weather);
+    step();
+    world.setWorks({ collection: { hours } });
+    step();
+    expect(set).not.toHaveBeenCalled();
+    world.setWorks({ repairs: config });
+    step();
+    expect(set.mock.lastCall?.[1]).toHaveLength(1);
+    world.setWorks(undefined);
+    expect(set.mock.lastCall?.[1]).toEqual([]);
+  });
+});

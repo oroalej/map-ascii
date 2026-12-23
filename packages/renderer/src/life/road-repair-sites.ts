@@ -279,11 +279,15 @@ type Free = { kept: KeptClear; stretches: readonly Stretch[] };
 const free = new WeakMap<RepairTile['geo'], Free>();
 /** Those of a tile's stretches that aren't by a station or on an event's way, and fit the traffic. */
 function freeStretches(life: RepairTile, kept: KeptClear): readonly Stretch[] {
-  const { routes, targets, fits } = kept;
+  const { routes, targets } = kept;
   const { tile, geo, perMeter } = life;
   const { clear } = REPAIR_SITES;
   const saved = free.get(geo);
-  if (saved && saved.kept.routes === routes && saved.kept.targets === targets)
+  if (
+    saved?.kept.routes === routes &&
+    saved.kept.targets === targets &&
+    saved.kept.fits === kept.fits
+  )
     return saved.stretches;
   const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
   const all = stretchesIn(life);
@@ -307,7 +311,10 @@ function freeStretches(life: RepairTile, kept: KeptClear): readonly Stretch[] {
       return (
         !stations.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < clear.station * perMeter) &&
         !meets({ ...p, hx, hy, length, width: wide * perMeter }, events) &&
-        (fits?.(life, narrowOf(life, { id: '', ...p, hx, hy, width: wide, length: LONGEST })) ??
+        (kept.fits?.(
+          life,
+          narrowOf(life, { id: '', ...p, hx, hy, width: wide, length: LONGEST }),
+        ) ??
           true)
       );
     });
