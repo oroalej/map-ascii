@@ -6,6 +6,7 @@ import type { Grid, GridPlacement, View } from '../grid';
 import type { StreetFixture } from '../life/fixtures';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
+import { gustUniforms } from '../life/gusts';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
@@ -79,3 +80,11 @@ export function drawingUniforms(targets: CellTargets, frame: DrawingFrame) {
     u_accent: frame.theme.uniforms.accent,
   };
 }
+
+/** What `gustGlsl` (life/gusts.ts) and `metersAt` ask for: the gusts, and where on the ground they are. */
+export const windUniforms = ({ weather, view, grid, box, lighting, time }: DrawingFrame) => ({
+  ...gustUniforms(weather, view.cellDev, grid, box),
+  u_time: time,
+  u_meterOrigin: lighting.u_meterOrigin,
+  u_meterStep: lighting.u_meterStep,
+});

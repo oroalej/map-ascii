@@ -19,6 +19,7 @@ const INKS: Record<string, number> = {
   R: 0xff4030,
   A: 0xffb520,
   G: 0x40f080,
+  B: 0x6fa0ff,
 };
 
 /**
@@ -44,6 +45,69 @@ const signal = (lens: string, at: number): Stamp => [
 ];
 const walker = (light: string): Stamp => ['k', `i${light}.${light}`, '[i]\n |', 'i', '.'];
 
+/**
+ * How many rows each column of a flag hangs below its pole's top, in each look `flagLook` picks
+ * (shaders/drawings/flags.ts): straight out where the map holds still, limp where no wind lifts it,
+ * half out in what blows between the gusts, and four steps of a wave from its pole to its end.
+ */
+const FLOWN = ['0000', 'limp', '0123', '0011', '0001', '0100', '0110'] as const;
+/**
+ * A flag's looks, on a pole in the middle of the stamp: blown to the right, and then to the left.
+ * `cloth` is its columns from the pole, `limp` the one they make without wind.
+ */
+export function flag(cloth: readonly string[], limp: string, height: number): string[] {
+  const looks = FLOWN.map((drops) => {
+    const columns =
+      drops === 'limp'
+        ? [limp.padEnd(height)]
+        : cloth.map((column, x) => (' '.repeat(Number(drops[x])) + column).padEnd(height));
+    return Array.from({ length: height }, (_, y) =>
+      `${' '.repeat(cloth.length)}|${columns.map((column) => column[y]).join('')}`.padEnd(
+        2 * cloth.length + 1,
+      ),
+    );
+  });
+  // Still and limp are the same whichever way it blows.
+  const left = looks
+    .slice(2)
+    .map((rows) => rows.map((row) => [...row].reverse().join('').replaceAll('>', '<')));
+  return [...looks, ...left].map((rows) => rows.join('\n'));
+}
+/** The looks of one thing, the same inks for all of them. */
+export const looksFrom = (
+  ink: string,
+  others: string,
+  ...sizes: readonly [string[], string[], string[]]
+): Stamp[] => sizes[0].map((large, i) => [ink, others, large, sizes[1][i]!, sizes[2][i]!]);
+
+const FLAGS = looksFrom(
+  'm',
+  '#b=r>y<yPbFb',
+  flag(['>>', '#=', '#=', '#='], '>#=', 4),
+  flag(['#=', '#='], '#=', 3),
+  [...'PPPPFPFPFPFP'],
+);
+const PAROLS: Stamp[] = [
+  ['R', '*L', ' ^\n<*>\n/ \\', '<*>', '+', '+'],
+  ['L', '*R', '\\|/\n-*-\n/ \\', '-*-', 'x', 'x'],
+  ['G', '*L', ' v\n>*<\n/ \\', '>*<', '+', '+'],
+];
+/** One kind of bulb after another takes the next of these, until each has had them all. */
+const BULBS = 'RLBA';
+const FIRS = Array.from({ length: 3 * BULBS.length }, (_, step): Stamp => {
+  const [o, x, star] = [0, 3, 1].map(
+    (at, kind) => BULBS[(at + Math.floor((step + 2 - kind) / 3)) % BULBS.length],
+  );
+  return [
+    'G',
+    `*${star}o${o}x${x}|w_w`,
+    '      *\n     /o\\\n    /x*x\\\n   /o*x*o\\\n  /*x*o*x*\\\n /o*x*x*x*o\\\n/x*o*x*x*o*x\\\n     |_|',
+    '    *\n   /o\\\n  /x*x\\\n /o*x*o\\\n/*x*o*x*\\\n   |_|',
+    // Its star, from too far to tell the bulbs apart.
+    step % 3 === 2 ? '*' : '^',
+  ];
+});
+
 /** Each stands on the middle of its last row. The first ones are in the order of `markVertex`. */
 export const STAMPS = {
   statue: ['s', "-m|m.m'm", ".---.\n|(@)|\n'---'", '[@]', '@'],
@@ -55,54 +119,59 @@ export const STAMPS = {
   lamp: ['m', '@L*L', '(@)', '(*)', '*', '*'],
   lantern: ['m', '@L*L', '.^.\n(@)\n |\n |', '(*)\n |', '*', '*'],
   pole: ['k', '', '-+-\n |', '+', "'"],
-  flag: ['m', '#b=r>yPb', '|>###\n|>===\n|\n|', '|##\n|==\n|', 'P'],
+  flag: FLAGS[0]!,
   red: signal('R', 0),
   amber: signal('A', 1),
   green: signal('G', 2),
   walk: walker('G'),
   wait: walker('R'),
-  parol: ['R', '*L', ' ^\n<*>\n/ \\', '<*>', '+', '+'],
-  fir: [
-    'G',
-    '*LoRxA|w_w',
-    '      *\n     /o\\\n    /x*x\\\n   /o*x*o\\\n  /*x*o*x*\\\n /o*x*x*x*o\\\n/x*o*x*x*o*x\\\n     |_|',
-    '    *\n   /o\\\n  /x*x\\\n /o*x*o\\\n/*x*o*x*\\\n   |_|',
-    '^',
-  ],
+  parol: PAROLS[0]!,
+  fir: FIRS[0]!,
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);
 export const stampIndex = (kind: StampKind) => KINDS.indexOf(kind);
+
+/** What a stamp has more than one look for, all as large as its first: that is what `STAMPS` has. */
+export type Looks = Readonly<Record<string, readonly Stamp[]>>;
+export const LOOKS = { flag: FLAGS, parol: PAROLS, fir: FIRS } satisfies Looks;
 
 /** How wide the sheet is: as the widest stamp. */
 export const SHEET = 13;
 /**
  * The stamps under each other: each character's color, and in alpha which it is, 0 for none and past
  * 128 where it shines by itself; and where each one is, by size: columns, rows, and its first row.
+ * A stamp's other looks follow it, each as many rows on.
  */
-export function stampSheet(stamps: Readonly<Record<string, Stamp>> = STAMPS) {
+export function stampSheet(stamps: Readonly<Record<string, Stamp>> = STAMPS, looks: Looks = LOOKS) {
   const texels: number[] = [];
   const places: [number[], number[], number[], number[]] = [[], [], [], []];
-  for (const [ink, others, large, small, least, far] of Object.values(stamps))
-    [large, small, least, far].forEach((art, size) => {
-      if (!art) return void places[size]!.push(0, 0, 0);
-      const rows = art.split('\n');
-      const columns = Math.max(...rows.map((row) => row.length));
-      places[size]!.push(columns, rows.length, texels.length / 4 / SHEET);
-      for (const character of rows.map((row) => row.padEnd(SHEET)).join('')) {
-        const at = others.indexOf(character);
-        const by = at < 0 ? ink : others[at + 1]!;
-        const color = INKS[by]!;
-        if (character === ' ') texels.push(0, 0, 0, 0);
-        else if (character === '\u00b7') texels.push(0, 0, 0, 128);
-        else
-          texels.push(
-            color >> 16,
-            (color >> 8) & 255,
-            color & 255,
-            letter(character) + (by < 'a' ? 128 : 0),
-          );
+  const draw = ([ink, others]: Stamp, rows: readonly string[]) => {
+    for (const character of rows.map((row) => row.padEnd(SHEET)).join('')) {
+      const at = others.indexOf(character);
+      const by = at < 0 ? ink : others[at + 1]!;
+      const color = INKS[by]!;
+      if (character === ' ') texels.push(0, 0, 0, 0);
+      else if (character === '\u00b7') texels.push(0, 0, 0, 128);
+      else
+        texels.push(
+          color >> 16,
+          (color >> 8) & 255,
+          color & 255,
+          letter(character) + (by < 'a' ? 128 : 0),
+        );
+    }
+  };
+  for (const [name, stamp] of Object.entries(stamps))
+    for (const size of [0, 1, 2, 3] as const) {
+      const rows = stamp[size + 2]?.split('\n');
+      if (!rows) {
+        places[size].push(0, 0, 0);
+        continue;
       }
-    });
+      const columns = Math.max(...rows.map((row) => row.length));
+      places[size].push(columns, rows.length, texels.length / 4 / SHEET);
+      for (const look of looks[name] ?? [stamp]) draw(look, look[size + 2]!.split('\n'));
+    }
   return { texels: Uint8Array.from(texels), places };
 }

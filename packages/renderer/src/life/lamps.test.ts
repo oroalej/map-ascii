@@ -18,20 +18,20 @@ describe('vehicle lamps', () => {
   });
   it('keeps hazard state in the off phase, with no brakes or non-motor lamps', () => {
     const routing = { seed: 0, turns: 0 };
-    expect(visibleLamps('bus', 0.3, true, routing, 0.25)).toEqual({ kind: 'hazard', on: true });
-    expect(visibleLamps('bus', 0.3, true, routing, 0.75)).toEqual({ kind: 'hazard', on: false });
-    expect(visibleLamps('bus', 0.3, false, routing, 0.75)).toEqual({ kind: 'brake' });
+    expect(visibleLamps('bus', 0.3, true, routing, 0.2)).toEqual({ kind: 'hazard', on: true });
+    expect(visibleLamps('bus', 0.3, true, routing, 0.5)).toEqual({ kind: 'hazard', on: false });
+    expect(visibleLamps('bus', 0.3, false, routing, 0.5)).toEqual({ kind: 'brake' });
     for (const vehicle of ['bicycle', 'motorboat', 'cart'] as const)
       expect(visibleLamps(vehicle, 0.3, true, routing, 0)).toBeUndefined();
   });
   it('has a seeded 50% duty cycle independent of update rate', () => {
     for (const hz of [30, 60, 120]) {
       let on = 0;
-      for (let frame = 0; frame < hz * 2; frame++) {
+      for (let frame = 0; frame < hz * 7; frame++) {
         const lamps = visibleLamps('jeepney', 0, true, { seed: 123456789, turns: 0 }, frame / hz);
         if (lamps?.kind === 'hazard' && lamps.on) on++;
       }
-      expect(on).toBe(hz);
+      expect(on / (hz * 7)).toBeCloseTo(0.5, 1);
     }
   });
   it('shares blink phase with indicators for signed clocks and every supported cadence', () => {

@@ -14,7 +14,7 @@ import type {
 import type { DialogueChoice, GreetingPeriods } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
-import { treeGust } from '../glyphs/select';
+import { gustOverMap, type CarriedGusts } from './gusts';
 import { LifeWorld, type LifeTile, type VisibleAgent, type ProcessionRun } from './simulate';
 import type { LifeGeometry } from './geometry';
 import type { WindNow } from './wind';
@@ -42,6 +42,8 @@ export type FrameInput = {
     cssCell: { w: number; h: number };
     time: number;
     wind: Pick<WindNow, 'dir' | 'strength'>;
+    /** The gusts everyone sees in the trees; absent, the wind is even. */
+    carried?: CarriedGusts;
   };
   step: {
     dt: Step[0];
@@ -147,22 +149,16 @@ export function configureLifeWorld(
 export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: FrameProfiler) {
   const { gust, step } = input;
   if (input.inspection) world.inspection?.select(input.inspection, world.signalClock);
-  const { grid, toCell } = placeGrid(
-    { camera: gust.camera, dpr: 1, ...gust.size },
-    gust.cssCell,
-    1,
-    1,
-  );
+  const { toCell } = placeGrid({ camera: gust.camera, dpr: 1, ...gust.size }, gust.cssCell, 1, 1);
+  const gustOver = gust.carried ? gustOverMap(gust.carried, gust.wind) : () => 0;
   const start = profiler?.time();
   world.setEmojiView(input.visible);
   world.step(
     step.dt,
     (lng, lat) => {
-      const [col, row] = toCell(lng, lat);
-      const x = grid.originCol + Math.floor(col);
-      const y = grid.originRow + Math.floor(row);
-      const global = gust.wind.strength * treeGust(x, y, gust.time, gust.wind.dir);
+      const global = gustOver(lng, lat);
       if (!step.gust) return global;
+      const [col, row] = toCell(lng, lat);
       const [cx, cy] = toCell(...step.gust.lngLat);
       const distance =
         Math.hypot(col - cx, ((row - cy) * gust.cssCell.h) / gust.cssCell.w) *

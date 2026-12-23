@@ -172,6 +172,7 @@ beforeEach(() => {
     atlas: {
       on: () => () => {},
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
+      isShowering: () => false,
       stopProcession,
     } as unknown as Atlas,
   });
@@ -457,6 +458,30 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
   expect(radio('Wind', 'Storm').disabled).toBe(true);
   expect(radio('Time', '22:00').disabled).toBe(false);
+});
+
+it('names a passing shower under the live wind only', async () => {
+  let showering = false;
+  const changed = new Set<() => void>();
+  useAtlasInstance.setState({
+    atlas: {
+      on: (event: string, handler: () => void) => {
+        if (event === 'showerchange') changed.add(handler);
+        return () => changed.delete(handler);
+      },
+      getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
+      isShowering: () => showering,
+      stopProcession,
+    } as unknown as Atlas,
+  });
+  await mount(DESKTOP);
+  const note = () => described(group('Wind'));
+  expect(note()).toBeUndefined();
+  showering = true;
+  act(() => changed.forEach((handler) => handler()));
+  expect(note()).toBe('A shower is passing.');
+  act(() => radio('Wind', 'Calm').click());
+  expect(note()).toBeUndefined();
 });
 
 it('asks for the coordinates, and copies a link to the view on screen', async () => {

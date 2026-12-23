@@ -36,7 +36,7 @@ import { isPeddlerCart, peddlerCartOffset, Paint, VEHICLES } from './vehicles';
 import type { LifeEnv, VisibleAgent } from './simulate';
 import { PeddlerCaller } from './peddler-calls';
 import { PeddlerEmojiObserver, type EmojiObservation } from './emoji';
-import { PUFF } from './exhaust';
+import { PUFF, puffLook } from './exhaust';
 
 /**
  * Stretches of line tested per step while new tiles' vendor routes are worked out. A view's
@@ -831,9 +831,10 @@ export class PeddlerPopulation {
       if (owner.puff) {
         if (owner.effectClock - owner.puff.at >= PUFF.life[0]) owner.puff = undefined;
         else {
-          owner.puff.x += (env.wind?.dir[0] ?? 0) * (env.wind?.strength ?? 0) * PUFF.drift * dt;
+          const carried = PUFF.drift * PUFF.steady * dt;
+          owner.puff.x += (env.wind?.dir[0] ?? 0) * (env.wind?.strength ?? 0) * carried;
           owner.puff.y +=
-            (env.wind?.dir[1] ?? -1) * Math.max(0.15, env.wind?.strength ?? 0) * PUFF.drift * dt;
+            (env.wind?.dir[1] ?? -1) * Math.max(0.15, env.wind?.strength ?? 0) * carried;
         }
       }
       owner.window = window?.window ?? owner.window;
@@ -1030,6 +1031,12 @@ export class PeddlerPopulation {
       x: owner.puff.x * this.context.perMeter,
       y: owner.puff.y * this.context.perMeter,
     });
-    return [index, lng, lat, (owner.effectClock - owner.puff.at) / PUFF.life[0], 0];
+    return [
+      index,
+      lng,
+      lat,
+      (owner.effectClock - owner.puff.at) / PUFF.life[0],
+      puffLook('diesel', false),
+    ];
   }
 }

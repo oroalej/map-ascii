@@ -11,7 +11,7 @@ import type { Programs } from '../gpu-context';
 import { CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
-import { PUFF_STRIDE, sample } from '../life/exhaust';
+import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
@@ -74,12 +74,17 @@ const ASIDE = [
   [0, 1],
   [0, -1],
 ] as const;
-/** Up to which of the `SIZES` blinkers show beside a vehicle, and its smoke behind it. */
-const LAMPED = 2;
+/**
+ * Up to which of the `SIZES` blinkers show beside a vehicle, and its smoke behind it; and up to
+ * which it has them at its rear too, and tail lamps where its drawing has none.
+ */
+const LAMPED = 3,
+  TAILED = 2;
 const burning = (lamps?: Lamps) =>
-  lamps ? `/${+!!lamps.left}${+!!lamps.right}${lamps.tails ?? 0}` : '';
-/** Smoke, from fresh to thin: up close it swells as it goes. */
-const PUFFS = ['o', ':', '.'];
+  lamps
+    ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : (lamps.tails ?? 0)}`
+    : '';
+/** Smoke, from fresh to thin: it swells as it goes, a thick puff up close to as much as a car is wide. */
 const SMOKE: readonly Art[] = [
   [['o', 'p']],
   [['oO', 'lp']],
@@ -98,6 +103,35 @@ const SMOKE: readonly Art[] = [
     ["  '  ", '  d  '],
   ],
 ];
+/** The same from further away, and a thin puff: never an `o`, which there is somebody walking. */
+const CLOUD: readonly Art[] = [
+  [['~', 'p']],
+  [['(~)', 'plp']],
+  [['(~)', 'plp']],
+  [["~ '", 'p p']],
+  [['.', 'd']],
+];
+const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
+/** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
+const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
+/**
+ * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
+ * fast a wind of strength 1 carries them, m/s, and how far apart they end up, m.
+ */
+const PLUME = { puffs: 12, life: 5, stack: 0.7, drift: 1.6, spread: 5 };
+/** What each of `PUFF_KINDS` looks like when fresh, and just before it is gone. */
+const SMOKES = [
+  [0x9a938c, 0x55524e],
+  [0x9db4e0, 0x4f5d7c],
+  [0xb4b8bc, 0x5c6066],
+  [0xd9ccb2, 0x756b5a],
+] as const;
+/** The color `at` 0-1 of the way between two. */
+const mixed = (from: number, to: number, at: number) => {
+  const part = (by: number) =>
+    Math.round(((from >> by) & 255) * (1 - at) + ((to >> by) & 255) * at) << by;
+  return part(16) + part(8) + part(0);
+};
 
 /** What is drawn by hand: two wheels, animals and stalls. */
 const BY_HAND: Partial<Record<CraftType, FigureName>> = {
@@ -657,6 +691,26 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     flags |= Flag.bare;
     add(glyph, () => artStamp([[glyph, 'p']]), x, y, paint, paint, paint);
   };
+  /** A puff of smoke, `age` 0-1 of the way from its `fresh` color to its `thin` one. */
+  const smoke = (
+    x: number,
+    y: number,
+    age: number,
+    fresh: number,
+    thin: number,
+    thick: boolean,
+  ) => {
+    const [name, puff] = !thick
+      ? (['wisp', WISP] as const)
+      : size < 2
+        ? (['smoke', SMOKE] as const)
+        : (['cloud', CLOUD] as const);
+    const stage = Math.min(puff.length - 1, Math.max(0, Math.floor(age * puff.length)));
+    const paint = mixed(fresh, thin, age);
+    flags = CellBit.vehicle | CellBit.person | Flag.bare;
+    body = false;
+    add(`${name}${stage}`, () => artStamp(puff[stage]!), x, y, paint, paint, paint);
+  };
   /** A rope, a pole, a barrier: a character for each column or row it runs through. */
   const line = ({ points, paints: along }: NonNullable<VisibleAgent['line']>) => {
     let n = 0;
@@ -739,14 +793,21 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       flags |= CellBit.vehicle;
       if (agent.parked) flags |= Flag.off;
       else if (hasTurnSignals(name)) {
-        if (lamps?.kind === 'brake') flags |= Flag.brake;
         const [left, right] = (['left', 'right'] as const).map((side) =>
           lamps?.kind === 'hazard' ? lamps.on : !!turnSignal?.on && turnSignal.side === side,
         );
         if (left) flags |= Flag.left;
         if (right) flags |= Flag.right;
-        // Seen from further away, its lamps are all it has room for.
-        if (size <= LAMPED && (left || right)) lit = { left, right };
+        const brake = lamps?.kind === 'brake';
+        // Seen from further away, its brakes are all it has room for.
+        const near = size <= LAMPED;
+        if (brake || (near && (left || right)))
+          lit = {
+            left: near && left,
+            right: near && right,
+            brake,
+            ...(size > TAILED && { ends: 1 }),
+          };
       }
       if (beacon) flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
     } else if (agent.kind === 'train') flags |= CellBit.train | (agent.parked ? Flag.off : 0);
@@ -777,7 +838,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // Its drawing has a lamp in front only.
       if (size <= LAMPED && hasTurnSignals(name)) {
         flags &= ~(Flag.left | Flag.right);
-        lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
+        if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
       }
       figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
       // An egret likes to ride on one, on its back.
@@ -812,6 +873,45 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       load || paintOf(TARPS[Math.floor(own * TARPS.length)]),
       wide + tall,
     );
+  };
+
+  /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
+  const spray = (agent: VisibleAgent, name: CraftType, x: number, y: number, speed: number) => {
+    const { length, width } = VEHICLES[name];
+    const own = ownOf(idOf(agent), 23);
+    // Two drops a wheel, or in all behind one that is only a character or two across.
+    for (let i = 0; i < (width > wide + tall ? 4 : 2); i++) {
+      const side = width > wide + tall ? (i & 1) * 2 - 1 : 0;
+      const beat = time * SPRAY.rate + own * 97 + i * 0.37 + (i >> 1) * 0.13;
+      const flown = (beat % 1) / SPRAY.share;
+      if (flown >= 1) continue;
+      const back = length / 2 + wide * 0.6 + flown * speed * SPRAY.reach;
+      const out = side * width * 0.35;
+      const drop = SPRAY.drops[Math.floor(flown * SPRAY.drops.length)]!;
+      mark(drop, x - fx * back + rx * out, y - fy * back + ry * out, SPRAY.color);
+    }
+  };
+  /** The smoke a locomotive leaves over its train, which the wind takes with it. */
+  const plume = (agent: VisibleAgent) => {
+    const [x, y] = pxOf(agent.lng, agent.lat);
+    face(agent);
+    const { dir, strength } = frame.weather.wind ?? { dir: [0, 0], strength: 0 };
+    const id = idOf(agent),
+      own = ownOf(id, 24);
+    for (let i = 0; i < PLUME.puffs; i++) {
+      const age = (time / PLUME.life + own + i / PLUME.puffs) % 1;
+      const back = PLUME.stack + age * PLUME.life * agent.speed!;
+      // Each a little to one side as it goes, or they are beads on a string.
+      const out = (ownOf(id, 25 + i) - 0.5) * PLUME.spread * age;
+      const blown = (age * PLUME.life * PLUME.drift * strength) / metersPerPx;
+      smoke(
+        x - fx * back + rx * out + dir[0] * blown,
+        y - fy * back + ry * out + dir[1] * blown,
+        age,
+        ...SMOKES[0],
+        true,
+      );
+    }
   };
 
   const one = (agent: VisibleAgent) => {
@@ -861,6 +961,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       craft(agent, vehicle, x, y);
       flags = terrain;
       body = driven = false;
+      if (agent.speed && kind === 'vehicle' && time) {
+        flags = CellBit.vehicle | held('traffic');
+        spray(agent, vehicle, x, y, agent.speed);
+        flags = terrain;
+      }
       if (agent.people) people(agent, x, y, true);
       return;
     }
@@ -888,9 +993,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
-    // Laid out once more, for its size only.
+    // Laid out once more, for its size only: without the drops its wheels throw up.
     const from = count;
-    one(agent);
+    one({ ...agent, speed: 0 });
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
@@ -938,21 +1043,21 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size > LAMPED && puffs[at] !== -1) continue;
-    const age = Math.min(1, Math.max(0, puffs[at + 3]!));
-    // Lighter than the road, or it is lost on it, and a small engine's is the paler.
-    const gray = Math.round((puffs[at + 4] ? 215 : 195) - 75 * age);
-    const paint = (gray + 10) * 65536 + gray * 256 + gray - 12;
-    flags = CellBit.vehicle | CellBit.person;
-    body = false;
-    const place = pxOf(puffs[at + 1]!, puffs[at + 2]!);
-    // A small engine's is a wisp.
-    if (size > 1 || puffs[at + 4]) mark(PUFFS[Math.min(2, Math.floor(age * 3))]!, ...place, paint);
-    else {
-      const stage = Math.min(SMOKE.length - 1, Math.floor(age * SMOKE.length));
-      flags |= Flag.bare;
-      add(`smoke${stage}`, () => artStamp(SMOKE[stage]!), ...place, paint, paint, paint);
-    }
+    const look = puffs[at + 4]!;
+    const [fresh, thin] = SMOKES[look % PUFF_KINDS.length]!;
+    smoke(
+      ...pxOf(puffs[at + 1]!, puffs[at + 2]!),
+      puffs[at + 3]!,
+      fresh,
+      thin,
+      look >= PUFF_KINDS.length,
+    );
   }
+
+  // Over the whole train, which is laid out by now.
+  if (time && size <= LAMPED)
+    for (const agent of frame.agents)
+      if (agent.vehicle === 'locomotive' && agent.speed !== undefined) plume(agent);
 
   // A crowd has room for only some of its people: one to a patch of ground, whoever is nearest to
   // its middle, every other row half a patch along, and here and there a gap.
@@ -1118,6 +1223,7 @@ const draw =
         u_bits: groundBits,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
+        u_rain: frame.weather.rain,
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
       },

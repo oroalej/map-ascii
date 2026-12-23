@@ -455,6 +455,10 @@ for (const city of cities) {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.emulateMedia({ reducedMotion: 'no-preference' });
+        // A wind picked by hand stays dry: on the live one, today's date decides whether it rains.
+        await page.addInitScript(() =>
+          localStorage.setItem('atlas.life', JSON.stringify({ wind: 'breeze' })),
+        );
         await page.goto(`/${city.slug}?debug=1&z=18`);
         await mapReady(page);
         await openMenu(page);

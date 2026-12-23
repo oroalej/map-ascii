@@ -40,7 +40,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.signal) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.brake) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -82,6 +82,73 @@ it('lights a blinker front and rear, beside the vehicle on the side it turns to'
     const [rear, front] = found.sort((a, b) => a[0] - b[0]);
     expect(front![0] - rear![0]).toBeGreaterThan((most - least) * 0.5);
     for (const [, out] of found) expect(out).toBeGreaterThan(0);
+  }
+});
+
+/** Which cells of a stamp have a role that passes, as `[col, row, character]`. */
+const having = ({ cols, rows, cells }: Stamp, which: (role: number) => boolean) =>
+  Array.from({ length: cols * rows }, (_, i) => i)
+    .filter((i) => which(cells[i * 2 + 1]!))
+    .map((i) => [i % cols, Math.floor(i / cols), String.fromCharCode(cells[i * 2]!)] as const);
+
+it('lights the whole rear edge as it brakes, and the road right behind it', () => {
+  for (const size of sizes.slice(0, 3)) {
+    const plain = craftStamp('car', 0, 0, size);
+    const lit = lamped(plain, 0, size[1] / size[0], { brake: true });
+    expectSound(lit);
+    const lamps = having(lit, (role) => role === Role.brake);
+    const rear = Math.min(...having(lit, (role) => role > Role.clear).map(([col]) => col));
+    expect(lamps.length).toBeGreaterThan(0);
+    expect(lamps.map(([col]) => col)).toEqual(lamps.map(() => rear));
+    expect(lamps[0]![2] + lamps.at(-1)![2]).toBe('##');
+    expect(lamps.slice(1, -1).every(([, , glyph]) => glyph === '=')).toBe(true);
+    const road = having(lit, (role) => role === Role.clear).filter(([, , glyph]) => glyph !== ' ');
+    expect(road).toEqual(lamps.map(([col, row]) => [col - 1, row, ':']));
+    expect(having(lit, (role) => role === Role.tail || role === Role.tail + 1)).toEqual([]);
+  }
+});
+
+it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
+  const red: string[] = [];
+  for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)
+    for (const wide of [1, 1.4, 1.8, 2.2, 3.5])
+      for (let turn = 0; turn < 16; turn++) {
+        const angle = (turn * Math.PI) / 8;
+        const plain = craftStamp(craft, 0, angle, [wide, wide * 1.65]);
+        const lit = lamped(plain, angle, 1.65, { brake: true });
+        const body = having(lit, (role) => role > Role.clear);
+        const lamps = having(lit, (role) => role === Role.brake).length;
+        if (lamps === body.length || (body.length > 1 && !lamps)) red.push(`${craft} ${wide} ${turn}`); // prettier-ignore
+      }
+  expect(red).toEqual([]);
+});
+
+it('has small tail lamps on a tricycle, heavy ones as it brakes', () => {
+  const [wide, tall] = sizes[0];
+  const body = artStamp([
+    ['####', 'pppp'],
+    ['####', 'pppp'],
+  ]);
+  const behind = lamped(body, 0, tall / wide, { tails: 2 });
+  expect(having(behind, (role) => role >= Role.tail && role <= Role.tail + 1)).toEqual([
+    [2, 2, ':'],
+    [2, 3, ':'],
+  ]);
+  const brakes = having(lamped(body, 0, tall / wide, { brake: true, tails: 2 }), (role) => role === Role.brake); // prettier-ignore
+  expect(brakes.map(([, , glyph]) => glyph)).toEqual(['#', '#']);
+});
+
+it('blinks once in front from further away, where its own corner turns amber too', () => {
+  const size = sizes[2];
+  for (const side of ['left', 'right'] as const) {
+    const lit = lamped(craftStamp('car', 0, 0, size), 0, size[1] / size[0], { [side]: true, ends: 1 }); // prettier-ignore
+    const amber = having(lit, (role) => role === Role.signal);
+    expect(amber).toHaveLength(2);
+    const [lamp, corner] = [...amber].sort((a, b) => +(b[2] === '*') - +(a[2] === '*'));
+    expect(lamp![2]).toBe('*');
+    expect(side === 'left' ? lamp![1] < corner![1] : lamp![1] > corner![1]).toBe(true);
+    const front = Math.max(...having(lit, (role) => role > Role.clear).map(([col]) => col));
+    expect(front - corner![0]).toBeLessThan(2);
   }
 });
 

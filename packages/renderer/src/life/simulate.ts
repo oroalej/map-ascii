@@ -353,7 +353,7 @@ import {
 import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
 import { hashString, random } from './random';
 import { visibleLamps, type VehicleLamps } from './lamps';
-import { VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
+import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
   PuffSelector,
@@ -1164,6 +1164,7 @@ export class TileLife {
     shows?: (kind: AgentKind) => boolean,
     near?: (x: number, y: number) => boolean,
     pass?: StepPass,
+    gustAt?: (x: number, y: number) => number,
   ) {
     const enabled = this.effects.begin(
       clock,
@@ -1172,6 +1173,7 @@ export class TileLife {
       env?.wind,
       env?.nextSourceId,
       env?.gust,
+      gustAt,
     );
     const visits = this.scenes.visits.size > 0;
     const services = this.scenes.services.size > 0;
@@ -7233,7 +7235,7 @@ export class TileLife {
     const speeds = this.followLimits(dt, table, env?.diagnostics);
     if (guard) this.terminalLimits(speeds);
     // Scenes can begin/end visits in this step. Share the main loop's eligibility after that.
-    this.captureEffects(clock, dt, env, shows, near, pass);
+    this.captureEffects(clock, dt, env, shows, near, pass, gustAt);
     this.minutes = env?.minutes;
     this.lookAhead(dt, env?.minutes);
     this.prepareRecovery();
@@ -10026,6 +10028,8 @@ export type VisibleAgent = {
   lat: number;
   /** A point 1 m ahead, for the heading on screen (movers only). */
   ahead?: [number, number];
+  /** How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray. */
+  speed?: number;
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
   /**
@@ -10081,6 +10085,8 @@ type LifeDonor = {
 /** The weather people react to: how hard it rains (0–1) and the sun's altitude (degrees). */
 export type LifeWeather = {
   rain: number;
+  /** How wet the streets are, 0–1 (life/rain.ts), if not as wet as it rains. */
+  wet?: number;
   sunAltitude: number;
   /** Shared time and the wind's way for stateless actors (life/field-life.ts, life/flyways.ts). */
   field?: {
@@ -13428,7 +13434,7 @@ export class LifeWorld {
 
   /**
    * Move every tile's agents on by `dt` seconds. `gustAt(lng, lat)` is how hard the wind blows
-   * in a tree's crown there (life/wind.ts strength × glyphs/select.ts treeGust); a strong gust
+   * in a tree's crown there (life/wind.ts strength × life/gusts.ts `gustAt`); a strong gust
    * flushes birds out of the tree. With `zoom`, only the kinds that show at it move (config.ts
    * `LIFE_ZOOM`): the others wait, unseen, until they show. With `bounds` (the view's), only
    * those near it move (`STEP_MARGIN_M`), trains aside. With `wind` (in world axes, x east and
@@ -14627,6 +14633,7 @@ export class LifeWorld {
     this.lastLevels = levels;
     this.lastCrowd = crowd;
     this.lastRain = weather.rain;
+    const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
     const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
     const out: VisibleAgent[] = [];
     const tapOwners = this.tapSources;
@@ -14766,7 +14773,14 @@ export class LifeWorld {
           if (this.viewContext && !outsideView(life, life.birthBodies(m), this.viewContext, 0))
             this.previouslyVisible.add(m);
           // A train is long, and there are few: all its cars, wherever its head is.
-          for (const car of trainCars(life, m)) push(m, { ...car, consist: m.train });
+          for (const car of trainCars(life, m))
+            push(m, {
+              ...car,
+              consist: m.train,
+              ...(car.vehicle === 'locomotive' && {
+                speed: inspection?.owner === m ? 0 : (m.v ?? m.speed) / perMeter,
+              }),
+            });
           continue;
         }
         if (!inView(m.x, m.y)) continue;
@@ -14829,6 +14843,8 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
+          const speed = (m.v ?? m.speed) / perMeter;
+          if (motor && soaked && speed > SPRAY.from && inspection?.owner !== m) agent.speed = speed;
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(

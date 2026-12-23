@@ -73,9 +73,13 @@ describe('train motion', () => {
     }
     expect(leader).toEqual(state);
     expect(follower.x).toBeGreaterThan(100 * pm);
-    expect(visible().filter((agent) => agent.inspectionId === id)).toEqual(
-      before.filter((agent) => agent.inspectionId === id),
-    );
+    // It stands exactly where it was, and its locomotive's smoke rises as from one that stopped.
+    const held = before.filter((agent) => agent.inspectionId === id);
+    expect(held[0]).toMatchObject({ vehicle: 'locomotive', speed: 12 });
+    expect(visible().filter((agent) => agent.inspectionId === id)).toEqual([
+      { ...held[0], speed: 0 },
+      ...held.slice(1),
+    ]);
     world.inspection!.select({ id: null, revision: 2, time: 3 }, world.signalClock);
     world.step(0.1, undefined, 18);
     expect(leader.x - state.x).toBeGreaterThan(0);
