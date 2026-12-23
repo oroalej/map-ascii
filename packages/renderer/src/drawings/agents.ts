@@ -1300,16 +1300,14 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const { kept, over } = shown(frame.slots);
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
-  // In the order they are drawn: each group goes over the one before.
-  const groups = !glide
-    ? [kept.filter((one) => !flies(one)), over, birds]
-    : [
-        ...[false, true].map((body) => kept.filter((one) => stands[one] && solid[one] === body)),
-        ...[false, true].map((body) =>
-          kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)),
-        ),
-        birds,
-      ];
+  // In the order they are drawn: each group goes over the one before. Those who don't glide come
+  // first, bodies and then people and the `over` once more.
+  const stays = (one: number) => !glide || stands[one]!;
+  const groups = [kept.filter((one) => stays(one) && !flies(one)), over.filter(stays)];
+  if (glide)
+    for (const body of [false, true])
+      groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
+  groups.push(birds);
   if (glide) seat(gl, sheet, groups, frame);
   const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
   if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
@@ -1318,7 +1316,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
     for (const one of group) {
       sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), at);
       // Those drawn once more leave their margin to the people there.
-      if (group === over) sorted[at + 9]! |= Flag.bare;
+      if (group === groups[1]) sorted[at + 9]! |= Flag.bare;
       at += STRIDE;
     }
   gl.bindVertexArray(sheet.vao);
@@ -1386,13 +1384,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.EQUAL, 0, 1);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-  if (glide) {
-    // People leave a parked car whole, and one that drives by does not.
-    paint(0);
-    clear(2);
-    paint(1);
-    clear(3);
-  } else paint(0, false, 1);
+  // People go by behind what stands and its vendor, and leave it whole; one that drives by does not.
+  if (glide) clear(2);
+  paint(0, false, 1);
+  if (glide) clear(3);
   gl.disable(gl.STENCIL_TEST);
   if (glide) clear(4);
   else paint(2);
@@ -1415,13 +1410,13 @@ function drawFrom(gl: GL, from: number, count: number) {
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
 function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
-  const [, parked, others, vehicles, birds] = groups as [number[], number[], number[], number[], number[]]; // prettier-ignore
+  const [still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[]]; // prettier-ignore
   const from = spanOf(groups, 2).from;
   const all = [...others, ...vehicles, ...birds];
   sheet.gliding = { from, count: all.length };
   if (!all.length) return;
   // Front to back.
-  const front = [birds, vehicles, parked, others].flatMap((group) => [...group].reverse());
+  const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
   const movers = front.map((one): Mover => {
     const at = one * STRIDE;
     return {

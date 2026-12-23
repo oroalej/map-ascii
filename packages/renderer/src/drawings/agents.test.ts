@@ -249,6 +249,49 @@ it('leaves what is parked on the characters of the ground, and whoever does not 
   GLIDES.people = true;
 });
 
+it('draws a vendor over the edge of their stall as before, whoever goes by', () => {
+  const stalls = Array.from({ length: 8 }, (_, i) => {
+    const vendor = {
+      figure: 'adult',
+      paint: 2,
+      lateral: i & 1 ? 1 : -1,
+      back: 0,
+      flap: 0,
+    } as const;
+    return heads(
+      i * 45,
+      { kind: 'person', vehicle: 'cart', people: [vendor] },
+      (i & 3) * 8 - 12,
+      i < 4 ? -6 : 6,
+    );
+  });
+  const before = draw(frameOf(stalls));
+  expect(before.filter(({ flags }) => flags & Flag.whole)).toHaveLength(8);
+  glide();
+  expect(draw(frameOf(stalls))).toEqual(before);
+  const using = vi.fn();
+  const watched = new Proxy(gl, {
+    get: (all, name) =>
+      name === 'useProgram'
+        ? using
+        : name === 'drawArraysInstanced'
+          ? (...args: unknown[]) => void using(args.at(-1))
+          : (all as never)[name],
+  });
+  drawMoving(watched, programs, targets, frameOf([...stalls, agent(0, 0, {}), car(6, 0)]));
+  const calls = using.mock.calls.flat() as unknown[];
+  // Those who walk clear the ground before the stalls and their vendors go on it, vehicles after.
+  expect(calls.filter((call, i) => call === 'glide' || calls[i - 1] === 'glide')).toEqual([
+    'glide',
+    1,
+    'glide',
+    1,
+  ]);
+  expect(calls.slice(calls.indexOf('glide') + 3, calls.lastIndexOf('glide'))).toEqual([
+    before.length,
+  ]);
+});
+
 it('prints over the map only those that glide, once their program has linked', () => {
   const calls = vi.fn();
   const counting = new Proxy(gl, {
