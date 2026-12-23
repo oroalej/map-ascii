@@ -4,7 +4,7 @@ import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes'
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { DEFAULT_SUN } from '../glyphs/select';
-import { isFar } from '../characters';
+import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
 import type { Sun } from '../life/sun';
 import { optionalProgram } from '../optional-programs';
@@ -23,6 +23,8 @@ import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './fu
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
+/** From where the lit windows go out, the early sleepers first, to where none is left: m a character. */
+const LAMPS = [3.3, 5.5] as const;
 
 const BUILT = new Int32Array(MAX_CLASSES);
 const build = (names: readonly RenderClass[], built: number) => {
@@ -242,6 +244,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_lit: litWindows(frame.weather.windowShare),
       u_spell: frame.weather.windowSpell ?? 0,
+      u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),
       u_far: far,
     },

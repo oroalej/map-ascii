@@ -174,6 +174,24 @@ it('tells the rooms which spell it is, the first without one', () => {
   expect(spell({})).toBe(0);
 });
 
+it('has every lamp up close by night, fewer from afar, and none from farther or by day', () => {
+  const given = (zoom: number, daylight: number) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawRoofs(gl, programs(BOTH), targets, { ...frame(zoom, 4), daylight });
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1] as { u_night: number; u_lamps: number };
+  };
+  for (const daylight of [0, 0.4]) {
+    const near = given(17.1, daylight);
+    expect(near.u_lamps).toBe(near.u_night);
+    const far = [17, 16.8, 16.5].map((zoom) => given(zoom, daylight).u_lamps);
+    expect([near.u_lamps, ...far, 0]).toEqual([near.u_lamps, ...far, 0].sort((a, b) => b - a));
+    expect(far[2]).toBeGreaterThan(0);
+    expect(far[1]).toBeLessThan(near.u_lamps * 0.9);
+    expect(given(16.2, daylight).u_lamps).toBe(0);
+  }
+  for (const zoom of [19, 17, 16.5]) expect(given(zoom, 1).u_lamps).toBe(0);
+});
+
 it('has eight things of the sheet in each kit, to pick by three bits of a hash', () => {
   const things = Object.keys(ROOF_STAMPS).filter((name) => !name.startsWith('marker_'));
   for (const kit of Object.values(KITS)) {

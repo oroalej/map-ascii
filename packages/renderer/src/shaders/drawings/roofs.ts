@@ -143,6 +143,7 @@ uniform bool u_cut;            // whether there are any without
 uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
 uniform float u_washing;       // how many of the washing lines have their clothes out
 uniform bool u_far;            // a house is a character or two (characters.ts)
+uniform float u_lamps;         // u_night, and less of it from afar: how many of the lit windows show
 uniform ivec3 u_things[${kinds}];  // each thing's columns, rows and first row in the sheet
 
 vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
@@ -156,7 +157,7 @@ float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(plac
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
   uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) + ivec2(paintAt(of) * 4096, 0));
-  if (!roomLit(room, lit.x * u_night)) return vec3(0.0);
+  if (!roomLit(room, lit.x * u_lamps)) return vec3(0.0);
   float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
   if (${cutGlsl('power')}) {
     // Candles are lit in one room after another. Here and there someone looks for theirs, and a
@@ -221,7 +222,7 @@ void draw(vec2 mid, vec4 seen) {
   vec4 attr = texelFetch(u_subAttr, sub, 0);
   float high = highAt(sub), across = metersAcross();
   int built = int(u_look[int(record.r * 255.0 + 0.5)].a);
-  if (sparked(seen) || (u_far && high == 0.0)) discard;
+  if (sparked(seen) || (u_far && high == 0.0 && u_lamps == 0.0)) discard;
   ivec2 at = site();
   uint die = cellHash(at);
 
@@ -230,18 +231,20 @@ void draw(vec2 mid, vec4 seen) {
   float along = length(u_box) / u_perMeter, rise = 0.0, off = 0.0;
   bool wall = true;
   ivec2 of = sub;
-  for (int i = 1; i < 4 && !u_far && rise == 0.0; i++) {
+  // From afar a house is a block, and has only its lamps, on the ground beside it.
+  int steps = !u_far ? 4 : high == 0.0 ? 2 : 1;
+  for (int i = 1; i < steps && rise == 0.0; i++) {
     ivec2 to = subOf(mid - u_box * float(i));
     float more = highAt(to) - high;
     if (more < (high > 0.0 ? 1.6 : 0.6)) continue;
-    wall = float(i) <= max(${CLOSE} / across, more * 0.16 / along + 0.5);
+    wall = !u_far && float(i) <= max(${CLOSE} / across, more * 0.16 / along + 0.5);
     if (!wall && i > 1) break;
     rise = more;
     off = float(i);
     of = to;
   }
   bool window = rise > 2.4 && (at.x & 1) == 0;
-  vec3 lamp = window && u_night > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
+  vec3 lamp = window && u_lamps > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
   // From farther a low house has no room for its wall, but its lamps still show beside it.
   if (!wall && lamp.b == 0.0) rise = 0.0;
   if (rise == 0.0 && high == 0.0) {
