@@ -4599,6 +4599,18 @@ export class TileLife {
     return Math.max(0, distance - frontClearance(length) * this.perMeter);
   }
 
+  /**
+   * How far a rider beside a queue may go, tile units, before it is in the way of a vehicle
+   * turning round at a dead end; no limit for anyone else, or where the road goes on.
+   */
+  private deadEndRoom(m: Mover): number {
+    if (m.kind !== 'vehicle' || m.maneuver?.corridor === undefined) return Infinity;
+    const room = this.endpointRoom(m);
+    return room === undefined
+      ? Infinity
+      : Math.max(0, room - (LONGEST_ROAD_VEHICLE_M / 2) * this.perMeter);
+  }
+
   /** A legal continuation on the original population line, without changing a cursor or RNG. */
   private populationContinuation(m: Mover, end: number): number | undefined {
     const group = this.geo.spawnGroups?.[m.line];
@@ -6723,10 +6735,24 @@ export class TileLife {
         const i = group[k]!,
           m = movers[i]!;
         speeds[i] = Math.min(speeds[i]!, this.curveTarget(m));
+        // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
+        // is at the front turns there, and neither could with the other alongside.
+        if (m.maneuver?.corridor !== undefined) {
+          const room = this.deadEndRoom(m);
+          if (room < FILTER.clear * pm)
+            for (let n = k + 1; n < group.length; n++) {
+              if (movers[group[n]!]!.maneuver?.corridor !== undefined) continue;
+              const brake = kinematicsOf(m.vehicle).brake * pm;
+              speeds[i] = Math.min(speeds[i], approach(room, 0, brake));
+              caps[i] = Math.min(caps[i]!, room / dt);
+              break;
+            }
+        }
         let found = false;
         for (let n = k + 1; n < group.length; n++) {
           const j = group[n]!;
-          if (!overlaps(i, j)) continue;
+          // In turn, those behind a rider that got there first leave it room to turn.
+          if (!overlaps(i, j) && this.deadEndRoom(movers[j]!) > pm) continue;
           limit(i, j, progress[j]! - progress[i]!);
           found = true;
           break;
