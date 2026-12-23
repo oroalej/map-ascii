@@ -470,9 +470,10 @@ ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor(
 // What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
 int drawn = -1;
 vec3 inked = vec3(0.0);
+// A gap that is left on purpose is black, or the flashlight would fill it with grain.
 void mark(int glyph, vec3 ink) {
   drawn = glyph;
-  inked = ink;
+  inked = glyph == ' ' ? vec3(0.0) : ink;
 }
 void draw(vec2 mid) {
   int shape = v_code.x;

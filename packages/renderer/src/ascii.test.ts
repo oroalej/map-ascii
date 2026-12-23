@@ -4,11 +4,15 @@ import { ASCII, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
 import type * as GpuModule from './gpu';
+import { KITS } from './drawings/roofs';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import type { SceneTarget } from './scene';
-import { LETTERS, SHAPES } from './shaders/ascii';
+import { asciiFragment, LETTERS, SHAPES } from './shaders/ascii';
+import { roofFragment } from './shaders/drawings/roofs';
+import { markFragment } from './shaders/drawings/streets';
+import { inkTreeFragment } from './shaders/drawings/trees';
 
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -265,6 +269,18 @@ it('lights the printed characters with the flashlight, and picks none anew for i
     u_light: [300, 200, 180, 0.5],
     u_lightDay: [2, 1.8, 1.2],
   });
+});
+
+it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
+  expect(asciiFragment).toContain('(glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0');
+  // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
+  const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
+  expect(markFragment).toContain(`inked = ${black}ink;`);
+  const roofs = roofFragment(KITS, 1);
+  const [, after] = roofs.split(`== 1) glyph = ${LETTERS.indexOf(' ')};`);
+  expect(/ink = .*;/.exec(after!)![0]).toBe(`ink = ${black}paint.rgb * light;`);
+  const crown = inkTreeFragment.replace(/\/\/.*/g, '').trimEnd();
+  expect(crown).toMatch(/if \(glyph == 0\) color = vec3\(0\.0\);\s*put\(glyph, color .*\);\s*\}$/);
 });
 
 it("draws over the ground's characters before they are printed", () => {
