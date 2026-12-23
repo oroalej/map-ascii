@@ -1,9 +1,8 @@
+/* Beside the menu's button; the results span both (MapMenu.module.css). */
 .search {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  width: min(360px, calc(100vw - 24px));
-  z-index: 15;
+  flex: 1;
+  min-width: 0;
+  pointer-events: auto;
 }
 
 .input {
@@ -26,6 +25,10 @@
 }
 
 .results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
   max-height: min(60vh, 480px);
   overflow-y: auto;
   background: rgb(4 5 10 / 96%);
@@ -80,4 +83,10 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .input {
+    min-height: 44px;
+  }
 }

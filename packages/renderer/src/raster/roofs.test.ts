@@ -11,7 +11,15 @@ import {
   transferables,
   type TileFeatureLike,
 } from './geometry';
-import { classId, Flags, ROOF_PAINT_COUNT, variantCode } from '../classes';
+import {
+  classId,
+  Flags,
+  PAINT_MASK,
+  OLD_ROOF_PAINTS,
+  PastBit,
+  ROOF_PAINT_COUNT,
+  variantCode,
+} from '../classes';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
 
 const tile = { z: 16, x: 55193, y: 30264 };
@@ -252,4 +260,24 @@ it('paints each house from its own id, the same in every tile, and leaves other 
   expect(houses.map((house) => paintOf(house, tile.x + 1))).toEqual(paints);
   expect(paintOf(building(undefined, { class: 'building_school' }))).toBe(0);
   expect(featureIndex(paintedId((1 << ID_BITS) - 1, 'a'))).toBe((1 << ID_BITS) - 1);
+});
+it('gives the houses of another year their roofs, and marks them and what is a guess', () => {
+  const paintOf = (properties: TileFeatureLike['properties']) => {
+    const feature = building(undefined, properties);
+    const layer = { extent: 4096, length: 1, feature: () => feature };
+    const geo = buildTileGeometry({ history: layer }, createIdRegistry(), tile, 16);
+    return geo.fills.ids[0]! >>> ID_BITS;
+  };
+  for (const roof of ['thatch', 'old', 'broken'] as const)
+    for (let i = 0; i < 12; i++) {
+      const paint = paintOf({ id: `history/town/${i}`, past: 'guess', roof });
+      expect(OLD_ROOF_PAINTS[roof]).toContain(paint & PAINT_MASK);
+      expect(paint & ~PAINT_MASK).toBe(PastBit.past | PastBit.guess);
+    }
+  // A building of today that stands in for an old one keeps its own paint.
+  const today = { id: 'osm:way/7' };
+  expect(paintOf({ ...today, past: 'guess' }) & PAINT_MASK).toBe(paintOf(today));
+  expect(paintOf({ id: 'history/church', class: 'building_religious', past: 'known' })).toBe(
+    PastBit.past,
+  );
 });

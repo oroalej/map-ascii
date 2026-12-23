@@ -7,7 +7,7 @@ import { useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
 import { CueBubbles } from './CueBubbles';
-import { SpeechControls } from './SpeechControls';
+import { LifeControls } from './LifeControls';
 
 const catalog: DialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
@@ -56,7 +56,7 @@ beforeEach(() => {
       createElement(
         'div',
         null,
-        createElement(SpeechControls, { catalog }),
+        createElement(LifeControls, { dialogue: catalog }),
         createElement(CueBubbles, { catalog }),
       ),
     ),
@@ -70,27 +70,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-it('hides the whole speech row when Life, zoom or reduced motion prevents speech', () => {
-  const hidden = () => {
-    expect(container.querySelector('button')).toBeNull();
+const speech = () =>
+  [...container.querySelectorAll('button')].find((b) => b.textContent?.endsWith(' Speech'))!;
+it('keeps Speech listed but disabled, without its translation, when Life, zoom or reduced motion prevents speech', () => {
+  const unavailable = () => {
+    expect(speech().disabled).toBe(true);
     expect(container.querySelector('select')).toBeNull();
-    expect(container.textContent).toBe('');
   };
-  expect(container.querySelector('button')).not.toBeNull();
+  expect(speech().disabled).toBe(false);
+  expect(container.querySelector('select')).not.toBeNull();
   act(() => useLifeStore.setState({ enabled: false }));
-  hidden();
+  unavailable();
   act(() => {
     useLifeStore.setState({ enabled: true });
     useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } });
   });
-  hidden();
+  unavailable();
   vi.stubGlobal('matchMedia', () => ({
     matches: true,
     addEventListener() {},
     removeEventListener() {},
   }));
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 19 } }));
-  hidden();
+  unavailable();
 });
 const cue = (line = 0): SpeechInView => ({
   id: 'speaker',
@@ -123,16 +125,16 @@ it('keeps Bikol visible, switches translations immediately, follows replies and 
   });
   expect(container.querySelector('[lang="bcl"]')?.textContent).toBe('Marhay man, salamat.');
   expect(container.querySelector('[lang="fil"]')?.textContent).toBe('Mabuti naman, salamat.');
-  act(() => container.querySelector('button')!.click());
+  act(() => speech().click());
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(0);
-  expect(container.querySelector('button')!.getAttribute('aria-pressed')).toBe('false');
+  expect(speech().getAttribute('aria-pressed')).toBe('false');
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
   expect(container.querySelector('select')).toBeNull();
   expect(useSpeechStore.getState()).toMatchObject({ enabled: false, translation: 'fil' });
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 18 } }));
-  expect(container.querySelector('button')!.getAttribute('aria-pressed')).toBe('false');
+  expect(speech().getAttribute('aria-pressed')).toBe('false');
   expect(container.querySelector('select')!.value).toBe('fil');
-  act(() => container.querySelector('button')!.click());
+  act(() => speech().click());
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(1);
   act(() => listener!([]));
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(0);
@@ -143,8 +145,8 @@ it('uses renderer-selected bubbles and removes old listeners/nodes when the rend
     await Promise.resolve();
   });
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(4);
-  expect(container.textContent).toContain('Speech (simulated)');
-  expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  expect(container.textContent).toContain('Simulated life');
+  expect(container.querySelector('[aria-hidden="true"] [data-speech-bubble]')).not.toBeNull();
   expect(container.querySelector('[aria-live]')).toBeNull();
   act(() => useAtlasInstance.setState({ atlas: null }));
   expect(listener).toBeUndefined();

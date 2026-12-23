@@ -51,6 +51,8 @@ export class TileCache {
   /** While the WebGL context is lost, arriving tiles are dropped and asked for again later. */
   private suspended = false;
   private readonly residential = new LruCache<ResidentialSites>(32);
+  /** The year of the timeline its tiles are drawn as they were in; undefined is today. */
+  private era: number | undefined;
 
   constructor(
     private readonly gl: GL,
@@ -139,6 +141,36 @@ export class TileCache {
     return this.meshes.get(tileKey(tile));
   }
 
+  /** Draw the tiles as they were in `era`, or as they are. Ones not loaded are asked for then. */
+  setEra(era: number | undefined) {
+    this.era = era;
+  }
+
+  /**
+   * Ask for the view's tiles of another year while this one stays drawn. True once every one on
+   * screen has loaded (or failed), so the year can change in one frame.
+   */
+  prepare(era: number | undefined, camera: CameraState, size: Size): boolean {
+    const { header } = this;
+    if (!header || this.suspended) return false;
+    const needed = this.tilesOf(era, camera, size, 0);
+    const region = Math.max(header.minZoom, REGION_TILE_MAX_ZOOM);
+    const wanted = new Map(
+      [...needed.map((tile) => ancestorAt(tile, region)), ...needed].map((t) => [tileKey(t), t]),
+    );
+    const missing = [...wanted].filter(([key]) => !this.meshes.has(key) && this.mayRequest(key));
+    this.source.want(
+      missing.map(([, tile]) => tile),
+      'era',
+    );
+    return missing.length === 0;
+  }
+
+  private tilesOf(era: number | undefined, camera: CameraState, size: Size, margin?: number) {
+    const tiles = this.header ? viewTiles(camera, size, this.header, margin) : [];
+    return era === undefined ? tiles : tiles.map((tile) => ({ ...tile, era }));
+  }
+
   /** Number of tiles loaded (including ones the archive doesn't have). */
   get size() {
     return this.meshes.size;
@@ -167,7 +199,7 @@ export class TileCache {
     const { header, meshes } = this;
     if (!header || this.suspended) return [];
     const minZoom = header.minZoom;
-    const view = viewTiles(camera, size, header);
+    const view = this.tilesOf(this.era, camera, size);
     const out = new Map<string, TileId>();
     const missing: TileId[] = [];
     for (const tile of view) {
@@ -184,7 +216,7 @@ export class TileCache {
       }
       for (let dy = 0; dy < 2; dy++) {
         for (let dx = 0; dx < 2; dx++) {
-          const child = { z: tile.z + 1, x: tile.x * 2 + dx, y: tile.y * 2 + dy };
+          const child = { ...tile, z: tile.z + 1, x: tile.x * 2 + dx, y: tile.y * 2 + dy };
           if (meshes.get(tileKey(child))) out.set(tileKey(child), child);
         }
       }
@@ -198,7 +230,7 @@ export class TileCache {
   /** Request coarse coverage independently of fine-tile arrival, so it can draw first. */
   regionTilesForView(camera: CameraState, size: Size): TileId[] {
     if (!this.header || this.suspended) return [];
-    return this.regionTilesFor(viewTiles(camera, size, this.header));
+    return this.regionTilesFor(this.tilesOf(this.era, camera, size));
   }
 
   /**
@@ -228,7 +260,12 @@ export class TileCache {
       if (region.z < REGION_TILE_MAX_ZOOM)
         for (let dy = 0; dy < 2; dy++)
           for (let dx = 0; dx < 2; dx++) {
-            const child = { z: region.z + 1, x: region.x * 2 + dx, y: region.y * 2 + dy };
+            const child = {
+              ...region,
+              z: region.z + 1,
+              x: region.x * 2 + dx,
+              y: region.y * 2 + dy,
+            };
             if (loaded(tileKey(child))) out.set(tileKey(child), child);
           }
     }
@@ -247,9 +284,10 @@ export class TileCache {
     const out: { tile: TileId; sites: ResidentialSites }[] = [];
     const missing: TileId[] = [];
     if (active && this.header && !this.suspended)
-      for (const tile of camera.zoom < RESIDENTIAL_ZOOM
+      for (const covering of camera.zoom < RESIDENTIAL_ZOOM
         ? residentialCoverageTiles(camera, size, this.header)
         : drawnTiles) {
+        const tile = this.era === undefined ? covering : { ...covering, era: this.era };
         const key = `residential/${tileKey(tile)}`;
         const sites = this.get(tile)?.residential ?? this.residential.get(key);
         if (sites) out.push({ tile, sites });

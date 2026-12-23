@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { runtimeHistory } from '@atlas/content';
 import { runtimeDialogueCatalog, runtimeCityLife } from '@atlas/shared';
 import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
@@ -46,6 +47,7 @@ export default async function CityPage({ params }: Props) {
         utilitiesDerived={city.streets?.utilities?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}
+        hasHistory={runtimeHistory(pack) !== undefined}
         tourGroups={city.tour_groups?.map((group) => ({ id: group.id, label: group.label.en }))}
       />
     </main>

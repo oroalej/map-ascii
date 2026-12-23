@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
-import { typingInField } from '@/lib/dom';
+import { spacePresses, typingInField } from '@/lib/dom';
+import { PRESENT_YEAR } from '@/lib/timeline';
+import { tourYear } from '@/lib/tour';
 import { useAtlasInstance, useAtlasStore } from './store';
+import { timelineControls } from './timeline';
 import { setTourRunner, tourControls, useTourStore } from './tour';
 import { useUiStore } from './ui';
 import { selectPlace } from './selection';
@@ -12,7 +15,7 @@ import { selectPlace } from './selection';
  * - a step selects and highlights its features, sets its year, flies to its camera, and holds;
  * - moving the camera, or selecting something else, pauses the tour ("Resume tour");
  * - a hidden tab pauses the tour, and showing it again resumes;
- * - `T` opens the tours menu, Space pauses or resumes, Esc exits;
+ * - `T` opens the tours list, Space pauses or resumes, Esc exits;
  * - a URL with `tour` and `step` reopens that tour there, paused.
  */
 export function useTourPlayer(city: string, hasTours: boolean) {
@@ -31,7 +34,6 @@ export function useTourPlayer(city: string, hasTours: boolean) {
 
     setTourRunner({
       show(step) {
-        const store = useAtlasStore.getState();
         applying = true;
         try {
           selectPlace(step.select ?? null);
@@ -40,7 +42,10 @@ export function useTourPlayer(city: string, hasTours: boolean) {
         }
         // After the selection, which clears highlights (useAtlasEvents).
         atlas.setHighlighted(step.highlight ?? []);
-        if (step.year !== undefined) store.setYear(step.year);
+        const active = useTourStore.getState().active;
+        timelineControls.setYear(
+          (active && tourYear(active.tour.steps, active.run.step)) ?? PRESENT_YEAR,
+        );
         atlas.flyTo(step.camera, { duration: step.fly_ms });
       },
       hold(ms) {
@@ -93,7 +98,8 @@ export function useTourPlayer(city: string, hasTours: boolean) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typingInField()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== 'Escape' && typingInField()) return;
       const { active, menuOpen } = useTourStore.getState();
       if (e.key === 't' || e.key === 'T') {
         if (!useTourStore.getState().hasTours) return;
@@ -101,7 +107,7 @@ export function useTourPlayer(city: string, hasTours: boolean) {
         tourControls.setMenuOpen(!menuOpen);
       } else if (e.key === ' ' && active) {
         // Space on a focused button presses it instead.
-        if (document.activeElement instanceof HTMLButtonElement) return;
+        if (spacePresses()) return;
         e.preventDefault();
         tourControls.toggle();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {

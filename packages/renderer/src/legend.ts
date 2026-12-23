@@ -199,6 +199,8 @@ const lifeGroups: Partial<Record<RenderClass, LifeFocus>> = {
   life_bird: 'birds',
 };
 
+const ROADS = ['road_major', 'road_mid', 'road_minor'] as const satisfies readonly RenderClass[];
+
 /**
  * The legend entries for the classes the theme draws at `zoom`, in the theme's order. Classes
  * in the same explicit category (a school marker and school buildings) share an entry. With `present`
@@ -253,6 +255,8 @@ export function legendEntries(
     if (onScreen && isCellClass(cls) && !presentMembers.length) continue;
     // Trains only run where there is track on screen.
     if (cls === 'life_train' && onScreen && !onScreen.has('rail')) continue;
+    // Nor is there traffic without a road, as in the years before there were any.
+    if (cls === 'life_vehicle' && onScreen && !ROADS.some((road) => onScreen.has(road))) continue;
     const canonical = classAliases[cls] ?? cls;
     const group = lifeGroups[cls];
     const id: LegendEntryId = group ? `life:${group}` : `class:${canonical}`;

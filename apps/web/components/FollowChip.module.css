@@ -1,11 +1,12 @@
 /*
- * Bottom center, above the attribution (Attribution.tsx publishes its height), and lifted clear
- * of the HUD and the tour card (FollowChip.tsx measures them).
+ * Bottom center, above the attribution and the open timeline (Attribution.tsx and Timeline.tsx
+ * publish their heights), and lifted clear of the HUD and the tour card (FollowChip.tsx measures
+ * them).
  */
 .chip {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--attribution-height, 16px) + 36px);
+  bottom: calc(var(--attribution-height, 16px) + var(--timeline-height, 0px) + 36px);
   transform: translate(-50%, calc(-1 * var(--follow-lift, 0px)));
   display: flex;
   align-items: center;
@@ -48,7 +49,7 @@
 
 @media (max-width: 640px) {
   .chip {
-    bottom: calc(var(--attribution-height, 52px) + 12px);
+    bottom: calc(var(--attribution-height, 52px) + var(--timeline-height, 0px) + 12px);
   }
 
   .button {

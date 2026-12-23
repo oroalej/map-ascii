@@ -44,6 +44,18 @@ function Progress({ run }: { run: TourRun }) {
   );
 }
 
+/** The card's height, for the menu above it. */
+const HEIGHT_VAR = '--tour-height';
+function publishHeight(card: HTMLElement) {
+  const root = document.documentElement.style;
+  const observer = new ResizeObserver(() => root.setProperty(HEIGHT_VAR, `${card.offsetHeight}px`));
+  observer.observe(card);
+  return () => {
+    observer.disconnect();
+    root.removeProperty(HEIGHT_VAR);
+  };
+}
+
 /**
  * The tour's caption card (SPEC.md §6): the step's narration, progress, and controls, plus a
  * "Resume tour" chip once the visitor has taken the camera. Draft narration is shown as
@@ -61,7 +73,13 @@ export function TourPlayer() {
   const ended = run.phase === 'ended';
 
   return (
-    <section className={styles.card} aria-label="Tour" data-speech-obstacle data-follow-obstacle>
+    <section
+      ref={publishHeight}
+      className={styles.card}
+      aria-label="Tour"
+      data-speech-obstacle
+      data-follow-obstacle
+    >
       {run.grabbed && !ended && (
         <button
           type="button"

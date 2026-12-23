@@ -31,6 +31,24 @@ The generated files are gitignored too. `pnpm data:publish -- --city <slug>` upl
 
 Overpass: the public instances are tried in turn, with backoff when they are busy (HTTP 429/5xx). One that answers HTTP 500 or can't be reached is skipped for the rest of the run. Set `OVERPASS_URL` to pin one.
 
+## First-seen years
+
+`pnpm data:first-seen [-- --city <slug>] [--offline]` writes the city pack's `history/first-seen.json`: the buildings that Google's [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal) pictures (one a year, 2016–2023, CC BY 4.0) first show after 2016. The year timeline hides each until then. Commit the file, and run the command again after publishing new tiles, since it names buildings by the ids in `<city>.pmtiles`.
+
+- **Download:** only the presence band over the city's buildings, at 1 m (about four minutes for Naga). Each year is saved in `raw/<city>/open-buildings-temporal/` and reused; `--offline` uses only those.
+- **Shift:** each year's picture is off by 1 to 10 m against the map, by a different amount in each year and part of the city. The command measures that per 1 km block from the footprints and reads each building where that year's picture has it.
+- **Rule:** a building is listed only when one step splits its years into clearly absent and clearly present (thresholds in `scripts/lib/first-seen.ts`). Flickering, faint and blurred-together ones are counted as `unseen`, not listed, and so show from 2016. Buildings the map already dates, building parts and school or church grounds are skipped.
+- **Meaning:** "first seen" is not "built in". A picture covers a whole year, so a house can appear a year late, and a new building on the site of an old one looks old.
+
+## Built-up ground
+
+`pnpm data:built-up [-- --city <slug>] [--offline]` writes the city pack's `history/built-up.json`: a grid of the ground that satellites measured as built-up by 1990 and by 2000. The year timeline draws the town on it in the years before `map_from`. Commit the file. It names no buildings, so new tiles need a new run only when the city's region changes.
+
+- **Source:** GHS-BUILT-S R2023A by the European Commission's Joint Research Centre, CC BY 4.0. Credit: "Pesaresi, M.; Politis, P. (2023), GHS-BUILT-S R2023A, European Commission, Joint Research Centre, doi:[10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA](https://doi.org/10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA)". It gives the square meters of roof in each 3 arc-second cell (about 90 m).
+- **Download:** only the blocks over the region in `<city>.meta.json`, from JRC's public bucket (a few seconds). Each year is saved in `raw/<city>/ghs-built-s/` and reused while the region stays the same; `--offline` uses only those.
+- **Rule:** a cell counts from the first year in which at least 10% of its ground is roofed. Empty rows and columns around the town are cut off. Only 1990 and 2000 are read: 1975 leaves out much of the old center, 1980, 1985, 1995, 2005 and 2010 are interpolated, and first-seen years take over from 2016.
+- **Meaning:** "this ground was built-up by about 1990", never "built in 1990". New houses on ground that was already built-up look old, scattered rural houses are missed, and an empty cell does not mean that nobody lived there.
+
 ## Tests
 
 `scripts/pipeline.test.ts` runs steps 02–04 on a small fixture extract (`scripts/__fixtures__/raw/`) with a fixture city, so it needs no network. `scripts/lib/lib.test.ts` covers the class mapping, date parsing, and bbox math.

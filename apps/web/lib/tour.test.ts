@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dwellProgress, reduceTour, startTour, type TourAction, type TourRun } from './tour';
+import {
+  dwellProgress,
+  reduceTour,
+  startTour,
+  tourYear,
+  type TourAction,
+  type TourRun,
+} from './tour';
 
 const durations = [4000, 5000, 6000];
 
@@ -115,5 +122,12 @@ describe('reduceTour', () => {
   it('ends when stepping past the last step', () => {
     const [run] = startTour(durations, 2);
     expect(play(run, { type: 'next' }).run.phase).toBe('ended');
+  });
+});
+
+describe('tourYear', () => {
+  it('keeps the last year set, and has none before it', () => {
+    const steps = [{}, { year: 1887 }, {}, { year: 1945 }];
+    expect(steps.map((_, i) => tourYear(steps, i))).toEqual([undefined, 1887, 1887, 1945]);
   });
 });

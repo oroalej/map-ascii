@@ -1,6 +1,6 @@
 .stats {
   position: fixed;
-  top: 104px;
+  top: calc(var(--menu-bottom, 84px) + 8px);
   left: 12px;
   margin: 0;
   padding: 4px 8px;
@@ -31,4 +31,13 @@
 .controls button {
   font: inherit;
   cursor: pointer;
+}
+
+/* Beside the menu, which starts open here (lib/screen.ts). */
+@media (min-width: 1024px) {
+  .stats {
+    top: 12px;
+    left: 408px;
+    max-width: calc(100vw - 420px);
+  }
 }

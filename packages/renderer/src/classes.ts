@@ -54,6 +54,21 @@ export const roofClasses: readonly (AtlasClass | PartClass)[] = [
 export const PAINTED_CLASSES: ReadonlySet<string> = new Set(['building', 'building_daytime']);
 /** Roof paints a theme has (theme.ts `roofPaints`). */
 export const ROOF_PAINT_COUNT = 12;
+/**
+ * The paints of roofs before the present-day map: dry palm thatch, clay tile or rusting iron, and
+ * the bare stone of a building in ruins.
+ */
+export const OLD_ROOF_PAINTS = {
+  thatch: [2, 3, 4, 12],
+  old: [1, 1, 10, 6],
+  broken: [5],
+} as const;
+/**
+ * In a building's paint byte, over the paint (`PAINT_MASK`): it stood before the present-day map
+ * (history/), and its place or shape is a guess.
+ */
+export const PAINT_MASK = 15;
+export const PastBit = { past: 16, guess: 32 } as const;
 
 /** The class a feature's cells draw in; everything but its drawing keeps the pipeline class. */
 export const cellClassName = (className: string, kind: unknown): string =>

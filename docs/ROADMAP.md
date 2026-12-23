@@ -8,8 +8,8 @@ Work phase by phase. Each phase ends with its acceptance criteria met, tests gre
 
 ## Next steps
 
-1. Prepare Phase 4: audit the dates in the published tiles. Historical facts and institutional founding dates do not automatically date the current mapped footprint.
-2. Finish Phase 4 with the legend note about undated features before starting Phase 5.
+1. **(Naga)** Fill the gap between 1887 and 2016. The best lead is the 1:5,000 US Army town plan of 1944, compiled from a 1939 survey; then aerial and satellite pictures from the 1940s on.
+2. A "Watch Naga grow" tour over the timeline's stops (Phase 5).
 3. Keep additional Life features queued while completing the timeline.
 
 ## Phase 0 — Scaffold
@@ -111,20 +111,24 @@ Phase 3 also built orbit mode (tilt up to 60°, rotation, extruded 3D buildings)
 
 **Tasks**
 - [x] Shared date schemas, OSM date parsing, curated start/end-year merging, and generated meta `yearRange`.
-- [x] Year state in the store and share URLs, URL restoration, and tour-step year state. Renderer `setYear()` remains a stub, so these do not yet change the map.
-- [ ] Legend note about undated features.
+- [x] Year state in the store and share URLs, URL restoration, and tour-step year state. 
+- [x] A slider that steps through a city's sourced years, with playback, notes and sources.
+- [x] The map drawn as each year was: the present-day map less what satellites first saw later, and before it the pack's own sourced features, illustrated houses and countryside.
+- [x] A note about undated features: the timeline says what each year rests on, and undated features no longer show before the present-day map begins.
+- [x] Measured years: today's buildings and streets stand in on ground that satellites show was built-up by then.
+- [x] **(Naga)** Stops for 1573, 1575, 1595, 1750, 1792, the 1840s, 1887, 1939, 1945, 1976, 1990, 2000, and 2016 to 2023.
 
-The current published metadata spans 1901–2026, but the curated landmark pack has only two feature start dates, no end dates and no name histories. Audit tile-level dates separately; neither the meta range nor dated facts proves that a historical city view is complete.
+The current published metadata spans 1901–2026, but the curated landmark pack has only two feature start dates, no end dates and no name histories. Audit tile-level dates separately; neither the meta range nor dated facts proves that a historical city view is complete. The timeline therefore uses the pack's `history/` and not those dates.
 
 **Accept when**
-- The legend explains how undated features are represented.
+- The timeline explains how undated and estimated features are represented.
 
 ## Phase 5 — Historical depth
 
 **Tasks**
 - [ ] Georeferenced historic map underlays (`cities/<slug>/historic-maps`) with year ranges.
 - [x] Standalone curated landmark geometry supported by the pipeline and used for surviving heritage structures that lack an OSM identity. This supplies groundwork for historical geometry.
-- [ ] Standalone geometry for demolished landmarks.
+- [x] Standalone geometry for what is gone (`history/timeline.json`), placed by description until an old map is traced.
 - [ ] "Then/now" photo pairs in the facts dialog.
 - [ ] UI string translations keyed by language code, loaded per city's declared languages.
 - [ ] **(Naga)** Street renaming data for the Centro.
@@ -322,3 +326,5 @@ Performance budgets and hardware measurements are documented in `ARCHITECTURE.md
 - **2026-11-05 — Manananggal redrawn.** The stretched font glyph is now a pixel-art sheet painted in code and seen from above, as the map is: parted hair, arms reaching ahead, bat wings with finger bones, and entrails trailing behind, in colors that hold on the night map. It beats in bursts and glides, turns to face where it flies, folds its wings into a cloak to land, and lets out its tongue over the roof. Its legs are one still frame. The wings, entrails and tongue follow common descriptions of the folklore; the hair and dress are cartoon choices.
 - **2026-11-05 — Night lights and water.** Buildings keep their own window hours through a render-only `building_daytime` class and optional `life.windows`, and bakeries light up before dawn. Water shows depth and muddy banks, the sun glitters on rivers and flooded paddies, and moving boats trail wakes, all behind `waterDetail`. `shadeTex` is now RGBA8 and `MAX_CLASSES` 57. No simulation or tile change. Illustrative.
 - **2026-12-22 — A map made of characters.** The owner turned down painted art with letters laid over it. Every pass now draws into a half-size scene nobody sees, and two small programs turn that into one character a cell of an even grid pinned to the ground, on near-black: a density ramp per material, lines along the borders of streets, roofs and water, and shape matching where light changes inside a cell. Names are printed over them. The letters the older layers drew on roofs, streets, water, grass and shadows are gone. No GPU figure has been taken yet, and the light theme has no paper of its own.
+- **2026-12-23 — The year timeline.** Naga can be seen from 1573 to today. Every stop before the present is a set of tiles of its own, made in the tile worker from the pack's `history/` (`packages/renderer/src/history/`), so labels, lights and Life follow the year and the present day costs nothing more. No tile rebuild: the archive is unchanged. Before 2016 there is no map to draw from: until 1945 the houses are illustration, and for 1976, 1990 and 2000 today's buildings stand in on ground that satellites show was built-up. Trees and grass are illustration, estimated places are dimmed, and the notes say so. The accuracy of the old places rests on written descriptions, not on a surveyed plan.
+- **2026-12-23 — The map menu.** The map's controls moved from the bottom left into one menu beside the search (`M`), because the old rows hid most choices behind buttons that cycled, and hid speech and emoji until they could show. Every choice is now on show and one click away, and a control that can't be used says why. The menu starts open on wide screens and stays open while the map is used; on phones it gives way to the map. With it closed, a line under the buttons names what isn't live, with a way back. Only readouts are left at the bottom left.

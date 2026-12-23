@@ -12,6 +12,7 @@ apps/web/public/tiles
 *.md
 
 # Compact source snapshots and authored reference fixtures
+packages/content/cities/*/history/first-seen.json
 packages/data/scripts/__fixtures__/additional-site-parents.json
 packages/data/scripts/__fixtures__/ateneo-vegetation.json
 packages/data/scripts/__fixtures__/balatas-school-parents.json

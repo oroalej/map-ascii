@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "tsx scripts/build.ts",
+    "built-up": "tsx scripts/built-up.ts",
     "fetch-tiles": "tsx scripts/fetch-tiles.ts",
+    "first-seen": "tsx scripts/first-seen.ts",
     "publish-tiles": "tsx scripts/publish-tiles.ts",
     "typecheck": "tsc --noEmit"
   },

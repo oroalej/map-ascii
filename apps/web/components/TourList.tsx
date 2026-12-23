@@ -1,9 +1,14 @@
 'use client';
 import type { Tour } from '@atlas/shared';
+import { useRef } from 'react';
+import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useAtlasInstance } from '@/state/store';
 import { tourControls, tourSlug, useTourStore } from '@/state/tour';
-import type { TourGroup } from './TourMenu';
-import styles from './TourMenu.module.css';
+import styles from './TourList.module.css';
+
+export type TourGroup = { id: string; label: string };
+
+/** The city's tours, and a button to start each. */
 export function TourList({
   id,
   tourGroups,
@@ -11,6 +16,9 @@ export function TourList({
   id: string;
   tourGroups?: readonly TourGroup[] | undefined;
 }) {
+  const ref = useRef<HTMLUListElement>(null);
+  // Space then pauses the tour just started, rather than pressing a button.
+  useFocusReturn(ref, mapCanvas);
   const status = useTourStore((s) => s.dataStatus);
   const tours = useTourStore((s) => s.tours);
   const ready = useAtlasInstance((s) => s.atlas !== null);
@@ -36,7 +44,7 @@ export function TourList({
     </li>
   );
   return (
-    <ul id={id} className={styles.list} aria-label="Tours">
+    <ul ref={ref} id={id} className={styles.list} aria-label="Tours">
       {status === 'error' && (
         <li>
           <button type="button" onClick={() => void tourControls.load()}>

@@ -7,7 +7,16 @@ import {
   resolveProcessionSchedules,
   ProcessionScheduleError,
 } from '@atlas/shared';
-import { City, contentSchemas, dialogueCatalog, TilesLock } from '@atlas/shared/schemas';
+import {
+  BuiltUp,
+  City,
+  contentSchemas,
+  dialogueCatalog,
+  FirstSeen,
+  historyTimeline,
+  TilesLock,
+  type HistoryTimeline,
+} from '@atlas/shared/schemas';
 import type { z } from 'zod';
 
 /**
@@ -45,6 +54,11 @@ export type CityPack = {
   content: ContentBundle;
   dialogue?: DialogueCatalog;
   tilesLock?: TilesLock;
+  /**
+   * The year timeline (`history/`): the sourced past, the ground satellites measured as built-up,
+   * and when buildings were first seen.
+   */
+  history?: { timeline: HistoryTimeline; builtUp?: BuiltUp; firstSeen?: FirstSeen };
 };
 
 export type ContentError = { file: string; message: string };
@@ -255,8 +269,35 @@ export async function loadCityPacks(
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
       : undefined;
 
+    const timelinePath = join(dir, 'history', 'timeline.json');
+    const timeline = (await exists(timelinePath))
+      ? await readValid(timelinePath, historyTimeline(city.languages), toFile(timelinePath), errors)
+      : undefined;
+    const builtUpPath = join(dir, 'history', 'built-up.json');
+    const builtUp = (await exists(builtUpPath))
+      ? await readValid(builtUpPath, BuiltUp, toFile(builtUpPath), errors)
+      : undefined;
+    const measured = builtUp?.years.at(-1);
+    if (timeline && measured !== undefined && measured >= timeline.map_from)
+      errors.push({
+        file: toFile(builtUpPath),
+        message: `years: ${measured} must be before the timeline's map_from, ${timeline.map_from}`,
+      });
+    const firstSeenPath = join(dir, 'history', 'first-seen.json');
+    const firstSeen = (await exists(firstSeenPath))
+      ? await readValid(firstSeenPath, FirstSeen, toFile(firstSeenPath), errors)
+      : undefined;
+
     if (errors.length === before)
-      packs.push({ city, content, ...(dialogue && { dialogue }), ...(tilesLock && { tilesLock }) });
+      packs.push({
+        city,
+        content,
+        ...(dialogue && { dialogue }),
+        ...(tilesLock && { tilesLock }),
+        ...(timeline && {
+          history: { timeline, ...(builtUp && { builtUp }), ...(firstSeen && { firstSeen }) },
+        }),
+      });
   }
 
   return { packs, errors };

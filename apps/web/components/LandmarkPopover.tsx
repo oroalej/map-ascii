@@ -11,7 +11,7 @@ import {
   type Side,
 } from '@/lib/popover';
 import { TOOLTIP_INSET } from '@/lib/tooltip';
-import { useAtlasInstance } from '@/state/store';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { LandmarkDetails, type LandmarkDetailsProps } from './LandmarkDetails';
 import { focusFacts, publishFactsVisible } from './facts-visibility';
 import styles from './LandmarkFacts.module.css';
@@ -61,7 +61,10 @@ export function LandmarkPopover({
       };
       const projected = atlas.project(anchor),
         point: [number, number] = [rect.left + projected[0], rect.top + projected[1]];
-      const footer = attribution?.getBoundingClientRect();
+      // The open timeline sits above the attribution.
+      const footer = (
+        document.querySelector<HTMLElement>('[data-timeline-bar]') ?? attribution
+      )?.getBoundingClientRect();
       const placementViewport = {
         ...viewport,
         height: Math.max(
@@ -110,6 +113,9 @@ export function LandmarkPopover({
       if (frame === null) frame = requestAnimationFrame(place);
     };
     const off = atlas?.on('camerachange', schedule);
+    const offTimeline = useAtlasStore.subscribe((s, prev) => {
+      if (s.timelineOpen !== prev.timelineOpen) schedule();
+    });
     window.addEventListener('resize', schedule);
     const visual = window.visualViewport;
     visual?.addEventListener('resize', schedule);
@@ -122,6 +128,7 @@ export function LandmarkPopover({
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       off?.();
+      offTimeline();
       observer.disconnect();
       window.removeEventListener('resize', schedule);
       visual?.removeEventListener('resize', schedule);

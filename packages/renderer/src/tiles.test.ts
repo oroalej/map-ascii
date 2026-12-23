@@ -130,6 +130,18 @@ describe('RequestQueue', () => {
     queue.done('residential/16/2/0');
     expect(queue.size).toBe(0);
   });
+  it('keeps the tiles of another year apart, and asks for them before the year it leaves', () => {
+    const sent: string[] = [];
+    const queue = new RequestQueue((_tile, key) => sent.push(key), 1);
+    const old = { ...tile(3), era: 1887 };
+    queue.want([tile(1), tile(2)], 'view');
+    queue.want([old], 'era');
+    queue.done('16/1/0');
+    expect(sent).toEqual(['16/1/0', '1887@16/3/0']);
+    expect(tileKey(ancestorAt(old, 14))).toBe('1887@14/0/0');
+    expect(findAncestor(old, 7, (key) => key === '15/1/0')).toBeNull();
+    expect(findAncestor(old, 7, (key) => key === '1887@15/1/0')).toMatchObject({ era: 1887 });
+  });
   const tile = (x: number, z = 16) => ({ z, x, y: 0 });
   const setUp = () => {
     const sent: string[] = [];
