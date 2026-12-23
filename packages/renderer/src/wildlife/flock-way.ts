@@ -1,7 +1,8 @@
 /**
  * Where the swallows gather at sunset (flock.ts), the round they fly there, and the shape of their
  * flock. The place and the round follow from the tile alone and the shape from the shared time, so
- * every visitor sees the same flock, wherever they come from.
+ * all who look at a flock see it alike. Which of two homes close together has one may depend on the
+ * way a visitor came (`homesIn`).
  */
 import {
   localMetricProjection,
@@ -20,6 +21,8 @@ import { smooth } from './roost-trees';
 import type { LngLat } from './scene';
 
 export const HOME = {
+  /** How deep its tile is: a coarser one stands in for those that are still loading, and has none. */
+  tile: 16,
   /**
    * How far from the edges of its tile it is, as a share of the tile's side, which is some 600 m: so
    * most of what is around it is in there too.
@@ -60,22 +63,22 @@ export const WAY = {
 
 export const SHAPE = {
   /** The most birds a flock has. */
-  birds: 320,
+  birds: 300,
   /** From its middle to its edge where it is a ball, m, and how many times as long it gets. */
-  radius: 32,
-  long: [0.95, 1.7],
+  radius: 36,
+  long: [0.95, 1.55],
   /** How far its ends hang back or run ahead of its middle, as a share of its length. */
   bend: 0.42,
   /** How much of its width a neck takes at most. */
-  neck: 0.75,
+  neck: 0.55,
   /** How far the birds drift in it, m, all of a part of it together and each by itself. */
-  drift: 6.5,
-  own: 1.3,
+  drift: 5,
+  own: 0.5,
   /**
    * How far ahead on the round those at its front are, m for each m from its middle: a turn runs
    * through the flock as fast as they fly over this.
    */
-  ahead: 0.45,
+  ahead: 0.4,
 } as const;
 
 const TAU = 2 * Math.PI;
@@ -380,9 +383,9 @@ const ways = new Map<number, Way>();
 const LOOKS = 2;
 
 /**
- * The homes whose flock may show in the bounds, `reach` m around them; or undefined while there are
- * tiles that have not been looked through, which may have a better one nearby. One that has a flock
- * in the air by now goes before any other.
+ * The homes whose flock may show in the bounds, `reach` m around them; or undefined in a frame with
+ * tiles that had not been looked through, which may have a better one nearby. One that has a flock
+ * in the air by now goes before any other, so nobody has to leave because the map moves on.
  */
 export function homesIn(
   tiles: readonly LifeTile[],
@@ -393,6 +396,7 @@ export function homesIn(
   const all: Omit<Home, 'way'>[] = [];
   let left = LOOKS;
   for (const tile of tiles) {
+    if (tile.tile.z < HOME.tile) continue;
     let known = found.get(tile.life);
     if (!known) {
       if (!left--) return undefined;
@@ -400,6 +404,7 @@ export function homesIn(
     }
     if (known.home) all.push(known.home);
   }
+  if (left < LOOKS) return undefined;
   if (!all.length) return [];
   all.sort((a, b) => +has(b.seed) - +has(a.seed) || a.rank - b.rank);
   const { to } = localMetricProjection(all[0]!.at);

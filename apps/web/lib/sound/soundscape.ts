@@ -281,8 +281,8 @@ export function startSoundscape(
         player.answerOf(`strike ${s.strike!.id}`, true),
       );
     bats.step(s, now / 1000).forEach(cry);
-    // Made ahead of time, or the first split would be heard late.
-    if (s.swarms.length) player.prepare('flockRush');
+    // Made ahead of time, or a half of the first split would be heard late.
+    if (s.swarms.length) player.prepare('flockRush', true);
     swarms.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);

@@ -28,6 +28,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
 }
 import type { EmojiInView } from './life/emoji-view';
 import { LifeWorld } from './life/simulate';
+import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
 import * as TouchModule from './touch';
@@ -506,6 +507,28 @@ describe('live motion preference', () => {
     atlas.setScene(null);
     expect(cover(300)).toBeLessThan(1);
     await vi.dynamicImportSettled();
+  });
+  it('has the wild animals neither heard nor listed while a story keeps the city away', async () => {
+    const chorus = { calls: [], hops: [], hush: 0, count: 3 };
+    const flock = { lng: 0, lat: 0, birds: 300, turns: 0 };
+    vi.spyOn(Wildlife.prototype, 'chorus', 'get').mockReturnValue(chorus);
+    vi.spyOn(Wildlife.prototype, 'swarms', 'get').mockReturnValue([flock]);
+    draw(500);
+    await vi.dynamicImportSettled();
+    const heard = () => {
+      const { frogs, swarms } = atlas.getSurroundings();
+      return [frogs.count, swarms.length];
+    };
+    expect(heard()).toEqual([3, 1]);
+    const story = { name: '', still: 0, length: 10, acts: [] };
+    atlas.setScene({ ...story, quiet: true });
+    expect(heard()).toEqual([0, 0]);
+    // The legend doesn't list them either.
+    draw(1000);
+    draw(1300);
+    expect(lookFixture.look.mock.calls.at(-1)![1].frogs).toBe(false);
+    atlas.setScene(story);
+    expect(heard()).toEqual([3, 1]);
   });
 
   it('shows the shown morning its mist, drifts it slowly, and lifts it by storm, hour and quality', async () => {

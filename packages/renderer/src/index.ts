@@ -1489,7 +1489,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : undefined,
       wet: wetness?.wet,
       showers,
-      frogs: !!wildlife?.chorus.count,
+      frogs: !!wildShown()?.chorus.count,
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       fog: knobs.clouds ? fog : 0,
@@ -1783,6 +1783,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let packedFor: VisibleAgent[] | undefined;
   /** Those of them on screen: none while a story keeps today's city away. */
   const agentsShown = () => (playbill.story?.quiet ? [] : lifeAgents);
+  /** What the wild animals do besides, which goes with them. */
+  const wildShown = () => (playbill.story?.quiet ? undefined : wildlife);
   /** Step pacing (pacing.ts `stepDue`): when the last step was asked for and how long it took. */
   let stepAskedAt = -Infinity;
   /**
@@ -3678,6 +3680,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           };
         }
         const { scene, lighting, crowned, lined } = still!;
+        const wild = wildShown();
         const drawn = drawings &&
           placement &&
           roadLayers && {
@@ -3688,7 +3691,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: agentsShown(),
             followed: ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() && !playing?.of.quiet ? drawnLife?.puffs : undefined,
-            touches: wildlife?.touches.length ? [...touching, ...wildlife.touches] : touching,
+            touches: wild?.touches.length ? [...touching, ...wild.touches] : touching,
             carried,
             fixtures: shownFixtures(),
             clock: {
@@ -4563,8 +4566,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         viewBounds(),
         shops.map(({ lamp }) => lamp),
       ),
-      frogs: wildlife?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
-      swarms: wildlife?.swarms ?? [],
+      frogs: wildShown()?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
+      swarms: wildShown()?.swarms ?? [],
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

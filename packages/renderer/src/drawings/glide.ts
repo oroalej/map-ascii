@@ -58,6 +58,12 @@ const MARGIN = 1 << 30;
 let into = new Float64Array(512);
 /** What `hide` found: a byte a character of those that somebody is in front of. */
 let hidden = new Uint8Array(4 * TRAY);
+/**
+ * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/flock.ts), a star round
+ * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
+ * be some that blink at any time if one gave way wherever two meet.
+ */
+const isFree = ({ stamp, bare }: Mover) => bare && stamp.cells.includes(Role.glow);
 const rowsOf = (bytes: number) => Math.ceil(bytes / TRAY);
 
 /**
@@ -100,7 +106,12 @@ export function hide(
         if (who & MARGIN) {
           if (offX * 2 < w && offY * 2 < h && (movers[one]!.solid || !movers[other]!.solid))
             return true;
-        } else if (offX < mostX && offY < mostY) return true;
+        } else if (
+          offX < mostX &&
+          offY < mostY &&
+          !(isFree(movers[one]!) && isFree(movers[other]!))
+        )
+          return true;
       }
     return false;
   };

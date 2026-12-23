@@ -102,6 +102,9 @@ const TAUT: Wing = { push: [300, 980], rustle: [1100, 0.16], dull: 2600 };
 /** Swallows by the hundred: soft, or their feathers would add up to a hiss. */
 const MANY: Wing = { push: [480, 1200], rustle: [1600, 0.25], dull: 2400 };
 
+/** Who flies by close in the loop: few birds, heard over and over, as each takes 5 ms to make. */
+const CLOSE = { birds: 10, times: 6 } as const;
+
 /** The air that a whole flock moves: noise around `pitch`, without its top. */
 const draft = (n: number, pitch: number | Curve, rand: Rand, loop: boolean) =>
   filter(filter(noise(n, rand), 'band', pitch, 0.7, loop), 'low', 1700, 0.6, loop);
@@ -118,16 +121,18 @@ export const WING_LOOPS = {
       draft(n, 820, rand, true).map((v, i) => v * (0.2 + 0.8 * breath[i]!)),
       0.35,
     );
-    for (let i = 0; i < 60; i++) {
-      const start = Math.floor(n * rand());
+    for (let i = 0; i < CLOSE.birds; i++) {
       const rate = between(rand, 11, 15);
       const passes: Flight = {
         seconds: between(rand, 0.7, 1.2),
         rate: [0, rate, 1, 0.9 * rate],
         force: [0, 0, 0.45, 1, 1, 0],
       };
-      const level = between(rand, 0.25, 1) ** 3 * (0.25 + 0.75 * breath[start]!);
-      mix(out, wingbeats(MANY, passes, rand), level, start);
+      const bird = wingbeats(MANY, passes, rand);
+      for (let k = 0; k < CLOSE.times; k++) {
+        const start = Math.floor(n * rand());
+        mix(out, bird, between(rand, 0.25, 1) ** 3 * (0.25 + 0.75 * breath[start]!), start);
+      }
     }
     return out;
   },
