@@ -1,0 +1,169 @@
+import type { Surroundings } from '@atlas/renderer';
+import { carryOf } from './carry';
+import { SHOT_GAIN, type Level } from './mix';
+import type { ShotName } from './synth';
+import { atHand, closeness, fade, hearFrom, nearness, ramp } from './view';
+
+/** One sound of one animal, now; `who` always has the same take of it. */
+export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
+type Chorus = Surroundings['frogs'];
+type Cue = Chorus['calls'][number];
+
+/** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
+const FEW = 2;
+const AT_A_TIME = 0.5;
+/** This share of the frogs are little ones, which say "pip". */
+const LITTLE = 0.28;
+/** A frog that lands in the water is a small thing: a higher plop than a pebble's, and softer. */
+const SMALL_PLOP = { rate: 1.4, gain: 0.5 } as const;
+/** The visitor's cursor sent them off if it hushes at least this share of them. */
+const SCARED = 0.02;
+/** Nothing quieter than this is worth a voice. */
+const FAINT = 0.004;
+/** What a look tells is new only if the last one was no longer ago than this, s. */
+const STALE = 1;
+
+/** A stable share (0-1) of a frog, by which one it is. */
+const trait = (id: number, salt: number) => {
+  let hash = Math.imul(Math.floor(id) ^ salt, 0x9e3779b1);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
+  return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296;
+};
+
+/** The voice a frog has for life: how big it is, and so its pitch and its way of croaking. */
+export const frogVoice = (id: number) => {
+  const little = trait(id, 1) < LITTLE;
+  return {
+    name: little ? 'frogPip' : 'frogCroak',
+    rate: (little ? 0.88 : 0.86) + 0.32 * trait(id, 2),
+    who: Math.floor(1000 * trait(id, 3)),
+  } as const;
+};
+
+/** Tells which of the things that frogs did in the last second or so are new. */
+class Fresh {
+  /** When the newest one so far began, on Life's clock. */
+  private last = -Infinity;
+  /** Those begun since the last look; what was under way before its frog came into view isn't. */
+  of<T extends Cue>(cues: readonly T[], known: boolean): readonly T[] {
+    if (!cues.length) return cues;
+    const { last } = this;
+    // From what is there now, so that a clock that starts over is followed.
+    this.last = Math.max(...cues.map(({ at }) => at));
+    return known ? cues.filter(({ at }) => at > last) : [];
+  }
+}
+
+/** Of what frogs do at once, the few nearest are heard. */
+class Few {
+  private recent: { near: number; at: number }[] = [];
+  /** Whether one that is as `near` as that is heard, too. */
+  admit(near: number, now: number) {
+    this.recent = this.recent.filter(({ at }) => now - at < AT_A_TIME);
+    if (this.recent.filter((other) => other.near >= near).length >= FEW) return false;
+    if (this.recent.length >= 2 * FEW) return false;
+    this.recent.push({ near, at: now });
+    return true;
+  }
+}
+
+/** The frogs drawn after rain: each croak as it is seen, and where they land when they leap. */
+export class Frogs {
+  private looked = -Infinity;
+  private croaks = new Fresh();
+  private jumps = new Fresh();
+  private croaking = new Few();
+  private jumping = new Few();
+
+  /** What they did since the last look, at `now` (s). */
+  step(s: Surroundings, now: number): Cry[] {
+    const known = now - this.looked < STALE;
+    this.looked = now;
+    const { calls, hops, hush } = s.frogs;
+    const loud = nearness(s.zoom) * (0.85 + 0.15 * Math.random());
+    const out: Cry[] = [];
+    for (const cue of this.croaks.of(calls, known)) {
+      const { name, rate, who } = frogVoice(cue.id);
+      const from = hearFrom(s, cue);
+      const near = closeness(from, carryOf(name));
+      const gain = SHOT_GAIN[name] * loud * fade(near);
+      if (gain < FAINT || !this.croaking.admit(near, now)) continue;
+      out.push({
+        ...{ name, who },
+        rate: rate * (0.98 + 0.04 * Math.random()),
+        level: { gain, pan: 0.7 * from.pan, near },
+      });
+    }
+    for (const { wet, ...cue } of this.jumps.of(hops, known)) {
+      const name = wet ? 'plop' : 'frogHop';
+      const from = hearFrom(s, cue);
+      // Whoever sends them off hears them go, off to the side too.
+      const near = (hush > SCARED ? atHand : closeness)(from, carryOf(name));
+      const small = wet ? SMALL_PLOP : { rate: 1, gain: 1 };
+      const gain = SHOT_GAIN[name] * small.gain * loud * fade(near);
+      if (gain < FAINT || !this.jumping.admit(near, now)) continue;
+      out.push({
+        name,
+        rate: small.rate * (0.9 + 0.2 * trait(cue.id, 2)),
+        level: { gain, pan: 0.7 * from.pan, near },
+      });
+    }
+    return out;
+  }
+}
+
+/** A field that was hushed takes this long to find its voice again, s, once nobody is close. */
+const FINDS_VOICE = 8;
+/** How far the cursor has hushed a field of frogs, 0-1: at once, and back only slowly. */
+export class Hush {
+  private level = 0;
+  private looked = -Infinity;
+  step(hush: number, now: number) {
+    this.level = Math.max(hush, this.level - (now - this.looked) / FINDS_VOICE);
+    this.looked = now;
+    return this.level;
+  }
+}
+
+/** Bats are heard from this zoom on, and as loud as they get at the other. */
+const BATS_FROM = [17.4, 19] as const;
+/** One of so many nearest flits by, and it is that long until another does, s. */
+const NEAREST = 3;
+const FLIT_GAP = [1.3, 3.6] as const;
+/** The same for the squeak of one of them. */
+const SQUEAK_GAP = [9, 24] as const;
+
+const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+
+/** The bats close by: now and then the wings of one, however many there are, and rarely a squeak. */
+export class Bats {
+  /** When one may flit by again, and when one squeaks, s: not as soon as the first is near. */
+  private flits = -Infinity;
+  private squeaks: number | undefined;
+
+  step(s: Surroundings, now: number): Cry[] {
+    const loud = ramp(...BATS_FROM, s.zoom);
+    if (loud <= 0 || now < Math.min(this.flits, this.squeaks ?? Infinity)) return [];
+    const near = [];
+    for (const agent of s.agents) {
+      if (agent.bird?.species !== 'bat') continue;
+      const from = hearFrom(s, agent);
+      const close = closeness(from, carryOf('wingsBat'));
+      if (close > 0) near.push({ near: close, pan: 0.7 * from.pan });
+    }
+    if (!near.length) {
+      this.squeaks = undefined;
+      return [];
+    }
+    this.squeaks ??= now + within(SQUEAK_GAP) / 2;
+    const flits = now >= this.flits;
+    if (flits) this.flits = now + within(FLIT_GAP);
+    else this.squeaks = now + within(SQUEAK_GAP);
+    const name = flits ? 'wingsBat' : 'batChirp';
+    near.sort((a, b) => b.near - a.near);
+    const bat = near[Math.floor(Math.random() * Math.min(NEAREST, near.length))]!;
+    const gain = SHOT_GAIN[name] * loud * fade(bat.near);
+    if (gain < FAINT) return [];
+    return [{ name, rate: 0.92 + 0.16 * Math.random(), level: { ...bat, gain } }];
+  }
+}

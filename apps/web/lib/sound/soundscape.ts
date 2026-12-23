@@ -12,9 +12,12 @@ import { carryOf } from './carry';
 import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
+import { Bats, Frogs, Hush, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
+/** And how often it looks for frogs once there are any, so that a croak is heard as it is seen. */
+const FROGS_MS = 60;
 /** No two calls start within this long of each other. */
 const CALL_GAP_MS = 400;
 /** A burst is heard if it broke this recently, s, and only this long after another, in ms. */
@@ -160,8 +163,10 @@ export function startSoundscape(
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const id = (whom = tap.agent.inspectionId);
-      if (id !== undefined) answered.set(id, performance.now());
+      const { kind, inspectionId: id, drawSeed } = tap.agent;
+      if (kind === 'bird' && !flights.answers(performance.now() / 1000)) return;
+      whom = id ?? drawSeed;
+      if (whom !== undefined) answered.set(whom, performance.now());
       // Whoever may be poked again has one voice, too.
       who = tap.reply ? id : hornOf(tap.agent);
     } else if ('feature' in tap) whom = buildingOf(tap.feature);
@@ -182,6 +187,15 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const flights = new Flights();
+  const bats = new Bats();
+  const frogs = new Frogs();
+  const hush = new Hush();
+  const cry = ({ name, level, rate, who }: Cry) => player.play(name, level, 0, rate, who);
+  let frogsAbout = false;
+  const playFrogs = () => {
+    if (!frogsAbout || !player.running) return;
+    frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
+  };
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -226,6 +240,8 @@ export function startSoundscape(
   };
   const tick = () => {
     const s = atlas.getSurroundings();
+    // The last one may have jumped out of sight just now.
+    frogsAbout = s.watched && (s.frogs.count > 0 || s.frogs.hops.length > 0);
     if (!s.watched) {
       player.suspend();
       return;
@@ -238,7 +254,8 @@ export function startSoundscape(
     }
     const now = performance.now();
     const heard = crowds(s, local);
-    player.setLoops(loopLevels(s, local, heard, now / 1000), now);
+    const hushed = hush.step(s.frogs.hush, now / 1000);
+    player.setLoops(loopLevels(s, local, heard, now / 1000, hushed), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     for (const { name, level, delay, rate, take } of walkers.step(
       s,
@@ -247,8 +264,9 @@ export function startSoundscape(
       local,
     ))
       player.play(name, level, delay, rate, take);
-    for (const { name, level, delay, rate } of flights.step(s, now / 1000, answered))
+    for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
+    bats.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
@@ -277,12 +295,12 @@ export function startSoundscape(
   const gestures = ['pointerup', 'click', 'keydown'] as const;
   for (const gesture of gestures) window.addEventListener(gesture, unlock);
   // The first tick waits its turn: an error in it here would leave nobody able to stop the rest.
-  const timer = window.setInterval(tick, TICK_MS);
+  const timers = [window.setInterval(tick, TICK_MS), window.setInterval(playFrogs, FROGS_MS)];
   return () => {
     stopped = true;
     offInteract();
     offClick();
-    window.clearInterval(timer);
+    for (const timer of timers) window.clearInterval(timer);
     for (const gesture of gestures) window.removeEventListener(gesture, unlock);
     player.close();
   };

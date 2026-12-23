@@ -7,6 +7,7 @@ import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
 import type { GroundReply } from './touch/touches';
+import type { Chorus } from './wildlife/scene';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -57,6 +58,8 @@ export type Surroundings = {
   nearby: Nearby;
   /** What is underfoot at a place on the ground; nothing outside the view. */
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
+  /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
+  frogs: Chorus;
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
@@ -79,6 +82,7 @@ export type SoundingAgent = Pick<
   | 'peddler'
   | 'fieldLabel'
   | 'emoji'
+  | 'rider'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'

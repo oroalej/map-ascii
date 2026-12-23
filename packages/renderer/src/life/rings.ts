@@ -25,7 +25,7 @@ export const DROPS = {
   splash: 0.42,
 } as const;
 
-/** One fish in each block of 32 by 16 characters, every `period` seconds: `><>`, then its ring. */
+/** One fish in each block of 32 by 16 characters, every `period` seconds: `~0>`, then its ring. */
 export const LEAPS = { block: [5, 4], period: 90, out: 0.7, ring: 2 } as const;
 
 /**

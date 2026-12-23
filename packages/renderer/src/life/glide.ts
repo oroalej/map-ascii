@@ -101,6 +101,18 @@ const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Sta
 export const sameOrder = (a: readonly VisibleAgent[], b: readonly VisibleAgent[]) =>
   a.length === b.length && a.every((agent, i) => keyOf(agent) === keyOf(b[i]!));
 
+/**
+ * The `drawn` list as the cells take it, with whoever joined the answer's agents after them: those are
+ * back where the `answer` has them, or they would move on while the cells stay.
+ */
+export const asAnswered = (drawn: readonly VisibleAgent[], answer: readonly VisibleAgent[]) =>
+  drawn.map((agent, i): VisibleAgent => {
+    const from = answer[i];
+    if (!from) return agent;
+    const { lng, lat, ahead, side } = from;
+    return { ...agent, lng, lat, ahead, side };
+  });
+
 export class Glide {
   /** The answers from the last one reached on, and the clock: seconds of Life, less the stalls. */
   private answers: { view: FrameView; at: number }[] = [];
