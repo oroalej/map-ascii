@@ -20,8 +20,10 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type { PeddlerConfig, PeddlerProp, PeddlerServing } from '@atlas/shared';
+import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } from '@atlas/shared';
 import { Buyers, type Buying } from './buyers';
+import { Narrows } from './narrows';
+import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
@@ -851,6 +853,8 @@ export type LifeEnv = {
   /** Observer-only city calendar and same-frame lighting/weather choice. */
   date?: { epochDay: number; weekday: number; preview: boolean };
   folkloreDate?: FolkloreCalendar;
+  /** The city's day, where the map shows today's city; absent in a year of the past. */
+  today?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
@@ -10420,6 +10424,14 @@ export type VisibleAgent = {
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** People with a bag of garbage for the truck. */
+  bag?: true;
+  /** One of a crew at work on the street: what they do there, and what a flagger shows. */
+  work?: StreetWork;
+  /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
+  works?: WorksThing;
+  /** A garbage truck with its hopper open. */
+  loading?: true;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -10436,7 +10448,7 @@ export type VisibleAgent = {
   candleSeed?: number;
   speech?: SpeechCue;
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
-  prop?: 'ball' | 'event';
+  prop?: 'ball' | 'event' | 'works';
   eventGround?: string;
   eventRole?: 'altar' | 'seated';
   eventFootprint?: { length: number; width: number };
@@ -11440,6 +11452,14 @@ export class LifeWorld {
   setFlyways(config: readonly FlywayConfig[] | undefined) {
     this.flyways = config ?? [];
   }
+  /** Whatever is in the way over part of a street. */
+  readonly narrows = new Narrows();
+  /** The garbage round and road repairs, where the pack has them. */
+  private works?: StreetWorks;
+  setWorks(config: RuntimeStreetWorks | undefined) {
+    this.works?.clear();
+    this.works = config && new StreetWorks(config, this);
+  }
   setPeddlers(config: readonly PeddlerConfig[] | undefined) {
     this.peddlerOrdinarySnapshot = undefined;
     this.peddlerGeneration++;
@@ -12282,6 +12302,7 @@ export class LifeWorld {
 
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
+    this.works?.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
     this.signalTaps = undefined;
@@ -14320,7 +14341,14 @@ export class LifeWorld {
     wind?: LifeEnv['wind'],
     weather?: Pick<
       LifeEnv,
-      'rain' | 'minutes' | 'season' | 'date' | 'folkloreDate' | 'sunAltitude' | 'windPreset'
+      | 'rain'
+      | 'minutes'
+      | 'season'
+      | 'date'
+      | 'folkloreDate'
+      | 'today'
+      | 'sunAltitude'
+      | 'windPreset'
     >,
     cellMeters = 0,
     cellAspect = DEFAULT_CELLS.aspect,
@@ -14892,6 +14920,7 @@ export class LifeWorld {
     this.stepPeddlers(clamped, zoom, env);
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
+    this.works?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16198,6 +16227,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+      this.works?.show(result, zoom, bounds, maxAgents);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16248,6 +16278,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+    this.works?.show(result, zoom, bounds, maxAgents);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);

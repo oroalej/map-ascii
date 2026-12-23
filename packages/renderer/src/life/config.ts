@@ -442,6 +442,7 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   ambulance: { accel: 1.6, brake: 2.5, maxBrake: 5.5, lateral: 2, turnRadius: 6 },
   police: { accel: 2, brake: 3, maxBrake: 6, lateral: 2.5, turnRadius: 5.5 },
   firetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
+  garbagetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>
   KINEMATICS[craft ?? ''] ?? KINEMATICS.default!;

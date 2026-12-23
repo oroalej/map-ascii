@@ -31,6 +31,8 @@ const crafts: Record<CraftType, string> = {
   'box-cart': 'Pushcart',
   'fry-cart': 'Frying cart',
   'flatbed-cart': 'Flatbed cart',
+  garbagetruck: 'Garbage truck',
+  roller: 'Road roller',
 };
 const figures: Record<PersonFigure, string> = {
   adult: 'Person',

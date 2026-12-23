@@ -45,8 +45,9 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
-  /** Grey, with a cane; or with a cap and a bag of tools (life/walker-kinds.ts). */
-  kind?: 'elder' | 'worker';
+  /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); or at work on the
+   * street, in a vest and a hard hat (life/street-works.ts). */
+  kind?: 'elder' | 'worker' | 'crew';
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
 };

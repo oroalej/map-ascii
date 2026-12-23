@@ -305,6 +305,7 @@ export function createWorkerHost(
       shopSchedule: options.cityLife?.schedules?.shops,
       flyways: options.cityLife?.flyways,
       peddlers: options.cityLife?.peddlers,
+      works: options.cityLife?.works,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
       tapTargets: true,

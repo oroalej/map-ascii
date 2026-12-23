@@ -254,6 +254,24 @@ export const FINE_PLANS = {
       'BErnEEnEEnEEnEEnErRLLVVVBBBB',
     ),
   ],
+  garbagetruck: [
+    // Shut, two of the crew on the step behind it.
+    both(
+      'NNWWWBBrBBBBrBBBBrBBBWWWBmBBBB',
+      'AoNsRRRrRRRRrRRRRrRRRsBRRRVVVB',
+      'AANsRRRrRRRRrRRRRrRRRsBRRRVVVB',
+    ),
+    // Its hopper open, while they load it.
+    both(
+      'NEEWWBBrBBBBrBBBBrBBBWWWBmBBBB',
+      'NKXKsRRrRRRRrRRRRrRRRsBRRRVVVB',
+      'NXKXsRRrRRRRrRRRRrRRRsBRRRVVVB',
+    ),
+  ],
+  roller: [
+    // Two drums, and the driver between them.
+    both('PPPsBBBBBsPPP', 'PPPsBAoABsPPP'),
+  ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.
     [

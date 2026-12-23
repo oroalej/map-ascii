@@ -1761,6 +1761,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               season: season?.id ?? null,
               date: emojiDate,
               folkloreDate,
+              ...(!inPast() && { today: folkloreDate.epochDay }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
             },

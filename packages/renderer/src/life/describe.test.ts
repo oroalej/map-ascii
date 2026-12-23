@@ -24,6 +24,7 @@ it('names every craft, species, pet and figure as simulated', () => {
     ['ambulance', 'Ambulance'],
     ['police', 'Police car'],
     ['firetruck', 'Fire truck'],
+    ['garbagetruck', 'Garbage truck'],
   ] as const)
     expect(describeAgent({ ...person, kind: 'vehicle', vehicle })).toBe(`${name} (simulated)`);
   expect(describeAgent({ ...person, kind: 'vehicle', vehicle: 'ambulance', parked: true })).toBe(

@@ -1,0 +1,44 @@
+/**
+ * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round and road
+ * repairs. Only where the city's pack has them, and only in today's city; without them nothing here
+ * runs, and nobody's day is any different.
+ */
+import type { RuntimeStreetWorks } from '@atlas/shared';
+import type { LngLatBounds } from './procession';
+import type { LifeEnv, LifeWorld, VisibleAgent } from './simulate';
+
+/** What someone at work on the street is doing; a flagger holds out red or green. */
+export type StreetWork = 'dig' | 'drill' | 'rake' | 'lean' | 'load' | 'stop' | 'go';
+
+/**
+ * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
+ * `side` its width, both in m. `amount` is how much of it there is, 0-1: how deep a pit is, how high
+ * a pile, how fresh a patch.
+ */
+export type WorksThing = {
+  kind: 'pit' | 'soil' | 'gravel' | 'patch' | 'cone' | 'sack';
+  length: number;
+  width: number;
+  amount?: number;
+};
+
+export class StreetWorks {
+  constructor(
+    private readonly config: RuntimeStreetWorks,
+    private readonly world: LifeWorld,
+  ) {}
+
+  step(dt: number, env: LifeEnv, zoom: number | undefined) {
+    void [dt, env, zoom, this.config, this.world];
+  }
+  /** Adds whoever and whatever is to be seen of them. */
+  show(
+    admitted: VisibleAgent[],
+    zoom: number,
+    bounds: LngLatBounds | undefined,
+    maxAgents: number,
+  ) {
+    void [admitted, zoom, bounds, maxAgents];
+  }
+  clear() {}
+}
