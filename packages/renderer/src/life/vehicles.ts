@@ -133,9 +133,9 @@ export const peddlerCartOffset = (craft: PeddlerCraft) => 0.7 + VEHICLES[craft].
 
 export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
 
-/** What the city's own crews drive: the garbage truck (life/garbage-round.ts), and the roller that
- * presses down a repaired road (life/road-repair.ts). */
-export type ServiceCraft = 'garbagetruck' | 'roller';
+/** What the city's own crews drive: the garbage truck (life/garbage-round.ts), the roller that presses
+ * down a repaired road (life/road-repair.ts), and the truck of who mends a line (life/line-repair.ts). */
+export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -448,6 +448,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: BAR,
     // The hopper at the back, a closed ribbed body, the cab.
     plan: ['TDBBBBBBBBDBBBGH', 'DDBBRRRRBBDBBRGB', 'TDBBBBBBBBDBBBGH'],
+  },
+  linetruck: {
+    fine: FINE_PLANS.linetruck,
+    height: 3,
+    length: 7,
+    width: 2.3,
+    speed: 0.8,
+    paints: [P.white],
+    mini: BAR,
+    // Lockers down its sides, the boom folded along its back, the cab.
+    plan: ['TAAAAAAABGBH', 'XCCCCCCCRRGB', 'TAAAAAAABGBH'],
   },
   roller: {
     fine: FINE_PLANS.roller,

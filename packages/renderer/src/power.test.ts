@@ -259,6 +259,17 @@ describe('a line that a storm brings down', () => {
     expect([burned.at(-1), power.outage, power.mayCut(post(0))]).toEqual([true, undefined, true]);
   });
 
+  it('has the crew work by a lamp of their own', () => {
+    cut();
+    power.tick(start + 5000, false);
+    const { version } = power;
+    power.tend(true);
+    power.tend(true);
+    expect([power.version - version, flash()]).toMatchObject([1, [{ lng: at(6)[0], own: true }]]);
+    power.tend(false);
+    expect(flash()).toEqual([]);
+  });
+
   it('is no matter for a crew when a visitor blew the fuse', () => {
     power.cut(post(0), [], start, false);
     expect(power.repaired(start + 5000, false)).toBe(false);

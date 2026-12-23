@@ -67,8 +67,10 @@ function wiredAt(fixture: StreetFixture): LngLat | undefined {
   return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 }
 
-/** The light of a line that comes down, on the ground under it. */
-function flareOf(at: LngLat): VisibleLamp {
+/** How far the lamp of whoever mends it shines, m. */
+const WORK_LIGHT = 13;
+/** A light at a line that is down, on all that is within `reach` m of it. */
+function lightAt(at: LngLat, reach: number): VisibleLamp {
   const { from } = localMetricProjection(at);
   const here: [number, number] = [at[0], at[1]];
   return {
@@ -76,8 +78,8 @@ function flareOf(at: LngLat): VisibleLamp {
     lat: at[1],
     center: here,
     pool: here,
-    east: from([FLARE.reach, 0]),
-    north: from([0, FLARE.reach]),
+    east: from([reach, 0]),
+    north: from([0, reach]),
     // White, and on the roofs as well.
     state: LampState.flood,
     seed: 0,
@@ -225,6 +227,13 @@ export class Power {
     this.candlesFrom = still ? -Infinity : now;
     this.changed(now);
   }
+  /** Whether the crew is at the line just now. */
+  tend(works: boolean) {
+    const fault = this.outage?.fault;
+    if (!fault || !!fault.tended === works) return;
+    fault.tended = works;
+    this.changed(this.now);
+  }
   /** The line a storm brought down is up again. Whether the light comes back for that. */
   repaired(now: number, still: boolean): boolean {
     if (!this.outage?.fault || this.outage.back !== undefined) return false;
@@ -271,7 +280,10 @@ export class Power {
       return [{ ...lamp, state: LampState.working }];
     });
     const fault = outage?.fault;
-    return fault && flares(now - fault.since) % 2 === 0 ? [...burning, flareOf(fault.at)] : burning;
+    if (fault?.tended) burning.push(lightAt(fault.at, WORK_LIGHT));
+    else if (fault && flares(now - fault.since) % 2 === 0)
+      burning.push(lightAt(fault.at, FLARE.reach));
+    return burning;
   }
 
   /** The street hardware, with what stands dark marked `out`; itself while nothing does. */

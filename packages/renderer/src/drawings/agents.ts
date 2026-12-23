@@ -19,6 +19,7 @@ import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
+import { BOOM } from '../life/line-repair';
 import type { VisibleAgent } from '../life/simulate';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { lookOf } from '../life/vehicle-plans';
@@ -36,6 +37,7 @@ import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
+import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -259,6 +261,7 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   ambulance: Paint.red,
   police: Paint.white,
   firetruck: Paint.yellow,
+  linetruck: Paint.orange,
 };
 
 /** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
@@ -1208,7 +1211,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { length, fine } = VEHICLES[name];
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
-    const look = id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1);
+    const look =
+      name === 'linetruck'
+        ? +!!agent.boom
+        : id === undefined
+          ? 0
+          : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     const load = LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
@@ -1228,6 +1236,35 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     );
   };
 
+  /** A line truck's boom, over whoever is on the street, and who works in its basket. */
+  const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
+    const [x, y] = pxOf(agent.lng, agent.lat);
+    const { arm, joint: hinge, basket, hat, vest, cone } = BOOM_COLORS;
+    const over = CellBit.vehicle | CellBit.person | Flag.whole | held('traffic');
+    body = glides = false;
+    const put = (glyph: string, px: number, py: number, color: number) => {
+      flags = over;
+      mark(glyph, px, py, color);
+    };
+    if (size <= LAMPED)
+      for (const [along, across] of CONES)
+        put('o', x + fx * along + rx * across, y + fy * along + ry * across, cone);
+    nearer = 1000;
+    const [left, top] = [x + fx * BOOM.turns, y + fy * BOOM.turns];
+    const [tipX, tipY] = pxOf(...to);
+    const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
+    for (const { glyph, col, row, joint } of armMarks(reach, size))
+      put(glyph, left + col * box[0], top + row * box[1], joint ? hinge : arm);
+    flags = over;
+    nearer++;
+    add(`basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
+    nearer = 0;
+    if (!works || !time) return;
+    for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0)) {
+      flags = CellBit.bird;
+      mark(glyph, tipX + col * box[0], tipY + row * box[1], color, true);
+    }
+  };
   /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
   const spray = (agent: VisibleAgent, name: CraftType, x: number, y: number, speed: number) => {
     const { length, width } = VEHICLES[name];
@@ -1350,6 +1387,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       flags = terrain;
       body = false;
       course = undefined;
+      if (agent.boom) {
+        boom(agent, agent.boom);
+        flags = terrain;
+      }
       if (agent.speed && kind === 'vehicle' && time) {
         flags = CellBit.vehicle | held('traffic');
         spray(agent, vehicle, x, y, agent.speed);

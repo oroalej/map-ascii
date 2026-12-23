@@ -262,10 +262,12 @@ export class Cuts {
     if (crew === 'refused') fault.alone ??= time + between(CUTS.alone, this.chance(6));
     const latest = fault.since + CUTS.most + (crew === 'working' ? CUTS.finish : 0);
     if (crew === 'done' || time >= Math.min(fault.alone ?? Infinity, latest)) {
+      power.tend(false);
       if (power.repaired(now, false)) report(false);
       return this.rest(time);
     }
     this.call = time >= fault.sends && fault.alone === undefined ? fault.call : undefined;
+    power.tend(crew === 'working');
     this.spark(fault, time, crew === 'working');
   }
 
