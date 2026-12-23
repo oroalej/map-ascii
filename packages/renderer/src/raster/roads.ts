@@ -13,11 +13,17 @@ import {
   RoadShape,
   type RoadMesh,
 } from './road-records';
+import { CURVE_M, distinct, onSegment, roundLine, type Bend, type RoadPath } from './road-lines';
 
 type Point = { x: number; y: number };
 
-export type RoadLineInput = {
-  points: readonly Point[];
+/** How closely the drawn streets follow their bends' curves, so that their kerbs look round. */
+const SMOOTH = { step: Math.PI / 18, off: CURVE_M };
+/** A kerb's corner reaches along a street no farther than where a bend takes it this far off, m. */
+const STRAIGHT_M = 0.15;
+
+/** A street's line without repeated points, and the curves of its bends (`bendRoads`). */
+export type RoadLineInput = RoadPath & {
   /** m. */
   width: number;
   rank: RoadRank;
@@ -54,8 +60,12 @@ export function roadLine({
     : RoadLine.dashed;
 }
 
-type Street = RoadLineInput & {
+type Street = Omit<RoadLineInput, 'points' | 'bends'> & {
+  path: RoadPath;
+  /** Those of its path, and where its width changes between them. */
   points: Point[];
+  /** The bends of the path's own points. */
+  bends: ReadonlyMap<Point, Bend>;
   /** m, per point: its own but for a taper into a wider street. */
   half: number[];
   /** Tile units along, per point. */
@@ -63,29 +73,26 @@ type Street = RoadLineInput & {
   /** Where the middle paint stays away: units along, and how far either side. */
   gaps: { at: number; reach: number }[];
 };
-/** One street leaving a node. */
-type Arm = { street: Street; index: number; dir: Point; length: number };
+/** One street leaving a node, to the next of its points: `step` is which way that is. */
+type Arm = { street: Street; index: number; step: number; dir: Point; length: number };
+type Stretch = Pick<Street, 'points' | 'half' | 'along'>;
+/** A street as it is drawn: along the curves of its bends, where that is in this tile. */
+type Ribbon = {
+  street: Street;
+  stretches: Stretch[];
+  /** What its middle paint runs along, units along: between its gaps. */
+  painted: [number, number][];
+};
 
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const key = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`;
-
-/** Where `p` falls on a segment: its share along, and how far off it is. */
-function onSegment(p: Point, a: Point, b: Point) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y;
-  const t = Math.max(
-    0,
-    Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
-  );
-  return { t, off: Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) };
-}
 
 /** Collects a tile's streets and markings while its features are read. */
 export class RoadBuilder {
   private readonly lines: RoadLineInput[] = [];
   private readonly marks: RoadMark[] = [];
   private readonly rails: (readonly Point[])[] = [];
-  private streets: Street[] = [];
+  private ribbons: Ribbon[] = [];
   private fans: { points: Point[]; tag: number }[] = [];
 
   line(line: RoadLineInput) {
@@ -105,12 +112,13 @@ export class RoadBuilder {
    */
   finish(unitMeters: number, extent: number): RoadMesh {
     const out: number[] = [];
-    const streets = (this.streets = this.lines.map(street).filter((s) => s.points.length > 1));
-    joinEnds(streets);
+    const streets = this.lines.map(street).filter((s) => s.points.length > 1);
     taper(nodes(streets), unitMeters);
     for (const s of streets) measure(s);
     for (const arms of nodes(streets).values()) {
       if (arms.length < 2) continue;
+      // Where a street only bends, its curve is all there is to round.
+      if (curved(arms)) continue;
       if (arms.length > 2 || turns(arms)) interrupt(arms, unitMeters);
       this.fans.push(...corners(arms, unitMeters, out));
     }
@@ -118,7 +126,8 @@ export class RoadBuilder {
     for (const mark of this.marks)
       if (mark.shape !== RoadShape.stop)
         clearMark(streets, mark.at, ROAD_DESIGN.clear[mark.shape]! / unitMeters, unitMeters);
-    for (const s of streets) carriageway(s, unitMeters, extent, out);
+    this.ribbons = streets.map((s) => ribbon(s, unitMeters, extent));
+    for (const r of this.ribbons) carriageway(r, unitMeters, extent, out);
     for (const mark of this.marks) addMark(mark, unitMeters, out);
     const streetsEnd = out.length;
     tracks(this.rails, unitMeters, extent, out);
@@ -128,51 +137,25 @@ export class RoadBuilder {
 
   /** After `finish`: the streets as convex fans around their first point, for the cell pass. */
   outlines(unitMeters: number, polygon: (points: readonly Point[], tag: number) => void) {
-    for (const s of this.streets)
-      roundStrip(
-        s.points,
-        s.half.map((half) => half / unitMeters),
-        (points) => polygon(points, s.tag),
-      );
+    for (const { street, stretches } of this.ribbons)
+      for (const { points, half } of stretches)
+        roundStrip(
+          points,
+          half.map((h) => h / unitMeters),
+          (fan) => polygon(fan, street.tag),
+        );
     for (const { points, tag } of this.fans) polygon(points, tag);
   }
 }
 
-/** A line's points without repeats. */
-const distinct = (points: readonly Point[]): Point[] =>
-  points
-    .filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y)
-    .map(({ x, y }) => ({ x, y }));
-
-function street(line: RoadLineInput): Street {
-  const points = distinct(line.points);
-  return { ...line, points, half: points.map(() => line.width / 2), along: [], gaps: [] };
-}
-
-/**
- * Simplified tiles can lose the point where a side street meets a through street: put it back, so
- * the two share a node.
- */
-function joinEnds(streets: readonly Street[], tolerance = 6) {
-  const shared = new Map<string, number>();
-  for (const s of streets)
-    for (const p of s.points) shared.set(key(p), (shared.get(key(p)) ?? 0) + 1);
-  for (const s of streets)
-    for (const end of [s.points[0]!, s.points.at(-1)!]) {
-      if (shared.get(key(end))! > 1) continue;
-      let best: { into: Street; index: number; off: number } | undefined;
-      for (const into of streets) {
-        if (into === s) continue;
-        for (let i = 1; i < into.points.length; i++) {
-          const { off } = onSegment(end, into.points[i - 1]!, into.points[i]!);
-          if (off < (best?.off ?? tolerance)) best = { into, index: i, off };
-        }
-      }
-      if (!best) continue;
-      best.into.points.splice(best.index, 0, { ...end });
-      best.into.half.splice(best.index, 0, best.into.width / 2);
-      shared.set(key(end), 2);
-    }
+function street({ points: line, bends: curves, ...rest }: RoadLineInput): Street {
+  const path = { points: line.map((p) => ({ ...p })), bends: curves };
+  const bends = new Map<Point, Bend>();
+  path.points.forEach((p, i) => curves[i] && bends.set(p, curves[i]));
+  return {
+    ...{ ...rest, path, bends, points: [...path.points] },
+    ...{ half: line.map(() => rest.width / 2), along: [], gaps: [] },
+  };
 }
 
 function measure(s: Street) {
@@ -195,7 +178,7 @@ function nodes(streets: readonly Street[]): Map<string, Arm[]> {
         const dir = { x: (next.x - p.x) / length, y: (next.y - p.y) / length };
         // The same street mapped twice is one arm.
         if (arms.some((a) => a.dir.x * dir.x + a.dir.y * dir.y > 0.996)) continue;
-        arms.push({ street: s, index, dir, length });
+        arms.push({ street: s, index, step, dir, length });
       }
     });
   return out;
@@ -209,7 +192,7 @@ function taper(byNode: ReadonlyMap<string, readonly Arm[]>, unitMeters: number) 
       const start = arm.index === 0;
       if (!start && arm.index !== arm.street.points.length - 1) continue;
       for (const other of arms) {
-        if (arm.dir.x * other.dir.x + arm.dir.y * other.dir.y > -0.85) continue;
+        if (!curved(arms) && arm.dir.x * other.dir.x + arm.dir.y * other.dir.y > -0.85) continue;
         if (other.street.width <= arm.street.width) continue;
         const ends = wider.get(arm.street) ?? {};
         ends[start ? 'start' : 'end'] = other.street.width / 2;
@@ -276,6 +259,20 @@ function tuck(byNode: ReadonlyMap<string, readonly Arm[]>, unitMeters: number) {
 }
 type End = { half: number; reach: number; dir: Point };
 
+const bendOf = ({ street, index }: Arm) => street.bends.get(street.points[index]!);
+/** Two arms of one bend, whether or not the street has the same name after it. */
+const curved = (arms: readonly Arm[]) => arms.length === 2 && arms.every(bendOf);
+
+/** How far along an arm its street still runs straight, but for a hair. */
+function straight({ street, index, step, length }: Arm, unitMeters: number) {
+  const bend = street.bends.get(street.points[index + step]!);
+  if (!bend) return length;
+  // A curve is as far off its tangent as the square of the way along it.
+  const { before } = bend.curve;
+  const on = Math.sqrt((4 * before * STRAIGHT_M) / unitMeters / Math.sin(bend.turn));
+  return length - Math.max(0, before - on);
+}
+
 /** Two arms of different streets meeting at a corner: a junction as much as three are. */
 const turns = (arms: readonly Arm[]) =>
   arms.length === 2 &&
@@ -320,7 +317,7 @@ function corners(arms: readonly Arm[], unitMeters: number, out: number[]) {
     // Where the two edges meet, as far along each arm.
     const alongA = (hb + ha * cos) / sin,
       alongB = (ha + hb * cos) / sin;
-    const room = Math.min(a.length - alongA, b.length - alongB);
+    const room = Math.min(straight(a, unitMeters) - alongA, straight(b, unitMeters) - alongB);
     const tan = Math.tan(angle / 2);
     const wanted = ROAD_DESIGN.corner[Math.min(a.street.rank, b.street.rank)]! / unitMeters;
     const radius = Math.min(wanted, room * tan);
@@ -373,62 +370,136 @@ const arc = (center: Point, radius: number, from: number, sweep: number): Point[
   }));
 };
 
-/** The share of a segment inside the tile. */
-function inside(a: Point, b: Point, extent: number): [number, number] {
+/** The share of a segment inside the tile, or no more than `past` its edge. */
+function inside(a: Point, b: Point, extent: number, past = 0): [number, number] {
   let from = 0,
     to = 1;
   for (const axis of ['x', 'y'] as const) {
     const d = b[axis] - a[axis];
     if (d === 0) {
-      if (a[axis] < 0 || a[axis] >= extent) return [0, 0];
+      if (a[axis] < -past || a[axis] >= extent + past) return [0, 0];
       continue;
     }
-    const at = [-a[axis] / d, (extent - a[axis]) / d].sort((p, q) => p - q);
+    const at = [(-past - a[axis]) / d, (extent + past - a[axis]) / d].sort((p, q) => p - q);
     from = Math.max(from, at[0]!);
     to = Math.min(to, at[1]!);
   }
   return to > from ? [from, to] : [0, 0];
 }
 
-/** The stretches of a street its middle paint runs along, tile units: between its gaps. */
-function stretches(s: Street, unitMeters: number): [number, number][] {
-  let out: [number, number][] = [[0, s.along.at(-1)!]];
-  for (const { at, reach } of s.gaps)
-    out = out.flatMap(([from, to]): [number, number][] =>
-      at + reach <= from || at - reach >= to
-        ? [[from, to]]
-        : [
-            [from, at - reach],
-            [at + reach, to],
-          ],
-    );
-  return out.filter(([from, to]) => to - from >= ROAD_DESIGN.stretch / unitMeters);
+/** The value at `x` of a line through points `xs`, `ys`; it carries on level past its ends. */
+function level(x: number, xs: readonly number[], ys: readonly number[]) {
+  let i = 1;
+  while (i < xs.length - 1 && xs[i]! < x) i++;
+  const span = xs[i]! - xs[i - 1]!;
+  const t = span ? Math.max(0, Math.min(1, (x - xs[i - 1]!) / span)) : 1;
+  return ys[i - 1]! + (ys[i]! - ys[i - 1]!) * t;
 }
 
-function carriageway(s: Street, unitMeters: number, extent: number, out: number[]) {
-  const line = roadLine(s);
-  const code = roadCode(RoadShape.carriageway, s.rank, line, edged(s));
-  const painted = line === RoadLine.none ? [] : stretches(s, unitMeters);
-  for (let i = 1; i < s.points.length; i++) {
-    const a = s.points[i - 1]!,
-      b = s.points[i]!;
-    const start = s.along[i - 1]!,
-      length = s.along[i]! - start;
-    if (length === 0) continue;
-    const [first, last] = inside(a, b, extent);
-    const here = painted
-      .map(([from, to]) => [
-        Math.max(from - start, first * length) * unitMeters,
-        Math.min(to - start, last * length) * unitMeters,
-      ])
-      .filter(([from, to]) => to! > from!);
-    // The road itself rides on the first stretch; any others repeat it, which MAX hides.
-    for (const [from, to] of here.length ? here : [[0, 0]])
-      out.push(
-        ...[a.x, a.y, b.x, b.y, s.half[i - 1]!, s.half[i]!, code],
-        ...[start * unitMeters, from!, to!],
+/**
+ * A street along its curves. It was worked out along its own line, so what is known of it there,
+ * its width and where its paint stops, is carried over to where that comes on the curves.
+ */
+function ribbon(s: Street, unitMeters: number, extent: number): Ribbon {
+  const { points, at } = roundLine(s.path, unitMeters, SMOOTH);
+  // Where only its width changes there is a point of its own to add.
+  const own = new Set(s.path.points);
+  s.points.forEach((p, i) => {
+    if (own.has(p)) return;
+    const d = s.along[i]!;
+    let next = at.findIndex((other) => other > d);
+    if (next < 0) next = at.length;
+    if (d - (at[next - 1] ?? -Infinity) < 1 || (at[next] ?? Infinity) - d < 1) return;
+    const xs = points.map((q) => q.x),
+      ys = points.map((q) => q.y);
+    points.splice(next, 0, { x: level(d, at, xs), y: level(d, at, ys) });
+    at.splice(next, 0, d);
+  });
+  const along = [0];
+  for (let i = 1; i < points.length; i++)
+    along.push(along[i - 1]! + distance(points[i - 1]!, points[i]!));
+  const half = at.map((d) => level(d, s.along, s.half));
+  const total = s.along.at(-1)!;
+  const mapped = (d: number) =>
+    d <= 0 ? d : d >= total ? along.at(-1)! + d - total : level(d, at, along);
+  const line: Stretch = { points, half, along };
+  return {
+    street: s,
+    stretches: within(line, unitMeters, extent),
+    painted: roadLine(s) === RoadLine.none ? [] : painted(),
+  };
+
+  function painted() {
+    let out: [number, number][] = [[0, along.at(-1)!]];
+    for (const { at: middle, reach } of s.gaps) {
+      const [start, end] = [mapped(middle - reach), mapped(middle + reach)];
+      out = out.flatMap(([from, to]): [number, number][] =>
+        end <= from || start >= to
+          ? [[from, to]]
+          : [
+              [from, start],
+              [end, to],
+            ],
       );
+    }
+    return out.filter(([from, to]) => to - from >= ROAD_DESIGN.stretch / unitMeters);
   }
+}
+
+/**
+ * The stretches of a line in its tile, and half its width past the edge. The tile next door draws
+ * the rest: this one sees its bends cut short, so the two would not lie on each other.
+ */
+function within({ points, half, along }: Stretch, unitMeters: number, extent: number): Stretch[] {
+  const out: Stretch[] = [];
+  let open: Stretch | undefined;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!,
+      b = points[i]!;
+    const wide = Math.max(half[i - 1]!, half[i]!) / unitMeters;
+    const [from, to] = inside(a, b, extent, wide);
+    const add = (t: number) => {
+      const mix = (p: number, q: number) => p + (q - p) * t;
+      open!.points.push({ x: mix(a.x, b.x), y: mix(a.y, b.y) });
+      open!.half.push(mix(half[i - 1]!, half[i]!));
+      open!.along.push(mix(along[i - 1]!, along[i]!));
+    };
+    if (from > 0 || to <= from) open = undefined;
+    if (to <= from) continue;
+    if (!open) {
+      out.push((open = { points: [], half: [], along: [] }));
+      add(from);
+    }
+    add(to);
+    if (to < 1) open = undefined;
+  }
+  return out;
+}
+
+function carriageway(r: Ribbon, unitMeters: number, extent: number, out: number[]) {
+  const { street } = r;
+  const code = roadCode(RoadShape.carriageway, street.rank, roadLine(street), edged(street));
+  for (const { points, half, along } of r.stretches)
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!,
+        b = points[i]!;
+      const start = along[i - 1]!,
+        length = along[i]! - start;
+      if (length === 0) continue;
+      const [first, last] = inside(a, b, extent);
+      const here = r.painted
+        .map(([from, to]) => [
+          Math.max(from - start, first * length) * unitMeters,
+          Math.min(to - start, last * length) * unitMeters,
+        ])
+        .filter(([from, to]) => to! > from!);
+      // The road itself rides on the first stretch; any others repeat it, which MAX hides.
+      for (const [from, to] of here.length ? here : [[0, 0]])
+        out.push(
+          ...[a.x, a.y, b.x, b.y, half[i - 1]!, half[i]!, code],
+          ...[start * unitMeters, from!, to!],
+        );
+    }
 }
 
 /** Railway tracks: a record per segment, mitred where they bend so that the rails run on. */

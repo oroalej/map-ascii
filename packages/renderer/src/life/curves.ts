@@ -79,3 +79,36 @@ export function curvePose(c: Curve, signedDistance: number, out: Pose): Pose {
   out.hy = dy / length;
   return out;
 }
+
+/**
+ * A curve as the corners of a line that touches it all along: `count` of them, each turning it by
+ * as much, and how far along the curve each one comes, as `curvePose` takes it.
+ */
+export function curveCorners(c: Curve, count: number): { x: number; y: number; at: number }[] {
+  const ux = c.x1 - c.x0,
+    uy = c.y1 - c.y0,
+    wx = c.x2 - c.x1,
+    wy = c.y2 - c.y1;
+  const into = Math.hypot(ux, uy),
+    on = Math.hypot(wx, wy);
+  const turn = Math.abs(Math.atan2(ux * wy - uy * wx, ux * wx + uy * wy));
+  /** Where the curve has turned this share of its way: its heading is a mix of the two tangents'. */
+  const turned = (share: number) => {
+    const done = into * Math.sin(turn * share),
+      left = on * Math.sin(turn * (1 - share));
+    return done / (done + left);
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const s = turned(i / count),
+      t = turned((i + 1) / count);
+    // Where the curve's tangents at the two shares meet.
+    const a = (1 - s) * (1 - t),
+      b = s * (1 - t) + t * (1 - s),
+      d = s * t;
+    return {
+      x: a * c.x0 + b * c.x1 + d * c.x2,
+      y: a * c.y0 + b * c.y1 + d * c.y2,
+      at: ((s + t) / 2) * (c.before + c.after) - c.before,
+    };
+  });
+}
