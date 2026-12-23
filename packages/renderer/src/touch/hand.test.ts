@@ -14,6 +14,7 @@ const map = {
   generation: () => generation,
   zoom: () => 20,
   find: vi.fn<HandMap['find']>(),
+  shown: vi.fn<HandMap['shown']>(),
   drop: vi.fn(),
   stir: vi.fn<HandMap['stir']>(),
   heard: vi.fn<HandMap['heard']>(),
@@ -23,6 +24,7 @@ let hand: Hand;
 beforeEach(() => {
   vi.clearAllMocks();
   map.find.mockReset();
+  map.shown.mockReset().mockReturnValue(true);
   [now, generation] = [1000, 1];
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   hand = new Hand(map);
@@ -66,6 +68,19 @@ it('is heard as they are picked up, and as they touch the ground again', () => {
   expect(map.heard.mock.lastCall![0]).toMatchObject({ lng: 3, lat: 2 });
 });
 
+it('stands where they landed until the picture has them there too', () => {
+  lift().end(false);
+  map.find.mockReturnValue(agent({ lng: 3 }));
+  map.shown.mockReturnValue(false);
+  answer({ state: 'over', landed: 'there' });
+  now += 2000;
+  expect(look()).toMatchObject({ up: 0, agent: { lng: 3, lat: 2 } });
+  expect(heard()).toEqual([]);
+  map.shown.mockReturnValue(true);
+  expect(look()).toBeUndefined();
+  expect(heard()).toEqual(['land']);
+});
+
 it('splashes, and is heard to, where they fall into the water', () => {
   lift().end(false);
   answer({ state: 'over', landed: 'water' });
@@ -81,6 +96,7 @@ it('strokes a pet where it is, and lets go when the hand goes off', () => {
   const grip = hand.take({ act: 'pet', agent: cat }, [10, 20], 'mouse');
   answer({ state: 'held' });
   expect([heard(), hand.full, look()]).toEqual([['pet'], false, undefined]);
+  expect(hand.petting).toBe(7);
   grip.move!([30, 20]);
   expect(hand.message()).toEqual(expect.objectContaining({ act: 'pet', at: [1, 2] }));
   expect(hand.message()).not.toHaveProperty('done');
@@ -89,10 +105,16 @@ it('strokes a pet where it is, and lets go when the hand goes off', () => {
   grip.move!([60, 20]);
   expect(map.drop).toHaveBeenCalledOnce();
   expect(hand.message()).toHaveProperty('done', 'down');
+  // It lies there a little longer.
+  map.find.mockReturnValue(agent({ kind: 'cat', rest: 'purr' }));
+  expect(hand.petting).toBe(7);
+  map.find.mockReturnValue(cat);
+  expect(hand.petting).toBeUndefined();
 });
 
 it('lets go when the simulation will not have it, and puts them back when the map moves on', () => {
   lift();
+  expect(hand.petting).toBeUndefined();
   answer({ state: 'refused' });
   expect(map.drop).toHaveBeenCalledOnce();
   expect(heard()).toEqual([]);
