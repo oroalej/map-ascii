@@ -385,7 +385,7 @@ void draw(vec2 mid) {
     beside ? up : bars ? n : dir);
   if (street) {
     if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
-      // An alley as narrow as a character is one line.
+      // An alley as narrow as a character is one line, which its next stretch carries on.
       if (!along || side > wide + 0.7 * pace || d > wide + 2.0) discard;
       mark(max(line, ' '), quiet(vec3(0.62), 3.0));
       return;

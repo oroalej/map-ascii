@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { curvePose, fillet, filletLength } from '../life/curves';
-import { bendRoads, onSegment, restoreJoints, roundLine } from './road-lines';
+import { bendRoads, onSegment, restoreJoints, roomBeside, roundLine } from './road-lines';
 
 type Point = { x: number; y: number };
 const p = (x: number, y: number): Point => ({ x, y });
@@ -141,6 +141,9 @@ describe('the curve at a bend', () => {
   it('leaves a bend so gentle that no one would tell', () => {
     const [path] = bendRoads([[p(1000, 1000), p(1400, 1000), p(1800, 1020)]], unit);
     expect(path!.bends.every((bend) => !bend)).toBe(true);
+    // In a coarse tile that is one that moves its line by less than a unit.
+    expect(bendRoads([corner], 3)[0]!.bends[1]).toBeDefined();
+    expect(bendRoads([corner], 4)[0]!.bends[1]).toBeUndefined();
   });
 
   it('keeps its corner for those who need no closer line', () => {
@@ -173,6 +176,14 @@ describe('the curve at a bend', () => {
     expect(none([corner.slice(0, 2), corner.slice(1), [corner[1]!, p(1600, 800)]])).toBe(true);
     // The next tile sees another line beyond it.
     expect(none([[p(3900, 1000), p(4096, 1000), p(4100, 1500)]])).toBe(true);
+    // Two streets that the archive cut at one point go on apart.
+    const end = p(4176, 1000);
+    expect(
+      none([
+        [p(4000, 900), end],
+        [p(4100, 1100), end],
+      ]),
+    ).toBe(true);
     expect(none([corner])).toBe(false);
   });
 
@@ -182,6 +193,37 @@ describe('the curve at a bend', () => {
     const curve = (line: Point[]) => bendRoads([line], 0.05)[0]!.bends[1]!.curve;
     expect(curve(cut).before).toBeCloseTo(80);
     expect(curve(cut).before).toBeCloseTo(curve(whole).before);
+  });
+
+  it('is as wide as there is room for, and never none for want of it', () => {
+    const reach = (clear: Parameters<typeof bendRoads>[2]) =>
+      bendRoads([corner], unit, clear)[0]!.bends[1]!.curve.before * unit;
+    expect(reach(() => true)).toBeCloseTo(10);
+    expect(reach((curve) => curve.before * unit < 6)).toBeCloseTo(5);
+    expect(reach(() => false)).toBeCloseTo(2.5);
+    // Two streets that share a bend are asked about together, so that they keep to one curve.
+    const asked: (readonly number[])[] = [];
+    bendRoads([corner.slice(0, 2), corner.slice(1)], unit, (_, lines) => !!asked.push(lines));
+    expect(asked.map((lines) => [...lines].sort())).toEqual([
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  it('has room unless a building is where vehicles pass on the inside', () => {
+    const { curve } = bendRoads([corner], unit)[0]!.bends[1]!;
+    const house = (x: number, y: number, size = 30) => [
+      [p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)],
+    ];
+    const room = (x: number, y: number, width = 6) =>
+      roomBeside([house(3000, 3000), house(x, y)], unit)(curve, width);
+    // The bend turns right, about a corner at 1400, 1000: its inside is below and to the left.
+    expect(room(1345, 1025)).toBe(false);
+    expect(room(1345, 1045)).toBe(true);
+    expect(room(1345, 1045, 14)).toBe(false);
+    expect(room(1390, 980)).toBe(true);
+    // Nor does it matter where a unit is more than what is left beside them.
+    expect(roomBeside([house(1345, 1025)], 0.6)(curve, 6)).toBe(true);
   });
 
   it('is not followed on the inside of a bend too tight for it', () => {

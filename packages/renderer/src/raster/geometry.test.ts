@@ -2055,6 +2055,48 @@ describe('buildTileGeometry life', () => {
     }
   });
 
+  it('bends a street less where a building stands on the inside', () => {
+    /** How far the street's middle passes from its corner, m, beside a building this high. */
+    const past = (height: number, more: Record<string, string | boolean> = {}) => {
+      const { lines } = buildTileGeometry(
+        {
+          roads: layer([
+            feature(2, { class: 'road_minor', id: 'street', width: 6 }, [
+              [
+                [1000, 1000],
+                [2000, 1000],
+                [2000, 2000],
+              ],
+            ]),
+          ]),
+          // After the streets, in a layer of its own.
+          buildings: layer([
+            feature(3, { class: 'building', id: 'house', height, ...more }, [
+              [
+                [1900, 1025],
+                [1975, 1025],
+                [1975, 1100],
+                [1900, 1100],
+                [1900, 1025],
+              ],
+            ]),
+          ]),
+        },
+        createIdRegistry(),
+        tile,
+        16,
+      );
+      const street = vertices(lines).filter((v) => v.cls === classId('road_minor'));
+      return (
+        Math.min(...street.map((v) => Math.hypot(v.x! - 2000, v.y! - 1000))) * metersPerUnit(tile)
+      );
+    };
+    const open = past(0);
+    expect(open).toBeGreaterThan(3);
+    expect(past(6)).toBeLessThan(0.8 * open);
+    expect(past(6, { detail_overhead: true })).toBeCloseTo(open);
+  });
+
   it('lines major and secondary roads with streetlights, not side streets', () => {
     const road = (cls: string, id: string, y: number) =>
       feature(2, { class: cls, id }, [
