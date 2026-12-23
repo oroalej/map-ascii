@@ -168,6 +168,8 @@ export function groundCalls(
   const pitch = spread(s, ['pitch']);
   const clock = { minutes: s.minutes, weekday: s.weekday };
   const shops = shopsOpen(hour, schedules?.shops);
+  // Nobody cooks in a brownout, and no loudspeaker chimes.
+  const power = s.dark ? 0 : 1;
   const station = spread(s, ['building_station']);
   const mall = spread(s, ['building_market']);
   const home: ReturnType<typeof groundCalls> = [
@@ -177,7 +179,12 @@ export function groundCalls(
       level: close,
       pan: null,
     },
-    { name: 'pots', perMinute: homes * awake * (0.3 + 2.5 * meals), level: close, pan: null },
+    {
+      name: 'pots',
+      perMinute: power * homes * awake * (0.3 + 2.5 * meals),
+      level: close,
+      pan: null,
+    },
     { name: 'kids', perMinute: homes * 3 * play, level: close, pan: null },
   ];
   if (s.past) return home;
@@ -199,13 +206,13 @@ export function groundCalls(
     },
     {
       name: 'chime',
-      perMinute: 1.2 * awake * Math.sqrt(clamp(20 * station.share)),
+      perMinute: 1.2 * power * awake * Math.sqrt(clamp(20 * station.share)),
       level: close,
       pan: station.pan,
     },
     {
       name: 'chime',
-      perMinute: 0.6 * shops * Math.sqrt(clamp(4 * mall.share)) * (1 - market.level),
+      perMinute: 0.6 * power * shops * Math.sqrt(clamp(4 * mall.share)) * (1 - market.level),
       level: 0.6 * close,
       pan: mall.pan,
     },
