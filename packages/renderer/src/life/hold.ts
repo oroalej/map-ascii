@@ -70,5 +70,7 @@ export function holdOf(agent: VisibleAgent): HoldAct | undefined {
   if (agent.kind === 'cat' || agent.kind === 'dog') return 'pet';
   if (agent.parked || agent.event || agent.eventScenery || agent.aboard) return;
   if (agent.prop || agent.line || agent.consist !== undefined) return;
+  // Someone with a cart, a carabao or a tray to sell from stays with it.
+  if (agent.kind === 'person' && (agent.vehicle || agent.peddler)) return;
   if (agent.kind === 'vehicle' ? LIGHT.has(agent.vehicle) : agent.kind === 'person') return 'lift';
 }

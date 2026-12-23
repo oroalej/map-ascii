@@ -18,6 +18,8 @@ it.each<[string, Partial<VisibleAgent>, ReturnType<typeof holdOf>]>([
   ['a jeepney', { kind: 'vehicle', vehicle: 'jeepney' }, undefined],
   ['a bird', { kind: 'bird' }, undefined],
   ['someone in a procession', { event: true }, undefined],
+  ['a vendor with a cart', { vehicle: 'cart' }, undefined],
+  ['a peddler', { peddler: { prop: 'basket' } as VisibleAgent['peddler'] }, undefined],
   ['a paddler', { aboard: true }, undefined],
   ['someone nobody knows', { inspectionId: undefined }, undefined],
 ])('holds %s', (_name, over, act) => {
