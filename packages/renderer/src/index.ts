@@ -1874,8 +1874,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       eased = glide.agents;
       // Whoever comes to their door is in no answer: this one is both lists.
       if (outageCrowd || currentOutage()) agents = eased = inOutage(eased, at);
-      // They are nobody's to the simulation, so only what is drawn and clicked has them.
-      if (chickens && camera.zoom >= touch!.CHICKEN_ZOOM)
+      // They are nobody's to the simulation: only what is drawn has them, and the cells for clicks.
+      if (chickens && camera.zoom >= touch!.CHICKEN_ZOOM) {
         eased = chickens.join(eased, {
           now: at,
           time: now().getTime() / 1000,
@@ -1885,6 +1885,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           rain: rainOnLife(),
           crowd: knobs.crowd,
         });
+        agents = chickens.pack(agents);
+      }
       folklorePacket = latest?.folklore ?? EMPTY_FOLKLORE;
       folkloreQuads = folkloreLayout(folklorePacket, view());
       reportFolklore(folkloreQuads.length > 0);

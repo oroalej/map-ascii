@@ -436,7 +436,7 @@ it('draws every kind of bird and of cart, and a dog and a cat, as nothing but it
 });
 
 it('keeps an animal in its place while its tail, wings or legs move', () => {
-  for (const name of ['dog', 'cat', 'carabao', 'flag'] as const) {
+  for (const name of ['dog', 'cat', 'rooster', 'hen', 'chick', 'carabao', 'flag'] as const) {
     const arts = ARTS[name][0]!;
     const steps = arts.length / FACINGS;
     arts.forEach((art, i) => {
@@ -445,6 +445,29 @@ it('keeps an animal in its place while its tail, wings or legs move', () => {
       expect([cols, rows], `${name} ${i}`).toEqual([first.cols, first.rows]);
     });
   }
+});
+
+it('keeps a chicken no larger than a cat, and shrinks it to one character', () => {
+  const inkOf = (shape: string) => shape.replace(/\s/g, '').length;
+  const shapeOf = (art: Art) => art.map(([glyphs]) => glyphs.trim()).join('\n');
+  const shapes = (['rooster', 'hen', 'chick'] as const).map((who) =>
+    ARTS[who].map((arts, size) => {
+      const steps = Math.max(1, arts.length / FACINGS);
+      const cat = Math.max(...ARTS.cat[size]!.map((art) => inkOf(shapeOf(art))));
+      // As it stands, whichever way it faces.
+      for (const art of arts.filter((_, i) => i % steps === 0))
+        expect(inkOf(shapeOf(art)), `${who} ${size}`).toBeLessThanOrEqual(cat);
+      return shapeOf(arts[0]!);
+    }),
+  );
+  for (const sizes of shapes) {
+    const inked = sizes.map(inkOf);
+    expect(inked).toEqual([...inked].sort((a, b) => b - a));
+    expect(inked.at(-1)).toBe(1);
+  }
+  // At each of them the three are told apart by their shape alone.
+  for (const size of [0, 1, 2, 3])
+    expect(new Set(shapes.map((sizes) => sizes[size] ?? sizes.at(-1))).size).toBe(3);
 });
 
 it('has the eyes of every dog and cat shine in place of the head, and changes nothing else', () => {

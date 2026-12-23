@@ -146,7 +146,7 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   boats: '<==>',
   trains: '[===]',
   birds: 'v ^',
-  chickens: '(#^ .',
+  chickens: '<#= o',
   vendors: '{*}@',
 };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));

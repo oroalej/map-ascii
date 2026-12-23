@@ -9,7 +9,7 @@ import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@
 import { asciiBox } from './ascii';
 import { FITS, isFar } from './characters';
 import { classId } from './classes';
-import { groundBits, isKite, TINY } from './drawings/agents';
+import { groundBits, isAloft, isKite, TINY } from './drawings/agents';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
@@ -452,8 +452,7 @@ export function lookAround(frame: LookFrame): InView {
     if (meters > TINY.foot && isKite(agent)) continue;
     const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
     const shows = (at: Point) =>
-      within(bounds, at) &&
-      (agent.kind === 'bird' || !hidden(classAt(read, ...read.toCell(...at))));
+      within(bounds, at) && (isAloft(agent) || !hidden(classAt(read, ...read.toCell(...at))));
     if (reaches(agent).some(shows)) for (const name of names) seen.add(name);
   }
   if (frame.moods) seen.add('moods');

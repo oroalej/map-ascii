@@ -120,6 +120,13 @@ it('leaves out who is under a crown or a roof, and keeps a bird over them', () =
   expect(seen(frame('park', { agents }, [[30, 30, 'tree_crown']]))).toEqual(['birds']);
 });
 
+it('sees a chicken as it does a dog: not under a crown, nor under a roof', () => {
+  const agents = [agent(30, 30, 'bird', { fowl: { who: 'rooster', does: 'stands' } })];
+  expect(seen(frame('park', { agents }))).toEqual(['chickens']);
+  for (const cls of ['tree_crown', 'building_part'] as const)
+    expect(seen(frame(cls, { agents })), cls).toEqual([]);
+});
+
 it('sees a kite over the trees, but not by its string alone', () => {
   const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
   const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });

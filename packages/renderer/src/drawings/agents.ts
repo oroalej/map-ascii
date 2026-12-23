@@ -77,6 +77,8 @@ const SIZES = [0.34, 0.55, 0.9, 1.6];
 export const TINY = { foot: 5, parked: 9 };
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
+/** Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground. */
+export const isAloft = ({ kind, fowl }: VisibleAgent) => kind === 'bird' && !fowl;
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -555,6 +557,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     riding = false,
     /** Whether it lies under all who move. */
     below = false,
+    /** How many rows further down it counts as, when those on foot are in each other's way. */
+    nearer = 0,
     /** Whether it is part of the ground, and whether it glides over it. */
     standing = false,
     glides = false,
@@ -652,7 +656,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
     const over =
-      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : below ? 0 : 1; // prettier-ignore
+      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 + nearer : below ? 0 : 1; // prettier-ignore
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
@@ -1022,21 +1026,31 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     figure(name, step, x, y, vivid(feathers, at), vivid(feathers, at + 3));
   };
 
-  /** A chicken beside a house (touch/chickens.ts): to the left or to the right, as it faces. */
+  /** A chicken beside a house (touch/chickens.ts), turned the way it faces. */
   const fowlLook = (agent: VisibleAgent, { who, does }: Fowl, x: number, y: number) => {
     const coats = FOWL[who];
     const coat = coats[Math.floor(ownOf(idOf(agent), 26) * coats.length)]!;
     let name: FigureName = who,
       step = 0;
-    if (does === 'walks') step = beat(agent, 4);
-    else if (does === 'scratches') step = whim(agent, 0.5) < 0.6 ? beat(agent, 6) : 0;
-    else if (who === 'chick') step = whim(agent, 1.5) < 0.4 ? 1 : 0;
-    // Now and then a rooster lifts its head to listen.
-    else if (does === 'sleeps') [name, step] = [`${who}-sleeps`, +(whim(agent, 0.25) < 0.12)];
-    else if (does === 'pecks') [name, step] = [`${who}-pecks`, +(whim(agent, 2.5) < 0.55)];
+    if (who === 'chick') {
+      if (does === 'walks') step = beat(agent, 4);
+      else if (does !== 'sleeps') step = +(whim(agent, 1.5) < 0.4);
+    }
+    // Its head bobs as it walks, and it scratches with one foot and the other: steps of its own.
+    else if (does === 'walks') step = 1 + (beat(agent, 4) & 1);
+    else if (does === 'scratches') step = whim(agent, 0.5) < 0.6 ? 3 + (beat(agent, 6) & 1) : 0;
+    // It looks up between pecks, and now and then a rooster lifts its head in the night to listen.
+    else if (does === 'pecks' && whim(agent, 2.5) > 0.45) name = `${who}-pecks`;
+    else if (does === 'sleeps' && (who === 'hen' || whim(agent, 0.25) > 0.12))
+      name = `${who}-sleeps`;
     else if (does === 'crows' && who === 'rooster')
       [name, step] = ['rooster-crows', beat(agent, 6)];
-    figure(name, step, x, y, coat, who === 'hen' ? coat : FOWL.hackles, fx < 0 ? 1 : 0, FOWL.comb);
+    // A rooster is never under his hens, nor a chick under hers from close by: it clears no ground
+    // round itself, so she stays whole. Further apart than so many rows, none of them touch.
+    nearer = who === 'rooster' ? 10 : who === 'chick' && size < 2 ? 6 : 0;
+    if (who === 'chick') flags |= Flag.bare;
+    figure(name, step, x, y, coat, FOWL.hackles, 0, FOWL.comb);
+    nearer = 0;
   };
 
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
@@ -1205,10 +1219,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const [x, y] = pxOf(agent.lng, agent.lat);
     face(agent);
     const paint = paintOf(agent.paint);
-    if (kind === 'bird') {
+    if (isAloft(agent)) {
       flags |= CellBit.bird;
       if (agent.kite) kite(x, y, paint);
-      else if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
       else birdLook(agent, x, y);
       return;
     }
@@ -1282,6 +1295,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const prop = PROPS[agent.glyph ?? ''] ?? ball;
     if (prop) figure(prop, beat(agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
     else if (kind === 'dog' || kind === 'cat') pet(agent, kind, x, y);
+    else if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
     else people(agent, x, y);
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
@@ -1384,7 +1398,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   for (const agent of frame.agents)
     if (
       !agent.parked &&
-      agent.kind !== 'bird' &&
+      !isAloft(agent) &&
       (wide <= TINY.foot || agent.event || !afoot(agent)) &&
       !isCarried(agent)
     )
@@ -1447,7 +1461,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   // Under the birds: some take off right where the leaves fall.
   touched(true);
   for (const agent of frame.agents)
-    if (agent.kind === 'bird') {
+    if (isAloft(agent)) {
       if (wide <= TINY.foot || !isKite(agent)) one(agent);
     } else if (agent.dizzy && !isCarried(agent)) stars(agent);
   if (leader?.kind === 'bird') bracket(leader);
