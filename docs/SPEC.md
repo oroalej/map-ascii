@@ -286,6 +286,17 @@ Mapped food, retail, service and commercial frontages receive kind-colored strip
 
 Shop areas without a building or another rendered area class receive one interior `¤` marker; a wholly contained shop area annotates its building instead. Overlapping buildings use the smallest containing footprint with stable identity ties. Shop lights keep one geographic anchor and owner across tile seams. Additional commerce walkers require mapped walking routes, as other pedestrians do; commerce proximity never authorizes walking on a carriageway. The unchanged-legacy-prefix guarantee applies when actors are admitted, not to later motion after actors interact. Opening times and activity are simulated, not evidence that a real business is currently open.
 
+### Sound
+
+A "Sound" toggle, off until the visitor turns it on and remembered in this browser, plays what the view would sound like. It never changes the map, the simulation or the URL.
+
+- **It follows the picture.** Engines, boats, trains and a crowd's murmur come from the agents in view, louder toward the center and closer to the ground, and from their side of the screen. Parked vehicles and drifting boats are silent. Dogs, cats, sparrows, pigeons, ducks, jeepney and tricycle horns and bicycle bells call now and then while one is in view.
+- **Places and weather.** Water is heard over rivers, streams and the sea, wind in the leaves, rain in a storm, and crickets and rice-field frogs at night over greenery.
+- **Roosters** crow around houses, most in the hours the city pack gives (`life.sounds.roosters`) and now and then by day. Without those hours there are none.
+- **Church bells** (`life.sounds.bells`) ring from the nearest listed church at the pack's Angelus and service times, by the time the map shows. Between them, by day, a church the visitor comes up to rings three soft strokes. This is illustrative, not a record of when a church rings.
+- With Life off or reduced motion, only what needs no agents is heard (reduced motion also has no wind or rain, as on the map). Sound rests while the map isn't watched. Browsers allow sound only after a click or a key, so a remembered choice starts with the first one.
+- Fireworks and folklore stay silent. No voices or words are played.
+
 ## 5. Interactions
 
 | Input | Action |

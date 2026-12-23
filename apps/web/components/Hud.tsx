@@ -29,9 +29,10 @@ import styles from './Hud.module.css';
 import { SeasonControl, SeasonEvents, useSeasonState } from './SeasonControl';
 import { useLifeShown } from './useProcessionPlayback';
 import { ProcessionPlayButton } from './ProcessionPlayButton';
-import type { RuntimeSeasonConfig } from '@atlas/shared';
+import type { RuntimeCityLife, RuntimeSeasonConfig } from '@atlas/shared';
 import { SpeechControls } from './SpeechControls';
 import { EmojiControls } from './EmojiControls';
+import { SoundControl } from './SoundControl';
 import { useEmojiStore } from '@/state/emoji';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -523,6 +524,7 @@ export function Hud({
   timezone,
   sidewalksDerived = true,
   seasons,
+  cityLife,
 }: {
   city: string;
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -532,6 +534,8 @@ export function Hud({
   timezone?: string | undefined;
   sidewalksDerived?: boolean;
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
+  /** The pack's bells, roosters and service times, for the sound. */
+  cityLife?: Pick<RuntimeCityLife, 'sounds' | 'schedules'> | undefined;
 }) {
   const hasCamera = useAtlasStore((s) => s.camera !== null);
   const factsVisible = useUiStore((s) => s.factsVisible);
@@ -573,6 +577,7 @@ export function Hud({
           <LifeControls climate={climate} timezone={timezone} />
           <SeasonControl seasons={seasons} />
           <QualityControl />
+          <SoundControl city={city} life={cityLife} />
         </div>
         <SeasonEvents seasons={seasons} />
         <ProcessionControls />

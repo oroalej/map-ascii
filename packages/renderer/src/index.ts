@@ -49,7 +49,8 @@ import {
   zoomAround,
   type CameraLimits,
 } from './camera';
-import { classesIn, type RenderClass } from './classes';
+import { classesIn, classTally, type RenderClass } from './classes';
+import { classCover, type Surroundings } from './surroundings';
 import { DEFAULT_FONT } from './glyphs/atlas';
 import { cropTint } from './glyphs/select';
 import type { CropPass } from './passes';
@@ -216,6 +217,7 @@ import {
   prevailingWind,
   rainFor,
   stillWind,
+  WIND_PRESETS,
   windAt,
   type WindChoice,
   type WindNow,
@@ -262,6 +264,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
+export type { SoundingAgent, Surroundings } from './surroundings';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
 export type { AtlasProfile } from './profile';
@@ -550,6 +553,8 @@ export type Atlas = {
   /** What the renderer knows about a feature, once a tile containing it has loaded. */
   getFeature(featureId: string): FeatureInfo | undefined;
   getStats(): AtlasStats;
+  /** What is in view now, for sound. Read on demand: it draws and computes nothing. */
+  getSurroundings(): Surroundings;
   /** A detached diagnostic snapshot, or null when profiling is disabled. */
   getProfile(): AtlasProfile | null;
   resetProfile(): void;
@@ -1220,6 +1225,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let classesStale = false;
   let lastClassRead = -Infinity;
   let presentKey = '';
+  let classShares: Surroundings['cover'] = {};
 
   const readClasses = (now: number) => {
     if (!classesStale || !targets || now - lastClassRead < CLASS_READ_MS) return;
@@ -1241,7 +1247,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           classesStale = true;
           return;
         }
-        const classes = classesIn(texels);
+        const tally = classTally(texels);
+        classShares = classCover(tally);
+        const classes = classesIn(tally);
         const key = classes.join(',');
         if (key === presentKey) return;
         presentKey = key;
@@ -1650,6 +1658,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let shopsKey = '';
   /** The city's local time, minutes past midnight (`updateSun`), for shops' hours. */
   let cityMinutes = 12 * 60;
+  let cityWeekday = 0;
   let dismissal: number | null = null;
   /**
    * The lamps lit now (street and flood lamps, and the open shops) and which shops are open, as
@@ -2074,6 +2083,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
+    cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
     cityMonth = cityTime(now(), zone).month;
     const nextActivity = activityLevels(
@@ -3363,6 +3373,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         parallelCompile: !!gl.getExtension('KHR_parallel_shader_compile'),
         timerQuery: !!gl.getExtension('EXT_disjoint_timer_query_webgl2'),
       },
+    }),
+    getSurroundings: () => ({
+      zoom: camera.zoom,
+      bounds: viewBounds(),
+      watched: watch.watched() && !lost,
+      minutes: cityMinutes,
+      weekday: cityWeekday,
+      sunAltitude: emojiSunAltitude ?? 90,
+      rain: currentRain(),
+      wind: reducedMotion
+        ? 0
+        : WIND_PRESETS[prevailingWind(life.wind, options.climate, cityMonth).strength],
+      agents: lifeActive() ? lifeAgents : [],
+      cover: classShares,
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

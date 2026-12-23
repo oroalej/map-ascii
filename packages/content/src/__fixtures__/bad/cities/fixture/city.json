@@ -10,6 +10,7 @@
   "smoke_landmark": "Fixture Church",
   "life": {
     "source": "Fixture calendar",
+    "sounds": { "bells": { "places": ["osm:way/404"], "source": "Fixture" } },
     "seasons": [
       {
         "id": "saints",

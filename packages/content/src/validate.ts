@@ -235,6 +235,16 @@ export async function loadCityPacks(
             message: `life.seasons.${index}.congregations.landmarks: landmark "${id}" is not a church`,
           });
 
+    const churches = new Set(
+      content.landmarks.flatMap((l) => (l.type === 'church' && l.osm_id ? [l.osm_id] : [])),
+    );
+    for (const id of city.life?.sounds?.bells?.places ?? [])
+      if (!churches.has(id))
+        errors.push({
+          file: configFile,
+          message: `life.sounds.bells.places: no church landmark at "${id}"`,
+        });
+
     const dialoguePath = join(dir, 'dialogue.json');
     const dialogue = (await exists(dialoguePath))
       ? await readValid(dialoguePath, dialogueCatalog(city.languages), toFile(dialoguePath), errors)

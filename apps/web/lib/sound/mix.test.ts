@@ -1,0 +1,92 @@
+// @vitest-environment node
+import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import { expect, it } from 'vitest';
+import { calls, crowds, loopLevels } from './mix';
+
+const agent = (vehicle: SoundingAgent['vehicle'], lng = 0, lat = 0): SoundingAgent => ({
+  kind: 'vehicle',
+  vehicle: vehicle!,
+  lng,
+  lat,
+});
+const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
+  zoom: 19,
+  bounds: [-1, -1, 1, 1],
+  watched: true,
+  minutes: 12 * 60,
+  weekday: 1,
+  sunAltitude: 60,
+  rain: 0,
+  wind: 0,
+  agents: [],
+  cover: {},
+  ...over,
+});
+const gain = (name: Parameters<ReturnType<typeof loopLevels>['get']>[0], s: Surroundings) =>
+  loopLevels(s).get(name)?.gain ?? 0;
+
+it('is silent over an empty, still view', () => {
+  expect(loopLevels(scene()).size).toBe(0);
+  expect(calls(scene(), { from: 4, to: 7 })).toEqual([]);
+});
+
+it('hears a vehicle from its side, louder up close and at the center', () => {
+  const at = (lng: number, zoom = 19) => scene({ zoom, agents: [agent('tricycle', lng)] });
+  expect(gain('tricycle', at(0))).toBeGreaterThan(gain('tricycle', at(0.8)));
+  expect(gain('tricycle', at(0))).toBeGreaterThan(gain('tricycle', at(0, 16)));
+  expect(loopLevels(at(-0.8)).get('tricycle')!.pan).toBeLessThan(0);
+  expect(loopLevels(at(0.8)).get('tricycle')!.pan).toBeGreaterThan(0);
+  expect(gain('tricycle', at(3))).toBe(0);
+});
+
+it('groups engines, and leaves out what is parked, pedaled or adrift', () => {
+  const agents = [
+    agent('jeepney', 0.5),
+    agent('bus', -0.5),
+    { ...agent('car'), parked: true },
+    agent('bicycle'),
+    { ...agent('motorboat'), kind: 'boat' as const },
+  ];
+  const heard = crowds({ agents, bounds: [-1, -1, 1, 1] });
+  expect(heard.get('diesel')!.pan).toBeCloseTo(0);
+  expect([...heard.keys()].sort()).toEqual(['bikeBell', 'diesel', 'jeepHorn']);
+  expect(
+    gain('paddle', scene({ agents: [{ ...agent('banca'), kind: 'boat', wake: 0.5 }] })),
+  ).toBeGreaterThan(0);
+});
+
+it('needs a crowd for a murmur', () => {
+  const people = (n: number) =>
+    scene({ agents: Array.from({ length: n }, () => ({ kind: 'person', lng: 0, lat: 0 })) });
+  expect(gain('crowd', people(2))).toBe(0);
+  const balls = people(30).agents.map((a) => ({ ...a, prop: 'ball' as const }));
+  expect(gain('crowd', scene({ agents: balls }))).toBe(0);
+  expect(gain('crowd', people(30))).toBeGreaterThan(gain('crowd', people(8)));
+});
+
+it('follows the weather, the water and the night', () => {
+  expect(gain('rain', scene({ rain: 1, zoom: 8 }))).toBeGreaterThan(0);
+  expect(gain('wind', scene({ wind: 1.5 }))).toBeGreaterThan(gain('wind', scene({ wind: 0.7 })));
+  const river = { water_river: 0.3 } as const;
+  expect(gain('water', scene({ cover: river }))).toBeGreaterThan(0);
+  expect(gain('water', scene({ cover: river, zoom: 13 }))).toBe(0);
+  const field = { farmland: 0.6 } as const;
+  expect(gain('crickets', scene({ cover: field }))).toBe(0);
+  const night = scene({ cover: field, sunAltitude: -20 });
+  expect(gain('crickets', night)).toBeGreaterThan(gain('crickets', { ...night, rain: 1 }));
+  expect(gain('frogs', night)).toBeGreaterThan(0);
+});
+
+it('has roosters around houses, most at dawn, only where the pack gives them hours', () => {
+  const cover = { building: 0.4 } as const;
+  const hours = { from: 22, to: 7 };
+  const rate = (over: Partial<Surroundings>, roosters: typeof hours | undefined = hours) =>
+    calls(scene({ cover, ...over }), roosters).find((c) => c.name === 'rooster')?.perMinute ?? 0;
+  const dawn = { minutes: 5 * 60, sunAltitude: -12 };
+  expect(rate(dawn)).toBeGreaterThan(rate({}));
+  expect(rate({})).toBeGreaterThan(0);
+  expect(rate({ minutes: 20 * 60, sunAltitude: -20 })).toBe(0);
+  expect(rate({ ...dawn, rain: 1 })).toBe(0);
+  expect(rate({ ...dawn, zoom: 14 })).toBe(0);
+  expect(calls(scene({ cover, ...dawn }), undefined)).toEqual([]);
+});

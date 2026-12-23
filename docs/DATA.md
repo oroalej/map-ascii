@@ -152,6 +152,8 @@ Optional `life.flyways` lists at most eight roosts: `species` (`egret` or `bat`)
 
 Optional `life.dismissal` holds a required `source`, and its presence turns on students leaving on `life.schedules.school` days. It has no other settings. All three cost nothing when absent and need no tile rebuild. Level crossings need no key: they follow mapped rail in every city.
 
+Optional `life.sounds` places and times the ambient sounds that need local knowledge. `bells` has `places` (unique `osm:way/…` or `osm:relation/…` ids of churches that ring, each a `church` landmark in the pack), optional `angelus` local times (`HH:MM`, unique) and a required `source`; bells also ring at `life.schedules.worship` times, so don't repeat those. `roosters` has `hours` (`from`/`to`, 0–24, may wrap midnight) for when they crow most, and a required `source`. Either may be left out. Write unsurveyed churches or hours as illustrative in `source`; the browser's copy drops both sources. No tile rebuild.
+
 Optional `life.folklore` enables illustrative nighttime ghosts and a seasonal manananggal. `hours.from` and `hours.to` are city-local integer minutes (0–1439), must differ, and may wrap midnight. `ghosts.sites` is a nonempty, unique selection of `cemetery`, `worship`, and `hospital`; `per_cemetery` and `undas_per_cemetery` are ascending integer `[min,max]` counts (1–16). `site_share` and `manananggal.night_chance` are probabilities (0–1). `range_m` is an ascending positive `[min,max]` range in metres, at most 200. `undas_season` must name a season in the same pack's `life.seasons`; `manananggal.window` uses the annual season-window schema. Nonempty `sources` are required and describe folklore and illustrative settings, without claims about individual sites. Field/roof sidecars come from existing mapped geometry at runtime; this block requires no new tile archive or geographic edits.
 
 ```ts
@@ -247,6 +249,10 @@ City {                           // cities/<slug>/city.json
     parking?: { lot: [number, number][]; centre: [number, number][]; home: [number, number][]; source: string };
     flyways?: { species: "egret" | "bat"; roost: [number, number]; bearings: number[]; distance_m: number; dusk: [string, string]; dawn: [string, string]; source: string }[];
     dismissal?: { source: string };
+    sounds?: {
+      bells?: { places: string[]; angelus?: string[]; source: string };
+      roosters?: { hours: { from: number; to: number }; source: string };
+    };
     source: string;
   };
 }

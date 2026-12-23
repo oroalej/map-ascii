@@ -130,6 +130,18 @@ export type FlywayConfig = {
   source: string;
 };
 
+/** Ambient sounds only the pack can place or time; the rest follow what is in view. */
+export type LifeSoundsConfig = {
+  /** Churches that ring (OSM ids), at `schedules.worship` times and at each `angelus` time. */
+  bells?: { places: string[]; angelus?: string[]; source: string };
+  /** When roosters crow most, in local hours (0–24); `to` before `from` wraps midnight. */
+  roosters?: { hours: { from: number; to: number }; source: string };
+};
+/** `LifeSoundsConfig` without its editorial sources. */
+export type RuntimeLifeSounds = {
+  [K in keyof LifeSoundsConfig]: Omit<NonNullable<LifeSoundsConfig[K]>, 'source'>;
+};
+
 /** Kinds of building that keep their own window hours. */
 export const WINDOW_GROUPS = [
   'home',
@@ -172,15 +184,32 @@ export type CityLifeConfig = {
   flyways?: FlywayConfig[];
   /** Presence turns on students walking home from schools; its `source` covers the scene. */
   dismissal?: { source: string };
+  /** Church bells and roosters for the optional ambient sound; without it, neither is heard. */
+  sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons'> & { seasons?: RuntimeSeasonConfig[] };
+export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons' | 'sounds'> & {
+  seasons?: RuntimeSeasonConfig[];
+  sounds?: RuntimeLifeSounds;
+};
+function runtimeLifeSounds({ bells, roosters }: LifeSoundsConfig): RuntimeLifeSounds {
+  return {
+    ...(bells && {
+      bells: { places: bells.places, ...(bells.angelus && { angelus: bells.angelus }) },
+    }),
+    ...(roosters && { roosters: { hours: roosters.hours } }),
+  };
+}
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { seasons, ...general } = life;
-  return { ...general, ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }) };
+  const { seasons, sounds, ...general } = life;
+  return {
+    ...general,
+    ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
+    ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
+  };
 }
 
 /**

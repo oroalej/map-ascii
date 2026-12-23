@@ -6,6 +6,7 @@ import {
   hasDistricts,
   placeShare,
   rhythmFor,
+  runtimeCityLife,
   shopHours,
   shopOpen,
   WINDOW_GROUPS,
@@ -81,6 +82,30 @@ describe('CityLife', () => {
     const tooMuch = { rhythm: { vehicle: [[8, 1.5]] }, source: 'x' };
     expect(CityLife.safeParse(tooMuch).success).toBe(false);
     expect(CityLife.safeParse({ rhythm: { bird: [[8, 1]] }, source: 'x' }).success).toBe(false);
+  });
+
+  it('checks the sounds and drops their sources at runtime', () => {
+    const bells = { places: ['osm:way/1', 'osm:relation/2'], angelus: ['06:00'], source: 'Bells' };
+    const roosters = { hours: { from: 22, to: 7 }, source: 'Roosters' };
+    const parse = (sounds: unknown) => CityLife.safeParse({ sounds, source: 'x' });
+
+    expect(runtimeCityLife(parse({ bells, roosters }).data!).sounds).toEqual({
+      bells: { places: bells.places, angelus: bells.angelus },
+      roosters: { hours: roosters.hours },
+    });
+    expect(runtimeCityLife(parse({ roosters }).data!).sounds).toEqual({
+      roosters: { hours: roosters.hours },
+    });
+    for (const bad of [
+      { bells: { ...bells, places: ['osm:way/1', 'osm:way/1'] } },
+      { bells: { ...bells, places: [] } },
+      { bells: { ...bells, places: ['osm:node/1'] } },
+      { bells: { ...bells, angelus: ['6:00'] } },
+      { bells: { places: bells.places } },
+      { roosters: { ...roosters, hours: { from: 5, to: 5 } } },
+      { crickets: roosters },
+    ])
+      expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 });
 

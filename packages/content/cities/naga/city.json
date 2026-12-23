@@ -510,6 +510,23 @@
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },
+    "sounds": {
+      "bells": {
+        "places": [
+          "osm:way/23666715",
+          "osm:way/23670362",
+          "osm:way/606888524",
+          "osm:way/23662997",
+          "osm:way/605107791"
+        ],
+        "angelus": ["06:00", "12:00", "18:00"],
+        "source": "Illustrative: which churches ring and when is not surveyed. In old Naga the Cathedral's bells rang the Angelus at 18:00, which the same writer calls a rarity now (M. O. Aureus, The Angelus Tradition, Dateline Ibalon 2024, https://dateline-ibalon.com/2024/04/the-angelus-tradition-manuel-ojeda-aureus/). The prayer used to be recited three times a day with a bell, and these days at 18:00 (Inquirer 2017, https://newsinfo.inquirer.net/900002/angelus-in-8-ph-languages). The 06:00 and 12:00 bells follow a colonial-era church bell from Bauang, rung at 6 a.m., noon and 6 p.m. (A. R. Ocampo, Inquirer 2016, https://opinion.inquirer.net/94927/when-people-lived-bajo-la-campana), not a Naga record. Places are the Catholic churches in this pack."
+      },
+      "roosters": {
+        "hours": { "from": 4, "to": 7 },
+        "source": "Illustrative: hours set around Naga's sunrise, not a survey. In a laboratory study, roosters began crowing about two hours before light onset, timed by their circadian clock (Shimmura, Ohashi and Yoshimura 2015, Scientific Reports 5, 11683, https://www.nature.com/articles/srep11683); it gives no Philippine hours."
+      }
+    },
     "windows": {
       "home": [
         [3.5, 0.01],
