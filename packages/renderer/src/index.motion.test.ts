@@ -1867,6 +1867,9 @@ describe('live motion preference', () => {
       it('leave a click to whoever is there, to a landmark and to a nearer streetlight', async () => {
         const heard = await corner({ interactive: ({ id }) => id === 'feature/7' });
         const queued = vi.spyOn(TapQueue.prototype, 'add');
+        const shown = vi.spyOn(TouchModule.Touches.prototype, 'add');
+        const somebody = vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([person]);
+        run(400);
         vi.mocked(TapCapture.captureTap).mockImplementationOnce(
           (_point, tap, _frame, _reads, _attachment, _current, done) => {
             done({ ...tap, agent: 0 });
@@ -1876,6 +1879,7 @@ describe('live motion preference', () => {
         tap(light);
         expect(queued.mock.lastCall![0]).toMatchObject({ agent: 0 });
         queued.mockClear();
+        somebody.mockRestore();
         atlas.setCamera({ lng: 0 });
         run(3000);
         under = { id: 'feature/7', class: 'building' };
@@ -1886,9 +1890,32 @@ describe('live motion preference', () => {
         expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'lamp' });
         run(400);
         expect(signals(heard)).toEqual([]);
+        // Nor did the light look pressed.
+        expect(shown).not.toHaveBeenCalled();
         tap(light);
+        expect(shown).toHaveBeenCalledOnce();
         run(400);
         expect(signals(heard)).toEqual(['changed']);
+      });
+
+      it('leave a click to the tree whose crown hides them', async () => {
+        const heard = await corner();
+        const shown = vi.spyOn(TouchModule.Touches.prototype, 'add');
+        const leaf = { at: [0, 0], seconds: 1, layer: 'over', key: 'leaf' } as const;
+        vi.spyOn(TouchModule, 'react').mockReturnValue({
+          touches: [{ ...leaf, draw: () => {} }],
+          reply: { kind: 'crown' },
+        });
+        vi.mocked(TouchModule.readGround).mockImplementation((_reads, at, _frame, done) =>
+          done({ kind: 'crown', at, feature: null } as never, null),
+        );
+        for (const beside of [0, 20]) tap([light[0] + beside, light[1]]);
+        run(400);
+        expect(heard.mock.calls).toMatchObject([[{ kind: 'crown' }], [{ kind: 'crown' }]]);
+        expect(shown.mock.calls.flatMap(([touches]) => touches.map(({ key }) => key))).toEqual([
+          'leaf',
+          'leaf',
+        ]);
       });
 
       it.each([

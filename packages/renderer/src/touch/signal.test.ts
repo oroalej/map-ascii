@@ -26,7 +26,12 @@ const lamp = (x: number, y: number) =>
     seed: 0,
   }) as unknown as LampFixture;
 /** A degree is a px here, and a character 8 by 14 of them. */
-const sight = (meters: number): Sight => ({ project: (point) => point, box: [8, 14], meters });
+const sight = (meters: number, walk = true): Sight => ({
+  project: (point) => point,
+  box: [8, 14],
+  meters,
+  walk,
+});
 const NEAR = sight(0.08); // two rows of three characters
 const MARK = sight(0.15); // one mark
 const FAR = sight(1); // where only what shines is drawn
@@ -59,6 +64,9 @@ describe('a click on a traffic light', () => {
   it('is on none that is not drawn from so far out', () => {
     expect(reach(FAR, false, 'pedestrian-signal').under(100, 100)).toBeUndefined();
     expect(reach(FAR, false).under(100, 100)).toBeDefined();
+    // Low quality has none for people.
+    expect(reach(sight(0.08, false), true, 'pedestrian-signal').under(100, 100)).toBeUndefined();
+    expect(reach(sight(0.08, false), true).under(100, 100)).toBeDefined();
   });
 
   it('knows whether it is right on it', () => {
