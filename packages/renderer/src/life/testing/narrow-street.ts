@@ -1,5 +1,6 @@
 /** A street for trying `narrows.ts` on: one straight road, and traffic that keeps coming from both ends. */
-import { metersPerUnit, tileToLngLat } from '../../raster/geometry';
+import { metersPerUnit, tileToLngLat, type TileAddress } from '../../raster/geometry';
+import { lngLatToTile } from '../../raster/tile-space';
 import { activityLevels } from '../config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from '../geometry';
 import type { Narrow } from '../narrows';
@@ -13,27 +14,38 @@ export const streetPm = 1 / metersPerUnit(streetTile);
 /** Where the street runs, from west to east through the middle of the tile, tile units. */
 export const STREET = { y: 2048, middle: 2048 } as const;
 
-/** One straight road of a tile, `length` m long and centered in it. */
+/** `x` m east of the middle of the street and `y` m south of its center line, in tile units. */
+export const spot = (x: number, y = 0) => ({
+  x: STREET.middle + x * streetPm,
+  y: STREET.y + y * streetPm,
+});
+/** The same as [lng, lat]. */
+export const place = (x: number, y = 0): [number, number] => tileToLngLat(streetTile, spot(x, y));
+
+const inTileOf = (tile: TileAddress, p: { x: number; y: number }) =>
+  tile === streetTile ? p : lngLatToTile(tile, ...tileToLngLat(streetTile, p));
+
+/** One straight road, and `more` on the same tile. */
 export function streetGeometry({
   width = 6,
-  length = 320,
+  ends = [-160, 160],
   kind = LifeLine.roadMinor,
   oneway = 0,
+  tile = streetTile,
   more,
 }: {
   width?: number;
-  length?: number;
+  /** From where to where, m east of the middle. */
+  ends?: [number, number];
   kind?: LifeLine;
   oneway?: 0 | 1 | -1;
+  /** The tile to put it in, for the same street at another zoom. */
+  tile?: TileAddress;
   more?: (b: LifeBuilder) => void;
 } = {}): LifeGeometry {
-  const b = new LifeBuilder(),
-    half = (length / 2) * streetPm;
+  const b = new LifeBuilder();
   b.line(
-    [
-      { x: STREET.middle - half, y: STREET.y },
-      { x: STREET.middle + half, y: STREET.y },
-    ],
+    ends.map((x) => inTileOf(tile, spot(x))),
     kind,
     width,
     7,
@@ -49,7 +61,7 @@ export function streetWorld(geo = streetGeometry(), tile = streetTile) {
   const life = worldTiles(world).get('street')!;
   life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
   life.flocks.length = life.scenes.sites.length = 0;
-  const center = tileToLngLat(tile, { x: STREET.middle, y: STREET.y });
+  const center = place(0);
   world.visible(18, activityLevels(1), center);
   return { world, life, center };
 }
@@ -61,7 +73,7 @@ export const stepStreet = (world: LifeWorld, dt = 0.05) =>
 /** Something 8 m long over the south lane, unless told otherwise. */
 export const inTheWay = (more: Partial<Narrow> = {}): Narrow => ({
   id: 'pit',
-  at: tileToLngLat(streetTile, { x: STREET.middle, y: STREET.y }),
+  at: place(0),
   heading: [1, 0],
   length: 8,
   across: [0.3, 3],

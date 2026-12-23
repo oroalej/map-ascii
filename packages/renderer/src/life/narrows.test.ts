@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { LifeLine } from './geometry';
 import {
   driver,
   inTheWay,
   placeOf,
   reachesInto,
   stepStreet,
+  streetGeometry,
   streetPm,
   streetWorld,
   trafficThrough,
 } from './testing/narrow-street';
 import { VEHICLES, type CraftType } from './vehicles';
-import { NARROWS } from './narrows';
+import { NARROWS, type Narrow } from './narrows';
 
 describe('a street with one lane in the way', () => {
   it('is there at once where nobody is, and takes nothing from the way that keeps its lane', () => {
@@ -77,5 +79,137 @@ describe('a street with one lane in the way', () => {
     }
     expect(placeOf(life, m).x).toBeGreaterThanOrEqual(100);
     expect(slowest).toBeGreaterThan(NARROWS.pace * 0.9);
+  });
+
+  it('works the same at any frame rate, for vehicles of all sizes, on any side of the street', () => {
+    const streets: [number, Partial<Narrow>, { width?: number }][] = [
+      [30, { across: [-4, -0.3] }, { width: 8 }],
+      [60, { heading: [-1, 0] }, {}],
+    ];
+    for (const [hz, more, geo] of streets) {
+      const { world, life } = streetWorld(streetGeometry(geo));
+      const pit = inTheWay(more);
+      world.narrows.set('test', [pit]);
+      const { through, sideways } = trafficThrough(world, life, pit, {
+        hz,
+        seconds: 60,
+        edge: 75,
+        kinds: ['truck', 'motorcycle', 'bus', 'tricycle'],
+      });
+      expect(Math.min(through.east, through.west), `${hz}/s`).toBeGreaterThanOrEqual(1);
+      expect(sideways).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it('needs no turns where everyone gets by on their own side', () => {
+    const streets: [Parameters<typeof streetGeometry>[0], Partial<Narrow>, number[]][] = [
+      [{ width: 14, kind: LifeLine.roadMajor }, { across: [3.6, 7] }, [0.2, 0.8]],
+      [{ width: 6, oneway: 1 }, {}, [0.5]],
+    ];
+    for (const [geo, more, lanes] of streets) {
+      const { world, life } = streetWorld(streetGeometry(geo));
+      const pit = inTheWay(more);
+      world.narrows.set('test', [pit]);
+      const { longest, turns } = trafficThrough(world, life, pit, {
+        hz: 20,
+        seconds: 50,
+        edge: 90,
+        ways: geo?.oneway ? [1] : [1, -1],
+        lanes,
+      });
+      expect(world.narrows.get('pit')).toMatchObject({ placed: true, shared: false, turn: 0 });
+      expect(turns).toBe(0);
+      expect(longest).toBeLessThan(5);
+    }
+  });
+
+  it('gives an ambulance the turn, and takes nobody aside for it into the hole', () => {
+    const { world, life } = streetWorld();
+    const pit = inTheWay({ turns: { least: 20, most: 60 } });
+    world.narrows.set('test', [pit]);
+    stepStreet(world);
+    const ambulance = driver(life, 'ambulance', -110, 1, 8, {
+      emergency: {
+        id: 'a',
+        kind: 'ambulance',
+        phase: 'responding',
+        lights: true,
+        baseSpeedMps: 8,
+        remaining: 0,
+        offscreen: 0,
+        run: 1,
+      },
+    });
+    life.movers.push(
+      ...[30, 42, 54, 66, 78, 90].map((at) => driver(life, 'car', at, -1)),
+      driver(life, 'car', -60, 1),
+      driver(life, 'jeepney', -75, 1),
+      ambulance,
+    );
+    const { stops } = world.narrows.get('pit')!;
+    let took = 0;
+    for (; took < 45 && placeOf(life, ambulance).x < stops[1]; took += 0.05) {
+      stepStreet(world);
+      for (const m of life.movers) {
+        const body = { ...placeOf(life, m), ...VEHICLES[m.vehicle!] };
+        expect(reachesInto(body, [-4, 4], [0.3, 3]), `${m.vehicle} at ${took}`).toBe(false);
+      }
+    }
+    // Those before it go too; the other way would have had the street for twice as long.
+    expect(took).toBeLessThan(40);
+    expect(placeOf(life, ambulance).x).toBeGreaterThanOrEqual(stops[1]);
+    expect(
+      life.movers.filter((m) => m.dir === -1 && placeOf(life, m).x > 0).length,
+    ).toBeGreaterThan(2);
+  });
+
+  it('has a queue stay a queue: no two-wheeler slips past it, and nobody turns round in it', () => {
+    const { world, life } = streetWorld(streetGeometry({ width: 10 }));
+    const pit = inTheWay({ across: [0.3, 5], turns: { least: 40, most: 40 } });
+    world.narrows.set('test', [pit]);
+    stepStreet(world);
+    // Those from the east come first and keep coming.
+    for (let at = 25; at < 150; at += 12) life.movers.push(driver(life, 'car', at, -1));
+    const queue = [
+      driver(life, 'jeepney', -60, 1),
+      driver(life, 'car', -75, 1),
+      driver(life, 'motorcycle', -85, 1),
+      driver(life, 'motorcycle', -95, 1),
+    ];
+    life.movers.push(...queue);
+    for (let i = 0; i < 20 * 20; i++) {
+      stepStreet(world);
+      const at = queue.map((m) => placeOf(life, m).x);
+      expect(queue.every((m) => m.dir === 1)).toBe(true);
+      expect([...at].sort((a, b) => b - a)).toEqual(at);
+    }
+    expect(world.narrows.get('pit')!.waiting[0]).toBe(4);
+  });
+
+  it('keeps out whoever could not get out again', () => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    const { stops } = world.narrows.get('pit')!;
+    const broken = driver(life, 'bus', stops[1] + 8, 1, 0, { v: 0 }),
+      next = driver(life, 'bus', -70, 1),
+      other = driver(life, 'car', 90, -1);
+    life.movers.push(broken, next, other);
+    for (let i = 0; i < 30 * 20; i++) stepStreet(world);
+    expect(placeOf(life, next).x).toBeLessThan(-stops[0]);
+    expect(placeOf(life, other).x).toBeLessThan(-stops[0]);
+  });
+
+  it('is no place to be born in, hail a ride or turn round', () => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    const [inside, outside] = [0, 60].map((at) => driver(life, 'car', at, 1));
+    expect(life.narrows!.inside(inside!)).toBe(true);
+    expect(life.narrows!.inside(outside!)).toBe(false);
+    expect(life.narrows!.near(0, life.alongLine(inside!), 0)).toBe(true);
+    expect(life.narrows!.near(0, life.alongLine(outside!), 10 * streetPm)).toBe(false);
+    expect(life.narrows!.room(inside!)).toBe(0);
+    expect(life.narrows!.room(outside!)).toBe(Infinity);
   });
 });
