@@ -126,6 +126,20 @@ describe('vehicles and deep water', () => {
     expect(life.movers).toEqual([m]);
   });
 
+  it('one that is shut in by the water goes through it in the end', () => {
+    // The street ends thirty meters before the hollow, so it comes back and back.
+    const { add, step } = streets((b) => b.line([point(-75), point(200)], LifeLine.roadMid, 9, 1));
+    const m = add(point(-60), { d: 15 * pm });
+    let turns = 0;
+    for (let i = 0; i < 1200 && m.x < point(60).x; i++) {
+      const { dir } = m;
+      step();
+      if (dir === 1 && m.dir === -1) turns++;
+    }
+    expect(turns).toBe(2);
+    expect(m.x).toBeGreaterThan(point(60).x);
+  });
+
   it.each(['jeepney', 'bus', 'truck'] as const)('a %s goes through slowly', (vehicle) => {
     const { add, step, depth } = road();
     const m = add(point(-120), { d: 80 * pm, vehicle });

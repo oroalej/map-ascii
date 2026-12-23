@@ -40,8 +40,9 @@ const WADING = {
   look: [1, 2],
   lookSalt: 2741.337,
   patience: 4,
-  /** Shut in between two waters on one street, it goes through instead of turning once more. */
+  /** After so many turns no further than this from each other, m, it is shut in, and goes through. */
   turns: 2,
+  about: 120,
 } as const;
 
 /** Half a tire deep, their engines are under water (the MMDA's flood gauge). */
@@ -76,7 +77,15 @@ export const onCall = ({ routing }: Mover): boolean =>
 /** Where a street is entered: how far along its line (tile units), and which way. */
 type Entry = { line: number; dir: 1 | -1; along: number };
 /** What a light vehicle that has come to deep water is about. */
-type Look = { line: number; waited: number; turned: number; through: boolean };
+type Look = {
+  waited: number;
+  through: boolean;
+  entered: boolean;
+  /** How often it has turned round hereabouts, and where it did so last, tile units. */
+  turned: number;
+  x: number;
+  y: number;
+};
 
 export class Wading {
   private level = 0;
@@ -295,13 +304,16 @@ export class Wading {
     );
     let look = this.looks.get(m);
     if (!deep) {
-      // Out of it, or away from it: the next water is a new one.
-      if (look?.through && deep === undefined) this.looks.delete(m);
-      else if (look) look.waited = 0;
+      // Once it has been through it, the next water is a new one.
+      if (look?.entered && deep === undefined) this.looks.delete(m);
+      else if (look) Object.assign(look, { waited: 0, entered: deep === 0 });
       return false;
     }
-    if (!look || look.line !== m.line)
-      this.looks.set(m, (look = { line: m.line, waited: 0, turned: 0, through: false }));
+    if (!look || Math.hypot(m.x - look.x, m.y - look.y) > WADING.about * pm)
+      this.looks.set(
+        m,
+        (look = { waited: 0, through: false, entered: false, turned: 0, x: m.x, y: m.y }),
+      );
     const room =
       look.through || look.turned >= WADING.turns || this.bound(m) ? undefined : this.room(m, deep);
     if (room === undefined) {
@@ -318,6 +330,6 @@ export class Wading {
   /** It has turned round. */
   turned(m: Mover) {
     const look = this.looks.get(m);
-    if (look) Object.assign(look, { waited: 0, turned: look.turned + 1 });
+    if (look) Object.assign(look, { waited: 0, turned: look.turned + 1, x: m.x, y: m.y });
   }
 }
