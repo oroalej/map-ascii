@@ -85,7 +85,6 @@ it('sets off the alarm of a parked vehicle that minds, and of nothing else', () 
     ({ kind: 'vehicle', vehicle, parked: true }) as const;
   expect(names(poke(parked('car'), 1))).toEqual(['alarm']);
   expect(poke(parked('bicycle'), 1)).toEqual([]);
-  expect(poke({ kind: 'vehicle', vehicle: 'cart', parked: true }, 1)[0]!.name).toBe('coins');
 });
 
 it('has people greet, then grumble, and burst out at last', () => {
@@ -98,8 +97,17 @@ it('has people greet, then grumble, and burst out at last', () => {
   expect(end(furious!)).toBeGreaterThan(1);
   const look = { figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
   expect(poke({ people: [look] }, 1)[0]!.rate).toBeCloseTo(1.4);
-  // Nobody cheers, sells or rings in anger.
-  expect(names(poke({ event: true }, 2))).toEqual(['grumble']);
+  // Nobody cheers, sells or rings in anger, on land or water.
+  const stall = { kind: 'vehicle', vehicle: 'cart', parked: true } as const;
+  const boat = (vehicle: 'banca' | 'motorboat') => ({ kind: 'boat', vehicle }) as const;
+  expect(names(poke(stall, 0, 'wave'))).toEqual(['coins']);
+  expect(names(poke(boat('banca'), 0, 'wave'))).toEqual(['splash']);
+  for (const cross of [{ event: true }, stall, boat('banca')] as const)
+    expect(names(poke(cross, 2))).toEqual(['grumble']);
+  // One with a motor has a horn for it.
+  const horns = [0, 1, 2].map((temper) => poke(boat('motorboat'), temper));
+  expect(horns.map(({ length }) => length)).toEqual([1, 2, 3]);
+  for (const { name, rate } of horns.flat()) expect([name, rate]).toEqual(['carHorn', 0.8]);
 });
 
 it('gives every animal its own way to take it', () => {

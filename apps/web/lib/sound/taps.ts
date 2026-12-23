@@ -137,19 +137,18 @@ export function answer(
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
   if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
-  // In the rain an open cart sells nothing.
-  const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
-  if (vehicle === 'cart') return sale;
-  if (kind === 'boat') {
-    if (agent.event) return [{ name: cheerOf(event) }];
-    return [vehicle === 'motorboat' ? { name: 'carHorn', rate: 0.8 } : { name: 'splash' }];
-  }
-  if (kind !== 'person') return callOf(tap);
+  if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
+    return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
+  if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);
   if (vehicle === 'carabao') return [{ name: 'moo' }];
   // A child's voice is higher.
   const rate = agent.people?.[0]?.figure === 'child' ? 1.4 : 1;
   if (reply?.temper) return inTemper({ name: 'grumble', rate }, GRUMBLES, reply.temper);
+  // In the rain an open cart sells nothing.
+  const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
+  if (vehicle === 'cart') return sale;
   if (agent.event) return [{ name: cheerOf(event) }];
+  if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
     if (bellRingers?.has(peddler.id)) return [{ name: 'vendorBell' }];
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
