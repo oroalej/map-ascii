@@ -18,7 +18,7 @@ import {
   linkLines,
   linkMarks,
 } from './drawings/streets';
-import { drawBeds, drawTrees, linkBeds, linkTrees } from './drawings/trees';
+import { drawBeds, drawLeaves, drawTrees, linkBeds, linkLeaves, linkTrees } from './drawings/trees';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
@@ -34,6 +34,7 @@ const GROUND: readonly Drawing[] = [
   drawRoofs,
   drawFarStreets,
   drawFurniture,
+  drawLeaves,
 ];
 
 /**
@@ -61,7 +62,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
 
 /** What there is to link, in the order it should come onto the map. */
 const FAR = [linkLines, linkTrees, linkRoofs];
-const NEAR = [linkTrees, linkRoofs, linkAgents, linkWalls, linkMarks, linkBeds];
+const NEAR = [linkTrees, linkRoofs, linkAgents, linkWalls, linkMarks, linkBeds, linkLeaves];
 const STREETS = [roadProgram, linkGround];
 
 /**
