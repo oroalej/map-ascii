@@ -35,6 +35,7 @@ import {
   ARTS,
   artStamp,
   craftStamp,
+  facingsOf,
   FACINGS,
   lamped,
   layered,
@@ -109,10 +110,14 @@ const BY_HAND: Partial<Record<CraftType, FigureName>> = {
   'hand-tractor': 'hand-tractor',
 };
 /**
- * Which of its `FACINGS` a drawing takes for each eighth of a turn it heads, clockwise from facing
- * right, and how turned (`artStamp`).
+ * Which of its facings a drawing takes for each step of a turn it heads, clockwise from facing
+ * right, and how turned (`artStamp`), by how many facings it has (`facingsOf`).
  */
-const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
+const TURNS: Readonly<Record<number, readonly string[]>> = {
+  3: '00 23 12 22 02 21 10 20'.split(' '),
+  5: '00 33 23 43 12 42 22 32 02 31 21 41 10 40 20 30'.split(' '),
+  8: '00 72 62 52 12 42 22 32 02 70 60 50 10 40 20 30'.split(' '),
+};
 /** How far from the middle of a stall its vendor stands, in columns or rows, for each of `SIZES`. */
 const STALL_ROOM = [
   [7, 5],
@@ -275,10 +280,49 @@ function restOf(agent: VisibleAgent, time: number): number {
   }
   return time - rest.since;
 }
+/**
+ * How each vehicle was drawn last: heading which of so many `ways`, and where its middle was, in
+ * characters on the ground.
+ */
+type Course = { ways: number; way: number; col: number; row: number; frame: number };
+const courses = new Map<number, Course>();
+/**
+ * How far past the half that parts two drawings a vehicle keeps the one it has: of a step it turns,
+ * and of a character it falls back. Its way is never quite steady, and it would flicker or hop to and
+ * fro between the two.
+ */
+const HOLD = { turn: 0.15, back: 0.25 };
+/** Whoever was gone for so many frames starts over. */
+const GONE = 30;
+function courseOf(agent: VisibleAgent): Course | undefined {
+  const id = idOf(agent);
+  // The cars of a train all go by one id.
+  if (id === undefined || agent.kind === 'train') return undefined;
+  let course = courses.get(id);
+  if (!course) courses.set(id, (course = { ways: 0, way: 0, col: NaN, row: NaN, frame: frames }));
+  if (course.frame < frames - GONE) {
+    course.ways = 0;
+    course.col = course.row = NaN;
+  }
+  course.frame = frames;
+  return course;
+}
+/**
+ * The column or row nearest to `at` for a vehicle that heads `ahead` through them, up or down, and
+ * `was` in one before: it falls back only once it clearly has.
+ */
+function onward(at: number, was: number | undefined, ahead: number): number {
+  const to = Math.round(at);
+  if (was === undefined || !((to - was) * ahead < 0)) return to;
+  // Of another size now, it may have been between two characters.
+  const held = ahead > 0 ? Math.ceil(was) : Math.floor(was);
+  return Math.abs(held - at) < 0.5 + HOLD.back ? held : to;
+}
 /** Forgets who has left the view, now and then. */
 function forget() {
   if (++frames % 256) return;
-  for (const [id, { frame }] of rests) if (frame < frames - 256) rests.delete(id);
+  for (const known of [rests, courses])
+    for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
 const ownOf = (id: number | undefined, tag: number) => (id === undefined ? 0 : sample(id, tag, 11));
@@ -410,7 +454,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     body = false,
     riding = false,
     /** Whether it drives, so its way is a line it has to be seen on. */
-    driven = false;
+    driven = false,
+    /** How it was drawn last, if it is a vehicle. */
+    course: Course | undefined;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -452,10 +498,22 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (driven) {
       // It keeps to its line, whichever character along it that puts it in: were each way rounded by
       // itself, one that drives aslant would swerve left and right.
-      const [ox, oy] = [(col + cols / 2) * box[0] - offset[0]! - x, (row + rows / 2) * box[1] - offset[1]! - y]; // prettier-ignore
-      if (Math.abs(fx) > Math.abs(fy))
-        row = Math.round((y + (ox * fy) / fx + offset[1]!) / box[1] - rows / 2);
-      else if (fy) col = Math.round((x + (oy * fx) / fy + offset[0]!) / box[0] - cols / 2);
+      const u = (x + offset[0]!) / box[0] - cols / 2,
+        v = (y + offset[1]!) / box[1] - rows / 2;
+      const lean = (fy * box[0]) / (fx * box[1]);
+      const left = frame.base[0]! + cols / 2,
+        top = frame.base[1]! + rows / 2;
+      if (Math.abs(fx) > Math.abs(fy)) {
+        col = onward(u, course && course.col - left, fx);
+        row = onward(v + (col - u) * lean, course && course.row - top, fy);
+      } else if (fy) {
+        row = onward(v, course && course.row - top, fy);
+        col = onward(u + (row - v) / lean, course && course.col - left, fx);
+      }
+      if (course) {
+        course.col = col + left;
+        course.row = row + top;
+      }
     }
     if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
     const parked = flags & Flag.off && flags & CellBit.vehicle;
@@ -506,6 +564,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** The way it heads, turns clockwise from facing right. */
   const heading = () => Math.atan2(fy, fx) / (2 * Math.PI) + 1;
+  /** Which of so many `ways` it is drawn heading, clockwise from facing right. */
+  const wayOf = (ways: number) => {
+    const turn = heading() * ways;
+    let way = Math.round(turn) % ways;
+    if (course) {
+      // How far it has turned from where it was drawn heading, either way round.
+      let off = turn - course.way;
+      off -= Math.round(off / ways) * ways;
+      if (course.ways === ways && Math.abs(off) < 0.5 + HOLD.turn) way = course.way;
+      course.ways = ways;
+      course.way = way;
+    }
+    return way;
+  };
   /** How many eighths of a turn whoever is being laid out has turned aside from where they head. */
   let aside = 0;
   /**
@@ -526,20 +598,23 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     lamps?: Lamps,
   ) => {
     const drawings = ARTS[name][as] ?? ARTS[name].at(-1)!;
+    const facings = facingsOf(name);
     let steps = drawings.length,
-      facing = 0;
+      facing = 0,
+      angle = 0;
     // A stall looks the same whichever way it faces: its many drawings are what it sells.
-    if (steps >= FACINGS && name !== 'cart') {
-      const eighth = EIGHTHS[(Math.round(heading() * 8) + aside) & 7]!;
-      steps /= FACINGS;
-      facing = +eighth[0]!;
-      turn += +eighth[1]!;
+    if (steps >= facings && name !== 'cart') {
+      const turns = TURNS[facings]!;
+      const way = wayOf(turns.length);
+      const looks = turns[(way + aside + turns.length) % turns.length]!;
+      steps /= facings;
+      facing = +looks[0]!;
+      turn += +looks[1]!;
+      angle = (way / turns.length) * 2 * Math.PI;
     }
     step %= steps;
     const drawing = drawings[facing * steps + step]!;
     const plain = () => artStamp(worn ? dressed(drawing, worn, as, facing, step) : drawing, turn);
-    // The way it is drawn, which is to the nearest eighth of a turn.
-    const angle = (Math.round(heading() * 8) * Math.PI) / 4;
     add(
       `${name}${as}/${facing * steps + step}/${turn}/${worn}${burning(lamps)}`,
       () => (lamps ? lamped(plain(), angle, box[1] / box[0], lamps) : plain()),
@@ -779,16 +854,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (name === 'carabao' && !size && own && own < 0.3) {
         flags |= Flag.bare;
         riding = true;
+        // It has a place of its own.
+        course = undefined;
         birdLook({ ...agent, bird: RIDER }, x - fx * 0.3, y - fy * 0.3);
         riding = false;
       }
       return;
     }
-    const turn = heading();
     // The longer it is, the finer it turns: its ends then move a character or so at a time.
     const { length, fine } = VEHICLES[name];
-    const ways = length > 24 * wide ? 64 : length > 10 * wide ? 32 : 16;
-    const way = Math.round(turn * ways) % ways;
+    const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
+    const way = wayOf(ways);
     const look = id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
@@ -853,9 +929,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (vehicle) {
       const terrain = flags;
       driven = !agent.parked;
+      course = courseOf(agent);
       craft(agent, vehicle, x, y);
       flags = terrain;
       body = driven = false;
+      course = undefined;
       if (agent.people) people(agent, x, y, true);
       return;
     }

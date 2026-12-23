@@ -16,6 +16,7 @@ import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
+import { Role } from './stamps';
 
 const raster = vi.hoisted(() => ({
   current: null as null | { crowd: { cells: object[] } },
@@ -176,6 +177,7 @@ it('keeps who drives aslant on a line, without swerving from side to side', () =
   for (let d = 0; d < 12; d += 0.1) {
     const [lng, lat] = at(d * hx, d * hy);
     const turned = {
+      inspectionId: 8000,
       ahead: [lng + ax[0] - lng0, lat + ax[1] - lat0] as [number, number],
       side: [lng + ay[0] - lng0, lat + ay[1] - lat0] as [number, number],
     };
@@ -189,6 +191,124 @@ it('keeps who drives aslant on a line, without swerving from side to side', () =
   const { box, metersPerPx } = frameOf([]);
   // Half a character across its way, and not what both ways' rounding adds up to.
   expect(Math.max(...off.map(Math.abs))).toBeLessThan(0.51 * box[0] * hy * metersPerPx);
+});
+
+/** A vehicle that heads so many degrees clockwise from facing right. */
+const heads = (degrees: number, over: Partial<VisibleAgent> = {}, x = 0, y = 0) => {
+  const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+  return car(x, y, { ahead: at(x + cos!, y + sin!), side: at(x - sin!, y + cos!), ...over });
+};
+/** Which drawing it takes: where on the sheet that is. */
+const look = (one: VisibleAgent, zoom = 21) => {
+  const [{ col, row }] = draw(frameOf([one], { camera: { ...camera, zoom } })) as [Instance];
+  expect([col, row].every(Number.isInteger)).toBe(true);
+  return stampsAt.join();
+};
+
+it('turns two wheels and tricycles in 16 steps and a car in 32, each to the nearest', () => {
+  for (const [vehicle, ways, zoom] of [
+    ['motorcycle', 16, 21],
+    ['bicycle', 16, 21],
+    ['tricycle', 16, 21],
+    ['tricycle', 16, 20],
+    ['carabao', 8, 21],
+    ['car', 32, 21],
+    ['car', 32, 20],
+    ['car', 16, 19.5],
+  ] as const) {
+    const step = 360 / ways;
+    const steps = Array.from({ length: ways }, (_, way) =>
+      [-0.45, 0, 0.45].map((off) => look(heads((way + off) * step, { vehicle }), zoom)),
+    );
+    for (const same of steps) expect(new Set(same).size, vehicle).toBe(1);
+    expect(new Set(steps.flat()).size, `${vehicle} ${zoom}`).toBe(ways);
+  }
+});
+
+it('keeps the heading it was drawn with until it has clearly turned, then goes on step by step', () => {
+  for (const [vehicle, ways] of [
+    ['car', 32],
+    ['tricycle', 16],
+    ['bus', 64],
+  ] as const) {
+    const step = 360 / ways;
+    const one = { vehicle, inspectionId: 8100 + ways };
+    const nearest = Array.from({ length: ways }, (_, way) => look(heads(way * step, one)));
+    const wayAt = (turned: number) => nearest.indexOf(look(heads(turned * step, one)));
+    expect([0, 0.45, 0.55, 0.45, 0.6].map(wayAt)).toEqual([0, 0, 0, 0, 0]);
+    expect([0.7, 0.55, 0.45, 0.4].map(wayAt)).toEqual([1, 1, 1, 1]);
+    expect(wayAt(0.3)).toBe(0);
+    // All the way round and back, across where the turn starts over.
+    for (const way of [1, -1]) {
+      const seen = [0];
+      for (let turned = 0; turned <= ways; turned += 0.1) {
+        const drawn = wayAt(way * turned);
+        const off = drawn - way * turned;
+        expect(Math.abs(off - Math.round(off / ways) * ways)).toBeLessThan(0.66);
+        if (drawn !== seen.at(-1)) seen.push(drawn);
+      }
+      const round = Array.from({ length: ways + 1 }, (_, i) => (way * i + ways) % ways);
+      expect(seen, vehicle).toEqual(round);
+    }
+  }
+});
+
+it('takes the nearest heading of whoever comes back, at another zoom, and has no id', () => {
+  const step = 360 / 32;
+  const held = { inspectionId: 8200 };
+  const [next, first] = [step, 0].map((degrees) => look(heads(degrees, held)));
+  const turned = heads(0.6 * step, held);
+  expect(look(turned)).toBe(first);
+  // Followed, it is laid out twice.
+  draw(frameOf([turned], {}, { followed: turned }));
+  expect(look(turned)).toBe(first);
+  expect(look(heads(0.6 * step))).toBe(look(heads(step)));
+  // The cars of a train all have the same one.
+  const train = { kind: 'train', inspectionId: 8201 } as const;
+  look(heads(0, train));
+  expect(look(heads(0.6 * step, train))).toBe(look(heads(step, train)));
+  // A few frames without it change nothing, and many do.
+  for (let i = 0; i < 5; i++) draw(frameOf([]));
+  expect(look(turned)).toBe(first);
+  for (let i = 0; i < 40; i++) draw(frameOf([]));
+  expect(look(turned)).toBe(next);
+  // From 32 steps to 16 and back: nearest to each again.
+  look(heads(0, held));
+  look(turned);
+  const smaller = look(turned, 19.5);
+  expect(look(turned)).toBe(next);
+  expect(look(heads(0, held), 19.5)).toBe(smaller);
+});
+
+it('does not hop back a character unless it falls back, wherever the map is panned to', () => {
+  const { box, metersPerPx } = frameOf([]);
+  for (const degrees of [0, 30, 90, 200]) {
+    const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+    // A character along its way.
+    const flat = Math.abs(cos!) > Math.abs(sin!);
+    const one = (flat ? box[0] / Math.abs(cos!) : box[1] / Math.abs(sin!)) * metersPerPx;
+    const places = (steps: number[], id?: number) =>
+      steps.map((d, i) => {
+        const [x, y] = [cos! * d * one, sin! * d * one];
+        const [lng, lat] = at(i % 3, i % 4);
+        const frame = frameOf([heads(degrees, id ? { inspectionId: id } : {}, x, y)], {
+          camera: { ...camera, lng, lat },
+        });
+        const [{ col, row }] = draw(frame) as [Instance];
+        return (flat ? col + frame.base[0]! : row + frame.base[1]!) * Math.sign(flat ? cos! : sin!);
+      });
+    // Onward, and back a little every other time.
+    const drives = Array.from({ length: 100 }, (_, i) => i * 0.07 - (i % 2) * 0.2);
+    // With an id, and without one.
+    const [held, free] = [places(drives, 8300 + degrees), places(drives)];
+    const back = (all: number[]) => all.filter((place, i) => i && place < all[i - 1]!).length;
+    expect([back(held), back(free) > 0], `${degrees}`).toEqual([0, true]);
+    // Nor does it lag.
+    held.forEach((place, i) => expect(place - free[i]!).toBeGreaterThanOrEqual(0));
+    // It does go back when it really does.
+    const [from, to] = places([0, -2], 8400 + degrees);
+    expect(to).toBe(from! - 2);
+  }
 });
 
 it('leaves out whoever is off the screen', () => {
@@ -329,6 +449,38 @@ it('blinks on both sides of a motorcycle and a tricycle', () => {
     const [none, left, right] = [look(), look('left'), look('right')];
     expect(new Set([none, left, right]).size).toBe(3);
   }
+});
+
+it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {
+  for (const vehicle of ['motorcycle', 'tricycle'] as const)
+    for (const side of ['left', 'right'] as const)
+      for (let way = 0; way < 16; way++) {
+        const degrees = way * 22.5;
+        const signal = { vehicle, turnSignal: { side, on: true } };
+        const [{ cols }] = draw(frameOf([heads(degrees, signal)])) as [Instance];
+        const cells = stamps.at(-1)!.split(',').map(Number);
+        /** Where what has a role is on the whole, in widths of a character. */
+        const middle = (role: Role) => {
+          const all = cells.flatMap((what, i) => (i % 2 && what === role ? [(i - 1) / 2] : []));
+          const sum = (of: (at: number) => number) => all.reduce((n, at) => n + of(at), 0);
+          return [
+            sum((at) => at % cols) / all.length,
+            (sum((at) => Math.floor(at / cols)) / all.length) * 1.65,
+          ] as const;
+        };
+        const [lamp, rider, blinkers] = [
+          middle(Role.head),
+          middle(Role.crown),
+          middle(Role.signal),
+        ];
+        const points = Math.atan2(lamp[1] - rider[1], lamp[0] - rider[0]) / (2 * Math.PI);
+        expect((Math.round(points * 16) + 16) % 16, `${vehicle} ${degrees}`).toBe(way);
+        const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+        const right = (blinkers[1] - lamp[1]) * cos! - (blinkers[0] - lamp[0]) * sin!;
+        expect(side === 'right' ? right : -right, `${vehicle} ${side} ${degrees}`).toBeGreaterThan(
+          1,
+        );
+      }
 });
 
 it('flashes one half of a beacon and then the other, while it has one', () => {
