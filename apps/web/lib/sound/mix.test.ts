@@ -164,6 +164,18 @@ it('takes the agents as the simulation packs them', () => {
   expect(names({ ...train, parked: true })).toEqual([]);
 });
 
+it('hears a little cloud softer than the rain itself, the nearer the louder, and never lowers that', () => {
+  const cloud = (lng: number, over: Partial<Surroundings> = {}) =>
+    scene({ showers: [{ lng: lng * HALF, lat: 0, rain: 1 }], ...over });
+  const here = gain('rain', cloud(0));
+  expect(here).toBeGreaterThan(gain('rain', cloud(0.6)));
+  expect(here).toBeLessThan(gain('rain', scene({ rain: 1 })));
+  expect(loopLevels(cloud(0.6)).get('rain')!.pan).toBeGreaterThan(0);
+  expect(gain('rain', cloud(5))).toBe(0);
+  for (const rain of [0.05, 1])
+    expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
+});
+
 it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
   const town = ground({ building: 0.4, trees: 0.2 });
   const storm = scene({ ...town, rain: 1, storm: true });

@@ -65,6 +65,8 @@ import {
 import { Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
+import { showerOver, showersIn, type Cloudburst } from './cloudburst';
+import { Drenched } from './drenched';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
@@ -10041,6 +10043,8 @@ export type VisibleAgent = {
   /** Cars of a train are admitted together under the visible-agent cap. */
   consist?: object;
   covered?: boolean;
+  /** A dog out of the rain, shaking itself. */
+  shakes?: true;
   kind: AgentKind;
   lng: number;
   lat: number;
@@ -10824,6 +10828,26 @@ export class LifeWorld {
             }),
           )
         : undefined;
+  }
+  private drenched?: Drenched;
+  /** The visitor's little clouds rain on whoever is under them, until the ground is dry again. */
+  private shower(bursts: readonly Cloudburst[] = [], zoom = 19, cellMeters: number) {
+    if (!bursts.length && !this.drenched) return;
+    this.drenched = bursts.length ? (this.drenched ?? new Drenched()) : undefined;
+    for (const { life } of this.retired.values()) life.scenes.clouds = [];
+    for (const life of this.tiles.values()) {
+      life.scenes.clouds = showersIn(life.tile, life.perMeter, bursts);
+      this.drenched?.step(life, {
+        clock: this.clock,
+        emojiClock: this.emojiClock,
+        zoom,
+        cellMeters,
+        free: (owner) =>
+          this.owns(life, owner) &&
+          !this.inspection?.held(owner) &&
+          (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd)),
+      });
+    }
   }
   private peddlerConfig: readonly PeddlerConfig[] = [];
   private readonly peddlers = new Map<TileLife, PeddlerPopulation>();
@@ -13797,6 +13821,7 @@ export class LifeWorld {
     this.resolveHold(acts?.hold);
     if (this.still.size || this.petting.fond.size) this.rouse();
     this.stepEventTaps(Math.max(0, dt), zoom);
+    this.shower(acts?.showers, zoom, cellMeters);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
@@ -15014,6 +15039,13 @@ export class LifeWorld {
     const owners = zoom >= MOMENTS.zoom ? new Map<object, VisibleAgent>() : undefined;
     const balls: { agent: VisibleAgent; a: object; b: object }[] = [];
     const umbrellas = umbrellaShare(weather.rain, weather.sunAltitude);
+    const umbrellasUnder = (life: TileLife, m: Mover) =>
+      life.scenes.underCloud(m)
+        ? umbrellaShare(
+            Math.max(weather.rain, showerOver(life.scenes.clouds, m)),
+            weather.sunAltitude,
+          )
+        : umbrellas;
     // A procession closes the river to other boats, and always shows.
     const run = this.procession();
     const scene = run && this.scenes.get(run.id)!;
@@ -15170,7 +15202,13 @@ export class LifeWorld {
           }
           if (lamps) agent.lamps = lamps;
           const speed = (m.v ?? m.speed) / perMeter;
-          if (motor && soaked && speed > SPRAY.from && inspection?.owner !== m) agent.speed = speed;
+          if (
+            motor &&
+            speed > SPRAY.from &&
+            inspection?.owner !== m &&
+            (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)
+          )
+            agent.speed = speed;
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(
@@ -15222,7 +15260,7 @@ export class LifeWorld {
                 ...(kind && { kind }),
               },
               w,
-              umbrellas,
+              umbrellasUnder(life, m),
               zoom,
               clock,
             ),
@@ -15266,6 +15304,7 @@ export class LifeWorld {
             flap,
             ...(still && { rest: purrs ? 'purr' : petRest(m, life.scenes.still(m)) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
+            ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
           });
         } else {
           push(m, {
@@ -15330,7 +15369,8 @@ export class LifeWorld {
               pose: life.momentHost.pose(g) ?? (still && g.momentFacing ? 'attentive' : undefined),
             },
             w,
-            umbrellas,
+            // Under a little cloud all of those who stand about have one.
+            life.scenes.underCloud(g) ? 1 : umbrellas,
             zoom,
             inspection?.clock(g, this.clock) ?? this.clock,
           );

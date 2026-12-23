@@ -11,6 +11,7 @@
 import { utilitySeed } from '@atlas/shared';
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
+import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
 import { gustGlsl } from '../../life/gusts';
 import { puddleGlsl } from '../../life/puddles';
@@ -111,13 +112,14 @@ uniform float u_time;
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
 uniform vec2 u_meterStep;
-uniform float u_rain;          // 0-1: how hard it rains
+uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
+uniform float u_wet;
 uniform bool u_fish;
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
 uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
 uniform vec2 u_mistOffset;
 ${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival, candles and drying rice are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -200,7 +202,12 @@ void main() {
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
   // Fewer where a street is a band, which they would cut to pieces.
-  float puddle = paved ? puddleAt(meters, d > 0.0 ? d / u_perMeter : 1.0) - (band ? 0.05 : 0.0) : -1.0;
+  float puddle = -1.0;
+  if (paved && u_wet > 0.0) {
+    // Under a little cloud it stands higher, or a round between two hollows would stay dry.
+    float soaked = soakedAt(mid), wet = max(u_wet, soaked);
+    if (wet > 0.001) puddle = puddleAt(meters, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
+  }
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0) {
@@ -247,10 +254,14 @@ void main() {
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
   int fish = water ? leaping(mid, at) : -1;
-  if (u_rain > 0.0 && (water || paved)) {
-    // A drop opens its ring on water, and only splashes on a street.
-    vec3 drop = dropAt(at, u_rain);
-    if (drop.z < (water || puddle > 0.0 ? ${DROPS.ring} : ${DROPS.splash})) ring(drop.xy, drop.z * ${float(RINGS.drop)});
+  if (u_rain > 0.0) {
+    float shower = showerAt(mid), rain = max(u_rain, shower);
+    light *= 1.0 - 0.25 * shower;
+    if (rain > 0.001 && (water || paved)) {
+      // A drop opens its ring on water, and only splashes on a street.
+      vec3 drop = dropAt(at, rain);
+      if (drop.z < (water || puddle > 0.0 ? ${DROPS.ring} : ${DROPS.splash})) ring(drop.xy, drop.z * ${float(RINGS.drop)});
+    }
   }
   glyph = ' ';
   if (puddle > 0.0) {

@@ -336,7 +336,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     scene: { texture: 'scene', width: 350, height: 360 },
     view: { camera, dpr: 1, cellDev: { w: 7, h: 12 } },
     grid: { shiftX: 0, shiftY: 0 },
-    placement: { tileMatrix: () => new Float32Array(16) },
+    placement: { tileMatrix: () => new Float32Array(16), toCell: () => [1, 2] },
     layers: { region: [], tiles: [tile] },
     fixtures: [lamp()],
     clock: { at: 0 },
@@ -386,6 +386,10 @@ it('gives the ground the wind, the rain and what they leave behind', () => {
   expect(stirred).toMatchObject({ u_time: 9, u_fish: true, u_mist: 0.4, u_mistOffset: [7, 8] });
   expect(stirred).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
   expect((stirred.u_ripples as number[]).slice(0, 4)).toEqual([3, 4, 0.5, 0]);
+  const burst = { id: 1, at: [123.19, 13.62] as const, radiusM: 8, rain: 1, wet: 0.5 };
+  const showered = given({ weather: { rain: 0, wind: null, bursts: [burst] } });
+  expect(showered).toMatchObject({ u_showerCount: 1, u_soaked: [0.5, 0, 0, 0] });
+  expect(showered.u_wet).toBeGreaterThan(0);
 });
 
 it('asks for nothing in the ground shader that it is not given', () => {

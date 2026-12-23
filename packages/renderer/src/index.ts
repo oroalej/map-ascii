@@ -175,6 +175,7 @@ import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapSignalFixture, tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
+import type { Cloudburst } from './life/cloudburst';
 import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
@@ -236,6 +237,7 @@ import type { CarriedLook } from './carry';
 import type { Hand, HandMap } from './touch/hand';
 import type { RollingGust } from './touch/gust';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
+import type { LittleClouds } from './touch/cloud';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
@@ -1463,6 +1465,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       touches?.clear();
       gusts?.clear();
       touching = [];
+      clouds?.clear();
+      showers = [];
       reportTouchMoods();
       carnivalBoosts = undefined;
       candleFlare = undefined;
@@ -1671,7 +1675,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...(held && { acts: { hold: held } }),
+            ...((held || showers.length > 0) && {
+              acts: { ...(held && { hold: held }), ...(showers.length > 0 && { showers }) },
+            }),
           },
           visible: [
             camera.zoom,
@@ -2627,6 +2633,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const rollingGust = (now: number) => (lifeRunning() && !flight ? gusts?.now(now) : undefined);
   /** The streetlights someone has switched, and the brownout. It comes with them. */
   let power: Power | undefined;
+  /** The visitor's little clouds, and where they rain in this frame. */
+  let clouds: LittleClouds | undefined;
+  let showers: readonly Cloudburst[] = [];
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -2656,6 +2665,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
             power = new modules[4].Power();
+            clouds = new touch.LittleClouds();
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2788,6 +2798,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     outageCrowd = undefined;
     touches?.clear();
     gusts?.clear();
+    clouds?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -2996,6 +3007,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         carriedAt = now;
         touching = [...touching, touch!.bubbleOf(carried, camera.zoom)];
       }
+      showers = clouds?.bursts(now) ?? showers;
+      if (showers.length) touching = [...touching, ...clouds!.drawn(now)];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -3085,6 +3098,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        bursts: showers,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],
@@ -3722,6 +3736,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cutPower(lamp);
       return { end() {} };
     },
+    // It can't be led: a drag lets go of the cloud, which finishes by itself, and pans the map.
+    rain({ at }) {
+      const now = performance.now();
+      const release = clouds?.start(at, camera.zoom, worldWind((now - start) / 1000), now);
+      return release && { end: () => release(performance.now()) };
+    },
   };
 
   /** What a press that stays put is on (touch/hold.ts), and which part takes it. */
@@ -4136,6 +4156,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       storm:
         !reducedMotion &&
         prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
+      showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
       agents: lifeActive() ? lifeAgents : [],
       ...eventNow(),
       bursts:

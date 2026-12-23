@@ -321,6 +321,21 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(parked! & (Flag.left | Flag.off)).toBe(Flag.off);
 });
 
+it('knows where a little cloud rains, for the lamps of who drives there', () => {
+  const given = (weather: Partial<DrawingFrame['weather']>) => {
+    draw(frameOf([car(0, 0)], {}, { weather: { rain: 0, wind: null, ...weather } }));
+    return vi.mocked(setChangedUniforms).mock.lastCall![1];
+  };
+  expect(given({})).toMatchObject({ u_rain: 0, u_showerCount: 0 });
+  const wet = given({ bursts: [{ id: 1, at: at(0, 0), radiusM: 6, rain: 1, wet: 1 }] });
+  expect(wet).toMatchObject({ u_showerCount: 1 });
+  // In the middle of the view, in canvas px.
+  const [x, y, reach, rain] = wet.u_showers as number[];
+  expect([Math.round(x!), Math.round(y!), rain]).toEqual([450, 350, 1]);
+  expect(reach).toBeCloseTo(6 / metersPerCssPx(camera));
+  expect(wet.u_rain).toBeGreaterThan(0);
+});
+
 it('flashes both sides of a parked car while its alarm goes', () => {
   const sides = [true, false].map((on) => {
     const alarm = car(0, 0, { parked: true, lamps: { kind: 'hazard', on } });
@@ -594,6 +609,18 @@ it('has a dog wag its tail once it stands, and then sit and lie down', () => {
   // A trotting one goes through its steps instead.
   const trots = [0, 2, 1, 3].map((flap) => looks({ kind: 'dog', flap }, 0)[0]);
   expect(new Set(trots).size).toBe(3);
+});
+
+it('throws the rain off a dog, to one side and then the other', () => {
+  const thrown = (time: number, shakes?: true) =>
+    draw(frameOf([agent(0, 0, { kind: 'dog', inspectionId: 71020, shakes })], {}, { time }))
+      .filter(({ flags }) => flags & Flag.bare)
+      .map(({ col }) => col);
+  const drops = Array.from({ length: 10 }, (_, i) => thrown(100 + i / 10, true));
+  expect(drops.every((cols) => cols.length === 4)).toBe(true);
+  const [left, right] = [Math.min(...drops.flat()), Math.max(...drops.flat())];
+  expect(new Set(drops.map((cols) => cols.every((col) => col - left < right - col))).size).toBe(2);
+  expect([thrown(100), thrown(0, true)]).toEqual([[], []]);
 });
 
 it('beats the wings of birds, each in its own time, and tells the kinds apart', () => {

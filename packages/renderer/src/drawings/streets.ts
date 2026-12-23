@@ -14,6 +14,7 @@ import {
   type Mesh,
 } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
@@ -271,6 +272,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
       u_fish: !!weather.fish && frame.time > 0,
+      ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),
       u_mist: weather.mist ?? 0,
       u_mistOffset: weather.mistOffset ?? [0, 0],

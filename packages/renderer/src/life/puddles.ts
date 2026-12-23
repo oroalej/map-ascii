@@ -35,11 +35,9 @@ export function puddleAt(at: Meters, kerb: number, wet: number): number {
 
 /** Needs `skyNoiseGlsl` before it. */
 export const puddleGlsl = /* glsl */ `
-uniform float u_wet;           // 0-1: how wet the streets are
-// How deep the water stands this far from a kerb, m, and dry from 0 down.
-float puddleAt(vec2 meters, float kerb) {
-  if (u_wet <= 0.0) return -1.0;
+// How deep the water stands this far from a kerb, m, on streets this wet, and dry from 0 down.
+float puddleAt(vec2 meters, float kerb, float wet) {
   float depth = mix(skyNoise(meters, ${PUDDLES.rims}, ${PUDDLES.rim}u), skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u), ${PUDDLES.share});
-  return depth + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, u_wet * (2.0 - u_wet));
+  return depth + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, wet * (2.0 - wet));
 }
 `;

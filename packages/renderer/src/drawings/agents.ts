@@ -9,6 +9,7 @@ import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { showerUniforms } from '../life/cloudburst';
 import { CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
@@ -808,7 +809,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     let pose: FigureName = name;
     let step = dog && !size ? GAIT[flap & 3]! : flap;
     const does = agent.rest;
-    if (does && (does !== 'groom' || !dog))
+    const shake = agent.shakes && time ? beat(agent, 7) : undefined;
+    if (does && shake !== undefined) step = 3 + (shake & 1);
+    else if (does && (does !== 'groom' || !dog))
       [pose, step] =
         does === 'sniff'
           ? [name, dog ? 1 : 0]
@@ -826,6 +829,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       else step = whim(agent, 0.5) < 0.7 ? 3 + (beat(agent, 5) & 1) : 1;
     }
     figure(pose, step, x, y, paint, CREAM, pose === name ? 0 : left, COATS[(own * 4) | 0] ?? paint);
+    if (shake === undefined) return;
+    // The rain flies off to one side and then the other.
+    for (let i = 0; i < 4; i++) {
+      const aside = (0.4 / wide + 1 + 0.6 * i) * (shake & 1 ? 1 : -1);
+      mark("'.,:"[(shake + i) & 3]!, x + aside * box[0], y + ((i & 1) - 0.5) * box[1], SPRAY.color);
+    }
   };
   const birdLook = (agent: VisibleAgent, x: number, y: number) => {
     const { species, pose } = agent.bird ?? { species: 'maya', pose: agent.flap };
@@ -1355,6 +1364,7 @@ const draw =
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,
+        ...showerUniforms(frame),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
       },

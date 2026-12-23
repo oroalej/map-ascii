@@ -427,7 +427,14 @@ export function loopLevels(
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
   set('wetRoad', s.rain * near * loudness(wheels));
-  set('rain', s.rain * (0.6 + 0.4 * near));
+  let rain = { level: s.rain * (0.6 + 0.4 * near), pan: 0 };
+  // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
+  for (const shower of s.showers) {
+    const from = hearFrom(s, shower);
+    const level = 0.45 * shower.rain * near * fade(closeness(from, carryOf('rain')));
+    if (level > rain.level) rain = { level, pan: from.pan };
+  }
+  set('rain', rain.level, rain.pan);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (
