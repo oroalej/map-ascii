@@ -10429,6 +10429,19 @@ export class LifeWorld {
       else life.requestEmoji(m, 'dog', 'bark', clock, 2.5, delay);
     });
   }
+  /** The dogs around a place take up the noise there, the nearest first. */
+  private barkAt({ at }: Pick<LifeTap, 'at'>, reach: number) {
+    let first: { life: TileLife; dog: Mover; far: number } | undefined;
+    for (const life of this.tiles.values()) {
+      const from = lngLatToTile(life.tile, ...at);
+      for (const dog of life.movers) {
+        if (dog.kind !== 'dog' || !this.owns(life, dog)) continue;
+        const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
+        if (far <= (first?.far ?? reach)) first = { life, dog, far };
+      }
+    }
+    if (first) this.barkBack(first.life, first.dog);
+  }
   /** The clicked and petted ones on the map that are free to come; one that got there shows it is happy. */
   private comingAlong() {
     const dogs = this.called.coming(this.emojiClock);
@@ -10847,7 +10860,10 @@ export class LifeWorld {
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) => this.tapPeople(tap, reach, cap, moods),
+              feel: (tap, { moods, reach, cap }) =>
+                moods[0] === 'bark'
+                  ? this.barkAt(tap, reach)
+                  : this.tapPeople(tap, reach, cap, moods),
             }),
           )
         : undefined;

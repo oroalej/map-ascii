@@ -505,6 +505,22 @@ it('answers a bark nearest-first with deterministic delays, six dogs maximum and
   expect(spy.mock.calls.map(([owner]) => owner)).toEqual(dogs.slice(1, 6));
   spy.mock.calls.forEach((args, i) => expect(args[5]).toBeCloseTo([0.4, 0.6, 0.8, 1, 1.2][i]!));
 });
+it('has a noise at a place set off the nearest dog, and it the others', () => {
+  const f = vehicleWorld();
+  const dogs = [60, 20, 26].map((m) => continuityMover(f.life, 1800 + m * f.life.perMeter, 'dog'));
+  f.life.movers.push(...dogs);
+  const first = vi.spyOn(f.life, 'pokeEmoji');
+  const others = vi.spyOn(f.life, 'requestEmoji');
+  const barks = (reach: number) => {
+    const tap = { ...f.tap, feel: { moods: ['bark'], reach, cap: 6 } } as const;
+    f.world.step(0, undefined, 19, undefined, undefined, { rain: 0 }, 1, 1.8, 1, undefined, undefined, undefined, [tap]); // prettier-ignore
+    return [first, others].map(({ mock }) => mock.calls.map(([owner, , mood]) => [owner, mood]));
+  };
+  // Out of earshot of all of them.
+  expect(barks(10)).toEqual([[], []]);
+  const [last, nearest, next] = dogs.map((dog) => [dog, 'bark']);
+  expect(barks(30)).toEqual([[nearest], [next, last]]);
+});
 it.each([false, true])('consumes a closed/rainy cart without a visit or wave (rain=%s)', (rain) => {
   const f = vehicleWorld();
   const stall = {
