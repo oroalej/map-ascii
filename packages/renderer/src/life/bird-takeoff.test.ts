@@ -31,6 +31,29 @@ const positions = (f: ReturnType<typeof sitting>) =>
   f.visible().map((view) => lngLatToTile(birdTile, view.lng, view.lat));
 
 describe('individual pointer takeoffs', () => {
+  it('tells who flees the mouse from who just flies or leaves', () => {
+    const fleeing = (f: ReturnType<typeof sitting>) => f.visible().map((v) => !!v.bird!.flees);
+    for (const ground of [false, true]) {
+      const f = sitting(ground);
+      f.step(undefined, 1 / 60);
+      expect(fleeing(f)).toEqual([false, false, false, false]);
+      f.step(birdLngLat(50, 0), 1 / 60);
+      for (let t = 0; t < BIRD_TAKEOFF.stagger; t += 1 / 60) f.step(birdLngLat(50, 0), 1 / 60);
+      expect(fleeing(f)).toEqual([true, true, true, true]);
+    }
+    const leaving = sitting();
+    leaving.flock.stay = 0;
+    leaving.step(undefined, 1 / 60);
+    expect(leaving.visible().every((v) => v.bird!.pose !== BirdPose.perched)).toBe(true);
+    expect(fleeing(leaving)).toEqual([false, false, false, false]);
+    const swerving = birdFixture('pigeon');
+    swerving.step(undefined, 1 / 60);
+    const [bird] = swerving.visible();
+    expect(bird!.bird!.flees).toBeUndefined();
+    swerving.step([bird!.lng, bird!.lat], 1 / 60);
+    expect(swerving.visible()[0]!.bird!.flees).toBe(true);
+  });
+
   it('keeps flying birds moving when the mouse cancels their target', () => {
     const f = birdFixture('maya');
     f.flock.perch = 0;
@@ -109,6 +132,17 @@ describe('individual pointer takeoffs', () => {
       expect(f.flock.y).toBeCloseTo(control.flock.y, 8);
     },
   );
+
+  it('has birds on the ground take off before a gust that rolls by, and not in a breeze', () => {
+    const wind = { dir: [1, 0], strength: 1.2, radiusM: 6 } as const;
+    const stays = (x: number, roll?: number) => {
+      const f = sitting(true);
+      const gust = { ...wind, lngLat: birdLngLat(x, 0), ...(roll && { roll }) };
+      f.step(undefined, 1 / 60, 19, {}, undefined, gust);
+      return f.flock.landed;
+    };
+    expect([stays(50, 1), stays(60, 1), stays(50)]).toEqual([false, true, true]);
+  });
 
   it.each([true, false])('finishes takeoff within one second (keep pointer=%s)', (keep) => {
     expect(BIRD_TAKEOFF.stagger + BIRD_TAKEOFF.seconds[1]).toBeLessThan(1);

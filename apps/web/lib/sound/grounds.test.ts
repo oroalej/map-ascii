@@ -3,29 +3,9 @@ import type { Surroundings } from '@atlas/renderer';
 import { expect, it } from 'vitest';
 import { airOf } from './air';
 import { loopLevels } from './mix';
+import { ground, HALF, scene } from './scene.test-utils';
 import { groundCalls, groundLoops, homely, schoolDay, type LocalGrounds } from './grounds';
 
-const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
-  zoom: 19,
-  bounds: [-1, -1, 1, 1],
-  watched: true,
-  minutes: 12 * 60,
-  weekday: 1,
-  month: 6,
-  bursts: [],
-  scene: [],
-  places: [],
-  sunAltitude: 60,
-  rain: 0,
-  wind: 0,
-  gust: 0,
-  storm: false,
-  agents: [],
-  cover: {},
-  side: {},
-  shops: 0,
-  ...over,
-});
 const loop = (name: string, s: Surroundings, local: LocalGrounds = {}, seconds = 0) => {
   const [, level, pan] = groundLoops(s, local, airOf(s), seconds).find(([n]) => n === name)!;
   return { level, pan };
@@ -36,12 +16,12 @@ const rate = (name: string, s: Surroundings, local: LocalGrounds = {}) =>
       .filter((c) => c.name === name)
       .map((c) => c.perMinute),
   );
-const site = { id: 'a', lng: 0.5, lat: 0 };
+const site = { id: 'a', lng: 0.2 * HALF, lat: 0 };
 
 it('hears homes among houses, less among shops', () => {
-  const houses = scene({ cover: { building: 0.3 } });
+  const houses = scene({ ...ground({ building: 0.3 }) });
   expect(homely(houses)).toBeGreaterThan(
-    2 * homely({ ...houses, cover: { building: 0.3, building_market: 0.2 } }),
+    2 * homely({ ...houses, ...ground({ building: 0.3, building_market: 0.2 }) }),
   );
   expect(homely({ ...houses, shops: 20 })).toBeLessThan(0.6 * homely(houses));
   expect(homely({ ...houses, shops: 60 })).toBe(0);
@@ -52,9 +32,9 @@ it('hears homes among houses, less among shops', () => {
 });
 
 it('sweeps at dawn, cooks at mealtimes, and has children out after school and not in the rain', () => {
-  const cover = { building: 0.3 } as const;
+  const cover = ground({ building: 0.3 });
   const at = (hour: number, over: Partial<Surroundings> = {}) =>
-    scene({ cover, minutes: hour * 60, ...over });
+    scene({ ...cover, minutes: hour * 60, ...over });
   expect(rate('broom', at(6, { sunAltitude: 2 }))).toBeGreaterThan(1);
   expect(rate('broom', at(13))).toBe(0);
   expect(rate('pots', at(18.5))).toBeGreaterThan(2 * rate('pots', at(15)));
@@ -76,8 +56,7 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(at(9, 0)).toEqual({ yard: 0, lesson: 0 });
   const campus = scene({
     minutes: 9 * 60,
-    cover: { building_school: 0.2 },
-    side: { building_school: 0.4 },
+    ...ground({ building_school: 0.2 }, 0.4),
   });
   expect(loop('lesson', campus).level).toBeGreaterThan(0.5);
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
@@ -87,16 +66,16 @@ it('sings hymns in turns at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
   const sunday = scene({ weekday: 0, minutes: 9 * 60 + 10 });
   expect(loop('hymn', sunday, local).level).toBeGreaterThan(0.5);
-  expect(loop('hymn', sunday, local).pan).toBe(0.5);
+  expect(loop('hymn', sunday, local).pan).toBeCloseTo(0.2);
   expect(loop('hymn', sunday, local, 60).level).toBe(0);
   expect(loop('hymn', { ...sunday, weekday: 1 }, local).level).toBe(0);
   expect(loop('hymn', { ...sunday, minutes: 11 * 60 }, local).level).toBe(0);
-  expect(loop('hymn', sunday, { ...local, churches: [{ ...site, lng: 3 }] }).level).toBe(0);
+  expect(loop('hymn', sunday, { ...local, churches: [{ ...site, lng: 0.002 }] }).level).toBe(0);
 });
 
 it('bustles at the market in its hours, and at malls in the shops’', () => {
   const local = { markets: { sites: [site], hours: { from: 5, to: 19 } } };
-  const at = (hour: number) => scene({ minutes: hour * 60, cover: { building_market: 0.2 } });
+  const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building_market: 0.2 }) });
   expect(loop('market', at(6), local).level).toBeGreaterThan(0.5);
   expect(loop('market', at(20), local).level).toBe(0);
   expect(rate('vendorCall', at(6), local)).toBeGreaterThan(2);
@@ -110,7 +89,7 @@ it('bustles at the market in its hours, and at malls in the shops’', () => {
 
 it('has videoke only in the pack’s hours, song by song', () => {
   const videoke = { hours: { from: 16, to: 21 } };
-  const at = (hour: number) => scene({ minutes: hour * 60, cover: { building: 0.3 } });
+  const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building: 0.3 }) });
   expect(loop('videoke', at(19), { videoke }).level).toBeGreaterThan(0.5);
   expect(loop('videoke', at(19), { videoke }, 100).level).toBe(0);
   expect(loop('videoke', at(22), { videoke }).level).toBe(0);
@@ -122,4 +101,24 @@ it('has videoke only in the pack’s hours, song by song', () => {
   };
   expect(loop('videoke', at(18.5), service).level).toBe(0);
   expect(loop('videoke', at(20), service).level).toBeGreaterThan(0.5);
+});
+
+it('has no radio, videoke, mall, pots or chimes in a brownout, while the market goes on', () => {
+  const local = {
+    videoke: { hours: { from: 16, to: 21 } },
+    markets: { sites: [site], hours: { from: 5, to: 21 } },
+  };
+  const evening = scene({ minutes: 19 * 60, ...ground({ building: 0.3, building_market: 0.05 }) });
+  const levels = (s: Surroundings) =>
+    ['homes', 'videoke', 'mall', 'market'].map((name) => loop(name, s, local).level > 0);
+  expect(levels(evening)).toEqual([true, true, true, true]);
+  const out = { ...evening, dark: true };
+  expect(levels(out)).toEqual([false, false, false, true]);
+  const calls = (s: Surroundings) =>
+    ['pots', 'chime', 'vendorCall'].map((name) => rate(name, s, local) > 0);
+  expect(calls(evening)).toEqual([true, true, true]);
+  expect(calls(out)).toEqual([false, false, true]);
+  const station = scene(ground({ building_station: 0.1 }));
+  expect(rate('chime', station)).toBeGreaterThan(0);
+  expect(rate('chime', { ...station, dark: true })).toBe(0);
 });

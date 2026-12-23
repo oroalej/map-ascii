@@ -1,0 +1,311 @@
+/**
+ * People in a brownout (SPEC.md §4): some of those who are out light a candle or a flashlight, and
+ * neighbors come to their doors until the power is back. All of it is only drawn: the simulation
+ * knows nothing of it, so whoever it sent stay where they are in the list, and the neighbors follow.
+ */
+import { localMetricProjection, type EmojiMood } from '@atlas/shared';
+import { areasOf } from '../life/areas';
+import { PEOPLE } from '../life/config';
+import { homely } from '../life/errands';
+import { drawSeedOf, sample } from '../life/exhaust';
+import { placeSeed } from '../life/lights';
+import { boundsOf } from '../life/occupancy';
+import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
+import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { Feel } from '../life/tap';
+import {
+  EXTENT,
+  insidePolygon,
+  lngLatToTile,
+  metersPerUnit,
+  signedArea,
+  type TilePoint,
+} from '../raster/tile-space';
+import { between } from '../touch/ink';
+import type { Touch } from '../touch/touches';
+import { orderAt, outAt, OUTAGE, type Outage } from './outage';
+
+type LngLat = readonly [number, number];
+
+/** Seconds are counted from when the lights went out or, for `off` and `home`, came back. */
+const LIGHTS = {
+  /** More of them would light the street up again. */
+  most: 16,
+  /** The share of those on foot who light something. */
+  share: 0.5,
+  on: [0.8, 5],
+  off: [2, 6],
+  /** From here on it rains too hard for a candle. */
+  rain: 0.5,
+} as const;
+const DOORS = {
+  /** How far from the lamp, m, how far from one another, and how many. */
+  reach: 45,
+  apart: 5,
+  most: 6,
+  /** Few get up for it at night, min. */
+  late: { from: 23 * 60, to: 5 * 60, most: 2 },
+  /** The narrowest wall with a door in it, m. */
+  wall: 1,
+  /** From where to where they walk, m from the wall, and how fast, m/s. */
+  inside: 1.2,
+  outside: 1.6,
+  pace: 1.1,
+  /** Finding the houses takes a moment, so it waits until the dark has set in. */
+  sought: 1.5,
+  opens: [2, 5],
+  home: [2, 6],
+  bubble: 2.5,
+} as const;
+const WALK = DOORS.inside + DOORS.outside;
+const OVER = DOORS.home[1] + WALK / DOORS.pace;
+
+type Reaction = Feel & { after: number };
+/** How those who are out take it, so many seconds later. */
+const DISMAY: Reaction = {
+  after: OUTAGE.darkMs / 1000,
+  moods: ['sideeye', 'confused', 'impatient', 'scared'],
+  reach: 60,
+  cap: 5,
+};
+const JOY: Reaction = { after: 0.6, moods: ['party', 'happy', 'cheers'], reach: 90, cap: 8 };
+/** What the nearest neighbors make of it: only so many of them say so. */
+const AT_THE_DOOR: readonly EmojiMood[] = ['confused', 'gossip', 'impatient'];
+
+const handed = (agent: VisibleAgent, seed: number, torch: boolean): VisibleAgent =>
+  torch ? { ...agent, torch } : { ...agent, candle: true, candleSeed: seed };
+
+/** On their own feet, with a hand free. */
+const free = (a: VisibleAgent) =>
+  a.kind === 'person' &&
+  !(a.event || a.prop || a.line || a.vehicle || a.aboard || a.peddler || a.candle);
+
+/** `agents` with a light in the hands of some. `lit` is who has one, and keeps it wherever they go. */
+function withLights(
+  agents: readonly VisibleAgent[],
+  outage: Outage,
+  now: number,
+  rain: number,
+  lit: Set<number>,
+): VisibleAgent[] {
+  const { id, since, back } = outage;
+  return agents.map((agent) => {
+    const who = agent.inspectionId ?? agent.drawSeed;
+    if (who === undefined || !free(agent)) return agent;
+    const [dice, turn] = [sample(who, id, 1), sample(who, id, 2)];
+    if (dice >= LIGHTS.share) return agent;
+    if (
+      back === undefined &&
+      lit.size < LIGHTS.most &&
+      !lit.has(who) &&
+      now >= since + 1000 * between(LIGHTS.on, turn) &&
+      outAt(outage, [agent.lng, agent.lat], now)
+    )
+      lit.add(who);
+    if (!lit.has(who)) return agent;
+    if (back !== undefined && now >= back + 1000 * between(LIGHTS.off, turn)) return agent;
+    return handed(agent, who, rain >= LIGHTS.rain || dice < LIGHTS.share / 2);
+  });
+}
+
+/** Someone who comes out of their house, by the wall nearest to the lamp. */
+type Neighbor = {
+  /** Where in the wall the door is, and a meter straight out from there, [lng, lat]. */
+  door: LngLat;
+  out: LngLat;
+  seed: number;
+};
+
+type Door = { at: TilePoint; out: TilePoint; away: number };
+/** Where to step out of a house: the middle of a wall, with a way off it for whoever does. */
+function doorOf(ring: readonly TilePoint[], clear: (spot: TilePoint) => boolean): Door[] {
+  const side = Math.sign(signedArea(ring));
+  let best: Door | undefined;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const wide = Math.hypot(b.x - a.x, b.y - a.y);
+    const at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const away = Math.hypot(at.x, at.y);
+    if (wide < DOORS.wall || away > (best?.away ?? DOORS.reach)) return;
+    const out = { x: (side * (b.y - a.y)) / wide, y: (-side * (b.x - a.x)) / wide };
+    if (clear({ x: at.x + out.x * DOORS.outside, y: at.y + out.y * DOORS.outside }))
+      best = { at, out, away };
+  });
+  return best ? [best] : [];
+}
+
+const lateAt = (minutes: number) => minutes >= DOORS.late.from || minutes < DOORS.late.to;
+
+/** Who comes to their door at this hour (local minutes), from the houses round the lamp. */
+export function neighborsOf(
+  { lamp, block }: Outage,
+  tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
+  minutes: number,
+): Neighbor[] {
+  const { from } = localMetricProjection(lamp);
+  // All of it in meters east and south of the lamp.
+  const lngLat = ({ x, y }: TilePoint) => from([x, -y]);
+  const solid: TilePoint[][][] = [];
+  const homes: TilePoint[][] = [];
+  for (const { tile, life } of tiles) {
+    const meters = metersPerUnit(tile),
+      reach = (DOORS.reach + DOORS.outside) / meters,
+      { x, y } = lngLatToTile(tile, ...lamp);
+    const beyond = ([west, north, east, south]: readonly number[]) =>
+      west! > x + reach || north! > y + reach || east! < x - reach || south! < y - reach;
+    if (beyond([0, 0, EXTENT, EXTENT])) continue;
+    for (const { kind, rings, water, seating } of areasOf(life) ?? []) {
+      if (kind !== 'blocked' || !rings[0]?.length || beyond(boundsOf(rings[0]))) continue;
+      const outline = rings.map((ring) =>
+        ring.map((p) => ({ x: (p.x - x) * meters, y: (p.y - y) * meters })),
+      );
+      solid.push(outline);
+      if (!water && !seating && homely(outline[0]!, 1)) homes.push(outline[0]!);
+    }
+  }
+  const clear = (spot: TilePoint) =>
+    orderAt(block, lngLat(spot)) > 0 && !solid.some((outline) => insidePolygon(outline, spot));
+  const doors: Door[] = [];
+  const most = lateAt(minutes) ? DOORS.late.most : DOORS.most;
+  for (const door of homes.flatMap((ring) => doorOf(ring, clear)).sort((a, b) => a.away - b.away)) {
+    if (doors.length === most) break;
+    // Two halves of one house, or the same one from the next tile.
+    if (doors.every(({ at }) => Math.hypot(at.x - door.at.x, at.y - door.at.y) >= DOORS.apart))
+      doors.push(door);
+  }
+  return doors.map(({ at, out }) => {
+    const door = lngLat(at),
+      off = lngLat({ x: at.x + out.x, y: at.y + out.y });
+    return {
+      door,
+      out: [off[0] - door[0], off[1] - door[1]],
+      seed: placeSeed(door[0] * 1e5, door[1] * 1e5),
+    };
+  });
+}
+
+/** A neighbor on their way out or in, or standing before their door. */
+type Out = { neighbor: Neighbor; agent: VisibleAgent; stands: boolean };
+/** Those of the neighbors who are out at `now`. */
+function steppedOut(
+  neighbors: readonly Neighbor[],
+  { id, since, back }: Outage,
+  now: number,
+  rain: number,
+): Out[] {
+  const waves = back !== undefined && now >= back + 1000 * JOY.after;
+  return neighbors.flatMap((neighbor) => {
+    const { door, out, seed } = neighbor;
+    const opens = since + 1000 * between(DOORS.opens, sample(seed, id, 3));
+    const home =
+      back === undefined ? Infinity : back + 1000 * between(DOORS.home, sample(seed, id, 4));
+    // With the power back before they are at the door, they stay in.
+    if (now < opens || (back !== undefined && back < opens)) return [];
+    const gone = Math.max(0, now - home) / 1000;
+    const way =
+      Math.min(WALK, ((Math.min(now, home) - opens) / 1000) * DOORS.pace) - gone * DOORS.pace;
+    if (way <= 0) return [];
+    const stands = way === WALK;
+    const torch = rain >= LIGHTS.rain || sample(seed, id, 1) < 0.5;
+    const at = (meters: number): [number, number] => [
+      door[0] + out[0] * meters,
+      door[1] + out[1] * meters,
+    ];
+    const off = way - DOORS.inside;
+    const [lng, lat] = at(off);
+    const flap = stands ? 0 : walkFlap(way, PEOPLE.stride);
+    // Whoever has a flashlight just holds it.
+    const pose = waves ? 'hail' : torch ? undefined : 'attentive';
+    const look: PersonLook = {
+      figure: 'adult',
+      paint: SHIRT_PAINTS[Math.floor(sample(seed, 0, 5) * SHIRT_PAINTS.length)]!,
+      lateral: 0,
+      back: 0,
+      flap,
+      ...(stands && pose && { pose }),
+    };
+    const agent: VisibleAgent = {
+      kind: 'person',
+      lng,
+      lat,
+      ahead: at(off + (gone ? -1 : 1)),
+      flap,
+      people: [look],
+      drawSeed: drawSeedOf(seed, 0),
+    };
+    return [{ neighbor, agent: handed(agent, seed, torch), stands }];
+  });
+}
+
+/** What a brownout's people go by, besides the brownout. */
+export type OutageScene = {
+  now: number;
+  rain: number;
+  /** The city's local time, minutes past midnight. */
+  minutes: number;
+  /** The loaded tiles around. */
+  tiles: readonly Pick<LifeTile, 'tile' | 'life'>[];
+};
+
+/** The people of one brownout, until a moment after its power is back. */
+export class OutageCrowd {
+  readonly id: number;
+  private readonly lit = new Set<number>();
+  private neighbors: readonly Neighbor[] | undefined;
+  /** Woken by it. */
+  private late = false;
+  private took: Reaction | undefined;
+  private readonly said = new Map<Neighbor, EmojiMood>();
+
+  /** `feel` has those in the simulation show a mood, and `show` puts a bubble over a neighbor. */
+  constructor(
+    private outage: Outage,
+    private readonly feel: (
+      at: LngLat,
+      ...how: [Feel['moods'], reach: number, cap: number]
+    ) => void,
+    private readonly show: (bubble: Touch) => void,
+  ) {
+    this.id = outage.id;
+  }
+
+  /**
+   * `agents` as they are in the dark, the neighbors after them; undefined when there is no more to
+   * it. A brownout that is gone (no `current`) before its power came back takes its people along.
+   */
+  join(
+    agents: readonly VisibleAgent[],
+    current: Outage | undefined,
+    { now, rain, minutes, tiles }: OutageScene,
+  ): VisibleAgent[] | undefined {
+    const outage = (this.outage = current ?? this.outage);
+    const { lamp, since, back } = outage;
+    if (back === undefined ? !current : now >= back + 1000 * OVER) return;
+    const how = back === undefined ? DISMAY : JOY;
+    if (this.took !== how && now >= (back ?? since) + 1000 * how.after) {
+      this.took = how;
+      this.feel(lamp, how.moods, how.reach, how.cap);
+    }
+    if (!this.neighbors && back === undefined && now >= since + 1000 * DOORS.sought) {
+      this.neighbors = neighborsOf(outage, tiles, minutes);
+      this.late = lateAt(minutes);
+    }
+    const out = steppedOut(this.neighbors ?? [], outage, now, rain);
+    for (const { neighbor, agent, stands } of out) if (stands) this.speak(neighbor, agent);
+    return [...withLights(agents, outage, now, rain, this.lit), ...out.map(({ agent }) => agent)];
+  }
+
+  private speak(neighbor: Neighbor, { lng, lat }: VisibleAgent) {
+    const place = this.neighbors!.indexOf(neighbor);
+    const mood = this.took === JOY ? JOY.moods[place] : this.late ? 'sleepy' : AT_THE_DOOR[place];
+    if (!mood || this.said.get(neighbor) === mood) return;
+    this.said.set(neighbor, mood);
+    this.show({
+      at: [lng, lat],
+      seconds: DOORS.bubble,
+      layer: 'over',
+      key: `door/${neighbor.seed}`,
+      bubble: { mood, from: 0, to: DOORS.bubble },
+    });
+  }
+}

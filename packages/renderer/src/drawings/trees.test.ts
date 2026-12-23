@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
+import { FixturePart } from '../life/fixtures';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { legendEntries } from '../legend';
 import { optionalProgram } from '../optional-programs';
+import { cutGlsl } from '../power/mark';
 import { letter } from '../shaders/drawings';
 import {
   bedFragment,
@@ -13,6 +17,8 @@ import {
   LEAF_CORNERS,
   LEAF_WIND,
   leafVertex,
+  inkTreeVertex,
+  SHAKEN,
 } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
 import type { DrawingFrame } from './frame';
@@ -225,10 +231,70 @@ describe('the wind', () => {
   });
 });
 
+describe('the visitor’s shaking', () => {
+  const placement = {
+    tileMatrix: () => new Float32Array(16),
+    toCell: (lng: number, lat: number) => [lng, lat],
+  };
+  const shaking = (lng: number, lean: number, id = 1) =>
+    ({ id, at: [lng, 5], age: 0.5, seconds: 1, layer: 'over', shake: (age: number) => age * lean }) as const; // prettier-ignore
+
+  it('says where a tree is shaken, in canvas px, and how far it leans by now', () => {
+    const grid = { shiftX: 3, shiftY: 4 };
+    const touches = [shaking(10, 1), { ...shaking(20, 1), shake: undefined }, shaking(30, -1)];
+    for (const draw of [drawTrees, drawBeds]) {
+      vi.mocked(setChangedUniforms).mockClear();
+      draw(context, programs(), targets, frame(20, [3], { touches, grid, placement } as never));
+      // Cells of 8 by 14; the latest first, and nothing where nobody shakes any.
+      expect(given().u_shaken).toEqual([237, 66, -0.5, 77, 66, 0.5, 0, 0, 0]);
+    }
+    drawTrees(context, programs(), targets, frame(20, [3]));
+    expect(given().u_shaken).toEqual(Array(3 * SHAKEN).fill(0));
+  });
+
+  it('keeps to the latest when there are more', () => {
+    const touches = [1, 2, 3, 4].map((lng) => shaking(lng, 1));
+    drawTrees(context, programs(), targets, frame(20, [3], { touches, placement } as never));
+    const sent = given().u_shaken as number[];
+    expect(sent.filter((_, i) => i % 3 === 0)).toEqual([32, 24, 16]);
+    expect(inkTreeVertex).toContain(`uniform vec3 u_shaken[${SHAKEN}];`);
+  });
+});
+
+it('has the season’s lights in a crown go out with the power, but not a carnival’s', () => {
+  const lights = /if \((.*) && all\(.*\) shine = /.exec(inkTreeFragment)![1];
+  expect(lights).toBe(`(hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')})`);
+  expect(inkTreeFragment).toContain('float power = texelFetch(u_light, cell, 0).b;');
+});
+
 it('names its characters in the shader, and leaves none unresolved', () => {
   for (const shader of [inkTreeFragment, bedFragment, leafVertex]) {
     const code = shader.replace(/\/\/.*/g, '');
     expect(code).not.toMatch(/['"`\\]/);
   }
   expect(inkTreeFragment).toContain(`${letter('(')} : ${letter(')')}`);
+});
+
+it('is shown in the legend by the rows of its beds and its fields', () => {
+  const near = 21,
+    farther = 19;
+  expect(characterMeters({ lng: 0, lat: 0, zoom: near })).toBeLessThan(FITS.crops);
+  expect(characterMeters({ lng: 0, lat: 0, zoom: farther })).toBeGreaterThan(FITS.crops);
+  const [, beds, fields] = /else if \(bed\) \{(.*)\} else if \(field\) \{(.*)put\(/s.exec(
+    bedFragment,
+  )!;
+  const glyphs = (code: string) => [...code.matchAll(/glyph = ([^;]+);/g)].join(' ');
+  for (const [name, drawn] of [
+    ['planting', glyphs(beds!)],
+    ['farmland', glyphs(fields!)],
+  ] as const)
+    for (const zoom of [near, farther]) {
+      const sample = legendEntries('dark', zoom).find(({ id }) => id === `class:${name}`)!.glyphs;
+      for (const glyph of sample)
+        expect(drawn, `${name} ${glyph}`).toMatch(new RegExp(`\\b${letter(glyph)}\\b`));
+    }
+  const [close, away] = [near, farther].map(
+    (zoom) => legendEntries('dark', zoom).find(({ id }) => id === 'class:farmland')!.glyphs,
+  );
+  expect(close).not.toBe(away);
 });

@@ -1,0 +1,84 @@
+/** What the power sounds like: a streetlight that is switched, and a block that loses it. */
+import { between, buffer, type Build, filter, nth, strike, tone } from './dsp';
+import { replay, say, tune } from './places';
+
+/** How loud each harmonic of the mains is. A small speaker plays only the higher ones. */
+const HUM = [1, 0.7, 0.45, 0.2, 0.08] as const;
+/** When a streetlight that comes on is lit, s: it stutters before it stays. */
+const STUTTER = [
+  [0.01, 0.06],
+  [0.14, 0.18],
+  [0.38, 0.32],
+] as const;
+/** The neighbors who say it, by the pitch of their voice and the size of their mouth. */
+const STREETS = [
+  [
+    [118, 1],
+    [146, 1.02],
+    [205, 1.15],
+    [238, 1.18],
+    [310, 1.32],
+  ],
+  // More children.
+  [
+    [128, 1],
+    [218, 1.16],
+    [262, 1.2],
+    [325, 1.32],
+    [352, 1.36],
+  ],
+] as const;
+
+export const POWER_SHOTS = {
+  // A switch: its spring lets go, and it lands.
+  lampSwitch(rand) {
+    const out = buffer(0.2);
+    for (const [time, f, decay, level] of [
+      [0.01, 2400, 0.002, 0.8],
+      [0.045, 1100, 0.004, 1],
+      [0.045, 310, 0.008, 0.5],
+    ] as const)
+      strike(out, time, f * between(rand, 0.98, 1.02), decay, level, false);
+    return out;
+  },
+
+  // The lamp's ballast: it buzzes each time the light catches, and settles once it stays.
+  ballast() {
+    const out = buffer(1.25);
+    for (const [time, seconds] of STUTTER)
+      tone(out, time, seconds, 120, [0, 0, 0.12, 0.8, 0.85, 0.7, 1, 0], HUM);
+    tone(out, 0.78, 0.45, 120, [0, 0, 0.05, 1, 0.3, 0.45, 1, 0], HUM);
+    return filter(out, 'low', 700, 0.6, false);
+  },
+
+  // A block goes dark: the breaker falls, and everything that hummed runs down.
+  clunk(rand) {
+    const out = buffer(1.1);
+    tone(out, 0.01, 0.3, [0, 60, 1, 45], [0, 0, 0.05, 1, 0.3, 0.5, 1, 0], [1, 0.7, 0.35, 0.12]);
+    strike(out, 0.012, 1450 * between(rand, 0.98, 1.02), 0.012, 0.22, false);
+    strike(out, 0.012, 690, 0.018, 0.25, false);
+    tone(out, 0.05, 0.9, [0, 120, 0.25, 114, 1, 50], [0, 0, 0.06, 0.5, 0.5, 0.35, 1, 0], HUM);
+    return filter(out, 'low', 1800, 0.6, false);
+  },
+
+  // And it comes back: the same hum climbs to its note.
+  hum() {
+    const out = buffer(0.85);
+    tone(out, 0.01, 0.75, [0, 50, 0.6, 112, 1, 120], [0, 0, 0.55, 0.8, 0.75, 1, 1, 0], HUM);
+    return filter(out, 'low', 900, 0.6, false);
+  },
+
+  // "Awww": a few neighbors, not together, each down from their own note.
+  aww(rand, take) {
+    const out = buffer(1.25);
+    nth(STREETS, take).forEach(([pitch, mouth], k) => {
+      const who = { pitch, mouth, breath: 0.06, rasp: 0.08, legato: 1 };
+      const words = tune(
+        `o1.12:0.6 o${between(rand, 0.98, 1.06)} o${between(rand, 0.74, 0.82)}:1.5`,
+      );
+      const late = 0.01 + (0.25 * ((k * 3) % 5)) / 5 + between(rand, 0, 0.05);
+      replay(out, say(rand, between(rand, 0.78, 0.92), who, words), late, between(rand, 0.6, 1));
+    });
+    return filter(out, 'low', 2200, 0.6, false);
+  },
+} satisfies Record<string, Build>;

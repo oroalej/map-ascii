@@ -265,6 +265,34 @@ it('a chosen carnival tap requests party from at most eight people within fiftee
   expect(request.mock.calls.length).toBeLessThanOrEqual(8);
   expect(request.mock.calls.every((c) => c[2] === 'party')).toBe(true);
 });
+it('has the nearest take what happened in turn, which nobody clicked', () => {
+  const f = vehicleWorld();
+  const near = f.world.visible(19, 1, [0, 0]).find((a) => a.kind === 'person')!;
+  const people = Array.from({ length: 6 }, (_, i) => {
+    const person = continuityMover(f.life, f.person.x + i * f.life.perMeter * 2, 'person');
+    return Object.assign(person, { y: f.person.y, group: f.person.group });
+  });
+  f.life.movers.splice(0, f.life.movers.length, ...people);
+  f.world.visible(19, 1, [0, 0]);
+  const request = vi.spyOn(f.life, 'requestEmoji');
+  const felt = (reach: number, cap: number) => {
+    request.mockClear();
+    const { frame } = f.world.tapSources!;
+    const feel = { moods: ['confused', 'scared'], reach, cap } as const;
+    const tap = { ...f.tap, frame, agent: undefined, at: [near.lng, near.lat] as const, feel };
+    const none = undefined;
+    f.world.step(0, none, 19, none, none, none, 1, 1.8, 1, none, none, none, [tap]);
+    // There is no sound to it, nor anyone to follow.
+    expect(f.world.tapReceipts).toEqual([{ id: 11 }]);
+    return request.mock.calls.map(([owner, , mood]) => [people.indexOf(owner as never), mood]);
+  };
+  expect(felt(60, 3)).toEqual([
+    [0, 'confused'],
+    [1, 'scared'],
+    [2, 'confused'],
+  ]);
+  expect(felt(3, 3)).toHaveLength(2);
+});
 it('a ghost tap requests fear from at most six nearby visible people', () => {
   const world = new LifeWorld(undefined, undefined, { enabled: false });
   world.enableTaps();
@@ -381,7 +409,9 @@ it.each(['car', 'jeepney'] as const)(
       undefined,
       [f.tap],
     );
-    expect(f.world.tapReceipts).toEqual([{ id: 11, action: 'agent' }]);
+    expect(f.world.tapReceipts).toEqual([
+      { id: 11, action: 'agent', reply: { mood: 'honk', temper: 0 } },
+    ]);
     expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe('honk');
     expect(f.world.emojiMemory.cue(f.person)?.mood).toBe('rushing');
     expect(f.person.pause).toBe(0);
@@ -436,7 +466,7 @@ it.each(['dog', 'cat'] as const)(
     );
     expect(f.vehicle.pause).toBe(0);
     expect(f.vehicle.lying || f.vehicle.grooming).toBe(false);
-    expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe('yawn');
+    expect(f.world.emojiMemory.cue(f.vehicle)?.mood).toBe(kind === 'dog' ? 'yawn' : 'scared');
   },
 );
 it('answers a bark nearest-first with deterministic delays, six dogs maximum and no restart', () => {
@@ -447,6 +477,7 @@ it('answers a bark nearest-first with deterministic delays, six dogs maximum and
   );
   f.life.movers.push(...dogs);
   const agents = f.world.visible(19, 1, [0, 0]);
+  const clicked = vi.spyOn(f.life, 'pokeEmoji');
   const spy = vi.spyOn(f.life, 'requestEmoji');
   const tap = {
     ...f.tap,
@@ -468,8 +499,11 @@ it('answers a bark nearest-first with deterministic delays, six dogs maximum and
     undefined,
     [tap, { ...tap, id: 12 }],
   );
-  expect(spy.mock.calls.map(([owner]) => owner)).toEqual(dogs.slice(0, 6));
-  spy.mock.calls.forEach((args, i) => expect(args[5]).toBeCloseTo([0, 0.4, 0.6, 0.8, 1, 1.2][i]!));
+  // The clicked one at once, whatever it shows, though clicked twice.
+  for (const [owner, , mood] of clicked.mock.calls)
+    expect([owner, mood]).toEqual([dogs[0], 'bark']);
+  expect(spy.mock.calls.map(([owner]) => owner)).toEqual(dogs.slice(1, 6));
+  spy.mock.calls.forEach((args, i) => expect(args[5]).toBeCloseTo([0.4, 0.6, 0.8, 1, 1.2][i]!));
 });
 it.each([false, true])('consumes a closed/rainy cart without a visit or wave (rain=%s)', (rain) => {
   const f = vehicleWorld();
@@ -589,6 +623,7 @@ function fixture() {
     candle: vi.fn(),
     tree: vi.fn(() => false),
     rice: vi.fn(() => true),
+    feel: vi.fn(),
   };
   return { sources, tap, handlers };
 }

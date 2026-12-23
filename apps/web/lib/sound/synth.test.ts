@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { MARCH_TEMPO } from './parade';
 import { LOOP_NAMES, SHOT_NAMES, SOUND_RATE, synthesize, type SoundName } from './synth';
+import { takesOf } from './takes';
 
 const NAMES: readonly SoundName[] = [...LOOP_NAMES, ...SHOT_NAMES];
-const sounds = new Map(NAMES.map((name) => [name, synthesize(name)]));
-const sound = (name: SoundName) => sounds.get(name)!;
+const sounds = new Map(
+  NAMES.map((name) => [
+    name,
+    Array.from({ length: takesOf(name) }, (_, take) => synthesize(name, take)),
+  ]),
+);
+const sound = (name: SoundName, take = 0) => sounds.get(name)![take]!;
+/** Every take of these, by name and number. */
+const all = <T extends SoundName>(names: readonly T[]) =>
+  names.flatMap((name) => sounds.get(name)!.map((_, take) => [name, take] as const));
 
 /** The longest a sound may last in seconds, where it is more than the usual 6 (loops) or 2.5 (shots). */
 const LONG: Partial<Record<SoundName, number>> = {
@@ -13,6 +23,16 @@ const LONG: Partial<Record<SoundName, number>> = {
   hymn: 10,
   videoke: 10,
   waves: 10,
+  march: 10,
+  throng: 10,
+  rosary: 10,
+  devotees: 10,
+  paddles: 10,
+  openMass: 10,
+  leaves: 9,
+  rice: 9,
+  grass: 8,
+  hedge: 7,
   bell: 6,
   thunder: 6,
   trainHorn: 3.5,
@@ -45,18 +65,18 @@ function level(x: Float32Array, f: number, from: number, seconds: number): numbe
   return Math.hypot(re, im) / n;
 }
 
-describe.each(NAMES)('%s', (name) => {
+describe.each(all(NAMES))('%s, take %i', (name, take) => {
   it('is finite, centered and below full scale', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.every(Number.isFinite)).toBe(true);
     expect(peak(x)).toBeLessThanOrEqual(0.9);
     expect(Math.abs(mean(x))).toBeLessThan(0.002);
   });
 });
 
-describe.each(LOOP_NAMES)('loop %s', (name) => {
+describe.each(all(LOOP_NAMES))('loop %s, take %i', (name, take) => {
   it('lasts a few seconds at the common loudness', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.length / SOUND_RATE).toBeGreaterThanOrEqual(3);
     expect(x.length / SOUND_RATE).toBeLessThanOrEqual(LONG[name] ?? 6);
     expect(rms(x)).toBeGreaterThan(0.1);
@@ -64,16 +84,16 @@ describe.each(LOOP_NAMES)('loop %s', (name) => {
   });
 
   it('wraps without a click', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     const steps = x.map((v, i) => Math.abs(v - x.at(i - 1)!));
     const wrap = steps[0]!;
     expect(wrap).toBeLessThanOrEqual(steps.slice(1).sort()[Math.floor(x.length * 0.99)]!);
   });
 });
 
-describe.each(SHOT_NAMES)('shot %s', (name) => {
+describe.each(all(SHOT_NAMES))('shot %s, take %i', (name, take) => {
   it('rises from silence and dies away', () => {
-    const x = sound(name);
+    const x = sound(name, take);
     expect(x.length / SOUND_RATE).toBeGreaterThanOrEqual(0.15);
     expect(x.length / SOUND_RATE).toBeLessThanOrEqual(LONG[name] ?? 2.5);
     expect(peak(x)).toBeCloseTo(0.8, 5);
@@ -117,6 +137,96 @@ describe('synthesize', () => {
     };
     // "Jingle bells, jingle all the way": the third bar on, where the tune moves.
     expect([4, 5, 6, 8, 9, 10, 12, 16, 17, 18].map(heard).join('')).toBe('EEEEGCEFFF');
+  });
+
+  it('keeps the parade in step: a whole number of beats in every loop', () => {
+    for (const [name, take] of all(['march', 'marching', 'drums'])) {
+      const beats = ((sound(name, take).length / SOUND_RATE) * MARCH_TEMPO) / 60;
+      expect(beats).toBeCloseTo(Math.round(beats), 3);
+      // One part takes the place of another.
+      expect(sound(name, take)).toHaveLength(sound(name).length);
+    }
+  });
+
+  it('tells wind, water and rain apart', () => {
+    const register = (name: SoundName) => pitchOfEnergy(sound(name));
+    expect(register('water')).toBeGreaterThan(2 * register('wind'));
+    expect(register('rain')).toBeGreaterThan(2 * register('water'));
+  });
+
+  it('gives trees a body that rain has not, and each of them its own', () => {
+    const register = (name: SoundName, take = 0) => pitchOfEnergy(sound(name, take));
+    const trees = Array.from({ length: takesOf('leaves') }, (_, take) => register('leaves', take));
+    for (const tree of trees) expect(tree).toBeLessThan(0.8 * register('rain'));
+    trees.sort((a, b) => a - b);
+    trees.slice(1).forEach((tree, i) => expect(tree).toBeGreaterThan(1.02 * trees[i]!));
+  });
+
+  it('makes soft ground duller than a sidewalk, and dry leaves brighter', () => {
+    const register = (name: SoundName) =>
+      sounds.get(name)!.reduce((sum, x) => sum + pitchOfEnergy(x), 0) / takesOf(name);
+    expect(register('stepEarth')).toBeLessThan(0.7 * register('stepConcrete'));
+    expect(register('stepMud')).toBeLessThan(0.7 * register('stepWet'));
+    expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepConcrete'));
+    expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepGravel'));
+  });
+
+  it("keeps the visitor's gust to moving air, without a hiss", () => {
+    for (const [name, take] of all(['whoosh']))
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(800);
+  });
+
+  it('beats wings one stroke at a time, the larger the bird the slower and lower', () => {
+    /** Strokes a second as it sets off: the rhythm that the ups and downs of its level keep best. */
+    const strokes = (x: Float32Array) => {
+      const n = Math.round(SOUND_RATE / 200);
+      const loud = Array.from({ length: 110 }, (_, i) => Math.sqrt(rms(x.slice(i * n, i * n + n))));
+      const mean = loud.reduce((sum, v) => sum + v, 0) / loud.length;
+      const kept = (lag: number) =>
+        loud.reduce((sum, v, i) => sum + (i < lag ? 0 : (v - mean) * (loud[i - lag]! - mean)), 0) /
+        (loud.length - lag);
+      const lags = Array.from({ length: 52 }, (_, i) => i + 6);
+      return 200 / lags.reduce((best, lag) => (kept(lag) > kept(best) ? lag : best));
+    };
+    const of = (name: SoundName, measure: (x: Float32Array) => number) =>
+      sounds.get(name)!.reduce((sum, x) => sum + measure(x), 0) / takesOf(name);
+    expect(of('wingsSmall', strokes)).toBeGreaterThan(1.3 * of('wingsPigeon', strokes));
+    expect(of('wingsPigeon', strokes)).toBeGreaterThan(1.3 * of('wingsBroad', strokes));
+    expect(of('wingsSmall', pitchOfEnergy)).toBeGreaterThan(1.2 * of('wingsPigeon', pitchOfEnergy));
+    expect(of('wingsPigeon', pitchOfEnergy)).toBeGreaterThan(1.2 * of('wingsBroad', pitchOfEnergy));
+    // Feathers, not hiss.
+    for (const [name, take] of all(['wingsSmall', 'wingsPigeon', 'wingsBroad']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(2200);
+  });
+
+  it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
+    const engines = [
+      'tricycle',
+      'motorcycle',
+      'car',
+      'diesel',
+      'bus',
+      'truck',
+      'motorboat',
+    ] as const;
+    for (const [name, take] of all(engines))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('purrs low and soft, 25 times a second', () => {
+    const purr = sound('purr');
+    expect(pitchOfEnergy(purr)).toBeLessThan(400);
+    const loud = purr.map((v) => v * v);
+    expect(level(loud, 25, 0, 4)).toBeGreaterThan(5 * level(loud, 18, 0, 4));
+  });
+
+  it('runs the hum of a block down as it goes dark, and up again, without a hiss', () => {
+    const lower = (name: SoundName, from: number) =>
+      level(sound(name), 60, from, 0.15) > level(sound(name), 118, from, 0.15);
+    expect([lower('clunk', 0.35), lower('clunk', 0.75)]).toEqual([false, true]);
+    expect([lower('hum', 0.05), lower('hum', 0.6)]).toEqual([true, false]);
+    for (const [name, take] of all(['ballast', 'clunk', 'hum', 'aww']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
   });
 
   it('rings the basketball at the note of the air inside it', () => {

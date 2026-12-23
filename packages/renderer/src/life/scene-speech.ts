@@ -72,6 +72,13 @@ export class SceneSpeech {
     for (const { owner } of a!.scene.speakers)
       if (this.owners.get(owner) === a) this.owners.delete(owner);
   }
+  /** Whoever was asked to say something breaks it off. */
+  quiet(owner: object) {
+    const at = this.active.findIndex(
+      (a) => a.scene.requested && a.scene.speakers.some((s) => s.owner === owner),
+    );
+    if (at >= 0) this.remove(at);
+  }
   /** Newly admitted physical encounters take priority over background expressions. */
   reconcile(freeCapacity: number, busy: (owner: object) => boolean) {
     for (let i = this.active.length - 1; i >= 0; i--)

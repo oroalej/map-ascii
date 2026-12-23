@@ -15,10 +15,14 @@ export type Air = {
   late: number;
   /** How busy the city's streets are, by its own rhythm. */
   busy: number;
+  /** A wind stronger than a breeze. */
+  windy: number;
+  /** How hard a gust presses on the middle of the view now: past 1 in a storm. */
+  gust: number;
 };
 
 export function airOf(
-  s: Pick<Surroundings, 'minutes' | 'weekday' | 'sunAltitude' | 'rain'>,
+  s: Pick<Surroundings, 'minutes' | 'weekday' | 'sunAltitude' | 'rain' | 'wind' | 'gust'>,
   life?: Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'>,
 ): Air {
   const hour = s.minutes / 60;
@@ -30,37 +34,53 @@ export function airOf(
     noon: around(hour, 11.5, 14.5),
     late: Math.max(ramp(21.5, 23, hour), ramp(5, 4, hour)),
     busy: curveAt(rhythmFor(life, 'vehicle', s.weekday), s.minutes),
+    windy: ramp(0.65, 1.2, s.wind),
+    gust: s.wind * s.gust,
   };
 }
 
 /** How many times more (or less) each sound is heard when that part of the air is at its full. */
-const HABITS: Partial<Record<LoopName | ShotName, Partial<Record<keyof Air, number>>>> = {
-  // Birds sing the day in, rest at noon, roost at dusk and keep quiet at night and in the rain.
-  chirp: { dawn: 3, noon: 0.4, dusk: 1.8, late: 0, rain: 0 },
-  twitter: { dawn: 2, noon: 0.5, dusk: 2.5, late: 0, rain: 0 },
-  coo: { dawn: 1.8, noon: 0.7, late: 0, rain: 0.2 },
+const HABITS: Partial<
+  Record<LoopName | ShotName, Partial<Record<Exclude<keyof Air, 'gust'>, number>>>
+> = {
+  // Birds sing the day in, rest at noon, roost at dusk and keep quiet at night, in the rain and in
+  // a strong wind.
+  chirp: { dawn: 3, noon: 0.4, dusk: 1.8, late: 0, rain: 0, windy: 0.3 },
+  twitter: { dawn: 2, noon: 0.5, dusk: 2.5, late: 0, rain: 0, windy: 0.4 },
+  coo: { dawn: 1.8, noon: 0.7, late: 0, rain: 0.2, windy: 0.4 },
   quack: { late: 0.2, rain: 1.6 },
-  // Dogs answer each other over quiet streets; everyone shelters from the rain.
-  bark: { noon: 0.5, dusk: 1.3, late: 2, rain: 0.3 },
-  meow: { noon: 0.5, late: 2.5, rain: 0.3 },
-  moo: { dawn: 1.5, noon: 0.6, late: 0.3 },
+  // Dogs answer each other over quiet streets, and bark at what the wind moves; everyone shelters
+  // from the rain.
+  bark: { noon: 0.5, dusk: 1.3, late: 2, rain: 0.3, windy: 1.6 },
+  meow: { noon: 0.5, late: 2.5, rain: 0.3, windy: 0.6 },
+  moo: { dawn: 1.5, noon: 0.6, late: 0.3, windy: 1.3 },
   // Drivers lean on the horn in rush hour and in the rain, and hardly at night.
   jeepHorn: { busy: 1.8, late: 0.25, rain: 1.4 },
   tricycleHorn: { busy: 1.8, late: 0.25, rain: 1.4 },
   bikeBell: { busy: 1.5, late: 0.4, rain: 0.5 },
   airBrake: { busy: 1.4 },
-  vendorBell: { noon: 1.4, late: 0.1, rain: 0.1 },
-  takatak: { busy: 1.4, late: 0.4, rain: 0.3 },
-  bounce: { rain: 0.2 },
+  vendorBell: { noon: 1.4, late: 0.1, rain: 0.1, windy: 0.7 },
+  takatak: { busy: 1.4, late: 0.4, rain: 0.3, windy: 0.7 },
+  bounce: { rain: 0.2, windy: 0.5 },
   ghost: { late: 1.6 },
-  crowd: { late: 0.6, rain: 0.5 },
-  steps: { late: 1.3, rain: 0.7 },
+  // Whoever can stays in when it blows, and the rest walk faster.
+  crowd: { late: 0.6, rain: 0.5, windy: 0.7 },
+  kids: { windy: 0.5 },
+  broom: { windy: 0.4 },
+  steps: { late: 1.3, rain: 0.7, windy: 1.3 },
   sizzle: { rain: 0.6 },
   carnival: { late: 0.5, rain: 0.4 },
   musicBox: { late: 0.6, rain: 0.5 },
-  cicadas: { noon: 1.4, dusk: 1.6 },
-  crickets: { dusk: 1.3 },
-  frogs: { dusk: 1.4, rain: 1.8 },
+  cicadas: { noon: 1.4, dusk: 1.6, windy: 0.5 },
+  crickets: { dusk: 1.3, windy: 0.4 },
+  frogs: { dusk: 1.4, rain: 1.8, windy: 0.7 },
+  // Wind and rain roughen the water.
+  water: { windy: 1.5, rain: 1.2 },
+  pond: { windy: 1.5 },
+  waves: { windy: 1.8 },
+  stream: { rain: 1.5 },
+  rosary: { rain: 0.8 },
+  throng: { rain: 0.8 },
   // Evenings are spent at home; the small hours are for sleep.
   homes: { dusk: 1.4, late: 0, rain: 0.7 },
   videoke: { rain: 0.7 },
@@ -81,3 +101,6 @@ export function habit(name: LoopName | ShotName, air: Air): number {
  */
 export const clearness = (near: number, { rain }: Air) =>
   (3500 + 14_500 * Math.sqrt(near)) * (1 - 0.65 * rain);
+
+/** The same for one sound on its own: how `near` it is of its reach, 0-1, 1 right here. */
+export const brightness = (near = 1) => 700 * 28 ** near;
