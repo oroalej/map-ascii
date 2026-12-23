@@ -452,6 +452,37 @@ it('sees mist where some lies on the water, and none over land, once it lifts or
   expect(seen(frame('water_river', dawn, [], 15))).toEqual([]);
 });
 
+it('sees the fog over fields and what lies between them, also from afar, and none elsewhere', () => {
+  const dawn = { fog: 0.75, fogOffset: [0, 0] } as const;
+  // Over some places there is a hole in it.
+  const at = (
+    cls: RenderClass,
+    over: Parameters<typeof frame>[2] = [],
+    zoom?: number,
+    fog = 0.75,
+  ) =>
+    Array.from({ length: 6 }, (_, i) =>
+      seen(frame(cls, { ...dawn, fog, fogOffset: [i * 977, i * 1433] }, over, zoom)).includes(
+        'mist',
+      ),
+    );
+  expect(at('farmland')).toContain(true);
+  expect(at('farmland', [], 16)).toContain(true);
+  const strip = (cls: RenderClass) => Array.from({ length: SIZE }, (_, y) => [30, y, cls] as const);
+  expect(at('park', strip('farmland'))).toContain(true);
+  expect(at('park', strip('water_river'))).toContain(true);
+  for (const none of [
+    at('park'),
+    at('farmland', [], 18, 0),
+    at('farmland', [], 14),
+    // The river has its mist, and streets stay clear.
+    at('water_river'),
+    at('road_minor', strip('water_river')),
+    at('building_part', strip('water_river')),
+  ])
+    expect(none).not.toContain(true);
+});
+
 it("sees a cloud's shadow over any ground by day, and none at night, under a closed sky or from far up", () => {
   const clouds = {
     cloudCover: 0.7,

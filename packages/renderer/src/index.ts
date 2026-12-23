@@ -67,7 +67,7 @@ import {
   type Surroundings,
 } from './surroundings';
 import { DEFAULT_FONT } from './glyphs/atlas';
-import { cropTint } from './glyphs/select';
+import { cropTint, windFrom } from './glyphs/select';
 import type { CropPass } from './passes';
 import { createCellTargets, deleteCellTargets, type CellTargets } from './gpu';
 import {
@@ -157,7 +157,9 @@ import {
 } from './grid';
 import {
   cloudCover,
+  creptFog,
   driftClouds,
+  FOG,
   MIST,
   moonThrough,
   morningMist,
@@ -787,6 +789,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let wetAt = lastCloudAt;
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
+  /** And its day, as days since 1970-01-01. */
+  let cityDay = cityTime(now(), zone).day;
   let emojiDate = {
     epochDay: cityTime(now(), zone).day,
     weekday: cityTime(now(), zone).weekday,
@@ -839,6 +843,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const worldWind = (time: number): WindNow => {
     const base = prevailingWind(life.wind, options.climate, cityMonth);
     return reducedMotion ? stillWind(base) : windAt(time, base, shower);
+  };
+  /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
+  const fogOffset = (): Meters => {
+    const { from } = prevailingWind(life.wind, options.climate, cityMonth);
+    return creptFog(reducedMotion ? cityDay * 86400 : now().getTime() / 1000, windFrom(from));
   };
   /**
    * How hard it should rain now: in a storm (the chosen or the season's) or a passing shower, never
@@ -1472,6 +1481,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       frogs: !!wildlife?.chorus.count,
       mist: knobs.clouds ? mist : 0,
       mistOffset,
+      fog: knobs.clouds ? fog : 0,
+      fogOffset: fogOffset(),
       clouds: {
         cloudCover: cover,
         cloudDetail: cloudDetail(),
@@ -2453,6 +2464,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let moon = 0;
   let cover = 0;
   let mist = 0;
+  /** The fields' fog, and how much there was when it last had the map drawn anew. */
+  let fog = 0;
+  let fogDrawn = 0;
   let activity: Activity = activityLevels(1);
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
@@ -2595,6 +2609,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cityMinutes = local.minutes;
     cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
+    cityDay = real.day;
     const nextActivity = activityLevels(
       next,
       {
@@ -2612,11 +2627,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Shadows follow the sun while it is up.
     const nextSun = position.altitude > 0 ? position : null;
     const moved = activityChanged(nextActivity, activity);
-    const nextMist =
+    const mistNow = (band?: typeof FOG) =>
       (1 - gathered) *
-      morningMist(options.climate?.mist?.months, local, position.altitude, sky.seed, storm);
+      morningMist(options.climate?.mist?.months, local, position.altitude, sky.seed, storm, band);
+    const nextMist = mistNow();
     if (Math.abs(nextMist - mist) > SKY.dirtyCover || (nextMist === 0 && mist !== 0)) {
       mist = nextMist;
+      drawDirty = true;
+    }
+    // Always the latest, so that it burns off character by character.
+    fog = mistNow(FOG);
+    if (Math.abs(fog - fogDrawn) > SKY.dirtyCover || (fog === 0 && fogDrawn !== 0)) {
+      fogDrawn = fog;
       drawDirty = true;
     }
     const nextGlint = sunGlint(position.altitude);
@@ -2902,7 +2924,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The wild animals, and the way the cursor cleared through the mist (wildlife/). */
   let wildlife: Wildlife | undefined;
   let mistTrail: MistTrail | undefined;
-  /** Some of the mist lies on water in view, as last looked for. */
+  /** Some of the mist or the fog is in view, as last looked for. */
   let mistShows = false;
   const loadWildlife = () =>
     void import('./wildlife').then(
@@ -3297,6 +3319,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       showers = clouds?.bursts(now) ?? showers;
       if (showers.length) touching = [...touching, ...clouds!.drawn(now)];
+      const misty = mist > 0 || fog > 0;
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -3314,7 +3337,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             rolling ||
             (season?.fireworks && camera.zoom < FIREWORKS.hideZoom) ||
             touching.some(({ shake }) => shake) ||
-            (mist > 0 && mistShows && mistTrail?.lively(now))
+            (misty && mistShows && mistTrail?.lively(now))
             ? LIVELY_FRAME_MS
             : STILL_FRAME_MS,
         );
@@ -3355,7 +3378,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
-      if (mist > 0 && !reducedMotion)
+      if (misty && !reducedMotion)
         mistTrail?.move(mouse && !flight && !ride ? groundAt(mouse) : undefined, now, camera.zoom);
       // Tree crowns go over the cells, and sway every frame while the wind blows through them.
       const swaying =
@@ -3409,7 +3432,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Off wherever clouds are, and without the world grid its patches are anchored to.
         mist: knobs.clouds && placement?.world ? mist : 0,
         mistOffset,
-        mistTrail: mist > 0 && placement && mistTrail ? mistTrail.project(placement, now) : [],
+        fog: knobs.clouds && placement?.world ? fog : 0,
+        fogOffset: fogOffset(),
+        mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
         mistDetail:
           knobs.clouds &&
           sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / MIST.fineCells / SKY.detailPixels,

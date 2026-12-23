@@ -8,6 +8,7 @@
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { linkAgents } from './drawings/agents';
+import { drawFog } from './drawings/fog';
 import type { Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
@@ -35,6 +36,7 @@ export { treesReady } from './drawings/trees';
 const GROUND: readonly Drawing[] = [
   drawStreets,
   drawBeds,
+  drawFog,
   drawRoofs,
   drawFarStreets,
   drawFurniture,
@@ -56,7 +58,7 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
 
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
- * there is wind enough for them.
+ * there is wind enough for them, and the fog on a morning that has some.
  */
 const FAR = [linkLines, linkTrees, linkRoofs];
 const NEAR = [linkTrees, linkRoofs, linkAgents, linkGlide, linkWalls, linkMarks, linkBeds];

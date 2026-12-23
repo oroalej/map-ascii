@@ -555,6 +555,74 @@ describe('live motion preference', () => {
     expect(weather().mist).toBe(0);
   });
 
+  it('has the fog over the fields outlast the mist, in the same place for everyone', async () => {
+    const months = Array.from({ length: 12 }, () => 0.8);
+    let clock = Date.parse('2026-11-05T04:00:00Z');
+    const open = async (time: number, options: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [123.1, 13.5, 123.3, 13.7],
+        initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+        year: 2026,
+        timezone: 'Asia/Manila',
+        lifeWorker: false,
+        life: { time, enabled: false },
+        now: () => new Date(clock),
+        climate: {
+          wind: [],
+          default: { from: 90, strength: 'breeze' },
+          source: 'test',
+          mist: { months, source: 'test' },
+        },
+        ...options,
+      });
+      await vi.dynamicImportSettled();
+    };
+    const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
+    const early = 5 * 60 + 40,
+      late = 6 * 60 + 50;
+    await open(early);
+    draw(100);
+    expect(weather().fog).toBe(weather().mist);
+    const { fogOffset } = weather();
+    await open(late);
+    draw(100);
+    expect(weather().mist).toBe(0);
+    expect(weather().fog).toBeGreaterThan(0.05);
+    // However long the map has been open, it is where the clock has it.
+    expect(weather().fogOffset).toEqual(fogOffset);
+    // The cursor still clears a way through it, once the animals' module is there.
+    await vi.dynamicImportSettled();
+    expect(weather().mistTrail).toEqual([]);
+    input.intents!.hover([120, 90]);
+    draw(200);
+    expect(weather().mistTrail).toHaveLength(1);
+    draw(60_000);
+    expect(weather().fogOffset).toEqual(fogOffset);
+    clock += 10_000;
+    draw(60_100);
+    expect(weather().fogOffset).not.toEqual(fogOffset);
+    atlas.setReducedMotion(true);
+    draw(60_200);
+    const held = weather().fogOffset;
+    clock += 10_000;
+    draw(70_200);
+    expect(weather().fogOffset).toEqual(held);
+    for (const time of [12 * 60, 18 * 60]) {
+      await open(time);
+      draw(100);
+      expect(weather().fog).toBe(0);
+    }
+    await open(early, { climate: undefined });
+    draw(100);
+    expect(weather().fog).toBe(0);
+    await open(early);
+    atlas.setQuality('low');
+    draw(100);
+    expect(weather().fog).toBe(0);
+  });
+
   it('lets showers come and go on a live wind, by the real clock', async () => {
     const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
     const showers = { rainyDays: Array<number>(12).fill(20), source: 'test' };

@@ -4,7 +4,9 @@ import { placeGrid } from '../grid';
 import {
   cloudCover,
   cloudLine,
+  creptFog,
   driftClouds,
+  FOG,
   MIST,
   mistAmount,
   moonThrough,
@@ -177,6 +179,32 @@ describe('dawn mist', () => {
     expect(at(8)).toBeLessThan(1);
     expect(at(MIST.gone)).toBe(0);
     expect(at(60)).toBe(0);
+  });
+
+  it('stays longer over the fields, and burns off there by 34 degrees', () => {
+    const at = (altitude: number, band?: typeof FOG) => mistAmount(altitude, 1, 1, false, band);
+    for (const altitude of [-8, -4, 0, 3]) expect(at(altitude, FOG)).toBe(at(altitude));
+    for (const altitude of [5, 10, 14, 30]) expect(at(altitude, FOG)).toBeGreaterThan(at(altitude));
+    expect(at(FOG.gone, FOG)).toBe(0);
+    expect(mistAmount(0, 1, 1, true, FOG)).toBe(0);
+    const evening = { month: 6, day: 20_000, minutes: 1090 };
+    expect(morningMist(Array<number>(12).fill(1), evening, 0, 7, false, FOG)).toBe(0);
+  });
+
+  it('creeps over the fields by the clock, so everyone sees it in the same place', () => {
+    const at = 1_798_000_000,
+      dir = [0.6, -0.8] as const;
+    const [x, y] = creptFog(at, dir);
+    for (const v of [x, y]) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(SKY.wrap);
+    }
+    // Ten seconds on, by so much, but for where the sky comes round again.
+    const [u, v] = creptFog(at + 10, dir);
+    const apart = (to: number, from: number) =>
+      ((to - from + 1.5 * SKY.wrap) % SKY.wrap) - SKY.wrap / 2;
+    expect(apart(u, x)).toBeCloseTo(10 * FOG.creep * dir[0], 5);
+    expect(apart(v, y)).toBeCloseTo(10 * FOG.creep * dir[1], 5);
   });
 
   it('scales with the month and varies from 60 % to all of it by day', () => {

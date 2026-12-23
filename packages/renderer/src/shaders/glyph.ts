@@ -488,11 +488,11 @@ vec3 rainOver(vec3 color) {
 ${
   field
     ? `bool mistLies(int cls) {
-  return cls == u_farmlandClass || cls == ${classId('water_river')} || cls == ${classId('water_area')} || cls == ${classId('water_stream')};
+  return cls == ${classId('water_river')} || cls == ${classId('water_area')} || cls == ${classId('water_stream')};
 }
 
-// Dawn mist (life/sky.ts): over paddies and water, softened onto the ground around them. Never
-// on a roof or a crown.
+// Dawn mist (life/sky.ts): over water, softened onto the ground around it. Never on a roof or a
+// crown. The fields' fog is characters of its own (drawings/fog.ts).
 vec3 mistOver(vec3 color, ivec2 cell, vec2 grid, int cls) {
   if (u_mist <= 0.0) return color;
   if (u_focus || cls == u_crownClass || (u_cellBits[cls] & ${CellBit.window}) != 0) return color;
