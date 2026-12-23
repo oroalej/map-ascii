@@ -28,6 +28,8 @@ it('keeps the crowns whose rim is by the water, and says which way it is', () =>
   expect(found([near, far], [{ line: down(1000), half: 0 }])).toEqual([
     { x: 1058, y: 2000, radius: 4, water: [-SHORE_M - 4, 0] },
   ]);
+  // The widest a crown gets, 30 m to its rim.
+  expect(found([tree(1108, 2000, 60)], [{ line: down(1000), half: 0 }])).toHaveLength(1);
   // The same tree is nearer to a stream that is wider.
   expect(found([near], [{ line: down(1000), half: 6 }])[0]!.water).toEqual([-23, 0]);
   expect(found([tree(1040, 2000)], [{ line: down(1000), half: 0 }])[0]!.water).toEqual([-20, 0]);

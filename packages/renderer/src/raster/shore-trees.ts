@@ -79,8 +79,8 @@ export function shoreTrees(
   const near = shores.map(({ line, half }) => ({
     line,
     half,
-    // No crown is wider than 20 m.
-    holds: around(line, (SHORE_M + half + 20) / unitMeters),
+    // The pipeline keeps a crown within 60 m across.
+    holds: around(line, (SHORE_M + half + 30) / unitMeters),
   }));
   const out: number[] = [];
   const add = (p: TilePoint, radius: number) => {
