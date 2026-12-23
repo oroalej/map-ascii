@@ -23,6 +23,8 @@ export const PATCHWORK = 2.9;
  * far to either side the samples lie that make a crest long, m.
  */
 const WAVES = { cells: 819, side: 7, samples: 2, purpose: 0x51ce } as const;
+/** Between how much ground to a character, m, the waves fade: farther off they are too few characters long. */
+const CALM = [3.5, 7] as const;
 const TURN = float((2 * Math.PI) / LAND.swell);
 
 export const paddyFragment = letters(/* glsl */ `${drawingGlsl}
@@ -96,11 +98,13 @@ void main() {
   if (rice || wet || tall) {
     press = pressAt(at, meters);
     wave = min(length(press), 1.0);
-    if (u_wind > 0.0) wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0), wave);
+    float near = 1.0 - smoothstep(${CALM.map(float).join(', ')}, max(wide.x, wide.y));
+    if (u_wind > 0.0 && near > 0.0) wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0) * near, wave);
     // A stalk here and there is ahead of the others.
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0);
   }
-  int over = (abs(press.x) > 0.0 ? press.x : u_windDir.x) < 0.0 ? '\\' : '/';
+  // As the wind turns through north or south they come round one after another.
+  int over = (abs(press.x) > 0.0 ? press.x : u_windDir.x + 0.3 * (grain - 0.5)) < 0.0 ? '\\' : '/';
 
   int glyph = ' ';
   vec3 color = vec3(0.0);
@@ -165,12 +169,13 @@ void main() {
       glyph = size > 0.7 ? (grain < 0.5 ? (cane ? '|' : '/') : ',') : grain < 0.35 ? '.' : ' ';
       color = size > 0.7 ? leaf * 0.5 : vec3(0.66, 0.45, 0.28) * 0.7;
     } else {
-      glyph = size < 0.18 ? ''' : size < 0.4 ? 'v' : cane ? (grain < 0.4 ? '/' : grain < 0.8 ? '|' : '\\') : grain < 0.45 ? 'x' : grain < 0.8 ? '*' : 'X';
+      glyph = size < 0.18 ? ''' : size < 0.4 ? '"' : cane ? (grain < 0.4 ? '/' : grain < 0.8 ? '|' : '\\') : grain < 0.45 ? 'x' : grain < 0.8 ? '*' : 'X';
       color = leaf * (0.78 + 0.22 * speck);
     }
     if (old && top) {
       if (cane) {
-        if (speck < 0.42) { glyph = grain < 0.5 ? '*' : '"'; color = vec3(0.96, 0.86, 0.88); }
+        // Many kinds hardly flower, so not every plot has plumes.
+        if (plot > 0.4 && speck < 0.42) { glyph = grain < 0.5 ? '*' : '"'; color = vec3(0.92, 0.9, 0.86); }
       } else {
         color = mix(vec3(0.5, 0.82, 0.32), vec3(0.94, 0.74, 0.36), smoothstep(0.2, 0.8, tone + 0.2 * (speck - 0.5)));
         if (speck < 0.35) { glyph = '+'; color = vec3(1.0, 0.88, 0.5); }
@@ -179,14 +184,14 @@ void main() {
     if (wave > 0.55 && top && size > 0.4) glyph = over;
     color = mix(color, vec3(0.86, 1.0, 0.7), 0.5 * wave * size);
   } else {
-    // Standing rice: a tuft of three strokes to a plant up close, a mark from farther off.
+    // Standing rice from above: up close the blades of a plant go out to every side, two rows of
+    // strokes to each; from farther off a plant is a character. Ripe, the heads hang between them.
     bool gold = look == ${Look.gold};
-    int part = (here.x + (close && (here.y & 2) == 0 ? 2 : 0)) & 3;
-    if (close) {
-      if (even) glyph = part == 3 ? (gold ? '.' : ' ') : part == 0 ? '\\' : part == 1 ? '|' : '/';
-      else glyph = part == 1 ? (gold ? ';' : ''') : speck < 0.3 ? '.' : ' ';
-    } else if (gold) glyph = ((here.x + here.y) & 1) == 0 ? (grain < 0.4 ? 'y' : '"') : grain < 0.5 ? ';' : ':';
-    else glyph = ((here.x + here.y) & 1) == 0 ? (tone > 0.3 && grain < 0.5 ? 'v' : '"') : tone > 0.5 && grain < 0.4 ? ''' : grain < 0.4 ? ',' : '.';
+    int part = (here.x + ((here.y & 2) == 0 ? 2 : 0)) & 3;
+    bool top = close ? part != 3 : ((here.x + here.y) & 1) == 0;
+    if (!close) glyph = top ? (grain < (gold ? 0.45 : 0.4 * tone) ? '*' : '"') : gold ? (grain < 0.5 ? ';' : ':') : tone > 0.5 && grain < 0.4 ? ''' : grain < 0.4 ? ',' : '.';
+    else if (!top) glyph = gold ? (even ? ';' : ':') : speck < 0.4 ? '.' : ' ';
+    else glyph = part == 1 ? (gold ? '*' : '|') : (part == 0) == even ? '\\' : '/';
     vec3 deep, tip;
     if (gold) {
       deep = mix(vec3(0.72, 0.78, 0.26), vec3(1.0, 0.76, 0.24), smoothstep(0.0, 0.45, tone + 0.2 * (plot - 0.5)));
@@ -196,10 +201,9 @@ void main() {
       deep = mix(mix(vec3(0.52, 0.92, 0.32), vec3(0.2, 0.74, 0.26), smoothstep(0.0, 0.45, age)), vec3(0.56, 0.8, 0.24), smoothstep(0.6, 1.0, age));
       tip = vec3(0.84, 1.0, 0.6);
     }
-    bool top = close ? even : ((here.x + here.y) & 1) == 0;
     color = deep * (top ? 0.8 + 0.2 * speck : 0.55);
     // It bends, and shows its pale side, where a wave goes over.
-    if (wave > 0.3 && glyph != ' ') glyph = wave > 0.85 && top ? '~' : top || close ? over : glyph;
+    if (wave > 0.3 && glyph != ' ') glyph = wave > 0.75 + 0.4 * grain ? '~' : top ? over : glyph;
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));
   }
 
@@ -217,7 +221,7 @@ void main() {
       bool upright = (path || bank) != turned && !(rim && !path && !bank), cross_ = (path || bank) && (side || shelf);
       bool broad = path || side || rim;
       bool grassy = grain < (broad ? 0.4 : 0.22);
-      glyph = grassy ? (speck < 0.5 ? '"' : ',') : cross_ || (rim && !path && !side && !bank && !shelf) ? ':' : upright ? '|' : '-';
+      glyph = grassy ? (speck < 0.5 ? '"' : ',') : cross_ || (rim && !path && !side && !bank && !shelf) ? ':' : upright ? '|' : broad ? '=' : '-';
       color = grassy ? vec3(0.5, 0.72, 0.32) : (broad ? vec3(0.78, 0.64, 0.42) : vec3(0.62, 0.52, 0.34)) * (0.8 + 0.2 * speck);
     }
   }
