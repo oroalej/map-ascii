@@ -10,7 +10,11 @@ import type { TileId } from '../tiles';
 import { HERE } from '../wildlife/frog-testing';
 import type * as DrawingModule from './drawing';
 import type { Patch } from './drawing';
-import { Farms, isToil, middleOf, type Farm } from './farms';
+import { Ducks } from './crews/ducks';
+import { Fires } from './crews/fires';
+import { Planters } from './crews/planters';
+import { Reapers } from './crews/reapers';
+import { atWork, Farms, isToil, middleOf, type Farm, type Job } from './farms';
 import { Fields, type FieldView } from './index';
 import { LAND, ofFarm } from './land';
 import { PATCH } from './plots';
@@ -30,14 +34,14 @@ const anchor = skyAnchor([HERE[0] - 0.1, HERE[1] - 0.1, HERE[0] + 0.1, HERE[1] +
 const FARM = farmWith('plant');
 const scene = fieldOn(FARM);
 /** Tiles with nothing but farmland, or none of it, all over the view. */
-const tilesOf = (field = true, z = 16): LifeTile[] => {
+const tilesOf = (field = true, z = 16, bounds = scene.bounds): LifeTile[] => {
   const whole = [
     [0, 0],
     [TILE_EXTENT, 0],
     [TILE_EXTENT, TILE_EXTENT],
     [0, TILE_EXTENT],
   ].map(([x, y]) => ({ x: x!, y: y! }));
-  const [west, south, east, north] = scene.bounds;
+  const [west, south, east, north] = bounds;
   const [from, to] = [
     [west, north],
     [east, south],
@@ -56,9 +60,10 @@ const tilesOf = (field = true, z = 16): LifeTile[] => {
     }
   return out;
 };
+const FIELDS = tilesOf();
 const viewOf = (more: Partial<FieldView> = {}): FieldView => ({
   bounds: scene.bounds,
-  tiles: [],
+  tiles: FIELDS,
   calendar: { crops: CROPS, year: 2026, dayOfYear: 150 },
   time: 1000,
   minutes: 12 * 60,
@@ -129,6 +134,82 @@ describe('the agents', () => {
     for (const crew of crews) crew.update.mockReturnValue({});
     fields.update(scene);
     expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], fastest: 0 });
+  });
+});
+
+describe('whoever works there', () => {
+  /** The people and ducks of a crew over some seconds: how many, and how often one came or went in plain view. */
+  const watch = (job: Job, crew: Crew, frames: (Partial<FieldScene> & { minutes: number })[]) => {
+    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const { bounds } = fieldOn(farmWith(job));
+    const tiles = tilesOf(true, 16, bounds);
+    const [west, south, east, north] = bounds;
+    const inside = ({ lng, lat }: VisibleAgent) => lng > west && lng < east && lat > south && lat < north; // prettier-ignore
+    let last = new Map<string, VisibleAgent>();
+    let [pops, jumps] = [0, 0];
+    const seen = frames.map(({ minutes, ...more }, i) => {
+      const time = 86_400 + 60 * minutes;
+      fields.look(viewOf({ bounds, tiles, time, minutes, midnight: 86_400 }));
+      const now = new Map<string, VisibleAgent>();
+      for (const agent of fields.update({
+        ...scene,
+        bounds,
+        clock: i * 0.5,
+        time,
+        minutes,
+        ...more,
+      }))
+        if (!agent.known) now.set(`${agent.kind}/${agent.drawSeed}`, agent);
+      if (i)
+        for (const [id, agent] of new Map([...last, ...now])) {
+          const [was, is] = [last.get(id), now.get(id)];
+          if (!was || !is) pops += +inside(agent);
+          else {
+            const [a, b] = [was, is].map(({ lng, lat }) => ground.meters([lng, lat]));
+            jumps += +(Math.hypot(a![0] - b![0], a![1] - b![1]) > 3);
+          }
+        }
+      last = now;
+      return [...now.values()].filter(inside).length;
+    });
+    return { from: seen[0]!, to: seen.at(-1)!, wrong: pops + jumps };
+  };
+  /** Four o'clock: the fires burn too. */
+  const NOW = 16 * 60;
+  /** A hundred seconds, of which the first two are as they were `before`. */
+  const frames = (before: object, after: object, minutes = NOW) =>
+    Array.from({ length: 200 }, (_, i) => ({
+      minutes: minutes + i / 120,
+      ...(i < 4 ? before : after),
+    }));
+
+  const crews = { plant: Planters, reap: Reapers, herd: Ducks, burn: Fires };
+  it.each(Object.entries(crews))(
+    'goes home and comes back, and never in plain view: %s',
+    (job, Their) => {
+      const storm = { storm: true };
+      const goes = watch(job as Job, new Their(), frames({}, storm));
+      expect(goes).toMatchObject({ to: 0, wrong: 0 });
+      expect(goes.from).toBeGreaterThan(0);
+      const comes = watch(job as Job, new Their(), frames(storm, {}));
+      expect(comes).toMatchObject({ from: 0, wrong: 0 });
+      expect(comes.to).toBeGreaterThan(0);
+    },
+  );
+
+  it('does so when the day is over, and is at work when the next begins', () => {
+    // Every three seconds of it.
+    const day = Array.from({ length: 24 * 60 * 20 }, (_, i) => i / 20).filter((at) => atWork(FARM.seed, at)); // prettier-ignore
+    for (const at of [day.at(-1)!, day[0]! - 0.8]) {
+      const { from, to, wrong } = watch('plant', new Planters(), frames({}, {}, at));
+      expect(wrong).toBe(0);
+      expect(at > NOW ? from - to : to - from).toBeGreaterThan(4);
+    }
+  });
+
+  it('is there or not at once when the visitor picks another hour', () => {
+    const night = frames({}, {}).map((frame, i) => (i < 4 ? frame : { minutes: 60 }));
+    expect(watch('plant', new Planters(), night.slice(0, 5)).to).toBe(0);
   });
 });
 
@@ -246,10 +327,9 @@ describe('the ground', () => {
       fields.update(scene);
       return crew.seen.at(-1)!.farms;
     };
-    const guessed = farmsIn([]);
+    expect(farmsIn([])).toEqual([]);
     const [on, off] = [tilesOf(true), tilesOf(false)];
     const known = farmsIn(on);
-    expect(known.map(({ key }) => key)).toEqual(guessed.map(({ key }) => key));
     expect(known.find(({ key }) => key === FARM.key)!.order).toHaveLength(6);
     // The same tiles in a list of its own are no news: every farm is still the one it was.
     expect(farmsIn([...on])).toEqual(known);
@@ -289,14 +369,15 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
   const crops = (
     plant: 'corn' | 'sugarcane',
     dayOfYear: number,
-    { share = 1, tiles = tilesOf() } = {},
+    { share = 1, tiles = tilesOf(), bounds = scene.bounds, wide = 1 } = {},
   ) => {
     // prettier-ignore
     const [corn] = CROPS.others;
     const others = [{ ...corn!, plant, areas: [{ share }], stagger: undefined }];
     const fields = new Fields(anchor, CROPS.rice, []);
-    fields.look(viewOf({ tiles, time: undefined, calendar: { crops: { ...CROPS, others } as never, year: 2026, dayOfYear } })); // prettier-ignore
-    return fields.crops();
+    const calendar = { crops: { ...CROPS, others }, year: 2026, dayOfYear };
+    fields.look(viewOf({ tiles, bounds, time: undefined, calendar }));
+    return fields.crops(wide);
   };
   const [bare, ripe] = [20, 230];
   expect(crops('corn', ripe)).toEqual(['corn']);
@@ -304,7 +385,17 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
   expect(crops('corn', bare)).toEqual([]);
   expect(crops('corn', ripe, { share: 0 })).toEqual([]);
   expect(crops('corn', ripe, { tiles: tilesOf(false) })).toEqual([]);
-  expect(new Fields(anchor, CROPS.rice, []).crops()).toEqual([]);
+  // Not before a tile says that there are fields, though they are drawn as if there were.
+  expect(crops('corn', ripe, { tiles: [] })).toEqual([]);
+  // From as far as the plots are drawn.
+  expect(crops('corn', ripe, { wide: 11 })).toEqual(['corn']);
+  expect(crops('corn', ripe, { wide: 13 })).toEqual([]);
+  // Up close a plot is larger than the view: its edge is enough, wherever its middle is.
+  const plot = FARM.order[0]!;
+  const [lng, lat] = ground.mapIn(FARM, [plot.at[0] + 3, plot.at[1] + 3]);
+  const close = [lng - 5e-6, lat - 5e-6, lng + 5e-6, lat + 5e-6] as const;
+  expect(crops('corn', ripe, { bounds: [...close] })).toEqual(['corn']);
+  expect(new Fields(anchor, CROPS.rice, []).crops(1)).toEqual([]);
 });
 
 it('passes a click on to every crew', () => {

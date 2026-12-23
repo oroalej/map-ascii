@@ -118,6 +118,8 @@ export type LookFrame = {
   frogs?: boolean;
   /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
   wild?: readonly Seen[];
+  /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
+  crops?: readonly Seen[];
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -500,6 +502,7 @@ export function lookAround(frame: LookFrame): InView {
         seen.add('fireworks');
     }
   }
+  for (const crop of frame.crops ?? []) seen.add(crop);
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) return { seen: [...seen], installations: [] };
   if (streets) seen.add('details');

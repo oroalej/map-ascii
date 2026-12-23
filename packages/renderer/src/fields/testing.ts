@@ -118,6 +118,7 @@ export function fieldOn(farm: Farm, more: Partial<FieldScene> = {}): FieldScene 
     harvest: CROPS.rice.harvest,
     storm: false,
     out: () => true,
+    trip: () => undefined,
     worked: () => more.time ?? 0,
     ...more,
   };

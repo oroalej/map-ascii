@@ -16,7 +16,17 @@ import type { LngLat, WildCue } from '../../wildlife/scene';
 import type { Farm } from '../farms';
 import { DUCKS } from '../figures/ducks';
 import { ofFarm, type Plot, type Spot } from '../land';
-import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
+import { onTrip, type Trip } from '../commute';
+import {
+  Cast,
+  farmsWith,
+  HAIL,
+  hailReach,
+  stand,
+  type Crew,
+  type FieldScene,
+  type Harvest,
+} from '../scene';
 
 const FLOCK = {
   size: [35, 60],
@@ -456,7 +466,7 @@ type Astray = {
 };
 
 /** The ducks of a farm: spread out evenly, and however few of the first of them there are, too. */
-export function ducksOf(seed: number): Duck[] {
+function ducksOf(seed: number): Duck[] {
   const count = Math.round(between(FLOCK.size, sample(seed, 0, 150)));
   // Rounded in front and drawn out behind.
   const reach = lengthOf(count) / 2;
@@ -542,6 +552,8 @@ type Flock = {
   clock: number;
   cursor: Spot | undefined;
   goes: [number, number];
+  /** When the herder was last clicked, by the clock. */
+  waved: number;
 };
 /** One that is in its place, with nobody near who disturbs it. */
 const calm = (): Astray => ({
@@ -554,7 +566,8 @@ function flockOf(farm: Farm): Flock {
   const ducks = ducksOf(farm.seed);
   const since = sample(farm.seed, 0, 140) * way.seconds;
   const astray = ducks.map(calm);
-  return { farm, key: keyOf(farm), way, since, ducks, astray, clock: NaN, cursor: undefined, goes: [0, 0] }; // prettier-ignore
+  const none = { clock: NaN, cursor: undefined, waved: -Infinity };
+  return { farm, key: keyOf(farm), way, since, ducks, astray, goes: [0, 0], ...none };
 }
 
 /** Where a duck is unless the visitor sends it off, m, and which way the flock goes there, m/s. */
@@ -579,9 +592,14 @@ function nowOf({ way, since }: Flock, duck: Duck, time: number): Now {
 }
 
 /** Whether something of a flock may be in the view. */
-function inView({ bounds, ground, worked }: FieldScene, { farm, way, since, ducks }: Flock) {
+function inView(
+  { bounds, ground, worked }: FieldScene,
+  { farm, way, since, ducks }: Flock,
+  trip: Trip | undefined,
+) {
   const { x, y } = placeOf(way, flowAt(way, worked(farm) + since)[0], place);
-  return within(bounds, ground.mapIn(farm, [x, y]), lengthOf(ducks.length) + HERDER.behind);
+  const { at } = onTrip(trip, [x, y], [1, 0]);
+  return within(bounds, ground.mapIn(farm, at), lengthOf(ducks.length) + HERDER.behind);
 }
 /** Whether a place is in the bounds or no more than `by` m out of them. */
 const within = (
@@ -594,6 +612,8 @@ const within = (
 };
 
 export class Ducks implements Crew {
+  readonly commutes = true;
+  private cast = new Cast();
   private flocks = new Map<number, Flock>();
   private pokes: LngLat[] = [];
   private quacked = -Infinity;
@@ -604,29 +624,30 @@ export class Ducks implements Crew {
     const added: VisibleAgent[] = [],
       touches: LiveTouch[] = [],
       cues: WildCue[] = [];
-    const shown = new Set<number>();
+    const kept = new Set<number>();
     let fastest = 0;
-    if (scene.wide <= HERDER.far && scene.harvest?.ducks !== false)
-      for (const farm of farmsWith(scene, 'herd')) {
-        if (shown.size >= FLOCK.most * scene.crowd) break;
-        if (!scene.out(farm)) continue;
+    if (scene.wide <= HERDER.far && scene.harvest?.ducks) {
+      const farms = farmsWith(scene, 'herd').filter(scene.out);
+      for (const farm of this.cast.pick(scene, farms, FLOCK.most * scene.crowd)) {
+        kept.add(farm.key);
         let flock = this.flocks.get(farm.key);
         if (flock?.farm !== farm) {
           if (flock?.key === keyOf(farm)) flock.farm = farm;
           else this.flocks.set(farm.key, (flock = flockOf(farm)));
         }
-        if (!inView(scene, flock)) continue;
-        shown.add(farm.key);
-        // His pole is over the ducks.
-        const [person, ...pole] = herder(scene, flock);
+        const trip = scene.trip(farm);
+        if (!inView(scene, flock, trip)) continue;
+        // The pole is over the ducks.
+        const [person, ...pole] = herder(scene, flock, pokes, trip);
         if (person) added.push(person);
         if (scene.wide > FLOCK.far) continue;
         const now = flock.ducks.map((duck) => nowOf(flock, duck, scene.worked(farm)));
         fastest = Math.max(fastest, this.disturb(scene, flock, now, pokes, cues));
-        show(scene, flock, now, added, touches);
+        show(scene, flock, now, trip, added, touches);
         added.push(...pole);
       }
-    for (const key of this.flocks.keys()) if (!shown.has(key)) this.flocks.delete(key);
+    }
+    for (const key of this.flocks.keys()) if (!kept.has(key)) this.flocks.delete(key);
     return { added, touches, cues, ...(fastest > BACK.most[0] && { fastest }) };
   }
 
@@ -674,7 +695,9 @@ export class Ducks implements Crew {
       const [wantX, wantY] = cursor ? asideOf(off, at, cursor, flock.goes, wide) : [0, 0];
       const ease = smooth((clock - off.scared) / FRIGHT.calms);
       const [takes, most] = [between(BACK.takes, ease), between(BACK.most, ease)];
-      for (let step = 0; step < steps; step++) {
+      // One that nobody disturbs is in its place already.
+      const moves = wantX || wantY || off.x || off.y || off.vx || off.vy;
+      for (let step = 0; moves && step < steps; step++) {
         const dt = seconds / steps;
         if (clock < off.flaps) {
           const left = Math.exp(-dt / FRIGHT.slows);
@@ -721,6 +744,7 @@ export class Ducks implements Crew {
     this.pokes.push(at);
   }
   clear() {
+    this.cast.clear();
     this.flocks.clear();
     this.pokes = [];
     this.quacked = -Infinity;
@@ -814,6 +838,7 @@ function show(
   { ground, clock, worked, wide, tall, crowd, bounds }: FieldScene,
   flock: Flock,
   now: readonly Now[],
+  trip: Trip | undefined,
   added: VisibleAgent[],
   touches: LiveTouch[],
 ) {
@@ -826,15 +851,17 @@ function show(
   const few = Math.ceil(Math.min(ducks.length * share, Math.max(9, marks)));
   for (let i = 0; i < few; i++) {
     const [duck, off, { x, y, feeds, steps: walked }] = [ducks[i]!, astray[i]!, now[i]!];
-    const steps = walked + off.walked / OWN.stride;
-    const [u, v] = [Math.cos(off.way), Math.sin(off.way)];
+    const steps = walked + (off.walked + (trip?.walked ?? 0)) / OWN.stride;
+    const goes = onTrip(trip, [x, y], [Math.cos(off.way), Math.sin(off.way)]);
+    const [u, v] = goes.way;
     // From one foot to the other it rolls.
     const rolls = Math.sin(Math.PI * steps) * OWN.waddle;
-    const at = stand(ground, farm, [x - v * rolls, y + u * rolls], [u, v]);
+    const at = stand(ground, farm, [goes.at[0] - v * rolls, goes.at[1] + u * rolls], [u, v]);
     if (!within(bounds, [at.lng, at.lat], 3)) continue;
     const flees = clock < off.flaps || Math.hypot(off.vx, off.vy) > BACK.hurries;
     const beat = time / duck.dips + duck.foot;
-    const dips = !flees && feeds > 0.6 && sample(duck.drawSeed, Math.floor(beat), 164) < OWN.dips;
+    const dips =
+      !flees && !trip && feeds > 0.6 && sample(duck.drawSeed, Math.floor(beat), 164) < OWN.dips;
     const [figure, step] = flees
       ? [DUCKS['duck-flaps'], clock * FRIGHT.beats + i / 3]
       : dips
@@ -869,8 +896,14 @@ function speck({ drawSeed, wet }: Duck, at: [number, number], age: number): Live
 }
 
 /** Behind the last of them their herder walks, with a long pole over them. */
-function herder(scene: FieldScene, { farm, way, since, ducks }: Flock): VisibleAgent[] {
-  const { ground, wide, worked, bounds } = scene;
+function herder(
+  scene: FieldScene,
+  flock: Flock,
+  pokes: readonly LngLat[],
+  trip: Trip | undefined,
+): VisibleAgent[] {
+  const { ground, wide, worked, bounds, clock } = scene;
+  const { farm, way, since, ducks } = flock;
   const { seed } = farm;
   const time = worked(farm);
   const [middle, feeds] = flowAt(way, time + since - WAY.lag / 2);
@@ -879,17 +912,39 @@ function herder(scene: FieldScene, { farm, way, since, ducks }: Flock): VisibleA
   const { x, y, tx, ty, far } = placeOf(way, last - HERDER.behind * broad, place);
   // On the way the herder keeps now to one side of them and now to the other.
   const aside = HERDER.sides * Math.sin((TAU * far) / evenly(way, HERDER.every));
-  const at: Spot = [x - ty * aside, y + tx * aside];
-  const spot = stand(ground, farm, at, [tailX - at[0], tailY - at[1]]);
+  const work: Spot = [x - ty * aside, y + tx * aside];
+  const { at, way: looks } = onTrip(trip, work, [tailX - work[0], tailY - work[1]]);
+  const spot = stand(ground, farm, at, looks);
   if (!within(bounds, [spot.lng, spot.lat], POLE.long + 2)) return [];
+  const reach = hailReach(wide);
+  const near = (poke: LngLat) => {
+    const [px, py] = ofFarm(farm, ground.land(poke));
+    return Math.hypot(px - at[0], py - at[1]) < reach;
+  };
+  if (pokes.some(near)) flock.waved = clock;
+  const waves = clock - flock.waved < HAIL.seconds;
   const drawSeed = drawSeedOf(seed, 0);
-  const flap = feeds ? 0 : walkFlap(far, evenly(way, 2 * HERDER.stride) / 2);
+  const flap = trip
+    ? walkFlap(far + trip.walked, HERDER.stride)
+    : feeds
+      ? 0
+      : walkFlap(far, evenly(way, 2 * HERDER.stride) / 2);
   const paint = SHIRT_PAINTS[Math.floor(sample(seed, 0, 170) * SHIRT_PAINTS.length)]!;
   const person: VisibleAgent = {
     kind: 'person',
     ...spot,
     flap,
-    people: [{ figure: 'adult', kind: 'farmer', paint, lateral: 0, back: 0, flap }],
+    people: [
+      {
+        figure: 'adult',
+        kind: 'farmer',
+        paint,
+        lateral: 0,
+        back: 0,
+        flap,
+        ...(waves && { pose: 'hail' }),
+      },
+    ],
     drawSeed,
     fieldLabel: LABELS.herder,
     stays: true,

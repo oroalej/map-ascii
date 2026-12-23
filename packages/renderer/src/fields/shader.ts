@@ -17,7 +17,7 @@ import { PATCH } from './plots';
 /** Half the width of a dike, m: between two plots, and between two farms, where people walk. */
 export const DIKES = { plot: 0.3, farm: 0.75 } as const;
 /** From how much ground to a character, m, there are only patches, without their dikes. */
-export const PATCHWORK = 2.9;
+const PATCHWORK = 2.9;
 /**
  * The waves the wind sends through rice: lattice cells round the sky's wrap, some 10 m each, and how
  * far to either side the samples lie that make a crest long, m.

@@ -8,6 +8,7 @@
  * when (`Track`), and when each sheaf is laid and taken. A frame only looks up where that is by now, so
  * everybody sees the same. Only what the visitor clicks is remembered.
  */
+import { SIZES } from '../../characters';
 import type { Art, Drawn, Figure } from '../../drawings/stamps';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { walkFlap } from '../../life/people';
@@ -15,14 +16,13 @@ import type { VisibleAgent } from '../../life/simulate';
 import { easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Paints, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
+import { onTrip } from '../commute';
 import { cornerOf, laneTimes, shiftOf, WORK, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
 import { inFarm, LAND, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 type Task = 'reap' | 'pick' | 'cut';
-/** From how many meters a character drawings have less in them (drawings/agents.ts `SIZES`). */
-const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there; and so far out of the view, m, they are not. */
 const FAR = { people: 5, sheaves: 1.2, stack: 2.4, straw: 0.9 } as const;
@@ -630,7 +630,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
 }
 
 /** How many of a row there is room for with characters of that size. */
-export function shownOf(
+function shownOf(
   { gang, task }: Pick<Plan, 'gang' | 'task'>,
   { turned }: Pick<Farm, 'turned'>,
   { wide, tall, crowd }: Pick<FieldScene, 'wide' | 'tall' | 'crowd'>,
@@ -774,6 +774,7 @@ const waves = (wave: Wave | undefined, time: number) =>
   !!wave && time >= wave.since && time < wave.since + WAVE.seconds;
 
 export class Reapers implements Crew {
+  readonly commutes = true;
   private plans = new Map<number, { order: Farm['order']; plan: Plan }>();
   private waved = new Map<number, Wave>();
   private bursts: Burst[] = [];
@@ -924,10 +925,19 @@ export class Reapers implements Crew {
     if (!row) plan.rows.set(n, (row = rowOf(plan, n)));
     const { least, most, across, down } = GANG.behind;
     const reach = clamp(turned ? down * tall : across * wide, least, most);
-    const hands: Hand[] = [
+    const trip = scene.trip(farm);
+    const hands = [
       ...row.map((track, k) => handOf(farm, task, track, k, worked, time, this.waved)),
       handOf(farm, task, plan.carrier, CARRIER, worked, time, this.waved),
-    ];
+    ].map((hand): Hand => {
+      if (!trip) return hand;
+      const { pose, k } = hand;
+      const walked = pose.walked + trip.walked + k * 0.4;
+      return {
+        ...hand,
+        pose: { ...pose, ...onTrip(trip, pose.at, pose.way), does: 'walks', walked },
+      };
+    });
     const places = hands.map(({ k, pose: { at, back } }) => {
       const own = k === CARRIER ? 0 : GANG.uneven * sample(seed, k, Dice.uneven);
       return plus(at, back, reach + own);

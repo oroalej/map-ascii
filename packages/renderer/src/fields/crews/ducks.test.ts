@@ -106,7 +106,7 @@ it('moves as one body: no jump in a whole round, nobody on anybody, and all on t
   let [fastest, closest, herder] = [0, Infinity, 0];
   let frame = 0;
   let last: At | undefined;
-  const step = 0.1;
+  const step = 0.2;
   const each = (harvest: Harvest) => {
     const flock = flockIn(farm, harvest);
     for (const at of flock) {
@@ -117,7 +117,7 @@ it('moves as one body: no jump in a whole round, nobody on anybody, and all on t
     const who = spotOf(farm, herderIn(harvest));
     if (last) herder = Math.max(herder, Math.hypot(who.x - last.x, who.y - last.y));
     last = who;
-    if (frame++ % 20) return;
+    if (frame++ % 10) return;
     for (const [i, a] of flock.entries())
       for (const b of flock.slice(0, i))
         closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
@@ -174,7 +174,7 @@ it('heads the way it goes, with the herder behind who looks after them', () => {
     const [middle, next] = [middleOf(flock), middleOf(after)];
     const goes: Spot = [next[0] - middle[0], next[1] - middle[1]];
     const who = spotOf(farm, herderIn(now!));
-    // He looks at them, and no closer than a few steps.
+    // The herder looks at them, and no closer than a few steps.
     const [dx, dy] = [middle[0] - who.x, middle[1] - who.y];
     expect(dx * who.heads[0] + dy * who.heads[1]).toBeGreaterThan(0);
     expect(Math.min(...flock.map(({ x, y }) => Math.hypot(x - who.x, y - who.y)))).toBeGreaterThan(
@@ -191,6 +191,39 @@ it('heads the way it goes, with the herder behind who looks after them', () => {
   }
   expect(walks).toBeGreaterThan(200);
   expect(right / walks).toBeGreaterThan(0.95);
+});
+
+it('is three flocks at most, and none comes or goes while its farm is in view', () => {
+  const herding = Array.from({ length: 6 }, (_, i) => farmWith('herd', i));
+  const crew = new Ducks();
+  const out = (...them: Farm[]) => {
+    const scene = fieldOn(farm, { bounds: [-180, -80, 180, 80], farms: them });
+    const herders = crew.update(scene).added!.filter(({ kind, drawn }) => kind === 'person' && !drawn); // prettier-ignore
+    return them.filter((one) => herders.some((who) => { const [x, y] = placeIn(one, who); return x > -5 && x < 107 && y > -5 && y < 57; })); // prettier-ignore
+  };
+  const [a, b, c, d, e, f] = herding as [Farm, Farm, Farm, Farm, Farm, Farm];
+  expect(out(a, b, c, d)).toEqual([a, b, c]);
+  // Another is nearer to the middle now, or one of them is gone: it stays as it was.
+  expect(out(d, e, c, b, a)).toEqual([c, b, a]);
+  expect(out(d, e, b, a)).toEqual([b, a]);
+  // One that comes into view has room.
+  expect(out(d, e, f, b, a)).toEqual([f, b, a]);
+  // And who was passed over has it once they have been out of it.
+  expect(out(a)).toEqual([a]);
+  expect(out(d, e, a)).toEqual([d, e, a]);
+});
+
+it('has a herder who waves at whoever clicks them, and at nobody who clicks farther off', () => {
+  const crew = new Ducks();
+  const at = (time: number) => crew.update(fieldOn(farm, { time, clock: time }));
+  const pose = (now: Harvest) => herderIn(now).people![0]!.pose;
+  const { lng, lat } = herderIn(at(0));
+  crew.poke([lng, lat + 1e-4]);
+  expect(pose(at(0.05))).toBeUndefined();
+  crew.poke([lng, lat]);
+  expect(pose(at(0.1))).toBe('hail');
+  expect(pose(at(2))).toBe('hail');
+  expect(pose(at(4))).toBeUndefined();
 });
 
 it('has a long pole over the last of them, that swings from side to side', () => {

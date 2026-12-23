@@ -17,7 +17,16 @@ import { between, easeOut } from '../../touch/ink';
 import type { Farm } from '../farms';
 import { coals, embers, heap as straw, pokes, stick } from '../figures/fires';
 import type { Spot } from '../land';
-import { farmsWith, type Crew, type FieldScene, type Harvest } from '../scene';
+import { crossed, onTrip } from '../commute';
+import {
+  Cast,
+  farmsWith,
+  HAIL,
+  hailReach,
+  type Crew,
+  type FieldScene,
+  type Harvest,
+} from '../scene';
 
 const HEAPS = {
   /** How many of the farms that burn show at once. */
@@ -185,8 +194,9 @@ type Tender = {
   pokes: boolean;
   /** Which beat of their poking it was last. */
   beat: number;
-  /** Until when they keep away from it, s. */
+  /** Until when they keep away from it, and when they were last clicked, s. */
   wary: number;
+  waved: number;
 };
 /** `clock` is that of the last frame, s: none at first sight. */
 type Site = { farm: Farm; heaps: Heap[]; tender: Tender; clock: number | undefined };
@@ -244,6 +254,8 @@ function taskOf({ seed }: Farm, heaps: number, time: number, strength: number) {
 }
 
 export class Fires implements Crew {
+  readonly commutes = true;
+  private cast = new Cast();
   private sites = new Map<number, Site>();
   private poked: LngLat | undefined;
 
@@ -252,16 +264,12 @@ export class Fires implements Crew {
     const { poked } = this;
     this.poked = undefined;
     if (!hours || scene.wide > HEAPS.far) {
-      this.sites.clear();
+      this.clear();
       return {};
     }
     const burning = scene.minutes >= hours[0] * 60 && scene.minutes < hours[1] * 60;
     const known = new Map<number, Site>();
-    // Those that burn already go on, whatever comes into view nearer to its middle.
-    const farms = farmsWith(scene, 'burn').sort(
-      (a, b) => +this.sites.has(b.key) - +this.sites.has(a.key),
-    );
-    for (const farm of farms.slice(0, HEAPS.farms))
+    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms))
       known.set(farm.key, this.sites.get(farm.key) ?? this.arrive(farm, scene, burning));
     this.sites = known;
     if (!known.size) return {};
@@ -296,6 +304,7 @@ export class Fires implements Crew {
     this.poked = at;
   }
   clear() {
+    this.cast.clear();
     this.sites.clear();
     this.poked = undefined;
   }
@@ -323,6 +332,7 @@ export class Fires implements Crew {
       pokes: false,
       beat: Math.floor(scene.time / TENDS.beat),
       wary: 0,
+      waved: -Infinity,
     };
     return { farm, heaps, tender, clock: undefined };
   }
@@ -432,10 +442,12 @@ export class Fires implements Crew {
       heap.bursts.push({ born: clock, seed: beat, ...SPARKS.poke });
   }
 
-  /** The visitor clicked: if it was on a heap, up go the sparks. */
+  /** The visitor clicked: if it was on a heap, up go the sparks, and the farmer waves at them. */
   private stir({ heaps, tender }: Site, { ground, wide, clock, wind }: FieldScene, at: LngLat) {
     const [x, y] = ground.meters(at);
     const near = Math.max(SPARKS.near[0], SPARKS.near[1] * wide);
+    const stands = aside(tender, heaps, wide);
+    if (Math.hypot(stands.x - x, stands.y - y) < hailReach(wide)) tender.waved = clock;
     for (const heap of heaps) {
       if (Math.hypot(heap.x - x, heap.y - y) > near) continue;
       const cold = heap.heat < FIRE.glows;
@@ -510,17 +522,23 @@ export class Fires implements Crew {
         }
       }
       // Nobody lights a fire before its hours, and some of them see to it by themselves.
-      if (!burning || !scene.out(farm) || sample(farm.seed, 0, 47) >= crowd) continue;
-      const at = aside(tender, heaps, wide);
-      if (!inView(at)) continue;
-      const { way, walked, moves, beat } = tender;
+      const trip = scene.trip(farm);
+      if (!(burning || trip) || !scene.out(farm) || sample(farm.seed, 0, 47) >= crowd) continue;
+      const { x, y } = aside(tender, heaps, wide);
+      const looks: Spot = [Math.cos(tender.way), Math.sin(tender.way)];
+      const goes = onTrip(trip, crossed(farm, [x, y]), crossed(farm, looks));
+      const [at, way] = [crossed(farm, goes.at), crossed(farm, goes.way)];
+      if (!inView({ x: at[0], y: at[1] })) continue;
+      const { moves, beat } = tender;
+      const walked = tender.walked + (trip?.walked ?? 0);
       // Each poke is a step of its own, or they would look around as whoever waits does.
-      const flap = moves
-        ? Math.floor(walked / TENDS.stride) & 3
-        : 2 + +(tender.pokes && thrusts(beat));
+      const flap =
+        moves || trip
+          ? Math.floor(walked / TENDS.stride) & 3
+          : 2 + +(tender.pokes && thrusts(beat));
       added.push({
         kind: 'person',
-        ...facing(at, way),
+        ...facing({ x: at[0], y: at[1] }, Math.atan2(way[1], way[0])),
         flap,
         people: [
           {
@@ -530,7 +548,8 @@ export class Fires implements Crew {
             lateral: 0,
             back: 0,
             flap,
-            wears: [tender.pokes ? pokes : stick],
+            wears: [tender.pokes && !trip ? pokes : stick],
+            ...(clock - tender.waved < HAIL.seconds && { pose: 'hail' as const }),
           },
         ],
         fieldLabel: LABELS.farmer,

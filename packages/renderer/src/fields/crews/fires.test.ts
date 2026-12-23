@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PUFF_STRIDE, puffLook } from '../../life/exhaust';
 import type { LiveTouch, Pen } from '../../touch/touches';
+import type { LngLat } from '../../wildlife/scene';
 import type { FieldScene } from '../scene';
 import type { Farm } from '../farms';
 import { farmsOn, farmWith, fieldOn as viewOf, ground, placeIn } from '../testing';
@@ -165,6 +166,18 @@ describe('the fire', () => {
     expect(puffsIn(shown).filter(({ look }) => look === puffLook('straw', true)).length).toBeGreaterThan(12); // prettier-ignore
     // Whoever comes by in the rain finds it out.
     expect(heapsIn(new Fires().update({ ...dry, rain: 0.7 }))[0]!.drawn).toHaveLength(1);
+  });
+
+  it('has a farmer who waves at whoever clicks them', () => {
+    const fires = new Fires();
+    const scene = fieldOn(farm);
+    const { lng, lat } = farmerIn(fires.update(scene))!;
+    const poseAfter = (seconds: number, at: LngLat) => {
+      fires.poke(at);
+      return farmerIn(on(fires, scene, seconds)[0])!.people![0]!.pose;
+    };
+    expect(poseAfter(0.1, [lng, lat + 1e-4])).toBeUndefined();
+    expect(poseAfter(0.1, [lng, lat])).toBe('hail');
   });
 
   it('bursts into sparks where the visitor clicks it', () => {

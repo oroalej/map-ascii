@@ -6,6 +6,7 @@
  * for every lane and the dike where they sit while the farm starts over, and walks from one to the
  * next. Only what the visitor does is remembered.
  */
+import { SIZES } from '../../characters';
 import type { Drawn } from '../../drawings/stamps';
 import { PEOPLE } from '../../life/config';
 import { drawSeedOf, sample } from '../../life/exhaust';
@@ -13,6 +14,7 @@ import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import type { LiveTouch } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
+import { onTrip, tripFlap } from '../commute';
 import { cornerOf, laneTimes, roundOf, shiftOf, WORK, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
 import { laneAt, lanesOf } from '../fronts';
@@ -67,8 +69,6 @@ const LOOK = { near: [0.9, 1.6], stays: 0.7 } as const;
 const WAVE = { near: [1.3, 2.5], lasts: 2.8, beside: 0.35, beats: 3 } as const;
 /** Bundles of seedlings that wait in the water: one to so many m of a lane, and up to what ground to a character, m. */
 const SHEAF = { every: 11, from: 3.5, far: 1.2 } as const;
-/** From how many meters a character drawings have less in them (drawings/agents.ts `SIZES`). */
-const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
 /** How many characters each needs, beside each other on the screen and one over the other, for each size. */
 const PITCH = [[2.8, 1.9], [2, 0.8], [1, 0.8], [1, 0.8], [1, 0.8]] as const; // prettier-ignore
 /** Up to how much ground to a character there are people, m, and how far out of the view, m. */
@@ -498,6 +498,7 @@ function rankOf(i: number, n: number): number {
 type Mood = { looks?: number; waves?: number };
 
 export class Planters implements Crew {
+  readonly commutes = true;
   private plans = new WeakMap<Farm, [Plan?, Plan?]>();
   private moods = new Map<number, Mood>();
   /** How many seedlings each had set in the last frame, and when that was. */
@@ -526,7 +527,12 @@ export class Planters implements Crew {
       if (!scene.out(farm)) continue;
       const { people } = plan;
       const shown = this.shown(scene, farm, plan);
-      const doing = shown.map((i) => doingAt(plan, farm.seed, i, at));
+      const trip = scene.trip(farm);
+      const doing = shown.map((i): Doing => {
+        const now = doingAt(plan, farm.seed, i, at);
+        const step = trip && tripFlap(trip, i * 0.37, PEOPLE.stride);
+        return step === undefined ? now : { ...onTrip(trip, now.at, now.way), act: 'walks', step };
+      });
       /** Where they are seen to be, on the land: who is bent over has their hat ahead of their feet. */
       const seen = doing.map(({ at: [x, y], way: [u, v], act }) => {
         const lean = act === 'plants' ? 0.5 : 0;

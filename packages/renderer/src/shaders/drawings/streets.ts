@@ -478,7 +478,7 @@ void palay(float x, float y, float span, vec2 dir, vec2 n, float pace, float nex
   }
   float heaped = smoothstep(0.55, 1.0, sweep);
   // What the brooms push along stands in a bank.
-  float bank = sweep > 0.0 && sweep < 1.0 ? smoothstep(1.3, 0.3, edge - abs(u)) : 0.0;
+  float bank = sweep > 0.0 && sweep < 1.0 ? (1.0 - smoothstep(0.3, 1.3, edge - abs(u))) : 0.0;
   vec3 deep = vec3(0.8, 0.52, 0.13), gold = vec3(1.0, 0.76, 0.24), pale = vec3(1.0, 0.92, 0.55);
   int glyph = grain < 0.55 ? '%' : grain < 0.75 ? '&' : grain < 0.9 ? '*' : ';';
   vec3 ink = mix(gold, pale, 0.45 * speck + 0.35 * fresh);

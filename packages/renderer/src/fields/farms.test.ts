@@ -141,16 +141,30 @@ describe('jobs', () => {
     expect(worked).toBeGreaterThan(50);
   });
 
-  it('takes ground that nobody has said anything about yet for more of the same', () => {
+  it('has nobody where the map says nothing, until it does', () => {
     const farms = new Farms(
       () => undefined,
       () => true,
     );
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
+    const [here, there] = [farms.at(1, 1, 0), farms.at(2, 1, 0)];
+    expect(here).toMatchObject({ order: [], job: undefined });
+    // Once that part of it is in, its farms are worked out anew.
+    const { news } = farms;
+    farms.recover(() => true, [[1, 1]]);
+    expect(farms.news).toBeGreaterThan(news);
     expect(farms.at(1, 1, 0).order).toHaveLength(6);
-    // Once the map is in, they are worked out anew.
-    farms.recover(() => false, [[0, 0, 1, 1]]);
-    expect(farms.at(1, 1, 0).order).toHaveLength(0);
+    expect(farms.at(2, 1, 0)).toBe(there);
+  });
+
+  it('keeps only so many of them', () => {
+    const farms = farmsOn(10);
+    const [first, second] = [farms.at(0, 0, 0), farms.at(0, 0, 1)];
+    for (let i = 1; i <= 7999; i++) for (const half of [0, 1] as const) farms.at(i, 0, half);
+    expect(farms.at(0, 0, 0)).toBe(first);
+    farms.at(-1, 0, 0);
+    expect(farms.at(0, 0, 1)).toBe(second);
+    expect(farms.at(0, 0, 0)).not.toBe(first);
   });
 
   it('keeps a farm all day, and has another look at it the next', () => {
@@ -175,8 +189,9 @@ const packs = import.meta.glob('../../../content/cities/*/city.json', {
   import: 'default',
 });
 const calendars = Object.values(packs).flatMap((pack) => City.parse(pack).climate?.crops ?? []);
-it.each(calendars.filter(({ rice }) => rice))(
-  'has somebody at every job near any place on any day of a real calendar',
+// With less than that off season most farms do the same at once, as a pack may well have it.
+it.each(calendars.filter(({ rice }) => (rice?.stagger?.offSeason ?? 0) >= 0.4))(
+  'has somebody at every job near any place on any day, where the farms keep dates of their own',
   (crops) => {
     const farms = new Farms(
       () => true,

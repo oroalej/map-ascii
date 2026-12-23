@@ -229,7 +229,7 @@ import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
-import { characterWidth } from './characters';
+import { characterMeters, characterWidth } from './characters';
 import { Playbill } from './playbill';
 import type * as ScenesModule from './scenes';
 import type { ClassRead, InView } from './in-view';
@@ -1139,7 +1139,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!season?.fireworks && camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
     !!options.cityLife?.folklore,
-    !!options.climate?.crops?.rice?.harvest,
+    // Where the farmland is: palay dries beside it, and fields/ divides it.
+    !!options.climate?.crops?.rice,
   );
   const { source } = tileCache;
 
@@ -1464,7 +1465,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wet: wetness?.wet,
       showers,
       frogs: !!wildlife?.chorus.count,
-      wild: [...(wildlife?.seen ?? []), ...((!inPast() && fields?.crops()) || [])],
+      wild: wildlife?.seen,
+      crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       streets: !!programs?.roads,
@@ -1672,6 +1674,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Whether a hold and a quick drag do anything here (SPEC.md §4 "Holds"). */
   const handsOn = () => !!touch && lifeRunning() && !flight && camera.zoom >= touch.TOUCH_ZOOM;
   let lifeInputs: LifeTile[] = [];
+  /** The same of the view, also where nobody lives: with Life off the fields are still there. */
+  let landTiles: LifeTile[] = [];
   /** Whether the life texture holds agents (so turning the layer off clears it once). */
   let lifeShown = false;
   let agentsDrawn = 0;
@@ -1690,17 +1694,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
 
   const syncLife = (tiles: readonly TileId[]) => {
-    if (!lifeActive()) {
-      clearTaps();
-      clearFolklore();
-      host.clearTiles();
-      return;
-    }
     const lifeTiles: LifeTile[] = [];
     for (const tile of tiles) {
       if (tile.z < LIFE_TILE_MIN_ZOOM) continue;
       const loaded = tileCache.get(tile);
       if (loaded) lifeTiles.push({ key: tileKey(tile), tile, life: loaded.life });
+    }
+    landTiles = lifeTiles;
+    if (!lifeActive()) {
+      clearTaps();
+      clearFolklore();
+      host.clearTiles();
+      return;
     }
     if (
       lifeTiles.length !== lifeInputs.length ||
@@ -2492,6 +2497,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // Real-city crop state is the source for later field-agent behaviour.
   let crop: CropNow | undefined;
   let stormy = false;
+  /** When the storm began, shared seconds: with everybody home the work in the fields stays as it is. */
+  let stormSince: number | undefined;
   let cropCalendar: Calendar = { crops: options.climate?.crops, year: 2000, dayOfYear: 0 };
   const cropPreview = options.cropDate === undefined ? undefined : cropDate(options.cropDate);
   let cropPass: CropPass | null = null;
@@ -2586,6 +2593,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const storm =
       prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
     stormy = storm;
+    stormSince = storm ? (stormSince ?? sharedTime()) : undefined;
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     // None passes over a story, which has the weather of its own day.
     const passing =
@@ -2644,10 +2652,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
-    midnight =
-      life.time === 'live' && !playedTime
-        ? (Math.floor(now().getTime() / 60_000) - Math.floor(real.minutes)) * 60
-        : undefined;
+    // None at an hour that the map only shows. In a city that goes by the sun the two seconds don't
+    // turn over together: work in the fields would tremble with that.
+    const began = Math.floor(now().getTime() / 1000) - Math.round(real.minutes * 60);
+    if (hour !== undefined || playedTime) midnight = undefined;
+    else if (Math.abs(began - (midnight ?? Infinity)) > 1) midnight = began;
     cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
     cityMonth = cityTime(now(), zone).month;
@@ -3455,9 +3464,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       fields?.look({
         bounds: viewBounds(),
-        tiles: lifeInputs,
+        tiles: landTiles,
         calendar: cropCalendar,
-        time: lifeActive() ? sharedTime() : undefined,
+        time: lifeActive() ? (stormSince ?? sharedTime()) : undefined,
         minutes: cityMinutes,
         midnight,
       });

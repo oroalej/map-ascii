@@ -130,6 +130,21 @@ export const ofFarm = ({ block, half, turned }: FarmShape, [u, v]: Spot): Spot =
   return turned ? [y, x - half * LAND.deep] : [x, y - half * LAND.deep];
 };
 
+/** From its least to its greatest corner. */
+export type Box = readonly [number, number, number, number];
+export const cornersOf = ([x0, y0, x1, y1]: Box): Spot[] => [
+  [x0, y0],
+  [x1, y0],
+  [x0, y1],
+  [x1, y1],
+];
+/** The box that all of these are in. */
+export const around = (spots: readonly Spot[]): Box => {
+  const [xs, ys] = [spots.map(([x]) => x), spots.map(([, y]) => y)];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+export const meet = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
 /** The way between the map's own coordinates and the ground's meters. */
 export class Ground {
   constructor(private anchor: Pick<ReturnType<typeof skyAnchor>, 'point' | 'meters'>) {}
@@ -152,5 +167,9 @@ export class Ground {
   }
   mapIn(farm: FarmShape, at: Spot) {
     return this.map(inFarm(farm, at));
+  }
+  /** What is within some bounds of the map, on the land. */
+  landOf(bounds: Box): Box {
+    return around(cornersOf(bounds).map((at) => this.land(at)));
   }
 }

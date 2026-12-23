@@ -47,7 +47,6 @@ import {
   type Tray,
 } from './glide';
 import {
-  ARTS,
   artStamp,
   craftStamp,
   facingsOf,

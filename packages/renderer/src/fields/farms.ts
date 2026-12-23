@@ -309,30 +309,41 @@ export function workClock(seed: number, time: number, minutes: number, midnight?
   return Math.floor(midnight / DAY) * day + Math.min(day, Math.max(0, time - midnight - from * 60));
 }
 
+const keyOf = (i: number, j: number, half: 0 | 1) => ((i + 32768) * 65536 + (j + 32768)) * 2 + half;
+/** How many of them are kept, some views' worth from as far up as they are drawn: the oldest go. */
+const KEPT = 16_000;
+function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
+  all.set(key, one);
+  if (all.size > KEPT) all.delete(all.keys().next().value!);
+}
+
 /** The farms there are, each worked out once a day, and again when more of the map has come in. */
 export class Farms {
   private shapes = new Map<number, FarmShape>();
   private farms = new Map<number, Farm>();
   private calendar: Calendar | undefined;
   private day = NaN;
+  /** Goes up whenever a farm may be another than it was. */
+  news = 0;
 
   /**
-   * `covered` says of a place whether it is farmland, or undefined where nothing is known yet, and
-   * `lies` whether a farm is within some bounds of the map.
+   * `covered` says of a place whether it is farmland, or undefined where the map has nothing or not
+   * yet, and `lies` whether a farm is within some bounds of the map.
    */
   constructor(
     private covered: (farm: FarmShape, at: Spot) => boolean | undefined,
     private lies: (farm: FarmShape, bounds: readonly number[]) => boolean,
   ) {}
 
-  /** More of the map is in, or less: forgets the farms within any of these bounds of it. */
+  /** More of the map is in, or less: forgets the farms of these blocks. */
   recover(
     covered: (farm: FarmShape, at: Spot) => boolean | undefined,
-    news: readonly (readonly number[])[],
+    blocks: readonly (readonly [number, number])[],
   ) {
     this.covered = covered;
-    for (const [key, farm] of this.farms)
-      if (news.some((bounds) => this.lies(farm, bounds))) this.farms.delete(key);
+    this.news++;
+    for (const [i, j] of blocks)
+      for (const half of [0, 1] as const) this.farms.delete(keyOf(i, j, half));
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -340,6 +351,7 @@ export class Farms {
     if (day === this.day) return;
     this.day = day;
     this.calendar = calendar;
+    this.news++;
     this.farms.clear();
   }
   /** What a farm grows and how far that is on the day. */
@@ -369,19 +381,19 @@ export class Farms {
   }
 
   at(i: number, j: number, half: 0 | 1): Farm {
-    const key = ((i + 32768) * 65536 + (j + 32768)) * 2 + half;
+    const key = keyOf(i, j, half);
     const known = this.farms.get(key);
     if (known) return known;
     let shape = this.shapes.get(key);
-    if (!shape) this.shapes.set(key, (shape = farmShape([i, j], half)));
+    if (!shape) keep(this.shapes, key, (shape = farmShape([i, j], half)));
     const { chores, ...growth } = this.growth(shape);
     const mapped = (plot: Plot) => {
       let on = 0;
       for (const x of LOOKED)
         for (const y of LOOKED) {
           const at = [plot.at[0] + plot.size[0] * x, plot.at[1] + plot.size[1] * y] as const;
-          // Where nothing has come in yet the plain goes on, more likely than not.
-          if (this.covered(shape, at) !== false) on++;
+          // Nobody goes where the map has nothing: some of it stays blank for good.
+          if (this.covered(shape, at)) on++;
         }
       return on >= LOOKED.length ** 2 * 0.8;
     };
@@ -400,7 +412,7 @@ export class Farms {
         return orderOf();
       },
     };
-    this.farms.set(key, farm);
+    keep(this.farms, key, farm);
     return farm;
   }
 }

@@ -114,6 +114,9 @@ it('sees what someone is known as, not as one more boat, and what drifts by with
   expect(seen(frame('water_river', { agents }))).toEqual(['net-fishing']);
   expect(seen(frame('park', { agents }))).toEqual([]);
   expect(seen(frame('water_river', { wild: ['hyacinths'] }))).toEqual(['hyacinths']);
+  // A crop is as large as its field.
+  for (const zoom of [15.5, 19])
+    expect(seen(frame('farmland', { crops: ['corn'] }, [], zoom))).toContain('corn');
   // What stands or burns in a field is nobody, and listed all the same.
   const straw = agent(10, 10, 'person', { prop: 'ball', known: 'straw-fires' });
   expect(seen(frame('farmland', { agents: [straw] }))).toEqual(['straw-fires']);
