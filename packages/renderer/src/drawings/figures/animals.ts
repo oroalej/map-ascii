@@ -373,15 +373,6 @@ $ carabao
 =
 # : p
 $ maya
--o- : pap
- '  :  d 
--
-~o~ : pap
- '  :  d 
--
-'o' : pap
- "  :  d 
--
  , :  p
 -o : da
  ' :  p
@@ -392,6 +383,15 @@ $ maya
 -
 -_o : dpa
 -
+-o- : pap
+ '  :  d 
+-
+~o~ : pap
+ '  :  d 
+-
+'o' : pap
+ "  :  d 
+-
 \o : pa
 /\ : dp
 -
@@ -401,13 +401,13 @@ $ maya
 .o : pa
 /  : d 
 =
--o- : pap
--
-'o' : pap
--
 =o : pa
 -
 -o : pa
+-
+-o- : pap
+-
+'o' : pap
 -
 \o : pa
 -
@@ -417,15 +417,6 @@ v : p
 -
 - : p
 $ swallow
-/o\ : pap
- ^  :  p 
--
--o- : pap
- ^  :  p 
--
-,o, : pap
- "  :  p 
--
  \  :  p 
 >=o : ppa
  /  :  p 
@@ -436,6 +427,15 @@ $ swallow
 -
 >-o : ppa
 -
+/o\ : pap
+ ^  :  p 
+-
+-o- : pap
+ ^  :  p 
+-
+,o, : pap
+ "  :  p 
+-
 _-o : ppa
 ,/| : ppp
 -
@@ -445,13 +445,13 @@ _-o : ppa
  .o :  pa
 "/  : pp 
 =
-/v\ : pap
--
--v- : pap
--
 >\ : pp
 -
 >- : pp
+-
+/v\ : pap
+-
+-v- : pap
 -
 -7 : pa
 -
@@ -461,6 +461,16 @@ v : p
 -
 - : p
 $ pigeon
+ /  :  p 
+=#o : dla
+ \  :  p 
+-
+ _  :  p 
+=#o : dla
+ "  :  p 
+-
+(#o : dpa
+-
  o  :  a 
 =#= : pap
  "  :  d 
@@ -473,16 +483,6 @@ $ pigeon
 (#) : ppp
  "  :  d 
 -
- /  :  p 
-=#o : dla
- \  :  p 
--
- _  :  p 
-=#o : dla
- "  :  p 
--
-(#o : dpa
--
 \.o : ppa
 /#\ : dpp
 -
@@ -492,13 +492,13 @@ $ pigeon
  .o :  pa
 (#/ : dlp
 =
-=O= : pap
--
-(O) : pap
--
 =#o : dpa
 -
 -(o : dpa
+-
+=O= : pap
+-
+(O) : pap
 -
 \#' : ppa
 -
@@ -508,6 +508,16 @@ v : p
 -
 = : p
 $ egret
+  /|   :   pp  
+"=#~o- : wpppla
+  \|   :   pp  
+-
+  _.   :   pp  
+"=#~o- : wpppla
+  "'   :   pp  
+-
+"=#~o- : wpppla
+-
   |   :   a  
   o   :   p  
 /=O=\ : ppppp
@@ -523,16 +533,6 @@ $ egret
  (O) :  ppp
   "  :   w 
 -
-  /|   :   pp  
-"=#~o- : wpppla
-  \|   :   pp  
--
-  _.   :   pp  
-"=#~o- : wpppla
-  "'   :   pp  
--
-"=#~o- : wpppla
--
 \_ .' : pp la
  \O/  :  ppp 
 " '\\ : w ppp
@@ -545,15 +545,15 @@ $ egret
  (O/  :  ppp 
 "'    : wp   
 =
+-=O~- : wpppa
+-
+-(O~- : wpppa
+-
  i  :  p 
 /O\ : ppp
 -
  i  :  p 
 -O- : ppp
--
--=O~- : wpppa
--
--(O~- : wpppa
 -
 \./ : ppa
 '\  : wp 
