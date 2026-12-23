@@ -43,6 +43,10 @@ it('names every craft, species, pet and figure as simulated', () => {
     'Parked jeepney (simulated)',
   );
 });
+it('has no name for the visitor, who knows who they are', () => {
+  expect(describeAgent({ ...person, you: true })).toBeNull();
+  expect(describeAgent({ ...person, kind: 'vehicle', vehicle: 'car', you: true })).toBeNull();
+});
 it('uses vendor, carabao, paddler and candle precedence, and omits lines', () => {
   const people = [
     { figure: 'child' as const, paint: 0, flap: 0, lateral: 0, back: 0 },

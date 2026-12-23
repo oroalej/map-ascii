@@ -61,10 +61,13 @@ const kinds: Record<AgentKind, string> = {
   cat: 'Cat',
 };
 
-/** A decorative agent's public name; ropes and poles are not independent subjects. */
+/**
+ * A decorative agent's public name; ropes and poles are not independent subjects, and the visitor
+ * knows who they are.
+ */
 export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.fieldLabel) return agent.fieldLabel;
-  if (agent.line || agent.prop) return null;
+  if (agent.line || agent.prop || agent.you) return null;
   if (agent.peddler) return `${agent.peddler.label} (simulated)`;
   let name = kinds[agent.kind];
   if (agent.vehicle && ['vehicle', 'boat', 'train'].includes(agent.kind)) {

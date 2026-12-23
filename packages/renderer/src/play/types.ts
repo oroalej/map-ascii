@@ -1,0 +1,96 @@
+/**
+ * Being someone in the city (SPEC.md §3 "Playing"): the visitor walks as a person, drives a car or
+ * flies as a bird. What the parts of it share, kept apart from them because only this much loads
+ * with the map.
+ *
+ * Places are in play meters: x east and y south of a fixed spot (frame.ts), so a heading of (0, -1)
+ * points north, and screen, tile and simulation directions all agree.
+ */
+import type { Body, Point } from '../life/occupancy';
+
+/** What the visitor can be. */
+export const PLAY_KINDS = ['person', 'car', 'bird'] as const;
+export type PlayKind = (typeof PLAY_KINDS)[number];
+
+/** What the visitor's controls ask for, until they ask for something else. */
+export type PlaySteer = {
+  /** Right and up, -1 to 1 each; to aim, no longer than 1 together. */
+  x: number;
+  y: number;
+  /**
+   * `aim`: go where it points on the screen (a touch pad, and the keys of a person or a bird).
+   * `wheel`: drive with it (the keys of a car): up is the gas, down brakes and then reverses, and
+   * left and right turn the wheel.
+   */
+  by: 'aim' | 'wheel';
+  /** Run, or step on it. */
+  fast: boolean;
+};
+
+export const NO_STEER: PlaySteer = { x: 0, y: 0, by: 'aim', fast: false };
+
+/** Who the visitor is now, or null; and for a bird, whether it sits. */
+export type PlayState = { kind: PlayKind | null; perched: boolean };
+
+/** What the visitor is and how they move; `stepAvatar` (avatar.ts) moves it on. */
+export type Avatar = {
+  kind: PlayKind;
+  /** The middle of them, play meters. */
+  x: number;
+  y: number;
+  /** Where they face: a unit vector, y south. */
+  hx: number;
+  hy: number;
+  /** m/s along the heading; a car in reverse has less than 0. */
+  speed: number;
+  /** Meters gone since the start, for the gait. */
+  walked: number;
+  /** A car's front wheels: -1 (full left) to 1 (full right). */
+  wheel: number;
+  /** A car slowing down, for its brake lights. */
+  braking: boolean;
+  /** A bird that sits. */
+  perched: boolean;
+};
+
+/** The ground of the loaded map, for someone who can't go everywhere (ground.ts). */
+export type PlayGround = {
+  /** Whether the map under a place has loaded; until then nothing is known to be in the way. */
+  ready(at: Point): boolean;
+  /** Whether a body here would stand in a building, a wall, or water without a bridge. */
+  blocked(body: Body): boolean;
+  /** Whether it would meet one of them on its straight way to `to`. */
+  sweeps(body: Body, to: Point): boolean;
+  /** Whether a place is on a street. */
+  onStreet(at: Point): boolean;
+  /** The nearest place to drive within `within` meters: in the right lane, facing along it. */
+  nearestLane(
+    at: Point,
+    within: number,
+  ): { x: number; y: number; hx: number; hy: number } | undefined;
+};
+
+/** Someone or something near the visitor that moves, as last drawn. */
+export type PlayNeighbor = { kind: 'person' | 'vehicle' | 'animal'; body: Body };
+
+export type PlayWorld = {
+  ground: PlayGround;
+  neighbors: readonly PlayNeighbor[];
+  /** The city's bounds, play meters. */
+  bounds: { x0: number; y0: number; x1: number; y1: number };
+};
+
+/**
+ * The visitor, as the simulation is told of them each step (life/player.ts), so that drivers stop
+ * for them, dogs come along and a horn clears the way.
+ */
+export type PlayerPresence = {
+  kind: PlayKind;
+  at: readonly [lng: number, lat: number];
+  /** Where they face: a unit vector, x east and y south. */
+  heading: readonly [x: number, y: number];
+  /** m/s along the heading. */
+  speed: number;
+  /** How often they have waved or honked; one more than last time is a new one. */
+  calls: number;
+};

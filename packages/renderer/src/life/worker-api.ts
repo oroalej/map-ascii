@@ -29,6 +29,7 @@ import type { RuntimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import type { LifeTap, TapReceipt } from './tap';
 import type { TapPointer } from './feed';
+import type { PlayerPresence } from '../play/types';
 import { restoreAreas } from './areas';
 import { LifeStages } from './stages';
 
@@ -57,6 +58,8 @@ export type FrameInput = {
     gust?: Step[11];
     taps?: readonly LifeTap[];
     tapPointer?: TapPointer;
+    /** The visitor, while they play someone in the city (play/session.ts). */
+    player?: PlayerPresence;
   };
   visible: Parameters<LifeWorld['visible']>;
 };
@@ -178,6 +181,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     step.gust,
     step.taps,
     step.tapPointer,
+    step.player,
   );
   if (start !== undefined) profiler!.add('step', profiler!.time() - start);
   const visibleStart = profiler?.time();

@@ -49,6 +49,8 @@ import {
 } from './bird-flight';
 import { DEFAULT_CELLS } from '../density';
 import { MOMENTS } from './moments';
+import { Player, PLAYER, type InTheWay } from './player';
+import type { PlayerPresence } from '../play/types';
 import { EventTaps } from './event-taps';
 import { ProcessionGlyph } from './procession-glyphs';
 import { feedSpot, feedCrumbs, type FeedPoint, type TapPointer } from './feed';
@@ -324,7 +326,7 @@ import { SignalControl, SignalPresses, signalState, type SignalOffsets } from '.
 import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
 import { fillet, filletLength, curvePose, type Pose, type Curve } from './curves';
 import { swingFrom, swingPose, type Swing } from './swing';
-import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
+import { steerLength, steerLimits, steerStep, steerStraight, type SteerLimits } from './lane-steer';
 import { bendAt, laneBend, LANE_BEND, type LaneTerrain } from './lane-clearance';
 import {
   boxAhead,
@@ -505,6 +507,8 @@ export type StepPass = {
   /** The supplied world guard already composes transactional crossing checks. */
   crossingGuard?: boolean;
   pedestrians?: PedestrianView;
+  /** The visitor in this tile's metres (player.ts). */
+  player?: InTheWay;
   junctions: JunctionTable;
   trains?: ReadonlyMap<Mover, TrainLimit>;
   owns?: (p: { x: number; y: number }) => boolean;
@@ -5821,6 +5825,11 @@ export class TileLife {
     return distance - left + last;
   }
 
+  /** Hold a vehicle's road shift until its whole length has gone past where `at` is. */
+  private keepShift(m: Mover, { line, dir, x, y, hx, hy }: Mover) {
+    this.blockedRestoration.set(m, { line, dir, x, y, hx, hy });
+  }
+
   /** The body stays where it is; its displacement becomes an ordinary road shift to recover. */
   private abandonManeuver(m: Mover) {
     if (m.lat) m.roadShift = (m.roadShift ?? 0) + m.lat;
@@ -5867,7 +5876,8 @@ export class TileLife {
       (behind && before.d <= behind.after) || (ahead && remaining <= ahead.before)
         ? stored
         : effective;
-    const limit = this.geo.oneway?.[before.line] ? this.roadWidth(before.line) : 1;
+    const limit =
+      this.geo.oneway?.[before.line] || this.besidePlayer(before) ? this.roadWidth(before.line) : 1;
     const change = this.steerShift(m, before, travel, edge, ROAD_AVOID.steer * dt);
     return Math.max(-limit, Math.min(limit, origin + change));
   }
@@ -6660,7 +6670,7 @@ export class TileLife {
       // A vehicle working its way out of a blockage needs road behind it to back into.
       if (
         leader.roadBackoff !== undefined ||
-        leader.roadSteering !== undefined ||
+        (leader.roadSteering !== undefined && !this.besidePlayer(leader)) ||
         (leader.terrainWait ?? 0) > 0
       )
         gap -= ROAD_AVOID.room;
@@ -6863,7 +6873,9 @@ export class TileLife {
     pass?: StepPass,
   ) {
     if (dt <= 0) return;
-    const pedestrians = this.pedestrianLimiter(dt, pass?.pedestrians, shows, near, env);
+    let pedestrians = this.pedestrianLimiter(dt, pass?.pedestrians, shows, near, env);
+    this.inTheWay = pass?.player;
+    if (this.inTheWay) pedestrians = this.passPlayer(this.inTheWay, pedestrians, guard);
     this.stepFrame(dt, gustAt, shows, near, env, guard, pass, pedestrians);
   }
 
@@ -7913,14 +7925,7 @@ export class TileLife {
           if (!fits && !backing && m.kind === 'vehicle') {
             // Keep the checked bypass until its complete footprint has departed
             // this rejection. Recentering then uses the ordinary swept guard.
-            this.blockedRestoration.set(m, {
-              line: before.line,
-              dir: before.dir,
-              x: before.x,
-              y: before.y,
-              hx: before.hx,
-              hy: before.hy,
-            });
+            this.keepShift(m, before);
           }
           const ordinary = fits ? { ...m } : undefined,
             ordinaryMoved = moved;
@@ -8017,12 +8022,15 @@ export class TileLife {
             // Mapped sidewalk/path widths bound detours; unmeasured paths retain 1.5 m.
             const width = m.kind === 'dog' || m.kind === 'cat' ? animalSize(m.kind).width : 1;
             limit = Math.max(0, (this.geo.widths[m.line] || 4) / 2 - width / 2);
-            const from = (before.avoid ?? 0) - home;
+            const from = (before.avoid ?? 0) - home,
+              past = this.inTheWay && this.walkPast(before, this.inTheWay.body, width);
+            if (past) limit = Math.max(limit, Math.abs(past));
             // Past a wall or a curb they move in along the line; past each other, out from home.
             const side =
               forwardTerrainRejected && Math.abs(before.avoid ?? 0) > 0.05
                 ? -Math.sign(before.avoid!)
-                : (passing?.side ?? (Math.abs(from) > 0.05 ? Math.sign(from) : 1));
+                : (passing?.side ??
+                  (past ? Math.sign(past) : Math.abs(from) > 0.05 ? Math.sign(from) : 1));
             tries = [
               [side, 0.5],
               [0, 0.5],
@@ -8535,6 +8543,132 @@ export class TileLife {
         ? { target, held: false }
         : this.pedestrianControl(m, target, view, dt);
     };
+  }
+
+  /** The visitor in this tile's metres, this step (player.ts). */
+  private inTheWay?: InTheWay;
+
+  /**
+   * Drivers stop for a visitor in their lane with enough road left to pull out. Once the visitor
+   * has settled there they go round them, on a side that is clear; and when that takes too long
+   * they come up to them, for the recovery of any blocked vehicle to take over.
+   */
+  private passPlayer(
+    player: InTheWay,
+    limit: ReturnType<TileLife['pedestrianLimiter']>,
+    guard: GroundGuard | undefined,
+  ): ReturnType<TileLife['pedestrianLimiter']> {
+    const { body, view, stayed } = player,
+      pm = this.perMeter,
+      crawl = ROAD_AVOID.steer / ROAD_AVOID.slope;
+    return (m, target) => {
+      const limited = limit?.(m, target) ?? { target, held: false };
+      if (limited.target <= 0) return limited;
+      const { length, width } = VEHICLES[m.vehicle!],
+        k = kinematicsOf(m.vehicle),
+        velocity = (m.v ?? m.speed) / pm;
+      const away = Math.hypot(m.x / pm - body.x, m.y / pm - body.y);
+      if (away > stoppingReach(velocity, k.brake, PLAYER.roundM)) return limited;
+      const halfWidth = width / 2 + PEDESTRIAN.corridorPad,
+        limits = steerLimits(m.vehicle, crawl);
+      limits.maxSlope = ROAD_AVOID.slope;
+      const standoff = steerLength(halfWidth + body.width, 0, limits) + ROAD_AVOID.backoffPad;
+      const range = stoppingReach(
+        velocity,
+        k.brake,
+        frontClearance(length) + standoff,
+        PEDESTRIAN.lookaheadPad,
+      );
+      const ahead = view.walkersAlong(this.pedestrianPath(m, range), halfWidth, range);
+      if (ahead === Infinity) return limited;
+      const room = ahead - frontClearance(length);
+      let pace = 0;
+      if (stayed >= PLAYER.patienceS && guard) {
+        // A lane change that ends behind them leads nowhere.
+        if (m.maneuver && room <= standoff) this.abandonManeuver(m);
+        const sides = this.sidesPast(m, body, halfWidth),
+          slow = velocity <= crawl + 0.1;
+        if (sides.some((shift) => this.pullOut(m, shift, body, room, slow, limits, guard)))
+          pace = crawl;
+        else if (stayed >= PLAYER.insistS && (sides.length || !this.geo.oneway?.[m.line]))
+          pace = PLAYER.creepMps;
+      }
+      limited.target = Math.min(
+        limited.target,
+        pace
+          ? approach(Math.max(0, room - standoff) * pm, pace * pm, k.brake * pm)
+          : this.stopTarget(m, (room - standoff) * pm),
+      );
+      return limited;
+    };
+  }
+
+  /** How far over from their line someone on foot gets past a visitor close by, m. */
+  private walkPast(m: Mover, body: Body, width: number): number | undefined {
+    const dx = body.x - m.x / this.perMeter,
+      dy = body.y - m.y / this.perMeter;
+    if (Math.hypot(dx, dy) > PLAYER.passM + body.length / 2) return;
+    const side = dy * m.hx - dx * m.hy,
+      clear = width / 2 + PEDESTRIAN.corridorPad + reach(body, -m.hy, m.hx);
+    // The nearer side; and the one they are on, when it hardly matters.
+    return Math.abs(side) < 0.1
+      ? side + (Math.sign(m.avoid ?? 0) || 1) * clear
+      : side - Math.sign(side) * clear;
+  }
+
+  /** How far to either side a vehicle gets past them on its road, m: left unless right is shorter. */
+  private sidesPast(m: Mover, body: Body, halfWidth: number): number[] {
+    const pose = this.pose(m),
+      dx = body.x - pose.x / this.perMeter,
+      dy = body.y - pose.y / this.perMeter;
+    const side = dy * m.hx - dx * m.hy,
+      clear = halfWidth + reach(body, -m.hy, m.hx),
+      at = this.offsetOf(m),
+      [low, high] = this.laneBounds(VEHICLES[m.vehicle!].width, m.line);
+    const left = side - clear,
+      right = side + clear;
+    return (right < -left - 0.5 ? [right, left] : [left, right]).filter(
+      (shift) => at + shift >= low && at + shift <= high,
+    );
+  }
+
+  /** Whether the road is clear and long enough to pull out by `shift`; once `slow`, it does. */
+  private pullOut(
+    m: Mover,
+    shift: number,
+    body: Body,
+    room: number,
+    slow: boolean,
+    limits: SteerLimits,
+    guard: GroundGuard,
+  ): boolean {
+    const yaw = m.roadYaw ?? 0;
+    if (m.maneuver || m.roadBackoff !== undefined) return false;
+    // On its way out it goes on, whatever the room.
+    if (yaw * shift <= 0 && steerLength(shift, yaw, limits) > room) return false;
+    if (!this.clearAhead(m, { ...m }, shift, (owner, before) => guard(owner, before, false)))
+      return false;
+    if (!slow) return true;
+    m.roadSteering = shift < 0 ? -1 : 1;
+    // It comes back to its lane once all of it is past them.
+    const front = reach(body, m.hx, m.hy);
+    this.keepShift(m, {
+      ...m,
+      x: (body.x + m.hx * front) * this.perMeter,
+      y: (body.y + m.hy * front) * this.perMeter,
+    });
+    return true;
+  }
+
+  /** Whether a vehicle is about to pass a visitor who has settled in its way, or just has. */
+  private besidePlayer(m: Mover) {
+    const player = this.inTheWay;
+    return (
+      !!player &&
+      player.stayed >= PLAYER.patienceS &&
+      Math.hypot(m.x / this.perMeter - player.body.x, m.y / this.perMeter - player.body.y) <
+        PLAYER.roundM
+    );
   }
 
   private standalonePedestrians(
@@ -9931,6 +10065,8 @@ export type VisibleAgent = {
   bird?: { species: BirdSpecies; pose: BirdPose };
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
+  /** The visitor's own (play/session.ts): always in sight, and nobody the simulation knows. */
+  you?: true;
 };
 
 export type LifeTile = { key: string; tile: TileId; life: LifeGeometry };
@@ -10311,6 +10447,55 @@ export class LifeWorld {
           )
         : undefined;
   }
+  /** Whoever the visitor plays, while they are on the ground (player.ts). */
+  private player?: Player;
+  private meetPlayer(presence: PlayerPresence | undefined, dt: number, zoom?: number) {
+    if (!presence || presence.kind === 'bird') this.player = undefined;
+    else if (!this.player) this.player = new Player(presence);
+    else if (this.player.update(presence, dt)) this.answerPlayer(this.player, zoom);
+  }
+  /** Whether someone is on an errand of their own, which nothing interrupts. */
+  private visiting(life: TileLife, person: Mover | Gatherer) {
+    return 'kind' in person && life.scenes.visits.has(person);
+  }
+  /** People near the visitor wave back; for a horn they hurry out of the way, and birds fly up. */
+  private answerPlayer(player: Player, zoom?: number) {
+    let count = 0;
+    for (const owner of player.reached(this.tapSources?.latest() ?? [])) {
+      const { life, person } = this.tapPerson(owner) ?? {};
+      if (!life || !person) continue;
+      if (!player.driving) {
+        const { people, delayS, everyS, seconds } = PLAYER.wave;
+        const delay = delayS + count * everyS;
+        life.requestEmoji(person, 'person', 'wave', this.emojiClock, seconds, delay);
+        // Whoever can stop for it stands a moment with an arm up.
+        player.answer(person, this.emojiClock + delay);
+        if (
+          !('run' in person && person.run) &&
+          life.canIdle(person) &&
+          !this.visiting(life, person)
+        )
+          person.pause = Math.max(person.pause, delay + seconds);
+        if (++count >= people) return;
+      } else if ('kind' in person && !this.visiting(life, person)) {
+        life.hurry(person, this.clock);
+        life.requestEmoji(person, 'person', 'rushing', this.emojiClock);
+        if (++count >= PLAYER.horn.people) break;
+      }
+    }
+    if (!player.driving) return;
+    for (const life of this.tiles.values()) {
+      const at = player.body(life);
+      for (const flock of life.flocks)
+        if (
+          (flock.perched || flock.landed) &&
+          this.owns(life, flock) &&
+          Math.hypot(flock.x / life.perMeter - at.x, flock.y / life.perMeter - at.y) <=
+            PLAYER.horn.birdsM
+        )
+          life.flushFlock(flock, zoom);
+    }
+  }
   private peddlerConfig: readonly PeddlerConfig[] = [];
   private readonly peddlers = new Map<TileLife, PeddlerPopulation>();
   private peddlerWeather?: Omit<PeddlerSignals, 'wet'>;
@@ -10416,6 +10601,7 @@ export class LifeWorld {
         });
       }
     }
+    if (this.player) bodies.push(this.player.body(life));
     return bodies;
   }
   private flyways: readonly FlywayConfig[] = [];
@@ -12534,8 +12720,30 @@ export class LifeWorld {
         for (const { token, body } of cached.spans) occupied.set(token, [body]);
       }
     }
+    // The visitor takes room like an event's actors, but in every guard, so nobody is born there.
+    const player = this.player;
+    if (ref && player) occupied.set(player.token, [player.body(ref)]);
+    const playerNow = ref && player?.body(ref, 0);
     if (buildStart !== undefined)
       this.profiler!.add('clearanceBuild', this.profiler!.time() - buildStart);
+    /** Traffic backs away from a visitor who has settled in its way, and steers round (player.ts). */
+    const refusal = (
+      identity: GroundAgent,
+      next: readonly Body[],
+      ignore?: object,
+    ): ContinuityRejection =>
+      player?.settled &&
+      'kind' in identity &&
+      identity.kind === 'vehicle' &&
+      occupied.firstConflict(identity, next, ignore, physicalShape) === player.token
+        ? 'terrain'
+        : 'occupancy';
+    /** Whether someone stands in the visitor, who walked into them. */
+    const insidePlayer = (life: TileLife, owner: GroundAgent, identity: GroundAgent) =>
+      !!playerNow &&
+      life
+        .groundBodies(owner, 0, [], identity)
+        .some((b) => bodiesOverlap(toRef(origin(life), b), playerNow, 0));
     const physicalSample = (
       life: TileLife,
       owner: GroundAgent,
@@ -12594,7 +12802,12 @@ export class LifeWorld {
         return false;
       const previous = before ? bodies(previousLife, before, this.groundPrevious, identity) : next;
       let physical: Body[] | undefined;
-      const endScore = occupied.conflicts(identity, next, ignore);
+      let endScore = occupied.conflicts(identity, next, ignore);
+      // Whoever the visitor has walked into goes on as if they weren't there.
+      if (endScore > 0 && player && before && insidePlayer(previousLife, before, identity)) {
+        ignore ??= player.token;
+        endScore = occupied.conflicts(identity, next, ignore);
+      }
       // A clear destination needs no inherited-overlap score. Intermediate
       // poses still compare against the complete previous bodies below.
       const oldScore = before && endScore > 0 ? occupied.conflicts(identity, previous, ignore) : 0;
@@ -12619,7 +12832,7 @@ export class LifeWorld {
         }
         if (!physicalOnly) {
           diagnoseOccupancy?.(identity, next, ignore);
-          reject?.('occupancy');
+          reject?.(refusal(identity, next, ignore));
           return false;
         }
       }
@@ -12784,7 +12997,7 @@ export class LifeWorld {
         }
         if (increased > 0) {
           diagnoseOccupancy?.(identity, sample, ignore);
-          reject?.('occupancy');
+          reject?.(refusal(identity, sample, ignore));
           return false;
         }
       }
@@ -13240,6 +13453,7 @@ export class LifeWorld {
     gust?: CursorGust,
     taps?: readonly LifeTap[],
     tapPointer?: TapPointer,
+    player?: PlayerPresence,
   ) {
     this.tapReceipts = undefined;
     this.syncSeason(weather?.season);
@@ -13268,6 +13482,7 @@ export class LifeWorld {
     if (bounds && this.viewContext) this.viewContext = { ...this.viewContext, bounds };
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
+    this.meetPlayer(player, clamped, zoom);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.pruneRetired();
@@ -13335,7 +13550,8 @@ export class LifeWorld {
       shows,
     );
     const owners = [...this.tiles.values()].sort((a, b) => b.tile.z - a.tile.z);
-    if (pointer) env.pointerPeople = guard.pointerPeople(pointer, POINTER.person * cellMeters);
+    if (pointer && !player)
+      env.pointerPeople = guard.pointerPeople(pointer, POINTER.person * cellMeters);
     if (pointer && (!shows || shows('dog'))) {
       const candidates: { mover: Mover; tile: string; index: number; distance: number }[] = [];
       for (const [key, life] of this.tiles) {
@@ -13623,6 +13839,7 @@ export class LifeWorld {
           crossingGuard: true,
           boatGuard: (m, before) => this.boatSweep(tile, m, before),
           pedestrians: guard.pedestrians(tile),
+          player: this.player?.inTheWay(tile, cellMeters),
           junctions: this.junctions,
           trains,
           momentView: { zoom: zoom ?? MOMENTS.zoom, cellWidth: cellMeters, cellAspect },
@@ -14646,6 +14863,7 @@ export class LifeWorld {
             return { lateral: -hy * wx + hx * wy, back: -(hx * wx + hy * wy) };
           };
           const kind = lookKind(m, life.minutes);
+          const waves = m.pause > 0 && !m.v && this.player?.answered(m, this.emojiClock);
           const people = m.group.map((w, member) =>
             this.umbrellaLook(
               {
@@ -14658,7 +14876,7 @@ export class LifeWorld {
                   (m.crossingWait?.waiting && !m.crossingWait.waiting.releasing)
                     ? 0
                     : walkFlap(m.walked ?? 0, PEOPLE.stride, w.step),
-                pose: life.momentHost.pose(m, member),
+                pose: waves && member === 0 ? 'hail' : life.momentHost.pose(m, member),
                 ...(kind && { kind }),
               },
               w,
@@ -14764,7 +14982,11 @@ export class LifeWorld {
               back: 0,
               // Standing still (or sitting), feet together.
               flap: still ? 0 : walkFlap(g.walked, PEOPLE.stride, w.step),
-              pose: life.momentHost.pose(g) ?? (still && g.momentFacing ? 'attentive' : undefined),
+              pose:
+                still && this.player?.answered(g, this.emojiClock)
+                  ? 'hail'
+                  : (life.momentHost.pose(g) ??
+                    (still && g.momentFacing ? 'attentive' : undefined)),
             },
             w,
             umbrellas,

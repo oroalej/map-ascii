@@ -134,7 +134,8 @@ export function sweptBodyOverlap(a: Body, target: Point, b: Body, gap = 0.15): b
   return enter < leave;
 }
 
-function overlapDepth(a: Body, b: Body, gap = 0.15): number {
+/** How far two bodies would have to part to be `gap` apart; 0 when they are. */
+export function overlapDepth(a: Body, b: Body, gap = 0.15): number {
   let depth = Infinity;
   for (let i = 0; i < 4; i++) {
     const p = i < 2 ? a : b;

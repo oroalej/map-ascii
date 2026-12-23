@@ -125,7 +125,7 @@ it('adds independent cursor gusts to perched-bird flushing with cloned worker pa
   expect(remote.flock).toEqual(direct.flock);
 });
 
-it('transports pointer rest, gust and tap activity independently without inventing absent inputs', () => {
+it('transports pointer rest, gust, tap and visitor activity independently without inventing absent inputs', () => {
   const world = new LifeWorld(),
     step = vi.spyOn(world, 'step');
   const input: FrameInput = {
@@ -153,6 +153,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     undefined,
     undefined,
     undefined,
+    undefined,
   ]);
   input.step.pointer = [0, 0];
   input.step.pointerRest = 2;
@@ -161,6 +162,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     { id: 1, generation: 1, frame: 0, at: [0, 0], pointer: 'mouse', cellMeters: 1 },
   ];
   input.step.tapPointer = { revision: 2, left: true };
+  input.step.player = { kind: 'car', at: [0, 0], heading: [1, 0], speed: 4, calls: 2 };
   runLifeFrame(world, structuredClone(input));
   expect(step.mock.calls[1]!.slice(9)).toEqual([
     input.step.pointer,
@@ -168,6 +170,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     input.step.gust,
     input.step.taps,
     input.step.tapPointer,
+    input.step.player,
   ]);
 });
 it('transports independent active folklore identically without detaching observer storage', () => {
