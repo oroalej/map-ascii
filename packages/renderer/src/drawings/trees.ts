@@ -78,7 +78,7 @@ export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boo
 export const linkBeds = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
 
-export const linkLeaves = (gl: GL, programs: Programs) =>
+const linkLeaves = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-leaves', leafVertex, leafFragment);
 
 /** The trees' program with what a frame gives it, and where they stand. */
