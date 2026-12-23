@@ -205,6 +205,7 @@ describe('first tile frame', () => {
     expect(changes).toEqual([]);
     atlas.setHistory({
       stops: [stop(1573), stop(1792), stop(2016), stop(2026)],
+      moments: [],
       mapFrom: 2016,
       keep: [],
       features: [],

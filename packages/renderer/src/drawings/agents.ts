@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { SERVED, SERVED_COLORS } from '../characters';
+import { SERVED, SERVED_COLORS, SIZES, TINY } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -66,17 +66,6 @@ import {
   type Worn,
 } from './stamps';
 
-/**
- * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
- * a character or two, and are one: what `ARTS` has in turn.
- */
-const SIZES = [0.34, 0.55, 0.9, 1.6];
-/**
- * From how many meters a character those on foot are left out, and what is parked: a mark each would
- * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
- * the child who flies it.
- */
-export const TINY = { foot: 5, parked: 9 };
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
 /**
