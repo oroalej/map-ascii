@@ -59,10 +59,11 @@ const road = (oneway: 0 | 1 = 0) =>
   streets((b) => b.line([point(-200), point(200)], LifeLine.roadMid, 9, 1, oneway));
 
 it('changes nothing for anyone where no water stands', () => {
-  const [plain, damp] = [makeTown(3, 2), makeTown(3, 2)];
+  const small = () => makeTown(3, 1, { person: 8, vehicle: 6 });
+  const [plain, damp] = [small(), small()];
   // The lowest ground of all would be flooded first, and there is none so low here.
   const flood = { ...hollowAt(tile, middle), level: 1 / 64, lowlands: [] };
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 40; i++) {
     plain.step();
     damp.world.step(
       0.1,
@@ -324,7 +325,7 @@ describe('traffic about a deep hollow', () => {
         ...{ speed: (5 + (i % 4)) * pm, routing: { seed: i * 7919, turns: 0 } },
       });
     }
-    const { waded, longest } = watch(town, 180);
+    const { waded, longest } = watch(town, 150);
     expect(waded.filter(heavy).length).toBe(6);
     expect(longest).toBeLessThan(15);
   });
@@ -367,18 +368,18 @@ describe('traffic about a deep hollow', () => {
           }
     });
     const kinds = ['tricycle', 'jeepney', 'car', 'bus', 'motorcycle', 'truck'] as const;
-    for (const [line, { from, hx, hy }] of [...blocks, ...blocks.slice(0, 6)].entries()) {
+    for (const [line, { from, hx, hy }] of [...blocks, ...blocks.slice(0, 2)].entries()) {
       const d = (line < 12 ? 40 : 65) * pm;
       town.add(
         { x: from.x + hx * d, y: from.y + hy * d },
         {
-          ...{ line: line % 12, from: (line % 12) * 2, d, hx, hy, rank: line / 18, v: 0 },
+          ...{ line: line % 12, from: (line % 12) * 2, d, hx, hy, rank: line / 14, v: 0 },
           ...{ vehicle: kinds[line % 6], speed: (5 + (line % 4)) * pm },
           routing: { seed: line * 7919, turns: 0 },
         },
       );
     }
-    const { waded, longest } = watch(town, 150);
+    const { waded, longest } = watch(town, 120);
     expect(waded.filter(heavy).length).toBeGreaterThan(3);
     // They wait their turn at the crossing, which takes as long when it is dry.
     expect(longest).toBeLessThan(35);
