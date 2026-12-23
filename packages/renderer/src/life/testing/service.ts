@@ -21,8 +21,16 @@ export type Streets = readonly {
 
 export const at = ([x, y]: P) => tileToLngLat(home, { x: x * homePm, y: y * homePm });
 
+/** The corner of a house, and how wide and deep it is, m. */
+export type House = readonly [x: number, y: number, wide: number, deep: number];
+
 /** What one tile has of them, with `buffer` m beyond its edges. */
-export function streetTile(streets: Streets, tile: TileId = home, buffer = 20): LifeTile {
+export function streetTile(
+  streets: Streets,
+  tile: TileId = home,
+  buffer = 20,
+  houses: readonly House[] = [],
+): LifeTile {
   const b = new LifeBuilder(),
     scale = 2 ** (tile.z - home.z);
   const project = ([x, y]: P) => ({
@@ -54,6 +62,11 @@ export function streetTile(streets: Streets, tile: TileId = home, buffer = 20): 
     });
     flush();
   }
+  for (const [x, y, wide, deep] of houses) {
+    const ring = [[x, y], [x + wide, y], [x + wide, y + deep], [x, y + deep], [x, y]].map((p) => project(p as [number, number])); // prettier-ignore
+    b.area('blocked', [ring], false);
+    b.obstacle(ring, true);
+  }
   // Traffic can turn off at every corner, as in the tiles of a city.
   b.splitRoadJunctions(homePm * scale, 0);
   return { key: `${tile.z}/${tile.x}/${tile.y}`, tile, life: b.finish() };
@@ -77,9 +90,10 @@ export function serviceTown(
   /** The view, m from the corner of `home`. */
   view: readonly [left: number, top: number, right: number, bottom: number],
   tiles: readonly TileId[] = [home],
+  houses?: readonly House[],
 ) {
   const world = new LifeWorld(undefined, undefined, undefined, true);
-  world.sync(tiles.map((tile) => streetTile(streets, tile)));
+  world.sync(tiles.map((tile) => streetTile(streets, tile, undefined, houses)));
   const lives = () => [...worldTiles(world).values()];
   const empty = () => {
     for (const life of lives())
@@ -95,13 +109,16 @@ export function serviceTown(
   };
   let bounds = look(view);
   return {
+    /** The day and the weather there. */
+    env: { rain: 0, minutes: 600 } as NonNullable<Parameters<LifeWorld['step']>[5]>,
     world,
     lives,
     empty,
     /** Moves the view. */
     look: (to: typeof view) => void (bounds = look(to)),
-    step: (dt = 0.05) =>
-      world.step(dt, undefined, 18, bounds, undefined, { rain: 0, minutes: 600 }, 0.5),
+    step(dt = 0.05) {
+      world.step(dt, undefined, 18, bounds, undefined, this.env, 0.5);
+    },
     /** Runs until `done`, or for so many s; how long it took. */
     until(done: () => boolean, seconds = 240, dt = 0.05, each?: () => void) {
       let time = 0;

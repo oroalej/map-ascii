@@ -212,6 +212,11 @@ export class ServiceVehicles {
     if (!driving(job)) return this.end(job, 'done');
     this.leave(job, 'done');
   }
+  /** Off the street at once, wherever it is. */
+  remove(id: string) {
+    const job = this.jobs.get(id);
+    if (job) this.end(job, 'done');
+  }
   clear() {
     for (const job of this.jobs.values()) this.end(job, 'lost');
   }

@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lngLatToTile } from '../raster/geometry';
+import { activityLevels } from './config';
+import { ROUND } from './garbage-round';
+import type { Point } from './occupancy';
+import type { Outing, OutingState } from './outings';
+import type { ServiceRun } from './service-vehicles';
+import type { VisibleAgent } from './simulate';
+import { at, grid, home, homePm, serviceTown, type House } from './testing/service';
+import { VEHICLES } from './vehicles';
+
+/** Blocks of 120 m, seen from the middle, with a few houses along every row. */
+const VIEW = [120, 120, 480, 480] as const,
+  ROWS = [60, 180, 300, 420, 540];
+const HOUSES: House[] = ROWS.flatMap((row) =>
+  ROWS.slice(1).flatMap((corner) =>
+    [-90, -70, -50].flatMap((x): House[] => [
+      [corner + x, row + 9, 9, 8],
+      [corner + x, row - 17, 9, 8],
+    ]),
+  ),
+);
+const COLLECTION = { collection: { hours: { from: 5, to: 11 } } };
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+type Town = ReturnType<typeof serviceTown>;
+let t: Town;
+let runs: ServiceRun[];
+let sent: { outing: Outing; how: OutingState }[];
+/** Has the neighbors take ages to get to the truck. */
+let slowly: boolean;
+
+function town(houses: readonly House[] = HOUSES, minutes = 480) {
+  t = serviceTown(grid(60, 540, 120), VIEW, undefined, houses);
+  t.env = { rain: 0, minutes, today: 20_000 };
+  t.world.setWorks(COLLECTION);
+  runs = [];
+  sent = [];
+  slowly = false;
+  const { service, outings } = t.world;
+  const drive = service.send.bind(service),
+    walk = outings.send.bind(outings);
+  vi.spyOn(service, 'send').mockImplementation((order) => {
+    runs.push(drive(order));
+    return runs.at(-1)!;
+  });
+  vi.spyOn(outings, 'send').mockImplementation((outing) => {
+    const late = slowly && outing.who === 'neighbor';
+    const stops = outing.stops.map((stop) => ({ ...stop, ...(late && { pace: 0.15 }) }));
+    sent.push({ outing, how: walk({ ...outing, stops }) });
+    return sent.at(-1)!.how;
+  });
+}
+const who = (kind: Outing['who']) => sent.filter(({ outing }) => outing.who === kind);
+const drawn = () => t.world.visible(19, activityLevels(1), at([300, 300]));
+const where = ({ lng, lat }: VisibleAgent) => {
+  const { x, y } = lngLatToTile(home, lng, lat);
+  return { x: x / homePm, y: y / homePm };
+};
+/** The middle of the truck's rear. */
+const rear = () => {
+  const { x, y, hx, hy } = t.where(runs.at(-1)!)!,
+    half = VEHICLES.garbagetruck.length / 2;
+  return { x: x - hx * half, y: y - hy * half };
+};
+
+beforeEach(() => town());
+afterEach(() => vi.restoreAllMocks());
+
+describe('the garbage round', () => {
+  it('has neighbors bring their bags to the truck, and the crew throw them in', () => {
+    t.until(() => !!runs[0]?.stop);
+    const [run] = runs as [ServiceRun];
+    let bags = 0,
+      most = 0;
+    t.until(
+      () => run.made === 1,
+      120,
+      0.05,
+      () => {
+        const agents = drawn(),
+          sacks = agents.filter((a) => a.works?.kind === 'sack');
+        // Nobody puts down anything before it is there and open.
+        if (run.standing === undefined) expect([!!run.loading, sacks.length]).toEqual([false, 0]);
+        for (const sack of sacks) expect(dist(where(sack), rear())).toBeLessThan(3.2);
+        if (sacks.length) expect(run.loading).toBe(true);
+        bags = Math.max(bags, agents.filter((a) => a.bag).length);
+        most = Math.max(most, sacks.length);
+      },
+    );
+    expect([bags > 0, most > 0]).toEqual([true, true]);
+    const neighbors = who('neighbor');
+    expect(neighbors.length).toBeGreaterThan(0);
+    expect(neighbors.length).toBeLessThanOrEqual(ROUND.neighbors);
+    for (const { how } of neighbors) expect(how).toMatchObject({ bag: false, stop: 1 });
+    // The truck has not left anyone of its crew behind.
+    expect(who('crew').map(({ how }) => how.state)).toEqual(['over', 'over']);
+    expect(run.loading).toBe(false);
+    expect(drawn().some((a) => a.works)).toBe(false);
+
+    // Everyone is home again before long, by the door they came out of.
+    t.until(() => neighbors.every(({ how }) => !how.out), 60);
+    for (const { how, outing } of neighbors) {
+      expect(how.state).toBe('over');
+      expect(dist(how, outing.from)).toBeLessThan(0.5);
+    }
+  });
+
+  it('stands by the work: two at the back of the truck, who load once there is a bag', () => {
+    t.until(() => !!runs[0]?.loading);
+    const crew = () => drawn().filter((a) => a.people?.[0]?.kind === 'crew');
+    const { hx, hy } = t.where(runs[0]!)!;
+    expect(crew().map((a) => a.fieldLabel)).toEqual(Array(2).fill('Garbage collector (simulated)'));
+    for (const one of crew()) {
+      const { x, y } = where(one),
+        back = rear();
+      const behind = (back.x - x) * hx + (back.y - y) * hy;
+      expect(behind).toBeGreaterThan(0.6);
+      expect(behind).toBeLessThan(2.2);
+    }
+    expect(crew().some((a) => a.work)).toBe(false);
+    t.until(() => crew().every((a) => a.work === 'load'), 30);
+    expect(who('neighbor').some(({ how }) => !how.bag)).toBe(true);
+  });
+
+  it('goes on to other doors, and leaves when its round is done', () => {
+    const places: Point[] = [];
+    let made = 0;
+    t.until(
+      () => !!runs[0]?.over,
+      400,
+      0.1,
+      () => {
+        const [run] = runs;
+        if (!run || run.made === made) return;
+        made = run.made;
+        places.push(t.where(run)!);
+      },
+    );
+    expect(runs[0]!.over).toBe('done');
+    expect(made).toBeGreaterThanOrEqual(ROUND.stops[0]);
+    expect(made).toBeLessThanOrEqual(ROUND.stops[1]);
+    for (const [i, place] of places.entries())
+      for (const other of places.slice(0, i)) expect(dist(place, other)).toBeGreaterThan(15);
+    // Not one after another: the street is quiet for a while.
+    expect(t.until(() => runs.length > 1)).toBeGreaterThan(ROUND.again.done[0] - 1);
+  });
+
+  it('drives on where nobody lives, and gives up after a while', () => {
+    town([]);
+    t.until(() => !!runs[0]?.over, 300, 0.1);
+    expect(runs[0]).toMatchObject({ over: 'done', made: 0 });
+    expect(sent).toEqual([]);
+  });
+
+  it('only comes in the hours of the collection, and finishes the stop it is at', () => {
+    town(HOUSES, 4.9 * 60);
+    t.until(() => false, 20, 0.1);
+    expect(runs).toEqual([]);
+    t.env.minutes = 10.9 * 60;
+    t.until(() => runs[0]?.standing !== undefined);
+    t.env.minutes = 11 * 60;
+    t.until(() => runs[0]!.made === 1, 60);
+    t.until(() => !!runs[0]!.over, 200, 0.1);
+    expect(runs[0]).toMatchObject({ over: 'done', made: 1 });
+    t.until(() => false, 200, 0.1);
+    expect(runs.length).toBe(1);
+  });
+
+  it('is of today: in a year of the past nothing is left of it at once', () => {
+    t.until(() => !!runs[0]?.loading);
+    delete t.env.today;
+    t.step();
+    expect(runs[0]!.over).toBe('done');
+    expect(drawn().some((a) => a.vehicle === 'garbagetruck' || a.works)).toBe(false);
+    t.until(() => sent.every(({ how }) => !how.out), 60);
+    t.until(() => false, 20, 0.1);
+    expect(runs.length).toBe(1);
+  });
+
+  it('does not wait for whoever is too late: they take their bag home', () => {
+    // As if they had to come from far off.
+    slowly = true;
+    t.until(() => runs[0]?.standing !== undefined);
+    expect(t.until(() => runs[0]!.made === 1, 60)).toBeLessThan(
+      ROUND.stands[1] + ROUND.boards + 0.5,
+    );
+    t.until(() => who('neighbor').every(({ how }) => !how.out), 60);
+    expect(who('neighbor').length).toBeGreaterThan(0);
+    for (const { how } of who('neighbor')) expect(how).toMatchObject({ state: 'over', bag: true });
+  });
+});
