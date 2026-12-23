@@ -1,0 +1,213 @@
+import { localMetricProjection } from '@atlas/shared';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { StreetFixture } from './life/fixtures';
+import { LampState, type VisibleLamp } from './life/lights';
+import { Power, type LampFixture } from './power';
+import { BLINK_MS } from './power/lamps';
+import { OUTAGE } from './power/outage';
+
+const { from } = localMetricProjection([123, 13]);
+/** So many meters to the east. */
+const at = (east: number) => from([east, 0]);
+const post = (east: number, state: LampState = LampState.working): LampFixture => ({
+  kind: 'streetlight',
+  base: at(east),
+  tip: at(east),
+  forward: at(east),
+  right: at(east),
+  roadCenter: from([east, 4]),
+  state,
+  seed: 0,
+});
+const light = (east: number, more: Partial<VisibleLamp> = {}): VisibleLamp => {
+  const [lng, lat] = at(east);
+  return {
+    lng,
+    lat,
+    center: at(east),
+    pool: at(east),
+    east: [0, 0],
+    north: [0, 0],
+    state: LampState.working,
+    seed: 0,
+    ...more,
+  };
+};
+const start = 10_000;
+
+let power: Power;
+beforeEach(() => {
+  power = new Power();
+});
+const burns = (east: number, more?: Partial<VisibleLamp>) => power.lit([light(east, more)]).length;
+/** Whether the light burns at each moment, and how many new pictures there were on the way. */
+const watch = (east: number, from: number, to: number, step = 10) => {
+  const burned: boolean[] = [];
+  const { version } = power;
+  for (let now = from; now <= to; now += step) {
+    power.tick(now, false);
+    burned.push(burns(east) > 0);
+  }
+  return { burned, pictures: power.version - version };
+};
+
+describe('a switched streetlight', () => {
+  it('goes dark with its head and its copy in the next tile, and no other does', () => {
+    const lamps = [light(0), light(1), light(12)],
+      posts = [post(0), post(1), post(12)];
+    expect(power.lit(lamps)).toBe(lamps);
+    expect(power.fixtures(posts)).toBe(posts);
+    expect(power.press(post(0), start, false)).toBe('off');
+    expect(power.lit(lamps)).toEqual([light(12)]);
+    expect(power.fixtures(posts).map((fixture) => 'out' in fixture)).toEqual([true, true, false]);
+    expect(power.press(post(1), start + 2000, false)).toBe('on');
+    expect(power.lit(lamps)).toHaveLength(3);
+    expect(power.busy).toBe(true);
+  });
+
+  it('blinks as it comes on, with a new picture for each change, and then nothing goes on', () => {
+    power.press(post(0), start, false);
+    expect(power.busy).toBe(false);
+    power.press(post(0), start + 1000, false);
+    const { burned, pictures } = watch(0, start + 1000, start + 1000 + BLINK_MS);
+    expect(burned[0] && burned.at(-1)).toBe(true);
+    expect(burned.filter((on, i) => i && on !== burned[i - 1])).toHaveLength(6);
+    expect(pictures).toBe(6);
+    expect(power.busy).toBe(false);
+    // One that hummed and faltered has been put right by it.
+    expect(power.lit([light(0, { state: LampState.flicker })])).toEqual([light(0)]);
+  });
+
+  it('stays as it was left until the day', () => {
+    power.press(post(0), start, false);
+    power.dawn(0.6);
+    expect(burns(0)).toBe(0);
+    power.dawn(0.8);
+    expect(burns(0)).toBe(1);
+    const { version } = power;
+    power.dawn(0.9);
+    expect(power.version).toBe(version);
+  });
+
+  it('blows the fuse of its block at the fifth click in five seconds, not at slower ones', () => {
+    const press = (every: number) =>
+      [0, 1, 2, 3, 4].map((i) => power.press(post(0), start + i * every, false));
+    expect(press(1300)).toEqual(['off', 'on', 'off', 'on', 'off']);
+    power = new Power();
+    expect(press(1000)).toEqual(['off', 'on', 'off', 'on', 'cut']);
+    // It is the block that is without power now, and with it the lamp comes back.
+    power.cut(post(0), [], start + 4000, false);
+    expect(power.press(post(0), start + 6000, false)).toBe('back');
+    power.tick(start + 6100 + BLINK_MS, false);
+    expect(burns(0)).toBe(1);
+  });
+});
+
+describe('a brownout', () => {
+  const cut = (still = false) => power.cut(post(0), [], start, still);
+
+  it('takes every light on the mains in the block as the dark runs over it', () => {
+    cut();
+    power.tick(start + OUTAGE.darkMs / 4, false);
+    expect([burns(0), burns(80), burns(150)]).toEqual([0, 1, 1]);
+    power.tick(start + OUTAGE.darkMs, false);
+    expect([burns(0), burns(80), burns(150)]).toEqual([0, 0, 1]);
+    for (const state of [LampState.shop, LampState.flood, LampState.flicker])
+      expect(burns(40, { state })).toBe(0);
+    expect(burns(40, { state: LampState.flood, own: true })).toBe(1);
+    expect(burns(40, { state: LampState.candle })).toBe(1);
+  });
+
+  it('darkens what hangs over the streets, and lays nothing out again while no more goes dark', () => {
+    const tree = { kind: 'season-installation', record: { kind: 'christmas-tree', at: at(20) } };
+    const string = {
+      kind: 'season-installation',
+      record: { kind: 'light-string', from: at(130), to: at(170) },
+    };
+    const parol = { kind: 'season-lantern', lamp: post(30) };
+    const hardware = [post(0), tree, string, parol] as unknown as StreetFixture[];
+    cut();
+    power.tick(start + OUTAGE.darkMs, false);
+    const out = power.fixtures(hardware);
+    expect(out.map((fixture) => 'out' in fixture)).toEqual([true, true, false, true]);
+    // Candles are lit meanwhile: another picture, but not of the hardware.
+    const { version } = power;
+    power.tick(start + 6000, false);
+    expect(power.version).toBeGreaterThan(version);
+    expect(power.fixtures(hardware)).toBe(out);
+  });
+
+  it('is over after 40 s, and the light comes back street by street', () => {
+    cut();
+    let told: number[] = [];
+    for (let now = start; now < start + 42_000; now += 50)
+      if (power.tick(now, false)) told = [...told, now - start];
+    expect(told).toEqual([40_000]);
+    // 60 m at 45 m/s take 1.3 s, and each lamp blinks as the light gets there.
+    expect([burns(0), burns(85)]).toEqual([1, 0]);
+    const { burned } = watch(60, start + 41_000, start + 44_000);
+    expect(burned.filter((on, i) => i && on !== burned[i - 1]).length).toBeGreaterThan(5);
+    expect(burned.at(-1) && burns(85)).toBeTruthy();
+    // Whoever has a candle still puts it out, and then there is nothing left of it.
+    expect(power.busy).toBe(true);
+    power.tick(start + 48_000, false);
+    expect([power.busy, power.outage]).toEqual([false, undefined]);
+  });
+
+  it('draws nothing new while the block just lies in the dark', () => {
+    cut();
+    expect(watch(0, start, start + 10_000).pictures).toBeGreaterThan(10);
+    expect(watch(0, start + 10_000, start + 39_000, 100).pictures).toBe(0);
+  });
+
+  it('ends at a click on one of its dark lamps, and there is another only when all is lit', () => {
+    cut();
+    power.tick(start + 5000, false);
+    expect([power.mayCut(post(0)), power.mayCut(post(150))]).toEqual([false, false]);
+    expect(power.press(post(150), start + 5000, false)).toBe('off');
+    expect(power.press(post(80), start + 5000, false)).toBe('back');
+    // On its way there already.
+    expect(power.press(post(80), start + 5100, false)).toBeUndefined();
+    power.tick(start + 6000, false);
+    expect(power.mayCut(post(0))).toBe(false);
+    power.tick(start + 9000, false);
+    expect(power.mayCut(post(0))).toBe(true);
+    // One that is off has no power to take.
+    expect(power.mayCut(post(150))).toBe(false);
+  });
+
+  it('is gone at once and without a word when the hour or the day is another, or nobody was there', () => {
+    cut();
+    power.end();
+    expect([burns(0), power.busy]).toEqual([1, false]);
+    cut();
+    power.dawn(1);
+    expect([burns(0), power.busy]).toEqual([1, false]);
+    cut();
+    power.tick(start + 100, false);
+    expect(power.tick(start + 60_000, false)).toBe(false);
+    expect([burns(0), power.busy]).toEqual([1, false]);
+  });
+
+  it('has only its two pictures where nothing moves', () => {
+    cut(true);
+    expect([burns(0), burns(85)]).toEqual([0, 0]);
+    expect(watch(0, start, start + 39_900, 100).pictures).toBe(0);
+    expect(power.tick(start + 40_000, true)).toBe(true);
+    expect([burns(0), burns(85)]).toEqual([1, 1]);
+    power.press(post(150), start + 40_000, true);
+    power.press(post(150), start + 41_000, true);
+    expect(watch(150, start + 41_000, start + 42_000)).toMatchObject({ pictures: 0 });
+    expect(burns(150)).toBe(1);
+  });
+
+  it('is loud where people are about, on foot and near', () => {
+    cut();
+    const [lng, lat] = at(50);
+    const person = { kind: 'person', lng, lat, flap: 0 } as const;
+    const far = at(70);
+    expect(power.crowd([person])).toBe(true);
+    expect(power.crowd([{ ...person, lng: far[0], lat: far[1] }])).toBe(false);
+    expect(power.crowd([{ ...person, kind: 'dog' }])).toBe(false);
+  });
+});

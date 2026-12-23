@@ -96,6 +96,8 @@ export type VisibleLamp = {
   worldPool?: readonly [number, number, number, number];
   /** Seasonal fixtures provide their own glyph and need only the compact pool. */
   headless?: boolean;
+  /** It has a power of its own, which no brownout takes (power.ts). */
+  own?: true;
   lng: number;
   lat: number;
   center: [number, number];
@@ -190,7 +192,8 @@ const candleBatches = new WeakMap<
  * `lightByte`), 255 in B under a streetlight's head, which stands at least `SIDE_CELLS` from its
  * road's center line, and 255 in A where a light claims the cell (its pool, a cell's ring around
  * it, since the glyph pass filters the pool across cells, and its head). A lamp that is out casts
- * no pool; a floodlight has no head. Returns how many heads landed on the grid.
+ * no pool; a floodlight has no head. In B a brownout has marks of its own (power/mark.ts). Returns
+ * how many heads landed on the grid.
  */
 export function packLights(
   out: Uint8Array,
