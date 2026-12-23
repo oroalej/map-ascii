@@ -364,7 +364,7 @@ precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_ends;   // tile units: from and to, or one point
 layout(location = 1) in vec4 a_shape;  // a road record's, a stamp's, or a line's or a point's class and variant
-layout(location = 2) in vec3 a_paint;  // a road record's, or a stamp's seed, ${'`Moves`'} and how many looks
+layout(location = 2) in vec3 a_paint;  // a road record's, or a stamp's seed, ${'`Moves`'} and how many looks; a string's seed, and whether it is out
 uniform vec4 u_place;                  // tile units to canvas px: scale, offset
 uniform vec2 u_slots;
 uniform vec2 u_box;
@@ -593,14 +593,15 @@ void draw(vec2 mid) {
     vec3 flag = hung == ${Hung.warm} ? vec3(1.0, 0.82, 0.5) : u_flags[hung == ${Hung.feast} ? which & 1 : which % 3];
     if (at % each != 0) mark(line, quiet(vec3(hung == ${Hung.feast} ? 0.24 : 0.5), 3.4));
     else if (bulb) {
-      if (u_lamps > 0.0) {
+      float lamps = u_lamps * (1.0 - v_paint.y);
+      if (lamps > 0.0) {
         // By night the bulbs take their next color one after another, the way the string goes; those
         // of a single color pass a brighter light along.
         which = 3072 + ((steep ? dir.y : dir.x) < 0.0 ? -which : which);
         int beat = int(u_time * 2.0) - which;
         flag = hung == ${Hung.warm} ? flag * ((beat & 3) == 0 ? 1.2 : 0.7) : u_flags[(2 * which + (beat >> 2)) % 3];
       }
-      mark('*', mix(clear(flag), flag, u_lamps));
+      mark('*', mix(clear(flag), flag, lamps));
     } else {
       // A gust that runs along the string leans the pennants over, the first and the last by turns.
       float lean = length(v_press);

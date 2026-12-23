@@ -3249,6 +3249,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               at: lifeView()?.signalClock ?? 0,
               offsets: lifeView()?.signalOffsets,
             },
+            cut: !!currentOutage(),
             theme: themeRes,
             lighting,
             weather,

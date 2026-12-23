@@ -100,7 +100,8 @@ void main() {
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
     : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42) : vec3(1.0, 0.78, 0.45);
-  float amount = max(light.b * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});
+  // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
+  float amount = max(step(0.9, light.b) * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});
   if (state == ${LampState.beam}) {
     bool brake = (g >> 3) == ${BRAKE_GLOW.seed};
     color = brake ? vec3(${BRAKE_COLOR.night.map(float).join(', ')}) : color;
