@@ -1,7 +1,9 @@
 /** A few plain streets and a stand-in for whoever leads the traffic, for the tests of road repairs. */
 import { LifeBuilder, LifeLine } from '../geometry';
 import type { Narrow, NarrowState } from '../narrows';
+import type { ConstructionWorld } from '../construction';
 import type { RepairWorld } from '../road-repair';
+import type { ServiceOrder, ServiceRun } from '../service-vehicles';
 import { TileLife } from '../simulate';
 import type { TileId } from '../../tiles';
 
@@ -78,6 +80,22 @@ export function worldOf(...lives: TileLife[]) {
   const tiles = new Map(
     lives.map((life) => [`${life.tile.z}/${life.tile.x}/${life.tile.y}`, life]),
   );
-  const world: RepairWorld = { tiles, narrows, eventRoutes: [], owns: () => true };
-  return { world, tiles, narrows };
+  /** The trucks that are sent for, which only a test has come. */
+  const sent: { order: ServiceOrder; run: ServiceRun }[] = [];
+  const service: ConstructionWorld['service'] = {
+    send(order) {
+      const run: ServiceRun = { id: order.id, order, made: 0 };
+      sent.push({ order, run });
+      return run;
+    },
+    remove: (id) =>
+      void sent.splice(
+        sent.findIndex(({ run }) => run.id === id),
+        1,
+      ),
+  };
+  const world: RepairWorld & ConstructionWorld = {
+    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true },
+  };
+  return { world, tiles, narrows, sent };
 }

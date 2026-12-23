@@ -10504,6 +10504,8 @@ export type VisibleAgent = {
   work?: StreetWork;
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
+  /** Whoever and whatever belongs to a construction site. */
+  builds?: true;
   /** A garbage truck with its hopper open. */
   loading?: true;
   beacon?: Beacon;
@@ -11592,7 +11594,7 @@ export class LifeWorld {
     comingIn: () => this.comingIn(),
     takeAway: (life, m) => this.takeAway(life, m),
   });
-  /** The garbage round and road repairs, where the pack has them. */
+  /** The garbage round, road repairs and construction sites, where the pack has them. */
   private works?: StreetWorks;
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
@@ -11737,6 +11739,7 @@ export class LifeWorld {
       frame = terrain?.origins.get(life);
     const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
     if (!terrain || !frame || !inTile(p) || !this.owns(life, p)) return false;
+    if (this.works?.fenced(life, at)) return false;
     const side = wide * frame.scale;
     const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
     const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];

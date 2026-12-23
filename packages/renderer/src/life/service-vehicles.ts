@@ -20,7 +20,7 @@ import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 export type ServiceOrder = {
   /** Stable for as long as it is the same job; one vehicle to an id. */
   id: string;
-  craft: ServiceCraft;
+  craft: ServiceCraft | 'truck';
   paint: number;
   /** Decides whatever is left to chance about it. */
   seed: number;
@@ -38,6 +38,8 @@ export type ServiceStop = {
   at: readonly [number, number];
   /** How long it stands there, s. `Infinity`: until `release`. */
   seconds: number;
+  /** How far from there it may stop at most, m, if it isn't `SERVICE.reach`. */
+  within?: number;
 };
 
 /** A vehicle at its job. */
@@ -504,9 +506,9 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at }: ServiceStop): Goal[] {
+  private goalsFor(job: Job, { at, within = SERVICE.reach }: ServiceStop): Goal[] {
     return this.roads
-      .curbsNear(at, SERVICE.reach, VEHICLES[job.order.craft].width)
+      .curbsNear(at, within, VEHICLES[job.order.craft].width)
       .filter(({ street, spot }) => !this.taken(job, street.life, spot));
   }
 

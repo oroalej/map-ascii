@@ -24,7 +24,7 @@ import {
   type RepairSite,
 } from './road-repair-sites';
 import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
-import type { StreetWork, WorksThing } from './street-works';
+import type { RepairThing, StreetWork } from './street-works';
 import { Paint, VEHICLES } from './vehicles';
 
 export const REPAIR = {
@@ -315,7 +315,7 @@ class Crew {
     };
   }
   private thing(
-    kind: Exclude<WorksThing['kind'], 'cone' | 'sack'>,
+    kind: Exclude<RepairThing, 'cone'>,
     along: number,
     [length, width]: Spot,
     amount: number,

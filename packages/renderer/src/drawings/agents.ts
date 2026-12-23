@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
+import { JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -37,6 +37,7 @@ import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
+import { buildingColors } from './construction';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -1299,31 +1300,79 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     );
   };
 
-  /** What lies where the street is dug up: on the ground's own characters, under all who move. */
+  /** What lies where the city works: on the ground's own characters, under all who move. */
   const works = (thing: WorksThing, x: number, y: number) => {
-    const { kind, amount = 1 } = thing;
-    const lies = kind !== 'cone' && kind !== 'sack';
+    const { kind, amount = 1, stage, high = 0, gate } = thing;
+    const site = kind === 'lot' || kind === 'building';
+    const lies = !['cone', 'sack', 'mixer'].includes(kind);
     // From afar only what fills some of the street.
-    if (wide > 2.4 && kind !== 'pit' && kind !== 'patch') return;
+    if (wide > 2.4 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
+    if (kind === 'crane') {
+      crane(thing, x, y);
+      return;
+    }
     // A heap grows all the time, and isn't drawn anew for each grain.
     const [length, width, much] = [thing.length, thing.width, amount].map(
       (of) => Math.ceil(of * 4) / 4,
     ) as [number, number, number];
-    const way = lies ? wayOf(32) % 16 : 0;
+    const [paint, accent, crown] =
+      kind === 'building' ? buildingColors(thing) : [WORKS[kind], WORKS.hut, CREAM];
+    // What is large has more ways to lie; the rest look the same from both ends.
+    const ways = site ? 128 : 32;
+    const way = lies ? wayOf(ways) % (site ? 128 : 16) : 0;
     below = lies;
     add(
-      lies ? `${kind}${way}/${length}/${width}/${much}` : `${kind}${size}`,
+      lies
+        ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
+        : `${kind}${size}`,
       () =>
-        worksStamp({ kind, length, width, amount: much }, size, (way / 16) * Math.PI, [wide, tall]),
+        worksStamp(
+          { ...thing, length, width, amount: site ? amount : much },
+          size,
+          (way / ways) * 2 * Math.PI,
+          [wide, tall],
+        ),
       x,
       y,
-      WORKS[kind],
-      CREAM,
-      CREAM,
+      paint!,
+      accent!,
+      crown!,
       lies ? wide + tall : 0,
     );
     below = false;
+  };
+  /** A tower crane: its mast, the jib that swings over everything, and what hangs from it. */
+  const crane = ({ amount = 1 }: WorksThing, x: number, y: number) => {
+    const { crane: paint, blocks, bars } = WORKS;
+    const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
+    const step = 1 / Math.max(cols, rows),
+      level = cols >= rows;
+    const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
+    /** `far` m along the jib from its mast, and characters beside it. */
+    const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
+      flags = CellBit.bird;
+      const [dx, dy] = level ? [0, beside * box[1]] : [beside * box[0], 0];
+      mark(glyph, x + fx * far + dx, y + fy * far + dy, color, glows);
+    };
+    const [back, out] = [Math.round(JIB.back / step), Math.round(JIB.out / step)];
+    // Close up its two chords show, and the braces between them.
+    const near = wide < 0.75,
+      sides = near ? [-1, 0, 1] : [0];
+    for (let i = -back; i <= out; i++)
+      for (const beside of sides) {
+        const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail;
+        // Its counterweights are at its short end.
+        if (i < -back * 0.55) put('#', i * step, blocks, beside);
+        else if (Math.abs(i) < sides.length / 2) put('#', i * step, paint, beside);
+        else if (beside) put(rail, i * step, paint, beside);
+        else put(brace, i * step, near ? mixed(paint, 0, 0.35) : paint);
+      }
+    put('#', amount * JIB.out, bars);
+    if (frame.daylight >= 0.5) return;
+    put('*', out * step, CREW.stop, 0, true);
+    // The yard is lit from its mast.
+    put('*', 0, 0xffe0a0, 0, true);
   };
 
   /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
