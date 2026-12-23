@@ -231,9 +231,10 @@ int muddy(float deep, bool street, bool band, ivec2 at, float dice, out vec3 ink
     ink = clear(bit == 0u ? vec3(0.45, 0.68, 0.22) : (wave & 1u) == 0u ? vec3(0.95, 0.4, 0.35) : vec3(0.8, 0.9, 1.0));
     return bit == 0u ? ',' : 'o';
   }
-  // A street that is only a few characters wide has none to spare.
-  float full = street ? (band ? 1.7 : 0.95 - 0.15 * calm) : band ? 0.28 : 0.4;
   if (run < 0.1) ink = ${MUD.sky} * lit;
+  // A street that is only a few characters wide has none to spare.
+  if (band && street) return '~';
+  float full = street ? 0.95 - 0.15 * calm : band ? 0.28 : 0.4;
   return run < 0.62 * full ? '~' : run < full ? '-' : street || deep > 0.12 ? ' ' : -1;
 }
 // Whether there is water within a character or two.

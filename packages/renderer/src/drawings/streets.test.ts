@@ -14,6 +14,7 @@ import { LETTERS } from '../shaders/ascii';
 import {
   From,
   Ground,
+  farFragment,
   groundFragment,
   Hung,
   Mark,
@@ -433,6 +434,38 @@ it('asks for nothing in the ground shader that it is not given', () => {
   const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];
   const asked = [...groundFragment.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
   expect(asked.filter((name) => !(name in given))).toEqual([]);
+});
+
+it('tells the ground, the marks and the far lines how high the flood stands, or that there is none', () => {
+  const flood = { level: 0.75, lowlands: [{ at: [100, 200] as [number, number], radius: 300 }] };
+  // The first uniforms each program is given are what it asks for once a frame.
+  const given = (zoom: number, over: Partial<DrawingFrame> = {}) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    (zoom > 17 ? drawStreets : drawFarStreets)(gl, programs(), targets, frame(zoom, over));
+    return vi.mocked(setChangedUniforms).mock.calls.filter(([, values]) => 'u_flood' in values);
+  };
+  const weather = { rain: 1, wind: null, flood };
+  const programsAt = [
+    [19, 2],
+    [16, 1],
+  ] as const;
+  for (const [zoom, times] of programsAt) {
+    const flooded = given(zoom, { weather });
+    expect(flooded).toHaveLength(times);
+    for (const [, values] of flooded) {
+      expect(values).toMatchObject({ u_flood: 0.75, u_lowlandCount: 1 });
+      expect((values.u_lowlands as number[]).slice(0, 4)).toEqual([100, 200, 300, 0]);
+      expect(values).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
+    }
+    for (const [, values] of given(zoom)) expect(values).toMatchObject({ u_flood: 0 });
+  }
+});
+
+it('looks up the depth of a flood once for each character', () => {
+  for (const source of [groundFragment, markFragment, farFragment])
+    expect(source.match(/(?<!float )floodAt\(/g)).toHaveLength(1);
+  for (const source of [groundFragment, markFragment])
+    expect(source.match(/(?<!float )floodOn\(/g)).toHaveLength(1);
 });
 
 it('leaves the streets and what stands there to their single marks from afar', () => {

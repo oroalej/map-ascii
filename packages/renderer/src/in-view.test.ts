@@ -481,6 +481,24 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees a flood in the streets and beside them, instead of puddles, and from afar only in them', () => {
+  // Low ground all over the view, where it stands deep on the street and just over the kerb.
+  const flood = (level: number, radius = 1e4) => ({
+    level,
+    lowlands: [{ at: [4060, 4060] as [number, number], radius }],
+  });
+  const wet = { wet: 1, flood: flood(1) };
+  for (const cls of ['road_mid', 'paving', 'park', 'terrain'] as const)
+    expect(seen(frame(cls, wet)), cls).toEqual(['flood']);
+  // Water of their own, and roofs.
+  for (const cls of ['water_river', 'farmland', 'building_part', 'tree_crown'] as const)
+    expect(seen(frame(cls, wet)), cls).not.toContain('flood');
+  expect(seen(frame('road_mid', { wet: 1 }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', { wet: 1, flood: flood(0.02, 1) }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', wet, [], 15))).toEqual(['flood']);
+  expect(seen(frame('park', wet, [], 15))).toEqual([]);
+});
+
 it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {
   const dawn = { mist: 0.75, mistOffset: [0, 0] } as const;
   expect(seen(frame('water_river', dawn))).toEqual(['mist']);
