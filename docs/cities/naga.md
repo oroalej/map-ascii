@@ -505,6 +505,8 @@ Seven illustrative walking trades use the city-local clock. Peddlers use street-
 | kakanin | `head-tray` | 06:00–10:00, 14:00–17:00 | 0.7 / 0.3 / 0.5 / 0.4 |
 | takatak | `chest-tray` | 07:00–20:00 | 0.8 / 0.5 / 0.6 / 0.5 |
 
+Clicked, all of them call. The taho, sorbetes and fishball vendors also stop, and neighbors come out for a cup, a cone or a stick (SPEC §4 "Asked to call"); nobody comes to the others. Taho and balut have a call that is sung (`shout`: ta-ho, ba-lut), the sorbetes vendor rings. How a call is sung, who comes and how long serving takes are illustrative, not a survey or a recording.
+
 Balut and fishball carry night lamps. Sorbetes rings a bell, carries a parasol and uses the pack’s cool mood override. Takatak stays within 160 m of decoded jeepney terminals and sells candy only as a conservative simulation choice: [Ordinance 2021-004](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/) regulates tobacco retail permits and locations; no blanket ban on all ambulant tobacco sale is claimed. Its mapped terminal walking coverage is available in the pinned archive.
 
 The [dialogue review](../../packages/content/cities/naga/dialogue-review.md) lists 21 new original utterances (14 plain, four weather, two hover, one leaving) with Bikol, English and Tagalog. The full catalog, including six event cheers, is 131/140, leaving 9 slots. Native-speaker review has not occurred.
@@ -524,5 +526,7 @@ Stationary generated cart vendors use the same compound exclusions, including la
 Both vendor populations also avoid mapped private or restricted grounds, private walking routes and their derived sidewalks, and interiors enclosed by closed fences, walls or hedges. Public pedestrian access does not override private ownership or general access restrictions. The pipeline retains these restrictions in the published tiles; ordinary pedestrians keep their existing routes.
 
 For owner review in `pnpm dev`: `/naga?lat=13.618246&lng=123.191733&z=19` at 09:00 has a decoded street-side taho vendor; `/naga?lat=13.618320&lng=123.191145&z=19` has a terminal-constrained street-side takatak candidate. Check the Ateneo campus at `/naga?lat=13.631430&lng=123.184370&z=19`. These coordinates were checked through the simulation, without screenshots or visual claims.
+
+To see people come out for a cup, set the Time to 08:00 and click the taho vendor within the first seconds, before they walk on: at `/naga?lat=13.629295&lng=123.183317&z=19` four or five neighbors come, and at `/naga?lat=13.620512&lng=123.184188&z=19` and `/naga?lat=13.614005&lng=123.179681&z=19` three or four. At the first link above nobody lives within reach on the vendor's side of the street, so unless somebody walks by the vendor calls twice, shrugs and goes on.
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
