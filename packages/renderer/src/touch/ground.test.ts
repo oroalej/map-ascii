@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { classId } from '../classes';
 import type { FeatureInfo } from '../raster/geometry';
 import type { ReadRect } from '../readback';
-import { readGround, type TouchedGround } from './ground';
+import { readGround, readPatch, type Patch, type TouchedGround } from './ground';
 
 const [WIDTH, HEIGHT] = [40, 60];
 const HOUSE: FeatureInfo = { id: 'osm:way/1', class: 'building', height: 5 };
@@ -15,16 +15,17 @@ const PART: FeatureInfo = {
 const CAMPUS: FeatureInfo = { id: 'osm:way/3', class: 'building_school' };
 const FEATURES = [HOUSE, PART, CAMPUS];
 
-/** Reads of a ground where `at` says which class and feature each sample has. */
+/** Reads of a ground where `at` says which class and feature each sample has: of a click by default. */
 function read(
   at: (x: number, y: number) => readonly [string, number],
   cell: readonly [number, number] = [10, 10],
   dropped = -1,
+  reading: typeof readGround = readGround,
 ) {
   const rects: ReadRect[] = [];
   const answers: (() => void)[] = [];
   const done = vi.fn<(ground: TouchedGround | undefined) => void>();
-  readGround(
+  reading(
     {
       request(_fbo, attachment, rect, data, retired) {
         rects.push(rect);
@@ -86,4 +87,24 @@ it('stays inside what is drawn, and answers once also when a read is lost', () =
   expect(lost.done.mock.calls).toEqual([[undefined]]);
   expect(read(() => ['grass', 0], [-90, 10]).done.mock.calls).toEqual([[undefined]]);
   expect(read(() => ['road_minor', 0]).done.mock.calls).toEqual([[undefined]]);
+});
+
+it('reads as much round a place as is asked, whether or not anything there answers a click', () => {
+  let patch: Patch | undefined;
+  const { rects } = read(
+    (x) => (x < 24 ? ['road_minor', 0] : ['farmland', 1]),
+    [10, 10],
+    -1,
+    (reads, at, frame) => readPatch(reads, at, frame, [6, 3], (found) => (patch = found)),
+  );
+  expect([patch!.kindAt(0, 0), patch!.kindAt(3, 0)]).toEqual([undefined, 'grass']);
+  expect([patch!.classAt(0, 0), patch!.classAt(3, 0)]).toEqual(['road_minor', 'farmland']);
+  expect(patch!.featureAt(3, 0)).toBe(HOUSE);
+  expect([patch!.readAt(5, 0), patch!.readAt(7, 0), patch!.readAt(0, 4)]).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(patch!.classAt(7, 0)).toBeUndefined();
+  for (const { width, height } of rects) expect([width, height]).toEqual([25, 13]);
 });
