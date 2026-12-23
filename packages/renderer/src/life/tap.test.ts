@@ -472,7 +472,8 @@ it('answers a bark nearest-first with deterministic delays, six dogs maximum and
     [tap, { ...tap, id: 12 }],
   );
   // The clicked one at once, whatever it shows, though clicked twice.
-  for (const [owner, , mood] of clicked.mock.calls) expect([owner, mood]).toEqual([dogs[0], 'bark']);
+  for (const [owner, , mood] of clicked.mock.calls)
+    expect([owner, mood]).toEqual([dogs[0], 'bark']);
   expect(spy.mock.calls.map(([owner]) => owner)).toEqual(dogs.slice(1, 6));
   spy.mock.calls.forEach((args, i) => expect(args[5]).toBeCloseTo([0.4, 0.6, 0.8, 1, 1.2][i]!));
 });
