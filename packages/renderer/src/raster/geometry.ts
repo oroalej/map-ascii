@@ -105,6 +105,7 @@ import {
   CURVE_M,
   distinct,
   restoreJoints,
+  roomBeside,
   roundLine,
   type RoadPath,
 } from './road-lines';
@@ -789,39 +790,51 @@ type TileRoad = {
   rounded: readonly (readonly TilePoint[])[];
 };
 
+/** A feature and its geometry, in units of `EXTENT`. */
+type TileFeature = { feature: TileFeatureLike; rings: readonly TilePoint[][] };
+
 /**
  * A tile's streets, by feature: all of them at once, as each is drawn by how it meets the others.
  * The region's are apart, as they are drawn under the city's.
  */
 function tileRoads(
-  layers: readonly { features: readonly TileFeatureLike[]; scale: number }[],
+  features: readonly TileFeature[],
   unitMeters: number,
 ): Map<TileFeatureLike, TileRoad> {
   const out = new Map<TileFeatureLike, TileRoad>();
+  const room = roomBeside(
+    features
+      .filter(
+        ({ feature: { type, properties: p } }) =>
+          type === 3 &&
+          isBuilding(String(p.class)) &&
+          Number(p.height) > 0 &&
+          p.region !== true &&
+          p.detail_overhead !== true,
+      )
+      .map(({ rings }) => rings),
+    unitMeters,
+  );
   for (const region of [false, true]) {
-    const roads = layers.flatMap(({ features, scale }) =>
-      features
-        .filter(
-          ({ type, properties: p }) =>
-            type === 2 &&
-            roadClasses.has(String(p.class)) &&
-            (p.region === true) === region &&
-            (region || !p.detail_route),
-        )
-        .map((feature) => ({
-          feature,
-          lines: feature
-            .loadGeometry()
-            .map((line) => line.map((p) => ({ x: p.x * scale, y: p.y * scale }))),
-        })),
+    const roads = features.filter(
+      ({ feature: { type, properties: p } }) =>
+        type === 2 &&
+        roadClasses.has(String(p.class)) &&
+        (p.region === true) === region &&
+        (region || !p.detail_route),
     );
-    const lines = restoreJoints(roads.flatMap((road) => road.lines));
-    const paths = bendRoads(lines.map(distinct), unitMeters);
+    const lines = restoreJoints(roads.flatMap(({ rings }) => rings));
+    const widths = roads.flatMap(({ feature, rings }) =>
+      rings.map(() => Number(feature.properties.width) || DEFAULT_ROAD_WIDTH_M),
+    );
+    const paths = bendRoads(lines.map(distinct), unitMeters, (curve, sharing) =>
+      room(curve, Math.max(...sharing.map((line) => widths[line]!))),
+    );
     let next = 0;
-    for (const { feature, lines: own } of roads) {
-      const mine = paths.slice(next, next + own.length);
+    for (const { feature, rings } of roads) {
+      const mine = paths.slice(next, next + rings.length);
       out.set(feature, {
-        lines: lines.slice(next, (next += own.length)),
+        lines: lines.slice(next, (next += rings.length)),
         paths: mine,
         rounded: mine.map((path) => roundLine(path, unitMeters, ROAD_ROUNDING).points),
       });
@@ -988,19 +1001,26 @@ export function buildTileGeometry(
   // local to a decode, including failed parses, so archives cannot grow it forever.
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
 
-  // Read once: a street's own feature is where its joints with the others are found again.
+  // Read before anything is built: how a street is drawn depends on the others and the buildings.
   const read = new Map(
     Object.entries(layers)
       .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
-      .map(([name, layer]) => [
-        name,
-        {
-          features: Array.from({ length: layer.length }, (_, f) => layer.feature(f)),
-          scale: EXTENT / layer.extent,
-        },
-      ]),
+      .map(([name, layer]): [string, TileFeature[]] => {
+        const scale = EXTENT / layer.extent;
+        return [
+          name,
+          Array.from({ length: layer.length }, (_, f) => {
+            const feature = layer.feature(f);
+            const rings = feature
+              .loadGeometry()
+              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+            return { feature, rings };
+          }),
+        ];
+      }),
   );
-  const streets = unitMeters === undefined ? undefined : tileRoads([...read.values()], unitMeters);
+  const streets =
+    unitMeters === undefined ? undefined : tileRoads([...read.values()].flat(), unitMeters);
 
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {
@@ -1020,8 +1040,7 @@ export function buildTileGeometry(
       continue;
     }
     if (skippedLayers.has(name)) continue;
-    const { features, scale } = read.get(name)!;
-    for (const [f, feature] of features.entries()) {
+    for (const [f, { feature, rings }] of read.get(name)!.entries()) {
       const className = String(feature.properties.class ?? '');
       const cls = classId(cellClassName(className, feature.properties.kind));
       if (cls === 0) continue;
@@ -1054,9 +1073,9 @@ export function buildTileGeometry(
 
       // Place names are only labels: a point per place, never drawn as cells.
       if (className === 'place_label') {
-        const point = feature.type === 1 ? feature.loadGeometry()[0]?.[0] : undefined;
+        const point = feature.type === 1 ? rings[0]?.[0] : undefined;
         if (typeof text === 'string' && point && tile) {
-          const [plng, plat] = tileToLngLat(tile, { x: point.x * scale, y: point.y * scale });
+          const [plng, plat] = tileToLngLat(tile, point);
           const { place, subdivision_label: subdivisionLabel } = feature.properties;
           labels.push({
             id,
@@ -1210,10 +1229,6 @@ export function buildTileGeometry(
         crowns.indices.push(...base);
       };
       const isTree = className === 'tree' && !isRegion;
-
-      const rings = feature
-        .loadGeometry()
-        .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
 
       if (!isRegion && feature.properties.detail_route) {
         if (vendorRestricted) life.restrictVendors(id);
