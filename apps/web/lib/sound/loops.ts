@@ -9,9 +9,9 @@ import {
   filter,
   mix,
   noise,
+  nth,
   puff,
   pulses,
-  radiate,
   type Rand,
   resonate,
   SOUND_RATE,
@@ -22,6 +22,11 @@ import {
   voice,
 } from './dsp';
 import { MUSIC } from './music';
+import { BREEZE_LOOPS } from './breeze';
+import { DEVOTION_LOOPS } from './devotion';
+import { ENGINE_LOOPS } from './engines';
+import { HAND_LOOPS } from './hands';
+import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
@@ -89,16 +94,12 @@ export const LOOPS: Record<LoopName, Build> = {
     return roar.map((v, i) => v * (0.7 + 0.5 * near[i]!) + tires[i]! * (0.05 + 0.06 * far[i]!));
   },
 
-  // Tires on a wet street: they throw the film of water up in a wide hiss, wave after wave.
+  // Tires on a wet street: a soft wash that comes and goes.
   wetRoad(rand) {
-    const n = buffer(5).length;
+    const n = buffer(6).length;
     const pass = swell(n, 5, rand);
-    const spray = filter(filter(noise(n, rand), 'high', 1100, 0.6), 'low', 6500, 0.6);
-    const film = filter(noise(n, rand), 'band', 750, 0.8);
-    const flicker = swell(n, 60, rand);
-    return spray.map(
-      (v, i) => (v * (0.8 + 0.3 * flicker[i]!) + film[i]! * 0.5) * (0.35 + 0.65 * pass[i]! ** 2),
-    );
+    const film = filter(filter(noise(n, rand), 'band', 620, 0.6), 'low', 1400, 0.6);
+    return film.map((v, i) => v * (0.15 + 0.85 * pass[i]! ** 2));
   },
 
   // Steady rain: far drops merge into a hiss; near ones tick on leaves and roofs or plink in puddles.
@@ -114,22 +115,6 @@ export const LOOPS: Record<LoopName, Build> = {
     for (let i = 0; i < 40; i++)
       bubble(out, 5 * rand(), between(rand, 1400, 3800), 0.05 + 0.3 * rand() ** 3);
     return out;
-  },
-
-  // Wind: gusts raise both the loudness and the pitch of the rush, and stir the leaves.
-  wind(rand) {
-    const n = buffer(6).length;
-    const gust = swell(n, 5, rand);
-    const low = gust.map((g) => 170 + 330 * g);
-    const whistle = gust.map((g) => 480 + 420 * g);
-    const rush = filter(noise(n, rand), 'band', low, 0.8);
-    const howl = filter(noise(n, rand), 'band', whistle, 9);
-    const leaves = filter(noise(n, rand), 'band', 3000, 0.6);
-    const flutter = swell(n, 40, rand);
-    return rush.map((v, i) => {
-      const g = gust[i]!;
-      return v * (0.35 + g) + howl[i]! * g * 0.8 + leaves[i]! * g * g * (0.05 + 0.16 * flutter[i]!);
-    });
   },
 
   // A river bank: soft laps of low noise, each trailing a run of bubbles.
@@ -238,114 +223,6 @@ export const LOOPS: Record<LoopName, Build> = {
     return out;
   },
 
-  // A tricycle: a small single-cylinder motorcycle straining under its sidecar. Each explosion pops
-  // through a thin short exhaust, and the sidecar's sheet metal rattles along.
-  tricycle(rand) {
-    const n = buffer(4).length;
-    const out = resonate(
-      pulses(n, 188, 0.0028, rand, { jitter: 0.07, hiss: 0.9, wobble: 0.4 }),
-      [
-        [150, 2.5, 1],
-        [430, 3.5, 1],
-        [820, 4, 0.8],
-        [1450, 4, 0.5],
-        [2500, 3, 0.25],
-      ],
-      0.25,
-    );
-    const bumps = swell(n, 11, rand);
-    for (let k = 0; k < 188; k++) {
-      // Loose panels hit after some of the explosions, harder over bumps.
-      if (rand() < 0.35) continue;
-      const time = ((k + 0.5 * rand()) / 188) * 4;
-      const g = 0.16 * rand() * (0.15 + bumps[Math.floor((k / 188) * n)]! ** 2);
-      for (const f of [1870, 3130, 4270])
-        strike(out, time, f * between(rand, 0.97, 1.03), 0.004, g * between(rand, 0.3, 1));
-    }
-    return radiate(out, 5000, 230);
-  },
-
-  // A lone motorcycle: the same engine revving freely through a proper muffler, so smoother.
-  motorcycle(rand) {
-    const n = buffer(4).length;
-    const out = resonate(
-      pulses(n, 372, 0.0022, rand, { jitter: 0.02, hiss: 0.45, wobble: 0.9, pattern: [1, 0.8] }),
-      [
-        [190, 2, 1],
-        [380, 3, 0.7],
-        [700, 3, 0.7],
-        [1250, 3, 0.45],
-      ],
-      0.25,
-    );
-    // Chain and cooling-fin whirr.
-    mix(out, filter(noise(n, rand), 'band', 2600, 0.8), 0.035);
-    return radiate(out, 3600, 260);
-  },
-
-  // A passing car: mostly tyre hush around 900 Hz over a faint four-cylinder hum.
-  car(rand) {
-    const n = buffer(5).length;
-    const tyres = filter(filter(noise(n, rand), 'band', 850, 0.6), 'low', 2200);
-    const road = filter(noise(n, rand), 'band', 160, 0.7);
-    const texture = swell(n, 30, rand);
-    const hum = resonate(
-      pulses(n, 380, 0.004, rand, { jitter: 0.012, hiss: 0.1, pattern: [1, 0.85, 0.95, 0.88] }),
-      [
-        [76, 2, 1],
-        [160, 2, 0.5],
-      ],
-    );
-    const out = tyres.map((v, i) => v * (0.85 + 0.3 * texture[i]!) + road[i]! * 0.9);
-    return filter(mix(out, hum, 0.22), 'high', 45);
-  },
-
-  // A jeepney or bus diesel: slow uneven firing, and on every injection the block rings like a
-  // hammered pot (the clatter).
-  diesel(rand) {
-    const n = buffer(4).length;
-    const fires = 124;
-    const pattern = [1, 0.78, 0.94, 0.7];
-    const out = resonate(
-      pulses(n, fires, 0.006, rand, { jitter: 0.03, hiss: 0.5, pattern }),
-      [
-        [62, 2, 1.2],
-        [125, 2.5, 1],
-        [270, 3, 0.7],
-        [520, 3, 0.4],
-      ],
-      0.1,
-    );
-    for (let k = 0; k < fires; k++) {
-      const time = ((k + 0.93 + 0.05 * rand()) / fires) * 4;
-      const g = 0.24 * pattern[k % 4]! * between(rand, 0.5, 1.1);
-      for (const f of [1180, 1730, 2480, 3350])
-        strike(out, time, f * between(rand, 0.96, 1.04), 0.0035, g * between(rand, 0.35, 1));
-    }
-    // Radiator fan and intake.
-    mix(out, filter(noise(n, rand), 'band', 700, 0.5), 0.07);
-    return radiate(out, 4200, 130);
-  },
-
-  // A pump boat: a single-cylinder engine with an open pipe, putt-putting over its own wash.
-  motorboat(rand) {
-    const n = buffer(4).length;
-    const out = resonate(
-      pulses(n, 84, 0.005, rand, { jitter: 0.05, hiss: 0.9, wobble: 0.2 }),
-      [
-        [105, 2.5, 1.2],
-        [310, 3.5, 1],
-        [560, 4, 0.7],
-        [1050, 4, 0.35],
-      ],
-      0.25,
-    );
-    const wash = filter(noise(n, rand), 'band', 900, 0.5);
-    const surge = swell(n, 8, rand);
-    for (let i = 0; i < n; i++) out[i]! += wash[i]! * (0.03 + 0.06 * surge[i]!);
-    return radiate(out, 3500, 190);
-  },
-
   // Paddling: the blade dips with a soft plop, pulls a swirl of water, and lifts out dripping.
   paddle(rand) {
     const n = buffer(5.2).length;
@@ -408,8 +285,9 @@ export const LOOPS: Record<LoopName, Build> = {
     return out;
   },
 
-  // A plaza murmur: people talking over each other in phrases of random vowels, a few steps away.
-  crowd(rand) {
+  // A plaza murmur: people talking over each other in phrases of random vowels, a few steps away:
+  // mostly men, or mostly women and a child.
+  crowd(rand, take) {
     const seconds = 4.4;
     const near = buffer(seconds);
     const vowels = [
@@ -420,7 +298,11 @@ export const LOOPS: Record<LoopName, Build> = {
       [380, 850],
       [600, 1600],
     ] as const;
-    for (const base of [108, 126, 142, 196, 228]) {
+    const voices = [
+      [108, 126, 142, 196, 228],
+      [118, 188, 206, 238, 292],
+    ];
+    for (const base of nth(voices, take)) {
       let time = seconds * rand();
       const end = time + seconds - 0.7;
       while (time < end) {
@@ -577,20 +459,31 @@ export const LOOPS: Record<LoopName, Build> = {
   },
 
   // Passers-by: sandals flap (the sole lands, then slaps the heel), shoes knock heel and toe, and
-  // everyone keeps their own pace, coming near and going off.
-  steps(rand) {
+  // everyone keeps their own pace, coming near and going off. Or most of them in shoes, in more
+  // of a hurry.
+  steps(rand, take) {
     const seconds = 6;
     const out = buffer(seconds);
     const n = out.length;
     const scuff = filter(noise(16384, rand), 'band', 2300, 0.5);
     const sole = filter(noise(8192, rand), 'band', 480, 0.7);
-    for (const [paces, sandals, size, level] of [
-      [11, true, 1, 1],
-      [10, false, 0.9, 0.9],
-      [12, true, 1.2, 0.6],
-      [11, false, 1.15, 0.45],
-      [13, true, 1.35, 0.35],
-    ] as const) {
+    const walkers = [
+      [
+        [11, true, 1, 1],
+        [10, false, 0.9, 0.9],
+        [12, true, 1.2, 0.6],
+        [11, false, 1.15, 0.45],
+        [13, true, 1.35, 0.35],
+      ],
+      [
+        [13, false, 1.25, 1],
+        [9, true, 0.8, 0.8],
+        [14, false, 1.05, 0.6],
+        [12, true, 1.3, 0.6],
+        [10, false, 0.85, 0.5],
+      ],
+    ] as const;
+    for (const [paces, sandals, size, level] of nth<(typeof walkers)[number]>(walkers, take)) {
       const near = swell(n, 2, rand);
       const offset = rand();
       for (let k = 0; k < paces; k++) {
@@ -621,5 +514,10 @@ export const LOOPS: Record<LoopName, Build> = {
   ...MUSIC,
   ...WATER,
   ...PLACE_LOOPS,
+  ...ENGINE_LOOPS,
   ...VEHICLE_LOOPS,
+  ...PARADE_LOOPS,
+  ...DEVOTION_LOOPS,
+  ...BREEZE_LOOPS,
+  ...HAND_LOOPS,
 };

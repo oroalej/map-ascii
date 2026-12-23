@@ -67,6 +67,8 @@ export type EmojiCue = {
   mood: EmojiMood;
   pair?: string;
   order?: 0 | 1;
+  /** Answers a click on them, so it shows whatever else they are at or saying. */
+  poke?: true;
 };
 export type EmojiRequest = {
   owner: object;
@@ -76,6 +78,8 @@ export type EmojiRequest = {
   speaking: boolean;
   duration?: number;
   expires: number;
+  /** `EmojiCue.poke`: at once, in the place of whatever shows. */
+  poke?: true;
 };
 export type PointerEvent = { owner: object; mood: 'scared' | 'happy' | 'relaxed' | 'mosquito' };
 export type Temperament = 'neutral' | 'cheerful' | 'grumpy' | 'sleepy';
@@ -440,6 +444,19 @@ export class PeddlerEmojiObserver {
   cue(owner: PeddlerOwner) {
     return this.tracks.get(owner)?.cue;
   }
+  /** Answers a click at once, in the place of whatever shows. */
+  poke(owner: PeddlerOwner, mood: EmojiMood): boolean {
+    const t = this.tracks.get(owner);
+    if (!t) return false;
+    t.cue = {
+      id: `peddler-emoji:${owner.identity}:${++t.serial}`,
+      subject: 'person',
+      mood,
+      poke: true,
+    };
+    t.until = this.clock + EMOJI.duration;
+    return true;
+  }
   step(dt: number, env: LifeEnv, observations: readonly EmojiObservation[]) {
     this.clock += dt;
     const shown = new Set(observations.filter((o) => o.eligible).map((o) => o.owner));
@@ -481,7 +498,7 @@ export class PeddlerEmojiObserver {
         t.attempt = this.clock + EMOJI.peddler.window;
         if (this.clock >= t.cooldown && t.rng() < EMOJI.peddler.chance) t.pending = pick();
       }
-      if (o.speaking) {
+      if (o.speaking && !t.cue?.poke) {
         t.cue = undefined;
         continue;
       }
@@ -583,12 +600,11 @@ export class EmojiObserver {
     for (const r of requests.slice(0, 32)) {
       const o = observations.find((candidate) => candidate.owner === r.owner);
       const t = this.memory.get(r.owner);
-      if (
-        !r.eligible ||
+      if (!r.eligible || o?.eligible === false || r.expires < clock) continue;
+      if (r.poke) this.makeRoom(t?.group);
+      else if (
         r.speaking ||
-        o?.eligible === false ||
         o?.speaking ||
-        r.expires < clock ||
         t?.group ||
         this.size >= EMOJI.capacity ||
         (t?.requestedAt !== undefined && clock - t.requestedAt < 1)
@@ -601,7 +617,13 @@ export class EmojiObserver {
         members: [
           {
             owner: r.owner,
-            cue: { id: this.memory.id(), subject: r.subject, mood: r.mood, order: 0 },
+            cue: {
+              id: this.memory.id(),
+              subject: r.subject,
+              mood: r.mood,
+              order: 0,
+              ...(r.poke && { poke: true }),
+            },
           },
         ],
         end: clock + Math.max(0, r.duration ?? EMOJI.duration),
@@ -612,6 +634,13 @@ export class EmojiObserver {
       state.eligible = true;
       state.speaking = false;
     }
+  }
+  /** The answer to a poke takes the place of what they show, or else of the oldest one around. */
+  private makeRoom(own?: Group) {
+    if (own) this.memory.retire(own);
+    if (this.size < EMOJI.capacity) return;
+    const groups = [...this.groups];
+    this.memory.retire(groups.find((g) => !g.members[0]?.cue.poke) ?? groups[0]!);
   }
   private admit(
     o: EmojiObservation,
@@ -922,7 +951,7 @@ export class EmojiObserver {
         this.clock >= g.end ||
         g.members.some((e) => {
           const t = this.memory.get(e.owner);
-          return !t?.eligible || t.speaking;
+          return !t?.eligible || (t.speaking && !e.cue.poke);
         })
       )
         this.memory.retire(g);

@@ -2,33 +2,13 @@
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { expect, it } from 'vitest';
 import { calls, crowds, loopLevels } from './mix';
+import { ground, HALF, scene } from './scene.test-utils';
 
 const agent = (vehicle: SoundingAgent['vehicle'], lng = 0, lat = 0): SoundingAgent => ({
   kind: 'vehicle',
   vehicle: vehicle!,
-  lng,
-  lat,
-});
-const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
-  zoom: 19,
-  bounds: [-1, -1, 1, 1],
-  watched: true,
-  minutes: 12 * 60,
-  weekday: 1,
-  month: 6,
-  bursts: [],
-  scene: [],
-  places: [],
-  sunAltitude: 60,
-  rain: 0,
-  wind: 0,
-  gust: 0,
-  storm: false,
-  agents: [],
-  cover: {},
-  side: {},
-  shops: 0,
-  ...over,
+  lng: lng * HALF,
+  lat: lat * HALF,
 });
 const gain = (name: Parameters<ReturnType<typeof loopLevels>['get']>[0], s: Surroundings) =>
   loopLevels(s).get(name)?.gain ?? 0;
@@ -50,14 +30,14 @@ it('hears a vehicle from its side, louder up close and at the center', () => {
 it('groups engines, and leaves out what is parked or adrift', () => {
   const agents = [
     agent('jeepney', 0.5),
-    agent('jeepney', -0.5),
+    agent('jeepney', -0.3),
     agent('bus'),
     { ...agent('car'), parked: true },
     agent('bicycle'),
     { ...agent('motorboat'), kind: 'boat' as const },
   ];
   const heard = crowds(scene({ agents }));
-  expect(heard.get('diesel')!.pan).toBeCloseTo(0);
+  expect(heard.get('diesel')!.pan).toBeCloseTo(-0.3);
   expect([...heard.keys()].sort()).toEqual([
     'airBrake',
     'bicycle',
@@ -69,6 +49,18 @@ it('groups engines, and leaves out what is parked or adrift', () => {
   expect(
     gain('paddle', scene({ agents: [{ ...agent('banca'), kind: 'boat', wake: 0.5 }] })),
   ).toBeGreaterThan(0);
+});
+
+it('hears the vehicle that passes, never a street full of engines', () => {
+  const engines = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
+  const together = (agents: SoundingAgent[]) =>
+    Math.hypot(...engines.map((name) => gain(name, scene({ agents }))));
+  const one = together([agent('jeepney')]);
+  expect(together(Array.from({ length: 20 }, () => agent('jeepney')))).toBeCloseTo(one);
+  const jam = (['jeepney', 'tricycle', 'motorcycle', 'car', 'bus', 'truck'] as const).flatMap(
+    (vehicle) => [agent(vehicle), agent(vehicle, 0.1)],
+  );
+  expect(together(jam)).toBeLessThan(1.05 * one);
 });
 
 it('needs a crowd for a murmur', () => {
@@ -83,27 +75,27 @@ it('needs a crowd for a murmur', () => {
 it('follows the weather, the water and the night', () => {
   expect(gain('rain', scene({ rain: 1, zoom: 8 }))).toBeGreaterThan(0);
   expect(gain('wind', scene({ wind: 1.5 }))).toBeGreaterThan(gain('wind', scene({ wind: 0.7 })));
-  const river = { water_river: 0.3 } as const;
-  expect(gain('water', scene({ cover: river }))).toBeGreaterThan(0);
-  expect(gain('water', scene({ cover: river, zoom: 13 }))).toBe(0);
+  const river = ground({ water_river: 0.3 });
+  expect(gain('water', scene(river))).toBeGreaterThan(0);
+  expect(gain('water', scene({ ...river, zoom: 13 }))).toBe(0);
   // A river's banks hold an area of water around its middle line.
-  const banks = scene({ cover: { ...river, water_area: 0.2 } });
+  const banks = scene(ground({ water_river: 0.3, water_area: 0.2 }));
   expect([...loopLevels(banks).keys()]).toEqual(['water']);
-  const pond = scene({ cover: { water_area: 0.2 }, side: { water_area: -0.5 } });
+  const pond = scene(ground({ water_area: 0.2 }, -0.5));
   expect([...loopLevels(pond).keys()]).toEqual(['pond']);
   expect(loopLevels(pond).get('pond')!.pan).toBeLessThan(0);
-  const field = { farmland: 0.6 } as const;
-  expect(gain('crickets', scene({ cover: field }))).toBe(0);
-  const night = scene({ cover: field, sunAltitude: -20 });
+  const field = ground({ farmland: 0.6 });
+  expect(gain('crickets', scene(field))).toBe(0);
+  const night = scene({ ...field, sunAltitude: -20 });
   expect(gain('crickets', night)).toBeGreaterThan(gain('crickets', { ...night, rain: 1 }));
   expect(gain('frogs', night)).toBeGreaterThan(0);
 });
 
 it('has roosters around houses, most at dawn, only where the pack gives them hours', () => {
-  const cover = { building: 0.4 } as const;
+  const homes = ground({ building: 0.4 });
   const hours = { from: 22, to: 7 };
   const rate = (over: Partial<Surroundings>, roosters: typeof hours | undefined = hours) =>
-    calls(scene({ cover, ...over }), roosters && { roosters: { hours: roosters } }).find(
+    calls(scene({ ...homes, ...over }), roosters && { roosters: { hours: roosters } }).find(
       (c) => c.name === 'rooster',
     )?.perMinute ?? 0;
   const dawn = { minutes: 5 * 60, sunAltitude: -12 };
@@ -112,7 +104,7 @@ it('has roosters around houses, most at dawn, only where the pack gives them hou
   expect(rate({ minutes: 20 * 60, sunAltitude: -20 })).toBe(0);
   expect(rate({ ...dawn, rain: 1 })).toBe(0);
   expect(rate({ ...dawn, zoom: 14 })).toBe(0);
-  expect(calls(scene({ cover, ...dawn })).some((c) => c.name === 'rooster')).toBe(false);
+  expect(calls(scene({ ...homes, ...dawn })).some((c) => c.name === 'rooster')).toBe(false);
 });
 
 const person = (over: Partial<SoundingAgent> = {}): SoundingAgent => ({
@@ -141,7 +133,7 @@ it('sounds sirens only with the lights on', () => {
   expect(gain('fireSiren', called)).toBeGreaterThan(0);
 });
 
-it('hears crossings, ball games, a parade and the places that play', () => {
+it('hears crossings, ball games, an event’s crowd and the places that play', () => {
   const line = { points: [], paints: [] };
   const agents = [
     { ...agent(undefined), line: { ...line, short: true } },
@@ -149,15 +141,13 @@ it('hears crossings, ball games, a parade and the places that play', () => {
     person({ prop: 'ball' }),
     person({ event: true }),
   ];
-  const places = [{ kind: 'carnival' as const, lng: 0.5, lat: 0 }];
+  const places = [{ kind: 'carnival' as const, lng: 0.5 * HALF, lat: 0 }];
   expect([...crowds(scene({ agents, places })).keys()].sort()).toEqual([
     'bounce',
     'carnival',
     'crossingBell',
-    'crowd',
+    'throng',
   ]);
-  expect(crowds(scene({ agents, event: 'parade' })).has('drums')).toBe(true);
-  expect(crowds(scene({ agents, event: 'mass' })).has('drums')).toBe(false);
 });
 
 it('takes the agents as the simulation packs them', () => {
@@ -174,15 +164,30 @@ it('takes the agents as the simulation packs them', () => {
   expect(names({ ...train, parked: true })).toEqual([]);
 });
 
+it('hears a little cloud softer than the rain itself, the nearer the louder, and never lowers that', () => {
+  const cloud = (lng: number, over: Partial<Surroundings> = {}) =>
+    scene({ showers: [{ lng: lng * HALF, lat: 0, rain: 1 }], ...over });
+  const here = gain('rain', cloud(0));
+  expect(here).toBeGreaterThan(gain('rain', cloud(0.6)));
+  expect(here).toBeLessThan(gain('rain', scene({ rain: 1 })));
+  expect(loopLevels(cloud(0.6)).get('rain')!.pan).toBeGreaterThan(0);
+  expect(gain('rain', cloud(5))).toBe(0);
+  // From as far up as one can be made, it is heard at the edge of the view too.
+  const above = (lng: number) => gain('rain', cloud(lng, viewFrom(17, 0)));
+  expect(above(4.5)).toBeGreaterThan(0.3 * above(0));
+  for (const rain of [0.05, 1])
+    expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
+});
+
 it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
-  const cover = { building: 0.4, trees: 0.2 } as const;
-  const storm = scene({ cover, rain: 1, storm: true });
+  const town = ground({ building: 0.4, trees: 0.2 });
+  const storm = scene({ ...town, rain: 1, storm: true });
   expect(gain('tinRoof', storm)).toBeGreaterThan(0);
   const stormy = calls(storm).map((c) => c.name);
   expect(stormy).toContain('thunder');
   for (const name of ['chirp', 'kids', 'broom'] as const) expect(stormy).not.toContain(name);
   // A passing shower is no storm, and drums as hard as it rains.
-  const shower = scene({ cover, rain: 0.6 });
+  const shower = scene({ ...town, rain: 0.6 });
   expect(calls(shower).map((c) => c.name)).not.toContain('thunder');
   for (const name of ['rain', 'tinRoof'] as const) {
     expect(gain(name, shower)).toBeGreaterThan(0);
@@ -192,7 +197,7 @@ it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their
     cicadas: { hours: { from: 6, to: 18 }, months: [6] },
     geckos: { hours: { from: 18, to: 5 } },
   };
-  const day = scene({ cover });
+  const day = scene(town);
   expect(loopLevels(day, local).has('cicadas')).toBe(true);
   expect(loopLevels({ ...day, month: 1 }, local).has('cicadas')).toBe(false);
   expect(loopLevels({ ...day, minutes: 19 * 60 }, local).has('cicadas')).toBe(false);
@@ -202,10 +207,10 @@ it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their
 });
 
 it('hums like a city from afar by its own rhythm, and hisses over wet streets', () => {
-  const far = scene({ zoom: 14, cover: { building: 0.4 }, minutes: 7.5 * 60 });
+  const far = scene({ zoom: 14, ...ground({ building: 0.4 }), minutes: 7.5 * 60 });
   expect(gain('cityHum', far)).toBeGreaterThan(1.5 * gain('cityHum', { ...far, minutes: 60 }));
   expect(gain('cityHum', far)).toBeGreaterThan(gain('cityHum', { ...far, zoom: 19 }));
-  expect(gain('cityHum', { ...far, cover: { farmland: 1 } })).toBe(0);
+  expect(gain('cityHum', { ...far, ...ground({ farmland: 1, building: 0.02 }) })).toBe(0);
   const street = scene({ agents: [agent('car')] });
   expect(gain('wetRoad', street)).toBe(0);
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
@@ -218,4 +223,178 @@ it('hears more dogs and fewer horns late at night', () => {
   const night = { minutes: 60, sunAltitude: -50 };
   expect(rate('bark', night)).toBeGreaterThan(rate('bark', {}));
   expect(rate('jeepHorn', night)).toBeLessThan(rate('jeepHorn', {}));
+});
+
+/** The view from `zoom`, about 1920 by 1080 pixels large, `meters` north of what is at 0, 0. */
+const viewFrom = (zoom: number, meters: number): Partial<Surroundings> => {
+  const half = 279 * 2 ** (18 - zoom);
+  const lat = meters / 111_200;
+  const [w, h] = [half / 111_200, (0.56 * half) / 111_200];
+  return { zoom, bounds: [-w, lat - h, w, lat + h] };
+};
+
+it('keeps every sound to its reach in meters, whatever the zoom', () => {
+  const jeep = { agents: [agent('jeepney')] };
+  for (const zoom of [15.5, 16, 17, 18]) {
+    expect(gain('diesel', scene({ ...jeep, ...viewFrom(zoom, 0) }))).toBeGreaterThan(0);
+    expect(gain('diesel', scene({ ...jeep, ...viewFrom(zoom, 200) }))).toBe(0);
+  }
+  // What has left the screen is silent, unless it is still close by.
+  const siren = { ...agent('ambulance'), beacon: { half: 0, colors: [0, 1] } as const };
+  const called = (zoom: number, meters: number) =>
+    gain('siren', scene({ agents: [siren], ...viewFrom(zoom, meters) }));
+  expect(called(16, 300)).toBeGreaterThan(0);
+  expect(called(19, 300)).toBe(0);
+  expect(called(19, 110)).toBeGreaterThan(0);
+});
+
+it('grows louder and clearer on the way there', () => {
+  const at = (meters: number) =>
+    loopLevels(scene({ agents: [agent('jeepney')], ...viewFrom(18, meters) })).get('diesel')!;
+  expect(at(0).gain).toBeGreaterThan(1.3 * at(40).gain);
+  expect(at(0).gain).toBeGreaterThan(2.5 * at(80).gain);
+  expect(at(80).gain).toBeGreaterThan(2 * at(95).gain);
+  expect(at(0).near!).toBeGreaterThan(at(80).near!);
+  expect(at(80).near!).toBeGreaterThan(at(95).near!);
+  // So do the horns, the animals and whoever walks by.
+  const call = (vehicle: SoundingAgent['vehicle'], kind: SoundingAgent['kind'], meters: number) =>
+    calls(scene({ agents: [{ ...agent(vehicle), kind }], ...viewFrom(18, meters) }))[0]!;
+  for (const [vehicle, kind] of [
+    ['jeepney', 'vehicle'],
+    [undefined, 'dog'],
+  ] as const) {
+    const [here, away] = [call(vehicle, kind, 0), call(vehicle, kind, 80)];
+    expect(here.gain).toBeGreaterThan(2 * away.gain);
+    expect(here.perMinute).toBeGreaterThan(away.perMinute);
+  }
+});
+
+it('has nothing but nature in the wilderness', () => {
+  const wild = scene({
+    ...ground({ trees: 0.6, grass: 0.3, water_stream: 0.001 }),
+    wind: 0.7,
+    gust: 0.5,
+  });
+  const local = { churches: [{ id: 'a', lng: 0.02, lat: 0 }], schedules: { worship: [] } };
+  expect([...loopLevels(wild, local).keys()].sort()).toEqual(['gale', 'grass', 'leaves', 'wind']);
+  expect(calls(wild, local).filter((c) => c.perMinute > 0 && c.gain > 0)).toMatchObject([
+    { name: 'chirp' },
+  ]);
+});
+
+it('swells with the gust that crosses the view, in what it bends', () => {
+  const lawn = (over: Partial<Surroundings>) => scene({ ...ground({ grass: 0.5 }), ...over });
+  const wood = (over: Partial<Surroundings>) => scene({ ...ground({ trees: 0.5 }), ...over });
+  const crest = { wind: 1, gust: 1 };
+  expect(gain('grass', lawn(crest))).toBeGreaterThan(3 * gain('grass', lawn({ wind: 1 })));
+  expect(gain('leaves', wood(crest))).toBeGreaterThan(3 * gain('leaves', wood({ wind: 1 })));
+  expect(gain('leaves', lawn(crest))).toBe(0);
+  const field = scene({ ...ground({ farmland: 0.5, shrubs: 0.1 }, -0.5), ...crest });
+  expect(gain('rice', field)).toBeGreaterThan(gain('hedge', field));
+  expect(gain('hedge', field)).toBeGreaterThan(0);
+  expect(gain('grass', field)).toBe(0);
+  expect(loopLevels(field).get('rice')!.pan).toBeLessThan(0);
+  // The top of the sound opens as the leaves bend.
+  const near = (over: Partial<Surroundings>) => loopLevels(wood(over)).get('leaves')!.near!;
+  expect(near(crest)).toBeGreaterThan(near({ wind: 1 }));
+  for (const wind of [0.7, 1])
+    expect(gain('leaves', wood({ wind: wind + 0.3, gust: 1 }))).toBeGreaterThan(
+      1.25 * gain('leaves', wood({ wind, gust: 1 })),
+    );
+  expect(gain('gale', lawn(crest))).toBeGreaterThan(gain('gale', lawn({ wind: 0.7, gust: 1 })));
+  expect(gain('gale', lawn({ wind: 1 }))).toBe(0);
+  const names = (s: Surroundings) => calls(s).flatMap((c) => (c.perMinute > 0 ? [c.name] : []));
+  expect(names(wood(crest))).toContain('creak');
+  expect(names(wood({ wind: 0.7, gust: 1 }))).not.toContain('creak');
+  expect(names(wood({ wind: 1 }))).not.toContain('creak');
+  expect(names(scene({ ...ground({ building: 0.4 }), ...crest }))).toContain('rattle');
+  // Dry leaves need trees to fall from and somewhere to scuttle.
+  const lane = scene({ ...ground({ tree_crown: 0.2, road_minor: 0.3 }), ...crest });
+  expect(names(lane)).toContain('skitter');
+  expect(names({ ...lane, wet: 1 })).not.toContain('skitter');
+  expect(names(wood(crest))).not.toContain('skitter');
+});
+
+it('quiets birds and insects in a strong wind, and has dogs bark at it', () => {
+  const rate = (name: string, wind: number) =>
+    calls(
+      scene({
+        ...ground({ trees: 0.5 }),
+        agents: [{ ...agent(undefined), kind: 'dog' as const }],
+        wind,
+      }),
+    ).find((c) => c.name === name)!.perMinute;
+  expect(rate('chirp', 1.5)).toBeLessThan(0.5 * rate('chirp', 0.25));
+  expect(rate('bark', 1.5)).toBeGreaterThan(rate('bark', 0.25));
+  const night = scene({ ...ground({ grass: 0.5 }), sunAltitude: -20 });
+  expect(gain('crickets', { ...night, wind: 1.5 })).toBeLessThan(0.6 * gain('crickets', night));
+});
+
+it('gives each event sounds of its own, in turns, and calls from its crowd', () => {
+  const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
+  const crowd = Array.from({ length: 40 }, () => person({ event: true, people: [look] }));
+  const boat = { ...agent('voyador'), kind: 'boat' as const, event: true as const };
+  const names = (event: NonNullable<Surroundings['event']>, seconds = 0, agents = crowd) =>
+    [...loopLevels(scene({ agents, event }), {}, undefined, seconds).keys()].sort();
+  expect(names('procession')).toEqual(['devotees', 'throng']);
+  expect(names('procession', 50)).toEqual(['rosary', 'throng']);
+  expect(names('fluvial', 0, [...crowd, boat])).toEqual(['paddles', 'rosary', 'throng']);
+  // A band's members carry instruments, and the contingents between bands aren't agents.
+  const band = crowd.map((a) => ({ ...a, prop: 'event' as const }));
+  expect(names('parade', 0, band)).toEqual(['march', 'throng']);
+  expect(names('parade', 45, band)).toEqual(['drums', 'throng']);
+  const formation = [{ lng: 0, lat: 0, people: 100 }];
+  const block = scene({ event: 'parade', formation });
+  expect([...loopLevels(block).keys()].sort()).toEqual(['drums', 'marching', 'throng']);
+  // A band still far down the street doesn't silence the drums beside it.
+  const far = band.map((a) => ({ ...a, lng: 0.0032 }));
+  const between = scene({ ...viewFrom(16, 0), event: 'parade', formation, agents: far });
+  expect([...loopLevels(between).keys()]).toContain('drums');
+  expect([...loopLevels(scene({ event: 'procession', formation })).keys()].sort()).toEqual([
+    'devotees',
+    'throng',
+  ]);
+  expect(names('mass')).toEqual(['openMass', 'throng']);
+  const called = (event: Surroundings['event'], agents = crowd) =>
+    calls(scene({ agents, event })).flatMap((c) => (c.perMinute > 0 ? [c.name] : []));
+  expect(called('procession')).toEqual(['viva']);
+  expect(called('mass')).toEqual(['amen', 'handbells']);
+  expect(called('parade')).toEqual(['cheer']);
+  expect(called('procession', [])).toEqual([]);
+  // Boats that follow a procession stay behind the prayer.
+  const launch = { ...agent('motorboat'), kind: 'boat' as const, wake: 0.5 };
+  const follower = { ...launch, event: true as const };
+  expect(gain('motorboat', scene({ agents: [follower] }))).toBeLessThan(
+    0.5 * gain('motorboat', scene({ agents: [launch] })),
+  );
+  // Behind the walls nobody is heard over it.
+  const homes = scene({ ...ground({ building: 0.4 }), agents: crowd, event: 'procession' });
+  expect(gain('homes', homes)).toBe(0);
+  expect(gain('homes', { ...homes, agents: [] })).toBeGreaterThan(0);
+});
+
+it('leaves today’s radios, classes and hum out of a past year', () => {
+  const town = scene({ ...ground({ building: 0.3, building_school: 0.2 }), minutes: 9 * 60 });
+  expect(loopLevels(town).size).toBeGreaterThan(2);
+  expect([...loopLevels({ ...town, past: true }).keys()]).toEqual([]);
+  const names = calls({ ...town, past: true, weekday: 0 }).map((c) => c.name);
+  expect(names).toEqual(expect.arrayContaining(['kids', 'pots']));
+  expect(names).not.toContain('chime');
+});
+
+it('hears a cat purr while it is petted, and no dog bark that is', () => {
+  const pet = (kind: 'cat' | 'dog', rest?: SoundingAgent['rest']) =>
+    [...crowds(scene({ agents: [person({ kind, rest })] })).keys()].join();
+  expect([pet('cat', 'purr'), pet('cat', 'lie')]).toEqual(['purr', 'meow']);
+  expect([pet('dog', 'purr'), pet('dog', 'lie')]).toEqual(['', 'bark']);
+  const cat = (lng: number) => {
+    const agents = [person({ kind: 'cat', rest: 'purr', lng: lng * HALF })];
+    return loopLevels(scene({ agents })).get('purr');
+  };
+  // The hand is on it wherever it lies in the view, and it is softer off to the side.
+  const [here, aside] = [cat(0)!, cat(0.9)!];
+  expect(aside.gain).toBeLessThan(here.gain);
+  expect(aside.gain).toBeGreaterThan(0.4 * here.gain);
+  expect(aside.pan).toBeGreaterThan(0.5);
+  expect(cat(5)).toBeUndefined();
 });

@@ -147,13 +147,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     visible: [18, 1, [0, 0]],
   };
   runLifeFrame(world, input);
-  expect(step.mock.calls[0]!.slice(9)).toEqual([
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-  ]);
+  expect(step.mock.calls[0]!.slice(9)).toEqual(new Array(6).fill(undefined));
   input.step.pointer = [0, 0];
   input.step.pointerRest = 2;
   input.step.gust = { lngLat: [0, 0], dir: [0, 1], strength: 0.8, radiusM: 8 };
@@ -161,6 +155,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     { id: 1, generation: 1, frame: 0, at: [0, 0], pointer: 'mouse', cellMeters: 1 },
   ];
   input.step.tapPointer = { revision: 2, left: true };
+  input.step.acts = { hold: { id: 1, act: 'pet', who: 3, at: [0, 0], pointer: 'touch' } };
   runLifeFrame(world, structuredClone(input));
   expect(step.mock.calls[1]!.slice(9)).toEqual([
     input.step.pointer,
@@ -168,6 +163,7 @@ it('transports pointer rest, gust and tap activity independently without inventi
     input.step.gust,
     input.step.taps,
     input.step.tapPointer,
+    input.step.acts,
   ]);
 });
 it('transports independent active folklore identically without detaching observer storage', () => {
@@ -1078,6 +1074,8 @@ describe('packed Life frames', () => {
     },
     // A present-but-undefined optional field stays present, and absent ones stay absent.
     { kind: 'dog', lng: 5, lat: 6, flap: 0, speech: undefined },
+    { kind: 'cat', lng: 5, lat: 6, flap: 2, rest: 'purr' },
+    { kind: 'vehicle', lng: 5, lat: 6, flap: 0, vehicle: 'tricycle', dizzy: true },
   ];
 
   it('round-trips every field exactly, through a transfer', () => {

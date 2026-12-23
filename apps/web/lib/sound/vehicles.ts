@@ -8,9 +8,9 @@ import {
   filter,
   mix,
   noise,
+  nth,
   puff,
   pulses,
-  radiate,
   type Rand,
   resonate,
   SOUND_RATE,
@@ -154,101 +154,6 @@ export const VEHICLE_LOOPS = {
     return echo(mix(out, engine, 0.16), STREET, 1300);
   },
 
-  // A coach pulling through a gear: six even cylinders hum, the gearbox and the turbo whine up with
-  // them, and all of it eases off at the shift. A big fan roars behind the grille.
-  bus(rand) {
-    const n = buffer(5.6).length;
-    const revs = chase([0, 58, 0.84, 76, 1, 58]);
-    const fires = turns(n, revs);
-    const gas = new Float32Array([1]);
-    let out: Float32Array = new Float32Array(n);
-    for (let i = 0, k = -1; i < n; i++)
-      if (Math.floor(fires[i]!) > k) {
-        k++;
-        const g = [1, 0.93, 0.97, 0.9, 0.98, 0.94][k % 6]! * between(rand, 0.95, 1.05);
-        puff(out, gas, i / SOUND_RATE, 0.0016, 0.0026, g, rand);
-      }
-    out = resonate(out, [
-      [70, 1.5, 0.6],
-      [140, 1.8, 1],
-      [260, 2, 1.3],
-      [480, 2, 0.9],
-    ]);
-    const gear = turns(n, (t) => revs(t) * 11.7);
-    // The turbo answers the engine a moment late.
-    const turbo = turns(n, (t) => 2600 + 38 * revs((t + 0.97) % 1));
-    const fan = filter(noise(n, rand), 'band', 520, 0.5);
-    const air = swell(n, 9, rand);
-    for (let i = 0; i < n; i++) {
-      const a = TAU * gear[i]!;
-      out[i]! +=
-        0.018 * (Math.sin(a) + 0.4 * Math.sin(2 * a)) +
-        0.007 * Math.sin(TAU * turbo[i]!) +
-        fan[i]! * (0.17 + 0.06 * air[i]!);
-    }
-    return radiate(out, 5200, 100);
-  },
-
-  // A loaded truck: a big engine turning slowly, tires rumbling, and at every bump the tailgate
-  // bangs on its hinges and the loose chains jingle after it.
-  truck(rand) {
-    const seconds = 5.8;
-    const n = buffer(seconds).length;
-    const out = resonate(
-      pulses(n, 144, 0.011, rand, {
-        jitter: 0.02,
-        hiss: 0.35,
-        wobble: 0.3,
-        pattern: [1, 0.8, 0.9],
-      }),
-      [
-        [49, 2, 1.3],
-        [98, 2.2, 1],
-        [196, 2.5, 1],
-        [390, 2.5, 0.6],
-      ],
-      0.05,
-    );
-    const road = filter(noise(n, rand), 'low', 130, 0.8);
-    const sway = swell(n, 8, rand);
-    for (let i = 0; i < n; i++) out[i]! += road[i]! * (0.5 + 0.8 * sway[i]!);
-    const clank = filter(noise(8192, rand), 'band', 1100, 0.7);
-    for (const [bump, level] of [
-      [0.3, 0.7],
-      [1.25, 1],
-      [2.7, 0.55],
-      [3.4, 0.9],
-      [4.75, 0.75],
-    ] as const) {
-      strike(out, bump, 47, 0.06, 1.1 * level);
-      strike(out, bump, 83, 0.04, 0.8 * level);
-      let time = bump + 0.03;
-      let gap = between(rand, 0.1, 0.14);
-      for (let g = level; g > 0.18 * level; g *= between(rand, 0.55, 0.75)) {
-        for (const [f, decay, gain] of [
-          [172, 0.045, 0.6],
-          [318, 0.04, 0.7],
-          [547, 0.03, 0.6],
-          [893, 0.022, 0.45],
-          [1360, 0.014, 0.35],
-        ] as const)
-          strike(out, time, f * between(rand, 0.98, 1.02), decay, gain * g * between(rand, 0.6, 1));
-        puff(out, clank, time, 0.0006, 0.007, 1.3 * g, rand);
-        time += gap;
-        gap *= between(rand, 0.65, 0.85);
-      }
-      for (let k = 0; k < 26; k++) {
-        const late = rand() ** 1.6;
-        const g = 0.3 * level * (1 - 0.85 * late) * between(rand, 0.3, 1);
-        strike(out, bump + 0.05 + 0.75 * late, between(rand, 2300, 5400), 0.012, g);
-      }
-    }
-    // The chains are never quite still.
-    for (let k = 0; k < 70; k++)
-      strike(out, seconds * rand(), between(rand, 2600, 5000), 0.01, 0.07 * rand());
-    return radiate(out, 6000, 65);
-  },
-
   // A bicycle rolls by: the freewheel ticks as it coasts and slows, then a push on the pedals stops
   // the ticking and whirs the chain. The tires hiss all along.
   bicycle(rand) {
@@ -286,14 +191,31 @@ export const VEHICLE_LOOPS = {
 
 export const VEHICLE_SHOTS = {
   // An ambulance: one wail up and down, then the driver flicks to two quick yelps.
-  ambulanceCall() {
-    const n = buffer(2.4).length;
-    const phase = turns(
-      n,
-      chase([0, 600, 0.26, 1400, 0.63, 640, 0.69, 1450, 0.77, 640, 0.83, 1450, 0.91, 640, 1, 600]),
-      false,
+  ambulanceCall(_rand, take) {
+    const { seconds, sweep, end } = nth(
+      [
+        {
+          seconds: 2.4,
+          sweep: [
+            0, 600, 0.26, 1400, 0.63, 640, 0.69, 1450, 0.77, 640, 0.83, 1450, 0.91, 640, 1, 600,
+          ],
+          end: 0.895,
+        },
+        // Traffic ahead: four yelps in a row, and a wail that is cut off at the top.
+        {
+          seconds: 2.2,
+          sweep: [
+            0, 700, 0.06, 1500, 0.14, 700, 0.2, 1500, 0.28, 700, 0.34, 1500, 0.42, 700, 0.48, 1500,
+            0.56, 620, 0.85, 1420, 1, 1420,
+          ],
+          end: 0.865,
+        },
+      ],
+      take,
     );
-    const amp: Curve = [0, 0, 0.008, 1, 0.895, 1, 0.91, 0, 1, 0];
+    const n = buffer(seconds).length;
+    const phase = turns(n, chase(sweep), false);
+    const amp: Curve = [0, 0, 0.008, 1, end, 1, end + 0.015, 0, 1, 0];
     return echo(
       speaker(n, (i) => Math.sin(TAU * phase[i]!), amp),
       STREET,
@@ -304,31 +226,75 @@ export const VEHICLE_SHOTS = {
 
   // A police car: "whoop-whoop", each sweep shooting up and stopping dead, and a buzzing blip of
   // the horn button.
-  policeWhoop() {
+  policeWhoop(_rand, take) {
+    const { sweep, amp, button } = nth(
+      [
+        {
+          sweep: [0, 520, 0.26, 1650, 0.262, 520, 0.3, 520, 0.56, 1650, 0.562, 520, 1, 520],
+          amp: [
+            0, 0, 0.012, 0.8, 0.25, 1, 0.262, 0, 0.3, 0, 0.312, 0.8, 0.55, 1, 0.562, 0, 0.62, 0,
+            0.63, 1.7, 0.83, 1.7, 0.845, 0, 1, 0,
+          ],
+          button: [0.6, 1],
+        },
+        // The button first, twice, "brrp-brrp", then a single slow whoop that turns back down.
+        {
+          sweep: [0, 480, 0.42, 480, 0.66, 1500, 0.86, 560, 1, 520],
+          amp: [
+            0, 0, 0.01, 1.7, 0.1, 1.7, 0.112, 0, 0.17, 0, 0.18, 1.7, 0.33, 1.7, 0.342, 0, 0.42, 0,
+            0.435, 0.8, 0.66, 1, 0.83, 0.8, 0.86, 0, 1, 0,
+          ],
+          button: [0, 0.4],
+        },
+      ] as const,
+      take,
+    );
     const n = buffer(1.6).length;
-    const up: Curve = [0, 520, 0.26, 1650, 0.262, 520, 0.3, 520, 0.56, 1650, 0.562, 520, 1, 520];
-    const phase = turns(n, (t) => at(up, t), false);
-    const amp: Curve = [
-      0, 0, 0.012, 0.8, 0.25, 1, 0.262, 0, 0.3, 0, 0.312, 0.8, 0.55, 1, 0.562, 0, 0.62, 0, 0.63,
-      1.7, 0.83, 1.7, 0.845, 0, 1, 0,
-    ];
+    const phase = turns(n, (t) => at(sweep, t), false);
     const sine = (turn: number) => Math.sin(TAU * turn);
     const wave = (i: number) => {
       const s = i / SOUND_RATE;
-      return i < 0.6 * n ? sine(phase[i]!) : sine(233 * s) + sine(294 * s) + 0.5 * sine(466 * s);
+      return i < button[0] * n || i >= button[1] * n
+        ? sine(phase[i]!)
+        : sine(233 * s) + sine(294 * s) + 0.5 * sine(466 * s);
     };
     return echo(speaker(n, wave, amp), STREET, 1800, false);
   },
 
   // A fire truck: two long pushes on the roof's air horns while the motor siren growls up behind.
-  fireHorn(rand) {
+  fireHorn(rand, take) {
+    const { motor, howl, notes, pushes } = nth(
+      [
+        {
+          motor: [0, 120, 0.62, 330, 1, 200],
+          howl: 1,
+          notes: [156, 158, 196, 199, 235],
+          pushes: [
+            [0.01, 0.9],
+            [1.08, 1.12],
+          ],
+        },
+        // A smaller engine: three short jabs and a long one on higher horns, over a siren that is
+        // already coasting down.
+        {
+          motor: [0, 290, 0.2, 330, 1, 130],
+          howl: 0.55,
+          notes: [208, 211, 247, 250, 311],
+          pushes: [
+            [0.01, 0.22],
+            [0.33, 0.22],
+            [0.65, 0.22],
+            [1.02, 1.1],
+          ],
+        },
+      ] as const,
+      take,
+    );
     const n = buffer(2.4).length;
-    const out = drum(n, chase([0, 120, 0.62, 330, 1, 200]), 330, rand, false);
+    const out = drum(n, chase(motor), 330, rand, false);
     const swellIn: Curve = [0, 0, 0.1, 0.8, 0.85, 0.8, 0.97, 0, 1, 0];
-    for (let i = 0; i < n; i++) out[i]! *= at(swellIn, i / n);
-    const notes = [156, 158, 196, 199, 235];
-    blast(out, 0.01, 0.9, notes, 0.5, rand);
-    blast(out, 1.08, 1.12, notes, 0.5, rand);
+    for (let i = 0; i < n; i++) out[i]! *= at(swellIn, i / n) * howl;
+    for (const [time, seconds] of pushes) blast(out, time, seconds, notes, 0.5, rand);
     // So much pressure that the air itself flattens the peaks.
     return echo(
       out.map((v) => Math.tanh(1.6 * v)),

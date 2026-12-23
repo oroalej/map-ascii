@@ -1,4 +1,4 @@
-import type { Atlas, AtlasEventMap, LegendFocus } from '@atlas/renderer';
+import type { Atlas, AtlasEventMap, InView, LegendFocus } from '@atlas/renderer';
 import * as rendererExports from '@atlas/renderer/hud';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -324,6 +324,10 @@ it('groups agents separately from map features, omits repeated suffixes and hide
   await mount(instance);
   act(() => {
     instance.emit('classeschange', ['road_mid', 'water_river']);
+    instance.emit('inviewchange', {
+      seen: ['details', 'lamps', 'traffic', 'people', 'moods'],
+      installations: [],
+    });
     instance.emit('folklorechange', true);
     instance.emit('fixtureschange', { streetlights: true, trafficSignals: true, utilities: false });
   });
@@ -335,7 +339,7 @@ it('groups agents separately from map features, omits repeated suffixes and hide
   expect(map.textContent).toContain('Traffic signals (simulated phases)');
   expect(map.textContent).not.toContain('Folklore');
   expect(simulated.querySelector('h3')?.textContent).toBe('Simulated');
-  for (const label of ['Traffic', 'People', 'Fish', 'Moods', 'Folklore'])
+  for (const label of ['Traffic', 'People', 'Moods', 'Folklore'])
     expect(simulated.textContent).toContain(label);
   expect(simulated.textContent).not.toContain('(simulated)');
   expect(simulated.textContent).not.toContain('Streetlights');
@@ -418,6 +422,7 @@ it('updates the mood legend when emoji is toggled without replacing the atlas', 
   const instance = renderer();
   useLifeStore.setState({ enabled: true });
   await mount(instance);
+  act(() => instance.emit('inviewchange', { seen: ['moods'], installations: [] }));
   const moods = () => labels().some((label) => /moods/i.test(label ?? ''));
   expect(moods()).toBe(true);
   act(() => useEmojiStore.setState({ enabled: false }));
@@ -461,6 +466,7 @@ it('retains fixture entries and the collapsed preference after a panel closes wi
   act(() => {
     instance.emit('fixtureschange', { streetlights: true, trafficSignals: true, utilities: false });
     instance.emit('classeschange', ['road_mid']);
+    instance.emit('inviewchange', { seen: ['details', 'lamps'], installations: [] });
     instance.emit('lightschange', true);
   });
   expect(labels().join(' ')).toContain('Streetlights');
@@ -498,7 +504,10 @@ it('replaces focus, updates merged descriptors and clears Life focus when Life i
     [...legend().querySelectorAll<HTMLButtonElement>('button')].find((button) =>
       button.textContent?.endsWith(name),
     )!;
-  act(() => instance.emit('classeschange', ['building_school', 'road_mid']));
+  act(() => {
+    instance.emit('classeschange', ['building_school', 'road_mid']);
+    instance.emit('inviewchange', { seen: ['vendors'], installations: [] });
+  });
   act(() => button('School').click());
   const label = useUiStore.getState().legendFocus;
   act(() => instance.emit('classeschange', ['building_school', 'marker_school', 'road_mid']));
@@ -517,9 +526,76 @@ it('replaces focus, updates merged descriptors and clears Life focus when Life i
   expect(instance.focus).toHaveBeenLastCalledWith(null);
 });
 
+it('lists only what the renderer sees: nothing before it has looked, and no boat inland', async () => {
+  const instance = renderer();
+  useLifeStore.setState({ enabled: true });
+  await mount(instance);
+  const has = (name: string) => labels().some((label) => label?.includes(name));
+  expect(labels()).toEqual([]);
+  act(() => {
+    instance.emit('classeschange', ['park', 'tree_crown']);
+    instance.emit('inviewchange', { seen: ['people', 'pets'], installations: [] });
+  });
+  expect(has('People')).toBe(true);
+  expect(has('Cats and dogs')).toBe(true);
+  for (const absent of ['Boat', 'Street vendors', 'Birds', 'Traffic', 'Moods'])
+    expect(has(absent), absent).toBe(false);
+  act(() => instance.emit('inviewchange', { seen: ['boats'], installations: [] }));
+  expect(has('Boat')).toBe(true);
+  expect(has('People')).toBe(false);
+  // Whoever is lit up may leave the screen and come back without the light going out.
+  act(() => legend().querySelector<HTMLButtonElement>('section:last-of-type button')!.click());
+  expect(useUiStore.getState().legendFocus).toBe('life:boats');
+  act(() => instance.emit('inviewchange', { seen: [], installations: [] }));
+  expect(useUiStore.getState().legendFocus).toBe('life:boats');
+  expect(has('Boat')).toBe(true);
+  act(() => legend().querySelector<HTMLButtonElement>('section:last-of-type button')!.click());
+  expect(has('Boat')).toBe(false);
+  // Another map starts with nothing of this one's.
+  act(() => instance.emit('inviewchange', { seen: ['birds'], installations: [] }));
+  act(() => useAtlasInstance.setState({ atlas: renderer().atlas }));
+  expect(labels()).toEqual([]);
+});
+
+it('hands the keyboard to the summary when the row it is on goes', async () => {
+  const instance = renderer();
+  useLifeStore.setState({ enabled: true });
+  await mount(instance);
+  const row = (name: string) =>
+    [...legend().querySelectorAll('button')].find((button) => button.textContent?.endsWith(name))!;
+  const see = (...seen: InView['seen']) =>
+    act(() => instance.emit('inviewchange', { seen, installations: [] }));
+  const summary = legend().querySelector('summary');
+  see('birds', 'boats');
+  act(() => row('Birds').focus());
+  see('boats');
+  expect(document.activeElement).toBe(summary);
+  // Lit up, it stays while the boats are gone, and goes as it is put out, on the row or by Escape.
+  for (const putOut of [
+    () => row('Boat').click(),
+    () => useUiStore.setState({ legendFocus: null }),
+  ]) {
+    see('boats');
+    act(() => row('Boat').focus());
+    act(() => row('Boat').click());
+    see();
+    expect(document.activeElement).toBe(row('Boat'));
+    act(putOut);
+    expect(row('Boat')).toBeUndefined();
+    expect(document.activeElement).toBe(summary);
+  }
+  // The keyboard was elsewhere, and stays there.
+  see('birds');
+  act(() => row('Birds').focus());
+  act(() => row('Birds').blur());
+  see();
+  expect(document.activeElement).toBe(document.body);
+});
+
 it('receives fixture changes while hidden and forgets the old atlas when replaced', async () => {
   const previous = renderer();
   await mount(previous);
+  act(() => previous.emit('inviewchange', { seen: [], installations: [] }));
   act(() =>
     previous.emit('fixtureschange', {
       streetlights: true,
@@ -545,6 +621,7 @@ it('receives fixture changes while hidden and forgets the old atlas when replace
   expect(previous.listeners.get('fixtureschange')?.size).toBe(0);
   select(null);
   expect(labels().join(' ')).not.toContain('Traffic signals');
+  act(() => next.emit('inviewchange', { seen: [], installations: [] }));
   act(() =>
     next.emit('fixtureschange', { streetlights: true, trafficSignals: false, utilities: false }),
   );

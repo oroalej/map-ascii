@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { cellHashGlsl } from '../shaders/hash';
 import { carryGusts, gustAt, gustGlsl, gustOverMap, gustUniforms, GUST, STIR_REACH } from './gusts';
+import { FRONT } from './pointer';
 import { skyAnchor, skyNoiseGlsl, type Meters } from './sky';
 import { windAt } from './wind';
 
@@ -73,6 +74,16 @@ it('places the visitor’s gust in canvas px, and leaves it out while the pointe
   const stirred = gustUniforms({ wind, cursorWind }, cell, shift, [7, 12]);
   expect(stirred.u_stir).toEqual([29, 118, 0.5, STIR_REACH * 7]);
   expect(stirred.u_stirDir).toEqual([0, 1]);
+  expect(stirred.u_stirFront).toBe(0);
+  // One that rolls on by itself: as wide as it is, and less deep.
+  const front = gustUniforms(
+    { wind, cursorWind: { ...cursorWind, roll: true } },
+    cell,
+    shift,
+    [7, 12],
+  );
+  expect(front.u_stir).toEqual([29, 118, 0.5, 8 * 3]);
+  expect(front.u_stirFront).toBeCloseTo(FRONT - 1);
   expect(gustUniforms({ wind }, cell, shift, [7, 12]).u_stir[2]).toBe(0);
   expect(gustUniforms({ wind: null }, cell, shift, [7, 12]).u_wind).toBe(0);
 });

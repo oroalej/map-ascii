@@ -11,7 +11,15 @@ import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
-import { From, Ground, groundFragment, Hung, Mark, Moves } from '../shaders/drawings/streets';
+import {
+  From,
+  Ground,
+  groundFragment,
+  Hung,
+  Mark,
+  markFragment,
+  Moves,
+} from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
@@ -218,6 +226,39 @@ it('gives what the wind or the night moves its looks, and a time of its own', ()
   ]);
 });
 
+it('leaves what stands there without power where it is, with its lights out and at rest', () => {
+  const at = body.base,
+    to: [number, number] = [123.1901, 13.62];
+  const installed = (record: object) => ({ kind: 'season-installation', record });
+  const hardware = [
+    { kind: 'season-lantern', lamp: lamp() },
+    installed({ kind: 'christmas-tree', at, seed: 40 }),
+    installed({ kind: 'light-string', from: at, to }),
+    lamp(),
+  ] as unknown as StreetFixture[];
+  const out = hardware.map((fixture) => ({ ...fixture, out: true }) as StreetFixture);
+  const drawn = (fixtures: StreetFixture[]) =>
+    records(fixtures).map(({ shape, stamp, from }) => [shape, stamp, from]);
+  expect(drawn(out)).toEqual(drawn(hardware));
+  const all = standing(out, tile);
+  const moved = Array.from({ length: all.length / ROAD_STRIDE }, (_, i) =>
+    all.slice(i * ROAD_STRIDE + 7, (i + 1) * ROAD_STRIDE),
+  );
+  // A string says there that it is out.
+  expect(moved).toEqual([
+    [0, Moves.none, 0],
+    [0, Moves.none, 0],
+    [0, 1, 0],
+    [0, Moves.none, 0],
+    [0, Moves.none, 0],
+  ]);
+  // The others do by being below 0, or an open shop beside them would light them up.
+  const lit = (fixtures: StreetFixture[]) => records(fixtures).map(({ on }) => on);
+  expect(lit(hardware)).toEqual([0, 0, 0, 0, 0]);
+  expect(lit(out)).toEqual([-1, -1, 0, 0, -1]);
+  expect(markFragment).toMatch(/float on = v_half\.x < 0\.0 \? 0\.0 : /);
+});
+
 it("shows a signal's color and its crossing's figure by the shared clock", () => {
   const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
   const seen = new Set<number | undefined>();
@@ -255,7 +296,6 @@ it('is shown in the legend by the characters it is drawn with', () => {
     ['pitch', Ground.court],
     ['water_river', Ground.water],
     ['seating', Ground.seat],
-    ['farmland', Ground.field],
   ] as const) {
     // Where the shader comes to this ground, what it gives its characters.
     const [, given] = new RegExp(`made == ${ground}\\b[^\\n]*\\) \\{[^}]*?glyph = ([^;]+);`).exec(
@@ -308,7 +348,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     scene: { texture: 'scene', width: 350, height: 360 },
     view: { camera, dpr: 1, cellDev: { w: 7, h: 12 } },
     grid: { shiftX: 0, shiftY: 0 },
-    placement: { tileMatrix: () => new Float32Array(16) },
+    placement: { tileMatrix: () => new Float32Array(16), toCell: () => [1, 2] },
     layers: { region: [], tiles: [tile] },
     fixtures: [lamp()],
     clock: { at: 0 },
@@ -358,6 +398,10 @@ it('gives the ground the wind, the rain and what they leave behind', () => {
   expect(stirred).toMatchObject({ u_time: 9, u_fish: true, u_mist: 0.4, u_mistOffset: [7, 8] });
   expect(stirred).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
   expect((stirred.u_ripples as number[]).slice(0, 4)).toEqual([3, 4, 0.5, 0]);
+  const burst = { id: 1, at: [123.19, 13.62] as const, radiusM: 8, rain: 1, wet: 0.5 };
+  const showered = given({ weather: { rain: 0, wind: null, bursts: [burst] } });
+  expect(showered).toMatchObject({ u_showerCount: 1, u_soaked: [0.5, 0, 0, 0] });
+  expect(showered.u_wet).toBeGreaterThan(0);
 });
 
 it('asks for nothing in the ground shader that it is not given', () => {

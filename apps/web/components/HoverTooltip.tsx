@@ -23,19 +23,23 @@ export function HoverTooltip() {
   const lifeHover = useUiStore((s) => s.lifeHover);
   const label = lifeHover?.label ?? hover?.feature.name;
   const point = lifeHover?.point ?? hover?.point;
-  return label && point ? (
-    <PositionedTooltip label={label} point={point} followable={lifeHover?.followable ?? false} />
-  ) : null;
+  const hint = [
+    lifeHover?.followable && 'click to follow',
+    lifeHover?.hold && `hold to ${lifeHover.hold}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return label && point ? <PositionedTooltip label={label} point={point} hint={hint} /> : null;
 }
 
 function PositionedTooltip({
   label,
   point,
-  followable,
+  hint,
 }: {
   label: string;
   point: [number, number];
-  followable: boolean;
+  hint: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<TooltipViewport>(viewportNow);
@@ -64,19 +68,19 @@ function PositionedTooltip({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [label, followable, viewport.width]);
+  }, [label, hint, viewport.width]);
   return (
     <div
       ref={ref}
       className={styles.tooltip}
       style={{
         ...tooltipPosition(point, size, viewport),
-        maxWidth: Math.max(0, Math.min(followable ? 400 : 260, viewport.width - 2 * TOOLTIP_INSET)),
+        maxWidth: Math.max(0, Math.min(hint ? 400 : 260, viewport.width - 2 * TOOLTIP_INSET)),
       }}
       role="tooltip"
     >
       {label}
-      {followable && <span className={styles.hint}> · click to follow</span>}
+      {hint && <span className={styles.hint}> · {hint}</span>}
     </div>
   );
 }

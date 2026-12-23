@@ -5,6 +5,25 @@ import { CURSOR_WIND, type CursorWind } from './cursor-wind';
 export type Ripple = readonly [x: number, y: number, age: number];
 export const CURSOR_RIPPLES = { max: 4, cells: 2, seconds: 1.5 } as const;
 
+/** A gust as the shaders have it, on a grid whose cells are so many meters wide. */
+export function cursorWindOf(
+  gust: CursorGust,
+  grid: GridPlacement,
+  aspect: number,
+  cellMeters: number,
+): CursorWind {
+  const dir = [gust.dir[0], gust.dir[1] / aspect] as const;
+  const length = Math.hypot(...dir);
+  return {
+    at: grid.toCell(...gust.lngLat),
+    dir: [dir[0] / length, dir[1] / length],
+    strength: gust.strength,
+    radius: gust.radiusM / cellMeters,
+    aspect,
+    ...(gust.roll !== undefined && { roll: true }),
+  };
+}
+
 /** Main-thread hover effects retain geographic anchors, never absolute float cells. */
 export class CursorEffects {
   private rings: { at: readonly [number, number]; born: number }[] = [];
@@ -91,16 +110,7 @@ export class CursorEffects {
   }
   wind(grid: GridPlacement, now: number, aspect: number): CursorWind | undefined {
     const gust = this.gust(now, 1);
-    if (!gust) return;
-    const dir = [gust.dir[0], gust.dir[1] / aspect] as const;
-    const length = Math.hypot(...dir);
-    return {
-      at: grid.toCell(...gust.lngLat),
-      dir: [dir[0] / length, dir[1] / length],
-      strength: gust.strength,
-      radius: CURSOR_WIND.radius,
-      aspect,
-    };
+    return gust && cursorWindOf(gust, grid, aspect, 1);
   }
   active(now: number) {
     this.rings = this.rings.filter((ring) => now - ring.born < CURSOR_RIPPLES.seconds * 1000);

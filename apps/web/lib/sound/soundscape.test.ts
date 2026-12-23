@@ -1,5 +1,7 @@
 import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Player } from './player';
+import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
 
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
@@ -16,7 +18,7 @@ class FakeContext {
   createStereoPanner = () => this.node({ pan: param() });
   createBiquadFilter = () => this.node({ type: '', frequency: param() });
   createDynamicsCompressor = () => this.node({ threshold: param(), knee: param(), ratio: param() });
-  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1 });
+  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1, length: 1 });
   createBufferSource = () => {
     const source = this.node({
       loop: false,
@@ -49,26 +51,7 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = {
-    zoom: 18,
-    bounds: [-1, -1, 1, 1],
-    watched: true,
-    minutes: 720,
-    weekday: 1,
-    month: 6,
-    bursts: [],
-    scene: [],
-    places: [],
-    sunAltitude: 60,
-    rain: 1,
-    wind: 0,
-    gust: 0,
-    storm: false,
-    agents: [],
-    cover: {},
-    side: {},
-    shops: 0,
-  };
+  s = scene({ zoom: 18, rain: 1 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -102,6 +85,21 @@ it('waits for a click, plays what is in view, rests unwatched, and ends when sto
   expect(context.state).toBe('closed');
 });
 
+it('can still be stopped, and plays on, when the map fails to answer at first', () => {
+  atlas.getSurroundings.mockImplementationOnce(() => {
+    throw new Error('not drawn yet');
+  });
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  expect(() => vi.advanceTimersByTime(250)).toThrow('not drawn yet');
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(1);
+  stop();
+  vi.advanceTimersByTime(250);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(handlers.size).toBe(0);
+});
+
 it('rings a listed church from its place in the search index, made in the worker', async () => {
   const wanted: string[] = [];
   let reply: ((event: { data: unknown }) => void) | undefined;
@@ -111,7 +109,7 @@ it('rings a listed church from its place in the search index, made in the worker
       set onmessage(handler: typeof reply) {
         reply = handler;
       }
-      postMessage = (name: string) => wanted.push(name);
+      postMessage = ({ name }: { name: string }) => wanted.push(name);
       terminate = vi.fn();
     },
   );
@@ -124,7 +122,7 @@ it('rings a listed church from its place in the search index, made in the worker
   const stop = startSoundscape(atlas, 'bells', life, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(0);
   expect(wanted).toEqual(['bell']);
-  reply!({ data: { name: 'bell', samples: new Float32Array(8) } });
+  reply!({ data: { name: 'bell', take: 0, samples: new Float32Array(8) } });
   vi.advanceTimersByTime(5000);
   expect(context.sources).toHaveLength(3);
   stop();
@@ -144,7 +142,7 @@ it('plays each firework once as it breaks, and the school bell once at its time'
   const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
   vi.advanceTimersByTime(1000);
   expect(context.sources).toHaveLength(1);
-  s = { ...s, bursts: [], cover: { building_school: 0.1 } };
+  s = { ...s, bursts: [], ...ground({ building_school: 0.1 }) };
   vi.advanceTimersByTime(1000);
   expect(played()).toBe(2);
   stop();
@@ -168,6 +166,15 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   s = { ...s, agents: [agent, honk('b', 2)] };
   await vi.advanceTimersByTimeAsync(1000);
   expect(played()).toBe(2);
+  // Nobody joins in right away.
+  s = { ...s, agents: [honk('c', 3), honk('d', 4)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(2);
+  s = { ...s, agents: [] };
+  await vi.advanceTimersByTimeAsync(10_000);
+  s = { ...s, agents: [honk('e', 5), honk('f', 6)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(3);
   stop();
   expect(handlers.size).toBe(0);
 });
@@ -184,6 +191,125 @@ it('rings a listed church when it is clicked', async () => {
   emit('click', { feature: { id: 'osm:way/1', class: 'building_religious' }, lngLat: [0, 0] });
   await vi.advanceTimersByTimeAsync(100);
   expect(context.sources).toHaveLength(1);
+  stop();
+});
+
+it('rings a church once for the click that wakes its bell and opens its facts', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: false }));
+  const life = { sounds: { bells: { places: ['osm:way/1'] } } };
+  const stop = startSoundscape(atlas, 'touched', life, context as unknown as AudioContext);
+  const feature = { id: 'osm:way/1', class: 'building_religious' };
+  const facts = () => emit('click', { feature, lngLat: [0, 0] });
+  const bell = () => emit('interact', { kind: 'bell', feature, lng: 0, lat: 0 });
+  let before = 0;
+  /** The strokes heard since the last time. */
+  const strokes = async () => {
+    await vi.advanceTimersByTimeAsync(100);
+    const heard = played() - before;
+    before += heard;
+    return heard;
+  };
+  // Three strokes, whichever of the two is reported first.
+  bell();
+  facts();
+  expect(await strokes()).toBe(3);
+  facts();
+  bell();
+  expect(await strokes()).toBe(3);
+  // With Life off only its facts open, at every click.
+  facts();
+  expect(await strokes()).toBe(1);
+  facts();
+  expect(await strokes()).toBe(1);
+  s = { ...s, past: true };
+  bell();
+  facts();
+  expect(await strokes()).toBe(0);
+  stop();
+});
+
+it('keeps one horn for every part of an angry answer, and says nothing more for its bubble', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const at = { lng: 0, lat: 0 };
+  const car = { kind: 'vehicle' as const, vehicle: 'car' as const, ...at, inspectionId: 7 };
+  const reply = { mood: 'honk' as const, temper: 2 };
+  emit('interact', { kind: 'agent', agent: car, reply, ...at } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(play.mock.calls.map(([name, , delay]) => [name, delay])).toEqual([
+    ['carHorn', 0],
+    ['carHorn', 0.24],
+    ['carHorn', 0.48],
+  ]);
+  expect(new Set(play.mock.calls.map(([, , , rate, who]) => `${rate}/${who}`)).size).toBe(1);
+  // Each is let go again, and none rings on by itself.
+  for (const { stop: end } of context.sources) expect(end).toHaveBeenCalledTimes(1);
+  s = { ...s, agents: [{ ...car, emoji: { id: 'a', subject: 'driver', mood: 'honk' } }] };
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(play).toHaveBeenCalledTimes(3);
+  // At the next poke a person still has the same voice.
+  const person = { kind: 'person' as const, ...at, inspectionId: 9 };
+  for (const temper of [1, 2])
+    emit('interact', {
+      ...{ kind: 'agent', agent: person, reply: { mood: 'angry', temper }, ...at },
+    } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(play.mock.calls.slice(3).map(([name, , , , who]) => [name, who])).toEqual([
+    ['grumble', 9],
+    ['grumble', 9],
+  ]);
+  stop();
+  play.mockRestore();
+});
+
+it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const feature = (id: string) => ({ id, class: 'building_religious' });
+  const bell = async (id: string) => {
+    emit('interact', { kind: 'bell', feature: feature(id), lng: 0, lat: 0 });
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every stroke so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  const [yes, no] = [true, false].map((value) => Array<boolean>(3).fill(value));
+  await bell('osm:way/1');
+  await bell('osm:way/2');
+  expect(cut()).toEqual([...no!, ...no!]);
+  // However often it is rung, there is room for all its strokes.
+  for (let i = 0; i < 4; i++) await bell('osm:way/1');
+  expect(cut()).toEqual([yes, no, yes, yes, yes, no].flat());
+  s = { ...s, watched: false };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(cut()).not.toContain(false);
+  stop();
+});
+
+it('ends the hum of a lamp that is switched off again, or whose block goes dark', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const click = async (
+    change: { kind: 'lamp' } | { kind: 'outage'; crowd: false },
+    on: boolean,
+  ) => {
+    emit('interact', { ...change, on, lng: 0, lat: 0 } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every sound so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  await click({ kind: 'lamp' }, true);
+  expect(cut()).toEqual([false, false]);
+  await click({ kind: 'lamp' }, false);
+  expect(cut()).toEqual([true, true, false]);
+  await click({ kind: 'lamp' }, true);
+  await click({ kind: 'outage', crowd: false }, true);
+  expect(cut()).toEqual([true, true, true, true, true, false]);
   stop();
 });
 

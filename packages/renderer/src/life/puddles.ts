@@ -25,21 +25,21 @@ export const PUDDLES = {
 /** How deep the water stands `kerb` meters from a kerb on streets this `wet`: dry from 0 down. */
 export function puddleAt(at: Meters, kerb: number, wet: number): number {
   const { hollows, rims, share, first, soaked } = PUDDLES;
+  // They shrink slowly at first, and the last of them soon.
   const depth =
     skyNoise(at, hollows, PUDDLES.hollow) * share +
-    skyNoise(at, rims, PUDDLES.rim) * (1 - share) +
-    PUDDLES.kerb * Math.max(0, 1 - Math.max(0, kerb));
-  // They shrink slowly at first, and the last of them soon.
-  return depth - (first + (soaked - first) * wet * (2 - wet));
+    PUDDLES.kerb * Math.max(0, 1 - Math.max(0, kerb)) -
+    (first + (soaked - first) * wet * (2 - wet));
+  // Where even the highest rim would leave it dry, which is most of the ground, that is enough to know.
+  const most = 1 - share;
+  return depth + most <= 0 ? depth + most : depth + skyNoise(at, rims, PUDDLES.rim) * most;
 }
 
 /** Needs `skyNoiseGlsl` before it. */
 export const puddleGlsl = /* glsl */ `
-uniform float u_wet;           // 0-1: how wet the streets are
-// How deep the water stands this far from a kerb, m, and dry from 0 down.
-float puddleAt(vec2 meters, float kerb) {
-  if (u_wet <= 0.0) return -1.0;
+// How deep the water stands this far from a kerb, m, on streets this wet, and dry from 0 down.
+float puddleAt(vec2 meters, float kerb, float wet) {
   float depth = mix(skyNoise(meters, ${PUDDLES.rims}, ${PUDDLES.rim}u), skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u), ${PUDDLES.share});
-  return depth + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, u_wet * (2.0 - u_wet));
+  return depth + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, wet * (2.0 - wet));
 }
 `;

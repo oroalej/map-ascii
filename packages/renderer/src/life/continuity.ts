@@ -1,4 +1,4 @@
-import { ADOPT, usableLines } from './config';
+import { ADOPT, isWalker, usableLines } from './config';
 import { LifeLine, type LifeGeometry } from './geometry';
 import { frameBetween } from './frames';
 import { VEHICLES } from './vehicles';
@@ -132,8 +132,6 @@ export function projectMover(
   grid: SegmentGrid,
   options: AdoptionOptions = {},
 ): Mover | undefined {
-  if (m.kind !== 'vehicle' && m.kind !== 'boat' && m.kind !== 'train' && m.kind !== 'person')
-    return;
   const frame = frameBetween(source.tile, target.tile);
   const nudge = (options.nudgeM ?? 0) * source.perMeter;
   const x = frame.x + (m.x + m.hx * nudge) * frame.scale,
@@ -142,7 +140,7 @@ export function projectMover(
   const oldX = frame.x + oldPose.x * frame.scale,
     oldY = frame.y + oldPose.y * frame.scale;
   const reach =
-    Math.min(options.snapM ?? ADOPT.snap, m.kind === 'person' ? 2 : Infinity) * target.perMeter;
+    Math.min(options.snapM ?? ADOPT.snap, isWalker(m.kind) ? 2 : Infinity) * target.perMeter;
   const bearing = Math.cos(((options.bearingDeg ?? ADOPT.bearing) * Math.PI) / 180);
   const id = source.geo.lineIds?.[m.line];
   let best: { segment: Segment; t: number; dir: 1 | -1; distance: number } | undefined;
@@ -206,7 +204,7 @@ export function projectMover(
   // Rounding the outside of a corner, a walker's cursor is a little short of the line's start.
   const past = ((x - s.ax) * s.dx + (y - s.ay) * s.dy) / s.length ** 2;
   const short = dir === 1 ? past : 1 - past;
-  const at = m.kind === 'person' && m.d < 0 && short < 0 && t === (dir === 1 ? 0 : 1) ? past : t;
+  const at = isWalker(m.kind) && m.d < 0 && short < 0 && t === (dir === 1 ? 0 : 1) ? past : t;
   const scale = target.perMeter / source.perMeter;
   // A stable preview shape avoids spread/override transitions for the 600-agent batch.
   // A preview shares immutable group members; ownership commits retain the original array.

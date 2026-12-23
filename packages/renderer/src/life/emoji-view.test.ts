@@ -277,6 +277,44 @@ describe('production cue wrappers', () => {
       expect(f.emojiEvents.flat()).toHaveLength(0);
     },
   );
+  it('shows the answer to a click first, even far from the center, beside someone speaking', () => {
+    const poked = dog('poked', 57);
+    const speaker: VisibleAgent = {
+      kind: 'person',
+      lng: 54,
+      lat: 30,
+      flap: 0,
+      speech: { id: 'speaker', exchangeId: 'hello', line: 0 },
+    };
+    const f = fixture([dog('1', 10), dog('2', 30), dog('3', 36), poked, speaker], 600);
+    const run = (from: number) => {
+      for (let t = from; t <= from + 300; t += 20) f.tick(t);
+      return f.emojiEvents.at(-1)!.map((cue) => cue.id);
+    };
+    expect(run(0)).toEqual(['2', '1']);
+    expect(f.speechEvents.at(-1)).toHaveLength(1);
+    poked.emoji!.poke = true;
+    expect(run(320)).toEqual(['poked', '2']);
+    // Someone right beside them who is clicked too.
+    f.frame.agents[2]!.emoji!.poke = f.frame.agents[1]!.emoji!.poke = true;
+    expect(run(640)).toEqual(['2', '3']);
+  });
+  it.each([true, undefined])('shows on a parked car only as an answer (poke=%s)', (poke) => {
+    const f = fixture([
+      {
+        kind: 'vehicle',
+        vehicle: 'car',
+        parked: true,
+        lng: 30,
+        lat: 30,
+        flap: 0,
+        emoji: { id: 'alarm', subject: 'driver', mood: 'honk', ...(poke && { poke }) },
+      },
+    ]);
+    f.tick(0);
+    f.tick(20);
+    expect(f.emojiEvents.flat()).toHaveLength(poke ? 1 : 0);
+  });
   it('spreads other groups while exempting partners and requires a vendor human cell', () => {
     const f = fixture([dog('1', 35), dog('2', 39), dog('3', 55)]);
     for (let t = 0; t <= 300; t += 20) f.tick(t);
@@ -338,4 +376,20 @@ describe('production cue wrappers', () => {
       if (delay <= 200) expect(emojiProgress).toBe(true);
     },
   );
+});
+
+it('leaves out whoever the visitor carries, until they stand there again', () => {
+  const dizzy = { id: 'poke', subject: 'person', mood: 'dizzy', poke: true } as const;
+  const f = fixture([
+    { kind: 'person', lng: 20, lat: 20, flap: 0, inspectionId: 7, emoji: dizzy },
+    { kind: 'person', lng: 50, lat: 40, flap: 0, emoji: { ...dizzy, id: 'other' } },
+  ]);
+  const shown = (from: number) => {
+    for (let at = from; at < from + 400; at += 16) f.tick(at);
+    return f.emojiEvents.at(-1)!.map(({ id }) => id);
+  };
+  f.frame.carried = 7;
+  expect(shown(0)).toEqual(['other']);
+  f.frame.carried = undefined;
+  expect(shown(400).sort()).toEqual(['other', 'poke']);
 });

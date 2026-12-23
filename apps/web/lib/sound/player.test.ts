@@ -1,0 +1,155 @@
+// @vitest-environment node
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Player } from './player';
+import type { LoopName, SoundName } from './synth';
+import { takesOf } from './takes';
+
+const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const node = (extra: object = {}) => ({
+  connect: (to: unknown) => to,
+  disconnect: vi.fn(),
+  ...extra,
+});
+type Source = { name: string; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
+let sources: Source[] = [];
+/** A context whose buffers know which take they hold, four seconds each. */
+const context = {
+  state: 'running',
+  currentTime: 0,
+  createGain: () => node({ gain: param() }),
+  createStereoPanner: () => node({ pan: param() }),
+  createBiquadFilter: () => node({ frequency: param() }),
+  createDynamicsCompressor: () => node({ threshold: param(), knee: param(), ratio: param() }),
+  createBuffer: () => ({ duration: 4, length: 4, copyToChannel: vi.fn(), made: last }),
+  createBufferSource: () => {
+    const source = { ...node({ playbackRate: param(), start: vi.fn(), stop: vi.fn() }), name: '' };
+    Object.defineProperty(source, 'buffer', {
+      set: ({ made }: { made: string }) => (source.name = made),
+    });
+    sources.push(source as unknown as Source);
+    return source;
+  },
+};
+let last = '';
+let player: Player;
+beforeEach(() => {
+  sources = [];
+  context.currentTime = 0;
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      postMessage({ name, take }: { name: SoundName; take: number }) {
+        last = `${name}/${take}`;
+        this.onmessage?.({ data: { name, take, samples: new Float32Array(1) } });
+      }
+      terminate = vi.fn();
+    },
+  );
+  player = new Player(context as unknown as AudioContext);
+});
+afterEach(() => void vi.unstubAllGlobals());
+
+const LEVEL = { gain: 1, pan: 0 };
+/** Every take of a loop heard over `seconds`, in turn. */
+function listen(name: LoopName, seconds: number) {
+  for (let t = 0; t < seconds; t += 0.25, context.currentTime = t)
+    player.setLoops(new Map([[name, LEVEL]]), t * 1000);
+  return sources;
+}
+
+it('never plays the same take of a call twice in a row', () => {
+  for (let i = 0; i < 60; i++) player.play('bark', LEVEL);
+  const names = sources.map(({ name }) => name);
+  expect(names).toHaveLength(16);
+  names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
+});
+
+it('leaves everyone the horn they have', () => {
+  for (const who of [5, 6, 5, 6]) player.play('jeepHorn', LEVEL, 0, 1, who);
+  expect(sources.map(({ name }) => name)).toEqual([1, 2, 1, 2].map((take) => `jeepHorn/${take}`));
+  expect(takesOf('jeepHorn')).toBe(4);
+});
+
+it('keeps a horn up for as long as it is leaned on, and cuts it short', () => {
+  player.play('carHorn', LEVEL, 0.5, 1, 1, 2);
+  const [horn] = sources as (Source & { loop?: boolean })[];
+  expect(horn!.loop).toBe(true);
+  const [from, to] = [horn!.start, horn!.stop].map(({ mock }) => mock.calls[0]![0] as number);
+  expect(from).toBeCloseTo(0.5, 1);
+  expect(to).toBeGreaterThan(2.4);
+  expect(to).toBeLessThan(2.8);
+});
+
+it('ends the last answer of whoever answers again, also what of it has yet to sound', () => {
+  const say = (whom: string, goesOn = false) => {
+    const ended = player.answerOf(whom, goesOn);
+    for (const delay of [0, 0.9]) player.play('bell', LEVEL, delay, 1, undefined, undefined, ended);
+  };
+  const stops = () => sources.map(({ stop }) => stop.mock.calls.flat() as number[]);
+  say('a');
+  say('b');
+  say('a', true);
+  expect(stops().flat()).toEqual([]);
+  context.currentTime = 0.5;
+  say('a');
+  // Soon, but not with a click.
+  const [now, later] = [stops(), 0.5 + 0.16];
+  expect(now).toEqual([[later], [later], [], [], [later], [later], [], []]);
+  // Ended ones leave their places to others, also before they have faded.
+  for (let i = 0; i < 20; i++) say('a');
+  expect(sources).toHaveLength(8 + 40);
+});
+
+it('says nothing any more once it is ended while the sound was still being made', () => {
+  const ready: (() => void)[] = [];
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      postMessage(wanted: { name: SoundName; take: number }) {
+        ready.push(() => this.onmessage?.({ data: { ...wanted, samples: new Float32Array(1) } }));
+      }
+    },
+  );
+  player = new Player(context as unknown as AudioContext);
+  player.play('grumble', LEVEL, 0, 1, 1, undefined, player.answerOf('a'));
+  player.play('grumble', LEVEL, 0, 1, 2, undefined, player.answerOf('b'));
+  player.answerOf('a');
+  for (const made of ready) made();
+  expect(sources).toHaveLength(1);
+});
+
+it('brings in another take of a loop after a while', () => {
+  const [first, second] = listen('tricycle', 40);
+  expect(second!.name).not.toBe(first!.name);
+  expect(second!.start.mock.calls[0]![0]).toBeGreaterThan(13);
+  expect(first!.stop.mock.calls[0]![0]).toBeGreaterThan(second!.start.mock.calls[0]![0] as number);
+});
+
+it('puts another tree on each side, both gone when the wind drops', () => {
+  const [left, right, ...rest] = listen('leaves', 5);
+  expect(rest).toEqual([]);
+  expect(left!.name).not.toBe(right!.name);
+  for (let t = 5; t < 10; t += 0.25, context.currentTime = t) player.setLoops(new Map(), t * 1000);
+  expect(left!.stop).toHaveBeenCalledTimes(1);
+  expect(right!.stop).toHaveBeenCalledTimes(1);
+});
+
+it('changes the parts of a tune where a lap ends', () => {
+  const [first, second, third] = listen('march', 20);
+  // In step with the clock, two laps each.
+  expect(first!.start).toHaveBeenCalledWith(0.25, 0.25);
+  expect(second!.start).toHaveBeenCalledWith(8, 0);
+  expect(third!.start).toHaveBeenCalledWith(16, 0);
+  expect(new Set([first!.name, second!.name])).toEqual(new Set(['march/0', 'march/1']));
+  expect(third!.name).toBe(first!.name);
+});
+
+it('lets a neighbor finish the song', () => {
+  expect(listen('videoke', 90)).toHaveLength(1);
+  // The next to sing has another one.
+  for (let t = 90; t < 96; t += 0.25, context.currentTime = t) player.setLoops(new Map(), t * 1000);
+  const [first, second] = listen('videoke', 1);
+  expect(second!.name).not.toBe(first!.name);
+});

@@ -16,14 +16,7 @@ import {
 } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { SIGNAL_STRIDE, type LifeGeometry } from './geometry';
-import {
-  LAMP_STRIDE,
-  type LampState,
-  lightByte,
-  placeSeed,
-  SIDE_CELLS,
-  type LightGrid,
-} from './lights';
+import { LAMP_STRIDE, LampState, lightByte, placeSeed, SIDE_CELLS, type LightGrid } from './lights';
 import { signalState, type SignalOffsets } from './signals';
 import { boundsOf } from './occupancy';
 import {
@@ -42,6 +35,8 @@ export type LegacyStreetFixture = FixtureBody &
         kind: 'streetlight';
         supportKey?: string;
         state: LampState;
+        /** Switched off, or without power (power.ts). */
+        out?: true;
         roadCenter: Point;
         site?: boolean;
         style?: 'streetlight' | 'lantern';
@@ -502,7 +497,7 @@ export function packFixtures(
       x = mx + ((x - mx) / side) * SIDE_CELLS;
       y = my + ((y - my) / side) * SIDE_CELLS;
     }
-    const info = lightByte(fixture.state, fixture.seed);
+    const info = lightByte(fixture.out ? LampState.dead : fixture.state, fixture.seed);
     const cell = write([x, y], '*', FixturePart.lamp, info, opacity);
     if (seen(cell, FixtureSight.streetlights)) packed.visibility.streetlights = true;
   }
