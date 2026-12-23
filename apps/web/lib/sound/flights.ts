@@ -12,15 +12,21 @@ export type Takeoff = { name: ShotName; delay: number; rate: number; level: Leve
 export const WINGS: Record<Species, { name: ShotName; rate: number }> = {
   maya: { name: 'wingsSmall', rate: 1 },
   swallow: { name: 'wingsSmall', rate: 0.9 },
-  bat: { name: 'wingsSmall', rate: 0.7 },
+  bat: { name: 'batFlurry', rate: 1 },
   pigeon: { name: 'wingsPigeon', rate: 1 },
   duck: { name: 'wingsBroad', rate: 1.35 },
   egret: { name: 'wingsBroad', rate: 1 },
 };
 /** Who scolds whoever scared them, how often and how long after the last one, s. */
-const CRIES: Partial<Record<Species, ShotName>> = { maya: 'chirp', swallow: 'twitter' };
-const CRY_SHARE = 0.6;
+const CRIES: Partial<Record<Species, { name: ShotName; share: number }>> = {
+  maya: { name: 'chirp', share: 0.6 },
+  swallow: { name: 'twitter', share: 0.6 },
+  egret: { name: 'egretCroak', share: 0.35 },
+  bat: { name: 'batScold', share: 0.8 },
+};
 const CRY_GAP = 5;
+/** The answer to a click may come this long after its birds are off, s. */
+const ANSWER_WITHIN = 1;
 
 /** So many birds are heard one by one, the nearest, and as many more only this much later, s. */
 const FLOCK = 5;
@@ -29,6 +35,11 @@ const FLOCK_GAP = 1.2;
 const GONE = 3;
 /** A bird that leaves of its own accord, or in a gust, is in no such hurry. */
 const CALM = 0.6;
+/**
+ * One that goes with a carabao flutters after it every few seconds: a few light strokes, and it isn't
+ * heard again for longer, s.
+ */
+const FLUTTER = { gain: 0.35, rate: 1.4, again: 8 } as const;
 /** Birds not looked at for this long, s, may be anywhere by now. */
 const STALE = 1;
 /** `BirdPose.perched` (the renderer's life/birds.ts). */
@@ -44,23 +55,39 @@ export class Flights {
   private known = new Map<number, Bird>();
   private looked = -Infinity;
   private recent: number[] = [];
+  /** When one of them last might have cried, and when one did, s. */
   private cried = -Infinity;
+  private heard = -Infinity;
 
-  /** Who is off since the last look, at `now` (s). Whoever `answered` a click has cried already. */
-  step(s: Surroundings, now: number, answered?: { has(id: number): boolean }): Takeoff[] {
+  /**
+   * Whether a bird that is clicked at `now` (s) answers. If so it cries for its whole flock, and
+   * otherwise one of them has just done so.
+   */
+  answers(now: number) {
+    if (now - this.heard < ANSWER_WITHIN) return false;
+    this.cried = now;
+    return true;
+  }
+
+  /** Who is off since the last look, at `now` (s). */
+  step(s: Surroundings, now: number): Takeoff[] {
     const off = this.leaving(s, now);
     this.recent = this.recent.filter((at) => now - at < FLOCK_GAP);
     const loud = nearness(s.zoom);
     const out: Takeoff[] = [];
-    for (const { species, flees, near, pan } of off.slice(0, FLOCK - this.recent.length)) {
+    for (const { species, flees, flutters, near, pan } of off.slice(
+      0,
+      FLOCK - this.recent.length,
+    )) {
       const { name, rate } = WINGS[species];
-      const gain = SHOT_GAIN[name] * loud * fade(near) * (flees ? 1 : CALM);
+      const effort = flutters ? FLUTTER.gain : flees ? 1 : CALM;
+      const gain = SHOT_GAIN[name] * loud * fade(near) * effort;
       if (gain < 0.004) continue;
       out.push({
         name,
         // One after another, as they go.
         delay: out.length && 0.05 * (out.length + Math.random()),
-        rate: rate * (0.92 + 0.16 * Math.random()),
+        rate: rate * (flutters ? FLUTTER.rate : 1) * (0.92 + 0.16 * Math.random()),
         level: { gain: gain * (0.7 + 0.3 * Math.random()), pan, near },
       });
       this.recent.push(now);
@@ -68,29 +95,36 @@ export class Flights {
     const scared = out.length
       ? off.find(({ species, flees }) => flees && CRIES[species])
       : undefined;
-    if (!scared || now - this.cried < CRY_GAP || off.some(({ id }) => answered?.has(id)))
-      return out;
+    if (!scared || now - this.cried < CRY_GAP) return out;
     this.cried = now;
-    const name = CRIES[scared.species]!;
+    const { name, share } = CRIES[scared.species]!;
     const { near, pan } = scared;
-    if (Math.random() < CRY_SHARE)
+    if (Math.random() < share) {
+      this.heard = now;
       out.push({
         name,
         delay: 0.1 + 0.25 * Math.random(),
         rate: 1.05 + 0.1 * Math.random(),
         level: { gain: SHOT_GAIN[name] * loud * fade(near), pan, near },
       });
+    }
     return out;
   }
 
   /** The birds that are off, the nearest first, after all of them are looked at again. */
   private leaving(s: Surroundings, now: number) {
-    if (now - this.looked > STALE) this.known.clear();
+    const seen = now - this.looked <= STALE;
+    if (!seen) this.known.clear();
     this.looked = now;
     const known = new Map<number, Bird>();
     const off = [];
     for (const agent of s.agents) {
-      const { kind, bird } = agent;
+      const { kind, bird, rider } = agent;
+      // An egret on a carabao's back sits there until it is one of the birds.
+      if (rider) {
+        const { heard = -Infinity } = this.known.get(rider.drawSeed) ?? {};
+        known.set(rider.drawSeed, { perched: true, flees: false, heard });
+      }
       const id = agent.inspectionId ?? agent.drawSeed;
       if (kind !== 'bird' || !bird || id === undefined) continue;
       const { species } = bird;
@@ -98,13 +132,19 @@ export class Flights {
       const perched = bird.pose === PERCHED;
       const flees = !!bird.flees;
       let heard = last?.heard ?? -Infinity;
-      const leaves = !!last && !perched && (last.perched || (flees && !last.flees));
-      if (leaves && now - heard > GONE) {
+      // A bat is never gone: it dodges for as long as it is shooed, and may do so as it comes into view.
+      // Those that leave their tree by themselves are heard by a few of them (wild.ts).
+      const leaves =
+        species === 'bat'
+          ? seen && flees
+          : !!last && !perched && (last.perched || (flees && !last.flees));
+      const flutters = !flees && !!agent.fieldLabel;
+      if (leaves && now - heard > (flutters ? FLUTTER.again : GONE)) {
         heard = now;
         const from = hearFrom(s, agent);
         // Whoever points at a bird hears it, off to the side too.
         const near = (flees ? atHand : closeness)(from, carryOf(WINGS[species].name));
-        off.push({ id, species, flees, near, pan: 0.7 * from.pan });
+        off.push({ species, flees, flutters, near, pan: 0.7 * from.pan });
       }
       known.set(id, { perched, flees, heard });
     }

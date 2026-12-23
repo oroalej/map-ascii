@@ -20,6 +20,7 @@ import {
   voice,
 } from './dsp';
 import { BREEZE_SHOTS } from './breeze';
+import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
@@ -1716,6 +1717,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,
+  ...CRITTER_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

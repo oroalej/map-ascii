@@ -131,6 +131,9 @@ it('gives every animal its own way to take it', () => {
   expect(names(poke({ kind: 'cat' }, 0, 'scared'))).toEqual(['hiss']);
   expect(names(poke({ kind: 'cat' }, 0, 'happy'))).toEqual(['meow']);
   expect(names(poke(pigeon, 0, 'scared'))).toEqual(['coo']);
+  const wild = (species: string) => click({ kind: 'bird', bird: { species, pose: 0 } as never });
+  expect(wild('egret')).toBe('egretCroak');
+  expect(wild('bat')).toBe('batScold');
   expect(names(poke({ kind: 'dog', resting: true }, 0, 'sleepy'))).toEqual(['yawn']);
   const barks = [0, 1, 2, 3].map((temper) => poke({ kind: 'dog', resting: temper > 0 }, temper));
   for (const sounds of barks) expect(names(sounds)).toEqual(['bark']);

@@ -513,17 +513,18 @@ describe('legendEntries life', () => {
     expect(simulated(16, 'people', 'pets', 'vendors', 'stalls', 'moods')).toEqual([]);
   });
 
-  it('lists fish and puddles once there are some, never for the water or the street alone', () => {
+  it('lists fish, frogs and puddles once there are some, never for the water or the street alone', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, ['water_river', 'road_mid'], { life, inView: looking(...seen) })
         .filter((e) => legendGroup(e) === 'Simulated')
         .map(({ id, label, focus }) => ({ id, label, focus }));
     const fish = { id: 'info:fish', label: 'Fish (simulated)', focus: undefined };
+    const frogs = { id: 'info:frogs', label: 'Frogs (simulated)', focus: undefined };
     const puddles = { id: 'info:puddles', label: 'Puddles (simulated)', focus: undefined };
     expect(of(true)).toEqual([]);
-    expect(of(true, 'fish', 'puddles')).toEqual([fish, puddles]);
+    expect(of(true, 'fish', 'frogs', 'puddles')).toEqual([fish, frogs, puddles]);
     // It rains with Life off as well.
-    expect(of(false, 'fish', 'puddles')).toEqual([puddles]);
+    expect(of(false, 'fish', 'frogs', 'puddles')).toEqual([puddles]);
     // Before anything has looked, they are not promised.
     const ids = legendEntries('dark', 20, ['water_river'], { life: true }).map((e) => e.id);
     expect(ids).not.toContain('info:fish');
@@ -593,6 +594,17 @@ describe('legendEntries life', () => {
     expect(legendGroup(entry!)).toBe('Simulated');
     expect(of(false, 'cup')).toEqual([]);
     expect(legendEntries('dark', 20, [], { life: true }).map(({ id }) => id)).not.toContain('info:servings'); // prettier-ignore
+  });
+
+  it('lists the mist while it lies on the water, with Life or without', () => {
+    const of = (life: boolean, inView?: InView) =>
+      legendEntries('dark', 19, ['water_river'], { life, ...(inView && { inView }) }).find(
+        ({ id }) => id === 'info:mist',
+      );
+    expect(of(false, looking('mist'))).toMatchObject({ label: 'Mist (simulated)' });
+    expect(legendGroup(of(true, looking('mist'))!)).toBe('Simulated');
+    expect(of(true, looking())).toBeUndefined();
+    expect(of(true)).toBeUndefined();
   });
 
   it('keeps whoever is in focus while they are off the screen', () => {

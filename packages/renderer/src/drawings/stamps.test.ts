@@ -473,6 +473,26 @@ it('draws every kind of bird and of cart, and a dog and a cat, as nothing but it
     }
 });
 
+it('draws egrets and bats from straight above: they are the same on both sides of their way', () => {
+  for (const name of ['egret', 'egret-sits', 'bat'] as const)
+    for (const arts of ARTS[name].slice(0, 3)) {
+      const steps = arts.length / FACINGS;
+      for (let i = 0; i < 2 * steps; i++) {
+        // But for one that preens, with its head turned to its back.
+        if (name === 'egret-sits' && i % steps === 3) continue;
+        const inked = arts[i]!.flatMap(([glyphs], y) =>
+          [...glyphs].flatMap((glyph, x) => (glyph === ' ' ? [] : [[x, y] as const])),
+        );
+        // Facing right, then up: from its left to its right side.
+        const across = i < steps ? 1 : 0;
+        const sides = inked.map((at) => at[across]);
+        const ends = Math.min(...sides) + Math.max(...sides);
+        const other = inked.map(([x, y]) => (across ? [x, ends - y] : [ends - x, y]).join());
+        expect(new Set(other), `${name} ${i}`).toEqual(new Set(inked.map((at) => at.join())));
+      }
+    }
+});
+
 it('keeps an animal in its place while its tail, wings or legs move', () => {
   for (const name of ['dog', 'cat', 'rooster', 'hen', 'chick', 'carabao', 'flag'] as const) {
     const arts = ARTS[name][0]!;
