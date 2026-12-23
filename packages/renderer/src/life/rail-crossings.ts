@@ -24,7 +24,7 @@ export const RAIL_CROSSING = {
   /** How far ahead a vehicle starts to brake for a closed crossing, m. */
   lookahead: 60,
   /** A train this many seconds off closes the crossing. */
-  warnSeconds: 12,
+  warnSeconds: 20,
   /** Closer than this a stop is firm; earlier, whoever can't stop in time goes on (amber). */
   firmSeconds: 6,
   /** Any part of a train this near keeps the crossing closed, m. */

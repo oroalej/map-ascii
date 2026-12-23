@@ -1013,7 +1013,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     add(`${name}${stage}`, () => artStamp(puff[stage]!), x, y, paint, paint, paint);
   };
   /** A rope, a pole, a barrier: a character for each column or row it runs through. */
-  const line = ({ points, paints: along }: NonNullable<VisibleAgent['line']>) => {
+  const line = ({ points, paints: along, short }: NonNullable<VisibleAgent['line']>) => {
     let n = 0;
     let from = pxOf(...points[0]!);
     for (const point of points.slice(1)) {
@@ -1021,7 +1021,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
       const [ax, ay] = [Math.abs(dx) / box[0], Math.abs(dy) / box[1]];
       const steps = Math.max(1, Math.round(Math.max(ax, ay)));
-      const lean = ay < ax * 0.25 ? '-' : ax < ay * 0.6 ? '|' : dx * dy < 0 ? '/' : '\\';
+      // The barrier of a crossing is a bar.
+      const lean = short
+        ? '#'
+        : ay < ax * 0.25
+          ? '-'
+          : ax < ay * 0.6
+            ? '|'
+            : dx * dy < 0
+              ? '/'
+              : '\\';
       for (let i = n ? 1 : 0; i <= steps; i++) {
         const paint = paintOf(along[n++ % along.length]);
         const [x, y] = [from[0] + (dx * i) / steps, from[1] + (dy * i) / steps];
