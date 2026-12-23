@@ -140,8 +140,8 @@ it('sees a kite over the trees, but not by its string alone', () => {
 });
 
 it('sees a fallen branch on the street, which is no vehicle, but not under a crown', () => {
-  const fallen = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 };
-  const branch = agent(30, 30, 'vehicle', { prop: 'branch', branch: fallen as VisibleAgent['branch'] }); // prettier-ignore
+  const fallen = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  const branch = agent(30, 30, 'vehicle', { prop: 'branch', branch: fallen });
   expect(seen(frame('road_mid', { agents: [branch] }))).toEqual(['branches']);
   expect(seen(frame('tree_crown', { agents: [branch] }))).toEqual([]);
 });

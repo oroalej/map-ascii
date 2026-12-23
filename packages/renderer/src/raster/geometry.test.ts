@@ -1273,8 +1273,8 @@ describe('buildTileGeometry', () => {
     const built = (y: number) =>
       buildTileGeometry({ map: layer([tree, street(y)]) }, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16); // prettier-ignore
     const near = built(1030);
-    expect([...near.life!.roadTrees!.slice(0, 2)]).toEqual([1000, 1000]);
-    expect(transferables(near)).toContain(near.life!.roadTrees!.buffer);
+    expect([...near.life.roadTrees!.slice(0, 2)]).toEqual([1000, 1000]);
+    expect(transferables(near)).toContain(near.life.roadTrees!.buffer);
     expect(built(4000).life).not.toHaveProperty('roadTrees');
   });
 

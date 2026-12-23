@@ -4,7 +4,7 @@ import { Breaking } from './branch';
 import { marksAt } from './testing';
 
 const M = 1 / 111_320;
-const wind = { dir: [1, 0] as [number, number], strength: 1.6 };
+const wind = { from: 270, dir: [1, 0], strength: 1.6 } as const;
 /** A branch that comes down east of its tree. */
 const branch = (fallen: number, seed = 7): VisibleAgent => ({
   ...{ kind: 'vehicle', prop: 'branch', lng: 8 * M, lat: 0, flap: 0 },

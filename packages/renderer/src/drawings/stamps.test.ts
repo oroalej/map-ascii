@@ -291,7 +291,17 @@ it('draws people from above: a head between two shoulders, across the way they w
     [1, 0],
     [1, 1],
   ] as const;
-  for (const name of ['adult', 'idle', 'child', 'child-idle', 'haul', 'seated', 'drum', 'bugle'] as const) // prettier-ignore
+  for (const name of [
+    'adult',
+    'idle',
+    'child',
+    'child-idle',
+    'haul',
+    'seated',
+    'drum',
+    'bugle',
+  ] as const)
+    // prettier-ignore
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
         const roles = art.map(([, line]) => line);
