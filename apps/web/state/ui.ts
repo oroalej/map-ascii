@@ -16,6 +16,8 @@ export type UiState = {
   } | null;
   /** Pack landmark IDs with facts; these are distinct from selected OSM feature IDs. */
   clickable: ReadonlySet<string>;
+  /** Ids of the year timeline's old places that have a page. */
+  oldPlaces: ReadonlySet<string>;
   /** Monotonic operation counter, advanced even when the selected feature ID stays the same. */
   selectionSequence: number;
   /** The current feature selection and its input origin, owned by selectPlace. */
@@ -47,6 +49,7 @@ export const useUiStore = create<UiState>()(() => ({
   ready: false,
   startup: null,
   clickable: new Set(),
+  oldPlaces: new Set(),
   selectionSequence: 0,
   selection: null,
   anchor: null,
@@ -67,11 +70,14 @@ export const useUiStore = create<UiState>()(() => ({
 export type SelectionOrigin = 'pointer' | 'keyboard' | 'programmatic';
 
 /**
- * Only landmarks with facts respond to the pointer: hovering anything else does nothing, and clicking it
- * clears the selection. Other places are still selected through search, tours, and the URL.
+ * Only landmarks with facts, and the timeline's old places, respond to the pointer: hovering
+ * anything else does nothing, and clicking it clears the selection. Other places are still
+ * selected through search, tours, and the URL.
  */
 export const isPickable = (
   feature: FeatureInfo | null,
-  clickable: ReadonlySet<string>,
+  { clickable, oldPlaces }: Pick<UiState, 'clickable' | 'oldPlaces'>,
 ): feature is FeatureInfo =>
-  feature !== null && feature.landmarkId !== undefined && clickable.has(feature.landmarkId);
+  feature !== null &&
+  ((feature.landmarkId !== undefined && clickable.has(feature.landmarkId)) ||
+    oldPlaces.has(feature.id));

@@ -5,6 +5,7 @@
  * on the ground's own characters; whoever moves glides between them (glide.ts).
  */
 import type { CarriedLook } from '../carry';
+import { SIZES, TINY } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -64,16 +65,6 @@ import {
   type Worn,
 } from './stamps';
 
-/**
- * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
- * a character or two, and are one: what `ARTS` has in turn.
- */
-const SIZES = [0.34, 0.55, 0.9, 1.6];
-/**
- * From how many meters a character those on foot are left out, and what is parked: a mark each would
- * hide the houses and streets they stand between. Whoever is part of an event stays.
- */
-export const TINY = { foot: 5, parked: 9 };
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -239,6 +230,8 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   ambulance: Paint.red,
   police: Paint.white,
   firetruck: Paint.yellow,
+  // Its hooves, nose and tail.
+  carabao: Paint.graphite,
 };
 
 /** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
@@ -655,7 +648,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
     const over =
-      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : below ? 0 : 1; // prettier-ignore
+      tied ?? (flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : below ? 0 : 1); // prettier-ignore
+    if (tying) tied = over;
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
@@ -676,6 +670,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     list[at++] = list[at++] = 0;
     list[at] = -1;
   };
+  /** While the parts of one agent are laid out: they lie over each other in turn, all as deep as the first. */
+  let tying = false,
+    tied: number | undefined;
   /** A meter ahead of the agent being laid out, and a meter to its right, canvas px. */
   let fx = 0,
     fy = 0,
@@ -888,12 +885,15 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { kind } = agent;
     if (kind === 'person' && !agent.prop) flags |= Flag.whole;
     const terrain = flags;
+    tying = true;
     for (const { figure: own, step = 0, colors, at: [ahead, right] = [0, 0], bare } of drawn) {
       const [paint, accent = paint, crown = paint] = colors;
       flags = terrain | (bare ? Flag.bare : 0);
       const [px, py] = [x + fx * ahead + rx * right, y + fy * ahead + ry * right];
       figure(own, step, px, py, paint, accent, 0, crown);
     }
+    tying = false;
+    tied = undefined;
     flags = terrain;
   };
 
@@ -1265,9 +1265,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       }
       body = false;
     }
-    // What burns in a field after the harvest is as small as a ball (life/field-life.ts).
-    const ball = agent.prop === 'ball' && (agent.fieldLabel ? 'ember' : 'ball');
-    const prop = PROPS[agent.glyph ?? ''] ?? ball;
+    const prop = PROPS[agent.glyph ?? ''] ?? (agent.prop === 'ball' && 'ball');
     if (prop) figure(prop, beat(agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
     else if (kind === 'dog' || kind === 'cat') pet(agent, kind, x, y);
     else people(agent, x, y);

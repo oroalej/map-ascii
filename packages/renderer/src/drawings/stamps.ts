@@ -413,8 +413,7 @@ export type FigureName =
   | 'tricycle'
   | 'motorcycle'
   | 'bicycle'
-  | 'ball'
-  | 'ember';
+  | 'ball';
 
 /**
  * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
@@ -440,28 +439,32 @@ export const sizesOf = (name: FigureName | Figure): Sizes =>
   typeof name === 'string' ? ARTS[name] : name.sizes;
 /** A figure's drawings for each of the `SIZES` it has any for, each a list. */
 export type Sizes = readonly (readonly Art[])[];
-/** The figures in a text, by their names. */
-export const artsOf = (text: string): Record<string, Sizes> =>
+/**
+ * Drawings by hand as they are written down, by name and by size, each a list: a name after each
+ * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
+ * colors them.
+ */
+export const artsOf = <Name extends string>(text: string) =>
   Object.fromEntries(
     text
       .replaceAll('\n\n', '\n')
-      .trimEnd()
+      .replace(/\n+$/, '')
       .split('\n$ ')
       .slice(1)
-      .map((text) => {
-        const [name] = text.split('\n', 1) as [string];
-        const sizes = text.slice(name.length + 1).split('\n=\n');
+      .map((drawn) => {
+        const [name, ...lines] = drawn.split('\n');
+        const sizes = lines.join('\n').split('\n=\n');
         return [
           name,
           sizes.map((arts) =>
-            arts
-              .split('\n-\n')
-              .map((art) => art.split('\n').map((line) => line.split(' : ') as [string, string])),
+            arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
           ),
         ];
       }),
-  );
-export const ARTS = artsOf(DRAWN) as Record<FigureName, Sizes>;
+  ) as unknown as Record<Name, Sizes>;
+
+/** By name and by size, each a list. */
+export const ARTS = artsOf<FigureName>(DRAWN);
 
 /**
  * A figure that comes with whoever draws it and not with the map, so that what only a few places
