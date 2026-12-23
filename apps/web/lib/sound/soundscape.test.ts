@@ -1,5 +1,6 @@
 import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
 
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
@@ -16,7 +17,7 @@ class FakeContext {
   createStereoPanner = () => this.node({ pan: param() });
   createBiquadFilter = () => this.node({ type: '', frequency: param() });
   createDynamicsCompressor = () => this.node({ threshold: param(), knee: param(), ratio: param() });
-  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1 });
+  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1, length: 1 });
   createBufferSource = () => {
     const source = this.node({
       loop: false,
@@ -49,25 +50,7 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = {
-    zoom: 18,
-    bounds: [-1, -1, 1, 1],
-    watched: true,
-    minutes: 720,
-    weekday: 1,
-    month: 6,
-    bursts: [],
-    places: [],
-    sunAltitude: 60,
-    rain: 1,
-    wind: 0,
-    gust: 0,
-    storm: false,
-    agents: [],
-    cover: {},
-    side: {},
-    shops: 0,
-  };
+  s = scene({ zoom: 18, rain: 1 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -101,6 +84,21 @@ it('waits for a click, plays what is in view, rests unwatched, and ends when sto
   expect(context.state).toBe('closed');
 });
 
+it('can still be stopped, and plays on, when the map fails to answer at first', () => {
+  atlas.getSurroundings.mockImplementationOnce(() => {
+    throw new Error('not drawn yet');
+  });
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  expect(() => vi.advanceTimersByTime(250)).toThrow('not drawn yet');
+  vi.advanceTimersByTime(1000);
+  expect(context.sources).toHaveLength(1);
+  stop();
+  vi.advanceTimersByTime(250);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(handlers.size).toBe(0);
+});
+
 it('rings a listed church from its place in the search index, made in the worker', async () => {
   const wanted: string[] = [];
   let reply: ((event: { data: unknown }) => void) | undefined;
@@ -110,7 +108,7 @@ it('rings a listed church from its place in the search index, made in the worker
       set onmessage(handler: typeof reply) {
         reply = handler;
       }
-      postMessage = (name: string) => wanted.push(name);
+      postMessage = ({ name }: { name: string }) => wanted.push(name);
       terminate = vi.fn();
     },
   );
@@ -123,7 +121,7 @@ it('rings a listed church from its place in the search index, made in the worker
   const stop = startSoundscape(atlas, 'bells', life, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(0);
   expect(wanted).toEqual(['bell']);
-  reply!({ data: { name: 'bell', samples: new Float32Array(8) } });
+  reply!({ data: { name: 'bell', take: 0, samples: new Float32Array(8) } });
   vi.advanceTimersByTime(5000);
   expect(context.sources).toHaveLength(3);
   stop();
@@ -143,7 +141,7 @@ it('plays each firework once as it breaks, and the school bell once at its time'
   const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
   vi.advanceTimersByTime(1000);
   expect(context.sources).toHaveLength(1);
-  s = { ...s, bursts: [], cover: { building_school: 0.1 } };
+  s = { ...s, bursts: [], ...ground({ building_school: 0.1 }) };
   vi.advanceTimersByTime(1000);
   expect(played()).toBe(2);
   stop();
@@ -167,6 +165,15 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   s = { ...s, agents: [agent, honk('b', 2)] };
   await vi.advanceTimersByTimeAsync(1000);
   expect(played()).toBe(2);
+  // Nobody joins in right away.
+  s = { ...s, agents: [honk('c', 3), honk('d', 4)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(2);
+  s = { ...s, agents: [] };
+  await vi.advanceTimersByTimeAsync(10_000);
+  s = { ...s, agents: [honk('e', 5), honk('f', 6)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(3);
   stop();
   expect(handlers.size).toBe(0);
 });
