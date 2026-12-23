@@ -3,7 +3,7 @@ import { between, buffer, type Build, filter, nth, strike, tone } from './dsp';
 import { replay, say, tune } from './places';
 
 /** How loud each harmonic of the mains is. A small speaker plays only the higher ones. */
-const HUM = [1, 0.7, 0.45, 0.2, 0.08] as const;
+export const HUM = [1, 0.7, 0.45, 0.2, 0.08] as const;
 /** When a streetlight that comes on is lit, s: it stutters before it stays. */
 const STUTTER = [
   [0.01, 0.06],

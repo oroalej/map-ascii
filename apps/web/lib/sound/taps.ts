@@ -136,8 +136,8 @@ export function answer(
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
-  if (tap.kind === 'signal') return [{ name: 'button' }];
-  if (tap.kind === 'flashlight') return [];
+  if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
+  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
@@ -215,6 +215,21 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
     ? { name: 'aww', after: 0.35 }
     : { name: 'cheer', gain: 0.6, after: 0.6 };
   return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
+}
+
+/** A traffic light that is pressed, and what its controller makes of it (life/signals.ts). */
+function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answer[] {
+  switch (went) {
+    case 'changed':
+      return [{ name: 'button' }, { name: 'relay', after: 0.45 }];
+    case 'busy':
+      return [{ name: 'button', gain: 0.7 }];
+    // Its button is dead at once.
+    case 'broke':
+      return [{ name: 'falter' }];
+    case 'mended':
+      return [{ name: 'relay' }, { name: 'hum', rate: 1.3, gain: 0.5, after: 0.08 }];
+  }
 }
 
 /** How a vehicle, a train or an animal answers, by how it took the click. */

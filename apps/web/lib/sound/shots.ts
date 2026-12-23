@@ -25,6 +25,7 @@ import { DEVOTION_SHOTS } from './devotion';
 import { HAND_SHOTS } from './hands';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { SWITCH_SHOTS } from './switches';
 import type { ShotName } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
@@ -1677,6 +1678,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...TOUCH_SHOTS,
   ...HAND_SHOTS,
   ...POWER_SHOTS,
+  ...SWITCH_SHOTS,
   ...WING_SHOTS,
 };
 

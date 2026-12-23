@@ -69,6 +69,11 @@ const TAKES: Partial<Record<SoundName, number>> = {
   alarm: 2,
   hiss: 2,
   aww: 2,
+  relay: 2,
+  falter: 2,
+  // Two halves each: a flasher's on and off, and a flashlight's.
+  flasher: 2,
+  torch: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,
