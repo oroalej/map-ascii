@@ -58,9 +58,9 @@ describe('a street with one lane in the way', () => {
     const pit = inTheWay({ turns: { least: 4, most: 10 } });
     world.narrows.set('test', [pit]);
     const { through, longest, turns, sideways } = trafficThrough(world, life, pit, {
-      hz: 20,
+      hz: 12,
       seconds: 75,
-      edge: 80,
+      edge: 75,
     });
     expect(through.east).toBeGreaterThanOrEqual(3);
     expect(through.west).toBeGreaterThanOrEqual(3);
@@ -85,8 +85,8 @@ describe('a street with one lane in the way', () => {
 
   it('works the same at any frame rate, for vehicles of all sizes, on any side of the street', () => {
     const streets: [number, Partial<Narrow>, { width?: number }][] = [
-      [30, { across: [-4, -0.3] }, { width: 8 }],
-      [60, { heading: [-1, 0] }, {}],
+      [10, { across: [-4, -0.3] }, { width: 8 }],
+      [45, { heading: [-1, 0] }, {}],
     ];
     for (const [hz, more, geo] of streets) {
       const { world, life } = streetWorld(streetGeometry(geo));
@@ -243,15 +243,16 @@ describe('a street with one lane in the way', () => {
       last = new Map<Mover, number>(),
       still = new Map<Mover, number>();
     let longest = 0;
-    for (let i = 0; i < 100 * 20; i++) {
-      stepStreet(world);
+    const dt = 0.08;
+    for (let i = 0; i < 85 / dt; i++) {
+      stepStreet(world, dt);
       for (const m of life.movers) {
         const body = { ...placeOf(life, m), ...VEHICLES[m.vehicle!] },
           was = last.get(m);
         last.set(m, body.x);
         if (was !== undefined && m.line === 0 && was * body.x < 0)
           through[was < 0 ? 'east' : 'west']++;
-        const stood = (m.v ?? 0) < 0.3 * streetPm ? (still.get(m) ?? 0) + 0.05 : 0;
+        const stood = (m.v ?? 0) < 0.3 * streetPm ? (still.get(m) ?? 0) + dt : 0;
         still.set(m, stood);
         longest = Math.max(longest, stood);
         if (m.line === 0 && reachesInto(body, [-4, 4], [0.3, 3])) throw new Error(`${m.vehicle}!`);

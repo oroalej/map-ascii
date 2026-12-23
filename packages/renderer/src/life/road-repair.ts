@@ -7,12 +7,11 @@
  */
 import {
   MERCATOR_METERS,
-  TILE_EXTENT,
   tileToLngLat,
   type ProcessionRoute,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
-import { viewRect, type LifeViewContext } from './births';
+import { tileInView, type LifeViewContext } from './births';
 import { complete } from './cooperate';
 import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
 import { walkFlap, type PersonLook } from './people';
@@ -365,20 +364,13 @@ class Crew {
 /** What the crews need of the world (life/simulate.ts `LifeWorld`). */
 export type RepairWorld = {
   readonly tiles: ReadonlyMap<string, TileLife>;
-  readonly narrows: Pick<Narrows, 'set' | 'get'>;
+  readonly narrows: Pick<Narrows, 'set' | 'get' | 'drop'>;
   readonly eventRoutes: readonly ProcessionRoute[];
   readonly emergencyRouter?: { targets: KeptClear['targets'] } | undefined;
   /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
   owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
 const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
-/** Whether any of a tile is in view. */
-function inSight(life: TileLife, view: LifeViewContext | undefined) {
-  if (!view) return true;
-  const { x0, y0, x1, y1 } = viewRect(life, view, 0),
-    size = TILE_EXTENT / life.perMeter;
-  return x1 > 0 && y1 > 0 && x0 < size && y0 < size;
-}
 type Plan = KeptClear & {
   life: TileLife;
   day: number;
@@ -455,7 +447,7 @@ export class RoadRepair {
     // Today's crews before the patches of the days before.
     const digs = (ago: number) => (life: TileLife) =>
       digsOn(life.tile, day - ago, this.config.share);
-    const unseen = unplanned.filter((l) => l.elapsed < NARROWS.unseen && inSight(l, view));
+    const unseen = unplanned.filter((l) => l.present < NARROWS.unseen && tileInView(l, view));
     const fresh = [...new Set([0, 1, 2].flatMap((ago) => unseen.filter(digs(ago))))];
     for (const life of fresh.slice(0, REPAIR.fresh)) {
       complete(lookAround(life));
@@ -540,6 +532,8 @@ export class RoadRepair {
     this.looking = undefined;
     this.plans.clear();
     this.crews.clear();
-    this.fence([]);
+    // Whoever looks at another year doesn't see the last ones go round it.
+    this.fenced = '';
+    this.world.narrows.drop(OWNER);
   }
 }

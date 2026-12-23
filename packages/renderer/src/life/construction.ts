@@ -12,7 +12,9 @@ import {
   type RuntimeStreetWorks,
 } from '@atlas/shared';
 import { JIB } from '../characters';
+import { complete } from './cooperate';
 import { buildsOn, lookForLand, siteOn, SITES, type BuildingSite } from './construction-sites';
+import { tileInView, type LifeViewContext } from './births';
 import type { Point } from './occupancy';
 import { Paint } from './vehicles';
 import { walkFlap, type PersonLook } from './people';
@@ -452,12 +454,16 @@ export class Construction {
     return buildingAt((age + this.worked) / (this.config.days ?? SITES.days), site.storeys);
   }
 
-  step(dt: number, { today, minutes, rain }: Pick<LifeEnv, 'today' | 'minutes' | 'rain'>) {
+  step(
+    dt: number,
+    { today, minutes, rain }: Pick<LifeEnv, 'today' | 'minutes' | 'rain'>,
+    view?: LifeViewContext,
+  ) {
     if (today === undefined || minutes === undefined) return this.clear();
     const { from, to } = this.config.hours;
     const worked = (minutes / 60 - from) / (to - from);
     this.worked = Math.min(1, Math.max(0, worked));
-    this.plan(today);
+    this.plan(today, view);
     const works = worked >= 0 && worked < 1 && rain < BUILDING.rain;
     for (const { at } of this.plans.values()) at?.step(dt, this.progress(at), works);
     this.deliver(dt, today, works);
@@ -482,8 +488,11 @@ export class Construction {
     });
   }
 
-  /** Where the sites are. It looks round a tile at a time, a bit each step, those in view first. */
-  private plan(day: number) {
+  /**
+   * Where the sites are. It looks round a tile at a time, the nearest to the middle first: at once in
+   * one that comes in where the visitor looks, and a bit each step elsewhere.
+   */
+  private plan(day: number, view: LifeViewContext | undefined) {
     const { plans, world, config } = this;
     const routes = world.eventRoutes;
     const loaded = new Set<TileLife>();
@@ -507,7 +516,9 @@ export class Construction {
     if (!next) return void delete this.looking;
     if (this.looking?.life !== next || this.looking.routes !== routes)
       this.looking = { life: next, routes, steps: lookForLand(next, routes) };
-    if (!this.looking.steps.next().done) return;
+    const { steps } = this.looking;
+    if (view && tileInView(next, view)) complete(steps);
+    else if (!steps.next().done) return;
     delete this.looking;
     const found = siteOn(next, day, config, routes),
       old = plans.get(next)?.at;

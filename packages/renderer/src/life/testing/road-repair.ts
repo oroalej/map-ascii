@@ -61,6 +61,9 @@ export class Lanes {
     this.wanted = narrows;
     for (const { id } of narrows) this.known.add(id);
   }
+  drop(owner: string) {
+    if (this.wanted.length) this.set(owner, []);
+  }
   get(id: string): NarrowState | undefined {
     if (!this.known.has(id)) return;
     return {

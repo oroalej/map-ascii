@@ -144,7 +144,7 @@ describe('a crew that repairs a street', () => {
   it('is there from the start where the visitor looks, and a little later elsewhere', () => {
     const first = (elapsed: number, view?: LifeViewContext) => {
       const life = town();
-      vi.spyOn(life, 'elapsed', 'get').mockReturnValue(elapsed);
+      vi.spyOn(life, 'present', 'get').mockReturnValue(elapsed);
       const { world, narrows } = worldOf(life);
       const repair = new RoadRepair(config, world);
       const env = { today: DAY, minutes: AT.dig * 60, rain: 0 };
@@ -294,7 +294,8 @@ describe('when there is no road repair', () => {
     const { tile, geo } = town();
     world.sync([{ key: 'practice', tile, life: geo }]);
     const weather = { today: DAY, minutes: AT.dig * 60, rain: 0 };
-    const set = vi.spyOn(world.narrows, 'set');
+    const set = vi.spyOn(world.narrows, 'set'),
+      { narrows } = world;
     const step = () => {
       for (let i = 0; i < 30; i++)
         world.step(0.1, undefined, undefined, undefined, undefined, weather);
@@ -305,9 +306,12 @@ describe('when there is no road repair', () => {
     expect(set).not.toHaveBeenCalled();
     world.setWorks({ repairs: config });
     step();
-    expect(set.mock.lastCall?.[1]).toHaveLength(1);
+    expect([...narrows.all()]).toHaveLength(1);
+    expect(narrows.size).toBe(1);
     world.setWorks(undefined);
-    expect(set.mock.lastCall?.[1]).toEqual([]);
+    // At once, though somebody may still be on the way round it: so it is in a past year too.
+    expect(narrows.size).toBe(0);
+    expect([...narrows.rings()]).toEqual([]);
   });
 });
 
@@ -321,18 +325,18 @@ it('gets through a whole day on a street full of traffic', () => {
   const env = { today, minutes: 0, rain: 0 };
   const repair = new RoadRepair(works, world);
   const seen = new Set<string>();
-  const seconds = 130;
+  const [seconds, hz] = [130, 12];
   /** Which of the two flaggers has let somebody through. */
   const went = new Set<number>();
   let wrong = 0;
   const { through, sideways } = trafficThrough(world, life, narrow, {
     seconds,
-    hz: 20,
+    hz,
     edge: 120,
     every: 9,
     tick: (time) => {
       env.minutes = 60 * (6.5 + (14 * time) / seconds);
-      repair.step(0.05, env);
+      repair.step(1 / hz, env);
       const agents: VisibleAgent[] = [];
       repair.show(agents, 18, undefined, 500);
       const state = world.narrows.get(narrow.id);

@@ -1361,8 +1361,15 @@ export class TileLife {
       if (!found) return;
       this.emergencyStops.set(m, (stop = found));
     }
-    const remaining = ((stop.along - this.along[m.from]! - m.dir * m.d) * m.dir) / this.perMeter;
-    return remaining >= -0.3 ? { remaining, curb: stop.curb } : undefined;
+    const { curb } = stop,
+      remaining = ((stop.along - this.along[m.from]! - m.dir * m.d) * m.dir) / this.perMeter;
+    if (this.narrows && remaining < EMERGENCY.approachM && remaining >= -0.3) {
+      const there = Math.abs(curb - this.offsetOf(m)) <= EMERGENCY.curbToleranceM,
+        near = this.narrows.curbFor(m, remaining, there);
+      stop.along += m.dir * (near.remaining - remaining) * this.perMeter;
+      return { ...near, curb };
+    }
+    return remaining >= -0.3 ? { remaining, curb, later: false } : undefined;
   }
   readonly puffs = new PuffStore();
   readonly effects = new VehicleEffectTracker(this, () => this.routingSeed);
@@ -7954,6 +7961,7 @@ export class TileLife {
               limit.cap = Math.min(limit.cap, room / dt);
               if (
                 stop.remaining < EMERGENCY.approachM &&
+                !stop.later &&
                 Math.abs(stop.curb - this.offsetOf(m)) > EMERGENCY.curbToleranceM
               )
                 limit.target = Math.min(limit.target, 1.2 * this.perMeter);
@@ -8437,7 +8445,7 @@ export class TileLife {
         this.blockedRestoration.delete(m);
       const parking = m.emergency?.target && this.emergencyArrival(m);
       const curbTarget =
-        parking && parking.remaining < EMERGENCY.approachM
+        parking && parking.remaining < EMERGENCY.approachM && !parking.later
           ? parking.curb - (this.offsetOf(m) - (m.roadShift ?? 0))
           : this.urgentCount && this.emergencyOffsets.has(m)
             ? this.emergencyOffsets.get(m)! - (this.offsetOf(m) - (m.roadShift ?? 0))
@@ -10512,6 +10520,12 @@ export class TileLife {
   get elapsed() {
     return this.time;
   }
+  /** What it was when it came into the world, for the first time or again. */
+  cameIn = 0;
+  /** Seconds simulated since then. */
+  get present() {
+    return this.time - this.cameIn;
+  }
 }
 
 /** A train's cars to draw, front to back, each on the track behind the head. */
@@ -11605,7 +11619,7 @@ export class LifeWorld {
       out: (life, m) =>
         (!this.lastLevels || m.rank < moverShare(m, this.lastLevels)) && !life.scenes.hidden(m),
       unseen: (life, body) =>
-        life.elapsed < NARROWS.unseen ||
+        life.present < NARROWS.unseen ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       drop: (life, m) => {
         if (this.inspection?.held(m)) return;
@@ -12534,6 +12548,7 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.narrows.clear();
     this.greeting?.clear();
     this.service.clear();
     this.eventTaps?.clear();
@@ -12690,6 +12705,7 @@ export class LifeWorld {
           fresh.crossingWaits.shared = true;
           this.signalTaps?.adopt(fresh);
           this.tiles.set(key, fresh);
+          fresh.cameIn = fresh.elapsed;
           if (saved)
             for (const m of fresh.movers)
               if (this.rejectedSeams.get(m)?.queued) this.queuedSeams.set(m, fresh);

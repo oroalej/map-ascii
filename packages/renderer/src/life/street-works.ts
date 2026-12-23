@@ -56,7 +56,7 @@ export class StreetWorks {
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
     this.round?.step(dt, env, zoom);
     this.repairs?.step(dt, env, view);
-    this.construction?.step(dt, env);
+    this.construction?.step(dt, env, view);
   }
   /** Whether a place in a tile, in its meters, is fenced off beside the street. */
   fenced(life: TileLife, at: Point): boolean {

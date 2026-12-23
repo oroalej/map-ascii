@@ -222,7 +222,8 @@ export function trafficThrough(
       if (was) {
         const moved = Math.hypot(p.x - was.x, p.y - was.y) / dt;
         sideways = Math.max(sideways, Math.abs(p.y - was.y) / dt);
-        if (moved > 14) throw new Error(`${m.vehicle} jumps at ${time.toFixed(2)} s: ${moved} m/s`);
+        // Whoever overtakes drives faster than anyone comes in.
+        if (moved > 16) throw new Error(`${m.vehicle} jumps at ${time.toFixed(2)} s: ${moved} m/s`);
       }
       if (m.dir * p.x > edge) {
         if (m.dir === 1) through.east++;

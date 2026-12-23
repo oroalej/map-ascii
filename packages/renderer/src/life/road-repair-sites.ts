@@ -335,9 +335,13 @@ export function repairSite(
   share: number,
   kept: KeptClear,
 ): RepairSite | undefined {
-  const { tile } = life;
+  const { tile, geo } = life;
   if (tile.z !== REPAIR_SITES.tileZoom || !digsOn(tile, day, share)) return;
-  const all = complete(lookAround(life)),
+  const any = complete(lookAround(life));
+  // Where several of its streets carry more traffic they keep to those: they wear out first, and
+  // there someone comes along to wait their turn.
+  const busy = any.filter(({ line }) => geo.kinds[line]! < LifeLine.roadMinor),
+    all = busy.length > 1 ? busy : any,
     count = all.length;
   const seed = seedOf(`${day}/${tile.x}/${tile.y}`);
   // They work their way through the tile, a street a day, and rest a day where there is only one:

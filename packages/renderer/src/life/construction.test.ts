@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lngLatToTile } from '../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { BUILDING, buildingAt, Construction } from './construction';
 import { buildsOn, siteOn, SITES } from './construction-sites';
 import type { VisibleAgent } from './simulate';
@@ -84,6 +84,23 @@ describe('a construction site', () => {
     step(1, { today: undefined });
     expect(show()).toEqual([]);
     expect(works.covers(life, middle)).toBe(false);
+  });
+
+  it('is there at once where the visitor looks, and a bit later elsewhere', () => {
+    const env = { today: dayOf(12), minutes: 600, rain: 0 };
+    for (const [tile, at] of [
+      [{ ...TILE }, 1],
+      [{ ...TILE, x: TILE.x + 1 }, 0],
+    ] as const) {
+      // prettier-ignore
+      const works = new Construction(config, worldOf(town()).world);
+      const [west, north] = tileToLngLat(tile, { x: 9, y: 9 }),
+        [east, south] = tileToLngLat(tile, { x: 900, y: 900 });
+      works.step(0.1, env, { bounds: [west, south, east, north], spawnMarginM: 0 });
+      const agents: VisibleAgent[] = [];
+      works.show(agents, 19, undefined, 500);
+      expect(Math.sign(agents.length)).toBe(at);
+    }
   });
 
   it('has everyone and everything inside its fence, but for the jib', () => {
