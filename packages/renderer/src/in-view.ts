@@ -481,7 +481,7 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'kites', 'stalls', 'visitors',
   'congregations', 'moods', 'fish', 'fireworks',
 ]; // prettier-ignore
 

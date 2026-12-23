@@ -48,6 +48,10 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [] } })).toBe('boats');
   const layer = { cls: 'life_vehicle', bit: CellBit.vehicle } as const;
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [], layer } })).toBe('traffic');
+  // A kite goes with its string.
+  const string = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  expect(lifeFocusOf({ ...base, line: { points: [], paints: [], layer: string } })).toBe('kites');
+  expect(lifeFocusOf({ ...base, kind: 'bird', kite: { pull: 0 } })).toBe('kites');
 });
 it('adds descriptors after class merging and keeps hardware ineligible', () => {
   const entries = legendEntries('dark', 20, undefined, {

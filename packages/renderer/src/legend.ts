@@ -357,6 +357,14 @@ export function legendEntries(
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
     entries.splice(last < 0 ? entries.length : last + 1, 0, entry);
   };
+  if (life && inView && has('kites'))
+    simulated({
+      id: 'life:kites',
+      classes: [],
+      label: 'Kites (simulated)',
+      glyphs: '<+>~',
+      color: thing(theme.vehiclePaints[Paint.red]!),
+    });
   if (life && inView && has('fish'))
     simulated({
       id: 'info:fish',
@@ -544,6 +552,7 @@ export function legendEntries(
     const life = entry.classes.flatMap((cls) => (lifeGroups[cls] ? [lifeGroups[cls]] : []));
     if (entry.id === 'life:vendors') life.push('vendors');
     if (entry.id === 'life:pets') life.push('pets');
+    if (entry.id === 'life:kites') life.push('kites');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

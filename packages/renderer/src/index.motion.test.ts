@@ -1178,6 +1178,32 @@ describe('live motion preference', () => {
     draw(30_260);
     expect(requests.at(-1)!.step.tapPointer).toBeUndefined();
   });
+  it('tells the simulation whether the wind is one for kites, as the visitor has it', async () => {
+    const original = InlineHosts.createConfiguredInlineHost;
+    const days: unknown[] = [];
+    vi.spyOn(InlineHosts, 'createConfiguredInlineHost').mockImplementation((...options) => {
+      const host = original(...options);
+      const request = host.request.bind(host);
+      host.request = (frame) => {
+        days.push(frame.visible[3]!.field?.kites);
+        return request(frame);
+      };
+      return host;
+    });
+    await usePauseMode('all');
+    let at = 100;
+    for (const [wind, windy] of [
+      ['breeze', true],
+      ['storm', false],
+      ['gusty', true],
+      ['calm', false],
+    ] as const) {
+      // prettier-ignore
+      atlas.setLife({ wind });
+      draw((at += 40));
+      expect(days.at(-1), wind).toMatchObject({ windy });
+    }
+  });
   it('captures night-season fireworks and consumes a chosen launch receipt once', async () => {
     atlas.destroy();
     atlas = createAtlas(canvas, {

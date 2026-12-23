@@ -34,6 +34,7 @@ import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { KITE_FORMS, kiteArt, kiteTail, stringMarks } from './kites';
 import {
   ARTS,
   artStamp,
@@ -249,6 +250,8 @@ const STARS = {
   turns: 0.8,
   round: [[4, 1.6], [3, 1.3], [3, 1], [2, 1], [2, 1]], // prettier-ignore
 } as const;
+/** A kite's string, thin and dim; and how much of it is left out where its holder is, characters. */
+const STRING = { color: 0x7d858e, hand: [2, 2, 1, 1, 1] } as const;
 /** The brackets round whom the camera follows. */
 const FOLLOWED = 0xffd35c;
 /** Goes with the program, and so with the context. */
@@ -798,6 +801,21 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
   };
 
+  const kiteString = ({ points }: NonNullable<VisibleAgent['line']>) => {
+    const inCharacters = points.map((point): [number, number] => {
+      const [x, y] = pxOf(...point);
+      return [(x + offset[0]!) / box[0], (y + offset[1]!) / box[1]];
+    });
+    for (const { glyph, col, row } of stringMarks(inCharacters).slice(STRING.hand[size]))
+      mark(glyph, (col + 0.5) * box[0] - offset[0]!, (row + 0.5) * box[1] - offset[1]!, STRING.color); // prettier-ignore
+  };
+  /** It hangs downwind of its holder, and its tail downwind of it. */
+  const kite = (x: number, y: number, paint: number) => {
+    add(`kite${size}`, () => artStamp(kiteArt(KITE_FORMS[size]!)), x, y, paint, CREAM, paint);
+    for (const { glyph, col, row } of kiteTail(size, [fx / box[0], fy / box[1]], time))
+      mark(glyph, x + col * box[0], y + row * box[1], paint);
+  };
+
   /** Which step an agent is at of what it does by itself; nobody is in time with another. */
   const beat = (agent: VisibleAgent, rate = 0) =>
     time ? Math.floor(time * rate + ownOf(idOf(agent), 20) * 97) : 0;
@@ -1018,7 +1036,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     spin = vehicle ? WOBBLE[swung & 3]! : swung;
     if (agent.line) {
       flags |= agent.line.layer?.bit ?? CellBit.boat;
-      line(agent.line);
+      if (agent.line.layer?.string) kiteString(agent.line);
+      else line(agent.line);
       return;
     }
     const [x, y] = pxOf(agent.lng, agent.lat);
@@ -1026,7 +1045,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const paint = paintOf(agent.paint);
     if (kind === 'bird') {
       flags |= CellBit.bird;
-      birdLook(agent, x, y);
+      if (agent.kite) kite(x, y, paint);
+      else birdLook(agent, x, y);
       return;
     }
     // Whoever is aboard has the boat right around them.

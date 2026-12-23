@@ -1,0 +1,263 @@
+/**
+ * Where a kite can fly (SPEC.md §4 "Kites"): open land of a tile, looked over on a small grid once
+ * there is wind for it. Whoever flies one stands clear of streets, water, houses and trees, off a crop
+ * that is standing, and with open ground downwind for the whole string (life/kites.ts).
+ */
+import { metersPerUnit, TILE_EXTENT, type TileAddress } from '@atlas/shared';
+import type { TilePoint } from '../raster/geometry';
+import { areasOf } from './areas';
+import { LifeLine, unpackFootprints, type LifeGeometry } from './geometry';
+
+export const KITE_GROUND = {
+  /** Only the deepest tiles are looked over: some 600 m a side in the tropics. */
+  zoom: 16,
+  /** Cells along a tile's side, 4 to 5 m each. */
+  cells: 128,
+  /** The least open land in one piece, hectares. */
+  hectares: 1,
+  /** How far nobody stands from a street's edge and from a path's or a track's middle, m. */
+  street: 8,
+  track: 6,
+  path: 1,
+  /** Those who launch a kite run so far upwind with it, m, or less where there is less room. */
+  runs: [9, 5],
+  /** The ground under a string, m downwind and radians aside: how open it is, and how much stands there. */
+  along: [12, 20, 28, 36, 44, 52, 60],
+  aside: [-0.44, 0, 0.44],
+  open: 0.7,
+  tall: 0.1,
+  /** Nobody flies one so near a tile's corner, m: tiles that touch there have kites at one time. */
+  corner: 142,
+  /** The way home is looked for so far around, m, in so many directions. */
+  home: 70,
+  ways: 16,
+} as const;
+
+/** What a cell is. */
+const Cell = {
+  /** Field or lawn, of a piece that is large enough. */
+  open: 1,
+  farmland: 2,
+  /** Houses and crowns, which a string would catch on. */
+  tall: 4,
+  /** Water, walls, streets and tracks, where nobody stands either. */
+  barred: 8,
+  /** Streets and paths, which people come by. */
+  way: 16,
+} as const;
+
+/** Somewhere to fly a kite, in tile units, and how far upwind one can run to get there, m. */
+export type KiteSpot = TilePoint & { run: number };
+type Ground = {
+  cells: Uint8Array;
+  perMeter: number;
+  /** What `spots` were looked for with. */
+  wind?: readonly [number, number];
+  standing?: boolean;
+  spots: KiteSpot[];
+};
+
+const N = KITE_GROUND.cells,
+  UNIT = TILE_EXTENT / N;
+const cellOf = (x: number, y: number) =>
+  x < 0 || y < 0 || x >= TILE_EXTENT || y >= TILE_EXTENT
+    ? -1
+    : Math.floor(y / UNIT) * N + Math.floor(x / UNIT);
+
+/** Gives each cell with its middle in a polygon this `bit`. */
+function fill(cells: Uint8Array, rings: readonly (readonly TilePoint[])[], bit: number) {
+  let top = Infinity,
+    bottom = -Infinity;
+  for (const { y } of rings[0] ?? []) {
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  const cuts: number[] = [];
+  const last = Math.min(N - 1, Math.floor(bottom / UNIT));
+  for (let row = Math.max(0, Math.floor(top / UNIT)); row <= last; row++) {
+    const y = (row + 0.5) * UNIT;
+    cuts.length = 0;
+    for (const ring of rings)
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [a, b] = [ring[i]!, ring[j]!];
+        if (a.y > y !== b.y > y) cuts.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y));
+      }
+    cuts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k += 2)
+      for (
+        let col = Math.max(0, Math.ceil(cuts[k]! / UNIT - 0.5));
+        col < N && (col + 0.5) * UNIT < cuts[k + 1]!;
+        col++
+      )
+        cells[row * N + col]! |= bit;
+  }
+}
+
+/** Gives each cell with its middle within `reach` of a line this `bit`. */
+function trace(
+  cells: Uint8Array,
+  coords: ArrayLike<number>,
+  first: number,
+  end: number,
+  reach: number,
+  bit: number,
+) {
+  const far = Math.max(reach, UNIT / 2);
+  for (let v = first; v + 1 < end; v++) {
+    const [ax, ay] = [coords[v * 2]!, coords[v * 2 + 1]!];
+    const [dx, dy] = [coords[v * 2 + 2]! - ax, coords[v * 2 + 3]! - ay];
+    const from = (a: number, d: number) =>
+      Math.max(0, Math.floor((Math.min(a, a + d) - far) / UNIT));
+    const to = (a: number, d: number) =>
+      Math.min(N - 1, Math.floor((Math.max(a, a + d) + far) / UNIT));
+    for (let row = from(ay, dy); row <= to(ay, dy); row++)
+      for (let col = from(ax, dx); col <= to(ax, dx); col++) {
+        const [px, py] = [(col + 0.5) * UNIT - ax, (row + 0.5) * UNIT - ay];
+        const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(px - dx * t, py - dy * t) <= far) cells[row * N + col]! |= bit;
+      }
+  }
+}
+
+/** Leaves only pieces of so many cells open. */
+function dropSmall(cells: Uint8Array, least: number) {
+  const seen = new Uint8Array(cells.length);
+  for (let start = 0; start < cells.length; start++) {
+    if (seen[start] || !(cells[start]! & Cell.open)) continue;
+    const piece = [start];
+    seen[start] = 1;
+    // Grows while it is gone through.
+    for (const at of piece)
+      for (const next of [at % N && at - 1, (at + 1) % N && at + 1, at - N, at + N]) {
+        if (next <= 0 || next >= cells.length || seen[next] || !(cells[next]! & Cell.open))
+          continue;
+        seen[next] = 1;
+        piece.push(next);
+      }
+    if (piece.length < least) for (const at of piece) cells[at]! &= ~Cell.open;
+  }
+}
+
+const grounds = new WeakMap<LifeGeometry, Ground | null>();
+/** A tile's grid, made once; nothing for one with too little open land. */
+function groundOf(tile: TileAddress, geo: LifeGeometry): Ground | null {
+  const known = grounds.get(geo);
+  if (known !== undefined) return known;
+  const perMeter = 1 / metersPerUnit(tile);
+  const cells = new Uint8Array(N * N);
+  // Graves are on a lawn too.
+  const graves = new Set(geo.cemeteryAreas?.map(({ id }) => id));
+  for (const { id, kind, rings } of unpackFootprints(geo.fields))
+    if (!graves.has(id)) fill(cells, rings, Cell.open | (kind === 'farmland' ? Cell.farmland : 0));
+  const least = (KITE_GROUND.hectares * 10_000 * perMeter * perMeter) / (UNIT * UNIT);
+  let ground: Ground | null = null;
+  if (cells.reduce((sum, cell) => sum + (cell & Cell.open), 0) >= least) {
+    for (const { kind, rings, water } of areasOf(geo) ?? [])
+      if (kind === 'blocked') fill(cells, rings, water ? Cell.barred : Cell.tall);
+      else if (kind === 'parking-exclusion') fill(cells, rings, Cell.tall);
+    const { coords, starts, kinds, widths, obstacles, obstacleStarts } = geo;
+    for (let line = 0; line < kinds.length; line++) {
+      const kind = kinds[line]!;
+      if (kind === LifeLine.plaza) continue;
+      const [first, end] = [starts[line]!, starts[line + 1]!];
+      const street = kind <= LifeLine.roadMinor;
+      const clear =
+        (widths[line] ?? 0) / 2 +
+        KITE_GROUND[street ? 'street' : kind === LifeLine.path ? 'path' : 'track'];
+      trace(cells, coords, first, end, clear * perMeter, kind === LifeLine.path ? Cell.way : street ? Cell.way | Cell.barred : Cell.barred); // prettier-ignore
+    }
+    for (let i = 0; i + 1 < obstacleStarts.length; i++)
+      trace(cells, obstacles, obstacleStarts[i]!, obstacleStarts[i + 1]!, 0, Cell.barred);
+    for (let at = 0; at < cells.length; at++)
+      if (cells[at]! & (Cell.tall | Cell.barred)) cells[at]! &= ~Cell.open;
+    dropSmall(cells, least);
+    if (cells.some((cell) => cell & Cell.open)) ground = { cells, perMeter, spots: [] };
+  }
+  grounds.set(geo, ground);
+  return ground;
+}
+
+/**
+ * Where in a tile kites fly while the wind blows along `wind` (a unit vector, x east and y south).
+ * `standing`: a crop stands in the fields, so whoever flies one keeps to their edges.
+ */
+export function kiteSpots(
+  tile: TileAddress,
+  geo: LifeGeometry,
+  wind: readonly [number, number],
+  standing: boolean,
+): readonly KiteSpot[] {
+  if (tile.z !== KITE_GROUND.zoom) return [];
+  const ground = groundOf(tile, geo);
+  if (!ground) return [];
+  if (ground.wind?.[0] === wind[0] && ground.wind[1] === wind[1] && ground.standing === standing)
+    return ground.spots;
+  const { cells, perMeter } = ground;
+  const at = (x: number, y: number) => cells[cellOf(x, y)] ?? Cell.barred;
+  const cone = KITE_GROUND.aside.flatMap((turn) => {
+    const [cos, sin] = [Math.cos(turn) * perMeter, Math.sin(turn) * perMeter];
+    const [dx, dy] = [wind[0] * cos - wind[1] * sin, wind[0] * sin + wind[1] * cos];
+    return KITE_GROUND.along.map((far) => [dx * far, dy * far] as const);
+  });
+  const spots: KiteSpot[] = [];
+  const corner = KITE_GROUND.corner * perMeter;
+  for (let row = 0; row < N; row += 2)
+    for (let col = 0; col < N; col += 2) {
+      const own = cells[row * N + col]!;
+      const [x, y] = [(col + 0.5) * UNIT, (row + 0.5) * UNIT];
+      if (!standsClear(geo, { x, y }, standing) || (!standing && !(own & Cell.open))) continue;
+      if (Math.hypot(Math.min(x, TILE_EXTENT - x), Math.min(y, TILE_EXTENT - y)) < corner) continue;
+      let [open, tall] = [0, 0];
+      for (const [dx, dy] of cone) {
+        const under = at(x + dx, y + dy);
+        if (under & Cell.open) open++;
+        if (under & Cell.tall) tall++;
+      }
+      if (open < cone.length * KITE_GROUND.open || tall > cone.length * KITE_GROUND.tall) continue;
+      const run = KITE_GROUND.runs.find((far) =>
+        [far / 2, far].every((m) =>
+          standsClear(
+            geo,
+            { x: x + wind[0] * m * perMeter, y: y + wind[1] * m * perMeter },
+            standing,
+          ),
+        ),
+      );
+      spots.push({ x, y, run: run ?? 0 });
+    }
+  // Those with room for a run, if there are any.
+  const roomy = spots.filter(({ run }) => run);
+  [ground.wind, ground.standing] = [wind, standing];
+  return (ground.spots = roomy.length ? roomy : spots);
+}
+
+/** Whether someone can stand at a place of a tile that has kites. */
+export function standsClear(geo: LifeGeometry, { x, y }: TilePoint, standing: boolean): boolean {
+  const cell = grounds.get(geo)?.cells[cellOf(x, y)] ?? Cell.barred;
+  return !(cell & (Cell.tall | Cell.barred | (standing ? Cell.farmland : 0)));
+}
+
+/** Where whoever flies one comes from and goes back to: a street or a path near by, or else some way off. */
+export function homeOf(geo: LifeGeometry, spot: TilePoint, standing: boolean): TilePoint {
+  const ground = grounds.get(geo);
+  if (!ground) return spot;
+  const { cells, perMeter } = ground;
+  const off = Cell.tall | (standing ? Cell.farmland : 0);
+  const step = UNIT;
+  let home: TilePoint = spot,
+    best = Infinity;
+  for (let i = 0; i < KITE_GROUND.ways; i++) {
+    const turn = (2 * Math.PI * i) / KITE_GROUND.ways;
+    const [dx, dy] = [Math.cos(turn) * step, Math.sin(turn) * step];
+    for (let n = 1; n * step <= KITE_GROUND.home * perMeter; n++) {
+      const p = { x: spot.x + dx * n, y: spot.y + dy * n };
+      const cell = cells[cellOf(p.x, p.y)];
+      if (cell === undefined || cell & off || (cell & Cell.barred && !(cell & Cell.way))) break;
+      // A way near by, and without one as far off as there is room.
+      const cost = cell & Cell.way ? n : 1000 - n;
+      if (cost < best) [home, best] = [p, cost];
+      if (cell & Cell.way) break;
+    }
+  }
+  return home;
+}

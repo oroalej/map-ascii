@@ -1064,9 +1064,9 @@ export const BIRD_WEATHER = { shelter: 0.5, drift: 12, push: 0.5 } as const;
 /**
  * A flying bird's shadow (life/draw.ts): it flies `altitude` m up, so its shadow falls that
  * height over the tangent of the sun's altitude away from the sun, but never more than `reach`
- * m off; it darkens the ground by `dark`.
+ * m off; it darkens the ground by `dark`. A `kite` flies higher.
  */
-export const BIRD_SHADOW = { altitude: 8, reach: 40, dark: 0.3 } as const;
+export const BIRD_SHADOW = { altitude: 8, kite: 22, reach: 40, dark: 0.3 } as const;
 
 /**
  * A life texel with no agent (kind bits 0) whose last byte is this marks a flying bird's shadow:
