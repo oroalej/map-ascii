@@ -15,6 +15,8 @@ export const BRANCH = {
   young: 0xc3dc58,
   dead: 0xcf9f52,
   bark: 0xb58a5c,
+  /** How many characters long it is where its twigs are drawn too. */
+  near: 9,
   /** Into how many steps its withering is drawn. */
   steps: 8,
   /** From how far along its stem the first twig grows, as a share, and how many there are. */
@@ -148,7 +150,9 @@ export function branchStamp(
   };
 
   // The leaves of each character: how many there are, and which way of the middle they are.
-  const full = BRANCH.leaf.perM2 * wide * tall;
+  // Far out they close up, and hide the twigs.
+  const near = length / wide > BRANCH.near;
+  const full = BRANCH.leaf.perM2 * wide * tall * (near ? 1 : 0.8);
   const left = 1 - 1.4 * Math.max(0, withered - 0.35);
   const heaps = new Map<number, { count: number; young: number }>();
   for (const { at, rank, young } of leaves) {
@@ -175,7 +179,7 @@ export function branchStamp(
   // The twigs show between the leaves, further out the fewer are left.
   const [stem, spine, ...sides] = twigs;
   const bare = (until: number) => until + (1 - until) * Math.max(0, withered - 0.3) * 1.2;
-  if (length / wide > 7) for (const twig of sides) wood(twig, Math.min(1, bare(0.45)), 'u');
+  if (near) for (const twig of sides) wood(twig, Math.min(1, bare(0.45)), 'u');
   wood(spine!, Math.min(1, bare(0.4)), 'a');
   wood(stem!, 1, 'a', true);
   return artStamp(marks.map((line, row) => [line.join(''), roles[row]!.join('')]));

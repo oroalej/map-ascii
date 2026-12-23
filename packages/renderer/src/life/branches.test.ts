@@ -169,7 +169,9 @@ describe('which tree drops one', () => {
 });
 
 describe('where it lands', () => {
-  const free: SpotGround = { quiet: () => true, lies: () => true, walks: () => true };
+  const free: SpotGround = {
+    ...{ quiet: () => true, lies: () => true, open: () => true, walks: () => true },
+  };
   const one = (over: Partial<ReturnType<typeof roadTreeOf>> = {}) => ({
     ...{ at: { x: 100, y: 212 }, radius: 5, seed: 7, half: 4 },
     ...{ street: { x: 100, y: 200 }, heading: { x: 1, y: 0 } },
@@ -212,6 +214,7 @@ describe('where it lands', () => {
     expect(spotFor(one(), north, { ...free, quiet: () => false })).toBeUndefined();
     expect(spotFor(one(), north, { ...free, lies: (_, beside) => beside })).toBeUndefined();
     expect(spotFor(one(), north, { ...free, lies: (_, beside) => !beside })).toBeUndefined();
+    expect(spotFor(one(), north, { ...free, open: () => false })).toBeUndefined();
     expect(spotFor(one(), north, { ...free, walks: () => false })).toBeUndefined();
     // Not against the wind, unless it hangs over the street anyway.
     const far = one({ at: { x: 100, y: 214 } });
@@ -223,7 +226,10 @@ describe('where it lands', () => {
     const b = new LifeBuilder();
     b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
     b.line([at(150, -15), at(150, STREET), at(150, 620)], LifeLine.roadMinor, 6);
-    const trees = [tree(147), tree(170), tree(300), tree(309), tree(318), tree(400)];
+    // The last one is behind a house.
+    const house = [at(495, 206), at(505, 206), at(505, 210), at(495, 210), at(495, 206)];
+    b.area('blocked', [house], false);
+    const trees = [tree(147), tree(170), tree(300), tree(309), tree(318), tree(400), tree(500, 211.8, 1, 1.9)]; // prettier-ignore
     b.placeRoadTrees(trees, 1 / pm);
     world = new LifeWorld(undefined, undefined, undefined, true);
     world.sync([{ key: 'town', tile: left, life: b.finish() }]);
@@ -236,7 +242,8 @@ describe('where it lands', () => {
       spotFor(roadTreeOf(life.geo.roadTrees!, i, life.perMeter), north, ground()),
     );
     expect(spots[0]).toBeUndefined();
-    for (const spot of spots.slice(1)) {
+    expect(spots[6]).toBeUndefined();
+    for (const spot of spots.slice(1, 6)) {
       expect(spot).toBeDefined();
       expect(Math.abs(spot!.land.x - 150)).toBeGreaterThan(SPOT.clear);
       for (const [x, y] of trees) {

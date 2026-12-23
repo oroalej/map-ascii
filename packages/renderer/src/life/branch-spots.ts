@@ -11,11 +11,11 @@ import type { TileLife } from './simulate';
 
 export const SPOT = {
   /** How long a branch is, m: that much of its crown's radius, in between these. */
-  length: [3, 5.5],
+  length: [3.8, 5.5],
   share: [0.85, 1.2],
   /** How wide its leaves are, as a share of its length, and in between these, m. */
   leafy: 0.45,
-  width: [1.6, 2.6],
+  width: [2, 2.6],
   /** How far it is turned out of the way of the street, rad. */
   slant: [0.2, 0.6],
   /** So much of the street stays free beside it, and so much of it is in the way, m. */
@@ -87,6 +87,8 @@ export type SpotGround = {
   quiet(at: Point, heading: Point, clear: number): boolean;
   /** Whether something can lie there and be seen: on the street, or `beside` it. */
   lies(body: Body, beside: boolean): boolean;
+  /** Whether nothing is built between two places. */
+  open(from: Point, to: Point): boolean;
   /** Whether someone can walk there, on the street or off it. */
   walks(at: Point): boolean;
 };
@@ -132,6 +134,14 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
     for (const right of [near, (near + least) / 2, least]) {
       const land = { ...beside(street, heading, 0, right), hx: twigs.x, hy: twigs.y };
       if (!ground.lies({ ...land, length, width: width * SPOT.firm }, false)) continue;
+      // It cannot fall through the house the tree is behind.
+      const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);
+      const out = Math.min(1, tree.radius / far);
+      const edge = {
+        x: tree.at.x + out * (land.x - tree.at.x),
+        y: tree.at.y + out * (land.y - tree.at.y),
+      };
+      if (!ground.open(edge, land)) continue;
       const spot = { length, width, land, street, heading, half };
       const laid = besideRoad(spot, way, down, ground);
       if (!laid) continue;
@@ -210,7 +220,8 @@ export function groundFor(
   fixed: readonly Body[],
 ): SpotGround {
   const frame = terrain?.origins.get(life);
-  if (!terrain || !frame) return { quiet: () => false, lies: () => false, walks: () => false };
+  const no = () => false;
+  if (!terrain || !frame) return { quiet: no, lies: no, open: no, walks: no };
   const { blocked, water, seasonal, trees, roadAccess } = terrain;
   const clear = (body: Body, of: readonly Hits[]) => {
     const { x, y, scale } = frame;
@@ -254,6 +265,13 @@ export function groundFor(
         return !shaded({ x: body.x + body.hx * far, y: body.y + body.hy * far });
       }) &&
       !fixed.some((other) => bodiesOverlap(body, other, 0.4)),
+    open(from, { x, y }) {
+      const length = Math.hypot(x - from.x, y - from.y);
+      if (length < 0.5) return true;
+      const [hx, hy] = [(x - from.x) / length, (y - from.y) / length];
+      const between = { x: (x + from.x) / 2, y: (y + from.y) / 2, hx, hy, length, width: 1 };
+      return clear(between, [blocked]);
+    },
     walks: (at) => clear({ ...at, hx: 1, hy: 0, length: 0.7, width: 0.7 }, walls),
   };
 }
