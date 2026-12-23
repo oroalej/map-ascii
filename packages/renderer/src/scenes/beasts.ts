@@ -704,8 +704,7 @@ export function flying(stage: Stage, of: Flier, n: number, x: number, y: number,
   const arts = ARTS[of === 'egret' ? 'egret' : 'maya'];
   const size = Math.min(arts.length - 1, sizeOf(stage));
   const [facing, turn] = facingOf(angle);
-  // The map's birds are drawn heading up the screen first, and then to the right.
-  const steps = stepsOf(arts[size]!, facing < 2 ? 1 - facing : 2);
+  const steps = stepsOf(arts[size]!, facing);
   const beats = stage.beat(of === 'egret' ? 6 : 10, stage.dice(n, 90)) & 3;
   const step = WINGS[beats]! % steps.length;
   stage.art(`${of}${size}/${facing}${step}`, steps[step]!, x, y, PLUMAGE[of], { turn, on: On.over, bare: true }); // prettier-ignore

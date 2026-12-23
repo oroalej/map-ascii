@@ -29,7 +29,8 @@ it('changes who is heard with the hour and the rain', () => {
   expect(habit('bark', night)).toBeGreaterThan(habit('bark', noon));
   expect(habit('jeepHorn', night)).toBeLessThan(habit('jeepHorn', noon) / 2);
   expect(habit('crowd', air(13, 60, 1))).toBeLessThan(habit('crowd', noon));
-  expect(habit('frogs', air(20, -20, 1))).toBeGreaterThan(habit('frogs', air(20, -20)));
+  // They wait for it to end.
+  expect(habit('frogs', air(20, -20, 1))).toBeLessThan(habit('frogs', air(20, -20)));
   expect(habit('thunder', noon)).toBe(1);
 });
 
