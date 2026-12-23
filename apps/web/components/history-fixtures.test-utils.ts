@@ -30,5 +30,6 @@ export const historyFixture: CityHistory = {
       geometry: { type: 'Point', coordinates: [1, 2] },
     },
   ],
+  settlements: [],
   firstSeen: { '2017': ['osm:way/1'] },
 };

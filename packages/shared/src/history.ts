@@ -19,12 +19,12 @@ export type HistoryStop = {
   sources: readonly { title: string; url?: string }[];
 };
 
-type Position = readonly [number, number];
+export type HistoryPosition = readonly [number, number];
 export type HistoryGeometry =
-  | { type: 'Point'; coordinates: Position }
-  | { type: 'LineString'; coordinates: readonly Position[] }
-  | { type: 'Polygon'; coordinates: readonly (readonly Position[])[] }
-  | { type: 'MultiPolygon'; coordinates: readonly (readonly (readonly Position[])[])[] };
+  | { type: 'Point'; coordinates: HistoryPosition }
+  | { type: 'LineString'; coordinates: readonly HistoryPosition[] }
+  | { type: 'Polygon'; coordinates: readonly (readonly HistoryPosition[])[] }
+  | { type: 'MultiPolygon'; coordinates: readonly (readonly (readonly HistoryPosition[])[])[] };
 
 /** Something that stood in the past, drawn like any mapped feature of its class. */
 export type HistoryFeature = {
@@ -38,27 +38,38 @@ export type HistoryFeature = {
   /** Meters: a building's height, or a street's or river's width. */
   height?: number;
   width?: number;
-  /** Placed or dated approximately: drawn with every other cell dimmed. */
+  /** Placed or dated approximately: a building has every other character dimmed. */
   approximate?: boolean;
-  /** A picture of what such a place looked like, not a record of this house. Also dimmed. */
-  illustrated?: boolean;
   /** Present-day map features this one stands in for while it is shown. */
   replaces?: readonly string[];
   geometry: HistoryGeometry;
+};
+
+/** Ground filled with illustrated houses: the place has a source, each house on it does not. */
+export type HistorySettlement = {
+  id: string;
+  name?: string;
+  start_year: number;
+  end_year?: number;
+  /** How many houses to draw, where they fit. */
+  houses: number;
+  /** Its outline, as a closed ring. */
+  ring: readonly HistoryPosition[];
 };
 
 export type CityHistory = {
   /** In year order; the last one is the present-day map. */
   stops: readonly HistoryStop[];
   /**
-   * The first year drawn from the present-day map. Before it, only `features` and the classes in
-   * `keep` (rivers and the like) are drawn, so nothing modern shows in an old year.
+   * The first year drawn from the present-day map. Before it, only `features`, `settlements` and
+   * the classes in `keep` (rivers and the like) are drawn, so nothing modern shows in an old year.
    */
   mapFrom: number;
   keep: readonly AtlasClass[];
-  /** Fill open land in the years before `mapFrom` with illustrated trees. */
+  /** Fill open land in the years before `mapFrom` with illustrated trees and grass. */
   countryside?: boolean;
   features: readonly HistoryFeature[];
+  settlements: readonly HistorySettlement[];
   /**
    * Present-day buildings the yearly satellite data first shows after `mapFrom`: year → feature
    * ids. A building in no list was already there, or was never seen clearly enough to say.

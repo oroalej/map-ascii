@@ -45,7 +45,8 @@ export function historyTimeline(languages?: readonly string[]) {
       start_year: Year,
       end_year: Year.optional(),
       houses: z.int().min(1).max(600),
-      geometry: z.object({ type: z.literal('Polygon'), coordinates: z.array(Ring).min(1) }),
+      /** One outline, without holes: houses keep clear of what stands in it by themselves. */
+      geometry: z.object({ type: z.literal('Polygon'), coordinates: z.array(Ring).length(1) }),
       sources: Sources,
     })
     .refine(endsLater, late);

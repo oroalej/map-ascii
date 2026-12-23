@@ -233,6 +233,16 @@ export function isCityHistory(v: unknown): v is CityHistory {
         GEOMETRY_TYPES.includes(String(f.geometry.type)) &&
         Array.isArray(f.geometry.coordinates),
     ) &&
+    Array.isArray(v.settlements) &&
+    v.settlements.every(
+      (s) =>
+        isRecord(s) &&
+        isText(s.id) &&
+        year(s.start_year) &&
+        optional(s.end_year, year) &&
+        isNumber(s.houses) &&
+        Array.isArray(s.ring),
+    ) &&
     isRecord(v.firstSeen) &&
     Object.values(v.firstSeen).every((ids) => Array.isArray(ids) && ids.every(isText))
   );

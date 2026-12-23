@@ -7,7 +7,15 @@ import {
   resolveProcessionSchedules,
   ProcessionScheduleError,
 } from '@atlas/shared';
-import { City, contentSchemas, dialogueCatalog, TilesLock } from '@atlas/shared/schemas';
+import {
+  City,
+  contentSchemas,
+  dialogueCatalog,
+  FirstSeen,
+  historyTimeline,
+  TilesLock,
+  type HistoryTimeline,
+} from '@atlas/shared/schemas';
 import type { z } from 'zod';
 
 /**
@@ -45,6 +53,8 @@ export type CityPack = {
   content: ContentBundle;
   dialogue?: DialogueCatalog;
   tilesLock?: TilesLock;
+  /** The year timeline (`history/`): the sourced past, and when buildings were first seen. */
+  history?: { timeline: HistoryTimeline; firstSeen?: FirstSeen };
 };
 
 export type ContentError = { file: string; message: string };
@@ -244,8 +254,23 @@ export async function loadCityPacks(
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
       : undefined;
 
+    const timelinePath = join(dir, 'history', 'timeline.json');
+    const timeline = (await exists(timelinePath))
+      ? await readValid(timelinePath, historyTimeline(city.languages), toFile(timelinePath), errors)
+      : undefined;
+    const firstSeenPath = join(dir, 'history', 'first-seen.json');
+    const firstSeen = (await exists(firstSeenPath))
+      ? await readValid(firstSeenPath, FirstSeen, toFile(firstSeenPath), errors)
+      : undefined;
+
     if (errors.length === before)
-      packs.push({ city, content, ...(dialogue && { dialogue }), ...(tilesLock && { tilesLock }) });
+      packs.push({
+        city,
+        content,
+        ...(dialogue && { dialogue }),
+        ...(tilesLock && { tilesLock }),
+        ...(timeline && { history: { timeline, ...(firstSeen && { firstSeen }) } }),
+      });
   }
 
   return { packs, errors };
