@@ -3,7 +3,7 @@
  * legend (legend.ts): whoever moves, the paint on the streets, what stands beside them, and what
  * grows by itself. Each is looked up where its drawing is (drawings/), and the last read of the
  * class buffer says what hides it. Part of the drawings' module: before that is loaded, nobody who
- * moves is drawn, and the legend leaves out what the cells alone make of the streets.
+ * moves is drawn, and the legend leaves out the street paint and furniture the cells make.
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
 import { asciiBox } from './ascii';

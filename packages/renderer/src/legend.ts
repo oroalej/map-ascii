@@ -230,7 +230,8 @@ const STANDING: readonly RenderClass[] = ['monument', 'entrance'];
  * (the classes on screen), a class drawn in cells is listed only if it is there; with `inView`,
  * so is whoever moves (listed only with `life`) and whatever small things it tells of. Without the
  * two, everything the zoom allows is. Static hardware follows `fixtureschange`, independently of
- * Life/daylight; `lights` remains an illumination flag and a legacy fallback.
+ * Life/daylight, but for streetlights that have drawings, which `inView` tells of; `lights` remains
+ * an illumination flag and a legacy fallback.
  */
 export function legendEntries(
   themeName: ThemeName,

@@ -374,7 +374,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
   - At Low quality the poles, wires, pedestrian signals, lanterns, pennants, fish, puddles and the sidewalks drawn beside streets have no drawing, so they are not listed.
   - What has no drawing from afar is left out there: statues, entrances, furniture and utilities below about z18.4 (at Low quality the first three show as single marks, and are listed, from farther away), street markings, signals and the railway below about z17.1. The city limit is listed only below that, because up close it is lost among the ground's characters.
   - A river's banks and a pond are both mapped as an area of water, so one entry covers them, "River, lake or pond".
-  - "Street vendors" follows "People". "Streetlights" is listed while one that works is on screen, or by night its light; from afar only while they are lit.
+  - "Street vendors" follows "People". "Streetlights" is listed while one that works (at Low quality, any) is on screen, or by night its light; from afar only while they are lit.
 - Each legend entry shows up to five of the characters the map prints for it, in the color they have there. Moods show the emoji of their bubbles.
   - Ground shows its material's own characters: `~~-~` water, `coa%` trees, `=-|#` roofs. Entries of one material share a sample, and their color and name tell them apart.
   - A street shows its borders and what lies between them, more for a wider street: `|.|.|`, `|..|`, `|.|`.
