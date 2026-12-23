@@ -480,9 +480,42 @@ it('has a crowd clap, cheer and sway', () => {
     row: 10 + Math.floor(i / 20),
   }));
   raster.current = { crowd: { cells } };
-  const places = [0, 100, 101.7].map((time) =>
+  const places = [100, 101.7].map((time) =>
     draw(frameOf([], {}, { time })).map(({ col, cols }) => col + cols / 2),
   );
-  expect(places[1]).not.toEqual(places[2]);
-  expect(draw(frameOf([], {}, { time: 0 })).map(({ col, cols }) => col + cols / 2)).toEqual(places[0]); // prettier-ignore
+  expect(places[0]).not.toEqual(places[1]);
+});
+
+it('lets whoever only sways where they stand idle, and nobody who walks', () => {
+  const idles = (move: (time: number) => number, flap: (time: number) => number, id: number) => {
+    const sizes = new Set<string>();
+    for (let time = 1; time < 12; time += 0.1) {
+      const one = agent(move(time), 0, { inspectionId: id, flap: flap(time) });
+      draw(frameOf([one], {}, { time }));
+      if (time > 3) sizes.add(stampsAt.join());
+    }
+    return sizes.size;
+  };
+  const still = idles(() => 0, () => 0, 9001); // prettier-ignore
+  expect(still).toBeGreaterThan(1);
+  // The same person, swaying as a crowd on a river bank does.
+  expect(idles((time) => Math.sin(time * 1.3) * 0.3, () => 0, 9001)).toBe(still); // prettier-ignore
+});
+
+it('keeps a parasol over its cart, and an egret on its carabao, with people at their edge', () => {
+  const peddler = { id: 'a', label: '', prop: 'box-cart', parasol: 1, lamp: 0 } as const;
+  for (let turn = 0; turn < 8; turn++) {
+    const [x, y] = [Math.cos((turn * Math.PI) / 4), Math.sin((turn * Math.PI) / 4)];
+    const seller = agent(0, 0, { peddler, ahead: at(x, y), side: at(-y, x) });
+    const [cart, parasol] = draw(frameOf([seller])).map(({ flags }) => !!(flags & Flag.bare));
+    expect([cart, parasol], `${turn}`).toEqual([false, true]);
+  }
+  const herd = Array.from({ length: 30 }, (_, i) =>
+    agent(0, 0, { kind: 'vehicle', vehicle: 'carabao', inspectionId: i }),
+  );
+  const ridden = herd.find((one) => draw(frameOf([one])).length === 2)!;
+  const shown = draw(frameOf([ridden, agent(0, 1.4, {})]));
+  // The carabao again over them, and then its egret.
+  expect(shown.at(-1)).toMatchObject({ cols: shown[1]!.cols, rows: shown[1]!.rows });
+  expect(shown).toHaveLength(5);
 });

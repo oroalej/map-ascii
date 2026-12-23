@@ -9258,6 +9258,8 @@ export type VisibleAgent = {
   emoji?: EmojiCue;
   /** Assigned only in item mode; global fallback keeps the ordinary agent shape. */
   inspectionId?: number;
+  /** Tells apart those nobody can inspect, so each is drawn as someone of their own. */
+  drawSeed?: number;
   /** Candle clock token: running offset >= 0, held time encoded as -time - 2. */
   effectClock?: number;
   /** Stable candle-pool phase seed in per-item mode. */

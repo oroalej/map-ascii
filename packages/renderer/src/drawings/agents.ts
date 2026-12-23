@@ -150,6 +150,8 @@ const SITS: Partial<Record<BirdSpecies, FigureName>> = {
   duck: 'duck-sits',
 };
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
+/** What a dog or a cat does while it stays where it is, once the simulation says so itself. */
+type Resting = VisibleAgent & { rest?: 'sit' | 'lie' | 'groom' | 'sniff' };
 /** A slow walker takes this long to be seen to move, s. */
 const HALT = 0.6;
 /** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
@@ -234,24 +236,37 @@ const vivid = (paints: ArrayLike<number>, at: number) => {
 const CREAM = 0xe9dcb8;
 const HAIR = 0x9a7a62;
 
+/** Whose an agent's own ways are: what it is known by, or else what it was made from. */
+const idOf = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
 /**
  * How long each agent has stood where it is, s, so whoever waits can shift their weight and look
- * around, and what is parked or perched can stir. By the agent's id; without one nobody idles.
+ * around, and what is parked or perched can stir. Without an id nobody idles.
  */
-type Rest = { lng: number; lat: number; since: number; frame: number };
+type Rest = { lng: number; lat: number; flap: number; since: number; frame: number };
 const rests = new Map<number, Rest>();
 let frames = 0;
-/** Closer than this is standing still, degrees: about a hand. */
-const STILL = 1e-6;
-function restOf({ inspectionId: id, lng, lat }: VisibleAgent, time: number): number {
+/**
+ * Closer than this is standing still, degrees: about a hand. People also sway where they stand, and
+ * a step gives away that they walk.
+ */
+const STILL = 1e-6,
+  SWAY = 8e-6;
+function restOf(agent: VisibleAgent, time: number): number {
+  const id = idOf(agent);
   if (id === undefined) return 0;
-  const rest = rests.get(id);
-  // A clock set back starts over.
-  if (!rest || time < rest.since || Math.abs(lng - rest.lng) + Math.abs(lat - rest.lat) > STILL) {
-    rests.set(id, { lng, lat, since: time, frame: frames });
-    return 0;
-  }
+  const { lng, lat, kind, flap } = agent;
+  let rest = rests.get(id);
+  if (!rest) rests.set(id, (rest = { lng, lat, flap, since: time, frame: frames }));
   rest.frame = frames;
+  const off = Math.abs(lng - rest.lng) + Math.abs(lat - rest.lat);
+  const person = kind === 'person';
+  // A clock set back starts over.
+  if (time < rest.since || off > (person ? SWAY : STILL) || (person && flap !== rest.flap)) {
+    rest.lng = lng;
+    rest.lat = lat;
+    rest.flap = flap;
+    rest.since = time;
+  }
   return time - rest.since;
 }
 /** Forgets who has left the view, now and then. */
@@ -330,6 +345,8 @@ function actOf(who: number, time: number, among: readonly number[]): number {
 const drawn: Slot[] = [];
 /** Which of them people can't be seen under: vehicles and stalls. */
 const solid: boolean[] = [];
+/** Which one it rides on, or -1: it stays on top of that. */
+const rides: number[] = [];
 let list = new Float32Array(512 * STRIDE);
 let order = new Float64Array(512);
 let sorted = new Float32Array(0);
@@ -384,7 +401,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
   count = 0;
   let flags = 0,
-    body = false;
+    body = false,
+    riding = false;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -424,7 +442,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     let col = Math.round((x + offset[0]!) / box[0] - cols / 2);
     let row = Math.round((y + offset[1]!) / box[1] - rows / 2);
     if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
-    if (flags & Flag.off) {
+    const parked = flags & Flag.off && flags & CellBit.vehicle;
+    if (parked) {
       // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
       // room are left out.
       const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, true));
@@ -440,10 +459,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
-    const over = body ? (flags & Flag.off ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : 1;
+    const over = body ? (parked ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : 1;
     order[count] = over * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
+    rides[count] = riding ? count - 1 : -1;
     let at = count++ * STRIDE;
     list[at++] = col;
     list[at++] = row;
@@ -602,7 +622,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         : look.lateral * across;
       const back = look.back * along;
       // Without a name of their own, their shirt tells them apart.
-      const who = (agent.inspectionId ?? agent.candleSeed ?? look.paint) * 8 + i;
+      const who = (idOf(agent) ?? agent.candleSeed ?? look.paint) * 8 + i;
       person(look, x + rx * right - fx * back, y + ry * right - fy * back, who, rest, agent.stroke);
     });
   };
@@ -632,24 +652,32 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
 
   /** Which step an agent is at of what it does by itself; nobody is in time with another. */
-  const beat = ({ inspectionId: id }: VisibleAgent, rate = 0) =>
-    time && id !== undefined ? Math.floor(time * rate + ownOf(id, 20) * 97) : 0;
+  const beat = (agent: VisibleAgent, rate = 0) =>
+    time ? Math.floor(time * rate + ownOf(idOf(agent), 20) * 97) : 0;
   /** 0-1, new every beat: for what it does only now and then. */
   const whim = (agent: VisibleAgent, rate: number) =>
-    time && agent.inspectionId !== undefined
-      ? ownOf(agent.inspectionId, 64 + beat(agent, rate))
-      : 1;
+    time && idOf(agent) !== undefined ? ownOf(idOf(agent), 64 + beat(agent, rate)) : 1;
 
   /** A dog trots, then stands wagging its tail, sits and lies down; a cat grooms and curls up. */
   const pet = (agent: VisibleAgent, name: 'dog' | 'cat', x: number, y: number) => {
-    const { flap, inspectionId: id } = agent;
+    const { flap } = agent;
+    const id = idOf(agent);
     const paint = paintOf(agent.paint);
     const own = ownOf(id, 21);
     const rest = restOf(agent, time);
     const [dog, left] = [name === 'dog', fx < 0 ? 1 : 0];
     let pose: FigureName = name;
     let step = dog && !size ? GAIT[flap & 3]! : flap;
-    if (rest > HALT) {
+    const does = (agent as Resting).rest;
+    if (does && (does !== 'groom' || !dog))
+      [pose, step] =
+        does === 'sniff'
+          ? [name, dog ? 1 : 0]
+          : [
+              `${name}-${does}` as FigureName,
+              does === 'groom' ? beat(agent, 1.6) : +(whim(agent, 1.2) < 0.2),
+            ];
+    else if (rest > HALT) {
       // The simulation says when a dog lies down (2) and a cat grooms (3).
       if (dog ? flap === 2 || rest > 40 : flap !== 3 && rest > 8 + 15 * own)
         [pose, step] = [`${name}-lie`, +(whim(agent, 1.2) < 0.2)];
@@ -671,7 +699,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // It stands, and at times it turns its head, pecks or preens.
       const does = whim(agent, flap * 0.4);
       step = does > 0.45 ? 0 : does > 0.3 ? 1 : does > 0.1 ? 2 : 3;
-    } else if (time && agent.inspectionId !== undefined)
+    } else if (time && idOf(agent) !== undefined)
       // Between beats it glides, the longer the slower its wings.
       step =
         whim(agent, 0.5) < 0.15 + 0.5 / flap ? 0 : WINGS[beat(agent, Math.min(6, flap * 1.5)) & 3]!;
@@ -679,7 +707,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
 
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
-    const { paint = 0, lamps, turnSignal, beacon, inspectionId } = agent;
+    const { paint = 0, lamps, turnSignal, beacon } = agent;
+    const id = idOf(agent);
     if (agent.kind === 'vehicle') {
       flags |= CellBit.vehicle;
       if (agent.parked) flags |= Flag.off;
@@ -689,13 +718,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         else if (turnSignal?.on) flags |= Flag[turnSignal.side];
       }
       if (beacon) flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
-    } else if (agent.kind === 'train') flags |= CellBit.train;
+    } else if (agent.kind === 'train') flags |= CellBit.train | (agent.parked ? Flag.off : 0);
     // A character or two are there or not, never half.
     if (size === 4 && agent.kind !== 'train') flags |= Flag.whole;
     body = agent.kind !== 'boat';
     const accent = paintOf(ACCENTS[name] ?? (paint + 3) % PAINT_COUNT);
     const byHand = BY_HAND[name];
-    const own = ownOf(inspectionId, 22);
+    const own = ownOf(id, 22);
     if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
       // Nobody rides a parked one.
       const rider = agent.parked && (byHand === 'motorcycle' || byHand === 'bicycle') ? 4 : 0;
@@ -718,7 +747,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // An egret likes to ride on one, on its back.
       if (name === 'carabao' && !size && own && own < 0.3) {
         flags |= Flag.bare;
+        riding = true;
         birdLook({ ...agent, bird: RIDER }, x - fx * 0.3, y - fy * 0.3);
+        riding = false;
       }
       return;
     }
@@ -727,7 +758,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { length, fine } = VEHICLES[name];
     const ways = length > 24 * wide ? 64 : length > 10 * wide ? 32 : 16;
     const way = Math.round(turn * ways) % ways;
-    const look = inspectionId === undefined ? 0 : lookOf(inspectionId) % (fine?.length ?? 1);
+    const look = id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     const load = LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
@@ -798,7 +829,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       body = true;
       const [cx, cy] = [x + fx * ahead, y + fy * ahead];
       figure(peddler.prop, 0, cx, cy, paint, CREAM, 0, UBE);
-      if (peddler.parasol > 0.5) figure('parasol', beat(agent, RATES.parasol), cx, cy, paint);
+      if (peddler.parasol > 0.5) {
+        flags |= Flag.bare;
+        riding = true;
+        figure('parasol', beat(agent, RATES.parasol), cx, cy, paint);
+        riding = false;
+        flags &= ~Flag.bare;
+      }
       body = false;
     }
     // What burns in a field after the harvest is as small as a ball (life/field-life.ts).
@@ -960,7 +997,8 @@ function shown(slots: readonly [number, number]) {
       else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
     }
   }
-  return { kept: front.filter((one) => !gone.has(one)).reverse(), over: [...over] };
+  const kept = front.filter((one) => !gone.has(one)).reverse();
+  return { kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }
 
 const draw =
