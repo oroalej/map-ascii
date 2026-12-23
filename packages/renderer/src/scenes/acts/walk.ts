@@ -1,8 +1,9 @@
 import type { ScenePerson } from '@atlas/shared';
 import type { Act } from '../act';
-import { coffin, coffinSize, crowning, statue, statueSize } from '../andas';
-import { bust, person, roomOf, type Doing, type Shoulders } from '../people';
-import { clamp, On, type Route, type Stage } from '../stage';
+import { coffin, coffinSize, crowning, portrait, portraitSize, statue, statueSize } from '../andas'; // prettier-ignore
+import { bust, person, roomOf, type Doing, type Kept, type Shoulders } from '../people';
+import { sprite } from '../sprite';
+import { clamp, On, type Plan, type Route, type Stage } from '../stage';
 
 /** Steps a second at a walking pace of so many m a second, and how much faster they get running. */
 const PACE = 1.8,
@@ -11,9 +12,11 @@ const PACE = 1.8,
 /** From this many abreast on they go shoulder to shoulder, if they don't march. */
 const PACKED = 4;
 /** Who marches in step, in straight ranks. */
-const IN_STEP: ReadonlySet<ScenePerson> = new Set(['soldier-japanese', 'guard']);
+const IN_STEP: ReadonlySet<ScenePerson> = new Set(['soldier-japanese', 'soldier-american', 'guard']); // prettier-ignore
+/** What each of them has in their own hands. */
+const KEPT: ReadonlySet<string> = new Set<Kept>(['basket', 'books', 'candle', 'desk', 'flowers', 'umbrella']); // prettier-ignore
 /** How many carry the statue and a coffin, at most. */
-const BEARERS = { image: 9, coffin: 6 } as const;
+const BEARERS = { image: 9, portrait: 6, coffin: 6 } as const;
 
 /** Heads and shoulders as they walk in the thick of it. */
 const SWAY: readonly Shoulders[] = ['##', '/#', '##', '#\\'];
@@ -36,13 +39,15 @@ export const walk: Act<'walk'> = (
   /** Room along their way, the same all along it, so nobody falls behind in a bend. */
   const along = round ? 0.7 : Math.abs(last.x - first.x) / chord,
     up = round ? 0.7 : Math.abs(last.y - first.y) / chord;
-  const behind = along * wide + up * tall;
+  // With a blackboard between every two of them there is more of it.
+  const behind = (along * wide + up * tall) * (carries === 'board' ? 1.5 : 1);
 
   // What they carry between them goes in the middle, and leaves a gap in their ranks.
-  const heavy = carries === 'image' || carries === 'coffin' ? carries : undefined;
+  const heavy = carries === 'image' || carries === 'portrait' || carries === 'coffin' ? carries : undefined; // prettier-ignore
   const bearers = heavy ? Math.min(BEARERS[heavy], count) : 0;
-  const [longest, broadest] = heavy === 'image' ? statueSize(stage) : coffinSize(stage);
-  const gap = heavy === 'image' ? along * longest + up * broadest : longest;
+  const [longest, broadest] =
+    heavy === 'coffin' ? coffinSize(stage) : heavy === 'portrait' ? portraitSize(stage) : statueSize(stage); // prettier-ignore
+  const gap = heavy === 'coffin' ? longest : along * longest + up * broadest;
   const leads = carries === 'cross' || carries === 'flag';
   const walkers = count - bearers;
   const ranks = Math.ceil((walkers - (leads ? 1 : 0)) / abreast) + (leads ? 1 : 0);
@@ -67,6 +72,8 @@ export const walk: Act<'walk'> = (
       : { stands: inStep ? 0 : look(stage, own) }),
   });
 
+  /** Where whoever holds the other end of a blackboard is. */
+  let ahead: readonly [number, number] | undefined;
   for (let n = 0; n < walkers; n++) {
     const own = seed * 512 + n;
     // Whoever holds the cross or the flag goes ahead of the ranks.
@@ -95,7 +102,12 @@ export const walk: Act<'walk'> = (
       ...(carries === 'bucket' && { with: 'bucket' }),
       ...(carries === 'torch' && { holds: 'torch' }),
       ...(first && { holds: carries }),
+      ...(carries && KEPT.has(carries) && { keeps: carries as Kept }),
     });
+    if (carries === 'board') {
+      if (n % 2 && ahead) board(stage, (ahead[0] + px) / 2, (ahead[1] + py) / 2);
+      ahead = n % 2 ? undefined : [px, py];
+    }
   }
 
   if (!heavy) return;
@@ -141,8 +153,19 @@ export const walk: Act<'walk'> = (
   }
   for (let n = 0; n < under; n++)
     beside(n, (n - (under - 1) / 2) * stage.wide * 6, stage.tall * 2, -Math.PI / 2, 'bears');
-  statue(stage, x, foot - sh / 2);
+  (heavy === 'portrait' ? portrait : statue)(stage, x, foot - sh / 2);
 };
+
+/** A blackboard on its way, somebody's sums still on it. */
+const BOARD: Plan = {
+  glyphs: ['#=======#', '# 2+2=4 #', '# A B C #', '#=======#'],
+  parts: ['fffffffff', 'f_wwwww_f', 'f_w_w_w_f', 'fffffffff'],
+  inks: { f: 0xc08848, w: 0xffffff },
+};
+function board(stage: Stage, x: number, y: number) {
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  sprite(stage, BOARD, col - (BOARD.glyphs[0]!.length >> 1), row - 2, 0);
+}
 
 /** Which step of `idle` whoever has arrived is on: they look about, each in their own time. */
 const look = (stage: Stage, own: number) => {
@@ -155,7 +178,7 @@ const look = (stage: Stage, own: number) => {
  * Where a rank is that keeps in line with the others: all of them go on by a character at the same
  * moment, or their ranks would ripple.
  */
-function marched(stage: Stage, route: Route, gone: number, behind: number) {
+export function marched(stage: Stage, route: Route, gone: number, behind: number) {
   const past = gone % behind;
   const [from, to] = [route.after(gone - past), route.after(gone)];
   const on = (value: number, unit: number) => Math.round(value / unit) * unit;

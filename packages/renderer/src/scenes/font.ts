@@ -44,6 +44,7 @@ Z|######|....##|...##.|..##..|.##...|##....|######
 9|.####.|##..##|##..##|.#####|....##|....##|.####.
 -|....|....|....|####|....|....|....
 .|..|..|..|..|..|##|##
+,|..|..|..|..|##|##|#.
  |...|...|...|...|...|...|...
 `;
 const FACE = new Map(
@@ -51,6 +52,12 @@ const FACE = new Map(
     .slice(1, -1)
     .map((line) => [line[0]!, line.slice(2).split('|')]),
 );
+
+/** The rows that tell each letter from the others, if it is only as high as this. */
+const LOW = [0, 2, 3, 4, 6];
+/** The letters of a line as low as they can be read, as the rows of characters they are drawn in. */
+export const lowLetters = (line: string) =>
+  [...line].map((letter) => LOW.map((row) => FACE.get(letter)![row]!));
 
 /** A character of a word: where it is in the word, and how it was written. */
 export type Piece = {

@@ -130,7 +130,7 @@ function Bar() {
             {stop.approximate && (
               <p className={styles.dim}>
                 Dimmed buildings are illustration or estimates, and so are the trees, grass and old
-                streets.
+                streets. The people, animals, boats and traffic are made up too.
               </p>
             )}
             <p>{stop.note}</p>

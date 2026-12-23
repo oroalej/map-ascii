@@ -4,7 +4,7 @@
  * and `history/first-seen.json`; `@atlas/content` checks both and compiles this. No zod here: the
  * browser only checks the shape (`isCityHistory`).
  */
-import type { HistoryScene } from './history-scene';
+import type { HistoryLife, HistoryScene } from './history-scene';
 import type { AtlasClass } from './schemas';
 
 export type HistorySource = { title: string; url?: string; note?: string };
@@ -24,6 +24,8 @@ export type HistoryStop = {
   approximate?: boolean;
   /** The whole town as it was, which playback shows before it visits the stop's moments. */
   view?: HistoryView;
+  /** Its everyday life, for a year before `mapFrom`. */
+  life?: HistoryLife;
   sources: readonly HistorySource[];
 };
 

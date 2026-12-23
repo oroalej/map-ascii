@@ -1,4 +1,4 @@
-import { runtimeScene } from '@atlas/shared/schemas';
+import { runtimeLife, runtimeScene } from '@atlas/shared/schemas';
 import type { BuiltUpGround, CityHistory, HistoryMoment, HistorySource } from '@atlas/shared';
 import type { CityPack } from './validate';
 
@@ -26,6 +26,7 @@ export function runtimeHistory(pack: CityPack): CityHistory | undefined {
       note: note.en,
       ...(approximate && { approximate }),
       ...(view && { view }),
+      ...(scenes?.life?.[year] && { life: runtimeLife(scenes.life[year]) }),
       sources: sources.map(({ title, url }) => ({ title, ...(url && { url }) })),
     })),
     moments: (moments?.moments ?? []).map((moment) => ({

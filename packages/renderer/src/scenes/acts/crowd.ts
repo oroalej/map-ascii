@@ -1,8 +1,8 @@
-import type { HistoryPosition, SceneActOf } from '@atlas/shared';
-import type { Art } from '../../drawings/stamps';
+import type { HistoryPosition, SceneActOf, ScenePerson } from '@atlas/shared';
 import type { Act } from '../act';
-import { bust, person, roomOf, type Shoulders } from '../people';
-import { clamp, On, type Ink, type Stage } from '../stage';
+import { bust, parasol, person, roomOf, type Doing, type Shoulders } from '../people';
+import { sprite } from '../sprite';
+import { clamp, mix, On, type Plan, type Stage } from '../stage';
 
 /** Characters from one to the next in the thick of it, across the screen and down, closest first. */
 const PITCHES = [
@@ -14,6 +14,9 @@ const PITCHES = [
 ] as const;
 /** Runners do so many m a second at least, and up to as much more. */
 const RUN = [3.2, 2.4] as const;
+/** How fast they walk back, m a second, and to what share of how far they ran. */
+const STEPS = 2.4,
+  NEARER = 0.6;
 
 /**
  * Where everyone is, in characters from the middle, and how: drawn whole, small, or packed. The
@@ -161,18 +164,24 @@ function placesOf(stage: Stage, act: SceneActOf<'crowd'>): Places {
 const STILL: readonly Shoulders[] = ['##', '##', '##', '##', '/#', '#\\', '()'];
 
 export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
-  const { at, radius, who, faces, holds = 0 } = act;
+  const { at, radius, who, count, faces, holds = 0, gathers = 0 } = act;
   const does = time < holds && !stage.still ? 'stands' : (act.does ?? 'stands');
   const [cx, cy] = stage.spot(at);
-  if (!stage.sees(cx, cy, radius + (does === 'flees' ? 200 : 0))) return;
+  const wanders = does === 'flees' ? 200 : gathers * COMES;
+  if (!stage.sees(cx, cy, radius + wanders)) return;
   const { wide, tall } = stage;
+  const front = faces && stage.spot(faces);
+  if (does === 'plays') return chase(stage, act, cx, cy, time, seed);
+  if (does === 'teaches') lesson(stage, cx, cy, time);
   const { drawn, spots } = placesOf(stage, act);
   const [midCol, midRow] = [Math.floor(cx / wide), Math.floor(cy / tall)];
-  const front = faces && stage.spot(faces);
 
   /** How far up a wave has their arms that runs through the crowd, 0-1, for one at a place. */
   const swell = (dx: number, dy: number, own: number) =>
     0.5 + 0.5 * Math.sin(stage.time * 1.5 - (dx * 0.8 + dy * 0.6) / 9 + stage.dice(own, 13) * 1.6);
+  /** How far from their place they still are as they come, m. */
+  const awayOf = (own: number) =>
+    stage.still ? 0 : Math.max(0, gathers * (0.5 + 0.5 * stage.dice(own, 30)) - time) * COMES;
 
   spots.forEach(([col, row], n) => {
     const own = seed * 4096 + n;
@@ -182,22 +191,51 @@ export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
     const mood = stage.dice(own * 17 + turn, 16);
 
     if (does === 'flees') {
-      // Straight away from the middle, give or take, for good.
+      // Straight away from the middle, give or take, and for good unless they come back.
       const away = Math.atan2(dy, dx) + (stage.dice(own, 17) - 0.5) * 0.7;
-      const startled = stage.dice(own, 18) * 0.8;
-      const gone = Math.max(0, time - holds - startled) * (RUN[0] + RUN[1] * stage.dice(own, 19));
+      const runs = Math.max(0, time - holds - stage.dice(own, 18) * 0.8);
+      const fast = RUN[0] + RUN[1] * stage.dice(own, 19);
+      const turned = act.returns === undefined ? Infinity : Math.max(0, act.returns - holds);
+      const farthest = Math.min(runs, turned) * fast;
+      const gone = Math.max(farthest * (runs > turned ? NEARER : 0), farthest - Math.max(0, runs - turned) * STEPS); // prettier-ignore
       [x, y] = [x + Math.cos(away) * gone, y + Math.sin(away) * gone];
       if (gone > radius + 160) return;
-      person(stage, who, own, x, y, away, {
+      const home = runs > turned;
+      const there = home && gone <= farthest * NEARER;
+      const [tx, ty] = front ?? [cx, cy];
+      const kneels = stage.dice(own, 20) < 0.25;
+      person(stage, who, own, x, y, home ? Math.atan2(ty - y, tx - x) : away, {
         small: drawn !== 'whole',
         on: On.land,
-        ...(gone ? { walks: stage.beat(7, stage.dice(own, 2)) & 3 } : { stands: 0 }),
+        ...(there
+          ? kneels
+            ? { does: 'kneels' }
+            : mood < 0.3
+              ? { does: 'points' }
+              : { stands: 0 }
+          : gone
+            ? { walks: stage.beat(home ? 4 : 7, stage.dice(own, 2)) & 3 }
+            : { stands: 0 }),
       });
+      return;
+    }
+
+    const teaches = does === 'teaches' && n === 0;
+    // Beside the board, not behind it.
+    if (teaches) [x, y] = [x + 11 * wide, y - tall];
+    const left = gathers ? awayOf(own) : 0;
+    if (left > 0) {
+      const from = teaches ? 0.5 : Math.atan2(dy, dx) + (stage.dice(own, 17) - 0.5) * 1.2;
+      [x, y] = [x + Math.cos(from) * left, y + Math.sin(from) * left];
+      const walks = stage.beat(5, stage.dice(own, 2)) & 3;
+      if (drawn === 'packed') bust(stage, who, own, Math.floor(x / wide), Math.floor(y / tall), walks & 1 ? '/#' : '##', On.land); // prettier-ignore
+      else person(stage, who, own, x, y, from + Math.PI, { small: drawn === 'small', walks, on: On.land }); // prettier-ignore
       return;
     }
 
     const up = does === 'cheers' || does === 'waves' ? swell(dx, dy, own) : 0;
     if (drawn !== 'packed') {
+      if (teaches) return teacher(stage, who, own, x, y, front, time);
       // Those in lines all face the same way.
       const [fx, fy] = does === 'rows' ? [cx, cy] : [x, y];
       const toward = front ? Math.atan2(front[1] - fy, front[0] - fx) : stage.dice(own, 20) * 6.3;
@@ -211,8 +249,9 @@ export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
       person(stage, who, own, x, y, angle, {
         small: drawn === 'small',
         stands,
-        ...(does === 'kneels' && { does: 'kneels' }),
-        ...(does === 'waves' && up > 0.55 && { does: 'kerchief', stands: stage.beat(3, stage.dice(own, 21)) & 1 }), // prettier-ignore
+        ...(does === 'waves' && up > 0.55
+          ? { does: 'kerchief', stands: stage.beat(3, stage.dice(own, 21)) & 1 }
+          : busy(does, mood)),
       });
       return;
     }
@@ -224,9 +263,13 @@ export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
         ? '()'
         : does === 'cheers' && up > 0.6
           ? '\\/'
-          : does === 'rows'
-            ? '##'
-            : STILL[Math.floor(mood * STILL.length)]!;
+          : does === 'claps'
+            ? stage.beat(5, stage.dice(own, 29)) & 1
+              ? '()'
+              : '\\/'
+            : does === 'rows'
+              ? '##'
+              : STILL[Math.floor(mood * STILL.length)]!;
     bust(stage, who, own, c, r, arms, on);
     if (does === 'waves' && up > 0.45 + 0.5 * stage.dice(own, 22)) {
       // It flutters from one side to the other over their shoulder.
@@ -234,37 +277,149 @@ export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
       stage.set(c + (over ? 1 : -1), r, over ? '%' : '~', 0xffffff, on);
     }
   });
+  for (let n = 0; n < Math.min(act.torches ?? 0, spots.length); n++) {
+    const [col, row] = spots[n]!;
+    const own = seed * 4096 + n;
+    const lit = clamp((time - (n / act.torches!) * KINDLED) / 0.8);
+    if (stage.still || lit > 0) torch(stage, midCol + col + 1, midRow + row - (drawn === 'packed' ? 1 : 3), own, stage.still ? 1 : lit); // prettier-ignore
+  }
   if (
     drawn === 'packed' &&
+    count > SHADED &&
     !stage.night &&
     who !== 'mourner' &&
     does !== 'kneels' &&
     does !== 'rows'
   )
-    parasols(stage, spots, midCol, midRow, seed);
+    spots.forEach(([col, row], n) => {
+      const own = seed * 4096 + n;
+      if (stage.dice(own, 25) * SHADED > 1 || (gathers && awayOf(own) > 0)) return;
+      const [x, y] = [(midCol + col + 0.5) * wide, (midRow + row + 0.5) * tall];
+      if (stage.sees(x, y, wide * 3)) parasol(stage, own, x, y, On.land | On.under);
+    });
 };
+
+/** What the hands of a whole figure do; `mood`, 0-1, is anew for each of them now and then. */
+const busy = (does: SceneActOf<'crowd'>['does'], mood: number): Doing => {
+  if (does === 'kneels' || does === 'claps') return { does };
+  if (does === 'points' && mood < 0.6) return { does };
+  return does === 'works' && mood < 0.85 ? { does: 'hammers' } : {};
+};
+
+/** Seconds until the last torch of a crowd burns. */
+const KINDLED = 7;
+/** A torch held up over the heads round it, and the light it throws on them, 0-1 of it. */
+function torch(stage: Stage, col: number, row: number, own: number, lit: number) {
+  const lick = stage.dice(own, 700 + (stage.beat(6, stage.dice(own, 34)) & 255));
+  stage.set(col, row, lick < 0.45 ? '*' : lick < 0.8 ? '^' : "'", mix(0xffb040, 0xfff2c0, lick), On.lit); // prettier-ignore
+  stage.set(col, row + 1, lick < 0.6 ? '#' : '&', mix(0xe86a20, 0xffc050, lick), On.lit);
+  stage.set(col, row + 2, '|', 0xb08a58, On.lit);
+  const [x, y] = [(col + 0.5) * stage.wide, (row + 0.5) * stage.tall];
+  stage.glow(x, y, Math.max(16, stage.wide * 9), 0xff9a3a, (0.5 + 0.12 * lick) * lit);
+}
 
 /** One in so many of a daytime crowd is under a parasol. */
 const SHADED = 38;
-const PARASOL: Art = [
-  ['/=#=\\', 'lplpl'],
-  ['#(*)#', 'phhhp'],
-  ['\\=#=/', 'dpdpd'],
-];
-const PARASOLS: readonly Ink[] = [0xf4d8a0, 0xe88a7a, 0x8fc8e8, 0xf0eadc, 0xb0d890, 0xd8a8e0];
-function parasols(
+/** How fast they come, m a second. */
+const COMES = 3.4;
+
+/** So many children chase each other, each so many s behind the next. */
+const TAG = 3,
+  BEHIND = 0.62;
+/** Round and round, never twice the same way, and at the edge as often as in the middle. */
+function chase(
   stage: Stage,
-  spots: readonly Spot[],
-  midCol: number,
-  midRow: number,
+  act: SceneActOf<'crowd'>,
+  cx: number,
+  cy: number,
+  time: number,
   seed: number,
 ) {
-  spots.forEach(([col, row], n) => {
-    const own = seed * 4096 + n;
-    if (stage.dice(own, 25) * SHADED > 1) return;
-    const [x, y] = [(midCol + col + 0.5) * stage.wide, (midRow + row + 0.5) * stage.tall];
-    if (!stage.sees(x, y, stage.wide * 3)) return;
-    const paint = PARASOLS[Math.floor(stage.dice(own, 26) * PARASOLS.length)]!;
-    stage.art('parasol', PARASOL, x, y, { paint, crown: 0xffffff }, { on: On.land | On.under, bare: true }); // prettier-ignore
-  });
+  // prettier-ignore
+  const { count, radius, who } = act;
+  const games = Math.ceil(count / TAG);
+  const own = seed * 4096;
+  const reach = games > 1 ? radius * 0.55 : radius;
+  // As fast on a large ground as on a small one.
+  const pace = clamp(6 / reach, 0.35, 1.3);
+  for (let n = 0; n < count; n++) {
+    const game = n % games;
+    const turn = ((game + stage.dice(own + game, 31)) / games) * 2 * Math.PI;
+    const [mx, my] = [cx + Math.cos(turn) * (radius - reach), cy + Math.sin(turn) * (radius - reach)]; // prettier-ignore
+    const [a, b] = [stage.dice(own + game, 32) * 6.3, stage.dice(own + game, 33) * 6.3];
+    const placeAt = (when: number): [number, number] => [
+      mx + reach * 0.95 * Math.sin(when * pace + a),
+      my + reach * 0.8 * Math.sin(when * pace * 1.43 + b),
+    ];
+    const when = time - Math.floor(n / games) * BEHIND;
+    const [x, y] = placeAt(when);
+    const [nx, ny] = placeAt(when + 0.1);
+    person(stage, who, own + n, x, y, Math.atan2(ny - y, nx - x), {
+      walks: stage.beat(6, stage.dice(own + n, 2)) & 3,
+      on: On.land,
+    });
+  }
+}
+
+/** A blackboard on its easel, seen from the front, and what is written on it, one after another. */
+const BOARD: Plan = {
+  glyphs: [
+    '#=============#',
+    '#             #',
+    '#             #',
+    '#             #',
+    '#=============#',
+    '  /         \\  ',
+  ],
+  parts: [
+    'fffffffffffffff',
+    'f_____________f',
+    'f_____________f',
+    'f_____________f',
+    'fffffffffffffff',
+    '  l         l  ',
+  ],
+  inks: { f: 0xb07840, l: 0x8a6034 },
+};
+const LESSONS = [
+  ['A B C D E', 'a b c d e'],
+  ['1 2 3 4 5', '2 + 1 = 3'],
+] as const;
+/** Seconds for one lesson, of which so many go by until it is written down. */
+const LESSON = 11,
+  WRITTEN = 5.5;
+/** Which lesson it is, and how much of it is on the board, 0-1. */
+const lessonAt = (stage: Stage, time: number) => ({
+  now: Math.floor(time / LESSON) % LESSONS.length,
+  share: stage.still ? 1 : clamp((time % LESSON) / WRITTEN),
+});
+
+function lesson(stage: Stage, x: number, y: number, time: number) {
+  const [left, top] = [Math.floor(x / stage.wide) - 7, Math.floor(y / stage.tall) - 4];
+  sprite(stage, BOARD, left, top, 0);
+  const { now, share } = lessonAt(stage, time);
+  const lines = LESSONS[now]!;
+  const written = Math.round(share * lines.length * lines[0].length);
+  lines.forEach((line, i) =>
+    [...line].forEach((letter, at) => {
+      if (letter === ' ' || i * line.length + at >= written) return;
+      stage.set(left + 3 + at, top + 1 + i * 2, letter, 0xffffff);
+    }),
+  );
+}
+/** Beside the board: they point at it as it is written on, and then turn to the class. */
+function teacher(
+  stage: Stage,
+  who: ScenePerson,
+  own: number,
+  x: number,
+  y: number,
+  front: readonly [number, number] | undefined,
+  time: number,
+) {
+  // prettier-ignore
+  const writes = !stage.still && lessonAt(stage, time).share < 1;
+  const toClass = front ? Math.atan2(front[1] - y, front[0] - x) : Math.PI / 2;
+  const asks = stage.beat(0.7, stage.dice(own, 14)) & 1;
+  person(stage, who, own, x, y, writes ? Math.PI : toClass, writes || asks ? { does: 'points' } : { stands: 0 }); // prettier-ignore
 }

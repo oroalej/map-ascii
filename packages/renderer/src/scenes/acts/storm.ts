@@ -1,5 +1,7 @@
 import type { Act } from '../act';
 import { cyclone } from '../cyclone';
+import { frontsOf, homeOf, windToward } from '../gusts';
+import { lightning } from '../lightning';
 import { evenly, noise } from '../noise';
 import { clamp, dimmed, ease, leanOf, mix, type Ink, type Stage } from '../stage';
 
@@ -15,14 +17,18 @@ const RAINS = [
 /** How far apart gusts are, and how fast they go over the map, characters (a second). */
 const GUST = { apart: 58, speed: 46 };
 /** How thick the rain is between gusts, and how much thicker where one passes. */
-const CALM = 0.15;
-const GUSTY = 1.8;
+const CALM = 0.12;
+const GUSTY = 2.1;
+/** How hard it blows before fronts of gusts come one by one. */
+const FRONTS = 0.5;
+/** How hard it has to blow, and how much of it up the screen, to drive the rain that way. */
+const UPHILL = { from: 0.6, wind: -0.35 };
+/** How strong a storm has to be for lightning. */
+const THUNDERS = 0.85;
 /** What it tears loose at its hardest. */
-const FLYING = 96;
+const FLYING = 92;
 /** How far beyond the screen that goes before it comes round again, characters. */
 const MARGIN = 12;
-/** Lightning far off in the clouds: how often, s, and how long the sky lights up. */
-const LIGHTNING = { every: 11, lasts: 0.9 };
 
 /** How long it takes to come up, and to die down before it ends, s. */
 const SWELLS = 1.5;
@@ -31,39 +37,48 @@ export const storm: Act<'storm'> = (stage, act, time, seed) => {
   const { toward, eye, from = 0, to = Infinity } = act;
   if (eye) {
     cyclone(stage, eye, time);
+    lightning(stage, time, seed, false);
     return;
   }
   const left = to - from - time;
   const strength = stage.still
     ? act.strength
     : act.strength * ease(-0.5, SWELLS, time) * ease(0, SWELLS, left);
-  const turn = (toward * Math.PI) / 180;
-  const wind: readonly [number, number] = [Math.sin(turn), -Math.cos(turn)];
-  rain(stage, wind, strength, time);
-  flying(stage, wind, strength, time, seed);
-  const since = time % LIGHTNING.every;
-  const flash = LIGHTNING.every - since;
-  if (strength > 0.85 && !stage.still && flash < LIGHTNING.lasts)
-    lightning(stage, Math.sin((flash / LIGHTNING.lasts) * Math.PI) ** 2);
+  const wind = windToward(toward);
+  rain(stage, wind, strength, act.strength, time);
+  if (act.strength > THUNDERS) lightning(stage, time, seed);
+  flying(stage, wind, strength, act.strength, time, seed);
 };
 
 /** Rain that the wind drives over the map in streaks, thicker and brighter where a gust passes. */
-function rain(stage: Stage, wind: readonly [number, number], strength: number, time: number) {
+function rain(
+  stage: Stage,
+  wind: readonly [number, number],
+  strength: number,
+  /** How strong the storm gets: its streaks lean the same way while it comes up. */
+  most: number,
+  time: number,
+) {
   const { cols, rows, wide, tall } = stage;
   // The harder it blows, the less of it is falling and the more of it is flying.
-  const blown = 0.5 + 1.5 * strength;
-  const lean = leanOf(wind[0] * blown, 1 + wind[1] * blown * 0.4);
+  const blown = 0.5 + 1.5 * most;
+  // One that blows up the screen takes it along.
+  const up = most > UPHILL.from && wind[1] < UPHILL.wind;
+  const lean = up ? leanOf(wind[0], wind[1]) : leanOf(wind[0] * blown, 1 + wind[1] * blown * 0.4);
   // Streaks follow whole characters, so each is one unbroken line.
-  const aside = lean === '|' ? 0 : Math.sign(wind[0]) || 1;
+  const aside = lean === '|' ? 0 : lean === '/' ? -1 : lean === '\\' ? 1 : Math.sign(wind[0]) || 1;
   const [homeX, homeY] = homeOf(stage);
+  const front = frontsOf(stage, wind);
+  const fronts = clamp((strength - FRONTS) / (1 - FRONTS));
   const gusts = evenly(cols, rows, (col, row) => {
     const [x, y] = [col - homeX, row - homeY];
     const along = (x * wind[0] + y * wind[1] * (tall / wide) - time * GUST.speed) / GUST.apart;
     const beside = (y * wind[0] - x * wind[1]) * 0.03;
-    return noise(along, beside, 33) * 0.75 + noise(along * 2.7, beside * 2, 34) * 0.25;
+    const loose = noise(along, beside, 33) * 0.75 + noise(along * 2.7, beside * 2, 34) * 0.25;
+    return loose + (loose * 0.8 + front(col, row) * 0.6 + 0.04 - loose) * fronts;
   });
   for (const { long, rate, share, inks, tag } of RAINS) {
-    const gone = Math.floor(time * rate);
+    const gone = Math.floor(time * rate) * (up ? -1 : 1);
     // Lanes side by side, down the screen or, when it flies level, across it.
     const level = lean === '-';
     const lanes = level ? rows : cols + (aside ? rows : 0);
@@ -91,10 +106,10 @@ function rain(stage: Stage, wind: readonly [number, number], strength: number, t
 }
 
 type Flying = { share: number; looks: readonly (readonly string[])[]; inks: readonly Ink[] };
-/** What flies by, each as it turns over: iron off the roofs, branches, twigs and leaves. */
+/** What flies by, each as it turns over: iron off the roofs, palm leaves, branches, twigs, leaves. */
 const LOOSE: readonly Flying[] = [
   {
-    share: 0.2,
+    share: 0.17,
     looks: [
       ['=======', '#######'],
       ['\\#=\\   ', ' \\#=\\  ', '  \\#=\\ '],
@@ -104,7 +119,17 @@ const LOOSE: readonly Flying[] = [
     inks: [0xc4d0dc, 0xe0844c, 0xa8bccc],
   },
   {
-    share: 0.4,
+    share: 0.3,
+    looks: [
+      [' \\\\\\ ', '-=====%', ' //// '],
+      ['\\- ', ' \\#-', '-\\#\\', ' -|\\%'],
+      [' % ', '\\#/', '\\#/', ' | '],
+      ['  -/', '-#/ ', '/#/-', '%|- '],
+    ],
+    inks: [0x9fd858, 0x7cc050, 0xb8cc58],
+  },
+  {
+    share: 0.45,
     looks: [
       ['  %&%*', '--=%&&', '   *% '],
       ['\\  *  ', ' \\%&* ', '  %&%*'],
@@ -117,16 +142,22 @@ const LOOSE: readonly Flying[] = [
   { share: 1, looks: [['*'], ['%'], ["'"], ['&']], inks: [0x9fe05a, 0xc8d048, 0x78c04a, 0xe0a848] },
 ];
 
+/** Under this strength a storm takes no roofs and no palm leaves along, only twigs and leaves. */
+const HEAVY = 0.5;
+
 /** Leaves, branches and pieces of roof that tumble by on the wind. */
 function flying(
   stage: Stage,
   wind: readonly [number, number],
   strength: number,
+  /** How strong the storm gets, which decides what it can tear loose. */
+  most: number,
   time: number,
   seed: number,
 ) {
   const { wide, tall, cols, rows } = stage;
   const [homeX, homeY] = homeOf(stage);
+  const least = most < HEAVY ? LOOSE[1]!.share : 0;
   // They come round again beyond the edges of the screen.
   const [across, down] = [cols + MARGIN * 2, rows + MARGIN * 2];
   for (let n = 0; n < FLYING * strength; n++) {
@@ -139,7 +170,7 @@ function flying(
       Math.floor(wrap(x, across)) - MARGIN,
       Math.floor(wrap(y + gone * 0.05, down)) - MARGIN,
     ];
-    const kind = LOOSE.find(({ share }) => stage.dice(own, 45) < share)!;
+    const kind = LOOSE.find(({ share }) => least + stage.dice(own, 45) * (1 - least) < share)!;
     const look = kind.looks[Math.floor(time * (4 + 5 * stage.dice(own, 46)) + own) % 4]!;
     const ink = kind.inks[Math.floor(stage.dice(own, 47) * kind.inks.length)]!;
     look.forEach((line, i) =>
@@ -150,19 +181,3 @@ function flying(
   }
 }
 const wrap = (at: number, size: number) => ((at % size) + size) % size;
-
-/** The first character of the ground, so that nothing slides along when the map pans. */
-function homeOf(stage: Stage): readonly [number, number] {
-  const [x, y] = stage.spot([0, 0]);
-  return [Math.round(x / stage.wide), Math.round(y / stage.tall)];
-}
-
-/** The whole map lies in a pale light for a moment. */
-function lightning({ light }: Stage, bright: number) {
-  for (let i = 0; i < light.length; i += 4) {
-    light[i] = light[i]! + 26 * bright;
-    light[i + 1] = light[i + 1]! + 32 * bright;
-    light[i + 2] = light[i + 2]! + 46 * bright;
-    light[i + 3] = light[i + 3]! + 90 * bright;
-  }
-}

@@ -5,6 +5,8 @@ import type { FolkloreSprite } from './life/folklore';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction } from './life/tap';
+import type { Playing } from './playbill';
+import { isShown, since } from './scenes/when';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -33,7 +35,7 @@ export type Surroundings = {
   event?: ProcessionRoute['kind'] | undefined;
   /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
   bursts: readonly { id: number; x: number; age: number }[];
-  /** What a scene of the timeline is showing now; empty while none plays. */
+  /** What a scene of the timeline, or an old year's everyday life, is showing now. */
   scene: readonly SoundingAct[];
   /** Loaded places that make a sound of their own, in view or not. */
   places: readonly SoundingPlace[];
@@ -79,17 +81,20 @@ export type SoundingPlace = {
 /** Something that happens in a scene: where, and how many seconds ago it began. */
 export type SoundingAct = { kind: SceneActKind; lng: number; lat: number; time: number };
 
-/** The acts that are on `time` s after a scene began. A storm is wherever `middle` is. */
+/**
+ * The acts that are on in what plays, seen at so many m a character: of a year's everyday life only
+ * what is drawn from there. A storm is wherever `middle` is.
+ */
 export function soundingActs(
-  { acts }: HistoryScene,
-  time: number,
+  { of, time, everyday }: Playing,
   middle: HistoryPosition,
+  wide: number,
 ): SoundingAct[] {
-  return acts.flatMap((act) => {
-    const { kind, from = 0, to = Infinity } = act;
-    if (time < from || time >= to) return [];
+  return of.acts.flatMap((act) => {
+    const at = since(act, time);
+    if (at === undefined || (everyday && !isShown(act, wide))) return [];
     const [lng, lat] = placeOf(act) ?? middle;
-    return [{ kind, lng, lat, time: time - from }];
+    return [{ kind: act.kind, lng, lat, time: at }];
   });
 }
 /** Where an act is: its middle, or halfway along its path. */

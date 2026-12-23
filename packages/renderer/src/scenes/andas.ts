@@ -4,6 +4,7 @@
  * its flag, seen from above.
  */
 import { person } from './people';
+import { sprite } from './sprite';
 import { clamp, ease, mix, On, type Ink, type Plan, type Stage } from './stage';
 
 /** Rows of characters, and beside each what its characters are (`INKS`). */
@@ -78,6 +79,8 @@ const INKS: Readonly<Record<string, Ink>> = {
   b: 0xe0a030,
   a: 0xffe08a,
   d: 0xc05040,
+  // The hair and beard of a painted face.
+  k: 0xb07848,
 };
 const statueOf = (stage: Stage) => STATUES.find(([most]) => stage.wide <= most)![1];
 
@@ -139,6 +142,50 @@ function altar(stage: Stage, x: number, top: number, broad: number) {
       const lick = stage.beat(5, stage.dice(at & 63, 3)) & 1;
       stage.set(at, row - 4, lick ? '*' : '^', lick ? 0xffd070 : 0xffb040, On.lit);
     }
+}
+
+/** A framed picture of a bearded face among flowers, on the same platform; smaller from afar. */
+const PICTURES: readonly (readonly [number, Picture])[] = [
+  [
+    2.6,
+    [
+      ['#=============#', 'bababababababab'],
+      ['#   ,#####,   #', 'b___kkkkkkk___b'],
+      ['#  ,##~~~##,  #', 'b__kkkfffkkk__b'],
+      ['#  ## - - ##  #', 'b__kk_k_k_kk__b'],
+      ['#  ##  |  ##  #', 'b__kk__f__kk__b'],
+      ['#  ##%%%%%##  #', 'b__kkkkkkkkk__b'],
+      ['#   \\#%%%#/   #', 'b___kkkkkkk___b'],
+      ['#=====\\#/=====#', 'babababkbababab'],
+      ['{&*%&*%*%&*%*&}', 'bgwpgwpwpgwpwgb'],
+      ['[=#=#=#=#=#=#=]', 'bababababababab'],
+    ],
+  ],
+  [
+    Infinity,
+    [
+      ['#=======#', 'babababab'],
+      ['# ,###, #', 'b_kkkkk_b'],
+      ['# #~~~# #', 'b_kfffk_b'],
+      ['# \\%%%/ #', 'b_kkkkk_b'],
+      ['#=======#', 'babababab'],
+      ['{&*%*%*&}', 'bgwpwpwgb'],
+    ],
+  ],
+];
+const pictureOf = (stage: Stage) => PICTURES.find(([most]) => stage.wide <= most)![1];
+/** How large the picture is with what it stands on, m across the screen and down. */
+export function portraitSize(stage: Stage): readonly [number, number] {
+  const picture = pictureOf(stage);
+  return [picture[0]![0].length * stage.wide, picture.length * stage.tall];
+}
+export function portrait(stage: Stage, x: number, y: number) {
+  const [wide, tall] = portraitSize(stage);
+  if (!stage.sees(x, y, wide)) return;
+  stage.glow(x, y, wide * 1.4, 0xffc860, 0.14 + 0.3 * stage.night);
+  const picture = pictureOf(stage);
+  const plan = { glyphs: picture.map(([line]) => line), parts: picture.map(([, parts]) => parts), inks: INKS }; // prettier-ignore
+  sprite(stage, plan, Math.round((x - wide / 2) / stage.wide), Math.round((y - tall / 2) / stage.tall)); // prettier-ignore
 }
 
 /** How long a bishop takes to raise the crown to its head, and how long it flashes, s. */

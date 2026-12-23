@@ -1,73 +1,39 @@
-import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
-import { haltAt, placeOn, poseOn } from '../crafts';
-import { apart, BROAD, COUPLING, jet, puff, TRAINS, windAcross } from '../rails';
-import { clamp } from '../stage';
+import { placeOn, poseOn, type Pose } from '../crafts';
+import { apart, BRAKES, BROAD, COUPLING, headlamp, jet, puff, runOf, SPEED, trainOf, TRAINS, windAcross } from '../rails'; // prettier-ignore
+import { clamp, On, type Stage } from '../stage';
 
-/** How many characters broad a train is at least: as many as it takes to see its parts. */
-const LEAST = 5.4;
-/** How long it brakes, m, for each m/s it goes. */
-const BRAKES = 2.6;
-/** How long it stays away before it comes round again, s. */
-const AWAY = 4;
 /** How often a cloud leaves its funnel and how long each lasts, s, and how big they are. */
 const CLOUDS = {
   steam: { every: 0.3, lasts: 5.5, big: 2, color: 0xdfe4ee },
   diesel: { every: 0.22, lasts: 1.8, big: 0.7, color: 0x8a8d96 },
 };
 
-/** How far its front is, and how fast it goes, 0-1 of its full speed, `at` s after the act began. */
-function runOf(
-  { ahead = 0, stops, waits }: SceneActOf<'train'>,
-  speed: number,
-  way: number,
-  long: number,
-) {
-  const brakes = speed * BRAKES;
-  if (stops)
-    return (at: number) => {
-      const wants = ahead + at * speed;
-      return {
-        gone: haltAt(wants, way, brakes),
-        pace: clamp(1 - (wants - way + brakes) / (2 * brakes)),
-      };
-    };
-  const lap = way + long + speed * AWAY;
-  if (waits === undefined)
-    return (at: number) => {
-      const wants = ahead + at * speed;
-      return { gone: wants < lap ? wants : wants % lap, pace: 1 };
-    };
-  // It gathers speed over as far as it takes to brake, which is as long as twice that way at full
-  // speed; so each of the two costs it as much time as `brakes` m more of its way.
-  const leaves = (lap - ahead + brakes) / speed,
-    comes = (ahead + brakes) / speed;
-  return (at: number) => {
-    const turn = at < 0 ? at + waits + leaves + comes : at % (waits + leaves + comes);
-    const off = (turn - waits) * speed;
-    if (off <= 0) return { gone: ahead, pace: 0 };
-    if (off < leaves * speed)
-      return {
-        gone: ahead + (off < 2 * brakes ? off ** 2 / (4 * brakes) : off - brakes),
-        pace: clamp(off / (2 * brakes)),
-      };
-    const wants = off - leaves * speed;
-    return {
-      gone: haltAt(wants, ahead, brakes),
-      pace: clamp(1 - (wants - ahead + brakes) / (2 * brakes)),
-    };
-  };
+/** Sparks fly from its wheels while the brakes are on: how many there are at each car. */
+const SPARKS = 7;
+function brakes(stage: Stage, pose: Pose, length: number, hard: number, own: number) {
+  for (let n = 0; n < SPARKS * hard; n++) {
+    const turn = stage.time * 3.2 + stage.dice(own * 16 + n, 61);
+    const age = turn % 1;
+    const at = own * 512 + n * 16 + (Math.floor(turn) & 15);
+    const side = n & 1 ? 1 : -1;
+    // They fall behind it, and away from the track.
+    const u = (stage.dice(at, 62) - 0.5) * length * 0.8 - age * 3.5;
+    const v = side * (BROAD / 2 + 0.3 + age * (0.8 + 2 * stage.dice(at, 63)));
+    const [x, y] = placeOn(pose, u, v);
+    stage.mark(x, y, age < 0.35 ? '*' : age < 0.7 ? '+' : "'", age < 0.35 ? 0xfff2c0 : 0xff9a3a, On.lit); // prettier-ignore
+  }
 }
 
 export const train: Act<'train'> = (stage, act, time) => {
-  const { path, look, cars, speed = 12, ahead = 0, stops } = act;
-  const { engine, coach, funnel } = TRAINS[look];
+  const { path, look, speed = SPEED, ahead = 0, stops } = act;
+  const { engine, funnel } = TRAINS[look];
   const route = stage.route(path);
-  const size = Math.max(1, (LEAST * stage.wide) / BROAD);
-  const all = [...engine, ...Array.from({ length: cars }, () => coach)];
-  const long = all.reduce((sum, { length }) => sum + (length + COUPLING) * size, 0);
-  const run = runOf(act, speed, route.length, long);
-  const { gone } = run(time);
+  const { size, all, long } = trainOf(stage, act);
+  const run = runOf(stage, act, route.length);
+  const { gone, pace } = run(time);
+  // It slows down, and hasn't come to rest yet.
+  const slows = pace > 0.04 && run(time + 0.2).pace < pace ? clamp(pace * 4) : 0;
 
   let front = gone;
   const seen = all.flatMap((car) => {
@@ -78,8 +44,10 @@ export const train: Act<'train'> = (stage, act, time) => {
     const pose = poseOn(route, middle, car.length * 0.7, size);
     return stage.sees(pose.x, pose.y, car.length * size) ? [{ car, pose }] : [];
   });
+  if (seen[0]?.car === engine[0]) headlamp(stage, seen[0].pose, seen[0].car.length / 2);
   for (const { car, pose } of seen) apart(stage, pose, car.length);
   for (const { car, pose } of seen) car.draw(stage, pose, gone);
+  if (slows) seen.forEach(({ car, pose }, n) => brakes(stage, pose, car.length, slows, n));
 
   const { every, lasts, big, color } = CLOUDS[look];
   const [start, end] = [route.after(0), route.after(route.length)];

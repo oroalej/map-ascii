@@ -43,7 +43,9 @@ export function darken(stage: Stage, x: number, y: number, radius: number, share
   const [top, bottom] = [Math.floor((y - radius) / tall), Math.ceil((y + radius) / tall)];
   for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++)
     for (let col = Math.max(0, left); col < Math.min(cols, right); col++) {
-      const out = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / radius;
+      const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+      // Math.hypot is several times slower, and this runs for every character.
+      const out = Math.sqrt(dx * dx + dy * dy) / radius;
       if (out >= 1) continue;
       const kept = 1 - share * Math.min(1, (1 - out) * 3);
       const i = (row * cols + col) * 4;

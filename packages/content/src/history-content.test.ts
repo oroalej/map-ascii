@@ -13,7 +13,7 @@ const { moments } = historyMoments(['fil', 'bcl']).parse(
   )[0],
 );
 
-const { scenes } = HistoryScenes.parse(
+const { scenes, life = {} } = HistoryScenes.parse(
   Object.values(
     import.meta.glob('../cities/naga/history/scenes.json', { eager: true, import: 'default' }),
   )[0],
@@ -162,6 +162,40 @@ describe('the Naga year timeline', () => {
     expect(bend.end_year).toBe(1839);
     expect([bend.certainty, bend.placement]).toEqual(['circa', 'approximate']);
     expect(bend.replaces).toEqual(['osm:way/168706218']);
+  });
+});
+
+describe('the everyday life of the old years', () => {
+  /** From when on there was such a thing in the streets, or on the rails. */
+  const SINCE: Record<string, number> = {
+    'horse-cart': 1800,
+    bicycle: 1900,
+    car: 1910,
+    bus: 1920,
+    motorcycle: 1920,
+    train: 1920,
+    jeepney: 1946,
+    tricycle: 1950,
+  };
+
+  it('has nothing before its time, and no trains in the year they stood still', () => {
+    const wrong = Object.entries(life).flatMap(([year, { acts }]) =>
+      acts
+        .map((act) => (act.kind === 'drive' ? act.craft : act.kind))
+        .filter((what) => +year < (SINCE[what] ?? 0) || (what === 'train' && year === '1945'))
+        .map((what) => `${year} ${what}`),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('stays inside the map', () => {
+    const outside = Object.entries(life).flatMap(([year, { acts }]) =>
+      acts
+        .flatMap((act) => ('path' in act && act.path) || ('at' in act && act.at ? [act.at] : []))
+        .filter(([lng, lat]) => lng < WEST || lng > EAST || lat < SOUTH || lat > NORTH)
+        .map((at) => `${year} ${at.join()}`),
+    );
+    expect(outside).toEqual([]);
   });
 });
 

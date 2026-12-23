@@ -1,8 +1,9 @@
 import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
 import { churn, noise } from '../noise';
+import { person } from '../people';
 import { smoke } from '../smoke';
-import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../stage';
+import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../stage';
 
 /** What the heat looks like, from the last red tip to the white at the bottom. */
 const HEATS: readonly Ink[] = [
@@ -29,9 +30,12 @@ const RATE = 12;
 const CLIMB = 9;
 /** How far ahead or behind the rest of it the front is in places, as a share of the way. */
 const RAGGED = 0.4;
-/** Sparks in the air at a time, and how long one lasts, s. */
-const SPARKS = 46;
-const SPARK = 2.2;
+/** Sparks in the air at a time over a small fire and over a large one, and how long one lasts, s. */
+const SPARKS = [46, 110] as const;
+const SPARK = 2.6;
+/** Sparks that a roof throws up as it caves in, and for how long it flares, s. */
+const BURST = 34;
+const FLARES = 2.4;
 
 /** Seconds in which a fire that comes to an end dies down. */
 const DIES = 3;
@@ -64,19 +68,28 @@ export const fire: Act<'fire'> = (stage, act, time, seed) => {
     seed,
   };
   light(burning, x, y);
-  if (act.embers) wisps(burning);
-  else billows(burning);
-  coals(burning);
-  if (act.embers) return;
-  flames(burning);
+  if (act.embers) {
+    wisps(burning);
+    coals(burning);
+    return;
+  }
+  billows(burning);
+  const heat = heated(burning);
+  coals(burning, heat);
+  if (heat) flames(burning, heat);
   sparks(burning);
+  passers(burning);
 };
 
-/** The heat of the characters round a fire, worked out anew for each picture. */
+/** How hot it is round a fire, from its column `first` and its row `high` on, `span` in a row. */
+type Heat = { of: Float32Array; first: number; span: number; high: number; low: number };
+/** Worked out anew for each picture. */
 let heats = new Float32Array(0);
+/** From this hot on there is a flame. */
+const LICKS = 0.12;
 
-/** Flames climb out of what burns, and are torn into tongues on their way. */
-function flames({ stage, act, bed, left, top, time, alive }: Burning) {
+/** Heat climbs out of what burns, and is torn into tongues on its way. */
+function heated({ stage, act, bed, left, top, time, alive }: Burning): Heat | undefined {
   const leap = leapOf(stage, act.radius);
   const tick = stage.still ? time : Math.floor(time * RATE) / RATE;
   // Characters of the bed that are on the screen, or whose flames reach it.
@@ -84,11 +97,12 @@ function flames({ stage, act, bed, left, top, time, alive }: Burning) {
   const span = Math.min(bed.cols + 3, stage.cols - left) - first;
   const high = Math.max(-Math.ceil(leap * 1.2), -top);
   const low = Math.min(bed.rows, stage.rows + Math.ceil(leap) - top);
-  if (span <= 0 || low <= high) return;
+  if (span <= 0 || low <= high) return undefined;
   if (heats.length < span * (low - high)) heats = new Float32Array(span * (low - high));
   const heat = heats;
   // A large fire leaves burned ground behind; a small one keeps at what it has.
   const spent = 0.4 + 0.5 * clamp(bed.rows / 60);
+  const caves = cavesAt(bed, time);
 
   for (let row = low - 1; row >= high; row--) {
     const line = (row - high) * span;
@@ -115,17 +129,26 @@ function flames({ stage, act, bed, left, top, time, alive }: Burning) {
         const fierce = 1 - spent * ease(4, 11, age) * (1 - flares);
         const pulse = 0.8 + 0.4 * churn(col * 0.4, row * 0.5, tick * 2.6, 17);
         const burns = clamp(fuel * pulse) * fierce * ease(-0.3, 0.8, age) * alive;
-        if (burns > 0.3) hot = Math.max(hot, burns);
+        // Where a roof caves in it flares up, then burns low.
+        const cave = caves[bed.cave[at]! - 1];
+        if (cave && cave.flares > 0)
+          hot = Math.max(hot, (1.75 - 0.6 * bed.off[at]!) * cave.flares * pulse * alive);
+        const still = cave ? burns * (1 - 0.5 * cave.sinks * ease(1, 0.75, bed.off[at]!)) : burns;
+        if (still > 0.3) hot = Math.max(hot, still);
       }
       heat[line + i] = Math.max(0, hot);
     }
   }
+  return { of: heat, first, span, high, low };
+}
 
+/** The flames of so much heat. */
+function flames({ stage, left, top }: Burning, { of: heat, first, span, high, low }: Heat) {
   for (let row = Math.min(stage.rows - top, low) - 1; row >= high; row--)
     for (let i = 0; i < span; i++) {
       const at = (row - high) * span + i;
       const hot = heat[at]!;
-      if (hot < 0.12) continue;
+      if (hot < LICKS) continue;
       const lean = (i < span - 1 ? heat[at + 1]! : 0) - (i ? heat[at - 1]! : 0);
       // Its sides lean in toward its heart.
       const side = hot < 0.62 && Math.abs(lean) > 0.16;
@@ -136,17 +159,26 @@ function flames({ stage, act, bed, left, top, time, alive }: Burning) {
     }
 }
 
+/** How hard each roof that caves in flares by now, 0-1, and how far it has sunk into its hole. */
+const cavesAt = ({ caves }: Bed, time: number) =>
+  caves.map(({ at }) => ({
+    flares: ease(0, 0.15, time - at) * (1 - ease(0.5, FLARES, time - at)),
+    sinks: ease(FLARES * 0.5, FLARES, time - at),
+  }));
+
 /** How high flames leap out of a fire of this size, characters. */
 const leapOf = ({ tall }: Stage, radius: number) => clamp((radius / tall) * 0.08 + 7, 7, 10);
 
-/** What glows under the flames: roofs all over, and the ground where most has burned. */
-function coals({ stage, act, bed, left, top, time, alive }: Burning) {
+/** What glows where no flame is: roofs all over, and the ground where most has burned. */
+function coals({ stage, act, bed, left, top, time, alive }: Burning, over?: Heat) {
+  const caves = cavesAt(bed, time);
   const [first, last] = [Math.max(0, -left), Math.min(bed.cols, stage.cols - left)];
   for (let row = Math.max(0, -top); row < Math.min(bed.rows, stage.rows - top); row++)
     for (let col = first; col < last; col++) {
       const at = row * bed.cols + col;
       const age = time - bed.from[at]!;
       if (!(age >= 0)) continue;
+      if (over && over.of[(row - over.high) * over.span + col - over.first]! >= LICKS) continue;
       const glows = churn(col * 0.34, row * 0.5, time * 0.9, 21);
       if (act.embers) {
         // Charred rubble, and cracks in it where it still glows underneath.
@@ -158,6 +190,21 @@ function coals({ stage, act, bed, left, top, time, alive }: Burning) {
         else if (lies > 0.3) stage.set(left + col, top + row, cinder, mix(0x3a3533, 0xa09890, clamp(lies * 1.7 - 0.5))); // prettier-ignore
         continue;
       }
+      // Charred beams lie across a hole in a roof, and glow along their edges.
+      const cave = caves[bed.cave[at]! - 1];
+      if (cave && cave.sinks * ease(1, 0.75, bed.off[at]!) > 0.5) {
+        const beam = (((col + row * 2) % 9) + 9) % 9;
+        const other = (((col - row * 2) % 13) + 13) % 13;
+        if (beam < 2 || other < 2) {
+          stage.set(left + col, top + row, beam < 2 ? '/' : '\\', heatOf((0.2 + 0.4 * glows) * (0.4 + 0.6 * alive)), On.lit); // prettier-ignore
+          continue;
+        }
+        const ash = stage.grain(left + col, top + row, 22);
+        if (glows < 0.62) {
+          stage.set(left + col, top + row, ash > 0.7 ? '%' : ash > 0.4 ? ':' : ' ', 0x4a3a34, On.lit); // prettier-ignore
+          continue;
+        }
+      }
       const dull = (1 - 0.45 * ease(6, 14, age)) * ease(-0.5, 1, age) * (0.3 + 0.7 * alive);
       const heat = clamp((0.1 + 0.62 * glows) * dull);
       const glyph = COALS[Math.min(3, Math.floor(clamp(glows * 1.6 - 0.3) * 4))]!;
@@ -168,13 +215,97 @@ function coals({ stage, act, bed, left, top, time, alive }: Burning) {
     }
 }
 
-/** The light it casts, unsteadily, on what is round it. */
-function light({ stage, act, time, alive }: Burning, x: number, y: number) {
+/** Which way the light of a fire is told apart: so many slices all the way round. */
+const SLICES = 48;
+const LIGHT: Ink = 0xff7a2a;
+/** The light it casts on what is round it: it flickers, and not all the way round at once. */
+function light({ stage, act, bed, time, alive }: Burning, x: number, y: number) {
   const { radius, spread = 0, embers } = act;
+  const { wide, tall, cols, rows } = stage;
   const grown = radius * clamp(0.25 + time / (spread || 1e-6));
-  const flicker = 0.85 + 0.3 * noise(time * 5, 3, 31);
-  const strength = (embers ? 0.2 : 0.75) * alive;
-  stage.glow(x, y, grown * 1.5 + 14 * stage.wide, 0xff7a2a, strength * flicker);
+  // A roof that caves in lights up the whole street.
+  const flash = bed.caves.reduce((all, { at }) => Math.max(all, time < at ? 0 : ease(FLARES, 0.2, time - at)), 0); // prettier-ignore
+  const reach = (grown * 1.5 + 14 * wide) * (1 + 0.25 * flash);
+  const strength = (embers ? 0.2 : 0.75) * alive * (1 + 0.3 * flash);
+  if (strength <= 0 || !stage.sees(x, y, reach)) return;
+  // The slices are counted along a square on its tip, which takes no arc tangent for each character.
+  const slices = Float32Array.from({ length: SLICES + 2 }, (_, i) => {
+    const turn = ((i % SLICES) * 4) / SLICES;
+    const [across, down] = [Math.abs(turn - 2) - 1, turn > 3 ? turn - 4 : 1 - Math.abs(turn - 1)];
+    const far = 1.6 / Math.hypot(across, down);
+    const now = noise(3 + across * far, 9 + down * far + time * 3.4, 31);
+    return strength * (0.55 + 0.9 * now);
+  });
+  const [r, g, b] = [LIGHT >> 16, (LIGHT >> 8) & 255, LIGHT & 255];
+  const [left, right] = [Math.max(0, Math.floor((x - reach) / wide)), Math.min(cols, Math.ceil((x + reach) / wide))]; // prettier-ignore
+  const [top, bottom] = [Math.max(0, Math.floor((y - reach) / tall)), Math.min(rows, Math.ceil((y + reach) / tall))]; // prettier-ignore
+  const to = stage.light;
+  for (let row = top; row < bottom; row++) {
+    const dy = (row + 0.5) * tall - y;
+    for (let col = left; col < right; col++) {
+      const dx = (col + 0.5) * wide - x;
+      const far = Math.sqrt(dx * dx + dy * dy);
+      if (far >= reach) continue;
+      const lean = dy / (Math.abs(dx) + Math.abs(dy) + 1e-6);
+      const turn = ((dx < 0 ? 2 - lean : dy < 0 ? 4 + lean : lean) * SLICES) / 4;
+      const slice = turn | 0;
+      const near = 1 - far / reach;
+      const share = near * near * (slices[slice]! + (slices[slice + 1]! - slices[slice]!) * (turn - slice)); // prettier-ignore
+      const i = (row * cols + col) * 4;
+      to[i] = to[i]! + r * share;
+      to[i + 1] = to[i + 1]! + g * share;
+      to[i + 2] = to[i + 2]! + b * share;
+      to[i + 3] = to[i + 3]! + (255 - to[i + 3]!) * share * 0.8;
+    }
+  }
+}
+
+/** How far a shadow reaches from whoever runs by a fire, characters, and how fast they run, m/s. */
+const SHADOW = 26;
+const RUNS = 6;
+/** People who run past on the near side of it, dark against the flames; their shadows run along. */
+function passers({ stage, act, bed, left, top, time, alive, seed }: Burning) {
+  const { passers = 0, who = 'townsfolk' } = act;
+  const { wide, tall } = stage;
+  // In a bow round its near side, from one end to the other.
+  const [middle, center] = [(left + bed.cols / 2) * wide, (top + bed.rows / 2) * tall];
+  const [across, down] = [(bed.cols / 2 + 9) * wide, (bed.rows / 2 + 4.5) * tall];
+  const way = Math.PI * 0.95;
+  const lap = ((across + down) / 2) * way;
+  for (let n = 0; n < passers; n++) {
+    const own = seed * 512 + 200 + n;
+    const pace = RUNS * (0.85 + 0.35 * stage.dice(own, 41));
+    // Each comes by, is gone for a while, and comes back.
+    const turn = (time * pace) / (lap * 1.5) + n / passers + 0.1 * stage.dice(own, 42);
+    const share = (turn % 1) * 1.5 - 0.1;
+    if (share < 0 || share > 1) continue;
+    const back = (Math.floor(turn) + n) & 1;
+    const round = (back ? share : 1 - share) * way + 0.06 * Math.PI;
+    const out = 1 + 0.12 * stage.dice(own, 43);
+    const [ox, oy] = [Math.cos(round) * across * out, Math.sin(round) * down * out];
+    const [x, y] = [middle + ox, center + oy];
+    if (!stage.sees(x, y, SHADOW * wide)) continue;
+    const far = Math.hypot(ox, oy) || 1;
+    const [sx, sy] = [ox / far, oy / far];
+    // It gets broader and fainter the further it falls.
+    for (let on = 1; on < SHADOW; on += 0.5) {
+      const broad = 1 + on * 0.09;
+      const kept = 1 - 0.85 * alive * (1 - on / SHADOW);
+      for (let side = -broad; side <= broad; side += 0.8) {
+        const col = Math.floor((x + sx * on * wide - sy * side * wide) / wide),
+          row = Math.floor((y + sy * on * wide + sx * side * wide) / tall);
+        if (col < 0 || row < 0 || col >= stage.cols || row >= stage.rows) continue;
+        const i = (row * stage.cols + col) * 4;
+        for (let k = 0; k < 3; k++) stage.light[i + k] = stage.light[i + k]! * kept;
+      }
+    }
+    const heads = Math.atan2(-Math.cos(round) * down, Math.sin(round) * across) + (back ? Math.PI : 0); // prettier-ignore
+    person(stage, who, own, x, y, heads, {
+      walks: stage.beat(7, stage.dice(own, 44)) & 3,
+      small: true,
+      ...(stage.dice(own, 45) < 0.5 && { with: 'bucket' }),
+    });
+  }
 }
 
 /** How fast the wind takes the smoke, characters a second: up, and to the left. */
@@ -242,9 +373,18 @@ function wisps({ stage, act, bed, left, top, time, alive, seed }: Burning) {
   }
 }
 
-/** Sparks fly up out of it on the hot air, and die. */
+/** Sparks ride up on the hot air in curls, and die; a roof that caves in throws up many at once. */
 function sparks({ stage, bed, left, top, time, alive, seed }: Burning) {
-  for (let n = 0; n < SPARKS * alive; n++) {
+  const spark = (col: number, row: number, age: number, high: number, own: number) => {
+    const curl = Math.sin(age * (6 + 4 * stage.dice(own, 31)) + own) * (0.8 + 2.4 * age);
+    const [x, y] = [left + col + Math.round(curl - age * high * 0.36), top + row - 3 - Math.round(age * high)]; // prettier-ignore
+    const heat = heatOf(1 - age * 0.72);
+    stage.set(x, y, age < 0.4 ? '*' : age < 0.75 ? '+' : "'", heat, On.lit);
+    // The quickest leave a streak.
+    if (age < 0.3 && high > 15) stage.set(x, y + 1, leanOf(-curl, -4), dimmed(heat, 0.35), On.lit);
+  };
+  const many = SPARKS[0] + (SPARKS[1] - SPARKS[0]) * clamp(bed.cols / 110);
+  for (let n = 0; n < many * alive; n++) {
     const own = seed * 128 + n;
     const at = time / SPARK + stage.dice(own, 27);
     const age = at % 1;
@@ -253,16 +393,19 @@ function sparks({ stage, bed, left, top, time, alive, seed }: Burning) {
     const col = Math.floor(stage.dice(place, 28) * bed.cols);
     const row = Math.floor(stage.dice(place, 29) * bed.rows);
     if (!(time - age * SPARK > bed.from[row * bed.cols + col]!)) continue;
-    const high = age * (9 + 9 * stage.dice(own, 30));
-    const aside = Math.sin(age * 7 + own) * 1.6 - age * 5;
-    stage.set(
-      left + col + Math.round(aside),
-      top + row - 3 - Math.round(high),
-      age < 0.35 ? '*' : age < 0.7 ? "'" : '.',
-      heatOf(0.95 - age * 0.7),
-      On.lit,
-    );
+    spark(col, row, age, 9 + 13 * stage.dice(own, 30) ** 2, own);
   }
+  for (const [c, cave] of bed.caves.entries())
+    for (let n = 0; n < BURST; n++) {
+      const own = seed * 128 + 700 + c * BURST + n;
+      const age = (time - cave.at - 0.9 * stage.dice(own, 32)) / (SPARK * (0.8 + 0.6 * stage.dice(own, 33))); // prettier-ignore
+      if (age <= 0 || age >= 1) continue;
+      const [turn, out] = [stage.dice(own, 34) * 2 * Math.PI, stage.dice(own, 35)];
+      // They come out of it to all sides.
+      const [dx, dy] = [Math.cos(turn) * out, Math.sin(turn) * out];
+      const wide = cave.reach * (0.5 + age * 1.1);
+      spark(cave.col + Math.round(dx * wide), cave.row + Math.round(dy * wide * 0.4), age, 12 + 16 * stage.dice(own, 36), own); // prettier-ignore
+    }
 }
 
 /** What there is to burn, by the characters of the ground, from its top left. */
@@ -279,7 +422,13 @@ type Bed = {
   fuel: Float32Array;
   /** How much of what has burned lies there, 0-1. */
   heap: Float32Array;
+  /** Where a roof caves in and when, s, and how far round, in columns. */
+  caves: readonly Cave[];
+  /** Which of them each lies in, from 1 on, and how far from its middle, 0-1. */
+  cave: Uint8Array;
+  off: Float32Array;
 };
+type Cave = { col: number; row: number; at: number; reach: number };
 const beds = new WeakMap<SceneActOf<'fire'>, Bed>();
 
 /** It stays as it is while the map pans, and is worked out anew when it zooms. */
@@ -324,9 +473,45 @@ function bedOf(stage: Stage, act: SceneActOf<'fire'>): Bed {
         1.6 - far * 13,
       );
     }
-  const bed = { key, cols, rows, col, row, from, fuel, heap };
+  const caves = cavesOf(stage, act, cols, rows, from);
+  const cave = new Uint8Array(cols * rows);
+  const off = new Float32Array(cols * rows).fill(1);
+  caves.forEach((one, n) => {
+    for (let i = 0; i < off.length; i++) {
+      const [c, r] = [i % cols, Math.floor(i / cols)];
+      const far = Math.hypot((c - one.col) / one.reach, ((r - one.row) * 1.7) / one.reach);
+      if (far < off[i]!) [off[i], cave[i]] = [far, n + 1];
+    }
+  });
+  const bed = { key, cols, rows, col, row, from, fuel, heap, caves, cave, off };
   beds.set(act, bed);
   return bed;
+}
+
+/** Seconds from when the fire reaches a roof until it caves in, at least, and how much later others. */
+const HOLDS = [2.6, 7] as const;
+/** How far apart roofs that cave in are at least, in columns. */
+const APART = 15;
+/** Which places of it cave in, if what burns is a building, or many: it has an outline then. */
+function cavesOf(
+  stage: Stage,
+  { ring, embers }: SceneActOf<'fire'>,
+  cols: number,
+  rows: number,
+  from: Float32Array,
+) {
+  const caves: Cave[] = [];
+  if (!ring || embers) return caves;
+  const most = Math.round(clamp((cols * rows) / 420, 1, 9));
+  for (let n = 0; n < 60 && caves.length < most; n++) {
+    const [col, row] = [Math.floor(stage.dice(n, 51) * cols), Math.floor(stage.dice(n, 52) * rows)];
+    const begins = from[row * cols + col]!;
+    if (begins === Infinity) continue;
+    if (caves.some((other) => Math.hypot(other.col - col, (other.row - row) * 1.7) < APART)) continue; // prettier-ignore
+    const holds = HOLDS[0] + (HOLDS[1] - HOLDS[0]) * (caves.length / most);
+    caves.push({ col, row, at: begins + holds, reach: 6 + 4 * stage.dice(n, 53) });
+  }
+  return caves;
 }
 
 function inside(outline: readonly (readonly [number, number])[], x: number, y: number) {

@@ -1,5 +1,6 @@
 import type { SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
+import { windToward } from '../gusts';
 import { clamp, dimmed, mix, On, type Ink, type Stage } from '../stage';
 
 const WINDOW: Ink = 0xffc65c;
@@ -23,6 +24,28 @@ type Light = {
   /** There is room round it to draw all of it, not only its light. */
   whole: boolean;
 };
+
+/** How large a block of houses is that one line feeds, m: all of it goes dark at once. */
+const BLOCK = 42;
+/** How much later than its turn a block can go, as a share of all the seconds that takes. */
+const UNEVEN = 0.22;
+/** How long the light sinks before it is out, s. */
+const SINKS = 0.45;
+
+/** How much light a power cut leaves at a place, m from the middle, 0-1. */
+function cutAt(
+  stage: Stage,
+  { cut, radius }: SceneActOf<'lights'>,
+  [dx, dy]: readonly [number, number],
+  time: number,
+) {
+  if (!cut || time < cut.at) return 1;
+  const [wx, wy] = windToward(cut.toward);
+  const [across, down] = [Math.floor(dx / BLOCK), Math.floor(dy / BLOCK)];
+  const along = ((across + 0.5) * wx + (down + 0.5) * wy) * BLOCK;
+  const turn = clamp(0.5 + along / (2 * radius)) * (1 - UNEVEN) + UNEVEN * stage.dice((across & 63) * 64 + (down & 63), 6); // prettier-ignore
+  return 1 - clamp((time - cut.at - turn * cut.seconds) / SINKS);
+}
 
 /** How large the part of a house is that a window lights, m. */
 const LIT_ROOM = [9, 7] as const;
@@ -128,7 +151,7 @@ export const lights: Act<'lights'> = (stage, act, time, seed) => {
     // On a circle one after the other, else from the middle outward, but not in order.
     const turn = ring ? n / count : 0.6 * Math.sqrt(n / count) + 0.4 * stage.dice(own, 5);
     const on = clamp((time - turn * seconds) / KINDLES);
-    const strength = out ? 1 - on : on;
+    const strength = (out ? 1 - on : on) * cutAt(stage, act, [dx, dy], time);
     // Candles and lanterns are there before they are lit, and after.
     if (strength <= 0 && !(whole && of !== 'windows')) continue;
     DRAW[of](stage, { x: x + dx, y: y + dy, own, strength, whole });

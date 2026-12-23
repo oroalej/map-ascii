@@ -28,6 +28,12 @@ const BODY = '@8%&%o*:.';
 /** Where the light on it comes from: up and to the left, and toward whoever looks. */
 const [LX, LY, LZ] = [-0.5, -0.75, 0.43];
 
+/** How far the edge of a head is torn, and what one is too thin to show below. */
+const TORN = 0.375;
+const THIN = 0.14;
+/** Where there is smoke already in this picture. */
+let covered = new Uint8Array(0);
+
 export function smoke(stage: Stage, plume: Plume, time: number) {
   const { source, heads, lasts, grows, drift, thick, under, color = 0xc4c6d0, tag = 0 } = plume;
   const { wide, tall } = stage;
@@ -35,8 +41,11 @@ export function smoke(stage: Stage, plume: Plume, time: number) {
   const latest = Math.floor(time / every);
   const shades = under && SHADES(color, under.color);
   const plain = SHADES(color, color);
-  // The oldest are the highest, and the farthest off: whatever comes after lies over them.
-  for (let n = latest - heads + 1; n <= latest; n++) {
+  if (covered.length < stage.cols * stage.rows) covered = new Uint8Array(stage.cols * stage.rows);
+  covered.fill(0);
+  // The oldest are the highest, and the farthest off. Whatever comes after lies over them, so that
+  // is drawn first, and nothing under it is worked out.
+  for (let n = latest; n > latest - heads; n--) {
     const own = ((n % 997) + 997) % 997;
     const age = time - n * every;
     const from = n * every < 0 ? undefined : source(own, n * every);
@@ -50,20 +59,25 @@ export function smoke(stage: Stage, plume: Plume, time: number) {
     const size = (grows[0] + (grows[1] - grows[0]) * Math.sqrt(share)) * (0.75 + 0.5 * stage.dice(own, 22)); // prettier-ignore
     if (!stage.sees(x, y, size * 1.3)) continue;
     const dense = thick * ease(0, 0.06, share) * (1 - share) ** 0.8;
+    if (dense * 1.1 + 0.12 < THIN) continue;
     const lit = under ? (1 - clamp(share / under.reach)) ** 1.5 : 0;
     const [left, right] = [Math.floor((x - size * 1.3) / wide), Math.ceil((x + size * 1.3) / wide)];
     const [top, bottom] = [Math.floor((y - size) / tall), Math.ceil((y + size) / tall)];
     for (let row = Math.max(0, top); row < Math.min(stage.rows, bottom); row++) {
       const v = ((row + 0.5) * tall - y) / size;
       for (let col = Math.max(0, left); col < Math.min(stage.cols, right); col++) {
+        if (covered[row * stage.cols + col]) continue;
         const u = ((col + 0.5) * wide - x) / size;
+        const far = Math.sqrt(u * u + v * v);
+        if (far >= 1 + TORN) continue;
         const rough = noise(u * 2.6 + own * 3.1, v * 2.6 - age * 0.5, tag + 3) - 0.5;
-        const off = Math.hypot(u, v) + rough * 0.75;
+        const off = far + rough * 0.75;
         if (off >= 1) continue;
         const up = Math.sqrt(1 - Math.max(0, off) ** 2);
         const bright = clamp(0.36 + 0.85 * (u * LX + v * LY + up * LZ - 0.2) + rough * 1.1);
         const here = dense * (0.35 + 0.75 * up) + rough * 0.24;
-        if (here < 0.14) continue;
+        if (here < THIN) continue;
+        covered[row * stage.cols + col] = 1;
         const glyph = BODY[Math.min(BODY.length - 1, Math.floor((1 - clamp(here * 1.15)) * BODY.length))]!; // prettier-ignore
         const shade = Math.round(bright * (TONES - 1));
         const glow = clamp(lit * (0.75 + 0.9 * v) + lit * 0.2);

@@ -311,6 +311,12 @@ export async function loadCityPacks(
     for (const id of Object.keys(scenes?.scenes ?? {}))
       if (!moments?.moments.some((moment) => moment.id === id))
         errors.push({ file: toFile(scenesPath), message: `${id}: there is no such moment` });
+    for (const year of Object.keys(scenes?.life ?? {}))
+      if (!timeline?.stops.some((stop) => stop.year === +year && stop.year < timeline.map_from))
+        errors.push({
+          file: toFile(scenesPath),
+          message: `life.${year}: the timeline has no such stop before the present-day map`,
+        });
     const builtUpPath = join(dir, 'history', 'built-up.json');
     const builtUp = (await exists(builtUpPath))
       ? await readValid(builtUpPath, BuiltUp, toFile(builtUpPath), errors)

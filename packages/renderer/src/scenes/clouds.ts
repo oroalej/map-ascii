@@ -18,7 +18,7 @@ export type Puff = {
   own?: number;
 };
 /** The color of a cloud where the light falls on it, and where it doesn't. */
-export type Fume = { lit: Ink; dark: Ink };
+type Fume = { lit: Ink; dark: Ink };
 
 export const SMOKE: Fume = { lit: 0xa39c96, dark: 0x2c2726 };
 export const DUST: Fume = { lit: 0xd9bf96, dark: 0x54432f };
@@ -45,6 +45,10 @@ function shadesOf(fume: Fume) {
   return steps;
 }
 
+/** How far out the edge of a ball is, in radii: at least, and how much more where a lobe is. */
+const LOBES = [0.72, 0.5] as const;
+const FARTHEST = (LOBES[0] + LOBES[1]) ** 2;
+
 /** Draws a cloud of puffs, the later ones lower; `tag` tells its billows from another's. */
 export function billow(
   stage: Stage,
@@ -55,34 +59,41 @@ export function billow(
   const steps = shadesOf(fume);
   const { wide, tall } = stage;
   const [east, south] = stage.corner;
-  const seen = puffs.filter(({ x, y, r, thin = 0 }) => r > 0 && thin < 1 && stage.sees(x, y, r * 1.3)); // prettier-ignore
+  // The highest first: most of the others needn't be looked at then.
+  const seen = puffs
+    .filter(({ x, y, r, thin = 0 }) => r > 0 && thin < 1 && stage.sees(x, y, r * 1.3))
+    .map((puff) => ({ puff, top: puff.r * (1 - 0.5 * (puff.thin ?? 0)) }))
+    .sort((a, b) => b.top - a.top);
   if (!seen.length) return;
-  const bound = (from: (puff: Puff) => number, pick: (...all: number[]) => number) => pick(...seen.map(from)); // prettier-ignore
+  const bound = (from: (puff: Puff) => number, pick: (...all: number[]) => number) => pick(...seen.map(({ puff }) => from(puff))); // prettier-ignore
   const left = Math.max(0, Math.floor(bound(({ x, r }) => x - r * 1.2, Math.min) / wide)),
     right = Math.min(stage.cols, Math.ceil(bound(({ x, r }) => x + r * 1.2, Math.max) / wide)),
     top = Math.max(0, Math.floor(bound(({ y, r }) => y - r * 1.2, Math.min) / tall)),
     bottom = Math.min(stage.rows, Math.ceil(bound(({ y, r }) => y + r * 1.2, Math.max) / tall));
-  for (let row = top; row < bottom; row++)
+  for (let row = top; row < bottom; row++) {
+    const y = (row + 0.5) * tall;
+    const near = seen.filter(({ puff }) => ((y - puff.y) / puff.r) ** 2 < FARTHEST);
     for (let col = left; col < right; col++) {
-      const x = (col + 0.5) * wide,
-        y = (row + 0.5) * tall;
+      const x = (col + 0.5) * wide;
       let high = 0,
         light = 0,
         heat = 0,
         thin = 0;
-      for (const puff of seen) {
+      for (const { puff, top } of near) {
+        if (top <= high) break;
         const dx = (x - puff.x) / puff.r,
           dy = (y - puff.y) / puff.r;
         const flat = dx * dx + dy * dy;
-        if (flat > 1.5) continue;
+        // Even its longest lobe wouldn't reach here, or not over the others.
+        if (flat >= FARTHEST || top * Math.sqrt(1 - flat / FARTHEST) <= high) continue;
         // Its edge is in lobes, which move along with it.
         const own = puff.own ?? 0;
         const lobe = 0.65 * noise(dx * 1.9 + own * 5, dy * 1.9, tag) + 0.35 * noise(dx * 4.6, dy * 4.6 + own * 5, tag); // prettier-ignore
-        const reach = 0.72 + 0.5 * lobe;
+        const reach = LOBES[0] + LOBES[1] * lobe;
         const rise = 1 - flat / (reach * reach);
         if (rise <= 0) continue;
         const z = Math.sqrt(rise);
-        const here = z * puff.r * (1 - 0.5 * (puff.thin ?? 0));
+        const here = z * top;
         if (here <= high) continue;
         high = here;
         light = clamp(0.3 - 0.5 * dx - 0.6 * dy + 0.3 * z + 1.1 * (lobe - 0.5));
@@ -91,7 +102,11 @@ export function billow(
       }
       if (!high) continue;
       // It breaks up in patches, and only their edges in single characters.
-      const hold = 0.72 * noise((east + col) / 5, (south + row) / 3 + stage.time * 0.25, tag + 7) + 0.28 * stage.grain(col, row, tag); // prettier-ignore
+      const grain = 0.28 * stage.grain(col, row, tag);
+      if (grain + 0.72 < thin) continue;
+      // What is so thick has no holes, whatever the patches there are like.
+      const thick = grain >= thin && thin <= 0.25;
+      const hold = thick ? 1 : 0.72 * noise((east + col) / 5, (south + row) / 3 + stage.time * 0.25, tag + 7) + grain; // prettier-ignore
       if (hold < thin) continue;
       const hot = HEATS.find(([from]) => heat > from);
       if (hot) stage.set(col, row, hot[1], hot[2], on | On.lit);
@@ -103,4 +118,5 @@ export function billow(
         stage.set(col, row, glyph, steps[Math.round(light * 15)]!, on);
       }
     }
+  }
 }

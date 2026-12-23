@@ -3,7 +3,7 @@
  * laid over them round the same middle, and written as in drawings/stamps.ts: a size after each
  * `=`, a step after each `-`, first facing right, then up, then up and to the right.
  */
-import type { Art } from '../drawings/stamps';
+import { artsOf } from '../drawings/stamps';
 
 const DRAWN = String.raw`
 $ robe
@@ -320,6 +320,10 @@ $ tassel
    '  :    b 
       :      
       :      
+$ brim
+(O) : ccc
+=
+O : c
 $ lance
         / :         h
        /  :        h 
@@ -727,6 +731,7 @@ export type Dress =
   | 'cornette'
   | 'cap'
   | 'tassel'
+  | 'brim'
   | 'lance'
   | 'rifle'
   | 'loads'
@@ -736,18 +741,4 @@ export type Dress =
 export type Held = 'cross' | 'crozier' | 'flag' | 'torch';
 
 /** By name and by size, each a list, like `ARTS`. */
-export const DRESS = Object.fromEntries(
-  DRAWN.slice(0, -1)
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name, ...lines] = text.split('\n');
-      const sizes = lines.join('\n').split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<Dress | Held, readonly (readonly Art[])[]>;
+export const DRESS = artsOf<Dress | Held>(DRAWN.slice(0, -1));

@@ -420,23 +420,30 @@ export type FigureName =
 const DRAWN = PEOPLE + ANIMALS + RIDES + STALLS;
 /** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
 export const FACINGS = 3;
+/**
+ * Drawings by hand as they are written down, by name and by size, each a list: a name after each
+ * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
+ * colors them.
+ */
+export const artsOf = <Name extends string>(text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n$ ')
+      .slice(1)
+      .map((drawn) => {
+        const [name, ...lines] = drawn.split('\n');
+        const sizes = lines.join('\n').split('\n=\n');
+        return [
+          name,
+          sizes.map((arts) =>
+            arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
+          ),
+        ];
+      }),
+  ) as unknown as Record<Name, readonly (readonly Art[])[]>;
+
 /** By name and by size, each a list. */
-export const ARTS = Object.fromEntries(
-  DRAWN.replaceAll('\n\n', '\n')
-    .trimEnd()
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name] = text.split('\n', 1) as [string];
-      const sizes = text.slice(name.length + 1).split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+export const ARTS = artsOf<FigureName>(DRAWN.replaceAll('\n\n', '\n').trimEnd());
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
 export function layered(arts: readonly Art[]): Art {

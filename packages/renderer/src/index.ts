@@ -214,6 +214,8 @@ import { fireworksPass } from './fireworks-pass';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
+import { characterWidth } from './characters';
+import { Playbill } from './playbill';
 import type * as ScenesModule from './scenes';
 import {
   FIREWORKS,
@@ -659,8 +661,6 @@ const STREET_RANKS: ReadonlySet<LabelRank> = new Set([
   LabelRank.street,
   LabelRank.streetMinor,
 ]);
-/** A scene goes on where it was after frames that took longer than this, ms, or a hidden tab. */
-const SCENE_STEP_MS = 250;
 /** Smoothing for the timing stats: each new sample's weight. */
 const STATS_WEIGHT = 0.1;
 const smooth = (average: number, sample: number) =>
@@ -757,6 +757,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let era: number | undefined;
   /** The stop to show as soon as its tiles have loaded. */
   let nextEra: { era: number | undefined; animate: boolean } | undefined;
+  const playbill = new Playbill();
   /** Whether the map shows a time before the present-day map: nothing modern belongs on it. */
   const inPast = () => era !== undefined && !!history && era < history.mapFrom;
   const resolveCurrentSeason = () => {
@@ -1220,7 +1221,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
     const labels: LabelSource[] = [];
     // The names of places would stand on what plays there.
-    const covered = scene && !scene.of.names;
+    const covered = playbill.story && !playbill.story.names;
     const layer = (ids: readonly TileId[]): TileDraw[] => {
       const out: TileDraw[] = [];
       for (const tile of ids) {
@@ -1709,7 +1710,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       (kind === 'speech' ? !speechEnabled || !options.dialogue : !emojiEnabled) ||
       inPast() ||
       // Nobody of today speaks over a story.
-      scene ||
+      playbill.story ||
       now - Math.max(lastInput, rideMovedAt) < 150 ||
       !lifeActive() ||
       !watch.watched() ||
@@ -2159,7 +2160,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     // None passes over a story, which has the weather of its own day.
     const passing =
-      life.wind === 'live' && !storm && !reducedMotion && !scene
+      life.wind === 'live' && !storm && !reducedMotion && !playbill.story
         ? showerAt(now(), sky.seed, (at) =>
             showerChance(options.climate?.showers, cityTime(at, zone).month),
           )
@@ -2453,15 +2454,30 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let surfacesLoaded = false;
   /** The road layer's module (roads.ts), which comes and goes with them. */
   let roads: typeof RoadsModule | undefined;
-  /** What plays on the map (scenes.ts), how long it has, s, and when that was last told, ms. */
+  /** What draws the scenes (scenes.ts), fetched with the first one. */
   let scenes: typeof ScenesModule | undefined;
-  let scene: { of: HistoryScene; time: number; at?: number } | undefined;
+  const loadScenes = () => {
+    if (scenes || playbill.empty) return;
+    // Offline or a stale deploy: the story goes without its scene, and the year without its people.
+    import('./scenes').then(
+      (module) => {
+        scenes = module;
+        drawDirty = true;
+      },
+      () => {},
+    );
+  };
   /** The scene at this frame, once it can be drawn: only then its time runs, and only in view. */
-  const sceneNow = (now: number) => {
-    if (!scene || !scenes || !drawings || !programs || !scenes.sceneReady(gl, programs)) return;
-    if (scene.at !== undefined) scene.time += Math.min(SCENE_STEP_MS, now - scene.at) / 1000;
-    scene.at = now;
-    return { of: scene.of, time: reducedMotion ? scene.of.still : scene.time };
+  const sceneNow = (now: number) =>
+    scenes && drawings && programs && !playbill.empty && scenes.sceneReady(gl, programs)
+      ? playbill.frame(now, reducedMotion)
+      : undefined;
+  /** The everyday life of the year on screen, unless Life is off. */
+  const settleEveryday = () => {
+    const stop = life.enabled && inPast() && history?.stops.find((s) => s.year === era);
+    if (!playbill.live(stop ? stop.life : undefined)) return;
+    drawDirty = true;
+    loadScenes();
   };
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
@@ -2609,6 +2625,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lastSun = -Infinity;
       updateSun(now);
     }
+    settleEveryday();
     lifeAgents = [];
     cellDirty = true;
     cellsFor = null;
@@ -3265,7 +3282,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         !programs.boot &&
         (lifeShown || folkloreQuads.length > 0) &&
         lifeActive() &&
-        !scene?.of.quiet &&
+        !playbill.story?.quiet &&
         !flight &&
         watch.watched()
         ? {
@@ -3455,7 +3472,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     tap: (point, pointerType) => {
       const eligible =
         lifeActive() &&
-        !scene?.of.quiet &&
+        !playbill.story?.quiet &&
         !flight &&
         !lost &&
         targets &&
@@ -3685,8 +3702,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             )
           : [],
       scene:
-        scene?.at !== undefined && !reducedMotion
-          ? soundingActs(scene.of, scene.time, [camera.lng, camera.lat])
+        playbill.shown && !reducedMotion
+          ? soundingActs(
+              playbill.shown,
+              [camera.lng, camera.lat],
+              metersPerCssPx(camera) * characterWidth(camera.zoom),
+            )
           : [],
       places: [
         ...fixturePlaces(fixtures),
@@ -3714,6 +3735,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (!life.enabled) endRide();
       if (!wasEnabled && life.enabled) host.start();
       if (!life.enabled) cancelHostTurn();
+      settleEveryday();
       updateSeason();
       lifePause.tick(performance.now(), lifeRunning());
       speech.clear();
@@ -3790,21 +3812,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       chooseEra(opts?.animate === true);
     },
     setScene(next) {
-      if (scene?.of === (next ?? undefined)) return;
-      scene = next ? { of: next, time: 0 } : undefined;
+      if (!playbill.open(next ?? undefined)) return;
       lastSun = -Infinity;
       drawDirty = true;
       // Names come and go with it.
       cellsFor = null;
-      if (next && !scenes)
-        // Offline or a stale deploy: the story goes without its scene.
-        import('./scenes').then(
-          (module) => {
-            scenes = module;
-            drawDirty = true;
-          },
-          () => {},
-        );
+      loadScenes();
     },
     setTheme(name) {
       clearLifePointer();

@@ -4,6 +4,7 @@
  * broad, as the people of a scene are.
  */
 import type { SceneVehicle } from '@atlas/shared';
+import { beast } from './beasts';
 import { carve, crew, placeOn, type Dot, type Pose } from './crafts';
 import { clamp, dimmed, mix, On, type Ink, type Stage } from './stage';
 
@@ -80,37 +81,67 @@ const cab = (s: number, paint: Ink): Dot => (s > 0.86 && s < 0.94 ? ['H', GLASS]
 
 const JEEPNEYS = [0xf0503c, 0x4d8df0, 0xffc83a, 0x4fbf6a, 0xf08fd0, 0xff8a2a];
 
-/** A carabao between the shafts of a cart with two high wheels, and whoever drives it. */
-function carabaoCart(stage: Stage, pose: Pose, own: number, gone: number, drives: boolean) {
-  carve(stage, pose, [10, 5.6], () => [' ', 0]);
+/** Rims of a wheel seen edge-on, and spokes that turn as it goes. */
+const wheel = (u: number, gone: number, ink: Ink): Dot => [beatOf(u - gone, 1.3) < 0.5 ? 'O' : '0', ink]; // prettier-ignore
+
+/** How long a cart is with what draws it, and its own middle and the animal's, m from the middle of both. */
+const CART = { length: 14.4, box: -4.7, animal: 1.8 };
+/** The animal between the shafts of a cart, which it leans into; the same as any in the scene. */
+function drawn(
+  stage: Stage,
+  pose: Pose,
+  of: 'carabao' | 'horse',
+  own: number,
+  gone: number,
+  drives: boolean,
+  shafts: Ink,
+) {
+  // prettier-ignore
   for (const side of [-1, 1])
-    stage.line(placeOn(pose, -1, side * 0.95), placeOn(pose, 3, side * 0.95), 0xd2a35e);
-  const [x, y] = placeOn(pose, -2.6, 0);
-  carve(stage, { ...pose, x, y }, [3.8, 4.8], (u, v) => {
+    stage.line(placeOn(pose, CART.box + 1.5, side * 0.7), placeOn(pose, CART.animal, side * 0.7), shafts); // prettier-ignore
+  const stride = Math.floor(gone / (stage.wide * (of === 'horse' ? 2 : 1.3))) & 3;
+  beast(stage, of, own, ...placeOn(pose, CART.animal, 0), pose.angle, drives ? (stride as 0) : 'stands'); // prettier-ignore
+}
+
+/** A carabao before a cart with two high wheels, heaped with straw, and whoever drives it. */
+function carabaoCart(stage: Stage, pose: Pose, own: number, gone: number, drives: boolean) {
+  drawn(stage, pose, 'carabao', own, gone, drives, 0xd2a35e);
+  const [x, y] = placeOn(pose, CART.box, 0);
+  const box = { ...pose, x, y };
+  carve(stage, box, [5.6, 5.4], () => [' ', 0]);
+  carve(stage, box, [4.6, 4.6], (u, v) => {
     const off = Math.abs(v);
-    if (off > 1.5) {
-      // Spokes that turn as it goes.
-      if (Math.abs(u) > 1.4) return undefined;
-      return [beatOf(u - gone / pose.size, 1.4) < 0.5 ? 'O' : '0', 0xffc878];
-    }
-    if (off > 1.1 || Math.abs(u) > 1.5) return ['#', 0xb07c42];
+    if (off > 1.2) return Math.abs(u) > 1.6 ? undefined : wheel(u, gone / pose.size, 0xffc878);
+    if (off > 0.9 || Math.abs(u) > 2) return ['#', 0xb07c42];
     const sheaf = stage.dice(Math.round(u * 2 + 9) * 8 + Math.round(v * 2 + 9), 6);
     return [sheaf < 0.5 ? '%' : '&', 0xf0d67e];
   });
-  // It plods: its head swings a little with each step, and its horns sweep back.
-  const sway = drives ? 0.22 * Math.sin((gone / pose.size) * 2.2) : 0;
-  const neck = placeOn(pose, 2.2, 0);
-  carve(
-    stage,
-    { ...pose, x: neck[0], y: neck[1] },
-    [3.6, 2.3],
-    (u, v) =>
-    (u / 1.9) ** 2 + (v / 1.35) ** 2 < 1.1 ? [Math.abs(v) < 0.35 ? '%' : '#', 0x9aa2b4] : undefined, // prettier-ignore
-  );
-  for (const side of [-1, 1])
-    stage.line(placeOn(pose, 4.1, side * 0.5 + sway), placeOn(pose, 3.3, side * 1.9 + sway), 0xf2ecd8); // prettier-ignore
-  stage.mark(...placeOn(pose, 4.3, sway), '@', 0xb4bccc);
-  crew(stage, pose, -1.1, 0, own & 1 ? 0xd9603f : 0xf2f2f2, 0xf5d978);
+  crew(stage, pose, CART.box + 1.7, 0, own & 1 ? 0xd9603f : 0xf2f2f2, 0xf5d978);
+}
+
+/** The lacquer of a carriage, and its hood of leather or of painted canvas. */
+const LACQUERS: readonly Ink[] = [0xd8482f, 0x3aa67a, 0xe0a03c, 0x5a8ad8];
+const HOODS: readonly Ink[] = [0x9a8274, 0xd8cba8, 0x7f889c];
+
+/**
+ * A horse before a light carriage: two high wheels, a hood over whoever rides in it, and the driver
+ * on a bench in front of that.
+ */
+function horseCart(stage: Stage, pose: Pose, own: number, gone: number, drives: boolean) {
+  const lacquer = pick(stage, own, 11, LACQUERS);
+  const hood = pick(stage, own, 12, HOODS);
+  drawn(stage, pose, 'horse', own, gone, drives, mix(lacquer, 0xffe0b0, 0.4));
+  const [x, y] = placeOn(pose, CART.box, 0);
+  const box = { ...pose, x, y };
+  carve(stage, box, [5, 5.4], () => [' ', 0]);
+  carve(stage, box, [4.4, 4.6], (u, v) => {
+    const off = Math.abs(v);
+    if (off > 1.2) return Math.abs(u) > 1.5 ? undefined : wheel(u, gone / pose.size, mix(lacquer, 0xffe090, 0.5)); // prettier-ignore
+    // Folds across the hood, its ridge in the light, and the painted rim in front.
+    if (u > 1) return ['=', lacquer];
+    return [beatOf(u, 1.2) < 0.45 ? '%' : '#', mix(hood, 0xffffff, clamp(0.3 - off * 0.24))];
+  });
+  crew(stage, pose, CART.box + 2.2, 0, own & 1 ? 0xf2f2f2 : 0x7fb0e0, 0xf5d978);
 }
 
 export const VEHICLES: Readonly<Record<SceneVehicle, Vehicle>> = {
@@ -196,7 +227,8 @@ export const VEHICLES: Readonly<Record<SceneVehicle, Vehicle>> = {
       [0x5a6272],
     ),
   },
-  'carabao-cart': { length: 9.6, width: 4.8, draw: carabaoCart },
+  'carabao-cart': { length: CART.length, width: 4.8, draw: carabaoCart },
+  'horse-cart': { length: CART.length, width: 4.8, draw: horseCart },
 };
 /** How broad most of them are, m, and as how many characters that is drawn at least. */
 export const LANE = { width: 3.2, least: 4.2 };

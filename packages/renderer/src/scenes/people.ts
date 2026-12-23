@@ -6,7 +6,8 @@
 import type { ScenePerson } from '@atlas/shared';
 import { ARTS, artStamp, FACINGS, layered, type Art } from '../drawings/stamps';
 import { DRESS, type Dress, type Held } from './dress';
-import { mix, type Ink, type Paints, type Stage } from './stage';
+import { sprite } from './sprite';
+import { mix, On, type Ink, type Paints, type Plan, type Stage } from './stage';
 
 /** From how many meters a character on they are a size smaller, and at last a mark each. */
 const SIZES = [1.8, 2.9, 6];
@@ -65,10 +66,60 @@ const LOOKS: Readonly<Record<ScenePerson, Look>> = {
   child: { shirts: [0xffffff, 0xf2d24a, 0xf08fb0, 0x6fc07a], legs: 0x86a8dc, child: true },
   mourner: { shirts: [0xf2d24a, 0xf2d24a, 0xf5e08a, 0xf2f4f8, 0x8a90a0], legs: 0x5a6070 },
   stranger: { shirts: [0x767d8e], legs: 0x5a6070, hair: 0x565c6a },
+  teacher: { shirts: [0xf6f8fc, 0xeef2f8], legs: 0xc9d2e2 },
+  musician: { shirts: [0xf4f6fa], legs: 0x5f7fe0, hair: 0x7f9cff, head: 'O' },
+  'soldier-american': { shirts: [0x5c86e0, 0x5278d0], legs: 0xc8ae70, hair: 0xd8b878, worn: ['brim', 'rifle'] }, // prettier-ignore
 };
 const HAIR = [0x86665a, 0x6a524a, 0x9a7458];
 /** A flag of no one's: white and gold. */
 const FLAG: Paints = { paint: 0xfff6dc, accent: 0xffcf4a };
+
+/** What they have in their hands, on their head or over it: seen the same whichever way they go. */
+export type Kept = 'books' | 'flowers' | 'basket' | 'umbrella' | 'hammer' | 'candle' | 'desk';
+const KEPT: Readonly<
+  Record<Exclude<Kept, 'umbrella' | 'candle'>, readonly [near: Plan, far: Plan]>
+> = {
+  books: [
+    { glyphs: ['[#]'], parts: ['cpc'], inks: { c: 0x5f8fe8, p: 0xf6f0dc } },
+    { glyphs: ['#'], parts: ['p'], inks: { p: 0xf6f0dc } },
+  ],
+  flowers: [
+    { glyphs: ['%*&'], parts: ['pwg'], inks: { p: 0xff8fb4, w: 0xffffff, g: 0x6fc07a } },
+    { glyphs: ['%*'], parts: ['pw'], inks: { p: 0xff8fb4, w: 0xffffff } },
+  ],
+  basket: [
+    { glyphs: ['{&}'], parts: ['rfr'], inks: { r: 0xd8a050, f: 0x9fd06a } },
+    { glyphs: ['&'], parts: ['r'], inks: { r: 0xd8a050 } },
+  ],
+  // Upside down on their head, its legs in the air.
+  desk: [
+    { glyphs: ['|   |', '[###]'], parts: ['l___l', 'dwwwd'], inks: { l: 0xb07a40, d: 0xc88a48, w: 0xe8b46c } }, // prettier-ignore
+    { glyphs: ['[#]'], parts: ['dwd'], inks: { d: 0xc88a48, w: 0xe8b46c } },
+  ],
+  hammer: [
+    { glyphs: ['T'], parts: ['s'], inks: { s: 0xe4e8f0 } },
+    { glyphs: ['T'], parts: ['s'], inks: { s: 0xe4e8f0 } },
+  ],
+};
+/** A parasol, or the paper umbrella that came before it, from above. */
+const PARASOL: Art = [
+  ['/=#=\\', 'lplpl'],
+  ['#(*)#', 'phhhp'],
+  ['\\=#=/', 'dpdpd'],
+];
+const PARASOLS: readonly Ink[] = [0xf4d8a0, 0xe88a7a, 0x8fc8e8, 0xf0eadc, 0xb0d890, 0xd8a8e0];
+/** The `n`th of them, over whoever is at a place. */
+export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
+  const paint = PARASOLS[Math.floor(stage.dice(n, 26) * PARASOLS.length)]!;
+  stage.art('parasol', PARASOL, x, y, { paint, crown: 0xffffff }, { on, bare: true });
+}
+
+/** Steps of `idle` (figures/people.ts) with the hands apart, together, and held out. */
+const CLAP = [10, 4],
+  POINT = 9;
+/** How often they clap, and swing a hammer, a second. */
+const CLAPS = 5,
+  BLOWS = 1.7;
 
 /** What they are doing: a drawing of theirs, and which of its steps. */
 export type Doing = {
@@ -76,7 +127,8 @@ export type Doing = {
   walks?: number;
   stands?: number;
   /** On their knees, carrying with both hands up, or waving a handkerchief. */
-  does?: 'kneels' | 'bears' | 'kerchief';
+  does?: 'kneels' | 'bears' | 'kerchief' | 'claps' | 'points' | 'hammers';
+  keeps?: Kept;
   /** One of a crowd: a size smaller. */
   small?: boolean;
   /** Something else they wear or carry, and something they hold up. */
@@ -126,14 +178,24 @@ export function person(
   x: number,
   y: number,
   angle: number,
-  { walks, stands = 0, does, small, with: also, holds, on = 0 }: Doing = {},
+  { walks, stands = 0, does: doing, keeps, small, with: also, holds, on = 0 }: Doing = {},
 ) {
   if (!stage.sees(x, y, stage.wide * 5)) return;
   const look = LOOKS[who];
   const size = sizeOf(stage, small);
+  /** Up, down, and how far through a blow: each hammers in their own time. */
+  const blow = (stage.time * BLOWS + stage.dice(n, 28)) % 1;
+  const raised = blow < 0.6;
+  const does = doing === 'hammers' ? (raised ? 'bears' : undefined) : doing;
   const [paints, crown] = dressOf(stage, who, n);
   const [facing, turn] = facingOf(angle);
-  const step = walks ?? stands;
+  const step =
+    walks ??
+    (does === 'claps'
+      ? CLAP[stage.beat(CLAPS, stage.dice(n, 29)) & 1]!
+      : does === 'points'
+        ? POINT
+        : stands);
   // Whoever has a sack on their back has no hand free for a weapon.
   const armed =
     also === 'bundle' ? undefined : look.arms?.[Math.floor(stage.dice(n, 2) * look.arms.length)];
@@ -141,7 +203,7 @@ export function person(
   const stamp = stage.stampOf(key, () => {
     const stays = walks === undefined;
     const body =
-      does && does !== 'kerchief'
+      does === 'kneels' || does === 'bears'
         ? DRESS[does]
         : look.robe
           ? DRESS.robe
@@ -171,7 +233,75 @@ export function person(
       bare: true,
     });
   }
+  if (doing === 'hammers' && size < 3)
+    hammer(stage, x, y, angle, raised, blow > 0.6 && blow < 0.75, on);
+  if (keeps && size < 3) keep(stage, keeps, n, size, x, y, angle, on);
   if (held === 'torch') stage.glow(x, y - stage.tall * 2, 14, 0xff9a3a, 0.35 + 0.05 * Math.sin(stage.time * 9 + n)); // prettier-ignore
+}
+
+/** Puts what someone at a place has where they have it. */
+function keep(
+  stage: Stage,
+  what: Kept,
+  n: number,
+  size: number,
+  x: number,
+  y: number,
+  angle: number,
+  on: number,
+) {
+  // An umbrella hides their head, but leaves their feet to be seen.
+  if (what === 'umbrella') return parasol(stage, n, x, y - stage.tall, on);
+  if (what === 'candle') return candle(stage, n, size, x, y, angle, on);
+  const plan = KEPT[what][size ? 1 : 0];
+  const wide = plan.glyphs[0]!.length;
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  const [ahead, down] = what === 'basket' ? [0, 0] : what === 'desk' ? [0, 1 - plan.glyphs.length] : handsOf(size, angle); // prettier-ignore
+  sprite(stage, plan, col + ahead - (wide >> 1), row + down, on);
+}
+/** How many characters across and down from someone's head their hands are. */
+const handsOf = (size: number, angle: number): readonly [number, number] => {
+  const across = Math.cos(angle) * (size ? 2 : 3);
+  return [Math.round(across), Math.round(Math.sin(angle) * 1.4)];
+};
+
+/** A lit candle in someone's hands: its flame, and a little light round it. */
+function candle(
+  stage: Stage,
+  n: number,
+  size: number,
+  x: number,
+  y: number,
+  angle: number,
+  on: number,
+) {
+  // prettier-ignore
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  const [ahead, down] = handsOf(size, angle);
+  const lick = stage.dice(n, 900 + (stage.beat(5, stage.dice(n, 35)) & 255));
+  stage.set(col + ahead, row + down - 1, lick < 0.6 ? '*' : '^', mix(0xffc050, 0xfff4c8, lick), on | On.lit); // prettier-ignore
+  stage.set(col + ahead, row + down, 'i', 0xf4e6c8, on | On.lit);
+  stage.glow(x + ahead * stage.wide, y, stage.wide * 7, 0xffa040, 0.34 + 0.1 * lick);
+}
+
+/** A hammer up over their hands, or down with a spark. */
+function hammer(
+  stage: Stage,
+  x: number,
+  y: number,
+  angle: number,
+  up: boolean,
+  hit: boolean,
+  on: number,
+) {
+  // prettier-ignore
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  const [ahead, down] = handsOf(0, angle);
+  if (up) sprite(stage, KEPT.hammer[0], col + ahead, row + down - 1, on);
+  else if (hit) {
+    stage.set(col + ahead, row + down, '*', 0xfff0b0, on | On.lit);
+    stage.set(col + ahead + 1, row + down - 1, "'", 0xffc860, on | On.lit);
+  } else sprite(stage, KEPT.hammer[0], col + ahead, row + down, on);
 }
 
 /** How someone in the thick of a crowd holds their shoulders and arms, left and right. */

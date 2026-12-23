@@ -3,7 +3,9 @@
  * every character it covers (crafts.ts `carve`). Their sizes are real ones in meters; a train is
  * drawn as many times larger as it takes to see its parts.
  */
-import { carve, placeOn, type Dot, type Pose } from './crafts';
+import type { SceneActOf } from '@atlas/shared';
+import { carve, haltAt, placeOn, type Dot, type Pose } from './crafts';
+import { lighten } from './sprite';
 import { clamp, dimmed, mix, On, type Ink, type Stage } from './stage';
 
 /** A car on the track: how long it is, m, and what draws it, `gone` m on its way. */
@@ -121,6 +123,86 @@ export const TRAINS = {
     funnel: 8,
   },
 } as const satisfies Record<string, { engine: readonly Car[]; coach: Car; funnel: number }>;
+
+/** How many characters broad a train is at least: as many as it takes to see its parts. */
+const LEAST = 5.4;
+/** All that it is made of, how many times as large as life it is drawn, and how long that is, m. */
+export function trainOf(stage: Stage, { look, cars }: SceneActOf<'train'>) {
+  const { engine, coach } = TRAINS[look];
+  const size = Math.max(1, (LEAST * stage.wide) / BROAD);
+  const all: readonly Car[] = [...engine, ...Array.from({ length: cars }, () => coach)];
+  return { size, all, long: all.reduce((sum, { length }) => sum + (length + COUPLING) * size, 0) };
+}
+
+/** How fast it goes if the scene doesn't say, m/s. */
+export const SPEED = 12;
+/** How long it brakes, m, for each m/s it goes. */
+export const BRAKES = 2.6;
+/** How long it stays away before it comes round again, s. */
+const AWAY = 4;
+/**
+ * How far the front of a train is along its `way` m, and how fast it goes, 0-1 of its full speed,
+ * `at` s after the act began.
+ */
+export function runOf(stage: Stage, act: SceneActOf<'train'>, way: number) {
+  const { speed = SPEED, ahead = 0, stops, waits } = act;
+  const { long } = trainOf(stage, act);
+  const brakes = speed * BRAKES;
+  if (stops)
+    return (at: number) => {
+      const wants = ahead + at * speed;
+      return {
+        gone: haltAt(wants, way, brakes),
+        pace: clamp(1 - (wants - way + brakes) / (2 * brakes)),
+      };
+    };
+  const lap = way + long + speed * AWAY;
+  if (waits === undefined)
+    return (at: number) => {
+      const wants = ahead + at * speed;
+      return { gone: wants < lap ? wants : wants % lap, pace: 1 };
+    };
+  // It gathers speed over as far as it takes to brake, which is as long as twice that way at full
+  // speed; so each of the two costs it as much time as `brakes` m more of its way.
+  const leaves = (lap - ahead + brakes) / speed,
+    comes = (ahead + brakes) / speed;
+  return (at: number) => {
+    const turn = at < 0 ? at + waits + leaves + comes : at % (waits + leaves + comes);
+    const off = (turn - waits) * speed;
+    if (off <= 0) return { gone: ahead, pace: 0 };
+    if (off < leaves * speed)
+      return {
+        gone: ahead + (off < 2 * brakes ? off ** 2 / (4 * brakes) : off - brakes),
+        pace: clamp(off / (2 * brakes)),
+      };
+    const wants = off - leaves * speed;
+    return {
+      gone: haltAt(wants, ahead, brakes),
+      pace: clamp(1 - (wants - ahead + brakes) / (2 * brakes)),
+    };
+  };
+}
+
+/** How far a headlamp reaches, in characters, and how much broader its beam gets on the way. */
+const BEAM = 30;
+const WIDENS = 0.3;
+/** The light of a lamp on the way ahead of what is `u` m from its middle to its front. */
+export function headlamp(stage: Stage, pose: Pose, u: number) {
+  const { wide, tall } = stage;
+  const [x, y] = placeOn(pose, u, 0);
+  const [cos, sin] = [Math.cos(pose.angle), Math.sin(pose.angle)];
+  const long = BEAM * wide;
+  const reach = long * 1.1;
+  if (!stage.sees(x, y, reach)) return;
+  for (let row = Math.floor((y - reach) / tall); row <= (y + reach) / tall; row++)
+    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++) {
+      const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+      const ahead = dx * cos + dy * sin;
+      if (ahead <= 0 || ahead > long) continue;
+      const off = Math.abs(dy * cos - dx * sin) / (1.6 * pose.size + ahead * WIDENS);
+      if (off < 1) lighten(stage, col, row, 0xffe2a0, 0.62 * (1 - off * off) * (1 - ahead / long));
+    }
+}
 
 /** Which way the wind takes the clouds of a train that heads `angle`: across its way, or they would hide it. */
 export function windAcross(angle: number): readonly [number, number] {

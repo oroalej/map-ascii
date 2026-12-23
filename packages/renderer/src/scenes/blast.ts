@@ -5,8 +5,6 @@ const TURN = Math.PI * 2;
 /** Balls of fire that make up the blast, round the one in its middle. */
 const BALLS = 9;
 const DEBRIS = 16;
-/** Seconds until its smoke has blown away, but for what still comes out of the crater. */
-const CLEARS = 9;
 const SOIL = [0x5e4a36, 0x47382b, 0x33291f];
 
 /** What an explosion leaves: burnt ground in a rim of soil, and embers in it. */
@@ -50,6 +48,25 @@ function debris(stage: Stage, x: number, y: number, radius: number, time: number
   }
 }
 
+/** Clods in the fountain of earth it throws up, and how long that hangs in the air, s. */
+const CLODS = 54;
+const HANGS = 1.7;
+/** Earth goes up in a sheaf out of the crater, comes to a stand, and rains down again. */
+function fountain(stage: Stage, x: number, y: number, radius: number, time: number, tag: number) {
+  if (time > HANGS) return;
+  for (let i = 0; i < CLODS; i++) {
+    const [aside, force, late] = [stage.dice(i, tag + 9) - 0.5, stage.dice(i, tag + 10), stage.dice(i, tag + 11)]; // prettier-ignore
+    const at = (time - 0.05 - 0.2 * late) / (HANGS * (0.55 + 0.4 * force));
+    if (at < 0 || at > 1) continue;
+    const high = radius * (0.7 + 1.5 * force * (1 - 1.4 * Math.abs(aside)));
+    const [cx, cy] = [x + aside * radius * 2.6 * at ** 0.8, y - high * 4 * at * (1 - at)];
+    const ink = mix(0xc79a62, 0x5e4a36, clamp(at * 1.3 - 0.2 * late));
+    stage.mark(cx, cy, at < 0.75 ? '#%&8'[i & 3]! : 'o:,.'[i & 3]!, ink);
+    // Loose soil trails behind the larger ones.
+    if (i % 3 === 0 && at < 0.5) stage.mark(cx - aside * stage.wide * 2, cy + stage.tall, ':', dimmed(ink, 0.3)); // prettier-ignore
+  }
+}
+
 /** The ring of air that runs ahead of it. */
 function shockRing(stage: Stage, x: number, y: number, reach: number, color: Ink) {
   // So many marks that none of them is left out.
@@ -61,7 +78,10 @@ function shockRing(stage: Stage, x: number, y: number, reach: number, color: Ink
   }
 }
 
-/** One explosion, `time` s after it went off; `tag` makes it unlike the next one. */
+/**
+ * One explosion, `time` s after it went off; `tag` makes it unlike the next one. Its smoke has blown
+ * away after `clears` s, but for what still comes out of the crater if that `smolders`.
+ */
 export function blast(
   stage: Stage,
   x: number,
@@ -69,6 +89,7 @@ export function blast(
   radius: number,
   time: number,
   tag: number,
+  { clears = 9, smolders = true } = {},
 ) {
   if (time < 0 || !stage.sees(x, y, radius * 6)) return;
   crater(stage, x, y, radius, time, tag);
@@ -78,7 +99,7 @@ export function blast(
 
   const grown = 1 - Math.exp(-time * 4.5);
   const puffs: Puff[] = [];
-  for (let i = 0; i < BALLS; i++) {
+  for (let i = 0; i < BALLS && time < clears; i++) {
     const [turn, size] = [stage.dice(i, tag + 2), stage.dice(i, tag + 3)];
     const angle = (i + turn * 0.7) * (TURN / (BALLS - 1));
     const out = i ? radius * (0.45 + 0.3 * size) * grown : 0;
@@ -90,12 +111,12 @@ export function blast(
       y: y + Math.sin(angle) * out * 0.85 - lift * radius * 0.1 * (1 + turn),
       r: radius * (0.34 + 0.22 * size) * grown * (1 + 0.09 * lift),
       heat: 1.15 * (1 - ease(0.1, cools + 0.5, time)),
-      thin: ease(1.6 + 2 * size, CLEARS, time),
+      thin: ease(1.6 + 2 * size, clears, time),
       own: i,
     });
   }
   // A thin column goes on rising out of the crater.
-  if (time > 1.5)
+  if (time > 1.5 && (smolders || time < clears))
     for (let i = 0; i < 5; i++) {
       const at = (time / 5 + i / 5) % 1;
       if (time - at * 5 < 1.5) continue;
@@ -109,9 +130,11 @@ export function blast(
     }
   puffs.sort((a, b) => a.r - b.r);
   billow(stage, puffs, SMOKE, { tag });
+  fountain(stage, x, y, radius, time, tag);
 
   const glare = time < 0.12 ? 0.8 : 0.8 * Math.exp(-(time - 0.12) * 3);
   if (glare > 0.02) stage.glow(x, y, radius * 5, 0xffb060, glare);
+  if (!smolders && time > clears) return;
   stage.glow(
     x,
     y,

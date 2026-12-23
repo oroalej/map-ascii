@@ -50,10 +50,12 @@ const moment = {
   zoom: 17,
   sources,
 };
+const life = { still: 4, acts: [{ kind: 'bells' as const, at: [1, 2] as [number, number] }] };
 const pack = {
   history: {
     builtUp,
     moments: { moments: [moment] },
+    scenes: { scenes: {}, life: { 1700: life } },
     timeline: {
       map_from: 2016,
       keep: ['water_river'],
@@ -100,6 +102,7 @@ it('gives the browser English text, one mark for estimates, and notes where a di
         title: 'Then',
         note: 'A note',
         view: { at: [1, 2], zoom: 15 },
+        life,
         sources: [{ title: 'A plan', url: 'https://example.com/plan' }],
       },
     ],
@@ -173,35 +176,77 @@ it('refuses moments that the map of their stop cannot show', () => {
   ]);
 });
 
-it('takes built-up ground from the pack, measured before the present map begins', async () => {
+/** A city pack on disk with these files in its `history/`, and what loading it finds wrong. */
+async function withHistory(
+  check: (
+    save: (file: string, value: object) => Promise<void>,
+    load: () => ReturnType<typeof loadCityPacks>,
+  ) => Promise<void>,
+) {
   const root = await mkdtemp(join(tmpdir(), 'history-'));
-  const { stops, keep } = pack.history!.timeline;
-  const save = (file: string, value: object) =>
-    writeFile(join(root, 'cities/fixture/history', file), JSON.stringify(value));
-  const timeline = (map_from: number) => ({
-    map_from,
-    keep,
-    stops: stops.map(({ title, ...stop }) => ({ ...stop, title: { en: title.en } })),
-    features: [],
-    settlements: [],
-  });
   try {
     await cp(join(fixtureRoot, 'cities/fixture/city.json'), join(root, 'cities/fixture/city.json'));
     await mkdir(join(root, 'cities/fixture/history'));
+    await check(
+      (file, value) => writeFile(join(root, 'cities/fixture/history', file), JSON.stringify(value)),
+      () => loadCityPacks(root),
+    );
+  } finally {
+    await rm(root, { recursive: true });
+  }
+}
+const timelineFrom = (map_from: number, ...years: number[]) => {
+  const { stops, keep } = pack.history!.timeline;
+  return {
+    map_from,
+    keep,
+    stops: [1700, ...years].map((year) => ({
+      ...stops[0]!,
+      title: { en: stops[0]!.title.en },
+      year,
+    })),
+    features: [],
+    settlements: [],
+  };
+};
+
+it('takes built-up ground from the pack, measured before the present map begins', () =>
+  withHistory(async (save, load) => {
     await save('built-up.json', builtUp);
-    await save('timeline.json', timeline(2016));
-    const { packs, errors } = await loadCityPacks(root);
+    await save('timeline.json', timelineFrom(2016));
+    const { packs, errors } = await load();
     expect(errors).toEqual([]);
     expect(packs[0]!.history!.builtUp).toEqual(builtUp);
 
-    await save('timeline.json', timeline(2000));
-    expect((await loadCityPacks(root)).errors).toEqual([
+    await save('timeline.json', timelineFrom(2000));
+    expect((await load()).errors).toEqual([
       {
         file: 'cities/fixture/history/built-up.json',
         message: "years: 2000 must be before the timeline's map_from, 2000",
       },
     ]);
-  } finally {
-    await rm(root, { recursive: true });
-  }
-});
+  }));
+
+it('refuses everyday life in a year that has no stop, or has the present-day map', () =>
+  withHistory(async (save, load) => {
+    await save('timeline.json', timelineFrom(2016, 2016));
+    await save('scenes.json', { scenes: {}, life: { 1700: life } });
+    expect((await load()).errors).toEqual([]);
+
+    await save('scenes.json', { scenes: {}, life: { 1700: life, 1720: life, 2016: life } });
+    const refused = (year: number) => ({
+      file: 'cities/fixture/history/scenes.json',
+      message: `life.${year}: the timeline has no such stop before the present-day map`,
+    });
+    expect((await load()).errors).toEqual([refused(1720), refused(2016)]);
+
+    const acts = [{ ...life.acts[0], from: 5, to: 9, again: 3 }];
+    await save('scenes.json', { scenes: {}, life: { 1700: { ...life, acts } } });
+    expect((await load()).errors).toEqual([
+      {
+        file: 'cities/fixture/history/scenes.json',
+        message:
+          'life.1700.acts.0.again: again must be longer than the act lasts, which has to say to',
+      },
+    ]);
+  }));

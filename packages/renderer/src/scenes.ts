@@ -1,10 +1,9 @@
 /**
  * The scenes of the timeline (SPEC.md §7): what happened at a moment, played on the map in
  * characters while its story is open. `scenes/` works out the characters of a picture on the CPU,
- * and this lays them over the map's, in the same picks (drawings.ts). Loaded when a scene is first
- * wanted.
+ * and this lays them over the map's, in the same picks (drawings.ts). An old year's everyday life is
+ * played the same way. Loaded when something is first to play.
  */
-import type { HistoryScene } from '@atlas/shared';
 import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import { drawingUniforms, type DrawingFrame } from './drawings/frame';
@@ -12,8 +11,9 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from './
 import type { Programs } from './gpu-context';
 import { optionalProgram } from './optional-programs';
 import type { ProgramInfo } from './program-info';
-import { play } from './scenes/play';
-import { On, Stage } from './scenes/stage';
+import type { Playing } from './playbill';
+import { play, playLife } from './scenes/play';
+import { On, Stage, type StageView } from './scenes/stage';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { Pass, sceneFragment } from './shaders/scenes';
 
@@ -34,38 +34,35 @@ const link = (gl: GL, programs: Programs) =>
 /** Whether a scene can be drawn yet: its clock waits for that. */
 export const sceneReady = (gl: GL, programs: Programs) => !!link(gl, programs);
 
-/** Draws a scene, `time` s after it began, into the picks, which are bound: over everything but the trees. */
+/** Draws what plays into the picks, which are bound: over everything but the trees. */
 export function drawScene(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
-  { of, time }: { of: HistoryScene; time: number },
+  { of, time, everyday }: Playing,
   still: boolean,
 ): void {
   const info = link(gl, programs);
   if (!info) return;
   const { placement, grid, view, box, offset, slots, base, metersPerPx } = frame;
-  play(
-    stage,
-    {
-      cols: slots[0],
-      rows: slots[1],
-      wide: box[0] * metersPerPx,
-      tall: box[1] * metersPerPx,
-      base: base as readonly [number, number],
-      project: (lng, lat) => {
-        const [col, row] = placement.toCell(lng, lat);
-        return [
-          (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0],
-          (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1],
-        ];
-      },
+  const shown: StageView = {
+    cols: slots[0],
+    rows: slots[1],
+    wide: box[0] * metersPerPx,
+    tall: box[1] * metersPerPx,
+    base: base as readonly [number, number],
+    project: (lng, lat) => {
+      const [col, row] = placement.toCell(lng, lat);
+      return [
+        (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0],
+        (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1],
+      ];
     },
-    of,
-    time,
-    still,
-  );
+  };
+  if (!everyday) play(stage, shown, of, time, still);
+  // Nobody about: nothing for the GPU to do.
+  else if (!playLife(stage, shown, of, time, still)) return;
   const size = slots.join();
   let sheet = sheets.get(info);
   if (sheet?.size !== size) {

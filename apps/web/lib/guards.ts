@@ -213,7 +213,7 @@ function isBuiltUp(v: unknown): v is BuiltUpGround {
 
 const isPosition = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNumber);
 const isView = (v: unknown) => isRecord(v) && isPosition(v.at) && isNumber(v.zoom);
-/** Its acts are checked in full when the pack is (`HistoryScenes`). */
+/** Or a year's everyday life. The acts are checked in full when the pack is (`HistoryScenes`). */
 const isScene = (v: unknown) =>
   isRecord(v) &&
   isNumber(v.still) &&
@@ -244,6 +244,7 @@ export function isCityHistory(v: unknown): v is CityHistory {
       typeof s.note === 'string' &&
       optional(s.approximate, (a) => typeof a === 'boolean') &&
       optional(s.view, isView) &&
+      optional(s.life, isScene) &&
       Array.isArray(s.sources) &&
       (s.sources.length === 0 || sources(s.sources))
     );
