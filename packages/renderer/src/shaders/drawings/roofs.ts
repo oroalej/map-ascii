@@ -142,12 +142,14 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   float across = metersAcross();
   int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
   float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
-  vec2 meters = metersAt(mid);
-  vec2 block = floor(meters * walls / pitch);
+  // Along and across the walls. The way to a thing is worked out from there too: some cards' sine is
+  // a little off, which kilometers from the meters' origin adds up to half a block.
+  vec2 meters = metersAt(mid) * walls;
+  vec2 block = floor(meters / pitch);
   uint h = cellHash(ivec2(block) ^ ivec2(idAt(sub) & 4095u, size));
   if ((h & 15u) > (slab ? 13u : 3u)) return false;
   vec2 dice = vec2(float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0;
-  vec2 place = mid + (walls * ((block + 0.4 + 0.2 * dice) * pitch) - meters) * u_perMeter;
+  vec2 place = mid + walls * ((block + 0.4 + 0.2 * dice) * pitch - meters) * u_perMeter;
   int kind = int((!slab ? ${packed(slope)} : int(u_look[classOf(sub)].a) == ${Built.roof} ? ${packed(home)} : ${packed(trade)}) >> ((h >> 4u & 7u) * 4u) & 15u);
   ivec3 stamp = u_things[kind];
   vec2 heart = floor((place + u_offset) / u_box);
