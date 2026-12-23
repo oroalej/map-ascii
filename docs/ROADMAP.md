@@ -9,7 +9,7 @@ Work phase by phase. Each phase ends with its acceptance criteria met, tests gre
 ## Next steps
 
 1. **(Naga)** Fill the gap between 1887 and 2016. The best lead is the 1:5,000 US Army town plan of 1944, compiled from a 1939 survey; then aerial and satellite pictures from the 1940s on.
-2. A "Watch Naga grow" tour over the timeline's stops (Phase 5).
+2. Old photographs and an exact prewar plan for the timeline (`docs/cities/naga.md`, Phase 5).
 3. Keep additional Life features queued while completing the timeline.
 
 ## Phase 0 — Scaffold
@@ -129,6 +129,7 @@ The current published metadata spans 1901–2026, but the curated landmark pack 
 - [ ] Georeferenced historic map underlays (`cities/<slug>/historic-maps`) with year ranges.
 - [x] Standalone curated landmark geometry supported by the pipeline and used for surviving heritage structures that lack an OSM identity. This supplies groundwork for historical geometry.
 - [x] Standalone geometry for what is gone (`history/timeline.json`), placed by description until an old map is traced.
+- [x] Events and buildings the timeline visits, each with its story and sources (`history/moments.json`).
 - [ ] "Then/now" photo pairs in the facts dialog.
 - [ ] UI string translations keyed by language code, loaded per city's declared languages.
 - [ ] **(Naga)** Street renaming data for the Centro.
@@ -327,3 +328,4 @@ Performance budgets and hardware measurements are documented in `ARCHITECTURE.md
 - **2026-11-05 — Night lights and water.** Buildings keep their own window hours through a render-only `building_daytime` class and optional `life.windows`, and bakeries light up before dawn. Water shows depth and muddy banks, the sun glitters on rivers and flooded paddies, and moving boats trail wakes, all behind `waterDetail`. `shadeTex` is now RGBA8 and `MAX_CLASSES` 57. No simulation or tile change. Illustrative.
 - **2026-12-22 — A map made of characters.** The owner turned down painted art with letters laid over it. Every pass now draws into a half-size scene nobody sees, and two small programs turn that into one character a cell of an even grid pinned to the ground, on near-black: a density ramp per material, lines along the borders of streets, roofs and water, and shape matching where light changes inside a cell. Names are printed over them. The letters the older layers drew on roofs, streets, water, grass and shadows are gone. No GPU figure has been taken yet, and the light theme has no paper of its own.
 - **2026-12-23 — The year timeline.** Naga can be seen from 1573 to today. Every stop before the present is a set of tiles of its own, made in the tile worker from the pack's `history/` (`packages/renderer/src/history/`), so labels, lights and Life follow the year and the present day costs nothing more. No tile rebuild: the archive is unchanged. Before 2016 there is no map to draw from: until 1945 the houses are illustration, and for 1976, 1990 and 2000 today's buildings stand in on ground that satellites show was built-up. Trees and grass are illustration, estimated places are dimmed, and the notes say so. The accuracy of the old places rests on written descriptions, not on a surveyed plan.
+- **2026-12-23 — The timeline tells what happened.** Playing it now shows each town whole, then flies to its events and buildings, opens the story of each and holds it long enough to read; 52 for Naga, from Salcedo in 1573 to the Kristine flood of 2024. They are numbered in the bar and on the map. Old buildings can be clicked and say what the sources tell about them. A switch keeps the short version that only turns the years. The renderer and the tiles are unchanged.

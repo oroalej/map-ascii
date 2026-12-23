@@ -211,6 +211,16 @@ function isBuiltUp(v: unknown): v is BuiltUpGround {
   );
 }
 
+const isPosition = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNumber);
+const isView = (v: unknown) => isRecord(v) && isPosition(v.at) && isNumber(v.zoom);
+const isMoment = (v: unknown) =>
+  isRecord(v) &&
+  isView(v) &&
+  [v.id, v.when, v.title, v.text].every(isText) &&
+  year(v.stop) &&
+  optional(v.feature, isText) &&
+  sources(v.sources);
+
 const GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPolygon'];
 const mapClasses: ReadonlySet<unknown> = new Set(ATLAS_CLASSES);
 /** The year timeline's data, which `@atlas/content` compiles and the export writes. */
@@ -225,6 +235,7 @@ export function isCityHistory(v: unknown): v is CityHistory {
       isText(s.title) &&
       typeof s.note === 'string' &&
       optional(s.approximate, (a) => typeof a === 'boolean') &&
+      optional(s.view, isView) &&
       Array.isArray(s.sources) &&
       (s.sources.length === 0 || sources(s.sources))
     );
@@ -232,6 +243,8 @@ export function isCityHistory(v: unknown): v is CityHistory {
   return (
     v.stops.length > 0 &&
     v.stops.every(stop) &&
+    Array.isArray(v.moments) &&
+    v.moments.every(isMoment) &&
     year(v.mapFrom) &&
     Array.isArray(v.keep) &&
     v.keep.every((c) => mapClasses.has(c)) &&
@@ -242,6 +255,7 @@ export function isCityHistory(v: unknown): v is CityHistory {
         mapClasses.has(f.class) &&
         year(f.start_year) &&
         optional(f.end_year, year) &&
+        optional(f.about, (about) => isRecord(about) && sources(about.sources)) &&
         isRecord(f.geometry) &&
         GEOMETRY_TYPES.includes(String(f.geometry.type)) &&
         Array.isArray(f.geometry.coordinates),

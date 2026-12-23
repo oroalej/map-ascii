@@ -52,7 +52,7 @@ ascii-atlas/
 │  │     ├─ landmarks/*.json
 │  │     ├─ events/*.json
 │  │     ├─ name-history/*.json
-│  │     ├─ history/{timeline,built-up,first-seen}.json
+│  │     ├─ history/{timeline,moments,built-up,first-seen}.json
 │  │     ├─ tours/*.json
 │  │     ├─ plans/*.json, art/*.json   landmark plan-view parts, front-view art
 │  │     ├─ landcover/*.json   trees, grass, parking OSM doesn't map yet, traced from imagery (dropped as OSM catches up)
@@ -456,6 +456,7 @@ The rules live in `glyphs/select.ts` and mirror the shader logic, so they can be
 - **Transitions.** `setYear` keeps the picture while `TileCache.prepare` asks for the next era's tiles, then changes in one frame. The old frame dissolves into the new one cell by cell (`morph.ts`, `YEAR_MORPH_MS`). `yearchange` reports both moments, and playback waits for the second.
 - **Marks.** Over a roof's paint, the id buffer's top byte holds `PastBit`: nothing of today stands on that roof, and a guess has every other character dimmed.
 - **What stays in the present.** Before `mapFrom` the renderer drops the season, live processions, the emergency crews, speech and moods.
+- **Moments are the app's.** The renderer only knows the features. A moment (`moment/<slug>`) and an old place (`history/<slug>`) are selections like any other, through `selectPlace`, so the URL, Back, Esc and clicking away need nothing new; `useAtlasEvents` hands the renderer the feature a moment is about. `state/timeline.ts` keeps where playback stands and whether the camera is on its way, and `useTimeline` holds a story from `flyend`. A selection that doesn't belong to the year on the map is let go.
 - **Not built.** `name_history` by year, and imagery underlays.
 
 ## 6. App state (Zustand)

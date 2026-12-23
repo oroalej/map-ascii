@@ -325,6 +325,7 @@ A "Sound" toggle, off until the visitor turns it on and remembered in this brows
 | Scroll / pinch | Zoom (anchored at cursor) |
 | Click / tap landmark with facts | Open its facts beside it, keeping the camera in place (anywhere else: close it) |
 | Click / tap a simulated person or vehicle | Follow them (§3 "Following") |
+| Click / tap an old place or a `[1]` on the timeline | Open what the sources say about it, in its own year (§7) |
 | Hover landmark with facts | Highlight and tooltip with the name |
 | `/` | Focus search |
 | `+` / `-` | Zoom |
@@ -340,7 +341,7 @@ A "Sound" toggle, off until the visitor turns it on and remembered in this brows
 
 **Landmark facts**
 - A non-modal dialog beside the selected landmark on desktop, flipping or shifting within the visible canvas viewport. It follows pans, zooms, flights and resizes, and hides while its anchor is unresolved or off screen without clearing the selection. At 640 CSS pixels or below, the same content appears in a bottom sheet with expand, close and swipe-to-close controls.
-- Contents: type, name, subdivision, years when known, 3–5 short facts with source links and exact/circa dates, an optional Drawing disclosure, story and sources. Photos and timeline actions remain future work.
+- Contents: type, name, subdivision, years when known, 3–5 short facts with source links and exact/circa dates, an optional Drawing disclosure, story and sources. Photos remain future work.
 - Keyboard selection focuses the heading once when the dialog becomes visible. Pointer and programmatic selection preserve focus.
 - The legend hides only while the facts shell is visible.
 
@@ -393,7 +394,10 @@ A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" b
 - A bar along the bottom with a slider that steps through the city's stops: years with sources for what stood then. Stops are spaced evenly, whatever the years between them, and are written the way the pack labels them (e.g. "1840s"). Runs of yearly stops are tied together, and labels that don't fit are left out.
 - Two neighboring stops more than 60 years apart have a break in the track marked "no map yet".
 - The bar shows the year large in its corner, the stop's title and note, and its sources. A stop with anything estimated is tagged "Approximate", with the line "Dimmed buildings are illustration or estimates, and so are the trees, grass and old streets."
-- ▶ (or `Space`, while no tour is open) shows each stop for 2.6 seconds, counted from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
+- ▶ (or `Space`, while no tour is open) plays the stops in order, each from when the map has drawn it, and ends at the last one. Played from the last stop, it starts over at the first. Moving the slider stops it.
+- **Moments.** A stop can have events and buildings to tell about, from the years since the stop before. The bar lists them by number, and the same numbers, `[1]`, stand at their places on the map while no tour is open. Choosing one flies there and opens its story: title, date, a few sentences, sources, a link to the old building it is about, and buttons for the one before, the one after, and play or pause.
+- **Playing visits the moments.** Each stop first shows the whole town for 4 seconds (2.6 where nothing is told), then flies to each moment and holds its story long enough to read. Moving the map, closing the story or selecting something else pauses it, and ▶ goes on from the same moment. With "Stop at events" off it only turns the years, 2.6 seconds each, and leaves the camera alone.
+- **Old places.** A named building, plaza, bridge or street of an earlier year answers to the pointer like a landmark. Its dialog says from when to when the map shows it, whether its spot or date is an estimate, what each source says about it, and what happened there.
 - Closing the bar (× or `Y`) returns to the present.
 - On phones the bar gives way to the tour card and the facts sheet, leaving only the year on screen.
 
@@ -407,7 +411,7 @@ A city whose pack has a history (`history/`, see `DATA.md`) shows a "Timeline" b
 - A change of year animates cell by cell, except with reduced motion and when a link or Back/Forward asks for it.
 
 **The year elsewhere**
-- The year is in share URLs unless it is the present. Opening such a link opens the timeline at that stop.
+- The year is in share URLs unless it is the present. Opening such a link opens the timeline at that stop. An open moment or old place is in `sel`; a link to a moment opens its stop even without a year. A playback is one entry for Back.
 - A tour step can set the year, which holds until a later step sets another. A tour that sets none plays in the present.
 - Choosing a search result or opening a landmark's facts returns to the present, since today's places may not have stood then. Moving the slider pauses a tour.
 

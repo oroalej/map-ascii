@@ -1,8 +1,10 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PRESENT_YEAR } from '@/lib/timeline';
-import { initialAtlasState, useAtlasStore } from '@/state/store';
+import { middleOf, PRESENT_YEAR } from '@/lib/timeline';
+import type { Atlas } from '@atlas/renderer';
+import { selectPlace } from '@/state/selection';
+import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { historyFixture } from './history-fixtures.test-utils';
@@ -105,9 +107,10 @@ it('lifts the panels above it, and leaves phones only the year beside an open sh
   useUiStore.setState({ factsVisible: true });
   useAtlasStore.setState({ year: 1845 });
   render();
-  expect(container.textContent).toBe('1840s');
+  const rest = () => [...container.children].map((child) => child.textContent);
+  expect(rest()).toEqual(['[1][2]', '1840s']);
   act(() => useAtlasStore.setState({ year: PRESENT_YEAR }));
-  expect(container.textContent).toBe('');
+  expect(rest()).toEqual(['[1]']);
   act(() => useUiStore.setState({ factsVisible: false }));
   expect(slider()).not.toBeNull();
 });
@@ -142,4 +145,86 @@ it('says it is loading, then offers another try', () => {
   expect(container.textContent).toContain('Loading');
   act(() => useTimelineStore.setState({ status: 'error' }));
   expect(container.textContent).toContain('Retry');
+});
+
+const [flood, fire] = historyFixture.moments;
+const button = (name: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent) === name,
+  )!;
+const dialog = () => container.querySelector<HTMLElement>('[role="dialog"]');
+const click = (target: HTMLElement) => act(() => target.click());
+
+it('lists the events of the shown stop and opens the story of each', () => {
+  small = true;
+  render();
+  expect(container.textContent).toContain('[1] A mall opens');
+  act(() => timelineControls.toStop(0));
+  expect(container.textContent).toContain('No events written for these years yet.');
+  act(() => timelineControls.toStop(1));
+  expect(button('[1] The river floods').getAttribute('aria-current')).toBe('false');
+  click(button('[1] The river floods'));
+  expect(dialog()!.querySelector('h2')!.textContent).toBe('The river floods');
+  expect(dialog()!.textContent).toContain('Map of 1840s · 1 of 2');
+  expect(dialog()!.textContent).toContain('About 1840circa');
+  expect(dialog()!.textContent).toContain(flood!.text);
+  expect(dialog()!.querySelector('details')!.textContent).toContain('Tells of the flood.');
+  expect(button('Previous').disabled).toBe(true);
+  click(button('Next: The church burns'));
+  expect(dialog()!.querySelector('h2')!.textContent).toBe('The church burns');
+  // While the camera is on its way there is nothing to read yet.
+  act(() => useTimelineStore.setState({ flying: true }));
+  expect(dialog()).toBeNull();
+  act(() => useTimelineStore.setState({ flying: false }));
+  click(button('Close'));
+  expect(dialog()).toBeNull();
+});
+
+it('tells about an old place, and leads to what happened there and back', () => {
+  small = true;
+  render();
+  act(() => timelineControls.toStop(2));
+  act(() => selectPlace('history/church'));
+  expect(dialog()!.querySelector('h2')!.textContent).toBe('Old Church');
+  expect(dialog()!.textContent).toContain('On this map since 1573');
+  expect(dialog()!.textContent).toContain('Its spot or outline is an estimate.');
+  expect(dialog()!.textContent).toContain('Built of bamboo.');
+  click(button('The church burns'));
+  expect(useAtlasStore.getState()).toMatchObject({ year: 1845, selectedId: fire!.id });
+  click(button('About Old Church'));
+  expect(useAtlasStore.getState().selectedId).toBe('history/church');
+  act(() => timelineControls.toPresent());
+  expect(dialog()).toBeNull();
+});
+
+it('numbers the events on the map, side by side where they share a place', () => {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  const canvas = document.createElement('canvas');
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+  const atlas = { on: () => () => {}, project: () => [100, 50] } as unknown as Atlas;
+  useAtlasInstance.setState({ atlas, canvas });
+  render();
+  act(() => timelineControls.toStop(1));
+  const pins = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"] > button')];
+  expect(pins.map((pin) => pin.textContent)).toEqual(['[1]', '[2]']);
+  expect(pins.map((pin) => /translate\((\d+)px/.exec(pin.style.transform)![1])).toEqual([
+    '100',
+    '128',
+  ]);
+  act(() => useAtlasStore.setState({ tour: { id: 'walk', step: 0, paused: false } }));
+  expect(container.querySelector('[aria-hidden="true"] > button')).toBeNull();
+  act(() => useAtlasInstance.setState({ atlas: null, canvas: null }));
+});
+
+it('finds the middle of an outline and of a line', () => {
+  const ring: [number, number][] = [
+    [0, 0],
+    [4, 0],
+    [4, 2],
+    [0, 2],
+    [0, 0],
+  ];
+  expect(middleOf({ type: 'Polygon', coordinates: [ring] })).toEqual([2, 1]);
+  expect(middleOf({ type: 'LineString', coordinates: ring.slice(0, 3) })).toEqual([4, 0]);
 });

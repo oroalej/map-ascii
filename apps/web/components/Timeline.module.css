@@ -11,6 +11,7 @@
   grid-template:
     'year head close' auto
     'play about about' auto
+    'events events events' auto
     'scale scale scale' auto / minmax(100px, auto) minmax(0, 1fr) auto;
   gap: 4px 14px;
   padding: 8px 12px 6px;
@@ -158,6 +159,67 @@
   outline-offset: 2px;
 }
 
+/* One line, whether the stop has events or not, for the same reason. */
+.events {
+  grid-area: events;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  height: 28px;
+}
+
+.events > .dim {
+  margin: 0;
+}
+
+.visiting {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+
+.visiting input {
+  margin: 0;
+  accent-color: var(--fg);
+}
+
+.moments {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.moment {
+  padding: 2px 8px;
+  border: 1px solid #2a2c36;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.moment span {
+  color: #ffd35c;
+}
+
+.moment:hover,
+.moment[aria-current='true'] {
+  border-color: #ffd35c;
+}
+
 .scale {
   grid-area: scale;
   position: relative;
@@ -291,6 +353,7 @@
     grid-template:
       'year head close' auto
       'about about about' auto
+      'events events events' auto
       'play scale scale' auto / minmax(74px, auto) minmax(0, 1fr) auto;
     gap: 6px 10px;
     padding: 8px 10px 6px;
@@ -334,6 +397,14 @@
     min-width: 72px;
     min-height: 44px;
     padding: 4px 6px;
+  }
+
+  .events {
+    height: 40px;
+  }
+
+  .moment {
+    min-height: 36px;
   }
 
   .slider {

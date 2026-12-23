@@ -1,0 +1,29 @@
+/* A number in the map's own characters, on the same near-black. */
+.pin {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: #04050a;
+  color: #ffd35c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  cursor: pointer;
+  z-index: 8;
+}
+
+.pin[hidden],
+.pin[data-open='true'] {
+  display: none;
+}
+
+.pin:hover,
+.pin[data-current='true'] {
+  background: #ffd35c;
+  color: #04050a;
+}
