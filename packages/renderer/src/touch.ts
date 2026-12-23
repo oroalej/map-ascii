@@ -11,6 +11,7 @@ import type { React, TouchScene } from './touch/touches';
 import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
+export { OutageCrowd } from './power/people';
 export { readGround } from './touch/ground';
 export { Hold } from './touch/hold';
 export { Touches } from './touch/touches';
