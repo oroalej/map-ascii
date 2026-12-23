@@ -102,6 +102,24 @@ function serve(scene: LocalScenes) {
 const curbs = (scene: LocalScenes) => scene.sites.filter((site) => site.kind === 'curb');
 
 describe('waving down a ride', () => {
+  it('puts an arm out only while a ride comes along, whether or not it has a seat', () => {
+    const scene = street();
+    serve(scene);
+    const p = person(100),
+      v = vehicle(0, 'jeepney', rankOf(true));
+    drive(scene, [p], 6, () => scene.visits.get(p)?.state === 'wait');
+    drive(scene, [p], 1);
+    expect(scene.waving(p)).toBe(false);
+    const waved: number[] = [];
+    drive(scene, [p, v], 40, () => {
+      if (scene.waving(p)) waved.push(p.x - v.x);
+      return v.x > p.x + 40;
+    });
+    expect(waved.length).toBeGreaterThan(10);
+    expect(Math.max(...waved)).toBeLessThanOrEqual(HAILING.wave.reach + 1);
+    expect(scene.waving(p)).toBe(false);
+  });
+
   it('waits at the curb facing the traffic, rides along and gets off farther on', () => {
     const scene = street();
     serve(scene);

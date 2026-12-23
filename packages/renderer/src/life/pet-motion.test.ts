@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAT, DOG } from './config';
-import { stepCat, stepDog } from './pet-motion';
+import { petRest, stepCat, stepDog } from './pet-motion';
 import { random } from './random';
 import type { Mover } from './simulate';
 import { petPointer } from './testing/pet-pointer';
@@ -125,4 +125,15 @@ it('a dog after the cursor turns round as it goes, never left facing backwards',
   for (let i = 0; i < 40; i++) step(at(-20), 1 + i * 0.1);
   const pose = life.pose(pet);
   expect(pose.hx * pet.hx + pose.hy * pet.hy).toBeGreaterThan(0.95);
+});
+
+it('says how a dog or cat that keeps still holds itself', () => {
+  const at = (kind: Mover['kind'], more: Partial<Mover> = {}, settled = false) =>
+    petRest({ kind, ...more } as Mover, settled);
+  expect(at('cat')).toBe('sit');
+  expect(at('cat', { grooming: true }, true)).toBe('groom');
+  expect(at('cat', {}, true)).toBe('lie');
+  expect(at('dog')).toBe('sniff');
+  expect(at('dog', { lying: true }, true)).toBe('lie');
+  expect(at('dog', { pointerDog: 'sit' })).toBe('sit');
 });

@@ -252,7 +252,7 @@ import {
   turnedHome,
   type PetHome,
 } from './pet-habits';
-import { plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
+import { petRest, plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
 import {
   chases,
   choosePlay,
@@ -271,6 +271,7 @@ import {
   elderRest,
   familyPace,
   hurriedPace,
+  lookKind,
   ownSpeed,
   pauseShare,
   walkerKind,
@@ -1220,6 +1221,8 @@ export class TileLife {
   private tilePointer?: FlockPointer;
   private catPointer?: WeakMap<Mover, { left: number }>;
   private readonly pointerEvents: PointerEvent[] = [];
+  /** The city minute of the last step: who is in a hurry goes by it. */
+  minutes?: number;
   private readonly followedDogs = new Set<Mover>();
   private readonly emojiInputs: EmojiObservation[] = [];
   private readonly emojiInputPool: Partial<EmojiObservation>[] = [];
@@ -7116,6 +7119,7 @@ export class TileLife {
     if (guard) this.terminalLimits(speeds);
     // Scenes can begin/end visits in this step. Share the main loop's eligibility after that.
     this.captureEffects(clock, dt, env, shows, near, pass);
+    this.minutes = env?.minutes;
     this.lookAhead(dt, env?.minutes);
     this.prepareRecovery();
     const trains = pass?.trains ?? trainLimits([this], dt);
@@ -9773,6 +9777,8 @@ export type VisibleAgent = {
    * [lng, lat] points, its cells painted in turn from `paints`, and a glyph at its tip.
    */
   line?: LifeLineShape;
+  /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
+  rest?: 'sit' | 'lie' | 'groom' | 'sniff';
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */
@@ -14492,6 +14498,7 @@ export class LifeWorld {
               wy = formation.hx * w.lateral - formation.hy * w.back;
             return { lateral: -hy * wx + hx * wy, back: -(hx * wx + hy * wy) };
           };
+          const kind = lookKind(m, life.minutes);
           const people = m.group.map((w, member) =>
             this.umbrellaLook(
               {
@@ -14505,6 +14512,7 @@ export class LifeWorld {
                     ? 0
                     : walkFlap(m.walked ?? 0, PEOPLE.stride, w.step),
                 pose: life.momentHost.pose(m, member),
+                ...(kind && { kind }),
               },
               w,
               umbrellas,
@@ -14546,6 +14554,7 @@ export class LifeWorld {
             ahead,
             paint: m.paint,
             flap,
+            ...(still && { rest: petRest(m, life.scenes.still(m)) }),
           });
         } else {
           push(m, {

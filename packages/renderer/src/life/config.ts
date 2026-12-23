@@ -559,7 +559,8 @@ export const PERSON_TURN = { chance: 0.0008, stroll: 0.005 } as const;
  * cosine), `clear` m from junctions, lights and crossings, `deadEnd` m from a dead end and
  * `parked` m from a parked vehicle. A vehicle first gets `turned` m past a corner, goes on at least
  * `rest` s before it pulls over again, and never holds up more than `most` vehicles, or a slow
- * one, within `reach` m behind it.
+ * one, within `reach` m behind it. Whoever waits waves for `seconds` s at a time while a ride is
+ * within `reach` m.
  */
 export const HAILING = {
   share: 0.35,
@@ -592,6 +593,7 @@ export const HAILING = {
   turned: 7,
   rest: 20,
   behind: { reach: 25, slow: 1.5, most: 1 },
+  wave: { reach: 60, seconds: 2.5 },
 } as const;
 
 /** Dry midday under a high sun; an altitude rule rather than a temperature model. */

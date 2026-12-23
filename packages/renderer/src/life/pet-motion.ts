@@ -190,3 +190,9 @@ export function stepCat(
   }
   return (m.v = easeSpeed(pace(m), m.speed, CAT.ease * perMeter, CAT.ease * perMeter, dt));
 }
+
+/** How a dog or cat that keeps still holds itself; `settled` is one resting at a cart or tree. */
+export function petRest(m: Mover, settled: boolean): 'sit' | 'lie' | 'groom' | 'sniff' {
+  if (m.kind === 'cat') return m.grooming ? 'groom' : settled ? 'lie' : 'sit';
+  return m.lying ? 'lie' : m.pointerDog || settled ? 'sit' : 'sniff';
+}

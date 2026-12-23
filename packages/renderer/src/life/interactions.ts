@@ -85,6 +85,8 @@ export type Site = WalkPoint & {
   roadGap?: number;
   /** Which way people wait here, if not the way the traffic goes. */
   facing?: { hx: number; hy: number };
+  /** Seconds left of waving at a ride that is coming along. */
+  wave?: number;
 };
 export type Visit = {
   site: Site;
@@ -2024,6 +2026,8 @@ export class LocalScenes {
           )
             continue;
           const from = this.fromStop(m, site);
+          // They can't tell who is full, or in a hurry, until it has gone by.
+          if (site.kind === 'curb' && from < HAILING.wave.reach) site.wave = HAILING.wave.seconds;
           if (
             // Searches come round about once a second, so a vehicle can arrive a second's
             // travel inside the move's start.
@@ -2170,6 +2174,7 @@ export class LocalScenes {
     }
     for (let i = this.hails.length - 1; i >= 0; i--) {
       const site = this.hails[i]!;
+      if (site.wave !== undefined && (site.wave -= dt) <= 0) site.wave = undefined;
       if (site.queue.length || this.bound(site)) continue;
       this.hails.splice(i, 1);
       const at = this.sites.indexOf(site);
@@ -2405,6 +2410,11 @@ export class LocalScenes {
   hidden(m: Mover): boolean {
     const state = this.visits.get(m)?.state;
     return state === 'aboard' || state === 'inside' || !!this.settling?.has(m);
+  }
+  /** Whether someone at the curb has an arm out for a ride coming along. */
+  waving(m: Mover): boolean {
+    const visit = this.visits.get(m);
+    return visit?.state === 'wait' && visit.site.wave !== undefined;
   }
   still(m: Mover): boolean {
     const state = this.visits.get(m)?.state;

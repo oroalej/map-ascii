@@ -51,6 +51,7 @@ export class MomentHost {
     return this.livePose(owner, member);
   }
   private livePose(owner: Owner | Stall, member: number): PersonPose | undefined {
+    if (member === 0 && 'kind' in owner && this.tile.scenes.waving(owner)) return 'hail';
     const pose = this.moments.pose(owner);
     if (pose && 'kind' in owner && walking(owner)) return;
     // Turning back from a moment, they still stand as they did.

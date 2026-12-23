@@ -47,6 +47,12 @@ export function walkerKind(m: Person, minutes?: number): WalkerKind {
   return u >= 1 - hurriedShare(minutes) ? 'hurried' : 'ordinary';
 }
 
+/** What a walker's looks can tell of them (`PersonLook.kind`): those in a hurry are off to work. */
+export function lookKind(m: Person, minutes?: number): 'elder' | 'worker' | undefined {
+  const kind = walkerKind(m, minutes);
+  return kind === 'elder' ? 'elder' : kind === 'hurried' ? 'worker' : undefined;
+}
+
 /** Someone's own walking speed from the one drawn for them: elders and strollers are slower. */
 export function ownSpeed(m: Person, speed: number, perMeter = 1): number {
   const kind = walkerKind(m);

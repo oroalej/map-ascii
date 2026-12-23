@@ -8,6 +8,7 @@ import {
   familyPace,
   hurriedPace,
   hurriedShare,
+  lookKind,
   ownSpeed,
   pauseShare,
   walkerKind,
@@ -62,6 +63,16 @@ describe('kinds of walkers', () => {
     for (const m of people)
       if (walkerKind(m, 720) === 'hurried') expect(walkerKind(m, 450)).toBe('hurried');
   });
+  it('shows an elder at any hour, and a worker while they hurry', () => {
+    for (const minutes of [undefined, 450, 720])
+      for (const m of people) {
+        const kind = walkerKind(m, minutes);
+        expect(lookKind(m, minutes)).toBe(
+          kind === 'hurried' ? 'worker' : kind === 'elder' ? 'elder' : undefined,
+        );
+      }
+  });
+
   it('knows a family by its child, and only people have a kind', () => {
     const child: Walker = { ...adult, figure: 'child', lateral: 1 };
     for (const m of people.slice(0, 200)) {
