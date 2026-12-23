@@ -10446,6 +10446,17 @@ export type VisibleAgent = {
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */
   stroke?: 0 | 1;
   /**
+   * People who fish from a boat, and what one does (wildlife/fishers.ts): waits with the net over an
+   * arm (0), swings it back (1), throws it (2), hauls it in with one hand and then the other (3, 4),
+   * bends down to the catch (5), or dips a hand net (6).
+   */
+  fishes?: number;
+  /**
+   * Boats: a lamp that lights the water, so many m ahead of their middle, `glow` 0-1 bright
+   * (life/lights.ts `packCandles`), set on the main thread only (wildlife/fishers.ts).
+   */
+  lantern?: { ahead: number; glow: number };
+  /**
    * A line over the water instead of a boat (life/draw.ts `drawLine`): a rope or a pole, as
    * [lng, lat] points, its cells painted in turn from `paints`, and a glyph at its tip.
    */
@@ -10473,12 +10484,23 @@ export type VisibleAgent = {
     flutters?: true;
     /** It walks on open ground, so trees are over it as over people. */
     afoot?: true;
+    /**
+     * How it holds its head as it stands, where whoever adds it says so (wildlife/flock.ts): up (0),
+     * drawn back in a step (1), down to peck (2) or turned to its back (3). Others do as they please.
+     */
+    head?: 0 | 1 | 2 | 3;
   };
   /**
    * Carabaos: the egret that sits on its back, so many m behind its middle, set on the main thread
    * only (wildlife/egrets.ts).
    */
   rider?: { drawSeed: number; back: number };
+  /**
+   * Carabaos: lying in the water, or in the mud where it is a `person`, and what one does there
+   * (wildlife/wallow.ts): rests (0, 1), flicks an ear or its tail (2), looks to its left (3) or its
+   * right (4), or heaves itself about (5).
+   */
+  bathes?: number;
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */

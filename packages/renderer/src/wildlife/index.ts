@@ -9,8 +9,12 @@ import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bats } from './bats';
 import { Egrets } from './egrets';
+import { Fishers } from './fishers';
 import { Frogs } from './frogs';
+import { Hyacinths } from './hyacinths';
+import { Pigeons } from './pigeons';
 import type { Chorus, LngLat, Troop, WildCue, WildScene } from './scene';
+import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
 
@@ -25,7 +29,17 @@ export class Wildlife {
   seen: readonly Seen[] = [];
   private readonly troops: readonly Troop[];
   constructor(troops?: readonly Troop[]) {
-    this.troops = troops ?? [new Egrets(), this.frogs, new Bats()];
+    this.troops = troops ?? [
+      new Egrets(),
+      this.frogs,
+      new Bats(),
+      // After the egrets, which keep to carabaos that walk.
+      new Wallow(),
+      new Fishers(),
+      // After the fishers, whose boats push them aside like any other.
+      new Hyacinths(),
+      new Pigeons(),
+    ];
   }
 
   /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */

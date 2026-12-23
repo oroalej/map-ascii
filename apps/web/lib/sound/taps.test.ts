@@ -66,6 +66,23 @@ it('answers as whoever was clicked', () => {
   expect(click({ event: true, prop: 'event' })).toBe('cheer');
 });
 
+it('leaves a bathing carabao to its flop, and keeps quiet around a net', () => {
+  const boat = { kind: 'boat', vehicle: 'baroto' } as const;
+  for (const kind of ['person', 'boat'] as const) {
+    expect(click({ kind, vehicle: 'carabao', known: 'bathers' })).toBeUndefined();
+    expect(click({ kind, vehicle: 'carabao' })).toBe('moo');
+  }
+  // Whoever scrubs its back greets like anyone else.
+  expect(click({ known: 'bathers' })).toBe('greeting');
+  for (const known of ['net-fishing', 'lamp-fishing'] as const) {
+    expect(click({ ...boat, known })).toBe('haul');
+    const [hello, ...more] = answer({ kind: 'agent', agent: agent({ known }), ...at });
+    expect([hello!.name, more]).toEqual(['greeting', []]);
+    expect(hello!.gain).toBeLessThan(1);
+  }
+  expect(click(boat)).toBe('splash');
+});
+
 it('honks more the angrier the driver, on the same horn', () => {
   const jeepney = { kind: 'vehicle', vehicle: 'jeepney' } as const;
   expect(poke(jeepney, 0, 'honk')).toEqual([{ name: 'jeepHorn', rate: 1 }]);

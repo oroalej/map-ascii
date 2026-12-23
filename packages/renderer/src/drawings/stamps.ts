@@ -386,6 +386,7 @@ export type FigureName =
   | 'idle'
   | 'child-idle'
   | 'hang'
+  | 'fisher'
   | Worn
   | 'dog'
   | 'dog-sit'
@@ -397,6 +398,7 @@ export type FigureName =
   | 'cat-lie'
   | 'cat-purr'
   | 'carabao'
+  | 'carabao-bath'
   | 'hand-tractor'
   | 'cart'
   | PeddlerCraft

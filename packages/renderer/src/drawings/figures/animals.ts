@@ -380,6 +380,277 @@ $ carabao
 (#) : lpd
 =
 # : p
+$ carabao-bath
+    -    _.     :     a    hh    
+   .-=-.   \    :    llhll   h   
+( (%###%)-@@> ) : a lpllppdfpll a
+   '-=-'   /    :    ddddd   h   
+     -   "'     :      a   hh    
+-
+      -- _.     :       aa hh    
+   .=--.   \    :    lhlll   h   
+- (%###%)-@@> - : a lpllppdfpll a
+   '-=-'   /    :    ddddd   h   
+    --   "'     :     aa   hh    
+-
+ '  -    _. .  :  a  a    hh a 
+  ,.-=-.   \'  :   allhll   hp 
+ -=(%###%)-@@> :  pplpllpdfpllp
+ ' '-=-'   /   :  a ddddd   h  
+     -   "'    :      a   hh   
+-
+        ,-@'  :         hhll 
+   .-=-.  %\  :    llhll  ph 
+( (%###%)-  ) : a lpllppdf  h
+   '-=-'   '  :    ddddd   h 
+    -     -   :     a     a  
+-
+    -     -   :     a     a  
+   .-=-.   .  :    llhll   h 
+( (%###%)-  ) : a lpllppdf  h
+   '-=-'  %/  :    ddddd  ph 
+        '-@.  :         hhll 
+-
+  .:,-=-.:_.     :   aallhllahh    
+ ':(%###%)  \:'  :  aalpllppd  haa 
+:.(%#===#%)@@> ) : aalpllhllppdpl a
+ .:(%###%)  /:.  :  aadppppdd  haa 
+  ':'-=-':"'     :   aadddddahh    
+-
+    '    :     l   
+  /-@-\  :   hhlhh 
+  ' # '  :   h p h 
+ . .=. . :  a lhl a
+ ( %#% ) :  l plp d
+  (###)  :   lppdp 
+   '='   :    ddd  
+    -    :     a   
+-
+    '     :     l    
+  /-@-\   :   hhlhh  
+  ' # '   :   h p h  
+   .=.    :    llh   
+- (%#%) - : a lplpd a
+  (###)   :   lpppd  
+ ' '=' '  :  a ddd a 
+-
+   ,'    :    pl   
+  /-@-\  :   hhlhh 
+ .' # '  :  ah p h 
+   .=.   :    lhl  
+  (%#%)  :   lplpd 
+ ((###)) :  alpppda
+   '='   :    ddd  
+   "|'   :    apa  
+-
+  '@-.   :   llhh  
+  /%     :   hp    
+ ( =     :  h f    
+ ' .=. . :  h lhl a
+  (%#%)  :   lplpd 
+ ((###)) :  alpppda
+   '='   :    ddd  
+-
+   .-@'  :    hhll 
+     %\  :      ph 
+     = ) :      f h
+ . .=. ' :  a lhl h
+  (%#%)  :   lplpd 
+ ((###)) :  alpppda
+   '='   :    ddd  
+-
+   . ' .   :    a l a  
+  :/-@-\:  :   ahhlhha 
+ .' '#' '. :  ah ppp ha
+ :(%#=#%): :  allphppda
+ ((##=##)) :  alpphppda
+ :(%###%): :  alpppppda
+  '.'='.'  :   aadddaa 
+   ' : '   :    a a a  
+-
+        --@' :         hhll
+      -  #)| :       a  pph
+     .-%/  ' :      llpp  h
+   '/%#%) '  :    alplpd a 
+   (%#%/     :    lplpd    
+ (  '-'      :  a  ddd     
+    -        :     a       
+-
+        --@'   :         hhll  
+         #)| - :          pph a
+     .-%/  '   :      lhpp  h  
+    /%#%)      :     lplpd     
+   (%#%/ )     :    lplpd a    
+  . '-' '      :   a ddd a     
+ -             :  a            
+-
+       .--@' :        phhll
+         #)| :          pph
+     .-%/  ' :      llpp  h
+    /%#%) '  :     lplpd a 
+ .-(%#%/     :  pplplpd    
+  ' '-'      :   a ddd     
+   '         :    a        
+-
+         '   :          l  
+       /-@-\ :        hhlhh
+       ' # ' :        h p h
+     .-%/ .  :      llfp a 
+   '/%#%)    :    alplpd   
+   (%#%/     :    lplpd    
+ (  '-'      :  a  ddd     
+    -        :     a       
+-
+          _.  :           hh 
+     .-%.   \ :      llpp   h
+   '/%#%)-@@> :    alplpdfpll
+   (%#%/    / :    lplpd    h
+ (  '-'   "'  :  a  ddd   hh 
+    -         :     a        
+-
+     .  '--@' :      a  ahhll
+    ':.-.#)|. :     aalllppha
+   '/%##%)/': :    alpplpdhaa
+  :/%#=#%).   :   alpphppda  
+ .(%#=#%/':   :  alpphppdaa  
+ :(%##%/'     :  alppppda    
+  '.--'.'     :   addddap    
+=
+ .=._.  :  lhlhh 
+(%#%)@> : lplpdpl
+ '='"'  :  dddhh 
+-
+ =-._.  :  hllhh 
+(%#%)@> : lplpdpl
+ '-="'  :  dddhh 
+-
+  .=._,   :   lhlhh  
+-=(%#%)@> : pplplpdpl
+  '='"'   :   dddhh  
+-
+ .=.-@  :  lhlhl 
+(%#%)=\ : lplpdph
+ '='  ' :  ddd  h
+-
+ .=.  . :  lhl  h
+(%#%)=/ : lplpdph
+ '='-@  :  dddhl 
+-
+ .:=-._.' :  aalhlhha
+:(%#=%)@> : alplhpdpl
+ '.-='"': :  aadddhha
+-
+/@\ : hlh
+(%) : lpd
+'=' : ddd
+-
+/@\ : hlh
+(#) : lhd
+'-' : ddd
+-
+/@\, : hlhp
+(%)  : lpd 
+'='| : dddp
+-
+'@. : lhh
+/%) : hpd
+'=' : ddd
+-
+.@' : hhl
+(%\ : lph
+'=' : ddd
+-
+./^\. : ahlha
+:(%): : alpda
+'(=)' : alhda
+ ' '  :  a a 
+-
+  -@' :   hll
+.%#|  : llph 
+(%/   : ldd  
+-
+  -@' :   hll
+.#%|  : lhph 
+(%/   : ldd  
+-
+   .@' :    phl
+ .%#|  :  llph 
+-(%/   : pldd  
+-
+  /@\ :   hlh
+.%# ' : llp h
+(%/   : ldd  
+-
+   _  :    h 
+.%.@> : llppl
+(%/ " : ldd h
+-
+  :-@' :   ahll
+.'%#|: : aalpha
+:(%/'  : aldda 
+ '".   :  aaa  
+=
+(#}> : lphl
+-
+(%}> : lphl
+-
+-(#}> : plphl
+-
+  ,@ :   hl
+(#)  : lpd 
+     :     
+-
+     :     
+(#)  : lpd 
+  '@ :   hl
+-
+:(%#}>: : alpphla
+-
+/^\ : hlh
+(#) : lpd
+-
+/^\ : hlh
+(%) : lpd
+-
+/^) : hlh
+(#) : lpd
+-
+^.  : lh 
+(#) : lpd
+-
+ .^ :  hl
+(#) : lpd
+-
+'/^\. : ahlha
+:(#): : alpda
+-
+ -@ :  hl
+(#' : lpd
+-
+ -@ :  hl
+(%' : lpd
+-
+ .@ :  hl
+(#' : lpd
+-
+ ^, :  lh
+(#' : lpd
+-
+ _  :  h 
+(#> : lpl
+-
+.'-@' : aahla
+:(#': : alpda
+=
+(#} : lph
+-
+ ^  :  h 
+(#) : lpd
+-
+ @ :  h
+(# : lp
+=
+# : p
 $ maya
  , :  p
 -o : da
@@ -706,35 +977,69 @@ $ pigeon-sits
 -
 (#=. : dpab
 -
-(#) : pap
+(#)  : pap 
+-
+ o  :  a 
+(#) : dpd
+    :    
+-
+ 0  :  a 
+(#) : dpd
+    :    
 -
  .  :  b 
- o  :  a 
 (#) : dpd
+    :    
 -
- ,  :  b 
- o  :  a 
-(#) : dpd
--
- ;  :  b 
+    :    
 (o) : dad
+    :    
 -
-(o) : dad
- "  :  d 
--
-  o' :   ab
-(#/  : dpd 
--
- .o :  ba
+ o' :  ab
 (#/ : dpd
 -
-  =. :   ab
-(#/  : dpd 
+ o  :  a 
+(#/ : dpd
 -
-.o) : bap
-"/  : dd 
+ =. :  ab
+(#/ : dpd
+-
+    :    
+(o/ : dad
 =
 #o : pa
+-
+#c : pa
+-
+#, : pb
+-
+#' : pa
+-
+o : a
+# : p
+-
+c : a
+# : p
+-
+. : b
+# : p
+-
+& : p
+-
+ o :  a
+#  : p 
+-
+ c :  a
+#  : p 
+-
+ . :  b
+#  : p 
+-
+.# : ap
+=
+% : p
+-
+, : p
 =
 . : p
 $ egret-sits

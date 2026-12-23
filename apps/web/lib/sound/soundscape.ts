@@ -12,7 +12,7 @@ import { carryOf } from './carry';
 import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
-import { Bats, Cues, Frogs, Hush, type Cry } from './wild';
+import { Bats, Cues, Frogs, Hush, type Cry, type HeardCue } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -174,7 +174,11 @@ export function startSoundscape(
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
-    for (const sound of sounds) reply(sound, tap, s, sound.who ?? who, ended);
+    for (const sound of sounds) {
+      // One that answers is one of the few, too.
+      cues.spaced(sound.name, performance.now() / 1000);
+      reply(sound, tap, s, sound.who ?? who, ended);
+    }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
     const sound = feature && landmarkSound(feature, life?.sounds);
@@ -197,10 +201,14 @@ export function startSoundscape(
     frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
   };
   const cues = new Cues();
-  const offCue = atlas.on('cue', (cue) => {
-    if (!player.running) return;
+  const offCue = atlas.on('cue', (cue: HeardCue) => {
+    if (!player.running && !cue.asked) return;
     const heard = cues.hear(atlas.getSurroundings(), cue, performance.now() / 1000);
-    if (heard) cry(heard);
+    if (!heard) return;
+    if (!cue.asked) return cry(heard);
+    // As any answer to a click, which may be the very one that lets the page make sound.
+    const { name, level, rate } = heard;
+    void player.answer(name, { ...level, gain: level.gain * TAP_GAIN }, 0, rate);
   });
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
@@ -284,6 +292,7 @@ export function startSoundscape(
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
+      if (!cues.spaced(name, now / 1000)) continue;
       lastCall = now;
       player.play(
         name,

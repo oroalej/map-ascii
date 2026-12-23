@@ -1423,6 +1423,12 @@ export const SHOP = {
 /** A vendor's cart carries a bulb at night: a pool `radius` m across, `strength` at its brightest. */
 export const BULB = { radius: 3, strength: 0.6 } as const;
 
+/**
+ * The pressure lamp of a boat that fishes at night (life/lights.ts `packCandles`), white and steady:
+ * the last meter of its `radius` hardly shows.
+ */
+export const LANTERN = { radius: 6, strength: 0.95 } as const;
+
 /** The bit an agent needs on the cell under it. */
 export const agentBit: Readonly<Record<AgentKind, number>> = {
   vehicle: CellBit.vehicle,

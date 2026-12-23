@@ -1,7 +1,7 @@
 // @vitest-environment node
-import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopLevels } from './mix';
+import { loopLevels, SHOT_GAIN } from './mix';
 import { ground, scene } from './scene.test-utils';
 import { Bats, Cues, frogVoice, Frogs, Hush, type Cry } from './wild';
 
@@ -152,11 +152,12 @@ describe('bats', () => {
 });
 
 describe('the river and the plaza', () => {
-  const at = (east: number, id = 1) => ({ kind: 'flop', id, lng: east * METER, lat: 0 }) as const;
+  const at = (east: number, id = 1, kind: WildCue['kind'] = 'flop') =>
+    ({ kind, id, lng: east * METER, lat: 0 }) as const;
 
   it('are heard as they happen, from close by and on their side', () => {
     const hear = (east: number, zoom = 20) => new Cues().hear(scene({ zoom }), at(east), 0);
-    expect(hear(0)!.name).toBe('splash');
+    expect(hear(0)!.name).toBe('wallow');
     expect(hear(0)!.level.gain).toBeGreaterThan(2 * hear(60)!.level.gain);
     expect(hear(0)!.level.gain).toBeGreaterThan(hear(0, 16)!.level.gain);
     expect(hear(60)!.level.pan).toBeGreaterThan(0);
@@ -169,5 +170,44 @@ describe('the river and the plaza', () => {
       Array.from({ length: 9 }, (_, i) => cues.hear(scene({ zoom: 20 }), at(0, i), now));
     expect(heard(0).filter(Boolean)).toHaveLength(2);
     expect(heard(1).filter(Boolean)).toHaveLength(2);
+  });
+
+  it('have a sound of their own each, none of them as loud as when it is clicked', () => {
+    const heard = (['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo'] as const).map((kind) =>
+      new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!,
+    );
+    expect(names(heard)).toEqual([
+      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo'],
+    ]);
+    for (const { name, rate, level } of heard) {
+      expect(level.gain, name).toBeLessThanOrEqual(SHOT_GAIN[name]);
+      // Rice is the one sound that is up where a hiss would be.
+      if (name === 'grains') expect(rate).toBeLessThan(0.85);
+    }
+  });
+
+  it('answer a click wherever it is on the screen, and whoever else is heard', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const aside = at(105);
+    expect(cues.hear(s, aside, 0)).toBeUndefined();
+    for (let i = 0; i < 9; i++) cues.hear(s, at(0, i), 0);
+    const answer = cues.hear(s, { ...aside, asked: true }, 0)!;
+    expect(answer.name).toBe('wallow');
+    expect(answer.level.pan).toBeGreaterThan(0.5);
+    expect(answer.level.gain).toBeGreaterThan(0.3 * SHOT_GAIN.wallow);
+  });
+
+  it('coo only now and then, however many flocks there are', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const coos = (now: number) =>
+      [1, 2, 3].map((id) => cues.hear(s, at(4 * id, id, 'coo'), now)).filter(Boolean).length;
+    expect([0, 1, 2.5, 4, 5.5, 6].map(coos)).toEqual([1, 0, 0, 0, 1, 0]);
+    // One too far off to hear keeps nobody from it, and nothing else waits for them.
+    const other = new Cues();
+    expect(other.hear(s, at(80, 1, 'coo'), 0)).toBeUndefined();
+    expect(other.hear(s, at(0, 2, 'coo'), 0)).toBeDefined();
+    expect(other.hear(s, at(0, 2, 'grain'), 0.1)).toBeDefined();
   });
 });
