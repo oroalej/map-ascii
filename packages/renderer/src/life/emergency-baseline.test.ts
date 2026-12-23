@@ -28,11 +28,12 @@ it('pins ordinary state and preserves absent/all-zero complete property sets thr
   // Since the reviewed road head (878d27a, 99aee3c8), only the paints of cars have changed.
   // Then only people: their place across the path, and a slower pace with a child.
   // Then only the speeds of elders and strollers.
+  // Then the lanes vehicles start with (most keep right).
   expect(
     createHash('sha256')
       .update(JSON.stringify(completeScenarioState(a.world)))
       .digest('hex'),
-  ).toBe('ddfafdb853665d09d81391bdf92bfaf0422845d6cc22ce7eb8824bdf8fd08765');
+  ).toBe('d35526c4e3005925b55618e4fa18afc48b10755c80a442bd25262aa9a3ef0484');
   b.world.configureEmergency(zero, emergencyFixture().data);
   for (let i = 0; i < 20; i++) {
     if (i === 5 || i === 10) {

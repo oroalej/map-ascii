@@ -64,6 +64,9 @@ export function sample(seed: number, ordinal: number, tag: number) {
   x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
   return ((x ^ (x >>> 15)) >>> 0) / 0x1_0000_0000;
 }
+/** `VisibleAgent.drawSeed` of the `ordinal`th of those a seed makes: below every `inspectionId`. */
+export const drawSeedOf = (seed: number, ordinal: number) =>
+  -1 - Math.floor(sample(seed, ordinal, 97) * 0x1000000);
 export function emitter(seed: number, clock: number): ExhaustEmitter {
   return {
     seed,
