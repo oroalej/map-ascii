@@ -214,6 +214,12 @@ describe('street fixtures', () => {
     }
   });
 
+  it('packs a lamp that is switched off as it does a dead one', () => {
+    const packed = (over: object) => pack([{ ...lamp, ...over }]).texels;
+    expect(packed({ out: true })).toEqual(packed({ state: LampState.dead }));
+    expect(packed({ out: true })).not.toEqual(packed({}));
+  });
+
   it('uses the exact traffic clock, updates phase bytes only, and freezes when it stops', () => {
     const world = new LifeWorld();
     const packed = pack([signal], 19, grid, world.signalClock);

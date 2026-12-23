@@ -74,6 +74,31 @@ describe('read-only emoji observer', () => {
     f.observer.request([request], 19, 9);
     expect(f.observer.cue(f.m)).toBeUndefined();
   });
+  it('answers a poke at once, whatever they say or show and however much others show', () => {
+    const f = fixture('person', () => 0.99);
+    const request = {
+      owner: f.m,
+      subject: 'person' as const,
+      mood: 'wave' as const,
+      eligible: true,
+      speaking: false,
+      expires: 8,
+    };
+    const others = Array.from({ length: EMOJI.capacity }, () => ({ ...request, owner: {} }));
+    f.observer.request([request, ...others.slice(1)], 19, 0);
+    expect(f.observer.size).toBe(EMOJI.capacity);
+    f.o.speaking = true;
+    f.observer.request([{ ...request, mood: 'angry', poke: true }], 19, 0.1, [f.o]);
+    expect(f.observer.cue(f.m)).toMatchObject({ mood: 'angry', poke: true });
+    f.step(0.2);
+    expect(f.observer.cue(f.m)?.mood).toBe('angry');
+    // The oldest one that nobody asked for gives way.
+    f.observer.request([{ ...others[0]!, mood: 'furious', poke: true }], 19, 0.3);
+    expect(f.observer.size).toBe(EMOJI.capacity);
+    expect(f.observer.cue(others[0]!.owner)?.mood).toBe('furious');
+    expect(f.observer.cue(others[1]!.owner)).toBeUndefined();
+    expect(f.observer.cue(f.m)?.mood).toBe('angry');
+  });
   it('admits explicit cursor relief and suppresses heat only while classified shaded', () => {
     const f = fixture('person', () => 0.999);
     f.o.cursorShaded = true;

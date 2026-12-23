@@ -1,0 +1,116 @@
+/**
+ * What the map does where the visitor clicks it (SPEC.md §4 "Taps"): short things of their own, drawn
+ * in single characters over the picture (drawings/agents.ts), which nothing simulates.
+ */
+import type { EmojiMood } from '@atlas/shared';
+import type { FeatureInfo } from '../raster/geometry';
+import type { TapReply } from '../life/tap';
+import type { WindNow } from '../life/wind';
+import type { TouchedGround } from './ground';
+
+/** What a touch is drawn with, a character at a time. `across` and `down` are characters from its place. */
+export type Pen = {
+  /** Seconds since the click. */
+  age: number;
+  /** Ground meters in a character, across and down. */
+  wide: number;
+  tall: number;
+  /** 0 by day, 1 in the dark. */
+  night: number;
+  /** `glows`: it shines by itself in the dark, like a lit window. */
+  mark: (glyph: string, across: number, down: number, color: number, glows?: boolean) => void;
+  /** A small brown bird on the wing, heading so far east and south; `wings` counts their beats. */
+  bird: (across: number, down: number, heading: readonly [number, number], wings: number) => void;
+};
+
+/**
+ * Where its characters show: on water only, on open ground only (both under the trees and whoever
+ * is there), or over everything.
+ */
+export type TouchLayer = 'water' | 'ground' | 'over';
+
+export type Touch = {
+  at: readonly [number, number];
+  /** How long it takes in all. */
+  seconds: number;
+  layer: TouchLayer;
+  draw?: (pen: Pen) => void;
+  /** How far the tree that stands over `at` leans, -1 left to 1 right, `age` seconds after the click. */
+  shake?: (age: number) => number;
+  /** A new one takes the place of the one with the same key. */
+  key?: string;
+  /** An emoji bubble over `at`, between two ages, so many characters up. */
+  bubble?: { mood: EmojiMood; from: number; to: number; up?: number };
+};
+export type LiveTouch = Touch & { id: number; age: number };
+
+/** What a reaction goes by, besides the ground. */
+export type TouchScene = {
+  zoom: number;
+  /** 0 by day, 1 in the dark; and the city's local time, minutes past midnight. */
+  night: number;
+  minutes: number;
+  wind: WindNow | null;
+  /** The map shows a year before today's. */
+  past: boolean;
+  /** A click on it opens its facts. */
+  factual: (feature: FeatureInfo) => boolean;
+  /** It is one of the city's churches with a bell. */
+  rings: (feature: FeatureInfo) => boolean;
+  /** Whether a brownout has taken the power there (power/outage.ts). */
+  dark: boolean;
+  /** How many times the same thing was clicked just before this. */
+  again: number;
+  /** New for each click, 0-1, another one for each `tag`. */
+  chance: (tag: number) => number;
+};
+
+/** What answered a click, for sound (surroundings.ts `Interaction`). */
+export type GroundReply =
+  | { kind: 'crown' | 'water' | 'grass' }
+  /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
+  | { kind: 'gust'; trees: number; blades: number; again: number }
+  /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
+  | { kind: 'knock'; feature: FeatureInfo; visitor?: TapReply & { comes: number } }
+  | { kind: 'bell'; feature: FeatureInfo };
+export type Reaction = { touches: Touch[]; reply: GroundReply };
+/** What a kind of ground does when it is clicked, or nothing. */
+export type React = (ground: TouchedGround, scene: TouchScene) => Reaction | undefined;
+
+/** More at once than anyone can click; the oldest goes first. */
+const MOST = 12;
+/** Clicks on the same thing count together while no longer than this lies between them, ms. */
+const AGAIN_MS = 12_000;
+
+/** The touches under way. */
+export class Touches {
+  private serial = 0;
+  private live: (Touch & { id: number; born: number })[] = [];
+  private presses = new Map<string, { count: number; at: number }>();
+
+  add(touches: readonly Touch[], now: number) {
+    this.live = this.live.filter(({ key }) => !key || !touches.some((touch) => touch.key === key));
+    for (const touch of touches) this.live.push({ ...touch, id: ++this.serial, born: now });
+    this.live.splice(0, this.live.length - MOST);
+  }
+  /** Counts a click on `key`, and says how many came just before. */
+  press(key: string, now: number): number {
+    for (const [other, { at }] of this.presses) if (now - at > AGAIN_MS) this.presses.delete(other);
+    const count = this.presses.get(key)?.count ?? 0;
+    this.presses.set(key, { count: count + 1, at: now });
+    return count;
+  }
+  /** Those not over yet, with their ages. */
+  now(now: number): LiveTouch[] {
+    if (!this.live.length) return [];
+    this.live = this.live.filter(({ born, seconds }) => now - born < seconds * 1000);
+    return this.live.map(({ born, ...touch }) => ({
+      ...touch,
+      age: Math.max(0, now - born) / 1000,
+    }));
+  }
+  clear() {
+    this.live.length = 0;
+    this.presses.clear();
+  }
+}

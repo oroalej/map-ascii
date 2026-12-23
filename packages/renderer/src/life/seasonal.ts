@@ -45,7 +45,12 @@ export { SeasonalPart, SeasonalGlyph } from './seasonal-glyphs';
 export type SeasonalFixture =
   | CandleFixture
   | InstallationFixture
-  | { kind: 'season-lantern'; lamp: Extract<LegacyStreetFixture, { kind: 'streetlight' }> }
+  | {
+      kind: 'season-lantern';
+      lamp: Extract<LegacyStreetFixture, { kind: 'streetlight' }>;
+      /** Without power (power.ts). */
+      out?: true;
+    }
   | {
       kind: 'season-bunting';
       id: string;

@@ -1,0 +1,41 @@
+import type { Surroundings } from '@atlas/renderer';
+
+/** Half the test view, in degrees: a square of about 220 m, all of it within earshot. */
+export const HALF = 0.001;
+type RenderClass = keyof Surroundings['cover'];
+type Ground = Partial<Record<RenderClass, number>>;
+
+/** Ground within earshot, by the share of it each class covers, all on one side. */
+export const ground = (shares: Ground, side = 0): Pick<Surroundings, 'cover' | 'nearby'> => ({
+  cover: shares,
+  nearby: Object.fromEntries(Object.entries(shares).map(([cls, share]) => [cls, { share, side }])),
+});
+
+/** A still, dry Monday noon in June, close to the ground, with nothing in view. */
+export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
+  zoom: 19,
+  bounds: [-HALF, -HALF, HALF, HALF],
+  watched: true,
+  minutes: 12 * 60,
+  weekday: 1,
+  month: 6,
+  bursts: [],
+  places: [],
+  sunAltitude: 60,
+  rain: 0,
+  wet: 0,
+  wind: 0,
+  gust: 0,
+  storm: false,
+  showers: [],
+  agents: [],
+  past: false,
+  dark: false,
+  replay: false,
+  formation: [],
+  cover: {},
+  nearby: {},
+  shops: 0,
+  underfoot: () => undefined,
+  ...over,
+});

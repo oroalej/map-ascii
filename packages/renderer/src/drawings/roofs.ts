@@ -237,6 +237,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     roof,
     {
       ...shared,
+      u_light: targets.lightTex,
+      u_cut: frame.cut,
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_lit: litWindows(frame.weather.windowShare),
       u_washing: washingOut(frame),

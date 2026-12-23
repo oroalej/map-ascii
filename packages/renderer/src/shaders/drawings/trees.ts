@@ -5,6 +5,7 @@
  * rows of plants along walls. All of it bends under the same gusts (life/gusts.ts), which take a few
  * leaves along (`leafVertex`).
  */
+import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { firstForm, FORMS, SORTS, stampOf, type Sort } from '../../drawings/foliage';
 import { SUB } from '../../glyphs/select';
@@ -13,10 +14,12 @@ import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
+import { cutGlsl } from '../../power/mark';
+import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
-import { Grow, treePlaceGlsl } from '../trees';
+import { BUSH, Grow, treePlaceGlsl } from '../trees';
 
 /** How an instance is drawn. */
 const Way = { leaves: 0, umbrella: 1, fronds: 2, bamboo: 3, small: 4, stamp: 5, row: 6 } as const;
@@ -59,8 +62,8 @@ const SWAY: Record<keyof typeof KINDS | 'low', readonly [number, number, number,
 };
 const Is = Object.fromEntries(NAMES.map((kind, i) => [kind, i])) as Record<keyof typeof KINDS, number>; // prettier-ignore
 /** What grows by itself on open ground, and by a house. */
-const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
-const TENDED = ['pot', 'urn', 'pot', 'taro', 'flowers', 'pot', 'shrub', 'fern'];
+export const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
+export const TENDED = ['pot', 'urn', 'pot', 'taro', 'flowers', 'pot', 'shrub', 'fern'];
 
 /** All that as `inkTreeVertex` reads it. */
 export const kindUniforms = {
@@ -71,6 +74,9 @@ export const kindUniforms = {
 };
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
+/** How many trees the visitor can shake at once. */
+export const SHAKEN = 3;
 
 /** What a tree's flowers are, by its hash. */
 const petalGlsl = /* glsl */ `
@@ -94,6 +100,7 @@ uniform ivec4 u_kinds[${NAMES.length}];           // each kind's way, first form
 uniform vec2 u_hues[${NAMES.length}];             // its hue, and how much of it is in flower
 uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of what grows wild, and by a house
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
+uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
 uniform float u_cloudCover;
 uniform uint u_cloudSeed;
 uniform vec2 u_cloudOffset;
@@ -117,7 +124,8 @@ void main() {
   Tree tree = placeTree();
   vec2 trunk = tree.trunk, heart, size;
   float radius = tree.radius, most = 2.0 * u_box.x; // the farthest it leans, canvas px
-  uint more = cellHash(ivec2(tree.seed, 5u)), sort = more >> 24u;
+  float shaken = 0.0;
+  uint more = cellHash(ivec2(tree.seed, ${BUSH.sort}u)), sort = more >> 24u;
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -129,7 +137,7 @@ void main() {
     // The next tile has the same wall, and the same row along it.
     more = cellHash(ivec2(a_tree.zw - a_tree.xy));
     vec2 along = trunk + out_ * max(u_perMeter, 1.1 * dot(abs(out_), u_box)), mid = along + 0.5 * span;
-    if (long_ < 4.0 * u_perMeter || (more & 255u) > 80u || wooded(mid + out_ * 1.6 * u_perMeter) == 0.0) return;
+    if (long_ < ${float(HEDGE.least)} * u_perMeter || (more & 255u) > ${HEDGE.share}u || wooded(mid + out_ * ${float(HEDGE.open)} * u_perMeter) == 0.0) return;
     v_trunk = along + dir * 0.6 * u_perMeter;
     v_turn = vec4(dir, long_ - 1.2 * u_perMeter, 0.0);
     way = ${Way.row};
@@ -141,13 +149,16 @@ void main() {
     if (radius <= 0.0) return;
     v_trunk = floor((trunk + u_offset) / u_box);
     heart = v_trunk + 0.5;
+    // The cells' crown, which was clicked, bulges a little past its circle.
+    for (int i = 0; i < ${SHAKEN}; i++)
+      if (distance(u_shaken[i].xy, trunk) < 1.2 * radius) shaken += u_shaken[i].z;
     float wide = radius / u_box.x;     // characters from its trunk to its rim
     size = 1.15 * radius / u_box + 2.0;
     // A crown of one character stays in it.
     if (u_grow != ${Grow.bushes}) most = wide < 0.9 ? 0.0 : 0.55 * radius;
     if (u_grow == ${Grow.bushes}) {
       // By a house it is tended, and in pots; elsewhere it comes up by itself.
-      vec2 e = vec2(2.2, 0.7) * u_perMeter;
+      vec2 e = vec2(${BUSH.house.join()}) * u_perMeter;
       bool house = u_over[groundAt(trunk + e)] == 1 || u_over[groundAt(trunk - e)] == 1;
       int one = int(sort & 15u);
       way = ${Way.stamp};
@@ -196,7 +207,9 @@ void main() {
   vec4 sway = u_sway[u_grow >= ${Grow.bushes} ? ${NAMES.length} : kind];
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
   if (u_litter) size *= 1.35;
-  size += min(most, 1.5 * give * (u_wind + u_stir.z)) * 1.4 / u_box;
+  // A shaken one swings by a character or more, however little it gives way to the wind.
+  float swing = shaken * max(0.6 * give, 1.4 * u_box.x);
+  size += min(most, 1.5 * give * (u_wind + u_stir.z) + abs(swing)) * 1.4 / u_box;
   vec2 at = heart + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * size;
   // The air at each corner, so that a gust runs through a crown as it does through a park; and as it
   // was there a moment ago, when it was farther upwind.
@@ -205,8 +218,9 @@ void main() {
   vec2 press = pressAt(stands, ground);
   vec2 late = u_wind > 0.0 ? u_wind * gustOver(ground + u_windDir * u_wind * ${float(GUST.speed * 0.8)}) * u_windDir : vec2(0.0);
   vec2 lean = give * (sway.y > 0.0 ? mix(press, late, sway.y) : press + sway.y * late) * (1.0 + sway.z * sin(u_time * 4.0 + dice.x * 40.0));
+  lean.x += swing;
   v_lean = lean * min(1.0, most / max(length(lean), 0.001));
-  v_stir = length(press) * sway.w;
+  v_stir = length(press) * sway.w + 0.6 * abs(shaken);
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -233,7 +247,7 @@ uniform sampler2D u_baseClass;         // the sub-cells without the crowns
 uniform sampler2D u_baseAttr;
 uniform sampler2D u_glyphs;
 uniform sampler2D u_fixtures;
-uniform sampler2D u_light;
+uniform sampler2D u_light;             // the cells' lights, and which have no power (power/mark.ts)
 uniform vec3 u_sun;                    // toward it: east, south, up
 uniform float u_lamps;
 uniform int u_grow;
@@ -400,9 +414,10 @@ void main() {
     vec4 fixture = texelFetch(u_fixtures, cell, 0);
     int hung = int(fixture.g * 255.0 + 0.5) & 63;
     if (!u_litter && fixture.a > 0.0 && (hung == ${FixturePart.festiveLight} || hung == ${FixturePart.carnivalLight})) {
-      // Its own lights hang in it.
+      // Its own lights hang in it. In a brownout only a carnival's burn, off its generator.
       vec2 heart = (vec2(cell) + 0.5) * u_cell - u_shift;
-      if (all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
+      float power = texelFetch(u_light, cell, 0).b;
+      if ((hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')}) && all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
     }
   }
 
@@ -500,7 +515,7 @@ void main() {
     float wave = gust + (grain - 0.5) * 0.12;
     bool wet = hue.b > hue.g;
     // Close enough, a tuft of three strokes to a plant; farther, a mark.
-    bool tufts = u_box.x < 0.65 * u_perMeter;
+    bool tufts = u_box.x < ${FITS.crops} * u_perMeter;
     int part = (here.x + (tufts && (here.y & 2) == 0 ? 2 : 0)) & 3;
     if (!even) glyph = wet ? ((here.x + here.y / 2) % 3 == 0 ? '~' : '-') : (here.x & 1) == 1 ? '.' : ' ';
     else if (tufts) glyph = part == 3 ? ' ' : wave > 1.05 ? '~' : wave > 0.2 ? over : part == 0 ? '\\' : part == 1 ? '|' : '/';

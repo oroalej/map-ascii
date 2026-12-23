@@ -22,6 +22,12 @@ export const FOLLOW = {
   tapHoldMs: 1000,
 } as const;
 
+/**
+ * A click this soon after the last, ms, and this close to it, CSS px, still means whoever that one was
+ * on, if it is on nobody else: they and the camera move in between.
+ */
+export const POKE = { againMs: 1500, slop: 24 } as const;
+
 /** `lost`: they went away. `stopped`: the visitor or the app ended it. */
 export type FollowState =
   { label: string; reason?: undefined } | { label: null; reason: 'stopped' | 'lost' };
@@ -48,6 +54,7 @@ export const ease = (spring: Spring, to: number, dt: number, smoothS: number = F
 export class Ride {
   readonly label: string;
   readonly id: number;
+  readonly kind: VisibleAgent['kind'];
   private readonly x: Spring;
   private readonly y: Spring;
   private readonly z: Spring;
@@ -62,6 +69,7 @@ export class Ride {
     maxZoom: number,
   ) {
     this.id = agent.inspectionId!;
+    this.kind = agent.kind;
     this.label = describeAgent(agent)!;
     const [x, y] = project(camera.lng, camera.lat, 0);
     this.x = { at: x, v: 0 };

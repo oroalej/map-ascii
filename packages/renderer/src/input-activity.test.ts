@@ -74,3 +74,27 @@ it('leaves a key alone that someone else has taken', () => {
   detach();
   canvas.remove();
 });
+
+it('zooms in on a quick second tap, unless it pokes someone again', () => {
+  const canvas = document.createElement('canvas');
+  canvas.setPointerCapture = vi.fn();
+  canvas.hasPointerCapture = () => false;
+  const poking = vi.fn(() => false);
+  const intents = { pan: vi.fn(), zoom: vi.fn(), hover: vi.fn(), tap: vi.fn(), poking };
+  const detach = attachInput(canvas, intents);
+  const twice = () => {
+    for (let i = 0; i < 2; i++)
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = new Event(type);
+        Object.assign(event, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 5, clientY: 6 }); // prettier-ignore
+        canvas.dispatchEvent(event);
+      }
+  };
+  twice();
+  expect([intents.tap.mock.calls.length, intents.zoom.mock.calls.length]).toEqual([1, 1]);
+  expect(poking).toHaveBeenCalledWith([5, 6], 'touch');
+  poking.mockReturnValue(true);
+  twice();
+  expect([intents.tap.mock.calls.length, intents.zoom.mock.calls.length]).toEqual([3, 1]);
+  detach();
+});

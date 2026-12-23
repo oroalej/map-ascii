@@ -19,7 +19,12 @@ import { seasonalStroke, type SeasonalWrite as Write } from './seasonal-packing'
 
 export type InstallationRecord =
   SeasonalDisplayRecord | SeasonalLightStringRecord | SeasonalCarnivalRecord | SeasonalAccessRecord;
-export type InstallationFixture = { kind: 'season-installation'; record: InstallationRecord };
+export type InstallationFixture = {
+  kind: 'season-installation';
+  record: InstallationRecord;
+  /** Without power (power.ts). */
+  out?: true;
+};
 export function admitsInstallation(
   record: InstallationRecord,
   season: {
@@ -86,6 +91,8 @@ export function installationLamps(
         north: metric(at, 0, radius),
         state: LampState.flood,
         seed: r.seed & 31,
+        // It brings its own generator.
+        ...(r.kind === 'carnival' && { own: true as const }),
       };
     });
 }

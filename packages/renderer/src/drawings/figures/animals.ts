@@ -129,6 +129,30 @@ $ dog-lie
 (@) : ccp
 =
 , : p
+$ dog-purr
+   .-=.    :    pppp   
+~ (##,@)   : a pccdlp  
+   '~-'    :    pdpp   
+-
+   .=-.    :    pppp   
+  (##'@) ~ :   pccdlp a
+   '~-'    :    pdpp   
+=
+~(@)  : accp 
+-
+ (@)~ :  ccpa
+=
+~,  : ap 
+-
+ ,~ :  pa
+=
+~,  : ap 
+-
+ ,~ :  pa
+=
+, : p
+-
+' : p
 $ cat
   . ,, :   f fd
 ~-===o : pppcpl
@@ -227,6 +251,30 @@ $ cat-lie
 (@~ : plc
 =
 , : p
+$ cat-purr
+   _,    :    pp   
+~ (@~)   : a plcp  
+   ""    :    dd   
+-
+   ,_    :    pp   
+  (@-) ~ :   plcp a
+   ""    :    dd   
+=
+~(@~  : aplc 
+-
+ (@~~ :  plca
+=
+~,  : ap 
+-
+ ,~ :  pa
+=
+~,  : ap 
+-
+ ,~ :  pa
+=
+, : p
+-
+' : p
 $ carabao
   ,____,_-_   :   ulllluphh  
  (%%%%%%)_\   :  lllllllldh  

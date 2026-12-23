@@ -10,12 +10,16 @@
  *   what tells them apart: a cross, a flag, a dome's rings.
  */
 import { RoofShape } from '@atlas/shared';
+import { FITS } from '../../characters';
 import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
+import { TORCH_LIGHT } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
+import { candlesGlsl, cutGlsl } from '../../power/mark';
+import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { flagGlsl } from './flags';
@@ -135,6 +139,8 @@ ${gustGlsl}
 uniform float u_time;
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
+uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
+uniform bool u_cut;            // whether there are any without
 uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
 uniform float u_washing;       // how many of the washing lines have their clothes out
 uniform bool u_far;            // a house is a character or two (characters.ts)
@@ -153,6 +159,15 @@ vec3 lampAt(ivec2 of, vec2 meters) {
   uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) ^ ivec2(idAt(of)));
   uint now = cellHash(ivec2(room, int(u_time / ${ROOM.seconds}.0 + float(room & 255u) / 256.0)));
   if (float(now & 255u) / 256.0 >= lit.x * u_night) return vec3(0.0);
+  float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
+  if (${cutGlsl('power')}) {
+    // Candles are lit in one room after another. Here and there someone looks for theirs, and a
+    // flashlight goes by behind the window.
+    float own = float(room >> 16u & 255u) / 255.0, beat = float(room >> 24u);
+    if (own >= ${candlesGlsl('power')}) return vec3(0.0);
+    if ((room & 7u) == 0u) return fract((u_time + beat) / 4.0) < 0.4 ? vec3(${TORCH_LIGHT.color.join(', ')}) : vec3(0.0);
+    return vec3(1.0, 0.56, 0.2) * (0.62 + 0.18 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
+  }
   bool past = (paintByte(of) & ${PastBit.past}) != 0;
   if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return vec3(1.0, 0.78, 0.36);
   // What a television shows is another blue every second or so.
@@ -471,9 +486,9 @@ void main() {
   vec3 color = mix(paint.rgb, u_air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // A shop's awning hangs over the street before it, in its trade's stripes.
   int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
-  if ((flags & ${Flags.frontage}) != 0 && metersAcross() < 0.85) {
+  if ((flags & ${Flags.frontage}) != 0 && metersAcross() < ${FITS.awnings}) {
     bool street = false;
-    for (int i = 1; i < 5; i++) street = street || int(u_look[classAt(on - inward * float(i) * 1.6 * u_perMeter)].a) == ${Built.street};
+    for (int i = 1; i <= ${AWNING.steps}; i++) street = street || int(u_look[classAt(on - inward * float(i) * ${AWNING.step} * u_perMeter)].a) == ${Built.street};
     if (street) {
       ivec2 at = site();
       int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);

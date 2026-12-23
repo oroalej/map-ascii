@@ -51,6 +51,7 @@ function stepWorld(world: LifeWorld, player?: PlayerPresence, dt = 0.05, zoom = 
     undefined,
     undefined,
     undefined,
+    undefined,
     player,
   );
 }
@@ -465,7 +466,7 @@ describe('a wave and a horn', () => {
     f.step({ ...car, calls: 1 });
     f.step({ ...car, calls: 1 });
     const hurried = f.life.movers.filter((m) => m.pause === 0);
-    expect(hurried).toEqual(ahead.slice(0, PLAYER.horn.people));
+    expect(hurried).toEqual(ahead.slice(0, 8));
     // Only so many emoji show at once (emoji.ts).
     expect(ahead.map((m) => mood(f, m)).filter((m) => m === 'rushing')).toHaveLength(
       EMOJI.capacity,
@@ -486,7 +487,7 @@ describe('a wave and a horn', () => {
         ...player,
         calls,
       });
-    const none = [undefined, undefined, undefined, undefined, undefined] as const;
+    const none = [undefined, undefined, undefined, undefined, undefined, undefined] as const;
     step(3);
     expect(f.flock.perched).toBe(true);
     step(4);

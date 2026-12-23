@@ -48,6 +48,7 @@ vi.mock('./drawings', () => ({
   drawMoving: vi.fn<typeof DrawingsModule.drawMoving>((_gl, _programs, _targets, frame) => {
     fake.drawn = frame;
   }),
+  createLookout: () => () => {},
 }));
 vi.mock('./roads', async (load) => ({
   ...(await load<object>()),
@@ -427,16 +428,14 @@ it('answers a tap without following, and takes one on the visitor for a wave', a
     passerby.lat,
   ]);
   fake.intents!.tap([x!, y!], 'mouse');
-  expect(answered).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ kind: 'agent', agent: passerby }),
-  );
   expect(followed).not.toHaveBeenCalled();
   expect(fake.clicks).toHaveBeenCalledOnce();
   run(0.1);
-  expect(request.mock.calls.some(([{ step }]) => step.taps?.length)).toBe(true);
+  expect(request.mock.calls.some(([{ step }]) => step.taps?.some(({ agent }) => agent === 0))).toBe(
+    true,
+  );
 
   request.mockClear();
-  answered.mockClear();
   fake.intents!.tap([200, 150], 'mouse');
   expect(capture).toHaveBeenCalledOnce();
   expect(fake.clicks).toHaveBeenCalledOnce();
@@ -445,6 +444,18 @@ it('answers a tap without following, and takes one on the visitor for a wave', a
   run(0.1);
   expect(asked().player!.calls).toBe(1);
   expect(request.mock.calls.some(([{ step }]) => step.taps?.length)).toBe(false);
+});
+
+it('has no hold and no gust for whoever plays', async () => {
+  await start();
+  // They come with the drawings, after the first frame.
+  await vi.dynamicImportSettled();
+  const press = () => fake.intents!.press!([200, 150], 'mouse');
+  expect(press()).toBeDefined();
+  await play('person');
+  expect(press()).toBeUndefined();
+  await play(null);
+  expect(press()).toBeDefined();
 });
 
 it('tells when their bird sits down and takes off', async () => {

@@ -38,8 +38,8 @@ export const PLAYER = {
   passM: 2,
   /** Who waves back, and how long; each a little (`everyS`) after the last. */
   wave: { reachM: 10, people: 4, seconds: 2.5, delayS: 0.2, everyS: 0.3 },
-  /** Who hurries for a horn, theirs or a clicked vehicle's; and the birds that fly up for theirs. */
-  horn: { aheadM: 25, sideM: 3, people: 8, birdsM: 12 },
+  /** Birds this close fly up for their horn, m. People hurry as for any other (`hurryAhead`). */
+  hornM: 12,
 } as const;
 
 /** Someone the last frame showed, and who that is in the simulation. */
@@ -115,23 +115,15 @@ export class Player {
     return { body, view: pedestrianView(alone, minimum), stayed: this.stayed };
   }
 
-  /** Whom of the people in sight their wave or horn reaches, nearest first. */
-  reached(seen: readonly (Seen | undefined)[]): object[] {
-    const { at, heading } = this.presence;
-    const { to } = localMetricProjection([...at]);
+  /** Whoever of the people in sight is close enough for a wave, nearest first. */
+  near(seen: readonly (Seen | undefined)[]): object[] {
     const near = new Map<object, number>();
     for (const target of seen) {
       if (!target || near.has(target.owner)) continue;
       const { kind, vehicle, prop, aboard, event, lng, lat } = target.agent;
       if (kind !== 'person' || vehicle || prop || aboard || event) continue;
-      const [x, north] = to([lng, lat]);
-      const distance = Math.hypot(x, north);
-      if (this.driving) {
-        const ahead = x * heading[0] - north * heading[1],
-          side = Math.abs(x * heading[1] + north * heading[0]);
-        if (ahead < 0 || ahead > PLAYER.horn.aheadM || side > PLAYER.horn.sideM) continue;
-      } else if (distance > PLAYER.wave.reachM) continue;
-      near.set(target.owner, distance);
+      const distance = this.distance([lng, lat]);
+      if (distance <= PLAYER.wave.reachM) near.set(target.owner, distance);
     }
     return [...near].sort((a, b) => a[1] - b[1]).map(([owner]) => owner);
   }
