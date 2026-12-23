@@ -1,7 +1,7 @@
 /**
  * The flock at sunset (SPEC.md §4 "Wildlife"): hundreds of swallows that gather over the fields and
- * turn together (flock-way.ts). Where each of them is follows from the shared time, so every visitor
- * sees the same flock; only how it parts round the cursor, and who comes down for the night, is the
+ * turn together (flock-way.ts). Where each of them is follows from the shared time, so all who look at
+ * a flock see it alike; only how it parts round the cursor, and who comes down for the night, is the
  * visitor's own. From straight above a bird with its wings swept back is an arrow head that points
  * its way, and a thin line across it while it banks: a turn is a wave of lines that runs through
  * them, and behind it all of them point the new way.
@@ -41,8 +41,13 @@ export const FLOCK = {
   rain: 0.4,
   /** On screen at once. */
   flocks: 2,
+  /**
+   * They choose their fields once no new tile has come for so long, s. Else which of two that are
+   * close together has the flock would depend on whose tile was the first.
+   */
+  settles: 1,
   /** Room for each, in characters, up close and from afar: there are fewer there, but more to a dot. */
-  room: [2.4, 1.5],
+  room: [3, 2],
   /** m/s, and how far it gets ahead of that and falls behind, m, once in so many s. */
   speed: 12.5,
   surge: [9, 41],
@@ -196,6 +201,8 @@ export function markOf(east: number, north: number, banks: boolean): string {
 export class Flocks implements Troop {
   private flocks = new Map<number, Flock>();
   private homes: readonly Home[] = [];
+  /** When the last of the tiles came, s. */
+  private arrived = -Infinity;
   private shared = new SharedTime();
   private wave = new Wave();
   /** What the last `update` has in the air. */
@@ -222,7 +229,7 @@ export class Flocks implements Troop {
     const time = this.shared.now;
     this.wave.look(scene, time);
     const share = rain > FLOCK.rain ? 0 : gathered(sunAltitude) * crowd;
-    this.gather(scene, share);
+    this.gather(scene, time, share);
     const added: VisibleAgent[] = [];
     this.swarms = [];
     for (const [seed, flock] of flocks) {
@@ -233,10 +240,11 @@ export class Flocks implements Troop {
   }
 
   /** Which homes have their flock: those that had it keep it for as long as they are in view. */
-  private gather({ tiles, bounds }: WildScene, share: number) {
+  private gather({ tiles, bounds }: WildScene, time: number, share: number) {
     const { flocks } = this;
     const all = homesIn(tiles, bounds, REACH, (seed) => flocks.has(seed));
-    if (!all) return;
+    if (!all) this.arrived = time;
+    if (!all || time - this.arrived < FLOCK.settles) return;
     this.homes = all.slice(0, FLOCK.flocks);
     const some = flocks.size > 0;
     const [west, south, east, north] = bounds;
@@ -265,10 +273,13 @@ export class Flocks implements Troop {
     at.y += spot.y;
   }
 
-  /** Adds a flock's birds to `added`; returns whether any of them is in the air. */
+  /**
+   * Adds a flock's birds to `added`, or nobody if all of them are off the screen: one by one, each
+   * that comes into the view would have the cells packed anew. Returns whether any is in the air.
+   */
   private fly(
     flock: Flock,
-    { zoom, wide, tall, cursor, sunAltitude }: WildScene,
+    { zoom, wide, tall, bounds, cursor, sunAltitude }: WildScene,
     time: number,
     share: number,
     added: VisibleAgent[],
@@ -303,7 +314,11 @@ export class Flocks implements Troop {
     const [lng1, lat1] = flat.from([1, 1]);
     const perX = lng1 - lng0,
       perY = lat1 - lat0;
+    const [left, bottom] = flat.to([bounds[0], bounds[1]]),
+      [right, top] = flat.to([bounds[2], bounds[3]]);
+    const others = added.length;
     let flying = false,
+      shows = false,
       close = 0;
     // The birds in the air, whether or not there is room for them, and what they add up to.
     let [up, turning, sumX, sumY] = [0, 0, 0, 0];
@@ -365,6 +380,7 @@ export class Flocks implements Troop {
       sumX += x;
       sumY += y;
       if (i >= shown) continue;
+      shows ||= x > left - tall && x < right + tall && y > bottom - tall && y < top + tall;
       const far = Math.sqrt(east * east + north * north) || 1;
       const flap = Math.floor(6 * time + 8 * own[OWN * i + 4]!) & 1;
       added.push({
@@ -383,6 +399,7 @@ export class Flocks implements Troop {
         fieldLabel: FLOCK_LABEL,
       });
     }
+    if (!shows) added.length = others;
     if (sweep && dt && close >= FLOCK.hit) this.scare(flock, sweep, time, along);
     if (up) {
       const [lng, lat] = [lng0 + (sumX / up) * perX, lat0 + (sumY / up) * perY];
@@ -556,5 +573,6 @@ export class Flocks implements Troop {
     this.flocks.clear();
     this.swarms = [];
     this.homes = [];
+    this.arrived = -Infinity;
   }
 }

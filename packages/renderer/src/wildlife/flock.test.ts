@@ -1,5 +1,8 @@
 import { localMetricProjection, metersPerUnit, TILE_EXTENT } from '@atlas/shared';
 import { expect, it } from 'vitest';
+import { asciiBox } from '../ascii';
+import { hide, type Mover } from '../drawings/glide';
+import { artStamp } from '../drawings/stamps';
 import { packAreas } from '../life/areas';
 import { Habitat } from '../life/birds';
 import type { LifeTile } from '../life/simulate';
@@ -14,9 +17,9 @@ const MIDDLE = TILE_EXTENT / 2;
 type Patch = readonly [habitat: Habitat, east: number, south: number, size: number];
 function land(
   patches: readonly Patch[],
-  { x = 55_194, houses = [] as readonly (readonly [number, number])[] } = {},
+  { z = 16, x = 55_194, y = 30_268, houses = [] as readonly (readonly [number, number])[] } = {},
 ): LifeTile {
-  const tile = { z: 16, x, y: 30_268 };
+  const tile = { z, x, y };
   const perMeter = 1 / metersPerUnit(tile);
   const { life } = buildTileGeometry({}, createIdRegistry(), tile);
   const roosts: number[] = [],
@@ -41,7 +44,7 @@ function land(
   life.obstacleStarts = Uint32Array.from({ length: houses.length + 1 }, (_, i) => 4 * i);
   life.obstacleClosed = new Uint8Array(houses.length).fill(1);
   packAreas(life);
-  return { key: `${x}`, tile, life };
+  return { key: `${z}/${x}/${y}`, tile, life };
 }
 const FIELDS = land([[Habitat.field, 40, -30, 160]]);
 const EVERYWHERE = [123, 13, 124, 14] as [number, number, number, number];
@@ -207,6 +210,43 @@ it('has one flock where two would be close together, and never more than two', (
   expect(known[0]!.seed).toBe(last.seed);
 });
 
+it('has none over a tile that stands in for those that are still loading', () => {
+  const large = land([[Habitat.field, 0, 0, 800]], { z: 15, x: 27_597, y: 15_134 });
+  const parts = [0, 1, 2, 3].map((i) =>
+    land([[Habitat.field, 0, 0, 160]], { x: 55_194 + (i & 1), y: 30_268 + (i >> 1) }),
+  );
+  expect(homes(large)).toEqual([]);
+  const flocks = new Flocks();
+  // They come one after the other, and it is gone with the last.
+  const tilesAt = (at: number) => {
+    const here = parts.slice(0, Math.max(0, Math.floor(at)));
+    return here.length < 4 ? [large, ...here] : here;
+  };
+  play(flocks, [0, 4], (at) => scene(at, { tiles: tilesAt(at) }), (is, was, at) => {
+    if (at < 1) expect(is.size).toBe(0);
+  }); // prettier-ignore
+  const last = play(flocks, [4, 7], (at) => scene(at, { tiles: parts }));
+  expect([...last.keys()]).toEqual([...seen(new Flocks(), scene(7, { tiles: parts })).keys()]);
+  expect(last.size).toBeGreaterThan(0);
+});
+
+it('has the same flocks whichever tile came first', () => {
+  const row = () =>
+    Array.from({ length: 5 }, (_, i) => land([[Habitat.field, 0, 0, 160]], { x: 55_194 + i }));
+  const comes = (order: readonly number[]) => {
+    const flocks = new Flocks();
+    const tiles = row();
+    const birds = play(flocks, [0, 4], (at) =>
+      scene(at, { tiles: order.slice(0, 1 + Math.floor(at * 3)).map((i) => tiles[i]!) }),
+    );
+    return [...birds.keys()].sort((a, b) => a - b);
+  };
+  const forth = comes([0, 1, 2, 3, 4]);
+  expect(forth).toHaveLength(FLOCK.flocks * SHAPE.birds);
+  expect(comes([4, 3, 2, 1, 0])).toEqual(forth);
+  expect(comes([2, 1, 3, 0, 4])).toEqual(forth);
+});
+
 it('flies a round without an end, in straight runs with quick turns between them', () => {
   const [is, was] = [{} as Spot, {} as Spot];
   for (let seed = 1; seed <= 12; seed++) {
@@ -240,6 +280,35 @@ it('turns as a wave that runs through it, and nobody jumps', () => {
   expect(together).toBeLessThan(FPS);
 });
 
+it('never has a bird blink, and seldom one on top of another', () => {
+  for (const zoom of [17, 17.5, 18.5, 19.5]) {
+    const box = asciiBox(zoom, 1);
+    const perPx = (40_075_017 * Math.cos((HERE.at[1] * Math.PI) / 180)) / (512 * 2 ** zoom);
+    const [wide, tall] = box.map((px) => px * perPx) as [number, number];
+    const flocks = new Flocks();
+    let [all, gone, close] = [0, 0, 0];
+    for (let i = 0; i < 4 * 60; i++) {
+      const birds = [...seen(flocks, scene(i / 60, { zoom, wide, tall })).values()];
+      // Where they are drawn (drawings/agents.ts), those in front first.
+      const movers = birds.map(({ x, y, glyph }): Mover => {
+        const [px, py] = [Math.round(1500 + x / perPx), Math.round(1500 - y / perPx)];
+        return { stamp: artStamp([[glyph, 'G']]), x: px, y: py, solid: false, bare: true, stands: false }; // prettier-ignore
+      });
+      const starts: number[] = [];
+      hide(movers, box, [500, 300], starts);
+      gone += starts.filter((start) => start >= 0).length;
+      all += birds.length;
+      if (i % 10) continue;
+      for (const [k, { x, y }] of movers.entries())
+        if (movers.slice(0, k).some((other) => Math.abs(other.x - x) < 0.4 * box[0] && Math.abs(other.y - y) < 0.4 * box[1])) close += 10; // prettier-ignore
+    }
+    expect(gone).toBe(0);
+    // From afar they are dots.
+    expect(close / all).toBeLessThan(zoom < 18 ? 0.1 : 0.04);
+    if (zoom > 18) expect(all / 240).toBeGreaterThan(250);
+  }
+});
+
 it('is no grid and no clump: they keep apart, and fewer of them make the same flock', () => {
   const places = placesOf();
   for (const birds of [40, SHAPE.birds]) {
@@ -255,7 +324,7 @@ it('is no grid and no clump: they keep apart, and fewer of them make the same fl
   }
 });
 
-it('shows every visitor the same flock, whenever they come', () => {
+it('looks the same to all who watch it, whenever they come', () => {
   const early = new Flocks();
   const last = play(early, [0, 20], scene);
   const late = seen(new Flocks(), scene(20));
@@ -401,6 +470,23 @@ it('tells the sound where it is, how hard it turns, and once when it is split', 
   const ahead = middleAt(at + 4.5);
   expect(told(() => from([ahead.x, ahead.y])).at(-1)!.birds).not.toEqual(calm.at(-1)!.birds);
   expect(splits(() => from([ahead.x, ahead.y]))).toEqual([]);
+});
+
+it('adds nobody while all of it is off the screen, but the sound still hears it', () => {
+  const flocks = new Flocks();
+  const { x, y } = middleAt(1);
+  /** A view of 80 by 50 m, so far from the middle of the flock, on the side its field is on. */
+  const view = (at: number, off: number) => {
+    const middle = x - Math.sign(x) * off;
+    const [west, south] = from([middle - 40, y - 25]),
+      [east, north] = from([middle + 40, y + 25]);
+    return scene(at, { bounds: [west, south, east, north] });
+  };
+  expect(flocks.update(view(1, 130))).toEqual({});
+  expect(flocks.swarms).toMatchObject([{ birds: SHAPE.birds }]);
+  // All of them, as soon as some are in it: the cells are packed anew when one comes or goes.
+  expect(seen(flocks, view(1, 60)).size).toBe(SHAPE.birds);
+  expect(flocks.update(view(1, 0)).fastest).toBeGreaterThan(FLOCK.speed);
 });
 
 it('tells the sound of nobody who is not in the air', () => {
