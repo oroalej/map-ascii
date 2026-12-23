@@ -15,7 +15,7 @@ The user lists only branches that are safe to process. Invoking `$sync-review` a
 - opening PRs to `main`
 - running `$review-pr`, which commits and pushes fixes
 - fixing CI
-- merging the PRs into `main`, which deploys to production through Vercel
+- merging the PRs into `main`, which goes live with the next daily deploy (`docs/DEPLOYMENT.md`)
 - after each merge, deleting the task's `.plans` scratch, its local branch and its worktree folder (`$merge-pr`). Remote branches stay.
 
 Don't ask for confirmation between steps or branches. Follow [shared.md](../review-pr/references/shared.md): Ends, Shared patterns, Rules, Binaries (`codex` only), Speed and Claude effort. Propagate an interrupted delegated review immediately, keeping all task scratch and worktrees.
