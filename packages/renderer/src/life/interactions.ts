@@ -1733,6 +1733,7 @@ export class LocalScenes {
       pointerPeople?: ReadonlySet<object>;
       pointerRest?: number;
       cursorCatFlee?: (m: Mover) => boolean;
+      still?: ReadonlyMap<Mover, number>;
     },
     near?: (x: number, y: number) => boolean,
     shows?: (kind: Mover['kind']) => boolean,
@@ -1833,7 +1834,7 @@ export class LocalScenes {
     this.settleHails(dt, near, guard, owns);
     for (const m of this.pullingOut.keys()) if (!this.merging(m)) this.pullingOut.delete(m);
     for (const [m, visit] of this.visits) {
-      if (inspecting === m) continue;
+      if (inspecting === m || env.still?.has(m)) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
       if (owns && !owns(m)) continue;
       if ((shows && !shows(m.kind)) || (near && !near(m.x, m.y))) continue;
@@ -2100,6 +2101,7 @@ export class LocalScenes {
       const m = movers[this.cursor++ % movers.length]!;
       const out =
         inspecting !== m &&
+        !env.still?.has(m) &&
         !this.cursorHolding(m) &&
         (!owns || owns(m)) &&
         (!shows || shows(m.kind)) &&
@@ -2655,6 +2657,30 @@ export class LocalScenes {
     service.rider = undefined;
     this.returning(rider, visit);
     this.relocated(rider);
+  }
+
+  /** Whether someone, and whoever is with them, can walk straight there. */
+  canCross(m: Mover, to: WalkPoint): boolean {
+    return this.graph.clear(m, to) && this.wideEnough(m, [m, to]);
+  }
+
+  /** Someone set down off the walks goes back to one from there, like a passenger let out. */
+  setDown(m: Mover, { x, y }: WalkPoint) {
+    const home = { x, y };
+    // No road runs along this curb: it only stands for where they are coming from.
+    const road = { road: 0, direction: 1, roadWidth: 0, roadGap: 0, along: 0 } as const;
+    this.visits.set(m, {
+      site: curbSite({ ...home, hx: 1, hy: 0, ...road }, 0),
+      state: 'return',
+      path: [{ x: m.x, y: m.y }, home],
+      trail: [home],
+      next: 1,
+      seat: 0,
+      time: 0,
+      sheltering: false,
+      blocked: 0,
+      home,
+    });
   }
 
   speed(m: Mover, dt: number): number {

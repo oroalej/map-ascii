@@ -246,7 +246,7 @@ import {
 } from './forage';
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
-import type { HoldReceipt, VisitorActs } from './hold';
+import type { HoldReceipt, LifeHold, VisitorActs } from './hold';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -267,6 +267,18 @@ import {
   type PetHome,
 } from './pet-habits';
 import { petRest, plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
+import { isPet, PETTING, Petting } from './petting';
+import {
+  liftable,
+  LIFTING,
+  overWater,
+  passerBy,
+  pickUp,
+  placesNear,
+  standAt,
+  type Lifted,
+  type Place,
+} from './lifting';
 import {
   chases,
   choosePlay,
@@ -737,6 +749,10 @@ export type LifeEnv = {
   gust?: CursorGust;
   pointerPeople?: ReadonlySet<object>;
   pointerDogs?: ReadonlySet<Mover>;
+  /** Who keeps still, and until when: pets under a hand, and whoever was just set down. */
+  still?: ReadonlyMap<Mover, number>;
+  /** Cats that don't mind the mouse, and until when (life/petting.ts). */
+  fond?: ReadonlyMap<Mover, number>;
   diagnostics?: LifeDiagnostics;
   /** Actual render scale, independent of synthetic movement clearance in benchmarks. */
   effectCellMeters?: number;
@@ -1116,6 +1132,15 @@ export class TileLife {
     this.bolts.set(m, { ...(this.bolts.get(m) ?? { x, y }), left: STARTLE.cat.seconds });
     this.catPointer?.delete(m);
     this.scenes.wake(m);
+  }
+  /** It runs from nothing any more. */
+  calm(m: Mover) {
+    this.bolts.delete(m);
+    this.catPointer?.delete(m);
+  }
+  /** Whether a resting cat runs from the mouse: not when it is fond of it, or the mouse comes softly. */
+  private shy(cat: Mover, env: LifeEnv | undefined) {
+    return (env?.gust?.strength ?? 0) > PETTING.startles && !env?.fond?.has(cat);
   }
   private fleeing(m: Mover) {
     return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
@@ -1653,6 +1678,15 @@ export class TileLife {
     if (this.recoveryLeaders.get(m.line) === m) this.recoveryLeaders.delete(m.line);
   }
 
+  /** Someone who stood about here is no longer one of those who do. */
+  releaseGatherer(g: Gatherer) {
+    leaveCircle(g, this.gatherers);
+    this.gatherers.splice(this.gatherers.indexOf(g), 1);
+    this.crossingWaits.release(g);
+    this.emoji.release(g);
+    this.momentHost.forget(g);
+  }
+
   /** Suspend leadership without discarding a frozen actor's checked retreat target. */
   prepareRecovery(active?: (m: Mover) => boolean, inspecting: object | undefined = this.inspected) {
     if (!this.recoveryLeaders.size) return;
@@ -2083,7 +2117,7 @@ export class TileLife {
    * A crossing, or another short walking line, joined to no other walking line at either end (no
    * mapped sidewalk): nobody lives there, or they would only pace back and forth across the road.
    */
-  private strandedWalk(line: number): boolean {
+  strandedWalk(line: number): boolean {
     const kind = this.geo.kinds[line]!;
     if (kind !== LifeLine.path && kind !== LifeLine.plaza) return false;
     const range = this.populationRange(line);
@@ -7212,6 +7246,8 @@ export class TileLife {
         if (
           !flee &&
           visit.state === 'rest' &&
+          !env?.still?.has(m) &&
+          this.shy(m, env) &&
           (m.x - this.tilePointer.x) ** 2 + (m.y - this.tilePointer.y) ** 2 <
             (POINTER.cat * this.tilePointer.cellMeters * this.perMeter) ** 2
         ) {
@@ -7341,6 +7377,10 @@ export class TileLife {
       if (this.inspected === m) {
         env?.diagnostics?.eligible(m, m.kind);
         env?.diagnostics?.hold(m, 'inspection');
+        continue;
+      }
+      if (env?.still?.has(m)) {
+        m.v = 0;
         continue;
       }
       if (!this.eligible[i]) continue;
@@ -7561,7 +7601,7 @@ export class TileLife {
             this.catPointer!.delete(m);
             flee = undefined;
           }
-          if (close && !flee && (m.pause > 0 || m.grooming)) {
+          if (close && !flee && (m.pause > 0 || m.grooming) && this.shy(m, env)) {
             flee = { left: POINTER.fleeSeconds };
             (this.catPointer ??= new WeakMap()).set(m, flee);
             this.pointerEvents.push({ owner: m, mood: 'scared' });
@@ -7591,6 +7631,10 @@ export class TileLife {
           if (bolt) bolt.off = true;
           const pace = bolt ? STARTLE.cat.pace : POINTER.fleePace;
           speeds[i] = m.v = Math.max(m.speed, pace * this.perMeter);
+        } else if (m.pointerDog && pointer) {
+          const speed = this.followPointer(m, pointer, fitsGround, dt);
+          if (speed === undefined) continue;
+          speeds[i] = speed;
         } else {
           const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
           const habit = this.habitOf(m, env);
@@ -9011,7 +9055,7 @@ export class TileLife {
     return (m.run ?? 0) > 0 ? runPace(m, RUN.speed, this.perMeter) : undefined;
   }
 
-  /** A dog going after the cursor: along its walking lines, to sit where it is nearest. */
+  /** A pet going after the cursor: along its walking lines, to sit where it is nearest. */
   private followPointer(
     m: Mover,
     pointer: FlockPointer,
@@ -9022,7 +9066,8 @@ export class TileLife {
       dx = pointer.x - pose.x,
       dy = pointer.y - pose.y;
     const distance = Math.hypot(dx, dy),
-      speed = Math.max(m.speed, DOG.trot.speed * this.perMeter),
+      pace = m.kind === 'cat' ? PETTING.follow.pace : DOG.trot.speed,
+      speed = Math.max(m.speed, pace * this.perMeter),
       tolerance = Math.max(0.5 * this.perMeter, speed * dt),
       along = dx * m.hx + dy * m.hy,
       to = m.from + m.dir;
@@ -10242,7 +10287,7 @@ export class LifeWorld {
     return true;
   }
   private tapPeople(
-    tap: LifeTap,
+    tap: Pick<LifeTap, 'at'>,
     reach: number,
     cap: number,
     moods: EmojiMood | readonly EmojiMood[],
@@ -10302,6 +10347,12 @@ export class LifeWorld {
       const pet = life.movers.find((m) => m === owner);
       if (pet?.kind === 'dog') return this.tapDog(life, pet, tap);
       if (pet?.kind === 'cat') {
+        if (this.petting.likes(pet)) {
+          life.pokeEmoji(pet, 'cat', 'happy', this.emojiClock);
+          return { mood: 'happy', temper: 0 };
+        }
+        this.called.forget(pet);
+        if (this.still.delete(pet)) pet.lying = false;
         life.bolt(pet, at);
         life.pokeEmoji(pet, 'cat', 'scared', this.emojiClock);
         return { mood: 'scared', temper: 1 };
@@ -10313,6 +10364,7 @@ export class LifeWorld {
     const clock = this.emojiClock;
     const resting = !dog.pointerDog && (dog.lying || dog.pause > 0);
     const clicks = this.called.click(dog, clock, tap.pointer !== 'mouse');
+    this.still.delete(dog);
     if (resting) {
       life.wake(dog, this.clock);
       life.pokeEmoji(dog, 'dog', 'yawn', clock);
@@ -10352,20 +10404,187 @@ export class LifeWorld {
       else life.requestEmoji(m, 'dog', 'bark', clock, 2.5, delay);
     });
   }
-  /** The clicked dogs on the map that are free to come; one that got there shows it is happy. */
+  /** The clicked and petted ones on the map that are free to come; one that got there shows it is happy. */
   private comingAlong() {
     const dogs = this.called.coming(this.emojiClock);
     if (!dogs.length) return dogs;
     const here = new Set<Mover>();
     for (const life of this.tiles.values())
       for (const m of life.movers) {
-        if (m.kind !== 'dog' || !dogs.includes(m) || !this.owns(life, m)) continue;
+        if (!isPet(m) || !dogs.includes(m) || !this.owns(life, m) || this.still.has(m)) continue;
         const wait = this.called.greeting(m, this.emojiClock);
-        if (wait !== undefined) life.requestEmoji(m, 'dog', 'happy', this.emojiClock, 2.5, wait);
+        if (wait !== undefined) life.requestEmoji(m, m.kind, 'happy', this.emojiClock, 2.5, wait);
         // One that was with a cart or a tree is on its way from there first (`LocalScenes.wake`).
         if ((life.scenes.visits.get(m)?.state ?? 'return') === 'return') here.add(m);
       }
     return dogs.filter((dog) => here.has(dog));
+  }
+  /** Who keeps still, and until when on `emojiClock`: petted animals, and whoever was set down. */
+  private readonly still = new Map<Mover, number>();
+  private readonly petting = new Petting();
+  private readonly lifted = new Set<Lifted>();
+  /** Takes up, goes on with or ends what the visitor holds, and says how that stands. */
+  private resolveHold(hold: LifeHold | undefined) {
+    if (hold?.id !== this.holdReceipt?.id) {
+      // Whatever isn't sent any more was let go, even if nobody said so.
+      if (this.petting.pet) this.stopPetting();
+      for (const lifted of this.lifted) this.letGo(lifted, 'back');
+      this.holdReceipt = hold && { id: hold.id, state: this.takeUp(hold) ? 'held' : 'refused' };
+    }
+    if (hold && this.holdReceipt?.state === 'held') this.goOn(hold);
+  }
+  private takeUp({ id, act, who, pointer }: LifeHold) {
+    const owner = this.inspection?.ownerOf(who);
+    if (!owner) return false;
+    if (act === 'lift') return this.lift(id, owner);
+    const found = this.tapOwner(owner);
+    if (!found || !isPet(found.mover)) return false;
+    const { life, mover } = found;
+    life.calm(mover);
+    this.called.forget(mover);
+    this.petting.begin(mover, pointer === 'mouse', this.emojiClock);
+    this.still.set(mover, Infinity);
+    return true;
+  }
+  private goOn({ id, at, done }: LifeHold) {
+    const { pet } = this.petting;
+    if (!pet) {
+      if (done)
+        for (const lifted of this.lifted) if (lifted.id === id) this.letGo(lifted, done, at);
+      return;
+    }
+    const life = this.tapOwner(pet)?.life;
+    if (!life || done) {
+      this.stopPetting();
+      this.holdReceipt = { id, state: 'over' };
+    } else if (this.petting.heart(this.emojiClock))
+      life.pokeEmoji(pet, pet.kind, 'love', this.emojiClock);
+  }
+  private stopPetting() {
+    this.still.set(this.petting.pet!, this.emojiClock + PETTING.after);
+    this.petting.end(this.called, this.emojiClock);
+  }
+  /** Whoever kept still for long enough goes on. */
+  private rouse() {
+    for (const [m, until] of this.still) {
+      if (until > this.emojiClock) continue;
+      this.still.delete(m);
+      m.pause = 0;
+      if (!isPet(m)) continue;
+      m.lying = false;
+      this.tapOwner(m)?.life.wake(m, this.clock);
+    }
+    this.petting.tick(this.emojiClock);
+  }
+  /** Takes someone off the map, into the visitor's hand (life/lifting.ts). */
+  private lift(id: number, owner: object) {
+    const someone = owner as Mover | Gatherer;
+    const life = [...this.tiles.values()].find(
+      ({ movers, gatherers }) =>
+        movers.includes(owner as Mover) || gatherers.includes(owner as Gatherer),
+    );
+    if (!life || !liftable(someone)) return false;
+    let mover: Mover | undefined;
+    let pose: Pose = someone;
+    if ('kind' in someone) {
+      if (life.scenes.hidden(someone)) return false;
+      mover = someone;
+      pose = life.pose(mover);
+      this.junctions.release(mover);
+      this.clearSeamRecovery(mover);
+      this.seamWait.delete(mover);
+      this.yieldingActors.delete(mover);
+      this.passingActors.delete(mover);
+      life.release(mover);
+      pickUp(mover);
+    } else {
+      mover = passerBy(life, someone);
+      if (!mover) return false;
+      life.releaseGatherer(someone);
+      this.inspection!.handOver(someone, mover);
+    }
+    const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
+    this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
+    const { reach, most } = LIFTING.stare;
+    this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
+    return true;
+  }
+  private letGo(lifted: Lifted, done: 'down' | 'back', at = lifted.from.at) {
+    const back = done === 'back';
+    const spot = back ? lifted.from : { ...lifted.from, at };
+    lifted.drop ??= { ...spot, back, since: this.emojiClock, next: 0 };
+  }
+  /** Sets whoever was let go down on the best place that is free, a few tries in each step. */
+  private setDown(guard: WorldGroundGuard) {
+    let tries: number = LIFTING.tries;
+    for (const lifted of this.lifted) {
+      const { drop, id } = lifted;
+      if (!drop) continue;
+      drop.places ??= placesNear(this.tiles.values(), lifted.mover, drop);
+      let place: Place | undefined;
+      while (!place && tries-- > 0 && drop.next < drop.places.length) {
+        const next = drop.places[drop.next++]!;
+        if (this.standsAt(lifted, next, guard)) place = next;
+      }
+      if (!place) {
+        if (drop.next < drop.places.length) continue;
+        if (drop.places.length && this.emojiClock - drop.since < LIFTING.patience) {
+          drop.next = 0;
+          drop.places = undefined;
+          continue;
+        }
+        if (!drop.back) {
+          lifted.drop = undefined;
+          this.letGo(lifted, 'back');
+          continue;
+        }
+        // No room even there: they turn up again out of sight, like anyone new.
+        lifted.life.pending.push({ mover: lifted.mover, at: lifted.life.elapsed });
+      }
+      this.lifted.delete(lifted);
+      if (this.holdReceipt?.id === id)
+        this.holdReceipt = { id, state: 'over', landed: this.landing(drop, place) };
+    }
+  }
+  private landing(drop: NonNullable<Lifted['drop']>, place?: Place): HoldReceipt['landed'] {
+    if (!place) return 'gone';
+    if (drop.back) return 'back';
+    if (!place.on && !place.open && this.inWater(drop.at)) return 'water';
+    return place.open || place.way <= LIFTING.there ? 'there' : 'near';
+  }
+  private inWater(at: readonly [number, number]) {
+    for (const life of this.tiles.values()) {
+      const p = lngLatToTile(life.tile, ...at);
+      if (!inTile(p) || !this.owns(life, p)) continue;
+      const o = this.groundTerrain!.origins.get(life)!;
+      const { perMeter } = life;
+      const body = segmentBody(p, p);
+      body.x = o.x + (p.x / perMeter) * o.scale;
+      body.y = o.y + (p.y / perMeter) * o.scale;
+      return this.groundTerrain!.water.hits([body]) || overWater(life, p, p);
+    }
+    return false;
+  }
+  /** Whether there is room for them at a place, and if so they stand there, dazed. */
+  private standsAt({ mover, pace, drop }: Lifted, place: Place, guard: WorldGroundGuard) {
+    const { life, open } = place;
+    const trial = standAt(mover, place, drop!);
+    if (!trial || !inTile(trial) || !this.owns(life, trial)) return false;
+    if (life.population >= MAX_TILE_AGENTS) return false;
+    if (mover.kind === 'vehicle' && !life.junctionIndex.canSpawnVehicle(trial)) return false;
+    if (mover.kind === 'person' && !this.canIdle(life, trial)) return false;
+    if (open && !life.scenes.canCross(trial, place)) return false;
+    // Drawn larger than life where cells are wide, they only need the room they really take up.
+    if (!guard(life, trial, trial, undefined, false, mover)) return false;
+    Object.assign(mover, trial, { speed: pace * life.perMeter, pause: LIFTING.dizzy });
+    life.movers.push(mover);
+    if (open) life.scenes.setDown(mover, place);
+    guard.remove(mover);
+    guard(life, mover, mover);
+    this.still.set(mover, this.emojiClock + LIFTING.dizzy);
+    const subject = mover.kind === 'person' ? 'person' : 'driver';
+    life.pokeEmoji(mover, subject, 'dizzy', this.emojiClock);
+    return true;
   }
   private readonly patience = new Patience();
   /** Parked cars whose alarm is going: since when and until when, on `emojiClock`. */
@@ -11498,6 +11717,10 @@ export class LifeWorld {
     this.signalPresses = undefined;
     this.barkUntil = undefined;
     this.called.clear();
+    this.petting.clear();
+    this.still.clear();
+    this.lifted.clear();
+    this.holdReceipt = undefined;
     this.tapSources?.clear();
     this.tapReceipts = undefined;
     this.peddlerGeneration++;
@@ -13560,6 +13783,7 @@ export class LifeWorld {
     this.crossingCellMeters = cellMeters;
     if (clamped === 0) {
       this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
+      this.resolveHold(acts?.hold);
       this.stepEventTaps(0, zoom);
       this.sampleFolklore(weather, 0, pointer, cellMeters);
       return;
@@ -13570,6 +13794,8 @@ export class LifeWorld {
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
+    this.resolveHold(acts?.hold);
+    if (this.still.size || this.petting.fond.size) this.rouse();
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.pruneRetired();
     if (!this.tiles.size) {
@@ -13620,6 +13846,8 @@ export class LifeWorld {
     this.sampleFolklore(weather, Math.max(0, dt), pointer, cellMeters);
     const folklore = this.folklore.manananggal;
     if (folklore && folklore.alpha > 0.001) env.folkloreDisturber = folklore;
+    if (this.still.size) env.still = this.still;
+    if (this.petting.fond.size) env.fond = this.petting.fond;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
@@ -13648,6 +13876,7 @@ export class LifeWorld {
           if (
             m.kind !== 'dog' ||
             called.includes(m) ||
+            this.still.has(m) ||
             !this.owns(life, m) ||
             !life.visibleMover(m, this.lastLevels, this.lastCrowd) ||
             life.scenes.visits.has(m)
@@ -13997,7 +14226,7 @@ export class LifeWorld {
         if (m.kind === 'vehicle') guard(source, m);
       }
     }
-    // A clicked dog goes on into the next tile, so that the visitor can lead it around the city.
+    // Whoever comes along goes on into the next tile, so the visitor can lead them around the city.
     for (const dog of called) {
       const source = owners.find((life) => life.movers.includes(dog));
       const target = source && ownerAt(source, dog);
@@ -14052,6 +14281,7 @@ export class LifeWorld {
     section('stepTransfers');
     if (!shows || shows('train')) this.stepArrivals(clamped);
     this.retireStalled();
+    if (this.lifted.size) this.setDown(guard);
     this.admitBirths(clamped);
     if (this.emergencyDispatch && (!shows || shows('vehicle')) && this.viewContext) {
       const owners = this.emergencyOwners();
@@ -14952,6 +15182,7 @@ export class LifeWorld {
           }
           if (collectPuffs && effects?.sourceId !== undefined)
             this.actorSources.set(agent, effects.sourceId);
+          if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
@@ -15014,11 +15245,13 @@ export class LifeWorld {
                 : undefined,
             ...this.blown?.look(m, this.clock),
           };
+          if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
           owners?.set(m, agent);
         } else if (m.kind === 'dog' || m.kind === 'cat') {
           // Standing, sniffing, or lying down, it keeps still.
-          const still = m.pause > 0 || life.scenes.still(m);
+          const purrs = this.still.has(m);
+          const still = purrs || m.pause > 0 || life.scenes.still(m);
           const cat = m.kind === 'cat';
           // Cats sit (2) or groom (3); lying dogs use their resting silhouette (2).
           const stillFlap = cat ? (m.grooming ? 3 : 2) : m.lying ? 2 : 0;
@@ -15031,7 +15264,7 @@ export class LifeWorld {
             ahead,
             paint: m.paint,
             flap,
-            ...(still && { rest: petRest(m, life.scenes.still(m)) }),
+            ...(still && { rest: purrs ? 'purr' : petRest(m, life.scenes.still(m)) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
           });
         } else {
