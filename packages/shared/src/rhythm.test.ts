@@ -6,6 +6,7 @@ import {
   hasDistricts,
   placeShare,
   rhythmFor,
+  runtimeCityLife,
   shopHours,
   shopOpen,
   WINDOW_GROUPS,
@@ -81,6 +82,56 @@ describe('CityLife', () => {
     const tooMuch = { rhythm: { vehicle: [[8, 1.5]] }, source: 'x' };
     expect(CityLife.safeParse(tooMuch).success).toBe(false);
     expect(CityLife.safeParse({ rhythm: { bird: [[8, 1]] }, source: 'x' }).success).toBe(false);
+  });
+
+  it('checks the sounds and drops their sources at runtime', () => {
+    const bells = { places: ['osm:way/1', 'osm:relation/2'], angelus: ['06:00'], source: 'Bells' };
+    const roosters = { hours: { from: 22, to: 7 }, source: 'Roosters' };
+    const geckos = { hours: { from: 18, to: 5 }, source: 'Geckos' };
+    const cicadas = { hours: { from: 6, to: 18 }, months: [3, 4], source: 'Cicadas' };
+    const market = { places: ['osm:way/3'], hours: { from: 5, to: 19 }, source: 'Market' };
+    const videoke = { hours: { from: 16, to: 21 }, source: 'Videoke' };
+    const parse = (sounds: unknown) => CityLife.safeParse({ sounds, source: 'x' });
+
+    expect(runtimeCityLife(parse({ bells, roosters }).data!).sounds).toEqual({
+      bells: { places: bells.places, angelus: bells.angelus },
+      roosters: { hours: roosters.hours },
+    });
+    expect(runtimeCityLife(parse({ roosters }).data!).sounds).toEqual({
+      roosters: { hours: roosters.hours },
+    });
+    expect(runtimeCityLife(parse({ geckos, cicadas }).data!).sounds).toEqual({
+      geckos: { hours: geckos.hours },
+      cicadas: { hours: cicadas.hours, months: cicadas.months },
+    });
+    expect(runtimeCityLife(parse({ market, videoke }).data!).sounds).toEqual({
+      market: { places: market.places, hours: market.hours },
+      videoke: { hours: videoke.hours },
+    });
+    const allYear = { hours: cicadas.hours, source: cicadas.source };
+    expect(runtimeCityLife(parse({ cicadas: allYear }).data!).sounds).toEqual({
+      cicadas: { hours: cicadas.hours },
+    });
+    for (const bad of [
+      { bells: { ...bells, places: ['osm:way/1', 'osm:way/1'] } },
+      { bells: { ...bells, places: [] } },
+      { bells: { ...bells, places: ['osm:node/1'] } },
+      { bells: { ...bells, angelus: ['6:00'] } },
+      { bells: { places: bells.places } },
+      { roosters: { ...roosters, hours: { from: 5, to: 5 } } },
+      { geckos: { hours: geckos.hours } },
+      { geckos: { ...geckos, months: [3] } },
+      { cicadas: { ...cicadas, months: [] } },
+      { cicadas: { ...cicadas, months: [3, 3] } },
+      { cicadas: { ...cicadas, months: [0] } },
+      { cicadas: { ...cicadas, months: [13] } },
+      { cicadas: { ...cicadas, months: [3.5] } },
+      { market: { ...market, places: [] } },
+      { market: { places: market.places, source: 'x' } },
+      { videoke: { hours: videoke.hours } },
+      { crickets: roosters },
+    ])
+      expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 });
 

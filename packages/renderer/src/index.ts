@@ -51,7 +51,16 @@ import {
   zoomAround,
   type CameraLimits,
 } from './camera';
-import { classesIn, type RenderClass } from './classes';
+import { classesIn, classTally, type RenderClass } from './classes';
+import {
+  classCover,
+  classSides,
+  density,
+  fireworkBursts,
+  fixturePlaces,
+  type Interaction,
+  type Surroundings,
+} from './surroundings';
 import { DEFAULT_FONT } from './glyphs/atlas';
 import { cropTint } from './glyphs/select';
 import type { CropPass } from './passes';
@@ -220,6 +229,7 @@ import {
   prevailingWind,
   rainFor,
   stillWind,
+  WIND_PRESETS,
   windAt,
   type WindChoice,
   type WindNow,
@@ -267,6 +277,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
+export type { Interaction, SoundingAgent, Surroundings } from './surroundings';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -453,6 +464,8 @@ export type AtlasEventMap = {
     point: [number, number];
     lngLat: [number, number];
   };
+  /** Someone or something simulated answered a click or tap; landmarks answer with `click`. */
+  interact: Interaction;
   /** A flight reached its target (not sent when input cancels it). */
   flyend: CameraState;
   /**
@@ -575,6 +588,8 @@ export type Atlas = {
   /** What the renderer knows about a feature, once a tile containing it has loaded. */
   getFeature(featureId: string): FeatureInfo | undefined;
   getStats(): AtlasStats;
+  /** What is in view now, for sound. Read on demand: it draws and computes nothing. */
+  getSurroundings(): Surroundings;
   /** A detached diagnostic snapshot, or null when profiling is disabled. */
   getProfile(): AtlasProfile | null;
   resetProfile(): void;
@@ -1254,6 +1269,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let classesStale = false;
   let lastClassRead = -Infinity;
   let presentKey = '';
+  let classShares: Surroundings['cover'] = {};
+  let classPlaces: Surroundings['side'] = {};
 
   const readClasses = (now: number) => {
     if (!classesStale || !targets || now - lastClassRead < CLASS_READ_MS) return;
@@ -1275,7 +1292,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           classesStale = true;
           return;
         }
-        const classes = classesIn(texels);
+        const tally = classTally(texels);
+        classShares = classCover(tally);
+        classPlaces = classSides(texels, width);
+        const classes = classesIn(tally);
         const key = classes.join(',');
         if (key === presentKey) return;
         presentKey = key;
@@ -1540,6 +1560,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       drawnLife = lifeView();
       for (const { tap, action } of taps.consume(drawnLife?.tapReceipts, drawnLife?.generation)) {
+        const [lng, lat] = tap.at;
+        if (action === 'folklore') {
+          const figure = drawnLife?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
+          if (figure) emit('interact', { kind: action, figure, lng, lat });
+        } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
           if (requests.length < 4)
@@ -1687,6 +1712,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let shopsKey = '';
   /** The city's local time, minutes past midnight (`updateSun`), for shops' hours. */
   let cityMinutes = 12 * 60;
+  let cityWeekday = 0;
   let dismissal: number | null = null;
   /**
    * The lamps lit now (street and flood lamps, and the open shops) and which shops are open, as
@@ -2111,6 +2137,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
+    cityWeekday = local.weekday;
     dismissal = dismissalNow(local, options.cityLife);
     cityMonth = cityTime(now(), zone).month;
     const nextActivity = activityLevels(
@@ -3426,6 +3453,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             tapFollowed = true;
             startRide(agent);
           }
+          // Whoever was clicked is known at once; the rest answer from the simulation.
+          if (agent) emit('interact', { kind: 'agent', agent, lng: agent.lng, lat: agent.lat });
           taps.add(tap);
           drawDirty = true;
         },
@@ -3536,6 +3565,41 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         parallelCompile: !!gl.getExtension('KHR_parallel_shader_compile'),
         timerQuery: !!gl.getExtension('EXT_disjoint_timer_query_webgl2'),
       },
+    }),
+    getSurroundings: () => ({
+      zoom: camera.zoom,
+      bounds: viewBounds(),
+      watched: watch.watched() && !lost,
+      minutes: cityMinutes,
+      weekday: cityWeekday,
+      month: cityMonth,
+      sunAltitude: emojiSunAltitude ?? 90,
+      rain: currentRain(),
+      wind: reducedMotion
+        ? 0
+        : WIND_PRESETS[prevailingWind(life.wind, options.climate, cityMonth).strength],
+      agents: lifeActive() ? lifeAgents : [],
+      event: processions.find((p) => lifeActive() && p.id === lifeView()?.procession?.id)?.kind,
+      bursts:
+        programs?.fireworks && season?.fireworks && !reducedMotion
+          ? fireworkBursts(
+              programs.fireworks.shells,
+              programs.fireworks.display.flights,
+              canvas.width,
+            )
+          : [],
+      places: [
+        ...fixturePlaces(fixtures),
+        ...folklorePacket.sprites
+          .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
+          .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
+      ],
+      cover: classShares,
+      side: classPlaces,
+      shops: density(
+        viewBounds(),
+        shops.map(({ lamp }) => lamp),
+      ),
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

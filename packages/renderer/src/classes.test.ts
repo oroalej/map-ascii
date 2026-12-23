@@ -8,6 +8,7 @@ import {
   cellClassName,
   classDepths,
   classesIn,
+  classTally,
   classId,
   classVisibility,
   crownSurfaces,
@@ -75,7 +76,9 @@ describe('classesIn', () => {
         texel,
       ),
     );
-    expect(classesIn(texels)).toEqual(['marker_school', 'road_major']);
+    const tally = classTally(texels);
+    expect(tally[classId('road_major')]).toBe(2);
+    expect(classesIn(tally)).toEqual(['marker_school', 'road_major']);
   });
 });
 
