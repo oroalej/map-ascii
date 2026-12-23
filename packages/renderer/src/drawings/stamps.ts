@@ -123,7 +123,7 @@ const PARTS: Readonly<Record<string, readonly [Role, string]>> = {
 };
 
 /** `at` drawn with a margin of cleared ground round it, a character wide. */
-function framed(
+export function framed(
   cols: number,
   rows: number,
   at: (col: number, row: number) => readonly [Role, string] | undefined,
@@ -191,7 +191,10 @@ export function craftStamp(
   // all one body.
   const broadly = (width * (beam ?? 1)) / across;
   const outlined = broadly >= (beam ? 2.2 : 2.7);
-  const plan = ((beam ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
+  // What a garbage truck is shows from its outline on: before that, in how it is made in the large.
+  const garbage = craft === 'garbagetruck';
+  const plan =
+    ((beam || garbage ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
   // A small one takes every character it covers a good part of.
   const more = outlined ? 0 : wide * 0.4;
   // A slender one is still a character across, or it would have gaps.
@@ -291,6 +294,21 @@ export function craftStamp(
       ];
       if (near + over < 2) parts[i] = undefined;
     }
+  /** Whichever character is nearest to a place, `u` m ahead of its middle and `v` m to its right. */
+  const nearest = (u: number, v: number) => {
+    const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
+      y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
+    const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
+    let at = 0;
+    for (let i = 0; i < parts.length; i++)
+      if (parts[i] && !aboard.has(i) && apart(i) < apart(at)) at = i;
+    return at;
+  };
+  // At the back of a garbage truck its crew ride along, or there are bags in it.
+  const aboard = new Set<number>();
+  if (garbage)
+    for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
+  if (craft === 'roller' && length > along * 2.2) aboard.add(nearest(0, 0));
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -300,19 +318,14 @@ export function craftStamp(
       [-1, Role.tail],
     ] as const)
       for (const side of [-1, 1]) {
-        const u = (end * (length - along)) / 2,
-          v = (side * (width - across)) / 2;
-        const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
-          y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
-        const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
-        let at = 0;
-        for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
+        const at = nearest((end * (length - along)) / 2, (side * (width - across)) / 2);
         // A tiny one shows only which end is its front.
         if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
+    if (aboard.has(row * cols + col)) return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];
     const lamp = lamps.get(row * cols + col);
     if (lamp && outlined) return [lamp, lamp < Role.tail ? '*' : ':'];
     const [left, right, up, down] = [
@@ -394,6 +407,7 @@ export type Worn =
   | 'cane'
   | 'phone'
   | 'candle'
+  | 'sack'
   | PeddlerServing
   | 'buckets'
   | CarrierFigure;
