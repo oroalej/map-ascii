@@ -64,3 +64,8 @@ it('sets off the dogs in the yards around once it has rolled in', () => {
   expect(answer({ zoom: 14 })).toEqual([]);
   expect(answer({ past: true })).toEqual([]);
 });
+
+it('lets no dog bark at a thunder that came long ago, while the map or the storm was away', () => {
+  expect(thunder.step(storm())).toHaveLength(1);
+  for (const since of [30, 30.25]) expect(thunder.step(storm({ since }))).toEqual([]);
+});

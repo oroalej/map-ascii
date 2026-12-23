@@ -52,7 +52,8 @@ export class Thunder {
     }
     if (!this.rolling || since < thunder) return [];
     this.rolling = false;
-    return this.dogs(s, 1 - 0.5 * far);
+    // It came long ago if the storm was off or the map away since the strike.
+    return since < thunder + SEEN ? this.dogs(s, 1 - 0.5 * far) : [];
   }
 
   /** The dogs in the yards around, whether or not one is drawn, as with the roosters (mix.ts). */
