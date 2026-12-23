@@ -98,75 +98,76 @@ $ cart
 =
 # : p
 $ box-cart
- .-----. :  lllllll
+ .o---o. :  lwlllwl
 =|(O)O8| : wpdbdchp
  'o---o' :  pwpppwp
 -
 .---. : lllll
-|(O)| : pdbdp
+o(O)o : wdbdw
 |8oO| : phhcp
-'o=o' : pwdwp
+o-=-o : wpdpw
 -
    .---. :    lllll
-  /(O)/  :   pdbdp 
+  o(O)o  :   wdbdw 
  /O8o/   :  pchhp  
-='o-'    : wpwpp   
+=o--o    : wwppw   
 =
 =[oO] : wpbcp
 -
 [oO] : pbcp
- ""  :  ww 
+ ==  :  ww 
 -
  /oO] :  pbcp
-'""   : wdd  
+==    : ww   
 =
 # : p
 $ fry-cart
- .~~---. :  dSSdddd
+ .o~~-o. :  dwSSdwd
 =|(%)||* : wdwbwssH
  'o---o' :  dwdddwd
 -
 .---* : ddddH
-|(%)| : dwbwd
+o(%)o : wwbww
 |~||| : dSssd
-'o=o' : dwdwd
+o-=-o : wdwdw
 -
    .---* :    ddddH
-  /(%)/  :   dwbwd 
+  o(%)o  :   wwbww 
  /~||/   :  dSssd  
-='o-'    : wdwdd   
+=o--o    : wwddw   
 =
 =[%~* : wdbSH
 -
 [%~] : dbSd
- ""  :  ww 
+ ==  :  ww 
 -
  /%~* :  dbSH
-'""   : wdd  
+==    : ww   
 =
 # : p
 $ flatbed-cart
- [%%#=ii] :  psshhggp
-=[%##=!i] : wpshhhggp
+  o    o  :   w    w 
+ [%%#=::] :  psshhggp
+=[%##=::] : wpshhhggp
   o    o  :   w    w 
 -
-[iii] : pgggp
-[##=] : phhhp
+[:::] : pgggp
+o##=o : whhhw
 [%%%] : psssp
-'o=o' : pwdwp
+o-=-o : wpdpw
 -
-   .iii] :    pgggp
-  /##=/  :   phhhp 
+   .:::] :    pgggp
+  o##=o  :   whhhw 
  /%%%/   :  psssp  
-='o-'    : wpwpp   
+=o--o    : wwppw   
 =
-=[%#i : wpshg
+=[%#] : wpshp
 -
 [%#] : pshp
- ""  :  ww 
+ ==  :  ww 
 -
- /%#i :  pshg
-'""   : wdd  
+ /%#] :  pshp
+==    : ww   
 =
 # : p
 $ parasol

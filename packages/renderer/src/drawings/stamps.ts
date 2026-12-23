@@ -7,6 +7,7 @@
  * across the way they walk.
  */
 import type { PeddlerServing } from '@atlas/shared';
+import { SERVED } from '../characters';
 import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
@@ -66,6 +67,8 @@ export const Role = {
   glow: 29,
   /** An animal's eyes in the visitor's flashlight, in its second color (`eyed`). */
   eyes: 30,
+  /** What a vendor sold them, in one of `SERVED_COLORS`. */
+  food: 31,
 } as const;
 export type Role = number;
 
@@ -371,6 +374,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   L: Role.flame,
   u: Role.under,
   G: Role.glow,
+  e: Role.food,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };
@@ -467,6 +471,13 @@ export const ARTS = Object.fromEntries(
       ];
     }),
 ) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+// What was bought is held as a candle is, and is one character at any size.
+for (const [name, [glyphs]] of Object.entries(SERVED))
+  ARTS[name as PeddlerServing] = Array(4).fill(
+    ARTS.candle[0]!.map((art, facing) =>
+      art.map(([at, role]) => [at.replace('*', glyphs[facing]!), role.replace('L', 'e')]),
+    ),
+  );
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
 export function layered(arts: readonly Art[]): Art {

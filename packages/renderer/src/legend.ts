@@ -12,7 +12,6 @@ import {
   MOOD_GLYPHS,
   PEDDLER_SERVINGS,
   type AtlasClass,
-  type PeddlerServing,
 } from '@atlas/shared';
 import type { LegendFocus, LifeFocus } from './focus';
 import type { InView, Seen } from './in-view';
@@ -35,6 +34,7 @@ import {
   LINES,
   RAMPS,
   FITS,
+  SERVED,
   Stuff,
   STUFFS,
 } from './characters';
@@ -65,6 +65,8 @@ export type LegendEntry = {
   glyphs: string;
   /** Their CSS color. */
   color: string;
+  /** Each character's own, where they are told apart by it. */
+  colors?: readonly string[];
 };
 
 /** Separate geographic features from animated agents and illustrative events by stable identity. */
@@ -152,8 +154,6 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   chickens: '(#^ .',
   vendors: '{*}@',
 };
-/** What people walk off with from a vendor (drawings/figures/people.ts). */
-export const SERVED: Readonly<Record<PeddlerServing, string>> = { cup: 'U', cone: 'Y', stick: 'i' };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
 
 /** A color as the map's characters wear it. */
@@ -398,14 +398,20 @@ export function legendEntries(
       glyphs: '. * :',
       color: FIREFLIES,
     });
-  const served = PEDDLER_SERVINGS.filter((serving) => inView?.seen.includes(serving));
+  const served = PEDDLER_SERVINGS.filter((serving) => inView?.seen.includes(serving)).flatMap(
+    (serving) => {
+      const [glyphs, ...colors] = SERVED[serving];
+      return colors.map((color) => [glyphs[2]!, `#${color.toString(16)}`] as const);
+    },
+  );
   if (life && served.length)
     simulated({
       id: 'info:servings',
       classes: [],
       label: 'Street food in the hand (simulated)',
-      glyphs: served.map((serving) => SERVED[serving]).join(' '),
-      color: thing(theme.label),
+      glyphs: served.map(([glyph]) => glyph).join(''),
+      color: served[0]![1],
+      colors: served.map(([, color]) => color),
     });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
     simulated({

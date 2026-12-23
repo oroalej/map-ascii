@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InView, Seen } from './in-view';
-import { PEOPLE } from './drawings/figures/people';
-import { legendEntries, legendGroup, SERVED, type LegendEntryId } from './legend';
-import { FAR, inked, LINES, RAMPS, Stuff, STUFFS } from './characters';
+import { legendEntries, legendGroup, type LegendEntryId } from './legend';
+import { FAR, inked, LINES, RAMPS, SERVED, Stuff, STUFFS } from './characters';
 import { classId, type RenderClass } from './classes';
 import { normalizeFocus } from './focus';
 import { LETTERS } from './shaders/ascii';
@@ -579,19 +578,21 @@ describe('legendEntries life', () => {
 
   it('lists what people have from a vendor with its own characters, once someone has it', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
-      legendEntries('dark', 20, [], { life, inView: looking('people', ...seen) })
-        .filter(({ id }) => id === 'info:servings')
-        .map((entry) => [entry.glyphs, legendGroup(entry)]);
+      legendEntries('dark', 20, [], { life, inView: looking('people', ...seen) }).filter(
+        ({ id }) => id === 'info:servings',
+      );
+    const hex = (...colors: number[]) => colors.map((color) => `#${color.toString(16)}`);
+    const { cup, cone, stick, egg } = SERVED;
     expect(of(true)).toEqual([]);
-    expect(of(true, 'cup')).toEqual([['U', 'Simulated']]);
-    expect(of(true, 'stick', 'cup')).toEqual([['U i', 'Simulated']]);
+    expect(of(true, 'egg')).toMatchObject([{ glyphs: '0', colors: hex(egg[1]!) }]);
+    // Ice cream comes in three colors.
+    const [entry] = of(true, 'stick', 'cone', 'cup');
+    expect(entry).toMatchObject({ glyphs: 'O%%%/', color: hex(cup[1]!)[0] });
+    expect(entry!.colors).toEqual(hex(...[cup, cone, stick].flatMap(([, ...all]) => all)));
+    expect(new Set(entry!.colors).size).toBe(5);
+    expect(legendGroup(entry!)).toBe('Simulated');
     expect(of(false, 'cup')).toEqual([]);
     expect(legendEntries('dark', 20, [], { life: true }).map(({ id }) => id)).not.toContain('info:servings'); // prettier-ignore
-    // As they are drawn.
-    for (const [name, glyph] of Object.entries(SERVED)) {
-      const art = PEOPLE.split(`$ ${name}\n`)[1]!.split('$ ')[0]!;
-      expect(art.match(new RegExp(` ${glyph} +: `, 'g')), name).toHaveLength(12);
-    }
   });
 
   it('keeps whoever is in focus while they are off the screen', () => {

@@ -1,6 +1,8 @@
+import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
+import { SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
@@ -1008,11 +1010,42 @@ const count = (glyph: string, over: Partial<VisibleAgent>, zoom = 21, inspection
 it('puts what a vendor sold in the hand of whoever has it, up close and from afar', () => {
   for (const zoom of [21, 20, 19.5, 19])
     for (const [holds, glyph] of [
-      ['cup', 'U'],
-      ['cone', 'Y'],
-      ['stick', 'i'],
+      ['cup', 'O'],
+      ['cone', '%'],
+      ['egg', '0'],
     ] as const)
       expect(count(glyph, { holds }, zoom), `${holds} at ${zoom}`).toBe(1);
+  // Where people are a dot each there is nothing of it, and further out nothing of them.
+  const from = (zoom: number) =>
+    draw(frameOf([agent(0, 0, { ...person(), holds: 'egg' })], { camera: { ...camera, zoom } }));
+  const made = stamps.length;
+  expect(from(17.8)).toHaveLength(1);
+  expect(stamps.slice(made).filter((stamp) => stamp.includes(String(letter('0'))))).toEqual([]);
+  expect(from(16)).toEqual([]);
+});
+
+it('gives each person one of the colors of what they have, always the same', () => {
+  const colorOf = (holds: PeddlerServing, inspectionId: number) => {
+    const [one] = draw(frameOf([agent(0, 0, { ...person(), holds, inspectionId })]));
+    return SERVED_COLORS[(one!.flags >> Flag.beacon) & 15];
+  };
+  const ids = Array.from({ length: 30 }, (_, i) => 72400 + i);
+  for (const holds of PEDDLER_SERVINGS) {
+    const [, ...colors] = SERVED[holds];
+    const given = ids.map((id) => colorOf(holds, id));
+    expect(new Set(given), holds).toEqual(new Set(colors));
+    expect(ids.map((id) => colorOf(holds, id))).toEqual(given);
+  }
+  expect(agentFragment()).toContain(`served[${SERVED_COLORS.length}]`);
+});
+
+it('has a vendor on foot carry the lamp that is lit, and none by day', () => {
+  const vendor = (lamp: number) => ({
+    ...person({ figure: 'basket' }),
+    peddler: { id: 'x', label: 'X', prop: 'basket' as const, parasol: 0, lamp },
+  });
+  expect(count('*', vendor(1))).toBe(1);
+  expect(count('*', vendor(0))).toBe(0);
 });
 
 it('sets the buckets of a vendor who sells down before them, without their pole', () => {

@@ -4,7 +4,9 @@
  * small texture, which holds every one drawn so far at this zoom. What is parked goes into the picks,
  * on the ground's own characters; whoever moves glides between them (glide.ts).
  */
+import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
+import { SERVED, SERVED_COLORS } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -203,8 +205,7 @@ const RATES: Partial<Record<FigureName, number>> = {
 };
 /** The third color of a stall by what it sells: greens, fish, bread, or skewers off the grill. */
 const STOCKS = [0x7fbf4d, 0xb9cbd6, 0xc98a4b, 0xd0553a];
-/** Purple yam ice cream, and the flowers of a shrine. */
-const UBE = 0xb58ae0;
+/** The flowers of a shrine. */
 const FLOWERS = 0xf08fb0;
 /** What a dog or a cat may have patches of; one in four is all one color. */
 const COATS = [0x6b5140, 0xece4d4, 0xb98a5a];
@@ -435,14 +436,17 @@ const WORN = {
   stick: 4096,
   /** A vendor's, set down. */
   buckets: 8192,
+  egg: 16384,
 } as const satisfies Record<Worn, number>;
 /** What can still be told from further away. */
 const TELLING = ~(WORN.candle - 1);
-/** What someone has in their hands, or has just set down before them. */
+/** What someone has in their hands, or has just set down before them: a vendor on foot, a lamp. */
 const handOf = ({ holds, torch, peddler }: VisibleAgent): Worn | undefined =>
   peddler?.stand?.ready && peddler.prop === 'pole-buckets'
     ? 'buckets'
-    : (holds ?? (torch ? 'phone' : undefined));
+    : peddler?.lamp && !isPeddlerCart(peddler.prop)
+      ? 'candle'
+      : (holds ?? (torch ? 'phone' : undefined));
 /** `drawing` with what is `worn` over it, for one of the `SIZES` and `FACINGS`. */
 const dressed = (drawing: Art, worn: number, size: number, facing: number, step: number) =>
   layered([
@@ -841,6 +845,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (waits && !pose && !crowd) aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
     }
     if (size > 1) worn &= TELLING;
+    const [, ...colors] = SERVED[hand as PeddlerServing] ?? [];
+    if (colors.length)
+      flags |=
+        SERVED_COLORS.indexOf(colors[Math.floor(ownOf(who, 8) * colors.length)]!) << Flag.beacon;
     figure(drawn, step, x, y, paintOf(paint), legs, 0, crown, worn);
     aside = 0;
     if (!hat || hatAt === undefined) return;
@@ -1277,7 +1285,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const ahead = peddlerCartOffset(peddler.prop);
       body = true;
       const [cx, cy] = [x + fx * ahead, y + fy * ahead];
-      figure(peddler.prop, 0, cx, cy, paint, CREAM, 0, UBE);
+      figure(peddler.prop, 0, cx, cy, paint, CREAM, 0, SERVED.cone[1]);
       if (peddler.parasol > 0.5) {
         flags |= Flag.bare;
         riding = true;

@@ -4,6 +4,7 @@
  * is. What stands goes right into the picks; whoever glides goes onto a sheet of their own, `u_apart`,
  * from which they are printed between the ground's characters (shaders/drawings/glide.ts).
  */
+import { SERVED_COLORS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
 import { SUB } from '../../glyphs/select';
@@ -26,7 +27,10 @@ export const Flag = {
   candle: 1 << 13,
   /** The ground is not cleared around it. */
   bare: 1 << 18,
-  /** The color of its beacon's two halves, two bits each: dark, red, blue or white. */
+  /**
+   * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
+   * of `SERVED_COLORS` what they hold has.
+   */
   beacon: 14,
 } as const;
 
@@ -137,6 +141,7 @@ flat in float v_rain;
 ${shownGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
+const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => vec([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
 }
@@ -205,6 +210,7 @@ void main() {
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};
