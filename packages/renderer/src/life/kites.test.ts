@@ -103,6 +103,19 @@ describe('when kites fly', () => {
     expect(look(new Kites(), at(flying))).toEqual(agents);
   });
 
+  it('has the parties of the year on screen, and none on the ground of another', () => {
+    const kites = new Kites();
+    const [{ tile, geo }] = one.tiles as [(typeof FOUR)[number]];
+    const seen = (time: number, era: number | undefined, ground: LifeGeometry) =>
+      look(kites, at(time, { tiles: [{ tile: { ...tile, ...(era && { era }) }, geo: ground }] }));
+    const [then, built] = [seen(flying, 1950, geo), new LifeBuilder().finish()];
+    expect(then.some(isKite)).toBe(true);
+    // One of the two tiles is always there: the next one comes in the frame the last one goes.
+    expect(seen(flying + 1, undefined, built)).toEqual([]);
+    expect(seen(flying + 2, 1990, built)).toEqual([]);
+    expect(seen(flying, 1950, geo)).toEqual(then);
+  });
+
   it('has them apart, few in view, for a quarter of an hour or so, and always some', () => {
     const many = fields(5, farm);
     const stays = new Map<string, number>();

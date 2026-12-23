@@ -10,9 +10,9 @@ import {
   tileToLngLat,
   utilitySeed,
   type LngLat,
-  type TileAddress,
 } from '@atlas/shared';
 import type { TilePoint } from '../raster/geometry';
+import { tileKey, type TileId } from '../tiles';
 import type { Cloudburst } from './cloudburst';
 import { CellBit } from './config';
 import { drawSeedOf, sample } from './exhaust';
@@ -82,7 +82,7 @@ const POINTS = 5;
 /** Between the friends' few steps aside, how long those take, s, and how far, m. */
 const ASIDE = { every: 11, takes: 1.4, far: 1.5, chance: 0.5 } as const;
 
-type KiteTile = { tile: TileAddress; geo: LifeGeometry };
+type KiteTile = { tile: TileId; geo: LifeGeometry };
 export type KiteInput = {
   tiles: readonly KiteTile[];
   /** Shared seconds. */
@@ -253,7 +253,8 @@ export class Kites {
       const turn = Math.floor((time - x * KITES.later) / KITES.turn);
       // Like a checkerboard: tiles side by side never have one at the same time.
       if (z !== KITE_GROUND.zoom || (x + y + turn) & 1) continue;
-      const key = `${x}/${y}/${turn}`;
+      // Another year has other ground, and so other parties.
+      const key = `${tileKey(entry.tile)}/${turn}`;
       let party = this.parties.get(key);
       if (!party) {
         party = fair ? partyIn(entry, turn, input) : undefined;
@@ -278,7 +279,7 @@ export class Kites {
           lat > bounds[3] + reach)
       )
         continue;
-      if (!input.owns || input.owns(party, party.spot)) inView.push(party);
+      if (!input.owns || input.owns(entry, party.spot)) inView.push(party);
     }
     this.parties = parties;
     // Whoever is there already stays, whoever else comes into view.
