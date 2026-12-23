@@ -38,8 +38,8 @@ export type InputIntents = {
   pointerActivity?: (left: boolean) => void;
   /** A click or tap at (x, y): a press and release that barely moved. */
   tap: (point: [number, number], pointerType: string) => void;
-  /** Whether a quick second tap here is one more tap, on someone being poked, and not a zoom. */
-  poking?: (point: [number, number]) => boolean;
+  /** Whether a quick second tap here is one more tap, as on someone being poked, and not a zoom. */
+  poking?: (point: [number, number], pointerType: string) => boolean;
   /** One pointer went down: what may come of it if it stays put, if anything. */
   press?: (point: [number, number], pointerType: string) => Press | undefined;
   /** A quick, long drag was let go. It has panned the map like any other. */
@@ -220,7 +220,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
         lastTap &&
         e.timeStamp - lastTap.time < DOUBLE_TAP_MS &&
         Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_SLOP &&
-        !intents.poking?.([x, y]);
+        !intents.poking?.([x, y], e.pointerType);
       if (double) {
         lastTap = null;
         intents.zoom(1, fromCenter({ x, y }));

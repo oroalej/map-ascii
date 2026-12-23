@@ -265,6 +265,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
+import type { LampFixture, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
@@ -1408,7 +1409,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Whoever is petted or carried, as the simulation is told of it. */
   const hands = new HoldLine();
   /** The brownout there is, if any. */
-  const currentOutage = (): Outage | undefined => undefined;
+  const currentOutage = (): Outage | undefined => power?.outage;
   const isDark = () => {
     const outage = currentOutage();
     return !!outage && outAt(outage, [camera.lng, camera.lat], performance.now());
@@ -1867,22 +1868,41 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * The lamps lit now (street and flood lamps, and the open shops) and which shops are open, as
    * a key; worked out again only when the lamps or the city's minute change.
    */
-  let lit = { lamps, shops, festiveLamps, minutes: NaN, all: [] as VisibleLamp[], key: '' };
+  let lit = {
+    lamps,
+    shops,
+    festiveLamps,
+    minutes: NaN,
+    switches: 0,
+    all: [] as readonly VisibleLamp[],
+    key: '',
+  };
   const litNow = () => {
+    // The past has none to switch.
+    const mains = inPast() ? undefined : power;
+    const switches = mains?.version ?? 0;
     if (
       lit.lamps !== lamps ||
       lit.shops !== shops ||
       lit.minutes !== cityMinutes ||
+      lit.switches !== switches ||
       lit.festiveLamps !== festiveLamps
     ) {
       const open = shops.map((s) => shopOpen(s.hours, cityMinutes));
+      const all = [
+        ...lamps,
+        ...festiveLamps,
+        ...shops.filter((_, i) => open[i]).map((s) => s.lamp),
+      ];
       lit = {
         lamps,
         shops,
         minutes: cityMinutes,
+        switches,
         festiveLamps,
-        all: [...lamps, ...festiveLamps, ...shops.filter((_, i) => open[i]).map((s) => s.lamp)],
-        key: open.map((o) => (o ? '1' : '0')).join('') + `/festive:${festiveLightVersion}`,
+        all: mains?.lit(all) ?? all,
+        key:
+          open.map((o) => (o ? '1' : '0')).join('') + `/festive:${festiveLightVersion}/${switches}`,
       };
     }
     return lit;
@@ -2107,6 +2127,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { drying: harvest.drying, covered: !harvest.spread, hour: Math.floor(cityMinutes / 60) }
       : undefined;
   };
+  /** The street hardware as it is drawn, with what stands dark marked so (power.ts). */
+  const shownFixtures = () => (inPast() || !power ? fixtures : power.fixtures(fixtures));
   const drawFixtures = (cellsDrawn: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
@@ -2115,7 +2137,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       themeRes,
       view(),
       placement,
-      fixtures,
+      shownFixtures(),
       lifeView()?.signalClock ?? 0,
       cellsDrawn,
       lifeView()?.signalOffsets,
@@ -2140,7 +2162,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const on = lampShow() > 0 && daylight < 0.75;
     const beams = on && lifeAgents.length > 0 && knobs.beams;
     const changed = on !== lampsShown;
-    // A shop opening or closing packs the lamps again.
+    // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
     const shopsChanged = key !== shopsKey;
     shopsKey = key;
@@ -2156,6 +2178,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       on ? litNow().all : [],
       beams ? lifeAgents : [],
       changed || shopsChanged || cellsDrawn,
+      on && currentOutage() ? power!.mark : undefined,
     );
     lampsShown = on;
     beamsShown = beams;
@@ -2188,6 +2211,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (programs?.fireworks) clearRequestedFireworks(programs.fireworks.display);
     clearFolklore();
     lifeHover.clear();
+    power?.end();
     season = next;
     // A replay belongs to its season: showing another season ends it.
     const run = lifeView()?.procession;
@@ -2345,6 +2369,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       !nextSun !== !sun
     ) {
       daylight = next;
+      power?.dawn(daylight);
       moon = nextMoon;
       cover = nextCover;
       activity = nextActivity;
@@ -2557,6 +2582,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let touch: typeof TouchModule | undefined;
   let touches: Touches | undefined;
   let touching: LiveTouch[] = [];
+  /** The streetlights someone has switched, and the brownout. It comes with them. */
+  let power: Power | undefined;
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -2578,10 +2605,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           import('./roads'),
           import('./drawings'),
           import('./touch'),
+          import('./power'),
         ]).then(
           (modules) => {
             [surfaces, roads, drawings, touch] = modules;
             touches = new touch.Touches();
+            power = new modules[4].Power();
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2695,6 +2724,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     tileCache.setEra(era);
     endRide();
     dropHold();
+    power?.end();
     clearHover();
     clearLifePointer();
     if (inPast() !== wasPast) {
@@ -2853,6 +2883,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (programs.waiting && !linking(programs)) {
       programs.waiting = false;
       drawDirty = true;
+    }
+    if (power?.busy) {
+      const { version } = power;
+      if (power.tick(now, !lifeActive())) reportOutage(false);
+      if (power.version !== version) drawDirty = true;
     }
     const animating = animationDue(now, frameAnchor, Math.max(lastInput, carriedAt), {
       reducedMotion,
@@ -3244,7 +3279,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             followed: ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() ? drawnLife?.puffs : undefined,
             touches: touching,
-            fixtures,
+            fixtures: shownFixtures(),
             clock: {
               at: lifeView()?.signalClock ?? 0,
               offsets: lifeView()?.signalOffsets,
@@ -3514,6 +3549,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emit('input', { ...camera });
     };
 
+  const labelOver = (point: readonly [number, number]) =>
+    labelsCoverPoint(targets!, point, dpr, {
+      shiftX: labelGrid.shiftX,
+      shiftY: labelGrid.shiftY,
+      cellWidth: view().labelDev.w,
+      cellHeight: view().labelDev.h,
+    });
   /** Who is where in the picture on screen, for a click or a hold. */
   const shownFrame = (): TapCaptureFrame | undefined => {
     const target = targets,
@@ -3537,13 +3579,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       generation: drawnLife.generation,
       frame: drawnLife.tapFrame,
       folklore: folkloreQuads,
-      labelsCover: (p) =>
-        labelsCoverPoint(target, p, dpr, {
-          shiftX: labelGrid.shiftX,
-          shiftY: labelGrid.shiftY,
-          cellWidth: view().labelDev.w,
-          cellHeight: view().labelDev.h,
-        }),
+      labelsCover: labelOver,
     };
   };
 
@@ -3561,6 +3597,46 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       end: (broken) => hands.end(broken ? 'back' : 'down'),
     };
   };
+  /** The streetlight under a point, where it is dark enough for it to burn. */
+  const lampAt = (
+    point: readonly [number, number],
+    pointerType: string,
+  ): LampFixture | undefined => {
+    if (!power || !touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return;
+    if (!targets || flight || lost || inPast() || labelOver(point)) return;
+    // As far as its head reaches and a little further: a finger is not as sure as a mouse.
+    const [wide, tall] = asciiBox(camera.zoom, dpr),
+      least = (pointerType === 'mouse' ? 12 : 20) * dpr;
+    const reach = [
+      Math.max(2 * wide, least) / cellDev().w,
+      Math.max(1.5 * tall, least) / cellDev().h,
+    ] as const;
+    return power.lampAt(fixtures, groundAt(point), placement.toCell, reach, daylight);
+  };
+  const reportOutage = (on: boolean) => {
+    const [lng, lat] = power!.outage!.lamp;
+    emit('interact', { kind: 'outage', on, crowd: power!.crowd(lifeAgents), lng, lat });
+  };
+  const cutPower = (lamp: LampFixture) => {
+    // Of the whole window: the block may go on past the screen.
+    const tiles = tileCache.tilesToDraw(windowTiles.camera, windowTiles.size, false);
+    const streets = tiles.flatMap((tile) => {
+      const loaded = tile.z >= LIFE_TILE_MIN_ZOOM && tileCache.get(tile);
+      return loaded ? [{ tile, life: loaded.life }] : [];
+    });
+    power!.cut(lamp, streets, performance.now(), !lifeActive());
+    drawDirty = true;
+    reportOutage(true);
+  };
+  const switchLamp = (lamp: LampFixture) => {
+    const [lng, lat] = lamp.base;
+    const went = power!.press(lamp, performance.now(), !lifeActive());
+    drawDirty = true;
+    if (went === 'cut') cutPower(lamp);
+    else if (went === 'back') reportOutage(false);
+    else if (went) emit('interact', { kind: 'lamp', on: went === 'on', lng, lat });
+  };
+
   /** Who takes what a hold is on, each by its own rules. */
   const takers: {
     [Act in HoldThing['act']]?: (
@@ -3571,6 +3647,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   } = {
     pet: (thing, _point, pointerType) => hand(thing, pointerType),
     lift: (thing, _point, pointerType) => hand(thing, pointerType),
+    brownout(_thing, point, pointerType) {
+      const lamp = lampAt(point, pointerType);
+      if (!lamp || !power!.mayCut(lamp)) return;
+      cutPower(lamp);
+      return { end() {} };
+    },
   };
 
   /** What a press that stays put is on (touch/hold.ts), and which part takes it. */
@@ -3600,7 +3682,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       );
     },
     groundAt,
-    groundAct: () => 'rain',
+    groundAct(point, pointerType) {
+      const lamp = lampAt(point, pointerType);
+      return lamp && power!.mayCut(lamp) ? 'brownout' : 'rain';
+    },
     take(thing, point, pointerType) {
       const grip = takers[thing.act]?.(thing as never, point, pointerType);
       if (!grip) return;
@@ -3719,7 +3804,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         picker.hover(point);
       } else clearHover();
     },
-    poking: (point) => poking(point, performance.now()),
+    poking: (point, pointerType) =>
+      poking(point, performance.now()) || !!lampAt(point, pointerType),
     press: (point, pointerType) => {
       dropHold();
       if (!touch || !lifeRunning() || flight || camera.zoom < touch.TOUCH_ZOOM) return;
@@ -3745,9 +3831,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const signal = placement && tapSignalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
+      const lamp = lampAt(point, pointerType);
       tapFollowed = false;
       picker.click(point);
-      if (!eligible || !target || !source || !shown) return;
+      if (!eligible || !target || !source || !shown) {
+        // The light is no part of Life: it answers without it.
+        tapFollowed = !!lamp;
+        if (lamp) switchLamp(lamp);
+        return;
+      }
       const agents = lifeAgents;
       const standing = () =>
         epoch === tapEpoch &&
@@ -3793,6 +3885,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const agent = who === undefined ? undefined : agents[who];
           poked =
             agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
+          if (!agent && !placed && lamp) {
+            tapFollowed = true;
+            switchLamp(lamp);
+            return;
+          }
           if (!agent) {
             if (placed || !tapGround(tap, target, standing)) taps.add(tap);
             return;
@@ -3967,7 +4064,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       clearFolklore();
       host.invalidateFolklore();
       clearLifePointer();
-      if (settings.time !== undefined && settings.time !== life.time) livePause.reset();
+      if (settings.time !== undefined && settings.time !== life.time) {
+        livePause.reset();
+        power?.end();
+      }
       const wasEnabled = life.enabled;
       life = { ...life, ...settings };
       if (!life.enabled) endRide();
