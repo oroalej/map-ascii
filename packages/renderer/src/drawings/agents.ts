@@ -682,9 +682,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
 
   /** One character, right on the ground: with a margin, those of a rope would rub each other out. */
-  const mark = (glyph: string, x: number, y: number, paint: number) => {
+  const mark = (glyph: string, x: number, y: number, paint: number, glows = false) => {
     flags |= Flag.bare;
-    add(glyph, () => artStamp([[glyph, 'p']]), x, y, paint, paint, paint);
+    const role = glows ? 'G' : 'p';
+    add(`${glyph}${glows ? role : ''}`, () => artStamp([[glyph, role]]), x, y, paint, paint, paint);
   };
   /** A puff of smoke, `age` 0-1 of the way from its `fresh` color to its `thin` one. */
   const smoke = (
@@ -998,10 +999,40 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     mark('[', (left - 0.5) * box[0] - offset[0]!, y, FOLLOWED);
     mark(']', (right + 0.5) * box[0] - offset[0]!, y, FOLLOWED);
   };
+  /** What answers the visitor's clicks, in the layers that go with these agents. */
+  const touched = () => {
+    for (const touch of frame.touches ?? []) {
+      if (!touch.draw || (touch.layer === 'over') !== birds) continue;
+      const [x, y] = pxOf(...touch.at);
+      const on = { water: CellBit.boat, ground: CellBit.person, over: CellBit.bird }[touch.layer];
+      const at = (across: number, down: number) =>
+        [x + across * box[0], y + down * box[1]] as const;
+      body = driven = false;
+      touch.draw({
+        age: touch.age,
+        wide,
+        tall,
+        night: 1 - frame.daylight,
+        wind: frame.weather.wind,
+        mark(glyph, across, down, color, glows) {
+          flags = on;
+          mark(glyph, ...at(across, down), color, glows);
+        },
+        bird(across, down, [east, south], wings) {
+          flags = CellBit.bird;
+          [fx, fy] = [east / metersPerPx, south / metersPerPx];
+          const maya = BIRD_SPECIES_ORDER.indexOf('maya') * 6;
+          const paints = [vivid(feathers, maya), vivid(feathers, maya + 3)] as const;
+          figure('maya', WINGS[wings & 3]!, ...at(across, down), ...paints);
+        },
+      });
+    }
+  };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     if (frame.followed?.kind === 'bird') bracket(frame.followed);
+    touched();
     return !late;
   }
   forget();
@@ -1069,6 +1100,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     person(look, px, py, Math.floor(dice * 2 ** 31), 0, 0, true);
   }
   if (frame.followed && frame.followed.kind !== 'bird') bracket(frame.followed);
+  touched();
   return !late;
 }
 

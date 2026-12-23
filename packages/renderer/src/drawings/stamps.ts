@@ -61,6 +61,8 @@ export const Role = {
   /** A blinker while it is lit, beside whom it belongs to, and a brake lamp (`lamped`). */
   signal: 27,
   brake: 28,
+  /** Its paint, shining by itself: a window that has just been lit. */
+  glow: 29,
 } as const;
 export type Role = number;
 
@@ -365,6 +367,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   S: Role.steam,
   L: Role.flame,
   u: Role.under,
+  G: Role.glow,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };

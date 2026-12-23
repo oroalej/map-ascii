@@ -35,6 +35,11 @@ const PLACES: Record<Exclude<Interaction['kind'], 'agent' | 'folklore' | 'proces
   tree: { name: 'flutter' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
+  crown: { name: 'flutter' },
+  water: { name: 'splash' },
+  grass: { name: 'grains' },
+  knock: { name: 'button' },
+  bell: { name: 'bell' },
 };
 
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */

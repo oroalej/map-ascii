@@ -27,6 +27,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   return atlas;
 }
 import { LifeWorld } from './life/simulate';
+import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
 import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
@@ -1856,6 +1857,29 @@ describe('live motion preference', () => {
       // Twice a second, not every frame.
       expect(moves.mock.calls.length).toBeLessThan(11);
       expect(followed).toHaveBeenCalledOnce();
+    });
+
+    it('takes a quick miss beside them for one more poke, and a later one for the ground', async () => {
+      await click();
+      const added = vi.spyOn(TapQueue.prototype, 'add');
+      vi.mocked(TapCapture.captureTap).mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      const now = performance.now();
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(now + 200);
+      expect(input.intents!.poking!([12, 9])).toBe(true);
+      expect(input.intents!.poking!([60, 9])).toBe(false);
+      input.intents!.tap([12, 9], 'mouse');
+      expect(added.mock.lastCall![0]).toMatchObject({ agent: 0 });
+      expect(added.mock.lastCall![1]!.agent).toMatchObject({ kind: 'person' });
+      clock.mockReturnValue(now + 3000);
+      expect(input.intents!.poking!([12, 9])).toBe(false);
+      input.intents!.tap([12, 9], 'mouse');
+      expect(added.mock.lastCall![0]).not.toHaveProperty('agent');
+      clock.mockRestore();
     });
 
     it('zooms around them, and ends when the visitor drags, not when a tap slips', async () => {

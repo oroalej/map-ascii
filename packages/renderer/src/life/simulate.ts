@@ -10300,7 +10300,10 @@ export class LifeWorld {
                 this.tapPeople(tap, 10, 6, 'scared');
                 return true;
               },
-              agent: (target) => this.tapAgent(target, minutes, zoom, rain),
+              agent: (target) => {
+                this.tapAgent(target, minutes, zoom, rain);
+                return undefined;
+              },
               signal: (tap) => this.tapSignal(tap),
               procession: (tap) => this.tapProcession(tap, minutes, zoom),
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),

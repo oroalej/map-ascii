@@ -11,6 +11,7 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { LiveTouch } from '../touch/touches';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
 export type PickGrid = {
@@ -37,6 +38,8 @@ export type DrawingFrame = PickGrid & {
   followed?: VisibleAgent | undefined;
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
   puffs?: Float64Array | undefined;
+  /** What answers the visitor's clicks (touch.ts). */
+  touches?: readonly LiveTouch[] | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };

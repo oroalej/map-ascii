@@ -14,6 +14,8 @@ export type InputIntents = {
   pointerActivity?: (left: boolean) => void;
   /** A click or tap at (x, y): a press and release that barely moved. */
   tap: (point: [number, number], pointerType: string) => void;
+  /** Whether a quick second tap here is one more tap, on someone being poked, and not a zoom. */
+  poking?: (point: [number, number]) => boolean;
 };
 
 /** A press that moves less than this (CSS px) and ends within `TAP_MS` is a tap. */
@@ -101,7 +103,8 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
       const double =
         lastTap &&
         e.timeStamp - lastTap.time < DOUBLE_TAP_MS &&
-        Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_SLOP;
+        Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_SLOP &&
+        !intents.poking?.([x, y]);
       if (double) {
         lastTap = null;
         intents.zoom(1, fromCenter({ x, y }));

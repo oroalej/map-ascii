@@ -8,6 +8,7 @@ export type EmojiSubject = (typeof EMOJI_SUBJECTS)[number];
 export const EMOJI_MOODS = [
   'impatient',
   'angry',
+  'furious',
   'bored',
   'happy',
   'cool',
@@ -81,6 +82,7 @@ export type SeasonEmojiEntry = {
 export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   impatient: '😤',
   angry: '😠',
+  furious: '😡',
   bored: '😑',
   happy: '😊',
   cool: '😎',

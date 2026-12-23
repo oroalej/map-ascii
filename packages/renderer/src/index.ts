@@ -102,7 +102,7 @@ import {
   type BloomTarget,
 } from './bloom';
 import { startFlight, stepFlight, type Flight } from './flight';
-import { FOLLOW, followable, Ride, type FollowState } from './follow';
+import { FOLLOW, followable, POKE, Ride, type FollowState } from './follow';
 import {
   createMorphSnapshot,
   morphFragment,
@@ -226,6 +226,8 @@ import { deferredHost } from './life/deferred-host';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import { EmojiController, type EmojiInView } from './life/emoji-view';
+import type * as TouchModule from './touch';
+import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
@@ -878,8 +880,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const cursorRipplesEnabled = () => camera.zoom >= 18 && knobs.waterDetail;
   let cursorCrownDirty = false;
   let cursorCrownActive = false;
+  /** Where the mouse is while a dog is followed, which goes after it: nothing else is hovered then. */
+  let leash: readonly [number, number] | null = null;
   function clearLifePointer() {
     cursorCrownDirty ||= cursorCrownActive;
+    leash = null;
     lifeHover.pointer(null);
     cursorEffects.clear();
     pointerProjection = null;
@@ -924,10 +929,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     () => performance.now(),
     cueReads,
   );
+  /** The moods over whoever moves, and those over what was clicked (touch.ts), which go out together. */
+  let moods: EmojiInView[] = [],
+    touchMoods: EmojiInView[] = [];
   const emoji = new EmojiController(
     readback,
     gl.COLOR_ATTACHMENT0,
-    (cues) => emit('emojichange', overHead(cues)),
+    (cues) => {
+      moods = overHead(cues);
+      emit('emojichange', [...moods, ...touchMoods]);
+    },
     () => performance.now(),
     cueReads,
     () => speechPoints,
@@ -1353,6 +1364,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     { processions, emergency: options.emergency },
   );
   const taps = new TapQueue();
+  /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
+  let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
+  const poking = (point: readonly [number, number], at: number) =>
+    !!poked &&
+    at - poked.at < POKE.againMs &&
+    Math.hypot(point[0] - poked.point[0], point[1] - poked.point[1]) < POKE.slop;
   let carnivalBoosts: CarnivalBoosts | undefined;
   let candleFlare: CandleFlare | undefined;
   let requestedFireworks: FireworkRequest[] | undefined;
@@ -1364,6 +1381,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     taps.clear();
     requestedFireworks = undefined;
     if (!lifeActive() || lost) {
+      touches?.clear();
       carnivalBoosts = undefined;
       candleFlare = undefined;
       if (programs?.fireworks) clearRequestedFireworks(programs.fireworks.display);
@@ -1467,7 +1485,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     at: readonly [number, number];
   } | null = null;
   const lifePointer = (size: { width: number; height: number }) => {
-    const point = lifeHover.pointerPoint;
+    const point = lifeHover.pointerPoint ?? leash;
     if (!point) {
       pointerProjection = null;
       return undefined;
@@ -1509,9 +1527,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (flight) clearTaps();
       const tapBatch = taps.batch(drawnLife?.generation);
       const stepDelta = lifePause.delta;
-      if (pointer && lifeHover.pointerPoint)
+      const pointed = lifeHover.pointerPoint ?? leash;
+      if (pointer && pointed)
         cursorEffects.move(
-          lifeHover.pointerPoint,
+          pointed,
           pointer,
           at,
           { w: drawnCell.width, h: drawnCell.height },
@@ -1599,12 +1618,25 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.accepted(tapBatch);
       }
       drawnLife = lifeView();
-      for (const { tap, action } of taps.consume(drawnLife?.tapReceipts, drawnLife?.generation)) {
+      for (const { tap, action, reply, note } of taps.consume(
+        drawnLife?.tapReceipts,
+        drawnLife?.generation,
+      )) {
         const [lng, lat] = tap.at;
         if (action === 'folklore') {
           const figure = drawnLife?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
           if (figure) emit('interact', { kind: action, figure, lng, lat });
-        } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
+        } else if (note?.agent) {
+          const { agent } = note;
+          emit('interact', {
+            kind: 'agent',
+            agent,
+            ...(reply && { reply }),
+            lng: agent.lng,
+            lat: agent.lat,
+          });
+        } else if (!action) note?.otherwise?.();
+        else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
           if (requests.length < 4)
@@ -1740,6 +1772,31 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       },
       now,
     );
+  };
+
+  /** Whoever comes to a window has a bubble of their own, which stays over the window. */
+  const reportTouchMoods = () => {
+    const shown = emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera;
+    const project = shown && viewportFor(drawnCamera!, drawnSize).project;
+    const next: EmojiInView[] = [];
+    for (const { id, at, age, bubble } of touching) {
+      if (!project || !bubble || age < bubble.from || age >= bubble.to) continue;
+      const [x, y] = project([...at]) as [number, number];
+      const up = (bubble.up ?? 1) * asciiBox(camera.zoom, 1)[1];
+      next.push({
+        id: `touch/${id}`,
+        subject: bubble.subject ?? 'person',
+        mood: bubble.mood,
+        point: [Math.round(x), Math.round(y - up)],
+      });
+    }
+    if (!next.length && !touchMoods.length) return;
+    const same = (a: EmojiInView, b: EmojiInView | undefined) =>
+      a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();
+    if (next.length === touchMoods.length && next.every((cue, i) => same(cue, touchMoods[i])))
+      return;
+    touchMoods = next;
+    emit('emojichange', [...moods, ...touchMoods]);
   };
 
   // Streetlights (life/lights.ts): the lamps of the tiles on screen, lit from dusk. They are
@@ -2443,6 +2500,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let roads: typeof RoadsModule | undefined;
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
+  /** What answers a click on the map itself (touch.ts), and what of it is under way. */
+  let touch: typeof TouchModule | undefined;
+  let touches: Touches | undefined;
+  let touching: LiveTouch[] = [];
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -2459,9 +2520,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!surfaces) {
       if (!surfacesAsked) {
         surfacesAsked = true;
-        Promise.all([import('./surfaces'), import('./roads'), import('./drawings')]).then(
+        Promise.all([
+          import('./surfaces'),
+          import('./roads'),
+          import('./drawings'),
+          import('./touch'),
+        ]).then(
           (modules) => {
-            [surfaces, roads, drawings] = modules;
+            [surfaces, roads, drawings, touch] = modules;
+            touches = new touch.Touches();
             surfacesLoaded = drawDirty = true;
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -2774,6 +2841,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       const v = view();
+      touching = touches?.now(now) ?? [];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -2787,7 +2855,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           now,
           still.at,
           stillCostMs,
-          folkloreQuads.length || (season?.fireworks && camera.zoom < FIREWORKS.hideZoom)
+          folkloreQuads.length ||
+            (season?.fireworks && camera.zoom < FIREWORKS.hideZoom) ||
+            touching.some(({ shake }) => shake)
             ? LIVELY_FRAME_MS
             : STILL_FRAME_MS,
         );
@@ -3115,6 +3185,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             followed: ride?.find(lifeAgents)?.agent,
             puffs: lifeActive() ? drawnLife?.puffs : undefined,
+            touches: touching,
             fixtures,
             clock: {
               at: lifeView()?.signalClock ?? 0,
@@ -3267,6 +3338,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
     reportCues('speech', performance.now());
     reportCues('emoji', performance.now());
+    reportTouchMoods();
     profiler?.end();
   };
   raf = requestAnimationFrame(frame);
@@ -3380,6 +3452,58 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emit('input', { ...camera });
     };
 
+  /**
+   * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
+   * where nothing can be read, and the tap is only the simulation's.
+   */
+  const tapGround = (
+    tap: Parameters<TapQueue['add']>[0],
+    target: CellTargets,
+    current: () => boolean,
+  ): boolean => {
+    if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
+    const perPx = metersPerCssPx(camera) / dpr;
+    touch.readGround(
+      readback,
+      tap.at,
+      {
+        targets: target,
+        cell: placement.toCell(...tap.at),
+        cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
+        attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
+        featureAt: (index) => source.feature(index) ?? null,
+      },
+      (ground) => {
+        if (!current()) return;
+        const at = performance.now();
+        const reaction =
+          ground &&
+          touch!.react(ground, {
+            zoom: camera.zoom,
+            night: 1 - daylight,
+            minutes: cityMinutes,
+            wind: worldWind((at - start) / 1000),
+            past: inPast(),
+            factual: interactive,
+            again: touches!.press(touch!.nameOf(ground), at),
+          });
+        if (!reaction) {
+          taps.add(tap);
+          return;
+        }
+        touches!.add(reaction.touches, at);
+        drawDirty = true;
+        const [lng, lat] = tap.at;
+        const answer = () => emit('interact', { ...reaction.reply, lng, lat });
+        // A lawn is also where rice falls and fireworks start, which are heard instead.
+        const lawn = ground.kind === 'grass';
+        if (!lawn) answer();
+        taps.add({ ...tap, ground: ground.kind }, lawn ? { otherwise: answer } : undefined);
+      },
+    );
+    return true;
+  };
+
   const detachInput = attachInput(canvas, {
     pan: (dx, dy, pinch) => {
       if (ride) {
@@ -3416,11 +3540,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             cursorRipplesEnabled(),
           );
       } else clearLifePointer();
+      if (point && ride?.kind === 'dog' && !flight && lifeRunning()) leash = point;
       if (point && !ride) {
         pointerOver = true;
         picker.hover(point);
       } else clearHover();
     },
+    poking: (point) => poking(point, performance.now()),
     tap: (point, pointerType) => {
       const eligible =
         lifeActive() &&
@@ -3447,6 +3573,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       picker.click(point);
       if (!eligible || !target || !source || !raster) return;
       const agents = lifeAgents;
+      const current = () =>
+        epoch === tapEpoch &&
+        lifeActive() &&
+        !flight &&
+        !lost &&
+        targets === target &&
+        speechGeometry === geometry &&
+        camera === capturedCamera &&
+        drawnLife?.generation === source.generation;
       rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
       const reading = captureTap(
         point,
@@ -3490,26 +3625,30 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         },
         readback,
         gl.COLOR_ATTACHMENT0,
-        () =>
-          epoch === tapEpoch &&
-          lifeActive() &&
-          !flight &&
-          !lost &&
-          targets === target &&
-          speechGeometry === geometry &&
-          camera === capturedCamera &&
-          drawnLife?.generation === source.generation,
+        current,
         (tap) => {
           rideHeldUntil = 0;
-          const agent = tap.agent === undefined ? undefined : agents[tap.agent];
-          if (agent && followable(agent)) {
+          drawDirty = true;
+          const at = performance.now();
+          const placed = tap.crowd || tap.folklore || tap.signal || tap.carnival || tap.candle;
+          // Whoever is poked again has moved a little since, or the camera has with them.
+          const again =
+            tap.agent === undefined && !placed && poking(point, at)
+              ? agents.findIndex(({ inspectionId }) => inspectionId === poked!.id)
+              : -1;
+          const who = tap.agent ?? (again < 0 ? undefined : again);
+          const agent = who === undefined ? undefined : agents[who];
+          poked =
+            agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
+          if (!agent) {
+            if (placed || !tapGround(tap, target, current)) taps.add(tap);
+            return;
+          }
+          if (followable(agent)) {
             tapFollowed = true;
             startRide(agent);
           }
-          // Whoever was clicked is known at once; the rest answer from the simulation.
-          if (agent) emit('interact', { kind: 'agent', agent, lng: agent.lng, lat: agent.lat });
-          taps.add(tap);
-          drawDirty = true;
+          taps.add({ ...tap, agent: who }, { agent });
         },
       );
       if (!reading) rideHeldUntil = 0;
