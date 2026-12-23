@@ -13,6 +13,7 @@ import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
+import { moonlitGlsl } from '../life/moon';
 import { RAIN } from '../life/wind';
 import { cellHashGlsl } from './hash';
 
@@ -51,6 +52,7 @@ uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how color
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
 out vec4 o_pick;               // color, and which character
 ${cellHashGlsl}
+${moonlitGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 int stuffAt(vec2 at) {
@@ -178,7 +180,10 @@ void main() {
     glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
     light = 1.0;
   }
-  o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
+  vec3 ink = hue * mix(0.4 - 0.2 * u_far, 1.0, light);
+  // On water the moon has its glints.
+  if (!u_focus && veil >= 0.9 && here != ${Stuff.water}) ink = moonlit(ink, mean);
+  o_pick = vec4(ink, float(glyph) / 255.0);
 }
 `;
 

@@ -3,6 +3,7 @@
  * characters the ground was given (shaders/ascii.ts), and put one of their own there or leave it.
  */
 import { SUB } from '../glyphs/select';
+import { moonlitGlsl } from '../life/moon';
 import { SCENE } from '../scene';
 import { LETTERS } from './ascii';
 
@@ -49,6 +50,7 @@ int classAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), textureSize(u_subClass, 0) - 1), 0).r * 255.0 + 0.5);
 }
+${moonlitGlsl}
 // A firework's sparks are over everything (shaders/ascii.ts).
 bool sparked(vec4 seen) { return !u_focus && seen.a < 0.9; }
 // Put a character here, in a color as bright as it should look.

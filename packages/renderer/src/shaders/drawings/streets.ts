@@ -102,8 +102,8 @@ void look(vec2 at) {
   if (sparked(seen)) discard;
   light = lightOf(seen.rgb);
 }
-// Quiet ground, and what stands out on it, in the light of the scene.
-vec3 quiet(vec3 ink, float gain) { return ink * clamp(light * gain, 0.35, 1.2); }
+// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene.
+vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35, 1.2), light); }
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
@@ -280,7 +280,7 @@ void main() {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
-    ink = mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy);
+    ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);

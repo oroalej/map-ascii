@@ -6,6 +6,7 @@ import type { Programs } from '../gpu-context';
 import { DEFAULT_SUN } from '../glyphs/select';
 import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
+import { MOONLIT, moonShown } from '../life/moon';
 import type { Sun } from '../life/sun';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -138,12 +139,19 @@ export function slabPaints(roofs: ArrayLike<number>): number {
 }
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-/** The color the hour gives every character: warm as the sun goes, and cool by night. */
-export function airOf(daylight: number): [number, number, number] {
+/**
+ * The color the hour gives every character: warm as the sun goes, and cool by night, the darkest
+ * without a moon.
+ */
+export function airOf(daylight: number, moon = 0): [number, number, number] {
   const dusk = 0.5 * (1 - Math.abs(daylight - 0.5) * 2);
   const night = 0.7 * clamp01((0.7 - daylight) / 0.7);
+  const shown = moonShown(moon, daylight);
   return ([1.1, 0.88, 0.7] as const).map(
-    (warm, i) => (1 + (warm - 1) * dusk) * (1 + ([0.62, 0.72, 0.95][i]! - 1) * night),
+    (warm, i) =>
+      (1 + (warm - 1) * dusk) *
+      (1 + ([0.62, 0.72, 0.95][i]! - 1) * night) *
+      (1 + (MOONLIT[i]! - 1) * shown),
   ) as [number, number, number];
 }
 
@@ -230,7 +238,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_look: looksOf(theme.map.tables.colors),
     u_roofs: theme.uniforms.roofs,
     u_sun: sunward(frame.sun),
-    u_air: airOf(frame.daylight),
+    u_air: airOf(frame.daylight, frame.moon),
     u_night: clamp01((0.6 - frame.daylight) / 0.5),
     u_slabs: slabPaints(theme.uniforms.roofs),
   };

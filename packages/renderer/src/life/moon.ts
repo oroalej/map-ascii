@@ -1,8 +1,8 @@
 /**
  * The moon, for moonlit nights (SPEC.md §4 "Life layer"): how high it stands over a place at a
  * moment and how much of it is lit, from the low-precision lunar and solar coordinates of the
- * Astronomical Almanac (good to a degree or so, plenty for lighting). Computed on the client from
- * the clock, so it is not live data.
+ * Astronomical Almanac (good to two or three degrees, plenty for lighting). Computed on the client
+ * from the clock, so it is not live data. And what it does to the characters (`moonlitGlsl`).
  */
 
 const RAD = Math.PI / 180;
@@ -82,3 +82,22 @@ const smoothstep = (lo: number, hi: number, x: number) => {
 export function moonlight(date: Date, lng: number, lat: number): number {
   return moonIllumination(date) * smoothstep(-3, 15, moonAltitude(date, lng, lat));
 }
+
+/**
+ * What a full moon makes of a character's color: paler, and cooler. A night without a moon stays as
+ * dark as it is; all that the moon changes is up from there, and well short of noon.
+ */
+export const MOONLIT = [1.15, 1.22, 1.3] as const;
+
+/** How much of that there is, 0–1: as much as `moonlight` falls, once it is dark; none by day. */
+export const moonShown = (moon: number, daylight: number): number =>
+  moon * smoothstep(0.3, 1, 1 - daylight);
+
+/** A character's color under the moon. A lamp outshines it, so its pool stays as warm. */
+export const moonlitGlsl = /* glsl */ `
+uniform float u_moonlight;     // 0-1: how much of it there is (moonShown)
+// light: how bright the scene is there, which has the lamps in it.
+vec3 moonlit(vec3 ink, float light) {
+  return ink * mix(vec3(1.0), vec3(${MOONLIT.join(', ')}), u_moonlight * (1.0 - smoothstep(0.25, 0.5, light)));
+}
+`;

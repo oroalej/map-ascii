@@ -113,6 +113,8 @@ export type AsciiFrame = {
   /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
   lined: boolean;
   weather: Weather;
+  /** How much the moon lights the ground (life/moon.ts `moonShown`). */
+  moonlight: number;
   time: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
@@ -230,6 +232,7 @@ export function asciiPass(
         u_focus: frame.focused,
         u_accent: frame.accent,
         u_lined: frame.lined,
+        u_moonlight: frame.moonlight,
         u_stuff: stuffs,
         u_tone: ASCII.tone.flat(),
         u_tint: ASCII.tint.flat(),

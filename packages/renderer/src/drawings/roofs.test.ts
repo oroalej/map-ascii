@@ -5,7 +5,7 @@ import { classId, ROOF_PAINT_COUNT, roofClasses, type RenderClass } from '../cla
 import type { Programs } from '../gpu-context';
 import { windowShareUniform } from '../life/config';
 import { LETTERS } from '../shaders/ascii';
-import { Built } from '../shaders/drawings/roofs';
+import { Built, roofFragment } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import type { DrawingFrame } from './frame';
@@ -86,6 +86,7 @@ const frame = (zoom: number, across: number): DrawingFrame =>
     time: 0,
     sun: null,
     daylight: 1,
+    moon: 0,
     focused: false,
   }) as unknown as DrawingFrame;
 
@@ -230,6 +231,35 @@ it('gives the hour its color: plain by day, warm at dusk, cool and never black b
   const night = airOf(0);
   expect(night[2]).toBeGreaterThan(night[0]);
   expect(Math.min(...night)).toBeGreaterThan(0.5);
+});
+
+it('pales the roofs under a full moon, the most in blue, and by day or without one not at all', () => {
+  const night = airOf(0);
+  // As dark as every night was before the moon lit any roof.
+  [0.734, 0.804, 0.965].forEach((level, i) => expect(night[i]).toBeCloseTo(level, 5));
+  const gains = airOf(0, 1).map((level, i) => level / night[i]!);
+  expect(gains[0]).toBeGreaterThan(1);
+  expect(gains).toEqual([...gains].sort((a, b) => a - b));
+  const half = airOf(0, 0.5);
+  half.forEach((level, i) => {
+    expect(level).toBeGreaterThan(night[i]!);
+    expect(level).toBeLessThan(airOf(0, 1)[i]!);
+  });
+  expect(airOf(1, 1)).toEqual([1, 1, 1]);
+});
+
+it('leaves the lamps in the windows as they are at every phase of the moon', () => {
+  const given = (moon: number) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawRoofs(gl, programs(BOTH), targets, { ...frame(18, 1.8), daylight: 0, moon });
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  };
+  const [dark, full] = [given(0), given(1)];
+  expect(full.u_air).not.toEqual(dark.u_air);
+  for (const name of ['u_night', 'u_lamps', 'u_lit', 'u_spell'])
+    expect(full[name]).toEqual(dark[name]);
+  // The moon is in the air, which a lamp does without.
+  expect(roofFragment(KITS, 10)).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
 });
 
 it('draws the roofs, then domes, walls and marks of each tile that has them', () => {

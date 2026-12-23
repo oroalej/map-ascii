@@ -69,6 +69,7 @@ const frame = (over: Partial<DrawingFrame> = {}) =>
     base: [0, 0],
     theme: { uniforms: {} },
     daylight: 1,
+    moon: 0,
     focused: false,
     weather: { ...some, cloudSeed: 7, cloudOffset: [4, 5], meterOrigin: [1, 2], meterStep: [3, 4] },
     ...over,

@@ -197,7 +197,7 @@ import {
   type LampState as LampStateValue,
   type VisibleLamp,
 } from './life/lights';
-import { moonlight } from './life/moon';
+import { moonlight, moonShown } from './life/moon';
 import { roomSpell } from './life/rooms';
 import { createUtilityFixtureCache } from './life/utilities';
 import {
@@ -3572,6 +3572,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           lined,
           fresh,
           weather,
+          moonlight: moonShown(moon, daylight),
           time,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,

@@ -190,6 +190,7 @@ const setup = () => {
       label: { atlasTex: 'label atlas', atlas: { columns: 16 } },
       labelColor: [1, 1, 1],
       weather: { rain: 0, wind: null },
+      moonlight: 0,
       fresh: true,
       font,
       ...more,
@@ -237,6 +238,14 @@ it('picks one texel a character off screen, then prints them on the canvas', () 
   // Both know the characters in the same order.
   expect(pick.u_shapes).toBe(programs.ascii!.letters!.shapes);
   expect(print.u_letters).toBe(programs.ascii!.letters!.ink);
+});
+
+it('gives the ground as much moonlight as there is, for the views from afar', () => {
+  const { pass } = setup();
+  for (const moonlight of [0, 0.5, 1]) {
+    pass(view(), 'Mono', { moonlight });
+    expect(uniforms().pick.u_moonlight).toBe(moonlight);
+  }
 });
 
 it('lets rain fall as characters that lean with the wind', () => {

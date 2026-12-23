@@ -519,7 +519,7 @@ void main() {
     color = (even ? mix(vec3(0.5, 0.95, 0.35), hue, wet ? 0.0 : 0.45) * (0.8 + 0.7 * min(gust, 1.0)) : hue * 0.6) * light;
     if (even && !wet) color = mix(color, vec3(0.9, 1.0, 0.7) * (0.3 + light), 0.6 * min(gust, 1.0));
   }
-  put(glyph, min(color, vec3(1.0)), seen);
+  put(glyph, min(moonlit(color, lightOf(seen.rgb)), vec3(1.0)), seen);
 }
 `);
 

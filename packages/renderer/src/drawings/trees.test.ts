@@ -97,6 +97,8 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     weather: { rain: 0 },
     theme: { uniforms: {} },
     sun: null,
+    daylight: 1,
+    moon: 0,
     held: new Uint32Array(2),
     ...over,
   } as unknown as DrawingFrame;
@@ -136,6 +138,14 @@ describe('trees', () => {
       [4, expect.any(Number)],
       [4, 9],
     ]);
+  });
+
+  it('lights the beds and fields by the moon, and never by day', () => {
+    const lit = (daylight: number, moon: number) => {
+      drawBeds(context, programs(), targets, frame(20, [3], { daylight, moon }));
+      return given().u_moonlight;
+    };
+    expect([lit(0, 0), lit(0, 0.5), lit(0, 1), lit(1, 1)]).toEqual([0, 0.5, 1, 0]);
   });
 
   it('leaves the map to the cells’ crowns where they are drawn', () => {
