@@ -552,54 +552,68 @@ export const PERSON_PAUSE = { chance: 0.006, stroll: 0.03, seconds: [2, 8] as co
 export const PERSON_TURN = { chance: 0.0008, stroll: 0.005 } as const;
 
 /**
- * Waving down a ride away from the mapped stops, and getting off again (life/hailing.ts). In any
- * `window` s, `share` of the people out want a ride, in parties of at most `party`. Walking within
- * `reach` m of a road's edge where a ride has come by in the last `route` s, they soon (`chance` a
- * second) go on `lead` m (the first of these that will do) and step to the curb, `walk` m at most.
- * They wait `patience` s, and don't try again for `cooldown` s.
+ * Waving down a ride away from the mapped stops, and getting off again (life/hailing.ts). People
+ * can do it at curbs `curb` m off the road's edge with a clear way of at most `footing` m to a
+ * walk, looked for every `step` m of road. In coarse cells they stand farther off, so that their
+ * cell stays `berth` m clear of the road.
  *
- * A vehicle with room (`full` of them never have any) that comes by faster than `rolling` m/s
- * pulls over for `dwell` s, unless it takes over `arrival` s to get there. People ride for `ride`
- * s and get off at the next good curb with a walking line within `footing` m, `out` s after the
- * vehicle stands: the one they got on, or any other once theirs has left the area or they are
- * `overdue` s late.
+ * It takes a ride to start with: when one with room can be at such a curb within `coming` s, going
+ * at `pace` of its usual speed, someone who can be there about as soon goes over to wave it down,
+ * and it turns their way. That is someone seen in the last `fresh` s, in a party of
+ * at most `party`, with `walk` m to go, or `back` m the way they came; the nearest `tries` of
+ * them are asked. A tile sends a party every
+ * so often (`every` s). They wait `patience` s, and don't try again for `cooldown` s.
+ *
+ * A driver with room pulls over for `dwell` s, for whoever stands at the curb or is on their `last`
+ * m to it, and spends at most `arrival` s on getting there and waiting for them. `full` of them
+ * never have room; the others take as many parties as they have `seats`. After `ride` s people want
+ * to get off: at the nearest good curb within `search` s, which the driver looks for every `look`
+ * s, `out` s after the vehicle stands. It is the ride they got on, or any other once theirs has
+ * left the area or they are `overdue` s late.
  *
  * At most `waiting` parties wait, `riders` ride and `stops` vehicles stand in a tile, `spacing` m
  * apart and as far from a mapped stop, on roads at least `minWidth` m wide and straight there (a
- * cosine), `clear` m from junctions, lights and crossings, `deadEnd` m from a dead end and
- * `parked` m from a parked vehicle. A vehicle first gets `turned` m past a corner, goes on at least
- * `rest` s before it pulls over again, and never holds up more than `most` vehicles, or a slow
+ * cosine), `clear` m from junctions, lights and crossings, `deadEnd` m from a dead end and `parked`
+ * m from a parked vehicle. A vehicle comes by faster than `rolling` m/s, `turned` m past a corner
+ * and `rest` s after it last pulled over, and never holds up more than `most` vehicles, or a slow
  * one, within `reach` m behind it. Whoever waits waves for `seconds` s at a time while a ride is
  * within `reach` m.
  */
 export const HAILING = {
-  share: 0.35,
-  window: 180,
-  chance: 0.2,
+  curb: 0.75,
+  berth: 0.35,
+  footing: 20,
+  step: 6,
+  coming: 35,
+  pace: 0.6,
+  fresh: 5,
   party: 3,
-  reach: 9,
-  lead: [3, 11, 19],
-  walk: 28,
-  route: 120,
-  patience: [20, 45],
-  cooldown: [90, 180],
-  full: 0.35,
-  rolling: 1.5,
+  walk: 40,
+  back: 15,
+  tries: 3,
+  every: [4, 10],
+  patience: [40, 60],
+  cooldown: [60, 120],
   dwell: [3, 7],
   arrival: 20,
-  ride: [15, 60],
+  last: 14,
+  full: 0.25,
+  seats: { jeepney: 3, tricycle: 2 },
+  ride: [10, 40],
+  search: 90,
+  look: 5,
   out: 1,
-  overdue: 30,
-  footing: 8,
+  overdue: 20,
   waiting: 4,
   riders: 6,
   stops: 3,
-  spacing: 40,
+  spacing: 30,
   minWidth: 5,
   straight: 0.985,
-  clear: 12,
+  clear: 7,
   deadEnd: 35,
   parked: 2.5,
+  rolling: 0.5,
   turned: 7,
   rest: 20,
   behind: { reach: 25, slow: 1.5, most: 1 },

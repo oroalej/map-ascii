@@ -71,6 +71,10 @@ export class Overtaking {
     const planned = this.passes.get(m);
     return planned && planned.line === m.line && planned.dir === m.dir ? planned.pass : undefined;
   }
+  /** Someone set down elsewhere is no longer passing anyone. */
+  forget(m: Mover): void {
+    this.passes.delete(m);
+  }
 
   /**
    * Look again, every `OVERTAKE.every` s: one pass over the tile's movers, then each walker only at
