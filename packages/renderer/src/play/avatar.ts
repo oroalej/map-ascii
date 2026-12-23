@@ -13,7 +13,6 @@ import {
   BODY_KIND,
   bodiesOverlap,
   overlapDepth,
-  reach,
   sweptBodyOverlap,
   type Body,
   type Point,
@@ -84,6 +83,9 @@ export const PLAY = {
     glideDrag: 12,
     /** Between bodies that walked into it from both ends, it creeps out. */
     creep: 1,
+    /** How long it is held behind someone before it makes room to pull out, and how much. */
+    pullOutAfterS: 0.3,
+    pullOut: 2,
     /** Its brake lights go on when it slows down more than this, m/s², and off below that. */
     lightOn: 5,
     lightOff: 3.5,
@@ -138,6 +140,8 @@ export const PLAY = {
 
 /** What an avatar carries from one step to the next that is nobody else's business. */
 type Memory = {
+  /** Whether it is told where to go, not how: a plan for one is none for the other. */
+  aims: boolean;
   /** How a car slows down lately, m/s². */
   slowing: number;
   /** A bird's turn, rad/s, and the circle it flies while nobody steers. */
@@ -156,9 +160,12 @@ type Memory = {
   backed: number;
   /** Where it last backed out to go around something. */
   tried: Point | undefined;
+  /** Where it last backed out to turn, facing where, and where it should go. */
+  turned: { at: Body; aim: Point } | undefined;
 };
 const memories = new WeakMap<Avatar, Memory>();
 const newMemory = (): Memory => ({
+  aims: false,
   slowing: 0,
   turn: 0,
   home: undefined,
@@ -170,6 +177,7 @@ const newMemory = (): Memory => ({
   back: 0,
   backed: 0,
   tried: undefined,
+  turned: undefined,
 });
 function memoryOf(avatar: Avatar): Memory {
   let memory = memories.get(avatar);
@@ -315,7 +323,6 @@ const room: Room = {
   ground: {
     ready: () => false,
     blocked: () => false,
-    sweeps: () => false,
     onStreet: () => false,
     nearestLane: () => undefined,
   },
@@ -401,9 +408,23 @@ function slide(avatar: Avatar, x: number, y: number, far: number): number | unde
   return undefined;
 }
 
-/** Whether nothing stands on a straight way, further than one part of a frame goes. */
+const onTheWay = newBody();
+/** Whether a straight way is free of walls and water. */
+function freeWay(ground: PlayGround, from: Body, to: Point): boolean {
+  // Nobody is as short as these steps, so not even a thin wall is missed between two of them.
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.4);
+  Object.assign(onTheWay, from);
+  for (let i = 1; i <= steps; i++) {
+    onTheWay.x = from.x + ((to.x - from.x) * i) / steps;
+    onTheWay.y = from.y + ((to.y - from.y) * i) / steps;
+    if (ground.blocked(onTheWay)) return false;
+  }
+  return true;
+}
+
+/** Whether it is free of whoever is in their way, too. */
 const openWay = (from: Body, to: Point) =>
-  !room.ground.sweeps(from, to) &&
+  freeWay(room.ground, from, to) &&
   !room.near.some((other) => sweptBodyOverlap(from, to, other, room.gap));
 
 /** How far aside, m to the right, the way ahead is open past a corner; 0 if it isn't. */
@@ -577,20 +598,58 @@ function roll(avatar: Avatar, far: number, curve: number, dt: number) {
 /** What a driver does: the wheel, the speed they want (less than 0 back) and how they slow down. */
 const orders = { wheel: 0, speed: 0, slow: 0 };
 
+/** Go on backing out, slowly to the end of it. */
+function backUp(avatar: Avatar, memory: Memory, limit: number, dt: number) {
+  const gone = Math.abs(avatar.speed) * dt;
+  memory.backed += gone;
+  memory.back = Math.max(0, memory.back - gone);
+  orders.speed = -Math.min(PLAY.car.reverse, limit, 0.6 + 2 * memory.back);
+}
+
+/**
+ * A car that has stopped behind someone is too close to them to get past. With the gas and the
+ * wheel held it makes room by itself: it backs up a little, but only once, and only if nothing is
+ * close behind it. True while it does.
+ */
+function makesRoom(avatar: Avatar, memory: Memory, limit: number, dt: number): boolean {
+  const { radius, standoff, pullOut, pullOutAfterS } = PLAY.car;
+  const held = !avatar.speed && (memory.back > 0 || !limitAhead(avatar, 1, avatar.wheel / radius));
+  memory.stuck = held ? memory.stuck + dt : 0;
+  if (memory.stuck >= pullOutAfterS) {
+    shape(avatar, here);
+    // It keeps its distance from whoever is behind it, too.
+    const need = pullOut + standoff;
+    const clear = !triedHere(memory) && followBack(here, 0, need) === need;
+    if (clear) memory.tried = { x: here.x, y: here.y };
+    memory.back = clear ? pullOut : 0;
+    memory.stuck = 0;
+  }
+  if (!memory.back) return false;
+  backUp(avatar, memory, limit, dt);
+  return true;
+}
+
 /** The keys as pedals and a wheel. */
-function byWheel(avatar: Avatar, steer: PlaySteer, limit: number) {
+function byWheel(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, dt: number) {
   const { speed, fast, reverse, coast, ease, slow, cornering } = PLAY.car;
   // Two keys at once are each held all the way, though together they are no longer than 1.
   const most = Math.max(Math.abs(steer.x), Math.abs(steer.y));
   const full = most ? Math.min(1, Math.hypot(steer.x, steer.y)) / most : 0;
   const gas = steer.y * full;
   orders.wheel = Math.abs(steer.x) > PLAY.idle ? steer.x * full : 0;
-  if (Math.abs(gas) <= PLAY.idle) {
-    orders.speed = 0;
-    orders.slow = avatar.speed > limit ? slow : coast;
+  if (gas <= PLAY.idle || !orders.wheel) dropPlan(memory);
+  else if (makesRoom(avatar, memory, limit, dt)) {
+    orders.wheel = 0;
+    orders.slow = slow;
     return;
   }
   const top = (steer.fast ? fast : speed) * (1 - cornering * Math.abs(avatar.wheel));
+  if (Math.abs(gas) <= PLAY.idle) {
+    orders.speed = 0;
+    // Into a turn it slows down no less than with the gas on, or it would turn wider.
+    orders.slow = avatar.speed > limit ? slow : avatar.wheel && avatar.speed > top ? ease : coast;
+    return;
+  }
   orders.speed = gas > 0 ? Math.min(top * gas, limit) : Math.max(reverse * gas, -limit);
   orders.slow = avatar.speed > limit ? slow : ease;
 }
@@ -754,11 +813,7 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
   };
   for (const wheel of [side / 2, side / 4])
     consider(judge(wheel, [arc(wheel / radius, off)], true));
-  if (off > behind) {
-    // Nearly straight behind it, the other way round may have more room.
-    if (off > 2.4) consider(judge(-side, [arc(-side / radius, 2 * Math.PI - off)], true));
-    return best;
-  }
+  if (off > behind) return best;
   const straight = judge(0, [], false);
   consider(straight);
 
@@ -786,13 +841,22 @@ function bestWay(from: Body, speed: number, kept: number, least = 8): Way {
   return best;
 }
 
+/** Whether a car is still about where it once was. */
+const isAround = ({ x, y }: Point) => Math.hypot(x - here.x, y - here.y) < PLAY.autopilot.back;
+/** Whether it has backed out here to go around something, and didn't get past. */
+const triedHere = ({ tried }: Memory) => !!tried && isAround(tried);
+/** Whether it has backed out here to turn, and stands and should go as it did then. */
+const turnedHere = ({ turned }: Memory) =>
+  !!turned &&
+  isAround(turned.at) &&
+  turned.at.hx * here.hx + turned.at.hy * here.hy > 0.97 &&
+  turned.aim.x * aim.x + turned.aim.y * aim.y > 0.95;
+
 const from = newBody();
 /** How far to back out to get around what is right ahead, m; 0 when that doesn't help. */
 function backToGoAround(memory: Memory): number {
   const { back, room: least } = PLAY.autopilot;
-  // It tried that here, and it is here again.
-  const { tried } = memory;
-  if (tried && Math.hypot(tried.x - here.x, tried.y - here.y) < back) return 0;
+  if (triedHere(memory)) return 0;
   const free = followBack(here, 0, back);
   if (free < least) return 0;
   Object.assign(from, plan);
@@ -807,11 +871,14 @@ function backOut(memory: Memory) {
   const { aligned, back, turning, leg } = PLAY.autopilot;
   const signed = offAim(here);
   const off = Math.abs(signed);
-  memory.backed = memory.wheel = 0;
+  memory.back = memory.backed = memory.wheel = 0;
   if (off < aligned) {
     memory.back = backToGoAround(memory);
     return;
   }
+  // It did that here, and it is here again: nothing opens up, so it stands.
+  if (turnedHere(memory)) return;
+  memory.turned = { at: { ...here }, aim: { ...aim } };
   // In reverse the front goes the other way than the wheel.
   const side = signed > 0 ? -1 : 1;
   const curve = 1 / radiusAt(turning);
@@ -821,13 +888,17 @@ function backOut(memory: Memory) {
     memory.wheel = side;
     return;
   }
-  memory.back = 0;
   for (const wheel of [0, side / 4, -side / 4, side / 2, -side / 2, -side]) {
     const free = followBack(here, wheel * curve, back);
     if (free < 0.5 || free < memory.back + 0.5) continue;
     memory.back = free;
     memory.wheel = wheel;
   }
+  if (memory.back) return;
+  // Not even that: on for a moment without a plan, as with the keys, along what it stands against.
+  memory.toward = false;
+  memory.speed = turning;
+  memory.wait = 0.8;
 }
 
 /** On its way back: whether it goes on with that. */
@@ -881,12 +952,12 @@ function choose(avatar: Avatar, memory: Memory, top: number) {
 
 function dropPlan(memory: Memory) {
   memory.back = memory.wait = memory.stuck = memory.wheel = 0;
-  memory.tried = undefined;
+  memory.tried = memory.turned = undefined;
 }
 
 /** Go where the pad points. */
 function byAim(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, dt: number) {
-  const { speed, fast, reverse, coast, slow } = PLAY.car;
+  const { speed, fast, coast, slow } = PLAY.car;
   const { everyS, turning } = PLAY.autopilot;
   const push = Math.hypot(steer.x, steer.y);
   if (push <= PLAY.idle) {
@@ -906,17 +977,13 @@ function byAim(avatar: Avatar, memory: Memory, steer: PlaySteer, limit: number, 
   orders.slow = slow;
   orders.wheel = memory.wheel;
   if (memory.back) {
-    const gone = Math.abs(avatar.speed) * dt;
-    memory.backed += gone;
-    memory.back = Math.max(0, memory.back - gone);
+    backUp(avatar, memory, limit, dt);
     if (!memory.back) memory.wait = 0;
-    // Slowly to its end.
-    orders.speed = -Math.min(reverse, limit, 0.6 + 2 * memory.back);
     return;
   }
   const off = angleTo(avatar.hx, avatar.hy, aim.x, aim.y);
-  // The nearer it is, the less it turns; the long way round, that comes later.
-  if (memory.toward && off * memory.wheel >= 0)
+  // The nearer it is, the less it turns.
+  if (memory.toward)
     orders.wheel *= Math.min(1, Math.abs(1.6 * off) / (Math.abs(memory.wheel) || 1));
   const inTurn = turning + Math.max(0, top - turning) * (1 - Math.abs(orders.wheel));
   orders.speed = Math.min(top, memory.speed, inTurn);
@@ -1044,7 +1111,8 @@ export function stepAvatar(avatar: Avatar, steer: PlaySteer, world: PlayWorld, d
     return;
   }
   const aims = steer.by === 'aim';
-  if (still || !aims) dropPlan(memory);
+  if (still || aims !== memory.aims) dropPlan(memory);
+  memory.aims = aims;
   if (still && !avatar.wheel && !avatar.braking) return;
   const { speed: v } = avatar;
   // As far as it might go before it can stop; the autopilot plans a little further.
@@ -1054,7 +1122,7 @@ export function stepAvatar(avatar: Avatar, steer: PlaySteer, world: PlayWorld, d
   ahead.way = 0;
   for (let i = 0; i < parts; i++) {
     if (aims) byAim(avatar, memory, steer, limit, part);
-    else byWheel(avatar, steer, limit);
+    else byWheel(avatar, memory, steer, limit, part);
     stepCar(avatar, memory, part);
   }
 }
@@ -1081,7 +1149,7 @@ function isOpen(avatar: Avatar, { ground }: PlayWorld): boolean {
   for (let i = 0; i < 8; i++) {
     const x = Math.cos((i * Math.PI) / 4),
       y = Math.sin((i * Math.PI) / 4);
-    if (!ground.sweeps(here, { x: here.x + x * 5, y: here.y + y * 5 })) return true;
+    if (freeWay(ground, here, { x: here.x + x * 5, y: here.y + y * 5 })) return true;
   }
   return false;
 }

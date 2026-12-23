@@ -44,12 +44,13 @@ export const SESSION = {
   narrow: { px: 700, zoom: { person: 20.2, car: 19.35, bird: 19.4 } },
   /** As far out as the visitor may zoom. */
   minZoom: { person: 18, car: 18, bird: 16.5 },
-  /**
-   * How far ahead of them the camera looks, seconds at their speed; but no further than this share
-   * of the view's shorter side, or close up they would leave it.
-   */
+  /** How far ahead of them the camera looks, seconds at their speed. */
   aheadS: { person: 0, car: 0.5, bird: 0.5 },
-  aheadShare: 0.25,
+  /**
+   * How far from the middle of the view that and a bird's circle may take them, as a share of its
+   * shorter side: close up they would leave it.
+   */
+  asideShare: 0.25,
   /** How long the camera takes to zoom, seconds: five levels take 1.5 s. */
   zoomS: 0.33,
   /** How long they wait for the ground under them to load, at most, seconds. */
@@ -360,15 +361,20 @@ export class PlaySession {
     const { avatar, frame, x, y, z } = this;
     const scale = metersPerCssPx(camera);
     const { width, height } = this.options.size();
-    const most = SESSION.aheadShare * Math.min(width, height) * scale;
+    const most = SESSION.asideShare * Math.min(width, height) * scale;
     const lead = Math.max(-most, Math.min(most, avatar.speed * SESSION.aheadS[avatar.kind]));
     // The camera trails by `FOLLOW.smoothS` at their speed, so it aims that much ahead of them as well.
     const ahead = avatar.speed * FOLLOW.smoothS + lead;
-    // A bird that circles does so over a map that rests.
-    const to = circleOf(avatar) ?? {
-      x: avatar.x + avatar.hx * ahead,
-      y: avatar.y + avatar.hy * ahead,
-    };
+    const to = { x: avatar.x + avatar.hx * ahead, y: avatar.y + avatar.hy * ahead };
+    const circle = circleOf(avatar);
+    if (circle) {
+      // The map rests under a bird that circles. Close up it goes along, but no more than it has to.
+      const dx = avatar.x - circle.x,
+        dy = avatar.y - circle.y;
+      const along = Math.max(0, 1 - most / (Math.hypot(dx, dy) || 1));
+      to.x = circle.x + dx * along;
+      to.y = circle.y + dy * along;
+    }
     ease(x, to.x, dt);
     ease(y, to.y, dt);
     let { zoom } = camera;

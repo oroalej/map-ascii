@@ -15,7 +15,6 @@ import { NO_STEER, type PlayGround, type PlayKind, type PlaySteer } from './type
 const ground = vi.hoisted(() => ({
   ready: vi.fn<PlayGround['ready']>(() => true),
   blocked: vi.fn<PlayGround['blocked']>(() => false),
-  sweeps: vi.fn<PlayGround['sweeps']>(() => false),
   onStreet: vi.fn<PlayGround['onStreet']>(() => true),
   nearestLane: vi.fn<PlayGround['nearestLane']>(() => undefined),
   refresh: vi.fn(),
@@ -308,6 +307,18 @@ describe('the camera', () => {
       expect.closeTo(from.lng, 5),
       expect.closeTo(from.lat, 5),
     ]);
+  });
+
+  it('keeps a bird that circles in view, however close', () => {
+    const session = begin('bird', { zoom: 21 }, 360);
+    play(session, 4);
+    let furthest = 0;
+    // More than once around.
+    for (let i = 0; i < 12 * 60; i++) {
+      play(session, 1 / 60);
+      furthest = Math.max(furthest, Math.hypot(...offset(session)));
+    }
+    expect(furthest).toBeLessThan(0.3 * 360);
   });
 
   it('comes closer from far out in about a second and a half, without a jump', () => {

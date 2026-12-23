@@ -96,15 +96,11 @@ describe.each([
     expect(ground.blocked(car(-2, 20, 0, 1))).toBe(false);
   });
 
-  it('lets no one through a wall between two free places', () => {
+  it('stops at a wall that is thinner than they are', () => {
     const ground = groundOf(draw(HOME, (d) => d.building(0, -20, 0.3, 20), packed));
     expect(ground.blocked(person(-1, 0))).toBe(false);
     expect(ground.blocked(person(1.3, 0))).toBe(false);
-    expect(ground.sweeps(person(-1, 0), { x: 1.3, y: 0 })).toBe(true);
-    expect(ground.sweeps(person(-1, 0), { x: -1, y: 8 })).toBe(false);
-    // Farther than a tile is asked about at once.
-    expect(ground.sweeps(person(-60, 0), { x: 60, y: 0 })).toBe(true);
-    expect(ground.sweeps(person(-60, 25), { x: 60, y: 25 })).toBe(false);
+    for (const x of [-0.4, 0.15, 0.7]) expect(ground.blocked(person(x, 0))).toBe(true);
   });
 
   it('keeps only a car off the curb of an island', () => {
@@ -112,9 +108,7 @@ describe.each([
       draw(HOME, (d) => d.builder.area('vehicle-blocked', [d.box(0, 0, 10, 10)]), packed),
     );
     expect(ground.blocked(car(5, 5))).toBe(true);
-    expect(ground.sweeps(car(-10, 5), { x: 5, y: 5 })).toBe(true);
     expect(ground.blocked(person(5, 5))).toBe(false);
-    expect(ground.sweeps(person(-2, 5), { x: 1, y: 5 })).toBe(false);
   });
 
   it('lets everyone under trees and over grounds, fences and streams', () => {
@@ -135,10 +129,7 @@ describe.each([
         packed,
       ),
     );
-    for (const body of [person(0, 0), car(0, 0)]) {
-      expect(ground.blocked(body)).toBe(false);
-      expect(ground.sweeps(body, { x: 3, y: 3 })).toBe(false);
-    }
+    for (const body of [person(0, 0), car(0, 0)]) expect(ground.blocked(body)).toBe(false);
   });
 });
 
@@ -171,8 +162,7 @@ describe('water', () => {
     expect(river.blocked(person(0, 60))).toBe(true);
     expect(river.blocked(car(0, 60))).toBe(true);
     expect(river.blocked(person(0, 105))).toBe(false);
-    expect(river.sweeps(person(-21, 60), { x: -18, y: 60 })).toBe(true);
-    expect(river.sweeps(person(-24, 60), { x: -21, y: 60 })).toBe(false);
+    expect(river.blocked(person(-21, 60))).toBe(false);
   });
 
   it('is crossed on a street, around its bend too', () => {
@@ -184,18 +174,16 @@ describe('water', () => {
     }
     // The outside of the bend, where the two straight stretches leave a gap between them.
     expect(river.blocked(person(0.6, -3))).toBe(false);
-    expect(river.sweeps(car(-30, 1), { x: -5, y: 1 })).toBe(false);
   });
 
   it('is under whoever leaves the bridge', () => {
     expect(river.blocked(car(-10, 3.5))).toBe(true);
-    expect(river.sweeps(car(-10, 0, 0, 1), { x: -10, y: 4 })).toBe(true);
     expect(river.blocked(person(-10, 3))).toBe(false);
     expect(river.blocked(person(-10, 4))).toBe(true);
   });
 
   it('is crossed on a footbridge of no known width', () => {
-    expect(river.sweeps(person(-30, -100), { x: 30, y: -100 })).toBe(false);
+    for (let x = -30; x <= 30; x++) expect(river.blocked(person(x, -100))).toBe(false);
     expect(river.blocked(person(0, -98))).toBe(true);
     expect(river.onStreet({ x: 0, y: -100 })).toBe(false);
   });
@@ -207,21 +195,8 @@ describe('several tiles', () => {
     const ground = groundOf(draw(HOME, market), draw(EAST, market));
     for (const x of [EDGE - 5.2, EDGE - 0.1, EDGE, EDGE + 0.1, EDGE + 5.2])
       expect(ground.blocked(person(x, 5))).toBe(true);
-    for (const x of [EDGE - 0.1, EDGE, EDGE + 0.1]) {
+    for (const x of [EDGE - 0.1, EDGE, EDGE + 0.1])
       expect(ground.blocked(person(x, 11))).toBe(false);
-      expect(ground.sweeps(person(x, 12), { x, y: 8 })).toBe(true);
-      expect(ground.sweeps(person(x - 2, 12), { x: x + 2, y: 12 })).toBe(false);
-    }
-  });
-
-  it('are asked one after another on a long way', () => {
-    // Too far past the edge for the first tile to know of it.
-    const ground = groundOf(
-      draw(HOME, () => {}),
-      draw(EAST, (d) => d.building(EDGE + 60, 0, EDGE + 61, 10)),
-    );
-    expect(ground.sweeps(person(EDGE - 30, 5), { x: EDGE + 100, y: 5 })).toBe(true);
-    expect(ground.sweeps(person(EDGE - 30, 15), { x: EDGE + 100, y: 15 })).toBe(false);
   });
 
   it('are decided by the deepest, in any order', () => {
@@ -242,7 +217,6 @@ describe('several tiles', () => {
     const none = groundOf();
     expect(none.ready({ x: 0, y: 0 })).toBe(false);
     expect(none.blocked(person(0, 0))).toBe(false);
-    expect(none.sweeps(person(0, 0), { x: 30, y: 0 })).toBe(false);
     expect(none.onStreet({ x: 0, y: 0 })).toBe(false);
     expect(none.nearestLane({ x: 0, y: 0 }, 150)).toBeUndefined();
 

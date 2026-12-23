@@ -61,8 +61,6 @@ export type PlayGround = {
   ready(at: Point): boolean;
   /** Whether a body here would stand in a building, a wall, or water without a bridge. */
   blocked(body: Body): boolean;
-  /** Whether it would meet one of them on its straight way to `to`. */
-  sweeps(body: Body, to: Point): boolean;
   /** Whether a place is on a street. */
   onStreet(at: Point): boolean;
   /** The nearest place to drive within `within` meters: in the right lane, facing along it. */

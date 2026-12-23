@@ -42,13 +42,6 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 const SQUARES = 32;
 /** A path across water is at least this wide, m, for someone to fit on it. */
 const FOOTBRIDGE_M = 3;
-/**
- * A way is judged this far at a time, m. A tile knows what is around it to 80 units past its edges
- * (12 m at zoom 16), so no part of a car gets past what the tile it starts from knows.
- */
-const PIECE_M = 4;
-/** On a way over water, how far apart the places are that a street or path must carry, m. */
-const DECK_STEP_M = 0.5;
 /** How far apart the places in a lane are that are tried when the nearest is taken, m. */
 const LANE_STEP_M = 3;
 
@@ -134,7 +127,6 @@ class TileGround {
   private readonly scale: number;
   // Scratch, for the queries of every frame.
   private readonly around: Box = { x0: 0, y0: 0, x1: 0, y1: 0 };
-  private readonly moved: Body = { x: 0, y: 0, hx: 1, hy: 0, length: 0, width: 0 };
   private readonly point: Point = { x: 0, y: 0 };
   private readonly one: Body[] = [];
 
@@ -155,22 +147,12 @@ class TileGround {
   }
 
   blocked(body: Body): boolean {
-    this.unpackNear(body, body);
+    this.unpackNear(body);
     this.one[0] = body;
     return (
       this.solid.hits(this.one) ||
       (body.kind === BODY_KIND.vehicle && this.curbs.hits(this.one)) ||
       this.sinks(body)
-    );
-  }
-
-  /** `to` is at most `PIECE_M` away. */
-  sweeps(body: Body, to: Point): boolean {
-    this.unpackNear(body, to);
-    return (
-      this.solid.sweptHits(body, to) ||
-      (body.kind === BODY_KIND.vehicle && this.curbs.sweptHits(body, to)) ||
-      this.sinksOnTheWay(body, to)
     );
   }
 
@@ -195,17 +177,6 @@ class TileGround {
         for (const polygon of water)
           if (pointInside(point, polygon) && !this.carries(point, true)) return true;
       }
-    return false;
-  }
-
-  private sinksOnTheWay(body: Body, to: Point): boolean {
-    const steps = Math.max(1, Math.ceil(distance(body, to) / DECK_STEP_M));
-    const moved = Object.assign(this.moved, body);
-    for (let i = 0; i <= steps; i++) {
-      moved.x = body.x + ((to.x - body.x) * i) / steps;
-      moved.y = body.y + ((to.y - body.y) * i) / steps;
-      if (this.sinks(moved)) return true;
-    }
     return false;
   }
 
@@ -258,13 +229,13 @@ class TileGround {
     else this.packed.put(id, this.boundsOf(id));
   }
 
-  private unpackNear(body: Body, to: Point) {
+  private unpackNear({ x, y, length, width }: Body) {
     const { around } = this;
-    const reach = (body.length + body.width) / 2;
-    around.x0 = Math.min(body.x, to.x) - reach;
-    around.y0 = Math.min(body.y, to.y) - reach;
-    around.x1 = Math.max(body.x, to.x) + reach;
-    around.y1 = Math.max(body.y, to.y) + reach;
+    const reach = (length + width) / 2;
+    around.x0 = x - reach;
+    around.y0 = y - reach;
+    around.x1 = x + reach;
+    around.y1 = y + reach;
     this.packed.take(around, this.unpack);
   }
 
@@ -375,6 +346,7 @@ export function createPlayGround(
     for (const tile of loaded) if (tile.covers(at)) return tile;
     return undefined;
   };
+  // One tile is enough: it has what stands just past its edges too (12 m at zoom 16).
   const blocked = (body: Body) => tileAt(body)?.ground.blocked(body) ?? false;
   const fits = ({ x, y, hx, hy }: Spot) => {
     const { length, width } = VEHICLES.car;
@@ -415,19 +387,6 @@ export function createPlayGround(
     },
     ready: (at) => tileAt(at) !== undefined,
     blocked,
-    sweeps(body, to) {
-      const pieces = Math.max(1, Math.ceil(distance(body, to) / PIECE_M));
-      if (pieces === 1) return tileAt(body)?.ground.sweeps(body, to) ?? false;
-      const stop = (i: number) => ({
-        x: body.x + ((to.x - body.x) * i) / pieces,
-        y: body.y + ((to.y - body.y) * i) / pieces,
-      });
-      for (let i = 0; i < pieces; i++) {
-        const from = { ...body, ...stop(i) };
-        if (tileAt(from)?.ground.sweeps(from, stop(i + 1))) return true;
-      }
-      return false;
-    },
     onStreet: (at) => tileAt(at)?.ground.carries(at, false) ?? false,
     nearestLane(at, within) {
       const streets = loaded

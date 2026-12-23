@@ -134,7 +134,6 @@ vi.mock('./pacing', async (load) => ({
 vi.mock('./play/ground', () => ({
   createPlayGround: () => ({
     ...fake.ground,
-    sweeps: () => false,
     onStreet: () => true,
     nearestLane: () => undefined,
   }),

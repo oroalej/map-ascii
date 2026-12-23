@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodiesOverlap, pointInside, PolygonIndex, type Polygon } from '../life/occupancy';
+import { VEHICLES } from '../life/vehicles';
 import { bodyOf, createAvatar, isFree, perch, PLAY, settle, stepAvatar, takeOff } from './avatar';
 import { NO_STEER, type Avatar, type PlayNeighbor, type PlaySteer, type PlayWorld } from './types';
 
@@ -37,7 +38,6 @@ function worldOf(scene: Scene = {}): PlayWorld {
     ground: {
       ready: () => true,
       blocked: (body) => walls.hits([body]) || sinks(body),
-      sweeps: (body, to) => walls.sweptHits(body, to) || sinks(to),
       onStreet: ({ x, y }) => !streets || within(x, y, streets),
       nearestLane: (at, reach) =>
         lanes
@@ -264,6 +264,18 @@ describe('a car with a wheel', () => {
     expect(quarter(14)).toBeGreaterThan(1.5 * quarter(2));
   });
 
+  it('turns no wider when it lets go of the gas than when it keeps it', () => {
+    const quarter = (gas: number) => {
+      const driver = { ...car(), speed: PLAY.car.speed };
+      for (let i = 0; i < 600 && headingOf(driver) > -90; i++)
+        stepAvatar(driver, keys(1, gas), worldOf(), 1 / 60);
+      return driver;
+    };
+    const [kept, released] = [quarter(1), quarter(0)];
+    expect(released.x).toBeLessThanOrEqual(kept.x);
+    expect(released.y).toBeLessThanOrEqual(kept.y);
+  });
+
   it.each([10, 30, 120])('never gets past a thin wall at %d frames a second', (fps) => {
     const world = worldOf({ solid: [box(60, -50, 60.05, 50)] });
     const driver = car();
@@ -328,6 +340,70 @@ describe('a car with a wheel', () => {
     expect(front).toBeLessThan(69);
     run(driver, BACK, world, 1);
     expect(driver.x + 2.2).toBeLessThan(front - 1);
+  });
+
+  describe('stopped right behind someone', () => {
+    const STREET = [box(-100, -20, 300, -6), box(-100, 2, 300, 20)];
+    const ALLEY = [box(-100, -20, 300, -1.5), box(-100, 1.5, 300, 20)];
+    /** Drives up to a bus, maybe with a car so far behind, and counts how often it backs up. */
+    const queue = (solid: Polygon[], behind?: number) => {
+      const neighbors = [someone('vehicle', 20, 0, VEHICLES.bus)];
+      const world = worldOf({ solid, neighbors });
+      const driver = car();
+      run(driver, GAS, world, 5);
+      expect(driver.speed).toBe(0);
+      if (behind !== undefined) neighbors.push(someone('vehicle', driver.x - 4.4 - behind, 0));
+      const { x } = driver;
+      let backs = 0;
+      const pullOut = (seconds: number) => {
+        for (let i = 0; i < seconds * 60; i++) {
+          const before = driver.speed;
+          expect(run(driver, driver.y < -2.5 ? GAS : keys(-1, 1), world, 1 / 60)).toBe(0);
+          if (before >= 0 && driver.speed < 0) backs++;
+        }
+        return { backs, on: driver.x - x };
+      };
+      return { driver, pullOut };
+    };
+
+    it.each([
+      ['nobody', undefined],
+      ['a car 3.5 m', 3.5],
+    ])('makes room to pull out, with %s behind it', (_, behind) => {
+      const { backs, on } = queue(STREET, behind).pullOut(8);
+      expect(backs).toBe(1);
+      expect(on).toBeGreaterThan(30);
+    });
+
+    it.each([0.5, 1.2, 2.5])('stays where it is, with a car %d m behind it', (behind) => {
+      const { driver, pullOut } = queue(STREET, behind);
+      expect(pullOut(8)).toEqual({ backs: 0, on: 0 });
+      expect(driver.speed).toBe(0);
+    });
+
+    it('tries that once where there is no way past, and again when it is told again', () => {
+      const { driver, pullOut } = queue(ALLEY);
+      expect(pullOut(12).backs).toBe(1);
+      expect(driver.speed).toBe(0);
+      run(driver, GAS, worldOf(), 0.1);
+      expect(pullOut(4).backs).toBe(2);
+    });
+
+    it('gives up when someone comes up behind it meanwhile', () => {
+      const neighbors = [someone('vehicle', 20, 0), someone('person', -30, 0)];
+      const world = worldOf({ neighbors });
+      const driver = car();
+      run(driver, GAS, world, 5);
+      run(driver, keys(-1, 1), world, 0.6);
+      expect(driver.speed).toBeLessThan(0);
+      neighbors[1] = someone('person', driver.x - 3.9, 0);
+      expect(run(driver, keys(-1, 1), world, 1.5)).toBe(0);
+      expect(driver.speed).toBe(0);
+      // The way ahead opens, and it goes on without being told again.
+      neighbors.shift();
+      run(driver, keys(-1, 1), world, 1);
+      expect(driver.speed).toBeGreaterThan(3);
+    });
   });
 
   it('stops in time even for someone who steps right in front of it', () => {
@@ -439,6 +515,33 @@ describe('a car that is told where to go', () => {
       const driver = car(0, 2.3, 0, -1);
       expect(run(driver, go(degrees), world, 9)).toBe(0);
       expect(ok(driver)).toBe(true);
+    }
+  });
+
+  it('stands at a dead end instead of going back and forth', () => {
+    const world = worldOf({
+      solid: [box(-100, -20, 30, -4), box(-100, 4, 30, 20), box(30, -20, 50, 20)],
+    });
+    for (const degrees of [45, 60]) {
+      const driver = car(0, 2);
+      expect(run(driver, go(degrees), world, 14)).toBe(0);
+      const { x, y } = driver;
+      expect(x).toBeGreaterThan(20);
+      run(driver, go(degrees), world, 6);
+      expect(driver).toMatchObject({ x, y, speed: 0 });
+    }
+  });
+
+  it('gets free where it can neither turn nor back out', () => {
+    // Askew in an alley, its nose against one side and a wall close behind it.
+    const world = worldOf({
+      solid: [box(-30, -20, 12, -1.25), box(-30, 1.25, 12, 20), box(-30, -20, -2.68, 20)],
+    });
+    for (const degrees of [0, 135, 180, 225, 270]) {
+      const driver = car(0, 0.125, Math.cos(0.1), Math.sin(0.1));
+      expect(isFree(driver, world)).toBe(true);
+      expect(run(driver, go(degrees), world, 6)).toBe(0);
+      expect(driver.walked).toBeGreaterThan(3);
     }
   });
 
@@ -648,17 +751,19 @@ describe('settling', () => {
   });
 
   it('does not put them in a gap between houses that leads nowhere', () => {
-    const yard = [
-      box(-20, -20, -1, 20),
-      box(1, -20, 20, 20),
-      box(-20, -20, 20, -1),
-      box(-20, 1, 20, 20),
-    ];
-    const world = worldOf({ solid: yard });
-    const walker = createAvatar('person', { x: 0, y: 0 });
-    expect(isFree(walker, world)).toBe(true);
-    settle(walker, world);
-    expect(Math.max(Math.abs(walker.x), Math.abs(walker.y))).toBeGreaterThan(20);
+    for (const out of [20, 1.05]) {
+      const yard = [
+        box(-out, -out, -1, out),
+        box(1, -out, out, out),
+        box(-out, -out, out, -1),
+        box(-out, 1, out, out),
+      ];
+      const world = worldOf({ solid: yard });
+      const walker = createAvatar('person', { x: 0, y: 0 });
+      expect(isFree(walker, world)).toBe(true);
+      settle(walker, world);
+      expect(Math.max(Math.abs(walker.x), Math.abs(walker.y))).toBeGreaterThan(out);
+    }
   });
 
   it('puts a car in the nearest lane with room, facing along it', () => {

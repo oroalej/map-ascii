@@ -565,6 +565,20 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 /** The segment a mover is on, by its end vertices; negated the other way along it. */
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
 
+/** The part of a vehicle's way that goes by a body: past a bend that isn't straight ahead of it. */
+function nearestPart(path: readonly PedestrianSegment[], body: Body): PedestrianSegment {
+  let nearest = path[0]!,
+    distance = Infinity;
+  for (const part of path) {
+    const dx = body.x - part.x,
+      dy = body.y - part.y,
+      along = Math.max(0, Math.min(part.length, dx * part.hx + dy * part.hy)),
+      off = Math.hypot(dx - part.hx * along, dy - part.hy * along);
+    if (off < distance) [nearest, distance] = [part, off];
+  }
+  return nearest;
+}
+
 /** A bend `distance` metres from where it is required, easing off at `LANE_BEND.slope`. */
 const eased = (bend: number, distance: number) =>
   Math.sign(bend) * Math.max(0, Math.abs(bend) - LANE_BEND.slope * Math.max(0, distance));
@@ -1520,6 +1534,7 @@ export class TileLife {
     m.roadShift = preview.roadShift;
     m.roadSteering = preview.roadSteering;
     m.roadBackoff = preview.roadBackoff;
+    if (source.goingRound.delete(m)) this.goingRound.add(m);
     if (preview.boatShift !== undefined) m.boatShift = preview.boatShift;
     if (
       m.chosenLane !== undefined ||
@@ -5827,6 +5842,22 @@ export class TileLife {
     return distance - left + last;
   }
 
+  /**
+   * Out round the visitor, a vehicle has met someone who can't make way for it. It gives them the
+   * road back, and so does whoever queues behind it.
+   */
+  private giveWay(m: Mover) {
+    this.movers.forEach((other, i) => {
+      if (!this.eligible[i] || other.kind !== 'vehicle') return;
+      if (other.line !== m.line || other.dir !== m.dir) return;
+      const behind = ((m.x - other.x) * m.hx + (m.y - other.y) * m.hy) / this.perMeter;
+      if (behind >= 0 && behind < PLAYER.queueM) other.roadBackoff ??= 2 * ROAD_AVOID.room;
+    });
+    // Back in its own lane it waits there, until its way out is clear.
+    this.blockedRestoration.delete(m);
+    m.roadSteering = m.guardWait = undefined;
+  }
+
   /** Hold a vehicle's road shift until its whole length has gone past where `at` is. */
   private keepShift(m: Mover, { line, dir, x, y, hx, hy }: Mover) {
     this.blockedRestoration.set(m, { line, dir, x, y, hx, hy });
@@ -5879,7 +5910,7 @@ export class TileLife {
         ? stored
         : effective;
     const limit =
-      this.geo.oneway?.[before.line] || this.besidePlayer(before) ? this.roadWidth(before.line) : 1;
+      this.geo.oneway?.[before.line] || this.goingRound.has(m) ? this.roadWidth(before.line) : 1;
     const change = this.steerShift(m, before, travel, edge, ROAD_AVOID.steer * dt);
     return Math.max(-limit, Math.min(limit, origin + change));
   }
@@ -6877,7 +6908,7 @@ export class TileLife {
     if (dt <= 0) return;
     let pedestrians = this.pedestrianLimiter(dt, pass?.pedestrians, shows, near, env);
     this.inTheWay = pass?.player;
-    if (this.inTheWay) pedestrians = this.passPlayer(this.inTheWay, pedestrians, guard);
+    if (this.inTheWay) pedestrians = this.passPlayer(this.inTheWay, pedestrians, guard, dt);
     this.stepFrame(dt, gustAt, shows, near, env, guard, pass, pedestrians);
   }
 
@@ -7811,8 +7842,10 @@ export class TileLife {
         m.roadSteering !== undefined &&
         !backing &&
         distance > 0 &&
-        !this.cornerWithin(m, m.from, m.d) &&
-        !this.cornerWithin(m, m.from + m.dir, this.segment(m.from, m.from + m.dir) - m.d)
+        // Not near a bend; but the visitor may stay just there, and they have to get past.
+        (this.besidePlayer(m) ||
+          (!this.cornerWithin(m, m.from, m.d) &&
+            !this.cornerWithin(m, m.from + m.dir, this.segment(m.from, m.from + m.dir) - m.d)))
       ) {
         // Drive out on full lock: slowly enough that the heading's limit, not its speed, decides.
         distance = Math.min(distance, (ROAD_AVOID.steer / ROAD_AVOID.slope) * dt * this.perMeter);
@@ -8163,6 +8196,11 @@ export class TileLife {
             if (m.roadBackoff === undefined && m.guardWait! >= 2 * LANE.yieldAfter)
               m.roadBackoff = ROAD_AVOID.room;
           }
+          if (this.goingRound.has(m)) {
+            if (!m.roadShift) this.goingRound.delete(m);
+            else if (!fits && !m.roadBackoff && (m.guardWait ?? 0) >= 2 * LANE.yieldAfter)
+              this.giveWay(m);
+          }
           // Fixed ground won't move: stop reserving the lane and recover like any blocked vehicle.
           if (m.maneuver && (m.terrainWait ?? 0) >= LANE.yieldAfter) this.abandonManeuver(m);
           // Pinned both ways: whoever queued up behind backs off to give it room.
@@ -8492,7 +8530,13 @@ export class TileLife {
       this.shiftSteered = false;
       if (steered) return;
       m.roadYaw = before.roadYaw;
-      if (!before.roadYaw || this.onCornerArc(before, m)) return;
+      if (!before.roadYaw) return;
+      if (this.onCornerArc(before, m)) {
+        // A vehicle going round the visitor steers on the arc too, where its heading doesn't show.
+        // Kept to the arc's end, that would turn it at once and carry it on to the road's edge.
+        if (this.goingRound.has(m)) m.roadYaw = undefined;
+        return;
+      }
       if (moved < 0) {
         // Backing straight out along its heading: the body retraces its path without turning.
         m.roadShift = (before.roadShift ?? 0) + (moved / this.perMeter) * before.roadYaw;
@@ -8549,6 +8593,10 @@ export class TileLife {
 
   /** The visitor in this tile's metres, this step (player.ts). */
   private inTheWay?: InTheWay;
+  /** Vehicles that pulled out for the visitor, until they are back in their lane. */
+  private readonly goingRound = new WeakSet<Mover>();
+  /** How long a vehicle has let others by before it goes round the visitor, s. */
+  private readonly lettingBy = new WeakMap<Mover, number>();
 
   /**
    * Drivers stop for a visitor in their lane with enough road left to pull out. Once the visitor
@@ -8559,6 +8607,7 @@ export class TileLife {
     player: InTheWay,
     limit: ReturnType<TileLife['pedestrianLimiter']>,
     guard: GroundGuard | undefined,
+    dt: number,
   ): ReturnType<TileLife['pedestrianLimiter']> {
     const { body, view, stayed } = player,
       pm = this.perMeter,
@@ -8581,18 +8630,26 @@ export class TileLife {
         frontClearance(length) + standoff,
         PEDESTRIAN.lookaheadPad,
       );
-      const ahead = view.walkersAlong(this.pedestrianPath(m, range), halfWidth, range);
+      const path = this.wayOn(m, range);
+      const ahead = view.walkersAlong(path, halfWidth, range);
       if (ahead === Infinity) return limited;
+      const by = nearestPart(path, body);
       const room = ahead - frontClearance(length);
       let pace = 0;
       if (stayed >= PLAYER.patienceS && guard) {
         // A lane change that ends behind them leads nowhere.
         if (m.maneuver && room <= standoff) this.abandonManeuver(m);
-        const sides = this.sidesPast(m, body, halfWidth),
+        const sides = this.sidesPast(m, by, body, halfWidth),
+          free = sides.filter((shift) => !this.letsBy(m, shift, dt)),
           slow = velocity <= crawl + 0.1;
-        if (sides.some((shift) => this.pullOut(m, shift, body, room, slow, limits, guard)))
+        if (free.some((shift) => this.pullOut(m, shift, by, body, room, slow, limits, guard)))
           pace = crawl;
-        else if (stayed >= PLAYER.insistS && (sides.length || !this.geo.oneway?.[m.line]))
+        // Whoever lets someone by keeps the road it needs to pull out after them.
+        else if (
+          stayed >= PLAYER.insistS &&
+          free.length === sides.length &&
+          (sides.length || !this.geo.oneway?.[m.line])
+        )
           pace = PLAYER.creepMps;
       }
       limited.target = Math.min(
@@ -8603,6 +8660,18 @@ export class TileLife {
       );
       return limited;
     };
+  }
+
+  /** A vehicle's way ahead, straight on past the border of its tile, where its line ends. */
+  private wayOn(m: Mover, range: number): PedestrianSegment[] {
+    const path = [...this.pedestrianPath(m, range)],
+      last = path.at(-1);
+    if (last && last.ahead + last.length < range) {
+      const x = (last.x + last.hx * last.length) * this.perMeter,
+        y = (last.y + last.hy * last.length) * this.perMeter;
+      if (!inTile({ x, y })) path[path.length - 1] = { ...last, length: range - last.ahead };
+    }
+    return path;
   }
 
   /** How far over from their line someone on foot gets past a visitor close by, m. */
@@ -8619,12 +8688,9 @@ export class TileLife {
   }
 
   /** How far to either side a vehicle gets past them on its road, m: left unless right is shorter. */
-  private sidesPast(m: Mover, body: Body, halfWidth: number): number[] {
-    const pose = this.pose(m),
-      dx = body.x - pose.x / this.perMeter,
-      dy = body.y - pose.y / this.perMeter;
-    const side = dy * m.hx - dx * m.hy,
-      clear = halfWidth + reach(body, -m.hy, m.hx),
+  private sidesPast(m: Mover, by: PedestrianSegment, body: Body, halfWidth: number): number[] {
+    const side = (body.y - by.y) * by.hx - (body.x - by.x) * by.hy,
+      clear = halfWidth + reach(body, -by.hy, by.hx),
       at = this.offsetOf(m),
       [low, high] = this.laneBounds(VEHICLES[m.vehicle!].width, m.line);
     const left = side - clear,
@@ -8634,10 +8700,35 @@ export class TileLife {
     );
   }
 
+  /**
+   * Whether a vehicle lets someone by who comes the other way, as it would be out in their half of
+   * the road. After `insistS` it goes all the same.
+   */
+  private letsBy(m: Mover, shift: number, dt: number): boolean {
+    if (this.geo.oneway?.[m.line] || this.goingRound.has(m)) return false;
+    if (this.offsetOf(m) + shift >= VEHICLES[m.vehicle!].width / 2) return false;
+    const waited = this.lettingBy.get(m) ?? 0;
+    if (waited >= PLAYER.insistS) return false;
+    const comes = this.movers.some((other, i) => {
+      if (other.kind !== 'vehicle' || !this.eligible[i]) return false;
+      const dx = other.x - m.x,
+        dy = other.y - m.y,
+        ahead = dx * m.hx + dy * m.hy;
+      if (ahead <= 0 || ahead > PLAYER.oncomingS * (other.v ?? other.speed)) return false;
+      if (other.line === m.line) return other.dir !== m.dir;
+      // The next line of the same road, straight on, counts as well.
+      const aside = Math.abs(dy * m.hx - dx * m.hy) / this.perMeter;
+      return aside < this.roadWidth(m.line) && other.hx * m.hx + other.hy * m.hy < -0.9;
+    });
+    if (comes) this.lettingBy.set(m, waited + dt);
+    return comes;
+  }
+
   /** Whether the road is clear and long enough to pull out by `shift`; once `slow`, it does. */
   private pullOut(
     m: Mover,
     shift: number,
+    { hx, hy }: PedestrianSegment,
     body: Body,
     room: number,
     slow: boolean,
@@ -8652,12 +8743,15 @@ export class TileLife {
       return false;
     if (!slow) return true;
     m.roadSteering = shift < 0 ? -1 : 1;
+    this.goingRound.add(m);
     // It comes back to its lane once all of it is past them.
-    const front = reach(body, m.hx, m.hy);
+    const front = reach(body, hx, hy);
     this.keepShift(m, {
       ...m,
-      x: (body.x + m.hx * front) * this.perMeter,
-      y: (body.y + m.hy * front) * this.perMeter,
+      hx,
+      hy,
+      x: (body.x + hx * front) * this.perMeter,
+      y: (body.y + hy * front) * this.perMeter,
     });
     return true;
   }
@@ -10393,12 +10487,13 @@ export class LifeWorld {
         dy = p.y - at.y;
       const ahead = (dx * hx + dy * hy) / life.perMeter;
       const side = Math.abs(dx * hy - dy * hx) / life.perMeter;
-      if (ahead < 0 || ahead > 25 || side > (mover.train ? 8 : 3)) continue;
+      if (ahead < 0 || ahead > PLAYER.horn.aheadM || side > (mover.train ? 8 : PLAYER.horn.sideM))
+        continue;
       const person = this.tapOwner(candidate.owner);
       if (!person || person.life.scenes.visits.has(person.mover)) continue;
       person.life.hurry(person.mover, this.clock);
       person.life.requestEmoji(person.mover, 'person', 'rushing', this.emojiClock);
-      if (++count >= 8) break;
+      if (++count >= PLAYER.horn.people) break;
     }
   }
   private tapTree(tap: LifeTap, zoom: number) {
@@ -13489,6 +13584,7 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.meetPlayer(player, clamped, zoom);
+    const nearCell = player ? Math.max(PLAYER.cellM[player.kind], cellMeters) : cellMeters;
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.pruneRetired();
@@ -13532,7 +13628,7 @@ export class LifeWorld {
       cityLife: this.cityLife,
       emojiSeasons: this.seasons,
       emojiView: this.emojiView,
-      ...(pointer ? { pointer: { lngLat: pointer, cellMeters } } : {}),
+      ...(pointer ? { pointer: { lngLat: pointer, cellMeters: nearCell } } : {}),
       ...(tapPointer ? { tapPointer } : {}),
       ...(pointer && pointerRest !== undefined ? { pointerRest } : {}),
       ...(pointer && gust ? { gust } : {}),
@@ -13558,11 +13654,12 @@ export class LifeWorld {
     const owners = [...this.tiles.values()].sort((a, b) => b.tile.z - a.tile.z);
     if (pointer && !player)
       env.pointerPeople = guard.pointerPeople(pointer, POINTER.person * cellMeters);
-    if (pointer && (!shows || shows('dog'))) {
+    // A dog comes along with someone on foot; it would stand at a car's bumper for good.
+    if (pointer && player?.kind !== 'car' && (!shows || shows('dog'))) {
       const candidates: { mover: Mover; tile: string; index: number; distance: number }[] = [];
       for (const [key, life] of this.tiles) {
         const p = lngLatToTile(life.tile, ...pointer),
-          radius = POINTER.dog * cellMeters * life.perMeter;
+          radius = POINTER.dog * nearCell * life.perMeter;
         for (let index = 0; index < life.movers.length; index++) {
           const m = life.movers[index]!;
           if (

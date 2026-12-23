@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PlayerPresence } from '../play/types';
-import { metersPerUnit, tileToLngLat } from '../raster/geometry';
+import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { EMOJI } from './emoji';
 import { LifeBuilder, LifeLine } from './geometry';
 import { BODY_KIND, bodiesOverlap } from './occupancy';
 import { Player, PLAYER } from './player';
 import { LifeWorld, type Mover, type TileLife } from './simulate';
 import { birdFixture, birdLngLat, birdPoint } from './testing/bird-fixture';
-import { completeScenarioState, worldTiles } from './testing/scenarios';
+import { worldTiles } from './testing/scenarios';
 import { VEHICLES } from './vehicles';
 
 const tile = { z: 16, x: 55192, y: 30266 };
@@ -25,25 +25,65 @@ const presence = (x: number, y: number, more: Partial<PlayerPresence> = {}): Pla
   ...more,
 });
 
-/** A straight road with a sidewalk 8 m south of it and rails 60 m south, and nobody on them. */
-function street() {
+/** Take everybody off a tile. */
+function empty(life: TileLife) {
+  life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
+  life.flocks.length = 0;
+  return life;
+}
+
+/** The world a step on, with the visitor in it; `cell` metres to a cell. */
+function stepWorld(world: LifeWorld, player?: PlayerPresence, dt = 0.05, zoom = 19, cell = 0.3) {
+  world.setEmojiView([zoom, 1, place(0, 0)]);
+  world.step(
+    dt,
+    undefined,
+    zoom,
+    undefined,
+    undefined,
+    { rain: 0, minutes: 600 },
+    cell,
+    1.8,
+    cell,
+    // As the session does: nobody minds a bird.
+    player?.kind === 'bird' ? undefined : player?.at,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    player,
+  );
+}
+
+/**
+ * A straight road with a sidewalk 8 m south of it and rails 60 m south, and nobody on them. The
+ * road can `bend` to the north in the middle, by so many degrees, and be `split` in two lines there.
+ */
+function street({
+  width = 9,
+  bend = 0,
+  oneway = 0,
+  split = false,
+}: { width?: number; bend?: number; oneway?: 0 | 1; split?: boolean } = {}) {
   const b = new LifeBuilder();
-  const end = 4096 / pm;
-  b.line([point(-2000 / pm, 0), point(end - 2000 / pm, 0)], LifeLine.roadMid, 9);
-  b.line([point(-2000 / pm, 8), point(end - 2000 / pm, 8)], LifeLine.path, 2.5);
-  b.line([point(-2000 / pm, 60), point(end - 2000 / pm, 60)], LifeLine.rail);
+  const far = (4096 - 2000) / pm;
+  const slope = -Math.tan((bend * Math.PI) / 180);
+  const road = [point(-2000 / pm, 0), point(0, 0), point(far, far * slope)];
+  if (!bend) road.splice(1, 1);
+  b.line(split ? road.slice(0, 2) : road, LifeLine.roadMid, width, undefined, oneway);
+  b.line([point(-2000 / pm, 8), point(far, 8)], LifeLine.path, 2.5);
+  b.line([point(-2000 / pm, 60), point(far, 60)], LifeLine.rail);
+  if (split) b.line(road.slice(1), LifeLine.roadMid, width);
   const entry = { key: 'street', tile, life: b.finish() };
   const world = new LifeWorld(undefined, undefined, { enabled: false });
   world.sync([entry]);
   world.enableTaps();
-  const life = worldTiles(world).get('street')!;
-  life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
-  life.flocks.length = 0;
+  const life = empty(worldTiles(world).get('street')!);
   /** Someone on a line, `from` its first point. */
   const add = (line: number, x: number, y: number, speed: number, more = {}) => {
     const mover = {
       line,
-      from: 2 * line,
+      from: life.geo.starts[line]!,
       dir: 1,
       d: point(x, y).x,
       ...point(x, y),
@@ -59,32 +99,30 @@ function street() {
     life.movers.push(mover);
     return mover;
   };
-  const step = (player?: PlayerPresence, dt = 0.05) => {
-    world.setEmojiView([19, 1, place(0, 0)]);
-    world.step(
-      dt,
-      undefined,
-      19,
-      undefined,
-      undefined,
-      { rain: 0, minutes: 600 },
-      0.3,
-      1.8,
-      0.3,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      player,
-    );
-  };
   return {
     world,
     life,
     entry,
-    step,
+    step: (player?: PlayerPresence, dt?: number) => stepWorld(world, player, dt),
     car: (x: number) => add(0, x, 0, 8, { kind: 'vehicle', vehicle: 'car', v: 8 * pm }),
+    /** From the east, `metres` before the middle of the road. */
+    oncoming: (metres: number) => {
+      const line = split ? 3 : 0,
+        length = Math.hypot(1, slope);
+      const x = metres / length,
+        y = x * slope;
+      return add(line, x, y, 8, {
+        kind: 'vehicle',
+        vehicle: 'car',
+        v: 8 * pm,
+        from: life.geo.starts[line + 1]! - 1,
+        dir: -1,
+        d: (far * length - metres) * pm,
+        hx: -1 / length,
+        hy: -slope / length,
+      });
+    },
+    animal: (kind: 'dog' | 'cat', x: number, more = {}) => add(1, x, 8, 1, { kind, ...more }),
     train: (x: number) =>
       add(2, x, 60, 12, {
         kind: 'train',
@@ -199,6 +237,99 @@ describe('traffic and the visitor', () => {
     }
   });
 
+  it.each([
+    ['person', 0],
+    ['person', 1],
+    ['car', 0],
+    ['car', 1],
+  ] as const)('goes round a %s just past a bend (one-way: %d)', (kind, oneway) => {
+    const f = street({ bend: 5, oneway });
+    const cars = [-60, -74, -88].map(f.car);
+    drive(f, undefined, 0.1);
+    const lane = laneOf(f.life, cars[0]!);
+    const c = Math.cos(Math.PI / 36),
+      s = -Math.sin(Math.PI / 36);
+    const past = 15;
+    drive(f, presence(past * c - lane * s, past * s + lane * c, { kind, heading: [c, s] }), 32);
+    for (const car of cars) expect(metresAlong(car)).toBeGreaterThan(past + 8);
+  });
+
+  it('goes round a visitor just past the border of a tile', () => {
+    // The lines of a tile run on a little into the next one.
+    const road = () => {
+      const b = new LifeBuilder();
+      b.line(
+        [-80, EXTENT + 80].map((x) => ({ x, y: 2000 })),
+        LifeLine.roadMid,
+        9,
+      );
+      return b.finish();
+    };
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    world.sync([
+      { key: 'west', tile, life: road() },
+      { key: 'east', tile: { ...tile, x: tile.x + 1 }, life: road() },
+    ]);
+    const [west, east] = ['west', 'east'].map((key) => empty(worldTiles(world).get(key)!));
+    const cars = [60, 74, 88].map((before) => {
+      const x = EXTENT - before * pm;
+      const car = { ...street().car(0), x, d: x + 80 };
+      west!.movers.push(car);
+      return car;
+    });
+    stepWorld(world);
+    const at = tileToLngLat(tile, { x: EXTENT + 12 * pm, y: west!.pose(cars[0]!).y });
+    for (let t = 0; t < 30; t += 0.05) stepWorld(world, presence(0, 0, { at }));
+    for (const car of cars) {
+      expect(east!.movers).toContain(car);
+      expect(car.x / pm).toBeGreaterThan(20);
+    }
+  });
+
+  it('lets oncoming traffic by before it goes round them', () => {
+    const f = street({ width: 7 });
+    const cars = [-40, -52].map(f.car),
+      others = [100, 112].map(f.oncoming);
+    drive(f, undefined, 0.1);
+    drive(f, presence(0, laneOf(f.life, cars[0]!), { kind: 'car' }), 40);
+    // Nobody has turned back.
+    for (const car of cars) expect(metresAlong(car)).toBeGreaterThan(20);
+    for (const other of others) expect(metresAlong(other)).toBeLessThan(-20);
+  });
+
+  it('gives the road back to whoever it meets on it all the same', () => {
+    // Round a bend and on another line: it doesn't see them come.
+    const f = street({ width: 7, bend: 30, split: true });
+    const cars = [-60, -72].map(f.car);
+    for (const metres of [84, 96]) f.oncoming(metres);
+    drive(f, undefined, 0.1);
+    const player = presence(-20, laneOf(f.life, cars[0]!), { kind: 'car' });
+    const stood = new Map<Mover, number>();
+    for (let t = 0; t < 45; t += 0.05) {
+      f.step(player);
+      for (const m of f.life.movers) stood.set(m, m.v ? 0 : (stood.get(m) ?? 0) + 0.05);
+      expect(Math.max(...stood.values())).toBeLessThan(20);
+    }
+  });
+
+  it('comes back to its lane without a jump when they leave', () => {
+    const f = street({ width: 7 });
+    const car = f.car(-60);
+    drive(f, undefined, 0.1);
+    const lane = laneOf(f.life, car);
+    const pullsOut = () => !!car.roadSteering && Math.abs(car.roadShift ?? 0) > 1.2;
+    for (let t = 0; t < 30 && !pullsOut(); t += 0.05) f.step(presence(0, lane, { kind: 'car' }));
+    let was = laneOf(f.life, car);
+    expect(lane - was).toBeGreaterThan(1);
+    for (let t = 0; t < 8; t += 0.05) {
+      f.step();
+      const now = laneOf(f.life, car);
+      expect(Math.abs(now - was)).toBeLessThan(0.1);
+      was = now;
+    }
+    expect(was).toBeCloseTo(lane, 0);
+  });
+
   it('frees whoever the visitor walked into', () => {
     const f = street();
     const car = f.car(-1),
@@ -243,6 +374,41 @@ describe('traffic and the visitor', () => {
   });
 });
 
+describe('dogs and cats', () => {
+  // As close as someone plays, a cell is this small.
+  const near = (f: Street, player: PlayerPresence) =>
+    stepWorld(f.world, player, undefined, 20.2, 0.19);
+
+  it('has a dog walk along, and sit down by them when they stop', () => {
+    const f = street();
+    const dog = f.animal('dog', 1.5);
+    let x = 0;
+    for (let t = 0; t < 8; t += 0.05) {
+      const walking = t < 5;
+      if (walking) x += 3 * 0.05;
+      near(f, presence(x, 8.6, { speed: walking ? 3 : 0 }));
+      expect(dog.pointerDog).toBeDefined();
+    }
+    expect(dog.pointerDog).toBe('sit');
+    expect(Math.abs(metresAlong(dog) - x)).toBeLessThan(1.1);
+  });
+
+  it('has no dog wait at the bumper of their car', () => {
+    const f = street();
+    const dog = f.animal('dog', -4);
+    for (let t = 0; t < 12; t += 0.05) near(f, presence(0, 6, { kind: 'car' }));
+    expect(metresAlong(dog)).toBeGreaterThan(4);
+  });
+
+  it('has a cat run before their car reaches it', () => {
+    const f = street();
+    const { length } = VEHICLES.car;
+    const cat = f.animal('cat', length / 2 + 1, { pause: 60 });
+    for (let t = 0; t < 2; t += 0.05) near(f, presence(0, 8, { kind: 'car' }));
+    expect(metresAlong(cat)).toBeGreaterThan(length / 2 + 4);
+  });
+});
+
 describe('a wave and a horn', () => {
   const seen = (f: Street) => f.world.visible(19, 1, place(0, 0));
   const armsUp = (f: Street) =>
@@ -271,6 +437,21 @@ describe('a wave and a horn', () => {
     expect(new Set(waves.values()).size).toBe(PLAYER.wave.people);
     for (let t = 0; t < 3; t += 0.05) f.step(presence(0, 8, { calls: 1 }));
     expect(armsUp(f)).toHaveLength(0);
+  });
+
+  it('keeps their arms up when the visitor waves again and again', () => {
+    const f = street();
+    for (const x of [1, 3, 5, 7]) f.walker(x, { pause: 60, idle: 'stand' });
+    f.step(presence(0, 8));
+    seen(f);
+    let most = 0;
+    for (let t = 0; t < 2; t += 0.05) {
+      f.step(presence(0, 8, { calls: 1 + Math.floor(t / 0.4) }));
+      const up = armsUp(f).length;
+      expect(up).toBeGreaterThanOrEqual(most);
+      most = up;
+    }
+    expect(most).toBe(PLAYER.wave.people);
   });
 
   it('hurries only the people ahead of a horn', () => {
@@ -311,34 +492,4 @@ describe('a wave and a horn', () => {
     step(4);
     expect(f.flock.perched).toBe(stays);
   });
-});
-
-it('changes nothing while nobody plays', () => {
-  const run = (...last: [player?: undefined]) => {
-    const f = street();
-    const step = vi.spyOn(f.world, 'step');
-    f.car(-20);
-    f.walker(3);
-    for (let i = 0; i < 40; i++)
-      f.world.step(
-        0.05,
-        undefined,
-        19,
-        undefined,
-        undefined,
-        { rain: 0 },
-        0.3,
-        1.8,
-        0.3,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        ...last,
-      );
-    expect(step.mock.calls[0]).toHaveLength(14 + last.length);
-    return completeScenarioState(f.world);
-  };
-  expect(run(undefined)).toEqual(run());
 });

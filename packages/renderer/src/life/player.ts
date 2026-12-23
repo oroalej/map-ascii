@@ -25,11 +25,20 @@ export const PLAYER = {
   insistS: 20,
   creepMps: 1.5,
   roundM: 30,
+  /** They first let whoever comes the other way within this time by: going round takes some 15 s. */
+  oncomingS: 18,
+  /** Whoever queues this close behind someone who has to back out again backs up too. */
+  queueM: 60,
+  /**
+   * What a cell of a cursor's reach (config.ts `POINTER`) is at least for the visitor. Zoomed in on
+   * them a cell is much smaller than their own body, so nobody would notice them before they touch.
+   */
+  cellM: { person: 0.7, car: 1.3, bird: 0 },
   /** Others on foot this close step aside, off a narrow sidewalk if need be. */
   passM: 2,
   /** Who waves back, and how long; each a little (`everyS`) after the last. */
   wave: { reachM: 10, people: 4, seconds: 2.5, delayS: 0.2, everyS: 0.3 },
-  /** Who hurries for a horn, as for a vehicle that is clicked; and the birds that fly up. */
+  /** Who hurries for a horn, theirs or a clicked vehicle's; and the birds that fly up for theirs. */
   horn: { aheadM: 25, sideM: 3, people: 8, birdsM: 12 },
 } as const;
 
@@ -129,7 +138,9 @@ export class Player {
 
   /** Someone lifts an arm to them at `clock`. */
   answer(owner: object, clock: number) {
-    this.waving.set(owner, clock);
+    const from = this.waving.get(owner);
+    // A wave that is due or going on goes on: waving again doesn't put their arm down.
+    if (from === undefined || clock >= from + PLAYER.wave.seconds) this.waving.set(owner, clock);
   }
 
   /** Whether someone has an arm up for them. */
