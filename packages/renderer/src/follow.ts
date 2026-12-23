@@ -47,7 +47,7 @@ const ease = (spring: Spring, to: number, dt: number) => {
 /** One ride. Its places are Mercator pixels at zoom 0. */
 export class Ride {
   readonly label: string;
-  private readonly id: number;
+  readonly id: number;
   private readonly x: Spring;
   private readonly y: Spring;
   private readonly z: Spring;

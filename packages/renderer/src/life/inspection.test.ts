@@ -28,6 +28,18 @@ describe('per-item inspection', () => {
     inspection.select({ id: view.inspectionId!, revision: 1, time: 0 }, 0);
     expect(inspection.held(owner)).toBe(false);
   });
+  it('keeps whom the camera follows while Auto quality thins out the crowd', () => {
+    const { world } = makeScenario('junction', 1, false, 1, ItemWorld);
+    const shown = (crowd: number) =>
+      world.visible(18, 1, [0, 0], undefined, undefined, crowd).map((a) => a.inspectionId);
+    const [first, second] = shown(1);
+    expect(shown(0)).not.toContain(first);
+    world.inspection!.select({ id: null, revision: 0, time: 0, followed: first! }, 0);
+    expect(shown(0)).toContain(first);
+    expect(shown(0)).not.toContain(second);
+    world.inspection!.select({ id: null, revision: 0, time: 0 }, 0);
+    expect(shown(0)).not.toContain(first);
+  });
   it('admits reordered capped identities with collisions and releases an evicted selection', () => {
     const inspection = new LifeInspection(),
       owners = Array.from({ length: 8 }, () => ({}));

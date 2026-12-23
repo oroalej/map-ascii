@@ -1448,6 +1448,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   id: inspected?.id ?? null,
                   revision: inspectionRevision,
                   time: lifePause.time,
+                  ...(ride && { followed: ride.id }),
                 },
               }
             : {}),
