@@ -2817,6 +2817,19 @@ describe('live motion preference', () => {
       clock.mockRestore();
     });
 
+    it('takes quick clicks on a child with a kite for pokes too, not for a double tap', async () => {
+      await click();
+      atlas.stopFollowing();
+      // They are known by their looks alone, and nobody follows them.
+      const child = { kind: 'person', drawSeed: 5, lng: 0, lat: 0, flap: 0 } as const;
+      vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
+        { ...child, fieldLabel: 'Child flying a kite' },
+      ]);
+      run(12);
+      input.intents!.tap([200, 150], 'mouse');
+      expect(input.intents!.poking!([200, 150], 'mouse')).toBe(true);
+    });
+
     it('knows them where they are by now, and shows their mood while the camera moves', async () => {
       const mood = { id: 'them', subject: 'person', mood: 'angry', poke: true } as const;
       const shown = vi.fn<(bubbles: EmojiInView[]) => void>();

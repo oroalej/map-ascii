@@ -1459,9 +1459,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const taps = new TapQueue();
   /** Whom the last click was on, which a miss close to it soon after still means (`POKE`). */
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
-  /** By what they are known again: a chicken has no more than its looks (touch/chickens.ts). */
-  const pokedAs = ({ inspectionId, fowl, drawSeed }: VisibleAgent) =>
-    inspectionId ?? (fowl && drawSeed);
+  /** By what they are known again: some, such as a chicken or a child with a kite, by their looks. */
+  const pokedAs = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
   /** Where a place is in the picture on screen, CSS px. */
   const onScreen = (at: readonly [number, number]) =>
     viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
