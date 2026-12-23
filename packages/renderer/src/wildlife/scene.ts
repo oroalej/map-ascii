@@ -51,6 +51,8 @@ export type Wild = {
   added?: readonly VisibleAgent[];
   /** What is drawn in single characters, over the picture (touch/touches.ts). */
   touches?: readonly LiveTouch[];
+  /** How fast those in the air may go, m/s, if any are. */
+  fastest?: number;
 };
 export type Troop = {
   update(scene: WildScene): Wild;

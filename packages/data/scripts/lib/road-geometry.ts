@@ -1,6 +1,6 @@
+import { DEFAULT_ROAD_WIDTH_M, ROAD_WIDTHS_M } from '@atlas/shared';
 import type { Position } from 'geojson';
 import type { AtlasFeature, AtlasProperties } from '../03-normalize';
-import { defaultRoadWidths } from './classify';
 
 /** Matches the renderer's SIGNAL.gap before the signal's stopping envelope, in metres. */
 export const SIGNAL_STOP_GAP_M = 1.5;
@@ -15,7 +15,7 @@ export const lines = (f: AtlasFeature): Position[][] =>
       ? f.geometry.coordinates
       : [];
 export const width = (road: AtlasFeature) =>
-  road.properties.width ?? defaultRoadWidths[road.properties.class] ?? 6;
+  road.properties.width ?? ROAD_WIDTHS_M[road.properties.class] ?? DEFAULT_ROAD_WIDTH_M;
 /** Event paths need a measured width; ordinary seasonal roads retain their fallback. */
 export const eventWidth = (road: AtlasFeature) =>
   road.properties.class === 'path' ? Number(road.properties.event_path_width ?? 0) : width(road);

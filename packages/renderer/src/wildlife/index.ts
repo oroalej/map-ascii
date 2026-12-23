@@ -18,14 +18,18 @@ export class Wildlife {
   private troops: readonly Troop[] = [new Egrets(), this.frogs, new Bats()];
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
+  /** And how fast those of its agents may go that are in the air, m/s (pacing.ts `outpacesIdle`). */
+  fastest = 0;
 
   /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */
   update(scene: WildScene): VisibleAgent[] {
     let { agents } = scene;
     const touches: LiveTouch[] = [];
+    this.fastest = 0;
     for (const troop of this.troops) {
       const wild = troop.update(scene);
-      const { changed, added } = wild;
+      const { changed, added, fastest = 0 } = wild;
+      this.fastest = Math.max(this.fastest, fastest);
       if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
       changed?.forEach((agent, i) => (agents[i] = agent));
       if (added?.length) agents.push(...added);
@@ -43,6 +47,7 @@ export class Wildlife {
   }
   clear() {
     this.touches = [];
+    this.fastest = 0;
     for (const troop of this.troops) troop.clear();
   }
 }

@@ -285,7 +285,7 @@ export class Bats implements Troop {
     else this.streams.clear();
     this.hunt(scene, time);
     this.lit = lit;
-    return this.added.length ? { added: this.added } : NONE;
+    return this.added.length ? { added: this.added, fastest: BATS.speed[1] } : NONE;
   }
 
   /**

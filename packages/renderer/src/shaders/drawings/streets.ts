@@ -59,13 +59,16 @@ const letters = (source: string) =>
 const strokeGlsl = /* glsl */ `
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat, so it
-// never breaks or doubles: a flat one runs along the foot of a row, and a slant takes it to the next.
+// never breaks or doubles. A nearly flat one takes a row in three small steps, by where characters
+// have their ink: high, in the middle, at the foot. One that leans more runs along the foot of a
+// row, and a slant takes it to the next.
 int stroke(float off, vec2 n) {
   vec2 s = n * u_box;
   bool steep = abs(s.x) >= abs(s.y);
   if (!steep) s = s.yx;
   float at = -off / s.x, lean = -s.y / s.x, slope = abs(lean);
   int slant = lean > 0.0 ? '\\' : '/';
+  if (!steep && slope < 0.42) return at <= -0.39 || at > 0.61 ? -1 : at > 0.26 ? '_' : at > -0.1 ? '-' : '"';
   if (!steep) return at <= -0.5 * slope || at > 1.0 - 0.5 * slope ? -1 : at > 0.5 * slope ? '_' : slant;
   if (at <= -0.5 || at > 0.5) return -1;
   return slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : slant;
@@ -523,8 +526,8 @@ void draw(vec2 mid) {
     beside ? up : bars ? n : dir);
   if (street) {
     if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
-      // An alley as narrow as a character is one line.
-      if (side > wide + 0.7 * pace || d > wide + 2.0) discard;
+      // An alley as narrow as a character is one line, which its next stretch carries on.
+      if (!along || side > wide + 0.7 * pace || d > wide + 2.0) discard;
       mark(max(line, ' '), quiet(vec3(0.62), 3.0));
       return;
     }

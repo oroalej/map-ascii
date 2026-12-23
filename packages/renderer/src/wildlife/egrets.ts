@@ -519,7 +519,7 @@ export class Egrets implements Troop {
 
     const changed = new Map<number, VisibleAgent>();
     const added: VisibleAgent[] = [];
-    let any = false;
+    let [any, flies] = [false, false];
     const steps = gone > GAP || gone < 0 ? 0 : Math.ceil(gone / STEP);
     for (const [id, party] of parties) {
       const { birds, index } = party;
@@ -549,13 +549,14 @@ export class Egrets implements Troop {
               rider: { drawSeed: bird.drawSeed, back: PARTY.back },
             });
           else added.push(look(party, bird, clock));
+          flies ||= bird.mode !== 'ground' && bird.mode !== 'ride';
         }
       }
       if (!led && !out) parties.delete(id);
       any ||= out;
     }
     if (!this.fair && !any) parties.clear();
-    return { changed, added };
+    return { changed, added, ...(flies && { fastest: FLY.speed[1] }) };
   }
 
   /** The party of an animal that was not there before: at it already, unless they have yet to come. */

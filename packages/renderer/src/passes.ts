@@ -965,6 +965,8 @@ export function lightPass(
   mark?: (texels: Uint8Array, grid: LightGrid) => void,
   /** Whether vehicles throw light too, or only what people carry does. */
   headlights = true,
+  /** `agents` as `lifePass` had them, if they have moved on since (life/glide.ts). */
+  packed: readonly VisibleAgent[] = agents,
 ) {
   const { cols, rows } = targets;
   const grid = { cols, rows, toCell: placement.toCell, world: placement.world };
@@ -978,7 +980,7 @@ export function lightPass(
   if (repack) packLights(lampTexels, grid, lamps);
   lightTexels.set(lampTexels);
   if (headlights) packBeams(lightTexels, grid, agents, buffers.beamCones);
-  if (headlights && buffers.stampedAgents === agents)
+  if (headlights && buffers.stampedAgents === packed)
     packBrakeGlow(lightTexels, grid, agents, buffers.stampedVehicles, buffers.brakeCones);
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;

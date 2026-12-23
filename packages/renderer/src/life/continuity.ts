@@ -124,6 +124,52 @@ function* matchingVertices(geo: LifeGeometry, line: number, x: number, y: number
     if (Math.hypot(geo.coords[v * 2]! - x, geo.coords[v * 2 + 1]! - y) <= ADOPT.vertexSnap) yield v;
 }
 
+/** The vertices a line starts and ends at, the way it is travelled. */
+function lineEnds(geo: LifeGeometry, line: number, dir: 1 | -1): [number, number] {
+  const first = geo.starts[line]!,
+    last = geo.starts[line + 1]! - 1;
+  return dir === 1 ? [first, last] : [last, first];
+}
+
+/**
+ * A line end code (as on `Mover`) at `shared` in another tile's lines, or undefined if that road
+ * isn't there. `arriving` is a line it came by, which was travelled the other way.
+ */
+function projectArm(
+  target: TileLife,
+  source: TileLife,
+  grid: SegmentGrid,
+  code: number,
+  shared: number,
+  arriving = false,
+): number | undefined {
+  const old = source.directedExit(code, shared),
+    id = source.geo.lineIds?.[old.line];
+  if (!id) return;
+  const frame = frameBetween(source.tile, target.tile);
+  const x = frame.x + source.geo.coords[old.vertex * 2]! * frame.scale;
+  const y = frame.y + source.geo.coords[old.vertex * 2 + 1]! * frame.scale;
+  const [hx, hy] = source.endHeading(code, old.vertex);
+  for (const line of grid.linesNear(x, y, ADOPT.vertexSnap)) {
+    if (target.geo.lineIds?.[line] !== id) continue;
+    const oneway = target.geo.oneway?.[line];
+    for (const v of matchingVertices(target.geo, line, x, y)) {
+      for (const direction of [1, -1] as const) {
+        const next = v + direction;
+        if (
+          next < target.geo.starts[line]! ||
+          next >= target.geo.starts[line + 1]! ||
+          (oneway && oneway !== (arriving ? -direction : direction))
+        )
+          continue;
+        const mapped = line * 2 + (direction === 1 ? 0 : 1);
+        const [dx, dy] = target.endHeading(mapped, v);
+        if (hx * dx + hy * dy > 0) return mapped;
+      }
+    }
+  }
+}
+
 /** No mutation or random draws: source and preview may coexist until an admission commits. */
 export function projectMover(
   target: TileLife,
@@ -188,9 +234,10 @@ export function projectMover(
       rejection = 'directionCraft';
       continue;
     }
-    // Someone still coming round a bend is matched by the way they are walking.
-    const heading = m.bend ? m : oldPose;
-    if (!m.train && ((heading.hx * dx + heading.hy * dy) * dir) / length < bearing) {
+    // Someone still coming round a bend is matched by the way they are walking. A vehicle's nose
+    // leaves its road in a corner, so it may also match by its road. Its pose is compared below.
+    const along = (h: { hx: number; hy: number }) => ((h.hx * dx + h.hy * dy) * dir) / length;
+    if (!m.train && along(m.bend ? m : oldPose) < bearing && !(m.vehicle && along(m) >= bearing)) {
       rejection = 'pose';
       continue;
     }
@@ -261,34 +308,8 @@ export function projectMover(
     const exits: number[] = [];
     let shared = m.dir === 1 ? source.geo.starts[m.line + 1]! - 1 : source.geo.starts[m.line]!;
     for (const code of m.junctionRoute.exits) {
-      const old = source.directedExit(code, shared),
-        id = source.geo.lineIds?.[old.line];
-      if (!id) break;
-      const x = frame.x + source.geo.coords[old.vertex * 2]! * frame.scale;
-      const y = frame.y + source.geo.coords[old.vertex * 2 + 1]! * frame.scale;
-      const [hx, hy] = source.endHeading(code, old.vertex);
-      let mapped: number | undefined;
-      for (const line of grid.linesNear(x, y, ADOPT.vertexSnap)) {
-        if (target.geo.lineIds?.[line] !== id) continue;
-        for (const v of matchingVertices(target.geo, line, x, y)) {
-          for (const direction of [1, -1] as const) {
-            const next = v + direction;
-            if (
-              next < target.geo.starts[line]! ||
-              next >= target.geo.starts[line + 1]! ||
-              (target.geo.oneway?.[line] && target.geo.oneway[line] !== direction)
-            )
-              continue;
-            const [dx, dy] = target.endHeading(line * 2 + (direction === 1 ? 0 : 1), v);
-            if (hx * dx + hy * dy > 0) {
-              mapped = line * 2 + (direction === 1 ? 0 : 1);
-              break;
-            }
-          }
-          if (mapped !== undefined) break;
-        }
-        if (mapped !== undefined) break;
-      }
+      const old = source.directedExit(code, shared);
+      const mapped = projectArm(target, source, grid, code, shared);
       if (mapped === undefined) break;
       exits.push(mapped);
       shared = old.dir === 1 ? source.geo.starts[old.line + 1]! - 1 : source.geo.starts[old.line]!;
@@ -296,10 +317,15 @@ export function projectMover(
     if (exits.length === m.junctionRoute.exits.length)
       preview.junctionRoute = { key: m.junctionRoute.key, exits };
   }
+  // The lines it came by and takes next, which its lane and its corners are drawn from.
+  const place = (vertex: number): [number, number] => [
+    frame.x + source.geo.coords[vertex * 2]! * frame.scale,
+    frame.y + source.geo.coords[vertex * 2 + 1]! * frame.scale,
+  ];
+  const [start, end] = lineEnds(source.geo, m.line, m.dir),
+    [first, last] = lineEnds(target.geo, s.line, dir);
   if (m.entered) {
-    const x = frame.x + source.geo.coords[m.entered.vertex * 2]! * frame.scale;
-    const y = frame.y + source.geo.coords[m.entered.vertex * 2 + 1]! * frame.scale;
-    for (const v of matchingVertices(target.geo, s.line, x, y)) {
+    for (const v of matchingVertices(target.geo, s.line, ...place(m.entered.vertex))) {
       preview.entered = {
         vertex: v,
         x: frame.x + m.entered.x * frame.scale,
@@ -308,6 +334,17 @@ export function projectMover(
       };
       break;
     }
+  }
+  if (m.kind === 'vehicle' && !m.train) {
+    const meet = (from: number, to: number) => {
+      const [px, py] = place(from);
+      const { coords } = target.geo;
+      return Math.hypot(coords[to * 2]! - px, coords[to * 2 + 1]! - py) <= ADOPT.vertexSnap;
+    };
+    if (m.came !== undefined && (m.entered ? preview.entered : meet(start, first)))
+      preview.came = projectArm(target, source, grid, m.came, m.entered?.vertex ?? start, true);
+    if (m.next !== undefined && m.next >= 0 && meet(end, last))
+      preview.next = projectArm(target, source, grid, m.next, end);
   }
   if (m.crossingWait) {
     const wait = m.crossingWait.waiting;

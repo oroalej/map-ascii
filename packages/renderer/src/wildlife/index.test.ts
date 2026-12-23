@@ -25,3 +25,22 @@ it('puts them after everyone else, and leaves that list alone', () => {
   expect(all.slice(0, 12).map(({ inspectionId }) => inspectionId)).toEqual(herd.map((_, i) => i));
   expect(all.slice(12).every(({ bird }) => bird?.species === 'egret')).toBe(true);
 });
+
+it('says how fast its birds go only while some are in the air', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const herd = Array.from({ length: 12 }, (_, i): VisibleAgent => {
+    const east = lng + 0.0003 * (i - 6);
+    return { kind: 'person', vehicle: 'carabao', inspectionId: i, lng: east, lat, ahead: [east + 1e-5, lat], flap: 0 }; // prettier-ignore
+  });
+  const wild = new Wildlife();
+  const at = (clock: number) =>
+    wild.update(sceneOn(() => 'farmland', { size: [400, 80], agents: herd, clock }));
+  const egret = at(0).at(-1)!;
+  expect(wild.fastest).toBe(0);
+  // Somebody clicks next to one.
+  wild.poke([egret.lng, egret.lat]);
+  for (let clock = 0.05; clock < 1.5; clock += 0.05) at(clock);
+  expect(wild.fastest).toBeGreaterThan(5);
+  wild.clear();
+  expect(wild.fastest).toBe(0);
+});
