@@ -31,12 +31,12 @@ export const OUTINGS = {
   /** From how far neighbors come, m, how much of the ground is looked at in a step, cells, and how
    * long it is remembered after somebody last asked for a way across it, s: less where cars stand. */
   reach: 35,
-  looks: 200,
+  looks: 120,
   keeps: { sidewalk: 60, street: 3 },
-  /** They set out from as near to a place as this, m, and go to the nearest one to stand that is no
-   * further from it than that. */
-  near: 1.5,
+  /** Where nobody could stand they go to the nearest place that is no further off than this, m; and
+   * all the ground that is as near to it as that is at hand from there. */
   beside: 3,
+  near: 1.5,
   /** Someone in the doorway: they try again after so many s, and so many times. */
   doorway: { wait: 0.5, tries: 12 },
   /** They give up when a way takes so many s, and so many times as long as it should. */
@@ -146,6 +146,8 @@ export function outForAWhile(
 
 /** Whoever could come out to a place. */
 export type Call = {
+  /** The place, or the nearest to it where someone could stand, m in the tile: to send them to. */
+  at: Point;
   /** Their doorsteps, m in the tile, the nearest first, and how far it is to walk from there, m;
    * undefined for as long as it takes to find out. */
   doors?: readonly (Point & { way: number })[];
@@ -251,8 +253,9 @@ export class Outings {
    * street from which open ground leads there. The answer takes some steps.
    */
   callOut(life: TileLife, at: Point, reach: number = OUTINGS.reach): Call {
-    const call: Call = {};
-    this.calls.set(call, this.groundAt(life, at, reach, false, OUTINGS.room.neighbor));
+    const ground = this.groundAt(life, at, reach, false, OUTINGS.room.neighbor);
+    const call: Call = { at: ground.free.middle };
+    this.calls.set(call, ground);
     return call;
   }
 
@@ -295,7 +298,10 @@ export class Outings {
     );
     const here = ({ life }: Ground) => this.world.state(life) === 'here';
     const ground = this.grounds.find((one) => !one.known && here(one));
-    if (ground) ground.known = ground.free.grow(OUTINGS.looks);
+    if (ground) {
+      ground.known = ground.free.grow(OUTINGS.looks);
+      return;
+    }
     for (const [call, ground] of this.calls) {
       const { life, free, side, known } = ground;
       if (this.grounds.includes(ground) && !(known && here(ground))) continue;
@@ -311,9 +317,10 @@ export class Outings {
     const taken = [...world.fixed(life), ...(street ? standing(life) : [])].filter(
       (body) => dist(body, at) < reach + body.length,
     );
+    const free = roomBeside(world, life, taken, side, street);
     const ground: Ground = {
       ...{ life, street, side, known: false, until: Infinity },
-      free: new FreeGround(at, reach, OUTINGS.near, roomBeside(world, life, taken, side, street)),
+      free: new FreeGround(nearest(at, free) ?? at, reach, OUTINGS.near, free),
     };
     this.grounds.push(ground);
     return this.kept(ground);
@@ -331,7 +338,7 @@ export class Outings {
         const { middle, reach } = free;
         if (both.some((p) => dist(p, middle) > reach)) return false;
         if (both.some((p) => dist(p, middle) <= OUTINGS.beside)) return true;
-        return known && both.every((p) => !!nearest(free, p));
+        return known && both.every((p) => !!nearest(p, reached(free)));
       }) ??
       this.groundAt(life, b, Math.max(street ? 0 : OUTINGS.reach, dist(a, b) + 6), street, side);
     return this.kept(ground);
@@ -346,7 +353,7 @@ export class Outings {
     const side = OUTINGS.room[who] + (looks.length > 1 ? 2 * wide : 0);
     const { free, known } = this.groundBetween(life, a, b, street, side);
     if (!known) return 'later';
-    const to = nearest(free, b);
+    const to = nearest(b, reached(free));
     const path = to && free.route(a, to, this.standing(outing));
     // Nothing keeps a crew from getting right there, or anyone from going in at their own door.
     if (street || (path && b === from)) return [...(path ?? [a]), b];
@@ -603,14 +610,15 @@ const standing = (life: TileLife): Body[] =>
     .filter((m) => m.vehicle && (m.v ?? 0) < 0.3 * life.perMeter)
     .flatMap((m) => life.groundBodies(m));
 
-/** The place to stand nearest to `to` that can be reached. */
-function nearest(ground: FreeGround, to: Point): Point | undefined {
+const reached = (ground: FreeGround) => (p: Point) => ground.way(p) < Infinity;
+/** The nearest place to another, not too far off, that will do. */
+function nearest(to: Point, will: (p: Point) => boolean): Point | undefined {
   for (let far = 0; far <= OUTINGS.beside; far += 0.5) {
     const tries = Math.max(1, 12 * far);
     for (let i = 0; i < tries; i++) {
       const turn = (2 * Math.PI * i) / tries;
       const at = { x: to.x + far * Math.cos(turn), y: to.y + far * Math.sin(turn) };
-      if (ground.way(at) < Infinity) return at;
+      if (will(at)) return at;
     }
   }
 }
