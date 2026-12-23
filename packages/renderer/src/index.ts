@@ -3012,13 +3012,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
   };
   const stepCuts = (at: number) => {
+    // None in the past, nor in a story.
+    const today = !inPast() && !playbill.story;
     const changed = cuts?.step({
       time: lifePause.time,
       now: at,
       camera,
       bounds: viewBounds(),
-      lively: lifeActive() && !inPast(),
-      open: handsOn() && !inPast(),
+      lively: lifeActive() && today,
+      open: handsOn() && today,
       storm: prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
       shower,
       moment: now().getTime() / 1000,
