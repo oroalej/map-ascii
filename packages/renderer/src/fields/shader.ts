@@ -81,7 +81,7 @@ void main() {
   uint h = cellHash(here);
   float grain = float(h & 255u) / 255.0, speck = float(h >> 8u & 255u) / 255.0;
   // The day, the clouds and the lamps, off the scene under it.
-  float light = clamp(sqrt(lightOf(seen.rgb) * 9.0), 0.22, 1.0);
+  float light = clamp(lightOf(seen.rgb) * 6.2, 0.22, 1.0);
   bool even = (here.y & 1) == 0;
   bool close = u_box.x < ${float(FITS.crops)} * u_perMeter;
 
