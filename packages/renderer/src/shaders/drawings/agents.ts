@@ -7,6 +7,7 @@
 import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
 import { SUB } from '../../glyphs/select';
+import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
@@ -79,6 +80,7 @@ uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
+uniform float u_rain;          // how hard it rains, 0-1
 flat out ivec2 v_from;
 flat out vec2 v_place;
 flat out ivec4 v_hidden;
@@ -86,7 +88,9 @@ flat out vec3 v_paint;
 flat out vec3 v_accent;
 flat out vec3 v_crown;
 flat out int v_flags;
+flat out float v_rain;         // the same where it stands
 ${shownGlsl}
+${showerGlsl}
 vec3 unpacked(float color) {
   int c = int(color);
   return vec3(c >> 16, (c >> 8) & 255, c & 255) / 255.0;
@@ -100,6 +104,8 @@ void main() {
   v_accent = unpacked(a_look.y);
   v_crown = unpacked(a_look.z);
   v_flags = int(a_look.w);
+  v_rain = u_rain;
+  if (u_rain > 0.0) v_rain = max(u_rain, showerAt((a_place + 0.5 * a_stamp.zw) * u_box - u_offset));
   bool gone = false;
   if ((v_flags & ${Flag.whole}) != 0) {
     // Its middle, or either side of it where that is between two characters.
@@ -115,7 +121,6 @@ export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
-uniform float u_rain;          // how hard it rains, 0-1
 uniform float u_time;
 // Clouds and the moon's phase pass over them unnoticed.
 const float cloudShade = 1.0;
@@ -128,6 +133,7 @@ flat in vec3 v_paint;
 flat in vec3 v_accent;
 flat in vec3 v_crown;
 flat in int v_flags;
+flat in float v_rain;
 ${shownGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
@@ -159,7 +165,7 @@ void main() {
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.
-  float lamps = max(smoothstep(0.3, 0.7, 1.0 - u_daylight), smoothstep(0.2, 0.5, u_rain));
+  float lamps = max(smoothstep(0.3, 0.7, 1.0 - u_daylight), smoothstep(0.2, 0.5, v_rain));
   bool lit = (v_flags & ${Flag.off}) == 0;
   int glyph = int(drawn.r);
   vec3 color = v_paint, glow = vec3(0.0);
@@ -197,6 +203,7 @@ void main() {
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};

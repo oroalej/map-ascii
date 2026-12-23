@@ -25,6 +25,7 @@ import { eventBodySize } from './event-actors';
 import { runtimeFolklore } from './folklore-config';
 import { EMPTY_FOLKLORE, type FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
+import type { HoldReceipt } from './hold';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
 let nextGeneration = 0;
@@ -95,6 +96,7 @@ export type FrameView = {
   signalOffsets?: SignalOffsets;
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
+  hold?: HoldReceipt;
   cellGuard: LifeWorld['groundCellGuard'];
 };
 export interface LifeHost {
@@ -327,6 +329,7 @@ export function createWorkerHost(
           agents: [],
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
+          hold: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -425,7 +428,7 @@ export function createWorkerHost(
           }
           if (agentEpoch !== requestedAgentEpoch) {
             const cellTerrain = terrain;
-            if (view || result.terrain !== undefined || result.tapReceipts?.length)
+            if (view || result.terrain !== undefined || result.tapReceipts?.length || result.hold)
               view = {
                 agents: view?.agents ?? [],
                 folklore: EMPTY_FOLKLORE,
@@ -438,6 +441,7 @@ export function createWorkerHost(
                 // Retained agents are not the drawables for the rejected result's tapFrame.
                 tapFrame: undefined,
                 tapReceipts: result.tapReceipts,
+                hold: result.hold,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -482,6 +486,7 @@ export function createWorkerHost(
             ...(result.signalOffsets && { signalOffsets: result.signalOffsets }),
             tapFrame: result.tapFrame,
             tapReceipts: result.tapReceipts,
+            hold: result.hold,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

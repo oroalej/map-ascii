@@ -30,8 +30,10 @@ import {
   type Activity,
 } from './config';
 import { exposed, runPace } from './running';
+import { showerOver, type TileShower } from './cloudburst';
 import { animalSize, memberSize } from './occupancy';
 import { withinGround } from './pet-habits';
+import { leadPace } from './petting';
 import type { Mover, Stall } from './simulate';
 import { faceGroup, headFor, restoreMover, snapshotMover, turnsSharply } from './mover-pose';
 import { facingNow, headingTurn, walkerFacing } from './walking';
@@ -306,6 +308,10 @@ export class LocalScenes {
   /** The `curb` sites people wait at, which are in `sites` too. */
   private readonly hails: Site[] = [];
   private wet = false;
+  /** What falls here from the visitor's little clouds, besides (cloudburst.ts). */
+  clouds: readonly TileShower[] = [];
+  /** It rains, or a cloud still does somewhere here: whoever found cover stays there. */
+  private pours = false;
   private showers = 0;
   private rain = 0;
   private pointerPeople?: ReadonlySet<object>;
@@ -520,7 +526,7 @@ export class LocalScenes {
   }
   /** A failed route/capacity check yields to the next bounded, nearest-first passerby. */
   purchase(stall: Stall, people: readonly Mover[]) {
-    if (stall.open === false || this.wet) return false;
+    if (stall.open === false || this.wets(stall)) return false;
     const index = this.sites.findIndex((site) => site.kind === 'vendor' && site.stall === stall);
     if (index < 0) return false;
     const candidates = people
@@ -599,7 +605,7 @@ export class LocalScenes {
       next: 1,
       seat,
       time: 0,
-      sheltering: this.wet && site.covered,
+      sheltering: site.covered && this.wets(m),
       ...(shading && { shading: true, shadeWindow: Math.floor(this.minutes / HEAT.window) }),
       blocked: 0,
     });
@@ -947,7 +953,7 @@ export class LocalScenes {
   }
   wake(m: Mover) {
     const visit = this.visits.get(m);
-    if (visit?.site.kind === 'rest') this.requestReturn(m, visit);
+    if (visit && visit.state !== 'return') this.requestReturn(m, visit);
   }
 
   /** Whether it is raining hard enough to shelter (hysteresis: `INTERACTIONS.rainOn`/`rainOff`). */
@@ -955,10 +961,21 @@ export class LocalScenes {
     return this.wet;
   }
 
+  /** Whether one of the visitor's little clouds rains as hard on a place. */
+  underCloud(p: WalkPoint): boolean {
+    return this.clouds.length > 0 && showerOver(this.clouds, p) >= INTERACTIONS.rainOn;
+  }
+  private wets(p: WalkPoint): boolean {
+    return this.wet || this.underCloud(p);
+  }
+
   /** Whether this person is caught in sheltering weather with no umbrella over the group. */
   caught(m: Mover): boolean {
     return (
-      this.wet && m.kind === 'person' && !this.cursorSheltered(m) && exposed(m.group, this.rain)
+      this.wets(m) &&
+      m.kind === 'person' &&
+      !this.cursorSheltered(m) &&
+      exposed(m.group, Math.max(this.rain, showerOver(this.clouds, m)))
     );
   }
 
@@ -972,9 +989,16 @@ export class LocalScenes {
     return (this.cursorHolds.get(m) ?? 0) > 0;
   }
 
+  /** Someone who has to go no longer lingers in the cursor's shade. */
+  letGo(m: Mover) {
+    if (this.cursorHolds.has(m)) this.cursorHolds.set(m, 0);
+  }
+
   /** A caught person's dash pace, or undefined when the group stays dry. */
   dashPace(m: Mover): number | undefined {
-    if (!this.caught(m)) return;
+    return this.caught(m) ? this.dash(m) : undefined;
+  }
+  private dash(m: Mover): number {
     return runPace(m, walkerKind(m) === 'elder' ? RUN.elderDash : RUN.dash, this.perMeter);
   }
 
@@ -982,6 +1006,10 @@ export class LocalScenes {
   private pace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
+    if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
+    // Those out from under a cloud run on, all the way to cover.
+    const flees = visit.state === 'approach' && visit.sheltering && this.pours && !this.wet;
+    if (flees && exposed(m.group, 1)) return this.dash(m);
     return visit.state === 'approach' || visit.state === 'return'
       ? (this.dashPace(m) ?? m.speed)
       : m.speed;
@@ -1726,6 +1754,7 @@ export class LocalScenes {
       pointerPeople?: ReadonlySet<object>;
       pointerRest?: number;
       cursorCatFlee?: (m: Mover) => boolean;
+      still?: ReadonlyMap<Mover, number>;
     },
     near?: (x: number, y: number) => boolean,
     shows?: (kind: Mover['kind']) => boolean,
@@ -1788,9 +1817,10 @@ export class LocalScenes {
       }
     this.speechEvents.length = 0;
     this.purchaseCompletions.length = 0;
-    const wasWet = this.wet;
+    const poured = this.pours;
     this.wet = this.wet ? rain > INTERACTIONS.rainOff : rain >= INTERACTIONS.rainOn;
-    if (wasWet && !this.wet) this.showers++;
+    this.pours = this.wet || this.clouds.some((cloud) => cloud.rain > INTERACTIONS.rainOff);
+    if (poured && !this.pours) this.showers++;
     const minutes = env.minutes === undefined ? -1 : Math.floor(env.minutes);
     const hoursChanged =
       minutes !== this.minutes || env.cityLife !== this.cityLife || this.hoursDirty;
@@ -1803,7 +1833,7 @@ export class LocalScenes {
           this.hoursDirty = true;
           continue;
         }
-        site.stall.covered = this.wet;
+        site.stall.covered = this.wets(site);
         if (hoursChanged || site.stall.open === undefined)
           site.stall.open =
             env.minutes === undefined ||
@@ -1826,7 +1856,7 @@ export class LocalScenes {
     this.settleHails(dt, near, guard, owns);
     for (const m of this.pullingOut.keys()) if (!this.merging(m)) this.pullingOut.delete(m);
     for (const [m, visit] of this.visits) {
-      if (inspecting === m) continue;
+      if (inspecting === m || env.still?.has(m)) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
       if (owns && !owns(m)) continue;
       if ((shows && !shows(m.kind)) || (near && !near(m.x, m.y))) continue;
@@ -1851,13 +1881,13 @@ export class LocalScenes {
       if (
         visit.state !== 'return' &&
         ((env.levels && m.rank >= moverShare(m, env.levels)) ||
-          (this.wet && (kind === 'vendor' || kind === 'rest')) ||
+          ((kind === 'vendor' || kind === 'rest') && this.wets(m)) ||
           (kind === 'vendor' && visit.site.stall?.open === false) ||
           door?.open === false ||
-          (!this.wet && visit.sheltering && (m.kind !== 'person' || visit.state !== 'shelter')))
+          (!this.pours && visit.sheltering && (m.kind !== 'person' || visit.state !== 'shelter')))
       )
         this.requestReturn(m, visit);
-      if (this.wet && visit.shading && visit.state !== 'return') {
+      if (visit.shading && visit.state !== 'return' && this.wets(m)) {
         if (visit.site.covered) {
           visit.sheltering = true;
           if (visit.state === 'shade') {
@@ -1867,7 +1897,7 @@ export class LocalScenes {
         } else this.requestReturn(m, visit);
       }
       if (visit.state !== 'return' && visit.sheltering) {
-        if (this.wet) {
+        if (this.pours) {
           delete visit.leave;
           delete visit.leaveShower;
         } else if (m.kind === 'person' && visit.state === 'shelter' && !visit.returnPending) {
@@ -2081,9 +2111,7 @@ export class LocalScenes {
             (this.returnAfterInspection ??= new WeakSet()).add(service.passenger!);
           else this.returning(service.passenger!, passenger);
         }
-        this.leaveStop(m, service);
-        if (service.site.kind === 'curb') this.hailing.stopped(m);
-        m.pause = 0;
+        this.pullAway(m, service);
       }
     }
     this.lookOut(dt, movers, near, owns, inspecting);
@@ -2095,6 +2123,7 @@ export class LocalScenes {
       const m = movers[this.cursor++ % movers.length]!;
       const out =
         inspecting !== m &&
+        !env.still?.has(m) &&
         !this.cursorHolding(m) &&
         (!owns || owns(m)) &&
         (!shows || shows(m.kind)) &&
@@ -2124,7 +2153,8 @@ export class LocalScenes {
         !this.cooldown.has(m)
       ) {
         // Those caught with no umbrella look further for cover, and are surer to go.
-        const caught = this.caught(m);
+        const caught = this.caught(m),
+          wets = this.wets(m);
         const reach = caught ? RUN.shelter.reach : INTERACTIONS.reach;
         const nearbySites = this.sites.map((site, index) => ({ site, index, d: dist(m, site) }));
         const candidates = nearbySites
@@ -2132,7 +2162,7 @@ export class LocalScenes {
             ({ site, d }) =>
               (!owns || owns(site)) &&
               d < reach * this.perMeter &&
-              (this.wet
+              (wets
                 ? site.covered
                 : m.kind === 'person'
                   ? ['vendor', 'stop', 'terminal'].includes(site.kind)
@@ -2147,7 +2177,7 @@ export class LocalScenes {
           this.rng() <
           (caught
             ? RUN.shelter.chance
-            : this.wet
+            : wets
               ? INTERACTIONS.shelterChance
               : INTERACTIONS.visitChance)
         ) {
@@ -2157,7 +2187,7 @@ export class LocalScenes {
             this.cooldown.set(m, RUN.shelter.retry);
           }
         } else if (
-          !this.wet &&
+          !wets &&
           m.kind === 'person' &&
           hotAt(env.minutes, rain, env.sunAltitude) &&
           !this.cursorShaded(m) &&
@@ -2287,6 +2317,18 @@ export class LocalScenes {
   private bound(site: Site): boolean {
     for (const service of this.services.values()) if (service.site === site) return true;
     return false;
+  }
+
+  /** A driver told to move on leaves the stop there and then, unless someone is just getting in. */
+  cutShort(m: Mover) {
+    const service = this.services.get(m);
+    if (service && !service.passenger) this.pullAway(m, service);
+  }
+
+  private pullAway(m: Mover, service: Service) {
+    this.leaveStop(m, service);
+    if (service.site.kind === 'curb') this.hailing.stopped(m);
+    m.pause = 0;
   }
 
   /** A stop is over, or given up. */
@@ -2640,6 +2682,30 @@ export class LocalScenes {
     service.rider = undefined;
     this.returning(rider, visit);
     this.relocated(rider);
+  }
+
+  /** Whether someone, and whoever is with them, can walk straight there. */
+  canCross(m: Mover, to: WalkPoint): boolean {
+    return this.graph.clear(m, to) && this.wideEnough(m, [m, to]);
+  }
+
+  /** Someone set down off the walks goes back to one from there, like a passenger let out. */
+  setDown(m: Mover, { x, y }: WalkPoint) {
+    const home = { x, y };
+    // No road runs along this curb: it only stands for where they are coming from.
+    const road = { road: 0, direction: 1, roadWidth: 0, roadGap: 0, along: 0 } as const;
+    this.visits.set(m, {
+      site: curbSite({ ...home, hx: 1, hy: 0, ...road }, 0),
+      state: 'return',
+      path: [{ x: m.x, y: m.y }, home],
+      trail: [home],
+      next: 1,
+      seat: 0,
+      time: 0,
+      sheltering: false,
+      blocked: 0,
+      home,
+    });
   }
 
   speed(m: Mover, dt: number): number {

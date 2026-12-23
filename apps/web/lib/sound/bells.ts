@@ -31,11 +31,11 @@ const AT_CHURCH = 90;
 
 /** Every church's bell is cast to a note of its own: semitones over or under the one we make. */
 const CASTS = [0, -3, 2, -5, 4, -1];
+/** A number for a building, by its id: whatever is its own goes by it. */
+export const numberOf = (id: string) =>
+  [...id].reduce((total, c) => (total * 31 + c.charCodeAt(0)) % 9973, 0);
 /** How fast the bell of this church is played, for its note. */
-export const castOf = (id: string) => {
-  const sum = [...id].reduce((total, c) => (total * 31 + c.charCodeAt(0)) % 9973, 0);
-  return 2 ** (CASTS[sum % CASTS.length]! / 12);
-};
+export const castOf = (id: string) => 2 ** (CASTS[numberOf(id) % CASTS.length]! / 12);
 
 type Stroke = { at: number; tower: Site; gain: number };
 

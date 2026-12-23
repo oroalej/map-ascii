@@ -283,6 +283,18 @@ describe('Glide', () => {
     expect(at - after.at(-1)!).toBeLessThan(2);
   });
 
+  it('has whoever was picked up land where they are put, not where they were held', () => {
+    const { glide, on } = between([agent(1, 0), agent(2, 0)], [agent(1, 1), agent(2, 1)]);
+    on(0.5);
+    glide.hold(1);
+    glide.accept(view(0.2, [agent(2, 2)]), 0.2);
+    glide.forget(1);
+    glide.hold(undefined);
+    glide.accept(view(0.3, [agent(1, 5), agent(2, 3)]), 0.3);
+    for (let now = 0.3; now < 1.2; now += 0.05) glide.advance(now);
+    expect(east(glide.agents[0]!)).toBeCloseTo(5, 6);
+  });
+
   it('shows another season, city or event at once', () => {
     const { glide, on } = between([agent(1, 0)], [agent(1, 1)]);
     on(0.5);

@@ -21,10 +21,12 @@ export class EmojiController extends CueController<EmojiCue> {
         kind: 'emoji',
         displayed: [4, 2],
         spread: EMOJI_SPREAD_PX,
-        pick: (a) => (!a.speech && !a.aboard && !a.prop && !a.parked ? a.emoji : undefined),
+        pick: (a) =>
+          !a.speech && !a.aboard && !a.prop && (!a.parked || a.emoji?.poke) ? a.emoji : undefined,
         key: (c) => `${c.id}/${c.mood}`,
         group: (c) => c.pair,
         order: (c) => c.order ?? 0,
+        first: (c) => !!c.poke,
         member: (a) => (a.kind === 'person' ? 0 : undefined),
         requiresSpeakers: (a) => a.kind === 'person',
       },

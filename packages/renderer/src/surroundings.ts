@@ -5,7 +5,8 @@ import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
-import type { TapAction } from './life/tap';
+import type { TapAction, TapReply } from './life/tap';
+import type { GroundReply } from './touch/touches';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -30,6 +31,8 @@ export type Surroundings = {
   gust: number;
   /** The rain is a storm's, which thunders, and not a passing shower's. */
   storm: boolean;
+  /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
+  showers: readonly { lng: number; lat: number; rain: number }[];
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */
@@ -44,6 +47,8 @@ export type Surroundings = {
   places: readonly SoundingPlace[];
   /** The view shows a year before today's map begins (`CityHistory.mapFrom`). */
   past: boolean;
+  /** The middle of the view is in a brownout (power/outage.ts). */
+  dark: boolean;
   /** The share (0-1) of the view's cells each class covers. */
   cover: Readonly<Partial<Record<RenderClass, number>>>;
   /** Mapped shops per square kilometer of the view; 0 from too far up to know them (below z15). */
@@ -78,13 +83,23 @@ export type SoundingAgent = Pick<
   | 'drawSeed'
   | 'aboard'
   | 'resting'
+  | 'rest'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
-export type Interaction = { lng: number; lat: number } & (
-  | { kind: 'agent'; agent: SoundingAgent }
-  | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
-  | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
-);
+export type Interaction = { lng: number; lat: number } &
+  /** `reply`: how they took it, when the simulation still knew them. */
+  (
+    | { kind: 'agent'; agent: SoundingAgent; reply?: TapReply }
+    | GroundReply
+    | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+    /** A streetlight went on or off. */
+    | { kind: 'lamp'; on: boolean }
+    /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
+    | { kind: 'outage'; on: boolean; crowd: boolean }
+    /** Someone is petted, picked up, or down again; `water`: they fell into it. */
+    | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
+    | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
+  );
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';
   lng: number;
@@ -102,7 +117,8 @@ export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace
   placedFor = fixtures;
   const found = new Map<string, SoundingPlace>();
   for (const fixture of fixtures) {
-    if (fixture.kind !== 'season-installation') continue;
+    // Without power a tree's music box is silent.
+    if (fixture.kind !== 'season-installation' || fixture.out) continue;
     const { record } = fixture;
     if (record.kind !== 'carnival' && record.kind !== 'christmas-tree') continue;
     const carousel = record.kind === 'carnival' && record.style === 'carousel';

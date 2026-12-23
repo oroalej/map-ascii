@@ -14,6 +14,7 @@ import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
+import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
@@ -88,6 +89,8 @@ export type LookFrame = {
   bounds: LngLatBounds;
   read: ClassRead;
   agents: readonly VisibleAgent[];
+  /** Whoever the visitor carries, over everything else (carry.ts). */
+  carried?: VisibleAgent;
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
   crowd: readonly Pick<ThrongCell, 'agent'>[] | undefined;
   /** Whether anyone's mood shows over their head. */
@@ -101,6 +104,8 @@ export type LookFrame = {
     | undefined;
   /** How wet the streets are, 0–1 (life/rain.ts). */
   wet: number | undefined;
+  /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
+  showers?: readonly Cloudburst[];
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
   tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
@@ -257,7 +262,10 @@ function hardwareShown(
       fixture.kind === 'streetlight' &&
       !seen.has('lamps') &&
       (fixture.style === 'lantern' || fixture.state !== LampState.dead) &&
-      (clear(fixture.base) || clear(fixture.tip) || (lit && within(pool, fixture.tip)))
+      (clear(fixture.base) ||
+        clear(fixture.tip) ||
+        // Switched off or without power it stands there all the same, but has no light.
+        (lit && !fixture.out && within(pool, fixture.tip)))
     )
       seen.add('lamps');
   }
@@ -343,9 +351,21 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; // prettier-ignore
 /** How wet the streets of a read were when no water stood there: there is none until they are wetter. */
 const dry = new WeakMap<ClassRead, number>();
 /** Whether water stands on the streets. */
-function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boolean {
-  if (!read.ground || !streets || wet <= (dry.get(read) ?? 0)) return false;
+function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters: number): boolean {
+  const known = dry.get(read) ?? 0;
+  if (!read.ground || !streets || (wet <= known && !showers.length)) return false;
   const { meterOrigin: from, meterStep: step } = read.ground;
+  const rounds = showers.map(({ id, at, radiusM, rain, wet }) => {
+    const [col, row] = read.toCell(...at);
+    return {
+      id,
+      x: from[0] + col * step[0],
+      y: from[1] + row * step[1],
+      reach: radiusM,
+      rain,
+      wet,
+    };
+  });
   // As the ground's shader has it: fewer where a street is only a band.
   const least = meters > FITS.kerbs ? 0.05 : 0;
   const [across, down] = step.map((m) => Math.max(STRIDE, Math.round(APART / Math.abs(m)))) as [
@@ -355,6 +375,11 @@ function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boo
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
       if (!holdsRain(read, col, row)) continue;
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      const here = rounds.length
+        ? Math.max(wet, showerOver(rounds, { x: at[0], y: at[1] }, 'wet'))
+        : wet;
+      if (here <= known) continue;
       // More stands by the kerbs.
       const kerb =
         street(classAt(read, col, row)) &&
@@ -362,10 +387,9 @@ function puddlesShow({ read, streets, wet = 0 }: LookFrame, meters: number): boo
           const beside = classAt(read, col + x, row + y);
           return beside !== undefined && !street(beside);
         });
-      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
-      if (puddleAt(at, kerb ? 0.5 : 1, wet) > least) return true;
+      if (puddleAt(at, kerb ? 0.5 : 1, here) > least) return true;
     }
-  dry.set(read, wet);
+  dry.set(read, Math.max(wet, known));
   return false;
 }
 
@@ -418,6 +442,7 @@ export function lookAround(frame: LookFrame): InView {
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
+  if (frame.carried) for (const name of namesOf(frame.carried)) seen.add(name);
   for (const agent of agents) {
     const names = namesOf(agent);
     if (names.every((name) => seen.has(name)) || (agent.parked && meters > TINY.parked)) continue;

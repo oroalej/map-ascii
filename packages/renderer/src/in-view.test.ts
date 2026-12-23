@@ -105,6 +105,11 @@ it('sees a boat on the water only, and whoever is aboard with it', () => {
   expect(seen(frame('park', { agents: [paddler] }))).toEqual([]);
 });
 
+it('sees whoever is in the hand, also over a roof', () => {
+  const carried = agent(30, 30, 'person');
+  expect(seen(frame('building_part', { carried }))).toEqual(['people']);
+});
+
 it('leaves out who is under a crown or a roof, and keeps a bird over them', () => {
   const agents = [agent(30, 30, 'person'), agent(30, 30, 'cat'), agent(30, 30, 'bird')];
   for (const cls of ['tree_crown', 'building_part'] as const)
@@ -220,6 +225,9 @@ it('counts a streetlight that is drawn, by its post, its arm or its light', () =
   expect(lamps(lamp(63.5))).toBe(false);
   expect(lamps(lamp(63.5), { lit: true })).toBe(true);
   expect(lamps(lamp(66), { lit: true })).toBe(false);
+  // Switched off it still stands there, but throws no light.
+  expect(lamps(lamp(30, { out: true }), { lit: true })).toBe(true);
+  expect(lamps(lamp(63.5, { out: true }), { lit: true })).toBe(false);
 });
 
 it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
@@ -417,6 +425,12 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   const drying = frame('road_mid', { wet: 0.02 });
   for (const wet of [0.02, 0.01, 0.02]) expect(seen({ ...drying, wet }), `${wet}`).toEqual([]);
   expect(seen({ ...drying, wet: 1 })).toEqual(['puddles']);
+  // Under a little cloud, and nowhere else.
+  const cloud = { id: 1, at: at(30, 30), radiusM: 16, rain: 1, wet: 1 };
+  const dry = frame('road_mid', { showers: [cloud] });
+  expect(seen(dry)).toEqual(['puddles']);
+  expect(seen({ ...dry, showers: [{ ...cloud, at: at(90, 30) }] })).toEqual([]);
+  expect(seen(dry)).toEqual(['puddles']);
   const narrow = Array.from({ length: (SIZE * SIZE) / 2 }, (_, i) => {
     return [2 * (i % 30) + 1, Math.floor(i / 30), 'park'] as const;
   });

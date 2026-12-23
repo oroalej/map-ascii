@@ -6,6 +6,11 @@
   height: 100vh;
   height: 100dvh;
   touch-action: none;
+  /* Holding a finger on the map is for the map: no text selection and no menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .notice {

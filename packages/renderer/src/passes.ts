@@ -1,5 +1,6 @@
 import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
+import type { Cloudburst } from './life/cloudburst';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
 import {
@@ -103,8 +104,10 @@ import {
   packBrakeGlow,
   packCandles,
   packLights,
+  packTorches,
   createConePackingScratch,
   type ConePackingScratch,
+  type LightGrid,
   type VisibleLamp,
 } from './life/lights';
 import type { VisibleAgent } from './life/simulate';
@@ -944,10 +947,10 @@ export function lifePass(
 }
 
 /**
- * Put the streetlights and floodlights, the moving vehicles' headlight beams and brake glow, and the candles
- * people carry on the cell grid (life/lights.ts) and upload them to the light texture. The lamps
- * are packed again only with `repack` (the grid moved, or they came on or went) or when the
- * grid's size changed.
+ * Put the streetlights and floodlights, the moving vehicles' headlight beams and brake glow, and the
+ * candles and flashlights people carry on the cell grid (life/lights.ts) and upload them to the
+ * light texture. The lamps are packed again only with `repack` (the grid moved, or they came on or
+ * went) or when the grid's size changed.
  */
 export function lightPass(
   gl: GL,
@@ -957,6 +960,10 @@ export function lightPass(
   lamps: readonly VisibleLamp[],
   agents: readonly VisibleAgent[],
   repack: boolean,
+  /** Marks the cells a brownout has (power/pack.ts), once all else is packed. */
+  mark?: (texels: Uint8Array, grid: LightGrid) => void,
+  /** Whether vehicles throw light too, or only what people carry does. */
+  headlights = true,
   /** `agents` as `lifePass` had them, if they have moved on since (life/glide.ts). */
   packed: readonly VisibleAgent[] = agents,
 ) {
@@ -971,15 +978,17 @@ export function lightPass(
   const lampTexels = buffers.lamps;
   if (repack) packLights(lampTexels, grid, lamps);
   lightTexels.set(lampTexels);
-  packBeams(lightTexels, grid, agents, buffers.beamCones);
-  if (buffers.stampedAgents === packed)
+  if (headlights) packBeams(lightTexels, grid, agents, buffers.beamCones);
+  if (headlights && buffers.stampedAgents === packed)
     packBrakeGlow(lightTexels, grid, agents, buffers.stampedVehicles, buffers.brakeCones);
   // A cell's size in meters at the view's center sizes the candles.
   const [cellMeters] = sunUniforms(view, null).u_cellMeters;
   const clocks = buffers.clocks;
   clocks?.begin();
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
+  packTorches(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   clocks?.finish();
+  mark?.(lightTexels, grid);
   uploadLights(gl, targets, lightTexels);
   effectClockPass(gl, targets);
 }
@@ -1009,6 +1018,8 @@ export type Weather = {
   rain: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
+  /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
+  bursts?: readonly Cloudburst[];
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

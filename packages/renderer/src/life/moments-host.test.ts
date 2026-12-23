@@ -124,6 +124,26 @@ describe('moment admission adapter', () => {
     host.release(a);
     expect(a.momentFacing).toBeUndefined();
   });
+  it('breaks off a talk that a little cloud rains on, and only that one', () => {
+    for (const [x, talks] of [
+      [1000, false],
+      [1000 + 40 * pm, true],
+    ] as const) {
+      const t = tile(),
+        [a] = walkers(t);
+      const host = new MomentHost(t, 5, {
+        rng: () => 0,
+        dialogue: [{ id: 'hello', kind: 'greet', period: 'afternoon', turns: 2, speakers: [0, 1] }],
+      });
+      const step = () =>
+        host.step(0.1, 21, { rain: 0, minutes: 720 }, undefined, undefined, 0.2, 1.8);
+      step();
+      expect(host.moments.busy(a)).toBe(true);
+      t.scenes.clouds = [{ id: 1, x, y: 1000, reach: 10 * pm, rain: 1, wet: 1 }];
+      step();
+      expect(host.moments.busy(a)).toBe(talks);
+    }
+  });
   it('admits safely spaced greetings across actual desktop and phone cell schedules', () => {
     for (const phone of [false, true])
       for (const zoom of [18, 19, 19.5, 20, 20.5, 21]) {

@@ -67,6 +67,14 @@ it('targets touch without hover or any owner selection', () => {
   expect(f.done).toHaveBeenCalledWith(expect.objectContaining({ pointer: 'touch', agent: 0 }));
   expect(f.frame.agents[0]!.inspectionId).toBeUndefined();
 });
+it.each(['path', 'tree_crown', 'building', 'water_river'])('finds a bird over %s', (cls) => {
+  const f = fixture();
+  f.frame.life.set([0, classId('life_bird'), CellBit.bird]);
+  f.frame.agents = [{ kind: 'bird', lng: 0, lat: 0, flap: 0 }];
+  f.start();
+  f.finish(cls, 10);
+  expect(f.done).toHaveBeenCalledWith(expect.objectContaining({ agent: 0 }));
+});
 it('captures unowned crowd ink before its raster is reused', () => {
   const f = fixture();
   f.frame.owners.fill(0);

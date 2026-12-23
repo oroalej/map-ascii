@@ -6,7 +6,7 @@ import type { ThemeResources } from './gpu-context';
 import { lifePass, lightPass, type View, type GridPlacement } from './passes';
 import { buildLifeGlyphs } from './life/draw';
 import { BRAKE_GLOW } from './life/lamps';
-import { LampState, lightByte } from './life/lights';
+import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import type { VisibleAgent } from './life/simulate';
 import { themes } from './theme';
 
@@ -80,7 +80,7 @@ describe('brake glow pass composition', () => {
     light(target, [...actors]);
     expect(hasGlow()).toBe(false);
     // The same ones, moved on since.
-    lightPass(gl, target, view, placement, [], [...actors], true, actors);
+    lightPass(gl, target, view, placement, [], [...actors], true, undefined, true, actors);
     expect(hasGlow()).toBe(true);
     paint(target, actors, false);
     light(target, actors);
@@ -89,6 +89,26 @@ describe('brake glow pass composition', () => {
     paint(target, released);
     light(target, released);
     expect(hasGlow()).toBe(false);
+  });
+
+  it('leaves out headlights and brakes where the quality has none, but not what people carry', () => {
+    const target = targets(),
+      walker: VisibleAgent = { kind: 'person', lng: 10, lat: 20, ahead: [10.5, 20], flap: 0 },
+      actors = [braking(), { ...walker, torch: true as const }];
+    const lit = (headlights: boolean) => {
+      paint(target, actors);
+      lightPass(gl, target, view, placement, [], actors, true, undefined, headlights);
+      const kinds = new Set<number>();
+      uploaded().forEach((g, at, texels) => at % 4 === 1 && texels[at - 1] && kinds.add(g));
+      return [...kinds].sort((a, b) => a - b);
+    };
+    const torch = lightByte(LampState.beam, TORCH_LIGHT.seed);
+    expect(lit(true)).toEqual([
+      lightByte(LampState.beam, 0),
+      lightByte(LampState.beam, BRAKE_GLOW.seed),
+      torch,
+    ]);
+    expect(lit(false)).toEqual([torch]);
   });
 
   it('keeps map targets independent and clears when Life/daytime/beam quality supplies no actors', () => {

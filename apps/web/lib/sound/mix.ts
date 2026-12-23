@@ -4,7 +4,18 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
-import { clamp, closeness, fade, hearFrom, inHours, nearness, ramp, share, spread } from './view';
+import {
+  atHand,
+  clamp,
+  closeness,
+  fade,
+  hearFrom,
+  inHours,
+  nearness,
+  ramp,
+  share,
+  spread,
+} from './view';
 import type { Heard as From } from './view';
 import type { LoopName, ShotName } from './synth';
 
@@ -70,6 +81,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   devotees: 0.4,
   paddles: 0.36,
   openMass: 0.36,
+  purr: 0.16,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -124,6 +136,14 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   handbells: 0.12,
   creak: 0.2,
   rattle: 0.2,
+  plop: 0.2,
+  shake: 0.2,
+  swish: 0.14,
+  whoosh: 0.16,
+  knock: 0.4,
+  grumble: 0.2,
+  alarm: 0.08,
+  hiss: 0.18,
   skitter: 0.2,
   // Evened out by how loud each is measured to be: soft ground a little under a sidewalk.
   stepConcrete: 0.45,
@@ -136,6 +156,13 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepLeaves: 0.17,
   stepMud: 0.14,
   stepWet: 0.22,
+  lift: 0.12,
+  thump: 0.3,
+  lampSwitch: 0.1,
+  ballast: 0.06,
+  clunk: 0.2,
+  aww: 0.14,
+  hum: 0.12,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -295,8 +322,10 @@ function listen(
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
     if (peddler && bellRingers?.has(peddler.id)) hear('vendorBell');
-  } else if (kind === 'dog') hear('bark');
-  else if (kind === 'cat') hear('meow');
+  } else if (kind === 'dog') {
+    // While it is petted it has nothing to bark at.
+    if (agent.rest !== 'purr') hear('bark');
+  } else if (kind === 'cat') hear(agent.rest === 'purr' ? 'purr' : 'meow');
   else if (kind === 'train') {
     if (agent.parked) return;
     hear('train');
@@ -325,7 +354,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
   const out = new Map<Heard, Crowd>();
   let from: From;
   const hear = (name: Heard, times = 1) => {
-    const near = closeness(from, carryOf(name));
+    // A cat purrs only for whoever pets it.
+    const near = (name === 'purr' ? atHand : closeness)(from, carryOf(name));
     if (near <= 0) return;
     // Here a call only gets rarer farther out. `calls` makes it quieter.
     const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
@@ -411,7 +441,14 @@ export function loopLevels(
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
   set('wetRoad', s.rain * near * loudness(wheels));
-  set('rain', s.rain * (0.6 + 0.4 * near));
+  let rain = { level: s.rain * (0.6 + 0.4 * near), pan: 0 };
+  // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
+  for (const shower of s.showers) {
+    const from = hearFrom(s, shower);
+    const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
+    if (level > rain.level) rain = { level, pan: from.pan };
+  }
+  set('rain', rain.level, rain.pan);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (

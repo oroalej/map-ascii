@@ -1,7 +1,8 @@
 /**
  * People, from above, facing right, then up, then up and to the right; how they are written:
  * drawings/stamps.ts. Their head is always in the middle, so they keep their place from one step to
- * the next, and what they wear and carry (from `hat` on) can be laid over them.
+ * the next, and what they wear and carry (from `hat` on) can be laid over them. Only who hangs from
+ * the visitor's hand (`hang`) is seen from the front, whichever way they faced.
  */
 export const PEOPLE = String.raw`
 $ adult
@@ -894,6 +895,32 @@ $ umbrella
  '='  :  ppp 
 =
 {*} : php
+=
+o : p
+$ hang
+\ @ / : s c s
+ ###  :  ppp 
+ ###  :  ppp 
+ / |  :  u u 
+-
+\ @ / : s c s
+ ###  :  ppp 
+ ###  :  ppp 
+ | \  :  u u 
+=
+\@/ : scs
+ #  :  p 
+/ | : u u
+-
+\@/ : scs
+ #  :  p 
+| \ : u u
+=
+\@/ : scs
+ |  :  u 
+-
+\@/ : scs
+ "  :  u 
 =
 o : p
 $ hat

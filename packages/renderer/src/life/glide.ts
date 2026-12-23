@@ -109,6 +109,7 @@ export class Glide {
   /** The latest answer as it came. */
   private latest: FrameView | undefined;
   private stays: Stay[] = [];
+  private held: number | undefined;
 
   /** Whom the drawn poses belong to, in the same order as `view.agents`. */
   private shown: VisibleAgent[] = [];
@@ -135,7 +136,7 @@ export class Glide {
 
   clear() {
     this.answers.length = this.stays.length = 0;
-    this.latest = undefined;
+    this.latest = this.held = undefined;
     this.show([]);
   }
 
@@ -187,13 +188,14 @@ export class Glide {
   }
 
   /**
-   * Keeps whoever has this `id` where they are drawn: the simulation, which is ahead, stops them
-   * further on. Whoever was held before goes there once they are let go.
+   * Keeps whoever has this `id` where they are drawn, until it is asked for another or none: the
+   * simulation, which is ahead, stops them further on. They go there once they are let go.
    */
   hold(id: number | undefined) {
     const last = this.answers.at(-1);
     // Without a time they are drawn right where the simulation has them.
-    if (!last || last.view.at === undefined) return;
+    if (id === this.held || !last || last.view.at === undefined) return;
+    this.held = id;
     for (const stay of this.stays) stay.since ??= last.at;
     if (id === undefined) return;
     const places = this.shown
@@ -211,6 +213,11 @@ export class Glide {
       answer.view = keep(answer.view, answer.at, stay) ?? answer.view;
     this.show(this.answers[0]!.view.agents);
     this.advance(this.seen);
+  }
+
+  /** Whoever was picked up doesn't go back to where they were held. */
+  forget(id: number) {
+    this.stays = this.stays.filter((stay) => stay.id !== id);
   }
 
   /** An answer with those who are held where they are, or on their way back from there. */

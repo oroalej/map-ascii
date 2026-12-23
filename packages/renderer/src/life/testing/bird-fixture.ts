@@ -2,6 +2,7 @@ import { metersPerUnit, tileToLngLat } from '../../raster/geometry';
 import { metersPerCssPx } from '../../grid';
 import { Habitat, type BirdSpecies } from '../birds';
 import { LifeBuilder } from '../geometry';
+import type { CursorGust } from '../pointer';
 import { LifeWorld, type LifeEnv } from '../simulate';
 
 export const birdTile = { z: 16, x: 55192, y: 30266 };
@@ -79,6 +80,7 @@ export function birdFixture(
     zoom = 19,
     weather: Partial<LifeEnv> = {},
     gust?: (lng: number, lat: number) => number,
+    visitors?: CursorGust,
   ) => {
     world.setEmojiView([zoom, 1, center]);
     world.step(
@@ -92,6 +94,8 @@ export function birdFixture(
       1.8,
       cellMeters(zoom),
       pointer,
+      undefined,
+      visitors,
     );
   };
   const visible = (zoom = 19, maxAgents = 1200) =>

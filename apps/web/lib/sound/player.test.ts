@@ -71,6 +71,55 @@ it('leaves everyone the horn they have', () => {
   expect(takesOf('jeepHorn')).toBe(4);
 });
 
+it('keeps a horn up for as long as it is leaned on, and cuts it short', () => {
+  player.play('carHorn', LEVEL, 0.5, 1, 1, 2);
+  const [horn] = sources as (Source & { loop?: boolean })[];
+  expect(horn!.loop).toBe(true);
+  const [from, to] = [horn!.start, horn!.stop].map(({ mock }) => mock.calls[0]![0] as number);
+  expect(from).toBeCloseTo(0.5, 1);
+  expect(to).toBeGreaterThan(2.4);
+  expect(to).toBeLessThan(2.8);
+});
+
+it('ends the last answer of whoever answers again, also what of it has yet to sound', () => {
+  const say = (whom: string, goesOn = false) => {
+    const ended = player.answerOf(whom, goesOn);
+    for (const delay of [0, 0.9]) player.play('bell', LEVEL, delay, 1, undefined, undefined, ended);
+  };
+  const stops = () => sources.map(({ stop }) => stop.mock.calls.flat() as number[]);
+  say('a');
+  say('b');
+  say('a', true);
+  expect(stops().flat()).toEqual([]);
+  context.currentTime = 0.5;
+  say('a');
+  // Soon, but not with a click.
+  const [now, later] = [stops(), 0.5 + 0.16];
+  expect(now).toEqual([[later], [later], [], [], [later], [later], [], []]);
+  // Ended ones leave their places to others, also before they have faded.
+  for (let i = 0; i < 20; i++) say('a');
+  expect(sources).toHaveLength(8 + 40);
+});
+
+it('says nothing any more once it is ended while the sound was still being made', () => {
+  const ready: (() => void)[] = [];
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      postMessage(wanted: { name: SoundName; take: number }) {
+        ready.push(() => this.onmessage?.({ data: { ...wanted, samples: new Float32Array(1) } }));
+      }
+    },
+  );
+  player = new Player(context as unknown as AudioContext);
+  player.play('grumble', LEVEL, 0, 1, 1, undefined, player.answerOf('a'));
+  player.play('grumble', LEVEL, 0, 1, 2, undefined, player.answerOf('b'));
+  player.answerOf('a');
+  for (const made of ready) made();
+  expect(sources).toHaveLength(1);
+});
+
 it('brings in another take of a loop after a while', () => {
   const [first, second] = listen('tricycle', 40);
   expect(second!.name).not.toBe(first!.name);

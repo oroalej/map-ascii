@@ -17,6 +17,8 @@ export type CueConfig<C> = {
   displayed: readonly [number, number];
   group?(cue: C): string | undefined;
   order?(this: void, cue: C): number;
+  /** One that answers the visitor, which goes before all others, however close to them. */
+  first?(this: void, cue: C): boolean;
   spread?: number;
   kind: 'speech' | 'emoji';
 };
@@ -25,6 +27,8 @@ export type CueFrame = LifeSurfaceFrame & {
   /** `agents` where the cells have them, if they have moved on since (life/glide.ts). */
   packed?: readonly VisibleAgent[];
   toCell: (lng: number, lat: number) => [number, number];
+  /** The `inspectionId` of whoever the visitor carries: they are not drawn where the frame has them. */
+  carried?: number;
   size: { width: number; height: number };
 };
 type Candidate<C> = {
@@ -83,6 +87,7 @@ export class CueController<C extends { id: string }> {
     const pairCounts = this.config.group ? new Map<string, number>() : undefined;
     for (let i = 0; i < frame.agents.length; i++) {
       const agent = frame.agents[i]!;
+      if (frame.carried !== undefined && agent.inspectionId === frame.carried) continue;
       const cue = this.config.pick(agent);
       if (!cue) continue;
       const pair = this.config.group?.(cue);
@@ -156,8 +161,12 @@ export class CueController<C extends { id: string }> {
     if (order)
       for (const group of groups)
         if (group.length > 1) group.sort((a, b) => order(a.cue) - order(b.cue));
+    const first = (group: Candidate<C>[]) => Number(!!this.config.first?.(group[0]!.cue));
     groups.sort(
-      (a, b) => distance(a[0]!) - distance(b[0]!) || a[0]!.cue.id.localeCompare(b[0]!.cue.id),
+      (a, b) =>
+        first(b) - first(a) ||
+        distance(a[0]!) - distance(b[0]!) ||
+        a[0]!.cue.id.localeCompare(b[0]!.cue.id),
     );
     const selected: Candidate<C>[] = [],
       cap = frame.size.width <= 640 ? 4 : 6;
@@ -201,6 +210,7 @@ export class CueController<C extends { id: string }> {
       const spread = this.config.spread;
       if (
         spread &&
+        !this.config.first?.(group[0]!.cue) &&
         group.some((entry) =>
           [...displayed.map((c) => c.cue.point), ...this.speechPoints()].some(
             (point) =>

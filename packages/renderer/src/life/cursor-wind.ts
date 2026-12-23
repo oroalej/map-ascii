@@ -5,6 +5,8 @@ export type CursorWind = {
   strength: number;
   radius: number;
   aspect: number;
+  /** It is the front of a rolling gust (`CursorGust.roll`). */
+  roll?: true;
 };
 export const CURSOR_WIND = { radius: 8, full: 40, max: 1, averageMs: 120, decayMs: 600 } as const;
 
