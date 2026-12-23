@@ -27,6 +27,7 @@ import {
 } from './config';
 import { exposed, runPace } from './running';
 import { animalSize, memberSize } from './occupancy';
+import { withinGround } from './pet-habits';
 import type { Mover, Stall } from './simulate';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
 import { facingNow, walkerFacing } from './walking';
@@ -1787,7 +1788,7 @@ export class LocalScenes {
                 ? site.covered
                 : m.kind === 'person'
                   ? ['vendor', 'stop', 'terminal'].includes(site.kind)
-                  : site.kind === 'rest') &&
+                  : site.kind === 'rest' && withinGround(m, site, this.perMeter)) &&
               (!site.stall ||
                 (site.stall.open !== false &&
                   (!env.levels || site.stall.rank < peopleShare(site.stall, env.levels)))),

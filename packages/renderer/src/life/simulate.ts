@@ -138,6 +138,7 @@ import {
   CARABAO_SHARE,
   CAT,
   DOG,
+  hotAt,
   isWalker,
   PERCH,
   BIRD_POINTER,
@@ -237,7 +238,17 @@ import {
 import { CAT_PAINTS } from './cats';
 import { LocalScenes, type YieldHooks } from './interactions';
 import { faceGroup, restoreMover, snapshotMover } from './mover-pose';
-import { stepCat, stepDog } from './pet-motion';
+import {
+  chooseHome,
+  headHome,
+  homeward,
+  markTurn,
+  PetCompany,
+  petHabit,
+  turnedHome,
+  type PetHome,
+} from './pet-habits';
+import { plainHabit, stepCat, stepDog, type PetHabit } from './pet-motion';
 import {
   chases,
   choosePlay,
@@ -645,8 +656,12 @@ export type Mover = {
   guardWait?: number;
   /** People turning round where they stand: the facing they turned from, and seconds left. */
   turning?: { hx: number; hy: number; left: number };
-  /** People: `walked` when they last turned back from a blocked way (`WALK_RECOVERY`). */
+  /** Walkers: `walked` when they last turned back from a blocked way (`WALK_RECOVERY`), or home. */
   turnedAt?: number;
+  /** Dogs and cats: where they live (life/pet-habits.ts), from their first step in this tile. */
+  home?: PetHome;
+  /** Dogs: `walked` when they last met another dog or tired of following someone. */
+  metAt?: number;
   /** Seconds left standing still (people and dogs). */
   pause: number;
   /** Dogs: seconds left trotting, and whether their pause is lying down (config.ts `DOG`). */
@@ -1659,6 +1674,8 @@ export class TileLife {
   }
   /** Dogs: their own stream, so no one else moves for them. */
   private readonly dogRng: () => number;
+  private readonly petCompany: PetCompany;
+  private readonly habit = plainHabit();
   /** Road lines with vehicles parked along their curbs; traffic drives on what is left. */
   private readonly parkingLines = new Set<number>();
   private readonly roadVertices = new Map<number, { code: number; vertex: number }[]>();
@@ -1759,6 +1776,7 @@ export class TileLife {
     this.forageRng = random(seed ^ 0x4f1bbcdc);
     this.dogRng = random(seed ^ 0xd3a2646c);
     this.catRng = random(seed ^ 0x68e31da4);
+    this.petCompany = new PetCompany(random(seed ^ 0x7c4a91d3), this.perMeter);
     this.runRng = random(seed ^ 0xcc9e2d51);
     this.rushRng = random(seed ^ 0x5a17d3e9);
     this.commerceStallsRng = random(seed ^ 0xa24baed5);
@@ -4980,6 +4998,7 @@ export class TileLife {
     if (options.length === 0) {
       m.next = undefined;
       this.beginTurn(m);
+      if (m.home) markTurn(m);
       m.dir = m.dir === 1 ? -1 : 1;
       if (m.train) {
         // A real end of the track: it waits, then heads back. Past the tile's edge, the track
@@ -5056,14 +5075,20 @@ export class TileLife {
     if (remembered !== undefined && options.includes(remembered)) return remembered;
   }
 
-  /** One draw (0–1) picks a walker's way on, mostly roughly straight ahead (life/walking.ts). */
+  /**
+   * One draw (0–1) picks a walker's way on, mostly roughly straight ahead (life/walking.ts), and
+   * for an animal far out, homeward (life/pet-habits.ts).
+   */
   private walkerExit(m: Mover, options: readonly number[], vertex: number, draw: number): number {
     if (options.length === 1) return options[0]!;
     const headings = this.exitHeading;
     this.writeEndHeading(m.line * 2 + (m.dir === 1 ? 1 : 0), headings, 0, vertex);
     const weight = (code: number) => {
       this.writeEndHeading(code, headings, 2, vertex);
-      return exitWeight(-headings[0]! * headings[2]! - headings[1]! * headings[3]!);
+      return (
+        exitWeight(-headings[0]! * headings[2]! - headings[1]! * headings[3]!) *
+        homeward(m, headings[2]!, headings[3]!, this.perMeter)
+      );
     };
     let left = 0;
     for (const code of options) left += weight(code);
@@ -6881,6 +6906,7 @@ export class TileLife {
           dog.momentFacing = undefined;
         }
         delete dog.pointerDog;
+        headHome(dog);
         this.followedDogs.delete(dog);
       }
     for (const dog of env?.pointerDogs ?? [])
@@ -6890,6 +6916,7 @@ export class TileLife {
         dog.lying = false;
         dog.trot = 0;
         dog.beat = dog.turning = undefined;
+        dog.home ??= this.homeFor(dog);
         this.followedDogs.add(dog);
       }
     this.inspected = env?.inspecting;
@@ -7083,6 +7110,7 @@ export class TileLife {
         else this.stopRun(m);
       }
     }
+    if (!shows || shows('dog')) this.petCompany.look(dt, this.movers, this.eligible);
     for (let slot = 0; slot < this.movers.length; slot++) {
       const i = order?.[slot] ?? slot,
         m = this.movers[i]!;
@@ -7288,6 +7316,7 @@ export class TileLife {
                 dt,
                 this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock),
                 fitsGround,
+                env,
               );
         if (speed === undefined) {
           m.waiting = 0;
@@ -7317,6 +7346,7 @@ export class TileLife {
           m.grooming = false;
           m.beat = m.turning = undefined;
           flee.left = Math.max(0, flee.left - dt);
+          if (flee.left === 0) headHome(m);
           if (pointer && (pointer.x - m.x) * m.hx + (pointer.y - m.y) * m.hy > 0) {
             const before = snapshotMover(m);
             this.turnBack(m);
@@ -7329,7 +7359,15 @@ export class TileLife {
           speeds[i] = m.v = Math.max(m.speed, POINTER.fleePace * this.perMeter);
         } else {
           const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
-          const speed = stepCat(m, dt, idle, this.catRng, this.perMeter);
+          const habit = this.habitOf(m, env);
+          // Not back past a mouse that is still where it chased the cat from.
+          if (flee) habit.turn = false;
+          const speed = stepCat(m, dt, idle, this.catRng, this.perMeter, habit);
+          if (speed === 'turn') {
+            turnedHome(m);
+            this.turnAnimal(m, fitsGround);
+            continue;
+          }
           if (speed === undefined) continue;
           speeds[i] = speed;
         }
@@ -8118,6 +8156,7 @@ export class TileLife {
         }
         if (!fits && m.kind === 'cat') {
           m.pause = CAT.blockedPause;
+          markTurn(m);
           if (!this.turnAnimal(m, fitsGround)) this.turnBack(m);
         }
         if (
@@ -8721,10 +8760,33 @@ export class TileLife {
     return best;
   }
 
-  /** A street dog wandering (life/pet-motion.ts). */
-  private dogSpeed(m: Mover, dt: number, idle: boolean, guard: GroundGuard): number | undefined {
-    const speed = stepDog(m, dt, idle, this.dogRng, this.perMeter);
+  private homeFor(m: Mover): PetHome {
+    const { coords } = this.geo;
+    const [first, last] = [this.first(m.line), this.last(m.line)];
+    return chooseHome(m, coords, first, last, this.scenes.sites, this.perMeter);
+  }
+
+  /** How a dog or cat behaves this far from home, at this hour; borrowed until the next call. */
+  private habitOf(m: Mover, env: LifeEnv | undefined): PetHabit {
+    m.home ??= this.homeFor(m);
+    const minutes = env?.minutes;
+    const hot = hotAt(minutes, env?.rain ?? 0, env?.sunAltitude);
+    return petHabit(m, this.perMeter, minutes, hot, this.habit);
+  }
+
+  /** A street dog wandering about its home (life/pet-motion.ts, life/pet-habits.ts). */
+  private dogSpeed(
+    m: Mover,
+    dt: number,
+    idle: boolean,
+    guard: GroundGuard,
+    env: LifeEnv | undefined,
+  ): number | undefined {
+    const habit = this.habitOf(m, env);
+    habit.pace = this.petCompany.pace(m);
+    const speed = stepDog(m, dt, idle, this.dogRng, this.perMeter, habit);
     if (speed !== 'turn') return speed;
+    if (habit.turn) turnedHome(m);
     this.turnAnimal(m, guard);
     return undefined;
   }

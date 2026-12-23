@@ -539,6 +539,76 @@ export const CAT = {
 } as const;
 
 /**
+ * Where a street dog or cat belongs (life/pet-habits.ts), in m as the crow flies. It lives where it
+ * was placed, or within `settle` m of that on its own line, `beside` m or less from a cart's
+ * resting place or a tree. It goes out to a distance in `range`, heads back, and is home within
+ * `near`. From `pull.from` of its range it favors ways leading home, by up to e^`strength`. Heading
+ * for home, it turns round when that lies behind it (`awayCos`), `turnWalkM` walked metres after
+ * it last turned and twice that each further time. `at` home, `out` and on its way `back`, `stops`
+ * and `rest` scale how often it stops, and how long a cat rests or how likely a dog's stop is a
+ * lie down.
+ */
+export const PET_HOME = {
+  settle: 20,
+  beside: 5,
+  pull: { from: 0.4, strength: 3.5 },
+  awayCos: -0.5,
+  turnWalkM: 10,
+  dog: {
+    range: [30, 60],
+    near: 10,
+    at: { stops: 1.2, rest: 4 },
+    out: { stops: 1, rest: 0.7 },
+    back: { stops: 0.4, rest: 0.3 },
+  },
+  cat: {
+    range: [12, 28],
+    near: 4,
+    at: { stops: 1.5, rest: 1.4 },
+    out: { stops: 0.9, rest: 0.6 },
+    back: { stops: 0.35, rest: 0.4 },
+  },
+} as const;
+
+/**
+ * The hours of dogs and cats, minutes of the day: dogs lie about more in the midday heat (`HEAT`)
+ * and trot more in the cool of the morning and evening; cats rest less from dusk to early morning.
+ */
+export const PET_HOURS = {
+  plain: { rest: 1, trot: 1 },
+  dog: {
+    morning: [300, 480],
+    evening: [1020, 1200],
+    out: { rest: 0.6, trot: 1.8 },
+    hot: { rest: 2.2, trot: 0.4 },
+  },
+  cat: { hours: [1050, 420], out: { rest: 0.7, trot: 1 }, day: { rest: 1.2, trot: 1 } },
+} as const;
+
+/**
+ * Dogs in company (life/pet-habits.ts), m unless noted. Every `look` s, two within `meetM` of each
+ * other coming the opposite way, no more than `asideM` apart across the line, stop for a sniff, and
+ * with `chance` one within `homeM` of home trots after someone `fromM` ahead for some `metres`,
+ * `keepM` behind, no nearer than `closeM`. It gives up when they get `lostM` away, and keeps to
+ * itself for `apartM` walked after any company.
+ */
+export const PET_COMPANY = {
+  look: 0.5,
+  meetM: 3.4,
+  asideM: 1.2,
+  apartM: 25,
+  follow: {
+    chance: 0.12,
+    homeM: 25,
+    fromM: [1.6, 6],
+    metres: [5, 12],
+    keepM: 2.2,
+    closeM: 1,
+    lostM: 9,
+  },
+} as const;
+
+/**
  * Who walks together (life/people.ts): of the people spawned on a line, the shares that walk
  * alone, in twos, threes, and fours (cumulative); the chance each companion is a child (the
  * first is always an adult); and how far each step goes, m (the figure alternates its stride).

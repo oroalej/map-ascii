@@ -115,6 +115,8 @@ describe('animal walking routes', () => {
         const { world, life } = setup(b.finish());
         const m = animal(kind, 1200, 1800);
         Object.assign(m, { line: 1, from: 2, d: 0, hx: 0, hy: 1 });
+        // It lives across the road.
+        m.home = { x: 1200, y: 2100, outings: 0 };
         life.movers.push(m);
         let crossed = false;
         for (let i = 0; i < 500; i++) {
