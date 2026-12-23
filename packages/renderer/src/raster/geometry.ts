@@ -1989,6 +1989,7 @@ export function buildTileGeometry(
   if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM)
     life.splitRoadJunctions(1 / unitMeters, ROAD_SPLIT_CLEARANCE_M);
   if (harvestSidecars && tile) life.placeDrying(tile);
+  if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM) life.placeRoadTrees(trees, unitMeters);
 
   if (unitMeters && tile) {
     if (fireworks)
