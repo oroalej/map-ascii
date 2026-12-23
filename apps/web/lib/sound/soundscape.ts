@@ -182,20 +182,25 @@ export function startSoundscape(
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const id = (whom = tap.agent.inspectionId);
+      const { inspectionId: id, drawSeed } = tap.agent;
       if (id !== undefined) answered.set(id, performance.now());
+      // Kites and their children go by the seed they are drawn by, which is below zero.
+      const drawn = drawSeed === undefined ? undefined : Math.abs(drawSeed);
+      whom = id ?? (drawn && `drawn/${drawn}`);
       // Whoever may be poked again has one voice, too.
-      who = tap.reply ? id : hornOf(tap.agent);
+      who = tap.reply ? (id ?? drawn) : hornOf(tap.agent);
     } else if ('feature' in tap) whom = buildingOf(tap.feature);
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     else if (tap.kind === 'signal') whom = 'signal';
-    else if (tap.kind === 'crow') whom = `crow/${tap.seed}`;
+    // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
+    else if (tap.kind === 'crow')
+      whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) {
-      const { from, who: its = who } = sound;
-      reply(sound, tap, s, its, from ? player.answerOf(`crow/${its}`) : ended);
+      const { from, who: its = who, by = from && `crow/${its}` } = sound;
+      reply(sound, tap, s, its, by ? player.answerOf(by) : ended);
     }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {

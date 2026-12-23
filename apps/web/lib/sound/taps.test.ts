@@ -322,7 +322,7 @@ it('has the clicked rooster crow, and each that answers from its own place', () 
 it('hears whom the crowing wakes as they look out', () => {
   const woken = (mood: EmojiMood) =>
     answer({ kind: 'crow', who: 'rooster', seed: 7, after: 0, answers: [], woken: { mood, comes: 0.4 }, ...at }).slice(1); // prettier-ignore
-  expect(woken('sleepy')).toEqual([{ name: 'yawn', rate: 0.6, after: 0.4, who: 7 }]);
+  expect(woken('sleepy')).toEqual([{ name: 'yawn', rate: 0.6, after: 0.4, who: 7, by: 'yard/7' }]);
   expect(names(woken('angry'))).toEqual(['grumble']);
   expect(woken('angry')[0]!.after).toBe(0.4);
 });
