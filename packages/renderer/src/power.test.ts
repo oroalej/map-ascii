@@ -97,6 +97,11 @@ describe('a switched streetlight', () => {
     expect(press(1000)).toEqual(['off', 'on', 'off', 'on', 'cut']);
     // It is the block that is without power now, and with it the lamp comes back.
     power.cut(post(0), [], start + 4000, false);
+    // Not at once: whoever clicked so quickly has not seen it yet.
+    for (const later of [180, 360, 1400])
+      expect(power.press(post(0), start + 4000 + later, false)).toBeUndefined();
+    power.tick(start + 5500, false);
+    expect(burns(0)).toBe(0);
     expect(power.press(post(0), start + 6000, false)).toBe('back');
     power.tick(start + 6100 + BLINK_MS, false);
     expect(burns(0)).toBe(1);

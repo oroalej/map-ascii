@@ -85,4 +85,7 @@ it('places a carnival of many rides once, at its carousel', () => {
     { kind: 'christmas-tree', lng: 4, lat: 4 },
   ]);
   expect(fixturePlaces(fixtures)).toBe(fixturePlaces(fixtures));
+  // A tree without power plays nothing.
+  const dark = { ...fixtures[3]!, out: true } as StreetFixture;
+  expect(fixturePlaces([dark])).toEqual([]);
 });

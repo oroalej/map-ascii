@@ -30,6 +30,8 @@ type Switched = {
 const SAME = 3;
 /** So many switches of one lamp within so many ms blow the fuse of its block. */
 const FUSE = { times: 5, ms: 5000 } as const;
+/** Nobody who clicks that quickly stops at the very click that did it: so long the rest do nothing, ms. */
+const GRACE_MS = 1500;
 /** How long the power is away, ms, unless someone brings it back. */
 const LASTS_MS = 40_000;
 /** So long after it began to come back a brownout is over, for whoever still puts a candle out. */
@@ -149,12 +151,13 @@ export class Power {
 
   /**
    * Someone clicked a lamp: it goes `on` or `off`, or the light comes `back` to its block, or it was
-   * once too often, and the power is to be `cut`. Undefined while the light is on its way there.
+   * once too often, and the power is to be `cut`. Undefined while the light is on its way there, or
+   * has only just gone.
    */
   press({ base: at }: LampFixture, now: number, still: boolean) {
     const { outage } = this;
     if (outage && outAt(outage, at, now)) {
-      if (outage.back !== undefined) return undefined;
+      if (outage.back !== undefined || now - outage.since < GRACE_MS) return undefined;
       this.restore(now, still);
       return 'back';
     }

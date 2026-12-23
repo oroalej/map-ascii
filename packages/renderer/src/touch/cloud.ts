@@ -3,6 +3,7 @@
  * it is, then drifts off with the wind and clears puff by puff, and the ground dries. All of it goes
  * by the clock, so there is nothing to step.
  */
+import { ramp } from '../characters';
 import { MOST_BURSTS, type Cloudburst } from '../life/cloudburst';
 import { rainDrop, rainGlyphIndex, type WindNow } from '../life/wind';
 import { rainGlyphs } from '../theme';
@@ -53,9 +54,6 @@ type Cloud = {
   wind: WindNow;
 };
 
-const ramp = (from: number, to: number, at: number) =>
-  Math.min(1, Math.max(0, (at - from) / (to - from)));
-
 /** How old it is, and how old when the rain begins to stop: longer after a hold, never at once. */
 function agesOf({ born, released }: Cloud, now: number) {
   const held = Math.min((released - born) / 1000, LITTLE_CLOUD.held);
@@ -64,7 +62,7 @@ function agesOf({ born, released }: Cloud, now: number) {
 }
 
 const rainAt = (age: number, ends: number) =>
-  ramp(...LITTLE_CLOUD.starts, age) * (1 - ramp(ends, ends + LITTLE_CLOUD.stops, age));
+  ramp(age, LITTLE_CLOUD.starts) * (1 - ramp(age, [ends, ends + LITTLE_CLOUD.stops]));
 
 /** Where the wind has it: it stays put until it is let go. */
 function carried({ at: [lng, lat], wind }: Cloud, age: number, ends: number): [number, number] {
@@ -83,7 +81,7 @@ function draw({ mark, wide, tall }: Pen, cloud: Cloud, age: number, ends: number
   const rows = Math.min(9, 2.8 + 0.26 * across);
   const left = ends + LITTLE_CLOUD.clears - age;
   const puffs = PUFFS.map(([east, width, height], i) => {
-    const size = easeOut(ramp(0.1 * i, 0.1 * i + 0.4, age)) * ramp(0, 0.6, left - 0.15 * i);
+    const size = easeOut(ramp(age, [0.1 * i, 0.1 * i + 0.4])) * ramp(left - 0.15 * i, [0, 0.6]);
     const breath = 0.3 * Math.sin(1.7 * age + 2 * i);
     return {
       x: east * across,
@@ -172,8 +170,8 @@ export class LittleClouds {
         radiusM: cloud.radiusM,
         rain: rainAt(age, ends),
         wet:
-          ramp(from, from + LITTLE_CLOUD.soaks, Math.min(age, ends)) *
-          (1 - ramp(ends, ends + LITTLE_CLOUD.dries, age)),
+          ramp(Math.min(age, ends), [from, from + LITTLE_CLOUD.soaks]) *
+          (1 - ramp(age, [ends, ends + LITTLE_CLOUD.dries])),
       };
     });
   }

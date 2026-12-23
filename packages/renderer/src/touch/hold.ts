@@ -11,7 +11,7 @@ import type { LiveTouch } from './touches';
 
 type Point = [number, number];
 /** What a hold on the ground does: to the power of the block round a lamp, or the weather. */
-export type GroundAct = 'rain' | 'brownout';
+type GroundAct = 'rain' | 'brownout';
 export type HoldThing =
   { act: HoldAct; agent: VisibleAgent } | { act: GroundAct; at: readonly [number, number] };
 

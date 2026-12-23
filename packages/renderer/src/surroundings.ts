@@ -117,7 +117,8 @@ export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace
   placedFor = fixtures;
   const found = new Map<string, SoundingPlace>();
   for (const fixture of fixtures) {
-    if (fixture.kind !== 'season-installation') continue;
+    // Without power a tree's music box is silent.
+    if (fixture.kind !== 'season-installation' || fixture.out) continue;
     const { record } = fixture;
     if (record.kind !== 'carnival' && record.kind !== 'christmas-tree') continue;
     const carousel = record.kind === 'carnival' && record.style === 'carousel';

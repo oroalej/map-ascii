@@ -21,11 +21,11 @@ import {
   signedArea,
   type TilePoint,
 } from '../raster/tile-space';
+import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import { orderAt, outAt, OUTAGE, type Outage } from './outage';
 
 type LngLat = readonly [number, number];
-type Range = readonly [number, number];
 
 /** Seconds are counted from when the lights went out or, for `off` and `home`, came back. */
 const LIGHTS = {
@@ -72,7 +72,6 @@ const JOY: Reaction = { after: 0.6, moods: ['party', 'happy', 'cheers'], reach: 
 /** What the nearest neighbors make of it: only so many of them say so. */
 const AT_THE_DOOR: readonly EmojiMood[] = ['confused', 'gossip', 'impatient'];
 
-const within = ([from, to]: Range, share: number) => from + (to - from) * share;
 const handed = (agent: VisibleAgent, seed: number, torch: boolean): VisibleAgent =>
   torch ? { ...agent, torch } : { ...agent, candle: true, candleSeed: seed };
 
@@ -99,12 +98,12 @@ function withLights(
       back === undefined &&
       lit.size < LIGHTS.most &&
       !lit.has(who) &&
-      now >= since + 1000 * within(LIGHTS.on, turn) &&
+      now >= since + 1000 * between(LIGHTS.on, turn) &&
       outAt(outage, [agent.lng, agent.lat], now)
     )
       lit.add(who);
     if (!lit.has(who)) return agent;
-    if (back !== undefined && now >= back + 1000 * within(LIGHTS.off, turn)) return agent;
+    if (back !== undefined && now >= back + 1000 * between(LIGHTS.off, turn)) return agent;
     return handed(agent, who, rain >= LIGHTS.rain || dice < LIGHTS.share / 2);
   });
 }
@@ -197,9 +196,9 @@ function steppedOut(
   const waves = back !== undefined && now >= back + 1000 * JOY.after;
   return neighbors.flatMap((neighbor) => {
     const { door, out, seed } = neighbor;
-    const opens = since + 1000 * within(DOORS.opens, sample(seed, id, 3));
+    const opens = since + 1000 * between(DOORS.opens, sample(seed, id, 3));
     const home =
-      back === undefined ? Infinity : back + 1000 * within(DOORS.home, sample(seed, id, 4));
+      back === undefined ? Infinity : back + 1000 * between(DOORS.home, sample(seed, id, 4));
     // With the power back before they are at the door, they stay in.
     if (now < opens || (back !== undefined && back < opens)) return [];
     const gone = Math.max(0, now - home) / 1000;

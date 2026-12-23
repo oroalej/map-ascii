@@ -4185,7 +4185,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             )
           : [],
       places: [
-        ...fixturePlaces(fixtures),
+        ...fixturePlaces(shownFixtures()),
         ...folklorePacket.sprites
           .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
