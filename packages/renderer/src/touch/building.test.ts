@@ -68,7 +68,7 @@ it('takes another wall when a house stands against it, and the roof when none is
 
 it('lights up at night, and someone looks about in it', () => {
   const { touches, reply } = click({ ...NIGHT, chance: () => 0.1 });
-  expect(reply).toEqual({ kind: 'knock', answered: true, temper: 0 });
+  expect(reply).toMatchObject({ kind: 'knock', visitor: { mood: 'sleepy', temper: 0 } });
   const window = windowIn(touches)!;
   expect(pictureAt([window], 0.6, [4, 2]).trim()).toBe('');
   expect(pictureAt(touches, 2.3, [4, 2]).split('\n')).toEqual([
@@ -95,11 +95,13 @@ it('lights up at night, and someone looks about in it', () => {
     false,
   ]);
   // By day it is dark inside.
-  const day = windowIn(click({ chance: () => 0.1 }).touches)!;
+  const noon = click({ chance: () => 0.1 });
+  const day = windowIn(noon.touches)!;
   expect(marksAt([day], 2.3).some(({ glows }) => glows)).toBe(false);
   expect(click({ chance: () => 0.1 }).touches.every(({ layer }) => layer === 'over')).toBe(true);
   expect(pictureAt([day], 1.3, [4, 2])).toContain('/[o  ]\\');
   expect(day.bubble!.mood).toBe('gossip');
+  expect(noon.reply).toMatchObject({ visitor: { mood: 'gossip', temper: 0 } });
   expect(windowIn(click({ minutes: 17 * 60 }).touches)!.bubble!.mood).toBe('happy');
 });
 
@@ -144,14 +146,14 @@ it('is taken worse each time, until nobody comes', () => {
     [{}, 'sideeye'],
   ] as const) {
     const visits = [0, 1, 2, 3, 4].map((again) => click({ ...scene, again, chance: () => 0.1 }));
-    expect(visits.map(({ reply }) => reply)).toEqual([
-      { kind: 'knock', answered: true, temper: 0 },
-      { kind: 'knock', answered: true, temper: 1 },
-      { kind: 'knock', answered: true, temper: 3 },
-      { kind: 'knock', answered: false, temper: 3 },
-      { kind: 'knock', answered: false, temper: 3 },
-    ]);
+    const visitors = visits.map(({ reply }) => (reply.kind === 'knock' ? reply.visitor : null));
+    expect(visitors.map((visitor) => visitor?.temper)).toEqual([0, 1, 3, undefined, undefined]);
     const windows = visits.map(({ touches }) => windowIn(touches));
+    // What is heard of them goes by the same time as their bubble.
+    for (const i of [0, 1, 2]) {
+      const { mood, from } = windows[i]!.bubble!;
+      expect(visitors[i]).toMatchObject({ mood, comes: from });
+    }
     expect(windows[1]!.bubble!.mood).toBe(second);
     expect(windows[2]!.bubble!.mood).toBe('furious');
     // The last to answer only shuts it again.
@@ -161,7 +163,7 @@ it('is taken worse each time, until nobody comes', () => {
     expect(new Set(windows.slice(0, 4).map((window) => window!.key)).size).toBe(1);
   }
   const angry = click({ ...NIGHT, again: 1, chance: () => 0.9 });
-  expect(angry.reply).toMatchObject({ temper: 2 });
+  expect(angry.reply).toMatchObject({ visitor: { temper: 2 } });
   expect(windowIn(angry.touches)!.bubble!.mood).toBe('angry');
 });
 
@@ -170,7 +172,7 @@ it('finds nobody in some houses, the same ones when knocked again', () => {
     Array.from({ length: 300 }, (_, i) => {
       const { touches, reply } = click(scene, house({ id: `osm:way/${i}` }));
       const home = !!windowIn(touches);
-      expect(reply).toMatchObject({ kind: 'knock', answered: home });
+      expect(reply.kind === 'knock' && !!reply.visitor).toBe(home);
       // The knock itself is always seen.
       expect(marksAt(touches, 0.1)).not.toEqual([]);
       return home;
@@ -183,8 +185,7 @@ it('finds nobody in some houses, the same ones when knocked again', () => {
 });
 
 it('knows who is where at what hour', () => {
-  const answers = (feature: object, scene = {}) =>
-    (click(scene, house(feature)).reply as { answered: boolean }).answered;
+  const answers = (feature: object, scene = {}) => 'visitor' in click(scene, house(feature)).reply;
   for (const feature of [
     { class: 'building_school', kind: 'amenity=school' },
     { class: 'building_religious', kind: 'amenity=place_of_worship' },
@@ -228,7 +229,7 @@ it('rings the bell of a listed church, and leaves the rest to their facts', () =
   );
   expect(knock(church, sceneOf({ factual: () => true }))).toBeUndefined();
   expect(knock(church, sceneOf({ ...listed, past: true }))).toBeUndefined();
-  expect(click({}, church).reply).toMatchObject({ kind: 'knock', answered: true });
+  expect(click({}, church).reply).toMatchObject({ kind: 'knock', visitor: { temper: 0 } });
 });
 
 it('is over in time, in characters the map has', () => {

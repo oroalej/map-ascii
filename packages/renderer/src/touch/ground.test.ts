@@ -60,10 +60,10 @@ it('reads what lies around a click, by meters from it', () => {
   expect(ground).toMatchObject({ kind: 'water', feature: null, at: [123, 13] });
   expect(ground!.kindAt(1.9, 0)).toBe('water');
   expect(ground!.kindAt(2.1, 0)).toBe('grass');
-  expect(ground!.classAt(-10, -15)).toBe(classId('water_river'));
+  expect(ground!.kindAt(-10, -15)).toBe('water');
   // Past the edge of what is drawn.
   expect(ground!.kindAt(-10.6, 0)).toBeUndefined();
-  expect(ground!.classAt(0, 16)).toBe(0);
+  expect(ground!.kindAt(0, 16)).toBeUndefined();
   expect([ground!.readAt(0, 14), ground!.readAt(0, 16)]).toEqual([true, false]);
 });
 

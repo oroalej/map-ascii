@@ -60,6 +60,7 @@ const KNOCKS: readonly (readonly Hit[])[] = [
     [0.01, 0.9],
     [0.22, 1],
   ],
+  // Whoever knocks again (taps.ts `QUICK`).
   [
     [0.01, 0.8],
     [0.18, 0.85],

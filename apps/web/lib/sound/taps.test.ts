@@ -85,7 +85,6 @@ it('sets off the alarm of a parked vehicle that minds, and of nothing else', () 
     ({ kind: 'vehicle', vehicle, parked: true }) as const;
   expect(names(poke(parked('car'), 1))).toEqual(['alarm']);
   expect(poke(parked('bicycle'), 1)).toEqual([]);
-  expect(poke({ kind: 'vehicle', vehicle: 'cart', parked: true }, 1)[0]!.name).toBe('coins');
 });
 
 it('has people greet, then grumble, and burst out at last', () => {
@@ -98,8 +97,17 @@ it('has people greet, then grumble, and burst out at last', () => {
   expect(end(furious!)).toBeGreaterThan(1);
   const look = { figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
   expect(poke({ people: [look] }, 1)[0]!.rate).toBeCloseTo(1.4);
-  // Nobody cheers, sells or rings in anger.
-  expect(names(poke({ event: true }, 2))).toEqual(['grumble']);
+  // Nobody cheers, sells or rings in anger, on land or water.
+  const stall = { kind: 'vehicle', vehicle: 'cart', parked: true } as const;
+  const boat = (vehicle: 'banca' | 'motorboat') => ({ kind: 'boat', vehicle }) as const;
+  expect(names(poke(stall, 0, 'wave'))).toEqual(['coins']);
+  expect(names(poke(boat('banca'), 0, 'wave'))).toEqual(['splash']);
+  for (const cross of [{ event: true }, stall, boat('banca')] as const)
+    expect(names(poke(cross, 2))).toEqual(['grumble']);
+  // One with a motor has a horn for it.
+  const horns = [0, 1, 2].map((temper) => poke(boat('motorboat'), temper));
+  expect(horns.map(({ length }) => length)).toEqual([1, 2, 3]);
+  for (const { name, rate } of horns.flat()) expect([name, rate]).toEqual(['carHorn', 0.8]);
 });
 
 it('gives every animal its own way to take it', () => {
@@ -116,23 +124,40 @@ it('gives every animal its own way to take it', () => {
   }
 });
 
-it('answers for trees, water, grass and doors', () => {
+it('answers for trees, water and grass', () => {
   const touch = (kind: 'crown' | 'water' | 'grass') => names(answer({ kind, ...at }));
   expect(touch('crown')).toEqual(['shake']);
   expect(touch('water')).toEqual(['plop']);
   expect(touch('grass')).toEqual(['swish']);
-  const knock = (temper: number, answered = true) =>
-    answer({ kind: 'knock', answered, temper, ...at });
-  expect(knock(2, false)).toEqual([{ name: 'knock' }]);
-  expect(names(knock(0))).toEqual(['knock', 'yawn']);
-  // The knocks stay the same, whoever comes to the window doesn't.
-  expect(knock(3)[0]).toEqual(knock(0)[0]);
-  const grumbles = [1, 2, 3].map((temper) => knock(temper)[1]!);
-  for (const { name, after } of grumbles) {
-    expect(name).toBe('grumble');
-    expect(after).toBeGreaterThan(1);
+});
+
+it('hears who comes to the window as they look, when they are there', () => {
+  const house = (id: string, parentId?: string) =>
+    ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;
+  const knock = (mood: EmojiMood, temper = 0, feature = house('osm:way/1'), comes = 0.45) =>
+    answer({ kind: 'knock', feature, visitor: { mood, temper, comes }, ...at });
+  expect(answer({ kind: 'knock', feature: house('osm:way/1'), ...at })).toEqual([
+    { name: 'knock' },
+  ]);
+  // Only at night are they woken.
+  for (const mood of ['sleepy', 'yawn'] as const)
+    expect(names(knock(mood))).toEqual(['knock', 'yawn']);
+  for (const mood of ['wave', 'happy', 'gossip'] as const)
+    expect(names(knock(mood))).toEqual(['knock', 'greeting']);
+  const visits = [1, 2, 3].map((temper) => knock('angry', temper));
+  for (const [raps, grumble] of visits) {
+    expect([raps!.name, grumble!.name]).toEqual(['knock', 'grumble']);
+    // The last rap is heard before they are there.
+    expect(raps!.seconds).toBeLessThanOrEqual(grumble!.after!);
+    expect(grumble!.after).toBe(0.45);
   }
-  expect(grumbles[2]!.gain).toBeGreaterThan(grumbles[0]!.gain!);
+  expect(visits[2]![1]!.gain).toBeGreaterThan(visits[0]![1]!.gain!);
+  // One and the same in all of a house, other people elsewhere, and the knocks are nobody's.
+  const voice = (id: string, parentId?: string) => knock('angry', 2, house(id, parentId))[1]!.who;
+  expect(voice('osm:way/2', 'osm:way/1')).toBe(voice('osm:way/1'));
+  expect(knock('wave')[1]!.who).toBe(voice('osm:way/1'));
+  expect(voice('osm:way/2')).not.toBe(voice('osm:way/1'));
+  expect(knock('wave')[0]!.who).toBeUndefined();
 });
 
 it('strikes the bell of the church three times at its own note, but none in the past', () => {
