@@ -86,8 +86,12 @@ export class Hold implements Press {
       this.pointerType,
     );
     if (!grip) return;
+    const holding = () => !!this.grip;
     this.grip = {
-      ...(grip.move && { move: (point) => this.grip && grip.move!(point) }),
+      // Gone with the grip, so that the rest of the drag pans the map.
+      get move() {
+        return holding() ? grip.move : undefined;
+      },
       end: (broken) => {
         if (!this.grip) return;
         this.grip = undefined;

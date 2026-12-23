@@ -9,7 +9,7 @@ import type { VisibleAgent } from '../life/simulate';
 import type { Interaction } from '../surroundings';
 import type { Touch } from './touches';
 
-/** A hand that strokes stays this close to where it began, CSS px. */
+/** A hand that strokes stays this close to where it began, CSS px: from there on it pans the map. */
 const STROKE = 40;
 
 /** What the hand has to know of the map, and whom it tells. */
@@ -56,7 +56,10 @@ export class Hand {
     return {
       move: ([x, y]) => {
         if (carry) carry.move([x, y]);
-        else if (Math.hypot(x - from[0], y - from[1]) > STROKE) end('down');
+        else if (Math.hypot(x - from[0], y - from[1]) > STROKE) {
+          end('down');
+          this.map.drop();
+        }
       },
       end: (broken) => end(broken ? 'back' : 'down'),
     };

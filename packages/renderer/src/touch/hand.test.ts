@@ -77,14 +77,17 @@ it('splashes, and is heard to, where they fall into the water', () => {
   ]);
 });
 
-it('strokes a pet where it is, and stops when the hand goes off', () => {
+it('strokes a pet where it is, and lets go when the hand goes off', () => {
   const grip = hand.take({ act: 'pet', agent: cat }, [10, 20], 'mouse');
   answer({ state: 'held' });
   expect([heard(), hand.full, look()]).toEqual([['pet'], false, undefined]);
   grip.move!([30, 20]);
   expect(hand.message()).toEqual(expect.objectContaining({ act: 'pet', at: [1, 2] }));
   expect(hand.message()).not.toHaveProperty('done');
+  expect(map.drop).not.toHaveBeenCalled();
+  map.drop.mockImplementationOnce(() => grip.end(true));
   grip.move!([60, 20]);
+  expect(map.drop).toHaveBeenCalledOnce();
   expect(hand.message()).toHaveProperty('done', 'down');
 });
 

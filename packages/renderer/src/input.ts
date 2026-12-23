@@ -17,8 +17,8 @@ export type Press = {
 /** What a hold has a grip of. */
 export type Grip = {
   /**
-   * With it the pointer is the grip's until it lets go, and nothing pans. Without it a drag lets go,
-   * and pans.
+   * With it the pointer is the grip's, and nothing pans. Without it a drag lets go, and pans: also
+   * once it is gone, as the grip was lost before the pointer let go.
    */
   move?: (point: [number, number]) => void;
   /** `broken`: by a second finger, Esc or the browser, and not by letting go. */
@@ -142,6 +142,10 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
     if (grip) grip.end(broken);
     else on?.over();
   };
+  const forget = (id: number) => {
+    pointers.delete(id);
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  };
   const begin = ({ x, y }: Point, { pointerId, pointerType, timeStamp }: PointerEvent) => {
     const at = { x, y, time: timeStamp };
     const own: NonNullable<typeof press> = { ...at, id: pointerId, type: pointerType, moved: 0, trail: [at] }; // prettier-ignore
@@ -160,6 +164,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    lastType = e.pointerType;
     // Only the main mouse button drags; the map never tilts or rotates (SPEC.md §3).
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     intents.hover(null);
@@ -168,7 +173,6 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
     settle(true);
     press = null;
     pointers.set(e.pointerId, p);
-    lastType = e.pointerType;
     if (pointers.size === 1) begin(p, e);
   };
 
@@ -206,8 +210,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
   };
 
   const onPointerUp = (e: PointerEvent) => {
-    pointers.delete(e.pointerId);
-    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    forget(e.pointerId);
     if (press?.id !== e.pointerId) return;
     const { x, y, time, moved, grip, trail } = press;
     const up = e.type === 'pointerup';
@@ -242,9 +245,13 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
     }
   };
 
-  /** Touch screens open the browser's menu for a hold. */
+  /** Touch screens open the browser's menu for a hold. A mouse's takes the pointer from its press. */
   const onContextMenu = (e: Event) => {
-    if (lastType !== 'mouse') e.preventDefault();
+    if (lastType !== 'mouse') return e.preventDefault();
+    if (!press) return;
+    settle(true);
+    forget(press.id);
+    press = null;
   };
 
   const onWheel = (e: WheelEvent) => {
