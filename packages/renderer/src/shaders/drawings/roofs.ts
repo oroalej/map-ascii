@@ -227,7 +227,7 @@ void draw(vec2 mid, vec4 seen) {
     off = float(i);
     of = to;
   }
-  bool window = rise > 2.4 && (!wall || (at.x & 1) == 0);
+  bool window = rise > 2.4 && (at.x & 1) == 0;
   vec3 lamp = window && u_night > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
   // From farther a low house has no room for its wall, but its lamps still show beside it.
   if (!wall && lamp.b == 0.0) rise = 0.0;

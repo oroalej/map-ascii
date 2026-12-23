@@ -103,15 +103,15 @@ const SMOKE: readonly Art[] = [
     ["  '  ", '  d  '],
   ],
 ];
-/** The same from further away, and a thin puff. */
+/** The same from further away, and a thin puff: never an `o`, which there is somebody walking. */
 const CLOUD: readonly Art[] = [
-  [['o', 'p']],
-  [['(o)', 'plp']],
+  [['~', 'p']],
+  [['(~)', 'plp']],
   [['(~)', 'plp']],
   [["~ '", 'p p']],
   [['.', 'd']],
 ];
-const WISP: readonly Art[] = [[['.', 'p']], [['o', 'p']], ...CLOUD.slice(2)];
+const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
 /** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
 /**
