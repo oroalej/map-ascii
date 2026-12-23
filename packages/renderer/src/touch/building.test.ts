@@ -71,7 +71,7 @@ it('lights up at night, and someone looks about in it', () => {
   expect(reply).toEqual({ kind: 'knock', answered: true, temper: 0 });
   const window = windowIn(touches)!;
   expect(pictureAt([window], 0.6, [4, 2]).trim()).toBe('');
-  expect(pictureAt([window], 2.3, [4, 2]).split('\n')).toEqual([
+  expect(pictureAt(touches, 2.3, [4, 2]).split('\n')).toEqual([
     '',
     '  .___.',
     ' /[o::]\\',
@@ -82,9 +82,22 @@ it('lights up at night, and someone looks about in it', () => {
   expect(marksAt([window], 2.3).every(({ glyph, glows }) => glows || glyph === ' ')).toBe(true);
   expect(pictureAt([window], 5, [4, 2])).not.toContain('o');
   expect(marksAt([window], 5.8).some(({ glows }) => glows)).toBe(false);
+  // The lamp is full in the empty window, and behind someone it is not their color.
+  const colorAt = (age: number, glyph: string) => marksAt([window], age).find((mark) => mark.glyph === glyph)!.color; // prettier-ignore
+  expect(colorAt(1, ':')).not.toBe(colorAt(2.3, ':'));
+  expect(colorAt(2.3, 'o')).not.toBe(colorAt(2.3, ':'));
+  // Its light lies on the ground, under whoever walks by, for as long as it is open.
+  const ground = touches.filter(({ layer }) => layer === 'ground');
+  expect([0.9, 1, 5.1, 5.3].map((age) => marksAt(ground, age).length > 0)).toEqual([
+    false,
+    true,
+    true,
+    false,
+  ]);
   // By day it is dark inside.
   const day = windowIn(click({ chance: () => 0.1 }).touches)!;
   expect(marksAt([day], 2.3).some(({ glows }) => glows)).toBe(false);
+  expect(click({ chance: () => 0.1 }).touches.every(({ layer }) => layer === 'over')).toBe(true);
   expect(pictureAt([day], 1.3, [4, 2])).toContain('/[o  ]\\');
   expect(day.bubble!.mood).toBe('gossip');
   expect(windowIn(click({ minutes: 17 * 60 }).touches)!.bubble!.mood).toBe('happy');
@@ -98,6 +111,31 @@ it('is one character from afar', () => {
     'o',
     '"',
   ]);
+  // It is somebody's head however they look out, never an arm alone.
+  for (const scene of [NIGHT, {}, { minutes: 18 * 60 }])
+    for (const again of [0, 1, 2])
+      for (const roll of [0.1, 0.9]) {
+        const window = windowIn(click({ ...scene, again, zoom: 18, chance: () => roll }).touches)!;
+        const { from, to } = window.bubble!;
+        const looks = Array.from({ length: 30 }, (_, i) =>
+          pictureAt([window], from + 0.01 + ((to - from) * i) / 30, [2, 1], far).trim(),
+        );
+        expect(looks).toContain('o');
+        expect(looks.join('')).toMatch(again > 1 ? /^[o!]+$/ : /^[oO]+$/);
+      }
+});
+
+it('stays open when it is knocked on again, until they are back', () => {
+  for (const again of [1, 2])
+    for (const [scene, inside] of [
+      [NIGHT, ':::'],
+      [{}, '   '],
+    ] as const) {
+      const window = windowIn(click({ ...scene, again, chance: () => 0.1 }).touches)!;
+      for (const age of [0, 0.1, 0.2])
+        expect(pictureAt([window], age, [4, 2])).toContain(`/[${inside}]\\`);
+      expect(pictureAt([window], 0.5, [4, 2])).toMatch(/o/);
+    }
 });
 
 it('is taken worse each time, until nobody comes', () => {
@@ -172,7 +210,18 @@ it('rings the bell of a listed church, and leaves the rest to their facts', () =
   expect(down).toContain('/_o_\\');
   expect(back).toContain('^-.');
   expect(down).toMatch(/\( +\.\^\. +\)/);
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 1.86, tall: 3.07 })).toMatch(/\( +A +\)/);
+  // It has room as long as a church is larger than it, and is one character from further away.
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('/_o_\\');
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +A +\)/);
+  // The roof is cleared all round it.
+  for (const age of [0.1, 0.55, 1]) {
+    const marks = marksAt(touches, age);
+    const drawn = new Set(marks.map(({ across, down }) => `${across} ${down}`));
+    for (const { glyph, across, down } of marks)
+      if (glyph !== ' ' && Math.abs(across) < 5 && Math.abs(down) < 2)
+        for (const dx of [-1, 0, 1])
+          for (const dy of [-1, 0, 1]) expect(drawn).toContain(`${across + dx} ${down + dy}`);
+  }
   // Rung again, it is one bell still.
   expect(click({ ...listed, again: 1 }, church).touches.map(({ key }) => key)).toEqual(
     touches.map(({ key }) => key),

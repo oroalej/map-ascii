@@ -6,18 +6,21 @@ import type { Pen, Touch } from './touches';
 const STROKES = { first: 0.1, apart: 0.9, count: 3, seconds: 1.4 } as const;
 const LAST = STROKES.first + (STROKES.count - 1) * STROKES.apart;
 const SECONDS = 3.4;
-/** Fresh, and as its sound dies away. */
-const GOLD = [0xffd257, 0xd09f3a, 0x8a6a28] as const;
-/** From how many m a character it is only one of them. */
-const FAR = 1.3;
+/** Fresh, and as its sound dies away: paler than the gold of the roof below, which the click selects. */
+const GOLD = [0xfff3cf, 0xffd257, 0xd09f3a] as const;
+/** From how many m a character it is only one of them: a church has room for it longer than a house. */
+const FAR = 2.6;
 
-/** It hangs from the middle of its first row: with its mouth to the left, down and to the right. */
+/**
+ * It hangs from the middle of its first row: with its mouth to the left, down and to the right. Bare
+ * all round, or the strokes of the roof would run into it.
+ */
 const SWING = [
-  ['·.-^·    ', '\\··|·    ', "o\\_'·    "],
-  ['  ·.^.·  ', '  ·|·|·  ', '  /_o_\\  '],
-  ['    ·^-.·', '    ·|··/', "    ·'_/o"],
+  [' ·····     ', '··.-^·     ', '·\\··|·     ', "·o\\_'·     ", '······     '],
+  ['   ·····   ', '   ·.^.·   ', '  ··|·|··  ', '  ·/_o_\\·  ', '  ·······  '],
+  ['     ····· ', '     ·^-.··', '     ·|··/·', "     ·'_/o·", '     ······'],
 ];
-const FROM_AFAR = [['/'], ['A'], ['\\']];
+const FROM_AFAR = [['·/·'], ['·A·'], ['·\\·']];
 
 export const ringBell = (at: Touch['at'], key: string): Touch => ({
   at,
@@ -26,14 +29,14 @@ export const ringBell = (at: Touch['at'], key: string): Touch => ({
   layer: 'over',
   draw(pen) {
     const { age, wide } = pen;
-    for (let i = 0; i < STROKES.count; i++)
-      arcs(pen, (age - STROKES.first - i * STROKES.apart) / STROKES.seconds);
     // It is out to one side at each stroke, and hangs still again at the end.
     const lean =
       Math.cos(((age - STROKES.first) / STROKES.apart) * Math.PI) *
       Math.min(1, (SECONDS - age) / (SECONDS - LAST));
     const look = lean > 0.35 ? 0 : lean < -0.35 ? 2 : 1;
     print(pen, (wide < FAR ? SWING : FROM_AFAR)[look]!, GOLD[0], { glows: true });
+    for (let i = 0; i < STROKES.count; i++)
+      arcs(pen, (age - STROKES.first - i * STROKES.apart) / STROKES.seconds);
   },
 });
 

@@ -44,20 +44,24 @@ const LOOKS: Partial<Record<EmojiMood, Manner>> = {
 };
 /**
  * How it goes, s after the click: the light goes on, it opens, someone comes, they go, it shuts, the
- * light goes out, and nothing is left of it. Faster each time, and in the end nobody comes.
+ * light goes out, and nothing is left of it. Faster each time, and in the end nobody comes. After
+ * the first it is open at once, as whoever is still at it would not shut it to open it again.
  */
 const VISITS = [
   { light: 0.7, opens: 0.95, comes: 1.15, goes: 4.9, shuts: 5.2, dark: 5.6, over: 5.9 },
-  { light: 0.15, opens: 0.3, comes: 0.45, goes: 3.7, shuts: 3.9, dark: 4.2, over: 4.4 },
-  { light: 0.05, opens: 0.15, comes: 0.25, goes: 3.4, shuts: 3.5, dark: 3.7, over: 3.9 },
+  { light: 0, opens: 0, comes: 0.45, goes: 3.7, shuts: 3.9, dark: 4.2, over: 4.4 },
+  { light: 0, opens: 0, comes: 0.25, goes: 3.4, shuts: 3.5, dark: 3.7, over: 3.9 },
   { light: 0, opens: 0, comes: 0, goes: 0, shuts: 0.45, dark: 0.75, over: 1.1 },
 ] as const;
+type Visit = (typeof VISITS)[number];
+const isOpen = ({ opens, shuts }: Visit, age: number) => age >= opens && age < shuts;
 const BUBBLE_SECONDS = 3.5;
 
 const LAMP = 0xffc75c,
   LIT_FRAME = 0xc98f45,
   FRAME = 0xd8c4a0,
   SKIN = 0xffc79a,
+  LIT_SKIN = 0xffe9d2,
   KNOCK = 0xfff2cf;
 /** From how many m a character its shutters and its lintel are left out, and all but one character. */
 const SMALL = 0.8,
@@ -118,19 +122,19 @@ function windowPlace(ground: TouchedGround, zoom: number) {
   };
 }
 
-function drawWindow(pen: Pen, visit: (typeof VISITS)[number], night: boolean, manner?: Manner) {
+function drawWindow(pen: Pen, visit: Visit, night: boolean, manner?: Manner) {
   const { age, wide } = pen;
   if (age < visit.light) return;
   const lit = night && age < visit.dark;
-  const open = age >= visit.opens && age < visit.shuts;
+  const open = isOpen(visit, age);
   const who =
     manner && age >= visit.comes && age < visit.goes
       ? manner.looks[Math.floor((age - visit.comes) / manner.beat) % manner.looks.length]
       : undefined;
-  const frame = lit ? LIT_FRAME : FRAME;
+  const [frame, skin] = lit ? [LIT_FRAME, LIT_SKIN] : [FRAME, SKIN];
   if (wide >= FAR) {
-    // One character: the window, or whoever is in it.
-    if (who) print(pen, [who.trim()[0]!], SKIN, { glows: lit });
+    // One character: the window, or the head of whoever is in it, with a shout in between if furious.
+    if (who) print(pen, [/!|o/i.exec(who)![0]], skin, { glows: lit });
     else print(pen, [lit ? '"' : '#'], lit ? LAMP : frame, { glows: lit });
     return;
   }
@@ -141,12 +145,15 @@ function drawWindow(pen: Pen, visit: (typeof VISITS)[number], night: boolean, ma
   }
   print(pen, [close && open ? '·/[···]\\·' : '·[···]·'], frame, { glows: lit });
   if (!open) print(pen, ['=|='], frame, { glows: lit });
-  else if (lit) {
-    print(pen, [':::'], LAMP, { glows: true });
-    // It falls on the ground outside.
-    print(pen, [close ? '.:":.' : '.:.'], LIT_FRAME, { down: close ? 2 : 1, glows: true });
-  }
-  if (who) print(pen, [who], SKIN, { glows: lit });
+  // Whoever stands before the lamp takes some of its light, and shows against the rest.
+  else if (lit) print(pen, [':::'], who ? LIT_FRAME : LAMP, { glows: true });
+  if (who) print(pen, [who], skin, { glows: lit });
+}
+/** What falls out of the lit window: on the ground, so whoever walks by there walks over it. */
+function drawLight(pen: Pen, visit: Visit) {
+  if (pen.wide >= FAR || !isOpen(visit, pen.age)) return;
+  const close = pen.wide < SMALL;
+  print(pen, [close ? '.:":.' : '.:.'], LIT_FRAME, { down: close ? 2 : 1, glows: true });
 }
 
 /** Two short raps: a knuckle on the wood, and then the sound of it. */
@@ -207,6 +214,14 @@ export const knock: React = (ground, scene) => {
       draw: (pen) => drawWindow(pen, visit, night, mood && LOOKS[mood]),
       ...(mood && { bubble: { mood, from, to: Math.min(goes, from + BUBBLE_SECONDS), up } }),
     });
+    if (night)
+      touches.push({
+        at: place,
+        key: `${key}/light`,
+        seconds,
+        layer: 'ground',
+        draw: (pen) => drawLight(pen, visit),
+      });
   }
   const temper = mood ? (TEMPER[mood] ?? 0) : Math.min(3, again);
   return { touches, reply: { kind: 'knock', answered: !!mood, temper } };
