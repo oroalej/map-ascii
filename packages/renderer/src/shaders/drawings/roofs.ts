@@ -13,10 +13,12 @@ import { RoofShape } from '@atlas/shared';
 import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
-import { skyNoiseGlsl } from '../../life/sky';
+import { gustGlsl } from '../../life/gusts';
+import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
+import { flagGlsl } from './flags';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -115,6 +117,9 @@ vec4 stampAt(ivec3 stamp, ivec2 from) {
 }
 `;
 
+/** How far apart the rooms are behind a wall's windows, m, and for how long each is lit or dark, s. */
+const ROOM = { size: 3.2, seconds: 240 } as const;
+
 /** What stands on roofs, in the order the kits below count them (drawings/roofs.ts `ROOFTOP`). */
 export type Kits = Readonly<Record<'home' | 'trade' | 'slope', readonly number[]>>;
 /** Eight things to a word, by the hash's bits. */
@@ -126,8 +131,12 @@ export const roofFragment = ({ home, trade, slope }: Kits, kinds: number) =>
 ${builtGlsl}
 ${paintGlsl}
 ${skyNoiseGlsl}
+${gustGlsl}
+uniform float u_time;
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
+uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
+uniform float u_washing;       // how many of the washing lines have their clothes out
 uniform bool u_far;            // a house is a character or two (characters.ts)
 uniform ivec3 u_things[${kinds}];  // each thing's columns, rows and first row in the sheet
 
@@ -137,6 +146,18 @@ int glyph = -1;
 vec3 ink = vec3(0.0);
 
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
+// The light in the room behind a window, or none. It is up to the building and the room, for some
+// minutes at a time and never for all at once, so that they go on and off one by one.
+vec3 lampAt(ivec2 of, vec2 meters) {
+  vec2 lit = u_lit[classOf(of)];
+  uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) ^ ivec2(idAt(of)));
+  uint now = cellHash(ivec2(room, int(u_time / ${ROOM.seconds}.0 + float(room & 255u) / 256.0)));
+  if (float(now & 255u) / 256.0 >= lit.x * u_night) return vec3(0.0);
+  if (float(room >> 8u & 255u) / 256.0 >= lit.y) return vec3(1.0, 0.78, 0.36);
+  // What a television shows is another blue every second or so.
+  uint shown = cellHash(ivec2(room, int(u_time * 0.9 + float(room >> 16u & 255u) / 256.0)));
+  return mix(vec3(0.24, 0.42, 1.0), vec3(0.7, 0.92, 1.0), float(shown & 3u) / 3.0);
+}
 // Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
@@ -146,12 +167,14 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   float across = metersAcross();
   int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
   float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
-  vec2 meters = metersAt(mid);
-  vec2 block = floor(meters * walls / pitch);
+  // Along and across the walls. The way to a thing is worked out from there too: some cards' sine is
+  // a little off, which kilometers from the meters' origin adds up to half a block.
+  vec2 meters = metersAt(mid) * walls;
+  vec2 block = floor(meters / pitch);
   uint h = cellHash(ivec2(block) ^ ivec2(idAt(sub) & 4095u, size));
   if ((h & 15u) > (slab ? 13u : 3u)) return false;
   vec2 dice = vec2(float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0;
-  vec2 place = mid + (walls * ((block + 0.4 + 0.2 * dice) * pitch) - meters) * u_perMeter;
+  vec2 place = mid + walls * ((block + 0.4 + 0.2 * dice) * pitch - meters) * u_perMeter;
   int kind = int((!slab ? ${packed(slope)} : int(u_look[classOf(sub)].a) == ${Built.roof} ? ${packed(home)} : ${packed(trade)}) >> ((h >> 4u & 7u) * 4u) & 15u);
   ivec3 stamp = u_things[kind];
   vec2 heart = floor((place + u_offset) / u_box);
@@ -164,6 +187,13 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   for (int i = 0; i < 4; i++) {
     ivec2 at = subOf(center + reach * cornerOf(i));
     if (texelFetch(u_subId, at, 0) != id || (!slab && faceOf(texelFetch(u_subClass, at, 0)) != faceOf(record))) return false;
+  }
+  if (kind == 0) {
+    // Washing is hung out and taken in line by line; a gust blows it to one side, where it flaps.
+    vec2 press = pressAt(place, metersAt(place));
+    uint line = h >> 24u;
+    int look = float(line) / 255.0 >= u_washing ? 1 : length(press) < 0.18 ? 0 : (press.x < 0.0 ? 4 : 2) + (int(u_time * 2.5) + int(line) & 1);
+    stamp.z += look * stamp.y;
   }
   vec4 one = stampAt(stamp, ivec2(from));
   if (one.a == 0.0) return false;
@@ -183,16 +213,23 @@ void draw(vec2 mid, vec4 seen) {
 
   // The map is seen a little from the south east: whatever stands higher shows its wall there, more
   // of it the higher it is. It is a wall in the sun or not, with lamps behind its windows at night.
-  float along = length(u_box) / u_perMeter, rise = 0.0;
+  float along = length(u_box) / u_perMeter, rise = 0.0, off = 0.0;
+  bool wall = true;
   ivec2 of = sub;
   for (int i = 1; i < 4 && !u_far && rise == 0.0; i++) {
     ivec2 to = subOf(mid - u_box * float(i));
     float more = highAt(to) - high;
     if (more < (high > 0.0 ? 1.6 : 0.6)) continue;
-    if (float(i) > max(${CLOSE} / across, more * 0.16 / along + 0.5)) break;
+    wall = float(i) <= max(${CLOSE} / across, more * 0.16 / along + 0.5);
+    if (!wall && i > 1) break;
     rise = more;
+    off = float(i);
     of = to;
   }
+  bool window = rise > 2.4 && (!wall || (at.x & 1) == 0);
+  vec3 lamp = window && u_night > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
+  // From farther a low house has no room for its wall, but its lamps still show beside it.
+  if (!wall && lamp.b == 0.0) rise = 0.0;
   if (rise == 0.0 && high == 0.0) {
     // Ground at a roof's edge is left bare, so each stands clear of what is round it.
     for (int i = 0; i < 4 && built == ${Built.ground} && across < ${CLOSE}; i++)
@@ -201,11 +238,10 @@ void draw(vec2 mid, vec4 seen) {
   }
   vec4 paint = paintOf(of, seen);
   if (rise > 0.0) {
-    bool window = rise > 2.4 && (at.x & 1) == 0;
     float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
-    bool lamp = window && u_night > 0.3 && (cellHash(at >> 1) & 7u) < 4u, pane = window && across < 0.7;
-    glyph = lamp || pane ? '"' : '#';
-    ink = lamp ? vec3(1.0, 0.78, 0.36) * mix(0.3, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
+    bool pane = window && across < 0.7;
+    glyph = lamp.b > 0.0 || pane ? '"' : '#';
+    ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
     return;
   }
   bool slab = slabAt(sub);
@@ -325,6 +361,7 @@ flat out float v_high;
 flat out int v_mark;
 flat out ivec3 v_stamp;
 ${builtGlsl}
+${flagGlsl}
 bool fits(vec2 middle, vec2 reach, float high) {
   for (int i = 0; i < 4; i++) if (!stands(middle + reach * cornerOf(i), high)) return false;
   return true;
@@ -358,6 +395,7 @@ void main() {
         }
       }
       if (!placed) v_mark = 0;
+      if (v_mark == 2) v_stamp.z += flagLook(airAt(at), gl_VertexID) * v_stamp.y;
     }
     a = b = at;
     // A point off the screen isn't drawn, though some of what is round it may be on it.

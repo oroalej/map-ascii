@@ -11,9 +11,9 @@ import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
-import { From, Ground, groundFragment, Hung, Mark } from '../shaders/drawings/streets';
+import { From, Ground, groundFragment, Hung, Mark, Moves } from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
-import { SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
+import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
   drawFarStreets,
   drawFurniture,
@@ -52,7 +52,8 @@ const lamp = (over: object = {}) =>
 const signal = { ...body, kind: 'signal', group: 'a', midBlock: false } as StreetFixture;
 
 it('draws each stamp in characters the map can print, at three sizes and maybe from afar', () => {
-  const { texels, places } = stampSheet();
+  // Those with one look; the rest are below.
+  const { texels, places } = stampSheet(STAMPS, {});
   let rows = 0;
   Object.values(STAMPS).forEach(([ink, others, ...sizes], i) => {
     // Nothing where it has no mark for that.
@@ -79,6 +80,50 @@ it('draws each stamp in characters the map can print, at three sizes and maybe f
   });
   expect(texels).toHaveLength(rows * SHEET * 4);
   for (const size of places) expect(size).toHaveLength(Object.keys(STAMPS).length * 3);
+});
+
+it('keeps the other looks of a stamp under its first, as many rows on for each', () => {
+  const { texels, places } = stampSheet();
+  const names = Object.keys(STAMPS);
+  for (const [name, looks] of Object.entries(LOOKS)) {
+    expect(looks[0]).toBe(STAMPS[name as keyof typeof STAMPS]);
+    const at = names.indexOf(name) * 3;
+    for (const size of [0, 1, 2] as const) {
+      const [columns, height, first] = places[size].slice(at, at + 3) as [number, number, number];
+      looks.forEach((look, i) => {
+        const lines = Array.from({ length: height }, (_, y) =>
+          Array.from({ length: columns }, (__, x) => {
+            const glyph = texels[((first + i * height + y) * SHEET + x) * 4 + 3]!;
+            return LETTERS[glyph & 127];
+          }).join(''),
+        );
+        expect(lines).toEqual(look[size + 2]!.split('\n').map((line) => line.padEnd(columns)));
+      });
+    }
+  }
+});
+
+it('flies a flag from a pole that stays where it is, to either side', () => {
+  const looks = LOOKS.flag.map(([, , large]) => large.split('\n'));
+  for (const rows of looks) for (const row of rows) expect(row[4]).toBe('|');
+  const [out, limp, ...blown] = looks.map((rows) => rows.join('').replace(/[^#=]/g, '').length);
+  expect(out).toBe(6);
+  expect(limp).toBeLessThan(out!);
+  expect(blown).toHaveLength(10);
+  const mirrored = (rows: string[]) => rows.map((row) => [...row].reverse().join(''));
+  looks
+    .slice(2, 7)
+    .forEach((rows, i) =>
+      expect(mirrored(rows)).toEqual(looks[i + 7]!.map((row) => row.replaceAll('<', '>'))),
+    );
+});
+
+it("runs a tree's lights through their colors, one kind of bulb at a time", () => {
+  const inks = LOOKS.fir.map(([, others]) => [1, 3, 5].map((at) => others[at]!));
+  inks.forEach((now, i) => {
+    const next = inks[(i + 1) % inks.length]!;
+    expect(now.filter((ink, bulb) => ink !== next[bulb])).toHaveLength(1);
+  });
 });
 
 it("keeps the stamps the tiles' points name in the order the shader reads them", () => {
@@ -149,6 +194,28 @@ it('hangs wires and strings under the lamps, each string with what the season pu
     [Mark.string, Hung.christmas, 1],
   ]);
   expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
+});
+
+it('gives what the wind or the night moves its looks, and a time of its own', () => {
+  const at = body.base;
+  const star = (seed: number) => ({ kind: 'season-lantern', lamp: lamp({ seed }) });
+  const tree = { kind: 'season-installation', record: { kind: 'christmas-tree', at, seed: 40 } };
+  const all = standing(
+    [{ ...body, kind: 'flagpole' }, star(3), star(4), tree, lamp()] as unknown as StreetFixture[],
+    tile,
+  );
+  const moved = Array.from({ length: all.length / ROAD_STRIDE }, (_, i) =>
+    all.slice(i * ROAD_STRIDE + 7, (i + 1) * ROAD_STRIDE),
+  );
+  expect(moved).toEqual([
+    [7, Moves.flies, LOOKS.flag.length],
+    [3, Moves.glows, LOOKS.parol.length],
+    [4, Moves.glows, LOOKS.parol.length],
+    [8, Moves.runs, LOOKS.fir.length],
+    // An arm, and its lamp.
+    [0, Moves.none, 0],
+    [0, Moves.none, 0],
+  ]);
 });
 
 it("shows a signal's color and its crossing's figure by the shared clock", () => {
