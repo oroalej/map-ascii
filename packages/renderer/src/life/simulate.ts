@@ -34,7 +34,8 @@ import {
   type CrossingCursor,
 } from './crossing-wait';
 import type { SimulationSeason } from './seasonal-simulation';
-import type { CursorGust } from './pointer';
+import { gustStrength, metricGust, type CursorGust } from './pointer';
+import { Blown, BLOWN, hatOn, outInWind } from './blown';
 import { FolkloreObserver, type FolkloreCalendar, type FolkloreBody } from './folklore';
 import type { RuntimeFolklore } from './folklore-config';
 import { FOLKLORE } from './folklore-config';
@@ -9493,6 +9494,8 @@ export class TileLife {
       env?.folkloreDisturber &&
       lngLatToTile(this.tile, env.folkloreDisturber.lng, env.folkloreDisturber.lat);
     const mouse = this.tilePointer;
+    const front =
+      env?.gust?.roll === undefined ? undefined : metricGust(env.gust, this.tile, this.perMeter);
     this.birdFlightStep.dt = dt;
     let feed = this.tapFeed;
     if (feed && (env?.emojiTime?.clock ?? env?.clock ?? this.time) >= feed.until)
@@ -9548,7 +9551,10 @@ export class TileLife {
       const committed = flock.landing || (flock.home >= 0 && flock.perch >= 0 && !flock.perched);
       if (!(sheltering && sitting) && !committed) flock.stay -= dt;
       if (sitting) {
-        const gust = flock.perched ? (gustAt?.(flock.x, flock.y) ?? 0) : 0;
+        // On the ground they mind only the visitor's gust.
+        const gust = flock.perched
+          ? (gustAt?.(flock.x, flock.y) ?? 0)
+          : gustStrength(front, flock.x, flock.y);
         const pointerFlush = pointer ? this.pointerNear(flock, pointer) : false;
         if (pointerFlush) this.recordStartle(flock, observing);
         const flushed =
@@ -10030,6 +10036,9 @@ export type VisibleAgent = {
   rest?: 'sit' | 'lie' | 'groom' | 'sniff';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
+  /** People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold on. */
+  hat?: { of: number; at: number };
+  brace?: true;
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */
@@ -10414,6 +10423,35 @@ export class LifeWorld {
       }
       tile.requestEmoji(person, 'person', 'rushing', this.emojiClock);
       if (++count >= 8) break;
+    }
+  }
+  /** Whom the visitor's gusts have caught, while it shows. */
+  private blown?: Blown;
+  private blow(gust: CursorGust, roll: number) {
+    const ref = this.tiles.values().next().value;
+    if (!ref) return;
+    const front = metricGust(gust, ref.tile, ref.perMeter);
+    const blown = (this.blown ??= new Blown());
+    for (const target of this.tapSources?.latest() ?? []) {
+      if (!target || !outInWind(target.agent)) continue;
+      const { owner, agent } = target;
+      const { x, y } = lngLatToTile(ref.tile, agent.lng, agent.lat);
+      if (gustStrength(front, x, y) < BLOWN.from || !blown.meets(owner, roll, this.clock)) continue;
+      const found = this.tapPerson(owner);
+      if (!found || found.life.engaged(found.person)) continue;
+      const { life, person } = found;
+      if ('kind' in person && !person.crossingWait?.commitments.length) {
+        const hat = hatOn(agent);
+        const along = person.hx * gust.dir[0] + person.hy * gust.dir[1];
+        if (hat !== undefined && along > BLOWN.with && blown.takes(owner, hat, this.clock)) {
+          life.hurry(person, this.clock, BLOWN.flies);
+          continue;
+        }
+      }
+      if (!life.canIdle(person, BLOWN.roomM)) continue;
+      person.pause = Math.max(person.pause, BLOWN.holds);
+      if (blown.holds(owner, this.clock))
+        life.requestEmoji(person, 'person', 'windy', this.emojiClock);
     }
   }
   private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0): TapReply | undefined {
@@ -13524,6 +13562,8 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
+    if (gust?.roll !== undefined) this.blow(gust, gust.roll);
+    else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.pruneRetired();
     if (!this.tiles.size) {
@@ -13569,7 +13609,7 @@ export class LifeWorld {
       ...(pointer ? { pointer: { lngLat: pointer, cellMeters } } : {}),
       ...(tapPointer ? { tapPointer } : {}),
       ...(pointer && pointerRest !== undefined ? { pointerRest } : {}),
-      ...(pointer && gust ? { gust } : {}),
+      ...(gust ? { gust } : {}),
     };
     this.sampleFolklore(weather, Math.max(0, dt), pointer, cellMeters);
     const folklore = this.folklore.manananggal;
@@ -14966,6 +15006,7 @@ export class LifeWorld {
               people.every((look) => look.figure !== 'seated' && look.figure !== 'rower')
                 ? true
                 : undefined,
+            ...this.blown?.look(m, this.clock),
           };
           push(m, agent);
           owners?.set(m, agent);
@@ -15084,6 +15125,7 @@ export class LifeWorld {
               ahead,
               flap: 0,
               people: [look],
+              ...this.blown?.look(g, this.clock),
             };
             const speech = life.momentHost.moments.speech(g) ?? life.momentHost.scenes.speech(g);
             if (speech)
