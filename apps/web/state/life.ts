@@ -3,7 +3,7 @@ import { WIND_STRENGTHS } from '@atlas/shared';
 import { create } from 'zustand';
 
 /**
- * The HUD's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
+ * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
  * the sun at that hour and with the traffic of that hour (the city's daily rhythm).
  */
 export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
@@ -31,7 +31,7 @@ const timeChoice = (saved: unknown): TimeChoice => {
   return TIME_CHOICES.includes(choice as TimeChoice) ? (choice as TimeChoice) : 'live';
 };
 
-/** The HUD's wind choices: the season's wind, or a strength (from the season's direction). */
+/** The menu's wind choices: the season's wind, or a strength (from the season's direction). */
 export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 
 /**

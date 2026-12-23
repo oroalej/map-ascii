@@ -1,0 +1,196 @@
+'use client';
+
+import type { WindChoice } from '@atlas/renderer';
+import {
+  seasonalWind,
+  windArrow,
+  type ClimateConfig,
+  type RuntimeDialogueCatalog,
+  type RuntimeSeasonConfig,
+} from '@atlas/shared';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusReturn } from '@/lib/focus';
+import { useReducedMotion } from '@/lib/motion';
+import { TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
+import { useMenuStore } from '@/state/menu';
+import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
+import { useAtlasInstance } from '@/state/store';
+import { usePastShown } from '@/state/timeline';
+import { useUiStore } from '@/state/ui';
+import { currentUrl } from '@/state/useUrlSync';
+import { LifeControls } from './LifeControls';
+import { Choices, MenuSection, Toggle } from './MenuControls';
+import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
+import styles from './MenuPanel.module.css';
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const TIME_LABELS: Record<TimeChoice, string> = {
+  live: 'Live',
+  dawn: '05:30',
+  morning: '08:00',
+  noon: '12:00',
+  dusk: '18:00',
+  night: '22:00',
+};
+
+const WIND_TITLES: Record<WindChoice, string> = {
+  live: "The season's wind in the city",
+  calm: 'A calm day',
+  breeze: 'A breeze',
+  gusty: 'Gusty',
+  storm: 'A storm',
+};
+
+/** The time of day in the city, its light and its traffic. An event being played has its own. */
+function TimeControl() {
+  const time = useLifeStore((s) => s.time);
+  const replaying = useUiStore((s) => s.procession !== null && !s.procession.live);
+  return (
+    <Choices
+      label="Time"
+      value={time}
+      options={TIME_CHOICES.map((value) => ({ value, label: TIME_LABELS[value] }))}
+      disabled={replaying}
+      note={replaying ? 'The event sets the time while it plays.' : undefined}
+      onChoose={(next) => useLifeStore.setState({ time: next })}
+    />
+  );
+}
+
+/** The wind over grass, trees and water, with an arrow the way the season's wind blows. */
+function WindControl({
+  climate,
+  timezone,
+}: {
+  climate: ClimateConfig | undefined;
+  timezone: string | undefined;
+}) {
+  const wind = useLifeStore((s) => s.wind);
+  const reduced = useReducedMotion();
+  const { month } = useCityToday(timezone);
+  return (
+    <Choices
+      label="Wind"
+      mark={windArrow(seasonalWind(climate, month).from)}
+      value={wind}
+      options={WIND_CHOICES.map((value) => ({
+        value,
+        label: capitalize(value),
+        title: WIND_TITLES[value],
+      }))}
+      disabled={reduced}
+      note={reduced ? 'Still while your system asks for reduced motion.' : undefined}
+      onChoose={(next) => useLifeStore.setState({ wind: next })}
+    />
+  );
+}
+
+function QualityControl() {
+  const choice = useQualityStore((s) => s.choice);
+  const atlas = useAtlasInstance((s) => s.atlas);
+  const lowered = useSyncExternalStore(
+    (change) => atlas?.on('qualitychange', change) ?? (() => {}),
+    () => (atlas?.getStats().quality.tier ?? 0) > 0,
+    () => false,
+  );
+  return (
+    <Choices
+      label="Quality"
+      value={choice}
+      options={QUALITY_CHOICES.map((value) => ({ value, label: capitalize(value) }))}
+      note={choice === 'auto' && lowered ? 'Drawing less now, to stay smooth.' : undefined}
+      onChoose={(next) => useQualityStore.setState({ choice: next })}
+    />
+  );
+}
+
+function CopyLink() {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (status === 'idle') return;
+    const timer = window.setTimeout(() => setStatus('idle'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  const copy = async () => {
+    try {
+      // The address bar follows the camera only once it settles.
+      const { href } = new URL(currentUrl() ?? '', window.location.href);
+      // Missing where the page isn't served securely.
+      await navigator.clipboard.writeText(href);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  };
+  return (
+    <button type="button" className={styles.action} onClick={() => void copy()}>
+      {status === 'copied'
+        ? 'Link copied'
+        : status === 'failed'
+          ? 'Copy failed'
+          : 'Copy link to this view'}
+      <span className={styles.visuallyHidden} role="status">
+        {status === 'copied' ? 'Link to this view copied' : ''}
+      </span>
+    </button>
+  );
+}
+
+/** What takes the focus when the menu closes around it. */
+const menuButton = () => document.querySelector<HTMLElement>('button[aria-keyshortcuts="M"]');
+
+export type MenuPanelProps = {
+  dialogue?: RuntimeDialogueCatalog | undefined;
+  seasons?: readonly RuntimeSeasonConfig[] | undefined;
+  climate?: ClimateConfig | undefined;
+  timezone?: string | undefined;
+};
+
+/**
+ * The map's settings (SPEC.md §5), every choice on show. It comes and goes with the menu, so
+ * nothing in it may own what has to outlive it (see Soundscape.tsx).
+ */
+export function MenuPanel({
+  id,
+  dialogue,
+  seasons,
+  climate,
+  timezone,
+}: MenuPanelProps & { id: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusReturn(ref, menuButton);
+  const coordinates = useMenuStore((s) => s.coordinates);
+  // Seasons, events and conversations belong to the present-day city.
+  const past = usePastShown();
+  return (
+    <div ref={ref} id={id} className={styles.panel}>
+      <MenuSection title="Sky and season">
+        <TimeControl />
+        <WindControl climate={climate} timezone={timezone} />
+        {past ? (
+          <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
+        ) : (
+          <>
+            <SeasonControl seasons={seasons} timezone={timezone} />
+            <SeasonEvents seasons={seasons} timezone={timezone} />
+          </>
+        )}
+      </MenuSection>
+      <LifeControls dialogue={dialogue} />
+      <MenuSection title="Map">
+        <QualityControl />
+        <div className={styles.toggles}>
+          <Toggle
+            label="Coordinates"
+            on={coordinates}
+            title="The position of the middle of the view, by the scale"
+            onToggle={() => useMenuStore.setState({ coordinates: !coordinates })}
+          />
+          <CopyLink />
+        </div>
+      </MenuSection>
+    </div>
+  );
+}

@@ -12,7 +12,7 @@ import { selectPlace } from './selection';
 const REPLACE_DELAY_MS = 250;
 
 /** The URL for the current store state, or null before there is a camera. */
-function currentUrl(): string | null {
+export function currentUrl(): string | null {
   const s = useAtlasStore.getState();
   if (!s.camera) return null;
   const query = serializeViewParams({

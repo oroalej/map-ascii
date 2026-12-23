@@ -1,0 +1,101 @@
+'use client';
+
+import { useId, type ReactNode } from 'react';
+import styles from './MenuPanel.module.css';
+
+/** One part of the map menu, under its heading. */
+export function MenuSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className={styles.section} aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** A setting with every choice on show: the chosen one is in inverse video. */
+export function Choices<T extends string>({
+  label,
+  mark,
+  value,
+  options,
+  disabled = false,
+  note,
+  onChoose,
+}: {
+  label: string;
+  /** Shown after the label, and left out of its accessible name. */
+  mark?: string | undefined;
+  value: T;
+  options: readonly { value: T; label: string; title?: string | undefined }[];
+  disabled?: boolean;
+  /** What a visitor needs to know about the setting now, such as why it can't change. */
+  note?: string | undefined;
+  onChoose: (value: T) => void;
+}) {
+  const id = useId();
+  return (
+    <div
+      role="radiogroup"
+      className={styles.setting}
+      aria-label={label}
+      aria-describedby={note ? `${id}-note` : undefined}
+    >
+      <span className={styles.label} aria-hidden="true">
+        {label}
+        {mark && ` ${mark}`}
+      </span>
+      <div className={styles.options}>
+        {options.map((option) => (
+          <label key={option.value} className={styles.option} title={option.title}>
+            <input
+              type="radio"
+              name={id}
+              checked={option.value === value}
+              disabled={disabled}
+              onChange={() => onChoose(option.value)}
+            />
+            <span className={styles.choice}>{option.label}</span>
+          </label>
+        ))}
+        {note && (
+          <p id={`${id}-note`} className={styles.note}>
+            {note}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A setting that is on, `[x]`, or off, `[ ]`. */
+export function Toggle({
+  label,
+  on,
+  disabled = false,
+  title,
+  describedBy,
+  onToggle,
+}: {
+  label: string;
+  on: boolean;
+  disabled?: boolean;
+  title?: string | undefined;
+  describedBy?: string | undefined;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.toggle}
+      aria-pressed={on}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      title={title}
+      onClick={onToggle}
+    >
+      <span aria-hidden="true">{on ? '[x]' : '[ ]'}</span> {label}
+    </button>
+  );
+}

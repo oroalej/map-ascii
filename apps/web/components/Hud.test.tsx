@@ -6,12 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
 import { useEmojiStore } from '@/state/emoji';
+import { useMenuStore } from '@/state/menu';
 import { useUiStore } from '@/state/ui';
-import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { Hud } from './Hud';
-import { historyFixture } from './history-fixtures.test-utils';
-import { eventFixtures } from './procession-fixtures.test-utils';
-import { eventOccurrence, eventTime, type RuntimeSeasonConfig } from '@atlas/shared';
 
 function renderer() {
   const focus = vi.fn<(descriptor: LegendFocus | null) => void>();
@@ -130,80 +127,6 @@ it('passes the illustrative rice disclosure to the legend and restores the absen
   expect(labels().some((label) => label?.includes('Farmland'))).toBe(true);
 });
 
-it('keeps seasonal buttons in one row, preserves captions across seasons and restores the viewer clock', async () => {
-  const instance = renderer(),
-    stop = vi.fn(),
-    play = vi.fn(() => true);
-  Object.assign(instance.atlas, {
-    stopProcession: stop,
-    playProcession: play,
-    flyTo: vi.fn(),
-    getCamera: () => ({ zoom: 19 }),
-  });
-  const seasons: RuntimeSeasonConfig[] = [
-    {
-      id: 'feast',
-      title: { en: 'Feast' },
-      window: { from: { month: 9, day: 1 }, to: { month: 9, day: 30 } },
-    },
-    {
-      id: 'winter',
-      title: { en: 'Winter' },
-      window: { from: { month: 12, day: 1 }, to: { month: 12, day: 31 } },
-    },
-  ];
-  const legacy = {
-    ...eventFixtures[3]!,
-    id: 'legacy',
-    season: undefined,
-    label: undefined,
-    title: { en: 'Legacy river' },
-  };
-  useAtlasInstance.setState({ atlas: instance.atlas });
-  useLifeStore.setState({ enabled: true, time: 'night', season: 'feast' });
-  useUiStore.setState({ processions: [...eventFixtures, legacy] });
-  await act(async () => {
-    root.render(createElement(Hud, { city: 'test', subdivisionLabel: 'district', seasons }));
-    await Promise.resolve();
-  });
-  const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('button')];
-  expect(buttons().filter((b) => b.textContent === '▶ Fluvial')).toHaveLength(1);
-  expect(buttons().some((b) => b.textContent === '▶ Legacy river')).toBe(true);
-  const timing = eventOccurrence(eventFixtures[0]!.schedule, new Date('2026-06-01'));
-  const run = (progress: number) => ({
-    id: 'street',
-    live: false,
-    progress,
-    time: eventTime(timing, progress),
-  });
-  act(() => useUiStore.setState({ procession: run(0) }));
-  expect(container.textContent).toContain('draft: route and schedule not yet verified');
-  expect(buttons().find((b) => b.textContent === '12:00 · event')?.disabled).toBe(true);
-  act(() => useUiStore.setState({ procession: run(0.25) }));
-  expect(buttons().find((b) => b.textContent === '13:00 · event')?.disabled).toBe(true);
-  act(() => useLifeStore.setState({ season: 'winter' }));
-  expect(buttons().some((b) => b.textContent === '▶ Procession')).toBe(false);
-  expect(
-    [...container.querySelectorAll('[role=status]')].some((s) =>
-      s.textContent?.includes('(simulated)'),
-    ),
-  ).toBe(true);
-  act(() =>
-    buttons()
-      .find((b) => b.textContent === 'Stop')!
-      .click(),
-  );
-  expect(stop).toHaveBeenCalledOnce();
-  for (const id of ['cathedral', 'basilica']) {
-    act(() => useUiStore.setState({ procession: { ...run(0), id } }));
-    expect(container.textContent).toContain('draft: gathering and schedule not yet verified');
-    expect(container.textContent).not.toContain('draft: route and schedule not yet verified');
-  }
-  act(() => useUiStore.setState({ procession: null }));
-  expect(buttons().find((b) => b.textContent === 'Time: 22:00')?.disabled).toBe(false);
-  expect(useLifeStore.getState().time).toBe('night');
-});
-
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
@@ -211,45 +134,22 @@ afterEach(() => {
   useAtlasStore.setState(initialAtlasState());
   useLifeStore.setState({ enabled: true });
   useEmojiStore.setState({ enabled: true });
+  useMenuStore.setState({ coordinates: false });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it('opens the timeline, and leaves modern seasons, events and moods out of the years before the map', async () => {
-  const buttons = () =>
-    [...container.querySelectorAll<HTMLButtonElement>('button')].map((b) => b.textContent);
-  const instance = renderer();
-  useAtlasInstance.setState({ atlas: instance.atlas });
-  useLifeStore.setState({ enabled: true, season: 'feast' });
-  useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
-  const seasons: RuntimeSeasonConfig[] = [
-    {
-      id: 'feast',
-      title: { en: 'Feast' },
-      window: { from: { month: 9, day: 1 }, to: { month: 9, day: 30 } },
-    },
-  ];
-  await act(async () => {
-    root.render(createElement(Hud, { city: 'test', subdivisionLabel: 'district', seasons }));
-    await Promise.resolve();
-  });
-  const modern = ['Feast', `▶ ${eventFixtures[0]!.title.en}`, 'Emoji (simulated)'];
-  expect(buttons()).toEqual(expect.arrayContaining(modern));
-  expect(buttons()).not.toContain('Timeline');
-  act(() => {
-    timelineControls.configure('test', true);
-    useTimelineStore.setState({ history: historyFixture, status: 'ready' });
-  });
-  act(() =>
-    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Timeline')!.click(),
-  );
-  expect(useAtlasStore.getState().timelineOpen).toBe(true);
-  expect(buttons()).toEqual(expect.arrayContaining(modern));
-  act(() => timelineControls.toStop(1));
-  for (const label of modern) expect(buttons()).not.toContain(label);
-  act(() => timelineControls.toStop(3));
-  expect(buttons()).toEqual(expect.arrayContaining(modern));
-  act(() => timelineControls.configure(null, false));
+it('leaves the controls to the menu, and shows coordinates while it asks for them', async () => {
+  useAtlasStore.setState({ camera: { lat: 13.62, lng: 123.19, zoom: 17 } });
+  await mount(renderer());
+  const readouts = container.querySelector('[data-touring]')!;
+  const coordinates = () => readouts.querySelector('[aria-label="Coordinates"]')?.textContent;
+  expect(readouts.querySelector('button, input, select')).toBeNull();
+  expect(coordinates()).toBeUndefined();
+  act(() => useMenuStore.setState({ coordinates: true }));
+  expect(coordinates()).toBe('13.62000, 123.19000');
+  act(() => useAtlasStore.getState().setCamera({ lat: 13.63 }));
+  expect(coordinates()).toBe('13.63000, 123.19000');
 });
 
 it.each([640, 640.5, 641])('matches the compact CSS breakpoint at %s CSS pixels', async (width) => {

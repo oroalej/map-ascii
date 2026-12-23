@@ -4,14 +4,14 @@ import { DetailLayouts } from '@atlas/shared/schemas';
 import { expect, test } from '@playwright/test';
 import { detailLayoutKey } from '@atlas/shared/detail-layout';
 import { isCityMeta } from '../lib/guards';
-import { cities, mapReady } from './helpers';
+import { cities, mapReady, openMenu } from './helpers';
 import { additionalCredits } from '../lib/attribution';
 import { clickableLandmark } from '../lib/landmark';
 const samples = JSON.parse(
   readFileSync(new URL('./fixtures/detail-selection.json', import.meta.url), 'utf8'),
 ) as Record<string, { slug: string; at: number[] }[]>;
 
-// Keep the center above the controls and attribution. Lower pixel density makes
+// Keep the center clear of the buttons and the attribution. Lower pixel density makes
 // software WebGL's real Life-on pass responsive without changing this CSS layout.
 test.use({
   viewport: { width: 600, height: 800 },
@@ -86,20 +86,23 @@ for (const city of cities.filter((city) => city.hasMeta)) {
       const box = (await canvas.boundingBox())!;
       const position = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       const life = page.getByRole('button', { name: 'Life', exact: true });
-      const lifeBox = (await life.boundingBox({ timeout: 5000 }))!;
       const selectedId = detail.selection_osm_id ?? detail.osm_id;
       const landmark = clickableLandmark(selectedId, landmarks);
       if (!landmark)
         throw new Error(`${city.slug}: ${selectedId} must select a landmark with facts`);
       const panel = page.getByRole('dialog', { name: landmark.name.en });
-      await expect(life).toHaveAttribute('aria-pressed', 'false');
       for (const enabled of [false, true]) {
+        await openMenu(page);
         if (enabled) {
           await page.emulateMedia({ reducedMotion: 'no-preference' });
           await expect(life).toBeEnabled();
-          await page.mouse.click(lifeBox.x + lifeBox.width / 2, lifeBox.y + lifeBox.height / 2);
-          await expect(life).toHaveAttribute('aria-pressed', 'true');
+          // Keyboard activation avoids waiting for pointer stability between expensive frames.
+          await life.press('Enter');
         }
+        await expect(life).toHaveAttribute('aria-pressed', String(enabled));
+        // The open menu covers the center of a window this small.
+        await page.keyboard.press('Escape');
+        await expect(life).toHaveCount(0);
         let attempt = 0;
         await expect(async () => {
           // Reissue pointer input as tiles arrive; reduced motion does not continuously pick.

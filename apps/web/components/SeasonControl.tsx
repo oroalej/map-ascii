@@ -1,12 +1,20 @@
 'use client';
 
-import { eventOccurrence, type RuntimeSeasonConfig } from '@atlas/shared';
+import { cityTime } from '@atlas/renderer/hud';
+import {
+  activeSeason,
+  eventOccurrence,
+  resolveSeason,
+  type RuntimeSeasonConfig,
+} from '@atlas/shared';
 import { useSyncExternalStore } from 'react';
-import { useAtlasInstance } from '@/state/store';
+import { useReducedMotion } from '@/lib/motion';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
 import { useUiStore } from '@/state/ui';
+import { Choices } from './MenuControls';
 import { ProcessionPlayButton } from './ProcessionPlayButton';
-import styles from './Hud.module.css';
+import styles from './MenuPanel.module.css';
 
 export function useSeasonState() {
   const atlas = useAtlasInstance((s) => s.atlas);
@@ -17,62 +25,85 @@ export function useSeasonState() {
   );
 }
 
-export function useShownSeason(seasons?: readonly RuntimeSeasonConfig[]) {
-  const choice = useLifeStore((s) => s.season ?? 'auto');
-  const active = useSeasonState();
-  const selected = seasons?.find((s) => s.id === choice);
-  const shown =
-    selected ?? (choice === 'auto' ? seasons?.find((s) => s.id === active?.id) : undefined);
-  return { choice, selected, shown };
+const DAY_MS = 86_400_000;
+const everyMinute = (changed: () => void) => {
+  const timer = window.setInterval(changed, 60_000);
+  return () => window.clearInterval(timer);
+};
+
+/** The date in the city, by its time zone (else by the sun at the view's center). */
+export function useCityToday(timezone: string | undefined) {
+  // Without a zone, to the degree: 4 minutes.
+  const lng = useAtlasStore((s) => (timezone ? 0 : Math.round(s.camera?.lng ?? 0)));
+  // The menu can stay open past midnight.
+  const day = useSyncExternalStore(everyMinute, () => cityTime(new Date(), { timezone, lng }).day);
+  const date = new Date(day * DAY_MS);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day };
 }
 
-/** Preview changes the decorative calendar only; time, timeline and URL remain independent. */
-export function SeasonControl({
-  seasons,
-}: {
+type SeasonProps = {
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
-}) {
-  const { choice, selected, shown } = useShownSeason(seasons);
+  timezone?: string | undefined;
+};
+
+/** Preview changes the decorative calendar only; time, timeline and URL remain independent. */
+export function SeasonControl({ seasons, timezone }: SeasonProps) {
+  const choice = useLifeStore((s) => s.season);
+  const { year, day } = useCityToday(timezone);
   if (!seasons?.length) return null;
-  const label = selected ? selected.title.en : `Today${shown ? ` · ${shown.title.en}` : ''}`;
-  const choices = ['auto', ...seasons.map((s) => s.id)];
-  const next = choices[(Math.max(0, choices.indexOf(choice)) + 1) % choices.length]!;
+  const today = activeSeason(seasons, year, day);
   return (
-    <div className={styles.seasonControl}>
-      <button
-        type="button"
-        className={styles.button}
-        aria-label={`Season: ${label}`}
-        title="Preview seasonal decorations"
-        onClick={() => useLifeStore.setState({ season: next })}
-      >
-        {label}
-      </button>
-    </div>
+    <Choices
+      label="Season"
+      value={seasons.find((s) => s.id === choice)?.id ?? 'auto'}
+      options={[
+        { value: 'auto', label: `Today${today ? ` · ${today.title.en}` : ''}` },
+        ...seasons.map((s) => ({
+          value: s.id,
+          label: s.title.en,
+          title: 'Preview seasonal decorations',
+        })),
+      ]}
+      onChoose={(season) => useLifeStore.setState({ season })}
+    />
   );
 }
 
-/** A separate row below the controls, linked to the shown season through pack metadata. */
-export function SeasonEvents({
-  seasons,
-}: {
-  seasons?: readonly RuntimeSeasonConfig[] | undefined;
-}) {
-  const { shown } = useShownSeason(seasons);
+/** The shown season's events in the order they happen, then the events of no season. */
+export function SeasonEvents({ seasons, timezone }: SeasonProps) {
+  const choice = useLifeStore((s) => s.season);
+  const { year, day } = useCityToday(timezone);
+  const shown = resolveSeason(seasons, choice, year, day);
   const processions = useUiStore((s) => s.processions);
-  if (!shown) return null;
+  const life = useLifeStore((s) => s.enabled);
+  const reduced = useReducedMotion();
   const now = new Date();
-  const events = processions
-    .filter((p) => p.season === shown.id)
-    .map((p) => ({ p, start: eventOccurrence(p.schedule, now).startMs }))
-    .sort((a, b) => a.start - b.start || a.p.id.localeCompare(b.p.id))
-    .map(({ p }) => p);
+  const events = [
+    ...processions
+      .filter((p) => shown && p.season === shown.id)
+      .map((p) => ({ p, start: eventOccurrence(p.schedule, now).startMs }))
+      .sort((a, b) => a.start - b.start || a.p.id.localeCompare(b.p.id))
+      .map(({ p }) => ({ id: p.id, label: p.label!.en })),
+    ...processions.filter((p) => !p.season).map((p) => ({ id: p.id, label: p.title.en })),
+  ];
   if (!events.length) return null;
   return (
-    <div className={styles.row}>
-      {events.map((p) => (
-        <ProcessionPlayButton key={p.id} id={p.id} label={p.label!.en} />
-      ))}
+    <div role="group" className={styles.setting} aria-label="Events">
+      <span className={styles.label} aria-hidden="true">
+        Events
+      </span>
+      <div className={styles.options}>
+        {events.map((event) => (
+          <ProcessionPlayButton key={event.id} {...event} />
+        ))}
+        {(reduced || !life) && (
+          <p className={styles.note}>
+            {reduced
+              ? 'Off while your system asks for reduced motion.'
+              : 'Turn Life on to play one.'}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

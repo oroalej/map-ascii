@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { AtlasProfile } from '@atlas/renderer';
-import { cities, drawnShare, mapShot, mapReady, MIN_DRAWN } from './helpers';
+import { cities, drawnShare, mapShot, mapReady, MIN_DRAWN, openMenu } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atlas.quality', JSON.stringify('high')));
@@ -10,9 +10,13 @@ test.beforeEach(async ({ page }) => {
 /** The view parameters currently in the address bar. */
 const query = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams);
 
-/** The Coordinates button once pressed: it shows "lat, lng". */
-const coordsButton = (page: Page) =>
-  page.getByRole('button', { pressed: true, name: /^-?\d+\.\d+, -?\d+\.\d+$/ });
+/** The menu's switch for the position of the view's center. */
+const coordinatesToggle = (page: Page) =>
+  page.getByRole('button', { name: 'Coordinates', exact: true });
+
+/** The position itself, "lat, lng", by the scale. */
+const coordinatesReadout = (page: Page) =>
+  page.getByLabel('Coordinates', { exact: true }).filter({ hasText: /^-?\d+\.\d+, -?\d+\.\d+$/ });
 
 test('/ opens the only city, keeping the view parameters', async ({ page }) => {
   test.skip(cities.length !== 1, 'with several cities, / is a city picker');
@@ -143,20 +147,21 @@ for (const city of cities) {
         // Use the event flow's Place entry zoom; full-detail geometry is covered separately.
         await page.goto(`/${city.slug}?z=17.5${near}`);
         await mapReady(page);
-        const today = page.getByRole('button', { name: 'Season: Today', exact: true });
-        await expect(today).toBeVisible();
+        await openMenu(page);
+        const seasonChoice = (name: string) =>
+          page
+            .getByRole('radiogroup', { name: 'Season', exact: true })
+            .getByRole('radio', { name, exact: true });
+        await expect(seasonChoice('Today')).toBeChecked();
         // Initial camera normalization writes the default coordinates asynchronously.
         await expect.poll(() => query(page).lat).toBeTruthy();
         await expect.poll(() => query(page).lng).toBeTruthy();
         const before = query(page),
           first = city.seasons[0]!;
-        await today.click();
-        const preview = page.getByRole('button', {
-          name: `Season: ${first.title.en}`,
-          exact: true,
-        });
-        await expect(preview).toBeVisible();
-        await expect(preview).toHaveAttribute('title', 'Preview seasonal decorations');
+        await page
+          .getByTitle('Preview seasonal decorations', { exact: true })
+          .getByRole('radio', { name: first.title.en, exact: true })
+          .check();
         if (first.lanterns)
           await expect(page.getByText(first.lanterns.label, { exact: true })).toBeVisible();
         if (first.fireworks)
@@ -166,28 +171,21 @@ for (const city of cities) {
         // Exercise fixtures separately when the first preview has no inherited lanterns.
         const decorated = city.seasons.findIndex((season) => !!season.lanterns);
         if (decorated > 0) {
-          for (let i = 0; i < decorated; i++)
-            await page.getByRole('button', { name: /^Season:/ }).click();
           const season = city.seasons[decorated]!;
-          await expect(
-            page.getByRole('button', { name: `Season: ${season.title.en}`, exact: true }),
-          ).toBeVisible();
+          await seasonChoice(season.title.en).check();
           await expect(page.getByText(season.lanterns!.label, { exact: true })).toBeVisible();
         }
         expect(query(page)).toEqual(before);
         if (eventsSeason && street) {
+          await seasonChoice(eventsSeason.title.en).check();
           await page.emulateMedia({ reducedMotion: 'no-preference' });
-          for (let i = 0; i <= city.seasons.length; i++) {
-            const control = page.getByRole('button', { name: /^Season:/ });
-            if ((await control.getAttribute('aria-label')) === `Season: ${eventsSeason.title.en}`)
-              break;
-            await control.press('Enter');
-          }
           const mass = city.processions.find(
             (p) => p.season === eventsSeason.id && p.kind === 'mass',
           )!;
-          const viewerTime = page.getByRole('button', { name: /^Time:/ }),
-            choice = await viewerTime.textContent();
+          const times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
+            // As saved for every test (playwright.config.ts).
+            chosen = times.getByRole('radio', { name: '12:00', exact: true });
+          await expect(chosen).toBeChecked();
           for (const event of [street, mass]) {
             const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
             await expect(button).toBeEnabled();
@@ -201,15 +199,18 @@ for (const city of cities) {
             await expect
               .poll(() => Math.hypot(Number(query(page).lng) - lng, Number(query(page).lat) - lat))
               .toBeLessThan(0.0001);
-            const clock = page.getByRole('button', { name: /^\d\d:\d\d · event$/ });
-            await expect(clock).toBeDisabled();
+            const clock = page.getByText(/^\d\d:\d\d · event$/);
+            await expect(clock).toBeVisible();
+            await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);
             const initial = await clock.textContent();
             await expect(
               page.getByRole('status').filter({ hasText: `${event.title.en} (simulated)` }),
             ).toBeVisible();
             await expect.poll(() => clock.textContent()).not.toBe(initial);
             await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
-            await expect(page.getByRole('button', { name: choice!, exact: true })).toBeEnabled();
+            await expect(clock).toHaveCount(0);
+            await expect(chosen).toBeEnabled();
+            await expect(chosen).toBeChecked();
           }
           const withoutCamera = (value: Record<string, string>) =>
             Object.fromEntries(
@@ -267,7 +268,7 @@ for (const city of cities) {
             .filter({ has: page.locator('summary', { hasText: 'Legend' }) });
           await expect(legend).toBeVisible();
           // Readouts may cover the landmark on a phone when attribution pushes the HUD up.
-          // They must let map gestures through; only enabled HUD controls intercept input.
+          // They must let map gestures through, as must the corner around its buttons.
           const scaleBox = (await page.getByLabel(/^Scale:/).boundingBox())!;
           expect(
             await canvas.evaluate(
@@ -276,20 +277,33 @@ for (const city of cities) {
             ),
             'the scale readout lets pointer events reach the map',
           ).toBe(true);
-          const wind = page.getByRole('button', { name: /^Wind/ });
-          await expect(wind).toBeDisabled();
-          const windBox = (await wind.boundingBox())!;
+          // The row under the menu's button and the search.
+          const lastButton = page.getByRole('button', { name: /^(Tours|Timeline)$/ }).last();
+          const lastBox = (await lastButton.boundingBox())!;
           expect(
             await canvas.evaluate(
               (map, point) => document.elementFromPoint(point.x, point.y) === map,
-              { x: windBox.x + windBox.width / 2, y: windBox.y + windBox.height / 2 },
+              { x: lastBox.x + lastBox.width + 16, y: lastBox.y + lastBox.height / 2 },
             ),
-            'disabled controls let pointer events reach the map',
+            "the space beside the corner's buttons lets pointer events reach the map",
           ).toBe(true);
-          // Controls in the same HUD remain clickable.
-          await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
-          await expect(coordsButton(page)).toBeVisible();
-          await coordsButton(page).click();
+          // The menu's controls take a real click.
+          await openMenu(page);
+          await coordinatesToggle(page).click();
+          await expect(coordinatesReadout(page)).toBeVisible();
+          // On a phone the open menu covers the landmark, but no more than half the screen.
+          if (hasTouch) {
+            const time = page.getByRole('radio', { name: '22:00', exact: true });
+            expect((await time.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            const menu = page
+              .locator('div')
+              .filter({ has: time })
+              .filter({ has: coordinatesToggle(page) });
+            const { height } = (await menu.last().boundingBox())!;
+            expect(height).toBeLessThanOrEqual(page.viewportSize()!.height / 2 + 1);
+            await page.getByRole('button', { name: 'Menu', exact: true }).click();
+            await expect(coordinatesToggle(page)).toHaveCount(0);
+          }
           // Probe the actual pick buffer, including on touch devices, before selecting. A drawn
           // screenshot can precede this landmark's tile and is expensive at phone DPRs.
           await expect(async () => {
@@ -326,9 +340,7 @@ for (const city of cities) {
           await expectAttributionExposed();
           if (hasTouch) {
             await expect(page.getByLabel(/^Scale:/)).toBeHidden();
-            await expect(
-              page.getByRole('button', { name: 'Coordinates', exact: true }),
-            ).toBeHidden();
+            await expect(coordinatesReadout(page)).toBeHidden();
             await panel.locator('button[aria-expanded]').click();
             await expect(panel.locator('button[aria-expanded]')).toHaveAttribute(
               'aria-expanded',
@@ -341,9 +353,7 @@ for (const city of cities) {
           await expect(legend).toBeVisible();
           if (hasTouch) {
             await expect(page.getByLabel(/^Scale:/)).toBeVisible();
-            await expect(
-              page.getByRole('button', { name: 'Coordinates', exact: true }),
-            ).toBeVisible();
+            await expect(coordinatesReadout(page)).toBeVisible();
           }
           // Reuse the loaded map for browser-only keyboard and layout checks. Focus
           // toggling, collapse and clear-state behavior are covered in Hud.test.tsx.
@@ -363,9 +373,9 @@ for (const city of cities) {
           if (hasTouch) {
             for (const control of [focus, summary, clear])
               expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-            const tours = (await page.getByRole('button', { name: /^Tours/ }).boundingBox())!;
+            const last = (await lastButton.boundingBox())!;
             const zoom = (await page.getByLabel('Zoom').boundingBox())!;
-            expect(zoom.x).toBeGreaterThanOrEqual(tours.x + tours.width + 8);
+            expect(zoom.x).toBeGreaterThanOrEqual(last.x + last.width + 8);
           }
           await clear.click();
         },
@@ -378,8 +388,9 @@ for (const city of cities) {
         await canvas.focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowUp');
-        await page.getByRole('button', { name: 'Coordinates' }).click();
-        const coords = (await coordsButton(page).textContent())!;
+        await openMenu(page);
+        await coordinatesToggle(page).click();
+        const coords = (await coordinatesReadout(page).textContent())!;
         // The URL follows the camera after a short debounce: wait until it shows this view.
         const [lat, lng] = coords.split(', ').map(Number) as [number, number];
         await expect
@@ -400,8 +411,9 @@ for (const city of cities) {
           await other.goto(shared);
           await mapReady(other);
           await expect(other.getByLabel('Zoom')).toHaveText(/^z 15\.5 /);
-          await other.getByRole('button', { name: 'Coordinates' }).click();
-          await expect(coordsButton(other)).toHaveText(coords);
+          await openMenu(other);
+          await coordinatesToggle(other).click();
+          await expect(coordinatesReadout(other)).toHaveText(coords);
         } finally {
           await other.close();
         }
@@ -448,6 +460,7 @@ for (const city of cities) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.goto(`/${city.slug}?debug=1&z=18`);
         await mapReady(page);
+        await openMenu(page);
         const life = page.getByRole('button', { name: 'Life', exact: true });
         await expect(life).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('pre')).toContainText(/gpu\s+(?:n\/a|\d+\.\d+) ms/);
@@ -486,8 +499,10 @@ for (const city of cities) {
             `/${city.slug}?debug=1&z=17&lat=${city.cemeteryAnchor.lat}&lng=${city.cemeteryAnchor.lng}`,
           );
           await mapReady(page);
-          await page.getByRole('button', { name: 'Time: 12:00', exact: true }).press('Enter');
-          await page.getByRole('button', { name: 'Time: 18:00', exact: true }).press('Enter');
+          await openMenu(page);
+          const night = page.getByRole('radio', { name: '22:00', exact: true });
+          await night.press('Space');
+          await expect(night).toBeChecked();
           const folklore = page
             .getByRole('region', { name: 'Simulated', exact: true })
             .getByText('Folklore', { exact: true });

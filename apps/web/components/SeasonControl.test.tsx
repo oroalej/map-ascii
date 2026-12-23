@@ -1,55 +1,84 @@
-import type { Atlas, SeasonState } from '@atlas/renderer';
-import type { SeasonConfig } from '@atlas/shared';
+import type { Atlas } from '@atlas/renderer';
+import type { ProcessionRoute, SeasonConfig } from '@atlas/shared';
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useAtlasInstance } from '@/state/store';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
 import { SeasonControl, SeasonEvents } from './SeasonControl';
 import { useUiStore } from '@/state/ui';
 import { eventFixtures } from './procession-fixtures.test-utils';
-const seasons: SeasonConfig[] = ['winter', 'feast'].map((id) => ({
+const season = (id: string, en: string, month: number): SeasonConfig => ({
   id,
-  title: { en: id === 'winter' ? 'Winter' : 'Feast' },
-  window: { from: { month: 12, day: 1 }, to: { month: 12, day: 31 } },
+  title: { en },
+  window: { from: { month, day: 1 }, to: { month, day: 30 } },
   sources: [{ title: 'Calendar', url: 'https://example.com/calendar' }],
   lanterns: { label: 'Stars', shape: 'star' },
-}));
-let container: HTMLDivElement, root: Root, snapshot: SeasonState | null, change: () => void;
+});
+const seasons = [season('winter', 'Winter', 12), season('feast', 'Feast', 9)];
+const IN_WINTER = '2026-12-15T04:00:00Z',
+  IN_FEAST = '2026-09-10T04:00:00Z';
+let container: HTMLDivElement, root: Root, reduced: boolean;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(IN_WINTER);
+  reduced = false;
   vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    matches: reduced,
+    addEventListener() {},
+    removeEventListener() {},
   }));
   useUiStore.setState({ processions: [], procession: null });
-  snapshot = null;
-  change = () => {};
-  useAtlasInstance.setState({
-    atlas: {
-      getSeason: () => snapshot,
-      on: (_event: string, handler: () => void) => {
-        change = handler;
-        return () => {};
-      },
-    } as unknown as Atlas,
-  });
+  useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 18 } });
   useLifeStore.setState({ season: 'auto', enabled: false, time: 'night', wind: 'calm' });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
 });
-it('shows the five events in occurrence order for picked and Today seasons, and plays only when available', () => {
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  useAtlasInstance.setState({ atlas: null });
+  useAtlasStore.setState({ camera: null });
+  useUiStore.setState({ processions: [] });
+  useLifeStore.setState({ season: 'auto' });
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+const radios = () => [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+const option = (radio: HTMLInputElement) => radio.closest('label')!;
+const options = () => radios().map((radio) => option(radio).textContent);
+const chosen = () =>
+  radios()
+    .filter((radio) => radio.checked)
+    .map((radio) => option(radio).textContent);
+const choose = (label: string) =>
+  act(() =>
+    radios()
+      .find((radio) => option(radio).textContent === label)!
+      .click(),
+  );
+it('shows the five events in occurrence order for picked and Today seasons, then those of no season, and plays only when available', () => {
   const play = vi.fn(() => true),
     fly = vi.fn();
-  Object.assign(useAtlasInstance.getState().atlas!, {
-    playProcession: play,
-    flyTo: fly,
-    getCamera: () => ({ zoom: 18 }),
+  useAtlasInstance.setState({
+    atlas: {
+      playProcession: play,
+      flyTo: fly,
+      getCamera: () => ({ zoom: 18 }),
+    } as unknown as Atlas,
   });
-  useUiStore.setState({ processions: [...eventFixtures].reverse() });
-  const render = () =>
+  const market: ProcessionRoute = {
+    ...eventFixtures[0]!,
+    id: 'market',
+    title: { en: 'Market day' },
+    label: undefined,
+    season: undefined,
+  };
+  useUiStore.setState({ processions: [...eventFixtures, market].reverse() });
+  act(() => {
+    useLifeStore.setState({ season: 'feast', enabled: true });
     root.render(
       createElement(
         Fragment,
@@ -58,15 +87,11 @@ it('shows the five events in occurrence order for picked and Today seasons, and 
         createElement(SeasonEvents, { seasons }),
       ),
     );
-  act(() => {
-    useLifeStore.setState({ season: 'feast', enabled: true });
-    render();
   });
-  const buttons = () =>
-    [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
-      b.textContent?.startsWith('▶'),
-    );
-  expect(buttons().map((b) => b.textContent)).toEqual(eventFixtures.map((p) => `▶ ${p.label!.en}`));
+  const events = () => container.querySelector('[role="group"][aria-label="Events"]')!;
+  const buttons = () => [...events().querySelectorAll('button')];
+  const all = [...eventFixtures.map((p) => `▶ ${p.label!.en}`), '▶ Market day'];
+  expect(buttons().map((b) => b.textContent)).toEqual(all);
   act(() => buttons()[0]!.click());
   expect(play).toHaveBeenLastCalledWith('street');
   expect(fly).toHaveBeenLastCalledWith({ lng: 1, lat: 2, zoom: 18 });
@@ -76,51 +101,66 @@ it('shows the five events in occurrence order for picked and Today seasons, and 
   fly.mockClear();
   act(() => buttons()[0]!.click());
   expect(fly).not.toHaveBeenCalled();
+  expect(events().querySelector('p')).toBeNull();
   act(() => useLifeStore.setState({ enabled: false }));
   expect(buttons().every((b) => b.disabled)).toBe(true);
-  act(() => useLifeStore.setState({ season: 'winter' }));
-  expect(buttons()).toHaveLength(0);
-  act(() => {
-    useLifeStore.setState({ season: 'auto' });
-    snapshot = { id: 'feast', title: 'Feast', labels: {} };
-    change();
-  });
-  expect(buttons()).toHaveLength(5);
+  expect(events().querySelector('p')!.textContent).toBe('Turn Life on to play one.');
+  reduced = true;
+  act(() => useLifeStore.setState({ enabled: true }));
+  expect(buttons().every((b) => b.disabled)).toBe(true);
+  expect(events().querySelector('p')!.textContent).toContain('reduced motion');
+  reduced = false;
+  choose('Winter');
+  expect(buttons().map((b) => b.textContent)).toEqual(['▶ Market day']);
+  vi.setSystemTime(IN_FEAST);
+  choose('Today · Winter');
+  expect(options()[0]).toBe('Today · Feast');
+  expect(buttons().map((b) => b.textContent)).toEqual(all);
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  useAtlasInstance.setState({ atlas: null });
-  useLifeStore.setState({ season: 'auto' });
-  vi.unstubAllGlobals();
-});
-it('cycles Today and pack titles, shows the active season, and preserves other preferences', () => {
+it('offers Today and each pack title in one click, keeps the season of today on show, and preserves other preferences', () => {
   act(() => root.render(createElement(SeasonControl, { seasons })));
-  const button = () => container.querySelector('button')!;
-  expect(button().textContent).toBe('Today');
-  act(() => {
-    snapshot = { id: 'winter', title: 'Winter', labels: { lanterns: 'Stars' } };
-    change();
-  });
-  expect(button().textContent).toBe('Today · Winter');
-  expect(button().title).toBe('Preview seasonal decorations');
-  act(() => button().click());
+  expect(container.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Season');
+  expect(options()).toEqual(['Today · Winter', 'Winter', 'Feast']);
+  expect(chosen()).toEqual(['Today · Winter']);
+  expect(option(radios()[2]!).title).toBe('Preview seasonal decorations');
+  choose('Feast');
+  expect(useLifeStore.getState().season).toBe('feast');
+  expect(chosen()).toEqual(['Feast']);
+  expect(options()[0]).toBe('Today · Winter');
+  choose('Winter');
   expect(useLifeStore.getState().season).toBe('winter');
-  expect(button().textContent).toBe('Winter');
-  act(() => button().click());
-  expect(button().textContent).toBe('Feast');
-  act(() => button().click());
-  expect(button().textContent).toBe('Today · Winter');
-  expect(useLifeStore.getState()).toMatchObject({ enabled: false, time: 'night', wind: 'calm' });
+  expect(chosen()).toEqual(['Winter']);
+  choose('Today · Winter');
+  expect(useLifeStore.getState()).toMatchObject({
+    season: 'auto',
+    enabled: false,
+    time: 'night',
+    wind: 'calm',
+  });
 });
-it('hides for a pack with no seasons and tolerates an obsolete choice', () => {
+it('reads today from the calendar in the city, and names no season outside them all', () => {
+  // Still November 30 in Greenwich.
+  vi.setSystemTime('2026-11-30T17:00:00Z');
+  const render = (timezone?: string) =>
+    act(() => root.render(createElement(SeasonControl, { seasons, timezone })));
+  render();
+  expect(options()[0]).toBe('Today');
+  render('Asia/Manila');
+  expect(options()[0]).toBe('Today · Winter');
+  render();
+  act(() => useAtlasStore.setState({ camera: { lng: 123, lat: 0, zoom: 18 } }));
+  expect(options()[0]).toBe('Today · Winter');
+});
+it('hides for a pack with no seasons and counts an obsolete choice as Today', () => {
   act(() => root.render(createElement(SeasonControl, {})));
-  expect(container.querySelector('button')).toBe(null);
+  expect(container.innerHTML).toBe('');
+  act(() => root.render(createElement(SeasonEvents, {})));
+  expect(container.innerHTML).toBe('');
   act(() => {
     useLifeStore.setState({ season: 'obsolete' });
     root.render(createElement(SeasonControl, { seasons }));
   });
-  expect(container.querySelector('button')!.textContent).toBe('Today');
-  act(() => container.querySelector('button')!.click());
+  expect(chosen()).toEqual(['Today · Winter']);
+  choose('Winter');
   expect(useLifeStore.getState().season).toBe('winter');
 });

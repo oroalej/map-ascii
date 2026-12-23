@@ -15,7 +15,7 @@ import { selectPlace } from './selection';
  * - a step selects and highlights its features, sets its year, flies to its camera, and holds;
  * - moving the camera, or selecting something else, pauses the tour ("Resume tour");
  * - a hidden tab pauses the tour, and showing it again resumes;
- * - `T` opens the tours menu, Space pauses or resumes, Esc exits;
+ * - `T` opens the tours list, Space pauses or resumes, Esc exits;
  * - a URL with `tour` and `step` reopens that tour there, paused.
  */
 export function useTourPlayer(city: string, hasTours: boolean) {

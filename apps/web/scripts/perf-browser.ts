@@ -107,6 +107,7 @@ const tilesSettled = (page: Page) =>
 /** Play the season's street event and wait for its camera flight to settle at the start. */
 async function playEvent(page: Page) {
   if (!eventsSeason || !streetEvent) throw new Error(`${city!.slug}: no seasonal street event`);
+  // In the map menu, which is open from the start in a window as wide as the one below.
   const button = page.getByRole('button', { name: `▶ ${streetEvent.label!.en}`, exact: true });
   await button.waitFor();
   await button.press('Enter');
