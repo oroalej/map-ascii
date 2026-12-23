@@ -4475,6 +4475,9 @@ describe('label focus in the renderer frame', () => {
       stepPace: true,
     });
     await vi.dynamicImportSettled();
+    // Gliding comes with the drawings, after the first frame.
+    draw(at);
+    await vi.dynamicImportSettled();
     const raster = {
       owners: new Uint32Array(20_000).fill(1),
       life: Uint8Array.from(

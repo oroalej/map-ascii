@@ -21,7 +21,7 @@ it('starts the canvas without what only the simulation or a later import needs',
   for (const name of ['life/host', 'life/fixtures', 'passes'])
     expect(canvas).toContain(`./${name}.ts`);
   // A single constant from one of them brings all of it along.
-  for (const name of ['simulate', 'moments', 'dialogue', 'births', 'folklore'])
+  for (const name of ['simulate', 'moments', 'dialogue', 'births', 'folklore', 'glide'])
     expect(canvas, name).not.toContain(`./life/${name}.ts`);
   for (const name of ['drawings', 'power', 'raster/geometry', 'roads', 'surfaces', 'touch'])
     expect(canvas, name).not.toContain(`./${name}.ts`);
