@@ -4,11 +4,11 @@
  * round its light. Which places have a boat is always the same (wildlife/fishing-spots.ts), and what
  * goes on in one is in wildlife/fisher-boat.ts.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { project } from '../camera';
 import { sample } from '../life/exhaust';
 import type { LngLatBounds } from '../life/procession';
-import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { launch, poked, step, THROW, type Berth, type Moment, type Plan } from './fisher-boat';
 import { aboard, crewOf, light, round, type Boat } from './fisher-look';
@@ -16,9 +16,18 @@ import type { Place } from './fisher-pose';
 import { bankWay, fits, SPOTS, spotIn, type Spot } from './fishing-spots';
 import { Underfoot, type Ground } from './frog-sites';
 import { NET } from './net';
+import { inside } from './plane';
 import { Rivers } from './river';
-import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
+import {
+  hourTurned,
+  type LngLat,
+  type Troop,
+  type Wild,
+  type WildCue,
+  type WildScene,
+} from './scene';
 import { Shore } from './shore';
+import { SITES, WallowSites } from './wallow-sites';
 
 export const FISHERS = {
   /** How many are in the view at most, and how far apart they are at least, m. */
@@ -37,8 +46,8 @@ export const FISHERS = {
   late: 0.5,
   dawn: 4.5 * 60,
   /**
-   * How close an event on the river may be, m, and other boats and bathing animals to its place: whoever
-   * goes by down the middle keeps nobody away.
+   * How close an event on the river may be, m, and other boats and where animals bathe to its place:
+   * whoever goes by down the middle keeps nobody away.
    */
   event: 300,
   room: 7,
@@ -71,16 +80,15 @@ export class Fishers implements Troop {
   readonly today = true;
   private readonly rivers = new Rivers();
   private readonly shore = new Shore();
+  private readonly baths = new WallowSites();
   /** What is known of the lattice; the places in view that have had their turn; and the boats. */
   private cells = new Map<number, Spot | null | undefined>();
   private decided = new Map<number, Spot>();
   private boats: Boat[] = [];
   private clock = -Infinity;
   private sun: number | undefined;
+  private minutes: number | undefined;
   private asked: LngLat | undefined;
-  /** The tiles so far: one more in a frame, as each takes a while. */
-  private tiles: LifeTile[] = [];
-  private given: readonly LifeTile[] | undefined;
   /** Where it was last looked round from, when, and whether there was all to be seen there. */
   private looked: LngLatBounds | undefined;
   private lookedAt = -Infinity;
@@ -96,16 +104,18 @@ export class Fishers implements Troop {
   private events: LngLat[] = [];
 
   update(scene: WildScene): Wild {
-    const { clock, wide, tall, sunAltitude: sun } = scene;
+    const { clock, wide, tall, sunAltitude: sun, minutes } = scene;
     const gone = clock - this.clock;
     const { asked } = this;
+    const turned = hourTurned(this.minutes, minutes);
     this.clock = clock;
+    this.minutes = minutes;
     this.asked = undefined;
     if (wide > FISHERS.far) {
       this.forget();
       return NOTHING;
     }
-    if (gone < 0 || gone > GAP || Math.abs(sun - (this.sun ?? sun)) > SETS) this.forget();
+    if (gone < 0 || gone > GAP || turned || Math.abs(sun - (this.sun ?? sun)) > SETS) this.forget();
     const plan = this.planBy(scene);
     this.lookRound(scene, plan);
     if (!this.boats.length) return NOTHING;
@@ -133,7 +143,8 @@ export class Fishers implements Troop {
       added.push(...aboard(boat, clock, this.dark, shines));
       if (!inside(scene.bounds, boat.from(boat), FISHERS.reach)) continue;
       touches.push(...round(boat, clock, wide, tall), ...light(boat, clock, wide, shines));
-      fastest = Math.max(fastest, boat.does === 'flies' ? 7 : boat.shoal?.scared ? 3 : 0);
+      if (inside(scene.bounds, boat.from(boat), THROW.asked[1] + NET.radius))
+        fastest = Math.max(fastest, boat.does === 'flies' ? 7 : boat.shoal?.scared ? 3 : 0);
     }
     return { added, touches, ...(cues.length && { cues }), ...(fastest && { fastest }) };
   }
@@ -192,26 +203,21 @@ export class Fishers implements Troop {
 
   /** Lets boats go that are out of sight, and finds others where the view has come to. */
   private lookRound(scene: WildScene, plan: Plan) {
-    const { bounds, time, agents } = scene;
-    const { tiles } = this;
-    if (scene.tiles !== this.given) {
-      this.given = scene.tiles;
-      const lives = new Set(scene.tiles.map(({ life }) => life));
-      this.tiles = tiles.filter(({ life }) => lives.has(life));
-      this.rivers.update(scene.tiles);
-      this.settled = false;
-    }
-    const known = new Set(this.tiles.map(({ life }) => life));
-    const next = scene.tiles.find(({ life }) => !known.has(life));
-    if (next) this.tiles = [...this.tiles, next];
-    if (this.shore.update(this.tiles)) {
+    const { bounds, time, agents, tiles } = scene;
+    if (this.shore.update(tiles)) {
+      this.rivers.update(tiles);
+      this.baths.update(tiles);
       // Where there was none before there may be a river now.
       for (const [key, spot] of this.cells) if (!spot) this.cells.delete(key);
       this.settled = false;
+      // Everyone looks at new tiles at once: the rest has time until the next frame.
+      return;
     }
     const moved =
       !this.looked ||
-      bounds.some((side, i) => Math.abs(side - this.looked![i]!) > FISHERS.moves / 111_000);
+      bounds.some(
+        (side, i) => Math.abs(side - this.looked![i]!) > FISHERS.moves / METERS_PER_DEGREE,
+      );
     if (this.settled && !moved && Math.abs(time - this.lookedAt) < FISHERS.looks) return;
     this.looked = [...bounds];
     this.lookedAt = time;
@@ -225,7 +231,7 @@ export class Fishers implements Troop {
     this.boats = this.boats.filter((boat) => inside(bounds, boat.from(boat), FISHERS.stays));
     for (const [key, { at }] of this.decided)
       if (!inside(bounds, at, FISHERS.stays)) this.decided.delete(key);
-    this.settled = !next && this.survey(bounds) && this.settle(scene, plan);
+    this.settled = this.survey(bounds) && this.settle(scene, plan);
   }
   /** Looks at a few more cells of the lattice: true once all of them in the view are known. */
   private survey([west, south, east, north]: LngLatBounds): boolean {
@@ -247,7 +253,7 @@ export class Fishers implements Troop {
    * in a frame, as it takes a while: true once all have had theirs.
    */
   private settle(scene: WildScene, plan: Plan): boolean {
-    const { bounds, crowd, minutes, read } = scene;
+    const { bounds, crowd, minutes, read, tiles } = scene;
     const fresh = [...this.cells.values()].filter(
       (spot): spot is Spot =>
         !!spot && !this.decided.has(spot.key) && inside(bounds, spot.at, FISHERS.comes),
@@ -255,8 +261,11 @@ export class Fishers implements Troop {
     const most = Math.max(1, Math.round(FISHERS.most * Math.min(1, crowd)));
     const rank = ({ seed }: Spot) => sample(seed, 0, 702);
     for (const spot of fresh.sort((a, b) => rank(a) - rank(b))) {
+      const bath = this.baths.isBy(spot.at, FISHERS.room, SITES.atOnce[0]);
+      if (bath === undefined) return false;
       this.decided.set(spot.key, spot);
-      if (this.boats.length >= most) continue;
+      // Where animals bathe nobody fishes, at whatever hour: they may come later.
+      if (bath || this.boats.length >= most) continue;
       // It may only be known by now what has been in view for long.
       if (this.shown && inside(this.shown, spot.at, 0) && this.before.knows(spot.at)) continue;
       if (minutes < FISHERS.dawn && sample(spot.seed, 1, 702) >= FISHERS.late) continue;
@@ -277,7 +286,7 @@ export class Fishers implements Troop {
       return false;
     }
     this.shown = [...bounds];
-    this.before.update(this.tiles);
+    this.before.update(tiles);
     return true;
   }
 
@@ -294,17 +303,11 @@ export class Fishers implements Troop {
     this.forget();
     this.clock = -Infinity;
     this.cells.clear();
-    this.tiles = [];
-    this.given = this.asked = undefined;
+    this.asked = this.minutes = undefined;
     this.shore.update([]);
   }
 }
 
-const inside = ([west, south, east, north]: LngLatBounds, [lng, lat]: LngLat, meters: number) => {
-  const up = meters / 111_000;
-  const across = up / Math.cos((lat * Math.PI) / 180);
-  return lng > west - across && lng < east + across && lat > south - up && lat < north + up;
-};
 /** Whether what is on screen there is land, in the middle or so far round it, m. */
 const onLand = (under: Underfoot, far: number) => {
   const ground = under.at(0, 0);

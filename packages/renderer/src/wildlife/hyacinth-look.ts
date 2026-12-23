@@ -8,14 +8,15 @@ import type { Art } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
+import { DRIFT } from './hyacinth-drift';
 
 /** A few rosettes, a patch of them, or a whole mat. */
 export type Kind = 0 | 1 | 2;
 /** How many shapes each kind has. */
 export const SHAPES = 6;
 /** The greens of the leaves: fresher than the trees', and cooler than the grass on the banks. */
-export const GREENS = [0x3f9a3c, 0x55a336, 0x2f9446, 0x4a9c3f] as const;
-export const FLOWER = 0x8a5fd0;
+const GREENS = [0x3f9a3c, 0x55a336, 0x2f9446, 0x4a9c3f] as const;
+const FLOWER = 0x8a5fd0;
 const FOAM = 0xcfeaf6;
 
 /** How many times as high as wide a character is (ascii.ts), near enough to draw by. */
@@ -111,7 +112,7 @@ const SMALL: readonly (readonly Art[])[] = [
   ],
 ]; // prettier-ignore
 
-export type ClumpArt = {
+type ClumpArt = {
   kind: Kind;
   shape: number;
   /** How many characters long it is. */
@@ -199,7 +200,7 @@ export function clumpArt({ kind, shape, cols, turn, step }: ClumpArt): Art {
 }
 
 /** What of a clump is seen (wildlife/hyacinth-drift.ts `Clump`). */
-export type Floating = Spot & {
+type Floating = Spot & {
   seed: number;
   kind: Kind;
   size: number;
@@ -243,7 +244,7 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
   pen.art({ key, art: () => clumpArt(look) }, 0, 0, [green, FLOWER]);
 
   // How it goes through the water, not along with it.
-  const [dx, dy] = [clump.vx - 0.45 * flow.x, clump.vy - 0.45 * flow.y];
+  const [dx, dy] = [clump.vx - DRIFT.river * flow.x, clump.vy - DRIFT.river * flow.y];
   const speed = Math.hypot(dx, dy);
   if (speed > TRAIL.from && wide < TRAIL.wide) {
     const [x, y] = [-dx / speed, -dy / speed];
@@ -260,8 +261,8 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
     TORN.to.forEach(([east, south], i) => {
       // They spread at first, and then only drift.
       const off = 1.6 * (1 - Math.exp(-0.7 * age));
-      const x = torn.x + east * off + flow.x * 0.38 * age - clump.x,
-        y = torn.y + south * off + flow.y * 0.38 * age - clump.y;
+      const x = torn.x + east * off + flow.x * DRIFT.river * age - clump.x,
+        y = torn.y + south * off + flow.y * DRIFT.river * age - clump.y;
       if (Math.hypot(x, y) < size / 2 + 0.3) return;
       pen.mark(TORN.glyphs[i]!, x / wide, y / tall, faded(green, age > 0.7 * TORN.seconds ? 2 : 1));
     });

@@ -3,7 +3,7 @@
  * mapped shapes themselves, which reach further than the screen does and are the same at every zoom.
  */
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
-import { waterOf } from '../life/areas';
+import { flatAreasOf } from '../life/areas';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
@@ -56,9 +56,19 @@ function within({ box, rings }: Water, at: LngLat): boolean {
 }
 
 function basinFrom({ tile, life }: LifeTile): Basin {
-  const waters = waterOf(life).map((rings): Water => {
-    const points = rings.map((ring) => ring.map((point) => tileToLngLat(tile, point)));
-    return { box: boxOf(points.flat()), rings: points.map((r) => Float64Array.from(r.flat())) };
+  const { wet, rings } = flatAreasOf(life);
+  const { coords, rings: starts, polys } = rings;
+  const pointsOf = (ring: number) =>
+    Array.from({ length: starts[ring + 1]! - starts[ring]! }, (_, i) => {
+      const at = 2 * (starts[ring]! + i);
+      return tileToLngLat(tile, { x: coords[at]!, y: coords[at + 1]! });
+    });
+  const waters = wet.flatMap((isWater, area): Water[] => {
+    if (!isWater) return [];
+    const points = Array.from({ length: polys[area + 1]! - polys[area]! }, (_, i) =>
+      pointsOf(polys[area]! + i),
+    );
+    return [{ box: boxOf(points.flat()), rings: points.map((r) => Float64Array.from(r.flat())) }];
   });
   const corners = [0, EXTENT].map((at) => tileToLngLat(tile, { x: at, y: at }));
   return { box: boxOf(corners), waters, bridges: undefined };

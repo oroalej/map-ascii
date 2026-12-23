@@ -16,7 +16,7 @@ function roundsOf(layout: Layout, tiles = [plazaTile(layout)]) {
   });
 }
 const first = (plazas: Plazas, read?: WildScene['read']): LngLat | undefined =>
-  plazas.roundOf(plazas.all[0]!, read);
+  plazas.roundOf(plazas.all[0]!, read, () => true);
 
 const BUSY: Layout = {
   ...SQUARE,
@@ -40,7 +40,7 @@ it('finds open paving near the monument, clear of crowns, walls, benches and str
     for (const b of rounds.slice(0, i))
       expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(ROUND.apart - 0.01);
   // What is on screen agrees.
-  expect(plazas.roundOf(plaza, plazaScene(BUSY).read)).toBe(plaza.rounds![0]);
+  expect(first(plazas, plazaScene(BUSY).read)).toBe(plaza.rounds![0]);
 });
 
 it('finds the same one for every visitor, and in many small steps', () => {
@@ -48,6 +48,19 @@ it('finds the same one for every visitor, and in many small steps', () => {
     [other] = roundsOf(BUSY, [plazaTile(BUSY)]);
   expect(other!.rounds).toEqual(one!.rounds);
   expect(one!.steps).toBeGreaterThan(6);
+});
+
+it('looks again where its tiles went before it was done, and holds on to none of them', () => {
+  const tiles = [plazaTile(BUSY)];
+  const plazas = new Plazas();
+  plazas.update(tiles);
+  const [plaza] = plazas.all;
+  plazas.survey(plaza!);
+  plazas.update([]);
+  expect(plaza!.search).toBeUndefined();
+  plazas.update(tiles);
+  while (plazas.survey(plazas.all[0]!));
+  expect(plazas.all[0]!.rounds).toEqual(roundsOf(BUSY)[0]!.plaza.rounds);
 });
 
 it('has none on a traffic island, nor where the ground is bare', () => {
@@ -74,12 +87,12 @@ it('goes on to the next where a house stands on screen, as in another year', () 
   const [{ plazas, plaza }] = roundsOf(SQUARE) as [ReturnType<typeof roundsOf>[0]];
   const [x, y] = metersTo(first(plazas)!);
   const { read } = plazaScene({ ...SQUARE, walls: [[x - 6, y - 6, x + 6, y + 6]] });
-  const next = plazas.roundOf(plaza, read)!;
+  const next = first(plazas, read)!;
   expect(Math.hypot(metersTo(next)[0] - x, metersTo(next)[1] - y)).toBeGreaterThan(6);
   expect(suits(next, read)).toBe(true);
   // What it was like is remembered as long as it is out of view, and no longer.
-  expect(plazas.roundOf(plaza, undefined)).toBe(next);
-  expect(plazas.roundOf(plaza, plazaScene().read)).toBe(plaza.rounds![0]);
+  expect(first(plazas)).toBe(next);
+  expect(first(plazas, plazaScene().read)).toBe(plaza.rounds![0]);
   // Off the screen, nobody knows better.
   expect(suits(placeAt(500, 500), read)).toBe(true);
 });

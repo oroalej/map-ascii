@@ -4,13 +4,13 @@
  */
 import { sample } from '../life/exhaust';
 import { between } from '../touch/ink';
+import { apart, off, type Range, type Spot } from './plane';
 
 export const TAU = 2 * Math.PI;
 /** How far from the middle of the place they stroll, m; and how long they peck or stand in between, s. */
 export const ROAM = 3,
   PAUSE = [0.5, 2.2] as const;
 
-export type Spot = { x: number; y: number };
 /** Something to eat: where it lies, from when on, s, from where it came, and when somebody has it. */
 export type Grain = Spot & { from: Spot; thrown: number; lands: number; ripe: number };
 /** What a pigeon keeps clear of: so many meters round it, and so close that it flutters aside. */
@@ -75,7 +75,6 @@ export type Now = {
   view: readonly [number, number, number, number];
 };
 
-export type Range = readonly [number, number];
 type Being = { seed: number; rolls: number };
 /** The next of somebody's dice; and what they are like, which never changes. */
 export const roll = (one: Being, range: Range = [0, 1]) =>
@@ -84,18 +83,6 @@ export const own = (bird: Pigeon, tag: number, range: Range) =>
   between(range, sample(bird.seed, tag, 242));
 
 export const spotOf = ([x, y]: readonly [number, number]): Spot => ({ x, y });
-/** How far it is; `Math.hypot` takes several times as long, and every bird looks at every other. */
-export const apart = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
-export const bearing = (from: Spot, to: Spot) => Math.atan2(to.y - from.y, to.x - from.x);
-/** So far from a place, `way` from it. */
-export const off = ({ x, y }: Spot, way: number, far: number): Spot => ({
-  x: x + Math.cos(way) * far,
-  y: y + Math.sin(way) * far,
-});
-/** How far it is to turn from one way to another, -π to π. */
-export const turnTo = (from: number, to: number) =>
-  Math.atan2(Math.sin(to - from), Math.cos(to - from));
-export const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 export const smooth = (at: number) => {
   const t = Math.max(0, Math.min(1, at));
   return t * t * (3 - 2 * t);

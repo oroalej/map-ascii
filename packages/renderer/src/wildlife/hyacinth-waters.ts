@@ -36,7 +36,7 @@ export type Box = readonly [number, number, number, number];
 /** A river's flow, as a step of one meter, and how far to the right of its middle line that is, m. */
 export type Course = Spot & { aside: number };
 /** How far the bank is on the left and on the right of a place, m; undefined off the screen. */
-export type Banks = readonly [left: number | undefined, right: number | undefined];
+type Banks = readonly [left: number | undefined, right: number | undefined];
 /** Somewhere at the edge that a river flows in: how much of it, and the room to its left and right. */
 export type Mouth = { at: Spot; course: Course; inflow: number; room: readonly [number, number] };
 
@@ -103,18 +103,13 @@ export class Waters {
   ground({ x, y }: Spot): Ground | undefined {
     return this.under?.at(x - this.middle.x, y - this.middle.y);
   }
+  /** Whether the sea is there, which carries nothing on. */
+  sea({ x, y }: Spot): boolean {
+    return this.under?.classAt(x - this.middle.x, y - this.middle.y) === SEA;
+  }
   course(at: Spot): Course | undefined {
     const flow = this.rivers.flowAt(this.from(at), BED.far);
     return flow && { x: flow.east, y: flow.south, aside: flow.aside };
-  }
-  /** Whether the sea is there, which carries nothing on. */
-  sea(at: Spot): boolean {
-    if (!this.read) return false;
-    const { texels, left, top, width, height, toCell } = this.read;
-    const [x, y] = toCell(...this.from(at));
-    const [col, row] = [Math.floor(x) - left, Math.floor(y) - top];
-    if (col < 0 || row < 0 || col >= width || row >= height) return false;
-    return texels[4 * (row * width + col)] === SEA;
   }
 
   banks(at: Spot, flow: Spot): Banks {

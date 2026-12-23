@@ -9,21 +9,9 @@ import type { PersonLook } from '../life/people';
 import { Paint } from '../life/vehicles';
 import { between } from '../touch/ink';
 import { flockAt, scatter, stepFlock } from './flock';
-import {
-  apart,
-  bearing,
-  clamp,
-  off,
-  roll,
-  spotOf,
-  TAU,
-  turnTo,
-  type Flock,
-  type Grain,
-  type Now,
-  type Spot,
-} from './flock-birds';
+import { roll, spotOf, TAU, type Flock, type Grain, type Now } from './flock-birds';
 import { dismiss, recall, startle } from './flock-flight';
+import { apart, bearing, clamp, off, turnTo, type Spot } from './plane';
 import type { Plaza } from './plazas';
 import type { LngLat, WildCue, WildScene } from './scene';
 import { wayOut } from './way-out';

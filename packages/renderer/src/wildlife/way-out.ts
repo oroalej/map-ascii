@@ -2,9 +2,9 @@
  * Where whoever has to go is out of sight without a pop (wildlife/pigeons.ts): in under the nearest
  * roof or tree, or past the edge of the screen. By the ground as it was last read.
  */
-import { localMetricProjection } from '@atlas/shared';
 import { classId, renderClasses, roofClasses } from '../classes';
 import type { ClassRead } from '../in-view';
+import { Underfoot } from './frog-sites';
 import type { LngLat } from './scene';
 
 const OUT = {
@@ -41,15 +41,7 @@ export function wayOut(
   wide: number,
 ): { x: number; y: number } | undefined {
   if (!read) return undefined;
-  const { texels, left, top, width, height } = read;
-  const [col, row] = read.toCell(...at);
-  const [right, down] = read.toCell(...localMetricProjection([...at]).from([100, -100]));
-  /** What is there: undefined off the screen. */
-  const classAt = (x: number, y: number) => {
-    const c = Math.floor(col + (x * (right - col)) / 100) - left,
-      r = Math.floor(row - (y * (down - row)) / 100) - top;
-    return c < 0 || r < 0 || c >= width || r >= height ? undefined : texels[4 * (r * width + c)]!;
-  };
+  const ground = new Underfoot(read, at);
   const deep = OUT.under + OUT.characters * wide;
   let best: { x: number; y: number } | undefined;
   let least = Infinity;
@@ -58,7 +50,7 @@ export function wayOut(
     const [cos, sin] = [Math.cos(way), Math.sin(way)];
     let [sum, under] = [0, 0];
     for (let far = 0.5; far < OUT.far && sum < least; far += 0.5) {
-      const cls = classAt(cos * far, sin * far);
+      const cls = ground.classAt(cos * far, -sin * far);
       if (cls === undefined) {
         [best, least] = [{ x: cos * (far + OUT.beyond), y: sin * (far + OUT.beyond) }, sum];
         break;

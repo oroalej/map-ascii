@@ -54,7 +54,7 @@ class Fresh {
   }
 }
 
-/** Of what frogs do at once, the few nearest are heard. */
+/** Of what is done at once, the few nearest are heard. */
 class Few {
   private recent: { near: number; at: number }[] = [];
   /** Whether one that is as `near` as that is heard, too: always, if the visitor `asked` for it. */

@@ -10,21 +10,10 @@ import { ramp } from '../life/sky';
 import { between } from '../touch/ink';
 import type { Spot } from './fishing-spots';
 import { Shoal } from './lamp-fish';
-import {
-  apart,
-  bearing,
-  dipAt,
-  lampAt,
-  netAt,
-  off,
-  PLACES,
-  standing,
-  type Place,
-} from './fisher-pose';
+import { dipAt, lampAt, netAt, PLACES, standing, type Place } from './fisher-pose';
 import { CATCH, NET } from './net';
+import { apart, bearing, clamp, off, turnTo, type Range } from './plane';
 import type { LngLat, WildSound } from './scene';
-
-type Range = readonly [number, number];
 
 /** A round with the net, s: waits and watches, swings back, lets it sink, hauls it in, and sees to it. */
 export const ROUND = {
@@ -75,7 +64,7 @@ export const DIPS = { every: [25, 45], takes: 3, turns: 0.7 } as const;
  * `waits` at the bow with the net over an arm, `twists` back, and throws (`flies`); then it `sinks`,
  * and they haul it in and sort what is in it; they paddle on, or sit at the stern.
  */
-export type Does = 'waits' | 'twists' | 'flies' | 'sinks' | 'hauls' | 'sorts' | 'paddles' | 'sits';
+type Does = 'waits' | 'twists' | 'flies' | 'sinks' | 'hauls' | 'sorts' | 'paddles' | 'sits';
 /** Where a boat is, and on what part of the map. */
 export type Berth = Place & {
   readonly spot: Spot;
@@ -137,8 +126,6 @@ export type Moment = {
 
 const roll = (boat: FishBoat, range: Range = [0, 1]) =>
   between(range, sample(boat.spot.seed, boat.rolls++, 601));
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 /** Closer to `to` by `by` at most. */
 const towards = (from: number, to: number, by: number) => from + clamp(to - from, by);
 
@@ -219,8 +206,8 @@ export function poked(boat: FishBoat, at: Place, now: Moment) {
   const { clock, plan } = now;
   if (boat.glow > 0.3) {
     const lamp = lampAt(boat, clock);
-    if (boat.shoal?.scare(clock, { x: at.x - lamp.x, y: at.y - lamp.y }))
-      now.heard?.('fish', at, true);
+    // It is only seen: the water answers the click with a plop of its own.
+    boat.shoal?.scare(clock, { x: at.x - lamp.x, y: at.y - lamp.y });
     return;
   }
   if (plan.for !== 'net' || !ready(boat, clock)) return;

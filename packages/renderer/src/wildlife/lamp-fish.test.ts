@@ -67,9 +67,9 @@ it('comes one by one to a lamp that is lit, and leaves when it goes out', () => 
 
 it('scatters from a click with a burst of rings, and is back within 10 s or so', () => {
   const shoal = new Shoal(9, 0, true);
-  expect(shoal.scare(0, { x: 20, y: 0 })).toBe(false);
+  shoal.scare(0, { x: 20, y: 0 });
   expect(shoal.scared).toBe(false);
-  expect(shoal.scare(0, { x: 0.5, y: 0.2 })).toBe(true);
+  shoal.scare(0, { x: 0.5, y: 0.2 });
   expect(shoal.scared).toBe(true);
   play(shoal, 0, 0.3);
   const place = ({ x, y }: { x: number; y: number }) => [x, y] as const;

@@ -46,6 +46,10 @@ export class Wildlife {
   /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */
   update(scene: WildScene): VisibleAgent[] {
     let { agents } = scene;
+    if (scene.quiet) {
+      this.clear();
+      return agents;
+    }
     // Each has those before it among everyone else: a boat of theirs is in the way like any other.
     let now = scene;
     const touches: LiveTouch[] = [];

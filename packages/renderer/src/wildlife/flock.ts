@@ -5,11 +5,7 @@
  */
 import { drawSeedOf, sample } from '../life/exhaust';
 import {
-  apart,
-  bearing,
-  clamp,
   near,
-  off,
   own,
   ROAM,
   roll,
@@ -18,14 +14,13 @@ import {
   stand,
   stands,
   TAU,
-  turnTo,
   type Flock,
   type Grain,
   type Now,
   type Pigeon,
-  type Spot,
 } from './flock-birds';
 import { fly, takeOff } from './flock-flight';
+import { apart, bearing, clamp, off, turnTo, type Spot } from './plane';
 
 /**
  * On foot: m/s in no hurry, after what was thrown, and out of somebody's way; how fast they gather

@@ -37,7 +37,6 @@ it('is as round one way as the other, with a weight at the end of each line', ()
     [15, 9],
     [21, 13],
   ] as const)
-    // prettier-ignore
     for (const sag of [0, 0.4]) {
       const art = netArt(cols, rows, sag, 'fine').map(([glyphs]) => glyphs);
       expect(art).toHaveLength(rows);

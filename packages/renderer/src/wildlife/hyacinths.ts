@@ -77,7 +77,7 @@ export const HYACINTHS = {
 const STEP = 0.05,
   GAP = 5;
 
-/** How long the one is that so many of a hundred are longer than, m. */
+/** How long the one is that a share `rank` of them, 0-1, is longer than, m. */
 export function sizeOf(rank: number): number {
   const { mats, sizes } = HYACINTHS;
   return rank < mats

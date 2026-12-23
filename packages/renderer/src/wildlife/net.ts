@@ -4,7 +4,7 @@
  * the water until it has sunk. Hauled in, it closes again.
  */
 import type { Art } from '../drawings/stamps';
-import { ringPart, RINGS } from '../life/rings';
+import { eachOfRing } from '../life/rings';
 import { sample } from '../life/exhaust';
 import { ramp } from '../life/sky';
 import { between, easeOut, faded } from '../touch/ink';
@@ -49,7 +49,7 @@ const LINE = 0xb9c4c4,
  * `fine`: all of its mesh; `thin`: only its lines and rim; `rim`: only the weights; `gathered`: its
  * mesh in folds.
  */
-export type Weave = 'fine' | 'thin' | 'rim' | 'gathered';
+type Weave = 'fine' | 'thin' | 'rim' | 'gathered';
 
 /** The nearest odd number: it has a middle character, from which its lines go out to all sides. */
 export const odd = (n: number) => Math.max(1, 2 * Math.round((n - 1) / 2) + 1);
@@ -111,7 +111,7 @@ export function netArt(cols: number, rows: number, sag: number, weave: Weave): A
 }
 
 /** How it looks at a moment. `depth`, 0-1: how far under water it is. */
-export type NetLook = { radius: number; sag: number; weave: Weave; depth: number };
+type NetLook = { radius: number; sag: number; weave: Weave; depth: number };
 
 /** In the air, `age` s after it left the hands. */
 export function flying(age: number): NetLook {
@@ -191,16 +191,11 @@ export function drawSplash({ mark, wide, tall }: Pen, age: number, seed: number)
   if (!t) return;
   const radius = across + 0.8 + (RING.runs / wide) * easeOut(t, 1.5);
   const color = faded(RIPPLE, t < 0.3 ? 0 : t < 0.65 ? 1 : 2);
-  const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
-  for (let dy = -rows; dy <= rows; dy++)
-    for (let dx = -cols; dx <= cols; dx++) {
-      const part = ringPart(dx, dy, radius);
-      if (!part) continue;
-      // It breaks up as it runs out, a sixteenth of the way round at a time.
-      const piece = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 8);
-      if (sample(seed, piece, 303) < 1.15 * t - 0.2) continue;
-      mark(part, dx, dy, color);
-    }
+  eachOfRing(radius, (part, dx, dy) => {
+    // It breaks up as it runs out, a sixteenth of the way round at a time.
+    const piece = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 8);
+    if (sample(seed, piece, 303) >= 1.15 * t - 0.2) mark(part, dx, dy, color);
+  });
 }
 
 /** The line it hangs on, from the hands at the pen to a place, m: `slack` leaves gaps in it. */

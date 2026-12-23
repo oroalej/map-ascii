@@ -7,10 +7,11 @@
 import { localMetricProjection } from '@atlas/shared';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
-import { apart, bearing, spotOf, stands, type Flock, type Now, type Spot, type Threat } from './flock-birds'; // prettier-ignore
+import { spotOf, stands, type Flock, type Now, type Threat } from './flock-birds';
 import { startle } from './flock-flight';
 import { birdLook, grainsOf, LABELS, personLook } from './pigeon-look';
 import { BEFORE, dispersed, keep, meet, run, type Party } from './pigeon-party';
+import { apart, bearing, type Spot } from './plane';
 import { ROUND } from './plaza-ground';
 import { Plazas, suits, type Plaza } from './plazas';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
@@ -53,6 +54,8 @@ const SHY = {
 const ROOM = { sizes: [[0.34, 4.3, 1.9], [0.55, 2.9, 1.1], [9, 1.5, 0.9]], least: 0.5, most: 1.5 } as const; // prettier-ignore
 /** So far out of the view, m, the place is forgotten, and until then it goes on. */
 const BEYOND = 22;
+/** Up to so far out of it, m, some of one still shows. */
+const SEEN = 1;
 /** Whoever is there keeps within so many meters of the middle of their round. */
 const PLACE = 6;
 /** Up to so many meters from its monument, and this much more, a round is looked for in a view. */
@@ -72,6 +75,20 @@ const JUMP = 20;
 
 const within = ([meters, characters]: readonly [number, number], wide: number) =>
   Math.max(meters, characters * wide);
+
+/**
+ * Whether nobody would feed them there now, however fair it is: the crowd of an event stands in their
+ * round, or one of the visitor's little clouds rains on it.
+ */
+function spoilt(at: LngLat, { crowded, showers = [] }: WildScene): boolean {
+  const { to, from } = localMetricProjection([...at]);
+  const { radius } = ROUND;
+  const round = [[0, 0], [radius, 0], [0, radius], [-radius, 0], [0, -radius]] as const; // prettier-ignore
+  return (
+    (!!crowded && round.some((spot) => crowded(from([...spot])))) ||
+    showers.some((one) => one.rain > FAIR.stay[1] && Math.hypot(...to([...one.at])) < one.radiusM)
+  );
+}
 
 const NOBODY: Wild = {};
 const roomOf = (wide: number, tall: number): readonly [number, number] => {
@@ -99,7 +116,7 @@ export class Pigeons implements Troop {
 
   update(scene: WildScene): Wild {
     const { clock, zoom, wide, tall, bounds, read, tiles, cursor } = scene;
-    const { minutes, rain, sunAltitude } = scene;
+    const { minutes, rain, sunAltitude, gust } = scene;
     const { parties, poked } = this;
     const gone = clock - this.clock;
     const jumps = Math.abs(minutes - this.minutes) > JUMP;
@@ -160,13 +177,18 @@ export class Pigeons implements Troop {
         continue;
       }
       // Those who are gone for good come back once it is fair again.
-      keep(party, party.stays ? stays : comes, scene);
+      keep(party, (party.stays ? stays : comes) && !spoilt(party.at, scene), scene);
       this.disturb(party, scene, threats);
+      const reaches = (at: Spot, far: number) =>
+        flock.birds.some((bird) => stands(bird) && apart(bird, at) < far);
       const click = poked && spotOf(to(poked));
-      const heard = within(SHY.click, wide);
-      if (click && flock.birds.some((bird) => stands(bird) && apart(bird, click) < heard))
+      const front = gust && spotOf(to([...gust.lngLat]));
+      const again = clock > flock.up + SHY.again;
+      if (click && reaches(click, within(SHY.click, wide)))
         startle(flock, clock, click, bearing(click, flock.middle));
-      else if (swept && clock > flock.up + SHY.again) {
+      else if (front && again && reaches(front, gust.radiusM))
+        startle(flock, clock, front, Math.atan2(-gust.dir[1], gust.dir[0]));
+      else if (swept && again) {
         const [from, by] = swept.map((at) => spotOf(to(at))) as [Spot, Spot];
         const quick = gone > 0 && apart(from, by) > SHY.moves * gone;
         const hand = quick && passes(flock, from, by, within(SHY.close, wide));
@@ -183,7 +205,7 @@ export class Pigeons implements Troop {
       for (const one of [feeder, child]) {
         if (one.gone) continue;
         added.push(personLook(party, one, clock, one === feeder ? LABELS.feeder : LABELS.child));
-        fastest = Math.max(fastest, one.pace);
+        if (sees(now.view, [one.x, one.y], SEEN)) fastest = Math.max(fastest, one.pace);
       }
       if (share <= 0) continue;
       cues.push(...party.cues);
@@ -191,7 +213,8 @@ export class Pigeons implements Troop {
         // Spread over the flock, and the same ones while the map stands still.
         if (bird.mode === 'away' || (i * 0.618034) % 1 >= share) continue;
         added.push(birdLook(party, bird, now));
-        fastest = Math.max(fastest, Math.hypot(bird.vx, bird.vy));
+        if (sees(now.view, [bird.x, bird.y], SEEN))
+          fastest = Math.max(fastest, Math.hypot(bird.vx, bird.vy));
       }
       if (flock.grains.length && zoom >= SHOWS.grain) touches.push(grainsOf(party, clock));
     }
@@ -217,7 +240,8 @@ export class Pigeons implements Troop {
       .sort((a, b) => Math.hypot(...to(a.at)) - Math.hypot(...to(b.at)));
     // Another monument of theirs may have come with a tile, and be a plaza by itself.
     const isClear = (at: LngLat) =>
-      [...this.parties.values()].every((party) => Math.hypot(...party.to(at)) > APART);
+      [...this.parties.values()].every((party) => Math.hypot(...party.to(at)) > APART) &&
+      !spoilt(at, scene);
     for (const plaza of near) {
       if (this.plazas.survey(plaza)) {
         // Enough for a frame: on with it in the next one, however new the view then is.

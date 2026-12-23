@@ -169,6 +169,7 @@ import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { stepWetness, type Wetness } from './life/rain';
 import { showerAt, showerChance, type Shower } from './life/showers';
+import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
@@ -1563,6 +1564,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ) => {
     const perPx = metersPerCssPx(camera) / dpr;
     const [wide, tall] = asciiBox(camera.zoom, dpr);
+    const crowd = drawnLife?.throngRun;
+    const event = crowd && processions.find(({ id }) => id === crowd.id);
+    const ground = event && groundForRoute(event);
     const all = wild.update({
       clock: lifePause.time,
       time: now().getTime() / 1000,
@@ -1580,8 +1584,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      showers,
+      gust: rollingGust(performance.now()),
+      crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
       crowd: knobs.crowd,
       past: inPast(),
+      quiet: !!playbill.story?.quiet,
     });
     for (const cue of wild.cues) emit('cue', cue);
     return all;

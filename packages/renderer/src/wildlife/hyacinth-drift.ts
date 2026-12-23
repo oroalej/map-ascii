@@ -11,11 +11,14 @@ import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
 import type { Kind } from './hyacinth-look';
 import { rightOf, type Course, type Spot, type Waters } from './hyacinth-waters';
+import { clamp, type Range } from './plane';
 
 export const DRIFT = {
   /** In the middle of the river, m/s, and the share of it right at a bank. */
   pace: [0.35, 0.6],
   slow: 0.45,
+  /** The river itself, for what is seen to go through it or to be let go on it, m/s. */
+  river: 0.45,
   /** How soon one goes with the water around it, and turns with the river, 1/s. */
   ease: 0.7,
   bends: 0.35,
@@ -57,7 +60,7 @@ export const CAUGHT = {
  * most speed they go aside at, m/s, and how soon, 1/s; and how far its wave reaches past that, m, and
  * how hard it pushes, m/s.
  */
-export const BOATS = {
+const BOATS = {
   ahead: [1, 1.3, 0.5],
   room: 0.4,
   shove: [0.3, 2],
@@ -68,7 +71,7 @@ export const BOATS = {
   slip: 0.22,
 } as const;
 /** A click: how far it reaches, m, and how hard it pushes, m/s. */
-export const POKE = { reach: 5, push: 1.3 } as const;
+const POKE = { reach: 5, push: 1.3 } as const;
 /** How close to the bank a push takes its middle, of its length, and how soon it stops there, 1/s. */
 const SHORE = { near: 0.32, soon: 1.6 } as const;
 /** What a push leaves: how long the rocking takes to die down, s. */
@@ -119,18 +122,19 @@ export type Clump = Spot & {
 /** A boat as they meet it: which way it heads, half its length and width, m, and its speed, m/s. */
 export type Hull = Spot & { ahead: Spot; long: number; broad: number; speed: number };
 
-type Range = readonly [number, number];
 /** What a clump is like, always the same; `turn` for what it is like each time. */
 export const own = ({ seed }: { seed: number }, tag: number, range: Range = [0, 1], turn = 0) =>
   between(range, sample(seed, turn, 420 + tag));
-const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 const share = (soon: number, dt: number) => 1 - Math.exp(-soon * dt);
 
 /** The boats among them and the carabaos that bathe, not the ropes and poles over the water. */
 export function hullsIn(agents: readonly VisibleAgent[], waters: Waters): Hull[] {
   const hulls: Hull[] = [];
-  for (const { kind, vehicle, line, lng, lat, ahead, wake = 0 } of agents) {
-    if (kind !== 'boat' || line || !vehicle) continue;
+  for (const agent of agents) {
+    // Nothing else is read of everyone on the map: in every frame, that would be the most garbage.
+    if (agent.kind !== 'boat') continue;
+    const { vehicle, line, lng, lat, ahead, wake = 0 } = agent;
+    if (line || !vehicle) continue;
     const at = waters.to([lng, lat]);
     const next = ahead ? waters.to(ahead) : { x: at.x + 1, y: at.y };
     const [x, y] = [next.x - at.x, next.y - at.y];

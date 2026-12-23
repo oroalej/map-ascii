@@ -10,14 +10,11 @@ import { VEHICLES } from '../life/vehicles';
 import type { LiveTouch } from '../touch/touches';
 import { DIPS, PADDLE, ROUND, walks, type FishBoat } from './fisher-boat';
 import {
-  apart,
-  bearing,
   dipAt,
   hands,
   hauledIn,
   lampAt,
   netAt,
-  off,
   PLACES,
   pose,
   pull,
@@ -38,6 +35,7 @@ import {
   NET,
   sinking,
 } from './net';
+import { apart, bearing, off } from './plane';
 
 const LABELS = {
   'net-fishing': 'Net fishing (simulated)',

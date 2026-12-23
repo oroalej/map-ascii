@@ -5,11 +5,12 @@
  * off, and they come back out of the dark one by one. Meters are east and north of the lamp.
  */
 import type { Art } from '../drawings/stamps';
-import { ringPart, RINGS } from '../life/rings';
+import { eachOfRing } from '../life/rings';
 import { sample } from '../life/exhaust';
 import { between, easeOut, faded } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { mixed } from './net';
+import type { Range, Spot } from './plane';
 
 export const SHOAL = {
   count: [7, 9],
@@ -61,7 +62,6 @@ const FLASH = 0xffffff,
 /** The ring that a fish leaves where it darted off: how wide it opens, m, and for how long, s. */
 const BURST = { opens: 1.3, seconds: 1 } as const;
 
-type Spot = { x: number; y: number };
 type Fish = Spot & {
   seed: number;
   vx: number;
@@ -83,7 +83,6 @@ type Fish = Spot & {
 /** Where one was when it took fright, and when that was, s. */
 type Burst = Spot & { at: number };
 
-type Range = readonly [number, number];
 const own = (seed: number, tag: number, range: Range = [0, 1]) =>
   between(range, sample(seed, tag, 501));
 const roll = (fish: Fish, range: Range = [0, 1]) =>
@@ -237,10 +236,9 @@ export class Shoal {
     if (Math.abs(turned - 4) > 0.68) fish.turn = Math.round(way);
   }
 
-  /** The visitor clicked there: whether that scared them. */
-  scare(clock: number, at: Spot): boolean {
-    if (Math.hypot(at.x, at.y) > SHOAL.click) return false;
-    let scared = false;
+  /** The visitor clicked there. */
+  scare(clock: number, at: Spot) {
+    if (Math.hypot(at.x, at.y) > SHOAL.click) return;
     for (const fish of this.fish) {
       if (fish.mode !== 'round') continue;
       const [dx, dy] = [fish.x - at.x, fish.y - at.y];
@@ -249,9 +247,7 @@ export class Shoal {
       // Away from the click at first, and then out of the light.
       [fish.vx, fish.vy] = [(dx / near) * SHOAL.flees, (dy / near) * SHOAL.flees];
       this.bursts.push({ x: fish.x, y: fish.y, at: clock });
-      scared = true;
     }
-    return scared;
   }
 
   /** What is drawn of it, at places so many meters from the lamp; `place` says where those are. */
@@ -330,12 +326,7 @@ function drawRing({ mark, wide }: Pen, t: number, opens: number) {
   if (t < 0 || t >= 1) return;
   const radius = 0.4 + (opens / wide) * easeOut(t, 1.5);
   const color = faded(RING, t < 0.35 ? 0 : t < 0.7 ? 1 : 2);
-  const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
-  for (let dy = -rows; dy <= rows; dy++)
-    for (let dx = -cols; dx <= cols; dx++) {
-      const part = ringPart(dx, dy, radius);
-      if (part) mark(part, dx, dy, color, true);
-    }
+  eachOfRing(radius, (part, dx, dy) => mark(part, dx, dy, color, true));
 }
 
 /** A small hand net goes into the water, `age` s ago, and comes up with a fish that flashes in it. */

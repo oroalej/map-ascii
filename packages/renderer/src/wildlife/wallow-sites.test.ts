@@ -30,10 +30,11 @@ function field(river: River, from: number, to: number) {
 }
 /** All of a square so many meters to every side of `HERE`. */
 const around = (far: number): LngLatBounds => [...placeAt(-far, far), ...placeAt(far, -far)];
-function sitesOn(river: River, bounds = around(180)): Site[] {
+const allIn = (sites: WallowSites, bounds = around(180)) => sites.within(bounds, Infinity)!;
+function sitesOn(river: River, bounds?: LngLatBounds): Site[] {
   const sites = new WallowSites();
   sites.update([river.tile]);
-  return sites.within(bounds);
+  return allIn(sites, bounds);
 }
 /** How far down the river a place is, and to the right of its middle, m. */
 function onRiver(degrees: number, { lng, lat }: { lng: number; lat: number }) {
@@ -123,9 +124,9 @@ it('knows of all in a tile before the next one is there, or they would come to b
       life: { ...river.tile.life },
     };
     sites.update([coarse]);
-    expect(sites.within(around(300))).toHaveLength(0);
+    expect(allIn(sites, around(300))).toHaveLength(0);
     sites.update([river.tile, beside(river, 1, 0), beside(river, 0, 1), beside(river, 1, 1)]);
-    const all = sites.within(around(300));
+    const all = allIn(sites, around(300));
     const own = all.filter(({ lng, lat }) => {
       const { x, y } = lngLatToTile(river.tile.tile, lng, lat);
       return Math.max(x, y) < EXTENT;
@@ -179,9 +180,14 @@ it('keeps off built banks, brooks and bridges', () => {
 
 it('waits for the tiles it needs to tell', () => {
   const sites = new WallowSites();
-  expect(sites.within(around(180))).toHaveLength(0);
+  expect(allIn(sites)).toHaveLength(0);
   const river = riverOn();
   expect(sites.update([river.tile])).toBe(true);
   expect(sites.update([river.tile])).toBe(false);
-  expect(sites.within(around(180)).length).toBeGreaterThan(0);
+  // Nor all of it in one frame.
+  let found = sites.within(around(180), 4);
+  expect(found).toBeUndefined();
+  for (let i = 0; i < 30; i++) found ??= sites.within(around(180), 4);
+  expect(found!.length).toBeGreaterThan(0);
+  expect(found).toEqual(sitesOn(river));
 });

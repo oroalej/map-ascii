@@ -76,27 +76,6 @@ export function areasOf(geo: LifeGeometry): readonly LifeArea[] | undefined {
   return geo.areas ?? (geo.packedAreas && unpack(geo.packedAreas));
 }
 
-/** The rings of a tile's water alone, packed or not: the thousands of others stay as they are. */
-export function waterOf({ areas, packedAreas }: LifeGeometry): readonly LifeArea['rings'][] {
-  if (areas || !packedAreas) return (areas ?? []).flatMap((a) => (a.water ? [a.rings] : []));
-  const { flags, rings } = packedAreas;
-  const { coords, rings: starts, polys } = rings;
-  const out: LifeArea['rings'][] = [];
-  flags.forEach((flag, area) => {
-    if (!(flag & Flag.water)) return;
-    const all: LifeArea['rings'] = [];
-    for (let ring = polys[area]!; ring < polys[area + 1]!; ring++)
-      all.push(
-        Array.from({ length: starts[ring + 1]! - starts[ring]! }, (_, i) => {
-          const at = 2 * (starts[ring]! + i);
-          return { x: coords[at]!, y: coords[at + 1]! };
-        }),
-      );
-    out.push(all);
-  });
-  return out;
-}
-
 /** A tile's areas as flat buffers, packed or not, with the kind of each and whether it is water. */
 export function flatAreasOf({ areas, packedAreas }: LifeGeometry): {
   kinds: readonly LifeArea['kind'][];

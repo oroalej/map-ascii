@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { areasOf, areaTransferables, flatAreasOf, packAreas, restoreAreas, waterOf } from './areas';
+import { areasOf, areaTransferables, flatAreasOf, packAreas, restoreAreas } from './areas';
 import { LifeBuilder, type LifeGeometry } from './geometry';
 
 const ring = (x: number, y: number, size: number) => [
@@ -40,20 +40,16 @@ it('leaves a tile without areas alone', () => {
   expect(areasOf(restoreAreas(geo))).toBeUndefined();
 });
 
-it('reads the water alone, and all areas flat, the same packed or not', () => {
+it('reads all areas flat, the same packed or not', () => {
   const geo = built();
   const all = structuredClone(geo.areas!);
-  const [loose, flat] = [waterOf(geo), flatAreasOf(geo)];
+  const flat = flatAreasOf(geo);
   packAreas(geo);
-  // Only the river, with its island, out of all the rest.
-  expect(loose).toEqual([all[0]!.rings]);
-  expect(waterOf(geo)).toEqual(loose);
   expect(flatAreasOf(geo)).toEqual(flat);
   expect(flat.kinds).toEqual(all.map(({ kind }) => kind));
   expect(flat.wet).toEqual([true, false, false, false]);
   // Reading leaves the tile packed, as it is passed on.
   expect(geo.areas).toBeUndefined();
   const empty = { ...built(), areas: undefined } as unknown as LifeGeometry;
-  expect(waterOf(empty)).toEqual([]);
   expect(flatAreasOf(empty).kinds).toEqual([]);
 });

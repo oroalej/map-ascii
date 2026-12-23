@@ -175,7 +175,7 @@ export function startSoundscape(
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) {
-      // One that answers is one of the few, too.
+      // An answer counts as the last of its kind, so no other follows right after it.
       cues.spaced(sound.name, performance.now() / 1000);
       reply(sound, tap, s, sound.who ?? who, ended);
     }

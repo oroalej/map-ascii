@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { PLACE_CODES } from '../life/geometry';
 import type { VisibleAgent } from '../life/simulate';
 import { FISHERS, Fishers } from './fishers';
 import { THROW } from './fisher-boat';
@@ -6,6 +7,7 @@ import { riverOn } from './fishing-testing';
 import { metersTo, placeAt, sceneOn } from './frog-testing';
 import { marksAt } from '../touch/testing';
 import type { Wild, WildCue, WildScene } from './scene';
+import { WallowSites } from './wallow-sites';
 
 const river = riverOn({ degrees: 20 });
 const base = sceneOn(river.land, { size: [300, 200], tiles: [river.tile], wide: 0.5 });
@@ -107,7 +109,6 @@ it('throws the net again and again on the water, hauls it in, and paddles on', (
       [0, 2.2],
       [0, -2.2],
     ] as const)
-      // prettier-ignore
       expect(river.land(east + x, south + y)).toBe('water_river');
     const haul = cues.find((cue) => cue.kind === 'haul' && cue.id === id && cue.clock > clock);
     if (haul) expect(haul.clock - clock).toBeLessThan(5);
@@ -265,7 +266,8 @@ it('sits by a lamp at night, that lights the water, with fish round it', () => {
   fishers.poke(placeAt(lamp.x + 0.5, lamp.y));
   const scared = play(0.03);
   expect(scared.fastest).toBeGreaterThan(0);
-  expect(scared.cues).toMatchObject([{ kind: 'fish', asked: true }]);
+  // The water answers the click with a plop already.
+  expect(scared.cues).toBeUndefined();
   expect(fish(play(2.4)).length).toBeLessThan(count / 2);
   expect(fish(play(12)).length).toBeGreaterThan(count - 2);
 });
@@ -395,6 +397,39 @@ it('keeps clear of an event on the river: nobody comes, and whoever is there pad
   const away = boatsOf(play(120, { agents: [near] }))[0];
   // Gone out of sight by now, or on the way.
   expect(away ? apart(away, near) : Infinity).toBeGreaterThan(apart(boat, near) + 30);
+});
+
+it('stops nowhere that animals bathe, whatever the hour', () => {
+  let taken = 0;
+  for (let degrees = 0; degrees < 180; degrees += 6) {
+    const { tile, land } = riverOn({ degrees });
+    tile.life.places = Float32Array.of(2000, 2000, PLACE_CODES.indexOf('farm'), 9000, 0);
+    const scene = sceneOn(land, { size: [300, 200], tiles: [tile], ...NIGHT });
+    const baths = new WallowSites();
+    baths.update([tile]);
+    const all = [...placeAt(-300, 300), ...placeAt(300, -300)] as const;
+    const bathers = baths.within([...all], Infinity)!.flatMap((site) => site.bathers);
+    const by = (at: Pick<VisibleAgent, 'lng' | 'lat'>) =>
+      Math.min(...bathers.map((one) => apart(one, at)));
+    for (const boat of boatsOf(watch(scene).play(0.5)))
+      expect(by(boat)).toBeGreaterThan(FISHERS.room - 0.5);
+    // There would be one there if nobody bathed on this river.
+    tile.life.places = new Float32Array();
+    const bare = { ...tile, life: { ...tile.life } };
+    const alone = boatsOf(watch({ ...scene, tiles: [bare] }).play(0.5));
+    taken += alone.filter((boat) => by(boat) < FISHERS.room - 0.5).length;
+  }
+  expect(taken).toBeGreaterThan(0);
+});
+
+it('is back at its place when the hour is turned, as those who bathe come then', () => {
+  const { play } = watch({ minutes: 10 * 60 });
+  const [first] = boatsOf(play(0.5));
+  const gone = () => apart(boatsOf(play(0.1))[0]!, first!);
+  play(200);
+  expect(gone()).toBeGreaterThan(8);
+  play(0.1, { minutes: 12 * 60 });
+  expect(gone()).toBeLessThan(1);
 });
 
 it('starts afresh when the clock jumps, and stands still with it', () => {

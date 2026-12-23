@@ -5,6 +5,7 @@
  */
 import { drawSeedOf, sample } from '../life/exhaust';
 import { between } from '../touch/ink';
+import { turnTo } from './plane';
 import type { Lying } from './wallow-look';
 import type { Bather } from './wallow-sites';
 
@@ -56,8 +57,6 @@ type Splash = { since: number; size: number; seed: number; asked: boolean; lying
 export type Heard = (kind: 'flop' | 'snort', asked: boolean) => void;
 
 const TURN = 2 * Math.PI;
-/** How far it is to turn from one way to another, -π to π. */
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export class Habits {
   readonly drawSeed: number;

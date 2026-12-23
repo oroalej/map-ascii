@@ -19,7 +19,7 @@ const whole = sceneOn(river.land, { size: [360, 360], tiles: [river.tile], wide:
 const sites = (() => {
   const all = new WallowSites();
   all.update([river.tile]);
-  return all.within(whole.bounds);
+  return all.within(whole.bounds, Infinity)!;
 })();
 const placeOf = ({ lng, lat }: { lng: number; lat: number }) => [lng, lat] as const;
 const siteWith = (is: (site: Site) => boolean) => metersTo(placeOf(sites.find(is)!));
@@ -254,6 +254,20 @@ it('answers only a click on its back, once each, and rolls right over at the nex
     last = way;
   });
   expect(turned(last, wayOf(one!))).toBeCloseTo(Math.PI, 2);
+});
+
+it('asks for more frames only for a splash that is in the view', () => {
+  const [x, y] = metersTo(placeOf(bathersOf(watch(WET).first)[0]!));
+  for (const [out, seen] of [
+    [5, true],
+    [12, false],
+  ] as const) {
+    const { play, wallow } = watch([x + 30 + out, y]);
+    wallow.poke(placeAt(x, y));
+    const { fastest = 0, added } = play(0.1);
+    expect(added!.length).toBeGreaterThan(0);
+    expect(fastest > 0).toBe(seen);
+  }
 });
 
 it('turns its head to the cursor beside it', () => {

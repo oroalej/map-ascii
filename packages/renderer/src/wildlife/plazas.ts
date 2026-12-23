@@ -17,6 +17,7 @@ import {
   tileToLngLat,
   type TilePoint,
 } from '../raster/tile-space';
+import { Underfoot } from './frog-sites';
 import { ROUND, roundsOf } from './plaza-ground';
 import type { LngLat } from './scene';
 
@@ -89,15 +90,11 @@ const apart = (a: LngLat, b: LngLat) => Math.hypot(...localMetricProjection([...
 /** Whether what is on screen of a round is what it should be, if enough of it is there to tell. */
 function judged(at: LngLat, read: ClassRead | undefined): boolean | undefined {
   if (!read) return undefined;
-  const { texels, left, top, width, height } = read;
-  const [col, row] = read.toCell(...at);
-  const [right, down] = read.toCell(...localMetricProjection([...at]).from([100, -100]));
+  const ground = new Underfoot(read, at);
   let [seen, laid, other] = [0, 0, 0];
   for (const [east, south] of SPOTS) {
-    const x = Math.floor(col + (east * (right - col)) / 100) - left,
-      y = Math.floor(row + (south * (down - row)) / 100) - top;
-    if (x < 0 || y < 0 || x >= width || y >= height) continue;
-    const cls = texels[4 * (y * width + x)]!;
+    const cls = ground.classAt(east, south);
+    if (cls === undefined) continue;
     if (LAID.has(cls)) laid++;
     else if (!AMONG.has(cls)) other++;
     seen++;
@@ -135,6 +132,10 @@ export class Plazas {
       this.known.set(seed, plaza);
       return [plaza];
     });
+    // One that is out of the tiles before its search is over looks again when it is back, and keeps
+    // none of them until then.
+    for (const plaza of this.known.values())
+      if (plaza.search && !this.all.includes(plaza)) [plaza.search, plaza.tiles] = [undefined, ''];
   }
 
   /** The tiles that know of its ground, and which these are. */
@@ -182,7 +183,6 @@ export class Plazas {
       else if (good === false) out.add(at);
     }
     const open = rounds.filter((at) => !out.has(at));
-    if (!wanted.length) return open[0];
     for (const isWanted of wanted) {
       const at = open.find(isWanted);
       if (at) return at;

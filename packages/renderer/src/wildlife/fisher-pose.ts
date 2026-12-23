@@ -7,9 +7,10 @@ import { sample } from '../life/exhaust';
 import { ramp } from '../life/sky';
 import { between } from '../touch/ink';
 import type { FishBoat } from './fisher-boat';
+import { bearing, off, type Range, type Spot } from './plane';
 
-type Range = readonly [number, number];
-export type Place = { x: number; y: number };
+/** A `Spot` is where a boat stops to fish (fishing-spots.ts). */
+export type Place = Spot;
 
 /**
  * How far ahead of the boat's middle they stand to fish, paddle and sit by night, and the lamp hangs,
@@ -23,12 +24,6 @@ const HANDS = 0.5,
 /** How far it rocks to and fro, m and radians, and how long that takes, s. */
 const ROCKS = { along: [0.35, 27], aside: [0.12, 11], way: [0.04, 14] } as const;
 
-export const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
-export const bearing = (from: Place, to: Place) => Math.atan2(to.y - from.y, to.x - from.x);
-export const off = ({ x, y }: Place, way: number, far: number): Place => ({
-  x: x + Math.cos(way) * far,
-  y: y + Math.sin(way) * far,
-});
 /** What never changes about a boat, by a `tag`. */
 export const own = (boat: FishBoat, tag: number, range: Range = [0, 1]) =>
   between(range, sample(boat.spot.seed, tag, 602));

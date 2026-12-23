@@ -10,7 +10,15 @@ import { drawSeedOf, sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
-import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
+import { inside } from './plane';
+import {
+  hourTurned,
+  type LngLat,
+  type Troop,
+  type Wild,
+  type WildCue,
+  type WildScene,
+} from './scene';
 import { Habits, type Heard, type Spot } from './wallow-habits';
 import * as look from './wallow-look';
 import { SITES, WallowSites, type Site } from './wallow-sites';
@@ -26,15 +34,14 @@ const HERDS = {
 } as const;
 /**
  * The heat, minutes past midnight, and how high the sun is then, degrees, and how hard it may rain as
- * they come, 0-1. Nobody goes while somebody looks, however late it gets; but if the hour jumps by more
- * minutes than `jump` from one frame to the next, the visitor turns the time.
+ * they come, 0-1. Nobody goes while somebody looks, however late it gets, unless the visitor turns the
+ * hour.
  */
 const HEAT = {
   from: 11 * 60 + 30,
   to: 16 * 60 + 15,
   sun: 12,
   rain: 0.1,
-  jump: 4,
 } as const;
 /** How close to one the cursor is looked at, and how close to its back a click is on it, m and characters. */
 const NEAR = { cursor: [6, 5], click: [1.7, 1.6] } as const;
@@ -86,12 +93,6 @@ function settle({ lng, lat, seed, bathers, pool, egret }: Site, clock: number): 
     egret: egret === undefined ? undefined : { drawSeed: drawSeedOf(seed, 1), on: egret },
   };
 }
-/** Whether a place is in the view, or no more than so many m outside it. */
-function inside({ bounds: [west, south, east, north] }: WildScene, [lng, lat]: LngLat, far = 0) {
-  const up = far / METERS_PER_DEGREE;
-  const across = up / Math.cos((lat * Math.PI) / 180);
-  return lng > west - across && lng < east + across && lat > south - up && lat < north + up;
-}
 
 const NOBODY: Wild = {};
 
@@ -109,11 +110,11 @@ export class Wallow implements Troop {
     const { clock, minutes, wide, sunAltitude } = scene;
     const { poked } = this;
     const gone = clock - this.clock;
-    const turned = Math.abs(minutes - (this.minutes ?? minutes));
+    const turned = hourTurned(this.minutes, minutes);
     this.clock = clock;
     this.minutes = minutes;
     this.poked = undefined;
-    if (gone < 0 || gone > GAP || Math.min(turned, 24 * 60 - turned) > HEAT.jump) this.forget();
+    if (gone < 0 || gone > GAP || turned) this.forget();
     if (wide > HERDS.far) {
       this.forget();
       return NOBODY;
@@ -135,7 +136,7 @@ export class Wallow implements Troop {
         (animal: Habits): Heard =>
         (kind, asked) => {
           const at = from(animal.placeAt(clock));
-          if (!inside(scene, at)) return;
+          if (!inside(scene.bounds, at)) return;
           const { drawSeed: id } = animal;
           cues.push({ kind, id, lng: at[0], lat: at[1], ...(asked && { asked }) });
         };
@@ -144,12 +145,13 @@ export class Wallow implements Troop {
       for (const animal of animals) animal.live(clock, dt, cursor, reach, heard(animal));
       if (poked) click(herd, to(poked), hit, clock, heard);
       if (herd.egret?.on !== undefined && sunAltitude < EGRET.home) flush(herd, clock);
-      for (const { splashes } of animals)
-        if (splashes.some(({ since }) => clock - since < look.FLIES)) fastest = 5;
+      for (const animal of animals)
+        if (animal.splashes.some(({ since }) => clock - since < look.FLIES))
+          if (inside(scene.bounds, from(animal.placeAt(clock)), look.FLUNG)) fastest = 5;
       added.push(...bathing(herd, !!site.pool, clock));
       touches.push(...around(site, herd, clock, wide));
       const egret = offBack(herd, clock);
-      if (egret && inside(scene, [egret.lng, egret.lat], EGRET.gone)) flying.push(egret);
+      if (egret && inside(scene.bounds, [egret.lng, egret.lat], EGRET.gone)) flying.push(egret);
       else if (egret) herd.egret = undefined;
     }
     if (!added.length && !touches.length) return NOBODY;
@@ -175,7 +177,7 @@ export class Wallow implements Troop {
     for (const [key, { site, herd }] of places) {
       // Its egret may still be over the view.
       const flies = herd?.egret && herd.egret.on === undefined;
-      if (!flies && !inside(scene, [site.lng, site.lat], HERDS.margin)) places.delete(key);
+      if (!flies && !inside(scene.bounds, [site.lng, site.lat], HERDS.margin)) places.delete(key);
     }
     const hot = minutes >= HEAT.from && minutes <= HEAT.to && sunAltitude >= HEAT.sun;
     let room = HERDS.most;

@@ -14,7 +14,7 @@ const RIPPLE = 0xc9e6ff,
   FOAM = 0xf2f8ff;
 export const LAP = 0x5c9fe0;
 /** Mud: under the shade of its own ridges, as it is, where it shines; and thrown up, dry and wet. */
-export const MUD = {
+const MUD = {
   ...{ dark: 0x50392a, own: 0x6c4c33, light: 0x8a6643 },
   ...{ flung: 0x7a5839, wet: 0x96724c },
 } as const;
@@ -22,7 +22,7 @@ export const MUD = {
 /** Where an animal lies, by meters from the pen's place, and its way, radians from east to south. */
 export type Lying = { east: number; south: number; way: number };
 /** Its back is a line this far behind its middle and ahead of it, m, and so wide to either side. */
-export const BACK = { behind: 1.3, ahead: 1.2, half: 0.8 } as const;
+const BACK = { behind: 1.3, ahead: 1.2, half: 0.8 } as const;
 
 /** How far a place is from the back of an animal, m to the east and to the south. */
 export function fromBack({ east, south, way }: Lying) {
@@ -131,7 +131,7 @@ export type Bath = {
 const BREAKS = { pieces: 23, gone: [0.12, 0.6], uneven: 0.07 } as const;
 /** For what share of its time it is white, on water. */
 const WHITE = 0.38;
-export type Ring = {
+type Ring = {
   /** Seconds since it began, and how long it takes. */
   age: number;
   seconds: number;
@@ -198,8 +198,9 @@ const DROPS = {
 } as const;
 /** How long foam boils round it, s, and how far, m; and how long what fell stays: on water, and mud. */
 const AFTER = { foam: [0.3, 0.9], reach: [0.7, 2.3], water: 0.55, mud: [2.4, 4.2] } as const;
-/** For so long there are drops in the air, s. */
-export const FLIES = DROPS.seconds[1] + DROPS.late;
+/** For so long there are drops in the air, s, and none is further from its middle than this, m. */
+export const FLIES = DROPS.seconds[1] + DROPS.late,
+  FLUNG = 8;
 
 type Drop = { east: number; south: number; at: number; index: number; landed: number };
 /** Where the drops are: `at` 0-1 through their flight, or `landed` so many seconds ago. */

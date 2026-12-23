@@ -9,6 +9,7 @@ import { BIRD_SPECIES, BirdPose } from '../life/birds';
 import { drawSeedOf, sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { between } from '../touch/ink';
+import { apart, bearing, clamp, off, turnTo, type Range, type Spot } from './plane';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 const PARTY = {
@@ -101,7 +102,6 @@ const FIRM: ReadonlySet<number> = new Set([
   ...['farmland', 'grass', 'park', 'planting', 'admin_city', 'admin_subdivision'].map(classId),
 ]);
 
-type Spot = { x: number; y: number };
 type Egret = Spot & {
   seed: number;
   drawSeed: number;
@@ -154,22 +154,10 @@ type Now = {
   firm: (at: Spot) => boolean;
 };
 
-type Range = readonly [number, number];
 /** The next of an egret's dice; and what it is like, which never changes. */
 const roll = (bird: Egret, range: Range = [0, 1]) =>
   between(range, sample(bird.seed, bird.rolls++, 201));
 const own = (bird: Egret, tag: number, range: Range) => between(range, sample(bird.seed, tag, 202));
-
-const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
-const bearing = (from: Spot, to: Spot) => Math.atan2(to.y - from.y, to.x - from.x);
-/** So far from a place, `way` from it. */
-const off = ({ x, y }: Spot, way: number, far: number): Spot => ({
-  x: x + Math.cos(way) * far,
-  y: y + Math.sin(way) * far,
-});
-/** How far it is to turn from one way to another, -π to π. */
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 
 /** How far ahead of the animal a place is, and how far to its left. */
 function beside(party: Party, at: Spot): [number, number] {

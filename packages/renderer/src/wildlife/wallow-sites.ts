@@ -166,9 +166,7 @@ export class WallowSites {
    * Those in a view, whoever comes most often first. No more than `atOnce` cells are gone through at a
    * time: until all of the view's are, it is undefined, or it would depend on where one came from.
    */
-  within(bounds: LngLatBounds): Site[];
-  within(bounds: LngLatBounds, atOnce: number): Site[] | undefined;
-  within([west, south, east, north]: LngLatBounds, atOnce = Infinity): Site[] | undefined {
+  within([west, south, east, north]: LngLatBounds, atOnce: number): Site[] | undefined {
     const [x0, y0] = project(west, north, SITES.zoom),
       [x1, y1] = project(east, south, SITES.zoom);
     const all: Site[] = [];
@@ -184,6 +182,16 @@ export class WallowSites {
       }
     this.left = Infinity;
     return all.filter((site) => !this.yields(site)).sort((a, b) => a.late - b.late);
+  }
+  /** Whether one of them has a place within `far` m of there, hot or not: undefined as `within` is. */
+  isBy(at: LngLat, far: number, atOnce: number): boolean | undefined {
+    const { to, from } = localMetricProjection([...at]);
+    // The middle of a herd is not that far from any of it.
+    const reach = far + 2 * HERD.gap[1];
+    const near = this.within([...from([-reach, -reach]), ...from([reach, reach])], atOnce);
+    return near?.some(({ bathers }) =>
+      bathers.some(({ lng, lat }) => Math.hypot(...to([lng, lat])) < far),
+    );
   }
   /** Whether another herd of the same tile that comes more often is right beside it. */
   private yields({ key, lng, lat, late }: Site): boolean {
@@ -217,11 +225,18 @@ export class WallowSites {
     else {
       this.left--;
       site = this.find(ground, col, row, seed, rank);
+      if (site === undefined) return undefined;
     }
     ground.sites.set(key, site);
     return site;
   }
-  private find(ground: Ground, col: number, row: number, seed: number, rank: number): Site | null {
+  private find(
+    ground: Ground,
+    col: number,
+    row: number,
+    seed: number,
+    rank: number,
+  ): Site | null | undefined {
     const { tile, shore } = ground;
     const dice = (tag: number, range: readonly [number, number] = [0, 1]) =>
       between(range, sample(seed, 0, tag));
@@ -234,7 +249,11 @@ export class WallowSites {
       if (!shore.wet(start)) continue;
       if (!ground.land) {
         ground.land = new BankLand(tile);
-        if (this.left < Infinity) this.left = 0;
+        // That was enough for one frame.
+        if (this.left < Infinity) {
+          this.left = 0;
+          return undefined;
+        }
       }
       const by: Place = { shore, land: ground.land, ...localMetricProjection(start) };
       const share = SITES.share[by.land.farmed(start, SITES.near) ? 'farm' : 'other'];

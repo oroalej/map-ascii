@@ -101,8 +101,8 @@ function* groundRound(
   for (const { tile, life } of tiles) {
     yield* addTile(ground, life, lngLatToTile(tile, ...at), metersPerUnit(tile), far);
     yield;
-    // Those may have to be parsed first.
-    // What is put up there for a season has its place all year.
+    // What is put up there for a season has its place all year; its records may have to be parsed
+    // first, hence the step before.
     for (const record of physicalSeasonalRecords(life)) {
       const [x, y] = to(record.at);
       const radius =

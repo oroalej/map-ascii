@@ -3,11 +3,7 @@
  * ones and twos, or is off for good.
  */
 import {
-  apart,
-  bearing,
-  clamp,
   near,
-  off,
   own,
   ROAM,
   roll,
@@ -15,12 +11,11 @@ import {
   spotBy,
   stand,
   stands,
-  turnTo,
   type Flock,
   type Now,
   type Pigeon,
-  type Spot,
 } from './flock-birds';
+import { apart, bearing, clamp, off, turnTo, type Spot } from './plane';
 
 /**
  * In the air: how fast the scare runs through the flock, m/s; how fast they are off, how much wider

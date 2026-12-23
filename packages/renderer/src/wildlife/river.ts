@@ -12,7 +12,7 @@ import type { LngLat } from './scene';
  * The flow somewhere: which way it goes, as a step of one meter east and south, and how far from the
  * river's middle line that is, m: more than 0 on the right as one goes with it, less on the left.
  */
-export type Flow = { east: number; south: number; aside: number };
+type Flow = { east: number; south: number; aside: number };
 
 /** Each piece of a line as where it starts and ends. */
 type Reach = readonly [from: LngLat, to: LngLat];
