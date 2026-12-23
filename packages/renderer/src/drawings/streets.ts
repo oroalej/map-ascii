@@ -34,13 +34,15 @@ import {
   Mark,
   markFragment,
   markVertex,
+  Moves,
   NEAR,
 } from '../shaders/drawings/streets';
+import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
-import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
-import { SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
+import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { LOOKS, SHEET, stampIndex, stampSheet, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
@@ -109,7 +111,7 @@ function held(gl: GL, programs: Programs): Held {
 type Point = readonly [number, number];
 /** The records (`markVertex`) of what stands on the street and hangs over it, but for the signals. */
 export function standing(fixtures: readonly StreetFixture[], tile: TileId): number[] {
-  const { place, line, stand, records } = recorder(tile);
+  const { place, line, stand, move, records } = recorder(tile);
   const seasonal = fixtures.filter(isSeasonalFixture);
   const strings = selectBuntingRows(seasonal, {
     // Rows as close as this, m, at a junction would run into each other.
@@ -130,12 +132,13 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
         line(Mark.arm, fixture.base, fixture.tip);
         stand('lamp', fixture.tip);
       }
-    } else if (fixture.kind === 'flagpole') stand('flag', fixture.base);
+    } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
-    else if (fixture.kind === 'season-lantern') stand('parol', fixture.lamp.forward);
+    else if (fixture.kind === 'season-lantern')
+      move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
-      if (record.kind === 'christmas-tree') stand('fir', record.at);
+      if (record.kind === 'christmas-tree') move('fir', record.at, Moves.runs, record.seed);
       else if (record.kind === 'light-string')
         line(
           Mark.string,
@@ -176,12 +179,22 @@ function recorder(tile: TileId) {
     const { x, y } = lngLatToTile(tile, ...point);
     return [x, y];
   };
-  const line = (mark: number, from: Point, to: Point, kind = 0, over = 0, seed = 0) =>
-    records.push(...place(from), ...place(to), kind, over, mark << 8, seed, 0, 0);
+  const line = (
+    mark: number,
+    from: Point,
+    to: Point,
+    kind = 0,
+    over = 0,
+    seed = 0,
+    moves = 0,
+    looks = 0,
+  ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
   /** `on` shines day and night, not only with the streetlights. */
   const stand = (kind: StampKind, at: Point, on = 0) =>
     line(Mark.stamp, at, at, stampIndex(kind), on);
-  return { records, place, line, stand };
+  const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
+    line(Mark.stamp, at, at, stampIndex(kind), 0, seed & 31, moves, LOOKS[kind].length);
+  return { records, place, line, stand, move };
 }
 
 /** A mesh's lines or points an instance each: where, and its class, height, flags and variant. */
@@ -220,6 +233,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
     program,
     {
       ...shared(programs.roads, targets, frame),
+      ...windUniforms(frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[sizeOf(frame)],
@@ -237,7 +251,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
 }
 
 export const drawStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, layers, time } = frame;
+  const { view, layers, weather } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
@@ -245,7 +259,17 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
-    { ...shared(programs.roads, targets, frame), u_time: time, u_fixtures: targets.fixtureTex },
+    {
+      ...shared(programs.roads, targets, frame),
+      ...windUniforms(frame),
+      u_fixtures: targets.fixtureTex,
+      u_rain: weather.rain,
+      u_wet: weather.wet ?? 0,
+      u_fish: !!weather.fish && frame.time > 0,
+      u_ripples: rippleUniforms(weather.ripples),
+      u_mist: weather.mist ?? 0,
+      u_mistOffset: weather.mistOffset ?? [0, 0],
+    },
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);

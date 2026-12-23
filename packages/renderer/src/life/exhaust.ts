@@ -8,17 +8,26 @@ import { hasTurnSignals, type SIGNAL_VEHICLES } from './turn-signals';
 export const PUFF = {
   cap: 96,
   visible: 160,
-  life: [1.2, 2.5],
-  pullAway: { minStop: 1, count: [2, 4], window: 1.5, v: 0.5 },
-  idle: [3, 6],
-  drift: 0.6,
+  life: [1.6, 3],
+  pullAway: { minStop: 1, count: [3, 5], window: 1.5, v: 0.5 },
+  /** Seconds between two puffs: standing, and under way for who smokes a little and a lot. */
+  idle: [2, 4],
+  trail: { light: [0.9, 1.4], heavy: [0.45, 0.75] },
+  /** How fast a wind of strength 1 carries them, m/s, and the share of it between its gusts. */
+  drift: 1.6,
+  steady: 0.5,
   spread: 0.4,
   tailpipeOffset: 0.3,
 } as const;
-/** Reply-owned packet: final actor index, position, age and kind. */
+/** Reply-owned packet: final actor index, position, age and look (`puffLook`). */
 export const PUFF_STRIDE = 5;
 export const EMPTY_PUFFS = new Float64Array(0);
-export type PuffKind = 'diesel' | 'twoStroke';
+/** What burns, in the order of `puffLook`: straw only in the fields (field-life.ts). */
+export const PUFF_KINDS = ['diesel', 'twoStroke', 'petrol', 'straw'] as const;
+export type PuffKind = Exclude<(typeof PUFF_KINDS)[number], 'straw'>;
+/** A puff's kind and whether it is a thick one, as the one number the packet has for them. */
+export const puffLook = (kind: (typeof PUFF_KINDS)[number], thick: boolean) =>
+  PUFF_KINDS.indexOf(kind) + (thick ? PUFF_KINDS.length : 0);
 export type Puff = {
   sourceId: number;
   x: number;
@@ -26,12 +35,15 @@ export type Puff = {
   t0: number;
   life: number;
   kind: PuffKind;
+  thick: boolean;
   vehicle: CraftType;
   vx: number;
   vy: number;
 };
 export type ExhaustEmitter = {
   seed: number;
+  /** Whether it smokes while it drives: not at all, a little or a lot. */
+  smokes: 'no' | 'light' | 'heavy';
   clock: number;
   stoppedSince: number | undefined;
   nextIdle: number;
@@ -43,19 +55,30 @@ export type ExhaustEmitter = {
   emitted: number;
 };
 export type Wind = { dir: readonly [number, number]; strength: number } | undefined;
-const EXHAUST_KIND: Record<(typeof SIGNAL_VEHICLES)[number], PuffKind | undefined> = {
-  car: undefined,
-  jeepney: 'diesel',
-  bus: 'diesel',
-  truck: 'diesel',
-  motorcycle: 'twoStroke',
-  tricycle: 'twoStroke',
-  ambulance: undefined,
-  police: undefined,
-  firetruck: 'diesel',
+/** What each engine burns, the share of them that smoke under way, and of those a lot. */
+const EXHAUST: Record<
+  (typeof SIGNAL_VEHICLES)[number],
+  { kind: PuffKind; trail: number; heavy: number }
+> = {
+  car: { kind: 'petrol', trail: 0, heavy: 0 },
+  jeepney: { kind: 'diesel', trail: 0.85, heavy: 0.35 },
+  bus: { kind: 'diesel', trail: 0.7, heavy: 0.25 },
+  truck: { kind: 'diesel', trail: 0.8, heavy: 0.3 },
+  motorcycle: { kind: 'twoStroke', trail: 0.35, heavy: 0.1 },
+  tricycle: { kind: 'twoStroke', trail: 0.9, heavy: 0.25 },
+  ambulance: { kind: 'petrol', trail: 0, heavy: 0 },
+  police: { kind: 'petrol', trail: 0, heavy: 0 },
+  firetruck: { kind: 'diesel', trail: 0.5, heavy: 0 },
 };
 export const exhaustKind = (vehicle: CraftType | undefined): PuffKind | undefined =>
-  hasTurnSignals(vehicle) ? EXHAUST_KIND[vehicle] : undefined;
+  hasTurnSignals(vehicle) ? EXHAUST[vehicle].kind : undefined;
+/** Each vehicle's own habit, always the same for its seed. */
+function smokesOf(vehicle: CraftType | undefined, seed: number): ExhaustEmitter['smokes'] {
+  if (!hasTurnSignals(vehicle)) return 'no';
+  const { trail, heavy } = EXHAUST[vehicle];
+  const own = sample(seed, 0, 71);
+  return own >= trail ? 'no' : own < trail * heavy ? 'heavy' : 'light';
+}
 
 /** Independent integer hash: never advances any of the simulation's random streams. */
 export function sample(seed: number, ordinal: number, tag: number) {
@@ -67,9 +90,10 @@ export function sample(seed: number, ordinal: number, tag: number) {
 /** `VisibleAgent.drawSeed` of the `ordinal`th of those a seed makes: below every `inspectionId`. */
 export const drawSeedOf = (seed: number, ordinal: number) =>
   -1 - Math.floor(sample(seed, ordinal, 97) * 0x1000000);
-export function emitter(seed: number, clock: number): ExhaustEmitter {
+export function emitter(seed: number, clock: number, vehicle?: CraftType): ExhaustEmitter {
   return {
     seed,
+    smokes: smokesOf(vehicle, seed),
     clock,
     stoppedSince: undefined,
     nextIdle: Infinity,
@@ -83,7 +107,7 @@ export function emitter(seed: number, clock: number): ExhaustEmitter {
 }
 
 const burstDeadline = (s: ExhaustEmitter) =>
-  s.burstAt + (s.burstNext * PUFF.pullAway.window) / (s.burstCount - 1);
+  s.burstAt + (s.burstNext * PUFF.pullAway.window) / Math.max(1, s.burstCount - 1);
 export const burstDue = (s: ExhaustEmitter, clock: number) =>
   s.burstNext < s.burstCount && burstDeadline(s) <= clock + 1e-9;
 function rebaseEmitter(s: ExhaustEmitter, clock: number, dt: number) {
@@ -104,23 +128,22 @@ export const stoppedFor = (s: ExhaustEmitter, clock: number) =>
   s.stoppedSince === undefined ? 0 : Math.max(0, clock - s.stoppedSince);
 export const emitterWake = (s: ExhaustEmitter) =>
   Math.min(s.nextIdle, s.burstNext < s.burstCount ? burstDeadline(s) : Infinity);
-const windComponent = (wind: Wind, axis: 0 | 1) =>
-  (wind?.dir[axis] ?? 0) * (wind?.strength ?? 0) * PUFF.drift;
+/** How hard a gust blows at a place in tile units (life/gusts.ts `gustOverMap`). */
+export type Blow = ((x: number, y: number) => number) | undefined;
 function drift(
   p: Pick<Puff, 'x' | 'y' | 'vx' | 'vy'>,
   seconds: number,
-  wx: number,
-  wy: number,
+  wind: Wind,
   perMeter: number,
   gust?: MetricGust,
+  blow?: Blow,
 ) {
-  if (gust) {
-    const local = gustStrength(gust, p.x, p.y) * PUFF.drift;
-    if (local > 0) {
-      wx += gust.dir[0] * local;
-      wy += gust.dir[1] * local;
-    }
-  }
+  const local = gustStrength(gust, p.x, p.y);
+  // `blow` has the visitor's own gust in it as well, which has a way of its own.
+  const along =
+    (wind?.strength ?? 0) * PUFF.steady + (blow ? Math.max(0, blow(p.x, p.y) - local) : 0);
+  const wx = ((wind?.dir[0] ?? 0) * along + (gust?.dir[0] ?? 0) * local) * PUFF.drift;
+  const wy = ((wind?.dir[1] ?? 0) * along + (gust?.dir[1] ?? 0) * local) * PUFF.drift;
   p.x += (wx + p.vx) * seconds * perMeter;
   p.y += (wy + p.vy) * seconds * perMeter;
 }
@@ -128,7 +151,7 @@ function drift(
 export function spawnPuff(
   sourceId: number,
   vehicle: CraftType,
-  kind: PuffKind,
+  { kind, thick }: Pick<Puff, 'kind' | 'thick'>,
   start: { x: number; y: number; hx: number; hy: number },
   end: { x: number; y: number; hx: number; hy: number },
   at: number,
@@ -151,6 +174,7 @@ export function spawnPuff(
     sourceId,
     vehicle,
     kind,
+    thick,
     t0: at,
     life,
     vx: -dy * spread,
@@ -166,10 +190,29 @@ export function spawnPuff(
       ((dy * spec.length) / 2) * perMeter +
       dx * PUFF.tailpipeOffset * spec.width * perMeter,
   };
-  drift(p, Math.max(0, clock - at), windComponent(wind, 0), windComponent(wind, 1), perMeter, gust);
+  drift(p, Math.max(0, clock - at), wind, perMeter, gust);
   return p;
 }
 
+type Emit = (at: number, life: number, spread: number, thick: boolean) => void;
+const between = ([least, most]: readonly [number, number], at: number) =>
+  least + at * (most - least);
+/** Seconds to the next puff of one that stands, or drives. */
+function interval(state: ExhaustEmitter, kind: PuffKind, stopped: boolean) {
+  const at = sample(state.seed, state.idle, 17);
+  // A petrol engine shows only as it pulls away.
+  if (stopped) return kind === 'petrol' ? Infinity : between(PUFF.idle, at);
+  return state.smokes === 'no' ? Infinity : between(PUFF.trail[state.smokes], at);
+}
+function puff(state: ExhaustEmitter, at: number, thick: boolean, emit: Emit) {
+  const ordinal = state.emitted++;
+  emit(
+    at,
+    between(PUFF.life, sample(state.seed, ordinal, 31)),
+    (sample(state.seed, ordinal, 47) * 2 - 1) * PUFF.spread,
+    thick,
+  );
+}
 /** Consume exact deadlines, including deadlines between updates. Speeds are m/s. */
 export function stepEmitter(
   state: ExhaustEmitter,
@@ -178,7 +221,7 @@ export function stepEmitter(
   after: number,
   clock: number,
   dt: number,
-  emit: (at: number, life: number, spread: number) => void,
+  emit: Emit,
 ) {
   const start = clock - dt;
   rebaseEmitter(state, clock, dt);
@@ -187,48 +230,37 @@ export function stepEmitter(
   const fraction =
     low === stopped ? 0 : Math.max(0, Math.min(1, (PUFF.pullAway.v - before) / (after - before)));
   const crossing = start + fraction * dt;
-  const interval = () =>
-    (PUFF.idle[0] + sample(state.seed, state.idle, 17) * (PUFF.idle[1] - PUFF.idle[0])) *
-    (kind === 'twoStroke' ? 2 : 1);
-  const puff = (at: number) => {
-    const ordinal = state.emitted++;
-    emit(
-      at,
-      PUFF.life[0] + sample(state.seed, ordinal, 31) * (PUFF.life[1] - PUFF.life[0]),
-      (sample(state.seed, ordinal, 47) * 2 - 1) * PUFF.spread,
-    );
-  };
+  const heavy = state.smokes === 'heavy';
   if (stopped) {
     if (!low || state.stoppedSince === undefined) state.stoppedSince = low ? start : crossing;
     if (!low || state.nextIdle === Infinity) {
-      state.nextIdle = (low ? start : crossing) + interval();
+      state.nextIdle = (low ? start : crossing) + interval(state, kind, true);
       state.burstCount = 0;
-    }
-    while (state.nextIdle <= clock + 1e-9) {
-      puff(state.nextIdle);
-      state.idle++;
-      state.nextIdle += interval();
     }
   } else {
     if (low && stoppedFor(state, crossing) >= PUFF.pullAway.minStop - 1e-9) {
+      const [least, most] = PUFF.pullAway.count;
       state.burstAt = crossing;
       state.burstCount =
-        PUFF.pullAway.count[0] +
-        Math.floor(
-          sample(state.seed, state.burst++, 61) *
-            (PUFF.pullAway.count[1] - PUFF.pullAway.count[0] + 1),
-        );
+        kind === 'petrol'
+          ? 1
+          : least + Math.floor(sample(state.seed, state.burst++, 61) * (most - least + 1));
       state.burstNext = 0;
     }
     state.stoppedSince = undefined;
-    state.nextIdle = Infinity;
+    if (low || state.nextIdle === Infinity)
+      state.nextIdle = (low ? crossing : start) + interval(state, kind, false);
     while (state.burstNext < state.burstCount) {
-      const i = state.burstNext;
       const at = burstDeadline(state);
       if (at > clock + 1e-9) break;
       state.burstNext++;
-      if (kind === 'diesel' || i % 2 === 0) puff(at);
+      puff(state, at, heavy || kind === 'diesel', emit);
     }
+  }
+  while (state.nextIdle <= clock + 1e-9) {
+    puff(state, state.nextIdle, heavy, emit);
+    state.idle++;
+    state.nextIdle += interval(state, kind, stopped);
   }
 }
 
@@ -246,12 +278,10 @@ export class PuffStore {
     this.slots[this.cursor] = puff;
     this.cursor = (this.cursor + 1) % PUFF.cap;
   }
-  advance(clock: number, dt: number, wind: Wind, perMeter: number, gust?: MetricGust) {
+  advance(clock: number, dt: number, wind: Wind, perMeter: number, gust?: MetricGust, blow?: Blow) {
     const gap = Math.max(0, clock - dt - (this.clock ?? clock - dt));
     this.clock = clock;
     if (!this.count) return;
-    const wx = windComponent(wind, 0),
-      wy = windComponent(wind, 1);
     for (let i = 0; i < this.slots.length; i++) {
       const p = this.slots[i];
       if (!p) continue;
@@ -262,7 +292,7 @@ export class PuffStore {
         this.count--;
       } else {
         const elapsed = Math.max(0, clock - Math.max(clock - dt, p.t0));
-        drift(p, elapsed, wx, wy, perMeter, gust);
+        drift(p, elapsed, wind, perMeter, gust, blow);
       }
     }
   }
@@ -355,7 +385,7 @@ export class PuffSelector {
       packet[at + 1] = lng;
       packet[at + 2] = lat;
       packet[at + 3] = Math.max(0, Math.min(1, (clock - p.t0) / p.life));
-      packet[at + 4] = p.kind === 'twoStroke' ? 1 : 0;
+      packet[at + 4] = puffLook(p.kind, p.thick);
     }
     return packet;
   }

@@ -15,7 +15,7 @@ import {
 import type { TilePoint } from '../raster/geometry';
 import { BirdPose } from './birds';
 import { PALAY_SHOW_SHARE } from './config';
-import { drawSeedOf, sample } from './exhaust';
+import { drawSeedOf, puffLook, sample } from './exhaust';
 import { unpackFootprints, type LifeGeometry } from './geometry';
 import { DRYING_STRIDE, insideRings } from './palay';
 import type { VisibleAgent } from './simulate';
@@ -47,8 +47,6 @@ export const FIELD_LIFE = {
 
 export const RAKER_LABEL = 'Person raking palay (simulated)';
 export const EMBER_LABEL = 'Burning straw (simulated)';
-/** The pale `twoStroke` exhaust: a third color has no bit to spare. */
-const SMOKE_KIND = 1;
 
 export type FieldTile = { tile: TileAddress; geo: LifeGeometry };
 export type FieldInput = {
@@ -330,7 +328,7 @@ function smoke(input: FieldInput, out: FieldFrame) {
       });
       if (!inBounds(bounds, plng, plat)) continue;
       // No owner: smoke isn't an exhaust, so no vehicle needs to be stamped for it.
-      out.puffs.push(-1, plng, plat, age, SMOKE_KIND);
+      out.puffs.push(-1, plng, plat, age, puffLook('straw', true));
       particles++;
       shown = true;
     }
