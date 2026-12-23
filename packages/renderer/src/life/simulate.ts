@@ -634,6 +634,8 @@ type RoadTurn = {
   out: number;
   /** How far it turns, radians, right being positive. */
   turn: number;
+  /** One line ends here and another starts, or a closed one starts again. */
+  joint: boolean;
   /** The road runs on roughly straight, so a bend round an obstacle carries across. */
   straight: boolean;
   /** Too sharp to drive round. */
@@ -2436,7 +2438,8 @@ export class TileLife {
       lane = this.mergeLane(m, line);
     out.delta = (entered && !ahead ? entered.offset : this.mergeLane(m, other)) - lane;
     out.half = handoffHalf(out.delta, Math.min(length, their));
-    if (other === line) return out;
+    // Only a point is left of a line in another tile (`enteredTurn`).
+    if (!turn.joint) return out;
     const own = this.laneBendOf(m, line, dir),
       theirs = this.laneBendOf(m, other, otherDir);
     if (!own && !theirs) return out;
@@ -2444,7 +2447,8 @@ export class TileLife {
       there = ahead ? turn.entry : their;
     const a = own ? bendAt(own, at) : 0,
       b = theirs ? bendAt(theirs, there) : 0;
-    if (Math.abs(b) > Math.abs(a)) {
+    // Of two that are alike, to either side, both lines keep to the right one.
+    if (Math.abs(b) > Math.abs(a) || (b > a && b === -a)) {
       out.carry = b - a;
       const run = (theirs ? bendSlope(theirs, there) : 0) - (own ? bendSlope(own, at) : 0);
       // Away from the vertex, whichever way that is.
@@ -2614,11 +2618,15 @@ export class TileLife {
     // A recovery trial can advance onto another line before rechecking its old corner.
     if (vertex < first || vertex > last) return;
     const { line, dir, entered } = m;
-    if (vertex === (dir === 1 ? first : last) || entered?.vertex === vertex) {
-      if (m.came !== undefined)
-        return this.jointTurn(m.came, line * 2 + (dir === 1 ? 0 : 1), vertex);
-      return entered?.vertex === vertex ? this.enteredTurn(m, entered) : undefined;
-    }
+    if (entered?.vertex === vertex)
+      return m.came === undefined
+        ? this.enteredTurn(m, entered)
+        : this.jointTurn(m.came, line * 2 + (dir === 1 ? 0 : 1), vertex);
+    if (vertex === (dir === 1 ? first : last))
+      // A line entered further on has nothing before its start, should a vehicle back up to it.
+      return m.came === undefined || entered
+        ? undefined
+        : this.jointTurn(m.came, line * 2 + (dir === 1 ? 0 : 1), vertex);
     if (vertex === (dir === 1 ? last : first)) {
       const next = m.routing?.plan?.exit ?? m.next;
       if (next === undefined || next < 0) return;
@@ -2662,8 +2670,9 @@ export class TileLife {
       inDir,
       outLine,
       outDir,
+      inLine !== outLine || from !== vertex - outDir,
     );
-    if (inLine === outLine) turn.before = turn.after = this.bendsOf(inLine)[vertex - this.first(inLine)]!; // prettier-ignore
+    if (!turn.joint) turn.before = turn.after = this.bendsOf(inLine)[vertex - this.first(inLine)]!; // prettier-ignore
     else turn.before = this.cornerRoom(inLine, from, Math.hypot(turn.x - c[from * 2]!, turn.y - c[from * 2 + 1]!)); // prettier-ignore
     this.turns.set(key, turn);
     return turn;
@@ -2684,6 +2693,7 @@ export class TileLife {
     inDir: 1 | -1,
     outLine: number,
     outDir: 1 | -1,
+    joint = inLine !== outLine,
   ): RoadTurn {
     const c = this.geo.coords;
     const x = c[vertex * 2]!,
@@ -2697,7 +2707,6 @@ export class TileLife {
       wy = flat ? 0 : (c[to * 2 + 1]! - y) / lo;
     const turn = Math.atan2(ux * wy - uy * wx, ux * wx + uy * wy),
       degrees = (Math.abs(turn) * 180) / Math.PI;
-    const joint = inLine !== outLine;
     return {
       id: this.turnCount++,
       x,
@@ -2710,6 +2719,7 @@ export class TileLife {
       after: joint ? this.cornerRoom(outLine, to, lo) : lo / 2,
       out: lo,
       turn,
+      joint,
       straight: !joint
         ? degrees < 45
         : vertex === (outDir === 1 ? this.first(outLine) : this.last(outLine))
@@ -2784,7 +2794,7 @@ export class TileLife {
       shiftOut = 0;
     // A boat has no lane of its own.
     if (m.kind === 'vehicle') {
-      const end = inLine === outLine ? turn.entry : this.lineLength(inLine) / this.perMeter;
+      const end = turn.joint ? this.lineLength(inLine) / this.perMeter : turn.entry;
       shiftIn = m.entered?.vertex === vertex ? m.entered.offset : this.mergeLane(m, inLine);
       shiftIn += this.bendOn(m, inLine, inDir, end);
       shiftOut = this.mergeLane(m, outLine) + this.bendOn(m, outLine, outDir, turn.entry);
@@ -2834,16 +2844,22 @@ export class TileLife {
       );
     const before = span(wantIn, past, turn.before),
       after = span(wantOut, back, turn.after);
-    // On the inside of a tight bend there may be no room for that: it turns further out, and the
-    // vehicle keeps beside it.
+    // On the inside of a tight bend there may be no room for that: it turns further out, at most
+    // where the middle of the road does, and the vehicle keeps beside it. Different lanes hardly
+    // meet where the road hardly turns: there it just swings over from one to the other.
     const lack = Math.max(
       0,
       Math.min(wantIn, reach / 2) - before - past,
       Math.min(wantOut, reach / 2) - after - back,
     );
-    const beside = lack / half;
+    const beside =
+      shiftIn !== shiftOut && Math.abs(turn.turn) < Math.PI / 4
+        ? 0
+        : Math.sign(half) *
+          Math.min(lack / Math.abs(half), Math.max(Math.abs(shiftIn), Math.abs(shiftOut)));
     const corner = cornerCurve(x, y, ux, uy, wx, wy, before, after, kerb, shiftIn - beside, shiftOut - beside); // prettier-ignore
     corner.radius -= Math.abs(beside);
+    corner.beside = beside;
     return corner;
   }
 
@@ -2858,7 +2874,12 @@ export class TileLife {
         ? m.curveLengthM
         : undefined;
     if (reduced !== undefined && reduced * pm < this.turnReach(turn, m.vehicle!))
-      curve = this.buildCorner(turn, curve.shiftIn, curve.shiftOut, reduced * pm);
+      curve = this.buildCorner(
+        turn,
+        curve.shiftIn + curve.beside,
+        curve.shiftOut + curve.beside,
+        reduced * pm,
+      );
     if (m.kind !== 'vehicle' || !this.laneTerrain || slight(curve)) return curve;
     return this.clearCorner(m, vertex, turn, curve, identity);
   }
@@ -2887,9 +2908,13 @@ export class TileLife {
         : 1;
     }
     if (this.cornerNear[vertex] === 1) return curve;
-    const { inLine, inDir, outLine, outDir } = turn;
+    const { inLine, inDir, outLine, outDir, joint } = turn;
     const site = this.scenes.curbSite(identity);
+    // The lane it had when it left the last line can differ from the one it has chosen since.
+    const from = m.entered?.vertex === vertex ? m.entered.offset : undefined;
+    // A turn out of another tile's line is its own (`enteredTurn`), so nobody else asks for it.
     const steady =
+      (joint || from === undefined) &&
       m.roadShift === undefined &&
       m.lat === undefined &&
       !m.maneuver &&
@@ -2897,10 +2922,9 @@ export class TileLife {
       site === undefined;
     // On one line, the lanes before and after it matter too. Where two lines meet, only those two
     // do: what follows isn't known yet on the way in, and the way round can't change in the middle.
-    const joint = inLine !== outLine;
     const came = joint ? undefined : m.came,
       next = joint ? undefined : (m.routing?.plan?.exit ?? m.next);
-    let key = `${turn.id}/${m.vehicle}/${m.chosenLane ?? m.lane}/${came}/${next}`;
+    let key = `${turn.id}/${m.vehicle}/${m.chosenLane ?? m.lane}/${from}/${came}/${next}`;
     if (steady) {
       const known = this.clearCorners.get(key);
       if (known) return known;
@@ -2967,8 +2991,8 @@ export class TileLife {
       for (const [reachIn, reachOut] of tries) {
         const other = this.buildCorner(
           turn,
-          curve.shiftIn,
-          curve.shiftOut,
+          curve.shiftIn + curve.beside,
+          curve.shiftOut + curve.beside,
           full,
           reachIn,
           reachOut,
@@ -3115,12 +3139,16 @@ export class TileLife {
 
   /**
    * How much further along the route a vehicle gets than it drives, inside a turn it is taking; at
-   * most `most`.
+   * most `most`. A turn tighter than its lane lies inside it swings the whole body back round, which
+   * is a longer way than the route's, so there it gets less far.
    */
   private innerPace(m: Mover, most: number): number {
-    const corner = most > 1 ? this.cornerOn(m) : undefined;
+    const corner = this.cornerOn(m);
     if (!corner || slight(corner)) return 1;
-    const pace = (corner.before + corner.after) / corner.length || 1;
+    const { before, after, length, radius, beside, turn } = corner;
+    const swung = radius < 0 ? Math.abs(beside * turn) - length : 0;
+    if (swung > before + after) return Math.min(most, (before + after) / swung);
+    const pace = (before + after) / length || 1;
     return Math.max(1, Math.min(FILLET.innerPace, most, pace));
   }
 
@@ -5347,9 +5375,7 @@ export class TileLife {
 
   /** At a line's end: consume a remembered exit, else keep the existing non-motor routing. */
   private turn(m: Mover) {
-    const vertex = m.from,
-      previous = m.from - m.dir;
-    const offset = m.vehicle && m.kind === 'vehicle' ? this.mergeLane(m) : 0;
+    const vertex = m.from;
     if (m.vehicle) m.came = m.line * 2 + (m.dir === 1 ? 1 : 0);
     const options = this.exitOptions(m, m.from);
     if (!options.length && m.kind === 'vehicle' && this.geo.oneway?.[m.line]) {
@@ -5435,21 +5461,29 @@ export class TileLife {
           ? { ...m.junctionRoute, exits: m.junctionRoute.exits.slice(1) }
           : undefined;
     const target = this.directedExit(code, vertex);
+    m.entered = m.vehicle && this.arrival(m, m.line, m.dir, code).entered;
     m.line = target.line;
     m.from = target.vertex;
     m.dir = target.dir;
-    if (
-      m.kind === 'vehicle' &&
-      target.vertex !== this.first(target.line) &&
-      target.vertex !== this.last(target.line)
-    )
-      m.entered = {
-        vertex: target.vertex,
-        x: this.geo.coords[previous * 2]!,
-        y: this.geo.coords[previous * 2 + 1]!,
-        offset,
-      };
-    else m.entered = undefined;
+  }
+
+  /** What a vehicle that leaves `line` at its end for `exit` will know of it, for its corner there. */
+  arrival(m: Mover, line: number, dir: 1 | -1, exit: number): Pick<Mover, 'came' | 'entered'> {
+    const end = dir === 1 ? this.last(line) : this.first(line),
+      { coords } = this.geo;
+    const { line: out, vertex } = this.directedExit(exit, end);
+    const within = m.kind === 'vehicle' && vertex !== this.first(out) && vertex !== this.last(out);
+    return {
+      came: line * 2 + (dir === 1 ? 1 : 0),
+      entered: within
+        ? {
+            vertex,
+            x: coords[(end - dir) * 2]!,
+            y: coords[(end - dir) * 2 + 1]!,
+            offset: this.mergeLane(m, line),
+          }
+        : undefined,
+    };
   }
 
   /** Reservations, valid plans and remembered exits share the same legal priority. */
@@ -8053,6 +8087,7 @@ export class TileLife {
         m.vehicle && distance > 0
           ? this.innerPace(m, Math.min(this.caps[i]! * dt, seamRoom) / distance)
           : 1;
+      const swung = Math.min(1, inner);
       // Unguarded craft have no rejected trials; avoid allocating rollback snapshots for them.
       if (
         m.vehicle &&
@@ -8295,7 +8330,7 @@ export class TileLife {
                 restoreMover(m, before);
                 m.curveLengthM = Math.max(2, effective - dt * steeringSpeed);
                 m.curveCorner = corner;
-                moved = this.advance(m, distance * share, true, this.enteredExits);
+                moved = this.advance(m, distance * share * swung, true, this.enteredExits);
                 this.trialYaw(m, before, moved);
                 const pose = this.pose(m),
                   spec = VEHICLES[m.vehicle];
@@ -8404,7 +8439,7 @@ export class TileLife {
               moved = -retreat;
               if (steering) this.steerMoved(m, before, moved);
             } else {
-              const portion = distance * share!;
+              const portion = distance * share! * swung;
               moved = this.advance(
                 m,
                 steering ? this.steerForward(m, before, portion) : portion,

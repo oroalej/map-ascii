@@ -23,6 +23,7 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
     distance = m.d,
     traveled = 0,
     consumed = 0,
+    arrival: Pick<Mover, 'came' | 'entered'> = m,
     x = m.x,
     y = m.y;
   for (let n = 0; n < 256 && traveled <= reach; n++) {
@@ -31,6 +32,7 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
       const exit = life.seamExit(m, line, dir, consumed);
       if (exit === undefined) break;
       const target = life.directedExit(exit, from);
+      if (m.vehicle) arrival = life.arrival(m, line, dir, exit);
       consumed++;
       line = exit >> 1;
       dir = exit & 1 ? -1 : 1;
@@ -69,6 +71,8 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
           from,
           dir,
           d: distance + probe * length,
+          came: arrival.came,
+          entered: arrival.entered,
           next: line === m.line ? m.next : undefined,
           routing: line === m.line || !m.routing ? m.routing : { ...m.routing, plan: undefined },
           junctionRoute:

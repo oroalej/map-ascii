@@ -130,6 +130,8 @@ export type Corner = {
   /** How far right of the middle of either road it starts and ends. */
   shiftIn: number;
   shiftOut: number;
+  /** How much further out than its lane it runs, for want of room on the inside of the turn. */
+  beside: number;
   /** How far the road turns, radians, right being positive. */
   turn: number;
   /** Its least radius, and its length. */
@@ -202,6 +204,7 @@ export function cornerCurve(
     after,
     shiftIn,
     shiftOut,
+    beside: 0,
     turn,
     radius: Infinity,
     length: 0,
