@@ -19,7 +19,10 @@ import { STALLS } from './figures/stalls';
 export const Role = {
   /** Not part of it. */
   none: 0,
-  /** Nothing drawn, but the ground is kept clear of it, so it stands apart. */
+  /**
+   * Nothing drawn, but the ground is kept clear of it, so it stands apart. With a character it is
+   * the road in the light of a brake lamp, which shows in the dark.
+   */
   clear: 1,
   /** In its paint: a body, a shirt, a coat, feathers. */
   paint: 2,
@@ -55,8 +58,9 @@ export const Role = {
   /** A fan, turning; and cloth in its third color, which ripples as it drives. */
   spin: 25,
   cloth: 26,
-  /** A blinker while it is lit, beside whom it belongs to (`lamped`). */
+  /** A blinker while it is lit, beside whom it belongs to, and a brake lamp (`lamped`). */
   signal: 27,
+  brake: 28,
 } as const;
 export type Role = number;
 
@@ -302,7 +306,7 @@ export function craftStamp(
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
     const lamp = lamps.get(row * cols + col);
-    if (lamp && outlined) return [lamp, '*'];
+    if (lamp && outlined) return [lamp, lamp < Role.tail ? '*' : ':'];
     const [left, right, up, down] = [
       !has(col - 1, row),
       !has(col + 1, row),
@@ -452,12 +456,22 @@ export function layered(arts: readonly Art[]): Art {
   return all.map(([glyphs, roles]) => [glyphs!.join(''), roles!.join('')]);
 }
 
-/** What burns on a vehicle: its blinkers, and with `tails` that many lamps behind. */
-export type Lamps = { left?: boolean; right?: boolean; tails?: 0 | 1 | 2 };
+/**
+ * What burns on a vehicle: its blinkers, `tails` lamps behind, and whether it brakes. With `ends` of
+ * 1 it is a few characters in all: it blinks in front only, where its own corner turns amber too.
+ */
+export type Lamps = {
+  left?: boolean;
+  right?: boolean;
+  ends?: 1 | 2;
+  tails?: 0 | 1 | 2;
+  brake?: boolean;
+};
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
  * one character that changes its color would be lost on it, and a motorcycle has none to spare.
+ * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it.
  */
 export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
   // One more all round, so a blinker too is kept clear of the ground.
@@ -491,22 +505,44 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
     };
     return among.reduce((best, i) => (apart(i) < apart(best) ? i : best));
   };
-  if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;
-  if (lamps.tails === 2)
+  // A character's own reach along its way, and across it.
+  const reach = Math.abs(cos) + Math.abs(sin) * tall,
+    step = Math.abs(cos) * tall + Math.abs(sin);
+  if (lamps.brake) {
+    const lit = new Set([left, right].map((side) => nearest(body, rear, side)));
+    for (const i of lit) cells[i * 2] = 35;
+    // Whatever else has nothing behind it.
+    const [dx, dy] = [Math.round(cos), Math.round(sin)];
+    for (const i of body) {
+      const behind = cells[(i - dy * cols - dx) * 2 + 1]!;
+      if (behind > Role.clear || lit.has(i) || placeOf(i)[0] > rear + reach) continue;
+      lit.add(i);
+      cells[i * 2] = 61;
+    }
+    for (const i of lit) {
+      cells[i * 2 + 1] = Role.brake;
+      const back = (i - dy * cols - dx) * 2;
+      if (cells[back + 1]! <= Role.clear) [cells[back], cells[back + 1]] = [58, Role.clear];
+    }
+  } else if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;
+  else if (lamps.tails === 2)
     for (const side of [0, 1]) {
       const at = nearest(body, rear, side ? right : left) * 2;
-      cells[at] = 42;
+      cells[at] = 58;
       cells[at + 1] = Role.tail + side;
     }
-  const beside = Array.from({ length: cols * rows }, (_, i) => i).filter(
-    (i) => cells[i * 2 + 1]! <= Role.clear && i % cols && (i + 1) % cols && i >= cols && i < cols * (rows - 1), // prettier-ignore
-  );
-  // A character's own reach across its way.
-  const step = Math.abs(cos) * tall + Math.abs(sin);
+  // All it touches: whatever its shape, a blinker further off would be a thing of its own.
+  const beside = [
+    ...new Set(
+      body.flatMap((i) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => i + dy * cols + dx))),
+    ),
+  ].filter((i) => cells[i * 2 + 1]! <= Role.clear);
   const inset = (front - rear) * 0.12;
   for (const side of [-1, 1]) {
     if (!(side < 0 ? lamps.left : lamps.right)) continue;
-    for (const u of [front - inset, rear + inset]) {
+    if (lamps.ends === 1)
+      cells[nearest(body, front, side < 0 ? left : right) * 2 + 1] = Role.signal;
+    for (const u of [front - inset, rear + inset].slice(0, lamps.ends)) {
       const at = nearest(beside, u, side < 0 ? left - step : right + step);
       cells[at * 2] = 42;
       cells[at * 2 + 1] = Role.signal;

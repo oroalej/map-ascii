@@ -68,7 +68,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
 
 describe('accepted vehicle effects', () => {
-  it.each([0, 0.6])('freezes inspected transit hazards from phase %s', (start) => {
+  it.each([0, 0.4])('freezes inspected transit hazards from phase %s', (start) => {
     const { world, lives } = fixture(true);
     const life = lives[0]!;
     const m = continuityMover(life, 1000);
@@ -87,7 +87,7 @@ describe('accepted vehicle effects', () => {
       { id: selected.inspectionId!, revision: 1, time: world.signalClock },
       world.signalClock,
     );
-    for (let frame = 0; frame < 18; frame++) world.step(1 / 30);
+    for (let frame = 0; frame < 12; frame++) world.step(1 / 30);
     expect(blinkOn(0, world.signalClock)).toBe(!on);
     expect(
       world.visible(21, 1, center).find((a) => a.inspectionId === selected.inspectionId)!.lamps,
@@ -256,6 +256,7 @@ describe('accepted vehicle effects', () => {
       sourceId: state.sourceId!,
       vehicle: 'bus',
       kind: 'diesel',
+      thick: false,
       x: 20,
       y: 30,
       vx: 0,
@@ -289,6 +290,7 @@ describe('accepted vehicle effects', () => {
       sourceId: vehicleEffects(m)!.sourceId!,
       vehicle: 'bus',
       kind: 'diesel',
+      thick: false,
       x: m.x,
       y: m.y,
       vx: 0,
@@ -438,6 +440,7 @@ describe('accepted vehicle effects', () => {
           life: 2,
           vehicle: 'bus',
           kind: 'diesel',
+          thick: false,
         });
     });
     const center = tileToLngLat(left, { x: 1000, y: 2000 });
@@ -485,6 +488,7 @@ describe('accepted vehicle effects', () => {
         life: 0.2,
         vehicle: 'bus',
         kind: 'diesel',
+        thick: false,
       });
     world.visible(20, 1, center);
     expect(select).not.toHaveBeenCalled();
