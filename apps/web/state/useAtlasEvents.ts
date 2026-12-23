@@ -14,13 +14,14 @@ export const PLACE_ZOOM = 17.5;
  * events):
  * - landmarks with facts respond to hover and click; clicks keep the current camera;
  * - the selection in the store (from clicks, search, or the URL) drives the renderer's;
- * - Esc cancels a flight and closes the facts dialog.
+ * - following someone pauses a tour and clears the selection;
+ * - Esc gets off a ride, or else cancels a flight and closes the facts dialog.
  */
 export function useAtlasEvents() {
   const atlas = useAtlasInstance((s) => s.atlas);
 
   useEffect(() => {
-    useUiStore.setState({ lifeHover: null, hover: null, ready: false });
+    useUiStore.setState({ lifeHover: null, hover: null, following: null, ready: false });
     if (!atlas) return;
     const mapSelection = (id: string | null) => (id?.startsWith('dish/') ? null : id);
     const offReady = atlas.on('ready', () => useUiStore.setState({ ready: true }));
@@ -45,6 +46,18 @@ export function useAtlasEvents() {
     const offLifeHover = atlas.on('lifehover', (hover) => {
       useUiStore.setState({ lifeHover: hover.label === null ? null : hover });
     });
+    const offFollow = atlas.on('followchange', ({ label, reason }) => {
+      if (label !== null) {
+        tourControls.grab();
+        if (useAtlasStore.getState().selectedId !== null) selectPlace(null);
+        useUiStore.setState({ following: { label } });
+        return;
+      }
+      const last = useUiStore.getState().following;
+      useUiStore.setState({
+        following: reason === 'lost' && last ? { label: last.label, lost: true } : null,
+      });
+    });
     const offSelection = useAtlasStore.subscribe((s, prev) => {
       if (s.selectedId === prev.selectedId) return;
       atlas.setSelected(mapSelection(s.selectedId));
@@ -53,9 +66,10 @@ export function useAtlasEvents() {
     return () => {
       offReady();
       offLost();
-      useUiStore.setState({ ready: false });
+      useUiStore.setState({ ready: false, following: null });
       offHover();
       offLifeHover();
+      offFollow();
       offClick();
       offSelection();
     };
@@ -65,6 +79,13 @@ export function useAtlasEvents() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const current = useAtlasInstance.getState().atlas;
+      const { following } = useUiStore.getState();
+      if (current && following && !following.lost) {
+        // The first press only gets off the ride; useTourPlayer.ts leaves it alone too.
+        e.preventDefault();
+        current.stopFollowing();
+        return;
+      }
       // A non-animated camera update ends any flight where it is.
       if (current) current.setCamera(current.getCamera());
       selectPlace(null);

@@ -77,6 +77,22 @@ const due = (now: number, anchor: number, interval: number) =>
 export const stillDue = (now: number, drawnAt: number, costMs: number, everyMs = STILL_FRAME_MS) =>
   due(now, drawnAt, Math.min(STILL_MOST_MS, Math.max(everyMs, costMs / STILL_SHARE)));
 
+/** A followed camera moves no faster than this share of a slow machine's time allows, ms. */
+const FOLLOW_REST = 1.5,
+  FOLLOW_MOST_MS = 250;
+/**
+ * How long a camera that follows someone waits between moves. Each one redraws the whole picture,
+ * `costMs`; between them only whoever moves is drawn, so a slow machine keeps some time to itself.
+ */
+export const followInterval = (costMs: number, light = false) =>
+  Math.max(
+    light ? ACTIVE_FRAME_MS : IDLE_FRAME_MS,
+    costMs > IDLE_FRAME_MS ? Math.min(FOLLOW_MOST_MS, costMs * FOLLOW_REST) : 0,
+  );
+/** Whether that camera may move at `now`. */
+export const followDue = (now: number, movedAt: number, costMs: number, light = false) =>
+  due(now, movedAt, followInterval(costMs, light));
+
 /**
  * The anchor after drawing at `now`. A frame drawn late keeps the ideal phase, so the next one
  * isn't pushed back: a 90 or 100 Hz display alternates one and two ticks and averages the cap,

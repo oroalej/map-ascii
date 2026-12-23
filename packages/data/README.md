@@ -8,16 +8,16 @@ The pipeline is city-agnostic. It reads each city pack from `packages/content/ci
 pnpm data:build                              # every registered city
 pnpm data:build -- --city naga               # one city
 pnpm data:build -- --city naga --offline     # cached downloads only
-pnpm data:build -- --city naga --refresh     # download OSM data again (saved copies are otherwise kept)
+pnpm data:build -- --city naga --refresh     # download OSM and Overture data again (saved copies are otherwise kept)
 pnpm data:build -- --city naga --from 03     # rerun from a step (earlier outputs must exist)
 ```
 
 | Step | Does |
 |---|---|
-| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), and the Copernicus DEM GLO-90 tiles for the region into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
+| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), the Copernicus DEM GLO-90 tiles for the region, and (with `open_buildings`) Overture's buildings that OSM lacks into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
 | `02-convert` | OSM → GeoJSON (`osmtogeojson`); derive the sea (from the coastline), province label points, and terrain bands (from the DEM); derive the boundary bbox, region bounds, default view (the `focus` feature, else the boundary centroid), and attribution |
 | `03-normalize` | Map OSM tags to atlas classes, tile layers, and zoom bands, and compute heights, widths, ids, OSM dates, and subdivisions (mapped boundaries, else approximate areas from `place` nodes) |
-| `04-merge-content` | Join landmarks by `osm_id`, add plan-view parts from `plans/`, merge landcover and site details, then place cemetery rows around reserved obstacles; write `<city>.art.json` from `art/` and stage the detail-layout fingerprints |
+| `04-merge-content` | Join landmarks by `osm_id`, add plan-view parts from `plans/`, merge landcover and site details, place cemetery rows around reserved obstacles, then fill in the `open_buildings` OSM lacks; write `<city>.art.json` from `art/` and stage the detail-layout fingerprints |
 | `05-tiles` | Build `<city>.pmtiles` (z6–z16) with tippecanoe, and publish it with `<city>.meta.json`, `<city>.subdivisions.json` and the smoke-only `<city>.detail-layouts.json` in `apps/web/public/tiles/` |
 | `06-search-index` | Build `<city>.search-index.json`: entries plus a serialized MiniSearch index |
 | `07-processions` | Bake optional event routes, widths and ground permissions into `<city>.processions.json` |

@@ -6,6 +6,7 @@ import {
   ACTIVE_MS,
   animationDue,
   cameraDue,
+  followDue,
   frameInterval,
   LIGHT_FRAME_MS,
   LIVELY_FRAME_MS,
@@ -21,6 +22,16 @@ import {
   stillDue,
   watchVisibility,
 } from './pacing';
+
+it('moves a following camera with the animation, and less often where a picture is slow', () => {
+  expect(followDue(1033, 1000, 17)).toBe(true);
+  expect(followDue(1017, 1000, 17)).toBe(false);
+  expect(followDue(1017, 1000, 17, true)).toBe(true);
+  expect(followDue(1100, 1000, 100)).toBe(false);
+  expect(followDue(1150, 1000, 100)).toBe(true);
+  // Never so seldom that they leave the picture.
+  expect(followDue(1250, 1000, 500)).toBe(true);
+});
 
 describe('animationDue', () => {
   const watching = { reducedMotion: false, watched: true };

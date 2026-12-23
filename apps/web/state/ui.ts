@@ -28,6 +28,8 @@ export type UiState = {
   factsVisible: boolean;
   hover: { feature: FeatureInfo; point: [number, number] } | null;
   lifeHover: Exclude<LifeHover, { label: null }> | null;
+  /** Who the camera rides along with; `lost` once they went away, until the notice times out. */
+  following: { label: string; lost?: true } | null;
   legendFocus: LegendEntryId | null;
   /** The selected feature as last picked, if it was picked on the map. */
   picked: FeatureInfo | null;
@@ -52,6 +54,7 @@ export const useUiStore = create<UiState>()(() => ({
   factsVisible: false,
   hover: null,
   lifeHover: null,
+  following: null,
   legendFocus: null,
   picked: null,
   meta: null,
