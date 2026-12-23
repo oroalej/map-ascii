@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
-import { LifeWorld, type Mover } from './simulate';
+import { LifeWorld, TileLife, type Mover } from './simulate';
 import { metersPerUnit } from '../raster/geometry';
 import { worldTiles } from './testing/scenarios';
 import type { CraftType } from './vehicles';
@@ -199,5 +199,140 @@ describe.each(['motorcycle', 'car', 'jeepney'] as const)('the way a %s goes', (v
         .reduce((a, p) => (Math.abs(p.along - along) < Math.abs(a.along - along) ? p : a)).right;
     expect(beside(first.end, 0, (along[0] + along[1]) / 2)).toBeLessThan(0.8);
     expect(beside(second.end, 5, (before[0] + before[1]) / 2)).toBeLessThan(0.6);
+  });
+});
+
+/** A car driven step by step from the start of line 0 into the exit `next`, and its poses, metres. */
+function driven(
+  lines: { points: Point[]; width: number; kind?: LifeLine; oneway?: 1 }[],
+  next: number,
+  steps: number,
+  prepare?: (life: TileLife) => void,
+) {
+  const b = new LifeBuilder();
+  lines.forEach(({ points, width, kind, oneway }, i) =>
+    b.line(points, kind ?? LifeLine.roadMid, width, i + 1, oneway),
+  );
+  const life = new TileLife(tile, b.finish(), 1);
+  life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
+  (life as unknown as { parkingLines: Set<number> }).parkingLines.clear();
+  life.scenes.sites.length = 0;
+  prepare?.(life);
+  const [from, to] = lines[0]!.points as [Point, Point];
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const m: Mover = {
+    kind: 'vehicle',
+    vehicle: 'car',
+    line: 0,
+    from: 0,
+    dir: 1,
+    d: 0,
+    ...from,
+    hx: (to.x - from.x) / length,
+    hy: (to.y - from.y) / length,
+    speed: 4 * pm,
+    v: 3 * pm,
+    paint: 0,
+    lane: 0.9,
+    pause: 0,
+    rank: 0,
+    next,
+  };
+  life.movers.push(m);
+  const poses = Array.from({ length: steps }, () => {
+    life.step(1 / 30);
+    const { x, y, hx, hy } = life.pose(m);
+    const road = Math.hypot(x - m.x, y - m.y) / pm;
+    return { x: x / pm, y: y / pm, h: Math.atan2(hy, hx), line: m.line, road };
+  });
+  return { life, m, poses };
+}
+function largest(poses: { x: number; y: number; h: number }[]) {
+  let moved = 0,
+    turned = 0;
+  poses.slice(1).forEach((b, i) => {
+    const a = poses[i]!;
+    moved = Math.max(moved, Math.hypot(b.x - a.x, b.y - a.y));
+    turned = Math.max(turned, Math.abs(wrap(b.h - a.h)));
+  });
+  return { moved, turned };
+}
+
+describe('where a car joins a road', () => {
+  /** A side road that runs into a wider through road, halfway along it. */
+  const merge = (turn: number, room = 6) => {
+    const side = path(start, 0, [40]),
+      before = path(side.end, turn + 180, [room]);
+    return [
+      { points: side.points, width: 6 },
+      {
+        points: [before.end, ...path(side.end, turn, [room, 60]).points],
+        width: 14,
+        kind: LifeLine.roadMajor,
+      },
+    ];
+  };
+
+  it.each([4, -8, 20, -40])('swings over to its lane at %s degrees, near its road', (turn) => {
+    const { poses, m } = driven(merge(turn), 2, 600);
+    expect(m.line).toBe(1);
+    expect(largest(poses).moved).toBeLessThan(0.3);
+    // Half the wider road at most.
+    expect(Math.max(...poses.map(({ road }) => road))).toBeLessThan(7);
+  });
+
+  it('stays beside its road when it backs up past where it joined', () => {
+    const { life, m } = driven(merge(80, 12), 2, 1);
+    const { x, y } = path({ x: life.geo.coords[4]!, y: life.geo.coords[5]! }, 80, [3]).end;
+    Object.assign(m, {
+      line: 1,
+      from: 2,
+      d: 3 * pm,
+      x,
+      y,
+      hx: Math.cos(80 * DEG),
+      hy: Math.sin(80 * DEG),
+      next: undefined,
+      came: 1,
+      entered: { vertex: 3, x: start.x, y: start.y, offset: 1.5 },
+    });
+    const pose = life.pose(m);
+    expect(Math.hypot(pose.x - m.x, pose.y - m.y) / pm).toBeLessThan(7);
+  });
+
+  it('settles on one side where two roads pass their obstacles equally far to either', () => {
+    const first = path(start, 0, [40]),
+      second = path(first.end, 5, [60]);
+    const { poses, m } = driven(
+      [first, second].map(({ points }) => ({ points, width: 8 })),
+      2,
+      600,
+      (life) => {
+        type Bends = { laneBendOf(m: Mover, line: number): Float32Array };
+        const bends = [-2.5, 2.5].map((shift) => new Float32Array(200).fill(shift));
+        vi.spyOn(life as unknown as Bends, 'laneBendOf').mockImplementation((_, i) => bends[i]!);
+      },
+    );
+    expect(m.line).toBe(1);
+    expect(largest(poses).moved).toBeLessThan(0.3);
+  });
+
+  it('is drawn no faster than it drives round a bend too tight for its lane', () => {
+    const { points } = path(start, 0, [40, 0.6, 0.5, 60], [10, 80, 10]);
+    const { poses, m } = driven([{ points, width: 10 }], 0, 750);
+    expect(m.from).toBe(3);
+    const { moved, turned } = largest(poses);
+    expect(moved * 30).toBeLessThan(5);
+    expect(turned).toBeLessThan(6);
+  });
+
+  it('goes round a closed road past its own start', () => {
+    // It ends on a short leg after a turn, and starts on a long one.
+    const points = [...path(start, 0, [30, 30, 27, 27], [90, 90, 90]).points, start];
+    const { poses, m } = driven([{ points, width: 8, oneway: 1 }], 0, 1500);
+    expect(m.came).toBe(1);
+    const { moved, turned } = largest(poses);
+    expect(moved).toBeLessThan(0.3);
+    expect(turned).toBeLessThan(12);
   });
 });

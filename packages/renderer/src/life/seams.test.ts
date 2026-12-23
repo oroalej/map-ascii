@@ -71,6 +71,56 @@ describe('runtime geographic seam handover', () => {
     },
   );
 
+  type XY = [number, number];
+  it.each<[string, XY, XY, XY, boolean]>([
+    // The junction lies just past the edge, or just before it: the nose is halfway round there.
+    ['into a square turn', [3200, 2000], [4100, 2000], [4100, 2900], true],
+    ['out of a square turn', [4092, 1100], [4092, 2000], [4992, 2000], true],
+    ['round a bend at the edge', [3196, 2000], [4096, 2000], [4785, 2578], false],
+  ])('hands a car over the seam on its way %s', (_, first, corner, last, junction) => {
+    const entries = [left, right].map((tile) => {
+      const b = new LifeBuilder();
+      const [from, via, to] = [first, corner, last].map(([x, y]) => ({
+        x: x - (tile.x - left.x) * 4096,
+        y,
+      })) as [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
+      if (junction) {
+        b.line([from, via], LifeLine.roadMajor, 8, 77);
+        b.line([via, to], LifeLine.roadMajor, 8, 88);
+      } else b.line([from, via, to], LifeLine.roadMajor, 8, 77);
+      return { key: `${tile.x}`, tile, life: b.finish() };
+    });
+    const { world, lives } = fixture(entries),
+      [source, target] = lives as [TileLife, TileLife],
+      pm = source.perMeter;
+    for (const life of lives) {
+      life.parked.length = life.stalls.length = life.gatherers.length = 0;
+      life.scenes.sites.length = 0;
+    }
+    const m = continuityMover(source, 0),
+      hx = Math.sign(corner[0] - first[0]),
+      hy = Math.sign(corner[1] - first[1]);
+    Object.assign(m, {
+      d: 900 - 25 * pm,
+      x: corner[0] - hx * 25 * pm,
+      y: corner[1] - hy * 25 * pm,
+      hx,
+      hy,
+      lane: 0.9,
+      next: junction ? 2 : undefined,
+    });
+    source.movers.push(m);
+    let refused = 0;
+    for (let frame = 0; frame < 450 && source.movers.includes(m); frame++) {
+      const seam = seamAhead(source, m, [], 20 * pm);
+      if (seam?.preview.line === 1) expect(seam.preview.came).toBe(1);
+      if (seam && !target.projectFrom(seam.preview, source, { insideTile: true })) refused++;
+      world.step(1 / 30);
+    }
+    expect(refused).toBe(0);
+    expect(target.movers).toContain(m);
+  });
+
   it('previews a unique turnable future exit and discovers both junctions without choosing a route', () => {
     const pm = 1 / metersPerUnit(left),
       builder = new LifeBuilder(),

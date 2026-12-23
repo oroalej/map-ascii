@@ -236,9 +236,10 @@ export function projectMover(
       rejection = 'directionCraft';
       continue;
     }
-    // Someone still coming round a bend is matched by the way they are walking.
-    const heading = m.bend ? m : oldPose;
-    if (!m.train && ((heading.hx * dx + heading.hy * dy) * dir) / length < bearing) {
+    // Someone still coming round a bend is matched by the way they are walking. A vehicle's nose
+    // leaves its road in a corner, so it may also match by its road. Its pose is compared below.
+    const along = (h: { hx: number; hy: number }) => ((h.hx * dx + h.hy * dy) * dir) / length;
+    if (!m.train && along(m.bend ? m : oldPose) < bearing && !(m.vehicle && along(m) >= bearing)) {
       rejection = 'pose';
       continue;
     }
