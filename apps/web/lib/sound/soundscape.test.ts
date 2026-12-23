@@ -369,7 +369,7 @@ it('presses a traffic light: clicks while it clears cut nothing short, one that 
   context.state = 'running';
   const play = vi.spyOn(Player.prototype, 'play');
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
-  const press = async (went: 'changed' | 'busy' | 'broke' | 'mended', lng = 0) => {
+  const press = async (went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended', lng = 0) => {
     emit('interact', { kind: 'signal', went, lng, lat: 0 } satisfies Interaction);
     await vi.advanceTimersByTimeAsync(100);
   };
@@ -379,6 +379,9 @@ it('presses a traffic light: clicks while it clears cut nothing short, one that 
   await press('busy');
   expect(cut()).toEqual([false, false, false]);
   await press('broke');
+  expect(cut()).toEqual([true, true, true, false]);
+  // More clicks are silent, and let it run down.
+  await press('dead');
   expect(cut()).toEqual([true, true, true, false]);
   play.mockClear();
   // It works again by itself: heard only from close by, and not by who isn't listening.

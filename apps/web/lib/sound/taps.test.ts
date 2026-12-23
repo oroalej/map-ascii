@@ -214,7 +214,7 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
 });
 
 it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {
-  const press = (went: 'changed' | 'busy' | 'broke' | 'mended', past = false) =>
+  const press = (went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended', past = false) =>
     answer({ kind: 'signal', went, ...at }, {}, { past });
   const [button, relay] = press('changed');
   expect([button!.name, relay!.name]).toEqual(['button', 'relay']);
@@ -223,6 +223,7 @@ it('presses a traffic light: its relay follows, unless it is still clearing or b
   expect(press('busy')[0]!.gain).toBeLessThan(button!.gain ?? 1);
   // A dead button doesn't beep.
   expect(names(press('broke'))).toEqual(['falter']);
+  expect(press('dead')).toEqual([]);
   expect(names(press('mended'))).toEqual(['relay', 'hum']);
   expect(press('mended')[1]!.gain).toBeLessThan(1);
   expect(press('changed', true)).toEqual([]);

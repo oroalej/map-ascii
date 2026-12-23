@@ -103,7 +103,7 @@ describe('signals', () => {
     expect(until - 1.6).toBeGreaterThan(FAULT.seconds - 0.5);
     expect(until - 1.6).toBeLessThanOrEqual(FAULT.seconds);
     // More clicks don't keep it broken.
-    expect(presses.press(0, false, 5)).toBe('busy');
+    expect(presses.press(0, false, 5)).toBe('dead');
     expect(presses.offsets[key]!.broken).toBe(until);
     const at = (clock: number) => signalState(0, clock, false, presses.offsets);
     const heads = (clock: number) => (['a', 'b'] as const).map((g) => signalLight(at(clock), g));

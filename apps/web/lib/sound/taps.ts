@@ -246,9 +246,11 @@ function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answe
       return [{ name: 'button' }, { name: 'relay', after: 0.45 }];
     case 'busy':
       return [{ name: 'button', gain: 0.7 }];
-    // Its button is dead at once.
+    // Its button is dead at once, and stays so.
     case 'broke':
       return [{ name: 'falter' }];
+    case 'dead':
+      return [];
     case 'mended':
       return [{ name: 'relay' }, { name: 'hum', rate: 1.3, gain: 0.5, after: 0.08 }];
   }

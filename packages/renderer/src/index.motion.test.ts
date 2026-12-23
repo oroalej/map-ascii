@@ -1851,7 +1851,7 @@ describe('live motion preference', () => {
           tap(light);
           run(200);
         }
-        expect(signals(heard)).toEqual(['changed', 'busy', 'busy', 'busy', 'broke', 'busy']);
+        expect(signals(heard)).toEqual(['changed', 'busy', 'busy', 'busy', 'broke', 'dead']);
         const { faults } = atlas.getSurroundings();
         expect(faults).toHaveLength(1);
         const [x, y] = atlas.project([faults[0]!.lng, faults[0]!.lat]);
