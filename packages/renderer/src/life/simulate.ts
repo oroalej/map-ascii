@@ -322,6 +322,7 @@ import { crossingBarriers, RAIL_CROSSING, RailCrossings } from './rail-crossings
 import { SignalControl, SignalPresses, signalState, type SignalOffsets } from './signals';
 import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
 import { fillet, filletLength, curvePose, type Pose, type Curve } from './curves';
+import { swingFrom, swingPose, type Swing } from './swing';
 import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
 import { bendAt, laneBend, LANE_BEND, type LaneTerrain } from './lane-clearance';
 import {
@@ -662,6 +663,8 @@ export type Mover = {
   guardWait?: number;
   /** People turning round where they stand: the facing they turned from, and seconds left. */
   turning?: { hx: number; hy: number; left: number };
+  /** Vehicles and boats: still drawn coming about to where they are (life/swing.ts). */
+  swing?: Swing;
   /** Walkers: `walked` when they last turned back from a blocked way (`WALK_RECOVERY`), or home. */
   turnedAt?: number;
   /** Dogs and cats: where they live (life/pet-habits.ts), from their first step in this tile. */
@@ -1524,6 +1527,11 @@ export class TileLife {
       m.laneCooldown = preview.laneCooldown;
       m.filterRetry = preview.filterRetry;
       m.roadScan = preview.roadScan;
+    }
+    if (m.swing) {
+      const f = frameBetween(source.tile, this.tile);
+      m.swing.x = f.x + m.swing.x * f.scale;
+      m.swing.y = f.y + m.swing.y * f.scale;
     }
     m.curveLengthM = preview.curveLengthM;
     m.curveCorner = preview.curveCorner;
@@ -7366,6 +7374,7 @@ export class TileLife {
             this.scenes.speed(m, dt),
             this.signals.vehicleSpeed(m, dt, clock),
           );
+        if (m.swing && (m.swing.left -= dt) <= 0) m.swing = undefined;
         if (this.scenes.held(m) || emergencyParked(m)) {
           m.waiting = 0;
           env?.diagnostics?.hold(m, 'service');
@@ -7689,8 +7698,12 @@ export class TileLife {
         !m.latYaw &&
         m.boatShift === undefined
       ) {
+        const ending = m.d + distance >= this.segment(m.from, m.from + m.dir) && {
+          ...this.pose(m),
+        };
         m.v =
           distance === 0 && m.v === 0 ? 0 : this.advance(m, distance, true, this.enteredExits) / dt;
+        if (ending) this.comeAbout(m, ending);
         m.waiting = 0;
         continue;
       }
@@ -8331,6 +8344,8 @@ export class TileLife {
       }
       const walkingRecovery = isWalker(m.kind) ? this.walkerRecoveryProgress.get(m) : undefined;
       this.recordFilterStep(m, before);
+      if (m.vehicle && (m.line !== before.line || m.from !== before.from || m.dir !== before.dir))
+        this.comeAbout(m, { ...this.pose(before, undefined, m) });
       if (walkingRecovery !== undefined) {
         if (moved > 0) {
           walkingRecovery.travelled += moved / this.perMeter;
@@ -8409,6 +8424,11 @@ export class TileLife {
             ),
       this.inspected,
     );
+  }
+
+  /** Turned about in one step, a vehicle or boat is drawn swinging round to where it is. */
+  private comeAbout(m: Mover, was: Pose) {
+    m.swing = swingFrom(was, this.pose(m), VEHICLES[m.vehicle!].length, this.perMeter);
   }
 
   /** Trial heading is part of the body accepted by the guard, including retry and rollback. */
@@ -8688,6 +8708,7 @@ export class TileLife {
     m.waiting = before.waiting ?? 0;
     // Rearm only after sustained accepted travel clears the previous vehicle footprint.
     this.recoveryProgress.set(m, 0);
+    this.comeAbout(m, { ...this.pose(approached, undefined, m) });
     const pose = this.pose(m);
     this.blockedProgress.set(m, { x: pose.x, y: pose.y, hx: m.hx, hy: m.hy, leg: legOf(m) });
     return true;
@@ -14488,7 +14509,8 @@ export class LifeWorld {
         this.profiler?.observeVisible(m, m.kind === 'vehicle' || m.kind === 'boat');
         // Keep right, in a lane that fits the road: offset to the right of the heading (tile y
         // points down).
-        const { x, y, hx, hy } = life.pose(m);
+        const pose = life.pose(m);
+        const { x, y, hx, hy } = m.swing ? swingPose(m.swing, pose) : pose;
         const [lng, lat] = tileToLngLat(tile, { x, y });
         let ahead = tileToLngLat(tile, { x: x + hx * perMeter, y: y + hy * perMeter });
         const creature = this.folklore.manananggal;

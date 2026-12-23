@@ -269,6 +269,13 @@ export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
 /**
+ * A vehicle or boat whose heading goes round past `cos` in one step, as where its road ends, is
+ * drawn swinging round (life/swing.ts): half a turn takes `seconds` s and
+ * `perMeter` more for each metre of its length. Within `about` radians of half a turn it goes by
+ * the side it comes out on. It comes about within `reach` metres.
+ */
+export const SWING = { cos: 0.5, seconds: 1.4, perMeter: 0.08, about: 0.6, reach: 15 } as const;
+/**
  * Where walkers keep on a line (life/walking.ts), metres unless noted: at least `margin` inside its
  * edges and at most `reach` from its middle, `rightShare` of them on the right, wandering by `drift`
  * of that reach over some `driftM`. They come back to it by `restore` of the gap per metre walked,
