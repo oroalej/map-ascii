@@ -147,6 +147,20 @@ it('tells the season from the rest of the year, and lines and props from anyone'
     expect(of(thing)).toEqual([]);
 });
 
+it('sees what someone has from a vendor, up close, for a while after it was last there', () => {
+  const buyer = { agents: [agent(30, 30, 'person', { holds: 'cup' })] };
+  expect(seen(frame('path', buyer, [], 19.5))).toEqual(['people', 'cup']);
+  expect(seen(frame('path', buyer, [], 18))).toEqual(['people']);
+  expect(seen(frame('tree_crown', buyer, [], 19.5))).toEqual([]);
+  const report = vi.fn<Parameters<typeof createLookout>[0]>();
+  const look = createLookout(report);
+  look(0, frame('path', buyer));
+  look(1000, frame('path'));
+  expect(report).toHaveBeenCalledTimes(1);
+  look(4000, frame('path'));
+  expect(report.mock.lastCall![0].seen).not.toContain('cup');
+});
+
 it('counts a parked car only from where it is drawn', () => {
   const car = agent(30, 30, 'vehicle', { vehicle: 'car', parked: true });
   expect(seen(frame('parking', { agents: [car] }, [], 17))).toEqual(['traffic']);
