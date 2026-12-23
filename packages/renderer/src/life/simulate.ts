@@ -10232,7 +10232,7 @@ export class LifeWorld {
     tap: LifeTap,
     reach: number,
     cap: number,
-    mood: EmojiMood,
+    moods: EmojiMood | readonly EmojiMood[],
     duration = 2.5,
     eligible?: (target: TapTarget) => boolean,
   ) {
@@ -10260,8 +10260,9 @@ export class LifeWorld {
       })
       .sort((a, b) => a.distance - b.distance || a.index - b.index)
       .slice(0, cap);
-    for (const { target } of people) {
+    for (const [i, { target }] of people.entries()) {
       const person = this.tapPerson(target.owner);
+      const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
       person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
     }
   }
@@ -10558,6 +10559,7 @@ export class LifeWorld {
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
+              feel: (tap, { moods, reach, cap }) => this.tapPeople(tap, reach, cap, moods),
             }),
           )
         : undefined;
