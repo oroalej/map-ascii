@@ -13,6 +13,10 @@ export function offset(bounds: Surroundings['bounds'], lng: number, lat: number)
 }
 
 const METERS_PER_DEGREE = 111_200;
+type Place = { lng: number; lat: number };
+export const metersBetween = (a: Place, b: Place) =>
+  METERS_PER_DEGREE *
+  Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
 
 /** A place as the visitor hears it, who stands in the middle of the view. */
 export type Heard = {
@@ -22,10 +26,7 @@ export type Heard = {
   /** 1 on the screen, fading to 0 past its edge, but not for what is still close by. */
   seen: number;
 };
-export function hearFrom(
-  { bounds }: Pick<Surroundings, 'bounds'>,
-  { lng, lat }: { lng: number; lat: number },
-): Heard {
+export function hearFrom({ bounds }: Pick<Surroundings, 'bounds'>, { lng, lat }: Place): Heard {
   const [west, south, east, north] = bounds;
   const [x, y] = offset(bounds, lng, lat);
   const across = Math.cos((((south + north) / 2) * Math.PI) / 180) * METERS_PER_DEGREE;

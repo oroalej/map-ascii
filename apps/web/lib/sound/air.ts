@@ -74,6 +74,8 @@ const HABITS: Partial<
   cicadas: { noon: 1.4, dusk: 1.6, windy: 0.5 },
   crickets: { dusk: 1.3, windy: 0.4 },
   frogs: { dusk: 1.4, rain: 1.8, windy: 0.7 },
+  // Wet paper hangs heavy.
+  kite: { rain: 0.3 },
   // Wind and rain roughen the water.
   water: { windy: 1.5, rain: 1.2 },
   pond: { windy: 1.5 },

@@ -230,18 +230,20 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
   });
 
-  it('keeps relays, a flasher, a flashlight and a surprised cat soft and low', () => {
+  it('keeps relays, a flasher, a flashlight, a kite and a surprised cat soft and low', () => {
     /** The share of its energy over 2.5 kHz, where hiss and rattle are. */
     const top = (x: Float32Array) => {
       const over = (y: Float32Array) => filter(y, 'high', 2500, 0.7, false);
       const high = over(over(x.slice()));
       return (rms(high) / rms(x)) ** 2;
     };
-    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch', 'mrr'])) {
+    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch', 'kite', 'mrr'])) {
       const x = sound(name, take);
       expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(900);
       expect(top(x), `${name} ${take}`).toBeLessThan(0.005);
     }
+    for (const [name, take] of all(['kite']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
   });
 
   it('has a relay give up after two or three tries, and the hum run down', () => {

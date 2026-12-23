@@ -2,6 +2,7 @@ import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
 import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
+import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
 import {
@@ -21,9 +22,10 @@ import type { LoopName, ShotName } from './synth';
 
 /**
  * How loud, 0-1, and where from: -1 (left) to 1 (right). `near` is how close it is, 1 right here
- * (the default) to 0 at the end of its reach: far sounds lose their bright end.
+ * (the default) to 0 at the end of its reach: far sounds lose their bright end. `rate` is how fast
+ * a loop runs, where that isn't always the same.
  */
-export type Level = { gain: number; pan: number; near?: number };
+export type Level = { gain: number; pan: number; near?: number; rate?: number };
 /** What a set of agents adds up to: `power` grows with how many there are and how near. */
 type Crowd = { power: number; pan: number; near: number };
 type Heard = LoopName | ShotName;
@@ -82,6 +84,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   paddles: 0.36,
   openMass: 0.36,
   purr: 0.16,
+  kite: 0.18,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -232,6 +235,8 @@ const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
 const THUNDER_A_MINUTE = 1.8;
+/** Of the children under a kite. */
+const KITE_KIDS_A_MINUTE = 1.2;
 const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
@@ -301,6 +306,8 @@ function listen(
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  // Only the nearest is heard, by how hard it pulls (kites.ts).
+  if (agent.kite) return;
   // A closed crossing's barrier: the one line that is drawn however short.
   if (agent.line) {
     if (agent.line.short) hear('crossingBell');
@@ -408,10 +415,14 @@ export function loopLevels(
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
   const air = airOf(s, local);
-  const set = (name: LoopName, level: number, pan = 0, close?: number) => {
+  const set = (name: LoopName, level: number, pan = 0, close?: number, rate?: number) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
-      out.set(name, { gain, pan: pan * 0.7, ...(close !== undefined && { near: close }) });
+      out.set(name, {
+        ...{ gain, pan: pan * 0.7 },
+        ...(close !== undefined && { near: close }),
+        ...(rate !== undefined && { rate }),
+      });
   };
   const near = nearness(s.zoom);
   const event = gathering(heard);
@@ -438,6 +449,18 @@ export function loopLevels(
     const gain = level.gain ** 2 / total;
     if (gain > AUDIBLE) out.set(name, { ...level, gain });
     else out.delete(name);
+  }
+  const kite = kiteHeard(s);
+  if (kite) {
+    // In a lull it hangs almost silent.
+    const { pull } = kite;
+    set(
+      'kite',
+      near * fade(kite.near) * (0.06 + 0.94 * pull),
+      kite.pan,
+      kite.near,
+      0.85 + 0.3 * pull,
+    );
   }
   const green = share(s, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
@@ -534,6 +557,15 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
         perMinute: perMinute * habit(name, air) * (1 - event),
         gain: SHOT_GAIN[name] * level,
       });
+  const flier = kiteHeard(s)?.child;
+  if (flier)
+    out.push({
+      name: 'kids',
+      perMinute: KITE_KIDS_A_MINUTE * (1 - s.rain) * habit('kids', air) * (1 - event),
+      pan: flier.pan,
+      gain: SHOT_GAIN.kids * near * fade(flier.near),
+      near: flier.near,
+    });
   const day = ramp(-4, 2, s.sunAltitude);
   const green = share(s, GREEN);
   const close = ramp(15, 18, s.zoom);

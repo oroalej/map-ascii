@@ -109,6 +109,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   grass: 3,
   rice: 2,
   hedge: 2,
+  kite: 2,
   skitter: 3,
   water: 2,
   crickets: 2,

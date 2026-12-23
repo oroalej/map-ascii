@@ -229,6 +229,10 @@ it('clicks the flashlight on and off, each in its own way, in any year', () => {
   expect(flick(true, true)).toEqual(on);
 });
 
+it('has a clicked kite flap, not greet', () => {
+  expect(names(poke({ kite: { pull: 1 } }, 0, 'wave'))).toEqual(['wingsBroad']);
+});
+
 it('has a cat wonder at the light, and no other cat', () => {
   const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood) =>
     moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood } }))?.name;

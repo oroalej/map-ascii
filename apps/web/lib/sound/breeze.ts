@@ -410,6 +410,30 @@ export const BREEZE_LOOPS = {
 
   // Shrubs and garden plants, near enough to hear their single leaves.
   hedge: (rand, take) => foliage(nth(SHRUBS, take), rand),
+  // A kite far up: thin paper that ripples on its frame, fold after fold and never evenly, in pulls
+  // that come and go. All of it is soft and low, or it would hiss and rattle.
+  kite(rand, take) {
+    const { seconds, folds } = nth(
+      [
+        { seconds: 5.8, folds: 31 },
+        { seconds: 5.2, folds: 26 },
+      ],
+      take,
+    );
+    const out = buffer(seconds);
+    const [cloth, crease] = [230, 460].map((f) =>
+      filter(filter(noise(32768, rand), 'band', f, 0.9), 'low', 700),
+    );
+    const pulls = swell(folds, 4, rand);
+    for (let k = 0; k < folds; k++) {
+      const time = ((k + between(rand, 0, 0.35)) / folds) * seconds;
+      // Over, and more weakly back; one fold runs into the next.
+      const g = (0.35 + 0.65 * pulls[k]!) * (k % 2 ? 0.7 : 1) * between(rand, 0.8, 1);
+      puff(out, cloth!, time, 0.1, 0.075, g, rand);
+      puff(out, crease!, time + 0.03, 0.075, 0.05, 0.5 * g, rand);
+    }
+    return filter(out, 'low', 900, 0.6);
+  },
 } satisfies Record<string, Build>;
 
 interface Branch {

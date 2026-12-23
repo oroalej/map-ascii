@@ -171,6 +171,8 @@ export function answer(
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
+  // A kite flaps, as slowly as a large bird.
+  if (agent.kite) return [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
   if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);

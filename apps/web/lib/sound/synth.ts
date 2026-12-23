@@ -64,6 +64,7 @@ export const LOOP_NAMES = [
   'rice',
   'hedge',
   'purr',
+  'kite',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
