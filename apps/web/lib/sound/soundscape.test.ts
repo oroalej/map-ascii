@@ -316,7 +316,7 @@ it('ends the hum of a lamp that is switched off again, or whose block goes dark'
 it('answers the click that first lets the page make sound', async () => {
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   s = { ...s, rain: 0 };
-  emit('interact', { kind: 'signal', lng: 0, lat: 0 } satisfies Interaction);
+  emit('interact', { kind: 'signal', went: 'changed', lng: 0, lat: 0 } satisfies Interaction);
   await vi.advanceTimersByTimeAsync(100);
   expect(played()).toBe(1);
   stop();

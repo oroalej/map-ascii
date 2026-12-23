@@ -10110,6 +10110,8 @@ export type VisibleAgent = {
     /** On its way out of the pointer's reach, or off a perch where someone tapped. */
     flees?: true;
   };
+  /** A kite in the air (life/kites.ts): how hard the wind pulls at it, 0-1. */
+  kite?: { pull: number };
   /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */

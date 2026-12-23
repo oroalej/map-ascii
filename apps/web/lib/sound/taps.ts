@@ -57,10 +57,11 @@ const PLACES: Record<
     | 'lift'
     | 'land'
     | 'gust'
+    | 'signal'
+    | 'flashlight'
   >,
   Answer
 > = {
-  signal: { name: 'button' },
   carnival: { name: 'rideBell' },
   candle: { name: 'flame' },
   firework: { name: 'launch' },
@@ -135,6 +136,8 @@ export function answer(
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
+  if (tap.kind === 'signal') return [{ name: 'button' }];
+  if (tap.kind === 'flashlight') return [];
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;

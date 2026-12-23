@@ -33,6 +33,8 @@ export type Surroundings = {
   storm: boolean;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
+  /** Traffic lights in view that have broken down, and blink amber. */
+  faults: readonly { lng: number; lat: number }[];
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */
@@ -78,6 +80,7 @@ export type SoundingAgent = Pick<
   | 'beacon'
   | 'peddler'
   | 'fieldLabel'
+  | 'kite'
   | 'emoji'
   | 'inspectionId'
   | 'drawSeed'
@@ -96,9 +99,16 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'lamp'; on: boolean }
     /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
     | { kind: 'outage'; on: boolean; crowd: boolean }
+    /**
+     * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
+     * and nothing changes; or its controller breaks down, and later works again without a click.
+     */
+    | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'mended' }
+    /** The visitor's flashlight was switched, where it shines (touch/flashlight.ts). */
+    | { kind: 'flashlight'; on: boolean }
     /** Someone is petted, picked up, or down again; `water`: they fell into it. */
     | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
-    | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
+    | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';

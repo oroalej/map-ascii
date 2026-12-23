@@ -28,6 +28,7 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   gust: 0,
   storm: false,
   showers: [],
+  faults: [],
   agents: [],
   past: false,
   dark: false,

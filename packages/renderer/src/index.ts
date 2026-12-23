@@ -1784,6 +1784,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lat: agent.lat,
           });
         } else if (!action) note?.otherwise?.();
+        else if (action === 'signal') emit('interact', { kind: action, went: 'changed', lng, lat });
         else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
@@ -4235,6 +4236,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               canvas.width,
             )
           : [],
+      faults: [],
       places: [
         ...fixturePlaces(shownFixtures()),
         ...folklorePacket.sprites
