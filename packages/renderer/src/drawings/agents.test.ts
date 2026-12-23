@@ -1027,6 +1027,18 @@ it('sets the buckets of a vendor who sells down before them, without their pole'
   expect(count('|', sells)).toBe(0);
 });
 
+it('gives a vendor on foot no bag of their own, selling or not', () => {
+  for (const prop of ['pole-buckets', 'basket', 'head-tray', 'chest-tray'] as const)
+    for (const stand of [undefined, { ready: true, served: 0 }]) {
+      const peddler = { id: 'x', label: 'X', prop, parasol: 0, lamp: 0, stand };
+      const made = stamps.length;
+      for (let i = 0; i < 40; i++)
+        looks({ ...person({ figure: prop, paint: 3 }), peddler, inspectionId: 72400 + i }, 0);
+      const drawn = stamps.slice(made).flatMap((stamp) => stamp.split(','));
+      expect(drawn.filter((cell) => cell === String(letter('&')))).toEqual([]);
+    }
+});
+
 it('dresses people differently, and each always the same', () => {
   const dress = (inspectionId: number) => looks({ ...person(), inspectionId }, 0)[0];
   const [first, again] = [0, 1].map(() => Array.from({ length: 40 }, (_, i) => dress(73000 + i)));

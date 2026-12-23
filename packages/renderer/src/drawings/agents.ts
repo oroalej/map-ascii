@@ -816,7 +816,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
     }
     if (kind === 'worker') worn |= WORN.bag;
-    else if (!load && !seated && !aboard)
+    else if (!load && hand !== 'buckets' && !seated && !aboard)
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
     let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',

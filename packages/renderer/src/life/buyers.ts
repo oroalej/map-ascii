@@ -216,7 +216,8 @@ export class Buyers {
 
   step(dt: number, guard: Guard) {
     const { world } = this;
-    for (const round of this.rounds.values()) {
+    // One that starts again (`goOn`) has its turn in the next step.
+    for (const round of [...this.rounds.values()]) {
       const state = world.state(round.life);
       if (state === 'here') this.goOn(round, dt, guard);
       else if (state === 'gone') this.rounds.delete(round.owner);
@@ -452,7 +453,6 @@ export class Buyers {
     if (left <= (last ? 0.15 : 0.5)) {
       guest.next++;
       guest.least = Infinity;
-      guest.stuck = 0;
       return;
     }
     // Only a good step nearer counts: someone who shuffles about is stuck.
@@ -461,6 +461,14 @@ export class Buyers {
       guest.least = left;
       guest.stuck = 0;
     } else guest.stuck += dt;
+    // Another way, and then right past what is there, even if they still turn this way and that.
+    if (guest.stuck > 2 * BUYERS.stuck) {
+      guest.pushes = BUYERS.push;
+      guest.stuck = 0;
+    } else if (guest.stuck > BUYERS.stuck && guest.stuck - dt <= BUYERS.stuck) {
+      this.lookForWay(guest);
+      return;
+    }
     const { hurry, stroll } = BUYERS;
     const hurries = guest.goes === 'over' || wet;
     person.speed =
@@ -495,11 +503,7 @@ export class Buyers {
       // Near enough: beside whoever got there first.
       guest.spot = here;
       guest.next = path.length;
-    } else if (guest.stuck > 2 * BUYERS.stuck) {
-      guest.pushes = BUYERS.push;
-      guest.stuck = 0;
-    } else if (guest.stuck > BUYERS.stuck && guest.stuck - dt <= BUYERS.stuck)
-      this.lookForWay(guest);
+    }
   }
 
   private arrive(guest: Guest, dt: number, guard: Guard) {
