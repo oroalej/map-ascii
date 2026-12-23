@@ -110,6 +110,7 @@ import {
   type LightGrid,
   type VisibleLamp,
 } from './life/lights';
+import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
@@ -128,7 +129,6 @@ import {
   cullFixtures,
 } from './life/fixtures';
 import type { TileId } from './tiles';
-import type { MistTrail } from './wildlife/mist-trail';
 
 const depths = classDepths();
 const grounds = groundFlags();
@@ -1035,7 +1035,7 @@ export type Weather = {
   mistOffset?: readonly [number, number];
   mistDetail?: boolean;
   /** Where the visitor's cursor has cleared it (wildlife/mist-trail.ts). */
-  mistTrail?: ReturnType<MistTrail['project']>;
+  mistTrail?: readonly TrailPoint[];
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */

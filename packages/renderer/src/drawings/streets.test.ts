@@ -392,10 +392,17 @@ it('gives the ground the wind, the rain and what they leave behind', () => {
     ripples: [[3, 4, 0.5]],
     mist: 0.4,
     mistOffset: [7, 8],
+    mistTrail: [
+      [10, 11, 0.5, -3],
+      [12, 13, 0.25, 3],
+    ],
   };
   const stirred = given({ weather, time: 9 });
   expect(stirred).toMatchObject({ u_wind: 0.7, u_gustOffset: [5, 6], u_rain: 0.5, u_wet: 0.8 });
   expect(stirred).toMatchObject({ u_time: 9, u_fish: true, u_mist: 0.4, u_mistOffset: [7, 8] });
+  expect(still.u_trailCount).toBe(0);
+  expect(stirred.u_trailCount).toBe(2);
+  expect((stirred.u_trail as number[]).slice(0, 8)).toEqual([10, 11, 0.5, -3, 12, 13, 0.25, 3]);
   expect(stirred).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
   expect((stirred.u_ripples as number[]).slice(0, 4)).toEqual([3, 4, 0.5, 0]);
   const burst = { id: 1, at: [123.19, 13.62] as const, radiusM: 8, rain: 1, wet: 0.5 };

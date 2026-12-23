@@ -18,6 +18,7 @@ import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
+import { mistAt } from './life/mist';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
@@ -400,6 +401,28 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   return false;
 }
 
+const water = lies(Ground.water);
+/**
+ * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
+ * times at most, for a view that is all water.
+ */
+const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
+/** Whether any of the dawn's mist lies on the water, and thick enough that one takes it for mist. */
+function mistShows({ read, streets, mist = 0, mistOffset = [0, 0] }: LookFrame): boolean {
+  if (mist <= 0 || !streets || !read.ground) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  const [across, down] = [read.width, read.height].map((size, i) =>
+    Math.ceil(Math.max(LYING.apart[i]! / Math.abs(step[i]!), size / LYING.most[i]!)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      if (!water(classAt(read, col, row))) continue;
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (mistAt(at, mistOffset, mist) > 0.2) return true;
+    }
+  return false;
+}
+
 /** Whether some of a line is within the bounds. */
 const crosses = ([west, south, east, north]: LngLatBounds, a: Point, b: Point) =>
   !!clipUtilityLine(
@@ -478,6 +501,7 @@ export function lookAround(frame: LookFrame): InView {
   if (streets && fishShow(frame)) seen.add('fish');
   if (frame.frogs) seen.add('frogs');
   if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters) };
@@ -490,7 +514,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'frogs', 'fireworks',
+  'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */
