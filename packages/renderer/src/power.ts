@@ -1,0 +1,273 @@
+/**
+ * Which electric lights burn just now (SPEC.md §4 "Taps"): the streetlights a visitor has switched,
+ * and the block a brownout has darkened, and how the light comes back to it. Loaded with the
+ * drawings, after the first frame. index.ts packs the lights again whenever `version` has gone up;
+ * while nothing is switched it costs nothing.
+ */
+import { localMetricProjection } from '@atlas/shared';
+import type { StreetFixture } from './life/fixtures';
+import type { VisibleAgent } from './life/simulate';
+import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
+import { blockAround, type StreetTile } from './power/block';
+import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
+import { markOf } from './power/mark';
+import { backAfter, orderAt, outAt, OUTAGE, outNow, type Outage } from './power/outage';
+import { packOutage } from './power/pack';
+
+export type { LampFixture } from './power/lamps';
+
+type LngLat = readonly [number, number];
+type Switched = {
+  at: LngLat;
+  on: boolean;
+  /** Since when it blinks, ms. */
+  since: number;
+  /** When it was last switched, for `FUSE`. */
+  times: number[];
+};
+
+/** Lamps are no closer than 12 m, but a tile's edge may hold the same one twice, m. */
+const SAME = 3;
+/** So many switches of one lamp within so many ms blow the fuse of its block. */
+const FUSE = { times: 5, ms: 5000 } as const;
+/** How long the power is away, ms, unless someone brings it back. */
+const LASTS_MS = 40_000;
+/** So long after it began to come back a brownout is over, for whoever still puts a candle out. */
+const AFTER_MS = 8000;
+/** Not seen for so long, ms, nobody waits for the light to come back street by street. */
+const AWAY_MS = 2000;
+/** Whoever is this near to the lamp it began at makes themselves heard, m. */
+const CROWD_M = 60;
+/** How often a front or a blink is another picture, ms. */
+const STEP_MS = 50;
+/** When the first room lights a candle and when the last one does, ms, and how many do in the end. */
+const CANDLES = { from: 1500, to: 8000, share: 0.5 } as const;
+
+const near = (a: LngLat, b: LngLat) => Math.hypot(...localMetricProjection(a).to(b)) < SAME;
+/** How many pictures there have been of something `most` ms long; the last one is of its end. */
+const pictures = (ms: number, most: number) =>
+  ms >= most ? Math.ceil(most / STEP_MS) : Math.max(0, Math.floor(ms / STEP_MS));
+
+/** Something that hangs over a street or stands in it with lights on the mains, and where. */
+function wiredAt(fixture: StreetFixture): LngLat | undefined {
+  if (fixture.kind === 'season-lantern') return fixture.lamp.base;
+  if (fixture.kind !== 'season-installation') return undefined;
+  const { record } = fixture;
+  if (record.kind === 'christmas-tree') return record.at;
+  if (record.kind !== 'light-string') return undefined;
+  const { from, to } = record;
+  return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+}
+
+export class Power {
+  /** Goes up with every change in what burns. */
+  version = 0;
+  outage: Outage | undefined;
+  private count = 0;
+  private switched: Switched[] = [];
+  private now = -Infinity;
+  private blinksUntil = -Infinity;
+  /** When the power comes back by itself, and since when candles are being lit. */
+  private until = Infinity;
+  private candlesFrom = Infinity;
+  /** `picture` as `version` has it. */
+  private shown = 0;
+  /** The fixtures last given out, for those given in, and which of them stood dark. */
+  private hardware:
+    | { of: readonly StreetFixture[]; version: number; dark: string; out: readonly StreetFixture[] }
+    | undefined;
+
+  /** Whether time changes anything: a lamp blinks, or there is a brownout. */
+  get busy() {
+    return !!this.outage || this.now < this.blinksUntil;
+  }
+  /** Whether the light is back everywhere, so that there may be another brownout. */
+  get whole() {
+    const { outage, now } = this;
+    if (!outage) return true;
+    return outage.back !== undefined && now >= outage.back + this.front(outage);
+  }
+  /** How long the light takes to come back, with the last lamp's blinking. */
+  private front({ block }: Outage) {
+    return backAfter(block, 255) + BLINK_MS;
+  }
+
+  /** Another number for every picture, as time goes by. */
+  private picture() {
+    const { outage, now } = this;
+    let step = 0;
+    if (outage) {
+      const { since, back } = outage;
+      step = pictures(now - since, OUTAGE.darkMs) + markOf(this.candles());
+      if (back !== undefined) step += pictures(now - back, this.front(outage));
+    }
+    for (const { since } of this.switched) step += blinks(now - since);
+    return step;
+  }
+  private changed(now: number) {
+    this.now = now;
+    this.version++;
+    this.shown = this.picture();
+  }
+  private candles() {
+    const { from, to, share } = CANDLES;
+    return share * Math.min(1, Math.max(0, (this.now - this.candlesFrom - from) / (to - from)));
+  }
+
+  /**
+   * On to `now`. Whether the power has begun to come back by itself. `still`: with nothing moving on
+   * the map, what changes does so at once.
+   */
+  tick(now: number, still: boolean): boolean {
+    const away = now - this.now > AWAY_MS;
+    this.now = now;
+    const { outage } = this;
+    if (outage && outage.back === undefined && now >= this.until) {
+      if (away) this.end();
+      else this.restore(now, still);
+      return !away;
+    }
+    if (outage?.back !== undefined && now >= outage.back + Math.max(AFTER_MS, this.front(outage))) {
+      this.outage = undefined;
+      this.shown = this.picture();
+    } else if (this.picture() !== this.shown) this.changed(now);
+    return false;
+  }
+
+  private of(at: LngLat) {
+    return this.switched.find((lamp) => near(lamp.at, at));
+  }
+  /** Whether a lamp burns, or would but for its blinking. */
+  private burns(at: LngLat) {
+    const { outage, now } = this;
+    return !(outage && outAt(outage, at, now)) && (this.of(at)?.on ?? true);
+  }
+  /** Whether a lamp may take its block's power with it. */
+  mayCut(lamp: LampFixture) {
+    return this.whole && this.burns(lamp.base);
+  }
+
+  /**
+   * Someone clicked a lamp: it goes `on` or `off`, or the light comes `back` to its block, or it was
+   * once too often, and the power is to be `cut`. Undefined while the light is on its way there.
+   */
+  press({ base: at }: LampFixture, now: number, still: boolean) {
+    const { outage } = this;
+    if (outage && outAt(outage, at, now)) {
+      if (outage.back !== undefined) return undefined;
+      this.restore(now, still);
+      return 'back';
+    }
+    let lamp = this.of(at);
+    if (!lamp) this.switched.push((lamp = { at, on: true, since: -Infinity, times: [] }));
+    lamp.times = [...lamp.times.filter((time) => now - time <= FUSE.ms), now];
+    if (lamp.times.length >= FUSE.times && this.whole) {
+      this.switched = this.switched.filter((other) => other !== lamp);
+      return 'cut';
+    }
+    lamp.on = !lamp.on;
+    lamp.since = lamp.on && !still ? now : -Infinity;
+    if (lamp.on && !still) this.blinksUntil = now + BLINK_MS;
+    this.changed(now);
+    return lamp.on ? 'on' : 'off';
+  }
+
+  /** Take the power of the block round a lamp, by the streets of the tiles about it. */
+  cut(lamp: LampFixture, tiles: readonly StreetTile[], now: number, still: boolean) {
+    this.outage = {
+      id: ++this.count,
+      lamp: lamp.base,
+      block: blockAround({ at: lamp.base, center: lamp.roadCenter }, tiles),
+      since: still ? now - OUTAGE.darkMs : now,
+    };
+    this.until = now + LASTS_MS;
+    this.candlesFrom = still ? -Infinity : now;
+    this.changed(now);
+  }
+  private restore(now: number, still: boolean) {
+    this.outage!.back = still ? now - this.front(this.outage!) : now;
+    this.changed(now);
+  }
+  /** The map moved on to another time: the power is as if nothing had been. */
+  end() {
+    if (!this.outage) return;
+    this.outage = undefined;
+    this.changed(this.now);
+  }
+  /** By day no streetlight burns, and by the next dusk they all do again. */
+  dawn(daylight: number) {
+    if (1 - daylight >= DUSK) return;
+    this.end();
+    if (!this.switched.length) return;
+    this.switched = [];
+    this.changed(this.now);
+  }
+
+  /** Of the lights that would burn, those that do. */
+  lit(lamps: readonly VisibleLamp[]): readonly VisibleLamp[] {
+    const { outage, now } = this;
+    if (!outage && !this.switched.length) return lamps;
+    return lamps.flatMap((lamp) => {
+      const at = [lamp.lng, lamp.lat] as const;
+      const wired = !lamp.own && lamp.state !== LampState.candle;
+      const order = outage && wired ? orderAt(outage.block, at) : 0;
+      if (order) {
+        if (outNow(outage!, order, now)) return [];
+        // Each comes on by blinking.
+        const { back, block } = outage!;
+        if (back !== undefined && blinksDark(now - back - backAfter(block, order))) return [];
+      }
+      if (lamp.state !== LampState.working && lamp.state !== LampState.flicker) return [lamp];
+      const switched = this.of(at);
+      if (!switched) return [lamp];
+      if (!switched.on || blinksDark(now - switched.since)) return [];
+      return [{ ...lamp, state: LampState.working }];
+    });
+  }
+
+  /** The street hardware, with what stands dark marked `out`; itself while nothing does. */
+  fixtures(fixtures: readonly StreetFixture[]): readonly StreetFixture[] {
+    const { outage, version, hardware } = this;
+    if (!outage && !this.switched.length) {
+      this.hardware = undefined;
+      return fixtures;
+    }
+    if (hardware?.of === fixtures && hardware.version === version) return hardware.out;
+    const dark = new Set<number>();
+    fixtures.forEach((fixture, i) => {
+      const at = outage && wiredAt(fixture);
+      if (
+        fixture.kind === 'streetlight'
+          ? !this.burns(fixture.base)
+          : at && outAt(outage, at, this.now)
+      )
+        dark.add(i);
+    });
+    // The same ones: whoever draws them need not lay them out again.
+    const key = [...dark].join();
+    const out =
+      hardware?.of === fixtures && hardware.dark === key
+        ? hardware.out
+        : fixtures.map((fixture, i) =>
+            dark.has(i) ? ({ ...fixture, out: true } as StreetFixture) : fixture,
+          );
+    this.hardware = { of: fixtures, version, dark: key, out };
+    return out;
+  }
+
+  readonly lampAt = lampUnder;
+
+  /** Whether anyone on foot is close enough to the lamp a brownout began at to say what they think. */
+  crowd(agents: readonly VisibleAgent[]) {
+    const { to } = localMetricProjection(this.outage!.lamp);
+    return agents.some(
+      ({ kind, aboard, prop, lng, lat }) =>
+        kind === 'person' && !aboard && !prop && Math.hypot(...to([lng, lat])) < CROWD_M,
+    );
+  }
+
+  /** The brownout on the light texture (power/pack.ts), last of all. */
+  readonly mark = (texels: Uint8Array, grid: LightGrid) => {
+    if (this.outage) packOutage(texels, grid, this.outage, this.now, this.candles());
+  };
+}

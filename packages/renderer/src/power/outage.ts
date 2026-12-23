@@ -40,12 +40,15 @@ export function orderAt({ west, north, step, size, order }: Block, at: LngLat): 
   return col < 0 || row < 0 || col >= size || row >= size ? 0 : order[row * size + col]!;
 }
 
+/** How long it takes the light to come back to a place of that order, ms. */
+export const backAfter = ({ far }: Block, order: number) =>
+  ((order / 255) * far * 1000) / OUTAGE.back;
+
 /** Whether a place of that order is without power at `now`. */
 export function outNow({ block, since, back }: Outage, order: number, now: number): boolean {
   if (!order) return false;
-  const share = order / 255;
-  if (now < since + share * OUTAGE.darkMs) return false;
-  return back === undefined || now < back + ((share * block.far) / OUTAGE.back) * 1000;
+  if (now < since + (order / 255) * OUTAGE.darkMs) return false;
+  return back === undefined || now < back + backAfter(block, order);
 }
 export const outAt = (outage: Outage, at: LngLat, now: number) =>
   outNow(outage, orderAt(outage.block, at), now);

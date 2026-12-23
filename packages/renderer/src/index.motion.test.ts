@@ -81,7 +81,7 @@ import { SpeechController } from './life/speech';
 import { LifeHoverController } from './life/hover';
 import * as FireworkSites from './fireworks-sites';
 import { fireworksPass } from './fireworks-pass';
-import { createConePackingScratch } from './life/lights';
+import { createConePackingScratch, LampState } from './life/lights';
 import { cityTime, atCityMinutes } from './life/clock';
 import type * as FolklorePassModule from './folklore-pass';
 import type { FolkloreQuad } from './folklore-pass';
@@ -234,6 +234,7 @@ vi.mock('./tile-cache', () => ({
       pendingCount: 0,
       decodeMsAverage: 0,
       setFireworksActive: vi.fn(),
+      setHistory: vi.fn(),
     };
     size = labelFixture.enabled ? 1 : 0;
     constructor(_gl: unknown, _url: string, arrive: () => void) {
@@ -266,6 +267,10 @@ vi.mock('./tile-cache', () => ({
           : labelFixture.loaded
         : undefined;
     }
+    prepare() {
+      return true;
+    }
+    setEra() {}
     suspend() {}
     resume() {}
     destroy() {}
@@ -1259,6 +1264,177 @@ describe('live motion preference', () => {
       expect(vi.mocked(glyphPass).mock.calls.at(-1)?.[11]?.cursorWind).toBeUndefined();
     });
   });
+  describe('the streetlights', () => {
+    const [x, y] = [232, 170] as const;
+    const lamp: [number, number] = [x, y];
+    const person = { kind: 'person', inspectionId: 7, lng: 0, lat: 0, flap: 0 } as const;
+    let at: number;
+    /** One lamp on the map, by night. */
+    const night = async (more: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      labelFixture.enabled = true;
+      // Its head is over it, and the middle of its street to the south. A unit is 2 px at this zoom.
+      const [east, south] = [(x - 200) / 2, (y - 150) / 2];
+      const lamps = [east, south, LampState.working, 0, east, south, east, south + 20];
+      labelFixture.loaded = {
+        mesh: { crowns: { count: 0 } },
+        labels: [],
+        life: { ...new LifeBuilder().finish(), lamps: Float32Array.from(lamps) },
+      } as unknown as LoadedTile;
+      onTestFinished(() => void (labelFixture.loaded = undefined));
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lat: 0, lng: 0, zoom: 20 },
+        year: 2026,
+        life: { time: 1320 },
+        lifeWorker: false,
+        ...more,
+      });
+      await vi.dynamicImportSettled();
+      vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([person]);
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      vi.spyOn(TouchModule, 'readGround').mockImplementation(() => {});
+      vi.mocked(lifeRaster).mockReturnValue({
+        owners: new Uint32Array(0),
+        life: new Uint8Array(0),
+        revision: 1,
+      } as NonNullable<ReturnType<typeof lifeRaster>>);
+      // What switches them comes with the drawings, after the first frame.
+      draw(1000);
+      await vi.dynamicImportSettled();
+      draw((at = 1040));
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      return heard;
+    };
+    const run = (ms: number) => {
+      for (const end = at + ms; at < end;) draw((at += 40));
+    };
+    const past = () => {
+      atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+      atlas.setYear(1950);
+    };
+    const tap = (point = lamp) => input.intents!.tap(point, 'mouse');
+    const drawn = () => vi.mocked(lightPass).mock.lastCall!;
+    const lit = () => drawn()[4].length;
+
+    it('go off and on again at a click, and are heard', async () => {
+      const heard = await night();
+      expect(lit()).toBe(1);
+      expect(input.intents!.poking!(lamp, 'mouse')).toBe(true);
+      tap();
+      run(40);
+      expect(lit()).toBe(0);
+      tap();
+      run(1000);
+      expect(lit()).toBe(1);
+      expect(heard.mock.calls).toMatchObject([
+        [{ kind: 'lamp', on: false }],
+        [{ kind: 'lamp', on: true }],
+      ]);
+      const { lng, lat } = heard.mock.lastCall![0] as Record<'lng' | 'lat', number>;
+      atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
+      expect(TouchModule.readGround).not.toHaveBeenCalled();
+    });
+
+    it('are left alone by a click beside them, or on someone else', async () => {
+      const heard = await night();
+      const queued = vi.spyOn(TapQueue.prototype, 'add');
+      tap([x + 40, y]);
+      vi.mocked(TapCapture.captureTap).mockImplementationOnce(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done({ ...tap, agent: 0 });
+          return true;
+        },
+      );
+      tap();
+      expect(queued.mock.lastCall![0]).toMatchObject({ agent: 0 });
+      expect(heard.mock.calls.filter(([{ kind }]) => kind === 'lamp')).toEqual([]);
+      expect(TouchModule.readGround).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['by day', () => atlas.setLife({ time: 720 })],
+      ['in a past year', () => past()],
+    ])('cannot be switched %s', async (_when, change) => {
+      const heard = await night();
+      change();
+      run(80);
+      expect(input.intents!.poking!(lamp, 'mouse')).toBe(false);
+      tap();
+      expect(heard).not.toHaveBeenCalled();
+      expect(TouchModule.readGround).toHaveBeenCalledOnce();
+    });
+
+    it('answer with the map at rest too, and draw it only when something has changed', async () => {
+      const heard = await night({ reducedMotion: true });
+      run(400);
+      const pictures = vi.mocked(selectPass).mock.calls.length;
+      run(400);
+      expect(vi.mocked(selectPass).mock.calls.length).toBe(pictures);
+      tap();
+      run(400);
+      expect(lit()).toBe(0);
+      tap();
+      // It comes on without blinking.
+      draw((at += 40));
+      expect(lit()).toBe(1);
+      run(400);
+      expect(vi.mocked(selectPass).mock.calls.length).toBe(pictures + 2);
+      expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('take the power of the whole block along when one is held, for 40 seconds', async () => {
+      const heard = await night();
+      const hold = (point = lamp) => {
+        const press = input.intents!.press!(point, 'mouse')!;
+        press.waits();
+        draw((at += 40));
+        return press.holds();
+      };
+      hold([x + 40, y]);
+      expect(heard).not.toHaveBeenCalled();
+      expect(drawn()[7]).toBeUndefined();
+      hold()!.end(false);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true, crowd: true });
+      run(400);
+      expect(lit()).toBe(0);
+      expect(drawn()[7]).toBeTypeOf('function');
+      expect(atlas.getSurroundings().dark).toBe(true);
+      // There is one at a time.
+      hold();
+      run(39_000);
+      expect(heard).toHaveBeenCalledOnce();
+      run(1000);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: false });
+      run(3000);
+      expect(lit()).toBe(1);
+      expect(atlas.getSurroundings().dark).toBe(false);
+      expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['hour', () => atlas.setLife({ time: 1380 })],
+      ['year', () => past()],
+    ])('burn again without a word when the %s is another', async (_what, change) => {
+      const heard = await night();
+      for (let i = 0; i < 5; i++) tap();
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true });
+      run(400);
+      expect(atlas.getSurroundings().dark).toBe(true);
+      heard.mockClear();
+      change();
+      run(80);
+      expect(atlas.getSurroundings().dark).toBe(false);
+      expect(heard).not.toHaveBeenCalled();
+    });
+  });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {
     atlas.destroy();
     atlas = createAtlas(canvas, {
@@ -2053,13 +2229,13 @@ describe('live motion preference', () => {
       );
       const now = performance.now();
       const clock = vi.spyOn(performance, 'now').mockReturnValue(now + 200);
-      expect(input.intents!.poking!([12, 9])).toBe(true);
-      expect(input.intents!.poking!([60, 9])).toBe(false);
+      expect(input.intents!.poking!([12, 9], 'mouse')).toBe(true);
+      expect(input.intents!.poking!([60, 9], 'mouse')).toBe(false);
       input.intents!.tap([12, 9], 'mouse');
       expect(added.mock.lastCall![0]).toMatchObject({ agent: 0 });
       expect(added.mock.lastCall![1]!.agent).toMatchObject({ kind: 'person' });
       clock.mockReturnValue(now + 3000);
-      expect(input.intents!.poking!([12, 9])).toBe(false);
+      expect(input.intents!.poking!([12, 9], 'mouse')).toBe(false);
       input.intents!.tap([12, 9], 'mouse');
       expect(added.mock.lastCall![0]).not.toHaveProperty('agent');
       clock.mockRestore();
@@ -2080,8 +2256,8 @@ describe('live motion preference', () => {
       const [x, y] = shown.mock.lastCall![0][0]!.point;
       expect(shown.mock.lastCall![0]).toMatchObject([mood]);
       expect(Math.abs(x - 200)).toBeLessThan(20);
-      expect(input.intents!.poking!([x + 6, y + 6])).toBe(true);
-      expect(input.intents!.poking!([x + 60, y])).toBe(false);
+      expect(input.intents!.poking!([x + 6, y + 6], 'mouse')).toBe(true);
+      expect(input.intents!.poking!([x + 60, y], 'mouse')).toBe(false);
       atlas.stopFollowing();
       run(8);
       expect(shown.mock.lastCall![0].filter(({ id }) => id === 'them')).toEqual([]);

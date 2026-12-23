@@ -218,6 +218,34 @@ it('gives what the wind or the night moves its looks, and a time of its own', ()
   ]);
 });
 
+it('leaves what stands there without power where it is, with its lights out and at rest', () => {
+  const at = body.base,
+    to: [number, number] = [123.1901, 13.62];
+  const installed = (record: object) => ({ kind: 'season-installation', record });
+  const hardware = [
+    { kind: 'season-lantern', lamp: lamp() },
+    installed({ kind: 'christmas-tree', at, seed: 40 }),
+    installed({ kind: 'light-string', from: at, to }),
+    lamp(),
+  ] as unknown as StreetFixture[];
+  const out = hardware.map((fixture) => ({ ...fixture, out: true }) as StreetFixture);
+  const drawn = (fixtures: StreetFixture[]) =>
+    records(fixtures).map(({ shape, stamp, from }) => [shape, stamp, from]);
+  expect(drawn(out)).toEqual(drawn(hardware));
+  const all = standing(out, tile);
+  const moved = Array.from({ length: all.length / ROAD_STRIDE }, (_, i) =>
+    all.slice(i * ROAD_STRIDE + 7, (i + 1) * ROAD_STRIDE),
+  );
+  // A string says there that it is out.
+  expect(moved).toEqual([
+    [0, Moves.none, 0],
+    [0, Moves.none, 0],
+    [0, 1, 0],
+    [0, Moves.none, 0],
+    [0, Moves.none, 0],
+  ]);
+});
+
 it("shows a signal's color and its crossing's figure by the shared clock", () => {
   const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
   const seen = new Set<number | undefined>();

@@ -106,6 +106,7 @@ import {
   packTorches,
   createConePackingScratch,
   type ConePackingScratch,
+  type LightGrid,
   type VisibleLamp,
 } from './life/lights';
 import type { VisibleAgent } from './life/simulate';
@@ -958,6 +959,8 @@ export function lightPass(
   lamps: readonly VisibleLamp[],
   agents: readonly VisibleAgent[],
   repack: boolean,
+  /** Marks the cells a brownout has (power/pack.ts), once all else is packed. */
+  mark?: (texels: Uint8Array, grid: LightGrid) => void,
 ) {
   const { cols, rows } = targets;
   const grid = { cols, rows, toCell: placement.toCell, world: placement.world };
@@ -980,6 +983,7 @@ export function lightPass(
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   packTorches(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   clocks?.finish();
+  mark?.(lightTexels, grid);
   uploadLights(gl, targets, lightTexels);
   effectClockPass(gl, targets);
 }

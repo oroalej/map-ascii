@@ -72,7 +72,7 @@ it('zooms in on a quick second tap, unless it pokes someone again', () => {
   };
   twice();
   expect([intents.tap.mock.calls.length, intents.zoom.mock.calls.length]).toEqual([1, 1]);
-  expect(poking).toHaveBeenCalledWith([5, 6]);
+  expect(poking).toHaveBeenCalledWith([5, 6], 'touch');
   poking.mockReturnValue(true);
   twice();
   expect([intents.tap.mock.calls.length, intents.zoom.mock.calls.length]).toEqual([3, 1]);

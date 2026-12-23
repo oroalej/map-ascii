@@ -135,10 +135,13 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
     else if (fixture.kind === 'season-lantern')
-      move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
+      if (fixture.out) stand('parol', fixture.lamp.forward);
+      else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
-      if (record.kind === 'christmas-tree') move('fir', record.at, Moves.runs, record.seed);
+      if (record.kind === 'christmas-tree')
+        if (fixture.out) stand('fir', record.at);
+        else move('fir', record.at, Moves.runs, record.seed);
       else if (record.kind === 'light-string')
         line(
           Mark.string,
@@ -147,6 +150,8 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
           record.palette === 'christmas' ? Hung.christmas : Hung.warm,
           // Along a roof's edge, or over the crowns.
           Number(!!record.mount),
+          0,
+          Number(!!fixture.out),
         );
     }
   return records;
