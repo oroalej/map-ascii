@@ -11,9 +11,11 @@ import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { LiveTouch } from '../touch/touches';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
 
@@ -629,4 +631,33 @@ it('keeps a parasol over its cart, and an egret on its carabao, with people at t
   // The carabao again over them, and then its egret.
   expect(shown.at(-1)).toMatchObject({ cols: shown[1]!.cols, rows: shown[1]!.rows });
   expect(shown).toHaveLength(5);
+});
+
+it('draws what answers a click where its layer shows, and none of it out of view', () => {
+  const touch = (layer: LiveTouch['layer'], x: number, glyph?: string): LiveTouch => ({
+    id: 1,
+    at: at(x, 0),
+    seconds: 1,
+    age: 0.5,
+    layer,
+    ...(glyph && { draw: ({ age, mark }) => mark(glyph, 4 * age, 1, 0xffffff) }),
+  });
+  for (const [layer, glyph, bit, mine, other] of [
+    ['water', '~', CellBit.boat, drawAgents, drawBirds],
+    ['ground', "'", CellBit.person, drawAgents, drawBirds],
+    ['over', '*', CellBit.bird, drawBirds, drawAgents],
+  ] as const) {
+    stamps.length = 0;
+    const touches = [touch(layer, 0), touch(layer, 0, glyph), touch(layer, 400, '#')];
+    const frame = frameOf([], {}, { touches });
+    const { box, offset } = frame;
+    const shown = draw(frame, mine);
+    expect(shown).toHaveLength(1);
+    // Two characters across and one down, with a margin of one round it.
+    const [col, row] = [(450 + offset[0]!) / box[0] + 2, (350 + offset[1]!) / box[1] + 1];
+    expect(shown[0]).toMatchObject({ col: Math.round(col - 1.5), row: Math.round(row - 1.5) });
+    expect(shown[0]!.flags).toBe(bit | Flag.bare);
+    expect(stamps[0]!.split(',')[2 * 4]).toBe(String(letter(glyph)));
+    expect(draw(frame, other)).toEqual([]);
+  }
 });
