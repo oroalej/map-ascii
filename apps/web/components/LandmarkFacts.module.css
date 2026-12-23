@@ -64,7 +64,10 @@
   border-width: 1px 0 0;
 }
 .sheet[data-expanded='true'] {
-  max-height: min(88dvh, calc(100dvh - var(--focus-header-bottom, 0px) - 8px));
+  max-height: min(
+    88dvh,
+    calc(100dvh - max(var(--menu-bottom, 0px), var(--focus-header-bottom, 0px)) - 8px)
+  );
 }
 .handle {
   display: block;

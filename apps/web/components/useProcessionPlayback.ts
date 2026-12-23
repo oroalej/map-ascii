@@ -1,8 +1,7 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import { eventStart } from '@atlas/shared';
-import { prefersReducedMotion, subscribeReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, useReducedMotion } from '@/lib/motion';
 import { useLifeStore } from '@/state/life';
 import { useAtlasInstance } from '@/state/store';
 import { installProcessions } from '@/lib/processions';
@@ -10,11 +9,11 @@ import { useUiStore } from '@/state/ui';
 
 export function useLifeShown() {
   const enabled = useLifeStore((s) => s.enabled);
-  const reduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
+  const reduced = useReducedMotion();
   return enabled && !reduced;
 }
 
-/** Start successfully before moving the camera; both menus use the generated outdoor anchor. */
+/** Start successfully before moving the camera, which goes to the generated outdoor anchor. */
 export function useProcessionPlayback() {
   const atlas = useAtlasInstance((s) => s.atlas);
   const available = useLifeShown();

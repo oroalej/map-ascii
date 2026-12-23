@@ -190,3 +190,12 @@ export async function mapReady(page: Page) {
   // Not the atlas:detail mark: page.clock fakes performance's entry lists.
   await expect(page.locator('canvas[data-detail]').first()).toBeAttached({ timeout: 20_000 });
 }
+
+/** Open the map menu, which starts closed in a window under 1024 px wide. */
+export async function openMenu(page: Page) {
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  // Not before there is a map to set.
+  await expect(button).toBeEnabled();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}

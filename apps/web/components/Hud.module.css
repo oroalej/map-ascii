@@ -161,7 +161,7 @@
   gap: 6px;
   z-index: 12;
   font-size: 12px;
-  /* Passive readouts and the gaps between controls must not swallow map gestures. */
+  /* Readouts must not swallow map gestures. */
   pointer-events: none;
 }
 
@@ -170,14 +170,8 @@
   bottom: calc(var(--attribution-height, 16px) + var(--timeline-height, 0px) + 12px);
 }
 
-.bottomLeft .button,
 .bottomLeft .line [title] {
   pointer-events: auto;
-}
-
-/* Disabled controls are passive readouts: map gestures still reach the canvas below them. */
-.bottomLeft .button:disabled {
-  pointer-events: none;
 }
 
 .scale {
@@ -217,49 +211,33 @@
   border-color: var(--fg-dim);
 }
 
-/* A toggle that is off (the life layer). */
-.toggle[aria-pressed='false'] {
-  color: var(--fg-dim);
-}
-
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.seasonControl {
-  display: flex;
-  align-items: center;
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Phones: the search box takes the top row, so the zoom readout sits below it. */
+/* Phones: the menu and the search take the top row, so the zoom readout sits below them. */
 @media (max-width: 640px) {
   .topRight {
-    top: 56px;
+    top: 64px;
   }
 
   .zoom {
     font-size: 12px;
   }
 
-  /* Tours occupies the left of this row; keep zoom and clear focus beside it. */
+  /* Tours and Timeline take the left of this row; keep the zoom and clear focus beside them. */
   .header {
-    max-width: calc(100vw - 120px);
+    max-width: calc(100vw - 172px);
+  }
+
+  /* Below them, and below the status under them (MapMenu.tsx publishes where it ends). */
+  .legend {
+    max-height: calc(
+      100dvh - max(var(--hud-header-bottom, 92px), var(--menu-bottom, 108px)) -
+        var(--attribution-height, 52px) - var(--timeline-height, 0px) - 16px
+    );
+    margin-top: max(0px, calc(var(--menu-bottom, 108px) - var(--hud-header-bottom, 92px)));
   }
 
   .legendEntry,
   .legend summary,
-  .focusClear,
-  .seasonControl .button {
+  .focusClear {
     min-height: 44px;
     padding-top: 8px;
     padding-bottom: 8px;
@@ -280,13 +258,6 @@
 
   /* Tour and landmark-facts sheets take the bottom of the screen. */
   .bottomLeft[data-touring='true'] {
-    display: none;
-  }
-}
-
-/* Little room above the timeline: keep the scale and the subdivision's name. */
-@media (max-width: 640px), (max-height: 600px) {
-  .bottomLeft[data-timeline='true'] > .row {
     display: none;
   }
 }

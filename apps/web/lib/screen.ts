@@ -1,14 +1,25 @@
 'use client';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 export const SMALL_SCREEN = '(max-width: 640px)';
-const subscribe = (changed: () => void) => {
-  const media = window.matchMedia(SMALL_SCREEN);
-  media.addEventListener('change', changed);
-  return () => media.removeEventListener('change', changed);
-};
-export const useSmallScreen = () =>
-  useSyncExternalStore(
+/** Room for the open menu beside the map and the legend. */
+export const WIDE_SCREEN = '(min-width: 1024px)';
+/** No room for the menu above the open timeline. */
+export const LOW_SCREEN = '(max-height: 512px)';
+function useMedia(query: string) {
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener('change', changed);
+      return () => media.removeEventListener('change', changed);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(SMALL_SCREEN).matches,
+    () => window.matchMedia(query).matches,
     () => false,
   );
+}
+export const useSmallScreen = () => useMedia(SMALL_SCREEN);
+export const useWideScreen = () => useMedia(WIDE_SCREEN);
+export const useLowScreen = () => useMedia(LOW_SCREEN);

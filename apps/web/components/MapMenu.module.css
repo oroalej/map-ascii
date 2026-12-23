@@ -1,0 +1,115 @@
+/*
+ * The top left corner. `.head` publishes where it ends as --menu-bottom (MapMenu.tsx), for the
+ * panels below it and, on phones, for the legend and the year.
+ */
+.corner {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: min(384px, calc(100vw - 24px));
+  font-size: 12px;
+  z-index: 13;
+  /* The gaps between the buttons must not swallow map gestures. */
+  pointer-events: none;
+}
+
+/* Over the facts and the tour, for the search results. */
+.corner:has(input[type='search']:focus) {
+  z-index: 15;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The search results open across it (SearchBox.module.css). */
+.search {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.button {
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px;
+  background: rgb(4 5 10 / 92%);
+  border: 1px solid #2a2c36;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.button:hover,
+.button[aria-expanded='true'] {
+  border-color: var(--fg-dim);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 1px solid #ffd35c;
+  outline-offset: 2px;
+}
+
+.button kbd {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid #2a2c36;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+  background: rgb(4 5 10 / 92%);
+  border: 1px solid #2a2c36;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+
+.status p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clock {
+  flex: none;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .button kbd {
+    display: none;
+  }
+
+  /* A focused legend entry adds a row beside the buttons (Hud.module.css). */
+  .head .status {
+    margin-top: max(0px, calc(var(--focus-header-bottom, 0px) - 108px));
+  }
+}

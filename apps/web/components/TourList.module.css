@@ -1,49 +1,13 @@
-/* Under the search box. */
-.menu {
-  position: fixed;
-  top: 56px;
-  left: 12px;
-  width: min(360px, calc(100vw - 24px));
-  z-index: 13;
-  pointer-events: none;
-}
-
-.menu > * {
-  pointer-events: auto;
-}
-
-.toggle {
-  padding: 4px 8px;
-  background: rgb(4 5 10 / 85%);
-  border: 1px solid #2a2c36;
-  color: var(--fg);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.toggle:hover,
-.toggle:focus-visible,
-.toggle[aria-expanded='true'] {
-  border-color: var(--fg-dim);
-}
-
-.key {
-  margin-left: 6px;
-  padding: 0 4px;
-  border: 1px solid #2a2c36;
-  color: var(--fg-dim);
-  font-size: 11px;
-}
-
+/* Under the corner's buttons (MapMenu.tsx publishes where they end). */
 .list {
-  max-height: min(560px, calc(100dvh - 100px));
+  max-height: min(560px, calc(100dvh - var(--menu-bottom, 84px) - 16px));
   overflow-y: auto;
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
   background: rgb(4 5 10 / 96%);
   border: 1px solid #2a2c36;
+  pointer-events: auto;
 }
 
 .groupHeading {
@@ -104,11 +68,4 @@
   border: 1px solid var(--fg-dim);
   font-size: 10px;
   text-transform: uppercase;
-}
-
-/* Phones: the zoom readout shares this row on the right. */
-@media (max-width: 640px) {
-  .menu {
-    width: calc(100vw - 24px);
-  }
 }

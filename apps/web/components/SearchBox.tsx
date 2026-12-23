@@ -1,7 +1,7 @@
 'use client';
 
 import type { SearchEntry } from '@atlas/shared';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { typingInField } from '@/lib/dom';
 import { loadSearch, search, TYPE_LABELS, type CitySearch } from '@/lib/search';
 import { useAtlasInstance } from '@/state/store';
@@ -28,7 +28,16 @@ export function goToEntry(entry: SearchEntry, origin: SelectionOrigin) {
  * arrow keys move through them, Enter flies to the active (or top) one, Esc clears or leaves.
  * The index loads on first focus.
  */
-export function SearchBox({ city, subdivisionLabel }: { city: string; subdivisionLabel: string }) {
+export function SearchBox({
+  city,
+  subdivisionLabel,
+  onOpen,
+}: {
+  city: string;
+  subdivisionLabel: string;
+  /** The visitor is searching. Tab only passing through the field is not. */
+  onOpen?: () => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
   const [query, setQuery] = useState('');
@@ -45,11 +54,13 @@ export function SearchBox({ city, subdivisionLabel }: { city: string; subdivisio
     );
   };
 
+  const searching = useEffectEvent(() => onOpen?.());
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typingInField()) return;
       e.preventDefault();
       inputRef.current?.focus();
+      searching();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -93,7 +104,7 @@ export function SearchBox({ city, subdivisionLabel }: { city: string; subdivisio
   const optionId = (i: number) => `${listId}-option-${i}`;
 
   return (
-    <div className={styles.search} data-speech-obstacle>
+    <div className={styles.search}>
       <input
         ref={inputRef}
         className={styles.input}
@@ -110,18 +121,26 @@ export function SearchBox({ city, subdivisionLabel }: { city: string; subdivisio
           ensureLoaded();
           setOpen(true);
         }}
+        onPointerDown={onOpen}
         onBlur={() => setOpen(false)}
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
+          onOpen?.();
         }}
         onKeyDown={onKeyDown}
         spellCheck={false}
         autoComplete="off"
       />
       {showList && (
-        <div id={listId} role="listbox" className={styles.results} aria-label="Search results">
+        <div
+          id={listId}
+          role="listbox"
+          className={styles.results}
+          aria-label="Search results"
+          data-speech-obstacle
+        >
           {load.status === 'loading' && <p className={styles.status}>Loading…</p>}
           {load.status === 'error' && <p className={styles.status}>Search is unavailable.</p>}
           {load.status === 'ready' && flat.length === 0 && (

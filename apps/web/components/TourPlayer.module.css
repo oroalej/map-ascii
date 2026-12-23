@@ -170,6 +170,6 @@
   .chip {
     position: fixed;
     bottom: auto;
-    top: 100px;
+    top: calc(var(--menu-bottom, 108px) + 8px);
   }
 }

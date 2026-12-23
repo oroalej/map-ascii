@@ -21,14 +21,13 @@ import { Attribution } from './Attribution';
 
 import { Hud } from './Hud';
 import { PlacesInView } from './PlacesInView';
-import { SearchBox } from './SearchBox';
+import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
 import { isDebugRequested } from '@/lib/debug';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
-import { TourMenu } from './TourMenu';
-import type { TourGroup } from './TourMenu';
+import type { TourGroup } from './TourList';
 
 // WebGL starts on the client; load its engine separately from the HUD and page content.
 const loadCanvas = () => import('./AtlasCanvas');
@@ -122,7 +121,7 @@ export function CityAtlas({
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
   const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
-  const zoom = useAtlasStore((s) => s.camera?.zoom ?? 0);
+  const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
   const lifeShown = useLifeShown();
   const timeline = useAtlasStore((s) => s.timelineOpen);
   const past = usePastShown();
@@ -194,22 +193,25 @@ export function CityAtlas({
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
       />
-      <Hud
+      <MapMenu
+        city={slug}
+        subdivisionLabel={subdivisionLabel}
+        hasTours={hasTours}
+        tourGroups={tourGroups}
         dialogue={dialogue}
+        seasons={cityLife?.seasons}
+        climate={climate}
+        timezone={timezone}
+      />
+      <Hud
         city={slug}
         subdivisionLabel={subdivisionLabel}
         climate={climate}
-        timezone={timezone}
         sidewalksDerived={sidewalksDerived}
-        seasons={cityLife?.seasons}
         cityLife={cityLife}
       />
-      <SearchBox city={slug} subdivisionLabel={subdivisionLabel} />
-      <TourMenu hasTours={hasTours} tourGroups={tourGroups} />
       {hover && <HoverTooltip />}
-      {lifeShown && !past && zoom >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM) && (
-        <CueBubbles catalog={dialogue} />
-      )}
+      {lifeShown && !past && near && <CueBubbles catalog={dialogue} />}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />
