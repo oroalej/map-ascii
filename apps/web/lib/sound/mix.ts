@@ -86,6 +86,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
   rooster: 0.3,
+  cluck: 0.22,
+  peep: 0.1,
   bark: 0.3,
   meow: 0.2,
   chirp: 0.12,
@@ -183,6 +185,14 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   baroto: 'paddle',
   voyador: 'paddle',
 };
+/** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
+function sideOfRooster(s: Surroundings): number | null {
+  const near = s.agents
+    .filter(({ fowl }) => fowl?.who === 'rooster')
+    .map((agent) => hearFrom(s, agent))
+    .sort((a, b) => a.meters - b.meters)[0];
+  return near ? near.pan : null;
+}
 /** The siren of each vehicle that has one, with its lights on. */
 const SIRENS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopName>> = {
   ambulance: 'siren',
@@ -567,7 +577,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       out.push({
         name: 'rooster',
         perMinute: homes * (dawn ? ROOSTERS_A_MINUTE.dawn : ROOSTERS_A_MINUTE.day),
-        pan: null,
+        pan: sideOfRooster(s),
         gain: SHOT_GAIN.rooster * (0.3 + 0.7 * close),
       });
     // Geckos keep to walls and the trees by them.

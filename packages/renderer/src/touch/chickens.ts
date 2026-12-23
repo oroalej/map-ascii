@@ -36,7 +36,7 @@ export const CROWS = {
   /** The nearest always do, any other so often, up to so many: more with each quick click. */
   sure: 2,
   share: [0.65, 0.85, 1, 1],
-  most: [5, 7, 9, 11],
+  most: [4, 6, 8, 9],
   /** With each quick click they are so much faster. */
   hurry: 0.4,
   apart: 0.4,

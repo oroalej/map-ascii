@@ -251,3 +251,31 @@ it('hears whoever is petted, picked up and set down, lower the heavier they are'
   expect([plop!.name, more]).toEqual(['plop', []]);
   expect(plop!.after).toBeGreaterThan(0);
 });
+
+it('has the clicked rooster crow, and each that answers from its own place', () => {
+  const answers = [
+    { seed: 8, lng: 0.001, lat: 0, after: 1.2 },
+    { seed: 9, lng: 0, lat: 0.002, after: 2.5 },
+  ];
+  const crow = { kind: 'crow', seed: 7, answers, ...at } as const;
+  const [own, ...others] = answer({ ...crow, who: 'rooster', after: 0 });
+  expect(own).toEqual({ name: 'rooster', after: 0, who: 7 });
+  expect(names(others)).toEqual(['rooster', 'rooster']);
+  expect(others.map(({ who, after, from }) => ({ seed: who, ...from, after }))).toEqual(answers);
+  // The one at hand is the loudest.
+  for (const { gain } of others) expect(gain).toBeLessThan(1);
+  const heard = (who: 'rooster' | 'hen' | 'chick', after?: number) =>
+    names(answer({ ...crow, who, answers: [], ...(after !== undefined && { after }) }));
+  expect(heard('hen', 0.7)).toEqual(['cluck', 'rooster']);
+  expect(heard('chick', 0.7)).toEqual(['peep', 'rooster']);
+  // They need a rest.
+  expect([heard('rooster'), heard('hen')]).toEqual([['cluck'], ['cluck']]);
+});
+
+it('hears whom the crowing wakes as they look out', () => {
+  const woken = (mood: EmojiMood) =>
+    answer({ kind: 'crow', who: 'rooster', seed: 7, after: 0, answers: [], woken: { mood, comes: 0.4 }, ...at }).slice(1); // prettier-ignore
+  expect(woken('sleepy')).toEqual([{ name: 'yawn', rate: 0.6, after: 0.4, who: 7 }]);
+  expect(names(woken('angry'))).toEqual(['grumble']);
+  expect(woken('angry')[0]!.after).toBe(0.4);
+});

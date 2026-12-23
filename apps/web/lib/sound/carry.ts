@@ -16,6 +16,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   meow: 60,
   hiss: 60,
   grumble: 60,
+  cluck: 60,
+  peep: 40,
   coo: 60,
   takatak: 60,
   paddle: 70,
@@ -59,6 +61,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Across the neighborhood.
   openMass: 260,
   cheer: 280,
+  rooster: 300,
   throng: 320,
   viva: 350,
   drums: 380,
