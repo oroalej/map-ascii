@@ -53,7 +53,7 @@ export const SCENE_VEHICLES = [
   'carabao-cart',
   /** The two-wheeled carriage of the 1800s to the 1930s: carromata, calesa. */
   'horse-cart',
-  'hearse',
+  'flower-truck',
 ] as const;
 export type SceneVehicle = (typeof SCENE_VEHICLES)[number];
 
@@ -594,7 +594,10 @@ export type HistoryScene = {
   night?: number;
   /** Whoever lives on the map stays away while it plays. */
   quiet?: boolean;
-  /** Places keep their names, for a story that tells of several; else only streets do. */
+  /**
+   * Only streets keep their names while it plays. True: places too, for a story that tells of several.
+   * False: not even streets, where one would stand on what matters.
+   */
   names?: boolean;
   /** The second that shows it best: a still picture for visitors who want no motion. */
   still: number;

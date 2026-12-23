@@ -120,8 +120,8 @@
       "text": {
         "en": "Most accounts say that Captain Pedro de Chaves, left behind by Salcedo with seventy soldiers, founded a Spanish town in 1575. It lay across the river from the village of Naga and was named after Cáceres in Spain, where Governor Sande came from. Historian Danilo Gerona gives 27 May 1579 and another captain instead. The 24 houses are illustrations."
       },
-      "at": [123.1845, 13.62282],
-      "zoom": 18.4,
+      "at": [123.1845, 13.62289],
+      "zoom": 18.25,
       "sources": [
         {
           "title": "Mallari 1983, Nineteenth-Century Spanish Bureaucracy: A Case Study, Philippine Studies 31:3",
@@ -320,8 +320,8 @@
       "text": {
         "en": "Father Miguel de Covarrubias had a local carver make a wooden statue of Our Lady of Peñafrancia, in about 1710. The story says that a dog was killed so that its blood could darken the statue's face. The dead dog was thrown into the river. There it is said to have come back to life and swum. Believers call this her first miracle. The spot on the river is an estimate."
       },
-      "at": [123.19515, 13.63267],
-      "zoom": 18.9,
+      "at": [123.19536, 13.6329],
+      "zoom": 18.5,
       "sources": [
         {
           "title": "Gorospe 1994, Peñafrancia Revisited, Philippine Studies 42:1",
@@ -1877,8 +1877,8 @@
         "en": "In 1988 the army and communist rebels, the New People's Army, were fighting each other in Bicol. For the Peñafrancia fiesta a group called Hearts of Peace marched to the plaza and declared Naga a zone of peace. A ribbon was cut here at Plaza Quezon on 3 September. No fighting was reported inside the city on the fiesta days. It is known as the first peace zone in the Philippines."
       },
       "feature": "history/plaza-quezon",
-      "at": [123.18514, 13.62379],
-      "zoom": 19,
+      "at": [123.18514, 13.62388],
+      "zoom": 18.85,
       "sources": [
         {
           "title": "Bicol Mail: Naga City as zone of peace",
@@ -2380,7 +2380,7 @@
         "en": "On 5 March 2021 four hospitals in Bicol began to give the first vaccines against COVID-19. Health workers got them first. This hospital, the Bicol Medical Center, gave shots to 90 people on the first day. After four days it had reached 450 health workers and hospital staff. In the whole region about 1,280 health workers had their first dose."
       },
       "feature": "osm:way/619023157",
-      "at": [123.198663, 13.622873],
+      "at": [123.198663, 13.622983],
       "zoom": 18.6,
       "sources": [
         {

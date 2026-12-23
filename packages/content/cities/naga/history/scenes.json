@@ -3849,6 +3849,7 @@
     "moment/fifteen-martyrs": {
       "night": 0.45,
       "quiet": true,
+      "names": false,
       "still": 15,
       "acts": [
         {
@@ -4731,6 +4732,7 @@
     "moment/cine-bichara-opens": {
       "night": 0.66,
       "quiet": true,
+      "names": false,
       "still": 11,
       "acts": [
         {
@@ -5352,6 +5354,7 @@
     },
     "moment/station-destroyed-1944": {
       "quiet": true,
+      "names": false,
       "still": 7.4,
       "acts": [
         {
@@ -5919,6 +5922,7 @@
     },
     "moment/nueva-caceres-colleges-open": {
       "quiet": true,
+      "names": false,
       "still": 10,
       "acts": [
         {
@@ -6826,11 +6830,11 @@
         },
         {
           "kind": "letters",
-          "at": [123.18303, 13.625383],
+          "at": [123.183298, 13.625383],
           "text": "IGUALDAD\nSTREET",
           "into": "DR. JAIME\nHERNANDEZ",
           "holds": 6.5,
-          "tall": 92,
+          "tall": 81,
           "of": "ink"
         },
         {
@@ -6856,6 +6860,7 @@
     },
     "moment/zone-of-peace": {
       "quiet": true,
+      "names": false,
       "still": 9.6,
       "acts": [
         {
@@ -7256,6 +7261,7 @@
     "moment/typhoon-loleng": {
       "night": 0.36,
       "quiet": true,
+      "names": false,
       "still": 17,
       "acts": [
         {
@@ -7702,8 +7708,9 @@
       ]
     },
     "moment/sm-city-naga-opens": {
-      "still": 8,
       "quiet": true,
+      "names": false,
+      "still": 8,
       "acts": [
         {
           "kind": "drive",
@@ -7974,6 +7981,7 @@
     },
     "moment/farewell-to-jesse-robredo": {
       "quiet": true,
+      "names": false,
       "still": 10,
       "acts": [
         {
@@ -8008,7 +8016,7 @@
             [123.19945, 13.63235],
             [123.19925, 13.63266]
           ],
-          "craft": "hearse",
+          "craft": "flower-truck",
           "count": 1,
           "speed": 1,
           "ahead": 90,
@@ -8038,7 +8046,7 @@
             [123.19945, 13.63235],
             [123.19937, 13.63248]
           ],
-          "who": "student",
+          "who": "guard",
           "count": 6,
           "speed": 1.2,
           "start": 24,
@@ -9003,6 +9011,7 @@
     "moment/first-night-river-procession": {
       "night": 0.88,
       "quiet": true,
+      "names": false,
       "still": 16,
       "acts": [
         {
@@ -9048,8 +9057,9 @@
       ]
     },
     "moment/highly-urbanized-city": {
-      "still": 16,
       "quiet": true,
+      "names": false,
+      "still": 16,
       "acts": [
         {
           "kind": "drive",

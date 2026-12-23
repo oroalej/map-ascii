@@ -67,8 +67,7 @@ const CAR = [5, 3] as const,
   BUS = [10, 3.3] as const,
   JEEPNEY = [7.6, 3.3] as const,
   TRUCK = [8, 3.3] as const,
-  FIRETRUCK = [9, 3.4] as const,
-  HEARSE = [6, 2.9] as const;
+  FIRETRUCK = [9, 3.4] as const;
 
 /** A hood, a windshield, a roof and a trunk. */
 const sedan = (s: number, off: number, _u: number, paint: Ink): Dot =>
@@ -213,16 +212,17 @@ export const VEHICLES: Readonly<Record<SceneVehicle, Vehicle>> = {
       (stage, pose, own) => beacon(stage, pose, FIRETRUCK[0] * 0.27, own),
     ),
   },
-  hearse: {
-    length: HEARSE[0],
-    width: HEARSE[1],
+  'flower-truck': {
+    length: TRUCK[0],
+    width: TRUCK[1],
+    // Open, its bed heaped with white and yellow flowers.
     draw: body(
-      ...HEARSE,
+      ...TRUCK,
       (s, off, u, paint) => {
-        if (s > 0.66 && s < 0.77) return ['H', 0x9fb6cc];
-        // Flowers down the middle of its long roof.
-        if (s < 0.62 && s > 0.08 && off < 0.4) return [beatOf(u, 1.4) < 0.5 ? '@' : '*', beatOf(u, 2.8) < 0.5 ? 0xffffff : 0xfff0a8]; // prettier-ignore
-        return [off > 0.7 && s < 0.62 ? '=' : '#', off > 0.7 && s < 0.62 ? 0x9aa6ba : paint];
+        if (s > 0.7) return cab(s, paint);
+        if (s > 0.66 || off > 0.8) return ['=', dimmed(paint, 0.75)];
+        const beat = beatOf(u + off * 1.3, 2.4);
+        return [beatOf(u, 1.4) < 0.5 ? '@' : '*', beat < 0.6 ? 0xffffff : 0xffd84a];
       },
       [0x5a6272],
     ),

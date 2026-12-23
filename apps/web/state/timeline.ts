@@ -72,19 +72,22 @@ export function currentMoment(history: CityHistory) {
 
 /** A phone's sheet leaves the upper part of the screen: a moment moves up this much of it. */
 const SHEET_UP = 0.18;
-/** On phones the whole town needs a view from further away. */
-const PHONE_ZOOM_OUT = 0.7;
+/** On phones the whole town needs a view from further away, and so does what a story shows. */
+const PHONE_ZOOM_OUT = { town: 0.7, story: 0.5 };
 /** Elsewhere the story stands on the right, and a moment in the middle of what is left (px). */
 const STORY_LEFT = 248;
+/** The search and the buttons under it keep this much of the top for themselves (px). */
+const CONTROLS = 64;
 
 /** The camera for a view in the part of the screen that the timeline and the dialog leave free. */
 function framed({ at, zoom }: HistoryView, story: boolean) {
   const phone = window.matchMedia(SMALL_SCREEN).matches;
   const bar = document.querySelector<HTMLElement>('[data-timeline-bar]')?.offsetHeight ?? 0;
-  if (!story) return cameraFor({ at, zoom: phone ? zoom - PHONE_ZOOM_OUT : zoom }, { up: bar / 2 });
+  if (!story)
+    return cameraFor({ at, zoom: phone ? zoom - PHONE_ZOOM_OUT.town : zoom }, { up: bar / 2 });
   return cameraFor(
-    { at, zoom },
-    phone ? { up: window.innerHeight * SHEET_UP } : { up: bar / 2, left: STORY_LEFT },
+    { at, zoom: phone ? zoom - PHONE_ZOOM_OUT.story : zoom },
+    phone ? { up: window.innerHeight * SHEET_UP } : { up: (bar - CONTROLS) / 2, left: STORY_LEFT },
   );
 }
 

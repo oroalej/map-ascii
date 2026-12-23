@@ -15,7 +15,7 @@ Ambient dialogue contains 104 illustrative scenes (42 independent utterances and
 | slug | `naga` |
 | Display name | Naga City |
 | Country | Philippines (Geofabrik `philippines` extract) |
-| Boundary lookup | `relation["boundary"="administrative"]["name"="Naga City"]["admin_level"="6"]` within **Bicol Region** (OSM relation 3084673, verified 2026-09-29). Not within Camarines Sur: as an independent component city, Naga is cut out of the province polygon in OSM. |
+| Boundary lookup | `relation["boundary"="administrative"]["name"="Naga City"]["admin_level"="6"]` within **Bicol Region** (OSM relation 3084673, verified 2026-09-29). Not within Camarines Sur: OSM cuts Naga out of the province polygon, as a city independent of the province (highly urbanized since the vote of 21 November 2026, an independent component city before). |
 | Detail buffer | 2 km around the city boundary, intersected with the expanded camera rectangle |
 | Region | Retained downtown bbox `[123.1695, 13.602, 123.213, 13.64]` with `include_boundary: true`: keep this rectangle, including its neighboring-town slivers, plus the whole city boundary. Expected union camera bounds are approximately `[123.1695, 13.602, 123.3765, 13.6744]`; land outside both retained areas is empty. Expanded regeneration and publication remain gated. |
 | Subdivision | admin_level 10, local label **"barangay"** |
@@ -452,7 +452,7 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 - Cut: approved on 2 September 1834, paid for in 1838–39, and the new ground settled in 1840 (Mallari). No completion date was found. The map changes at 1839, `circa`.
 - Cathedral: the NHCP marker has it begun in 1808, but names a bishop who came in 1816. The map uses only the finish, 1843.
 - Cathedral at Padian: burned on 25–26 February 1768 (Calacday 2019) and in ruins after the 1811 earthquakes (Mallari). The map draws a rebuilt church between them.
-- Seminary: founded on 7 March 1797 in wood and straw (NHCP). Its present site had a first building from about 1829, which burned on 22 August 1860; the present one dates from 1865.
+- Seminary: formally opened on 7 March 1797 in wood and straw (NHCP). The king had ordered it on 11 May 1785, and it had a building in 1791 and students by 1796 (Calacday 2019, pages 250 to 255); some books give 1793. Its present site had a first building from about 1829, which burned on 22 August 1860; the present one dates from 1865.
 - San Francisco Church founded: 1578 (1950 marker, followed) or 1575 (1972 marker). Unused from 1915 until the present church of 1957.
 - Santa Isabel: opened on 12 April 1868, in the convent of the cathedral ([alumni history](https://www.geocities.ws/csiaa/csi_history.html)). Its own building dates from 18 September 1870 (marker of 1939, followed) or 18 September 1875 (alumni history). Bombed in 1945, rebuilt from 1946 and drawn again from 1947.
 - Calle Real: Elias Angeles Street (the city's land use plan) or General Luna Street (Gerona). The map leaves the old one unnamed.
@@ -468,7 +468,7 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 
 **Barangay names** show from 1977. Ordinance No. 582 of 27 July 1977 names all 27, so earlier years say "Now barangay".
 
-**Moments** (`history/moments.json`) are the 52 events and buildings the timeline stops at. Each cites its sources in the file, all opened on 2026-12-23. Every text was checked once more the same day, sentence by sentence and by someone who had not written it; 29 were corrected. What to know before changing them:
+**Moments** (`history/moments.json`) are the 75 events and buildings the timeline stops at. Each cites its sources in the file, all opened on 2026-12-23. Every text was checked once more the same day, sentence by sentence and by someone who had not written it; 29 of the first 52 and 17 of the 23 added later were corrected. What to know before changing them:
 
 - The Magsaysay Bridge: no record of a collapse was found. The Bicol Mail (February 2020) only has plans to tear it down and rebuild it. The bridge that fell was Colgante, on 16 September 1972; a Naga newspaper counted 111 dead and other accounts give 138. A city tourism page and [the Archdiocese](https://www.archdioceseofcaceres.org/post/alay-ki-ina-where-a-bridge-of-sorrow-becomes-a-pathway-of-grace) have an older bridge there falling in 1948 too, with about 30 dead. No record from the time was found, so it is left out.
 - The Capitol burned on 26 June 1976, in the year from which today's buildings stand in, so that moment has a spot but no building.
@@ -480,8 +480,19 @@ The Balatas schools follow-up (draft, 2026-10-03) adds separate records on mappe
 - The first station: trains came in about 1920, on the line from Tabaco that reached Pamplona in October 1921; the line to Manila was joined in 1938.
 - The Traslacion of 2022: half a million people is the city's own estimate.
 - Told only on one source: Escuela Pía and the Ateneo as a university.
+- The cholera of 1882: three church accounts agree on a procession with both images on 3 September, but not on its hour, nor on whether 154 people died on 2 or 5 September. A second cholera moment, for 1846, rests on one source and was left out.
+- The river procession has often been told after dark: a witness saw it by torchlight in 1880. What the city calls a first in 2026 is that it *left* after dark.
+- 30 or 31 December 1944 for the bombing of the station: a local memoir and Wikipedia, which cites a book, give one day each.
+- ALATCO started on 1 or 6 July 1914, by source. No terminal in Naga is known, so its spot is on the road towards Iriga.
+- Cine Bichara opened in 1923. Its last film was in 2014 by one report, while two others still have it open in 2022 and 2023, so no closing year is given.
+- The raids of 1757 are told by one letter to the king. No source has the raiders in Nueva Cáceres itself.
+- 697 is the number of groups announced for the parade of 2017, not a count of those who passed, and nobody recorded a Guinness record.
+- The zone of peace is dated 3 September 1988 by four sources; one page has 1986.
+- Left out for lack of a place: the newspaper El Eco del Sur (1893).
 
-**Scenes** (`history/scenes.json`) play on the map while a story is open, one for each moment. They are illustrations, and the dialog says so. What they show follows the story's text: what burned, fell or was built, who came, by day or by night, and which way. Clothes, numbers, faces, the order of small events and the weather are made up, within what is known of the time. These have no source and are only there to tell the story, so don't quote them: the candles for the fifteen martyrs, the lit windows, the confetti at the openings, the rowboats at Colgante, and the ships and flags of 1573. The eye of Typhoon Sening does have one: it passed right over Naga, so the wind stops and comes back from the other side.
+**Scenes** (`history/scenes.json`) play on the map while a story is open, one for each moment. They are illustrations, and the dialog says so. What they show follows the story's text: what burned, fell or was built, who came, by day or by night, and which way. Clothes, numbers, faces, the order of small events and the weather are made up, within what is known of the time. These have no source and are only there to tell the story, so don't quote them: the candles for the fifteen martyrs, the lit windows, the confetti at the openings, the rowboats at Colgante, the ships and flags of 1573, the bands that nobody mentions, what the film in Cine Bichara shows, and the way the coffin of Jesse Robredo takes in front of the basilica. The eye of Typhoon Sening does have one: it passed right over Naga, so the wind stops and comes back from the other side. So do the open truck with white and yellow flowers and the honor guards at the farewell to Jesse Robredo (news reports of 28 August 2012), and the snake of the first story, which is one of the theories about the city's name.
+
+**Everyday life** (`life` in the same file) plays in twelve of the old years while no story is open: people pounding rice, washing and fishing, carts, sampans, market stalls, trains, buses. It shows what was common in towns of the time, not what a source reports from a certain street, and it hides with Life.
 
 **An `end_year` of 2016** means the present-day map takes over, not that something was torn down. A start year after 2015 (Robinsons in 2017, the second LCC in 2022) keeps today's building away until it opened.
 
