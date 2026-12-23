@@ -173,7 +173,7 @@ float runAt(ivec2 at) {
 }
 // How thick the dawn's mist lies on the water, in long wisps.
 float mistAt(vec2 meters) {
-  return u_mist > 0.0 ? skyNoise((meters - u_mistOffset) * vec2(1.0, 2.5), ${WISPS}, ${utilitySeed('mist:wisp')}u) + 0.5 * u_mist - 1.0 : -1.0;
+  return u_mist > 0.0 ? skyNoise((meters - u_mistOffset) * vec2(1.0, 3.0), ${WISPS}, ${utilitySeed('mist:wisp')}u) + 0.5 * u_mist - 1.0 : -1.0;
 }
 // Whether a lamp near by lies in the water here: broken into streaks, that shimmer in their turn.
 bool mirrored(ivec2 at) {

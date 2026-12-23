@@ -332,6 +332,12 @@ it('shows that it brakes, and which way it turns, from far and near', () => {
       const looks = [{}, turn, { lamps: { kind: 'brake' } }] as const;
       expect(new Set(looks.map((look) => drawingOf({ vehicle, ...look }, zoom))).size).toBe(3);
     }
+  // From afar there is room for its brakes alone, whichever way it turns.
+  const [brake] = [{ lamps: { kind: 'brake' } }] as const;
+  for (const vehicle of ['car', 'motorcycle'] as const)
+    expect(drawingOf({ vehicle, ...turn, ...brake }, 18)).toBe(
+      drawingOf({ vehicle, ...brake }, 18),
+    );
 });
 
 it('throws up water behind it in the wet, and none while the clock stands', () => {
@@ -453,6 +459,13 @@ it('puts brackets close round whom the camera follows, whatever their size', () 
     expect(right!.col).toBeLessThanOrEqual(body!.col + body!.cols);
     expect(right!.col - left!.col).toBeGreaterThan(body!.cols - 1);
   }
+  // The water its wheels throw up comes and goes, and its brackets stay put.
+  const followed = car(0, 0, { speed: 8 });
+  const around = Array.from({ length: 20 }, (_, i) => {
+    const all = draw(frameOf([followed], {}, { followed, time: 100 + i / 10 }));
+    return all.slice(-2).map(({ col }) => col);
+  });
+  expect(new Set(around.map(String)).size).toBe(1);
 });
 
 it('draws a train as its cars, and a rope as a line of characters', () => {

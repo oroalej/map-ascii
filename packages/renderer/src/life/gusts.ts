@@ -8,7 +8,7 @@
  */
 import { utilitySeed } from '@atlas/shared';
 import { project } from '../camera';
-import { driftClouds, SKY, skyNoise, type Meters, type skyAnchor } from './sky';
+import { SKY, skyNoise, type Meters, type skyAnchor } from './sky';
 import type { WindNow } from './wind';
 import type { CursorWind } from './cursor-wind';
 
@@ -43,9 +43,14 @@ export function gustAt(meters: Meters, offset: Meters, dir: Meters): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Where the gusts are after `dt` seconds more of `wind`. */
-export const carryGusts = (offset: Meters, wind: WindNow, dt: number): Meters =>
-  driftClouds(offset, wind, dt, false, GUST.speed / SKY.speed);
+/**
+ * Where the gusts are after `dt` seconds more of `wind`. It isn't wrapped with the sky, since waves
+ * go by it at a pace of their own: a day of wind leaves it a float's few centimeters.
+ */
+export function carryGusts(offset: Meters, { dir, strength }: WindNow, dt: number): Meters {
+  const far = Math.max(0, Math.min(SKY.maxDt, dt)) * strength * GUST.speed;
+  return [offset[0] + dir[0] * far, offset[1] + dir[1] * far];
+}
 
 /**
  * What `gustGlsl` asks for. The visitor's gust comes in the cells' grid; the drawings count in

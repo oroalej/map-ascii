@@ -794,9 +794,15 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         if (left) flags |= Flag.left;
         if (right) flags |= Flag.right;
         const brake = lamps?.kind === 'brake';
-        // Seen from further away, its lamps are all it has room for.
-        if (brake || (size <= LAMPED && (left || right)))
-          lit = { left, right, brake, ...(size > TAILED && { ends: 1 }) };
+        // Seen from further away, its brakes are all it has room for.
+        const near = size <= LAMPED;
+        if (brake || (near && (left || right)))
+          lit = {
+            left: near && left,
+            right: near && right,
+            brake,
+            ...(size > TAILED && { ends: 1 }),
+          };
       }
       if (beacon) flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
     } else if (agent.kind === 'train') flags |= CellBit.train | (agent.parked ? Flag.off : 0);
@@ -982,9 +988,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
-    // Laid out once more, for its size only.
+    // Laid out once more, for its size only: without the drops its wheels throw up.
     const from = count;
-    one(agent);
+    one({ ...agent, speed: 0 });
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {

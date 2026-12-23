@@ -14560,7 +14560,9 @@ export class LifeWorld {
             push(m, {
               ...car,
               consist: m.train,
-              ...(car.vehicle === 'locomotive' && { speed: (m.v ?? m.speed) / perMeter }),
+              ...(car.vehicle === 'locomotive' && {
+                speed: inspection?.owner === m ? 0 : (m.v ?? m.speed) / perMeter,
+              }),
             });
           continue;
         }
