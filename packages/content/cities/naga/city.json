@@ -1920,21 +1920,21 @@
         {
           "name": "Fire tree",
           "look": "spreading",
-          "share": 0.55,
+          "share": 0.35,
           "flowers": {
             "color": "#ff4a1f",
             "months": [0, 0, 0.02, 0.3, 1, 0.75, 0.08, 0, 0, 0, 0, 0],
             "carpet": 0.45
           },
           "leaves": [1, 0.95, 0.7, 0.45, 0.5, 0.85, 1, 1, 1, 1, 1, 1],
-          "source": "In flower from about April to June, fullest in May and early June, and thin in leaf just before. Philippine Star, 5 May 2008 (usual until after the first rains in late June). https://www.philstar.com/lifestyle/arts-and-culture/2008/05/05/60172/maytime ; SunStar, 17 July 2014 (full bloom April to May). https://www.sunstar.com.ph/more-articles/pena-fire-trees ; Philippine Daily Inquirer, 23 April 2014 (leaves drop as the days get hotter, before the bloom). https://opinion.inquirer.net/?p=73845 . These are from other parts of the Philippines; no record places a fire tree at a spot in Naga, so where they stand is illustrative, and so are the exact shares."
+          "source": "In flower from about April to June, fullest in May and early June, and thin in leaf just before. Philippine Star, 5 May 2008 (usual until after the first rains in late June). https://www.philstar.com/lifestyle/arts-and-culture/2008/05/05/60172/maytime ; March to July: Delizo, Some Trees Suitable for Park Planting, Forestry Leaves, April 1954 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/files/original/61157e6a1bf0e266469a5dc5575cf76f3d76427c.pdf ; leaves drop as the days get hotter, before the bloom: Philippine Daily Inquirer, 23 April 2014. https://opinion.inquirer.net/?p=73845 . These are from other parts of the Philippines. In Naga the Ateneo de Naga roadside census of 2017 to 2019 counted only 2 fire trees among 1,191 trees in Liboton, San Felipe and Pacol. https://shanebimeda.github.io/treesinDcity/ . So where they stand here, and how many, is illustrative, and more than the census found."
         },
         {
           "name": "Acacia (rain tree)",
           "look": "spreading",
-          "share": 0.45,
+          "share": 0.5,
           "leaves": [0.75, 0.6, 0.5, 0.7, 0.95, 1, 1, 1, 1, 1, 1, 0.9],
-          "source": "Partly deciduous in the Philippines: StuartXchange, Acacia. https://stuartxchange.com/Acacia ; the months and shares are illustrative, set to Naga's driest months. The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among the highway trees between Naga and Pili. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
+          "source": "Partly deciduous in the Philippines: StuartXchange, Acacia. https://stuartxchange.com/Acacia ; the months and shares are illustrative, set to Naga's driest months. The commonest roadside tree in Barangay Del Rosario, 49 of 146: Ateneo de Naga tree census, 2019. https://shanebimeda.github.io/Trees_in_the_City_Project/ ; The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among the highway trees between Naga and Pili. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
         },
         {
           "name": "Narra",
@@ -1999,12 +1999,12 @@
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
     "grass": {
-      "dry": [0.02, 0.1, 0.3, 0.6, 0.5, 0.12, 0, 0, 0, 0, 0, 0],
-      "source": "Naga has no true dry season; its driest months are February to April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April and double by May: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is illustrative: only part of it, in patches."
+      "dry": [0.05, 0.2, 0.3, 0.5, 0.4, 0.15, 0.05, 0, 0, 0, 0, 0],
+      "source": "Naga has no true dry season, but rain falls short of what the sun takes up from February to April: monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April and double by May: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most at the end of April."
     },
     "rivers": {
-      "level": [0.6, 0.15, -0.4, -0.85, -0.9, -0.5, -0.1, 0, 0.2, 0.6, 0.9, 1],
-      "source": "Low from February to May and highest in the rains of October to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The rivers are tidal here and never run dry. The levels, and where the bars lie, are illustrative."
+      "level": [0.6, 0, -0.5, -1, -0.8, -0.4, 0, 0.1, 0.3, 0.7, 0.9, 1],
+      "source": "Low from February to May and highest in the rains of October to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
     "crops": {
       "rice": {
