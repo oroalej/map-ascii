@@ -346,6 +346,20 @@ it('hears a croak as soon as it is seen, though the map is looked at less often'
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('has a flock rush off as it is split, whichever way the halves go', async () => {
+  const at = { lng: 0, lat: 0 };
+  s = { ...s, rain: 0, swarms: [{ ...at, birds: 300, turns: 0 }] };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  await vi.advanceTimersByTimeAsync(300);
+  s = { ...s, swarms: [{ ...at, birds: 300, turns: 0.5, split: { ...at, at: 1 } }] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(play.mock.calls.filter(([name]) => name === 'flockRush')).toHaveLength(2);
+  stop();
+  play.mockRestore();
+});
+
 it('has one egret cry at a click, whether its flock is off before the answer comes or after', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

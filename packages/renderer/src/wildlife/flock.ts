@@ -26,7 +26,7 @@ import {
   type Spot,
 } from './flock-way';
 import { smooth } from './roost-trees';
-import type { LngLat, Troop, Wild, WildScene } from './scene';
+import type { LngLat, Swarm, Troop, Wild, WildScene } from './scene';
 
 export const FLOCK = {
   /** No flock is on the map before the first of these zooms; from the second it is all there. */
@@ -136,6 +136,8 @@ type Parting = {
   whole: number;
   /** How far those on either side go. */
   far: readonly [number, number];
+  /** What the sound hears of it, once the visitor shoos them. */
+  split: Swarm['split'];
 };
 type Flock = {
   home: Home;
@@ -196,6 +198,8 @@ export class Flocks implements Troop {
   private homes: readonly Home[] = [];
   private shared = new SharedTime();
   private wave = new Wave();
+  /** What the last `update` has in the air. */
+  swarms: Swarm[] = [];
   /** What a frame works with. */
   private shape = {} as Shape;
   private spot = {} as Spot;
@@ -220,6 +224,7 @@ export class Flocks implements Troop {
     const share = rain > FLOCK.rain ? 0 : gathered(sunAltitude) * crowd;
     this.gather(scene, share);
     const added: VisibleAgent[] = [];
+    this.swarms = [];
     for (const [seed, flock] of flocks) {
       const stays = this.homes.some((home) => home.seed === seed);
       if (!this.fly(flock, scene, time, stays ? share : 0, added) && !stays) flocks.delete(seed);
@@ -300,6 +305,8 @@ export class Flocks implements Troop {
       perY = lat1 - lat0;
     let flying = false,
       close = 0;
+    // The birds in the air, whether or not there is room for them, and what they add up to.
+    let [up, turning, sumX, sumY] = [0, 0, 0, 0];
 
     for (let i = 0; i < birds; i++) {
       const what = is[i]!,
@@ -330,6 +337,7 @@ export class Flocks implements Troop {
         const aside = push[k + 3]! * spot.east - push[k + 2]! * spot.north;
         const leans = Math.abs(aside) > FLOCK.leans;
         const banks = leans || scared || Math.abs(spot.turns) > FLOCK.banks;
+        if (banks) turning++;
         if (scared) color = glint;
         else if (banks) {
           // Its back is turned to the inside of the turn, and shines if that is to the west.
@@ -353,6 +361,9 @@ export class Flocks implements Troop {
         if (low > 0.1) color = dark;
         glyph = low > 0.8 || dots ? '.' : low > 0.55 ? "'" : markOf(east, north, false);
       }
+      up++;
+      sumX += x;
+      sumY += y;
       if (i >= shown) continue;
       const far = Math.sqrt(east * east + north * north) || 1;
       const flap = Math.floor(6 * time + 8 * own[OWN * i + 4]!) & 1;
@@ -373,6 +384,10 @@ export class Flocks implements Troop {
       });
     }
     if (sweep && dt && close >= FLOCK.hit) this.scare(flock, sweep, time, along);
+    if (up) {
+      const [lng, lat] = [lng0 + (sumX / up) * perX, lat0 + (sumY / up) * perY];
+      this.swarms.push({ lng, lat, birds: up, turns: turning / up, split: flock.parting?.split });
+    }
     return flying;
   }
 
@@ -483,12 +498,15 @@ export class Flocks implements Troop {
     const long = Math.hypot(dx, dy);
     const cuts = long > FLOCK.cuts * this.shared.dt;
     const until = time + FLOCK.apart;
-    if (flock.parting && !(cuts && time > flock.parting.whole)) {
-      flock.parting.until = until;
-      return;
-    }
     const { spot, at } = this;
     spotOn(flock.home.way, along, spot);
+    const [lng, lat] = flock.flat.from(nearestOn(sweep, [spot.x, spot.y]));
+    const split = this.wave.shoos ? { lng, lat, at: time } : undefined;
+    if (flock.parting && !(cuts && time > flock.parting.whole)) {
+      flock.parting.until = until;
+      flock.parting.split ??= split;
+      return;
+    }
     const [east, north] = cuts ? [-dy / long, dx / long] : [-spot.north, spot.east];
     let left = 0;
     for (let i = 0; i < SHAPE.birds; i++) {
@@ -504,7 +522,7 @@ export class Flocks implements Troop {
     const share = left / SHAPE.birds;
     const far = [2 * share, 2 * (1 - share)].map((by) => FLOCK.part.far * Math.min(1.5, by));
     const whole = cuts ? time + again : time;
-    flock.parting = { east, north, at: time, until, whole, far: far as [number, number] };
+    flock.parting = { east, north, at: time, until, whole, far: far as [number, number], split };
   }
 
   /**
@@ -536,6 +554,7 @@ export class Flocks implements Troop {
   clear() {
     this.wave.clear();
     this.flocks.clear();
+    this.swarms = [];
     this.homes = [];
   }
 }

@@ -4383,6 +4383,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         shops.map(({ lamp }) => lamp),
       ),
       frogs: wildlife?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
+      swarms: wildlife?.swarms ?? [],
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

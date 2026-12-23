@@ -76,3 +76,19 @@ export type Chorus = {
   count: number;
 };
 export const QUIET: Chorus = { calls: [], hops: [], hush: 0, count: 0 };
+
+/**
+ * A flock in the air, for sound: where its middle is, how many birds it has, and how hard it turns,
+ * as the share of them that bank, 0-1.
+ */
+export type Swarm = {
+  lng: number;
+  lat: number;
+  birds: number;
+  turns: number;
+  /**
+   * Where and since when, shared s, the visitor has it parted; not if it only flies round a cursor
+   * that lies in its way.
+   */
+  split?: { lng: number; lat: number; at: number } | undefined;
+};

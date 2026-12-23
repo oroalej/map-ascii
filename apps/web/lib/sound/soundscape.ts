@@ -12,7 +12,7 @@ import { carryOf } from './carry';
 import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
-import { Bats, Frogs, Hush, type Cry } from './wild';
+import { Bats, Frogs, Hush, Swarms, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -188,6 +188,7 @@ export function startSoundscape(
   const walkers = new Walkers();
   const flights = new Flights();
   const bats = new Bats();
+  const swarms = new Swarms();
   const frogs = new Frogs();
   const hush = new Hush();
   const cry = ({ name, level, rate, who }: Cry) => player.play(name, level, 0, rate, who);
@@ -267,6 +268,9 @@ export function startSoundscape(
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
     bats.step(s, now / 1000).forEach(cry);
+    // Made ahead of time, or the first split would be heard late.
+    if (s.swarms.length) player.prepare('flockRush');
+    swarms.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);

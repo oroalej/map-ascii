@@ -10,13 +10,14 @@ import { Bats } from './bats';
 import { Egrets } from './egrets';
 import { Flocks } from './flock';
 import { Frogs } from './frogs';
-import type { Chorus, LngLat, Troop, WildScene } from './scene';
+import type { Chorus, LngLat, Swarm, Troop, WildScene } from './scene';
 
 export { MistTrail } from './mist-trail';
 
 export class Wildlife {
   private frogs = new Frogs();
-  private troops: readonly Troop[] = [new Egrets(), this.frogs, new Flocks(), new Bats()];
+  private flocks = new Flocks();
+  private troops: readonly Troop[] = [new Egrets(), this.frogs, this.flocks, new Bats()];
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that are in the air, m/s (pacing.ts `outpacesIdle`). */
@@ -41,6 +42,9 @@ export class Wildlife {
   }
   get chorus(): Chorus {
     return this.frogs.chorus;
+  }
+  get swarms(): readonly Swarm[] {
+    return this.flocks.swarms;
   }
   /** The visitor clicked there. */
   poke(at: LngLat) {

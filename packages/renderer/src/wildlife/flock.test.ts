@@ -367,6 +367,54 @@ it('never jumps, however wildly the cursor does', () => {
   play(new Flocks(), [0, 20], now, (is, was) => expect(fastest(is, was)).toBeLessThan(47));
 });
 
+it('tells the sound where it is, how hard it turns, and once when it is split', () => {
+  const at = 10;
+  const { x, y } = middleAt(at);
+  /** Each frame's swarm, with a cursor that comes and goes. */
+  const told = (cursor: (t: number) => LngLat | undefined) => {
+    const flocks = new Flocks();
+    return Array.from({ length: 6 * FPS }, (_, i) => {
+      const t = at - 1 + i / FPS;
+      const birds = seen(flocks, scene(t, { cursor: cursor(t) }));
+      return { birds, swarm: flocks.swarms[0]! };
+    });
+  };
+  const calm = told(() => undefined);
+  for (const { birds, swarm } of calm) {
+    const [east, north] = to([swarm.lng, swarm.lat]);
+    expect(Math.hypot(east - middle(birds).x, north - middle(birds).y)).toBeLessThan(0.1);
+    expect(swarm.birds).toBe(SHAPE.birds);
+    expect(swarm.split).toBeUndefined();
+  }
+  const turns = calm.map(({ swarm }) => swarm.turns);
+  expect(Math.min(...turns)).toBeLessThan(0.05);
+  expect(Math.max(...turns)).toBeGreaterThan(0.3);
+  const splits = (cursor: (t: number) => LngLat | undefined) =>
+    told(cursor).flatMap(({ swarm }) => swarm.split ?? []);
+  const waved = splits((t) => (t < at + 1 ? from([x, y + (t < at ? 90 : -90)]) : undefined));
+  expect(new Set(waved.map((split) => split.at)).size).toBe(1);
+  expect(Math.hypot(...to([waved[0]!.lng, waved[0]!.lat]).map((v, i) => v - [x, y][i]!))).toBeLessThan(25); // prettier-ignore
+  // For as long as the halves keep apart.
+  expect(waved.length).toBeLessThan(4 * FPS);
+  expect(waved.length).toBeGreaterThan(2 * FPS);
+  // They only fly round one that has lain still since before they came.
+  const ahead = middleAt(at + 4.5);
+  expect(told(() => from([ahead.x, ahead.y])).at(-1)!.birds).not.toEqual(calm.at(-1)!.birds);
+  expect(splits(() => from([ahead.x, ahead.y]))).toEqual([]);
+});
+
+it('tells the sound of nobody who is not in the air', () => {
+  const flocks = new Flocks();
+  expect(flocks.swarms).toEqual([]);
+  play(flocks, [0, 1], scene);
+  expect(flocks.swarms).toHaveLength(1);
+  flocks.update(scene(1.1, { zoom: 15.9 }));
+  expect(flocks.swarms).toEqual([]);
+  // Down for the rain.
+  play(flocks, [2, 20], (at) => scene(at, { rain: 1 }));
+  expect(flocks.swarms).toEqual([]);
+});
+
 it('comes down bird by bird as the light goes or the rain comes, and up again after it', () => {
   const flocks = new Flocks();
   const now = (at: number) => scene(at, { rain: at > 1 && at < 25 ? 1 : 0 });
