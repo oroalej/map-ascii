@@ -20,7 +20,13 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } from '@atlas/shared';
+import type {
+  PeddlerConfig,
+  PeddlerProp,
+  PeddlerServing,
+  RuntimeStreetWorks,
+  RuntimeWaving,
+} from '@atlas/shared';
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
@@ -383,11 +389,14 @@ import {
 } from './junctions';
 import { JunctionTraffic } from './junction-traffic';
 import { JunctionCrossings } from './junction-crossings';
+import { TrainGreeting } from './train-greeting';
 import {
   crossingStates,
   runningTrains,
   secondsToView,
+  trackAheadOf,
   trainLimits,
+  type RunningTrain,
   type TrainLimit,
 } from './train-motion';
 import { Paint } from './vehicles';
@@ -11618,6 +11627,19 @@ export class LifeWorld {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
   }
+  /** Those who come out to wave at trains, where the pack has them. */
+  private greeting?: TrainGreeting;
+  setWaving(config: RuntimeWaving | undefined) {
+    this.greeting?.clear();
+    this.greeting = config && new TrainGreeting(config, this);
+  }
+  /** The trains that run, and what they run through, for whoever comes to see one. */
+  readonly tracks = {
+    trains: () => runningTrains([...this.tiles.values()], this.trainOwner()),
+    ahead: (train: RunningTrain) =>
+      trackAheadOf(train, [...this.tiles.values()], this.trainOwner()),
+    view: () => this.viewContext,
+  };
   private trainOwner() {
     return this.mixedZoom ? (life: TileLife, p: Point) => this.owns(life, p) : undefined;
   }
@@ -12482,6 +12504,7 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.greeting?.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -15131,6 +15154,7 @@ export class LifeWorld {
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom);
+    this.greeting?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)

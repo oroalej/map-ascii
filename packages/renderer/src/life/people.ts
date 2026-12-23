@@ -16,8 +16,8 @@ import { UMBRELLA_MOTION } from './config';
 /** Walking or seated people, a child, an umbrella, or a paddler with their paddle. */
 export type CarrierFigure = 'pole-buckets' | 'basket' | 'head-tray' | 'chest-tray';
 export type PersonFigure = 'adult' | 'child' | 'umbrella' | 'rower' | 'seated' | CarrierFigure;
-/** `hail`: an arm out to the road, waving down a ride. */
-export type PersonPose = 'attentive' | 'gesture' | 'hail';
+/** `hail`: an arm out to the road, waving down a ride; `wave`: both arms, at a train. */
+export type PersonPose = 'attentive' | 'gesture' | 'hail' | 'wave';
 
 /**
  * A walker's `flap` after `walked` m at `stride` m a step (`step` starts them on either foot): bit 0
@@ -273,8 +273,8 @@ export const POSE_MASTERS = {
   },
 } as const;
 
-/** Whoever hails is drawn as whoever talks with their hands. */
-const masterPose = (pose?: PersonPose) => (pose === 'hail' ? 'gesture' : pose);
+/** Whoever hails or waves is drawn as whoever talks with their hands. */
+const masterPose = (pose?: PersonPose) => (pose === 'hail' || pose === 'wave' ? 'gesture' : pose);
 const poseMasters = (figure: PersonFigure, hails?: PersonPose) => {
   const pose = masterPose(hails);
   return pose && (figure === 'adult' || figure === 'child')

@@ -855,15 +855,27 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     if (crew) crown = CREW.hat;
     else if (kind === 'worker') worn |= WORN.bag;
-    else if (!load && hand !== 'buckets' && hand !== 'sack' && !seated && !aboard)
+    else if (
+      !load &&
+      hand !== 'buckets' &&
+      hand !== 'sack' &&
+      pose !== 'wave' &&
+      !seated &&
+      !aboard
+    )
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
     let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
-      step = aboard ? stroke : flap;
+      step = aboard ? stroke : flap,
+      as = size;
     const waits = rest > WAITS;
     if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (work) [drawn, step] = ['idle', WORK[work].pose];
-    else if (braced) {
+    else if (pose === 'wave') {
+      // Arms up and out by turns, each in their own time; a child is as small as can be told.
+      [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
+      if (size < 3) as += +child;
+    } else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
     } else if (!aboard && (pose || crowd || waits)) {
@@ -895,7 +907,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
     const does = work && labor(work, who, x, y);
-    figure(drawn, step, x, y, shirt, legs, 0, crown, worn);
+    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as);
     does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
