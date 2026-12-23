@@ -17,6 +17,7 @@ import {
   cropDate,
   type CropCalendar,
   type ClimateConfig,
+  MAX_LOWLANDS,
   TREE_LOOKS,
 } from './climate';
 import {
@@ -1400,6 +1401,21 @@ const ShowersSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const FloodsSchema = z.strictObject({
+  lowlands: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+        radius: z.number().min(10).max(3000),
+      }),
+    )
+    .min(1)
+    .max(MAX_LOWLANDS),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+});
+
 export const CropCalendarSchema = z
   .strictObject({
     calendar: z
@@ -1449,6 +1465,7 @@ export const Climate = z
     crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    floods: FloodsSchema.optional(),
     trees: z
       .strictObject({
         mix: z

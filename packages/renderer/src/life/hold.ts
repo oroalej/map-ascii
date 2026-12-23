@@ -1,6 +1,7 @@
 /** Whoever the visitor holds, pets or carries, as the main thread and the simulation tell each other. */
 import type { Cloudburst } from './cloudburst';
 import type { LifeLight } from './dazzle';
+import type { RepairCall } from './line-repair';
 import type { VisibleAgent } from './simulate';
 
 export type HoldAct = 'pet' | 'lift';
@@ -28,13 +29,15 @@ export type HoldReceipt = {
   landed?: 'there' | 'near' | 'water' | 'back' | 'gone';
 };
 
-/** What the visitor does to the simulated city just now, besides clicking (`LifeWorld.step`). */
+/** What the visitor, or a storm, does to the simulated city just now, besides clicking (`LifeWorld.step`). */
 export type VisitorActs = {
   hold?: LifeHold;
   /** Where the little clouds rain (touch/cloud.ts). */
   showers?: readonly Cloudburst[];
   /** Where their flashlight shines. */
   light?: LifeLight;
+  /** Not theirs, but a storm's: a line is down, and somebody has to mend it (storm/). */
+  repair?: RepairCall;
 };
 
 /** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */

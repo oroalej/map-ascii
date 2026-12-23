@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cropStageAt,
   harvestAt,
+  MAX_LOWLANDS,
   type ClimateConfig,
   type CropCalendarEntry,
   type CropStage,
@@ -217,5 +218,16 @@ describe('harvest, mist and showers config', () => {
     expect(showers({ rainyDays: [-1, ...rainyDays.slice(1)], source: 'S' })).toBe(false);
     expect(showers({ rainyDays })).toBe(false);
     expect(showers({ rainyDays, source: 'S', chance: 1 })).toBe(false);
+  });
+  it('wants low ground that floods to be circles in the world, and their source', () => {
+    const land = { name: 'Low', at: [123.2, 13.6], radius: 200 };
+    const floods = (value: object) => Climate.safeParse({ ...base, floods: value }).success;
+    expect(floods({ lowlands: [land], source: 'S' })).toBe(true);
+    expect(floods({ lowlands: [land], source: 'S', notes: 'N' })).toBe(true);
+    expect(floods({ lowlands: [], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [land] })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, radius: 0 }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, at: [13.6, 123.2] }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: Array(MAX_LOWLANDS + 1).fill(land), source: 'S' })).toBe(false);
   });
 });

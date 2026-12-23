@@ -299,6 +299,7 @@ import { themes, type ThemeName } from './theme';
 import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
+import type { Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 
 const EMPTY_OWNERS = new Uint32Array(0);
@@ -827,6 +828,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const currentRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+  /** The shower there is at `at`, while the wind is live. */
+  const passingShower = (at: Date): Shower | undefined =>
+    life.wind === 'live'
+      ? showerAt(at, sky.seed, (start) =>
+          showerChance(options.climate?.showers, cityTime(start, zone).month),
+        )
+      : undefined;
   /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
   const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
   let theme = themes[options.theme ?? 'dark'];
@@ -1747,6 +1755,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const held = hand?.message();
       const light = flight ? undefined : flashlight?.shines();
       const stepDelta = lifePause.delta;
+      const flood = flooding();
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
@@ -1799,6 +1808,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               ...(!inPast() && { today: folkloreDate.epochDay }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
+              ...(flood && { flood }),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,
@@ -2520,12 +2530,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const storm =
       prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
-    const passing =
-      life.wind === 'live' && !storm && !reducedMotion
-        ? showerAt(now(), sky.seed, (at) =>
-            showerChance(options.climate?.showers, cityTime(at, zone).month),
-          )
-        : undefined;
+    const passing = storm || reducedMotion ? undefined : passingShower(now());
     const rained = !!shower?.rain;
     shower = passing;
     if (!!passing?.rain !== rained) emit('showerchange', !rained);
@@ -2871,6 +2876,33 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The map does without.
       () => {},
     );
+  /** The water in the low streets (storm/waters.ts). */
+  let waters: Waters | undefined;
+  const loadStorm = () =>
+    void import('./storm').then(
+      (storm) => {
+        waters = new storm.Waters(sky, options.climate?.floods);
+        drawDirty = true;
+      },
+      // It rains, and no more than that.
+      () => {},
+    );
+  /** `dt` seconds later. Today's rain floods no year of the past, and a still map has none. */
+  const stepWaters = (dt: number) => {
+    if (!waters) return;
+    if (reducedMotion || inPast()) return waters.clear();
+    waters.step(dt, {
+      rain: currentRain(),
+      storm: prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
+      ago: (seconds) => passingShower(new Date(now().getTime() - seconds * 1000))?.rain ?? 0,
+    });
+    // The streets are wet for as long as water stands in them.
+    const { flood } = waters;
+    if (flood && wetness)
+      wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
+  };
+  /** The water that shows: on a tier without the streets' drawings nobody wades either. */
+  const flooding = () => (knobs.surfaces && programs?.roads ? waters?.flood : undefined);
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -2916,6 +2948,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             });
             surfacesLoaded = drawDirty = true;
             loadWildlife();
+            loadStorm();
           },
           // Offline or a stale deploy: the cells alone still make the map.
           () => (surfacesLoaded = true),
@@ -3335,8 +3368,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      const drying = Math.max(0, now - wetAt) / 1000;
+      wetness = stepWetness(wetness, currentRain(), drying);
       wetAt = now;
+      stepWaters(drying);
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
       lastCloudAt = now;
@@ -3383,6 +3418,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        flood:
+          flooding() && placement?.world && targets
+            ? waters!.view(placement.world, [targets.cols, targets.rows])
+            : undefined,
         bursts: showers,
         wind,
         gustOffset,
@@ -4515,6 +4554,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),

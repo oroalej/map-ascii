@@ -29,6 +29,8 @@ export type Surroundings = {
   wind: number;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
+  /** How deep the water stands on a street at a place after long rain, m; 0 where it is dry (life/flood.ts). */
+  flooded: (lng: number, lat: number) => number;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
   /** The rain is a storm's, which thunders, and not a passing shower's. */

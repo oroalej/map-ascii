@@ -155,6 +155,8 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** Low ground where rain stands longest; absent, the engine's own hollows are all there is. */
+  floods?: FloodsConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
   trees?: { mix: TreeMix; source: string };
 };
@@ -172,6 +174,16 @@ export type ShowersConfig = {
   rainyDays: number[];
   source: string;
 };
+
+/** Where a city floods first (the renderer's life/flood.ts). */
+export type FloodsConfig = {
+  /** Known low areas, each a circle: its middle, [lng, lat], and its radius, m. */
+  lowlands: { name: string; at: [lng: number, lat: number]; radius: number }[];
+  source: string;
+  notes?: string;
+};
+/** As many as the map's shaders can take, of which it sends those near the view. */
+export const MAX_LOWLANDS = 24;
 
 /** The wind when a city has no climate: a breeze from the east. */
 export const DEFAULT_WIND: PrevailingWind = { from: 90, strength: 'breeze' };

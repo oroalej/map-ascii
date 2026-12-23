@@ -24,6 +24,9 @@ import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } f
 import { Buyers, type Buying } from './buyers';
 import { Narrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
+import { Branches, type FallenBranch } from './branches';
+import { LineRepair, type Boom } from './line-repair';
+import type { Flood } from './flood';
 import {
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
@@ -861,6 +864,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** The water in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: Flood;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -10432,6 +10437,10 @@ export type VisibleAgent = {
   works?: WorksThing;
   /** A garbage truck with its hopper open. */
   loading?: true;
+  /** A line truck with its boom out. */
+  boom?: Boom;
+  /** What a storm broke off a tree, with `prop: 'branch'`. */
+  branch?: FallenBranch;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -10448,7 +10457,7 @@ export type VisibleAgent = {
   candleSeed?: number;
   speech?: SpeechCue;
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
-  prop?: 'ball' | 'event' | 'works';
+  prop?: 'ball' | 'event' | 'works' | 'branch';
   eventGround?: string;
   eventRole?: 'altar' | 'seated';
   eventFootprint?: { length: number; width: number };
@@ -11465,6 +11474,9 @@ export class LifeWorld {
   readonly narrows = new Narrows();
   /** The garbage round and road repairs, where the pack has them. */
   private works?: StreetWorks;
+  /** The crew that mends a line after a storm, and the branches it brings down. */
+  readonly repair = new LineRepair(this);
+  private readonly branches = new Branches(this);
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
@@ -12312,6 +12324,8 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.repair.clear();
+    this.branches.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
     this.signalTaps = undefined;
@@ -14358,6 +14372,7 @@ export class LifeWorld {
       | 'today'
       | 'sunAltitude'
       | 'windPreset'
+      | 'flood'
     >,
     cellMeters = 0,
     cellAspect = DEFAULT_CELLS.aspect,
@@ -14407,6 +14422,7 @@ export class LifeWorld {
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.shower(acts?.showers, zoom, cellMeters);
     this.shine(acts?.light, weather?.minutes);
+    this.repair.answer(acts?.repair);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
@@ -14930,6 +14946,8 @@ export class LifeWorld {
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     this.works?.step(clamped, env, zoom);
+    this.repair.step(clamped, env, zoom);
+    this.branches.step(clamped, env, zoom, gustAt);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16237,6 +16255,8 @@ export class LifeWorld {
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
       this.works?.show(result, zoom, bounds, maxAgents);
+      this.repair.show(result, zoom, bounds, maxAgents);
+      this.branches.show(result, zoom, bounds, maxAgents);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16288,6 +16308,8 @@ export class LifeWorld {
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
     this.works?.show(result, zoom, bounds, maxAgents);
+    this.repair.show(result, zoom, bounds, maxAgents);
+    this.branches.show(result, zoom, bounds, maxAgents);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
