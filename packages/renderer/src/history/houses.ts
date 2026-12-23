@@ -23,14 +23,16 @@ export function scatter(text: string): number {
 }
 
 type Point = [number, number];
-/** A house: its corners as [lng, lat], a closed ring, and its height, m. */
-export type House = { id: string; ring: HistoryPosition[]; height: number };
+/** A house: its corners as [lng, lat], a closed ring, its height, m, and what it is roofed with. */
+export type House = { id: string; ring: HistoryPosition[]; height: number; iron: boolean };
 
 const METERS = 111_320;
 /** Between two houses' middles, m: no closer, and no farther however few they are. */
 const PITCH = { min: 12, max: 24 };
-/** What a house keeps from a street's edge, or from a wall or the water, m. */
-const CLEAR = { street: 3.5, wall: 5.5 };
+/** Rows of houses run askew, radians: along the map's rows of characters, whole rows would fall between them. */
+const SKEW = { sin: Math.sin(0.4), cos: Math.cos(0.4) };
+/** What a house's middle keeps from a street's edge, which it faces, or from any wall or water, m. */
+const CLEAR = { street: 5.5, wall: 6.2 };
 
 /** The lines a feature is made of: a ring closes on itself. */
 const linesOf = ({ geometry }: HistoryFeature): readonly (readonly HistoryPosition[])[] =>
@@ -66,12 +68,14 @@ const overlaps = (a: HistorySettlement, b: HistoryFeature) =>
   (b.start_year > a.start_year && (a.end_year === undefined || b.start_year < a.end_year));
 
 export function housesOf(settlement: HistorySettlement, features: readonly HistoryFeature[]) {
+  const { houses, iron = 0 } = settlement;
+  if (houses === 'today') return [];
   const [lng0, lat0] = settlement.ring[0]!;
   const kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   const local = ([lng, lat]: HistoryPosition): Point => [(lng - lng0) * kx, (lat - lat0) * METERS];
   const ring = settlement.ring.map(local);
-  const xs = ring.map((p) => p[0]),
-    ys = ring.map((p) => p[1]);
+  const xs = ring.map(([x, y]) => x * SKEW.cos + y * SKEW.sin),
+    ys = ring.map(([x, y]) => y * SKEW.cos - x * SKEW.sin);
   const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
 
   const streets: { line: Point[]; half: number }[] = [];
@@ -90,7 +94,7 @@ export function housesOf(settlement: HistorySettlement, features: readonly Histo
     area += (ring[i - 1]![0] * ring[i]![1] - ring[i]![0] * ring[i - 1]![1]) / 2;
   const pitch = Math.max(
     PITCH.min,
-    Math.min(PITCH.max, Math.sqrt((Math.abs(area) * 0.7) / settlement.houses)),
+    Math.min(PITCH.max, Math.sqrt((Math.abs(area) * 0.7) / houses)),
   );
   const found: { rank: number; house: House }[] = [];
   let row = 0;
@@ -98,8 +102,10 @@ export function housesOf(settlement: HistorySettlement, features: readonly Histo
     for (let col = 0, gx = box[0] + ((row & 1) * pitch) / 2; gx <= box[2]; gx += pitch, col++) {
       const h = scatter(`${settlement.id}/${row}/${col}`);
       const roll = (shift: number) => ((h >>> shift) & 63) / 63;
-      const x = gx + (roll(0) - 0.5) * pitch * 0.35,
-        y = gy + (roll(6) - 0.5) * pitch * 0.35;
+      const u = gx + (roll(0) - 0.5) * pitch * 0.35,
+        v = gy + (roll(6) - 0.5) * pitch * 0.35;
+      const x = u * SKEW.cos - v * SKEW.sin,
+        y = u * SKEW.sin + v * SKEW.cos;
       if (!pointInPolygon([x, y], [ring])) continue;
       let far = Infinity,
         angle = 0,
@@ -138,12 +144,13 @@ export function housesOf(settlement: HistorySettlement, features: readonly Histo
           id: `${settlement.id}/${row}-${col}`,
           ring: corners,
           height: 3 + ((h >>> 24) & 1),
+          iron: roll(18) < iron,
         },
       });
     }
   return found
     .sort((a, b) => a.rank - b.rank)
-    .slice(0, settlement.houses)
+    .slice(0, houses)
     .map(({ house }) => house);
 }
 

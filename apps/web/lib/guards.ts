@@ -19,6 +19,7 @@ import {
   type Landmark,
   type Tour,
   type CityArt,
+  type BuiltUpGround,
   type CameraState,
   type CityHistory,
   type CityMeta,
@@ -198,6 +199,18 @@ export function isCityArt(v: unknown): v is CityArt {
   );
 }
 
+function isBuiltUp(v: unknown): v is BuiltUpGround {
+  return (
+    isRecord(v) &&
+    Array.isArray(v.years) &&
+    v.years.length > 0 &&
+    v.years.every(year) &&
+    [v.west, v.north, v.cell].every(isNumber) &&
+    Array.isArray(v.rows) &&
+    v.rows.every((row) => typeof row === 'string')
+  );
+}
+
 const GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPolygon'];
 const mapClasses: ReadonlySet<unknown> = new Set(ATLAS_CLASSES);
 /** The year timeline's data, which `@atlas/content` compiles and the export writes. */
@@ -240,9 +253,11 @@ export function isCityHistory(v: unknown): v is CityHistory {
         isText(s.id) &&
         year(s.start_year) &&
         optional(s.end_year, year) &&
-        isNumber(s.houses) &&
+        (isNumber(s.houses) || s.houses === 'today') &&
         Array.isArray(s.ring),
     ) &&
+    optional(v.builtUp, isBuiltUp) &&
+    optional(v.subdivisionsFrom, year) &&
     isRecord(v.firstSeen) &&
     Object.values(v.firstSeen).every((ids) => Array.isArray(ids) && ids.every(isText))
   );

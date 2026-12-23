@@ -54,8 +54,8 @@ export const roofClasses: readonly (AtlasClass | PartClass)[] = [
 export const PAINTED_CLASSES: ReadonlySet<string> = new Set(['building', 'building_daytime']);
 /** Roof paints a theme has (theme.ts `roofPaints`). */
 export const ROOF_PAINT_COUNT = 12;
-/** The paints dry palm thatch can have: the browns among them. */
-export const THATCH_PAINTS = [2, 3, 4, 12] as const;
+/** The paints of roofs before the present-day map: dry palm thatch, and clay tile or rusting iron. */
+export const OLD_ROOF_PAINTS = { thatch: [2, 3, 4, 12], old: [1, 1, 10, 6] } as const;
 /**
  * In a building's paint byte, over the paint (`PAINT_MASK`): it stood before the present-day map
  * (history/), and its place or shape is a guess.

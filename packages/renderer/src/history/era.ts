@@ -6,8 +6,12 @@
  * - From `CityHistory.mapFrom` on it is the present-day tile without the buildings first seen later.
  * - Before, it is only the water that `keep` names, what the city pack says stood there, its
  *   settlements' illustrated houses (houses.ts), and, with `countryside`, illustrated grass and trees.
+ * - Where satellites show how far the town had reached by then (`builtUp`, or a settlement of
+ *   `today`'s houses), the present-day buildings and streets on that ground stand in for the old
+ *   ones, unnamed and marked as a guess.
  */
 import {
+  pointInPolygon,
   shownIn,
   type CityHistory,
   type HistoryFeature,
@@ -17,9 +21,9 @@ import {
 import type { TileFeatureLike, TileLayerLike } from '../raster/geometry';
 import {
   EXTENT,
-  insidePolygon,
   lngLatToTile,
   MERCATOR_METERS,
+  tileToLngLat,
   type TilePoint,
 } from '../raster/tile-space';
 import { createHouses, scatter, type House } from './houses';
@@ -36,6 +40,11 @@ const GROVE = { pitch: 170, odds: 0.6, radius: [30, 90] } as const;
 const MEADOW = { pitch: 110, odds: 0.5, radius: [18, 55] } as const;
 /** Trees on their own: the same, and their crowns, m. */
 const LONE = { pitch: 23, odds: 0.16, crown: [5, 10] } as const;
+/** Present-day streets are cut to the ground a town had reached in pieces this long, m. */
+const STREET_STEP = 25;
+const STREETS: ReadonlySet<unknown> = new Set(['road_major', 'road_mid', 'road_minor']);
+/** What a present-day building or street says of itself that also goes for the one it stands for. */
+const SHAPE = ['id', 'class', 'kind', 'height', 'width', 'variant', 'oneway'] as const;
 const TREE_LOOKS = ['palm', 'broadleaved', 'broadleaved'] as const;
 
 const layerOf = (features: TileFeatureLike[]): TileLayerLike => ({
@@ -107,6 +116,52 @@ export function clipLine(line: readonly TilePoint[]): TilePoint[][] {
   return out;
 }
 
+/** The pieces of a line on ground that `on` accepts, walked in steps. */
+export function cutLine(
+  line: readonly TilePoint[],
+  step: number,
+  on: (p: TilePoint) => boolean,
+): TilePoint[][] {
+  const out: TilePoint[][] = [];
+  let piece: TilePoint[] | undefined;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!,
+      b = line[i]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+    const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    for (let j = 0; j < steps; j++) {
+      if (!on(at((j + 0.5) / steps))) {
+        piece = undefined;
+        continue;
+      }
+      const end = j === steps - 1 ? b : at((j + 1) / steps);
+      if (!piece) out.push((piece = [j ? at(j / steps) : a, end]));
+      // Straight on: the piece only grows.
+      else if (j) piece[piece.length - 1] = end;
+      else piece.push(end);
+    }
+  }
+  return out;
+}
+
+/** Whether a town had reached a place by `year`, as far as satellites show; none if they don't. */
+function reachedBy(
+  { builtUp, settlements }: CityHistory,
+  year: number,
+): ((at: HistoryPosition) => boolean) | undefined {
+  const rings = settlements.filter((s) => s.houses === 'today' && shownIn(s, year));
+  const grid = builtUp && builtUp.years[0]! <= year ? builtUp : undefined;
+  if (!grid && !rings.length) return undefined;
+  return ([lng, lat]) => {
+    if (grid) {
+      const { years, west, north, cell, rows } = grid;
+      const first = rows[Math.floor((north - lat) / cell)]?.[Math.floor((lng - west) / cell)];
+      if (first && first !== '.' && years[Number(first)]! <= year) return true;
+    }
+    return rings.some(({ ring }) => pointInPolygon([lng, lat], [ring]));
+  };
+}
+
 const middleOf = (positions: readonly HistoryPosition[]): HistoryPosition => {
   const lngs = positions.map((p) => p[0]),
     lats = positions.map((p) => p[1]);
@@ -120,10 +175,13 @@ export type EraTiles = {
 
 export function createEraTiles(history: CityHistory): EraTiles {
   const houses = createHouses(history);
-  /** Building id → the year it was first seen. */
+  /** Building id → the year it opened or was first seen. */
   const seen = new Map<string, number>();
   for (const [year, ids] of Object.entries(history.firstSeen))
     for (const id of ids) seen.set(id, Number(year));
+  // A known opening is better than a first picture of the roof.
+  for (const { start_year, replaces } of history.features)
+    if (start_year > history.mapFrom) for (const id of replaces ?? []) seen.set(id, start_year);
   const keep = new Set<unknown>(history.keep);
   const lat = history.settlements[0]?.ring[0]?.[1] ?? 0;
   /** Tile units in a meter at a tile zoom, at the city's latitude. */
@@ -132,27 +190,74 @@ export function createEraTiles(history: CityHistory): EraTiles {
 
   /** The present-day tile, without what came later. */
   const recent = (layers: Layers, year: number): Layers => {
-    const there = ({ id, detail_parent }: Properties) =>
+    const there = ({ id, detail_parent, start_year }: Properties) =>
       (seen.get(String(id)) ?? 0) <= year &&
-      (detail_parent === undefined || (seen.get(String(detail_parent)) ?? 0) <= year);
+      (detail_parent === undefined || (seen.get(String(detail_parent)) ?? 0) <= year) &&
+      (typeof start_year !== 'number' || start_year <= year);
     return Object.fromEntries(
       Object.entries(layers).map(([name, layer]) => [name, kept(layer, there)]),
     );
+  };
+
+  /** Buildings that a record of the timeline speaks for, whether or not it is shown. */
+  const spokenFor = new Set(history.features.flatMap((f) => f.replaces ?? []));
+
+  /** Today's buildings and streets on ground the town had reached, as stand-ins for the old ones. */
+  const standIns = (
+    layers: Layers,
+    tile: TileAddress,
+    year: number,
+    reached: (p: TilePoint) => boolean,
+    add: (type: 2 | 3, properties: Properties, geometry: TilePoint[][]) => void,
+  ) => {
+    for (const layer of Object.values(layers))
+      for (let i = 0; i < layer.length; i++) {
+        const feature = layer.feature(i);
+        const { properties: p } = feature;
+        const building = isPlainBuilding(p);
+        if (!building && !STREETS.has(p.class)) continue;
+        if (spokenFor.has(String(p.id)) || (seen.get(String(p.id)) ?? 0) > year) continue;
+        const shape: Properties = {};
+        for (const key of SHAPE) if (p[key] !== undefined) shape[key] = p[key];
+        const geometry = feature.loadGeometry();
+        // A building the map dates has its own record (`dated`).
+        if (building && !p.start_year && geometry[0]?.length && reached(centerOf(geometry[0])))
+          add(3, { ...shape, past: 'guess' }, geometry);
+        else if (!building)
+          add(
+            2,
+            shape,
+            geometry.flatMap((line) => cutLine(line, STREET_STEP * perMeter(tile.z), reached)),
+          );
+      }
   };
 
   const past = (layers: Layers, tile: TileAddress, year: number, maxZoom: number): Layers => {
     const features = history.features.filter((f) => shownIn(f, year));
     const settlements = history.settlements.filter((s) => shownIn(s, year));
     const replaced = new Set(features.flatMap((f) => f.replaces ?? []));
+    const reached = reachedBy(history, year);
+    const onTown = reached && ((p: TilePoint) => reached(tileToLngLat(tile, p)));
+    /**
+     * What the present-day map itself dates, and the names of its subdivisions. Only buildings: the
+     * date on a school's grounds is that of the school, which may have started somewhere else.
+     */
+    const dated = (p: Properties) =>
+      (isPlainBuilding(p) &&
+        typeof p.start_year === 'number' &&
+        p.start_year <= year &&
+        !spokenFor.has(String(p.id))) ||
+      (p.subdivision_label === true && year >= (history.subdivisionsFrom ?? Infinity));
     const out: Record<string, TileLayerLike> = {};
     for (const [name, layer] of Object.entries(layers)) {
       const left = kept(
         layer,
         (p) =>
-          keep.has(p.class) &&
-          !replaced.has(String(p.id)) &&
-          // A swimming pool is water too, but not of that time.
-          !String(p.kind).startsWith('leisure='),
+          (keep.has(p.class) &&
+            !replaced.has(String(p.id)) &&
+            // A swimming pool is water too, but not of that time.
+            !String(p.kind).startsWith('leisure=')) ||
+          dated(p),
       );
       if (left.length) out[name] = left;
     }
@@ -205,6 +310,10 @@ export function createEraTiles(history: CityHistory): EraTiles {
             polygon(rings),
           );
     }
+    if (onTown)
+      standIns(layers, tile, year, onTown, (type, properties, geometry) =>
+        add(type === 2 ? 'streets' : 'buildings', type, properties, geometry),
+      );
     for (const settlement of settlements) {
       if (settlement.name) name(settlement.id, settlement.name, middleOf(settlement.ring));
       if (tile.z < FROM_ZOOM.houses) continue;
@@ -220,7 +329,11 @@ export function createEraTiles(history: CityHistory): EraTiles {
         tile,
         perMeter(tile.z),
         tile.z >= Math.min(FROM_ZOOM.trees, maxZoom),
-        settlements.map((s) => s.ring.map(at)),
+        (points) =>
+          settlements.some((s) =>
+            points.some((p) => pointInPolygon(tileToLngLat(tile, p), [s.ring])),
+          ) ||
+          (!!onTown && points.some(onTown)),
         add,
       );
     // Ground first; the draw order comes from the classes (classes.ts `priority`).
@@ -241,6 +354,7 @@ function propertiesOf(feature: HistoryFeature): Properties {
     id,
     class: className,
     past: feature.approximate ? 'guess' : 'known',
+    roof: 'old',
   };
   if (kind) properties.kind = kind;
   if (name) properties.name = name;
@@ -266,7 +380,22 @@ const houseProperties = (house: House): Properties => ({
   past: 'guess',
   height: house.height,
   variant: house.height > 3 ? 'gabled' : 'hipped',
+  roof: house.iron ? 'old' : 'thatch',
 });
+
+/** A present-day building with walls of its own: no part, detail, or school and church grounds. */
+const isPlainBuilding = ({ class: className, height, detail_parent }: Properties) =>
+  String(className).startsWith('building') &&
+  className !== 'building_part' &&
+  className !== 'building_woodwork' &&
+  typeof height === 'number' &&
+  detail_parent === undefined;
+
+const centerOf = (ring: readonly TilePoint[]): TilePoint => {
+  const xs = ring.map((p) => p.x),
+    ys = ring.map((p) => p.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+};
 
 /**
  * What the ground round an old town is filled with: groves, patches of grass, and trees on their
@@ -277,7 +406,8 @@ function countryside(
   /** Tile units in a meter: the city's, not the tile's, so every tile lays the same grid. */
   perMeter: number,
   lone: boolean,
-  towns: readonly (readonly TilePoint[])[],
+  /** Whether people live at any of these places: a town grows into its groves year by year. */
+  settled: (points: readonly TilePoint[]) => boolean,
   add: (
     layer: 'ground' | 'poi',
     type: 1 | 3,
@@ -321,8 +451,7 @@ function countryside(
         const r = radius * (0.65 + (0.6 * (scatter(`${key}/${i % 14}`) & 255)) / 255);
         return { x: p.x + Math.cos(angle) * r, y: p.y + Math.sin(angle) * r };
       });
-      // Not where people live: a town grows into its groves year by year.
-      if (towns.some((town) => [p, ...ring].some((q) => insidePolygon([town], q)))) return;
+      if (settled([p, ...ring])) return;
       const cut = clipRing(ring);
       if (!cut.length) return;
       const id = `history/${className}/${key}`;

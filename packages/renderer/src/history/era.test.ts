@@ -2,7 +2,7 @@ import type { CityHistory } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import type { TileFeatureLike, TileLayerLike } from '../raster/geometry';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
-import { clipLine, clipRing, createEraTiles } from './era';
+import { clipLine, clipRing, createEraTiles, cutLine } from './era';
 
 const tile = { z: 16, x: 55_191, y: 30_270 };
 const layer = (...properties: TileFeatureLike['properties'][]): TileLayerLike => ({
@@ -76,6 +76,13 @@ const ids = (year: number) => propertiesIn(eras.layers(present, tile, year, 16))
 it('leaves out of the present-day map what was first seen later, with its parts', () => {
   expect(ids(2016)).toEqual(['way/1', 'way/2', 'way/3', 'way/7']);
   expect(ids(2018)).toHaveLength(6);
+  // A building with a record of its opening waits for that year.
+  const opening = { ...history.features[1]!, start_year: 2017, replaces: ['way/7'] };
+  const opened = createEraTiles({ ...history, features: [opening] });
+  const idsIn = (year: number) =>
+    propertiesIn(opened.layers(present, tile, year, 16)).map((p) => p.id);
+  expect(idsIn(2016)).not.toContain('way/7');
+  expect(idsIn(2017)).toContain('way/7');
 });
 
 it('shows an older year from its own records, and of today only the water it keeps', () => {
@@ -116,6 +123,82 @@ it('grows the same groves in every tile they reach into, and none in a town', ()
   });
   const inTown = propertiesIn(town.layers({}, tile, 1600, 16));
   expect(inTown.filter((p) => p.class === 'trees' || p.class === 'grass')).toEqual([]);
+});
+
+it("stands today's buildings and streets in for the old ones on ground the town had reached", () => {
+  const square = (x: number, y: number) =>
+    [0, 1, 2, 3, 0].map((i) => ({ x: x + (i % 3 ? 40 : 0), y: y + (i > 1 ? 40 : 0) }));
+  const feature = (
+    type: 2 | 3,
+    properties: TileFeatureLike['properties'],
+    line: { x: number; y: number }[],
+  ): TileFeatureLike => ({ type, properties, loadGeometry: () => [line] });
+  const house = (id: string, x: number, more = {}) =>
+    feature(3, { id, class: 'building', height: 5, name: 'Shop', ...more }, square(x, 100));
+  const features = [
+    house('old', 1000),
+    house('later', 3000),
+    house('satellite', 1200),
+    house('dated', 1400),
+    house('part', 1100, { detail_parent: 'old' }),
+    house('known', 3000, { start_year: 1960 }),
+    feature(3, { id: 'grounds', class: 'building_school', start_year: 1960 }, square(3000, 900)),
+    feature(2, { id: 'street', class: 'road_minor', name: 'Street' }, [
+      { x: 0, y: 200 },
+      { x: 4000, y: 200 },
+    ]),
+    feature(1 as 2, { id: 'barrio', class: 'place_label', subdivision_label: true }, square(0, 0)),
+  ];
+  const town = { extent: EXTENT, length: features.length, feature: (i: number) => features[i]! };
+  const [west, north] = at(0, 0);
+  const cell = at(2000, 0)[0] - west;
+  const measured = createEraTiles({
+    ...history,
+    features: [{ ...history.features[1]!, start_year: 2009, replaces: ['dated'] }],
+    settlements: [],
+    // Two cells across: built-up by 1990, and by 2000.
+    builtUp: { years: [1990, 2000], west, north, cell, rows: ['01', '01'] },
+    subdivisionsFrom: 1990,
+    firstSeen: { '2018': ['satellite'] },
+  });
+  const shown = (year: number) => measured.layers({ town }, tile, year, 16);
+  const idsIn = (year: number) => propertiesIn(shown(year)).map((p) => p.id);
+  // Grounds stay out: their date is that of a school, not of the place.
+  expect(idsIn(1980)).toEqual(['known']);
+  expect(idsIn(1990)).toEqual(['known', 'barrio', 'street', 'old']);
+  expect(idsIn(2000)).toEqual(['known', 'barrio', 'street', 'old', 'later']);
+  expect(propertiesIn(shown(1990)).at(-1)).toEqual({
+    id: 'old',
+    class: 'building',
+    height: 5,
+    past: 'guess',
+  });
+  const street = shown(1990).history_streets!.feature(0);
+  expect(street.properties.name).toBeUndefined();
+  expect(street.loadGeometry()[0]!.at(-1)!.x).toBeCloseTo(2000, -2);
+
+  // A town seen from above does the same inside its outline.
+  const seen = createEraTiles({
+    ...history,
+    features: [],
+    settlements: [{ ...history.settlements[0]!, houses: 'today', ring: box(900, 0, 1000) }],
+  });
+  const inside = propertiesIn(seen.layers({ town }, tile, 1976, 16)).map((p) => p.id);
+  expect(inside).toEqual(['known', 'street', 'old', 'satellite', 'dated', 'history/town#name']);
+});
+
+it('cuts a line to the ground it may cross', () => {
+  const line = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+  ];
+  expect(cutLine(line, 10, () => true)).toEqual([line]);
+  expect(cutLine(line, 10, () => false)).toEqual([]);
+  expect(cutLine(line, 10, (p) => p.x < 30 || p.y > 50)).toEqual([
+    [line[0], { x: 30, y: 0 }],
+    [{ x: 100, y: 50 }, line[2]],
+  ]);
 });
 
 it('cuts shapes to the tile and a margin', () => {

@@ -62,9 +62,9 @@ import {
   markingByte,
   markerFor,
   PAINTED_CLASSES,
+  OLD_ROOF_PAINTS,
   PastBit,
   ROOF_PAINT_COUNT,
-  THATCH_PAINTS,
   TREE_KINDS,
   variantCode,
   type RenderClass,
@@ -375,16 +375,21 @@ export const paintedId = (index: number, featureId: string): number =>
   (index | ((1 + ((hashString(featureId) >>> 7) % ROOF_PAINT_COUNT)) << ID_BITS)) >>> 0;
 
 /**
- * A building from before the present-day map (history/): thatch or a house's own class color, with
- * nothing of today on its roof, and dimmed cell by cell where it is a guess (`PastBit`).
+ * A building from before the present-day map (history/): in the roofs of its time or its own class
+ * color, with nothing of today on it, and dimmed cell by cell where it is a guess (`PastBit`).
  */
-const pastId = (index: number, featureId: string, painted: boolean, guess: boolean): number =>
-  (index |
-    (((painted ? THATCH_PAINTS[hashString(featureId) % THATCH_PAINTS.length]! : 0) |
-      PastBit.past |
-      (guess ? PastBit.guess : 0)) <<
-      ID_BITS)) >>>
-  0;
+const pastId = (
+  index: number,
+  featureId: string,
+  painted: boolean,
+  properties: TileFeatureLike['properties'],
+): number => {
+  const paints = OLD_ROOF_PAINTS[properties.roof as keyof typeof OLD_ROOF_PAINTS];
+  const paint = paints && paints[hashString(featureId) % paints.length]!;
+  const id = !painted ? index : paint ? index | (paint << ID_BITS) : paintedId(index, featureId);
+  const bits = PastBit.past | (properties.past === 'guess' ? PastBit.guess : 0);
+  return (id | (bits << ID_BITS)) >>> 0;
+};
 
 class Builder {
   surface: Float32Array | undefined;
@@ -1073,7 +1078,7 @@ export function buildTileGeometry(
       const { past } = feature.properties;
       const meshId = past
         ? isBuilding(className)
-          ? pastId(id, featureId, painted, past === 'guess')
+          ? pastId(id, featureId, painted, feature.properties)
           : id
         : painted
           ? paintedId(id, featureId)

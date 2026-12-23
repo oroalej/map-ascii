@@ -562,6 +562,9 @@ export function Hud({
   const timeline = useAtlasStore((s) => s.timelineOpen);
   // Seasons, events and conversations belong to the present-day city.
   const past = usePastShown();
+  // Before its subdivisions had their present names, a year says which one the place is in now.
+  const now = useTimelineStore((s) => s.history?.subdivisionsFrom ?? Infinity);
+  const renamed = useAtlasStore((s) => s.year < now) && past;
   if (!hasCamera) return <SubdivisionTracker city={city} />;
 
   return (
@@ -585,7 +588,7 @@ export function Hud({
         <ScaleBar />
         {subdivision && (
           <p className={styles.line}>
-            {past ? `Now ${subdivisionLabel}` : capitalize(subdivisionLabel)}{' '}
+            {renamed ? `Now ${subdivisionLabel}` : capitalize(subdivisionLabel)}{' '}
             <span title={subdivision.approximate ? 'Approximate: no mapped boundary' : undefined}>
               {subdivision.approximate ? '≈ ' : ''}
               {subdivision.name}

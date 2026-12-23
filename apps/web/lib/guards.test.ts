@@ -314,6 +314,8 @@ describe('isCityHistory', () => {
   it('accepts a history, including a stop without sources', () => {
     expect(isCityHistory(historyFixture)).toBe(true);
     expect(isCityHistory(JSON.parse(JSON.stringify(historyFixture)))).toBe(true);
+    const builtUp = { years: [1990], west: 0, north: 1, cell: 0.1, rows: ['.0'] };
+    expect(isCityHistory({ ...historyFixture, builtUp, subdivisionsFrom: 1990 })).toBe(true);
   });
   it('rejects a missing file, stops out of order, unknown classes and malformed lists', () => {
     const [first, second] = historyFixture.stops;
@@ -329,6 +331,7 @@ describe('isCityHistory', () => {
       { ...historyFixture, features: [{ ...feature, class: 'lava' }] },
       { ...historyFixture, features: [{ ...feature, geometry: { type: 'Circle' } }] },
       { ...historyFixture, firstSeen: { '2017': 'osm:way/1' } },
+      { ...historyFixture, builtUp: { years: [1990], west: 0, north: 1, cell: 0.1, rows: '0' } },
     ])
       expect(isCityHistory(bad)).toBe(false);
   });
