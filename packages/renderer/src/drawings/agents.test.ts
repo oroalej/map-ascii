@@ -14,6 +14,7 @@ import type { VisibleAgent } from '../life/simulate';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { Pen } from '../touch/touches';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
 
@@ -320,9 +321,35 @@ it('lights the lamps of what drives, and none of what is parked', () => {
 it('flashes both sides of a parked car while its alarm goes', () => {
   const sides = [true, false].map((on) => {
     const alarm = car(0, 0, { parked: true, lamps: { kind: 'hazard', on } });
-    return draw(frameOf([alarm]))[0]!.flags & (Flag.left | Flag.right | Flag.off);
+    return draw(frameOf([alarm])).at(-1)!.flags & (Flag.left | Flag.right | Flag.off);
   });
   expect(sides).toEqual([Flag.left | Flag.right | Flag.off, Flag.off]);
+});
+
+it('keeps a parked car and its neighbors where they are while its alarm blinks', () => {
+  for (const vehicle of ['car', 'tricycle'] as const)
+    for (const zoom of [18.5, 19, 19.5, 20, 21]) {
+      const [off, on] = [false, true].map((on) => {
+        const row = Array.from({ length: 12 }, (_, i) =>
+          car((i - 6) * 2.5, 0, {
+            vehicle,
+            parked: true,
+            inspectionId: i,
+            ahead: at((i - 6) * 2.5, 1),
+            side: at((i - 6) * 2.5 - 1, 0),
+            ...(i === 0 && { lamps: { kind: 'hazard', on } }),
+          }),
+        );
+        return draw(frameOf(row, { camera: { ...camera, zoom } }));
+      });
+      expect(on!.slice(0, -1)).toEqual(off);
+      // Its lamps come on around it, over the others and without clearing anything of them.
+      const [{ col, row, cols, rows }, lamps] = [off![0]!, on!.at(-1)!];
+      const wider = lamps.cols - cols;
+      expect(lamps.flags & Flag.bare).toBe(Flag.bare);
+      expect([lamps.col, lamps.row]).toEqual([col - wider / 2, row - wider / 2]);
+      expect(lamps.rows - rows).toBe(wider);
+    }
 });
 
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
@@ -454,6 +481,14 @@ it('leaves birds to be drawn over the trees', () => {
   const frame = frameOf([bird, car(2, 0)]);
   expect(draw(frame)).toHaveLength(1);
   expect(draw(frame, drawBirds)).toHaveLength(1);
+});
+
+it('has birds fly over what a click stirs up', () => {
+  const touch = { id: 1, at: at(0, 0), age: 0, seconds: 1, layer: 'over' } as const;
+  const draws = (pen: Pen) => pen.mark('*', 0, 0, 0xffffff);
+  const touches = [{ ...touch, draw: draws }];
+  const shown = draw(frameOf([agent(0, 0, { kind: 'bird' })], {}, { touches }), drawBirds);
+  expect(shown.map(({ flags }) => !!(flags & Flag.bare))).toEqual([true, false]);
 });
 
 it('puts brackets close round whom the camera follows, whatever their size', () => {

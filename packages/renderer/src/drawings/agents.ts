@@ -444,7 +444,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     body = false,
     riding = false,
     /** Whether it drives, so its way is a line it has to be seen on. */
-    driven = false;
+    driven = false,
+    /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
+    alarmed = false;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -493,7 +495,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
     const parked = flags & Flag.off && flags & CellBit.vehicle;
-    if (parked) {
+    if (alarmed) {
+      const under = (count - 1) * STRIDE;
+      col = list[under]! - ((cols - list[under + 4]!) >> 1);
+      row = list[under + 1]! - ((rows - list[under + 5]!) >> 1);
+    } else if (parked) {
       // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
       // room are left out.
       const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, true));
@@ -509,7 +515,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
-    const over = body ? (parked ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : 1;
+    const over = body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 : 1;
     order[count] = over * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
@@ -953,9 +959,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       return;
     }
     if (vehicle) {
-      const terrain = flags;
+      const terrain = flags,
+        before = count;
       driven = !agent.parked;
-      craft(agent, vehicle, x, y);
+      const { lamps } = agent;
+      const alarm = agent.parked && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
+      // It finds its room as if its lamps were off, or it and its neighbors would move each time they
+      // go on; and then they shine over all of them.
+      craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
+      if (alarm && count > before) {
+        flags = terrain | Flag.bare;
+        alarmed = true;
+        craft(agent, vehicle, x, y);
+        alarmed = false;
+      }
       flags = terrain;
       body = driven = false;
       if (agent.speed && kind === 'vehicle' && time) {
@@ -1037,9 +1054,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   if (birds) {
+    // Under the birds: some take off right where the leaves fall.
+    touched();
     for (const agent of frame.agents) if (agent.kind === 'bird') one(agent);
     if (frame.followed?.kind === 'bird') bracket(frame.followed);
-    touched();
     return !late;
   }
   forget();
