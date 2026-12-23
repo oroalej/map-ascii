@@ -39,6 +39,8 @@ export type WildScene = {
   wet: number;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
+  /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
+  past?: boolean;
 };
 
 /** What one kind of animal adds to a frame. */
@@ -64,9 +66,14 @@ export type Wild = {
  * drawn in; a fish that jumps; grain thrown to the birds, and their cooing.
  */
 export type WildSound = 'flop' | 'snort' | 'net' | 'haul' | 'fish' | 'grain' | 'coo';
-/** `id` is whose voice it is. */
-export type WildCue = { kind: WildSound; id: number; lng: number; lat: number };
+/**
+ * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
+ * wherever on the screen it is.
+ */
+export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; asked?: true };
 export type Troop = {
+  /** It is of our own day: in a past year there is none of it. */
+  readonly today?: true;
   update(scene: WildScene): Wild;
   /** The visitor clicked there. */
   poke?(at: LngLat): void;

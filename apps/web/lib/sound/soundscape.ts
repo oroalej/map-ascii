@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
@@ -12,7 +12,7 @@ import { carryOf } from './carry';
 import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
-import { Bats, Cues, Frogs, Hush, type Cry, type HeardCue } from './wild';
+import { Bats, Cues, Frogs, Hush, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -201,7 +201,7 @@ export function startSoundscape(
     frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
   };
   const cues = new Cues();
-  const offCue = atlas.on('cue', (cue: HeardCue) => {
+  const offCue = atlas.on('cue', (cue: WildCue) => {
     if (!player.running && !cue.asked) return;
     const heard = cues.hear(atlas.getSurroundings(), cue, performance.now() / 1000);
     if (!heard) return;

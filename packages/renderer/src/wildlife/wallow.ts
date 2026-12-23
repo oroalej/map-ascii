@@ -97,6 +97,7 @@ function inside({ bounds: [west, south, east, north] }: WildScene, [lng, lat]: L
 const NOBODY: Wild = {};
 
 export class Wallow implements Troop {
+  readonly today = true;
   private readonly sites = new WallowSites();
   private places = new Map<number, Place>();
   private clock = -Infinity;

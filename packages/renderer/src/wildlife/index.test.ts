@@ -72,3 +72,19 @@ it('has each kind know those before it, and passes on what is heard and what the
   wild.clear();
   expect([wild.cues, wild.seen]).toEqual([[], []]);
 });
+
+it('leaves whoever is of our own day out of a past year', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const boat: VisibleAgent = { kind: 'boat', lng, lat, flap: 0 };
+  let cleared = 0;
+  const troop = (today?: true): Troop => ({
+    ...(today && { today }),
+    update: () => ({ added: [boat], seen: ['hyacinths'] }),
+    clear: () => void cleared++,
+  });
+  const wild = new Wildlife([troop(), troop(true)]);
+  expect(wild.update(sceneOn(() => 'water_river'))).toEqual([boat, boat]);
+  expect(wild.update(sceneOn(() => 'water_river', { past: true }))).toEqual([boat]);
+  expect(cleared).toBe(1);
+  expect(wild.seen).toEqual(['hyacinths']);
+});

@@ -55,6 +55,7 @@ const roomOf = (wide: number, tall: number): readonly [number, number] => {
 };
 
 export class Pigeons implements Troop {
+  readonly today = true;
   private readonly plazas = new Plazas();
   /** By the seed of their plaza. */
   private readonly parties = new Map<number, Party>();

@@ -52,6 +52,10 @@ export class Wildlife {
     const seen: Seen[] = [];
     this.fastest = 0;
     for (const troop of this.troops) {
+      if (scene.past && troop.today) {
+        troop.clear();
+        continue;
+      }
       const wild = troop.update(now);
       const { changed, added, fastest = 0 } = wild;
       this.fastest = Math.max(this.fastest, fastest);

@@ -156,8 +156,6 @@ const CUES: Readonly<
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
 const GAP: Partial<Record<ShotName, number>> = { coo: 5 };
-/** `asked`: it answers the visitor's own click, so it is heard wherever on the screen it is. */
-export type HeardCue = WildCue & { asked?: true };
 
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {
@@ -173,7 +171,7 @@ export class Cues {
     return true;
   }
 
-  hear(s: Surroundings, cue: HeardCue, now: number): Cry | undefined {
+  hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
     const { name, rate, gain: loud = 1 } = CUES[cue.kind];
     const from = hearFrom(s, cue);
     const near = (cue.asked ? atHand : closeness)(from, carryOf(name));

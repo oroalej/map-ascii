@@ -58,6 +58,7 @@ const DRY: ReadonlySet<Ground> = new Set(['field', 'soft', 'paved', 'street']);
 const NOTHING: Wild = {};
 
 export class Fishers implements Troop {
+  readonly today = true;
   private readonly rivers = new Rivers();
   private readonly shore = new Shore();
   /** What is known of the lattice; the places in view that have had their turn; and the boats. */
