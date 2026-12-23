@@ -243,6 +243,7 @@ import type { RollingGust } from './touch/gust';
 import type { TrafficLights } from './touch/signal';
 import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LittleClouds } from './touch/cloud';
+import type { Fireflies, FireflyScene } from './touch/fireflies';
 import type { GroundFrame } from './touch/ground';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
@@ -1414,6 +1415,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : undefined,
       wet: wetness?.wet,
       showers,
+      fireflies: fireflies?.shown(now),
       streets: !!programs?.roads,
       tiles: crownTiles,
       fixtures: shownFixtures(),
@@ -1529,6 +1531,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lights?.clear();
       touching = [];
       clouds?.clear();
+      fireflies?.clear();
       showers = [];
       reportTouchMoods();
       carnivalBoosts = undefined;
@@ -2731,6 +2734,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const shineAt = (): Aim | null =>
     flashlightOn && mouseAt && !isFocused(focus) ? { px: mouseAt } : null;
   let lightMovedAt = -Infinity;
+  let fireflies: Fireflies | undefined;
   let showers: readonly Cloudburst[] = [];
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
@@ -2764,6 +2768,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             power = new modules[4].Power();
             clouds = new touch.LittleClouds();
             flashlight = new touch.Flashlight();
+            fireflies = new touch.Fireflies();
             lookout = drawings.createLookout((view) => emit('inviewchange', view));
             surfacesLoaded = drawDirty = true;
           },
@@ -2898,6 +2903,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     touches?.clear();
     gusts?.clear();
     clouds?.clear();
+    fireflies?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -3129,6 +3135,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (showers.length) touching = [...touching, ...clouds!.drawn(now)];
       const moths = lifeRunning() && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
+      if (fireflies && !fireflies.idle(1 - daylight, camera.zoom) && lifeRunning())
+        touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];
       // Between two pictures of what stands still, only whoever moves is drawn again.
       const fresh =
         !still ||
@@ -3971,6 +3979,23 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
   };
 
+  /** What fireflies go by; `gust` is the visitor's. */
+  const fireflyScene = (gust: FireflyScene['gust']): FireflyScene => {
+    const light = flashlight?.shines();
+    return {
+      zoom: camera.zoom,
+      bounds: viewBounds(),
+      tiles: crownTiles,
+      fixtures: shownFixtures(),
+      minutes: cityMinutes,
+      night: 1 - daylight,
+      rain: rainOnLife(),
+      wind: windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
+      light: light && { at: light.at, radius: light.radiusM },
+      gust,
+    };
+  };
+
   /** What a tap was on, by the picture it was in: a copy, so the camera may move on meanwhile. */
   const readTapped = (
     at: readonly [number, number],
@@ -4020,6 +4045,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         return;
       }
       touches!.add(reaction.touches, at);
+      if (ground.kind === 'crown') fireflies?.scatter({ at: tap.at, radius: 2 }, at);
       drawDirty = true;
       const [lng, lat] = tap.at;
       const answer = () => emit('interact', { ...reaction.reply, lng, lat });

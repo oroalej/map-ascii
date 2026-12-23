@@ -6,6 +6,7 @@ import { classId, type RenderClass } from './classes';
 import { normalizeFocus } from './focus';
 import { LETTERS } from './shaders/ascii';
 import { themes } from './theme';
+import { FIREFLY } from './touch/fireflies';
 import { ATLAS_CLASSES, MOOD_GLYPHS } from '@atlas/shared';
 
 const labels = (zoom: number) => legendEntries('dark', zoom).map((e) => e.label);
@@ -543,6 +544,22 @@ describe('legendEntries life', () => {
     // Before anything has looked, none are promised.
     const ids = legendEntries('dark', 18, undefined, { life: true }).map((e) => e.id);
     expect(ids).not.toContain('life:kites');
+  });
+
+  it('lists fireflies while some are out, and only with Life on', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 18, ['trees'], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:fireflies',
+      );
+    const entry = of(true, 'fireflies')!;
+    expect(entry).toMatchObject({ label: 'Fireflies (simulated)', color: '#e2f56a' });
+    expect(legendGroup(entry)).toBe('Simulated');
+    expect(Number.parseInt(entry.color.slice(1), 16)).toBe(FIREFLY);
+    expect(of(true)).toBeUndefined();
+    expect(of(false, 'fireflies')).toBeUndefined();
+    expect(legendEntries('dark', 18, ['trees'], { life: true }).map(({ id }) => id)).not.toContain(
+      'info:fireflies',
+    );
   });
 
   it('keeps whoever is in focus while they are off the screen', () => {
