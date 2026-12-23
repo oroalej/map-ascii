@@ -172,7 +172,10 @@ export class ServiceVehicles {
   private readonly roads: ServiceRoads;
 
   constructor(private readonly world: World) {
-    this.roads = new ServiceRoads((life, p) => world.owns(life, p), world.narrows);
+    this.roads = new ServiceRoads(
+      (life, p) => world.owns(life, p),
+      () => world.narrows(),
+    );
   }
   get idle(): boolean {
     return !this.jobs.size;

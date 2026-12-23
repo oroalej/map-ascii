@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import type { TreeRecord } from '../raster/tree-records';
 import { BRANCHES, type BranchWorld } from './branches';
@@ -6,7 +6,7 @@ import { reachAcross, roadTreeOf, SPOT, spotFor, type SpotGround } from './branc
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Narrow, NarrowState } from './narrows';
 import type { Point } from './occupancy';
-import type { Outing, OutingState } from './outings';
+import type { Outing, Outings, OutingState } from './outings';
 import type { LngLatBounds } from './procession';
 import { LifeWorld, type TileLife, type VisibleAgent } from './simulate';
 import { left } from './testing/continuity';
@@ -25,6 +25,7 @@ let world: LifeWorld;
 let life: TileLife;
 let narrows: readonly Narrow[];
 let placed: boolean;
+let recall: MockInstance<Outings['recall']>;
 /** Whoever was sent out, and how they are doing. */
 let sent: (Outing & { state: OutingState })[];
 /** Nobody sent out gets any further than this. */
@@ -47,7 +48,7 @@ function town(trees: readonly TreeRecord[], houses: readonly number[] = [60, 100
   stuck = undefined;
   const { outings } = world,
     send = outings.send.bind(outings);
-  vi.spyOn(outings, 'recall');
+  recall = vi.spyOn(outings, 'recall');
   vi.spyOn(outings, 'send').mockImplementation((outing) => {
     const state = send(outing);
     if (stuck) Object.assign(state, { state: stuck });
@@ -300,7 +301,7 @@ describe('a branch', () => {
     expect(state.state).toBe('over');
     blow(BRANCHES.withers / 2 + 1, still);
     expect(branches()).toHaveLength(0);
-    expect(world.outings.recall).not.toHaveBeenCalled();
+    expect(recall).not.toHaveBeenCalled();
     // The tree has done with it.
     blow(60, storm);
     expect(narrows).toHaveLength(0);
@@ -336,14 +337,14 @@ describe('a branch', () => {
     breaks();
     blow(30, still, () => sent.length > 0);
     blow(BRANCHES.patience + 1, still);
-    expect(world.outings.recall).toHaveBeenCalledExactlyOnceWith(sent[0]!.state);
+    expect(recall).toHaveBeenCalledExactlyOnceWith(sent[0]!.state);
     expect(branches()).toHaveLength(1);
 
     town([tree(100)]);
     breaks();
     blow(30, still, () => sent.length > 0);
     world.clearTiles();
-    expect(world.outings.recall).toHaveBeenCalledOnce();
+    expect(recall).toHaveBeenCalledOnce();
     expect(narrows).toHaveLength(0);
     expect(branches()).toHaveLength(0);
   });
