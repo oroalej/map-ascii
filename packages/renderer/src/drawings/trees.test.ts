@@ -21,8 +21,10 @@ import {
   SHAKEN,
 } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
+import { cityTrees } from '../species';
+import { FLOOR, OPEN } from '../trees';
 import type { DrawingFrame } from './frame';
-import { drawBeds, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
+import { drawBeds, drawFarPetals, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -41,6 +43,8 @@ const gl = {
   texImage2D: vi.fn(),
   texSubImage2D: vi.fn(),
   texParameteri: vi.fn(),
+  bindFramebuffer: vi.fn(),
+  blitFramebuffer: vi.fn(),
   TRIANGLES: 4,
   TRIANGLE_STRIP: 5,
 };
@@ -92,7 +96,10 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     slots: [101, 47],
     base: [0, 0],
     metersPerPx,
-    looks: [0.2, 0.4, 0.6, 0.8, 1, 1],
+    species: cityTrees(),
+    picks: {},
+    framebuffer: { of: 'everyone' },
+    ground: { of: 'ground' },
     lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1 }, // prettier-ignore
     weather: { rain: 0 },
     theme: { uniforms: {} },
@@ -173,6 +180,69 @@ describe('trees', () => {
     held[classId('tree') >>> 5]! |= 1 << (classId('tree') & 31);
     drawTrees(context, programs(), targets, frame(20, [3], { focused: true, held }));
     expect(given().u_held).toBe(true);
+  });
+});
+
+describe('petals', () => {
+  const species = cityTrees({
+    mix: { dome: 1 },
+    source: 'test',
+    kinds: [
+      {
+        name: 'Narra',
+        source: 'test',
+        look: 'dome',
+        share: 0.5,
+        flowers: { months: [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], color: '#ffd21f', carpet: 1 },
+      },
+    ],
+  });
+  const blooming = (zoom: number, flowers: number, over: Partial<DrawingFrame> = {}) =>
+    frame(zoom, [3], {
+      species,
+      weather: { rain: 0, year: { dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0 }] } },
+      ...over,
+    } as never);
+  /** How thickly each draw of the trees laid petals, and on what. */
+  const strewn = () => {
+    const now: Record<string, unknown> = {};
+    const out: unknown[] = [];
+    vi.mocked(setChangedUniforms).mockImplementation((_, values) => {
+      Object.assign(now, values);
+      if ('u_place' in values && (now.u_petals as number) > 0) out.push([now.u_petals, now.u_wooded]);
+    }); // prettier-ignore
+    return out;
+  };
+
+  it('lie about the trees in flower, on streets as well, near and from afar', () => {
+    const out = strewn();
+    drawBeds(context, programs(), targets, blooming(20, 1));
+    drawFarPetals(context, programs(), targets, blooming(20, 1));
+    expect(out).toEqual([[expect.any(Number), FLOOR]]);
+    // They are laid over a copy of the ground, which is what is drawn into again after.
+    expect(gl.blitFramebuffer).toHaveBeenCalledTimes(1);
+    expect(gl.bindFramebuffer).toHaveBeenLastCalledWith(undefined, { of: 'ground' });
+    expect(given()).toMatchObject({ u_petals: 0, u_wooded: OPEN });
+    drawBeds(context, programs(), targets, blooming(16.5, 1));
+    expect(out).toHaveLength(1);
+    drawFarPetals(context, programs(), targets, blooming(16.5, 1));
+    expect(out).toHaveLength(2);
+    // From afar a line of the street takes more of their color.
+    const [near, far] = out.map((one) => (one as number[])[0]!);
+    expect(far).toBeGreaterThan(near!);
+  });
+
+  it('cost nothing while no tree is in flower, or the cells draw the crowns', () => {
+    const out = strewn();
+    for (const zoom of [20, 16.5])
+      for (const still of [
+        blooming(zoom, 0),
+        blooming(zoom, 1, { crowned: true }),
+        frame(zoom, [3]),
+      ])
+        for (const draw of [drawBeds, drawFarPetals]) draw(context, programs(), targets, still);
+    expect(out).toEqual([]);
+    expect(gl.blitFramebuffer).not.toHaveBeenCalled();
   });
 });
 

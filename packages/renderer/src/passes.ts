@@ -42,6 +42,7 @@ import { setUniforms } from './program-info';
 import {
   bandVisibility,
   CLASS_ZOOM,
+  MOST_TREE_SPECIES,
   PALAY_ROWS_ZOOM,
   SEASON_ZOOM,
   windowShares,
@@ -136,6 +137,8 @@ const grounds = groundFlags();
 const groundsDepth = groundDepth();
 const crownClass = classId('tree_crown');
 const crownSurfaceClasses = crownSurfaces();
+/** For a year in which every tree has its leaves. */
+const NONE_BARE = new Array<number>(4 * MOST_TREE_SPECIES).fill(0);
 const crownOverDepth = depths[classId('road_major')]! - TIER_STEP * 0.05;
 /** The water fish swim in: rivers and ponds. */
 const fishWater = [classId('water_river'), classId('water_area')];
@@ -365,7 +368,8 @@ export function cellPass(
  * copy the base into the live targets and draw each tile's crowns on top, swaying in the wind
  * at `time` in the `wind` (the cell shader; its strength is 0 with reduced motion). It runs after every cell pass
  * and, while the wind blows through crowns on screen, every animated frame; where a crown has
- * swung away, the base shows what is under it.
+ * swung away, the base shows what is under it. The `bare` ones are left out: whoever is under them
+ * is seen (species.ts `bareTrees`).
  */
 export function crownPass(
   gl: GL,
@@ -377,6 +381,7 @@ export function crownPass(
   time: number,
   wind: WindNow,
   cursor?: CursorWind,
+  bare?: readonly number[],
 ) {
   const { cols, rows, base, subBase, sub } = targets;
   const program = programs.cell;
@@ -401,6 +406,7 @@ export function crownPass(
     u_windDir: wind.dir,
     ...cursorUniforms(cursor),
     u_grid: [cols, rows],
+    u_bare: bare?.length ? bare : NONE_BARE,
   });
   // Only the tiles with crowns are drawn, and their matrices are worked out once for both grids.
   const drawn = prepareCrowns(tiles, view, placement, cols, rows);

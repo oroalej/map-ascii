@@ -201,6 +201,7 @@ export function asciiPass(
     metersPerPx: metersPerCssPx(view.camera) / dpr,
     picks: target.picks,
     framebuffer: target.framebuffer,
+    ground: target.ground,
   };
   if (frame.fresh) {
     gl.activeTexture(gl.TEXTURE0);

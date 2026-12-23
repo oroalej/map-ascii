@@ -8,6 +8,7 @@
  * its cells, picked by a per-cell hash of the world cell, so it dissolves into what is under it
  * and the pattern stays put while panning.
  */
+import { MOST_TREE_SPECIES } from '@atlas/shared';
 import {
   classId,
   Flags,
@@ -34,7 +35,7 @@ layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec4 a_meta; // class, height, flags, variant
 layout(location = 2) in uint a_id;
 layout(location = 3) in float a_ridge; // crowns: reach from the trunk; pitched roofs: half their width
-layout(location = 4) in vec4 a_surface; // crowns: x, y, tier, tint; roofs: along, across, ridgeHalf, endScale
+layout(location = 4) in vec4 a_surface; // crowns: x, y, tier, tree (raster/tree-records.ts); roofs: along, across, ridgeHalf, endScale
 
 uniform mat4 u_matrix; // tile units -> cell-grid clip space (affine: the map is flat)
 uniform vec2 u_surfaceScale; // packed roofs: distance meters/step and endScale/step; float surfaces: 1,1
@@ -45,6 +46,7 @@ uniform int u_roadMask; // carriageway class ids
 uniform int u_ground[${MAX_CLASSES}]; // classes.ts groundClasses
 uniform float u_groundDepth; // their height-less features' depth
 uniform int u_crownClass;   // tree crowns, which sway in the wind
+uniform vec4 u_bare[${MOST_TREE_SPECIES}];  // which of them are too bare to hide anyone (species.ts)
 uniform float u_time;       // seconds
 uniform float u_wind;       // 1, or 0 with reduced motion
 uniform vec2 u_grid;        // the cell grid's columns and rows
@@ -76,6 +78,13 @@ void main() {
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     return;
   }
+  int tree = crown ? int(a_surface.w + 0.5) : 0;
+  vec2 dice = vec2(tree >> 2 & 2047, tree >> 13) / vec2(1024.0, 1023.0);
+  for (int i = 0; crown && i < ${MOST_TREE_SPECIES}; i++)
+    if (dice.x >= u_bare[i].x && dice.x < u_bare[i].y && dice.y > u_bare[i].z && dice.y < u_bare[i].w) {
+      gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+      return;
+    }
   vec4 clip = u_matrix * vec4(a_pos, 0.0, 1.0);
   // Branches swing in the wind (glyphs/select.ts swayOffset): each vertex by the gust where it
   // is and its reach from the trunk (a_ridge, tile units), so the tips swing most and the lobes
@@ -117,7 +126,7 @@ void main() {
   v_crown = crown ? 1 : 0;
   v_half = a_ridge / ${ROOF_REACH}.0;
   float tier = mass ? a_surface.z : ${float(CROWN_MASS.top)} - floor(${float(CROWN_MASS.top)} * massFade + 0.5);
-  v_layer = crown ? tier + 4.0 * floor(a_surface.w + 0.5) : 0.0;
+  v_layer = crown ? tier + float(4 * (tree & 3)) : 0.0;
 }
 `;
 

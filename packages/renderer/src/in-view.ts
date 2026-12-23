@@ -27,13 +27,14 @@ import { SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
+import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
-import type { TileId } from './tiles';
+import { bloomsWithin, type CityTrees, type TreeTile } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
@@ -68,8 +69,15 @@ export type Seen =
   | 'lamps'
   | 'shops'
   | 'plants';
-/** All of it on screen, and the names of the season's installations there. */
-export type InView = { seen: readonly Seen[]; installations: readonly string[] };
+/**
+ * All of it on screen, the names of the season's installations there, and the kinds of tree in flower
+ * with the color of their flowers, 0xRRGGBB.
+ */
+export type InView = {
+  seen: readonly Seen[];
+  installations: readonly string[];
+  blooms?: readonly { name: string; color: number }[];
+};
 
 type Point = readonly [number, number];
 /** The part of the class buffer that was on screen when it was last read. */
@@ -118,7 +126,10 @@ export type LookFrame = {
   mistOffset?: Meters;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
-  tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
+  tiles: readonly (TreeTile & { mesh: { marks?: Float32Array } })[];
+  /** Which trees the city has (species.ts), and the time of its year. */
+  species?: CityTrees;
+  year?: YearNow;
   fixtures: readonly StreetFixture[];
   /** Whether the streetlights are on. */
   lit: boolean;
@@ -494,8 +505,13 @@ export function lookAround(frame: LookFrame): InView {
         seen.add('fireworks');
     }
   }
+  const { species, year } = frame;
+  const flowering = species && year ? bloomsWithin(frame.tiles, bounds, species, year) : [];
+  const blooms = flowering.length
+    ? { blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })) }
+    : {};
   // From afar a street is a line, and nothing small has a drawing.
-  if (isFar(camera)) return { seen: [...seen], installations: [] };
+  if (isFar(camera)) return { seen: [...seen], installations: [], ...blooms };
   if (streets) seen.add('details');
   // Where the streets have no drawings, their cells show whatever the size.
   if (!streets || meters <= FITS.standing) seen.add('standing');
@@ -507,7 +523,7 @@ export function lookAround(frame: LookFrame): InView {
   if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
-  return { seen: [...seen], installations: installationsShown(frame, meters) };
+  return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
 }
 
 /**
@@ -525,12 +541,16 @@ export function createLookout(report: (view: InView) => void) {
   const last = new Map<Seen, number>();
   let reported: string | undefined;
   return (now: number, frame: LookFrame) => {
-    const { seen, installations } = lookAround(frame);
+    const { seen, installations, blooms } = lookAround(frame);
     const all = new Set(seen);
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
       else if (now - (last.get(name) ?? -Infinity) < LINGER_MS) all.add(name);
-    const view = { seen: [...all].sort(), installations: [...installations].sort() };
+    const view = {
+      seen: [...all].sort(),
+      installations: [...installations].sort(),
+      ...(blooms && { blooms }),
+    };
     const key = JSON.stringify(view);
     if (key === reported) return;
     reported = key;

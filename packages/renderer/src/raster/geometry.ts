@@ -114,7 +114,8 @@ import {
   type RoadPath,
 } from './road-lines';
 import { tileMarks } from './tile-marks';
-import { packTrees, type TreeRecord } from './tree-records';
+import { plantedSeed } from './groves';
+import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
   ID_BITS,
@@ -1220,7 +1221,8 @@ export function buildTileGeometry(
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = crown / 2 / unitMeters;
-        trees.push([p.x, p.y, crownRadius, height, (treeSeed >>> 0) & 0xffffff, variant]);
+        const planted = plantedSeed(treeSeed >>> 0, tile!, p);
+        trees.push([p.x, p.y, crownRadius, height, planted, variant]);
         const ring = crownRing(p, crownRadius, treeSeed);
         // A conservative swept crown envelope: branches lean and flutter in any wind direction.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
@@ -1236,16 +1238,17 @@ export function buildTileGeometry(
         const reach = (q: TilePoint) => Math.hypot(q.x - p.x, q.y - p.y);
         // One tint per tree, the same in every tile (glyphs/select.ts CROWN_LIGHT).
         const tint = (treeSeed >>> 0) % CROWN_LIGHT.tints.length;
+        const own = crownTree(tint, planted, variant);
         // A fan around a center vertex, which gives lighting an interior, rather than interpolating
         // only between rim vertices. Its surface is its own: 0 at its center, 1 around its rim.
         const addFan = (center: TilePoint, outline: readonly TilePoint[], tier: number) => {
           const first = crowns.count;
           crowns.vertex(center.x, center.y, crownCls, height, flags, id, variant, reach(center));
-          crownSurface.push(0, 0, tier, tint);
+          crownSurface.push(0, 0, tier, own);
           for (const q of outline) {
             const r = Math.hypot(q.x - center.x, q.y - center.y);
             crowns.vertex(q.x, q.y, crownCls, height, flags, id, variant, reach(q));
-            crownSurface.push((q.x - center.x) / (r || 1), (q.y - center.y) / (r || 1), tier, tint);
+            crownSurface.push((q.x - center.x) / (r || 1), (q.y - center.y) / (r || 1), tier, own);
           }
           const triangles: number[] = [];
           for (let i = 0; i < outline.length; i++)

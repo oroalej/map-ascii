@@ -8,7 +8,8 @@ import { CROP_STAGE } from './glyphs/select';
 import { KEEP_SHIFT } from './life/config';
 import { lifeCellBits } from './passes';
 
-export { clearCrowns, lookShares } from './trees';
+export { clearCrowns } from './trees';
+export { bareTrees, cityTrees, treeAt } from './species';
 
 export const SURFACES = {
   /** They come in over these zooms: below, a cell covers more than a surface can show. */
