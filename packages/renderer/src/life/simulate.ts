@@ -15180,7 +15180,7 @@ export class LifeWorld {
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
-    this.works?.step(clamped, env, zoom);
+    this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)

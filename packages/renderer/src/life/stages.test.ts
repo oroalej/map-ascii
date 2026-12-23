@@ -41,6 +41,7 @@ describe('a staged world', () => {
     const calls: string[] = [];
     for (const name of [
       'setProcessions',
+      'setWorks',
       'setSeasons',
       'setPeddlers',
       'setFolklore',
@@ -52,13 +53,14 @@ describe('a staged world', () => {
       });
     const options: LifeInit = { processions: [], staged: true };
     const stages = configureLifeWorld(world, options);
-    expect(calls).toEqual(['setProcessions']);
+    // Whatever is dug up is so from the start.
+    expect(calls).toEqual(['setProcessions', 'setWorks']);
     // Data that arrives in between is what the late stage reads.
     options.emergency = emergency;
     run(stages, LIFE_STAGES.restS + tick, true);
-    expect(calls.slice(1)).toEqual(['setSeasons']);
+    expect(calls.slice(2)).toEqual(['setSeasons']);
     run(stages, (LIFE_STAGES.restS + tick) * 2, true);
-    expect(calls.slice(2)).toEqual(['setPeddlers', 'setFolklore', 'configureEmergency']);
+    expect(calls.slice(3)).toEqual(['setPeddlers', 'setFolklore', 'configureEmergency']);
   });
 
   it('gets everything at once when nobody asks for stages', () => {

@@ -53,8 +53,6 @@ export class Lanes {
   private readonly known = new Set<string>();
   placed = true;
   turn: NarrowState['turn'] = 1;
-  /** Whether everything can get past one, once it is asked for. */
-  fits: (id: string) => boolean = () => true;
   calls = 0;
   set(_owner: string, narrows: readonly Narrow[]) {
     this.calls++;
@@ -66,7 +64,7 @@ export class Lanes {
     return {
       placed: this.placed,
       turn: this.turn,
-      fits: this.fits(id),
+      fits: true,
       shared: true,
       waiting: [0, 0],
       stops: [25, 25],

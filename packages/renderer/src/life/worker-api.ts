@@ -140,6 +140,8 @@ export function configureLifeWorld(
 ): LifeStages {
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
+  // A street that is dug up is so from the start; nobody is to see it happen.
+  world.setWorks(options.works);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {
@@ -150,10 +152,7 @@ export function configureLifeWorld(
       world.setFolklore(options.folklore);
       world.configureEmergency(options.emergencyConfig, options.emergency);
     },
-    () => {
-      world.setWorks(options.works);
-      world.setWaving(options.waving);
-    },
+    () => world.setWaving(options.waving),
   ]);
   if (!options.staged) while (!stages.done) stages.step(Infinity, true);
   return stages;

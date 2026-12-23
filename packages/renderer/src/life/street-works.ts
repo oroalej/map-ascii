@@ -4,6 +4,7 @@
  * runs, and nobody's day is any different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
+import type { LifeViewContext } from './births';
 import { GarbageRound } from './garbage-round';
 import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
@@ -32,9 +33,9 @@ export class StreetWorks {
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
   }
 
-  step(dt: number, env: LifeEnv, zoom: number | undefined) {
+  step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
     this.round?.step(dt, env, zoom);
-    this.repairs?.step(dt, env);
+    this.repairs?.step(dt, env, view);
   }
   /** Adds whoever and whatever is to be seen of them. */
   show(

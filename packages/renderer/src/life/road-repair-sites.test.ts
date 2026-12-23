@@ -117,6 +117,11 @@ describe('where a street is dug up', () => {
     expect(new Set(places(life).map(({ y }) => y))).toEqual(new Set([1000, 3000]));
     const kept = places(life, { routes: [route] });
     expect(new Set(kept.map(({ y }) => y))).toEqual(new Set([3000]));
+    // It may come later than the tiles do: whoever isn't in the way stays where they are.
+    for (const day of days) {
+      const free = placeOn(life, day)!;
+      if (free.y === 3000) expect(placeOn(life, day, { routes: [route] })).toEqual(free);
+    }
     const station = { id: 's', kind: 'fire', at: point(1000, 3000) } as const;
     const targets = new Map([['s', station]]) as unknown as KeptClear['targets'];
     for (const { x, y } of places(life, { routes: [], targets }))
