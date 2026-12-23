@@ -874,6 +874,64 @@ it('flies a kite and its string over the trees and roofs, with the child under t
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
 });
 
+it('has a kite in the hand, or hardly off it, beside the child and never on top of them', () => {
+  /** What is drawn of one, within the margin that a bare one doesn't clear. */
+  const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>
+    [col + margin, row + margin, col + cols - margin, row + rows - margin]; // prettier-ignore
+  const child = agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  const party = (off: number, turn: number, held: boolean, x = 0) => {
+    const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
+    const kite = { pull: 0, off, ...(held && { held }) };
+    const [lng, lat] = at(x, 0);
+    return [
+      agent(x + dx * off, dy * off, { kind: 'bird', kite, paint: 7, ahead: at(x + dx * (off + 1), dy * (off + 1)) }), // prettier-ignore
+      { ...child, lng, lat, ahead: at(x + dx, dy) },
+    ];
+  };
+  /** How many characters are between the two: less than none, and one is on the other. */
+  const between = (kite: Instance, holder: Instance) => {
+    const [a, b] = [inked(kite, +!!(kite.flags & Flag.bare)), inked(holder)];
+    return Math.max(a[0]! - b[2]!, b[0]! - a[2]!, a[1]! - b[3]!, b[1]! - a[3]!);
+  };
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    for (const zoom of [17, 18, 19, 20, 21])
+      for (let turn = 0; turn < 6.3; turn += 0.35)
+        for (const [off, held] of [
+          [1, true],
+          [1, false],
+          [2, false],
+          [4, false],
+        ] as const) {
+          // prettier-ignore
+          const named = `${glides}/${zoom}/${turn}/${off}/${held}`;
+          const shown = draw(frameOf(party(off, turn, held), { camera: { ...camera, zoom } }));
+          // The child, and over them the kite, and then its tail.
+          const [holder, kite] = shown;
+          expect(!(kite!.flags & CellBit.bird), named).toBe(held);
+          // The two are rounded to the px each.
+          expect(between(kite!, holder!), named).toBeGreaterThan(-0.2);
+          if (held) expect(between(kite!, holder!), named).toBeLessThan(1.2);
+          if (!held && shown.length > 2) continue;
+          // As small as can be, without a tail.
+          expect(shown, named).toHaveLength(2);
+          expect([kite!.cols, kite!.rows], named).toEqual([4, 3]);
+        }
+  }
+  // Further off it is whole.
+  expect(draw(frameOf(party(4, 0, false))).length).toBeGreaterThan(4);
+  // It goes along with them.
+  const steps = Array.from({ length: 8 }, (_, i) => {
+    const { box, metersPerPx } = frameOf([]);
+    const [one, other] = draw(frameOf(party(1, 0, true, (i / 8) * box[0] * metersPerPx)));
+    return [one!.col, other!.col - one!.col] as const;
+  });
+  for (const [i, [col, apart]] of steps.entries()) {
+    expect(Math.abs(col - steps[0]![0] - i / 8)).toBeLessThan(0.2);
+    expect(Math.abs(apart - steps[0]![1])).toBeLessThan(0.2);
+  }
+});
+
 it('takes the string along with the hand, whole characters from there', () => {
   glide();
   const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;

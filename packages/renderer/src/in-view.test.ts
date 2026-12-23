@@ -133,6 +133,10 @@ it('sees a kite over the trees, but not by its string alone', () => {
   const kite = agent(30, 30, 'bird', { kite: { pull: 1 } });
   expect(seen(frame('tree_crown', { agents: [string, kite] }))).toEqual(['kites']);
   expect(seen(frame('farmland', { agents: [string] }))).toEqual([]);
+  // In the hand it is under them, with the child.
+  const held = { ...kite, kite: { pull: 0, held: true } as const };
+  expect(seen(frame('farmland', { agents: [held] }))).toEqual(['kites']);
+  expect(seen(frame('tree_crown', { agents: [held] }))).toEqual([]);
 });
 
 it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {

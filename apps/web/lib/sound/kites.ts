@@ -19,7 +19,7 @@ export type KiteHeard = Near & {
 export function kiteHeard(s: Surroundings): KiteHeard | undefined {
   let best: (KiteHeard & { agent: SoundingAgent }) | undefined;
   for (const agent of s.agents) {
-    if (!agent.kite) continue;
+    if (!agent.kite || agent.kite.held) continue;
     const from = hearFrom(s, agent);
     const near = closeness(from, carryOf('kite'));
     if (near > (best?.near ?? 0)) best = { near, pan: from.pan, pull: agent.kite.pull, agent };

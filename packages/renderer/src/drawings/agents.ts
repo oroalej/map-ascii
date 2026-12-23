@@ -77,8 +77,12 @@ const SIZES = [0.34, 0.55, 0.9, 1.6];
 export const TINY = { foot: 5, parked: 9 };
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
-/** Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground. */
-export const isAloft = ({ kind, fowl }: VisibleAgent) => kind === 'bird' && !fowl;
+/**
+ * Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground, and
+ * a kite in someone's hand is down there with them.
+ */
+export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
+  kind === 'bird' && !fowl && !kite?.held;
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -289,6 +293,17 @@ const STARS = {
 } as const;
 /** A kite's string, thin and dim; and how much of it is left out where its holder is, characters. */
 const STRING = { color: 0x7d858e, hand: [2, 2, 1, 1, 1] } as const;
+/**
+ * How many columns or rows a kite is from the middle of the child who has it, for each of `SIZES`: in
+ * the hand, right beside them, and from where on a whole one leaves all of them to be seen.
+ */
+const KITE_ROOM = [
+  { hand: [3.5, 2], whole: [7, 5] },
+  { hand: [3.5, 2], whole: [6, 4] },
+  { hand: [2.5, 2], whole: [4, 4] },
+  { hand: [1.5, 1], whole: [2.5, 2.5] },
+  { hand: [1.5, 1], whole: [2.5, 2] },
+] as const;
 /** The brackets round whom the camera follows. */
 const FOLLOWED = 0xffd35c;
 /** Goes with the program, and so with the context. */
@@ -948,8 +963,30 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     for (const { glyph, col, row } of stringMarks(fromHand).slice(STRING.hand[size]))
       mark(glyph, x + col * box[0], y + row * box[1], STRING.color);
   };
-  /** It hangs downwind of its holder, and its tail downwind of it. */
-  const kite = (x: number, y: number, paint: number) => {
+  /**
+   * It hangs downwind of its holder, and its tail downwind of it. Where that would cover them it is at
+   * its smallest, without a tail, and beside them.
+   */
+  const kite = (
+    { off = Infinity, held }: NonNullable<VisibleAgent['kite']>,
+    x: number,
+    y: number,
+    paint: number,
+  ) => {
+    const { hand, whole } = KITE_ROOM[size]!;
+    /** How far off that many columns or rows are, m. */
+    const clear = ([cols, rows]: readonly [number, number]) =>
+      Math.min((cols * box[0]) / Math.abs(fx), (rows * box[1]) / Math.abs(fy));
+    if (held || off < clear(whole)) {
+      const by = Math.max(0, clear(hand) - off);
+      const form = kiteArt(KITE_FORMS.at(-1)!);
+      // Whoever has it clears the ground round them, but not of that.
+      flags |= Flag.bare;
+      nearer = 6;
+      add('held', () => artStamp(form), x + fx * by, y + fy * by, paint, CREAM, paint);
+      nearer = 0;
+      return;
+    }
     add(`kite${size}`, () => artStamp(kiteArt(KITE_FORMS[size]!)), x, y, paint, CREAM, paint);
     for (const { glyph, col, row } of kiteTail(size, [fx / box[0], fy / box[1]], time))
       mark(glyph, x + col * box[0], y + row * box[1], paint);
@@ -1231,7 +1268,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const paint = paintOf(agent.paint);
     if (isAloft(agent)) {
       flags |= CellBit.bird;
-      if (agent.kite) kite(x, y, paint);
+      if (agent.kite) kite(agent.kite, x, y, paint);
       else birdLook(agent, x, y);
       return;
     }
@@ -1306,6 +1343,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (prop) figure(prop, beat(agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
     else if (kind === 'dog' || kind === 'cat') pet(agent, kind, x, y);
     else if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
+    else if (agent.kite) kite(agent.kite, x, y, paint);
     else people(agent, x, y);
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
