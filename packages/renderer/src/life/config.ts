@@ -541,6 +541,59 @@ export const spawnRules: Readonly<Record<LifeLine, readonly SpawnRule[]>> = {
 export const PERSON_PAUSE = { chance: 0.006, stroll: 0.03, seconds: [2, 8] as const };
 export const PERSON_TURN = { chance: 0.0008, stroll: 0.005 } as const;
 
+/**
+ * Waving down a ride away from the mapped stops, and getting off again (life/hailing.ts). In any
+ * `window` s, `share` of the people out want a ride, in parties of at most `party`. Walking within
+ * `reach` m of a road's edge where a ride has come by in the last `route` s, they soon (`chance` a
+ * second) go on `lead` m (the first of these that will do) and step to the curb, `walk` m at most.
+ * They wait `patience` s, and don't try again for `cooldown` s.
+ *
+ * A vehicle with room (`full` of them never have any) that comes by faster than `rolling` m/s
+ * pulls over for `dwell` s, unless it takes over `arrival` s to get there. People ride for `ride`
+ * s and get off at the next good curb with a walking line within `footing` m, `out` s after the
+ * vehicle stands: the one they got on, or any other once theirs has left the area or they are
+ * `overdue` s late.
+ *
+ * At most `waiting` parties wait, `riders` ride and `stops` vehicles stand in a tile, `spacing` m
+ * apart and as far from a mapped stop, on roads at least `minWidth` m wide and straight there (a
+ * cosine), `clear` m from junctions, lights and crossings, `deadEnd` m from a dead end and
+ * `parked` m from a parked vehicle. A vehicle first gets `turned` m past a corner, goes on at least
+ * `rest` s before it pulls over again, and never holds up more than `most` vehicles, or a slow
+ * one, within `reach` m behind it.
+ */
+export const HAILING = {
+  share: 0.35,
+  window: 180,
+  chance: 0.2,
+  party: 3,
+  reach: 9,
+  lead: [3, 11, 19],
+  walk: 28,
+  route: 120,
+  patience: [20, 45],
+  cooldown: [90, 180],
+  full: 0.35,
+  rolling: 1.5,
+  dwell: [3, 7],
+  arrival: 20,
+  ride: [15, 60],
+  out: 1,
+  overdue: 30,
+  footing: 8,
+  waiting: 4,
+  riders: 6,
+  stops: 3,
+  spacing: 40,
+  minWidth: 5,
+  straight: 0.985,
+  clear: 12,
+  deadEnd: 35,
+  parked: 2.5,
+  turned: 7,
+  rest: 20,
+  behind: { reach: 25, slow: 1.5, most: 1 },
+} as const;
+
 /** Dry midday under a high sun; an altitude rule rather than a temperature model. */
 export const HEAT = {
   hours: [660, 870],
