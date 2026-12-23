@@ -57,6 +57,21 @@ function setup(road = false, places = true, blocked = false) {
   return { tiles, world, life: worldTiles(world).values().next().value! };
 }
 describe('seasonal stall lifecycle', () => {
+  it('tells a cart that is out for the season from one that always is', () => {
+    const { world, life } = setup();
+    select(world);
+    const temporary = life.seasonalStalls[0]!;
+    const usual = { ...temporary, x: temporary.x + 200 };
+    life.stalls.splice(0, life.stalls.length, usual);
+    const center = tileToLngLat(tile, { x: 2048, y: 2048 });
+    const carts = world.visible(20, 1, center).filter((agent) => agent.vehicle === 'cart');
+    const near = ({ x, y }: { x: number; y: number }) => {
+      const [lng, lat] = tileToLngLat(tile, { x, y });
+      return carts.find((c) => Math.hypot(c.lng - lng, c.lat - lat) < 1e-6)!;
+    };
+    expect(near(temporary).season).toBe('stalls');
+    expect('season' in near(usual)).toBe(false);
+  });
   it.each(['stop', 'completion', 'replacement', 'live end'] as const)(
     'restores event-trimmed stalls and sites after %s without exceeding capacity',
     (end) => {

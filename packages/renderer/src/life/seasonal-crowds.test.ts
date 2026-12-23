@@ -429,7 +429,12 @@ describe('seasonal crowds', () => {
     const places = Object.fromEntries(
       Object.keys(levels.places).map((key) => [key, 0]),
     ) as typeof levels.places;
-    expect(world.visible(20, { ...levels, places }, [0, 0]).length).toBeGreaterThan(0);
+    const crowds = world.visible(20, { ...levels, places }, [0, 0]);
+    expect(crowds.length).toBeGreaterThan(0);
+    // The legend tells them from whoever else is about.
+    expect(new Set(crowds.map(({ season }) => season))).toEqual(
+      new Set(['visitors', 'congregations']),
+    );
     expect(
       world.visible(20, { ...levels, places, season: { visitors: 0, congregations: 0 } }, [0, 0]),
     ).toEqual([]);

@@ -25,6 +25,7 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { streetsLined } from './drawings/streets';
+export { createLookout } from './in-view';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
