@@ -70,6 +70,9 @@ it('a cat with no room to turn runs on past the click, and is over it afterwards
     pause: 1000,
     walked: 0,
     rank: 0,
+    rx: 0,
+    ry: 0,
+    sign: 1,
     walker: { figure: 'adult', shirt: 0, umbrella: 0, canopy: 0, lateral: 0, back: 0, step: 0 },
   });
   const from = pet.x;
