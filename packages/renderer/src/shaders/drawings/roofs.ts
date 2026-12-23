@@ -10,6 +10,7 @@
  *   what tells them apart: a cross, a flag, a dome's rings.
  */
 import { RoofShape } from '@atlas/shared';
+import { FITS } from '../../characters';
 import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
@@ -18,6 +19,7 @@ import { TORCH_LIGHT } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl } from '../../power/mark';
+import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { flagGlsl } from './flags';
@@ -484,9 +486,9 @@ void main() {
   vec3 color = mix(paint.rgb, u_air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // A shop's awning hangs over the street before it, in its trade's stripes.
   int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
-  if ((flags & ${Flags.frontage}) != 0 && metersAcross() < 0.85) {
+  if ((flags & ${Flags.frontage}) != 0 && metersAcross() < ${FITS.awnings}) {
     bool street = false;
-    for (int i = 1; i < 5; i++) street = street || int(u_look[classAt(on - inward * float(i) * 1.6 * u_perMeter)].a) == ${Built.street};
+    for (int i = 1; i <= ${AWNING.steps}; i++) street = street || int(u_look[classAt(on - inward * float(i) * ${AWNING.step} * u_perMeter)].a) == ${Built.street};
     if (street) {
       ivec2 at = site();
       int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);

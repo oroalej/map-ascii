@@ -95,6 +95,7 @@ import { WETNESS } from './life/rain';
 import { showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
+import type { createLookout, InView } from './in-view';
 
 const folkloreCapture = vi.hoisted(() => ({
   quads: undefined as readonly FolkloreQuad[] | undefined,
@@ -107,6 +108,11 @@ const vehicleBuffers = () => ({
   beamCones: createConePackingScratch(),
   brakeCones: createConePackingScratch(),
 });
+
+/** What the map asks the legend's look-around, and how that answers. */
+type LookFixture = { look: ReturnType<typeof vi.fn<Lookout>>; report?: (view: InView) => void };
+type Lookout = ReturnType<typeof createLookout>;
+const lookFixture = vi.hoisted((): LookFixture => ({ look: vi.fn() }));
 
 /** Label cases opt into the real CPU overlay; motion cases keep their original empty map. */
 const labelFixture = vi.hoisted(() => ({
@@ -157,6 +163,10 @@ vi.mock('./drawings', () => ({
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
+  createLookout: (report: LookFixture['report']) => {
+    lookFixture.report = report;
+    return lookFixture.look;
+  },
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
 }));
@@ -861,6 +871,127 @@ describe('live motion preference', () => {
     });
     draw(400);
     expect(changed).toHaveBeenCalledWith(expect.not.objectContaining({ pedestrianSignals: true }));
+  });
+  it('hands on each change of what is in sight, though the pass writes into its own', () => {
+    const changed = vi.fn();
+    atlas.on('fixtureschange', changed);
+    const seasonal = { lanterns: false, bunting: false, installations: false, candles: false };
+    const kept = { streetlights: false, trafficSignals: false, utilities: false, seasonal };
+    vi.mocked(fixturePass).mockReturnValue(kept);
+    draw(100);
+    kept.utilities = seasonal.lanterns = true;
+    draw(200);
+    const [before, after] = changed.mock.calls.slice(-2).map(([visible]) => visible as typeof kept);
+    expect(after).toEqual(kept);
+    expect(after).not.toBe(before);
+    expect(before!.utilities).toBe(false);
+    expect(before!.seasonal.lanterns).toBe(false);
+  });
+  it('looks around at rest and on the move, four times a second, and tells what it sees', async () => {
+    const seen = vi.fn();
+    atlas.on('inviewchange', seen);
+    draw(500);
+    await vi.dynamicImportSettled();
+    // The first look needs a read of the classes on screen, which comes a frame after it is asked.
+    draw(1000);
+    draw(1300);
+    const looks = lookFixture.look.mock.calls.length;
+    expect(looks).toBeGreaterThan(0);
+    const [now, frame] = lookFixture.look.mock.calls.at(-1)!;
+    expect(now).toBe(1300);
+    expect(frame.camera.zoom).toBe(18);
+    expect(frame.read.texels[0]).toBe(classId('road_mid'));
+    const [west, south, east, north] = frame.bounds;
+    expect([west < 0, south < 0, east > 0, north > 0]).toEqual([true, true, true, true]);
+    // The screen's middle is in the part that was read, which keeps to the screen.
+    const [col, row] = frame.read.toCell(0, 0);
+    expect(col - frame.read.left).toBeCloseTo(frame.read.width / 2, -1);
+    expect(row - frame.read.top).toBeCloseTo(frame.read.height / 2, -1);
+    // No streets' program, no paint on them; no season, no shells.
+    expect(frame.streets).toBe(false);
+    expect(frame.fireworks).toBeUndefined();
+    draw(1400);
+    expect(lookFixture.look).toHaveBeenCalledTimes(looks);
+    draw(1560);
+    expect(lookFixture.look).toHaveBeenCalledTimes(looks + 1);
+    lookFixture.report!({ seen: ['people'], installations: [] });
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ seen: ['people'], installations: [] });
+  });
+  it('hands the look-around all that the map draws there', async () => {
+    atlas.destroy();
+    const person = { kind: 'person' as const, lng: 0, lat: 0, flap: 0 };
+    vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([person]);
+    const crowd = { cells: [{ agent: { ...person, lng: 0.001 } }] };
+    vi.mocked(lifeRaster).mockReturnValue({
+      owners: new Uint32Array(0),
+      life: new Uint8Array(0),
+      revision: 1,
+      crowd,
+    } as unknown as NonNullable<ReturnType<typeof lifeRaster>>);
+    const life = new LifeBuilder().finish();
+    // A streetlight that works, by the corner of the tile that has the view's middle.
+    life.lamps = Float32Array.from([10, 10, 0, 3, 14, 10, 20, 10]);
+    labelFixture.enabled = true;
+    labelFixture.loaded = { mesh: { crowns: { count: 0 } } as TileMesh, labels: [], life };
+    labelFixture.requests.mockImplementation(
+      (_fbo: unknown, _attachment: unknown, _rect: unknown, done: (bytes: Uint8Array) => void) =>
+        done(Uint8Array.from([classId('road_mid'), 0, 0, 0])),
+    );
+    onTestFinished(() => void labelFixture.requests.mockReset());
+    const installations = [
+      {
+        id: 'tree',
+        kind: 'christmas-tree' as const,
+        label: 'Tree',
+        at: [0, 0] as [number, number],
+      },
+    ];
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lng: 0, lat: 0, zoom: 18 },
+      year: 2026,
+      lifeWorker: false,
+      cityLife: {
+        source: 'Synthetic calendar',
+        seasons: [
+          {
+            id: 'winter',
+            title: { en: 'Winter' },
+            window: { from: { month: 12, day: 1 }, to: { month: 12, day: 31 } },
+            fireworks: { label: 'Fireworks', variants: ['peony'] },
+            installations,
+          },
+        ],
+      } as unknown as NonNullable<Parameters<typeof createAtlas>[1]['cityLife']>,
+      life: { time: 1320, season: 'winter', wind: 'storm' },
+      now: () => new Date('2026-06-01T12:00:00Z'),
+    });
+    await vi.dynamicImportSettled();
+    draw(100);
+    await vi.dynamicImportSettled();
+    for (const at of [500, 1000, 1500, 2000]) draw(at);
+    const [, frame] = lookFixture.look.mock.calls.at(-1)!;
+    expect(frame.agents).toEqual([expect.objectContaining(person)]);
+    expect(frame.crowd).toBe(crowd.cells);
+    expect(frame.tiles).toEqual([
+      expect.objectContaining({
+        tile: { z: 16, x: 32768, y: 32768 },
+        mesh: labelFixture.loaded.mesh,
+      }),
+    ]);
+    expect(frame.fixtures.map(({ kind }) => kind)).toContain('streetlight');
+    expect(frame.lit).toBe(true);
+    expect(frame.wet).toBeGreaterThan(0);
+    expect(frame.moods).toBe(false);
+    expect(frame.installations?.map(({ id, label }) => [id, label])).toEqual([['tree', 'Tree']]);
+    expect(frame.fish).toMatchObject({ width: canvas.width, height: canvas.height, time: 2 });
+    // By day, out of season and with nobody about, there is less of it.
+    atlas.setLife({ enabled: false, time: 720, season: 'auto' });
+    draw(2500);
+    const [, later] = lookFixture.look.mock.calls.at(-1)!;
+    expect(later).toMatchObject({ agents: [], lit: false, fish: undefined });
+    expect(later.installations ?? []).toEqual([]);
   });
   const defaultGetExtension = vi.fn(() => null);
   let canvas: HTMLCanvasElement,

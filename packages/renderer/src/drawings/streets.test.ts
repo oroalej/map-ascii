@@ -296,7 +296,6 @@ it('is shown in the legend by the characters it is drawn with', () => {
     ['pitch', Ground.court],
     ['water_river', Ground.water],
     ['seating', Ground.seat],
-    ['farmland', Ground.field],
   ] as const) {
     // Where the shader comes to this ground, what it gives its characters.
     const [, given] = new RegExp(`made == ${ground}\\b[^\\n]*\\) \\{[^}]*?glyph = ([^;]+);`).exec(

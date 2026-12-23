@@ -130,9 +130,25 @@ export function characterWidth(zoom: number): number {
   return Math.min(most, width + grow * Math.max(0, zoom - from));
 }
 
+/** How much ground a character covers, m. */
+export const characterMeters = (camera: CameraState) =>
+  metersPerCssPx(camera) * characterWidth(camera.zoom);
+
 /** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
-export const isFar = (camera: CameraState) =>
-  ramp(metersPerCssPx(camera) * characterWidth(camera.zoom), ASCII.far) > FAR.from;
+export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
+
+/**
+ * Up to how much ground a character covers, m, there is room for: what stands in the streets; their
+ * kerbs and sidewalks, and what hangs over them; the arrows on them; the awnings of shops; and each
+ * plant of a field.
+ */
+export const FITS = {
+  standing: 1.5,
+  kerbs: 1.25,
+  arrows: 1.1,
+  awnings: 0.85,
+  crops: 0.65,
+} as const;
 
 /**
  * A color as the characters of a stuff wear it (`pickFragment`), 0xRRGGBB in and out, for a sample
