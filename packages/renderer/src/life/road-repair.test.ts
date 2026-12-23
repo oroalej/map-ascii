@@ -23,8 +23,8 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   const site = repairSite(life, DAY, 1, { routes: [] })!;
   const narrow = narrowOf(life, site);
   /** What there is at today's place; the patches of the days before are elsewhere. */
-  const show = (zoom = 18, max = 500, east = 0) => {
-    const [lng, lat] = [narrow.at[0] + east / 111_000, narrow.at[1]];
+  const show = (zoom = 18, max = 500, east = 0, at = narrow.at) => {
+    const [lng, lat] = [at[0] + east / 111_000, at[1]];
     const bounds = [lng, lat, lng, lat] as const;
     const agents: VisibleAgent[] = [];
     repair.show(agents, zoom, bounds, max);
@@ -123,6 +123,36 @@ describe('a crew that repairs a street', () => {
     }
   });
 
+  it('has nobody hidden by the roller', () => {
+    for (const hour of Object.values(AT).slice(0, 4)) {
+      const { step, show, life } = crewAt(hour);
+      for (let i = 0; i < 40; i++) {
+        step(1);
+        const agents = show().map((agent) => ({ agent, at: lngLatToTile(TILE, agent.lng, agent.lat) })); // prettier-ignore
+        const roller = agents.find(({ agent }) => agent.vehicle)!;
+        for (const { agent, at } of agents.filter(({ agent }) => agent.people)) {
+          const apart = Math.hypot(at.x - roller.at.x, at.y - roller.at.y) / life.perMeter;
+          expect(apart, `${agent.fieldLabel} at ${hour}`).toBeGreaterThan(2);
+        }
+      }
+    }
+  });
+
+  it('goes to another place where something can never get past them', () => {
+    const { narrows, step, show, life } = crewAt(6);
+    const site = (attempt: number) => repairSite(life, DAY, 1, { routes: [] }, attempt)!.id;
+    narrows.fits = (id) => id !== site(0);
+    step(1, { minutes: AT.dig * 60 });
+    expect(narrows.wanted.map(({ id }) => id)).toEqual([site(1)]);
+    expect(show(18, 500, 0, narrows.wanted[0]!.at)).not.toEqual([]);
+    // Nowhere at all: they give up.
+    narrows.fits = () => false;
+    step(5, { today: DAY + 1 });
+    const { calls } = narrows;
+    step(5);
+    expect(narrows.calls).toBe(calls);
+  });
+
   it('does what there is to do by then, and takes turns at it', () => {
     const doing = (hour: number, rain = 0) => {
       const { step, show } = crewAt(hour, { rain });
@@ -207,9 +237,9 @@ describe('a crew that repairs a street', () => {
     expect(amounts[3]).toBe(0);
   });
 
-  it('shows only the hole and its two ends from afar, and nobody out of view', () => {
+  it('shows only the hole from afar, and nobody out of view', () => {
     const { show } = crewAt();
-    expect(things(show(17))).toEqual(['pit', 'cone', 'cone']);
+    expect(things(show(17))).toEqual(['pit']);
     expect(show(18, 4)).toHaveLength(4);
     expect(show(18, 500, 50)).toEqual([]);
   });
