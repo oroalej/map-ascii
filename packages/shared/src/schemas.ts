@@ -1445,7 +1445,14 @@ export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
     areas: z
-      .array(z.strictObject({ share: z.number().min(0).max(1), bounds: BBox.optional() }))
+      .array(
+        z.strictObject({
+          share: z.number().min(0).max(1),
+          bounds: BBox.refine(([west, , east]) => west < east, {
+            message: 'west must be less than east',
+          }).optional(),
+        }),
+      )
       .min(1),
     calendar: calendarOf(FIELD_STAGES),
     stagger: StaggerSchema.optional(),
@@ -1478,6 +1485,10 @@ export const Climate = z
       .strictObject({
         rice: CropCalendarSchema.optional(),
         others: z.array(FieldCropSchema).min(1).optional(),
+      })
+      .refine(({ rice, others }) => !others || !!rice, {
+        path: ['others'],
+        message: 'needs rice, whose farms they take some of',
       })
       .optional(),
     mist: MistSchema.optional(),

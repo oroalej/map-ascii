@@ -33,7 +33,7 @@ export type CropCalendar = {
   calendar: CropCalendarEntry[];
   source: string;
   notes?: string;
-  /** What the harvest looks like around the fields; absent means nothing but the fields' color. */
+  /** Palay drying, straw fires, ducks and hand tractors; absent means none of them. */
   harvest?: HarvestConfig;
   /** How far farms keep to dates of their own; absent means they all plant and reap as one. */
   stagger?: StaggerConfig;
@@ -153,7 +153,9 @@ export function stageAt<Stage extends string>(
   dayOfYear: number,
 ): { stage: Stage; progress: number } {
   const day = epochDay(year, 1, 1) + dayOfYear;
-  const starts = [year - 1, year, year + 1]
+  // A farm that keeps dates of its own may be well into the year before or after.
+  const its = new Date(day * 86_400_000).getUTCFullYear();
+  const starts = [its - 1, its, its + 1]
     .flatMap((y) =>
       calendar.flatMap((entry) => {
         const date = cropDate(entry.from);

@@ -140,6 +140,22 @@ describe('stageAt', () => {
         );
       }
   });
+  it('knows the stage of every farm of a year that is over in half of it', () => {
+    const early = [
+      { from: '01-05', stage: 'sprouting' },
+      { from: '06-15', stage: 'bare' },
+    ] as const;
+    const late = [
+      { from: '07-20', stage: 'sprouting' },
+      { from: '12-20', stage: 'bare' },
+    ] as const;
+    for (const at of [0, 364])
+      for (const off of [-182, 0, 182]) {
+        const day = ((at + off + 365) % 365) + 1;
+        expect(stageAt(early, 2026, at + off).stage).toBe(day >= 5 && day < 166 ? 'sprouting' : 'bare'); // prettier-ignore
+        expect(stageAt(late, 2026, at + off).stage).toBe(day >= 201 && day < 354 ? 'sprouting' : 'bare'); // prettier-ignore
+      }
+  });
   it('is what rice goes by as well', () => {
     const crops = rice([
       { from: '01-10', stage: 'flooded' },
@@ -180,6 +196,7 @@ describe('crops beside rice', () => {
     ['no share', { areas: [{ bounds: [123.2, 13.6, 123.3, 13.7] }] }],
     ['a plant nobody can draw', { plant: 'abaca' }],
     ['nowhere to grow', { areas: [] }],
+    ['a place from east to west', { areas: [{ share: 1, bounds: [123.3, 13.6, 123.2, 13.7] }] }],
     ['half a place', { areas: [{ share: 1, bounds: [123.2, 13.6] }] }],
     ['two stages that start on one day', { calendar: [corn.calendar[0], { from: '02-01', stage: 'cut' }] }], // prettier-ignore
     ['a stage of rice', { calendar: [corn.calendar[0], { from: '03-01', stage: 'flooded' }] }],
@@ -209,6 +226,8 @@ describe('crops beside rice', () => {
       false,
     );
     expect(climate({ rice: { calendar, source: 'S' }, others: [] })).toBe(false);
+    // The farms they grow on are those of the rice.
+    expect(climate({ others: [corn] })).toBe(false);
   });
 });
 
