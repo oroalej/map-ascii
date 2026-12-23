@@ -148,6 +148,8 @@ export function signalLight(
   if (color !== 'blink') return color;
   return Math.ceil(phase.left * BLINKS) % 2 ? 'dark' : 'amber';
 }
+/** How long ago the heads of one that is broken for `left` s more last lit up, s. */
+export const litSince = (left: number) => (2 / BLINKS - (left % (2 / BLINKS))) % (2 / BLINKS);
 /** One permission/clearance clock shared by pedestrian heads and curb gates. */
 export function pedestrianState(
   seed: number,

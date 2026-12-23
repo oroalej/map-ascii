@@ -234,13 +234,12 @@ it('has a clicked kite flap, not greet', () => {
 });
 
 it('has a cat wonder at the light, and no other cat', () => {
-  const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood) =>
-    moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood } }))?.name;
-  for (const caught of ['confused', 'gossip'] as const) {
-    expect(mood('cat', caught)).toBe('mrr');
-    for (const other of ['dog', 'person'] as const) expect(mood(other, caught)).toBeUndefined();
-  }
+  const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood, rest?: SoundingAgent['rest']) =>
+    moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood }, ...(rest && { rest }) }))
+      ?.name;
+  for (const caught of ['hop', 'stare'] as const) expect(mood('cat', 'scared', caught)).toBe('mrr');
   expect(mood('cat', 'scared')).toBe('meow');
+  expect(mood('person', 'scared')).toBeUndefined();
   for (const quiet of ['happy', 'sleepy', 'angry', 'sideeye', 'love', 'hot', 'dizzy'] as const)
     expect(mood('cat', quiet)).toBeUndefined();
 });

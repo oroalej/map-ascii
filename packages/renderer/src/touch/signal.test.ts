@@ -140,7 +140,8 @@ describe('those that are out', () => {
 
   it('are told in one place each, where they are in view', () => {
     const lights = new TrafficLights();
-    expect(lights.faults(fixtures, offsets, 29, view)).toEqual([{ lng: 5, lat: 0 }]);
+    expect(lights.faults(fixtures, offsets, 29, view)).toEqual([{ lng: 5, lat: 0, lit: 0 }]);
+    expect(lights.faults(fixtures, offsets, 29.25, view)[0]!.lit).toBeCloseTo(0.25);
     expect(lights.faults(fixtures, offsets, 30, view)).toEqual([]);
     expect(lights.faults(fixtures, offsets, 29, [20, 0, 30, 10])).toEqual([]);
   });

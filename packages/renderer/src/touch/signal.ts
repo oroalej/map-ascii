@@ -6,8 +6,9 @@
 import { STAMPS, stampSize, type StampKind } from '../drawings/furniture';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
-import { isBroken, signalIdentity, type SignalOffsets } from '../life/signals';
+import { isBroken, litSince, signalIdentity, type SignalOffsets } from '../life/signals';
 import type { LampFixture } from '../power/lamps';
+import type { Surroundings } from '../surroundings';
 import type { Touch } from './touches';
 
 export type SignalFixture = Extract<StreetFixture, { kind: 'signal' | 'pedestrian-signal' }>;
@@ -95,9 +96,16 @@ export class TrafficLights {
     offsets: SignalOffsets,
     clock: number,
     bounds: LngLatBounds,
-  ): { lng: number; lat: number }[] {
-    const names = Object.keys(offsets).filter((name) => isBroken(offsets[name], clock));
-    return this.places(names, fixtures, bounds).map(([lng, lat]) => ({ lng, lat }));
+  ): Surroundings['faults'] {
+    return Object.entries(offsets).flatMap(([name, shift]) =>
+      isBroken(shift, clock)
+        ? this.places([name], fixtures, bounds).map(([lng, lat]) => ({
+            lng,
+            lat,
+            lit: litSince(shift.broken! - clock),
+          }))
+        : [],
+    );
   }
   /** Where those in view are that have come to work again since the last frame. */
   mended(

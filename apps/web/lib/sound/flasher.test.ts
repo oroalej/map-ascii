@@ -5,25 +5,31 @@ import { Flasher, HALF_BLINK } from './flasher';
 import { scene } from './scene.test-utils';
 
 const METER = 1 / 111_200;
-const at = (east: number) => ({ lng: east * METER, lat: 0 });
+const at = (east: number, lit = 0) => ({ lng: east * METER, lat: 0, lit });
 /** What is told at a look every quarter of a second, with when each tick is heard. */
-const listen = (over: Partial<Surroundings>, looks = 1, from = 0) => {
+const listen = (over: Partial<Surroundings>, looks = 1, from = 0, lit = 0) => {
   const flasher = new Flasher();
-  return Array.from({ length: looks }, (_, i) => from + i / 4).flatMap((now) =>
-    flasher.step(scene(over), now, 1 / 4).map((tick) => ({ ...tick, time: now + tick.delay })),
-  );
+  return Array.from({ length: looks }, (_, i) => from + i / 4).flatMap((now, i) => {
+    // Known a little too early or too late, by turns.
+    const since = ((((now - lit) % 1) + 1) % 1) + (i % 2 ? 0.05 : 0);
+    const faults = over.faults?.map((fault) => ({ ...fault, lit: since }));
+    return flasher
+      .step(scene({ ...over, ...(faults && { faults }) }), now, 1 / 4)
+      .map((tick) => ({ ...tick, time: now + tick.delay }));
+  });
 };
 const heard = (...east: readonly number[]) => listen({ faults: east.map(at) })[0]?.level;
 
 beforeEach(() => void vi.spyOn(Math, 'random').mockReturnValue(0.5));
 afterEach(() => void vi.restoreAllMocks());
 
-it('ticks and tocks once a second, evenly, however the looks fall', () => {
-  const ticks = listen({ faults: [at(5)] }, 40, 3.21);
-  expect(ticks).toHaveLength(20);
+it('ticks as the light comes on and tocks as it goes out, evenly, however the looks fall', () => {
+  // It lights up at 0.3 s past each second.
+  const ticks = listen({ faults: [at(5)] }, 40, 3.21, 0.3);
+  expect(ticks).toHaveLength(21);
   ticks.forEach(({ time, take }, i) => {
-    expect(time).toBeCloseTo(3.5 + i * HALF_BLINK, 6);
-    expect(take).toBe((i + 1) % 2);
+    expect(time).toBeCloseTo(3.3 + i * HALF_BLINK, 6);
+    expect(take).toBe(i % 2);
   });
   expect(2 * HALF_BLINK).toBe(1);
 });

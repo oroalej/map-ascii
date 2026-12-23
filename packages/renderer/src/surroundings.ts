@@ -33,8 +33,8 @@ export type Surroundings = {
   storm: boolean;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
-  /** Traffic lights in view that have broken down, and blink amber. */
-  faults: readonly { lng: number; lat: number }[];
+  /** Traffic lights in view that have broken down, and blink amber; how long ago one lit up, s. */
+  faults: readonly { lng: number; lat: number; lit: number }[];
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */

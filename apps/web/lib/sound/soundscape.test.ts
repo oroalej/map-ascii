@@ -357,7 +357,13 @@ it('presses a traffic light: clicks while it clears cut nothing short, one that 
 });
 
 it('ticks while a traffic light is broken, with a horn now and then, not a concert', async () => {
-  s = { ...s, zoom: 19, rain: 0, faults: [{ lng: 0, lat: 0 }] };
+  const fault = {
+    ...{ lng: 0, lat: 0 },
+    get lit() {
+      return (performance.now() / 1000) % 1;
+    },
+  };
+  s = { ...s, zoom: 19, rain: 0, faults: [fault] };
   context.state = 'running';
   const play = vi.spyOn(Player.prototype, 'play');
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
@@ -391,8 +397,8 @@ it('has a cat wonder once for each time the light finds it, unless Emoji is off'
   const play = vi.spyOn(Player.prototype, 'play');
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   const caught = (id: string) => {
-    const emoji = { id, subject: 'cat' as const, mood: 'confused' as const };
-    s = { ...s, agents: [{ kind: 'cat', lng: 0, lat: 0, inspectionId: 1, emoji }] };
+    const emoji = { id, subject: 'cat' as const, mood: 'scared' as const };
+    s = { ...s, agents: [{ kind: 'cat', lng: 0, lat: 0, inspectionId: 1, rest: 'stare', emoji }] };
   };
   const wonders = () => play.mock.calls.filter(([name]) => name === 'mrr').length;
   caught('a');
