@@ -4,6 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
 import {
   atHand,
@@ -65,6 +66,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   stream: 0.4,
   waves: 0.5,
   pond: 0.2,
+  flood: 0.16,
+  wade: 0.2,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -161,6 +164,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepLeaves: 0.17,
   stepMud: 0.14,
   stepWet: 0.22,
+  stepWade: 0.17,
   lift: 0.12,
   thump: 0.3,
   lampSwitch: 0.1,
@@ -290,8 +294,11 @@ const ROOFS = [
   'building_station',
 ] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
-/** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat']);
+/**
+ * Heard by the nearest of its kind, however many there are: a street of engines is a drone. So is the
+ * water they push through.
+ */
+const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'wade']);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const LAWNS = ['grass', 'park'] as const;
 const FIELDS = ['farmland'] as const;
@@ -330,11 +337,12 @@ export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
   agent: SoundingAgent,
-  { event }: Pick<Surroundings, 'event'>,
+  s: Pick<Surroundings, 'event' | 'flooded'>,
   { bellRingers }: LocalSounds,
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  const { event } = s;
   // Only the nearest is heard, by how hard it pulls (kites.ts).
   if (agent.kite) return;
   // A closed crossing's barrier: the one line that is drawn however short, but for a kite's string.
@@ -387,6 +395,8 @@ function listen(
     if (loop) hear(loop, agent.event ? 0.1 : 1);
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call);
+    const push = kind === 'vehicle' && pushes(agent, s);
+    if (push) hear('wade', push);
   }
 }
 
@@ -535,6 +545,10 @@ export function loopLevels(
     const near = ramp(0.05, 1, reach * share);
     set(name, ramp(14.5, 18.5, s.zoom) * near, pan, 0.3 + 0.7 * near);
   }
+  const flood = floodAbout(s);
+  // A puddle or two make no sound.
+  const stands = ramp(0.12, 0.7, flood.share);
+  set('flood', ramp(15, 18.5, s.zoom) * stands, flood.pan, 0.3 + 0.7 * stands);
   // The crowd of an event drowns out what goes on behind the walls.
   for (const [name, level, pan, near] of groundLoops(s, local, air, seconds))
     set(name, level * (1 - event), pan, near);

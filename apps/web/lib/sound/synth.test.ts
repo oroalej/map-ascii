@@ -265,6 +265,16 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
   });
 
+  it('wades and laps softly: water that is pushed, without a hiss over the engine', () => {
+    for (const [name, take] of all(['wade']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
+    for (const [name, take] of all(['stepWade', 'flood']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+    // The leg pushes before the water closes behind it: nothing knocks at once.
+    for (const x of sounds.get('stepWade')!)
+      expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
   it('purrs low and soft, 25 times a second', () => {
     const purr = sound('purr');
     expect(pitchOfEnergy(purr)).toBeLessThan(400);

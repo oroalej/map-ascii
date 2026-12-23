@@ -115,6 +115,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   stepLeaves: FOOTFALLS,
   stepMud: FOOTFALLS,
   stepWet: FOOTFALLS,
+  // In water one shoe sounds like another.
+  stepWade: FEET,
   // Nature.
   rain: 2,
   wind: 2,
@@ -126,6 +128,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   kite: 2,
   skitter: 3,
   water: 2,
+  flood: 2,
+  wade: 2,
   crickets: 2,
   frogs: 2,
   // Songs.

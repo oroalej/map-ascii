@@ -63,6 +63,37 @@ it('hears the vehicle that passes, never a street full of engines', () => {
   expect(together(jam)).toBeLessThan(1.05 * one);
 });
 
+it('hears the nearest vehicle push through the flood, low under its engine', () => {
+  const jeep = (speed: number, depth: number, lng = 0) =>
+    scene({ agents: [{ ...agent('jeepney', lng), speed }], flooded: () => depth });
+  const wash = (...of: Parameters<typeof jeep>) => gain('wade', jeep(...of));
+  expect([wash(2, 0), wash(0, 0.3)]).toEqual([0, 0]);
+  expect(wash(2, 0.3)).toBeGreaterThan(wash(2, 0.06));
+  expect(wash(3, 0.2)).toBeGreaterThan(wash(1, 0.2));
+  expect(wash(2, 0.3)).toBeLessThan(0.7 * gain('diesel', jeep(2, 0.3)));
+  // Neither louder with it than without, nor by however many there are.
+  const together = (s: Surroundings) => Math.hypot(gain('wade', s), gain('diesel', s));
+  expect(together(jeep(2, 0.3))).toBeLessThan(1.05 * together(jeep(2, 0)));
+  const jam = {
+    ...jeep(2, 0.3),
+    agents: Array.from({ length: 20 }, () => jeep(2, 0.3).agents[0]!),
+  };
+  expect(gain('wade', jam)).toBeCloseTo(wash(2, 0.3));
+});
+
+it('laps in the streets where much of the ground around is under water', () => {
+  const about = (flooded: Surroundings['flooded'], zoom = 19) => scene({ flooded, zoom });
+  const bed = (s: Surroundings) => loopLevels(s).get('flood');
+  expect(bed(about(() => 0.3))!.gain).toBeGreaterThan(0.1);
+  expect(bed(about(() => 0.03))).toBeUndefined();
+  expect(bed(about(() => 0.3, 14))).toBeUndefined();
+  // Only one corner of it.
+  expect(bed(about((lng, lat) => (lng > 0.0001 && lat > 0.0001 ? 0.3 : 0)))).toBeUndefined();
+  const east = bed(about((lng) => (lng > 0 ? 0.3 : 0)))!;
+  expect(east.pan).toBeGreaterThan(0.1);
+  expect(east.gain).toBeLessThan(bed(about(() => 0.3))!.gain);
+});
+
 it('needs a crowd for a murmur', () => {
   const people = (n: number) =>
     scene({ agents: Array.from({ length: n }, () => ({ kind: 'person', lng: 0, lat: 0 })) });
