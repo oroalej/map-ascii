@@ -93,7 +93,7 @@ export const MOONLIT = [1.2, 1.3, 1.45] as const;
 export const moonShown = (moon: number, daylight: number): number =>
   moon * smoothstep(0.3, 1, 1 - daylight);
 
-/** A character's color under the moon. A lamp outshines it, so its pool stays as warm. */
+/** A character's color under the moon. A lamp outshines it, so the middle of its pool stays as warm. */
 export const moonlitGlsl = /* glsl */ `
 uniform float u_moonlight;     // 0-1: how much of it there is (moonShown)
 // light: how bright the scene is there, which has the lamps in it.

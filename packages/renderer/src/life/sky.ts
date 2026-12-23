@@ -106,8 +106,8 @@ export function cloudCover(moment: Date, seed: number, gathered = 0, daylight = 
 }
 
 /**
- * How much of the moonlight comes through: nearly all of it between broken clouds, so that the night
- * goes by the moon's phase, and a fifth once the sky has closed.
+ * How much of the moonlight comes through: most of it between broken clouds, so that the night goes by
+ * the moon's phase, and a fifth once the sky has closed.
  */
 export const moonThrough = (cover: number): number => 1 - SKY.moonLoss * cover * cover;
 
