@@ -11,6 +11,8 @@ import { BirdPose } from '../life/birds';
 import { drawSeedOf, sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { ramp } from '../life/sky';
+import { between } from '../touch/ink';
+import { nearestOn, SharedTime, Wave, WAVE, type Sweep } from './fliers';
 import {
   homesIn,
   placeIn,
@@ -24,7 +26,7 @@ import {
   type Spot,
 } from './flock-way';
 import { smooth } from './roost-trees';
-import type { Troop, Wild, WildScene } from './scene';
+import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 export const FLOCK = {
   /** No flock is on the map before the first of these zooms; from the second it is all there. */
@@ -39,8 +41,8 @@ export const FLOCK = {
   rain: 0.4,
   /** On screen at once. */
   flocks: 2,
-  /** Room for each, in characters: from afar there are fewer. */
-  room: 2.7,
+  /** Room for each, in characters, up close and from afar: there are fewer there, but more to a dot. */
+  room: [2.4, 1.5],
   /** m/s, and how far it gets ahead of that and falls behind, m, once in so many s. */
   speed: 12.5,
   surge: [9, 41],
@@ -51,10 +53,17 @@ export const FLOCK = {
   one: 9,
   /** How close the cursor may come, m. */
   shy: 11,
-  /** So many birds within that of it have the flock part: each half goes so far aside, m, so soon, 1/s. */
+  /** One that moves is fled from so many times as far away: those that made way are not that close. */
+  flees: 1.5,
+  /** So many birds that close to it have the flock part: each half goes so far aside, m, so soon, 1/s. */
   hit: 4,
   part: { far: 13, soon: 3.2 },
-  /** They fly beside each other for so long after it has left them, s. */
+  /**
+   * One that is waved through them faster than this, m/s, cuts them along its way. Past a slower one
+   * they fly on either side.
+   */
+  cuts: 40,
+  /** They stay apart for so long after it has left them, s. */
   apart: 2.6,
   /**
    * How fast the alarm runs through them, m/s, how long each of them banks for it, s, how far it
@@ -76,8 +85,6 @@ export const FLOCK_LABEL = 'Flock of swallows at sunset (simulated)';
 
 const TAU = 2 * Math.PI;
 const NOON = 12 * 60;
-/** A longer gap than this, s, is somewhere else in time: nobody watched, or the clock was set. */
-const AWAY = 5;
 /** How far a flock may be from the middle of its round, m. */
 const REACH = Math.hypot(...WAY.reach) + SHAPE.radius * SHAPE.long[1];
 const NONE: Wild = {};
@@ -117,12 +124,16 @@ const ownsOf = () =>
     return i % OWN === 4 ? share : i & 1 ? TAU * share : 0.5 + 0.7 * share;
   }));
 
-type Alarm = { x: number; y: number; at: number };
-/** How the cursor has parted a flock: along which line, m, and until when. */
+/** It starts from all along the way the cursor went, at a time. */
+type Alarm = Sweep & { at: number };
+/** How the cursor has parted a flock: to either side of which line, m, and from when until when. */
 type Parting = {
   east: number;
   north: number;
+  at: number;
   until: number;
+  /** From when on another wave may cut it anew. */
+  whole: number;
   /** How far those on either side go. */
   far: readonly [number, number];
 };
@@ -139,6 +150,8 @@ type Flock = {
   side: Int8Array;
   delay: Float32Array;
   round: Int8Array;
+  /** When the cursor last shooed it, s. */
+  shooed: Float64Array;
   parting: Parting | undefined;
   alarms: Alarm[];
   seeds: Int32Array;
@@ -156,6 +169,7 @@ const flockOf = (home: Home, share: number): Flock => {
     side: new Int8Array(birds),
     delay: new Float32Array(birds),
     round: new Int8Array(birds),
+    shooed: new Float64Array(birds),
     parting: undefined,
     alarms: [],
     seeds: Int32Array.from({ length: birds }, (_, i) => drawSeedOf(home.seed, i)),
@@ -180,12 +194,8 @@ export function markOf(east: number, north: number, banks: boolean): string {
 export class Flocks implements Troop {
   private flocks = new Map<number, Flock>();
   private homes: readonly Home[] = [];
-  /** The shared time and Life's own in the last frame, and how far they are behind the first, s. */
-  private time = -Infinity;
-  private clock = 0;
-  private lag = 0;
-  /** Seconds since the last frame. */
-  private dt = 0;
+  private shared = new SharedTime();
+  private wave = new Wave();
   /** What a frame works with. */
   private shape = {} as Shape;
   private spot = {} as Spot;
@@ -201,9 +211,12 @@ export class Flocks implements Troop {
     const evening = minutes >= NOON && sunAltitude < first && sunAltitude > last - 1;
     if (zoom < FLOCK.zoom[0] || !evening) {
       if (flocks.size) this.clear();
+      this.wave.clear();
       return NONE;
     }
-    const time = this.tick(scene);
+    if (!this.shared.tick(scene)) this.clear();
+    const time = this.shared.now;
+    this.wave.look(scene, time);
     const share = rain > FLOCK.rain ? 0 : gathered(sunAltitude) * crowd;
     this.gather(scene, share);
     const added: VisibleAgent[] = [];
@@ -212,25 +225,6 @@ export class Flocks implements Troop {
       if (!this.fly(flock, scene, time, stays ? share : 0, added) && !stays) flocks.delete(seed);
     }
     return added.length ? { added, fastest: FLOCK.speed + 2 } : NONE;
-  }
-
-  /**
-   * The shared time, but it stands still with everybody else while Life is held. Afterwards they fly a
-   * little faster until they have caught up.
-   */
-  private tick({ time, clock }: WildScene): number {
-    const [past, lived] = [time - this.time, clock - this.clock];
-    [this.time, this.clock] = [time, clock];
-    if (past < 0 || past > AWAY) {
-      this.clear();
-      this.lag = this.dt = 0;
-      return time;
-    }
-    const lag = this.lag;
-    if (lived > 0) this.lag -= Math.min(this.lag, 0.25 * past);
-    else this.lag += past;
-    this.dt = Math.min(0.1, past - (this.lag - lag));
-    return time - this.lag;
   }
 
   /** Which homes have their flock: those that had it keep it for as long as they are in view. */
@@ -274,8 +268,9 @@ export class Flocks implements Troop {
     share: number,
     added: VisibleAgent[],
   ): boolean {
-    const { dt, shape, spot, at, want } = this;
-    const { home, flat, is, since, from, push, round, alarms, seeds } = flock;
+    const { shape, spot, at, want, wave } = this;
+    const { dt } = this.shared;
+    const { home, flat, is, since, from, push, round, shooed, alarms, seeds } = flock;
     const { birds } = SHAPE;
     const own = ownsOf();
     this.change(flock, Math.round(share * birds), time);
@@ -283,11 +278,13 @@ export class Flocks implements Troop {
     const along = alongAt(time);
     // From afar there is only room for some of them.
     const near = smooth(ramp(zoom, FLOCK.zoom[0], FLOCK.zoom[1]));
-    const fits = (Math.PI * SHAPE.radius ** 2) / (wide * tall) / FLOCK.room;
+    const room = between(FLOCK.room, ramp(wide, 2, 3.5));
+    const fits = (Math.PI * SHAPE.radius ** 2) / (wide * tall) / room;
     const shown = near * Math.min(birds, fits);
     const dots = wide > FLOCK.dots;
 
-    const mouse = cursor && flat.to(cursor);
+    const mouse = cursor && flat.to(cursor),
+      sweep = wave.over(flat.to);
     if (!mouse) round.fill(0);
     if (flock.parting && time > flock.parting.until) flock.parting = undefined;
     while (alarms[0] && time - alarms[0].at > 4) alarms.shift();
@@ -312,24 +309,22 @@ export class Flocks implements Troop {
       if (what === Is.rising && age < 0) continue;
       const k = 4 * i;
       let x: number, y: number, east: number, north: number, glyph: string;
-      let color: number = body,
-        flees = false;
+      let color: number = body;
       if (what === Is.flying || (what === Is.landing && age < 0)) {
         this.place(flock, i, time, along);
         want.x = want.y = 0;
         want.soon = FLOCK.back;
-        const goes = this.partWith(flock, i, time);
-        const swerves = !!mouse && this.goRound(flock, i, mouse, goes);
+        const parts = this.partWith(flock, i, time);
+        if (mouse) this.goRound(flock, i, mouse, parts);
         const scared = alarms.length > 0 && this.hear(flock, i, time);
         if (dt) this.shove(push, k);
         x = at.x + push[k]!;
         y = at.y + push[k + 1]!;
-        if (mouse) {
-          const far = Math.hypot(x - mouse[0], y - mouse[1]);
+        if (sweep) {
+          const [nx, ny] = nearestOn(sweep, [x, y]);
+          const far = Math.hypot(x - nx, y - ny);
           if (far < FLOCK.shy) close++;
-          // Those near it that have begun to swerve: the others follow them, and are not frightened.
-          flees =
-            (goes || swerves) && far < 2 * FLOCK.shy && Math.hypot(push[k]!, push[k + 1]!) > 0.7;
+          if (wave.shoos && far < FLOCK.flees * FLOCK.shy) shooed[i] = time;
         }
         // It leans into a turn, and into a swerve.
         const aside = push[k + 3]! * spot.east - push[k + 2]! * spot.north;
@@ -370,20 +365,20 @@ export class Flocks implements Troop {
         bird: {
           species: 'swallow',
           pose: flap ? BirdPose.raised : BirdPose.spread,
-          ...(flees && { flees }),
+          ...(time - shooed[i]! < WAVE.flees && { flees: true }),
           mark: { glyph, color },
         },
         drawSeed: seeds[i]!,
         fieldLabel: FLOCK_LABEL,
       });
     }
-    if (mouse && dt && close >= FLOCK.hit) this.scare(flock, mouse, time, along);
+    if (sweep && dt && close >= FLOCK.hit) this.scare(flock, sweep, time, along);
     return flying;
   }
 
   /** While a flock is parted each goes to its half, once the alarm has reached it; whether it does. */
   private partWith({ parting, side, delay }: Flock, i: number, time: number): boolean {
-    if (!parting || time < delay[i]!) return false;
+    if (!parting || time - parting.at < delay[i]!) return false;
     const { want } = this;
     const far = parting.far[side[i]! > 0 ? 1 : 0] * side[i]!;
     want.x = parting.east * far;
@@ -392,7 +387,7 @@ export class Flocks implements Troop {
     return true;
   }
 
-  /** Who would pass near the cursor goes round it, on the side it is on; whether it does. */
+  /** Who would pass near the cursor goes round it, on the side it is on. */
   private goRound({ round }: Flock, i: number, [mx, my]: readonly number[], parts: boolean) {
     const { at, spot, want } = this;
     const { shy } = FLOCK;
@@ -404,14 +399,13 @@ export class Flocks implements Troop {
     const need = shy * (1 - (ahead / (ahead < 0 ? 1.8 : 1.2)) ** 2);
     if (need <= 0 || Math.abs(left) >= need) {
       round[i] = 0;
-      return false;
+      return;
     }
     round[i] ||= left < 0 ? -1 : 1;
     const by = round[i] * need - left;
     want.x -= spot.north * by;
     want.y += spot.east * by;
     want.soon = parts ? Math.max(want.soon, FLOCK.swerve) : FLOCK.swerve;
-    return true;
   }
 
   /** Whether an alarm goes by a bird just now: it banks, and gives way a little. */
@@ -420,8 +414,11 @@ export class Flocks implements Troop {
     const { speed, lasts, reach } = FLOCK.alarm;
     let hears = false;
     for (const alarm of alarms) {
-      const dx = at.x + push[4 * i]! - alarm.x,
-        dy = at.y + push[4 * i + 1]! - alarm.y;
+      const x = at.x + push[4 * i]!,
+        y = at.y + push[4 * i + 1]!;
+      const [nx, ny] = nearestOn(alarm, [x, y]);
+      const dx = x - nx,
+        dy = y - ny;
       const far = Math.sqrt(dx * dx + dy * dy) || 1;
       const late = time - alarm.at - far / speed;
       if (late < 0 || late > lasts) continue;
@@ -477,31 +474,37 @@ export class Flocks implements Troop {
     }
   }
 
-  /** The cursor is among them: the flock parts, and the alarm runs through it from there. */
-  private scare(flock: Flock, [mx, my]: readonly number[], time: number, along: number) {
+  /** The cursor is among them, or was a moment ago: they part, and the alarm runs through them from there. */
+  private scare(flock: Flock, sweep: Sweep, time: number, along: number) {
     const { alarms, push, side, delay } = flock;
     const { again, speed } = FLOCK.alarm;
-    if (time - (alarms.at(-1)?.at ?? -Infinity) > again) alarms.push({ x: mx!, y: my!, at: time });
+    if (time - (alarms.at(-1)?.at ?? -Infinity) > again) alarms.push({ ...sweep, at: time });
+    const [dx, dy] = [sweep.to[0] - sweep.from[0], sweep.to[1] - sweep.from[1]];
+    const long = Math.hypot(dx, dy);
+    const cuts = long > FLOCK.cuts * this.shared.dt;
     const until = time + FLOCK.apart;
-    if (flock.parting) {
+    if (flock.parting && !(cuts && time > flock.parting.whole)) {
       flock.parting.until = until;
       return;
     }
     const { spot, at } = this;
     spotOn(flock.home.way, along, spot);
-    const [east, north] = [-spot.north, spot.east];
+    const [east, north] = cuts ? [-dy / long, dx / long] : [-spot.north, spot.east];
     let left = 0;
     for (let i = 0; i < SHAPE.birds; i++) {
       this.place(flock, i, time, along);
-      const [x, y] = [at.x + push[4 * i]! - mx!, at.y + push[4 * i + 1]! - my!];
+      const place = [at.x + push[4 * i]!, at.y + push[4 * i + 1]!] as const;
+      const [x, y] = [place[0] - sweep.to[0], place[1] - sweep.to[1]];
       side[i] = x * east + y * north < 0 ? -1 : 1;
       if (side[i]! > 0) left++;
-      delay[i] = time + Math.hypot(x, y) / speed;
+      const [nx, ny] = nearestOn(sweep, place);
+      delay[i] = Math.hypot(place[0] - nx, place[1] - ny) / speed;
     }
     // The fewer there are on one side, the further those go.
     const share = left / SHAPE.birds;
     const far = [2 * share, 2 * (1 - share)].map((by) => FLOCK.part.far * Math.min(1.5, by));
-    flock.parting = { east, north, until, far: far as [number, number] };
+    const whole = cuts ? time + again : time;
+    flock.parting = { east, north, at: time, until, whole, far: far as [number, number] };
   }
 
   /**
@@ -509,8 +512,8 @@ export class Flocks implements Troop {
    * turns harder or goes faster than a bird can.
    */
   private shove(push: Float32Array, k: number) {
-    const { dt, want } = this;
-    const { x, y, soon } = want;
+    const { dt } = this.shared;
+    const { x, y, soon } = this.want;
     const fade = Math.exp(-soon * dt);
     const vx = push[k + 2]!,
       vy = push[k + 3]!;
@@ -527,7 +530,11 @@ export class Flocks implements Troop {
     push[k + 1] = push[k + 1]! + ((vy + push[k + 3]!) / 2) * dt;
   }
 
+  poke(at: LngLat) {
+    this.wave.poke(at);
+  }
   clear() {
+    this.wave.clear();
     this.flocks.clear();
     this.homes = [];
   }

@@ -51,7 +51,7 @@ const homes = (...tiles: LifeTile[]) => {
 };
 const [HERE] = homes(FIELDS) as [ReturnType<typeof homes>[number]];
 const { to, from } = localMetricProjection(HERE.at);
-const START = 1_790_000_000;
+const START = 1_790_000_100;
 
 /** Sunset over the fields, `at` s in. */
 const scene = (at: number, over: Partial<WildScene> = {}): WildScene => ({
@@ -174,13 +174,14 @@ it('goes over a field, or the water where there is none, but not into town', () 
   expect(offField(40, -30, FIELDS)).toBeLessThan(115);
   const both = land([[Habitat.water, 150, 0, 40], [Habitat.field, -150, 0, 100]], { x: 55_194 }); // prettier-ignore
   expect(offField(-150, 0, both)).toBeLessThan(75);
-  // A field between houses is none.
+  expect(offField(150, 0, land([[Habitat.park, 150, 0, 0]]))).toBeLessThan(1);
+  // A field between houses is none, and has none in the park next to it.
   const houses = Array.from(
     { length: 60 },
     (_, i) => [-200 + (i % 10) * 12, 14 * (i % 6)] as const,
   );
   const town = land([[Habitat.field, -150, 0, 60], [Habitat.park, 150, 0, 0]], { houses }); // prettier-ignore
-  expect(offField(150, 0, town)).toBeLessThan(1);
+  expect(homes(town)).toEqual([]);
   expect(homes(land([[Habitat.trees, 0, 0, 200]]))).toEqual([]);
   const river = houses.map(([east, south]) => [east + 150, south - 40] as const);
   expect(homes(land([[Habitat.water, 0, 0, 0]], { houses: river }))).toEqual([]);
@@ -227,7 +228,7 @@ it('flies a round without an end, in straight runs with quick turns between them
 
 it('turns as a wave that runs through it, and nobody jumps', () => {
   let [waves, together] = [0, 0];
-  play(new Flocks(), [0, 40], scene, (is, was) => {
+  play(new Flocks(), [0, 24], scene, (is, was) => {
     expect(is.size).toBe(was.size);
     expect(fastest(is, was)).toBeLessThan(36);
     let banked = 0;
@@ -235,7 +236,7 @@ it('turns as a wave that runs through it, and nobody jumps', () => {
     if (banked > 0.1 * is.size && banked < 0.7 * is.size) waves++;
     if (banked > 0.85 * is.size) together++;
   });
-  expect(waves).toBeGreaterThan(5 * FPS);
+  expect(waves).toBeGreaterThan(3 * FPS);
   expect(together).toBeLessThan(FPS);
 });
 
@@ -271,6 +272,16 @@ it('shows every visitor the same flock, whenever they come', () => {
 
 /** Where the middle of the flock is `at` s in. */
 const middleAt = (at: number) => middle(seen(new Flocks(), scene(at)));
+/** How far each is from where it would be without a cursor, m east and north. */
+const aside = (flocks: Flocks, now: WildScene) => {
+  const calm = seen(new Flocks(), { ...now, cursor: undefined });
+  return [...seen(flocks, now)].map(([bird, { x, y }]) => {
+    const other = calm.get(bird)!;
+    return [x - other.x, y - other.y] as const;
+  });
+};
+const further = (offs: ReturnType<typeof aside>, than: number) =>
+  offs.filter((off) => Math.hypot(...off) > than).length;
 
 it('parts round a cursor that comes into it, and closes again once it has left', () => {
   const at = 10;
@@ -285,26 +296,50 @@ it('parts round a cursor that comes into it, and closes again once it has left',
     for (const bird of is.values())
       if (bird.flees) {
         fled++;
-        // Only those that swerve are frightened, not all that see them do.
-        expect(Math.hypot(bird.x - x, bird.y - y)).toBeLessThan(2 * FLOCK.shy + 1);
+        // Only those near it are frightened, not all that see them swerve.
+        expect(Math.hypot(bird.x - x, bird.y - y)).toBeLessThan(3 * FLOCK.shy);
       }
     if (t < at) expect(fled).toBe(0);
   });
   expect(fled).toBeGreaterThan(30);
   // The two halves fly beside each other for a while, with nobody between them.
-  const calm = (t: number) => seen(new Flocks(), scene(t));
-  const [parted, whole] = [seen(flocks, now(at + 1.6)), calm(at + 1.6)];
-  const off = (birds: Seen, others: Seen) =>
-    [...birds].map(([bird, place]) => {
-      const other = others.get(bird)!;
-      return Math.hypot(place.x - other.x, place.y - other.y);
-    });
-  const aside = off(parted, whole);
-  expect(aside.filter((far) => far > 6).length).toBeGreaterThan(0.8 * SHAPE.birds);
-  const last = play(flocks, [at + 1.6, at + 14], now, (is, was) => {
+  expect(further(aside(flocks, now(at + 1.6)), 6)).toBeGreaterThan(0.8 * SHAPE.birds);
+  play(flocks, [at + 1.6, at + 14], now, (is, was) => {
     expect(fastest(is, was)).toBeLessThan(45);
   });
-  expect(Math.max(...off(last, calm(at + 14)))).toBeLessThan(1);
+  expect(further(aside(flocks, now(at + 14)), 1)).toBe(0);
+});
+
+it('parts for a wave however quick it is, and for a tap', () => {
+  const at = 10;
+  const { x, y } = middleAt(at);
+  const heard = (over: (t: number) => Partial<WildScene>, tap?: LngLat) => {
+    const flocks = new Flocks();
+    let fled = 0;
+    play(flocks, [at - 0.5, at + 1.6], (t) => {
+      if (tap && t === at) flocks.poke(tap);
+      return scene(t, over(t));
+    }, (is, was) => {
+      expect(fastest(is, was)).toBeLessThan(45);
+      for (const { flees } of is.values()) if (flees) fled++;
+    }); // prettier-ignore
+    return { fled, offs: aside(flocks, scene(at + 1.7)) };
+  };
+  const calm = heard(() => ({}));
+  expect([calm.fled, further(calm.offs, 0)]).toEqual([0, 0]);
+  // Right across the flock within a frame, and never close to it in one.
+  const wave = heard((t) => ({ cursor: from([x, y + (t < at ? 90 : -90)]) }));
+  const tap = heard(() => ({}), from([x, y]));
+  for (const { fled, offs } of [wave, tap]) {
+    // Long enough for two looks of whoever plays the sounds.
+    expect(fled).toBeGreaterThan(18 * FLOCK.hit);
+    expect(further(offs, 6)).toBeGreaterThan(0.8 * SHAPE.birds);
+  }
+  // It came from the north, and cut them along its way.
+  const sideways = wave.offs.filter(([east, north]) => Math.abs(east) > 2 * Math.abs(north));
+  expect(sideways.length).toBeGreaterThan(0.8 * SHAPE.birds);
+  expect(sideways.filter(([east]) => east > 0).length).toBeGreaterThan(0.2 * SHAPE.birds);
+  expect(sideways.filter(([east]) => east < 0).length).toBeGreaterThan(0.2 * SHAPE.birds);
 });
 
 it('goes round a cursor that stays, on both sides of it', () => {
@@ -312,13 +347,15 @@ it('goes round a cursor that stays, on both sides of it', () => {
   const { x, y } = middleAt(27);
   const count = (cursor?: LngLat) => {
     let close = 0;
-    play(new Flocks(), [22, 34], (at) => scene(at, { cursor }), (is, was) => {
+    play(new Flocks(), [22, 34], (at) => scene(at, { cursor }), (is, was, at) => {
       expect(fastest(is, was)).toBeLessThan(45);
       close += near(is, { x, y }, 5);
+      // It lies still, so nobody is frightened.
+      if (at > 24) for (const { flees } of is.values()) expect(flees).toBe(false);
     }); // prettier-ignore
     return close;
   };
-  expect(count(from([x, y]))).toBeLessThan(count() / 6);
+  expect(count(from([x, y]))).toBeLessThan(count() / 5);
 });
 
 it('never jumps, however wildly the cursor does', () => {

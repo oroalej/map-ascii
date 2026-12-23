@@ -20,8 +20,11 @@ import { smooth } from './roost-trees';
 import type { LngLat } from './scene';
 
 export const HOME = {
-  /** How far from the edges of its tile it is, as a share of the tile's side, which is some 600 m. */
-  inset: 0.06,
+  /**
+   * How far from the edges of its tile it is, as a share of the tile's side, which is some 600 m: so
+   * most of what is around it is in there too.
+   */
+  inset: 0.12,
   /** Two closer than this, m, have only one flock. */
   apart: 560,
   /**
@@ -30,7 +33,7 @@ export const HOME = {
    */
   around: 110,
   /** How many fields a house makes up for; with fewer than so many left there is no home. */
-  house: 0.4,
+  house: 0.7,
   least: 5,
   /** What open water and a park are worth where a tile has no field, in fields. */
   water: 14,
@@ -361,7 +364,8 @@ function findHome({ tile, life }: LifeTile): Omit<Home, 'way'> | undefined {
   const every = Math.ceil(fields.length / 48);
   for (let i = Math.floor(every * sample(seed, 0, 1)); i < fields.length; i += every)
     consider(fields[i]!, 0);
-  if (!best)
+  // One whose fields are all between houses is town, whatever else there is.
+  if (!fields.length)
     roostHabitats.forEach((habitat, i) => {
       if (habitat === Habitat.water) consider(i, HOME.water);
       else if (habitat === Habitat.park) consider(i, HOME.park);
