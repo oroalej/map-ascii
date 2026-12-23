@@ -2418,7 +2418,9 @@ export class LocalScenes {
     // Whoever has the shortest way over.
     waiting.sort(([a], [b]) => a.walk - b.walk);
     for (const [landing, road, left] of waiting.slice(0, HAILING.tries)) {
-      const person = landing.near!;
+      const person = landing.near;
+      // Two ways lead to the same curb, and nobody could be called over to it by the first.
+      if (!person) continue;
       const site = this.hail(person, landing, within(person, left), guard, owns);
       if (site) {
         site.ride = m;
