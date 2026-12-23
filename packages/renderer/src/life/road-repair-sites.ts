@@ -11,6 +11,7 @@ import {
   type ProcessionRoute,
 } from '@atlas/shared';
 import { laneLayout, PARKED } from './config';
+import { complete } from './cooperate';
 import { trafficRings } from './ground-events';
 import { LifeLine, SITE_STRIDE } from './geometry';
 import { narrowFits, type Narrow } from './narrows';
@@ -34,11 +35,13 @@ export const REPAIR_SITES = {
   /** How far it may stray from a straight line beside the crew, m. */
   strays: 0.3,
   /**
-   * Between two places looked at along a street, m, and from what gap on what follows counts as
-   * another stretch of it, as behind a junction.
+   * How far they keep from junctions, lights and rails either way from their middle, m, so that a few
+   * more cars can wait their turn than have to (`NARROWS.site`), and none of them on the rails.
    */
+  queue: 48,
+  /** Between two places looked at along a street, m, and how many are looked at in one go. */
   every: 4,
-  apart: 40,
+  breath: 30,
   /**
    * How far they keep from where people wait for a ride, from a bridge, from the way out of a hospital
    * or a station, and from where an event goes, m.
@@ -111,9 +114,9 @@ export const narrowOf = (
 
 /** Along its line (1) or against it: with the lane to dig up on the right. */
 type Side = 1 | -1;
-/** m from a street's start, and the sides with room for a crew. */
-type Place = { at: number; sides: Side[] };
-/** A piece of street with room for a crew and a queue: between two junctions, say. */
+/** m from a street's start, and on which side of it. */
+type Place = { at: number; side: Side };
+/** A piece of street between two junctions, say, with room for a crew at some of its places. */
 type Stretch = { seed: number; line: number; places: Place[] };
 type Line = { points: Point[]; along: number[] };
 
@@ -207,14 +210,36 @@ function clearOfWalls({ x, y, hx, hy, width }: Omit<Body, 'length'>, pm: number,
   });
 }
 
+/** What a crew at a place of a street has to itself, for the longest dig. */
+function siteAt(life: TileLife, road: Line, line: number, { at, side }: Place) {
+  const { x, y } = straightAt(road, at, LONGEST / 2, life.perMeter)!;
+  const place = { id: '', ...pointAt(road, at), hx: x * side, hy: y * side };
+  return { ...place, width: life.geo.widths[line]!, length: LONGEST };
+}
+/** The first of some places, from one on and round again, where traffic gets past a crew. */
+function firstOpen(life: TileLife, { line, places }: Stretch, from: number): Place | undefined {
+  const road = lineOf(life, line);
+  for (let i = 0; i < places.length; i++) {
+    const place = places[(from + i) % places.length]!;
+    if (narrowFits(life, narrowOf(life, siteAt(life, road, line, place)))) return place;
+  }
+}
+
 type Found = { kept: KeptClear; stretches: readonly Stretch[] };
 const found = new WeakMap<TileLife['geo'], Found>();
-/** Every stretch of public two-way street in a tile with room for a crew, in a shuffled order. */
-function stretchesIn(life: TileLife, { routes, targets }: KeptClear): readonly Stretch[] {
+/**
+ * Finds every stretch of public two-way street in a tile with room for a crew, in a shuffled order. It
+ * takes some ten milliseconds, so it stops for a breath now and then.
+ */
+export function* lookAround(
+  life: TileLife,
+  { routes, targets }: KeptClear,
+): Generator<void, readonly Stretch[]> {
   const { tile, geo, perMeter } = life;
   const saved = found.get(geo);
   if (saved?.kept.routes === routes && saved.kept.targets === targets) return saved.stretches;
-  const { width, every, apart, clear } = REPAIR_SITES;
+  let looks = 0;
+  const { width, every, queue, clear, breath } = REPAIR_SITES;
   const streets = new Set(geo.peddlerStreetIds);
   const lines = [...geo.kinds.keys()].filter((line) => {
     const wide = geo.widths[line]!;
@@ -239,14 +264,24 @@ function stretchesIn(life: TileLife, { routes, targets }: KeptClear): readonly S
     const stations = [...(targets?.values() ?? [])]
       .filter(({ kind }) => kind !== 'building')
       .map(({ at }) => inTile(at));
+    yield;
     for (const line of lines) {
       const road = lineOf(life, line),
         wide = geo.widths[line]!;
       let stretch: Stretch | undefined;
       for (let at = LONGEST; at <= road.along.at(-1)! - LONGEST; at += every) {
+        if (
+          life.junctionIndex.near(line, at * perMeter, queue * perMeter) ||
+          life.signals.near(line, at * perMeter, queue * perMeter) ||
+          life.railCrossings.near(line, at * perMeter, queue * perMeter)
+        ) {
+          stretch = undefined;
+          continue;
+        }
         const p = pointAt(road, at),
           way = straightAt(road, at, LONGEST / 2, perMeter);
         if (!way) continue;
+        if (++looks % breath === 0) yield;
         const body = (beyond: number): Body => ({
           ...{ ...p, hx: way.x, hy: way.y },
           ...{ length: (LONGEST + 2 * beyond) * perMeter, width: wide * perMeter },
@@ -257,26 +292,25 @@ function stretchesIn(life: TileLife, { routes, targets }: KeptClear): readonly S
           meets(body(clear.event), events)
         )
           continue;
-        const sides = SIDES.filter((side) => {
-          const [hx, hy] = [way.x * side, way.y * side];
-          const site = { id: '', ...p, hx, hy, width: wide, length: LONGEST };
-          return (
-            clearOfWalls({ ...body(0), hx, hy }, perMeter, walls) &&
-            narrowFits(life, narrowOf(life, site))
-          );
-        });
-        if (!sides.length) continue;
-        if (!stretch || at - stretch.places.at(-1)!.at > apart) {
+        if (!stretch) {
           const id = `${geo.lineIds![line]}/${Math.round(p.x)}/${Math.round(p.y)}`;
           out.push((stretch = { seed: seedOf(id), line, places: [] }));
         }
-        stretch.places.push({ at, sides });
+        for (const side of SIDES)
+          if (clearOfWalls({ ...body(0), hx: way.x * side, hy: way.y * side }, perMeter, walls))
+            stretch.places.push({ at, side });
       }
     }
   }
-  out.sort((a, b) => a.seed - b.seed || a.line - b.line);
-  found.set(geo, { kept: { routes, targets }, stretches: out });
-  return out;
+  // Whether there is room at all; where exactly is up to the day.
+  const stretches: Stretch[] = [];
+  for (const stretch of out) {
+    if (firstOpen(life, stretch, Math.floor(stretch.places.length / 2))) stretches.push(stretch);
+    yield;
+  }
+  stretches.sort((a, b) => a.seed - b.seed || a.line - b.line);
+  found.set(geo, { kept: { routes, targets }, stretches });
+  return stretches;
 }
 
 /**
@@ -290,26 +324,22 @@ export function repairSite(
   kept: KeptClear,
   attempt = 0,
 ): RepairSite | undefined {
-  const { tile, geo, perMeter } = life;
+  const { tile } = life;
   if (tile.z !== REPAIR_SITES.tileZoom || !digsOn(tile, day, share)) return;
-  const all = stretchesIn(life, kept),
+  const all = complete(lookAround(life, kept)),
     count = all.length;
   const seed = seedOf(`${day}/${tile.x}/${tile.y}`);
   // They work their way through the tile, a street a day, and rest a day where there is only one:
   // nobody digs up again tomorrow what they closed today.
   const turn = day + (seedOf(`${tile.x}/${tile.y}`) & 1023);
   if (!count || (count === 1 && turn % 2)) return;
-  const { line, places } = all[turn % count]!,
-    road = lineOf(life, line),
+  const stretch = all[turn % count]!,
     own = (tag: number) => sample(seed, attempt, tag);
-  const { at, sides } = places[Math.floor(own(1) * places.length)]!,
-    { x, y } = pointAt(road, at),
-    way = straightAt(road, at, LONGEST / 2, perMeter)!,
-    side = sides[Math.floor(own(2) * sides.length)]!;
+  const place = firstOpen(life, stretch, Math.floor(own(1) * stretch.places.length))!;
   const dig = between(own.bind(undefined, 3), REPAIR_SITES.dig);
+  const { x, y, hx, hy, width } = siteAt(life, lineOf(life, stretch.line), stretch.line, place);
   return {
     id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(x)}/${Math.round(y)}`,
-    ...{ seed, x, y, hx: way.x * side, hy: way.y * side, dig },
-    ...{ width: geo.widths[line]!, length: dig + REPAIR_SITES.around },
+    ...{ seed, x, y, hx, hy, width, dig, length: dig + REPAIR_SITES.around },
   };
 }

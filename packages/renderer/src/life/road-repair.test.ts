@@ -3,6 +3,7 @@ import { lngLatToTile } from '../raster/tile-space';
 import { LifeWorld, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
 import { narrowOf, repairSite } from './road-repair-sites';
+import { streetGeometry, streetWorld, trafficThrough } from './testing/narrow-street';
 import { TILE, town, worldOf } from './testing/road-repair';
 
 const DAY = 20_811;
@@ -30,7 +31,8 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
     repair.show(agents, zoom, bounds, max);
     return agents;
   };
-  step(0.1);
+  // By then they have looked round the tile.
+  step(3);
   return { repair, life, tiles, narrows, step, show, site, narrow };
 }
 const things = (agents: VisibleAgent[]) => agents.map(({ works }) => works?.kind ?? 'other');
@@ -249,7 +251,7 @@ describe('when there is no road repair', () => {
   it('fences off nothing in a past year, and clears up when it ends', () => {
     const { narrows, show, step, repair, tiles } = crewAt(AT.dig, { past: true });
     expect([narrows.wanted, show()]).toEqual([[], []]);
-    const again = () => step(0.1, { today: DAY });
+    const again = () => step(3, { today: DAY });
     for (const end of [
       () => step(0.1, { today: undefined }),
       () => repair.clear(),
@@ -274,7 +276,10 @@ describe('when there is no road repair', () => {
     world.sync([{ key: 'practice', tile, life: geo }]);
     const weather = { today: DAY, minutes: AT.dig * 60, rain: 0 };
     const set = vi.spyOn(world.narrows, 'set');
-    const step = () => world.step(0.1, undefined, undefined, undefined, undefined, weather);
+    const step = () => {
+      for (let i = 0; i < 30; i++)
+        world.step(0.1, undefined, undefined, undefined, undefined, weather);
+    };
     step();
     world.setWorks({ collection: { hours } });
     step();
@@ -285,4 +290,49 @@ describe('when there is no road repair', () => {
     world.setWorks(undefined);
     expect(set.mock.lastCall?.[1]).toEqual([]);
   });
+});
+
+it('gets through a whole day on a street full of traffic', () => {
+  const { world, life } = streetWorld(streetGeometry({ more: (b) => b.peddlerStreet(7) }));
+  const works = { hours, share: 1 };
+  // One street in all: they rest every other day.
+  const today = [DAY, DAY + 1].find((day) => repairSite(life, day, 1, { routes: [] }))!;
+  const site = repairSite(life, today, 1, { routes: [] })!;
+  const narrow = narrowOf(life, site);
+  const env = { today, minutes: 0, rain: 0 };
+  const repair = new RoadRepair(works, world);
+  const seen = new Set<string>();
+  const seconds = 300;
+  let wrong = 0,
+    flagged = 0;
+  const { through, turns, sideways } = trafficThrough(world, life, narrow, {
+    seconds,
+    hz: 20,
+    edge: 150,
+    every: 9,
+    tick: (time) => {
+      env.minutes = 60 * (6.5 + (11.5 * time) / seconds);
+      repair.step(0.05, env);
+      const agents: VisibleAgent[] = [];
+      repair.show(agents, 18, undefined, 500);
+      const state = world.narrows.get(narrow.id);
+      for (const kind of things(agents)) seen.add(kind);
+      const signs = labeled(agents, REPAIR_LABELS.flagger).map(({ work }) => work);
+      // Whoever swings round it sees what is in the way, and nothing is there without being fenced off.
+      if (signs.length !== (state?.placed ? 2 : 0)) wrong++;
+      if (signs.includes('go')) flagged++;
+      if (signs.filter((sign) => sign === 'go').length > 1) wrong++;
+    },
+  });
+  expect(wrong).toBe(0);
+  expect(flagged).toBeGreaterThan(1000);
+  expect([...seen].sort()).toEqual(['cone', 'gravel', 'other', 'patch', 'pit', 'soil']);
+  expect(turns).toBeGreaterThan(5);
+  expect(Math.min(through.east, through.west)).toBeGreaterThan(15);
+  expect(sideways).toBeLessThan(1.5);
+  // Everyone has gone home, and the street is whole again but for its patches.
+  expect(world.narrows.size).toBe(0);
+  const after: VisibleAgent[] = [];
+  repair.show(after, 18, undefined, 500);
+  expect(new Set(things(after))).toEqual(new Set(['patch']));
 });

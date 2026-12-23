@@ -16,6 +16,7 @@ import type { Narrow, Narrows, NarrowState } from './narrows';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import {
+  lookAround,
   narrowOf,
   REPAIR_SITES,
   repairSite,
@@ -364,7 +365,8 @@ export type RepairWorld = {
   /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
   owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
-type Plan = Pick<KeptClear, 'routes' | 'targets'> & {
+const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
+type Plan = KeptClear & {
   life: TileLife;
   day: number;
   attempt: number;
@@ -377,6 +379,8 @@ const OWNER = 'repairs';
 export class RoadRepair {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<string, Plan>();
+  /** The tile it looks round now. */
+  private looking?: KeptClear & { life: TileLife; steps: ReturnType<typeof lookAround> };
   /** Whose place is fenced off, or not open again yet, by their site. */
   private readonly crews = new Map<string, Crew>();
   private fenced = '';
@@ -414,37 +418,52 @@ export class RoadRepair {
       else crew.step(dt, this.progress ?? DONE, this.time, rain >= REPAIR.rain);
   }
 
-  /** Where the crews are; a tile a step at most, since to look round one takes some ms. */
+  /** Where the crews are. It looks round a tile at a time, a little each step. */
   private plan(day: number) {
     const { plans, world } = this;
     const { eventRoutes: routes, emergencyRouter } = world;
     const targets = emergencyRouter?.targets;
     const loaded = new Set<string>();
-    let looked = false;
+    const still = (at: KeptClear) => at.routes === routes && at.targets === targets;
+    const unplanned: TileLife[] = [];
     for (const life of world.tiles.values()) {
-      const { tile } = life;
-      if (tile.z !== REPAIR_SITES.tileZoom) continue;
-      const key = `${tile.x}/${tile.y}`,
-        old = plans.get(key);
+      if (life.tile.z !== REPAIR_SITES.tileZoom) continue;
+      const key = keyOf(life),
+        plan = plans.get(key);
       loaded.add(key);
-      const same = old?.life === life && old.day === day;
-      if (looked || (same && old.routes === routes && old.targets === targets)) continue;
-      looked = true;
-      const [crew, ...before] = [0, 1, 2].map((ago) => {
-        const site = repairSite(life, day - ago, this.config.share, { routes, targets });
-        return site && new Crew(site, life);
-      });
-      plans.set(key, {
-        ...{ life, day, routes, targets, attempt: 0 },
-        // Still there: what they are at goes on.
-        crew: same && old.crew?.site.id === crew?.site.id ? old.crew : crew,
-        patches: before.flatMap((earlier, i) =>
-          // Dug up again so soon, it isn't a patch any more.
-          earlier && !(crew && crew.over(earlier)) ? [{ crew: earlier, ago: i + 1 }] : [],
-        ),
-      });
+      if (plan?.life !== life || plan.day !== day || !still(plan)) unplanned.push(life);
     }
     for (const key of plans.keys()) if (!loaded.has(key)) plans.delete(key);
+    let { looking } = this;
+    if (!looking || !unplanned.includes(looking.life) || !still(looking)) {
+      const [life] = unplanned;
+      const kept = { routes, targets };
+      looking = life && { ...kept, life, steps: lookAround(life, kept) };
+    }
+    this.looking = looking;
+    if (!looking || !looking.steps.next().done) return;
+    delete this.looking;
+    this.settle(looking.life, day, { routes, targets });
+  }
+
+  private settle(life: TileLife, day: number, kept: KeptClear) {
+    const { plans } = this;
+    const key = keyOf(life),
+      old = plans.get(key);
+    const [crew, ...before] = [0, 1, 2].map((ago) => {
+      const site = repairSite(life, day - ago, this.config.share, kept);
+      return site && new Crew(site, life);
+    });
+    const stays = old?.life === life && old.crew?.site.id === crew?.site.id;
+    plans.set(key, {
+      ...{ ...kept, life, day, attempt: 0 },
+      // Still there: what they are at goes on.
+      crew: stays ? old.crew : crew,
+      patches: before.flatMap((earlier, i) =>
+        // Dug up again so soon, it isn't a patch any more.
+        earlier && !(crew && crew.over(earlier)) ? [{ crew: earlier, ago: i + 1 }] : [],
+      ),
+    });
   }
 
   /** To another place in the same street: something can't get past them where they were to be. */
@@ -499,6 +518,7 @@ export class RoadRepair {
   }
 
   clear() {
+    delete this.looking;
     this.plans.clear();
     this.crews.clear();
     this.fence([]);

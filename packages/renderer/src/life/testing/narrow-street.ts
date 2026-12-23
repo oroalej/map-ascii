@@ -184,8 +184,9 @@ export function trafficThrough(
   const waits = new Map<Mover, number>(),
     last = new Map<Mover, { x: number; y: number }>(),
     next = [0, every / 2];
+  const middle = (lngLatToTile(streetTile, ...narrow.at).x - STREET.middle) / streetPm;
   const ring = [
-    [-narrow.length / 2, narrow.length / 2],
+    [middle - narrow.length / 2, middle + narrow.length / 2],
     narrow.across.map((right) => right * narrow.heading[0]),
   ];
   const dt = 1 / hz;
