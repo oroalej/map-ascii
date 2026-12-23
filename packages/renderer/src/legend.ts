@@ -52,7 +52,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mist' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -78,6 +78,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:fish' ||
     entry.id === 'info:frogs' ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:flood' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
@@ -182,6 +183,8 @@ const POOL = ':(*):';
 const FROG = 0x8fdc4c;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** The muddy water of a flood there, where it is not deep. */
+const FLOOD = '#cca878';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
@@ -461,6 +464,14 @@ export function legendEntries(
       label: 'Puddles (simulated)',
       glyphs: '-~~-',
       color: PUDDLE,
+    });
+  if (inView && has('flood'))
+    simulated({
+      id: 'info:flood',
+      classes: [],
+      label: 'Flooded streets (simulated)',
+      glyphs: '~~-~',
+      color: FLOOD,
     });
   if (inView && has('mist'))
     simulated({

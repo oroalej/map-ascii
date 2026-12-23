@@ -52,6 +52,7 @@ import {
   zoomAround,
   type CameraLimits,
 } from './camera';
+import { isFar } from './characters';
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
@@ -1473,6 +1474,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         : undefined,
       wet: wetness?.wet,
+      flood: floodHere(),
       showers,
       fireflies: fireflies?.shown(now),
       frogs: !!wildlife?.chorus.count,
@@ -2982,7 +2984,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
-  const flooding = () => (knobs.surfaces && programs?.roads ? waters?.flood : undefined);
+  const flooding = () =>
+    knobs.surfaces && (programs?.roads || isFar(camera)) ? waters?.flood : undefined;
+  const floodHere = () =>
+    flooding() && placement?.world && targets
+      ? waters!.view(placement.world, [targets.cols, targets.rows])
+      : undefined;
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
   let roadsSince: number | undefined;
@@ -3501,10 +3508,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
-        flood:
-          flooding() && placement?.world && targets
-            ? waters!.view(placement.world, [targets.cols, targets.rows])
-            : undefined,
+        flood: floodHere(),
         bursts: showers,
         wind,
         gustOffset,

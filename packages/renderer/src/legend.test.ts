@@ -531,6 +531,20 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:puddles');
   });
 
+  it('lists flooded streets near and from afar, with Life on or off, once there are some', () => {
+    const of = (zoom: number, life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['road_mid'], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:flood',
+      );
+    const flood = { label: 'Flooded streets (simulated)', classes: [] };
+    for (const zoom of [20, 16]) {
+      expect(of(zoom, true, 'flood')).toMatchObject(flood);
+      expect(of(zoom, false, 'flood')).toMatchObject(flood);
+      expect(of(zoom, true, 'puddles')).toBeUndefined();
+    }
+    expect(legendGroup(of(20, true, 'flood')!)).toBe('Simulated');
+  });
+
   it('lists kites while one is in the air, which light up with their strings', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 18, [], { life, inView: looking(...seen) }).find(
