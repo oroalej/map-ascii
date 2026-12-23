@@ -6830,7 +6830,7 @@
         },
         {
           "kind": "letters",
-          "at": [123.183298, 13.625383],
+          "at": [123.1834, 13.625383],
           "text": "IGUALDAD\nSTREET",
           "into": "DR. JAIME\nHERNANDEZ",
           "holds": 6.5,
@@ -8348,6 +8348,7 @@
     },
     "moment/parade-of-697": {
       "quiet": true,
+      "names": false,
       "still": 12,
       "acts": [
         {
