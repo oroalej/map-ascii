@@ -6055,11 +6055,12 @@ export class TileLife {
     if (
       state &&
       !(state.returning && state.kind !== 'return') &&
+      !this.onCornerArc(before, m) &&
       !this.arcWithin(before, m, Math.abs(slope) / limits.curvature + dx)
     )
       return steerStep(slope, this.maneuverOffset(before) - this.offsetOf(before, m), dx, limits);
-    // A held return, any heading left over, and a nose about to take a turn all straighten
-    // without seeking the target.
+    // A held return, any heading left over, and a nose about to take a turn or in it all
+    // straighten without seeking the target.
     return steerStraight(slope, dx, limits);
   }
 
@@ -6080,11 +6081,6 @@ export class TileLife {
 
   /** Sideways motion is what the accepted heading makes of the forward travel actually taken. */
   private steerMoved(m: Mover, before: Mover, moved: number) {
-    if (this.onCornerArc(before, m)) {
-      m.lat = before.lat;
-      m.latYaw = undefined;
-      return;
-    }
     if (moved < 0) {
       m.lat = before.latYaw
         ? (before.lat ?? 0) + (moved / this.perMeter) * before.latYaw
@@ -8799,7 +8795,7 @@ export class TileLife {
       this.shiftSteered = false;
       if (steered) return;
       m.roadYaw = before.roadYaw;
-      if (!before.roadYaw || this.onCornerArc(before, m)) return;
+      if (!before.roadYaw) return;
       if (moved < 0) {
         // Backing straight out along its heading: the body retraces its path without turning.
         m.roadShift = (before.roadShift ?? 0) + (moved / this.perMeter) * before.roadYaw;

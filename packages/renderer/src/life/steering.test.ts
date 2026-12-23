@@ -238,6 +238,63 @@ describe('vehicles steer instead of sliding', () => {
     expect(m.latYaw).toBeUndefined();
   });
 
+  it.each([
+    ['straightens a held heading as it drives round a turn', undefined],
+    ['keeps a held heading as it backs into a turn', 3],
+  ])('%s', (_, roadBackoff) => {
+    const b = new LifeBuilder();
+    b.line(
+      [
+        { x: 0, y: 2000 },
+        { x: 2000, y: 2000 },
+        { x: 3414, y: 3414 },
+      ],
+      LifeLine.roadMinor,
+      9.6,
+      1,
+      1,
+    );
+    const life = new TileLife(tile, b.finish(), 42);
+    life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
+    (life as unknown as { parkingLines: Set<number> }).parkingLines.clear();
+    life.scenes.sites.length = 0;
+    // Forward it starts in the turn; backward it comes to the turn's end.
+    const past = roadBackoff ? 9 : 1;
+    const m: Mover = {
+      kind: 'vehicle',
+      vehicle: 'motorcycle',
+      line: 0,
+      from: 1,
+      dir: 1,
+      d: past * pm,
+      x: 2000 + past * pm * Math.SQRT1_2,
+      y: 2000 + past * pm * Math.SQRT1_2,
+      hx: Math.SQRT1_2,
+      hy: Math.SQRT1_2,
+      speed: 3 * pm,
+      v: 2 * pm,
+      lane: 0.5,
+      lat: -1.5,
+      latYaw: 0.25,
+      maneuver: { kind: 'return', target: 0.5 },
+      roadBackoff,
+      paint: 0,
+      pause: 0,
+      rank: 0,
+      routing: { seed: 7, turns: 0 },
+    };
+    life.movers.push(m);
+    const start = m.d;
+    for (let frame = 0; frame < 60; frame++) {
+      const before = { ...life.pose(m) };
+      life.step(1 / 30, undefined, undefined, undefined, undefined, () => true);
+      const after = life.pose(m);
+      const turned = Math.asin(before.hx * after.hy - before.hy * after.hx);
+      expect(Math.abs(turned)).toBeLessThan(0.06);
+    }
+    expect(Math.sign(m.d - start)).toBe(roadBackoff ? -1 : 1);
+  });
+
   it('never steps sideways on the spot when forward travel is refused', () => {
     const { life, m } = road();
     const refuseForward: GroundGuard = (owner, before) =>
