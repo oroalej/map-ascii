@@ -53,6 +53,7 @@ export class StepAside {
     if (!own) return;
     if (own.asked) {
       own.asked = false;
+      g.drive = own.drive;
       own.to = this.spot(g, perMeter, fits);
       if (own.to) {
         // They turn on their heel: there may be no room for it bit by bit.

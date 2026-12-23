@@ -180,6 +180,24 @@ function street({ signal = false, path = HALF + CURB, speaks = false } = {}) {
     },
   };
 }
+/** Others all round someone who stands at a place beside the road. */
+const wallIn = (f: ReturnType<typeof street>, x: number, y: number) => {
+  for (const [dx, dy] of [
+    [-1.2, 0.4],
+    [1.2, 0.4],
+    [-0.7, 1.2],
+    [0.7, 1.2],
+    [0, 1.6],
+    [-1.9, 1.2],
+    [1.9, 1.2],
+    [-1, 2.2],
+    [1, 2.2],
+    [0, 2.6],
+    [-2.2, 0.2],
+    [2.2, 0.2],
+  ] as const)
+    f.stander(x + dx, y + dy);
+};
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y) / pm;
 
@@ -290,27 +308,26 @@ describe('poking someone on foot', () => {
   it('keeps someone where they are when there is nowhere to go', () => {
     const f = street({ path: 40 });
     const g = f.stander(0, HALF + CURB);
-    // Walled in by the others around.
-    for (const [x, y] of [
-      [-1.2, 0.4],
-      [1.2, 0.4],
-      [-0.7, 1.2],
-      [0.7, 1.2],
-      [0, 1.6],
-      [-1.9, 1.2],
-      [1.9, 1.2],
-      [-1, 2.2],
-      [1, 2.2],
-      [0, 2.6],
-      [-2.2, 0.2],
-      [2.2, 0.2],
-    ] as const)
-      f.stander(x, HALF + CURB + y);
+    wallIn(f, 0, HALF + CURB);
     f.run(0.5);
     const from = { ...g };
     expect(f.poke(g)).toEqual({ mood: 'angry', temper: 1 });
     f.run(3);
     expect(apart(g, from)).toBeLessThan(0.1);
+  });
+
+  it('has nobody hurry on for good who is clicked again with no way left', () => {
+    const f = street({ path: 40 });
+    const g = f.stander(0, HALF + CURB);
+    f.run(0.5);
+    const { drive } = g;
+    f.poke(g);
+    f.run(0.4);
+    expect(g.drive).not.toBe(drive);
+    wallIn(f, (g.x - 2048) / pm, (g.y - 2048) / pm);
+    f.poke(g);
+    f.run(ASIDE.stay + 2);
+    expect(g.drive).toBe(drive);
   });
 
   it.each([

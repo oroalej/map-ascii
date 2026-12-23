@@ -48,6 +48,38 @@ it.each([
   expect(f.life.roadTerrain.access.allows(f.life.groundBodies(f.pet))).toBe(true);
 });
 
+it('a cat with no room to turn runs on past the click, and is over it afterwards', () => {
+  const f = petPointer('cat');
+  f.stream.catRng = () => 0.9;
+  const { life, pet } = f;
+  const { perMeter } = life;
+  const at = { x: pet.x, y: pet.y + 0.8 * perMeter };
+  life.gatherers.push({
+    ...at,
+    place: 'monument',
+    behavior: 'sit',
+    cx: at.x,
+    cy: at.y + 20 * perMeter,
+    inner: 2 * perMeter,
+    outer: 25 * perMeter,
+    hx: 1,
+    hy: 0,
+    tx: at.x,
+    ty: at.y,
+    speed: 0,
+    pause: 1000,
+    walked: 0,
+    rank: 0,
+    walker: { figure: 'adult', shirt: 0, umbrella: 0, canopy: 0, lateral: 0, back: 0, step: 0 },
+  });
+  const from = pet.x;
+  click(f, undefined, f.tap('touch', 0.3));
+  run(f, STARTLE.cat.seconds + 0.5);
+  expect((pet.x - from) / perMeter).toBeGreaterThan(5);
+  expect(pet.pause).toBeGreaterThan(5);
+  expect(life['bolts'].size).toBe(0);
+});
+
 it('keeps a cat running the same way when it is clicked again', () => {
   const f = petPointer('cat');
   click(f, undefined, f.tap('touch', -0.3));
@@ -116,10 +148,10 @@ it('gets angry when it is clicked over and over, and follows all the same', () =
   expect(replies.map((reply) => [reply!.mood, reply!.temper])).toEqual([
     ['bark', 0],
     ['bark', 2],
-    ['angry', 3],
-    ['angry', 3],
+    ['furious', 3],
+    ['furious', 3],
   ]);
-  expect(mood(f)).toBe('angry');
+  expect(mood(f)).toBe('furious');
   expect(f.pet.pointerDog).toBe('follow');
 });
 
@@ -186,10 +218,11 @@ it('leads a clicked dog across the edge of a tile', () => {
   expect(other.movers).toEqual([f.pet]);
   expect(f.life.movers).toEqual([]);
   expect(f.pet.pointerDog).toBe('sit');
-  // Home is still where it came from, on the other side.
+  // Home is still where it came from, on the other side, until it is left here.
   expect(f.pet.home!.x).toBeLessThan(0);
   run(f, STARTLE.dog.seconds);
   expect(f.pet.pointerDog).toBeUndefined();
+  expect(f.pet.home!.x).toBeGreaterThanOrEqual(0);
 });
 
 type Birds = ReturnType<typeof birdFixture>;

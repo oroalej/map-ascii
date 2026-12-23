@@ -7122,6 +7122,8 @@ export class TileLife {
           dog.momentFacing = undefined;
         }
         delete dog.pointerDog;
+        // Led into another tile, it stays where it was left: it can't walk back over the edge.
+        if (dog.home && !inTile(dog.home)) dog.home = this.homeFor(dog);
         headHome(dog);
         this.followedDogs.delete(dog);
       }
@@ -7569,6 +7571,10 @@ export class TileLife {
           m.beat = m.turning = undefined;
           flee.left = Math.max(0, flee.left - dt);
           if (flee.left === 0) headHome(m);
+          if (bolt?.left === 0) {
+            this.bolts.delete(m);
+            m.pause = STARTLE.cat.wary;
+          }
           const from = bolt ? !bolt.off && bolt : pointer;
           if (from && (from.x - m.x) * m.hx + (from.y - m.y) * m.hy > 0) {
             const before = snapshotMover(m);
@@ -7576,14 +7582,11 @@ export class TileLife {
             this.advance(m, 0, false);
             if (!fitsGround(m, before)) {
               restoreMover(m, before);
-              continue;
+              // With no room to turn, a clicked one runs on past the click.
+              if (!bolt) continue;
             }
           }
           if (bolt) bolt.off = true;
-          if (bolt?.left === 0) {
-            this.bolts.delete(m);
-            m.pause = STARTLE.cat.wary;
-          }
           const pace = bolt ? STARTLE.cat.pace : POINTER.fleePace;
           speeds[i] = m.v = Math.max(m.speed, pace * this.perMeter);
         } else {
@@ -10300,8 +10303,8 @@ export class LifeWorld {
     }
     life.scenes.wake(dog);
     if (clicks > 2) {
-      life.pokeEmoji(dog, 'dog', 'angry', clock);
-      return { mood: 'angry', temper: 3 };
+      life.pokeEmoji(dog, 'dog', 'furious', clock);
+      return { mood: 'furious', temper: 3 };
     }
     this.barkBack(life, dog);
     return { mood: 'bark', temper: clicks > 1 ? 2 : 0 };
