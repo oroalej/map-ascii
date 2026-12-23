@@ -141,3 +141,16 @@ it('is silent without anyone at work, and starts over after a while unheard', ()
   // Wherever it went meanwhile, it didn't drive there slowly.
   expect(look(10, 20)).toEqual([]);
 });
+
+it('has children cheer while they wave at a train, a few at a time', () => {
+  const waver = (id: number, figure: 'child' | 'adult', waves = true): SoundingAgent => ({
+    ...worker(undefined, id, id),
+    people: [{ figure, paint: 0, lateral: 0, back: 0, flap: 0, ...(waves && { pose: 'wave' }) }],
+  });
+  const heard = listen((t) => [1, 2, 3, 4, 5].map((id) => waver(id, 'child', t < 12)), 40);
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['kids']));
+  expect(heard[0]!.time).toBeLessThan(3);
+  expect(heard.at(-1)!.time).toBeLessThan(12);
+  expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(2.5);
+  expect(listen(() => [waver(1, 'adult')], 40)).toEqual([]);
+});
