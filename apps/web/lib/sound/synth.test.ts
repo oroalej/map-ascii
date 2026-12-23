@@ -29,6 +29,10 @@ const LONG: Partial<Record<SoundName, number>> = {
   devotees: 10,
   paddles: 10,
   openMass: 10,
+  leaves: 9,
+  rice: 9,
+  grass: 8,
+  hedge: 7,
   bell: 6,
   thunder: 6,
   trainHorn: 3.5,
@@ -148,6 +152,23 @@ describe('synthesize', () => {
     const register = (name: SoundName) => pitchOfEnergy(sound(name));
     expect(register('water')).toBeGreaterThan(2 * register('wind'));
     expect(register('rain')).toBeGreaterThan(2 * register('water'));
+  });
+
+  it('gives trees a body that rain has not, and each of them its own', () => {
+    const register = (name: SoundName, take = 0) => pitchOfEnergy(sound(name, take));
+    const trees = Array.from({ length: takesOf('leaves') }, (_, take) => register('leaves', take));
+    for (const tree of trees) expect(tree).toBeLessThan(0.8 * register('rain'));
+    trees.sort((a, b) => a - b);
+    trees.slice(1).forEach((tree, i) => expect(tree).toBeGreaterThan(1.02 * trees[i]!));
+  });
+
+  it('makes soft ground duller than a sidewalk, and dry leaves brighter', () => {
+    const register = (name: SoundName) =>
+      sounds.get(name)!.reduce((sum, x) => sum + pitchOfEnergy(x), 0) / takesOf(name);
+    expect(register('stepEarth')).toBeLessThan(0.7 * register('stepConcrete'));
+    expect(register('stepMud')).toBeLessThan(0.7 * register('stepWet'));
+    expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepConcrete'));
+    expect(register('stepLeaves')).toBeGreaterThan(1.3 * register('stepGravel'));
   });
 
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {

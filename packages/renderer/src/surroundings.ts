@@ -1,4 +1,4 @@
-import { renderClasses, type RenderClass } from './classes';
+import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
 import type { ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
@@ -25,6 +25,8 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
+  wet: number;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
   /** The rain is a storm's, which thunders, and not a passing shower's. */
@@ -49,9 +51,13 @@ export type Surroundings = {
   shops: number;
   /** What covers the ground within `EARSHOT_M` of the view's middle, the nearer the more of it. */
   nearby: Nearby;
+  /** What is underfoot at a place on the ground; nothing outside the view. */
+  underfoot: (lng: number, lat: number) => Underfoot | undefined;
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
+/** The class of the ground somewhere, if any is mapped, and whether a street runs right beside it. */
+export type Underfoot = { cls: RenderClass | undefined; street: boolean };
 export type SoundingAgent = Pick<
   VisibleAgent,
   | 'kind'
@@ -70,6 +76,8 @@ export type SoundingAgent = Pick<
   | 'fieldLabel'
   | 'emoji'
   | 'inspectionId'
+  | 'drawSeed'
+  | 'aboard'
   | 'resting'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
@@ -188,4 +196,55 @@ export function classesNearby(
       };
   }
   return nearby;
+}
+
+/** What stands on the ground or hangs over it: people walk by or under it. */
+const LOOK_PAST: ReadonlySet<RenderClass | undefined> = new Set<RenderClass>([
+  ...markerClasses,
+  ...lifeClasses,
+  'tree',
+  'tree_crown',
+  'barrier',
+  'entrance',
+  'furniture',
+  'seating',
+  'admin_city',
+  'admin_subdivision',
+  'place_label',
+  'coastline',
+]);
+const STREETS: ReadonlySet<RenderClass | undefined> = new Set<RenderClass>([
+  'road_major',
+  'road_mid',
+  'road_minor',
+]);
+/** How far to look for ground under a crown, and for the street a sidewalk belongs to. */
+const LOOK_M = 4;
+
+/** The ground at a (fractional) cell of a class-buffer read like that of `classesNearby`. */
+export function groundUnder(
+  texels: Uint8Array,
+  width: number,
+  cell: { w: number; h: number },
+  [atX, atY]: readonly [number, number],
+): Underfoot | undefined {
+  const height = texels.length / 4 / width;
+  const [midX, midY] = [Math.floor(atX), Math.floor(atY)];
+  if (midX < 0 || midY < 0 || midX >= width || midY >= height) return;
+  const classAt = (x: number, y: number) => renderClasses[texels[4 * (y * width + x)]! - 1];
+  const [reachX, reachY] = [Math.ceil(LOOK_M / cell.w), Math.ceil(LOOK_M / cell.h)];
+  let cls = classAt(midX, midY);
+  let nearest = Infinity;
+  let street = false;
+  for (let y = Math.max(0, midY - reachY); y <= Math.min(height - 1, midY + reachY); y++)
+    for (let x = Math.max(0, midX - reachX); x <= Math.min(width - 1, midX + reachX); x++) {
+      const away = Math.hypot((x - midX) * cell.w, (y - midY) * cell.h);
+      if (away > LOOK_M) continue;
+      const found = classAt(x, y);
+      street ||= STREETS.has(found);
+      if (away >= nearest || LOOK_PAST.has(found)) continue;
+      nearest = away;
+      cls = found;
+    }
+  return { cls, street };
 }

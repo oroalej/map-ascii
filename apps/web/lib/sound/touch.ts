@@ -11,12 +11,19 @@ import {
   noise,
   nth,
   puff,
+  type Rand,
   strike,
   tone,
   voice,
 } from './dsp';
-import { grains } from './breeze';
 import { crackle, type Hit, knock, type Line, replay, say, tune } from './places';
+
+/** Noise made of separate grains over a faint hiss: `share` is how many samples hold one. */
+function grains(n: number, share: number, rand: Rand): Float32Array {
+  const x = noise(n, rand);
+  for (let i = 0; i < n; i++) if (rand() > share) x[i]! *= 0.12;
+  return x;
+}
 
 /** What falls into the water: how big (as the note of the air it traps), and the drops after it. */
 interface Plop {
