@@ -1,0 +1,102 @@
+import type { SoundName } from './synth';
+
+/**
+ * How many takes there are of each sound, so that no two dogs, horns or songs in a row are the
+ * same. A take is another performance: a different dog, a different rhythm on the horn, the next
+ * verse. What isn't here has one.
+ */
+const TAKES: Partial<Record<SoundName, number>> = {
+  // Animals.
+  bark: 4,
+  meow: 3,
+  chirp: 3,
+  coo: 2,
+  quack: 2,
+  twitter: 2,
+  rooster: 3,
+  moo: 2,
+  gecko: 2,
+  yawn: 2,
+  flutter: 2,
+  // Horns and bells.
+  jeepHorn: 4,
+  tricycleHorn: 4,
+  carHorn: 3,
+  truckHorn: 3,
+  bikeBell: 2,
+  trainHorn: 2,
+  ambulanceCall: 2,
+  policeWhoop: 2,
+  fireHorn: 2,
+  airBrake: 2,
+  // People.
+  greeting: 4,
+  kids: 4,
+  vendorCall: 4,
+  cheer: 3,
+  viva: 3,
+  amen: 2,
+  vendorBell: 2,
+  takatak: 2,
+  coins: 3,
+  broom: 2,
+  pots: 3,
+  whistle: 3,
+  bounce: 3,
+  splash: 3,
+  // Weather, fireworks and what walks at night.
+  thunder: 3,
+  burst: 3,
+  launch: 2,
+  creak: 3,
+  rattle: 3,
+  ghost: 2,
+  screech: 2,
+  // Engines.
+  tricycle: 3,
+  motorcycle: 3,
+  car: 2,
+  diesel: 3,
+  bus: 2,
+  truck: 2,
+  motorboat: 2,
+  // Behind walls and in crowds.
+  homes: 3,
+  schoolyard: 2,
+  lesson: 3,
+  market: 2,
+  crowd: 2,
+  steps: 2,
+  // Nature.
+  rain: 2,
+  wind: 2,
+  gale: 2,
+  leaves: 2,
+  grass: 2,
+  water: 2,
+  crickets: 2,
+  frogs: 2,
+  // Songs.
+  videoke: 4,
+  hymn: 3,
+  carnival: 2,
+  musicBox: 3,
+  devotees: 2,
+  rosary: 2,
+  openMass: 2,
+  march: 2,
+  drums: 2,
+};
+export const takesOf = (name: SoundName) => TAKES[name] ?? 1;
+
+/** Tunes whose takes are parts of one piece, or go well together: the next follows on the beat. */
+export const PARTS: ReadonlySet<SoundName> = new Set([
+  'carnival',
+  'musicBox',
+  'hymn',
+  'devotees',
+  'march',
+  'drums',
+]);
+/** Whoever sings or prays keeps on for as long as it is heard: the next take is for the next turn. */
+export const KEPT: ReadonlySet<SoundName> = new Set(['videoke', 'rosary', 'openMass']);

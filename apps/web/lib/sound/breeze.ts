@@ -7,6 +7,7 @@ import {
   filter,
   mix,
   noise,
+  nth,
   puff,
   type Rand,
   resonate,
@@ -78,12 +79,12 @@ export const BREEZE_LOOPS = {
 
   // A tree crown: every bough flutters at its own pace, and at each shake its dry leaves tick
   // and brush against each other. A few palm fronds clatter among them.
-  leaves(rand) {
+  leaves(rand, take) {
     const seconds = 6;
     const out = buffer(seconds);
     const n = out.length;
     const twigs = [2000, 2900, 4000].map((f) => filter(grains(16384, 0.08, rand), 'band', f, 0.7));
-    const boughs = 13;
+    const boughs = nth([13, 11], take);
     for (let b = 0; b < boughs; b++) {
       const shakes = Math.round(seconds * between(rand, 3.4, 7));
       const pitch = 1700 * 2 ** ((1.35 * (b + rand())) / boughs);
@@ -106,7 +107,14 @@ export const BREEZE_LOOPS = {
     const crown = filter(grains(n, 0.12, rand), 'band', 2700, 0.6);
     const flutter = swell(n, 45, rand);
     for (let i = 0; i < n; i++) out[i]! += crown[i]! * (0.1 + 0.4 * flutter[i]!);
-    for (const start of [0.35, 1.7, 2.45, 3.9, 5.05]) {
+    const fronds = nth(
+      [
+        [0.35, 1.7, 2.45, 3.9, 5.05],
+        [0.8, 1.45, 3.15, 4.7],
+      ],
+      take,
+    );
+    for (const start of fronds) {
       const slaps = Math.round(between(rand, 6, 11));
       const pace = between(rand, 0.045, 0.07);
       const f = between(rand, 0.85, 1.2);
@@ -146,48 +154,139 @@ export const BREEZE_LOOPS = {
   },
 } satisfies Record<string, Build>;
 
+interface Branch {
+  seconds: number;
+  /** How many jolts a second, and how hard they are. */
+  rate: Curve;
+  force: Curve;
+  /** The lowest note of the wood, which tightens as it bends, and how far above the others lie. */
+  note: Curve;
+  size: number;
+}
+const BRANCHES: readonly Branch[] = [
+  // Bamboo bends and eases back.
+  {
+    seconds: 1.5,
+    rate: [0, 34, 0.25, 74, 0.42, 40, 0.52, 27, 0.68, 66, 0.86, 108, 1, 60],
+    force: [0, 0, 0.08, 0.4, 0.27, 1, 0.45, 0.3, 0.53, 0.2, 0.7, 0.75, 0.96, 0],
+    note: [0, 345, 0.27, 372, 0.52, 340, 0.86, 392, 1, 370],
+    size: 1,
+  },
+  // A thick bough leans over once, so slowly that its jolts can almost be counted.
+  {
+    seconds: 2.4,
+    rate: [0, 11, 0.3, 24, 0.55, 46, 0.72, 30, 0.88, 14, 1, 9],
+    force: [0, 0, 0.05, 0.5, 0.35, 0.6, 0.56, 1, 0.8, 0.5, 0.96, 0],
+    note: [0, 205, 0.55, 246, 1, 214],
+    size: 0.62,
+  },
+  // Two thin stems rub together: a short squeak, and a shorter one back.
+  {
+    seconds: 0.9,
+    rate: [0, 120, 0.22, 205, 0.42, 150, 0.55, 170, 0.75, 250, 1, 190],
+    force: [0, 0, 0.1, 0.8, 0.26, 1, 0.4, 0, 0.54, 0, 0.62, 0.7, 0.76, 0.8, 0.92, 0],
+    note: [0, 560, 0.25, 640, 0.42, 600, 0.55, 660, 0.78, 740, 1, 700],
+    size: 1.6,
+  },
+];
+
+interface Metal {
+  /** Its ringing notes, in Hz, with how long each lasts. */
+  modes: readonly (readonly [f: number, decay: number])[];
+  scuff: number;
+  /** Where its sound is dulled, in Hz. */
+  dull: number;
+  /** Each time the wind moves it: when, bounces, the first gap, level, and how high it rings. */
+  gusts: readonly (readonly [
+    start: number,
+    bounces: number,
+    gap: number,
+    level: number,
+    size: number,
+  ])[];
+}
+const METALS: readonly Metal[] = [
+  // A loose roof sheet: the gust lifts its edge three times.
+  {
+    modes: TIN,
+    scuff: 1250,
+    dull: 3000,
+    gusts: [
+      [0.015, 5, 0.066, 0.45, 1],
+      [0.3, 8, 0.078, 1, 1],
+      [0.78, 6, 0.056, 0.4, 1],
+    ],
+  },
+  // The chain on a gate: it swings, and its links tinkle against the bars.
+  {
+    modes: [
+      [1130, 0.02],
+      [1870, 0.034],
+      [2760, 0.04],
+      [3920, 0.03],
+      [5350, 0.018],
+    ],
+    scuff: 3400,
+    dull: 6500,
+    gusts: [
+      [0.01, 4, 0.05, 0.7, 1],
+      [0.21, 3, 0.085, 0.4, 1.12],
+      [0.5, 7, 0.062, 1, 0.94],
+      [0.72, 5, 0.071, 0.6, 1.2],
+      [1.16, 3, 0.09, 0.35, 1.05],
+    ],
+  },
+  // Several sheets, one after another down the roof, the biggest last.
+  {
+    modes: TIN,
+    scuff: 950,
+    dull: 2600,
+    gusts: [
+      [0.01, 4, 0.05, 0.5, 1.45],
+      [0.16, 5, 0.07, 0.7, 1.12],
+      [0.42, 4, 0.095, 0.8, 0.86],
+      [0.7, 5, 0.12, 1, 0.66],
+    ],
+  },
+];
+
 export const BREEZE_SHOTS = {
-  // Bamboo bending and easing back: the stems stick, slip and stick again, in jolts that crowd
-  // together as the bend speeds up, and the hollow wood gives them its note.
-  creak(rand) {
-    const seconds = 1.5;
+  // Wood under strain: the stems stick, slip and stick again, in jolts that crowd together as the
+  // bend speeds up, and the hollow wood gives them its note.
+  creak(rand, take) {
+    const { seconds, rate, force, note, size } = nth(BRANCHES, take);
     const slips = buffer(seconds);
-    const rate: Curve = [0, 34, 0.25, 74, 0.42, 40, 0.52, 27, 0.68, 66, 0.86, 108, 1, 60];
-    const force: Curve = [0, 0, 0.08, 0.4, 0.27, 1, 0.45, 0.3, 0.53, 0.2, 0.7, 0.75, 0.96, 0];
     const fiber = filter(noise(8192, rand), 'band', 1300, 0.6);
     for (let time = 0.015; time < 0.96 * seconds;) {
       const t = time / seconds;
       const g = at(force, t) * between(rand, 0.5, 1);
       puff(slips, fiber, time, 0.0008, 0.0016, g, rand);
-      strike(slips, time, 520, 0.0011, 0.6 * g, false);
+      strike(slips, time, 520 * size, 0.0011, 0.6 * g, false);
       time += between(rand, 0.86, 1.14) / at(rate, t);
     }
     const wood = resonate(
       slips,
       [
-        [[0, 345, 0.27, 372, 0.52, 340, 0.86, 392, 1, 370], 8, 1],
-        [845, 11, 0.8],
-        [1460, 12, 0.45],
-        [2280, 9, 0.2],
+        [note, 8, 1],
+        [845 * size, 11, 0.8],
+        [1460 * size, 12, 0.45],
+        [2280 * size, 9, 0.2],
       ],
       0.08,
       false,
     );
-    return filter(wood, 'low', 2600, 0.6, false);
+    return filter(wood, 'low', 2600 * Math.max(1, size), 0.6, false);
   },
 
-  // A loose roof sheet: the gust lifts its edge and it chatters back down on the purlin, three
-  // times, never landing on quite the same spot.
-  rattle(rand) {
-    const out = buffer(1.2);
-    const scuff = filter(noise(8192, rand), 'band', 1250, 0.6);
-    for (const [start, bounces, first, level] of [
-      [0.015, 5, 0.066, 0.45],
-      [0.3, 8, 0.078, 1],
-      [0.78, 6, 0.056, 0.4],
-    ] as const) {
-      let time: number = start;
-      let gap: number = first;
+  // Loose metal in the wind: it chatters back down after every gust, never landing on quite the same
+  // spot.
+  rattle(rand, take) {
+    const { modes, scuff: grit, dull, gusts } = nth(METALS, take);
+    const out = buffer(nth([1.2, 1.5, 1.4], take));
+    const scuff = filter(noise(8192, rand), 'band', grit, 0.6);
+    for (const [start, bounces, first, level, size] of gusts) {
+      let time = start;
+      let gap = first;
       for (let k = 0; k < bounces; k++) {
         const g = level * 0.78 ** k * between(rand, 0.65, 1);
         // One corner, then the next.
@@ -195,11 +294,11 @@ export const BREEZE_SHOTS = {
           [0, 1],
           [between(rand, 0.004, 0.013), 0.6],
         ] as const) {
-          for (const [f, decay] of TIN)
+          for (const [f, decay] of modes)
             strike(
               out,
               time + late,
-              f * between(rand, 0.97, 1.03),
+              f * size * between(rand, 0.97, 1.03),
               decay,
               g * share * between(rand, 0.1, 1) * (1000 / (1000 + f)),
               false,
@@ -210,6 +309,6 @@ export const BREEZE_SHOTS = {
         gap *= between(rand, 0.8, 0.92);
       }
     }
-    return filter(out, 'low', 3000, 0.55, false);
+    return filter(out, 'low', dull, 0.55, false);
   },
 } satisfies Record<string, Build>;

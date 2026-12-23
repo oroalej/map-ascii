@@ -1,5 +1,6 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
+import { castOf } from './bells';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
@@ -92,7 +93,7 @@ export function landmarkSound(
   { id, class: cls }: Pick<FeatureInfo, 'id' | 'class'>,
   { bells, market }: RuntimeLifeSounds = {},
 ): Answer | undefined {
-  if (bells?.places.includes(id)) return { name: 'bell' };
+  if (bells?.places.includes(id)) return { name: 'bell', rate: castOf(id) };
   if (market?.places.includes(id)) return { name: 'vendorCall' };
   if (cls === 'building_school') return { name: 'schoolBell' };
   if (cls === 'building_market' || cls === 'building_station') return { name: 'chime' };

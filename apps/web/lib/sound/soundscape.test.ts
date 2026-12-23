@@ -17,7 +17,7 @@ class FakeContext {
   createStereoPanner = () => this.node({ pan: param() });
   createBiquadFilter = () => this.node({ type: '', frequency: param() });
   createDynamicsCompressor = () => this.node({ threshold: param(), knee: param(), ratio: param() });
-  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1 });
+  createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1, length: 1 });
   createBufferSource = () => {
     const source = this.node({
       loop: false,
@@ -93,7 +93,7 @@ it('rings a listed church from its place in the search index, made in the worker
       set onmessage(handler: typeof reply) {
         reply = handler;
       }
-      postMessage = (name: string) => wanted.push(name);
+      postMessage = ({ name }: { name: string }) => wanted.push(name);
       terminate = vi.fn();
     },
   );
@@ -106,7 +106,7 @@ it('rings a listed church from its place in the search index, made in the worker
   const stop = startSoundscape(atlas, 'bells', life, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(0);
   expect(wanted).toEqual(['bell']);
-  reply!({ data: { name: 'bell', samples: new Float32Array(8) } });
+  reply!({ data: { name: 'bell', take: 0, samples: new Float32Array(8) } });
   vi.advanceTimersByTime(5000);
   expect(context.sources).toHaveLength(3);
   stop();
