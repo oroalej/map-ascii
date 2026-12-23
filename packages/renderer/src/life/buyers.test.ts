@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { PeddlerConfig } from '@atlas/shared';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { BUYERS } from './buyers';
+import { BULB } from './config';
+import type { FreeGround } from './free-ground';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
 import { bodiesOverlap } from './occupancy';
@@ -37,6 +39,20 @@ const vendor: PeddlerConfig = {
   share: 1,
   serves: 'cup',
 };
+const eggs: Partial<PeddlerConfig> = {
+  ...{ serves: 'egg', prop: 'basket', lamp: true },
+  buyers: { who: 'adults', most: 3, pace: 'walk' },
+};
+const ices: Partial<PeddlerConfig> = {
+  serves: 'cone',
+  buyers: { who: 'children', pace: 'run', when: 'hot-afternoon' },
+};
+/** Vendors of all sorts, out while it is hot. */
+const SORTS = [{}, eggs, ices].map((sort) => ({
+  ...{ ...vendor, ...sort },
+  hours: { from: 5, to: 17 },
+}));
+const HOT = { now: 780, sun: 60 };
 const at = (x: number, y: number) => ({ x: x * pm, y: y * pm });
 const place = (x: number, y: number) => tileToLngLat(left, at(x, y));
 
@@ -44,12 +60,15 @@ let world: LifeWorld;
 let life: TileLife;
 let tile: LifeTile;
 let taps = 0;
-const minutes = { now: 480, rain: 0 };
+const minutes = { now: 480, rain: 0, sun: 20 };
 
-function town(homes: readonly Home[], config = vendor, [wide, deep]: Home = [9, 8]) {
+/** With a `join`, the sidewalk is two stretches that meet there, with the shade of a tree on the first. */
+function town(homes: readonly Home[], config = vendor, [wide, deep]: Home = [9, 8], join?: number) {
   const b = new LifeBuilder();
   b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
-  b.line([at(-15, SIDEWALK), at(620, SIDEWALK)], LifeLine.path, 2.5);
+  const joins = join ? [at(join, SIDEWALK)] : [];
+  b.line([at(-15, SIDEWALK), ...joins, at(620, SIDEWALK)], LifeLine.path, 2.5);
+  if (join) b.perch(at(join - 12, SIDEWALK));
   b.line([at(-15, FAR), at(620, FAR)], LifeLine.plaza, 3);
   for (const [x, y] of homes) {
     const ring = [at(x, y), at(x + wide, y), at(x + wide, y + deep), at(x, y + deep), at(x, y)];
@@ -64,7 +83,7 @@ function town(homes: readonly Home[], config = vendor, [wide, deep]: Home = [9, 
   life = world.resident('town')!;
   life.movers.length = life.gatherers.length = life.stalls.length = life.parked.length = 0;
   life.flocks.length = life.pending.length = 0;
-  Object.assign(minutes, { now: 480, rain: 0 });
+  Object.assign(minutes, { now: 480, rain: 0, sun: 20 });
 }
 
 const owner = (): PeddlerOwner | undefined => {
@@ -109,7 +128,7 @@ const step = (more: { tap?: VisibleAgent; hold?: LifeHold } = {}, dt = 0.1) => {
     19,
     undefined,
     undefined,
-    { rain: minutes.rain, minutes: minutes.now },
+    { rain: minutes.rain, minutes: minutes.now, sunAltitude: minutes.sun },
     1,
     ...([1.2, 1.2, undefined, undefined, undefined, tap && [click], undefined] as const),
     hold && { hold },
@@ -264,6 +283,53 @@ describe('a vendor who is asked to call', () => {
     expect([one.stand, life.gatherers]).toEqual([undefined, []]);
   });
 
+  it.each(SORTS)(
+    'stops short of whoever is in the way where the sidewalk goes on: a $serves',
+    (sort) => {
+      town(NEAR, sort, undefined, 300);
+      Object.assign(minutes, HOT);
+      const one = vendorAt(302);
+      const first = one.route;
+      one.nextCall = 0;
+      walker(298.92, { pause: 1000, speed: 0 });
+      run(30);
+      // On their way to the shade they are at the join, and no further.
+      expect(one.route).not.toBe(first);
+      expect(one.x).toBeCloseTo(300);
+      expect(one.x).toBeCloseTo(one.route.a.x + one.route.hx * one.distance);
+      click();
+      expect(run(100, () => !guests().length && !one.stand)).toBeLessThan(90);
+    },
+  );
+
+  it.each(SORTS)('gets a $serves to whoever is stuck at a wall, a step from a corner', (sort) => {
+    town([[285, YARDS]], sort, [40, 30]);
+    Object.assign(minutes, HOT);
+    const one = vendorAt(300);
+    click();
+    run(20, () => guests().length > 0);
+    const [stuck] = guests();
+    type Inside = { guests: Map<Gatherer, { round: { ground: FreeGround } }> };
+    const { buyers } = world as unknown as { buyers: Inside };
+    buyers.guests.get(stuck!)!.round.ground.route = (from, to) => [from, { ...from, x: from.x + 0.4 }, to]; // prettier-ignore
+    // Behind the house, with all of it between them and the vendor.
+    Object.assign(stuck!, at(305, YARDS + 30.8));
+    expect(life.canIdle(stuck!)).toBe(true);
+    expect(run(100, () => !guests().length && !one.stand)).toBeLessThan(90);
+  });
+
+  it('squeezes out whoever has no room to turn round', () => {
+    vendorAt(300);
+    click();
+    run(20, () => guests().length > 0);
+    const [wedged] = guests();
+    const canIdle = life.canIdle.bind(life);
+    // They can only face the house that they came out of.
+    life.canIdle = (g, least) => (g === wedged ? wedged.hy > 0.9 : canIdle(g, least));
+    Object.assign(wedged!, { hx: 0, hy: 1, pace: 0 });
+    expect(run(BUYERS.patience, () => !!wedged!.buys!.holds)).toBeLessThan(BUYERS.patience - 5);
+  });
+
   it('stays under the pointer, and goes on when it leaves', () => {
     const one = vendorAt(300);
     hold(vendorAgent().inspectionId!);
@@ -274,6 +340,101 @@ describe('a vendor who is asked to call', () => {
     expect(guests().some((g) => g.buys!.holds)).toBe(true);
     hold(null);
     expect(run(100, () => !guests().length && !one.stand)).toBeLessThan(90);
+  });
+});
+
+describe('who comes, and when', () => {
+  /** Whoever comes out to one call after another, each on a day like any other. */
+  const calls = (config: Partial<PeddlerConfig>, when: Partial<typeof minutes>, days = 6) =>
+    Array.from({ length: days }, (_, day) => {
+      town([...NEAR, ...ACROSS], { ...vendor, hours: { from: 0, to: 24 }, ...config });
+      Object.assign(minutes, when);
+      const one = vendorAt(300);
+      one.callToken = day;
+      walker(288, {}, day % 2 ? 'child' : 'adult');
+      click();
+      const came = new Map<Gatherer, number>();
+      run(12, () => {
+        for (const g of guests()) came.set(g, Math.max(came.get(g) ?? 0, (g.pace ?? 0) / pm));
+      });
+      return [...came].map(([g, fastest]) => ({ child: g.walker.figure === 'child', fastest }));
+    });
+  const counts = (days: unknown[][]) => days.map((day) => day.length);
+  it('is a few grown-ups who walk over at night, and fewer the later it gets', () => {
+    const evening = calls(eggs, { now: 1200, sun: -20 });
+    expect(new Set(counts(evening))).toEqual(new Set([2, 3]));
+    for (const { child, fastest } of evening.flat()) {
+      expect(child).toBe(false);
+      expect(fastest).toBeLessThan(BUYERS.pace.walk + 0.01);
+    }
+    expect(new Set(counts(calls(eggs, { now: 1410, sun: -40 })))).toEqual(new Set([1, 2]));
+    expect(new Set(counts(calls(eggs, { now: 30, sun: -40 })))).toEqual(new Set([0, 1]));
+    // So it is with whoever else is out that late.
+    expect(Math.max(...counts(calls({}, { now: 1410 }, 3)))).toBeLessThan(3);
+  });
+
+  it('is children who run, on a hot afternoon', () => {
+    const hot = calls(ices, { now: 800, sun: 60 });
+    expect(Math.min(...counts(hot))).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...counts(hot))).toBe(5);
+    expect(hot.flat().every(({ child }) => child)).toBe(true);
+    const fastest = Math.max(...hot.flat().map((one) => one.fastest));
+    expect(fastest).toBeGreaterThan(1.3 * BUYERS.pace.hurry * BUYERS.child);
+    expect(fastest).toBeLessThan(BUYERS.pace.run * BUYERS.child + 0.01);
+  });
+
+  it.each([
+    ['in the morning', { now: 700, sun: 60 }],
+    ['under a low sun', { now: 800, sun: 40 }],
+    ['later on', { now: 900, sun: 50 }],
+  ])('is one child at most, or nobody, %s', (_, when) => {
+    const came = calls(ices, when, 5);
+    expect(Math.max(...counts(came))).toBe(1);
+    expect(Math.min(...counts(came))).toBe(0);
+    expect(came.flat().every(({ child }) => child)).toBe(true);
+  });
+
+  it('is nobody in the rain', () => {
+    expect(counts(calls(ices, { now: 800, sun: 60, rain: 0.6 }, 2))).toEqual([0, 0]);
+  });
+
+  it('gathers them in the light of the lamp, which burns until the last is served', () => {
+    town([...NEAR, ...ACROSS], { ...vendor, ...eggs, hours: { from: 18, to: 2 } });
+    Object.assign(minutes, { now: 1200, sun: -20 });
+    const one = vendorAt(300);
+    click();
+    let held = 0;
+    run(60, () => {
+      expect(vendorAgent().peddler!.lamp).toBe(1);
+      expect(vendorAgent().peddler!.stand?.serves).toBe(one.stand && 'egg');
+      for (const g of guests()) {
+        if (!g.buys!.holds || g.pause === 0) continue;
+        expect(g.buys!.holds).toBe('egg');
+        expect(Math.hypot(metric(g).x - one.x, metric(g).y - one.y)).toBeLessThan(BULB.radius);
+        held++;
+      }
+    });
+    expect(held).toBeGreaterThan(50);
+  });
+
+  it('wakes a dog near by with the first call after dark, once', () => {
+    const barks = (sun: number) => {
+      town(NEAR);
+      minutes.sun = sun;
+      vendorAt(300);
+      const dog = walker(310, { kind: 'dog', group: undefined, line: 1 });
+      click();
+      let heard = 0;
+      let was = false;
+      run(20, () => {
+        const barking = drawn().some((a) => a.kind === 'dog' && a.emoji?.mood === 'bark');
+        if (barking && !was) heard++;
+        was = barking;
+      });
+      expect(life.movers).toContain(dog);
+      return heard;
+    };
+    expect([barks(-10), barks(20)]).toEqual([1, 0]);
   });
 });
 

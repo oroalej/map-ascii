@@ -1,17 +1,18 @@
 /**
  * Who comes when a walking vendor calls (SPEC.md §4 "Street peddlers"): neighbors out of the houses
- * near by and a walker or two, children first. They hurry over the open ground on the vendor's side
- * of the street, stand around the vendor, are served one after another, and go back to where they
- * came from. Nobody of this is there before a click, and nobody new stays after it.
+ * near by and a walker or two, children first, unless the pack has it otherwise (`buyers`). They
+ * hurry over the open ground on the vendor's side of the street, stand around the vendor, are served
+ * one after another, and go back to where they came from. Nobody of this is there before a click,
+ * and nobody new stays after it.
  */
 import type { EmojiMood, PeddlerServing } from '@atlas/shared';
-import { MAX_TILE_AGENTS } from './config';
+import { hotAt, MAX_TILE_AGENTS } from './config';
 import { homely } from './errands';
 import { FreeGround } from './free-ground';
 import { steerGatherer, turnToward } from './gatherer-motion';
 import type { LifeGeometry } from './geometry';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
-import { peddlerBodies, type PeddlerOwner, type Stand } from './peddlers';
+import { peddlerBodies, type PeddlerOwner, type PeddlerSignals, type Stand } from './peddlers';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import { between, random } from './random';
 import type { Gatherer, Mover, TileLife } from './simulate';
@@ -20,20 +21,25 @@ export const BUYERS = {
   /** From how far they come, m, and how much of the ground is looked at in a step, cells. */
   reach: 45,
   looks: 200,
-  /** How many come, never more than so many at once to all the vendors, and how many of them were
-   * walking by, no further off than so many m. */
-  come: [3, 5],
-  most: 15,
+  /** How many come at most, if the pack doesn't say, and never more than so many at once to all the
+   * vendors; and how many of them were walking by, no further off than so many m. */
+  most: 5,
+  crowd: 15,
   passing: { most: 2, reach: 30 },
+  /** Late in the evening, from so many minutes of the day on, at most two come, and at night, until
+   * so many, one at times. */
+  late: 1380,
+  night: 300,
   /** In this share of the houses somebody is at home, and wants some: up to so many a house. */
   home: 0.75,
   perHouse: 2,
-  child: 0.45,
+  children: 0.45,
   /** They come out one after another, s, and give up on a doorway that stays blocked for so long. */
   out: [0.4, 1.3],
   doorway: 5,
-  /** How fast they hurry over, m/s, and walk back. */
-  hurry: { adult: 2, child: 2.5 },
+  /** How fast they come over, m/s, a child so much faster, and walk back. */
+  pace: { walk: 1.3, hurry: 2, run: 3 },
+  child: 1.25,
   stroll: 1.1,
   /** The vendor stops where there are so many places to stand, or most, up to this far ahead, m. */
   stops: [0, 1.5, 3, 4.5, 6],
@@ -44,7 +50,8 @@ export const BUYERS = {
   /** One is served in this many s; then they stay so long, happy, before they go. */
   serve: [2, 4],
   enjoy: [6, 12],
-  /** The vendor waits this long for those on their way, s, and for a moment once the last has left. */
+  /** The vendor waits this long for those who hurry over, s, longer for those who walk, and for a
+   * moment once the last has left. */
   patience: 40,
   pack: 1.5,
   /** Nobody there: the vendor calls again after so many s, and shrugs so many s later. */
@@ -129,6 +136,8 @@ export type BuyersWorld = {
   fixed(life: TileLife): Body[];
   /** Whether a walker is on their own and free to come along. */
   free(life: TileLife, walker: Mover): boolean;
+  /** The time of day and the weather. */
+  now(): Pick<PeddlerSignals, 'minutes' | 'rain' | 'sunAltitude'>;
   /** Whether the pointer holds someone. */
   held(owner: object): boolean;
   /** One of them goes on as the other. */
@@ -145,6 +154,7 @@ export type BuyersWorld = {
 const APART = 1.8;
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const paceOf = ({ config }: PeddlerOwner) => BUYERS.pace[config.buyers?.pace ?? 'hurry'];
 
 export class Buyers {
   private readonly rounds = new Map<PeddlerOwner, Round>();
@@ -167,15 +177,16 @@ export class Buyers {
 
   /**
    * `owner` has called: they stop where there is room, one of so many m ahead, `cell` m being as wide
-   * as a character. Under the pointer they stay where they are.
+   * as a character. Under the pointer they stay where they are. False if they stand there already, or
+   * have nothing to serve.
    */
   call(
     life: TileLife,
     owner: PeddlerOwner,
     cell = 0,
     stops: readonly number[] = this.world.held(owner) ? [0] : BUYERS.stops,
-  ) {
-    if (this.rounds.has(owner) || !owner.config.serves || owner.leaving) return;
+  ): boolean {
+    if (this.rounds.has(owner) || !owner.config.serves || owner.leaving) return false;
     const { world } = this;
     const fixed = world.fixed(life);
     const { route } = owner;
@@ -204,6 +215,7 @@ export class Buyers {
       rng: random(owner.seed ^ Math.imul(owner.callToken + 1, 0x51ed270b)),
       ...{ since: 0, arrivals: 0 },
     });
+    return true;
   }
 
   /** The visitor has picked `person` up, who goes on as `mover`. */
@@ -276,7 +288,8 @@ export class Buyers {
       round.serving = undefined;
     }
     const about = guests.filter((guest) => guest.goes !== 'back');
-    if (round.since > BUYERS.patience) {
+    const patience = BUYERS.patience * Math.max(1, BUYERS.pace.hurry / paceOf(owner));
+    if (round.since > patience) {
       round.comers = [];
       for (const guest of about) if (guest.goes) this.sendBack(guest);
     }
@@ -286,7 +299,7 @@ export class Buyers {
       .sort((a, b) => child(b) - child(a) || a.arrived - b.arrived);
     if (next) round.serving ??= { guest: next, left: between(round.rng, BUYERS.serve) };
     // The pointer may hold one of them there for as long as it likes.
-    else if ((!about.length && !round.comers.length) || round.since > 2 * BUYERS.patience)
+    else if ((!about.length && !round.comers.length) || round.since > 2 * patience)
       this.moveOn(round);
   }
 
@@ -311,11 +324,21 @@ export class Buyers {
     this.rounds.delete(round.owner);
   }
 
+  /** How many come at most: fewer the later it gets, and at the wrong time hardly anybody. */
+  private most({ config }: PeddlerOwner): number {
+    const { minutes = 720, rain, sunAltitude } = this.world.now();
+    const { most = BUYERS.most, when } = config.buyers ?? {};
+    if (minutes < BUYERS.night) return 1;
+    if (when && (minutes < 720 || !hotAt(minutes, rain, sunAltitude))) return 1;
+    return minutes < BUYERS.late ? most : Math.min(most, 2);
+  }
   /** Who comes to this call, and where each will stand: children first, and then the nearest. */
   private comers(round: Round): Comer[] {
-    const { life, ground, rng, at } = round;
-    const [least, most] = BUYERS.come;
-    const want = least + Math.floor(rng() * (most - least + 1));
+    const { life, ground, rng, at, owner } = round;
+    const most = this.most(owner);
+    // At least half as many, and where one would come at most, often nobody.
+    const want = most - Math.floor(rng() * (1 + (most >> 1 || 1)));
+    const who = owner.config.buyers?.who;
     const { reach } = BUYERS.passing;
     const walkers = life.movers
       .filter((m) => dist(m, scaled(at, life.perMeter)) < reach * life.perMeter)
@@ -325,16 +348,20 @@ export class Buyers {
         const child = walker.group![0]!.figure === 'child';
         return { walker, from, child, way: ground.way(from) };
       })
-      .filter(({ way }) => way <= reach)
+      .filter(({ way, child }) => way <= reach && (!who || child === (who === 'children')))
       .sort((a, b) => a.way - b.way)
-      .slice(0, BUYERS.passing.most);
+      .slice(0, Math.min(want, BUYERS.passing.most));
     const doors = doorsNear(life.geo, life.perMeter, ground, (p) => this.world.open(life, p));
     const homes = doors.filter(() => rng() < BUYERS.home).slice(0, want - walkers.length);
     const neighbors = Array.from({ length: BUYERS.perHouse }, () => homes)
       .flat()
       .slice(0, want - walkers.length)
       .map((from, i) => {
-        const child = i ? rng() < BUYERS.child : !walkers.some((one) => one.child);
+        const child = who
+          ? who === 'children'
+          : i
+            ? rng() < BUYERS.children
+            : !walkers.some((one) => one.child);
         return { walker: undefined, from, child, way: ground.way(from) };
       });
     const all = [...walkers, ...neighbors].sort(
@@ -362,7 +389,7 @@ export class Buyers {
     const { walker, spot } = comer;
     // They walked off meanwhile, or there are too many people here already.
     if (walker ? !this.world.free(life, walker) : life.population >= MAX_TILE_AGENTS) return true;
-    if (this.guests.size >= BUYERS.most) return true;
+    if (this.guests.size >= BUYERS.crowd) return true;
     const pose = walker && life.pose(walker);
     const from = pose ? scaled(pose, 1 / perMeter) : comer.from;
     const path = round.ground.route(from, spot, this.standing(round));
@@ -469,10 +496,9 @@ export class Buyers {
       this.lookForWay(guest);
       return;
     }
-    const { hurry, stroll } = BUYERS;
-    const hurries = guest.goes === 'over' || wet;
-    person.speed =
-      (hurries ? hurry[person.walker.figure === 'child' ? 'child' : 'adult'] : stroll) * perMeter;
+    const fast = guest.goes === 'over' ? paceOf(guest.round.owner) : wet && BUYERS.pace.hurry;
+    const quicker = person.walker.figure === 'child' ? BUYERS.child : 1;
+    person.speed = (fast ? fast * quicker : BUYERS.stroll) * perMeter;
     const [ux, uy] = [(target.x - here.x) / left, (target.y - here.y) / left];
     // Round a corner they do not slow down as for a stop.
     const on = left + (last ? 0 : 1);
