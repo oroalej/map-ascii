@@ -1,0 +1,37 @@
+// @vitest-environment node
+import { expect, it } from 'vitest';
+import { airOf, clearness, habit } from './air';
+
+const air = (hour: number, sunAltitude: number, rain = 0) =>
+  airOf({ minutes: hour * 60, weekday: 1, sunAltitude, rain });
+const noon = air(13, 60);
+const night = air(1, -50);
+
+it('knows the parts of the day', () => {
+  expect(air(6, 3)).toMatchObject({ dawn: 1, dusk: 0, noon: 0, late: 0 });
+  expect(air(18, 3)).toMatchObject({ dawn: 0, dusk: 1 });
+  expect(noon).toMatchObject({ noon: 1, dawn: 0, dusk: 0, late: 0 });
+  expect(night.late).toBe(1);
+  expect(air(7.5, 25).busy).toBeGreaterThan(2 * night.busy);
+});
+
+it('follows the city’s own rhythm', () => {
+  const rhythm = { vehicle: [[0, 0.9]] } as const;
+  expect(airOf({ minutes: 60, weekday: 1, sunAltitude: -50, rain: 0 }, { rhythm }).busy).toBe(0.9);
+});
+
+it('changes who is heard with the hour and the rain', () => {
+  expect(habit('chirp', air(6, 3))).toBeGreaterThan(3 * habit('chirp', noon));
+  expect(habit('chirp', night)).toBe(0);
+  expect(habit('bark', night)).toBeGreaterThan(habit('bark', noon));
+  expect(habit('jeepHorn', night)).toBeLessThan(habit('jeepHorn', noon) / 2);
+  expect(habit('crowd', air(13, 60, 1))).toBeLessThan(habit('crowd', noon));
+  expect(habit('frogs', air(20, -20, 1))).toBeGreaterThan(habit('frogs', air(20, -20)));
+  expect(habit('thunder', noon)).toBe(1);
+});
+
+it('muffles the street in the rain and from far up', () => {
+  expect(clearness(1, noon)).toBe(18_000);
+  expect(clearness(1, air(13, 60, 1))).toBeLessThan(7000);
+  expect(clearness(0, noon)).toBeLessThan(clearness(1, noon) / 2);
+});

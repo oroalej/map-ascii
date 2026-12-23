@@ -15,6 +15,9 @@ const MAX_SHOTS = 12;
 /** Loops with a tune or a beat, whose pitch must not drift. */
 const STEADY: ReadonlySet<LoopName> = new Set(['carnival', 'musicBox', 'drums', 'crossingBell']);
 
+/** The weather itself, which nothing muffles. */
+const OPEN: ReadonlySet<SoundName> = new Set(['rain', 'tinRoof', 'wind', 'thunder']);
+
 type Samples = Float32Array<ArrayBuffer>;
 type Channel = { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode };
 
@@ -78,6 +81,8 @@ class SoundBank {
 export class Player {
   private readonly bank: SoundBank;
   private readonly out: GainNode;
+  /** What everything but the weather is heard through. */
+  private readonly air: BiquadFilterNode;
   private readonly loops = new Map<LoopName, Channel & { quietSince: number | null }>();
   private shots = 0;
 
@@ -95,6 +100,10 @@ export class Player {
     limiter.ratio.value = 8;
     master.connect(limiter).connect(this.context.destination);
     this.out = master;
+    this.air = this.context.createBiquadFilter();
+    this.air.type = 'lowpass';
+    this.air.frequency.value = 18_000;
+    this.air.connect(master);
   }
 
   /** False until the browser lets the page make sound: after the visitor's first click or key. */
@@ -102,12 +111,12 @@ export class Player {
     return this.context.state === 'running' && this.resting === undefined;
   }
 
-  resume() {
+  async resume() {
     if (this.running || this.context.state === 'closed') return;
     clearTimeout(this.resting);
     this.resting = undefined;
     this.out.gain.setTargetAtTime(MASTER_GAIN, this.context.currentTime, FADE);
-    this.context.resume().catch(() => {});
+    await this.context.resume().catch(() => {});
   }
 
   suspend() {
@@ -127,15 +136,23 @@ export class Player {
     this.bank.get(name);
   }
 
-  private channel(buffer: AudioBuffer, gain: number, pan: number): Channel {
+  private channel(name: SoundName, buffer: AudioBuffer, gain: number, pan: number): Channel {
     const source = this.context.createBufferSource();
     source.buffer = buffer;
     const gainNode = this.context.createGain();
     gainNode.gain.value = gain;
     const panNode = this.context.createStereoPanner();
     panNode.pan.value = pan;
-    source.connect(gainNode).connect(panNode).connect(this.out);
+    source
+      .connect(gainNode)
+      .connect(panNode)
+      .connect(OPEN.has(name) ? this.out : this.air);
     return { source, gain: gainNode, pan: panNode };
+  }
+
+  /** Let through what is below `cutoff` Hz (air.ts `clearness`). */
+  setAir(cutoff: number) {
+    this.air.frequency.setTargetAtTime(cutoff, this.context.currentTime, FOLLOW);
   }
 
   /** Bring every loop to its level; the ones left out fade away. */
@@ -146,7 +163,7 @@ export class Player {
       if (!loop) {
         const buffer = this.bank.get(name);
         if (!buffer) continue;
-        loop = { ...this.channel(buffer, 0, pan), quietSince: null };
+        loop = { ...this.channel(name, buffer, 0, pan), quietSince: null };
         loop.source.loop = true;
         loop.source.start(0, Math.random() * buffer.duration);
         this.loops.set(name, loop);
@@ -173,21 +190,29 @@ export class Player {
 
   /** Play a sound once, `delay` seconds from now. */
   play(name: ShotName, { gain, pan }: Level, delay = 0, rate = 1) {
-    const asked = this.context.currentTime;
+    // The context's own clock stands still until the browser lets it run.
+    const asked = performance.now();
+    const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
     const start = (buffer: AudioBuffer) => {
-      const late = this.context.currentTime - asked;
-      if (!this.running || late * 1000 > LATE_MS || this.shots >= MAX_SHOTS) return;
-      const { source, pan: end } = this.channel(buffer, gain, pan);
+      if (!this.running || performance.now() - asked > LATE_MS || this.shots >= MAX_SHOTS) return;
+      const { source, pan: end } = this.channel(name, buffer, gain, pan);
       source.playbackRate.value = rate;
       this.shots++;
       source.onended = () => {
         this.shots--;
         end.disconnect();
       };
-      source.start(Math.max(asked + delay, this.context.currentTime));
+      source.start(this.context.currentTime + due());
     };
     const buffer = this.bank.get(name, start);
     if (buffer) start(buffer);
+  }
+
+  /** Play what answers a click, which may be the very one that lets the page make sound. */
+  async answer(name: ShotName, level: Level, rate: number) {
+    const asked = performance.now();
+    await this.resume();
+    if (performance.now() - asked < LATE_MS) this.play(name, level, 0, rate);
   }
 
   close() {

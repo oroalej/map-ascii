@@ -50,7 +50,13 @@ import {
   type CameraLimits,
 } from './camera';
 import { classesIn, classTally, type RenderClass } from './classes';
-import { classCover, fireworkBursts, fixturePlaces, type Surroundings } from './surroundings';
+import {
+  classCover,
+  fireworkBursts,
+  fixturePlaces,
+  type Interaction,
+  type Surroundings,
+} from './surroundings';
 import { DEFAULT_FONT } from './glyphs/atlas';
 import { cropTint } from './glyphs/select';
 import type { CropPass } from './passes';
@@ -266,7 +272,7 @@ export type { FeatureInfo } from './raster/geometry';
 export type { FixtureVisibility } from './life/fixtures';
 export type { SpeechInView } from './life/speech';
 export type { LifeHover } from './life/hover';
-export type { SoundingAgent, Surroundings } from './surroundings';
+export type { Interaction, SoundingAgent, Surroundings } from './surroundings';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -452,6 +458,8 @@ export type AtlasEventMap = {
     point: [number, number];
     lngLat: [number, number];
   };
+  /** Someone or something simulated answered a click or tap; landmarks answer with `click`. */
+  interact: Interaction;
   /** A flight reached its target (not sent when input cancels it). */
   flyend: CameraState;
   /**
@@ -1520,6 +1528,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       drawnLife = lifeView();
       for (const { tap, action } of taps.consume(drawnLife?.tapReceipts, drawnLife?.generation)) {
+        const [lng, lat] = tap.at;
+        if (action === 'folklore') {
+          const figure = drawnLife?.folklore?.sprites.find((f) => f.id === tap.folklore)?.kind;
+          if (figure) emit('interact', { kind: action, figure, lng, lat });
+        } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
           if (requests.length < 4)
@@ -3368,6 +3381,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             tapFollowed = true;
             startRide(agent);
           }
+          // Whoever was clicked is known at once; the rest answer from the simulation.
+          if (agent) emit('interact', { kind: 'agent', agent, lng: agent.lng, lat: agent.lat });
           taps.add(tap);
           drawDirty = true;
         },

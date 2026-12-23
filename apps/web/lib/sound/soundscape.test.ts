@@ -1,4 +1,4 @@
-import type { Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startSoundscape } from './soundscape';
 
@@ -14,20 +14,36 @@ class FakeContext {
   }
   createGain = () => this.node({ gain: param() });
   createStereoPanner = () => this.node({ pan: param() });
+  createBiquadFilter = () => this.node({ type: '', frequency: param() });
   createDynamicsCompressor = () => this.node({ threshold: param(), knee: param(), ratio: param() });
   createBuffer = () => ({ copyToChannel: vi.fn(), duration: 1 });
   createBufferSource = () => {
-    const source = { loop: false, start: vi.fn(), stop: vi.fn(), playbackRate: param() };
+    const source = this.node({
+      loop: false,
+      start: vi.fn(),
+      stop: vi.fn(),
+      playbackRate: param(),
+    }) as unknown as FakeContext['sources'][number];
     this.sources.push(source);
-    return this.node(source);
+    return source;
   };
   resume = () => ((this.state = 'running'), Promise.resolve());
   suspend = () => ((this.state = 'suspended'), Promise.resolve());
   close = () => ((this.state = 'closed'), Promise.resolve());
 }
 
+const played = () => context.sources.filter((source) => !source.loop).length;
+
 let s: Surroundings;
-const atlas = { getSurroundings: vi.fn(() => s) };
+const handlers = new Map<string, (payload: never) => void>();
+const atlas = {
+  getSurroundings: vi.fn(() => s),
+  on: ((event: string, handler: (payload: never) => void) => {
+    handlers.set(event, handler);
+    return () => handlers.delete(event);
+  }) as Atlas['on'],
+};
+const emit = (event: string, payload: unknown) => handlers.get(event)?.(payload as never);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('Worker', undefined);
@@ -125,6 +141,52 @@ it('plays each firework once as it breaks, and the school bell once at its time'
   expect(context.sources).toHaveLength(1);
   s = { ...s, bursts: [], cover: { building_school: 0.1 } };
   vi.advanceTimersByTime(1000);
-  expect(context.sources).toHaveLength(2);
+  expect(played()).toBe(2);
+  stop();
+});
+
+it('answers a click once, and sounds the horn when its bubble shows on another', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const honk = (id: string, inspectionId: number) => ({
+    ...{ kind: 'vehicle' as const, vehicle: 'car' as const, lng: 0, lat: 0, inspectionId },
+    emoji: { id, subject: 'driver' as const, mood: 'honk' as const },
+  });
+  const agent = honk('a', 1);
+  emit('interact', { kind: 'agent', agent, lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(played()).toBe(1);
+  s = { ...s, agents: [agent] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(1);
+  s = { ...s, agents: [agent, honk('b', 2)] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(2);
+  stop();
+  expect(handlers.size).toBe(0);
+});
+
+it('rings a listed church when it is clicked', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: false }));
+  const life = { sounds: { bells: { places: ['osm:way/1'] } } };
+  const stop = startSoundscape(atlas, 'rung', life, context as unknown as AudioContext);
+  emit('click', { featureId: 'osm:way/2', lngLat: [0, 0] });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(context.sources).toHaveLength(0);
+  emit('click', { featureId: 'osm:way/1', lngLat: [0, 0] });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(context.sources).toHaveLength(1);
+  stop();
+});
+
+it('answers the click that first lets the page make sound', async () => {
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  s = { ...s, rain: 0 };
+  emit('interact', { kind: 'signal', lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(played()).toBe(1);
   stop();
 });

@@ -1,5 +1,6 @@
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { RuntimeLifeSounds } from '@atlas/shared';
+import type { RuntimeCityLife, RuntimeLifeSounds } from '@atlas/shared';
+import { airOf, habit } from './air';
 import type { LoopName, ShotName } from './synth';
 
 /** How loud, 0-1, and where from: -1 (left) to 1 (right). */
@@ -33,6 +34,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   carnival: 0.24,
   musicBox: 0.16,
   drums: 0.6,
+  cityHum: 0.3,
+  wetRoad: 0.16,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -57,6 +60,21 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   airBrake: 0.12,
   twitter: 0.1,
   ghost: 0.25,
+  carHorn: 0.26,
+  truckHorn: 0.34,
+  whoop: 0.1,
+  greeting: 0.2,
+  coins: 0.2,
+  cheer: 0.25,
+  rideBell: 0.15,
+  flame: 0.2,
+  flutter: 0.25,
+  launch: 0.18,
+  grains: 0.25,
+  button: 0.1,
+  screech: 0.2,
+  splash: 0.25,
+  yawn: 0.16,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -130,6 +148,7 @@ const ROOFS = [
   'building_hospital',
   'building_station',
 ] as const;
+const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel'] as const;
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const GREEN = [...TREES, 'grass', 'park', 'shrubs', 'planting', 'farmland'] as const;
 
@@ -142,6 +161,9 @@ export const nearness = (zoom: number) => ramp(13.5, 19, zoom);
 const share = (cover: Surroundings['cover'], classes: readonly (keyof Surroundings['cover'])[]) =>
   classes.reduce((sum, cls) => sum + (cover[cls] ?? 0), 0);
 
+/** How much of a city the view holds, 0-1. */
+const built = (s: Surroundings) => Math.sqrt(clamp(3 * share(s.cover, ROOFS)));
+
 /** A place in half-views from the center: x and y run -1 to 1 across the view. */
 export function offset(bounds: Surroundings['bounds'], lng: number, lat: number): [number, number] {
   const [west, south, east, north] = bounds;
@@ -149,7 +171,8 @@ export function offset(bounds: Surroundings['bounds'], lng: number, lat: number)
 }
 
 /** The sounds the city pack times, and its peddlers who ring a bell. */
-export type LocalSounds = Omit<RuntimeLifeSounds, 'bells'> & { bellRingers?: ReadonlySet<string> };
+export type LocalSounds = Omit<RuntimeLifeSounds, 'bells'> &
+  Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'> & { bellRingers?: ReadonlySet<string> };
 
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
@@ -241,8 +264,9 @@ export function loopLevels(
   heard = crowds(s, local),
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
+  const air = airOf(s, local);
   const set = (name: LoopName, level: number, pan = 0) => {
-    const gain = LOOP_GAIN[name] * clamp(level);
+    const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > 0.004) out.set(name, { gain, pan: pan * 0.7 });
   };
   const near = nearness(s.zoom);
@@ -257,6 +281,10 @@ export function loopLevels(
   const green = share(s.cover, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
   const dry = 1 - 0.8 * s.rain;
+  // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
+  set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
+  const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
+  set('wetRoad', s.rain * near * loudness(wheels));
   set('rain', s.rain * (0.6 + 0.4 * near));
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s.cover, ROOFS)));
   const { cicadas } = local;
@@ -280,11 +308,12 @@ export type Call = { name: ShotName; perMinute: number; pan: number | null; gain
 /** What may call out now, and how often. */
 export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s, local)): Call[] {
   const near = nearness(s.zoom);
+  const air = airOf(s, local);
   const out: Call[] = [];
   for (const [name, { power, pan }] of heard) {
     if (!(name in CALLS_A_MINUTE)) continue;
     const call = name as keyof typeof CALLS_A_MINUTE;
-    const perMinute = Math.min(14, CALLS_A_MINUTE[call] * power);
+    const perMinute = Math.min(14, CALLS_A_MINUTE[call] * power * habit(call, air));
     out.push({ name: call, perMinute, pan, gain: SHOT_GAIN[call] * near });
   }
   const day = ramp(-4, 2, s.sunAltitude);
@@ -317,10 +346,10 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
         pan: null,
         gain: SHOT_GAIN.gecko * (0.3 + 0.7 * close),
       });
-    if (day > 0.5 && green > 0.05)
+    if (day > 0.2 && green > 0.05)
       out.push({
         name: 'chirp',
-        perMinute: LEAF_BIRDS_A_MINUTE * clamp(2 * green),
+        perMinute: LEAF_BIRDS_A_MINUTE * clamp(2 * green) * habit('chirp', air),
         pan: null,
         gain: SHOT_GAIN.chirp * close,
       });

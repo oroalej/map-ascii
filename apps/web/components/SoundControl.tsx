@@ -12,7 +12,9 @@ export function SoundControl({
   life,
 }: {
   city: string;
-  life?: Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers'> | undefined;
+  life?:
+    | Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers' | 'rhythm' | 'rhythm_days'>
+    | undefined;
 }) {
   const enabled = useSoundStore((s) => s.enabled);
   const atlas = useAtlasInstance((s) => s.atlas);
@@ -44,7 +46,7 @@ export function SoundControl({
       type="button"
       className={`${styles.button} ${styles.toggle}`}
       aria-pressed={enabled}
-      title="Simulated sounds of what is in view: traffic, animals, bells, water, rain"
+      title="Simulated sounds of what is in view and of what you click, by weather and time of day"
       onClick={() => setSound(!enabled)}
     >
       Sound

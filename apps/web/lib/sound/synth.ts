@@ -35,6 +35,8 @@ export const LOOP_NAMES = [
   'carnival',
   'musicBox',
   'drums',
+  'cityHum',
+  'wetRoad',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -59,6 +61,21 @@ export const SHOT_NAMES = [
   'airBrake',
   'twitter',
   'ghost',
+  'carHorn',
+  'truckHorn',
+  'whoop',
+  'greeting',
+  'coins',
+  'cheer',
+  'rideBell',
+  'flame',
+  'flutter',
+  'launch',
+  'grains',
+  'button',
+  'screech',
+  'splash',
+  'yawn',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];

@@ -9307,6 +9307,8 @@ export type VisibleAgent = {
    * [lng, lat] points, its cells painted in turn from `paints`, and a glyph at its tip.
    */
   line?: LifeLineShape;
+  /** Dogs and cats: lying down or pausing, so a tap wakes them. */
+  resting?: boolean;
   /** Birds: which wing glyph (0 or 1). */
   flap: number;
   /** Birds: their species and pose (life/birds.ts); `ahead` is where they face. */
@@ -14077,6 +14079,7 @@ export class LifeWorld {
             ahead,
             paint: m.paint,
             flap,
+            ...((m.lying || m.pause > 0) && { resting: true }),
           });
         } else {
           push(m, {

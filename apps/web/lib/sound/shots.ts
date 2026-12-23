@@ -1,6 +1,7 @@
 import {
   at,
   between,
+  bubble,
   buffer,
   type Build,
   type Curve,
@@ -611,6 +612,286 @@ export const SHOTS: Record<ShotName, Build> = {
       900,
       false,
     );
+  },
+
+  // A car's twin disc horns, a third apart: a friendly double tap.
+  carHorn(rand) {
+    const out = buffer(0.75);
+    for (const [time, seconds] of [
+      [0.01, 0.12],
+      [0.2, 0.42],
+    ] as const)
+      for (const f of [415, 510]) horn(out, time, seconds, f, rand, 2700);
+    return out;
+  },
+
+  // A bus or truck's air horn: two deep trumpets, one long push.
+  truckHorn(rand) {
+    const out = buffer(1.35);
+    for (const [f, level] of [
+      [196, 1],
+      [247, 0.8],
+    ] as const)
+      voice(out, 0.01, 0.95, rand, {
+        pitch: [0, f * 0.94, 0.08, f, 0.92, f, 1, f * 0.96],
+        amp: [0, 0, 0.05, level, 0.9, 0.9 * level, 1, 0],
+        formants: [
+          [f * 2, 0.9, 1],
+          [980, 1.2, 1.2],
+          [2100, 1.5, 0.9],
+        ],
+        breath: 0.08,
+        rasp: 0.05,
+      });
+    return echo(
+      out,
+      [
+        [0.09, 0.16],
+        [0.21, 0.1],
+      ],
+      1400,
+      false,
+    );
+  },
+
+  // One quick whoop of a siren: up, and a short fall.
+  whoop() {
+    const out = buffer(0.95);
+    tone(
+      out,
+      0.01,
+      0.75,
+      [0, 560, 0.7, 1380, 1, 980],
+      [0, 0, 0.06, 0.9, 0.75, 1, 1, 0],
+      [1, 0, 0.4, 0, 0.22, 0, 0.12],
+    );
+    return echo(
+      out,
+      [
+        [0.061, 0.2],
+        [0.137, 0.12],
+      ],
+      1800,
+      false,
+    );
+  },
+
+  // Someone looks up and greets: a bright, wordless "uh-oy!", low and then up.
+  greeting(rand) {
+    const out = buffer(0.62);
+    voice(out, 0.01, 0.15, rand, {
+      pitch: [0, 165, 1, 178],
+      amp: [0, 0, 0.3, 0.55, 0.75, 0.4, 1, 0],
+      formants: [
+        [560, 5, 1],
+        [1180, 6, 0.6],
+        [2500, 6, 0.3],
+      ],
+      breath: 0.1,
+      rasp: 0.1,
+    });
+    voice(out, 0.17, 0.38, rand, {
+      pitch: [0, 205, 0.35, 262, 1, 188],
+      amp: [0, 0, 0.12, 1, 0.55, 0.75, 1, 0],
+      formants: [
+        [[0, 520, 0.45, 480, 1, 330], 5, 1],
+        [[0, 900, 0.45, 1050, 1, 2150], 6, 0.75],
+        [2650, 6, 0.35],
+      ],
+      breath: 0.08,
+      rasp: 0.08,
+    });
+    return out;
+  },
+
+  // Change for a snack: a few coins drop into a palm and settle.
+  coins(rand) {
+    const out = buffer(0.8);
+    for (const [time, level] of [
+      [0.01, 0.8],
+      [0.09, 1],
+      [0.15, 0.55],
+      [0.27, 0.7],
+      [0.31, 0.35],
+    ] as const) {
+      const f = between(rand, 3300, 4300);
+      for (const [ratio, decay, gain] of [
+        [1, 0.07, 1],
+        [1.48, 0.05, 0.7],
+        [2.07, 0.03, 0.5],
+      ] as const)
+        strike(out, time, f * ratio, decay * between(rand, 0.7, 1.2), gain * level, false);
+    }
+    return out;
+  },
+
+  // A small crowd cheers: a dozen voices that start and stop apart, over clapping.
+  cheer(rand) {
+    const out = buffer(2.3);
+    for (let k = 0; k < 14; k++) {
+      const f = between(rand, 170, 400);
+      const g = between(rand, 0.3, 0.75);
+      const open = between(rand, 620, 880);
+      voice(out, 0.02 + 0.3 * rand(), between(rand, 1.1, 1.8), rand, {
+        pitch: [0, f * 0.85, 0.25, f * 1.15, 0.6, f * 1.08, 1, f * 0.8],
+        amp: [0, 0, 0.2, g, 0.6, g * 0.8, 1, 0],
+        formants: [
+          [open, 4, 1],
+          [open * 1.75, 5, 0.7],
+          [2800, 5, 0.3],
+        ],
+        breath: 0.25,
+        rasp: 0.25,
+      });
+    }
+    const palm = filter(noise(8192, rand), 'band', 1500, 0.9);
+    for (let k = 0; k < 70; k++) {
+      const t = 0.1 + 2 * rand();
+      puff(out, palm, t, 0.0005, 0.006, 1.1 * rand() * Math.min(1, (2.3 - t) * 1.2), rand);
+    }
+    return out;
+  },
+
+  // The ride man's bell before the wheel speeds up: "ding-ding!".
+  rideBell() {
+    const out = buffer(1.5);
+    for (const time of [0.01, 0.2])
+      for (const [f, decay, level] of [
+        [1245, 0.32, 1],
+        [1251, 0.3, 0.6],
+        [3110, 0.14, 0.6],
+        [5610, 0.05, 0.35],
+      ] as const)
+        strike(out, time, f, decay, level, false);
+    return out;
+  },
+
+  // A candle flares: a soft puff of flame and a few ticks of the wick.
+  flame(rand) {
+    const out = buffer(0.9);
+    const air = filter(noise(out.length, rand), 'low', [0, 300, 0.2, 1100, 1, 260], 0.7, false);
+    const amp: Curve = [0, 0, 0.14, 1, 0.4, 0.4, 1, 0];
+    const flicker = swell(out.length, 14, rand);
+    for (let i = 0; i < out.length; i++)
+      out[i] = air[i]! * at(amp, i / out.length) * (0.6 + 0.6 * flicker[i]!);
+    const tick = filter(noise(8192, rand), 'band', 3400, 1);
+    for (let k = 0; k < 6; k++)
+      puff(out, tick, between(rand, 0.12, 0.7), 0.0003, 0.002, between(rand, 0.2, 0.6), rand);
+    return out;
+  },
+
+  // Birds burst out of a tree: many wings at once, each beat a soft clap, thinning as they go.
+  flutter(rand) {
+    const out = buffer(1.4);
+    const feather = filter(noise(16384, rand), 'band', 1250, 0.6);
+    for (let bird = 0; bird < 7; bird++) {
+      const beat = between(rand, 0.055, 0.085);
+      const level = between(rand, 0.4, 1);
+      for (let t = 0.01 + 0.18 * rand(); t < 1.2; t += beat * between(rand, 0.93, 1.07))
+        puff(out, feather, t, 0.008, 0.012, level * (1 - t / 1.3), rand);
+    }
+    return out;
+  },
+
+  // A firework goes up: the thump of the tube, then a thin whistle that climbs away.
+  launch(rand) {
+    const out = buffer(1.5);
+    const low = filter(noise(8192, rand), 'low', 500, 0.7);
+    strike(out, 0.01, 95, 0.05, 0.7, false);
+    puff(out, low, 0.01, 0.002, 0.04, 1.6, rand);
+    tone(
+      out,
+      0.07,
+      1.3,
+      [0, 1150, 0.6, 2300, 1, 2700],
+      [0, 0, 0.1, 0.4, 0.5, 0.26, 1, 0],
+      [1, 0.2],
+    );
+    const hiss = filter(noise(out.length, rand), 'band', 3600, 0.7, false);
+    const amp: Curve = [0, 0, 0.06, 0.3, 0.5, 0.14, 1, 0];
+    return mix(
+      out,
+      hiss.map((v, i) => v * at(amp, i / out.length)),
+    );
+  },
+
+  // A handful of rice thrown on the ground: a shower of tiny ticks.
+  grains(rand) {
+    const out = buffer(0.7);
+    const tick = filter(noise(8192, rand), 'band', 4600, 0.8);
+    for (let k = 0; k < 190; k++) {
+      const t = 0.01 + 0.6 * rand() ** 1.7;
+      puff(out, tick, t, 0.0003, between(rand, 0.0008, 0.003), between(rand, 0.15, 1), rand);
+    }
+    return out;
+  },
+
+  // The push button at a crossing: a click, and the box's short beep.
+  button(rand) {
+    const out = buffer(0.42);
+    const click = filter(noise(8192, rand), 'band', 2200, 1);
+    puff(out, click, 0.01, 0.0004, 0.004, 1.5, rand);
+    puff(out, click, 0.09, 0.0004, 0.003, 0.8, rand);
+    tone(out, 0.14, 0.2, 1480, [0, 0, 0.06, 0.45, 0.9, 0.4, 1, 0], [1, 0, 0.18]);
+    return out;
+  },
+
+  // Something with wings that is no bird: a hoarse shriek that tears upward and falls.
+  screech(rand) {
+    const out = buffer(1.5);
+    for (const [f, level] of [
+      [1, 1],
+      [1.06, 0.6],
+    ] as const)
+      voice(out, 0.01, 1, rand, {
+        pitch: [0, 620 * f, 0.2, 1180 * f, 0.55, 1020 * f, 1, 480 * f],
+        amp: [0, 0, 0.08, level, 0.55, 0.8 * level, 1, 0],
+        formants: [
+          [1500, 2.5, 1],
+          [2900, 3, 0.9],
+          [4200, 3, 0.4],
+        ],
+        breath: 0.6,
+        rasp: 0.9,
+      });
+    return echo(
+      out,
+      [
+        [0.13, 0.25],
+        [0.29, 0.16],
+      ],
+      1600,
+      false,
+    );
+  },
+
+  // A dog wakes and yawns: a thin squeak that slides up, opens wide and sinks into a sigh.
+  yawn(rand) {
+    const out = buffer(0.95);
+    voice(out, 0.01, 0.85, rand, {
+      pitch: [0, 520, 0.3, 860, 0.55, 780, 1, 330],
+      amp: [0, 0, 0.25, 0.7, 0.5, 1, 0.75, 0.4, 1, 0],
+      formants: [
+        [[0, 600, 0.45, 1150, 1, 620], 3, 1],
+        [[0, 1700, 0.45, 2300, 1, 1500], 4, 0.6],
+      ],
+      breath: 0.45,
+      rasp: 0.2,
+    });
+    return out;
+  },
+
+  // An oar slaps the water: a wide splash, then the drops and bubbles it leaves.
+  splash(rand) {
+    const out = buffer(1.1);
+    const water = filter(noise(16384, rand), 'band', 1100, 0.45);
+    puff(out, water, 0.01, 0.006, 0.07, 1.5, rand);
+    puff(out, water, 0.11, 0.03, 0.12, 0.6, rand);
+    for (let k = 0; k < 26; k++) {
+      const t = 0.06 + 0.8 * rand() ** 1.5;
+      bubble(out, t, between(rand, 500, 2400), between(rand, 0.08, 0.4) * (1 - t));
+    }
+    return out;
   },
 };
 

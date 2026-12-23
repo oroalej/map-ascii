@@ -174,3 +174,22 @@ it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their
   expect(called(day)).toBe(false);
   expect(called({ ...day, minutes: 60, sunAltitude: -40 })).toBe(true);
 });
+
+it('hums like a city from afar by its own rhythm, and hisses over wet streets', () => {
+  const far = scene({ zoom: 14, cover: { building: 0.4 }, minutes: 7.5 * 60 });
+  expect(gain('cityHum', far)).toBeGreaterThan(1.5 * gain('cityHum', { ...far, minutes: 60 }));
+  expect(gain('cityHum', far)).toBeGreaterThan(gain('cityHum', { ...far, zoom: 19 }));
+  expect(gain('cityHum', { ...far, cover: { farmland: 1 } })).toBe(0);
+  const street = scene({ agents: [agent('car')] });
+  expect(gain('wetRoad', street)).toBe(0);
+  expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
+});
+
+it('hears more dogs and fewer horns late at night', () => {
+  const agents = [agent('jeepney'), { ...agent(undefined), kind: 'dog' as const }];
+  const rate = (name: string, over: Partial<Surroundings>) =>
+    calls(scene({ agents, ...over })).find((c) => c.name === name)!.perMinute;
+  const night = { minutes: 60, sunAltitude: -50 };
+  expect(rate('bark', night)).toBeGreaterThan(rate('bark', {}));
+  expect(rate('jeepHorn', night)).toBeLessThan(rate('jeepHorn', {}));
+});

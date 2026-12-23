@@ -76,6 +76,28 @@ function wail(
 }
 
 export const LOOPS: Record<LoopName, Build> = {
+  // A whole city from far off: hundreds of engines run together into a low, slowly heaving roar.
+  cityHum(rand) {
+    const n = buffer(6).length;
+    const near = swell(n, 4, rand);
+    const far = swell(n, 6, rand);
+    const roar = filter(filter(noise(n, rand), 'low', 210, 0.6), 'high', 60, 0.6);
+    const tires = filter(noise(n, rand), 'band', 620, 0.6);
+    return roar.map((v, i) => v * (0.7 + 0.5 * near[i]!) + tires[i]! * (0.05 + 0.06 * far[i]!));
+  },
+
+  // Tires on a wet street: they throw the film of water up in a wide hiss, wave after wave.
+  wetRoad(rand) {
+    const n = buffer(5).length;
+    const pass = swell(n, 5, rand);
+    const spray = filter(filter(noise(n, rand), 'high', 1100, 0.6), 'low', 6500, 0.6);
+    const film = filter(noise(n, rand), 'band', 750, 0.8);
+    const flicker = swell(n, 60, rand);
+    return spray.map(
+      (v, i) => (v * (0.8 + 0.3 * flicker[i]!) + film[i]! * 0.5) * (0.35 + 0.65 * pass[i]! ** 2),
+    );
+  },
+
   // Steady rain: far drops merge into a hiss; near ones tick on leaves and roofs or plink in puddles.
   rain(rand) {
     const out = filter(noise(buffer(5).length, rand), 'high', 500, 0.5);

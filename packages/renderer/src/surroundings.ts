@@ -1,8 +1,10 @@
 import { renderClasses, type RenderClass } from './classes';
 import type { ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
+import type { FolkloreSprite } from './life/folklore';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
+import type { TapAction } from './life/tap';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -48,7 +50,16 @@ export type SoundingAgent = Pick<
   | 'beacon'
   | 'peddler'
   | 'fieldLabel'
+  | 'emoji'
+  | 'inspectionId'
+  | 'resting'
 >;
+/** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
+export type Interaction = { lng: number; lat: number } & (
+  | { kind: 'agent'; agent: SoundingAgent }
+  | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+  | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
+);
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';
   lng: number;
