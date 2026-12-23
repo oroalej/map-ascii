@@ -255,7 +255,8 @@ it('lets rain fall as characters that lean with the wind', () => {
 it('dries the grass by the day of the year, where on the ground it lies', () => {
   const { pass } = setup();
   pass(view());
-  expect(uniforms().pick).toMatchObject({ u_straw: 0, u_meterOrigin: [0, 0] });
+  // While nothing is dry the weeds are left out too: there are only dry ones.
+  expect(uniforms().pick).toMatchObject({ u_straw: 0, u_weeds: 0, u_meterOrigin: [0, 0] });
   const weather = {
     rain: 0,
     wind: null,
@@ -266,9 +267,12 @@ it('dries the grass by the day of the year, where on the ground it lies', () => 
   pass(view(), 'Mono', { weather });
   expect(uniforms().pick).toMatchObject({
     u_straw: 0.4,
+    u_weeds: 0.7,
     u_meterOrigin: [12, 34],
     u_meterStep: [0.5, 0.9],
   });
+  pass(view({ camera: { lat: 13.62, lng: 123.19, zoom: 12.6 } }), 'Mono', { weather });
+  expect(uniforms().pick).toMatchObject({ u_straw: 0.4, u_weeds: 0 });
 });
 
 it("draws over the ground's characters before they are printed", () => {

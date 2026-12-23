@@ -149,7 +149,8 @@ export const MOST_TREE_SPECIES = 8;
 
 /**
  * One of the trees a look stands for, and its year. The map rarely knows a tree's species, so which
- * tree is which is illustrative; what each kind does and when carries a source.
+ * tree is which is illustrative; what each kind does and when carries a source. Palms and conifers
+ * have no year: their fronds and needles are drawn the same in every month.
  */
 export type TreeSpecies = {
   name: string;

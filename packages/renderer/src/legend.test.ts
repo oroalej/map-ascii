@@ -656,6 +656,18 @@ it('tells shops by their awnings, furniture by its drawing, and names what grows
   expect(plants.focus).toBeUndefined();
 });
 
+it('lists the dry weeds of open ground, which has no class of its own', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 15, ['building'], { inView: looking(...seen) });
+  expect(of().map(({ id }) => id)).toEqual(['class:building']);
+  const line = of('weeds').at(-1)!;
+  expect(line).toMatchObject({ id: 'info:weeds', label: 'Dry weeds on open ground (illustrative)' });
+  expect(legendGroup(line)).toBe('Map');
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+  expect(red).toBeGreaterThan(green!);
+  expect(green).toBeGreaterThan(blue!);
+});
+
 it('names the kinds of tree in flower in one line, in the color of the first', () => {
   const inView = { ...looking(), blooms: [{ name: 'Fire tree', color: 0xff4a1f }, { name: 'Narra', color: 0xffd21f }] }; // prettier-ignore
   const of = (zoom: number) => legendEntries('dark', zoom, ['tree'], { inView });

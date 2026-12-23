@@ -9,7 +9,7 @@
  * - `asciiFragment` prints them.
  */
 import { FAR, LINES, RAMPS, Stuff } from '../characters';
-import { classId, MAX_CLASSES } from '../classes';
+import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
@@ -17,7 +17,7 @@ import { patchGlsl } from '../life/patches';
 import { siltGlsl } from '../life/river-look';
 import { skyNoiseGlsl } from '../life/sky';
 import { RAIN } from '../life/wind';
-import { DRIES, strawGlsl } from '../life/year';
+import { strawGlsl, TURN } from '../life/year';
 import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
@@ -55,6 +55,7 @@ uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how color
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
 uniform vec2 u_meterStep;
+uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
 ${cellHashGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
@@ -101,22 +102,18 @@ void main() {
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
-  // Dry grass, in its patches. Open ground has weeds in some, but where it is only a gap between houses.
+  // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
+  // where it is no more than a gap between houses.
   int cls = classAt(mid);
-  bool lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = cls == 0 || cls == ${classId('terrain')};
+  bool lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
   if (lawn || weeds) {
     vec2 x = vec2(2.0 * u_box.x, 0.0), y = vec2(0.0, 1.3 * u_box.y);
     ivec4 beside = ivec4(stuffAt(mid + x), stuffAt(mid - x), stuffAt(mid + y), stuffAt(mid - y));
-    weeds = weeds && beside == ivec4(${Stuff.earth});
-    if (lawn || weeds) {
-      float late = driesAt(u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep), own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
-      float dries = weeds ? ${float(DRIES.weeds)} : driesHow(cls);
-      weeds = weeds && late + 0.3 * own < 0.7;
-      if (weeds) stuff = ${Stuff.grass};
-      // Water keeps its banks green.
-      if (any(equal(beside, ivec4(${Stuff.water})))) dries *= 0.5;
-      if ((lawn || weeds) && strawOf(late, dries) > own) stuff = ${Stuff.straw};
-    }
+    float late = driesAt(u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep), own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
+    // Water keeps its banks green.
+    float dries = driesHow(cls) * (any(equal(beside, ivec4(${Stuff.water}))) ? 0.5 : 1.0);
+    weeds = weeds && beside == ivec4(${Stuff.earth}) && late + ${float(TURN)} * own < u_weeds;
+    if (weeds || (lawn && strawOf(late, dries) > own)) stuff = ${Stuff.straw};
   }
   bool narrow = stuff == ${Stuff.lane};
   int here = ground(stuff);
@@ -141,7 +138,7 @@ void main() {
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
-  if (weeds) light *= here == ${Stuff.straw} ? 0.75 : 0.55;
+  if (weeds) light *= 0.75;
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
   if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
@@ -188,7 +185,7 @@ void main() {
     )};
     // Paving is laid, so its characters repeat; everything else is scattered.
     float grain = stuff == ${Stuff.paving} ? ((site.x % 4 == 0) != (site.y % 2 == 0) ? 0.8 : 0.2) : die;
-    float level = light * ${LONGEST}.0 + (grain - 0.5) * (weeds || stuff == ${Stuff.straw} ? 5.0 : 1.6);
+    float level = light * ${LONGEST}.0 + (grain - 0.5) * (stuff == ${Stuff.straw} ? 5.0 : 1.6);
     if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
     // A house is a block of its roof's color, all alike, so the streets show between them.
     else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};

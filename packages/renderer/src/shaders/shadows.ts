@@ -104,7 +104,7 @@ void main() {
   } else {
     float radius = max(a_who.z * u_place.x / u_perMeter, u_least);
     float high = a_who.w;
-    uint seed = uint(a_more.x + 0.5);
+    uint seed = uint(a_more.x);
     int kind = int(a_more.y + 0.5);
     if (u_cast == 2) {
       // The same trees as the crowns' (shaders/trees.ts).

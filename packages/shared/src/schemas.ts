@@ -1400,17 +1400,28 @@ const MistSchema = z.strictObject({
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */
 const monthly = (value = share) => z.array(value).length(12);
-const dye = z.string().regex(/^#[0-9a-f]{6}$/, 'expected a color as #rrggbb');
+const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
 
-const TreeSpeciesSchema = z.strictObject({
-  name: z.string().min(1),
-  look: z.enum(TREE_LOOKS),
-  share: z.number().gt(0).max(1),
-  flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
-  leaves: monthly().optional(),
-  turning: z.strictObject({ color: dye, months: monthly() }).optional(),
-  source: z.string().min(1),
-}) satisfies z.ZodType<TreeSpecies>;
+const TreeSpeciesSchema = z
+  .strictObject({
+    name: z.string().min(1),
+    look: z.enum(TREE_LOOKS),
+    share: z.number().gt(0).max(1),
+    flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
+    leaves: monthly().optional(),
+    turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((kind, ctx) => {
+    if (kind.look !== 'palm' && kind.look !== 'needle') return;
+    for (const field of ['flowers', 'leaves', 'turning'] as const)
+      if (kind[field])
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'palms and conifers are drawn the same all year',
+        });
+  }) satisfies z.ZodType<TreeSpecies>;
 
 const SpeciesListSchema = z
   .array(TreeSpeciesSchema)

@@ -3,17 +3,19 @@
  * (`YearNow.river`, life/year.ts): −1 at its lowest, 0 at the banks, 1 at its fullest. The tile
  * worker lays a strip of quads along each bank for both (raster/banks.ts); the map draws them as far
  * as the level goes (shaders/cell.ts), and what is not drawn from the map's cells asks here, of the
- * very same quads, so that a boat, a bird and the picture agree on where the water ends.
+ * very same quads, so that a bird, whoever is set down there and the picture agree on where the water
+ * ends.
  *
  * Everything is in a tile's own units and has no state: `banks` is `LifeGeometry.banks`, or
- * undefined where a tile has no river. A tile knows the banks inside it and a little past its edges,
- * so ask the tile that a place is in.
+ * undefined where a tile has no river. A tile has the banks that lie in it, and what they bare or
+ * cover may reach into the next: near an edge, ask that one too.
  */
 export { BED_RISE_M, BROOK_GRAVEL, RiverPart, riverTone, siltGlsl } from './river-look';
 
 /**
  * Numbers a sample of a bank: the bank itself, x and y; the water's edge at its lowest, and at its
- * fullest; how much of a sandbar it is there, 0–1; and 1 for the first sample of a bank.
+ * fullest; how much of a sandbar it is there, 0–1; and 1 where no strip leads to it from the sample
+ * before, at the start of a bank and in the tile's margin.
  */
 export const BANK_STRIDE = 8;
 

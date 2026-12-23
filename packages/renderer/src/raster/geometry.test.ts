@@ -2295,8 +2295,17 @@ describe('a river’s banks', () => {
   const river = { id: 'osm:way/1', class: 'water_area', kind: 'natural=water' };
   const pond = { id: 'osm:way/2', class: 'water_area', kind: 'natural=water' };
   const middle = { id: 'osm:way/3', class: 'water_river', kind: 'waterway=river' };
-  const build = (features: TileFeatureLike[], z = 16) =>
-    buildTileGeometry({ water: layer(features) }, createIdRegistry(), { ...tile, z }, z);
+  const build = (features: TileFeatureLike[], rises = true) =>
+    buildTileGeometry(
+      { water: layer(features) },
+      createIdRegistry(),
+      tile,
+      16,
+      true,
+      false,
+      false,
+      rises,
+    );
 
   it('go with the tile and with Life, for the river and not for the pond beside it', () => {
     const geometry = build([
@@ -2315,10 +2324,34 @@ describe('a river’s banks', () => {
     expect(new Set(buffers).size).toBe(buffers.length);
   });
 
-  it('are not there without a river', () => {
+  it('are not there without a river, nor for a pond across the edge of a tile that has one', () => {
     const { banks, life } = build([feature(3, pond, [square(500, 500, 200)])]);
     expect(banks).toBeUndefined();
     expect(life.banks).toBeUndefined();
+    const edge = feature(3, pond, [square(4000, 500, 176)]);
+    expect(build([edge]).banks).toBeUndefined();
+    const both = build([edge, feature(3, river, [across]), feature(2, middle, [line])]);
+    expect(both.banks!.ids).not.toContain(1);
+    expect(both.banks!.ids).toContain(2);
+  });
+
+  it('are empty where a river is only a line, which tells the map to draw it again', () => {
+    const { banks, life } = build([feature(2, middle, [line])]);
+    expect(banks).toMatchObject({ bed: 0 });
+    expect(banks!.indices).toHaveLength(0);
+    expect(life.banks).toBeUndefined();
+  });
+
+  it('are left out where the city’s rivers stay as they are, and theirs is any water', () => {
+    const still = build(
+      [feature(3, river, [across]), feature(2, middle, [line.map(([x, y]) => [x, y + 900])])],
+      false,
+    );
+    expect(still.banks).toBeUndefined();
+    expect(still.life.banks).toBeUndefined();
+    for (const { meta } of [still.fills, still.lines, still.points])
+      expect(meta.filter((_, i) => i % 4 === 3)).not.toContain(RiverPart.brook);
+    expect(still.fills.meta.filter((_, i) => i % 4 === 3).every((part) => part === 0)).toBe(true);
   });
 
   it('mark the water of a river, and where it is no more than a line', () => {

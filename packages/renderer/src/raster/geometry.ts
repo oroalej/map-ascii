@@ -281,7 +281,10 @@ export type TileGeometry = GroundGeometry & {
   walls?: Int16Array;
   /** Where its street paint and other small things are (raster/tile-marks.ts), for the legend. */
   marks?: Float32Array;
-  /** What its rivers leave dry when they are low, and cover when they are high (raster/banks.ts). */
+  /**
+   * What its rivers leave dry when they are low, and cover when they are high (raster/banks.ts):
+   * empty where they are only lines, which have their gravel in the cells.
+   */
   banks?: BankMesh;
   /** Whether any of it is mapped woods, which the tree layer fills. */
   woods?: true;
@@ -992,6 +995,8 @@ export function buildTileGeometry(
   fireworks = true,
   folklore = false,
   harvest = false,
+  /** Whether the city's rivers fall and rise (`climate.rivers`): without it they are any water. */
+  risingRivers = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1058,8 +1063,8 @@ export function buildTileGeometry(
   const riverLines = features.flatMap(({ feature, rings }) =>
     feature.type === 2 && feature.properties.class === 'water_river' ? rings : [],
   );
-  /** The waters those run through, or that run out of the tile. */
-  const riverAreas = features.flatMap(({ feature, rings }) =>
+  /** The waters that are theirs (raster/banks.ts `isRiver`). */
+  const riverAreas = (risingRivers ? features : []).flatMap(({ feature, rings }) =>
     feature.type === 3 &&
     feature.properties.class === 'water_area' &&
     feature.properties.region !== true
@@ -1069,6 +1074,7 @@ export function buildTileGeometry(
       : [],
   );
   const rivers: River[] = [];
+  let brooks = false;
 
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {
@@ -1550,6 +1556,7 @@ export function buildTileGeometry(
             });
         // Past where a river is mapped from bank to bank, its line is all there is of it.
         const brook = (a: TilePoint, b: TilePoint) =>
+          risingRivers &&
           className === 'water_river' &&
           !riverAreas.some((polygon) =>
             insidePolygon(polygon, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
@@ -1567,6 +1574,7 @@ export function buildTileGeometry(
             const a = line[i - 1]!;
             const b = line[i]!;
             const part = brook(a, b);
+            brooks ||= part > 0;
             vertex(lines, a, part);
             vertex(lines, b, part);
             if (strips && unitMeters && width > 0 && !carriageway)
@@ -2050,7 +2058,7 @@ export function buildTileGeometry(
   return {
     ...own,
     ...(marks ? { marks } : {}),
-    ...(river ? { banks: bankMesh(banks, unitMeters!) } : {}),
+    ...(river || brooks ? { banks: bankMesh(banks, unitMeters ?? 1) } : {}),
     crowns: {
       ...crowns.finish(),
       indices: Uint32Array.from(crowns.indices),

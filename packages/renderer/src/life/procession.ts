@@ -8,7 +8,8 @@
  *
  * It moves the way a towed procession does: in surges, with halts along the way, the lead
  * boats setting off first and the pagoda and the flotilla following a moment later, and every
- * boat swaying a little on its own.
+ * boat swaying a little on its own. The banks it keeps to are the mapped ones, so the river stands
+ * at those while it plays, whatever the month (river-look.ts `riverWhile`).
  */
 import {
   nthWeekdayDay,

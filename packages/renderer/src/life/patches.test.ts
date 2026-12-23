@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { cellHashGlsl } from '../shaders/hash';
-import { driesAt, patchGlsl, strawAround } from './patches';
+import { driesAt, patchGlsl, strawAround, weedsDry } from './patches';
 import { SKY, skyNoiseGlsl, type Meters } from './sky';
 import { DRIES, driesHow, strawGlsl } from './year';
 
@@ -60,6 +60,20 @@ it('takes rough grass before a lawn, and a lawn before a pitch or a bed', () => 
   const at: Meters = [100, 200];
   const dries = (cls: 'grass' | 'pitch') => strawAround({ share: 0.5, at }, 40, 3, cls);
   expect(dries('grass')).toBeGreaterThanOrEqual(dries('pitch'));
+});
+
+it('has no weeds from afar but those that have dried, and none before the houses are there', () => {
+  for (const zoom of [8, 13.5, 16, 20]) expect(weedsDry(0, zoom)).toBe(0);
+  const shares = [0, 0.1, 0.3, 0.5, 1].map((share) => weedsDry(share, 16));
+  expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  // About half of the ground at most, by the driest month and after.
+  expect(shares.slice(-2)).toEqual([0.7, 0.7]);
+  // Houses fade in up to z13; until then a whole town would be open ground.
+  const zooms = [11.85, 12.6, 13, 13.2, 13.5].map((zoom) => weedsDry(0.5, zoom));
+  expect(zooms.slice(0, 3)).toEqual([0, 0, 0]);
+  expect(zooms[3]).toBeGreaterThan(0);
+  expect(zooms[3]).toBeLessThan(zooms[4]!);
+  expect(zooms[4]).toBe(0.7);
 });
 
 it('declares what it needs once, however often a shader brings it along', () => {

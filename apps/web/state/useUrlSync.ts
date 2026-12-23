@@ -36,6 +36,11 @@ function restoreSelection(sel: string | null = null) {
   if (isPastId(sel)) timelineControls.open();
 }
 
+/** Only a month that differs: whatever is set in the life store ends the people's talk (`setLife`). */
+function showMonth(month: number | undefined) {
+  if (useLifeStore.getState().month !== month) useLifeStore.setState({ month });
+}
+
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 /**
@@ -52,7 +57,7 @@ export function attachUrlSync() {
   tourControls.restoreFromUrl(initial.tour ?? null, initial.step ?? 0);
   restoreSelection(initial.sel);
   if (initial.year !== undefined) timelineControls.setYear(initial.year, { animate: false });
-  useLifeStore.setState({ month: initial.month });
+  showMonth(initial.month);
 
   let timer: number | undefined;
   /** Set while applying Back/Forward, so that doesn't push a new entry. */
@@ -113,7 +118,7 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       restoreSelection(params.sel);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
-      useLifeStore.setState({ month: params.month });
+      showMonth(params.month);
     } finally {
       fromHistory = false;
     }

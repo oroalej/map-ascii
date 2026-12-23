@@ -3,6 +3,7 @@ import { classId } from '../classes';
 import { bankMesh, packBanks, riverBanks } from '../raster/banks';
 import { EXTENT, insidePolygon, metersPerUnit } from '../raster/tile-space';
 import { drawnBack, edgeShift, isBed, isFlooded, risen, riverTone } from './river-level';
+import { riverWhile } from './river-look';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const unitMeters = metersPerUnit(tile);
@@ -93,6 +94,16 @@ it('moves the edge the way the water goes, as far as the picture does', () => {
   expect(isFlooded(undefined, 2048, 2048, 1)).toBe(false);
 });
 
+it('stands at its mapped banks while boats go by them, in a procession or a story', () => {
+  for (const river of [-1, -0.3, 0, 0.5]) {
+    expect(riverWhile(river, undefined, false)).toBe(river);
+    // On land the water is nothing to it.
+    expect(riverWhile(river, 'parade', false)).toBe(river);
+    expect(riverWhile(river, 'fluvial', false)).toBe(0);
+    expect(riverWhile(river, undefined, true)).toBe(0);
+  }
+});
+
 it('keeps to its limits, whatever the level', () => {
   expect([-3, -1, -0.5, 0, 1].map(drawnBack)).toEqual([1, 1, 0.5, 0, 0]);
   expect([3, 1, 0.5, 0, -1].map(risen)).toEqual([1, 1, 0.5, 0, 0]);
@@ -110,9 +121,9 @@ it('silts in the rains but never all of it, greens a little when low, and is as 
   expect(full.r).toBeGreaterThan(full.g);
   expect(full.g).toBeGreaterThan(full.b);
   expect(low.g).toBeGreaterThan(Math.max(low.r, low.b));
-  expect(low.far).toBeLessThan(full.far);
-  // Enough of it stays blue to be told from sand.
-  expect(full.far).toBeLessThan(0.7);
+  // More of it stays blue than not, or a narrow river reads as mud.
+  expect(full.far).toBeCloseTo(0.45);
+  expect(low.far).toBeLessThan(0.5);
   for (const [a, b] of [
     [0.3, 0.6],
     [0.6, 0.9],

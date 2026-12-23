@@ -3,10 +3,10 @@
  * while the map is dragged and zoomed. They come in three sizes at once: from afar the large ones are
  * a few characters wide, and up close the small ones are.
  */
-import { utilitySeed } from '@atlas/shared';
+import { bandVisibility, CLASS_ZOOM, utilitySeed, ZOOM_FADE } from '@atlas/shared';
 import { classId, type RenderClass } from '../classes';
 import { skyNoise, type Meters } from './sky';
-import { DRIES, driesHow, turned } from './year';
+import { DRIES, driesHow, turned, TURN } from './year';
 
 /**
  * Patches of about 70 m, 16 m and 4 m: lattice cells to the meter wrap (sky.ts), how the lattice is
@@ -45,6 +45,15 @@ export const strawAround = (
   share > 0
     ? turned(Math.min(1, share * driesHow(cls)), driesAt([at[0] + east, at[1] + south]))
     : 0;
+
+/** The weeds come in where the houses are all there: before, a whole town would be open ground. */
+const WEEDS_ZOOM = { min: CLASS_ZOOM.building.min + ZOOM_FADE };
+/**
+ * How late the weeds on open ground may dry (`driesAt`) and be straw by now, 0-1, as the pick pass
+ * draws them (shaders/ascii.ts): on about half of the ground at most, and none while no grass is dry.
+ */
+export const weedsDry = (share: number, zoom: number): number =>
+  Math.min(0.7, (1 + TURN) * DRIES.weeds * share) * bandVisibility(WEEDS_ZOOM, zoom);
 
 /**
  * The same for shaders, after `skyNoiseGlsl` (sky.ts) and `strawGlsl` (year.ts); nothing is worked

@@ -10951,11 +10951,15 @@ export class LifeWorld {
     return place.open || place.way <= LIFTING.there ? 'there' : 'near';
   }
   private inWater(at: readonly [number, number]) {
+    // A bar or high water at a tile's edge may be the next one's, whose bank it is.
+    for (const { tile, geo } of this.tiles.values()) {
+      const { x, y } = lngLatToTile(tile, ...at);
+      if (isBed(geo.banks, x, y, this.river)) return false;
+      if (isFlooded(geo.banks, x, y, this.river)) return true;
+    }
     for (const life of this.tiles.values()) {
       const p = lngLatToTile(life.tile, ...at);
       if (!inTile(p) || !this.owns(life, p)) continue;
-      if (isBed(life.geo.banks, p.x, p.y, this.river)) return false;
-      if (isFlooded(life.geo.banks, p.x, p.y, this.river)) return true;
       const o = this.groundTerrain!.origins.get(life)!;
       const { perMeter } = life;
       const body = segmentBody(p, p);

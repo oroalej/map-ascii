@@ -128,3 +128,17 @@ it('takes the month from the URL, writes each new one into it, and drops today',
   history('lat=1&lng=2&z=15&month=nope');
   expect(month()).toBeUndefined();
 });
+
+it('leaves the life of the map alone on Back and Forward, but for another month', () => {
+  // Whoever hears of the life store starts it over (AtlasCanvas.tsx `setLife`).
+  const heard = vi.fn();
+  const off = useLifeStore.subscribe(heard);
+  history('lat=3&lng=4&z=17&sel=osm:way/1');
+  history('lat=3&lng=4&z=18');
+  expect(heard).not.toHaveBeenCalled();
+  for (const z of [17, 18]) history(`lat=3&lng=4&z=${z}&month=4`);
+  expect(heard).toHaveBeenCalledOnce();
+  history('lat=3&lng=4&z=18');
+  expect(heard).toHaveBeenCalledTimes(2);
+  off();
+});

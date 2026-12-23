@@ -8,6 +8,7 @@ import type { TouchScene } from './touches';
 const LAWN = Array.from({ length: 41 }, () => 'g'.repeat(41));
 /** The same with a street a meter to the right. */
 const VERGE = LAWN.map((row) => row.slice(0, 21) + '.'.repeat(20));
+const FIELD = LAWN.map((row) => row.replaceAll('g', 'f'));
 const SEEDS = Array.from({ length: 24 }, (_, i) => i * 7919);
 const AGES = Array.from({ length: 45 }, (_, i) => i * 0.1);
 const BLADES = ['\\', '/', '_', ',', "'", '"', '|', '.'];
@@ -48,13 +49,14 @@ it('parts only what is grass', () => {
   expect(beyond(VERGE)).toBe(0);
 });
 
-it('parts straw where the lawn has dried, and green blades where it has not', () => {
-  const colors = (share: number) => {
+it('parts straw where the lawn has dried, and green blades where it has not, or a field is', () => {
+  const colors = (share: number, rows = LAWN) => {
     const straw = { share, at: [0, 0] as const };
-    const marks = marksAt(click(LAWN, 1, { again: 9, straw }), 0.8);
+    const marks = marksAt(click(rows, 1, { again: 9, straw }), 0.8);
     return new Set(marks.filter(({ glyph }) => glyph !== ' ').map(({ color }) => color));
   };
   const [green, dry] = [colors(0), colors(1)];
+  expect(colors(1, FIELD)).toEqual(green);
   expect([...green].some((color) => dry.has(color))).toBe(false);
   for (const color of dry) expect(color >> 16).toBeGreaterThan((color >> 8) & 255);
 });

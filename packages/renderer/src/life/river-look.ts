@@ -1,8 +1,21 @@
 /**
- * What the map draws a river with: the parts it has, and its color through the year (life/year.ts
- * `YearNow.river`). Apart from river-level.ts, which only what moves asks, so that the startup
- * download goes without the lookup.
+ * What the map draws a river with: the parts it has, its color through the year (life/year.ts
+ * `YearNow.river`) and when it keeps to its mapped banks. Apart from river-level.ts, which only what
+ * moves asks, so that the startup download goes without the lookup.
  */
+
+/**
+ * How high the rivers stand while something plays. The boats of a river procession, and those of a
+ * story of another year, go by the banks on the map, so the water does as well until it is over.
+ */
+export const riverWhile = (river: number, event: string | undefined, story: boolean): number =>
+  story || event === 'fluvial' ? 0 : river;
+
+/**
+ * How far a river moves, of the whole way up or down, before the cells are drawn again while it does:
+ * its edge has then gone a meter or two, less than a character.
+ */
+export const RIVER_STEP = 1 / 24;
 
 /**
  * What a cell of a river is, in the variant byte of `water_area` and `water_river` (0 is any other
@@ -22,7 +35,7 @@ export function riverTone(
   river: number,
 ): [red: number, green: number, blue: number, share: number] {
   const murk = Math.min(1, Math.max(0, (river - 0.15) / 0.75));
-  return river < 0 ? [0.3, 0.85, 0.72, -0.45 * river] : [0.84, 0.62, 0.38, 0.58 * murk];
+  return river < 0 ? [0.3, 0.85, 0.72, -0.45 * river] : [0.84, 0.62, 0.38, 0.45 * murk];
 }
 /** Whether that color is in this character: it drifts in streaks. After `cellHashGlsl`. */
 export const siltGlsl = /* glsl */ `

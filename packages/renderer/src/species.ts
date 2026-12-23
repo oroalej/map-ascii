@@ -75,7 +75,7 @@ uniform vec4 u_dyes[${MOST_TREE_SPECIES}];                // its flowers' color,
 ${turnedGlsl}
 // A tree's look and, or -1, its kind: by the low dice of its seed, unless the map says what it is.
 // Blossom and palms are rarer in the woods than in town, and so are the kinds. A mapped broadleaf
-// is any of the leafy looks.
+// is any of the leafy looks; one whose dice say palm or conifer takes another, and is of no kind.
 ivec2 treeLook(uint seed, int mapped, bool wood) {
   float dice = float(seed & 1023u) / 1024.0, from = 0.0;
   int look = 0;
@@ -85,7 +85,7 @@ ivec2 treeLook(uint seed, int mapped, bool wood) {
   if (wood && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u & 1u);
   if (mapped == 1) look = 4;
   else if (mapped == 2) look = 5;
-  else if (mapped == 3 && look > 3) look = int(seed >> 10u & 1u);
+  else if (mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);
   if (wood && (seed >> 14u & 3u) > 0u) return ivec2(look, -1);
   float at = float(look) + into;
   int kind = -1;
@@ -132,7 +132,7 @@ export function treeLook({ looks, kinds }: CityTrees, seed: number, mapped: numb
   const into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
   if (mapped === 1) look = 4;
   else if (mapped === 2) look = 5;
-  else if (mapped === 3 && look > 3) look = (seed >> 10) & 1;
+  else if (mapped === 3 && look > 3) return { look: (seed >> 10) & 1, kind: -1 };
   const at = look + into;
   return { look, kind: kinds.findIndex(({ from, to }) => at >= from && at < to) };
 }
@@ -208,14 +208,17 @@ export function bloomsWithin(
   return city.kinds.filter((_, i) => found.has(i));
 }
 
-/** The tree over a place: its seed, and, if it is of one of the city's kinds, how that stands. */
+/**
+ * The tree over a place: its seed, and, if it is of one of the city's kinds, how that stands. The
+ * trees of a mapped wood have no records, so of those it only says whether the city names kinds.
+ */
 export type TreeThere = { seed: number; named: boolean; kind?: TreeKind; now: KindNow };
 export function treeAt(
   tiles: readonly TreeTile[],
   [lng, lat]: readonly [number, number],
   city: CityTrees,
   year: YearNow,
-): TreeThere | undefined {
+): TreeThere {
   let there: TreeThere | undefined;
   for (const { tile, mesh } of tiles) {
     const { records = [] } = mesh.trees ?? {};
@@ -233,5 +236,5 @@ export function treeAt(
       };
     }
   }
-  return there;
+  return there ?? { seed: 0, named: city.kinds.length > 0, now: nowOf(year, -1) };
 }

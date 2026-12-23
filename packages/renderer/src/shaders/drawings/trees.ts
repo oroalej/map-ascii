@@ -9,6 +9,7 @@
  * whose petals lie about it, or change color, or drop and leave its boughs and gaps in which nothing
  * is drawn, so that the ground and whoever is on it show.
  */
+import { MOST_TREE_SPECIES } from '@atlas/shared';
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { BLOSSOM, firstForm, FORMS, SORTS, stampOf, type Sort } from '../../drawings/foliage';
@@ -86,6 +87,12 @@ const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** How many trees the visitor can shake at once. */
 export const SHAKEN = 3;
 
+/**
+ * The boughs a small crown keeps when its leaves have dropped: lines of strokes out from its trunk,
+ * evenly round it, each `wide` of the turn from one to the next. The ground shows between them.
+ */
+export const BOUGHS = { count: 5, wide: 0.3 } as const;
+
 /** How much of a crown in full flower is flowers: a few leaves show between them. */
 const BLAZE = 0.93;
 /** How far petals lie, crown radii, and at least characters past its rim. */
@@ -148,7 +155,6 @@ void main() {
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
   vec4 now = treeNow(tree.kind, tree.seed);
-  // Where the city names its kinds, the few trees of none are bananas and bamboo.
   bool own = tree.kind >= 0, named = u_species[0].y > 0.0;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (u_grow == ${Grow.walls}) {
@@ -193,9 +199,12 @@ void main() {
       // Woods are mostly round crowns: they are close enough together to be read as one.
       if (u_grow == ${Grow.woods} && kind != ${Is.palm} && (more & 3u) != 0u) kind = ${Is.dome};
       if (kind == ${Is.dome} && sort > 110u) kind = sort < 185u ? ${Is.round} : ${Is.crinkled};
-      bool other = named && u_grow == ${Grow.mapped};
-      if (kind == ${Is.tiered} && !own && (other || sort < 110u) && radius < 3.6 * u_perMeter) kind = ${Is.banana};
-      if (kind == ${Is.umbrella} && !own && (other || sort < 50u)) kind = ${Is.bamboo};
+      // Some of no kind are bananas and bamboo: all that are left of a look the city has kinds of,
+      // but none that the map calls a broadleaf.
+      bool mapped = u_grow == ${Grow.mapped}, stray = !own && !(mapped && a_kind.y > 0.5), rest = false;
+      for (int i = 0; mapped && i < ${MOST_TREE_SPECIES}; i++) rest = rest || int(u_species[i].x) == tree.look;
+      if (kind == ${Is.tiered} && stray && (rest || sort < 110u) && radius < 3.6 * u_perMeter) kind = ${Is.banana};
+      if (kind == ${Is.umbrella} && stray && (rest || sort < 50u)) kind = ${Is.bamboo};
       ivec4 is = u_kinds[kind];
       way = is.x;
       form = is.y + int(dice.y * float(is.z));
@@ -421,7 +430,7 @@ void main() {
       foliage = v_form.y < ${stampOf('palm0')};
       stays += 0.16 + 0.15 * (1.0 - length(from) / v_tree.x);
       if (from == vec2(0.0)) bough = '*';
-      else if ((fate >> 16u & 3u) > 0u) bough = blade(from);
+      else if (fract(atan(from.y, from.x) * ${float(BOUGHS.count / (2 * Math.PI))} + float(v_form.w & 63) / 64.0) < ${float(BOUGHS.wide)}) bough = blade(from);
     } else {
       light = stamp.r;
       bloom = stamp.g;
@@ -532,7 +541,7 @@ void main() {
     }
     if (leaves) glyph = glyphOf(bottom(${BLOSSOM * 12} + tone * 4 + int(speck >> 8u & 3u), 0));
     bloom = 1.0;
-  } else if (gone) {
+  } else if (gone && shine.r <= 0.0) {
     if (bough < 0) discard;
     glyph = bough;
     wood = 1.0;
@@ -672,7 +681,7 @@ ${petalGlsl}
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   int leaf = gl_VertexID / 6, corner = gl_VertexID % 6;
-  uint own = cellHash(ivec2(int(a_kind.x + 0.5), 31 + leaf));
+  uint own = cellHash(ivec2(int(a_kind.x), 31 + leaf));
   float turn = u_time / ${float(LOOSE.every)} + float(own & 255u) / 256.0, age = fract(turn) * ${float(LOOSE.every)};
   uint h = cellHash(ivec2(int(own >> 8u), int(turn)));
   vec4 dice = vec4(uvec4(h, h >> 8u, h >> 16u, h >> 24u) & 255u) / 255.0;

@@ -7,7 +7,7 @@
  */
 import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { FITS, isFar, TINY } from './characters';
+import { ASCII, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
 import { groundBits } from './drawings/agents';
 import { made } from './drawings/streets';
@@ -19,6 +19,7 @@ import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { mistAt } from './life/mist';
+import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
@@ -68,7 +69,8 @@ export type Seen =
   | 'furniture'
   | 'lamps'
   | 'shops'
-  | 'plants';
+  | 'plants'
+  | 'weeds';
 /**
  * All of it on screen, the names of the season's installations there, and the kinds of tree in flower
  * with the color of their flowers, 0xRRGGBB.
@@ -418,6 +420,26 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   return false;
 }
 
+/** Whether weeds that have dried show on open ground (shaders/ascii.ts), which has no class to list. */
+function weedsShow({ read, camera, dry = 0 }: LookFrame, meters: number): boolean {
+  const latest = weedsDry(dry, camera.zoom);
+  if (!latest || !read.ground) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  // As far beside a character as the shader looks, so that a gap between houses is none.
+  const [x, y] = [2 * meters, 1.3 * ASCII.tall * meters].map((m, i) =>
+    Math.round(m / Math.abs(step[i]!)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += STRIDE)
+    for (let col = read.left; col < read.left + read.width; col += STRIDE)
+      if (
+        classAt(read, col, row) === 0 &&
+        SIDES.every(([a, b]) => !classAt(read, col + a * x, row + b * y)) &&
+        driesAt([from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]]) < latest - 0.15
+      )
+        return true;
+  return false;
+}
+
 const water = lies(Ground.water);
 /**
  * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
@@ -510,10 +532,13 @@ export function lookAround(frame: LookFrame): InView {
     }
   }
   const { species, year } = frame;
-  const flowering = species && year ? bloomsWithin(frame.tiles, bounds, species, year) : [];
+  // A past year's trees are in tiles that show from farther than each tree does.
+  const flowering =
+    species && year && treesShow(camera) ? bloomsWithin(frame.tiles, bounds, species, year) : [];
   const blooms = flowering.length
     ? { blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })) }
     : {};
+  if (weedsShow(frame, meters)) seen.add('weeds');
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) return { seen: [...seen], installations: [], ...blooms };
   if (streets) seen.add('details');

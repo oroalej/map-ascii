@@ -266,12 +266,23 @@ describe('the year in a pack', () => {
   it('takes kinds of tree that share a look', () => {
     const flowers = { color: '#ff4a1f', months, carpet: 0.5 };
     expect(parses(trees({ ...kind, flowers, leaves: months }))).toBe(true);
+    expect(parses(trees({ ...kind, flowers: { ...flowers, color: '#FF4A1F' } }))).toBe(true);
     expect(parses(trees({ ...kind, flowers: { ...flowers, color: 'red' } }))).toBe(false);
     expect(parses(trees(kind, { ...kind, share: 0.5 }))).toBe(false);
     expect(parses(trees(kind, { ...kind, look: 'palm' }))).toBe(true);
     expect(parses(trees(...Array.from({ length: 9 }, () => ({ ...kind, share: 0.1 }))))).toBe(
       false,
     );
+  });
+  it('gives palms and conifers no year, which their drawings have no room for', () => {
+    const turning = { color: '#e8532a', months };
+    const flowers = { ...turning, carpet: 0.5 };
+    for (const year of [{ flowers }, { leaves: months }, { turning }]) {
+      expect(parses(trees({ ...kind, ...year }))).toBe(true);
+      for (const look of ['palm', 'needle'])
+        expect(parses(trees({ ...kind, look, ...year })), look).toBe(false);
+    }
+    expect(parses(trees({ ...kind, look: 'needle' }))).toBe(true);
   });
 });
 

@@ -172,6 +172,11 @@ export const FITS = {
   crops: 0.65,
 } as const;
 
+/** Up to this many m to a character each tree is drawn, at least as a mark, after all else is ground. */
+const TREES = 6.6;
+/** Whether the trees draw themselves at this zoom, rather than the cells their crowns. */
+export const treesShow = (camera: CameraState) => characterMeters(camera) <= TREES;
+
 /**
  * A color as the characters of a stuff wear it (`pickFragment`), 0xRRGGBB in and out, for a sample
  * of them: lit by the color itself, and at least half way, so it reads on a dark panel.

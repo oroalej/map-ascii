@@ -321,13 +321,14 @@ LandmarkFact {
 |---|---|---|
 | `grass.dry` | 0–1 | The share of the city's grass that has dried to straw. 0.4 is some of the patches brown and the others green, not all of them half brown |
 | `rivers.level` | −1 to 1 | How high the rivers stand. 0 is the banks as mapped, −1 their lowest, with the beds bare along the banks, 1 full. It is no gauge reading and has no meters |
+| `kinds[].look` | one of the six looks | Which trees of the map it may be. A kind that looks `palm` or `needle` takes no `flowers`, `leaves` or `turning`, because those are drawn the same all year |
 | `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
 | `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |
 | `kinds[].flowers.carpet` | 0–1 | How thickly its petals lie on the ground under a tree in full flower |
 | `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen |
 | `kinds[].turning.months` | 0–1 | The share of its leaves that have changed color before they fall |
 
-- **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, and values out of range.
+- **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
 - **What needs a source:** when a kind flowers, sheds and turns, that the city or its country has it, and when the rains and the rivers are low and high. Prefer local sources, and say in `source` when one is from elsewhere.
 - **What may be illustrative**, if the `source` says so: which tree on the map is of which kind (OpenStreetMap seldom records species), the shares, and the twelve numbers themselves where a source has only words ("from April to June"). Where a survey contradicts the shares, the `source` says that too.
 - **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.

@@ -28,10 +28,11 @@ const banksOf = (wide: number, from = 0) => {
     ),
   };
 };
-type Sample = { at: TilePoint; low: TilePoint; high: TilePoint; sand: number };
+type Sample = { at: TilePoint; low: TilePoint; high: TilePoint; sand: number; first: boolean };
 const samplesOf = ({ samples }: Bank): Sample[] =>
   Array.from({ length: samples.length / BANK_STRIDE }, (_, i) => {
-    const [x, y, lx, ly, hx, hy, sand] = samples.slice(i * BANK_STRIDE) as [
+    const [x, y, lx, ly, hx, hy, sand, first] = samples.slice(i * BANK_STRIDE) as [
+      number,
       number,
       number,
       number,
@@ -40,7 +41,13 @@ const samplesOf = ({ samples }: Bank): Sample[] =>
       number,
       number,
     ];
-    return { at: { x, y }, low: { x: lx, y: ly }, high: { x: hx, y: hy }, sand };
+    return {
+      at: { x, y },
+      low: { x: lx, y: ly },
+      high: { x: hx, y: hy },
+      sand,
+      first: first > 0,
+    };
   });
 const apart = (a: TilePoint, b: TilePoint) => Math.hypot(a.x - b.x, a.y - b.y) * unitMeters;
 
@@ -55,9 +62,49 @@ it('takes a water for a river by the line that runs through it, and leaves ponds
   ];
   expect(isRiver(polygon, 'natural=water', [line])).toBe(true);
   expect(isRiver(pond, 'natural=water', [line])).toBe(false);
-  // A wide one whose line is in the next tile still runs out of this one, unlike a pool.
+  // One whose line is in no tile still runs out of this one, unlike a pool.
   expect(isRiver(polygon, 'natural=water', [])).toBe(true);
   expect(isRiver(polygon, 'leisure=swimming_pool', [])).toBe(false);
+});
+
+it('leaves a pond out that lies across the tile’s edge, with a river beside it or without', () => {
+  const box = (x: number, y: number, wide: number, tall: number) => [
+    [
+      { x, y },
+      { x: x + wide, y },
+      { x: x + wide, y: y + tall },
+      { x, y: y + tall },
+    ],
+  ];
+  const { line } = river(60);
+  // Cut on one side, and at a corner.
+  for (const pond of [box(EXTENT - 200, 300, 280, 240), box(-80, -80, 400, 300)])
+    for (const lines of [[], [line]]) {
+      expect(isRiver(pond, 'natural=water', lines)).toBe(false);
+      // It is mapped as one, whatever its shape in this tile.
+      expect(isRiver(pond, 'waterway=riverbank', lines)).toBe(true);
+    }
+  // And a lake that the tile is all of.
+  const lake = box(-80, -80, EXTENT + 160, EXTENT + 160);
+  expect(isRiver(lake, 'natural=water', [])).toBe(false);
+});
+
+it('leaves a bank in its margin to the tile that it is in', () => {
+  // The outside of a bend that comes no further than the margin, 35 m wide where it goes on.
+  const bend = Array.from({ length: 21 }, (_, i) => ({
+    x: Math.round(-80 + 60 * Math.sin((i / 20) * Math.PI)),
+    y: 1500 + i * 50,
+  }));
+  expect(isRiver([bend], 'natural=water', [])).toBe(true);
+  expect(riverBanks([{ id: 1, polygon: [bend] }], [], tile, unitMeters)).toEqual([]);
+  // A little further, and what is in the tile is there, with nothing that lies wholly outside.
+  const further = bend.map(({ x, y }) => ({ x: x < -79 ? x : x + 40, y }));
+  const banks = riverBanks([{ id: 1, polygon: [further] }], [], tile, unitMeters);
+  const samples = banks.flatMap(samplesOf);
+  expect(samples.some(({ at }) => at.x >= 0)).toBe(true);
+  samples.forEach(({ at, first }, i) => {
+    if (!first) expect(Math.max(at.x, samples[i - 1]!.at.x)).toBeGreaterThanOrEqual(0);
+  });
 });
 
 it('lays a strip along both banks, but not where the tile cuts the river', () => {
@@ -68,7 +115,7 @@ it('lays a strip along both banks, but not where the tile cuts the river', () =>
     const samples = samplesOf(bank);
     for (let i = 1; i < samples.length; i++) {
       const step = apart(samples[i - 1]!.at, samples[i]!.at);
-      expect(step).toBeLessThan(BANKS.step + 1);
+      expect(step).toBeLessThan(BANKS.step[0] + 1);
       // Along the margin it would step straight across.
       expect(Math.abs(samples[i]!.at.x - samples[i - 1]!.at.x)).toBeGreaterThan(0);
     }
@@ -152,9 +199,10 @@ it('goes on at the same width in the next tile', () => {
 
 it('has the mesh hold the bed first and then the high water, a quad from sample to sample', () => {
   const { banks } = banksOf(60);
-  const samples = banks.reduce((sum, bank) => sum + samplesOf(bank).length, 0);
+  const all = banks.flatMap(samplesOf);
+  const samples = all.length;
   const mesh = bankMesh(banks, unitMeters);
-  expect(mesh.bed).toBe((samples - banks.length) * 6);
+  expect(mesh.bed).toBe(all.filter(({ first }) => !first).length * 6);
   expect(mesh.indices).toHaveLength(2 * mesh.bed);
   expect(mesh.positions).toHaveLength(samples * 2 * 2 * 2);
   expect(Math.max(...mesh.indices)).toBe(samples * 4 - 1);

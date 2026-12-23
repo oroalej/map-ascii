@@ -422,6 +422,20 @@ it('dries the grass by the day of the year, and all of it is green without one',
   expect(given({ rain: 0, wind: null, year }).u_straw).toBe(0.4);
 });
 
+it('marks a river that is only a line while it is low or high, and never over a street', () => {
+  // At its mapped banks it is drawn as any water is.
+  expect(markFragment).toContain(
+    `if (river && (u_river == 0.0 || d > 0.0 || made == ${Ground.street})) discard;`,
+  );
+  for (const river of [0, -0.6]) {
+    vi.mocked(setChangedUniforms).mockClear();
+    const year = { dry: 0, river, kinds: [] };
+    drawStreets(gl, programs(), targets, frame(19, { weather: { rain: 0, wind: null, year } }));
+    const given = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values.u_river);
+    expect(given).toContain(river);
+  }
+});
+
 it('asks for nothing in the ground shader that it is not given', () => {
   drawStreets(gl, programs(), targets, frame(19));
   const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];

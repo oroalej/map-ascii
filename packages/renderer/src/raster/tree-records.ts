@@ -16,11 +16,11 @@ export type TreeRecord = [
 
 /**
  * What a crown's cells know of its tree (shaders/cell.ts): its tint (glyphs/select.ts
- * `CROWN_LIGHT`), its dice for a look and its own for the time of its year (species.ts). One the map
- * gives a kind has dice that are none of the city's kinds'.
+ * `CROWN_LIGHT`), its dice for a look and its own for the time of its year (species.ts). What the map
+ * says is a palm or a conifer has dice that are none of the city's kinds'; a broadleaf may be of any.
  */
 export const crownTree = (tint: number, seed: number, kind: number): number =>
-  tint + 4 * (kind ? 0x7ff : seed & 0x3ff) + 0x2000 * ((seed >>> 14) & 0x3ff);
+  tint + 4 * (kind === 1 || kind === 2 ? 0x7ff : seed & 0x3ff) + 0x2000 * ((seed >>> 14) & 0x3ff);
 
 /** Records in one array, lower trees first, so that taller ones are drawn over them. */
 export function packTrees(trees: TreeRecord[]): Float32Array {

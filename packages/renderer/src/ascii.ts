@@ -11,6 +11,7 @@ import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
+import { weedsDry } from './life/patches';
 import { riverTone } from './life/river-look';
 import { rainGlyphIndex } from './life/wind';
 import { strawUniforms } from './life/year';
@@ -237,6 +238,7 @@ export function asciiPass(
         u_meterOrigin: weather.meterOrigin ?? [0, 0],
         u_meterStep: weather.meterStep ?? [0, 0],
         ...strawUniforms(weather.year),
+        u_weeds: weedsDry(weather.year?.dry ?? 0, view.camera.zoom),
         u_riverTone: riverTone(weather.year?.river ?? 0),
       },
       programs.fullUniforms,

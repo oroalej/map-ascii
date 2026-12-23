@@ -548,6 +548,23 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
     ).blooms;
   expect(blooms(2048, 1)).toEqual([{ name: 'Narra', color: 0xffd21f }]);
   expect(blooms(2048, 1, 16.5)).toEqual([{ name: 'Narra', color: 0xffd21f }]);
+  // Farther out no tree is drawn by itself, though a past year's tiles have them.
+  expect(blooms(2048, 1, 15.5)).toBeUndefined();
   expect(blooms(2048, 0)).toBeUndefined();
   expect(blooms(100, 1)).toBeUndefined();
+});
+
+it('sees dry weeds on open ground in the dry months, from where the houses are drawn', () => {
+  const weeds = (dry: number, zoom = 15, cls?: RenderClass) =>
+    lookAround(frame(cls, { dry }, [], zoom)).seen.includes('weeds');
+  expect(weeds(0.5)).toBe(true);
+  expect(weeds(0.5, 19)).toBe(true);
+  expect(weeds(0)).toBe(false);
+  expect(weeds(0.5, 12.6)).toBe(false);
+  // The grass has a line of its own, and a roof or a street no weeds.
+  for (const cls of ['grass', 'building', 'road_major'] as const)
+    expect(weeds(0.5, 15, cls), cls).toBe(false);
+  // Nor has a gap between houses.
+  const rows = Array.from({ length: 60 * 60 }, (_, i) => [i % 60, Math.floor(i / 60), 'building'] as const).filter(([x]) => x % 4); // prettier-ignore
+  expect(lookAround(frame(undefined, { dry: 0.5 }, rows, 15)).seen).not.toContain('weeds');
 });

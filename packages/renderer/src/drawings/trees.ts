@@ -4,11 +4,10 @@
  * them is what grows low: beds and crops, bushes, and rows of plants along the houses.
  */
 import type { CameraState } from '@atlas/shared';
-import { characterWidth, isFar } from '../characters';
+import { isFar, treesShow } from '../characters';
 import { classId } from '../classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { metersPerCssPx } from '../grid';
 import { optionalProgram } from '../optional-programs';
 import { strawUniforms } from '../life/year';
 import type { ProgramInfo } from '../program-info';
@@ -29,8 +28,6 @@ import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 
 const TREE = classId('tree');
-/** Up to this many m to a character a mapped tree is still a mark, after all else is ground. */
-const MARKS = 6.6;
 /** How much petals color a line of the street they lie on, near and from afar. */
 const TINT = { near: 0.4, far: 0.85 } as const;
 /** How many shapes a frame paints. */
@@ -60,22 +57,19 @@ function paint(gl: GL, programs: Programs): boolean {
 const inkProgram = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-trees', inkTreeVertex, inkTreeFragment);
 
-const reached = (camera: CameraState) =>
-  metersPerCssPx(camera) * characterWidth(camera.zoom) <= MARKS;
-
 /**
  * Paints and asks for all that trees take (`linkDrawings`), and says whether it is there. The
  * shapes are painted while the programs compile, so that neither waits for the other.
  */
 export function linkTrees(gl: GL, programs: Programs, camera: CameraState): boolean {
-  if (!reached(camera)) return true;
+  if (!treesShow(camera)) return true;
   const painted = paint(gl, programs);
   return [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean) && painted;
 }
 
 /** Whether trees draw themselves in this frame, rather than the cells their crowns. */
 export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boolean =>
-  reached(camera) &&
+  treesShow(camera) &&
   foliage.get(programs)?.painted === SHEET.forms &&
   [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean);
 

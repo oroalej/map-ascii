@@ -50,7 +50,10 @@ const values = ({ dry, river, kinds }: YearNow) => [
   river,
   ...kinds.flatMap(({ flowers, leaves, turning }) => [flowers, leaves, turning]),
 ];
-/** Whether one looks like the other: what a day changes at most is too little to draw again for. */
+/**
+ * Whether one looks like the other: less than this is not worth drawing again for. From one day to the
+ * next it is mostly more, so the city's midnight eases over to the new one.
+ */
 export const sameYear = (a: YearNow, b: YearNow, within = 0.004): boolean => {
   if (a === b) return true;
   const [own, other] = [values(a), values(b)];
@@ -107,15 +110,14 @@ float turned(float share, float dice) { return clamp((share * ${1 + TURN} - dice
 `,
 );
 /**
- * Grass through the year, for shaders: `strawAt` is how far a tuft or a patch with these dice has
- * dried, and `strawed` a green that has by so much. `strawUniforms` sets what it asks for.
+ * Grass through the year, for shaders: `u_straw`, which `strawUniforms` sets, and `strawed`, a green
+ * that has dried by so much. How far it has at a place is in patches.ts.
  */
 export const strawGlsl = once(
   'STRAW',
   /* glsl */ `
 uniform float u_straw;         // 0-1: the share of the grass that has dried
 ${turnedGlsl}
-float strawAt(float dice) { return turned(u_straw, dice); }
 vec3 strawed(vec3 green, float straw) {
   return mix(green, vec3(${STRAW.join()}) * ${PALE} * max(green.r, max(green.g, green.b)), straw);
 }

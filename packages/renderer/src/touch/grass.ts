@@ -70,7 +70,9 @@ function parted(
         }
         const crest = age < PARTED.opens && open - far < 1.2;
         const at = [dx * wide, dy * tall] as const;
-        const dry = straw && strawAround(straw, ...at, classAt(...at)) > 0.5;
+        const cls = classAt(...at);
+        // A field has its crop's stages instead.
+        const dry = straw && cls !== 'farmland' && strawAround(straw, ...at, cls) > 0.5;
         const { [crest ? 'crest' : 'color']: color } = PARTED[dry ? 'straw' : 'green'];
         mark(
           up > 0 ? '|' : far < 1 ? '.' : leaning(dx, dy, ((hash >>> 16) & 255) / 256),

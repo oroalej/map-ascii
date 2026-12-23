@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
+import { EVERGREEN } from '../life/year';
 import { letter } from '../shaders/drawings';
+import { cityTrees, treeAt } from '../species';
 import { groundFrom, marksAt, sceneOf } from './testing';
 import type { Touch, TouchScene } from './touches';
 import { shakeTree } from './tree';
@@ -118,5 +120,10 @@ it('throws the petals or the leaves the tree has just then', () => {
     SEEDS.flatMap((seed) => marksAt(click(4, seed, more), 0.9)).filter(({ glyph }) => glyph === '+').length; // prettier-ignore
   expect(petals(tree(0, 1, 0, { kind: undefined }))).toBe(0);
   expect(petals(tree(0, 1, 0, { kind: undefined, named: false }))).toBeGreaterThan(0);
+  // A wood has no tree of its own to ask (species.ts `treeAt`).
+  const wood = (city: ReturnType<typeof cityTrees>) => ({ tree: treeAt([], [0, 0], city, EVERGREEN) }); // prettier-ignore
+  const narra = { name: 'Narra', source: 'test', look: 'dome', share: 0.5 } as const;
+  expect(petals(wood(cityTrees({ mix: {}, source: 'test', kinds: [narra] })))).toBe(0);
+  expect(petals(wood(cityTrees()))).toBeGreaterThan(0);
   expect(petals({})).toBeGreaterThan(0);
 });

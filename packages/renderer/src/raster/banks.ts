@@ -16,8 +16,8 @@ import { EXTENT, insidePolygon, MERCATOR_METERS, signedArea, type TilePoint } fr
 
 /** Meters, or shares of the river's width there. */
 export const BANKS = {
-  /** From one sample of a bank to the next, at most. */
-  step: 8,
+  /** From one sample of a bank to the next, at most: m, and tile units where those are more. */
+  step: [8, 40],
   /** The mud along every bank, and a bar at its widest. */
   mud: 0.075,
   bar: 0.36,
@@ -35,6 +35,8 @@ export const BANKS = {
   /** From where a river's bars are sand and not mud, to where they are all pale: its width. */
   sand: [36, 54],
   widest: 110,
+  /** A water that runs out of a tile is a river's if it is this many times as long as wide. */
+  long: 4,
 } as const;
 
 /** One bank: `BANK_STRIDE` numbers a sample, the water on the same side of all of it. */
@@ -115,12 +117,26 @@ function distanceTo(p: TilePoint, lines: readonly (readonly TilePoint[])[]): num
       const dx = b.x - a.x,
         dy = b.y - a.y;
       const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-      best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy));
+      best = Math.min(best, (p.x - a.x - t * dx) ** 2 + (p.y - a.y - t * dy) ** 2);
     }
-  return best;
+  return Math.sqrt(best);
 }
 
-/** Whether a mapped water is a river: its middle line runs through it, or it runs out of the tile. */
+/** Four times as long as wide and more, by its way around against its area, as a strip has them. */
+function isLong(ring: readonly TilePoint[]): boolean {
+  const around = ring.reduce((sum, a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    return sum + Math.hypot(b.x - a.x, b.y - a.y);
+  }, 0);
+  // `signedArea` is twice the area.
+  return around ** 2 * BANKS.long >= 2 * (1 + BANKS.long) ** 2 * Math.abs(signedArea(ring));
+}
+
+/**
+ * Whether a mapped water is a river: its middle line runs through it, or it runs out of the tile and
+ * is mapped as one, or is as long as only a river is. A tile knows no more of it than that: a pond
+ * may lie across its edge as well, and a river's line may be missing.
+ */
 export const isRiver = (
   polygon: readonly (readonly TilePoint[])[],
   kind: unknown,
@@ -135,7 +151,7 @@ export const isRiver = (
       );
     }),
   ) ||
-  (/^(natural=water|waterway=river)/.test(String(kind)) &&
+  ((/^waterway=river/.test(String(kind)) || (kind === 'natural=water' && isLong(polygon[0]!))) &&
     pieces(polygon[0]!, true, Infinity).some((piece) => piece.kind === 'cut'));
 
 /** The banks of a tile's rivers, whose middle lines are `lines`. */
@@ -146,8 +162,9 @@ export function riverBanks(
   unitMeters: number,
 ): Bank[] {
   const units = (meters: number) => meters / unitMeters;
+  const step = Math.max(units(BANKS.step[0]), BANKS.step[1]);
   const rings = rivers.flatMap(({ id, polygon }) =>
-    polygon.map((ring, r) => ({ id, pieces: pieces(ring, r === 0, units(BANKS.step)) })),
+    polygon.map((ring, r) => ({ id, pieces: pieces(ring, r === 0, step) })),
   );
   // Rivers are mapped in polygons that meet or overlap: there is no bank where water goes on.
   for (const { pieces: ring } of rings)
@@ -161,7 +178,25 @@ export function riverBanks(
       };
       if (rivers.some(({ polygon }) => insidePolygon(polygon, beyond))) piece.kind = 'seam';
     }
-  const walls = rings.flatMap(({ pieces: ring }) => ring.filter(({ kind }) => kind !== 'seam'));
+  // By squares as large as a river is wide at most: what a sample sees is in its own or next to it.
+  const sight = units(BANKS.widest);
+  const walls = new Map<string, Piece[]>();
+  const square = (v: number) => Math.floor(v / sight);
+  for (const { pieces: ring } of rings)
+    for (const piece of ring) {
+      if (piece.kind === 'seam') continue;
+      const { a, b } = piece;
+      for (let x = square(Math.min(a.x, b.x)); x <= square(Math.max(a.x, b.x)); x++)
+        for (let y = square(Math.min(a.y, b.y)); y <= square(Math.max(a.y, b.y)); y++) {
+          const held = walls.get(`${x}/${y}`);
+          if (held) held.push(piece);
+          else walls.set(`${x}/${y}`, [piece]);
+        }
+    }
+  const wallsNear = (p: TilePoint) =>
+    [-1, 0, 1].flatMap((x) =>
+      [-1, 0, 1].flatMap((y) => walls.get(`${square(p.x) + x}/${square(p.y) + y}`) ?? []),
+    );
   /** Across the world, m, on the scale of the equator: the same in every tile and at every zoom. */
   const world = (p: TilePoint) => {
     const size = MERCATOR_METERS / 2 ** tile.z;
@@ -208,12 +243,13 @@ export function riverBanks(
     const widths = points.map((p, i) => {
       const n = inward[i]!;
       const from = { x: p.x + n.x * units(0.5), y: p.y + n.y * units(0.5) };
-      let wide = units(BANKS.widest),
+      let wide = sight,
         sure = false;
+      const near = wallsNear(from);
       for (const turn of [-0.45, 0, 0.45]) {
         const [c, s] = [Math.cos(turn), Math.sin(turn)];
         const d = { x: n.x * c - n.y * s, y: n.x * s + n.y * c };
-        for (const wall of walls) {
+        for (const wall of near) {
           const t = hit(from, d, wall);
           if (t < wide) [wide, sure] = [t, wall.kind === 'bank'];
         }
@@ -223,7 +259,7 @@ export function riverBanks(
     return { points, along, total, closed, way, inward, widths };
   }
 
-  return banks.map(({ id, points, along, total, closed, way, inward, widths }) => {
+  const all = banks.map(({ id, points, along, total, closed, way, inward, widths }) => {
     /** No steeper along the bank than so many meters a meter. */
     const eased = (values: number[], slope: number) => {
       const steps = along.slice(1).map((s, i) => (s - along[i]!) * unitMeters * slope);
@@ -281,18 +317,24 @@ export function riverBanks(
       reaches.map(({ low }) => low),
       0.45,
     );
+    // The tile that a bank is in draws it. Out in the margin this one may see no other bank and no
+    // middle line, so what it makes of the river there is a guess.
+    const outside = points.map(({ x, y }) => x < 0 || y < 0 || x > EXTENT || y > EXTENT);
+    const apart = (i: number) => outside[i - 1] !== false && outside[i] !== false;
     return {
       id,
       samples: points.flatMap((p, i) => {
+        if (apart(i) && apart(i + 1)) return [];
         const n = inward[i]!;
         const { high, sand } = reaches[i]!;
         const [l, h] = [units(lows[i]!), units(high)];
         return [p.x, p.y, p.x + n.x * l, p.y + n.y * l, p.x - n.x * h, p.y - n.y * h]
           .map(Math.round)
-          .concat(sand, Number(i === 0));
+          .concat(sand, Number(i === 0 || apart(i)));
       }),
     };
   });
+  return all.filter(({ samples }) => samples.length);
 }
 
 /** All of them as Life asks for them (`LifeGeometry.banks`). */
@@ -302,7 +344,7 @@ export const packBanks = (banks: readonly Bank[]): Float32Array | undefined =>
 /** The strips on the GPU: first those of the bed, with this many of the indices, then high water's. */
 export type BankMesh = GeometryArrays & { indices: Uint32Array; bed: number };
 
-/** Two triangles from each sample to the next (life/river-level.ts `across` has the same two). */
+/** Two triangles to each sample from the one before (life/river-level.ts `across` has the same). */
 export function bankMesh(banks: readonly Bank[], unitMeters: number): BankMesh {
   const positions: number[] = [],
     meta: number[] = [],
@@ -330,7 +372,7 @@ export function bankMesh(banks: readonly Bank[], unitMeters: number): BankMesh {
           ids.push(id);
           surface.push(share, reach, samples[b + 6]!, 0);
         }
-        if (b) indices.push(base - 2, base - 1, base, base, base - 1, base + 1);
+        if (!samples[b + 7]) indices.push(base - 2, base - 1, base, base, base - 1, base + 1);
       }
     bed ||= indices.length;
   }

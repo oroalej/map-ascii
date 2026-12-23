@@ -65,7 +65,8 @@ struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; };
 Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
   float radius = max(a_tree.z * u_place.x, u_least);
-  uint seed = uint(a_kind.x + 0.5);
+  // Whole as it is: with a half added, one of 24 bits rounds to the next.
+  uint seed = uint(a_kind.x);
   int kind = int(a_kind.y + 0.5);
   if (u_grow == ${Grow.woods} || u_grow == ${Grow.bushes}) {
     bool wood = u_grow == ${Grow.woods};

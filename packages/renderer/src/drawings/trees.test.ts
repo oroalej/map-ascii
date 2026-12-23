@@ -12,6 +12,7 @@ import { cutGlsl } from '../power/mark';
 import { letter } from '../shaders/drawings';
 import {
   bedFragment,
+  BOUGHS,
   inkTreeFragment,
   kindUniforms,
   LEAF_CORNERS,
@@ -23,6 +24,7 @@ import {
 import { Grow } from '../shaders/trees';
 import { cityTrees } from '../species';
 import { FLOOR, OPEN } from '../trees';
+import { STAMPS } from './foliage';
 import type { DrawingFrame } from './frame';
 import { drawBeds, drawFarPetals, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
 
@@ -343,6 +345,50 @@ it('has the season’s lights in a crown go out with the power, but not a carniv
   const lights = /if \((.*) && all\(.*\) shine = /.exec(inkTreeFragment)![1];
   expect(lights).toBe(`(hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')})`);
   expect(inkTreeFragment).toContain('float power = texelFetch(u_light, cell, 0).b;');
+});
+
+it('keeps those lights in a crown that has dropped its leaves', () => {
+  expect(inkTreeFragment).toContain('else if (gone && shine.r <= 0.0) {');
+});
+
+describe('a small crown without a leaf', () => {
+  /** Its characters, from its trunk, by the size of its stamp: 0 the largest. */
+  const crown = (name: string, size: 0 | 1 | 2) => {
+    const lines = STAMPS[name]![size].split('\n');
+    const wide = Math.max(...lines.map((line) => line.length));
+    return lines.flatMap((line, row) =>
+      [...line].flatMap((glyph, x) =>
+        glyph === ' ' ? [] : [[x - Math.floor(wide / 2), row + 3 - size - lines.length] as const],
+      ),
+    );
+  };
+  /** Those its boughs keep, as the shader picks them. */
+  const boughs = (cells: ReturnType<typeof crown>, turn: number) =>
+    cells.filter(([x, y]) => {
+      const at = (Math.atan2(y * 13, x * 8) * BOUGHS.count) / (2 * Math.PI) + turn / 64;
+      return (x || y) && at - Math.floor(at) < BOUGHS.wide;
+    });
+
+  it('is its trunk and a few boughs, with the street between them', () => {
+    expect(inkTreeFragment).toContain(
+      `fract(atan(from.y, from.x) * ${BOUGHS.count / (2 * Math.PI)} + float(v_form.w & 63) / 64.0) < ${BOUGHS.wide}) bough = blade(from);`,
+    );
+    // At most this much of it is drawn: as a large one, but for the few characters of a tiny one.
+    for (const [size, most] of [0.36, 0.38, 0.55].entries()) {
+      const shares: number[] = [];
+      for (const name of ['crown0', 'crown1', 'crown2', 'crown3'])
+        for (let turn = 0; turn < 64; turn++) {
+          const cells = crown(name, size as 0 | 1 | 2);
+          expect(cells).toContainEqual([0, 0]);
+          const drawn = 1 + boughs(cells, turn).length;
+          shares.push(drawn / cells.length);
+          if (size < 2) expect(drawn, `${name} ${size} ${turn}`).toBeGreaterThanOrEqual(3);
+        }
+      const share = shares.reduce((sum, one) => sum + one, 0) / shares.length;
+      expect(share, `${size}`).toBeLessThan(most);
+      expect(share, `${size}`).toBeGreaterThan(0.25);
+    }
+  });
 });
 
 it('names its characters in the shader, and leaves none unresolved', () => {
