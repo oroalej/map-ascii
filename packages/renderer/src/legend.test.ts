@@ -577,6 +577,20 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('life:chickens');
   });
 
+  it('lists road works with a color for each character, once some are in view', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'life:works',
+      );
+    const entry = of(true, 'works')!;
+    expect(entry.label).toBe('Road works (simulated)');
+    expect(entry.focus).toEqual({ classes: [], life: ['works'] });
+    expect(new Set(entry.colors).size).toBe(entry.glyphs.length);
+    expect(legendGroup(entry)).toBe('Simulated');
+    expect(of(true, 'traffic')).toBeUndefined();
+    expect(of(false, 'works')).toBeUndefined();
+  });
+
   it('lists what people have from a vendor with its own characters, once someone has it', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, [], { life, inView: looking('people', ...seen) }).filter(

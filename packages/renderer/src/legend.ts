@@ -37,6 +37,7 @@ import {
   SERVED,
   Stuff,
   STUFFS,
+  WORKS,
 } from './characters';
 import { LIFE_ZOOM, lifeClassFor, PALAY_PAINT, type AgentKind } from './life/config';
 import type { FixtureVisibility } from './life/fixtures';
@@ -380,6 +381,16 @@ export function legendEntries(
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
     entries.splice(last < 0 ? entries.length : last + 1, 0, entry);
   };
+  if (life && inView && has('works'))
+    simulated({
+      id: 'life:works',
+      classes: [],
+      label: 'Road works (simulated)',
+      // A cone, the edge of the pit and the soil out of it.
+      glyphs: 'o#%',
+      color: thing(WORKS.cone),
+      colors: [WORKS.cone, WORKS.pit, WORKS.soil].map(thing),
+    });
   if (life && inView && has('kites'))
     simulated({
       id: 'life:kites',
@@ -616,6 +627,7 @@ export function legendEntries(
     if (entry.id === 'life:pets') life.push('pets');
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
+    if (entry.id === 'life:works') life.push('works');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }
