@@ -371,17 +371,16 @@ $ carabao
  _/ :  hh
 /#/ : lpd
 =
+(#@ : lph
+-
+ @  :  h 
+(#) : lpd
+-
+  @ :   h
+(#) : lpd
+=
 # : p
 $ maya
--o- : pap
- '  :  d 
--
-~o~ : pap
- '  :  d 
--
-'o' : pap
- "  :  d 
--
  , :  p
 -o : da
  ' :  p
@@ -392,6 +391,15 @@ $ maya
 -
 -_o : dpa
 -
+-o- : pap
+ '  :  d 
+-
+~o~ : pap
+ '  :  d 
+-
+'o' : pap
+ "  :  d 
+-
 \o : pa
 /\ : dp
 -
@@ -401,13 +409,13 @@ $ maya
 .o : pa
 /  : d 
 =
--o- : pap
--
-'o' : pap
--
 =o : pa
 -
 -o : pa
+-
+-o- : pap
+-
+'o' : pap
 -
 \o : pa
 -
@@ -417,15 +425,6 @@ v : p
 -
 - : p
 $ swallow
-/o\ : pap
- ^  :  p 
--
--o- : pap
- ^  :  p 
--
-,o, : pap
- "  :  p 
--
  \  :  p 
 >=o : ppa
  /  :  p 
@@ -436,6 +435,15 @@ $ swallow
 -
 >-o : ppa
 -
+/o\ : pap
+ ^  :  p 
+-
+-o- : pap
+ ^  :  p 
+-
+,o, : pap
+ "  :  p 
+-
 _-o : ppa
 ,/| : ppp
 -
@@ -445,13 +453,13 @@ _-o : ppa
  .o :  pa
 "/  : pp 
 =
-/v\ : pap
--
--v- : pap
--
 >\ : pp
 -
 >- : pp
+-
+/v\ : pap
+-
+-v- : pap
 -
 -7 : pa
 -
@@ -461,6 +469,16 @@ v : p
 -
 - : p
 $ pigeon
+ /  :  p 
+=#o : dla
+ \  :  p 
+-
+ _  :  p 
+=#o : dla
+ "  :  p 
+-
+(#o : dpa
+-
  o  :  a 
 =#= : pap
  "  :  d 
@@ -473,16 +491,6 @@ $ pigeon
 (#) : ppp
  "  :  d 
 -
- /  :  p 
-=#o : dla
- \  :  p 
--
- _  :  p 
-=#o : dla
- "  :  p 
--
-(#o : dpa
--
 \.o : ppa
 /#\ : dpp
 -
@@ -492,13 +500,13 @@ $ pigeon
  .o :  pa
 (#/ : dlp
 =
-=O= : pap
--
-(O) : pap
--
 =#o : dpa
 -
 -(o : dpa
+-
+=O= : pap
+-
+(O) : pap
 -
 \#' : ppa
 -
@@ -508,6 +516,16 @@ v : p
 -
 = : p
 $ egret
+  /|   :   pp  
+"=#~o- : wpppla
+  \|   :   pp  
+-
+  _.   :   pp  
+"=#~o- : wpppla
+  "'   :   pp  
+-
+"=#~o- : wpppla
+-
   |   :   a  
   o   :   p  
 /=O=\ : ppppp
@@ -523,16 +541,6 @@ $ egret
  (O) :  ppp
   "  :   w 
 -
-  /|   :   pp  
-"=#~o- : wpppla
-  \|   :   pp  
--
-  _.   :   pp  
-"=#~o- : wpppla
-  "'   :   pp  
--
-"=#~o- : wpppla
--
 \_ .' : pp la
  \O/  :  ppp 
 " '\\ : w ppp
@@ -545,15 +553,15 @@ $ egret
  (O/  :  ppp 
 "'    : wp   
 =
+-=O~- : wpppa
+-
+-(O~- : wpppa
+-
  i  :  p 
 /O\ : ppp
 -
  i  :  p 
 -O- : ppp
--
--=O~- : wpppa
--
--(O~- : wpppa
 -
 \./ : ppa
 '\  : wp 
@@ -561,45 +569,97 @@ $ egret
 .O/ : ppa
 '   : w  
 =
-=O= : ppp
+"O- : wpa
+-
+-O- : wpa
+-
+/O\ : ppp
 -
 (O) : ppp
+-
+,O/ : wpp
+-
+,O' : wpa
 =
-v : p
+> : p
+-
+- : p
+-
+^ : p
+-
+' : p
+-
+> : p
 -
 - : p
 $ bat
-^o^ : pap
+\> : pp
+ < :  l
+/> : pp
 -
-/o\ : pap
+\  : p 
+ < :  l
+/  : p 
 -
-'o' : pap
+_  : p 
+ < :  l
+"  : p 
 -
-{ : p
-o : a
-{ : p
+/^v^\ : pplpp
 -
-< : p
-o : a
-< : p
+ ^v^  :  plp 
 -
--o : pa
+ /v\  :  plp 
 -
-"\ : pp
- > :  p
+^\   : pp  
+ \v  :  pl 
+  \> :   pp
 -
--o : pa
- ' :  p
+ \   :  p  
+  v  :   l 
+   \ :    p
 -
-.o : pa
+ 'v, :  plp
 =
-^v^ : pap
+-} : lp
 -
-/v\ : pap
+-) : lp
+-
+^v^ : plp
+-
+/v\ : plp
+-
+^v, : plp
+-
+'v. : plp
 =
-^ : p
+} : p
+-
+) : p
+-
+/\ : pp
+-
+^^ : pp
+-
+^> : pp
+-
+'> : pp
+=
+> : p
 -
 - : p
+-
+^ : p
+-
+' : p
+-
+> : p
+-
+- : p
+=
+' : p
+-
+. : p
 $ maya-sits
 -o> : dpb
 -
@@ -679,55 +739,73 @@ $ pigeon-sits
 . : p
 $ egret-sits
 <##~o- : dppppa
-  '    :   w   
 -
-<##=o- : dppppa
-   '   :    w  
+<##o-  : dpppa 
 -
-<##~~_ : dppppa
-  '    :   w   
+<##~~o : dppppp
 -
-<#o') : dppap
-  '   :   w  
+<#o')  : dppap 
 -
  !  :  a 
  o  :  p 
 (#) : ppp
- "  :  w 
+ v  :  d 
 -
- |  :  a 
- 8  :  p 
-(#) : ppp
-"   : w  
--
+    :    
  !  :  a 
+(o) : ppp
+ v  :  d 
+-
+ o  :  p 
  (  :  p 
 (#) : ppp
- "  :  w 
+ v  :  d 
 -
+    :    
 'o  : ap 
 (#) : ppp
- "  :  w 
+ v  :  d 
 -
   o/ :   pa
 /#'  : ppp 
-'    : w   
+'    : d   
 -
-  o- :   pa
+     :     
+/#o' : pppa
+'    : d   
+-
+  ~o :   pp
 /#'  : ppp 
- '   :  w  
+'    : d   
 -
-  ~/ :   pa
-/#'  : ppp 
-'    : w   
--
-.o  : ap 
-/#) : ppp
-'   : w  
+.o   : ap  
+/#)  : ppp 
+'    : d   
 =
 (#~- : pppa
+-
+(#o- : pppa
+-
+ i  :  p 
+(#) : ppp
+-
+ '  :  p 
+(#) : ppp
+-
+ ./ :  pa
+(#  : pp 
+-
+ .- :  pa
+(#  : pp 
 =
-o : p
+#- : pa
+-
+. : a
+# : p
+-
+#' : pa
+=
+. : p
 $ duck-sits
 (#)o= : dpdab
 -

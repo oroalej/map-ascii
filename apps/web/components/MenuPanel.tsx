@@ -31,7 +31,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
-  dawn: '05:30',
+  dawn: '06:00',
   morning: '08:00',
   noon: '12:00',
   dusk: '18:00',

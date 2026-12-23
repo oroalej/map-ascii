@@ -481,6 +481,17 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {
+  const dawn = { mist: 0.75, mistOffset: [0, 0] } as const;
+  expect(seen(frame('water_river', dawn))).toEqual(['mist']);
+  expect(seen(frame('water_area', dawn))).toEqual(['mist']);
+  expect(seen(frame('park', dawn))).toEqual([]);
+  expect(seen(frame('water_river', { ...dawn, mist: 0 }))).toEqual([]);
+  expect(seen(frame('water_river', { ...dawn, mist: 0.01 }))).toEqual([]);
+  expect(seen(frame('water_river', { ...dawn, streets: false }))).toEqual([]);
+  expect(seen(frame('water_river', dawn, [], 15))).toEqual([]);
+});
+
 it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);

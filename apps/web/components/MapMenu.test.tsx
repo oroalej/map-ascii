@@ -459,7 +459,7 @@ it('while closed, says what is not live and takes it all back in one click', asy
   // What the line leaves out stays as it was chosen.
   media.reduced = true;
   act(() => useLifeStore.setState({ time: 'dawn', wind: 'gusty' }));
-  expect(status()).toBe('Showing 05:30');
+  expect(status()).toBe('Showing 06:00');
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'gusty' });
 });

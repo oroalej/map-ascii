@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLIDE, Glide, sameOrder } from './glide';
+import { asAnswered, GLIDE, Glide, sameOrder } from './glide';
 import type { FrameView } from './host';
 import type { VisibleAgent } from './simulate';
 
@@ -331,6 +331,21 @@ describe('Glide', () => {
     expect(glide.view).toBeUndefined();
     expect(glide.agents).toEqual([]);
   });
+});
+
+it('has the cells keep everyone where the answer has them, whoever joins the drawn list', () => {
+  const { glide, on } = between([agent(1, 0), agent(2, 5)], [agent(1, 1), agent(2, 6)]);
+  const answer = glide.view!.agents;
+  on(0.2);
+  // One of them has something added, and another one comes after them.
+  const drawn = glide.agents.map((one, i) => (i ? one : { ...one, candle: true }));
+  const cells = asAnswered([...drawn, agent(undefined, 9, { drawSeed: -3 })], answer);
+  on(0.6);
+  expect(east(glide.agents[1]!)).toBeCloseTo(5.8, 1);
+  expect(cells.map(east).map(Math.round)).toEqual([0, 5, 9]);
+  expect(cells.slice(0, 2).map(heading)).toEqual(answer.map(heading));
+  expect(cells[0]!.candle).toBe(true);
+  expect(sameOrder(cells.slice(0, 2), glide.agents)).toBe(true);
 });
 
 it('tells whether two lists have the same agents in the same order', () => {
