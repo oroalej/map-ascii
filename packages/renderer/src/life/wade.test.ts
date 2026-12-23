@@ -329,6 +329,26 @@ describe('traffic about a deep hollow', () => {
     expect(longest).toBeLessThan(15);
   });
 
+  it('lets a light one give way where two cannot pass', () => {
+    const lane = streets((b) => {
+      b.line([point(-200), point(200)], LifeLine.roadMinor, 3, 1);
+      const walls = [-2, 1.7].map((y) => [
+        ...[point(-200, y), point(200, y), point(200, y + 0.3), point(-200, y + 0.3)],
+        point(-200, y),
+      ]);
+      for (const wall of walls) b.area('blocked', [wall]);
+    });
+    const truck = lane.add(point(-28), { d: 172 * pm, vehicle: 'truck', speed: 4 * pm });
+    const rider = lane.add(point(28), {
+      ...{ d: 172 * pm, from: 1, dir: -1, hx: -1, vehicle: 'motorcycle', speed: 5 * pm },
+    });
+    const { longest } = watch(lane, 75);
+    expect(rider.dir).toBe(1);
+    expect(truck.x).toBeGreaterThan(point(40).x);
+    expect(longest).toBeGreaterThan(5);
+    expect(longest).toBeLessThan(15);
+  });
+
   it('is no jam in a town, where the light go round and the heavy go through', () => {
     const BLOCK = 95;
     const blocks: { from: { x: number; y: number }; hx: number; hy: number }[] = [];

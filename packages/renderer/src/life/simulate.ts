@@ -8935,7 +8935,7 @@ export class TileLife {
           // An unsafe lateral return holds its accepted body until the sweep opens;
           // ordinary give-up recovery would abandon that reserved pose mid-maneuver.
           !m.maneuver &&
-          m.waiting >= JUNCTION.giveUp &&
+          m.waiting >= (this.wading?.giveUp(m) ?? JUNCTION.giveUp) &&
           !intentionalHold &&
           !pass?.recoveryAttempts?.has(m) &&
           distance > 1e-8 * this.perMeter

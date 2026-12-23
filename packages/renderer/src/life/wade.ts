@@ -7,7 +7,7 @@
  * stream is drawn from for it.
  */
 import { tileToLngLat } from '../raster/tile-space';
-import { kinematicsOf } from './config';
+import { JUNCTION, kinematicsOf } from './config';
 import { share } from './driving';
 import { depthAt, FLOOD, lowAt, metersFrom, WADE, type Flood } from './flood';
 import { approach } from './motion';
@@ -39,7 +39,9 @@ const WADING = {
   /** How long it looks, s, and how much longer it tries to turn before it goes through. */
   look: [1, 2],
   lookSalt: 2741.337,
-  patience: 4,
+  patience: 2.5,
+  /** Nose to nose with somebody in a narrow street under water, a light one soon gives way, s. */
+  giveUp: 8,
   /** After so many turns no further than this from each other, m, it is shut in, and goes through. */
   turns: 2,
   about: 120,
@@ -326,6 +328,12 @@ export class Wading {
     const seen = share(m, WADING.look, WADING.lookSalt);
     look.through = look.waited > seen + WADING.patience;
     return look.waited >= seen;
+  }
+  /** How long it stands blocked before it turns back, s. */
+  giveUp(m: Mover): number {
+    return LIGHT.has(m.vehicle) && this.depth(m.x, m.y) > WADE.wet
+      ? WADING.giveUp
+      : JUNCTION.giveUp;
   }
   /** It has turned round. */
   turned(m: Mover) {
