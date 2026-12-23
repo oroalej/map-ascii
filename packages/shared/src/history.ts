@@ -40,29 +40,53 @@ export type HistoryFeature = {
   width?: number;
   /** Placed or dated approximately: a building has every other character dimmed. */
   approximate?: boolean;
-  /** Present-day map features this one stands in for while it is shown. */
+  /**
+   * Present-day map features this one speaks for before `mapFrom`: water is left out while this is
+   * shown, a building whether it is shown or not, so what opened later stays away until then.
+   */
   replaces?: readonly string[];
   geometry: HistoryGeometry;
 };
 
-/** Ground filled with illustrated houses: the place has a source, each house on it does not. */
+/** Ground filled with houses: the place has a source, each house on it does not. */
 export type HistorySettlement = {
   id: string;
   name?: string;
   start_year: number;
   end_year?: number;
-  /** How many houses to draw, where they fit. */
-  houses: number;
+  /**
+   * How many illustrated houses to draw, where they fit; or `today`, for a town seen from above in
+   * that year: today's buildings and streets on its ground stand in for what stood there.
+   */
+  houses: number | 'today';
+  /** How many of them, 0–1, have an iron roof instead of palm thatch. */
+  iron?: number;
   /** Its outline, as a closed ring. */
   ring: readonly HistoryPosition[];
+};
+
+/**
+ * Ground that satellites measured as built-up, by the first of a few years that shows it. It says
+ * where the town had reached, never which building stood there.
+ */
+export type BuiltUpGround = {
+  /** The measured years, in order. */
+  years: readonly number[];
+  /** The grid's north-west corner and the size of its cells, in degrees. */
+  west: number;
+  north: number;
+  cell: number;
+  /** From the north, a character per cell: which of `years`, by its index, or `.` for none. */
+  rows: readonly string[];
 };
 
 export type CityHistory = {
   /** In year order; the last one is the present-day map. */
   stops: readonly HistoryStop[];
   /**
-   * The first year drawn from the present-day map. Before it, only `features`, `settlements` and
-   * the classes in `keep` (rivers and the like) are drawn, so nothing modern shows in an old year.
+   * The first year drawn from the present-day map. Before it, only `features`, `settlements`,
+   * `builtUp` ground and the classes in `keep` (rivers and the like) are drawn, so nothing modern
+   * shows in an old year.
    */
   mapFrom: number;
   keep: readonly AtlasClass[];
@@ -70,6 +94,13 @@ export type CityHistory = {
   countryside?: boolean;
   features: readonly HistoryFeature[];
   settlements: readonly HistorySettlement[];
+  /**
+   * From its first year until `mapFrom`, today's buildings and streets are drawn on this ground,
+   * as a guess, unless a feature `replaces` them or the satellite data first shows them later.
+   */
+  builtUp?: BuiltUpGround;
+  /** The first year in which today's subdivisions and their names are known to have existed. */
+  subdivisionsFrom?: number;
   /**
    * Present-day buildings the yearly satellite data first shows after `mapFrom`: year → feature
    * ids. A building in no list was already there, or was never seen clearly enough to say.
