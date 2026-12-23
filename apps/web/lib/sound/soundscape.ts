@@ -9,6 +9,7 @@ import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } fr
 import { Player } from './player';
 import { answer, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
+import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
 
@@ -150,6 +151,7 @@ export function startSoundscape(
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
+  const flights = new Flights();
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -215,6 +217,8 @@ export function startSoundscape(
       local,
     ))
       player.play(name, level, delay, rate, take);
+    for (const { name, level, delay, rate } of flights.step(s, now / 1000, answered))
+      player.play(name, level, delay, rate);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);

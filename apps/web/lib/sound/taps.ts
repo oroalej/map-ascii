@@ -28,11 +28,14 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   egret: { name: 'quack', rate: 0.7 },
   bat: { name: 'screech', rate: 1.6 },
 };
-const PLACES: Record<Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession'>, Answer> = {
+/** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
+const PLACES: Record<
+  Exclude<Interaction['kind'], 'agent' | 'folklore' | 'procession' | 'tree'>,
+  Answer
+> = {
   signal: { name: 'button' },
   carnival: { name: 'rideBell' },
   candle: { name: 'flame' },
-  tree: { name: 'flutter' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
 };
@@ -56,6 +59,7 @@ export function answer(
 ): Answer | undefined {
   if (tap.kind === 'folklore') return { name: tap.figure === 'ghost' ? 'ghost' : 'screech' };
   if (tap.kind === 'procession') return { name: cheerOf(event) };
+  if (tap.kind === 'tree') return;
   if (tap.kind !== 'agent') return PLACES[tap.kind];
   const { agent } = tap;
   const { kind, vehicle, peddler } = agent;

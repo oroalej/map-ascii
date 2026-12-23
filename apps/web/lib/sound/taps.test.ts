@@ -44,7 +44,8 @@ it('answers as whoever was clicked', () => {
   const child: Interaction = { kind: 'agent', agent: agent({ people: [look] }), ...at };
   expect(answer(child)!.rate).toBeGreaterThan(1);
   expect(answer({ kind: 'folklore', figure: 'manananggal', ...at })!.name).toBe('screech');
-  expect(answer({ kind: 'tree', ...at })!.name).toBe('flutter');
+  // Its birds are heard as they take off.
+  expect(answer({ kind: 'tree', ...at })).toBeUndefined();
   const cheer = (event?: Surroundings['event']) =>
     answer({ kind: 'procession', ...at }, {}, event && { event })!.name;
   expect(cheer('fluvial')).toBe('viva');

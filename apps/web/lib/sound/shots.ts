@@ -25,6 +25,7 @@ import { DEVOTION_SHOTS } from './devotion';
 import { PLACE_SHOTS } from './places';
 import type { ShotName } from './synth';
 import { VEHICLE_SHOTS } from './vehicles';
+import { WING_SHOTS } from './wings';
 
 export const SHOTS: Record<ShotName, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
@@ -1495,27 +1496,6 @@ export const SHOTS: Record<ShotName, Build> = {
     return out;
   },
 
-  // Birds burst out of a tree: many wings at once, each beat a soft clap, thinning as they go.
-  flutter(rand, take) {
-    const { birds, pace, body } = nth(
-      [
-        { birds: 7, pace: 1, body: 1250 },
-        // Two pigeons: slower, heavier wings.
-        { birds: 2, pace: 1.7, body: 800 },
-      ],
-      take,
-    );
-    const out = buffer(1.4);
-    const feather = filter(noise(16384, rand), 'band', body, 0.6);
-    for (let bird = 0; bird < birds; bird++) {
-      const beat = between(rand, 0.055, 0.085) * pace;
-      const level = between(rand, 0.4, 1);
-      for (let t = 0.01 + 0.18 * rand(); t < 1.2; t += beat * between(rand, 0.93, 1.07))
-        puff(out, feather, t, 0.008, 0.012, level * (1 - t / 1.3), rand);
-    }
-    return out;
-  },
-
   // A firework goes up: the thump of the tube, then a thin whistle that climbs away.
   launch(rand, take) {
     const { seconds, whistle, amp, rush } = nth(
@@ -1691,6 +1671,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...BREEZE_SHOTS,
   ...STEP_SHOTS,
   ...VEHICLE_SHOTS,
+  ...WING_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */
