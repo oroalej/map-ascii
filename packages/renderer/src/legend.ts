@@ -304,7 +304,7 @@ export function legendEntries(
       id: 'info:fish',
       classes: [],
       label: 'Fish (simulated)',
-      glyphs: `(${DOT})`,
+      glyphs: '><>',
       color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
     });
   if (life && emoji && zoom >= EMOJI_ZOOM) {

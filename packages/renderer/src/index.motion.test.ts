@@ -88,6 +88,8 @@ import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
+import { WETNESS } from './life/rain';
+import { showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
 
@@ -515,6 +517,121 @@ describe('live motion preference', () => {
     atlas.setQuality('low');
     draw(100);
     expect(weather().mist).toBe(0);
+  });
+
+  it('lets showers come and go on a live wind, by the real clock', async () => {
+    const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
+    const showers = { rainyDays: Array<number>(12).fill(20), source: 'test' };
+    const { seed } = skyAnchor(bounds);
+    const passing = (seconds: number) =>
+      showerAt(new Date(seconds * 1000), seed, () => showerChance(showers, 12));
+    // The first drops of the first shower on a December morning.
+    let start = Date.UTC(2026, 11, 5) / 1000;
+    while (!passing(start)?.rain) start++;
+    let clock = start - 100;
+    let shift = 0;
+    const open = async (options: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds,
+        initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+        year: 2026,
+        timezone: 'Asia/Manila',
+        lifeWorker: false,
+        // The map's own hour stands still.
+        life: { time: 720, enabled: false, wind: 'live' },
+        now: () => new Date(clock * 1000),
+        climate: {
+          wind: [],
+          default: { from: 90, strength: 'calm' },
+          source: 'test',
+          showers,
+        },
+        ...options,
+      });
+      await vi.dynamicImportSettled();
+      shift = clock;
+    };
+    /** Draw at `seconds` past the first drops. */
+    const at = (seconds: number) => {
+      clock = start + seconds;
+      draw((clock - shift) * 1000 + 100);
+      return vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
+    };
+    await open();
+    const chip = vi.fn();
+    atlas.on('showerchange', chip);
+    const before = at(-70);
+    expect(before).toMatchObject({ rain: 0, wet: 0 });
+    // The clouds gather first, and the wind gets up under them.
+    const gathering = at(-20);
+    expect(gathering.rain).toBe(0);
+    expect(gathering.cloudCover).toBeGreaterThan(before.cloudCover!);
+    expect(gathering.cloudCover).toBeLessThan(1);
+    expect(gathering.wind!.strength).toBeGreaterThan(before.wind!.strength);
+    expect(atlas.isShowering()).toBe(false);
+    // It starts with a few drops and then rains as hard as this shower does.
+    for (const seconds of [-1, 0]) at(seconds);
+    const drops = at(2);
+    expect(drops.rain).toBeGreaterThan(0);
+    expect(drops.rain).toBeLessThan(0.5);
+    expect(drops.cloudCover).toBe(1);
+    const raining = at(30);
+    expect(raining.rain).toBe(passing(start)!.rain);
+    expect(raining.wet).toBeGreaterThan(0.3);
+    expect(atlas.isShowering()).toBe(true);
+    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, storm: false });
+    const { gust } = atlas.getSurroundings();
+    expect(gust).toBeGreaterThanOrEqual(0);
+    expect(gust).toBeLessThanOrEqual(1);
+    // Once it has passed, the streets are still wet under a clear sky.
+    let over = 30;
+    while (passing(start + over)) at((over += 5));
+    const after = at(over);
+    expect(after.rain).toBe(0);
+    expect(after.wet).toBeGreaterThan(0);
+    expect(after.cloudCover).toBe(before.cloudCover);
+    expect(chip.mock.calls).toEqual([[true], [false]]);
+
+    // Whoever leaves in the rain comes back to dry streets an hour after it.
+    clock = start + 60;
+    await open();
+    expect(at(60).rain).toBeGreaterThan(0);
+    visibility.watched = false;
+    visibility.changed!(false);
+    let later = 60 * 60;
+    while (passing(start + later) || passing(start + later - 200)) later += 5;
+    const now = vi.spyOn(performance, 'now').mockReturnValue((start + later - shift) * 1000 + 100);
+    visibility.watched = true;
+    visibility.changed!(true);
+    expect(at(later)).toMatchObject({ rain: 0, wet: 0 });
+    now.mockRestore();
+
+    // Whoever opens the map in the middle of it finds it raining, on wet streets.
+    clock = start + 60;
+    await open();
+    expect(at(60)).toMatchObject({ rain: raining.rain, wet: 1, cloudCover: 1 });
+    // A wind picked by hand is dry, and a storm is a storm.
+    atlas.setLife({ wind: 'breeze' });
+    for (const seconds of [61, 70, 80]) at(seconds);
+    expect(at(81)).toMatchObject({ rain: 0, cloudCover: before.cloudCover });
+    expect(atlas.isShowering()).toBe(false);
+    atlas.setLife({ wind: 'storm' });
+    for (const seconds of [82, 90]) at(seconds);
+    expect(at(95).rain).toBe(1);
+    expect(atlas.getSurroundings().storm).toBe(true);
+    expect(atlas.isShowering()).toBe(false);
+    // With reduced motion the picture is a dry one at once, and stays so.
+    atlas.setLife({ wind: 'live' });
+    atlas.setReducedMotion(true);
+    expect(at(96)).toMatchObject({ rain: 0, wet: 0, cloudCover: before.cloudCover });
+    expect(atlas.getSurroundings().gust).toBe(0);
+    expect(atlas.isShowering()).toBe(false);
+
+    // No showers in the pack, no showers on the map.
+    await open({ climate: { wind: [], default: { from: 90, strength: 'calm' }, source: 'test' } });
+    expect(at(60)).toMatchObject({ rain: 0, wet: 0 });
   });
 
   it('has no mist without the pack key', async () => {
@@ -1314,6 +1431,9 @@ describe('live motion preference', () => {
     expect(weather().windPreset).toBe('gusty');
     atlas.setLife({ time: 1380, wind: 'storm', season: 'unknown' });
     draw(30);
+    // The storm's rain comes on over a few seconds, and then people shelter from it.
+    expect(weather().rain).toBe(0);
+    for (let at = 1000; at <= 1000 * WETNESS.start; at += 1000) draw(at);
     expect(weather().date?.preview).toBe(false);
     expect(weather().season).toBe('winter');
     expect(weather().sunAltitude).toBe(

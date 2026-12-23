@@ -1395,6 +1395,11 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const ShowersSchema = z.strictObject({
+  rainyDays: z.array(z.number().min(0).max(31)).length(12),
+  source: z.string().min(1),
+});
+
 export const CropCalendarSchema = z
   .strictObject({
     calendar: z
@@ -1443,6 +1448,7 @@ export const Climate = z
     source: z.string().min(1),
     crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
     mist: MistSchema.optional(),
+    showers: ShowersSchema.optional(),
     trees: z
       .strictObject({
         mix: z

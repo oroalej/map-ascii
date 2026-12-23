@@ -70,7 +70,20 @@ function TimeControl() {
   );
 }
 
-/** The wind over grass, trees and water, with an arrow the way the season's wind blows. */
+/** Whether a shower that came by itself is raining on the map. */
+function useShowering() {
+  const atlas = useAtlasInstance((s) => s.atlas);
+  return useSyncExternalStore(
+    (change) => atlas?.on('showerchange', change) ?? (() => {}),
+    () => atlas?.isShowering() ?? false,
+    () => false,
+  );
+}
+
+/**
+ * The wind over grass, trees and water, with an arrow the way the season's wind blows. The live
+ * wind also says when a shower passes.
+ */
 function WindControl({
   climate,
   timezone,
@@ -81,6 +94,7 @@ function WindControl({
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
   const { month } = useCityToday(timezone);
+  const shower = useShowering();
   return (
     <Choices
       label="Wind"
@@ -92,7 +106,13 @@ function WindControl({
         title: WIND_TITLES[value],
       }))}
       disabled={reduced}
-      note={reduced ? 'Still while your system asks for reduced motion.' : undefined}
+      note={
+        reduced
+          ? 'Still while your system asks for reduced motion.'
+          : shower && wind === 'live'
+            ? 'A shower is passing.'
+            : undefined
+      }
       onChoose={(next) => useLifeStore.setState({ wind: next })}
     />
   );
