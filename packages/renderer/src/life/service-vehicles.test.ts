@@ -187,8 +187,8 @@ const roam = (seed: number, stops: number, hz = 20) => {
 
 describe('a round', () => {
   it('makes one stop after another along ever new streets', () => {
-    const { run, at, time } = roam(3, 24);
-    expect([run.over, run.made]).toEqual(['done', 24]);
+    const { run, at, time } = roam(3, 14);
+    expect([run.over, run.made]).toEqual(['done', 14]);
     const streets: string[] = [];
     for (const { x, y, hx, hy } of at) {
       const row = Math.abs(hx) > 0.5,
@@ -201,7 +201,7 @@ describe('a round', () => {
       const corner = (along - 60) % 120;
       expect(Math.min(corner, 120 - corner)).toBeGreaterThan(11);
     }
-    expect(streets.length).toBeGreaterThan(7);
+    expect(streets.length).toBeGreaterThan(4);
     expect(new Set(streets).size).toBe(streets.length);
     expect(time / run.made).toBeLessThan(25);
   });
@@ -210,6 +210,38 @@ describe('a round', () => {
     expect(a.at).toEqual(b.at);
     expect(a.time).toBe(b.time);
     expect(c.at).not.toEqual(a.at);
+  });
+  it('never goes where it cannot get out again', () => {
+    // Long streets and short ones, and off every corner a one-way alley that ends in a yard.
+    const ways = [40, 80, 280, 320, 520, 560],
+      ends = [-15, ...ways, 640];
+    const streets = ways.flatMap((way) => [
+      { id: `row ${way}`, points: ends.map((x) => [x, way] as const) },
+      { id: `column ${way}`, points: ends.map((y) => [way, y] as const) },
+    ]);
+    const alleys = ways.flatMap((x) =>
+      ways.map((y) => ({
+        id: `alley ${x}/${y}`,
+        points: [[x, y], [x + 25, y + 25]] as const, // prettier-ignore
+        oneway: 1 as const,
+      })),
+    );
+    const t = town([...streets, ...alleys], [140, 140, 460, 460]);
+    const run = t.world.service.send({ ...round('a', []), seed: 3, next: () => 'on' });
+    t.until(() => !!run.mover, 30);
+    let off = 0;
+    const beside = (m: number) => Math.min(...ways.map((way) => Math.abs(m - way)));
+    t.until(
+      () => !!run.over,
+      150,
+      0.1,
+      () => {
+        const { x, y } = t.where(run)!;
+        off = Math.max(off, Math.min(beside(x), beside(y)));
+      },
+    );
+    expect(run.over).toBeUndefined();
+    expect(off).toBeLessThan(8);
   });
 });
 

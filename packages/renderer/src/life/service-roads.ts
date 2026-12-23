@@ -85,6 +85,8 @@ export type Way = {
   /** The streets one after another, from the one it starts on, and where each is got on. */
   streets: Place[];
   cost: number;
+  /** Where it goes from there, as far as that is settled before it gets there. */
+  on?: Place[];
 };
 
 /**
@@ -327,11 +329,10 @@ export class ServiceRoads {
     );
   }
 
-  /** Whether there is time for more trials in this step: so many, or what is left. */
+  /** How many trials more there is time for in this step, of so many. */
   private spend(trials: number): number {
     const some = Math.min(trials, this.left);
     this.left -= some;
-    if (some < trials) this.spent = true;
     return some;
   }
   /**
@@ -385,14 +386,17 @@ export class ServiceRoads {
     }
     const { ghost } = tried,
       now = this.spend(Math.max(1, tried.metres / trial)) * trial;
-    if (!now) return false;
-    if (!life.hitches(ghost, now, trial)) {
-      if ((tried.metres -= now) > 0) return false;
-      trying.delete(key);
+    const hit = now > 0 && life.hitches(ghost, now, trial);
+    tried.metres -= now;
+    if (!hit && (!now || tried.metres > 0)) {
+      this.spent = true;
+      return false;
+    }
+    trying.delete(key);
+    if (!hit) {
       open.add(key).add(after);
       return true;
     }
-    trying.delete(key);
     const place = this.placeOf(life, ghost),
       where = streets.findIndex((s, i) => i >= first && i <= leg + 1 && s.street === place.street);
     // It went another way than told: whatever there is in that one says nothing about this.
@@ -592,7 +596,10 @@ export class ServiceRoads {
       { curbs } = this.trialsIn(life),
       known = curbs.get(curbKey(curb));
     if (!terrain || known !== undefined) return known ?? true;
-    if (!soon && this.spend(SERVICE_ROADS.over) < SERVICE_ROADS.over) return false;
+    if (!soon && this.spend(SERVICE_ROADS.over) < SERVICE_ROADS.over) {
+      this.spent = true;
+      return false;
+    }
     const { length: long, width } = VEHICLES[PROBE.vehicle];
     const clear = (way: 1 | -1, reach: (probe: Mover) => number, exact: boolean): boolean => {
       let last: Point | undefined;
