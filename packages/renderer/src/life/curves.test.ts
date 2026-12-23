@@ -24,17 +24,8 @@ function headings(c: NonNullable<ReturnType<typeof fillet>>, steps = 40) {
 }
 
 describe('corner curves', () => {
-  it('refuses a curve whose offset tangents meet beyond its ends', () => {
-    // A shallow bend where the lane moves 0.7 m sideways: the offset lines cross far past the
-    // curve's span, which used to loop the heading round.
-    const angle = (8 * Math.PI) / 180;
-    expect(
-      fillet(0, 0, 1, 0, Math.cos(angle), Math.sin(angle), 3 * pm, 3 * pm, 2.5 * pm, 1.8 * pm, pm),
-    ).toBeUndefined();
-  });
-
   it('turns smoothly, never further than the corner', () => {
-    const c = fillet(0, 0, 1, 0, 0, 1, 8 * pm, 8 * pm, 2 * pm, 2 * pm, pm)!;
+    const c = fillet(0, 0, 1, 0, 0, 1, 8 * pm, pm)!;
     const h = headings(c);
     for (let i = 1; i < h.length; i++) {
       const step = h[i]! - h[i - 1]!;
@@ -45,43 +36,21 @@ describe('corner curves', () => {
     expect(h.at(-1)).toBeCloseTo(Math.PI / 2);
   });
 
-  it('can run on past its vertex before turning, meeting both straights', () => {
-    // A left turn from the left of the incoming road into the right lane of the outgoing one.
-    const c = fillet(0, 0, 1, 0, 0, -1, 1 * pm, 9 * pm, -3.5 * pm, 2 * pm, pm)!;
-    expect(c).toBeDefined();
-    const start = curvePose(c, -c.before, pose()),
-      end = curvePose(c, c.after, pose());
-    expect(start.x / pm).toBeCloseTo(-1);
-    expect(start.y / pm).toBeCloseTo(-3.5);
-    expect(start.hx).toBeCloseTo(1);
-    expect(end.y / pm).toBeCloseTo(-9);
-    expect(end.hy).toBeCloseTo(-1);
-  });
-
   it('are touched all along by the line through their corners', () => {
     const angle = (70 * Math.PI) / 180;
-    // One that turns evenly, and one that does most of its turning at its start.
-    for (const [before, after] of [
-      [8, 8],
-      [3, 9],
-    ] as const) {
-      const c = fillet(
-        ...([0, 0, 1, 0, Math.cos(angle), Math.sin(angle)] as const),
-        ...([before * pm, after * pm, 0, 0, pm] as const),
-      )!;
-      const corners = curveCorners(c, 5);
-      const line = [curvePose(c, -c.before, pose()), ...corners, curvePose(c, c.after, pose())];
-      const turned = line.slice(1).map((b, i) => Math.atan2(b.y - line[i]!.y, b.x - line[i]!.x));
-      // It sets off along the curve's start, ends along its end, and turns as much at each corner.
-      turned.forEach((heading, i) => expect(heading).toBeCloseTo((angle * i) / 5));
-      const along = Array.from({ length: 101 }, (_, i) =>
-        curvePose(c, -c.before + ((c.before + c.after) * i) / 100, pose()),
-      );
-      for (const { x, y } of corners)
-        expect(Math.min(...along.map((q) => Math.hypot(q.x - x, q.y - y))) / pm).toBeLessThan(0.25);
-      const ats = [-c.before, ...corners.map(({ at }) => at), c.after];
-      for (let i = 1; i < ats.length; i++) expect(ats[i]).toBeGreaterThan(ats[i - 1]!);
-    }
+    const c = fillet(0, 0, 1, 0, Math.cos(angle), Math.sin(angle), 8 * pm, pm)!;
+    const corners = curveCorners(c, 5);
+    const line = [curvePose(c, -c.before, pose()), ...corners, curvePose(c, c.after, pose())];
+    const turned = line.slice(1).map((b, i) => Math.atan2(b.y - line[i]!.y, b.x - line[i]!.x));
+    // It sets off along the curve's start, ends along its end, and turns as much at each corner.
+    turned.forEach((heading, i) => expect(heading).toBeCloseTo((angle * i) / 5));
+    const along = Array.from({ length: 101 }, (_, i) =>
+      curvePose(c, -c.before + ((c.before + c.after) * i) / 100, pose()),
+    );
+    for (const { x, y } of corners)
+      expect(Math.min(...along.map((q) => Math.hypot(q.x - x, q.y - y))) / pm).toBeLessThan(0.25);
+    const ats = [-c.before, ...corners.map(({ at }) => at), c.after];
+    for (let i = 1; i < ats.length; i++) expect(ats[i]).toBeGreaterThan(ats[i - 1]!);
   });
 });
 
@@ -119,7 +88,7 @@ const turned = (a: Pose, b: Pose) => Math.atan2(a.hx * b.hy - a.hy * b.hx, a.hx 
 describe('a road through its corners', () => {
   it.each([1, 10, 45, 90, -120])('runs where the drawn road does at %s degrees', (angle) => {
     const a = angle * DEG;
-    const drawn = Math.abs(angle) < FILLET.minAngle ? undefined : fillet(0, 0, 1, 0, Math.cos(a), Math.sin(a), 8 * pm, 8 * pm, 0, 0, pm); // prettier-ignore
+    const drawn = Math.abs(angle) < FILLET.minAngle ? undefined : fillet(0, 0, 1, 0, Math.cos(a), Math.sin(a), 8 * pm, pm); // prettier-ignore
     const poses = drive(corner(angle, 8, 8));
     for (let i = 0; drawn && i <= 20; i++) {
       const at = curvePose(drawn, -drawn.before + ((drawn.before + drawn.after) * i) / 20, pose());

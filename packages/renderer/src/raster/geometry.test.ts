@@ -6,7 +6,7 @@ import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
 import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
-import { curvePose, fillet, filletLength } from '../life/curves';
+import { curvePose, fillet } from '../life/curves';
 import { pointInside } from '../life/occupancy';
 import { swayOffset } from '../glyphs/select';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
@@ -2015,8 +2015,8 @@ describe('buildTileGeometry life', () => {
       { x: 2000, y: 1000 },
       { x: 2000, y: 2000 },
     ]);
-    const reach = filletLength(1000, 1000, 1 / unit);
-    const curve = fillet(2000, 1000, 1, 0, 0, 1, reach, reach, 0, 0, 1 / unit)!;
+    const reach = 10 / unit;
+    const curve = fillet(2000, 1000, 1, 0, 0, 1, reach, 1 / unit)!;
     /** How far a point near the bend is from the middle of the street, m. */
     const off = (p: TilePoint) =>
       Math.min(

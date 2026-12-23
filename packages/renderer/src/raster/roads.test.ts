@@ -8,7 +8,7 @@ import {
   RoadShape,
   type RoadMesh,
 } from './road-records';
-import { curvePose, fillet, filletLength } from '../life/curves';
+import { curvePose, fillet } from '../life/curves';
 import { bendRoads, onSegment, restoreJoints } from './road-lines';
 import { RoadBuilder, roadLine, roadRank, roundStrip, type RoadLineInput } from './roads';
 
@@ -192,8 +192,8 @@ describe('a bend in a street', () => {
   it('is the curve that a vehicle takes through it, with no corner to round', () => {
     const { mesh, roads } = build([line(corner)]);
     const points = drawn(mesh);
-    const reach = filletLength(200, 200, 1);
-    const curve = fillet(500, 300, 1, 0, 0, 1, reach, reach, 0, 0, 1)!;
+    const reach = 10;
+    const curve = fillet(500, 300, 1, 0, 0, 1, reach, 1)!;
     for (let share = -1; share <= 1; share += 0.1) {
       const at = curvePose(curve, share * reach, { x: 0, y: 0, hx: 0, hy: 0 });
       expect(off(at, points)).toBeLessThan(0.1);

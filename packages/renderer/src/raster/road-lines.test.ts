@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curvePose, fillet, filletLength } from '../life/curves';
+import { bendReaches, cornerCurve, cornerPose, curvePose } from '../life/curves';
 import { bendRoads, onSegment, restoreJoints, roomBeside, roundLine } from './road-lines';
 
 type Point = { x: number; y: number };
@@ -104,22 +104,44 @@ describe('the curve at a bend', () => {
       corner,
       [p(1000, 1000), p(1080, 1010), p(1100, 1200)],
       [p(1000, 1000), p(1400, 1000), p(1700, 1150)],
+      // Bends that share the way between them by how far each turns.
+      [p(1000, 1000), p(1200, 1000), p(1230, 1060), p(1230, 1100), p(1400, 1200), p(1500, 1200)],
     ]) {
-      const [a, b, c] = line as [Point, Point, Point];
-      const [into, out] = [Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y)];
-      const reach = filletLength(into, out, 1 / unit);
-      const driven = fillet(
-        ...([b.x, b.y, (b.x - a.x) / into, (b.y - a.y) / into] as const),
-        ...([(c.x - b.x) / out, (c.y - b.y) / out, reach, reach, 0, 0, 1 / unit] as const),
-      )!;
+      const reaches = bendReaches(
+        line.flatMap(({ x, y }) => [x, y]),
+        1 / unit,
+      );
       const [path] = bendRoads([line], unit);
-      expect(path!.bends[1]!.curve).toEqual(driven);
       const { points } = roundLine(path!, unit, smooth);
-      for (let share = -1; share <= 1; share += 0.05) {
-        const pose = curvePose(driven, share * reach, { x: 0, y: 0, hx: 0, hy: 0 });
-        expect(off(pose, points) * unit).toBeLessThan(0.15);
+      for (let i = 1; i < line.length - 1; i++) {
+        const [a, b, c] = line.slice(i - 1) as [Point, Point, Point];
+        const [into, out] = [Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y)];
+        const reach = reaches[i]!;
+        const driven = cornerCurve(
+          ...([b.x, b.y, (b.x - a.x) / into, (b.y - a.y) / into] as const),
+          ...([(c.x - b.x) / out, (c.y - b.y) / out, reach, reach] as const),
+        );
+        expect(path!.bends[i]!.curve.before).toBeCloseTo(reach);
+        for (let share = -1; share <= 1; share += 0.05) {
+          const pose = cornerPose(driven, share * reach, 0, { x: 0, y: 0, hx: 0, hy: 0 });
+          expect(off(pose, points) * unit).toBeLessThan(0.15);
+        }
       }
     }
+  });
+
+  it('shares a street out as traffic does, from one that meets it to the next', () => {
+    // A gentle bend 8 m before a sharp one, and a side street halfway between them.
+    const bent = [p(1000, 1000), p(1400, 1000), p(1470, 1030), p(1540, 1060), p(1540, 1400)];
+    const reach = (lines: Point[][], at: number) =>
+      bendRoads(lines, unit)[0]!.bends[at]!.curve.before * unit;
+    const alone = reach([bent], 3);
+    expect(alone).toBeGreaterThan(8);
+    // There a street begins and ends for its traffic, which keeps room for the turn.
+    const met = reach([bent, [p(1470, 1030), p(1600, 800)]], 3);
+    expect(met).toBeLessThan(5);
+    const [last] = bendReaches([1470, 1030, 1540, 1060, 1540, 1400], 1 / unit).slice(1);
+    expect(met).toBeCloseTo(last! * unit);
   });
 
   it('turns a little at a time, and leaves the straights where they were', () => {
@@ -184,14 +206,16 @@ describe('the curve at a bend', () => {
         [p(4100, 1100), end],
       ]),
     ).toBe(true);
+    // What rounding left no length has no way to go on.
+    expect(none([corner.slice(0, 2), [corner[1]!]])).toBe(true);
     expect(none([corner])).toBe(false);
   });
 
   it('is as wide where the archive cut its street as in the tile that has all of it', () => {
-    const cut = [p(3900, 1000), p(4060, 1000), p(4176, 1116)];
-    const whole = [p(3900, 1000), p(4060, 1000), p(4400, 1340)];
+    const cut = [p(3600, 1000), p(4100, 1000), p(4176, 1076)];
+    const whole = [p(3600, 1000), p(4100, 1000), p(5100, 2000)];
     const curve = (line: Point[]) => bendRoads([line], 0.05)[0]!.bends[1]!.curve;
-    expect(curve(cut).before).toBeCloseTo(80);
+    expect(curve(cut).before).toBeCloseTo(200);
     expect(curve(cut).before).toBeCloseTo(curve(whole).before);
   });
 

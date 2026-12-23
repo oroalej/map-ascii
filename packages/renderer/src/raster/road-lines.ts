@@ -3,7 +3,14 @@
  * joints the archive's simplification left out are put back, and every bend is given the curve
  * that vehicles take through it (life/curves.ts), so that a road runs where its traffic does.
  */
-import { curveCorners, curvePose, fillet, filletLength, type Curve } from '../life/curves';
+import {
+  bendReaches,
+  cornerReach,
+  curveCorners,
+  curvePose,
+  fillet,
+  type Curve,
+} from '../life/curves';
 import { TILE_QUANTIZATION_TOLERANCE, vertexKey } from '../life/geometry';
 import { boundsOf } from '../life/occupancy';
 import { EXTENT, insidePolygon, type TilePoint } from './tile-space';
@@ -185,17 +192,27 @@ export function bendRoads(
       else meets.set(key, [[l, i]]);
     }),
   );
-  const bend = (before: TilePoint, p: TilePoint, after: TilePoint, sharing: readonly number[]) => {
+  const rooms = lines.map((line, l) => {
+    const met = (p: TilePoint) => meets.get(vertexKey(p.x, p.y))!.some(([other]) => other !== l);
+    return bendRooms(line, met, perMeter);
+  });
+  /** `into` and `on` are how much of the way there and of the way on it may take up, units. */
+  const bend = (
+    before: TilePoint,
+    p: TilePoint,
+    after: TilePoint,
+    [into, on]: readonly [number, number],
+    sharing: readonly number[],
+  ) => {
     const ux = p.x - before.x,
       uy = p.y - before.y,
       wx = after.x - p.x,
       wy = after.y - p.y;
-    const into = Math.hypot(ux, uy),
-      on = Math.hypot(wx, wy);
-    if (!into || !on) return;
-    // A street the archive cut short is as good as endless: its own tile sees all of it.
-    const whole = filletLength(cut(before) ? 2 * into : into, cut(after) ? 2 * on : on, perMeter);
+    const li = Math.hypot(ux, uy),
+      lo = Math.hypot(wx, wy);
+    if (!li || !lo) return;
     const turn = Math.abs(Math.atan2(ux * wy - uy * wx, ux * wx + uy * wy));
+    const whole = cornerReach(Math.tan(turn / 2), into, on, perMeter);
     let found: Omit<Bend, 'from' | 'to'> | undefined;
     for (const share of SHARES) {
       const reach = whole * share;
@@ -203,10 +220,7 @@ export function bendRoads(
       const shift = (reach * unitMeters * Math.sin(turn / 2)) / 2;
       // In a coarse tile, its rounding hides more.
       if (shift <= Math.max(CURVE_M, unitMeters)) return;
-      const [x, y] = [p.x, p.y];
-      const curve = fillet(
-        ...([x, y, ux / into, uy / into, wx / on, wy / on, reach, reach, 0, 0, perMeter] as const),
-      );
+      const curve = fillet(p.x, p.y, ux / li, uy / li, wx / lo, wy / lo, reach, perMeter);
       if (!curve) return;
       found = { curve, turn, shift };
       if (clear(curve, sharing)) break;
@@ -220,18 +234,21 @@ export function bendRoads(
       if (there.length > 2 || border(p) || cut(p)) return;
       const before = points[i - 1],
         after = points[i + 1];
+      const room = rooms[l]![i]!;
       if (before && after) {
-        const own = there.length === 1 ? bend(before, p, after, [l]) : undefined;
+        const own = there.length === 1 ? bend(before, p, after, [room, room], [l]) : undefined;
         return own && { ...own, from: -own.curve.before, to: own.curve.after };
       }
       const [other, at] = there.find(([m, j]) => m !== l || j !== i) ?? [l, i];
       const line = lines[other]!;
       if ((other === l && at === i) || (at > 0 && at < line.length - 1)) return;
+      if (points.length < 2 || line.length < 2) return;
       // The two streets are one curve, half of it each.
-      const beyond = line[at === 0 ? 1 : at - 1]!;
+      const beyond = line[at === 0 ? 1 : at - 1]!,
+        left = rooms[other]![at]!;
       const half = before
-        ? bend(before, p, beyond, [l, other])
-        : bend(beyond, p, after!, [l, other]);
+        ? bend(before, p, beyond, [room, left], [l, other])
+        : bend(beyond, p, after!, [left, room], [l, other]);
       return (
         half && {
           ...half,
@@ -242,6 +259,32 @@ export function bendRoads(
     }),
   }));
 }
+
+/**
+ * How far a line's bends may run at each of its points, units. Traffic takes a street in pieces, from
+ * one that `meets` it to the next, and each piece shares its way out among its own.
+ */
+function bendRooms(line: readonly TilePoint[], meets: (p: TilePoint) => boolean, perMeter: number) {
+  const out: number[] = [];
+  let start = 0;
+  for (let end = 1; end < line.length; end++) {
+    if (end < line.length - 1 && !meets(line[end]!)) continue;
+    const piece = line.slice(start, end + 1);
+    // A street the archive cut short is as good as endless: its own tile sees all of it.
+    if (cut(piece[0]!)) piece[0] = farOn(piece[1]!, piece[0]!);
+    if (cut(piece.at(-1)!)) piece.push(farOn(piece.at(-2)!, piece.pop()!));
+    const reaches = bendReaches(
+      piece.flatMap(({ x, y }) => [x, y]),
+      perMeter,
+    );
+    reaches.forEach((reach, i) => (out[start + i] = reach));
+    start = end;
+  }
+  return out;
+}
+/** A point far on from `a` past `b`. */
+const farOn = (a: TilePoint, b: TilePoint) =>
+  point(b.x + (b.x - a.x) * 100, b.y + (b.y - a.y) * 100);
 
 const point = (x: number, y: number): TilePoint => ({ x, y });
 const turnsRight = (c: Curve) => (c.x1 - c.x0) * (c.y2 - c.y1) - (c.y1 - c.y0) * (c.x2 - c.x1) > 0;
