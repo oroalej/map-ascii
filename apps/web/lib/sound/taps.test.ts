@@ -1,13 +1,25 @@
 // @vitest-environment node
-import type { Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { EmojiMood } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { answer, landmarkSound, moodSound } from './taps';
+import { castOf } from './bells';
+import { answer, landmarkSound, moodSound, type Answer } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
 const click = (over: Partial<SoundingAgent>, rain = 0) =>
-  answer({ kind: 'agent', agent: agent(over), ...at }, { bellRingers: new Set(['ice']) }, { rain })
-    ?.name;
+  answer(
+    { kind: 'agent', agent: agent(over), ...at },
+    { bellRingers: new Set(['ice']) },
+    { rain },
+  )[0]?.name;
+/** What is heard of someone who took the click like this. */
+const poke = (over: Partial<SoundingAgent>, temper: number, mood: EmojiMood = 'angry') =>
+  answer({ kind: 'agent', agent: agent(over), reply: { mood, temper }, ...at });
+const names = (sounds: readonly Answer[]) => sounds.map(({ name }) => name);
+/** When the last of it stops, s, as far as it says. */
+const end = (sounds: readonly Answer[]) =>
+  Math.max(...sounds.map(({ after = 0, seconds = 0 }) => after + seconds));
 
 it('gives every moving vehicle a horn or bell of its own, and parked ones none', () => {
   const horn = (vehicle: SoundingAgent['vehicle'], over: Partial<SoundingAgent> = {}) =>
@@ -42,16 +54,122 @@ it('answers as whoever was clicked', () => {
   expect(click({ kind: 'boat', vehicle: 'banca' })).toBe('splash');
   expect(click({ prop: 'ball' })).toBeUndefined();
   const child: Interaction = { kind: 'agent', agent: agent({ people: [look] }), ...at };
-  expect(answer(child)!.rate).toBeGreaterThan(1);
-  expect(answer({ kind: 'folklore', figure: 'manananggal', ...at })!.name).toBe('screech');
+  expect(answer(child)[0]!.rate).toBeGreaterThan(1);
+  expect(answer({ kind: 'folklore', figure: 'manananggal', ...at })[0]!.name).toBe('screech');
   // Its birds are heard as they take off.
-  expect(answer({ kind: 'tree', ...at })).toBeUndefined();
+  expect(answer({ kind: 'tree', ...at })).toEqual([]);
   const cheer = (event?: Surroundings['event']) =>
-    answer({ kind: 'procession', ...at }, {}, event && { event })!.name;
+    answer({ kind: 'procession', ...at }, {}, event && { event })[0]!.name;
   expect(cheer('fluvial')).toBe('viva');
   expect(cheer('mass')).toBe('amen');
   expect(cheer('parade')).toBe('cheer');
   expect(click({ event: true, prop: 'event' })).toBe('cheer');
+});
+
+it('honks more the angrier the driver, on the same horn', () => {
+  const jeepney = { kind: 'vehicle', vehicle: 'jeepney' } as const;
+  expect(poke(jeepney, 0, 'honk')).toEqual([{ name: 'jeepHorn', rate: 1 }]);
+  const [annoyed, angry, furious] = [1, 2, 3].map((temper) => poke(jeepney, temper));
+  expect(names(annoyed!)).toEqual(['jeepHorn', 'jeepHorn']);
+  expect(names(angry!)).toEqual(['jeepHorn', 'jeepHorn', 'jeepHorn']);
+  expect(Math.max(...angry!.map(({ seconds }) => seconds!))).toBeLessThan(0.2);
+  expect(end(furious!)).toBeGreaterThan(2 * end(angry!));
+  // Two horns at once are no louder than one.
+  for (const { gain } of furious!) expect(gain).toBeLessThan(0.7);
+  // A motorcycle's higher horn stays its own.
+  for (const { rate } of poke({ kind: 'vehicle', vehicle: 'motorcycle' }, 2))
+    expect(rate).toBe(1.2);
+});
+
+it('sets off the alarm of a parked vehicle that minds, and of nothing else', () => {
+  const parked = (vehicle: 'car' | 'bicycle') =>
+    ({ kind: 'vehicle', vehicle, parked: true }) as const;
+  expect(names(poke(parked('car'), 1))).toEqual(['alarm']);
+  expect(poke(parked('bicycle'), 1)).toEqual([]);
+});
+
+it('has people greet, then grumble, and burst out at last', () => {
+  expect(poke({}, 0, 'wave')).toEqual([{ name: 'greeting', rate: 1 }]);
+  const [annoyed, angry, furious] = [1, 2, 3].map((temper) => poke({}, temper));
+  for (const sounds of [annoyed!, angry!, furious!]) expect(names(sounds)).toEqual(['grumble']);
+  expect(annoyed![0]!.gain).toBeLessThan(1);
+  expect(furious![0]!.gain).toBeGreaterThan(1);
+  expect(furious![0]!.rate).toBeGreaterThan(angry![0]!.rate!);
+  expect(end(furious!)).toBeGreaterThan(1);
+  const look = { figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
+  expect(poke({ people: [look] }, 1)[0]!.rate).toBeCloseTo(1.4);
+  // Nobody cheers, sells or rings in anger, on land or water.
+  const stall = { kind: 'vehicle', vehicle: 'cart', parked: true } as const;
+  const boat = (vehicle: 'banca' | 'motorboat') => ({ kind: 'boat', vehicle }) as const;
+  expect(names(poke(stall, 0, 'wave'))).toEqual(['coins']);
+  expect(names(poke(boat('banca'), 0, 'wave'))).toEqual(['splash']);
+  for (const cross of [{ event: true }, stall, boat('banca')] as const)
+    expect(names(poke(cross, 2))).toEqual(['grumble']);
+  // One with a motor has a horn for it.
+  const horns = [0, 1, 2].map((temper) => poke(boat('motorboat'), temper));
+  expect(horns.map(({ length }) => length)).toEqual([1, 2, 3]);
+  for (const { name, rate } of horns.flat()) expect([name, rate]).toEqual(['carHorn', 0.8]);
+});
+
+it('gives every animal its own way to take it', () => {
+  const pigeon = { kind: 'bird', bird: { species: 'pigeon', pose: 'wings' } as never } as const;
+  expect(names(poke({ kind: 'cat' }, 0, 'scared'))).toEqual(['hiss']);
+  expect(names(poke({ kind: 'cat' }, 0, 'happy'))).toEqual(['meow']);
+  expect(names(poke(pigeon, 0, 'scared'))).toEqual(['coo']);
+  expect(names(poke({ kind: 'dog', resting: true }, 0, 'sleepy'))).toEqual(['yawn']);
+  const barks = [0, 1, 2, 3].map((temper) => poke({ kind: 'dog', resting: temper > 0 }, temper));
+  for (const sounds of barks) expect(names(sounds)).toEqual(['bark']);
+  for (let temper = 1; temper < 4; temper++) {
+    expect(end(barks[temper]!)).toBeGreaterThan(end(barks[temper - 1]!));
+    expect(barks[temper]![0]!.rate).toBeGreaterThan(barks[temper - 1]![0]!.rate!);
+  }
+});
+
+it('answers for trees, water and grass', () => {
+  const touch = (kind: 'crown' | 'water' | 'grass') => names(answer({ kind, ...at }));
+  expect(touch('crown')).toEqual(['shake']);
+  expect(touch('water')).toEqual(['plop']);
+  expect(touch('grass')).toEqual(['swish']);
+});
+
+it('hears who comes to the window as they look, when they are there', () => {
+  const house = (id: string, parentId?: string) =>
+    ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;
+  const knock = (mood: EmojiMood, temper = 0, feature = house('osm:way/1'), comes = 0.45) =>
+    answer({ kind: 'knock', feature, visitor: { mood, temper, comes }, ...at });
+  expect(answer({ kind: 'knock', feature: house('osm:way/1'), ...at })).toEqual([
+    { name: 'knock' },
+  ]);
+  // Only at night are they woken.
+  for (const mood of ['sleepy', 'yawn'] as const)
+    expect(names(knock(mood))).toEqual(['knock', 'yawn']);
+  for (const mood of ['wave', 'happy', 'gossip'] as const)
+    expect(names(knock(mood))).toEqual(['knock', 'greeting']);
+  const visits = [1, 2, 3].map((temper) => knock('angry', temper));
+  for (const [raps, grumble] of visits) {
+    expect([raps!.name, grumble!.name]).toEqual(['knock', 'grumble']);
+    // The last rap is heard before they are there.
+    expect(raps!.seconds).toBeLessThanOrEqual(grumble!.after!);
+    expect(grumble!.after).toBe(0.45);
+  }
+  expect(visits[2]![1]!.gain).toBeGreaterThan(visits[0]![1]!.gain!);
+  // One and the same in all of a house, other people elsewhere, and the knocks are nobody's.
+  const voice = (id: string, parentId?: string) => knock('angry', 2, house(id, parentId))[1]!.who;
+  expect(voice('osm:way/2', 'osm:way/1')).toBe(voice('osm:way/1'));
+  expect(knock('wave')[1]!.who).toBe(voice('osm:way/1'));
+  expect(voice('osm:way/2')).not.toBe(voice('osm:way/1'));
+  expect(knock('wave')[0]!.who).toBeUndefined();
+});
+
+it('strikes the bell of the church three times at its own note, but none in the past', () => {
+  const feature = { id: 'osm:way/1', class: 'building_religious' } as FeatureInfo;
+  const ring = (over: Partial<FeatureInfo> = {}, past = false) =>
+    answer({ kind: 'bell', feature: { ...feature, ...over }, ...at }, {}, { past });
+  expect(ring().map(({ after }) => after)).toEqual([0, 0.9, 1.8]);
+  for (const { name, rate } of ring()) expect([name, rate]).toEqual(['bell', castOf('osm:way/1')]);
+  // Its tower is a part of it.
+  expect(ring({ id: 'osm:way/9', parentId: 'osm:way/1' })).toEqual(ring());
+  expect(ring({}, true)).toEqual([]);
 });
 
 it('sounds only the bubbles that make a noise', () => {
@@ -60,6 +178,9 @@ it('sounds only the bubbles that make a noise', () => {
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'honk')).toBe('jeepHorn');
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'happy')).toBeUndefined();
   expect(mood({ kind: 'dog' }, 'bark')).toBe('bark');
+  // Someone cross is seen, and heard only when clicked.
+  expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'angry')).toBeUndefined();
+  expect(mood({}, 'furious')).toBeUndefined();
 });
 
 it('answers for a landmark by what it is', () => {

@@ -1,6 +1,7 @@
 import type { VisibleAgent } from './simulate';
 import type { EmojiRequest } from './emoji';
-import type { SeasonalCarnivalRecord } from '@atlas/shared';
+import type { EmojiMood, SeasonalCarnivalRecord } from '@atlas/shared';
+import type { GroundKind } from '../touch/ground';
 
 export type TapAction =
   | 'folklore'
@@ -27,8 +28,12 @@ export type LifeTap = {
   carnival?: { key: string; at: readonly [number, number]; record?: SeasonalCarnivalRecord };
   candle?: { key: string; at: readonly [number, number]; seed?: number };
   firework?: boolean;
+  /** What lies there, when it answers by itself (touch.ts) and nobody is in the way. */
+  ground?: GroundKind;
 };
-export type TapReceipt = { id: number; action?: TapAction };
+/** How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. */
+export type TapReply = { mood: EmojiMood; temper: number };
+export type TapReceipt = { id: number; action?: TapAction; reply?: TapReply };
 export type TapTarget = { owner: object; agent: VisibleAgent };
 
 /** Source-frame lookups do not select, hold, or change a drawable's identity fields. */
@@ -82,7 +87,7 @@ export class TapSources {
 
 export type TapHandlers = {
   folklore: (id: string, tap: LifeTap) => boolean;
-  agent: (target: TapTarget, tap: LifeTap) => void;
+  agent: (target: TapTarget, tap: LifeTap) => TapReply | undefined;
   signal: (tap: LifeTap) => boolean;
   procession: (tap: LifeTap) => boolean;
   carnival: (tap: LifeTap) => void;
@@ -95,10 +100,10 @@ export type TapHandlers = {
 export function resolveTap(tap: LifeTap, sources: TapSources, h: TapHandlers): TapReceipt {
   const source = sources.read(tap);
   if (!source || (tap.agent !== undefined && !source.target)) return { id: tap.id };
-  let action: TapAction | undefined;
+  let action: TapAction | undefined, reply: TapReply | undefined;
   if (tap.folklore && h.folklore(tap.folklore, tap)) action = 'folklore';
   else if (source.target) {
-    h.agent(source.target, tap);
+    reply = h.agent(source.target, tap);
     action = 'agent';
   } else if (tap.crowd) {
     if (h.procession(tap)) action = 'procession';
@@ -111,23 +116,37 @@ export function resolveTap(tap: LifeTap, sources: TapSources, h: TapHandlers): T
     h.candle(tap);
     action = 'candle';
   } else if (h.tree(tap)) action = 'tree';
+  // Water, a tree or a house answers by itself; what falls on a lawn or a street still may.
+  else if (tap.ground && tap.ground !== 'grass') action = undefined;
   else if (tap.firework) action = 'firework';
   else if (h.rice(tap)) action = 'rice';
-  return { id: tap.id, ...(action && { action }) };
+  return { id: tap.id, ...(action && { action }), ...(reply && { reply }) };
 }
+
+/** What the page keeps of a tap while the simulation answers it. */
+export type TapNote = {
+  /** Who was tapped, as they were drawn. */
+  agent?: VisibleAgent;
+  /** Runs if nothing simulated answered. */
+  otherwise?: () => void;
+};
 
 /** Four outstanding taps total, retained until accepted and receipted exactly once. */
 export class TapQueue {
   private serial = 0;
   private pending: LifeTap[] = [];
   private sent = new Map<number, LifeTap>();
-  add(tap: Omit<LifeTap, 'id'>) {
+  private notes = new Map<number, TapNote>();
+  add(tap: Omit<LifeTap, 'id'>, note?: TapNote) {
     if (this.pending.length + this.sent.size >= 4) return;
     this.pending.push({ ...tap, id: ++this.serial });
+    if (note) this.notes.set(this.serial, note);
   }
   batch(generation: number | undefined) {
     this.pending = this.pending.filter((tap) => tap.generation === generation);
     for (const [id, tap] of this.sent) if (tap.generation !== generation) this.sent.delete(id);
+    for (const id of this.notes.keys())
+      if (!this.sent.has(id) && !this.pending.some((tap) => tap.id === id)) this.notes.delete(id);
     return this.pending.length ? this.pending : undefined;
   }
   accepted(batch: readonly LifeTap[] | undefined) {
@@ -135,19 +154,23 @@ export class TapQueue {
     for (const tap of batch) this.sent.set(tap.id, tap);
     this.pending = this.pending.filter((tap) => !this.sent.has(tap.id));
   }
+  /** The taps that have been answered, also those that nothing came of. */
   consume(receipts: readonly TapReceipt[] | undefined, generation: number | undefined) {
-    const chosen: { tap: LifeTap; action: TapAction }[] = [];
-    for (const receipt of receipts ?? []) {
-      const tap = this.sent.get(receipt.id);
-      this.sent.delete(receipt.id);
-      if (tap && tap.generation === generation && receipt.action)
-        chosen.push({ tap, action: receipt.action });
+    const answered: (Omit<TapReceipt, 'id'> & { tap: LifeTap; note?: TapNote })[] = [];
+    for (const { id, ...receipt } of receipts ?? []) {
+      const tap = this.sent.get(id);
+      const note = this.notes.get(id);
+      this.sent.delete(id);
+      this.notes.delete(id);
+      if (tap && tap.generation === generation)
+        answered.push({ tap, ...receipt, ...(note && { note }) });
     }
-    return chosen;
+    return answered;
   }
   clear() {
     this.pending.length = 0;
     this.sent.clear();
+    this.notes.clear();
   }
 }
 
@@ -158,13 +181,15 @@ export class TapReactions {
     return this.entries.length;
   }
   add(cue: EmojiRequest, at: number) {
+    // Whoever is poked again forgets the wave they were still to give.
+    if (cue.poke) this.entries = this.entries.filter(({ cue: { owner } }) => owner !== cue.owner);
     if (this.entries.length < 32) this.entries.push({ cue, at });
   }
   drain(clock: number, eligible: (owner: object) => boolean, speaking: (owner: object) => boolean) {
     const ready: EmojiRequest[] = [];
     this.entries = this.entries.filter(({ cue, at }) => {
       if (clock > cue.expires || !eligible(cue.owner)) return false;
-      if (clock < at || speaking(cue.owner)) return true;
+      if (clock < at || (!cue.poke && speaking(cue.owner))) return true;
       ready.push({ ...cue, eligible: true, speaking: false });
       return false;
     });

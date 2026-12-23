@@ -176,6 +176,7 @@ void main() {
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(site().x + site().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};

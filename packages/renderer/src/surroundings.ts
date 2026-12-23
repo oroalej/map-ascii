@@ -5,7 +5,8 @@ import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
-import type { TapAction } from './life/tap';
+import type { TapAction, TapReply } from './life/tap';
+import type { GroundReply } from './touch/touches';
 
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
@@ -80,11 +81,14 @@ export type SoundingAgent = Pick<
   | 'resting'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
-export type Interaction = { lng: number; lat: number } & (
-  | { kind: 'agent'; agent: SoundingAgent }
-  | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
-  | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
-);
+export type Interaction = { lng: number; lat: number } &
+  /** `reply`: how they took it, when the simulation still knew them. */
+  (
+    | { kind: 'agent'; agent: SoundingAgent; reply?: TapReply }
+    | GroundReply
+    | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+    | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
+  );
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';
   lng: number;

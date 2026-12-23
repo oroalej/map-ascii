@@ -124,6 +124,13 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   handbells: 0.12,
   creak: 0.2,
   rattle: 0.2,
+  plop: 0.2,
+  shake: 0.2,
+  swish: 0.14,
+  knock: 0.4,
+  grumble: 0.2,
+  alarm: 0.08,
+  hiss: 0.18,
   skitter: 0.2,
   // Evened out by how loud each is measured to be: soft ground a little under a sidewalk.
   stepConcrete: 0.45,

@@ -1,0 +1,108 @@
+/**
+ * Someone standing about who is shooed off: they walk a couple of meters aside, to free ground off
+ * the road, and come back once they have been left alone for a while. Only says where they go:
+ * simulate.ts walks them there like anywhere else, past the same checks.
+ */
+import { traitShare } from './gatherer-motion';
+import { POKED } from './pokes';
+import type { Gatherer } from './simulate';
+
+export const ASIDE = {
+  /** How far they go, m: the first of these with room. */
+  reach: [2.2, 1.6],
+  /** How fast, m/s. */
+  pace: 1.8,
+  /** How long they stay there, s. */
+  stay: 10,
+} as const;
+
+/**
+ * Which ways they try, from the way they face, radians: to a side first, then back, and forward at
+ * last. Close to a road only some leave them room to turn.
+ */
+const WAYS = [4, -4, 5, -5, 6, -6, 7, -7, 8, 3, -3, 2, -2, 1, -1, 0].map((n) => (n * Math.PI) / 8);
+
+/** Whether someone fits where they are put, with a space `minimum` m wide off the road. */
+type Fits = (before: Gatherer, minimum: number) => boolean;
+
+type Shooed = {
+  /** Where they stood, and how briskly they walked. */
+  x: number;
+  y: number;
+  drive: number | undefined;
+  back: number;
+  /** Where they are heading, once that is found. */
+  to?: Pick<Gatherer, 'x' | 'y' | 'hx' | 'hy'>;
+  asked: boolean;
+};
+
+export class StepAside {
+  private readonly shooed = new WeakMap<Gatherer, Shooed>();
+  /** Has someone step aside, or further aside, from their next step on. */
+  ask(g: Gatherer, clock: number) {
+    const { x, y, drive } = this.shooed.get(g) ?? g;
+    this.shooed.set(g, { x, y, drive, back: clock + ASIDE.stay, asked: true });
+  }
+  /** Whether they are on their way aside just now, and in a hurry. */
+  hurries(g: Gatherer): boolean {
+    return !!this.shooed.get(g)?.to;
+  }
+  /** Points someone where they go next. */
+  step(g: Gatherer, clock: number, perMeter: number, fits: Fits) {
+    const own = this.shooed.get(g);
+    if (!own) return;
+    if (own.asked) {
+      own.asked = false;
+      g.drive = own.drive;
+      own.to = this.spot(g, perMeter, fits);
+      if (own.to) {
+        // They turn on their heel: there may be no room for it bit by bit.
+        [g.hx, g.hy] = [own.to.hx, own.to.hy];
+        [g.tx, g.ty] = [own.to.x, own.to.y];
+        delete g.momentFacing;
+        g.drive = (ASIDE.pace * perMeter) / g.speed;
+        g.pause = 0;
+      }
+      return;
+    }
+    const { to } = own;
+    if (to && g.tx === to.x && g.ty === to.y && (g.x !== to.x || g.y !== to.y)) return;
+    if (to) {
+      // There, or something came in the way.
+      own.to = undefined;
+      g.drive = own.drive;
+      [g.tx, g.ty] = [g.x, g.y];
+      // Until just after they are sent back.
+      g.pause = Math.max(0, own.back - clock) + 1;
+    } else if (clock >= own.back) {
+      this.shooed.delete(g);
+      [g.tx, g.ty] = [own.x, own.y];
+      g.pause = 0;
+    }
+  }
+  /** Free ground beside someone, on one hand for some and on the other for others. */
+  private spot(g: Gatherer, perMeter: number, fits: Fits): Shooed['to'] {
+    const before = { ...g };
+    const hand = traitShare(g.rank, 6) < 0.5 ? 1 : -1;
+    for (const reach of ASIDE.reach)
+      for (const way of WAYS) {
+        const c = Math.cos(way * hand),
+          s = Math.sin(way * hand);
+        g.hx = before.hx * c - before.hy * s;
+        g.hy = before.hx * s + before.hy * c;
+        const turned = { ...g };
+        const turns = fits(turned, 0);
+        g.x += g.hx * reach * perMeter;
+        g.y += g.hy * reach * perMeter;
+        const { x, y, hx, hy } = g;
+        const free =
+          turns &&
+          fits(turned, POKED.roadM) &&
+          // Clear of the walls they stand around, too, or they would walk along them forever.
+          Math.hypot(x - g.cx, y - g.cy) >= g.inner;
+        Object.assign(g, before);
+        if (free) return { x, y, hx, hy };
+      }
+    return undefined;
+  }
+}

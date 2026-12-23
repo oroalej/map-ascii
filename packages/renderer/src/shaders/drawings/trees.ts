@@ -74,6 +74,9 @@ export const kindUniforms = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
+/** How many trees the visitor can shake at once. */
+export const SHAKEN = 3;
+
 /** What a tree's flowers are, by its hash. */
 const petalGlsl = /* glsl */ `
 vec3 petals(uint more) {
@@ -96,6 +99,7 @@ uniform ivec4 u_kinds[${NAMES.length}];           // each kind's way, first form
 uniform vec2 u_hues[${NAMES.length}];             // its hue, and how much of it is in flower
 uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of what grows wild, and by a house
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
+uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
 uniform float u_cloudCover;
 uniform uint u_cloudSeed;
 uniform vec2 u_cloudOffset;
@@ -119,6 +123,7 @@ void main() {
   Tree tree = placeTree();
   vec2 trunk = tree.trunk, heart, size;
   float radius = tree.radius, most = 2.0 * u_box.x; // the farthest it leans, canvas px
+  float shaken = 0.0;
   uint more = cellHash(ivec2(tree.seed, ${BUSH.sort}u)), sort = more >> 24u;
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
@@ -143,6 +148,9 @@ void main() {
     if (radius <= 0.0) return;
     v_trunk = floor((trunk + u_offset) / u_box);
     heart = v_trunk + 0.5;
+    // The cells' crown, which was clicked, bulges a little past its circle.
+    for (int i = 0; i < ${SHAKEN}; i++)
+      if (distance(u_shaken[i].xy, trunk) < 1.2 * radius) shaken += u_shaken[i].z;
     float wide = radius / u_box.x;     // characters from its trunk to its rim
     size = 1.15 * radius / u_box + 2.0;
     // A crown of one character stays in it.
@@ -198,7 +206,9 @@ void main() {
   vec4 sway = u_sway[u_grow >= ${Grow.bushes} ? ${NAMES.length} : kind];
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
   if (u_litter) size *= 1.35;
-  size += min(most, 1.5 * give * (u_wind + u_stir.z)) * 1.4 / u_box;
+  // A shaken one swings by a character or more, however little it gives way to the wind.
+  float swing = shaken * max(0.6 * give, 1.4 * u_box.x);
+  size += min(most, 1.5 * give * (u_wind + u_stir.z) + abs(swing)) * 1.4 / u_box;
   vec2 at = heart + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * size;
   // The air at each corner, so that a gust runs through a crown as it does through a park; and as it
   // was there a moment ago, when it was farther upwind.
@@ -207,8 +217,9 @@ void main() {
   vec2 press = pressAt(stands, ground);
   vec2 late = u_wind > 0.0 ? u_wind * gustOver(ground + u_windDir * u_wind * ${float(GUST.speed * 0.8)}) * u_windDir : vec2(0.0);
   vec2 lean = give * (sway.y > 0.0 ? mix(press, late, sway.y) : press + sway.y * late) * (1.0 + sway.z * sin(u_time * 4.0 + dice.x * 40.0));
+  lean.x += swing;
   v_lean = lean * min(1.0, most / max(length(lean), 0.001));
-  v_stir = length(press) * sway.w;
+  v_stir = length(press) * sway.w + 0.6 * abs(shaken);
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;

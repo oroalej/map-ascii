@@ -26,8 +26,11 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   }
   return atlas;
 }
+import type { EmojiInView } from './life/emoji-view';
 import { LifeWorld } from './life/simulate';
+import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
+import * as TouchModule from './touch';
 import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
@@ -1220,6 +1223,108 @@ describe('live motion preference', () => {
     input.intents!.tap([200, 150], 'touch');
     expect(capture.mock.calls.at(-1)![1].firework).toBeUndefined();
   });
+  it('knows a listed church and what opens facts, also by a part of them', async () => {
+    atlas.destroy();
+    labelFixture.enabled = true;
+    const interactive = vi.fn(({ id }: { id: string }) => id === 'osm:way/7');
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 20 },
+      year: 2026,
+      interactive,
+      cityLife: { source: 'Fixture', sounds: { bells: { places: ['osm:way/7'] } } },
+    });
+    await vi.dynamicImportSettled();
+    vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+      (_point, tap, _frame, _reads, _attachment, _current, done) => {
+        done(tap);
+        return true;
+      },
+    );
+    vi.mocked(lifeRaster).mockReturnValue({
+      owners: new Uint32Array(0),
+      life: new Uint8Array(0),
+      revision: 1,
+    } as NonNullable<ReturnType<typeof lifeRaster>>);
+    vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, at, _frame, done) =>
+      done({ kind: 'building', at, feature: { id: 'osm:way/1', class: 'building' } } as never),
+    );
+    const react = vi.spyOn(TouchModule, 'react').mockReturnValue(undefined);
+    // What answers comes with the drawings, after the first frame.
+    draw(100);
+    await vi.dynamicImportSettled();
+    draw(140);
+    input.intents!.tap([200, 150], 'touch');
+    const { rings, factual } = react.mock.lastCall![1];
+    const church = { id: 'osm:way/7', class: 'building_religious' };
+    const tower = { id: 'osm:way/8', class: 'building_part', parentId: church.id };
+    const house = { id: 'osm:way/9', class: 'building' };
+    expect([church, tower, house].map(rings)).toEqual([true, true, false]);
+    expect([church, tower, house].map(factual)).toEqual([true, true, false]);
+  });
+  describe('what answers a click on the ground', () => {
+    const mood = { mood: 'wave', from: 0.1, to: 0.5 } as const;
+    const answers = async (kind: 'grass' | 'building') => {
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      vi.mocked(lifeRaster).mockReturnValue({
+        owners: new Uint32Array(0),
+        life: new Uint8Array(0),
+        revision: 1,
+      } as NonNullable<ReturnType<typeof lifeRaster>>);
+      vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, at, _frame, done) =>
+        done({ kind, at, feature: null } as never),
+      );
+      vi.spyOn(TouchModule, 'react').mockImplementation(({ at }) => ({
+        touches: [{ at, seconds: 1, layer: 'over', key: 'it', bubble: mood }],
+        reply: kind === 'grass' ? { kind } : ({ kind: 'knock' } as never),
+      }));
+      atlas.setCamera({ zoom: 20 });
+      draw(100);
+      await vi.dynamicImportSettled();
+      draw(400);
+      const [heard, shown] = [vi.fn(), vi.fn()];
+      atlas.on('interact', heard);
+      atlas.on('emojichange', shown);
+      input.intents!.tap([200, 150], 'touch');
+      return { heard, shown };
+    };
+
+    it('is heard at once, and has its bubble while it lasts', async () => {
+      const { heard, shown } = await answers('building');
+      expect(heard).toHaveBeenCalledOnce();
+      draw(450);
+      expect(shown).not.toHaveBeenCalled();
+      draw(600);
+      expect(shown.mock.lastCall![0]).toMatchObject([{ id: 'touch/1', mood: 'wave' }]);
+      draw(950);
+      expect(shown.mock.lastCall![0]).toEqual([]);
+      expect(heard).toHaveBeenCalledOnce();
+    });
+
+    it('waits on a lawn for what else may answer', async () => {
+      const { heard } = await answers('grass');
+      expect(heard).not.toHaveBeenCalled();
+      for (const at of [440, 480, 520]) draw(at);
+      expect(heard.mock.calls).toEqual([[expect.objectContaining({ kind: 'grass' })]]);
+    });
+
+    it.each([
+      ['Life off', () => (atlas.setLife({ enabled: false }), draw(640))],
+      ['a lost context', () => canvas.dispatchEvent(new Event('webglcontextlost'))],
+    ])('is gone with %s', async (_name, end) => {
+      const { shown } = await answers('building');
+      draw(600);
+      expect(shown).toHaveBeenCalledOnce();
+      end();
+      expect(shown.mock.lastCall![0]).toEqual([]);
+    });
+  });
   it('clamps an initial zoom below the default floor before and after drawing', async () => {
     atlas.destroy();
     atlas = createAtlas(canvas, {
@@ -2001,6 +2106,76 @@ describe('live motion preference', () => {
       // Twice a second, not every frame.
       expect(moves.mock.calls.length).toBeLessThan(11);
       expect(followed).toHaveBeenCalledOnce();
+    });
+
+    it('takes a quick miss beside them for one more poke, and a later one for the ground', async () => {
+      await click();
+      const added = vi.spyOn(TapQueue.prototype, 'add');
+      vi.mocked(TapCapture.captureTap).mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      const now = performance.now();
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(now + 200);
+      expect(input.intents!.poking!([12, 9])).toBe(true);
+      expect(input.intents!.poking!([60, 9])).toBe(false);
+      input.intents!.tap([12, 9], 'mouse');
+      expect(added.mock.lastCall![0]).toMatchObject({ agent: 0 });
+      expect(added.mock.lastCall![1]!.agent).toMatchObject({ kind: 'person' });
+      clock.mockReturnValue(now + 3000);
+      expect(input.intents!.poking!([12, 9])).toBe(false);
+      input.intents!.tap([12, 9], 'mouse');
+      expect(added.mock.lastCall![0]).not.toHaveProperty('agent');
+      clock.mockRestore();
+    });
+
+    it('knows them where they are by now, and shows their mood while the camera moves', async () => {
+      const mood = { id: 'them', subject: 'person', mood: 'angry', poke: true } as const;
+      const shown = vi.fn<(bubbles: EmojiInView[]) => void>();
+      await click();
+      atlas.on('emojichange', shown);
+      run(20);
+      expect(shown).not.toHaveBeenCalled();
+      vi.spyOn(LifeWorld.prototype, 'visible').mockImplementation(function (this: LifeWorld) {
+        const lng = this.signalClock * 0.00001;
+        return [{ kind: 'person', inspectionId: 99, lng, lat: 0, flap: 0, emoji: mood }];
+      });
+      run(3);
+      const [x, y] = shown.mock.lastCall![0][0]!.point;
+      expect(shown.mock.lastCall![0]).toMatchObject([mood]);
+      expect(Math.abs(x - 200)).toBeLessThan(20);
+      expect(input.intents!.poking!([x + 6, y + 6])).toBe(true);
+      expect(input.intents!.poking!([x + 60, y])).toBe(false);
+      atlas.stopFollowing();
+      run(8);
+      expect(shown.mock.lastCall![0].filter(({ id }) => id === 'them')).toEqual([]);
+    });
+
+    it('still hears what is clicked beside the road as it rides on', async () => {
+      await click();
+      run(10);
+      await vi.dynamicImportSettled();
+      run(2);
+      vi.mocked(TapCapture.captureTap).mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      let read: ((ground: undefined) => void) | undefined;
+      vi.spyOn(TouchModule, 'readGround').mockImplementation(
+        (_reads, _at, _frame, done) => (read = done),
+      );
+      const added = vi.spyOn(TapQueue.prototype, 'add');
+      const { lng } = atlas.getCamera();
+      time += 2000;
+      input.intents!.tap([300, 40], 'mouse');
+      run(4);
+      expect(atlas.getCamera().lng).not.toBe(lng);
+      read!(undefined);
+      expect(added).toHaveBeenCalledOnce();
     });
 
     it('zooms around them, and ends when the visitor drags, not when a tap slips', async () => {

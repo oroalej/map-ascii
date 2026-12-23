@@ -51,7 +51,12 @@ interface Speaker {
 const mouthOf = (pitch: number) => (pitch > 300 ? 1.32 : pitch > 165 ? 1.17 : 1);
 
 /** One phrase as a clip of its own: wordless syllables, closed off by lips and tongue. */
-function say(rand: Rand, seconds: number, who: Speaker, words: readonly Syllable[]): Float32Array {
+export function say(
+  rand: Rand,
+  seconds: number,
+  who: Speaker,
+  words: readonly Syllable[],
+): Float32Array {
   const { pitch, mouth, breath = 0.12, rasp = 0.1, effort = 0, legato = 0 } = who;
   const out = buffer(seconds);
   const beats = words.reduce((sum, [, , length]) => sum + length, 0);
@@ -102,7 +107,7 @@ function say(rand: Rand, seconds: number, who: Speaker, words: readonly Syllable
 }
 
 /** A tune in short: each syllable's vowel, its note, and after a colon its beats unless that is 1. */
-const tune = (text: string): Syllable[] =>
+export const tune = (text: string): Syllable[] =>
   [...text.matchAll(/([aeiou])([\d.]+)(?::([\d.]+))?/g)].map(([, vowel, note, beats = 1]) => [
     vowel as Vowel,
     Number(note),
@@ -125,7 +130,13 @@ function chat(rand: Rand, who: Speaker, syllables: number, pace: number): Float3
 }
 
 /** Adds a clip played `rate` times as fast, which makes the speaker higher and smaller. */
-function replay(out: Float32Array, clip: Float32Array, time: number, gain: number, rate = 1): void {
+export function replay(
+  out: Float32Array,
+  clip: Float32Array,
+  time: number,
+  gain: number,
+  rate = 1,
+): void {
   const n = out.length;
   const length = Math.floor((clip.length - 1) / rate);
   for (let i = 0, p = 0, j = Math.floor(time * SOUND_RATE) % n; i < length; i++) {
@@ -183,7 +194,7 @@ function room(x: Float32Array, size: number, dull: number, wet: number, loop = t
 }
 
 /** Adds dry crackling: `count` tiny ticks between `lo` and `hi` Hz, thickest in the middle. */
-function crackle(
+export function crackle(
   out: Float32Array,
   time: number,
   seconds: number,
@@ -200,7 +211,7 @@ function crackle(
 }
 
 /** Adds something hard being hit: `modes` are its ringing notes, in Hz, with decay and level. */
-function knock(
+export function knock(
   out: Float32Array,
   time: number,
   gain: number,
@@ -274,7 +285,7 @@ function pour(out: Float32Array, times: readonly number[], gain: number, rand: R
 }
 
 /** When something is hit, and how hard. */
-type Hit = readonly [time: number, gain: number];
+export type Hit = readonly [time: number, gain: number];
 /** Hits in a row: when they start, how many, the time between them, how hard. */
 type Row = readonly [start: number, count: number, gap: number, level: number];
 /** Somebody's call: how long it lasts, their pitch, how much it runs together, and its tune. */
@@ -282,7 +293,7 @@ type Call = readonly [seconds: number, pitch: number, legato: number, words: rea
 /** Somebody's talk: their pitch, how many syllables, and how many a second. */
 type Talk = readonly [pitch: number, syllables: number, pace: number];
 /** One line of a scene: when, how long, how loud, who says it, and its tune. */
-type Line = readonly [
+export type Line = readonly [
   time: number,
   seconds: number,
   gain: number,

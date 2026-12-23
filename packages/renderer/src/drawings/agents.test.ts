@@ -11,9 +11,11 @@ import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { LiveTouch, Pen } from '../touch/touches';
 import { drawAgents, drawBirds, linkAgents } from './agents';
 import type { DrawingFrame } from './frame';
 
@@ -317,6 +319,40 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(parked! & (Flag.left | Flag.off)).toBe(Flag.off);
 });
 
+it('flashes both sides of a parked car while its alarm goes', () => {
+  const sides = [true, false].map((on) => {
+    const alarm = car(0, 0, { parked: true, lamps: { kind: 'hazard', on } });
+    return draw(frameOf([alarm])).at(-1)!.flags & (Flag.left | Flag.right | Flag.off);
+  });
+  expect(sides).toEqual([Flag.left | Flag.right | Flag.off, Flag.off]);
+});
+
+it('keeps a parked car and its neighbors where they are while its alarm blinks', () => {
+  for (const vehicle of ['car', 'tricycle'] as const)
+    for (const zoom of [18.5, 19, 19.5, 20, 21]) {
+      const [off, on] = [false, true].map((on) => {
+        const row = Array.from({ length: 12 }, (_, i) =>
+          car((i - 6) * 2.5, 0, {
+            vehicle,
+            parked: true,
+            inspectionId: i,
+            ahead: at((i - 6) * 2.5, 1),
+            side: at((i - 6) * 2.5 - 1, 0),
+            ...(i === 0 && { lamps: { kind: 'hazard', on } }),
+          }),
+        );
+        return draw(frameOf(row, { camera: { ...camera, zoom } }));
+      });
+      expect(on!.slice(0, -1)).toEqual(off);
+      // Its lamps come on around it, over the others and without clearing anything of them.
+      const [{ col, row, cols, rows }, lamps] = [off![0]!, on!.at(-1)!];
+      const wider = lamps.cols - cols;
+      expect(lamps.flags & Flag.bare).toBe(Flag.bare);
+      expect([lamps.col, lamps.row]).toEqual([col - wider / 2, row - wider / 2]);
+      expect(lamps.rows - rows).toBe(wider);
+    }
+});
+
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
 const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
@@ -446,6 +482,14 @@ it('leaves birds to be drawn over the trees', () => {
   const frame = frameOf([bird, car(2, 0)]);
   expect(draw(frame)).toHaveLength(1);
   expect(draw(frame, drawBirds)).toHaveLength(1);
+});
+
+it('has birds fly over what a click stirs up', () => {
+  const touch = { id: 1, at: at(0, 0), age: 0, seconds: 1, layer: 'over' } as const;
+  const draws = (pen: Pen) => pen.mark('*', 0, 0, 0xffffff);
+  const touches = [{ ...touch, draw: draws }];
+  const shown = draw(frameOf([agent(0, 0, { kind: 'bird' })], {}, { touches }), drawBirds);
+  expect(shown.map(({ flags }) => !!(flags & Flag.bare))).toEqual([true, false]);
 });
 
 it('puts brackets close round whom the camera follows, whatever their size', () => {
@@ -621,4 +665,33 @@ it('keeps a parasol over its cart, and an egret on its carabao, with people at t
   // The carabao again over them, and then its egret.
   expect(shown.at(-1)).toMatchObject({ cols: shown[1]!.cols, rows: shown[1]!.rows });
   expect(shown).toHaveLength(5);
+});
+
+it('draws what answers a click where its layer shows, and none of it out of view', () => {
+  const touch = (layer: LiveTouch['layer'], x: number, glyph?: string): LiveTouch => ({
+    id: 1,
+    at: at(x, 0),
+    seconds: 1,
+    age: 0.5,
+    layer,
+    ...(glyph && { draw: ({ age, mark }) => mark(glyph, 4 * age, 1, 0xffffff) }),
+  });
+  for (const [layer, glyph, bit, mine, other] of [
+    ['water', '~', CellBit.boat, drawAgents, drawBirds],
+    ['ground', "'", CellBit.person, drawAgents, drawBirds],
+    ['over', '*', CellBit.bird, drawBirds, drawAgents],
+  ] as const) {
+    stamps.length = 0;
+    const touches = [touch(layer, 0), touch(layer, 0, glyph), touch(layer, 400, '#')];
+    const frame = frameOf([], {}, { touches });
+    const { box, offset } = frame;
+    const shown = draw(frame, mine);
+    expect(shown).toHaveLength(1);
+    // Two characters across and one down, with a margin of one round it.
+    const [col, row] = [(450 + offset[0]!) / box[0] + 2, (350 + offset[1]!) / box[1] + 1];
+    expect(shown[0]).toMatchObject({ col: Math.round(col - 1.5), row: Math.round(row - 1.5) });
+    expect(shown[0]!.flags).toBe(bit | Flag.bare);
+    expect(stamps[0]!.split(',')[2 * 4]).toBe(String(letter(glyph)));
+    expect(draw(frame, other)).toEqual([]);
+  }
 });
