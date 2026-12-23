@@ -34,8 +34,12 @@ let astray: number;
 /** Whom the pointer holds. */
 let held: (who: object) => boolean;
 
-function town(houses: readonly House[] = HOUSES, minutes = 480) {
-  t = serviceTown(grid(60, 540, 120), VIEW, undefined, houses);
+function town(
+  houses: readonly House[] = HOUSES,
+  minutes = 480,
+  view: Parameters<typeof serviceTown>[1] = VIEW,
+) {
+  t = serviceTown(grid(60, 540, 120), view, undefined, houses);
   t.env = { rain: 0, minutes, today: 20_000 };
   t.world.setWorks(COLLECTION);
   runs = [];
@@ -212,11 +216,41 @@ describe('the garbage round', () => {
     expect(t.until(() => runs.length > 2, 240, 0.1)).toBeGreaterThan(ROUND.again.done[0] - 1);
   });
 
-  it('drives on where nobody lives, and gives up after a while', () => {
+  it('heads for doors in view, and stops at those it comes by before that', () => {
+    const aims = vi.spyOn(t.world.service, 'curbInView');
+    t.until(() => runs[0]?.made === 1, 120);
+    const { x, y } = aims.mock.results[0]!.value as Point,
+      there = t.where(runs[0]!)!;
+    expect(dist(there, { x, y })).toBeGreaterThan(ROUND.onTheWay / 2);
+    expect(who('neighbor').length).toBeGreaterThan(0);
+  });
+
+  it('gets to the few doors there are in a small view, once to each', () => {
+    const small = [200, 240, 400, 360] as const;
+    town(HOUSES, 480, small);
+    const places: Point[] = [];
+    let quiet = 0;
+    t.until(
+      () => (quiet += 0.1) > ROUND.again.lost[1] + 5,
+      400,
+      0.1,
+      () => {
+        const run = runs.at(-1);
+        if (run && !run.over) quiet = 0;
+        if (run?.standing !== undefined && run.standing < 0.1) places.push(t.where(run)!);
+      },
+    );
+    expect(places.length).toBeGreaterThan(2);
+    for (const [i, { x, y }] of places.entries()) {
+      expect([x > small[0], y > small[1], x < small[2], y < small[3]]).not.toContain(false);
+      for (const other of places.slice(0, i)) expect(dist(other, { x, y })).toBeGreaterThan(15);
+    }
+  });
+
+  it('does not come where nobody lives', () => {
     town([]);
-    t.until(() => !!runs[0]?.over, 300, 0.1);
-    expect(runs[0]).toMatchObject({ over: 'done', made: 0 });
-    expect(sent).toEqual([]);
+    t.until(() => false, 60, 0.1);
+    expect([runs, sent]).toEqual([[], []]);
   });
 
   it('only comes in the hours of the collection, and finishes the stop it is at', () => {

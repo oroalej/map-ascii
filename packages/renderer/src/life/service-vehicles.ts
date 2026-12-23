@@ -10,6 +10,7 @@ import { inTile } from './geometry';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
 import { INTERACTIONS } from './interactions';
+import type { CurbSpot } from './hailing';
 import { between, hashString, random } from './random';
 import {
   SERVICE_ROADS,
@@ -117,6 +118,8 @@ export const SERVICE = Object.freeze({
   ask: 1,
   /** How far from the place it was sent to it may stop, m, and what each of them counts, in m of way. */
   reach: 60,
+  /** It looks for a curb in view (`curbInView`) no farther than this round each part of it, m. */
+  around: 200,
   off: 25,
   /** Without a way to where it is to go it looks again every so many s, and gives up after so long. */
   lost: { every: 3, within: 30 },
@@ -152,6 +155,18 @@ export const SERVICE = Object.freeze({
 } as const);
 /** Its own streams, apart from everyone else's. */
 const SALT = 0x5e3d1c97;
+/** The middle of the view, and of each quarter of it, in quarters of its size from the middle. */
+const PARTS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const; // prettier-ignore
+const METERS_PER_DEGREE = 111_320;
+const spotOf = (life: TileLife, spot: CurbSpot, ahead: number): ServiceSpot => ({
+  at: tileToLngLat(life.tile, spot),
+  life,
+  x: spot.x / life.perMeter,
+  y: spot.y / life.perMeter,
+  hx: spot.hx,
+  hy: spot.hy,
+  ahead,
+});
 
 type World = {
   lives(): Iterable<TileLife>;
@@ -285,9 +300,14 @@ export class ServiceVehicles {
 
   /**
    * The first curb on its way where it could stop, in view, no nearer than `from` m and no farther
-   * than `to` m from where it is.
+   * than `to` m from where it is, but for those that `skips`.
    */
-  spotAhead(run: ServiceRun, from = 30, to = 60): ServiceSpot | undefined {
+  spotAhead(
+    run: ServiceRun,
+    from = 30,
+    to = 60,
+    skips?: (spot: ServiceSpot) => boolean,
+  ): ServiceSpot | undefined {
     const job = this.jobs.get(run.id),
       view = this.world.view();
     if (!job || !driving(job) || !view) return;
@@ -304,19 +324,66 @@ export class ServiceVehicles {
         const spot = this.roads.curbAt(street, there);
         if (!spot || this.taken(job, street.life, spot)) continue;
         if (this.outside(street.life, this.roads.pointAt(street, there), view)) continue;
-        return {
-          at: tileToLngLat(street.life.tile, spot),
-          life: street.life,
-          x: spot.x / street.life.perMeter,
-          y: spot.y / street.life.perMeter,
-          hx: spot.hx,
-          hy: spot.hy,
-          ahead: gone + there,
-        };
+        const found = spotOf(street.life, spot, gone + there);
+        if (!skips?.(found)) return found;
       }
       gone += end;
       if (gone > to) return;
     }
+  }
+
+  /**
+   * The curb in view where a `craft` could stop, but for those that `skips`: the nearest one to the
+   * middle, or for `run` the one it gets to first, with what its way there counts as `ahead`. None if
+   * there is no such curb, or no way to one.
+   */
+  curbInView(
+    craft: ServiceOrder['craft'],
+    skips: (spot: ServiceSpot) => boolean,
+    run?: ServiceRun,
+  ): ServiceSpot | undefined {
+    const { roads, world } = this,
+      view = world.view();
+    if (!view) return;
+    if (this.idle) roads.update(world.lives());
+    const [w, s, e, n] = view.bounds,
+      [lng, lat] = [(w + e) / 2, (s + n) / 2],
+      wide = (e - w) * Math.cos((lat * Math.PI) / 180),
+      quarter = (Math.hypot(wide, n - s) * METERS_PER_DEGREE) / 4,
+      reach = Math.min(SERVICE.around, quarter);
+    const found: (Curb & { from: number })[] = [];
+    // A street only has the nearest curb to a place, so it looks round the middle of each quarter too.
+    for (const [i, [x, y]] of PARTS.entries()) {
+      const at = [lng + (x * (e - w)) / 4, lat + (y * (n - s)) / 4] as const;
+      for (const curb of roads.curbsNear(at, reach, VEHICLES[craft].width))
+        found.push({ ...curb, from: i ? curb.off + quarter : curb.off });
+    }
+    const job = run && this.jobs.get(run.id);
+    const goals: Curb[] = found
+      .sort((a, b) => a.from - b.from)
+      .filter(({ street: { life }, spot }) => {
+        const { x, y } = spot;
+        if (this.outside(life, { x: x / life.perMeter, y: y / life.perMeter }, view)) return false;
+        return !skips(spotOf(life, spot, 0)) && !(job && this.taken(job, life, spot));
+      });
+    if (!job) {
+      const goal = goals.find((goal) => roads.roomAt(goal, true));
+      return goal && spotOf(goal.street.life, goal.spot, 0);
+    }
+    if (!driving(job)) return;
+    while (goals.length) {
+      const first = this.first(job, goals, view, 0);
+      if (!first) return;
+      const { goal, way } = first;
+      if (roads.roomAt(goal, true)) return spotOf(goal.street.life, goal.spot, way.cost);
+      goals.splice(goals.indexOf(goal), 1);
+    }
+    return;
+  }
+  /** Asks again where one is to stop that is on its way to a stop, though it isn't there yet. */
+  askAgain({ id }: ServiceRun) {
+    const job = this.jobs.get(id);
+    if (job?.stop && job.pulling === undefined && job.standing === undefined) this.settle(job);
   }
 
   step(dt: number) {
@@ -749,22 +816,11 @@ export class ServiceVehicles {
     goals: Curb[],
     { at, within = SERVICE.reach }: ServiceStop,
   ): Way | undefined {
-    const { life, mover: m } = job,
-      from = this.roads.placeOf(life, m),
-      // What it needs to come over to the curb.
-      room = life.scenes.curbReach(m) + INTERACTIONS.stopPad;
-    const worth = ({ street, at }: Place) => {
-      const least =
-        street === from.street && at === from.at ? Math.max(at, FILLET.maxM) + room : at;
-      const goal = goals.find((g) => g.street === street && g.at >= least);
-      return goal && goal.at - at + goal.off * SERVICE.off;
-    };
-    const near = this.near(this.world.view()!, m),
-      settled = this.settled(job);
     while (goals.length) {
-      const way = this.roads.way(from, settled, worth, near),
-        goal = way && goals.find(({ street }) => street === way.streets.at(-1)!.street);
-      if (!goal || this.roads.roomAt(goal)) return way;
+      const first = this.first(job, goals, this.world.view()!);
+      if (!first) return;
+      const { way, goal } = first;
+      if (this.roads.roomAt(goal)) return way;
       // Another curb of that street then, or none of them.
       const other = this.roads.curbBy(goal.street, at, within);
       if (this.roads.spent) return;
@@ -772,6 +828,34 @@ export class ServiceVehicles {
       else goals.splice(goals.indexOf(goal), 1);
     }
     return;
+  }
+
+  /** The curb with the cheapest way to it, and that way; what each counts for being `off`. */
+  private first(
+    job: Driving,
+    goals: readonly Curb[],
+    view: LifeViewContext,
+    off: number = SERVICE.off,
+  ): { goal: Curb; way: Way } | undefined {
+    const { life, mover: m } = job,
+      from = this.roads.placeOf(life, m),
+      // What it needs to come over to the curb.
+      room = life.scenes.curbReach(m) + INTERACTIONS.stopPad;
+    const best = ({ street, at }: Place) => {
+      const least =
+        street === from.street && at === from.at ? Math.max(at, FILLET.maxM) + room : at;
+      let found: { goal: Curb; cost: number } | undefined;
+      for (const goal of goals) {
+        if (goal.street !== street || goal.at < least) continue;
+        const cost = goal.at - at + goal.off * off;
+        if (cost < (found?.cost ?? Infinity)) found = { goal, cost };
+      }
+      return found;
+    };
+    const settled = this.settled(job),
+      way = this.roads.way(from, settled, (at) => best(at)?.cost, this.near(view, m)),
+      goal = way && best(way.streets.at(-1)!)?.goal;
+    return goal && { goal, way };
   }
 
   /** How far it is along a street until one is out of the view, m, if that is before its end. */
