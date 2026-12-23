@@ -199,6 +199,7 @@ import {
 } from './life/lights';
 import { moonlight } from './life/moon';
 import { createUtilityFixtureCache } from './life/utilities';
+import { betweenYears, EVERGREEN, sameYear, yearAt, type YearNow } from './life/year';
 import {
   palayFixtures,
   tileFixtures,
@@ -352,6 +353,11 @@ export type LifeSettings = {
    * `climate`), else a strength, from the season's direction.
    */
   wind: WindChoice;
+  /**
+   * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. The
+   * sun, the weather and the festivals stay where they are.
+   */
+  month?: number | undefined;
 };
 
 export type AtlasOptions = {
@@ -383,8 +389,9 @@ export type AtlasOptions = {
    */
   holdBootShaders?: boolean;
   /**
-   * Show the crop stages of this `MM-DD` in the current year, for reviewing a stage out of season.
-   * Only crops read it: the sun, wind, seasons and clock stay real. Malformed values are ignored.
+   * Show the crops, trees, grass and rivers of this `MM-DD` in the current year, for reviewing a
+   * stage out of season. The sun, wind, festivals and clock stay real; `LifeSettings.month` comes
+   * first. Malformed values are ignored.
    */
   cropDate?: string | undefined;
   tilesUrl: string;
@@ -672,6 +679,8 @@ const CLASS_READ_MS = 250;
 const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
 const SUN_MS = 1000;
+/** How long the trees, grass and rivers take to a month that is picked. */
+const YEAR_MS = 1600;
 /** While the camera keeps moving, side work for unchanged tiles runs at most this often. */
 const SIDE_MS = 100;
 /** After a zoom stops this long, its throttled side work runs once more. */
@@ -2385,6 +2394,34 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let crop: CropNow | undefined;
   const cropPreview = options.cropDate === undefined ? undefined : cropDate(options.cropDate);
   let cropPass: CropPass | null = null;
+  /** The trees, grass and rivers as they are shown; and where they are going, since when. */
+  let nature: YearNow = EVERGREEN;
+  let turning: { from: YearNow; to: YearNow; at: number } | undefined;
+  let natureSet = false;
+  const showNature = (next: YearNow) => {
+    // Their banks are in the cells.
+    if (next.river !== nature.river) {
+      cellDirty = true;
+      cellsFor = null;
+    }
+    nature = next;
+    drawDirty = true;
+  };
+  const turnNature = (next: YearNow, at: number) => {
+    const first = !natureSet;
+    natureSet = true;
+    if (sameYear(next, turning?.to ?? nature)) return;
+    if (first || reducedMotion) {
+      turning = undefined;
+      showNature(next);
+    } else turning = { from: nature, to: next, at };
+  };
+  const advanceNature = (at: number) => {
+    if (!turning) return;
+    const t = Math.min(1, (at - turning.at) / YEAR_MS);
+    showNature(t < 1 ? betweenYears(turning.from, turning.to, t * t * (3 - 2 * t)) : turning.to);
+    if (t === 1) turning = undefined;
+  };
   let lastSun = -Infinity;
   /** The event last started with `playProcession`, until stopped (its run may still be pending). */
   let played: string | undefined;
@@ -2479,8 +2516,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const nextMoon = moonlight(moment, camera.lng, camera.lat) * (1 - SKY.moonLoss * nextCover);
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
-    const cropDay = (cropPreview && dateOccurrence(real.year, cropPreview)) ?? real.day;
-    crop = cropStageAt(options.climate?.crops, real.year, cropDay - epochDay(real.year, 1, 1));
+    // The day of what grows: today, or in the middle of the month that is asked for.
+    const shownDay = life.month ? { month: life.month, day: 15 } : cropPreview;
+    const growing =
+      ((shownDay && dateOccurrence(real.year, shownDay)) ?? real.day) - epochDay(real.year, 1, 1);
+    crop = cropStageAt(options.climate?.crops, real.year, growing);
+    turnNature(yearAt(options.climate, real.year, growing), at);
     const stage = crop ? CROP_STAGES.indexOf(crop.stage) : -1;
     if (
       stage !== (cropPass?.stage ?? -1) ||
@@ -3079,6 +3120,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       emit('camerachange', { ...camera });
     }
     updateSun(now);
+    advanceNature(now);
     if (nextEra && targets && programs && tileCache.prepare(nextEra.era, camera, cssSize()))
       showEra(now, nextEra);
     if (sideSettle && now - movedAt >= SETTLE_MS && !cellDirty) syncView(viewTiles(), now);
@@ -3277,6 +3319,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         rain: wetness.rain,
         wet: wetness.wet,
         bursts: showers,
+        year: nature,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],

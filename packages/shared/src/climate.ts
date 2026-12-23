@@ -134,6 +134,60 @@ export function cropStageAt(
   return { stage: start.stage, progress: (day - start.day) / (next.day - start.day) };
 }
 
+/** Twelve values, each for the middle of its month, January first. */
+export type Monthly = number[];
+
+/** What a city's grass does through the year. */
+export type GrassConfig = {
+  /** The share of it that has dried to straw, 0–1. */
+  dry: Monthly;
+  source: string;
+};
+
+/** How many kinds of tree a city may tell apart: the trees' shader has room for these. */
+export const MOST_TREE_SPECIES = 8;
+
+/**
+ * One of the trees a look stands for, and its year. The map rarely knows a tree's species, so which
+ * tree is which is illustrative; what each kind does and when carries a source.
+ */
+export type TreeSpecies = {
+  name: string;
+  look: TreeLook;
+  /** Its share of the trees that take this look, 0–1; what the kinds leave over stays green. */
+  share: number;
+  /** The share of its trees in flower by month, their color (`#rrggbb`), and how thickly the petals
+   * lie on the ground under them, 0–1. */
+  flowers?: { color: string; months: Monthly; carpet: number };
+  /** The share of its leaves on the trees, 0–1; absent means evergreen. */
+  leaves?: Monthly;
+  /** The share of its leaves that have turned, before they fall, and to what color. */
+  turning?: { color: string; months: Monthly };
+  source: string;
+};
+
+/** How high the rivers stand through the year. */
+export type RiversConfig = {
+  /** 0 is their mapped banks; −1 as low as they get, with their beds bare along the banks; 1 full. */
+  level: Monthly;
+  source: string;
+};
+
+/**
+ * A monthly value on a zero-based city day: a month's own in its middle, and on the way from one to
+ * the next between them, December into January.
+ */
+export function monthlyAt(values: Monthly, year: number, dayOfYear: number): number {
+  const first = epochDay(year, 1, 1);
+  // The middle of the month `m` months after this January.
+  const middle = (m: number) => (epochDay(year, m + 1, 1) + epochDay(year, m + 2, 1)) / 2 - first;
+  let month = -1;
+  while (middle(month + 1) <= dayOfYear) month++;
+  const [from, to] = [middle(month), middle(month + 1)];
+  const [a, b] = [values[(month + 12) % 12]!, values[(month + 13) % 12]!];
+  return a + ((b - a) * (dayOfYear - from)) / (to - from);
+}
+
 /** How hard the wind blows, calmest first. */
 export const WIND_STRENGTHS = ['calm', 'breeze', 'gusty', 'storm'] as const;
 export type WindStrength = (typeof WIND_STRENGTHS)[number];
@@ -156,7 +210,11 @@ export type ClimateConfig = {
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
-  trees?: { mix: TreeMix; source: string };
+  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
+  /** When its grass browns; absent means it is green all year. */
+  grass?: GrassConfig;
+  /** When its rivers are low and full; absent means they keep to their mapped banks. */
+  rivers?: RiversConfig;
 };
 
 /** How much dawn mist a city gets through the year. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cropStageAt,
   harvestAt,
+  monthlyAt,
   type ClimateConfig,
   type CropCalendarEntry,
   type CropStage,
@@ -217,5 +218,54 @@ describe('harvest, mist and showers config', () => {
     expect(showers({ rainyDays: [-1, ...rainyDays.slice(1)], source: 'S' })).toBe(false);
     expect(showers({ rainyDays })).toBe(false);
     expect(showers({ rainyDays, source: 'S', chance: 1 })).toBe(false);
+  });
+});
+
+describe('monthly values', () => {
+  const values = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5];
+  it('has each in the middle of its month and goes from one to the next', () => {
+    expect(monthlyAt(values, 2025, day(2025, 2, 15))).toBe(1);
+    expect(monthlyAt(values, 2024, day(2024, 2, 15) + 0.5)).toBe(1);
+    expect(monthlyAt(values, 2025, day(2025, 6, 20))).toBe(0);
+    const later = monthlyAt(values, 2025, day(2025, 3, 1));
+    expect(later).toBeGreaterThan(0.4);
+    expect(later).toBeLessThan(0.6);
+  });
+  it('runs from December into January without a jump', () => {
+    const [last, first] = [monthlyAt(values, 2024, day(2024, 12, 31)), monthlyAt(values, 2025, 0)];
+    expect(last - first).toBeGreaterThan(0);
+    expect(last - first).toBeLessThan(0.02);
+  });
+});
+
+describe('the year in a pack', () => {
+  const months = Array.from({ length: 12 }, () => 0.5);
+  const parses = (rest: object) =>
+    Climate.safeParse({
+      wind: [],
+      default: { from: 90, strength: 'breeze' },
+      source: 'Synthetic',
+      ...rest,
+    }).success;
+  const kind = { name: 'Tree', look: 'dome', share: 0.6, source: 'Synthetic' };
+  const trees = (...kinds: object[]) => ({
+    trees: { mix: { dome: 1 }, kinds, source: 'Synthetic' },
+  });
+  it('takes twelve sourced shares, and levels to either side of the banks', () => {
+    expect(parses({ grass: { dry: months, source: 'Synthetic' } })).toBe(true);
+    expect(parses({ grass: { dry: months } })).toBe(false);
+    expect(parses({ grass: { dry: months.slice(1), source: 'Synthetic' } })).toBe(false);
+    expect(parses({ rivers: { level: months.map(() => -1), source: 'Synthetic' } })).toBe(true);
+    expect(parses({ rivers: { level: months.map(() => -2), source: 'Synthetic' } })).toBe(false);
+  });
+  it('takes kinds of tree that share a look', () => {
+    const flowers = { color: '#ff4a1f', months, carpet: 0.5 };
+    expect(parses(trees({ ...kind, flowers, leaves: months }))).toBe(true);
+    expect(parses(trees({ ...kind, flowers: { ...flowers, color: 'red' } }))).toBe(false);
+    expect(parses(trees(kind, { ...kind, share: 0.5 }))).toBe(false);
+    expect(parses(trees(kind, { ...kind, look: 'palm' }))).toBe(true);
+    expect(parses(trees(...Array.from({ length: 9 }, () => ({ ...kind, share: 0.1 }))))).toBe(
+      false,
+    );
   });
 });

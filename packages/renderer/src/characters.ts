@@ -19,6 +19,10 @@ export const Stuff = {
   crop: 7,
   thing: 8,
   lane: 9,
+  /** Grass that has dried (life/year.ts). */
+  straw: 10,
+  /** A river's bed that stands out of the water. */
+  bed: 11,
 } as const;
 
 /** Each one's characters, from dark to light. */
@@ -33,6 +37,8 @@ export const RAMPS: readonly (readonly string[])[] = [
   ['.', '.', ',', "'", "'", '"', '"', '"', '"', '"'],
   ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
   ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
+  ['.', "'", ',', ':', "'", ';', '|', '"', '!', '|'],
+  ['.', '.', ':', '.', ':', ':', ';', ':', ';', '%'],
 ];
 /** What draws the border of a road, a roof or water, by the way it runs. */
 export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling: '\\' } as const;
@@ -65,6 +71,8 @@ export const ASCII = {
     [1.3, 1.3, 1.5],
     [1.4, 0.9, 1.6],
     [1.6, 1.3, 1.1],
+    [2.3, 1.25, 1.3],
+    [1.8, 1.2, 1],
   ],
   /** The color each leans to, and how far. */
   tint: [
@@ -78,6 +86,8 @@ export const ASCII = {
     [0.7, 0.95, 0.3, 0.3],
     [1, 1, 1, 0],
     [0.55, 0.68, 0.95, 0.6],
+    [0.92, 0.7, 0.36, 0.72],
+    [0.78, 0.68, 0.52, 0.7],
   ],
   columns: 16,
 } as const;

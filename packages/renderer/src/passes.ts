@@ -114,6 +114,7 @@ import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
+import type { YearNow } from './life/year';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -1021,6 +1022,8 @@ export type Weather = {
   wet?: number;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
+  /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
+  year?: YearNow;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

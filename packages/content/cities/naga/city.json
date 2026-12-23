@@ -1916,7 +1916,95 @@
     "source": "PAGASA, Climate of the Philippines: the northeast monsoon (amihan) blows about November to March, the southwest monsoon (habagat) about June to September, with easterly trade winds between them. https://www.pagasa.dost.gov.ph/information/climate-philippines",
     "trees": {
       "mix": { "dome": 5, "spreading": 3, "layered": 1.5, "flowering": 2, "palm": 2 },
+      "kinds": [
+        {
+          "name": "Fire tree",
+          "look": "spreading",
+          "share": 0.55,
+          "flowers": {
+            "color": "#ff4a1f",
+            "months": [0, 0, 0.02, 0.3, 1, 0.75, 0.08, 0, 0, 0, 0, 0],
+            "carpet": 0.45
+          },
+          "leaves": [1, 0.95, 0.7, 0.45, 0.5, 0.85, 1, 1, 1, 1, 1, 1],
+          "source": "In flower from about April to June, fullest in May and early June, and thin in leaf just before. Philippine Star, 5 May 2008 (usual until after the first rains in late June). https://www.philstar.com/lifestyle/arts-and-culture/2008/05/05/60172/maytime ; SunStar, 17 July 2014 (full bloom April to May). https://www.sunstar.com.ph/more-articles/pena-fire-trees ; Philippine Daily Inquirer, 23 April 2014 (leaves drop as the days get hotter, before the bloom). https://opinion.inquirer.net/?p=73845 . These are from other parts of the Philippines; no record places a fire tree at a spot in Naga, so where they stand is illustrative, and so are the exact shares."
+        },
+        {
+          "name": "Acacia (rain tree)",
+          "look": "spreading",
+          "share": 0.45,
+          "leaves": [0.75, 0.6, 0.5, 0.7, 0.95, 1, 1, 1, 1, 1, 1, 0.9],
+          "source": "Partly deciduous in the Philippines: StuartXchange, Acacia. https://stuartxchange.com/Acacia ; the months and shares are illustrative, set to Naga's driest months. The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among the highway trees between Naga and Pili. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
+        },
+        {
+          "name": "Narra",
+          "look": "dome",
+          "share": 0.4,
+          "flowers": {
+            "color": "#ffd21f",
+            "months": [0, 0.12, 0.4, 0.85, 0.9, 0.2, 0, 0, 0, 0, 0, 0],
+            "carpet": 1
+          },
+          "leaves": [0.55, 0.35, 0.7, 1, 1, 1, 1, 1, 1, 1, 1, 0.85],
+          "source": "Flowers mostly February to May in the Philippines, in bursts, and drops its leaves where rain is seasonal: World Agroforestry, Pterocarpus indicus. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Pterocarpus_indicus.PDF ; April to May: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; the bare spell from December to February follows one observed tree. https://thecurlycook.blogspot.com/2014/03/tree-stories-part-3.html ; The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among the highway trees between Naga and Pili. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
+        },
+        {
+          "name": "Talisay",
+          "look": "layered",
+          "share": 0.85,
+          "leaves": [0.8, 0.95, 0.6, 0.9, 1, 1, 1, 1, 1, 1, 0.9, 0.65],
+          "turning": {
+            "color": "#e8532a",
+            "months": [0.3, 0.1, 0.45, 0.1, 0, 0, 0, 0, 0, 0.1, 0.55, 0.8]
+          },
+          "source": "Turns red and sheds twice a year, more in November and December than at the start of summer, and not every tree at once: Avrotor, 2009. https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html ; leaf colors: University of Santo Tomas Campus Tree Database. https://www.ust.edu.ph/?p=177195 ; The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among the highway trees between Naga and Pili. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga"
+        },
+        {
+          "name": "Banaba",
+          "look": "flowering",
+          "share": 0.4,
+          "flowers": {
+            "color": "#b06cf0",
+            "months": [0, 0, 0, 0.1, 0.6, 1, 0.6, 0.05, 0, 0, 0, 0],
+            "carpet": 0.5
+          },
+          "leaves": [0.6, 0.4, 0.6, 0.95, 1, 1, 1, 1, 1, 1, 1, 0.95],
+          "source": "Flowers May to July: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; April to June: World Agroforestry, Lagerstroemia speciosa. https://apps.worldagroforestry.org/treedb2/speciesprofile.php/Photos/Economic/AFTPDFS/Photos/AFTPDFS/Lagerstroemia_speciosa.PDF ; sheds in the first months of the year: StuartXchange. https://stuartxchange.com/Banaba ; its places and shares are illustrative."
+        },
+        {
+          "name": "Kakawate",
+          "look": "flowering",
+          "share": 0.35,
+          "flowers": {
+            "color": "#ff8cc6",
+            "months": [0.1, 0.85, 0.95, 0.15, 0, 0, 0, 0, 0, 0, 0, 0],
+            "carpet": 0.6
+          },
+          "leaves": [0.2, 0.1, 0.25, 0.85, 1, 1, 1, 1, 1, 1, 0.85, 0.4],
+          "source": "Sheds its leaves around December and flowers in February and March: StuartXchange, Kakawati. https://stuartxchange.com/Kakawati ; its places and shares are illustrative."
+        },
+        {
+          "name": "Golden shower",
+          "look": "flowering",
+          "share": 0.25,
+          "flowers": {
+            "color": "#ffe24d",
+            "months": [0, 0, 0, 0.15, 0.9, 0.85, 0.1, 0, 0, 0, 0, 0],
+            "carpet": 0.8
+          },
+          "leaves": [1, 1, 0.9, 0.7, 0.85, 1, 1, 1, 1, 1, 1, 1],
+          "source": "Flowers May to June: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; in heavy bloom in Metro Manila in early May 2008. https://www.philstar.com/lifestyle/arts-and-culture/2008/05/05/60172/maytime ; its places, its leaves and its shares are illustrative."
+        }
+      ],
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
+    },
+    "grass": {
+      "dry": [0.02, 0.1, 0.3, 0.6, 0.5, 0.12, 0, 0, 0, 0, 0, 0],
+      "source": "Naga has no true dry season; its driest months are February to April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April and double by May: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is illustrative: only part of it, in patches."
+    },
+    "rivers": {
+      "level": [0.6, 0.15, -0.4, -0.85, -0.9, -0.5, -0.1, 0, 0.2, 0.6, 0.9, 1],
+      "source": "Low from February to May and highest in the rains of October to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The rivers are tidal here and never run dry. The levels, and where the bars lie, are illustrative."
     },
     "crops": {
       "rice": {
