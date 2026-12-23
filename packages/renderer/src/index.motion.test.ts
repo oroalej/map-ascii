@@ -602,11 +602,11 @@ describe('live motion preference', () => {
     visibility.changed!(false);
     let later = 60 * 60;
     while (passing(start + later) || passing(start + later - 200)) later += 5;
-    vi.spyOn(performance, 'now').mockReturnValue((start + later - shift) * 1000 + 100);
+    const now = vi.spyOn(performance, 'now').mockReturnValue((start + later - shift) * 1000 + 100);
     visibility.watched = true;
     visibility.changed!(true);
     expect(at(later)).toMatchObject({ rain: 0, wet: 0 });
-    vi.mocked(performance.now).mockRestore();
+    now.mockRestore();
 
     // Whoever opens the map in the middle of it finds it raining, on wet streets.
     clock = start + 60;
