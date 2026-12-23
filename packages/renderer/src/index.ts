@@ -164,6 +164,7 @@ import {
 } from './life/sky';
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
+import { kiteDay } from './life/kite-day';
 import { stepWetness, type Wetness } from './life/rain';
 import { showerAt, showerChance, type Shower } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
@@ -1670,6 +1671,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const tapBatch = taps.batch(drawnLife?.generation);
       const held = hand?.message();
       const stepDelta = lifePause.delta;
+      const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
         cursorEffects.move(
@@ -1718,7 +1720,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               date: emojiDate,
               folkloreDate,
               sunAltitude: emojiSunAltitude,
-              windPreset: prevailingWind(life.wind, options.climate, cityMonth).strength,
+              windPreset: prevailing.strength,
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,
@@ -1744,14 +1746,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               wet: wetness?.wet ?? 0,
               sunAltitude: sun?.altitude ?? 0,
               // Real seconds, so a fixed hour still shows them at work.
-              ...((activity.harvest || options.cityLife?.flyways || dismissal !== null) && {
-                field: {
-                  time: now().getTime() / 1000,
-                  wind: stillWind(prevailingWind(life.wind, options.climate, cityMonth)).dir,
-                  minutes: cityMinutes,
-                  ...(dismissal !== null && { dismissal }),
-                },
-              }),
+              field: {
+                time: now().getTime() / 1000,
+                wind: stillWind(prevailing).dir,
+                minutes: cityMinutes,
+                ...(dismissal !== null && { dismissal }),
+                kites: kiteDay(prevailing.strength, cityWeekday, options.cityLife, crop?.stage),
+              },
             },
             viewBounds(),
             knobs.crowd,

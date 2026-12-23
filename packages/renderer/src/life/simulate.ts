@@ -335,6 +335,8 @@ import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
 import { fieldLife, workAnimal } from './field-life';
 import { flywayBirds } from './flyways';
+import type { KiteDay } from './kite-day';
+import { Kites, KITES } from './kites';
 import { placeSeed } from './lights';
 import { UmbrellaMotion } from './umbrellas';
 import { MomentHost, type MomentOptions } from './moments-host';
@@ -10141,6 +10143,8 @@ export type LifeWeather = {
     minutes?: number;
     /** Minutes since classes ended, while school is letting out (rhythm.ts `dismissalNow`). */
     dismissal?: number;
+    /** For the kites over the fields (life/kites.ts), which need the `minutes` too. */
+    kites?: KiteDay;
   };
 };
 
@@ -10150,8 +10154,11 @@ export type LifeLineShape = {
   points: readonly [number, number][];
   paints: readonly number[];
   tip?: { glyph: string; paint: number };
-  /** Which class and allowed bit its cells take; a boat's when absent, so it stays on water. */
-  layer?: { cls: LifeClass; bit: number };
+  /**
+   * Which class and allowed bit its cells take; a boat's when absent, so it stays on water.
+   * `string`: it holds a kite (life/kites.ts), always by as many points.
+   */
+  layer?: { cls: LifeClass; bit: number; string?: true };
   /** Draw it even when it falls within a single cell, as a crossing's barrier on a narrow road. */
   short?: boolean;
 };
@@ -10831,7 +10838,9 @@ export class LifeWorld {
                 return true;
               },
               agent: (target, tap) =>
-                this.tapAnimal(target, tap, zoom) ?? this.tapAgent(target, minutes, zoom, rain),
+                this.kites.wave(target.owner) ??
+                this.tapAnimal(target, tap, zoom) ??
+                this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
               procession: (tap) => this.tapProcession(tap, minutes, zoom),
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
@@ -10977,6 +10986,7 @@ export class LifeWorld {
     }
     return bodies;
   }
+  private readonly kites = new Kites();
   private flyways: readonly FlywayConfig[] = [];
   setFlyways(config: readonly FlywayConfig[] | undefined) {
     this.flyways = config ?? [];
@@ -13809,6 +13819,7 @@ export class LifeWorld {
     acts?: VisitorActs,
   ) {
     this.tapReceipts = undefined;
+    this.kites.blow({ gustAt, wind, showers: acts?.showers });
     this.syncSeason(weather?.season);
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
     const clamped = Math.min(MAX_STEP_S, Math.max(0, dt));
@@ -15662,6 +15673,7 @@ export class LifeWorld {
       );
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
+      this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -15711,6 +15723,7 @@ export class LifeWorld {
     );
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
+    this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
@@ -15781,6 +15794,42 @@ export class LifeWorld {
       admitted.push(bird);
     }
     return admitted;
+  }
+
+  /** Children who fly kites over the fields while the wind and the weather are fair for it. */
+  private withKites(
+    admitted: VisibleAgent[],
+    zoom: number,
+    weather: LifeWeather,
+    bounds: LngLatBounds | undefined,
+    crowd: number,
+    maxAgents: number,
+  ) {
+    const { kites: day, minutes, time, wind } = weather.field ?? {};
+    if (!day || minutes === undefined || time === undefined || !wind) return;
+    const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
+    this.kites.watch(time, minutes, fair);
+    if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+    const shown = this.kites.show({
+      tiles: [...this.tiles.values()],
+      time,
+      minutes,
+      wind,
+      day,
+      bounds,
+      crowd,
+      room: maxAgents - admitted.length,
+      ...(this.mixedZoom && {
+        owns: ({ geo }, p) => {
+          for (const life of this.tiles.values()) if (life.geo === geo) return this.owns(life, p);
+          return false;
+        },
+      }),
+    });
+    for (const { owner, agent } of shown) {
+      this.tapSources?.present(owner, agent);
+      admitted.push(agent);
+    }
   }
 
   /** The barriers at closed crossings: after the movers they hold, within the cap. */
