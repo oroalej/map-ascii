@@ -33,7 +33,7 @@ import { fly, takeOff } from './flock-flight';
  * m.
  */
 const WALK = {
-  speed: [0.3, 0.5],
+  speed: [0.4, 0.65],
   hurry: [0.9, 1.5],
   ease: 4,
   turn: 4,
@@ -44,7 +44,14 @@ const WALK = {
  * Between meals each likes so many times as much room round it as it puts up with over the food, and
  * goes to look for it.
  */
-const AIRY = 1.6;
+const AIRY = 1.7;
+/** And over the food it does with so much of its width. */
+const CROWDS = 0.75;
+/**
+ * They spread out again after a handful, each to its own distance from the middle, m, or there would
+ * be nothing to close in from; and what each meter it is off that takes from a place.
+ */
+const RING = { far: [2.1, ROAM + 0.3], off: 1 } as const;
 /** How each shoulders the others out of its way, m/s, and how fast that comes and goes, 1/s. */
 const JOSTLE = { push: 1.1, soon: 7 } as const;
 /**
@@ -54,7 +61,7 @@ const JOSTLE = { push: 1.1, soon: 7 } as const;
  */
 const FEED = { notice: [0.05, 0.6], far: 0.14, after: [0.4, 2.2], down: 0.26, up: 0.34 } as const;
 /** A flutter over the ground: s to get off and down, m/s in between; and how many do it to be first. */
-export const HOP = { s: 0.4, speed: 4.2, share: 0.35, from: 1.7 } as const;
+const HOP = { s: 0.4, speed: 4.2, share: 0.35, from: 1.7 } as const;
 
 function hop(bird: Pigeon, clock: number, goal: Spot) {
   bird.mode = 'hop';
@@ -120,20 +127,25 @@ function decide(flock: Flock, bird: Pigeon, now: Now) {
         other === bird || !stands(other) ? least : Math.min(least, near(other, at, now.room)),
       AIRY,
     );
+  const { middle } = flock;
+  const ring = own(bird, 10, RING.far);
+  const strays = ring - apart(bird, middle);
   const has = roomAt(bird);
-  if (bird.goal || roll(bird) < (has < AIRY ? 0.15 : 0.5)) {
+  if (bird.goal || roll(bird) < (has < AIRY || Math.abs(strays) > 0.6 ? 0.15 : 0.5)) {
     stand(bird, clock);
     // It looks about, a little to one side or the other.
     if (roll(bird) < 0.5) bird.bearing = bird.way + roll(bird, [-1.2, 1.2]);
     return;
   }
-  // A few steps on, where there is more room, and back towards the others when it has strayed.
+  // A few steps on, where there is more room, and first of all to about where it is at home.
   let best: Spot | undefined;
-  let most = has - 0.7;
+  let most = has - 0.7 - RING.off * Math.abs(strays);
   for (let i = 0; i < 5; i++) {
-    const goal = off(bird, bird.way + roll(bird, [-1.7, 1.7]), roll(bird, WALK.stride));
+    const goal = i
+      ? off(bird, bird.way + roll(bird, [-1.7, 1.7]), roll(bird, WALK.stride))
+      : off(bird, bearing(middle, bird) + roll(bird, [-0.5, 0.5]), clamp(strays, WALK.stride[1]));
     if (now.threats.some((threat) => apart(threat.at, goal) < threat.reach)) continue;
-    const good = roomAt(goal) - Math.max(0, apart(goal, flock.middle) - ROAM);
+    const good = roomAt(goal) - RING.off * Math.abs(ring - apart(goal, middle));
     if (good > most) [best, most] = [goal, good];
   }
   if (!best) return stand(bird, clock);
@@ -143,9 +155,11 @@ function decide(flock: Flock, bird: Pigeon, now: Now) {
 
 /** On foot: to its goal, past the others and clear of who comes near. */
 function walk(flock: Flock, bird: Pigeon, now: Now) {
-  const { clock, dt, room, threats } = now;
+  const { clock, dt, threats } = now;
   decide(flock, bird, now);
   if (bird.mode !== 'ground') return;
+  // Over the food they put up with less of it.
+  const room = [now.room[0] * (bird.grain ? CROWDS : 1), now.room[1]] as const;
   // Out of somebody's way, at a walk or, if they are right there, in a flutter.
   let [pushX, pushY] = [0, 0];
   for (const threat of threats) {
@@ -156,7 +170,7 @@ function walk(flock: Flock, bird: Pigeon, now: Now) {
       if (threat.flies) {
         bird.exit = away + roll(bird, [-0.4, 0.4]);
         bird.bolt = clock;
-        bird.until = clock + roll(bird, [3, 5]);
+        bird.lands = clock + roll(bird, [3, 5]);
         return;
       }
       hop(bird, clock, spotBy(flock, bird, off(bird, away, threat.reach + 0.5), 1, now));
@@ -179,11 +193,16 @@ function walk(flock: Flock, bird: Pigeon, now: Now) {
     else if (!bird.grain) stand(bird, clock);
     bird.bearing = way;
   }
+  const [across, down] = [1 / room[0], 1 / room[1]];
   for (const other of flock.birds) {
     if (other === bird || !stands(other)) continue;
     const at = other.mode === 'hop' ? other.goal! : other;
-    const close = near(bird, at, room);
-    if (close >= 1.15) continue;
+    // How near they are, squared: most are not (`near`), and every bird asks after every other.
+    const aside = (bird.x - at.x) * across,
+      along = (bird.y - at.y) * down;
+    const near2 = aside * aside + along * along;
+    if (near2 >= 1.3225) continue;
+    const close = Math.sqrt(near2);
     // Right on top of each other, each has a side to go to.
     const from = close > 0.05 ? bearing(at, bird) : own(bird, 2, [0, TAU]);
     const push = JOSTLE.push * Math.max(0, 1 - close);
@@ -267,9 +286,10 @@ export function flockAt(seed: number, middle: Spot, count: number, clock: number
       ...{ seed: own, drawSeed: drawSeedOf(seed, i), mode: 'ground', from: at },
       ...{ goal: undefined, grain: undefined, hurries: false, does: 'pecks' },
       ...{ way, bearing: way, exit: way, pace: 0, vx: 0, vy: 0, rank: (i + 0.5) / count, rolls: 0 },
-      ...{ since: clock, until: clock + 2 * sample(own, 0, 246), bolt: Infinity },
+      ...{ since: clock, until: clock + 2 * sample(own, 0, 246), bolt: Infinity, lands: 0 },
       notices: Infinity,
     };
   });
-  return { seed, birds, grains: [], middle, up: clock, heading: 0, side: 1 };
+  // As if they had last been up a while ago: whoever goes up alone wheels by that.
+  return { seed, birds, grains: [], middle, up: clock - 60, heading: 0, side: 1 };
 }

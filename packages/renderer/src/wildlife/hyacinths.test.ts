@@ -1,80 +1,49 @@
 import { expect, it } from 'vitest';
-import type { RenderClass } from '../classes';
 import { LifeLine } from '../life/geometry';
-import type { VisibleAgent } from '../life/simulate';
 import { marksAt } from '../touch/testing';
-import { metersTo, placeAt, sceneOn, tileOn, type Land } from './frog-testing';
-import { HYACINTHS, Hyacinths, shareAt, sizeOf } from './hyacinths';
-import type { Wild, WildScene } from './scene';
+import { metersTo, tileOn, type Land } from './frog-testing';
+import {
+  awayFrom,
+  clumpsOf,
+  mean,
+  play,
+  riverOf,
+  sceneOf,
+  seen,
+  STRAIGHT,
+  type Seen,
+  type Spot,
+  type View,
+} from './hyacinth-testing';
+import { HYACINTHS, Hyacinths, rankOf, shareAt, sizeOf } from './hyacinths';
+import type { Wild } from './scene';
 
-type Spot = readonly [number, number];
-type View = NonNullable<Parameters<typeof sceneOn>[1]>;
-/** How far a place is from a line, m. */
-const awayFrom = (points: readonly Spot[], x: number, y: number) =>
-  Math.min(
-    ...points.slice(1).map(([bx, by], i) => {
-      const [ax, ay] = points[i]!;
-      const [dx, dy] = [bx - ax, by - ay];
-      const along = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
-      const t = Math.min(1, Math.max(0, along));
-      return Math.hypot(x - ax - t * dx, y - ay - t * dy);
-    }),
-  );
-/** A river 30 m wide along `points`, with grass on its banks. */
-const riverOf = (points: readonly Spot[], as: RenderClass = 'water_river') => ({
-  tiles: [tileOn({ lines: [{ kind: LifeLine.river, points }] })],
-  land: ((x, y) => (awayFrom(points, x, y) < 15 ? as : 'grass')) as Land,
-});
-/** One to the east, and one from the west that turns to the south in the middle of the view. */
-const STRAIGHT = riverOf([[-400, 0], [400, 0]]); // prettier-ignore
-const BEND = riverOf([[-400, -20], [-20, -20], [10, -8], [22, 20], [22, 400]]); // prettier-ignore
-// The first one is asked for so often that it is worth a shortcut.
-STRAIGHT.land = (_, y) => (Math.abs(y) < 15 ? 'water_river' : 'grass');
-const sceneOf = ({ land, tiles }: typeof STRAIGHT, view: View = {}) =>
-  sceneOn(land, { tiles, ...view });
-
-type Seen = { id: number; x: number; y: number };
-const seen = ({ touches = [] }: Wild): Seen[] =>
-  touches.map(({ id, at }) => {
-    const [x, y] = metersTo(at);
-    return { id, x, y };
-  });
-/** Plays `seconds` from `start` on, so many frames in each, and returns who is seen in every frame. */
-const play = (
-  them: Hyacinths,
-  scene: WildScene,
-  seconds: number,
-  start = 0,
-  frames = 10,
-  agents: (clock: number) => VisibleAgent[] = () => [],
-) =>
-  Array.from({ length: Math.round(seconds * frames) }, (_, i) => {
-    const clock = start + (i + 1) / frames;
-    return seen(them.update({ ...scene, clock, agents: agents(clock) }));
-  });
+const COURSE: Spot[] = [[-400, -20], [-20, -20], [10, -8], [22, 20], [22, 400]]; // prettier-ignore
+/** One from the west that turns to the south in the middle of the view. */
+const BEND = riverOf(COURSE);
 /** How many of them show in a view so large, from so far off the edge that the whole of one is in it. */
 const inside = ({ x, y }: Seen, [wide, high]: Spot, off: number) =>
   Math.abs(x) < wide / 2 - off && Math.abs(y) < high / 2 - off;
-const mean = (all: readonly number[]) => all.reduce((sum, n) => sum + n, 0) / all.length;
 
 const SIZE = [120, 80] as const;
 for (const [name, river] of [
   ['a straight river', STRAIGHT],
   ['one that bends', BEND],
 ] as const)
-  it(`has as many on ${name} after ten minutes, all over it, and nobody pops in or out`, () => {
+  it(`has as many on ${name} after six minutes, all over it, and nobody pops in or out`, () => {
     const scene = sceneOf(river);
     const them = new Hyacinths();
     const first = seen(them.update(scene));
-    const frames = [first, ...play(them, scene, 600)];
-    const counts = Array.from({ length: 10 }, (_, minute) =>
+    const frames = [first, ...play(them, scene, 360)];
+    const counts = Array.from({ length: 6 }, (_, minute) =>
       mean(frames.slice(minute * 600, (minute + 1) * 600).map(({ length }) => length)),
     );
-    // 120 m of river 30 m wide are 8 of them, less those too small to show here.
+    // 120 m of river 30 m wide are 5 of them, and those at the edge.
     const usual = mean(counts);
-    expect(usual).toBeGreaterThan(4);
-    expect(usual).toBeLessThan(10);
-    for (const count of counts) expect(Math.abs(count - usual)).toBeLessThan(2.6);
+    expect(usual).toBeGreaterThan(3);
+    expect(usual).toBeLessThan(8);
+    for (const count of counts) expect(Math.abs(count - usual)).toBeLessThan(3.5);
+    expect(Math.min(...frames.map(({ length }) => length))).toBeGreaterThan(0);
     expect(Math.max(...frames.map(({ length }) => length))).toBeLessThanOrEqual(HYACINTHS.most);
 
     // Every part of the river has its share of them all the while: none gathers them.
@@ -87,34 +56,29 @@ for (const [name, river] of [
     expect(Math.max(...parts.values())).toBeLessThan(3.5);
     // By the banks as in the middle, but there it is slower and some are caught.
     const all = frames.flat();
-    const away = all.map(({ x, y }) => {
-      const points: Spot[] =
-        river === BEND
-          ? [[-400, -20], [-20, -20], [10, -8], [22, 20], [22, 400]]
-          : [[-400, 0], [400, 0]]; // prettier-ignore
-      return awayFrom(points, x, y);
-    });
+    const away = all.map(({ x, y }) => (river === BEND ? awayFrom(COURSE, x, y) : Math.abs(y)));
     expect(Math.max(...away)).toBeLessThan(15.5);
     expect(away.filter((far) => far > 12).length / all.length).toBeLessThan(0.4);
     expect(away.filter((far) => far < 8).length / all.length).toBeGreaterThan(0.3);
 
-    let left = 0;
+    let [left, farthest] = [0, 0];
+    const popped: Seen[] = [];
     for (let i = 1; i < frames.length; i++) {
       const [before, now] = [frames[i - 1]!, frames[i]!];
+      const gone = before.filter(({ id }) => !now.some((one) => one.id === id));
+      left += gone.length;
       for (const one of now) {
         const same = before.find(({ id }) => id === one.id);
-        // Nobody appears but at the edge, and nobody jumps.
-        if (!same) expect(inside(one, SIZE, 3)).toBe(false);
-        else expect(Math.hypot(one.x - same.x, one.y - same.y)).toBeLessThan(1.5 / 10);
+        if (same) farthest = Math.max(farthest, Math.hypot(one.x - same.x, one.y - same.y));
+        else gone.push(one);
       }
-      for (const one of before)
-        if (!now.some(({ id }) => id === one.id)) {
-          expect(inside(one, SIZE, 3)).toBe(false);
-          left++;
-        }
+      popped.push(...gone.filter((one) => inside(one, SIZE, 3)));
     }
+    // Nobody appears or goes but at the edge, and nobody jumps.
+    expect(popped).toEqual([]);
+    expect(farthest).toBeLessThan(1.5 / 10);
     // They were not the same ones all along.
-    expect(left).toBeGreaterThan(8);
+    expect(left).toBeGreaterThan(3);
     // Nor on top of each other.
     const last = frames.at(-1)!;
     for (const [i, a] of last.entries())
@@ -126,7 +90,7 @@ it('starts with the same ones at the same place, under way already, and afresh a
   const scene = sceneOf(STRAIGHT);
   const them = new Hyacinths();
   const [once, again] = [seen(them.update(scene)), seen(new Hyacinths().update(scene))];
-  expect(once.length).toBeGreaterThan(3);
+  expect(once.length).toBeGreaterThan(2);
   expect(once).toEqual(again);
   const [later] = play(them, scene, 0.1);
   for (const { id, x } of once)
@@ -187,14 +151,36 @@ it('shows more to those who come closer, and the rest where they were', () => {
     counts.push(before.length);
   }
   expect(counts[0]).toBeGreaterThan(0);
-  expect(counts.at(-1)!).toBeGreaterThan(counts[0]! + 3);
+  expect(counts.at(-1)!).toBeGreaterThan(counts[0]! + 2);
   // Back out again only the large ones are left; closer once more the small ones are still there.
   const small = before;
   const out = play(them, sceneOf(STRAIGHT, { ...views[0] }), 2, clock).at(-1)!;
-  expect(out.length).toBeLessThan(small.length - 2);
+  expect(out.length).toBeLessThan(small.length - 1);
   const back = play(them, sceneOf(STRAIGHT, { ...views[4] }), 2, clock + 2).at(-1)!;
   const known = new Set(small.map(({ id }) => id));
   expect(back.filter(({ id }) => known.has(id)).length).toBeGreaterThan(small.length - 2);
+});
+
+it('comes and goes with the zoom by growing and shrinking, never at once', () => {
+  const them = new Hyacinths();
+  /** How many characters of them are drawn. */
+  const leaves = ({ touches = [] }: Wild, wide: number) =>
+    marksAt(touches, 0, { wide, tall: 1.65 * wide }).length;
+  const scene = sceneOf(STRAIGHT, { size: [240, 60] });
+  const zoomed = (wide: number, clock: number) =>
+    leaves(them.update({ ...scene, wide, tall: 1.65 * wide, clock }), wide);
+  // From further off than they show, in to where they do, and back out.
+  for (let i = 0; i < 10; i++) expect(zoomed(3, i / 60)).toBe(0);
+  const grown = Array.from({ length: 90 }, (_, i) => zoomed(1.7, (10 + i) / 60));
+  const most = grown.at(-1)!;
+  expect(most).toBeGreaterThan(10);
+  const gone = Array.from({ length: 90 }, (_, i) => zoomed(2.1, (100 + i) / 60));
+  expect(grown[0]!).toBeLessThan(0.2 * most);
+  expect(gone[0]!).toBeGreaterThan(0.4 * most);
+  expect(gone.at(-1)).toBe(0);
+  for (const all of [grown, gone])
+    for (const [i, count] of all.slice(1).entries())
+      expect(Math.abs(count - all[i]!)).toBeLessThan(0.5 * most);
 });
 
 it('stays small in number on a wide river, and smaller where the map is to be calm', () => {
@@ -208,19 +194,33 @@ it('stays small in number on a wide river, and smaller where the map is to be ca
     them.update(scene);
     return Math.max(...play(them, scene, 60).map(({ length }) => length));
   };
-  expect(count(1)).toBeGreaterThan(8);
+  expect(count(1)).toBeGreaterThan(6);
   expect(count(1)).toBeLessThanOrEqual(HYACINTHS.most);
   expect(count(0.5)).toBeLessThanOrEqual(HYACINTHS.most / 2);
   expect(count(0)).toBe(0);
 });
 
 it('grows only on rivers: on no pond, canal or sea, and on none that is not on the map', () => {
+  /** Whatever of them would show: they are drawn on water alone, and in the view. */
+  const shown = ({ touches = [], seen: legend }: Wild, land: Land) =>
+    [...(legend ?? [])].concat(
+      touches.flatMap((touch) => {
+        const [x, y] = metersTo(touch.at);
+        return marksAt([touch], 0).flatMap(({ glyph, across, down }) => {
+          const [east, south] = [x + across * 0.7, y + down * 0.7 * 1.65];
+          const wet = land(east, south).startsWith('water') && Math.abs(east) < 60;
+          return wet && Math.abs(south) < 40 ? [glyph] : [];
+        });
+      }) as never[],
+    );
   const none = (river: typeof STRAIGHT) => {
     const them = new Hyacinths();
     const scene = sceneOf(river);
-    expect(them.update(scene)).toEqual({});
-    expect(play(them, scene, 20).flat()).toEqual([]);
+    for (let i = 0; i <= 200; i++)
+      expect(shown(them.update({ ...scene, clock: i / 10 }), river.land)).toEqual([]);
   };
+  // On a river they do.
+  expect(shown(new Hyacinths().update(sceneOf(STRAIGHT)), STRAIGHT.land)).not.toEqual([]);
   const pond: Land = (x, y) => (Math.hypot(x, y) < 30 ? 'water_river' : 'grass');
   none({ land: pond, tiles: [] });
   // The river goes by behind some trees.
@@ -237,33 +237,29 @@ it('waits for the river to load, and for a map close enough to tell them', () =>
   expect(them.update({ ...scene, tiles: [], read: undefined })).toEqual({});
   expect(them.update({ ...scene, tiles: [], clock: 0.1 })).toEqual({});
   expect(them.update({ ...scene, read: undefined, clock: 0.2 }).seen).toBeUndefined();
-  // Then they are there, as they would have been at once.
-  const wild = them.update({ ...scene, clock: 0.3 });
+  // Then they spread where they would have been at once.
+  for (let i = 3; i <= 15; i++) them.update({ ...scene, clock: i / 10 });
+  const wild = them.update({ ...scene, clock: 1.6 });
   expect(wild.seen).toEqual(['hyacinths']);
   expect(seen(wild).length).toBe(seen(new Hyacinths().update(scene)).length);
   // While the next tiles load they float on.
-  const later = seen(them.update({ ...scene, tiles: [...scene.tiles], clock: 0.4 }));
+  const later = seen(them.update({ ...scene, tiles: [...scene.tiles], clock: 1.7 }));
   expect(later.map(({ id }) => id)).toEqual(seen(wild).map(({ id }) => id));
-  expect(them.update({ ...scene, wide: 2.2, clock: 0.5 })).toEqual({});
+  expect(them.update({ ...scene, wide: 3, clock: 1.8 })).toEqual({});
 });
 
-it('goes under a bridge and comes out on its other side, without a stop', () => {
-  // A street of 14 m over the river, and nothing else is known there.
-  const land: Land = (x, y) =>
-    Math.abs(x) < 7 ? (Math.abs(x) < 5 ? 'road_mid' : 'building') : STRAIGHT.land(x, y);
-  const scene = sceneOf({ ...STRAIGHT, land });
+it('floats on where a tile was away for a moment, and goes where the river has', () => {
   const them = new Hyacinths();
-  const frames = [seen(them.update(scene)), ...play(them, scene, 240)];
-  const ways = new Map<number, Seen[]>();
-  for (const one of frames.flat()) ways.set(one.id, [...(ways.get(one.id) ?? []), one]);
-  const under = [...ways.values()].filter((way) => way[0]!.x < -7 && way.at(-1)!.x > 7);
-  expect(under.length).toBeGreaterThan(2);
-  for (const way of under) {
-    // 14 m at a third of a m/s or more, sideways no further than otherwise.
-    const below = way.filter(({ x }) => Math.abs(x) < 7);
-    expect(below.length / 10).toBeLessThan(75);
-    expect(Math.abs(below.at(-1)!.y - below[0]!.y)).toBeLessThan(6);
-  }
+  const scene = sceneOf(STRAIGHT);
+  const before = seen(them.update(scene)).map(({ id }) => id);
+  const without = { ...scene, tiles: [] };
+  play(them, without, 0.6);
+  const after = play(them, scene, 1.5, 0.6)
+    .at(-1)!
+    .map(({ id }) => id);
+  expect(after).toEqual(before);
+  expect(clumpsOf(them).every(({ grown }) => grown === 1)).toBe(true);
+  expect(play(them, without, 3, 2.1).at(-1)).toEqual([]);
 });
 
 it('lies on the water, under the boats, and says so to the legend while one is on it', () => {
@@ -281,38 +277,31 @@ it('lies on the water, under the boats, and says so to the legend while one is o
   expect(new Set(touches!.map(({ id }) => id)).size).toBe(touches!.length);
 });
 
-it('goes aside for a boat, and off from a click', () => {
-  const scene = sceneOf(STRAIGHT);
-  const start = seen(new Hyacinths().update(scene)).filter(({ x }) => Math.abs(x) < 40);
-  const one = start[0]!;
-  const [lng, lat] = placeAt(one.x + 3, one.y + 0.4);
-  const boat = {
-    ...{ kind: 'boat', vehicle: 'banca', lng, lat, flap: 0 },
-    ...{ ahead: placeAt(one.x + 2, one.y + 0.4), wake: 0.5 },
-  } as VisibleAgent;
-  const calm = new Hyacinths();
-  const met = new Hyacinths();
-  const hit = new Hyacinths();
-  for (const them of [calm, met, hit]) them.update(scene);
-  hit.poke(placeAt(one.x, one.y - 1));
-  const at = (all: Seen[][]) => all.at(-1)!.find(({ id }) => id === one.id)!;
-  const [a, b, c] = [
-    at(play(calm, scene, 1)),
-    at(play(met, scene, 1, 0, 10, () => [boat])),
-    at(play(hit, scene, 1)),
-  ];
-  // North of the boat, further north; south of the click, further south.
-  expect(b.y).toBeLessThan(a.y - 0.3);
-  expect(c.y).toBeGreaterThan(a.y + 0.3);
+it('is mostly small, and from far off only the mats are told', () => {
+  const { mats, sizes, least, far } = HYACINTHS;
+  const all = Array.from({ length: 101 }, (_, i) => sizeOf(i / 100));
+  expect(all.filter((size) => size >= sizes.mats[1]).length).toBe(100 * mats);
+  for (const [i, size] of all.slice(1).entries()) expect(size).toBeLessThanOrEqual(all[i]!);
+  for (const [i, size] of all.entries()) expect(rankOf(size)).toBeCloseTo(i / 100, 5);
+  expect(shareAt(0.28)).toBe(1);
+  expect(shareAt(far + 0.01)).toBe(0);
+  // Whatever shows is some characters long.
+  for (const wide of [0.6, 0.9, 1.2, 1.6, far]) {
+    expect(shareAt(wide)).toBeGreaterThan(0);
+    expect(sizeOf(shareAt(wide)) / wide).toBeGreaterThan(least - 0.01);
+  }
+  expect(shareAt(1.7)).toBeLessThan(mats);
 });
 
-it('is mostly small, and from far off only the mats are told', () => {
-  const sizes = Array.from({ length: 101 }, (_, i) => sizeOf(i / 100));
-  expect([sizes[0], sizes[100]]).toEqual([4.5, 0.8]);
-  expect(sizes.filter((size) => size > 2.01).length).toBe(14);
-  for (const [i, size] of sizes.slice(1).entries()) expect(size).toBeLessThanOrEqual(sizes[i]!);
-  expect(shareAt(0.28)).toBe(1);
-  expect(shareAt(1.8)).toBe(HYACINTHS.mats);
-  expect(shareAt(2)).toBe(0);
-  expect(shareAt(1)).toBeGreaterThan(shareAt(1.4));
+it('is no wider than a narrow river lets it be', () => {
+  const stream = {
+    ...STRAIGHT,
+    land: ((_, y) => (Math.abs(y) < 5 ? 'water_river' : 'grass')) as Land,
+  };
+  const them = new Hyacinths();
+  const scene = sceneOf(stream, { size: [300, 60], wide: 0.4 });
+  const frames = [seen(them.update(scene)), ...play(them, scene, 200, 0, 5)];
+  expect(frames.at(-1)!.length).toBeGreaterThan(0);
+  for (const { size } of clumpsOf(them)) expect(size).toBeLessThan(HYACINTHS.narrow * 10 + 0.6);
+  expect(Math.max(...frames.flat().map(({ y }) => Math.abs(y)))).toBeLessThan(5);
 });

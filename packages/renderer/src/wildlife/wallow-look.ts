@@ -9,25 +9,29 @@ import { between, easeOut, faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
 import type { Pool } from './wallow-sites';
 
-/** The light on the water, and its foam. */
+/** The light on the water, and its foam; and what hardly stirs it, a little lighter than it is. */
 const RIPPLE = 0xc9e6ff,
   FOAM = 0xf2f8ff;
-/** Mud: under the shade of its own ridges, as it is, where it shines, and wet from below. */
-export const MUD = { dark: 0x6b4d33, own: 0x8f6a45, light: 0xb58c5c, wet: 0xcfa876 } as const;
+export const LAP = 0x5c9fe0;
+/** Mud: under the shade of its own ridges, as it is, where it shines; and thrown up, dry and wet. */
+export const MUD = {
+  ...{ dark: 0x50392a, own: 0x6c4c33, light: 0x8a6643 },
+  ...{ flung: 0x7a5839, wet: 0x96724c },
+} as const;
 
 /** Where an animal lies, by meters from the pen's place, and its way, radians from east to south. */
 export type Lying = { east: number; south: number; way: number };
 /** Its back is a line this far behind its middle and ahead of it, m, and so wide to either side. */
-export const BACK = { behind: 0.9, ahead: 1.1, half: 0.55 } as const;
+export const BACK = { behind: 1.3, ahead: 1.2, half: 0.8 } as const;
 
-/** How far a place is from an animal, m, and which way it is out from it, as a step of one. */
-export function fromBack({ east, south, way }: Lying, x: number, y: number) {
+/** How far a place is from the back of an animal, m to the east and to the south. */
+export function fromBack({ east, south, way }: Lying) {
   const [cos, sin] = [Math.cos(way), Math.sin(way)];
-  const along = (x - east) * cos + (y - south) * sin;
-  const on = Math.min(BACK.ahead, Math.max(-BACK.behind, along));
-  const [dx, dy] = [x - east - on * cos, y - south - on * sin];
-  const far = Math.hypot(dx, dy);
-  return { far, out: far ? ([dx / far, dy / far] as const) : ([0, 0] as const) };
+  return (x: number, y: number): [number, number] => {
+    const along = (x - east) * cos + (y - south) * sin;
+    const on = Math.min(BACK.ahead, Math.max(-BACK.behind, along));
+    return [x - east - on * cos, y - south - on * sin];
+  };
 }
 
 /** The rim of a pool, by the way there, around 1; two shapes, both uneven all round. */
@@ -62,16 +66,16 @@ function heaped(x: number, y: number, tag: number): number {
 }
 /**
  * How the mud lies, from its hollows to its ridges: a character and what it is painted, `p` its own,
- * `a` light and `c` dark. It never looks like water, which is all `~`.
+ * `a` light and `c` dark. It is thin as water is, but brown, and here and there a lump of it stands out.
  */
 const HEAPS = [
-  [0.27, ':c'],
-  [0.4, '=c'],
-  [0.52, '%c'],
-  [0.64, '=p'],
-  [0.76, '-p'],
-  [0.88, '%p'],
-  [1, '=a'],
+  [0.3, '~c'],
+  [0.4, '-c'],
+  [0.55, '~p'],
+  [0.63, '=p'],
+  [0.76, '~p'],
+  [0.85, '%c'],
+  [1, '~a'],
 ] as const;
 /** The rim, trodden flat, and what was flung over it: how far out each goes, and how much is there. */
 const RIM = { soft: 0.84, flung: 1.16, share: 0.34 } as const;
@@ -92,7 +96,7 @@ export function poolArt(pool: Shape, wide: number, tall: number): Art {
         const heap = heaped(x * 0.95 + 40, y * 1.5 + 40, 261 + pool.shape) * 0.8 + dice * 0.2;
         [glyph, role] = [...HEAPS.find(([upTo]) => heap <= upTo)![1]] as [string, string];
       } else if (depth < 1)
-        [glyph, role] = dice < 0.3 ? [':', 'a'] : dice < 0.7 ? ['-', 'p'] : ['.', 'a']; // prettier-ignore
+        [glyph, role] = [dice < 0.5 ? '%' : dice < 0.8 ? ':' : ';', dice < 0.25 ? 'a' : 'p'];
       else if (depth < RIM.flung && dice < RIM.share)
         [glyph, role] = [dice < 0.12 ? ':' : '.', 'p'];
       glyphs += glyph;
@@ -125,6 +129,8 @@ export type Bath = {
  * end; and how much further out it is here than there.
  */
 const BREAKS = { pieces: 23, gone: [0.12, 0.6], uneven: 0.07 } as const;
+/** For what share of its time it is white, on water. */
+const WHITE = 0.38;
 export type Ring = {
   /** Seconds since it began, and how long it takes. */
   age: number;
@@ -133,32 +139,42 @@ export type Ring = {
   from: number;
   to: number;
   seed: number;
-  /** How many steps dimmer than others it is. */
+  /** How many steps dimmer than others it is; and its color, if not that of a splash. */
   dim?: number;
+  color?: number;
 };
 /** A ring round an animal: long as it is itself at first, and rounder the wider it gets. */
 export function drawRing({ mark, wide, tall }: Pen, lying: Lying, ring: Ring, bath: Bath = {}) {
-  const { age, seconds, from, to, seed, dim = 0 } = ring;
+  const { age, seconds, from, to, seed, dim = 0, color: own } = ring;
   const t = age / seconds;
   if (t < 0 || t >= 1) return;
   const far = between([from, to], easeOut(t, 1.5));
-  const color = faded(bath.mud ? MUD.wet : RIPPLE, Math.floor(t * 2.6) + dim);
+  // White at first, and then of the water it dies away in.
+  const color = faded(
+    own ?? (bath.mud ? MUD.wet : t < WHITE ? RIPPLE : LAP),
+    Math.floor(t * 2.6) + dim,
+  );
   const gone = between(BREAKS.gone, t);
-  const reach = far * (1 + BREAKS.uneven) + BACK.ahead + wide;
+  const reach = far * (1 + BREAKS.uneven) + BACK.behind + wide;
+  const off = fromBack(lying);
+  // No place that is further than this from the middle of the ring is on it.
+  const most = far * BREAKS.uneven + Math.max(wide, tall) / 2;
   const [left, right] = [lying.east - reach, lying.east + reach].map((x) => Math.round(x / wide));
   const [top, bottom] = [lying.south - reach, lying.south + reach].map((y) => Math.round(y / tall));
   for (let down = top!; down <= bottom!; down++)
     for (let across = left!; across <= right!; across++) {
       const [x, y] = [across * wide, down * tall];
-      const { far: off, out } = fromBack(lying, x, y);
-      const [ox, oy] = [Math.abs(out[0]), Math.abs(out[1])];
+      const [dx, dy] = off(x, y);
+      const away = Math.sqrt(dx * dx + dy * dy);
+      if (!away || Math.abs(away - far) > most) continue;
+      const [ox, oy] = [Math.abs(dx) / away, Math.abs(dy) / away];
       const round = Math.atan2(y - lying.south, x - lying.east);
       const here = far * (1 + BREAKS.uneven * Math.cos(3 * round + seed));
       // A character as the ring goes through it: it is taller than it is wide.
-      if (Math.abs(off - here) >= 0.5 * Math.max(ox * wide, oy * tall)) continue;
+      if (Math.abs(away - here) >= 0.5 * Math.max(ox * wide, oy * tall)) continue;
       const piece = Math.floor((round / Math.PI + 1) * 0.5 * BREAKS.pieces);
       if (sample(seed, piece, 262) < gone || bath.holds?.(x, y) === false) continue;
-      const glyph = oy < 0.5 * ox ? (out[0] < 0 ? '(' : ')') : ox < 0.42 * oy ? '-' : out[1] < 0 ? '.' : "'"; // prettier-ignore
+      const glyph = oy < 0.5 * ox ? (dx < 0 ? '(' : ')') : ox < 0.42 * oy ? '-' : dy < 0 ? '.' : "'"; // prettier-ignore
       mark(glyph, across, down, color);
     }
 }
@@ -187,7 +203,7 @@ export const FLIES = DROPS.seconds[1] + DROPS.late;
 
 type Drop = { east: number; south: number; at: number; index: number; landed: number };
 /** Where the drops are: `at` 0-1 through their flight, or `landed` so many seconds ago. */
-function* drops({ wide }: Pen, lying: Lying, { age, seed, size }: Splash): Generator<Drop> {
+function* drops({ wide, tall }: Pen, lying: Lying, { age, seed, size }: Splash): Generator<Drop> {
   const many = Math.round(between(DROPS.many, size));
   const reach = [0, 1].map((i) => between([DROPS.reach[0][i]!, DROPS.reach[1][i]!], size));
   for (let index = 0; index < many; index++) {
@@ -195,12 +211,13 @@ function* drops({ wide }: Pen, lying: Lying, { age, seed, size }: Splash): Gener
     const seconds = between(DROPS.seconds, dice(263)) * (0.7 + 0.3 * size);
     const at = (age - DROPS.late * dice(264)) / seconds;
     if (at < 0) continue;
-    // To every side, off the edge of its back.
+    // To every side, off the edge of its back as it is drawn: over it they would hide it.
     const turn = (2 * Math.PI * (index + 0.8 * dice(265))) / many;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const on = between([-BACK.behind, BACK.ahead], 0.5 + 0.5 * Math.cos(turn - lying.way));
     const far =
       BACK.half +
+      tall +
       Math.max(DROPS.least[0] * wide, Math.min(DROPS.least[1] * wide, 2.2 * size), between(reach as [number, number], dice(266) ** 0.8)) * easeOut(at, 1.5); // prettier-ignore
     yield {
       east: lying.east + on * Math.cos(lying.way) + cos * far,
@@ -219,7 +236,7 @@ export function drawDrops(pen: Pen, lying: Lying, splash: Splash, { mud }: Bath 
     const glyph = mud
       ? high > 0.7 && heavy ? '%' : high > 0.35 ? '*' : ':'
       : high > 0.7 && heavy ? '*' : high > 0.35 ? (index & 1 ? "'" : ':') : '.'; // prettier-ignore
-    const color = mud ? (index & 1 ? MUD.light : MUD.wet) : at > 0.75 ? RIPPLE : FOAM;
+    const color = mud ? (index & 1 ? MUD.flung : MUD.wet) : at > 0.75 ? RIPPLE : FOAM;
     pen.mark(glyph, east / pen.wide, south / pen.tall, color);
   }
 }
@@ -243,12 +260,13 @@ export function drawFoam(pen: Pen, lying: Lying, splash: Splash, { mud, holds }:
   const reach = far + BACK.ahead;
   const [cols, rows] = [Math.ceil(reach / wide), Math.ceil(reach / tall)];
   const [col, row] = [Math.round(lying.east / wide), Math.round(lying.south / tall)];
+  const from = fromBack(lying);
   // It boils: other characters every so often.
   const beat = Math.floor(age * 9);
   for (let down = row - rows; down <= row + rows; down++)
     for (let across = col - cols; across <= col + cols; across++) {
       const [x, y] = [across * wide, down * tall];
-      const { far: off } = fromBack(lying, x, y);
+      const off = Math.hypot(...from(x, y));
       if (off > far || off < BACK.half || holds?.(x, y) === false) continue;
       const dice = sample(seed + beat, (down - row + 64) * 128 + across - col + 64, 268);
       if (dice > 0.85 * (1 - t) * (1.25 - off / far)) continue;
@@ -257,7 +275,7 @@ export function drawFoam(pen: Pen, lying: Lying, splash: Splash, { mud, holds }:
         glyph,
         across,
         down,
-        mud ? (dice < 0.2 ? MUD.wet : MUD.light) : dice < 0.3 ? FOAM : RIPPLE,
+        mud ? (dice < 0.2 ? MUD.wet : MUD.flung) : dice < 0.3 ? FOAM : RIPPLE,
       );
     }
 }

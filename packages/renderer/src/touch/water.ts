@@ -154,6 +154,8 @@ export const splash = (ground: Pool, scene: Click): Reaction => {
         at: ground.at,
         seconds: SECONDS,
         layer: 'water',
+        // The fish and the rings go under a boat, and under the net that comes down for them.
+        under: true,
         draw(pen) {
           rings(pen);
           plop(pen);

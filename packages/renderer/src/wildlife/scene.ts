@@ -53,7 +53,7 @@ export type Wild = {
   added?: readonly VisibleAgent[];
   /** What is drawn in single characters, over the picture (touch/touches.ts). */
   touches?: readonly LiveTouch[];
-  /** How fast those in the air may go, m/s, if any are. */
+  /** How fast those in the air or on the run may go, m/s, if any are. */
   fastest?: number;
   /** What was heard of them in this frame, once each. */
   cues?: readonly WildCue[];

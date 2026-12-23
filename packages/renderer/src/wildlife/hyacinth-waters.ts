@@ -18,11 +18,13 @@ export const BED = {
   /** How closely the banks are looked for, and how far off, m: past that it is open water. */
   step: 1.5,
   open: 40,
+  /** How wide a bridge is at most, across which the bank is not, m. */
+  bridge: 16,
   /** How wide a river is taken to be on either side of its middle line where nobody has seen it, m. */
   half: 9,
   /** How far along it one looks for a place where its banks are on screen, and how closely, m. */
   along: 84,
-  stride: 7,
+  stride: 12,
   /** How closely the edge of the view is searched for rivers that come in, m. */
   edge: 3,
 } as const;
@@ -55,6 +57,10 @@ export class Waters {
   private readonly metric: ReturnType<typeof localMetricProjection>;
   /** What `halves` found, by the patch of ground it was asked for: undefined where it found nothing. */
   private halvesAt = new Map<number, readonly [number, number] | undefined>();
+  /** Where the view was when it was last tried again where nothing had been found. */
+  private sought: Spot = { x: 0, y: 0 };
+  /** Whether there are tiles that came after the last read, which can't know of them. */
+  private unread = false;
 
   constructor([west, south, east, north]: LngLatBounds) {
     this.metric = localMetricProjection([(west + east) / 2, (south + north) / 2]);
@@ -71,18 +77,26 @@ export class Waters {
     return [a.x, a.y, b.x, b.y];
   }
 
-  /** What the frame knows of the ground. */
-  update({ tiles, read, bounds: [west, south, east, north] }: WildScene) {
-    if (tiles === this.tiles && read === this.read) return;
-    // The river stays as wide as it is, but more of it may be seen by now.
-    for (const [key, halves] of this.halvesAt)
-      if (!halves || tiles !== this.tiles) this.halvesAt.delete(key);
-    this.rivers.update((this.tiles = tiles));
-    if (read === this.read) return;
-    this.read = read;
+  /** What the frame knows of the ground. Returns whether the rivers are to be measured afresh. */
+  update({ tiles, read, bounds: [west, south, east, north] }: WildScene): boolean {
+    if (tiles === this.tiles && read === this.read) return false;
     const middle: LngLat = [(west + east) / 2, (south + north) / 2];
-    this.middle = this.to(middle);
+    const { x, y } = this.to(middle);
+    const more = tiles !== this.tiles;
+    const fresh = more || (this.unread && read !== this.read);
+    this.unread = more || !read;
+    if (fresh) this.halvesAt.clear();
+    else if (Math.hypot(x - this.sought.x, y - this.sought.y) > BED.stride) {
+      // The river stays as wide as it is, but more of it may be seen by now.
+      this.sought = { x, y };
+      for (const [key, halves] of this.halvesAt) if (!halves) this.halvesAt.delete(key);
+    }
+    this.rivers.update((this.tiles = tiles));
+    if (read === this.read) return fresh;
+    this.read = read;
+    this.middle = { x, y };
     this.under = read && new Underfoot(read, middle);
+    return fresh;
   }
 
   /** Undefined off the screen. */
@@ -105,12 +119,19 @@ export class Waters {
 
   banks(at: Spot, flow: Spot): Banks {
     const [left, right] = [-1, 1].map((side) => {
+      let bank: number | undefined;
       for (let off = BED.step; off < BED.open; off += BED.step) {
         const ground = this.ground(rightOf(at, flow, side * off));
-        if (ground === undefined) return undefined;
-        if (ground !== 'water') return off - BED.step / 2;
+        if (ground === undefined) return bank;
+        if (ground === 'water') {
+          bank = undefined;
+          continue;
+        }
+        bank ??= off - BED.step / 2;
+        // A road that is no wider than a bridge may be one, with the river going on behind it.
+        if (ground === 'soft' || ground === 'field' || off - bank > BED.bridge) return bank;
       }
-      return BED.open;
+      return bank ?? BED.open;
     });
     return [left, right];
   }
@@ -129,9 +150,12 @@ export class Waters {
     }
     if (ground !== 'water' || this.sea(at)) return false;
     const pieces = Math.ceil(Math.abs(aside) / 2);
+    let hidden = 0;
     for (let i = 1; i <= pieces; i++) {
       const next = this.ground(rightOf(at, course, (-aside * i) / pieces));
-      if (next !== undefined && next !== 'water') return false;
+      if (next === undefined || next === 'water') hidden = 0;
+      // The line of a boundary may run down the river: it hides no more than a character or two.
+      else if (next !== 'none' || ++hidden > 2) return false;
     }
     return true;
   }
@@ -145,7 +169,12 @@ export class Waters {
   private findHalves(at: Spot, course: Course): readonly [number, number] | undefined {
     const start = rightOf(at, course, -course.aside);
     // Down the river and up it at the same time.
-    const ends = [1, -1].map((way) => ({ way, at: start, course: course as Course | undefined }));
+    const walk = (way: number): { way: number; at: Spot; course?: Course } => ({
+      way,
+      at: start,
+      course,
+    });
+    const ends = [walk(1), walk(-1)];
     for (let far = 0; far <= BED.along; far += BED.stride)
       for (const end of ends) {
         if (!end.course) continue;

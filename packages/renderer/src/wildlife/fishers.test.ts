@@ -4,6 +4,7 @@ import { FISHERS, Fishers } from './fishers';
 import { THROW } from './fisher-boat';
 import { riverOn } from './fishing-testing';
 import { metersTo, placeAt, sceneOn } from './frog-testing';
+import { marksAt } from '../touch/testing';
 import type { Wild, WildCue, WildScene } from './scene';
 
 const river = riverOn({ degrees: 20 });
@@ -69,7 +70,6 @@ it('is there from the first and gone where nobody could tell what it is', () => 
   expect(boatsOf(play(0.3)).length).toBeGreaterThan(0);
   expect(play(0.1, { wide: 2.5 })).toEqual({});
   expect(boatsOf(watch({ tiles: [] }).play(1))).toHaveLength(0);
-  expect(boatsOf(watch({ rain: 1 }).play(1))).toHaveLength(0);
 });
 
 it('throws the net again and again on the water, hauls it in, and paddles on', () => {
@@ -78,22 +78,23 @@ it('throws the net again and again on the water, hauls it in, and paddles on', (
   const cues: (WildCue & { clock: number })[] = [];
   const did = new Set<number | string>();
   let last: Wild | undefined;
-  let count = 0;
-  play(320, {}, (wild, clock) => {
+  const counts = new Set<number>();
+  const furthest = { boat: 0, person: 0 };
+  play(260, {}, (wild, clock) => {
     for (const cue of wild.cues ?? []) cues.push({ ...cue, clock });
-    const crew = crewOf(wild);
-    count ||= crew.length;
-    expect(crew).toHaveLength(count);
-    crew.forEach((who, i) => {
-      did.add(who.fishes ?? who.people![0]!.figure);
-      if (last) expect(apart(who, crewOf(last)[i]!)).toBeLessThan(0.08);
-    });
-    boatsOf(wild).forEach((boat, i) => {
-      if ((boat.wake ?? 0) > 0.25) did.add('wake');
-      if (last) expect(apart(boat, boatsOf(last)[i]!)).toBeLessThan(0.05);
+    counts.add(wild.added!.length);
+    wild.added!.forEach((agent, i) => {
+      if (agent.people) did.add(agent.fishes ?? agent.people[0]!.figure);
+      if ((agent.wake ?? 0) > 0.25) did.add('wake');
+      const kind = agent.people ? 'person' : 'boat';
+      if (last) furthest[kind] = Math.max(furthest[kind], apart(agent, last.added![i]!));
     });
     last = wild;
   });
+  // Nobody comes or goes, and nobody jumps.
+  expect(counts.size).toBe(1);
+  expect(furthest.person).toBeLessThan(0.08);
+  expect(furthest.boat).toBeLessThan(0.05);
   for (const what of [0, 1, 2, 3, 4, 5, 'rower', 'adult', 'wake']) expect(did).toContain(what);
   const nets = cues.filter(({ kind }) => kind === 'net');
   expect(nets.length).toBeGreaterThan(5);
@@ -115,7 +116,7 @@ it('throws the net again and again on the water, hauls it in, and paddles on', (
     const next = nets.slice(i + 1).find((cue) => cue.id === id);
     return next ? [next.clock - clock] : [];
   });
-  expect(Math.min(...rounds)).toBeGreaterThan(23);
+  expect(Math.min(...rounds)).toBeGreaterThan(20);
   // Fish come up most of the time.
   const fish = cues.filter(({ kind }) => kind === 'fish');
   expect(fish.length).toBeGreaterThan(nets.length / 2);
@@ -139,6 +140,32 @@ it('has the net in the air for a moment, over everyone, and then under the boats
   expect(layers[air + 1]).toBe('water under');
 });
 
+it('leaves whoever throws it free of the net at any zoom, though it is larger from afar', () => {
+  for (const wide of [0.4, 1, 1.5]) {
+    const { play } = watch({ wide, tall: wide * 1.65 });
+    let [last, closest] = [0, Infinity];
+    play(70, {}, (wild) => {
+      const who = crewOf(wild)[0]!;
+      const net = wild.touches?.find(
+        ({ id, at: [lng, lat] }) => id === 0 && apart(who, { lng, lat }) < 20,
+      );
+      // It goes aboard as it is hauled in.
+      if (!net || who.fishes === 3 || who.fishes === 4) return void (last = 0);
+      const [[x, y], [east, south]] = [metersTo([who.lng, who.lat]), metersTo(net.at)];
+      for (const { across, down } of marksAt([net], net.age, { wide, tall: wide * 1.65 })) {
+        const [cols, rows] = [across + (east - x) / wide, down + (south - y) / wide / 1.65];
+        closest = Math.min(closest, Math.max(Math.abs(cols), Math.abs(rows)));
+      }
+      const far = Math.hypot(east - x, south - y);
+      if (last) expect(Math.abs(far - last)).toBeLessThan(0.5);
+      last = far;
+    });
+    // With its margin, a character next to them would wipe them out.
+    expect(closest, `${wide} m a character`).toBeGreaterThan(1.4);
+    expect(closest).toBeLessThan(8);
+  }
+});
+
 /** Plays until the first of them has waited a second with the net over an arm. */
 const untilReady = (play: ReturnType<typeof watch>['play']) => {
   let since = Infinity;
@@ -155,11 +182,8 @@ it('throws where the visitor clicks, right away', () => {
   const [boat] = boatsOf(wild);
   const [[x, y], [bx, by]] = [metersTo([who.lng, who.lat]), metersTo([boat!.lng, boat!.lat])];
   // 5 m off, out over the river from the bow.
-  const [dx, dy] = [x - bx, y - by].map((by) => by / Math.hypot(x - bx, y - by)) as [
-    number,
-    number,
-  ];
-  const click = placeAt(x + 5 * dx, y + 5 * dy);
+  const far = 5 / Math.hypot(x - bx, y - by);
+  const click = placeAt(x + far * (x - bx), y + far * (y - by));
   fishers.poke(click);
   expect(crewOf(play(0.1))[0]!.fishes).toBe(1);
   let landed: WildCue | undefined;
@@ -167,6 +191,7 @@ it('throws where the visitor clicks, right away', () => {
     landed ??= cues?.find(({ kind }) => kind === 'net');
   });
   expect(apart(landed!, { lng: click[0], lat: click[1] })).toBeLessThan(1.6);
+  expect(landed!.asked).toBe(true);
 });
 
 it('throws somewhere when clicked himself, and minds no click on land or far away', () => {
@@ -179,6 +204,19 @@ it('throws somewhere when clicked himself, and minds no click on land or far awa
   }
   fishers.poke([who.lng, who.lat]);
   expect(crewOf(play(0.1))[0]!.fishes).toBe(1);
+});
+
+it('is there although someone goes by, but not where another boat lies already', () => {
+  const boats = boatsOf(watch().play(0.5));
+  const besides = (meters: number) => {
+    const agents = boats.map((boat): VisibleAgent => {
+      const [east, south] = metersTo([boat.lng, boat.lat]);
+      return { kind: 'boat', ...place(east + meters, south), flap: 0 };
+    });
+    return boatsOf(watch({ agents }).play(0.5));
+  };
+  expect(besides(10)).toHaveLength(boats.length);
+  expect(besides(2)).toHaveLength(0);
 });
 
 it('never throws at a boat that is close', () => {
@@ -222,12 +260,40 @@ it('sits by a lamp at night, that lights the water, with fish round it', () => {
       return glides && layer === 'water' && off < 6;
     });
   const count = fish(wild).length;
-  expect(count).toBeGreaterThanOrEqual(8);
+  expect(count).toBeGreaterThanOrEqual(6);
   // A click in the light scares them all off, and they come back.
   fishers.poke(placeAt(lamp.x + 0.5, lamp.y));
-  expect(play(0.1).fastest).toBeGreaterThan(0);
+  const scared = play(0.03);
+  expect(scared.fastest).toBeGreaterThan(0);
+  expect(scared.cues).toMatchObject([{ kind: 'fish', asked: true }]);
   expect(fish(play(2.4)).length).toBeLessThan(count / 2);
   expect(fish(play(12)).length).toBeGreaterThan(count - 2);
+});
+
+it('shines from as far off as the boat is seen, and dwindles before that is gone', () => {
+  const glows = [0.5, 1, 1.7, 1.85, 1.95, 1.99].map((wide) => {
+    const wild = watch({ ...NIGHT, wide }).play(0.3);
+    expect(wild.touches!.length).toBeGreaterThan(0);
+    return boatsOf(wild)[0]!.lantern?.glow ?? 0;
+  });
+  expect(glows.slice(0, 3)).toEqual([1, 1, 1]);
+  glows.slice(3).forEach((glow, i) => expect(glow).toBeLessThan(glows[i + 2]!));
+  expect(glows.at(-1)).toBeLessThan(0.1);
+});
+
+it('lights the edge of the view from a boat that is just outside of it', () => {
+  const { play } = watch({ ...NIGHT, wide: 1.6 });
+  const [boat] = boatsOf(play(0.5));
+  const [east, south] = metersTo([boat!.lng, boat!.lat]);
+  for (const [off, lit] of [
+    [15, true],
+    [30, false],
+  ] as const) {
+    const [west, north] = placeAt(east + off, south - 20);
+    const [right, down] = placeAt(east + off + 60, south + 20);
+    const { touches = [] } = play(0.1, { bounds: [west, down, right, north] });
+    expect(touches.length > 0).toBe(lit);
+  }
 });
 
 it('dips a hand net by the lamp now and then', () => {
@@ -252,15 +318,12 @@ it('dips a hand net by the lamp now and then', () => {
 });
 
 it('has fewer boats after midnight', () => {
-  const count = (minutes: number) => {
-    let all = 0;
-    for (const degrees of [0, 25, 50, 75, 100, 125, 150, 175]) {
-      const { tile, land } = riverOn({ degrees });
-      const scene = sceneOn(land, { size: [500, 500], tiles: [tile] });
-      all += boatsOf(watch({ ...scene, ...NIGHT, minutes }).play(0.6)).length;
-    }
-    return all;
-  };
+  const rivers = [0, 25, 50, 75, 100, 125, 150, 175].map((degrees) => {
+    const { tile, land } = riverOn({ degrees });
+    return { ...sceneOn(land, { size: [500, 500], tiles: [tile] }), ...NIGHT, read: undefined };
+  });
+  const count = (minutes: number) =>
+    rivers.reduce((all, scene) => all + boatsOf(watch({ ...scene, minutes }).play(0.6)).length, 0);
   const [evening, late] = [count(20 * 60), count(2 * 60)];
   expect(late).toBeLessThan(evening * 0.8);
   expect(late).toBeGreaterThan(0);
@@ -302,18 +365,22 @@ it('lights the lamp at dusk and puts it out at dawn, without anyone jumping', ()
   expect(thrown).toBe(true);
 });
 
-it('sits out hard rain, with the lamp off, and goes on after it', () => {
-  const { play } = watch();
-  play(45, { rain: 0.9 });
-  const wild = play(20, { rain: 0.9 }, ({ cues = [] }) => {
-    expect(cues).toHaveLength(0);
-  });
-  expect(crewOf(wild)[0]!.people![0]!.figure).toBe('seated');
-  let thrown = false;
-  play(45, { rain: 0 }, ({ cues = [] }) => {
-    thrown ||= cues.some(({ kind }) => kind === 'net');
-  });
-  expect(thrown).toBe(true);
+it('sits out hard rain, also where it rained from the first, and goes on after it', () => {
+  const all = [watch(), watch({ rain: 0.9 }), watch({ ...NIGHT, rain: 0.9 })];
+  for (const { play } of all) play(0.5);
+  all[0]!.play(45, { rain: 0.9 });
+  for (const { play } of all) {
+    const wild = play(20, { rain: 0.9 }, ({ cues = [], touches }) => {
+      expect(cues).toHaveLength(0);
+      expect(touches).toHaveLength(0);
+    });
+    expect(crewOf(wild)[0]!.people![0]!.figure).toBe('seated');
+    let busy = false;
+    play(45, { rain: 0 }, ({ cues = [], added }) => {
+      busy ||= cues.some(({ kind }) => kind === 'net') || !!added![0]!.lantern;
+    });
+    expect(busy).toBe(true);
+  }
 });
 
 it('keeps clear of an event on the river: nobody comes, and whoever is there paddles away', () => {
@@ -322,7 +389,8 @@ it('keeps clear of an event on the river: nobody comes, and whoever is there pad
   const { play } = watch();
   const boat = boatsOf(play(0.5))[0]!;
   const [east, south] = metersTo([boat.lng, boat.lat]);
-  const [x, y] = river.at(-40, 0);
+  // On the side where the tile ends soon: it has all of the river to get away on.
+  const [x, y] = river.at(40, 0);
   const near = { ...event, ...place(east + x, south + y) };
   const away = boatsOf(play(120, { agents: [near] }))[0];
   // Gone out of sight by now, or on the way.

@@ -52,7 +52,8 @@ export const Step = { rests: 0, laps: 1, flicks: 2, left: 3, right: 4, heaves: 5
 export type Spot = readonly [number, number];
 /** `lying`: how it lay as it began. One that is `asked` for answers a click. */
 type Splash = { since: number; size: number; seed: number; asked: boolean; lying: Lying };
-type Heard = (kind: 'flop' | 'snort') => void;
+/** What is heard of it, and whether it answers a click. */
+export type Heard = (kind: 'flop' | 'snort', asked: boolean) => void;
 
 const TURN = 2 * Math.PI;
 /** How far it is to turn from one way to another, -π to π. */
@@ -134,11 +135,11 @@ export class Habits {
       this.splashes = this.splashes.filter(({ since }) => clock - since < LASTS);
     if (clock >= this.snorts) {
       this.snorts = Infinity;
-      heard('snort');
+      heard('snort', true);
     }
     if (clock >= this.next && this.settled(clock)) {
       this.splash(clock, between(HEAVE.size, sample(this.seed, this.heaves, 284)), false);
-      heard('flop');
+      heard('flop', false);
     }
     const most = HEED.turns * dt;
     const wants = this.looks(clock, cursor, reach) - this.head;
@@ -193,7 +194,7 @@ export class Habits {
       this.splash(clock + POKE.down, 1, true);
     }
     this.snorts = clock + POKE.snort;
-    heard('flop');
+    heard('flop', true);
     return true;
   }
   /** One beside it was clicked. */

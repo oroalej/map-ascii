@@ -66,7 +66,9 @@ it('is about 9 characters wide at zoom 20 and 15 at 21', () => {
   };
   expect(wideAt(ZOOMS[2])).toBe(9);
   expect(wideAt(ZOOMS[0])).toBeGreaterThan(14);
-  expect(wideAt(ZOOMS[4])).toBe(5);
+  // Further out it would be a blot by its real size: it stays a flower for as long as it can.
+  for (const zoom of [ZOOMS[3], ZOOMS[4]]) expect(wideAt(zoom)).toBe(7);
+  expect(wideAt(ZOOMS[5])).toBeLessThan(6);
 });
 
 it('opens like a flower: a bundle, petals with gaps between them, and all round', () => {

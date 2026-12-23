@@ -4,6 +4,7 @@
  * again. What comes too close, a boat above all, pushes them aside, and they ease back into the
  * drift.
  */
+import { WAKE } from '../life/config';
 import { sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
@@ -18,8 +19,11 @@ export const DRIFT = {
   /** How soon one goes with the water around it, and turns with the river, 1/s. */
   ease: 0.7,
   bends: 0.35,
-  /** Back to its own way down the river, m/s from one bank to the other, and at most. */
-  lane: [0.12, 0.05],
+  /**
+   * Back to its own way down the river, so they close again behind a boat: m/s from one bank to the
+   * other, and at most.
+   */
+  lane: [0.8, 0.14],
   /** From side to side: m/s, and how long that takes, s. */
   sway: [0.03, 0.07],
   swing: [14, 34],
@@ -43,28 +47,30 @@ export const CAUGHT = {
   from: 7,
   speed: 0.13,
   stays: [20, 60],
-  spin: [0.04, 0.09],
+  spin: [0.02, 0.045],
   share: 0.4,
   frees: 0.4,
 } as const;
 /**
- * A boat under way: how far ahead of its bow it moves them, in m and in s of its way; how much room
- * they get beside the hull, m; the least and the most speed they are shoved at, m/s; and how far its
- * wave reaches past that, m, and how hard it pushes, m/s. `full` is how fast one goes that has a
- * whole wake (life/config.ts `boatWake`), m/s.
+ * A boat under way: from how far ahead of its bow it moves them, m, and how long before they meet, s,
+ * and for each m of their half length; how much room they get beside the hull, m; the least and the
+ * most speed they go aside at, m/s, and how soon, 1/s; and how far its wave reaches past that, m, and
+ * how hard it pushes, m/s.
  */
 export const BOATS = {
-  ahead: [1.5, 1.3],
-  room: 0.5,
-  shove: [0.5, 2.8],
+  ahead: [1, 1.3, 0.5],
+  room: 0.4,
+  shove: [0.3, 2],
+  soon: 6,
   wave: 5,
-  waves: 0.4,
-  full: 3.2,
+  waves: 0.3,
   /** Along one that lies still they slip at least so fast, m/s. */
   slip: 0.22,
 } as const;
 /** A click: how far it reaches, m, and how hard it pushes, m/s. */
 export const POKE = { reach: 5, push: 1.3 } as const;
+/** How close to the bank a push takes its middle, of its length, and how soon it stops there, 1/s. */
+const SHORE = { near: 0.32, soon: 1.6 } as const;
 /** What a push leaves: how long the rocking takes to die down, s. */
 const CALMS = 2.2;
 /** How close two of them come, of what they measure, and how fast they part, m/s. */
@@ -91,6 +97,9 @@ export type Clump = Spot & {
   seeks: number;
   caught: boolean;
   until: number;
+  /** To which side of a boat it last gave way, -1 or 1, and when. */
+  gives: number;
+  gave: number;
   /** Away from what is ahead of it, -1 left or 1 right, or 0. */
   dodges: number;
   /** When it next feels for the banks; whether it is on water, as far as it knows; since when not. */
@@ -117,11 +126,11 @@ export const own = ({ seed }: { seed: number }, tag: number, range: Range = [0, 
 const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 const share = (soon: number, dt: number) => 1 - Math.exp(-soon * dt);
 
-/** The boats among them, not the ropes and poles over the water. */
+/** The boats among them and the carabaos that bathe, not the ropes and poles over the water. */
 export function hullsIn(agents: readonly VisibleAgent[], waters: Waters): Hull[] {
   const hulls: Hull[] = [];
   for (const { kind, vehicle, line, lng, lat, ahead, wake = 0 } of agents) {
-    if (kind !== 'boat' || line || !vehicle || vehicle === 'carabao') continue;
+    if (kind !== 'boat' || line || !vehicle) continue;
     const at = waters.to([lng, lat]);
     const next = ahead ? waters.to(ahead) : { x: at.x + 1, y: at.y };
     const [x, y] = [next.x - at.x, next.y - at.y];
@@ -132,7 +141,7 @@ export function hullsIn(agents: readonly VisibleAgent[], waters: Waters): Hull[]
       ahead: { x: x / step, y: y / step },
       long: length / 2,
       broad: width / 2,
-      speed: wake * BOATS.full,
+      speed: wake * WAKE.fullSpeed,
     });
   }
   return hulls;
@@ -162,6 +171,8 @@ export function feel(clump: Clump, waters: Waters, clock: number) {
     clump.goes = true;
     return;
   }
+  // The tile it is on may only have been away for a moment.
+  clump.goes = false;
   clump.course = course;
   clump.dodges = 0;
   const { aside } = course;
@@ -175,11 +186,12 @@ export function feel(clump: Clump, waters: Waters, clock: number) {
     if (middle(clump, aside) !== 'water') return;
     clump.dodges = aside > 0 ? -1 : 1;
     if (!first || middle(clump, (clump.dodges * -clump.size) / 2) === 'water') return;
-    // It comes from where nothing was known, and all of it is ashore, where nobody sees it.
+    // It comes from where nothing was known, and all of it is ashore, where nobody sees it: it
+    // spreads anew at the water's edge.
     for (let left = 0.9; left >= 0; left -= 0.1) {
       const at = rightOf(clump, course, -aside * (1 - left));
       if (waters.ground(at) !== 'water') continue;
-      [clump.x, clump.y] = [at.x, at.y];
+      [clump.x, clump.y, clump.grown] = [at.x, at.y, 0];
       break;
     }
     return;
@@ -200,6 +212,10 @@ export function feel(clump: Clump, waters: Waters, clock: number) {
   if (first) clump.room = [...clump.felt];
 }
 
+/** How far it may still go to its left, less than 0, or to its right before it is at the bank, m. */
+const roomTo = ({ room, size }: Clump, way: number) =>
+  Math.max(0, (way < 0 ? room[0] : room[1]) - SHORE.near * size);
+
 /** One step of its way. `hulls` are those of the boats near by. */
 export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: number) {
   const { flow, course, room, felt, size } = clump;
@@ -213,7 +229,8 @@ export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: n
   flow.y /= step;
 
   const off = (room[0] - room[1]) / Math.max(1, room[0] + room[1]);
-  let aside = clamp((clump.lane - off) * DRIFT.lane[0], DRIFT.lane[1]);
+  // On its way to a bank it has no lane, which would hold it back.
+  let aside = clump.seeks ? 0 : clamp((clump.lane - off) * DRIFT.lane[0], DRIFT.lane[1]);
   const swing = (2 * Math.PI) / own(clump, 1, DRIFT.swing);
   aside += own(clump, 2, DRIFT.sway) * Math.sin(clock * swing + own(clump, 3, [0, 2 * Math.PI]));
   aside += catches(clump, clock);
@@ -231,15 +248,12 @@ export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: n
   clump.vy += (flow.y * speed + flow.x * aside - clump.vy) * ease;
   for (const hull of hulls) meet(clump, hull, clock, dt);
 
-  // Nothing goes ashore, however hard it was pushed.
+  // Nothing goes ashore, however hard it is pushed: it comes to a stop at the bank.
   let over = clump.vy * flow.x - clump.vx * flow.y;
-  const shore = over < 0 ? room[0] : room[1];
-  if (clump.wet && shore < reach * 0.7) {
-    const less = over * share(9, dt);
-    clump.vx += flow.y * less;
-    clump.vy -= flow.x * less;
-    over -= less;
-  }
+  const less = over - clamp(over, SHORE.soon * roomTo(clump, over));
+  clump.vx += flow.y * less;
+  clump.vy -= flow.x * less;
+  over -= less;
   clump.x += clump.vx * dt;
   clump.y += clump.vy * dt;
   room[0] += over * dt;
@@ -294,10 +308,36 @@ function push(clump: Clump, way: Spot, speed: number, soon: number, dt: number) 
   clump.vx += way.x * more;
   clump.vy += way.y * more;
 }
-export function shake(clump: Clump, stir: number, clock: number) {
+function shake(clump: Clump, stir: number, clock: number) {
   if (clump.kind === 2 && stir > 0.6 && !clump.torn)
     clump.torn = { x: clump.x, y: clump.y, since: clock };
   clump.stir = Math.max(clump.stir, Math.min(1, stir));
+}
+
+/** How far something round lies in a hull, m, which is as round at its ends as it is broad; and the way out. */
+function into(at: Spot, reach: number, { x, y, ahead, long, broad }: Hull) {
+  const [dx, dy] = [at.x - x, at.y - y];
+  const along = clamp(dx * ahead.x + dy * ahead.y, Math.max(0, long - broad));
+  const [ex, ey] = [dx - ahead.x * along, dy - ahead.y * along];
+  const apart = Math.hypot(ex, ey);
+  const off = apart > 0.05 ? { x: ex / apart, y: ey / apart } : { x: -ahead.y, y: ahead.x };
+  return { by: broad + reach - apart, off };
+}
+/** Whether there is no room for one of that size, for a boat lies there. */
+export const taken = (at: Spot, size: number, hulls: readonly Hull[]) =>
+  hulls.some((hull) => into(at, 0.45 * size, hull).by > 0);
+
+/**
+ * Which side of a boat it gives way to, -1 its left: the one it is on already, or if it would end up on
+ * the bank there, across the bow to the other. `beside` is how far from its middle there is room.
+ */
+function sideOf(clump: Clump, { ahead }: Hull, across: number, beside: number): number {
+  const side = Math.abs(across) > 0.15 ? Math.sign(across) : own(clump, 10) < 0.5 ? -1 : 1;
+  // How much the banks are on either side of it, not ahead of it and behind.
+  const banks = ahead.x * clump.flow.x + ahead.y * clump.flow.y;
+  if (Math.abs(banks) < 0.5 || Math.abs(across) > 0.6 * beside) return side;
+  const [here, there] = [roomTo(clump, side * banks), roomTo(clump, -side * banks)];
+  return here < beside - Math.abs(across) && there > here ? -side : side;
 }
 
 /** Out of the way of a boat, or around one that lies still. */
@@ -305,23 +345,31 @@ function meet(clump: Clump, hull: Hull, clock: number, dt: number) {
   const { ahead, long, broad, speed } = hull;
   const [x, y] = [clump.x - hull.x, clump.y - hull.y];
   const reach = clump.size / 2;
-  // A large one takes longer to give way.
-  const early = BOATS.ahead[0] + (BOATS.ahead[1] + 0.25 * reach) * speed;
-  const most = long + reach + BOATS.wave + early;
+  // How fast they come together: the river may carry it toward the boat, or along with it.
+  const closing = Math.max(0.3, speed - (clump.vx * ahead.x + clump.vy * ahead.y));
+  // It goes no faster than the boat comes, so a large one gives way from further off.
+  const early =
+    BOATS.ahead[0] +
+    Math.max(closing * (BOATS.ahead[1] + BOATS.ahead[2] * reach), broad + reach + BOATS.room);
+  const most = long + reach + Math.max(BOATS.wave, early);
   if (Math.abs(x) > most || Math.abs(y) > most) return;
   // How far ahead of its middle, and to its right.
   const along = x * ahead.x + y * ahead.y,
     across = y * ahead.x - x * ahead.y;
-  // To the side it is on already.
-  const side = Math.abs(across) > 0.15 ? Math.sign(across) : own(clump, 10) < 0.5 ? -1 : 1;
+  const beside = broad + reach + BOATS.room;
+  // Once it gives way to one side it keeps to it.
+  if (clock - clump.gave > 1) clump.gives = sideOf(clump, hull, across, beside);
+  const side = clump.gives;
   const out = { x: -ahead.y * side, y: ahead.x * side };
   if (speed > 0) {
-    const clear = broad + reach + BOATS.room - Math.abs(across);
+    const clear = beside - across * side;
     const bow = along - long - reach;
     if (clear > 0 && along > -long && bow < early) {
-      const soon = Math.max(0.25, bow / speed);
-      push(clump, out, Math.min(BOATS.shove[1], Math.max(BOATS.shove[0], clear / soon)), 12, dt);
-      shake(clump, 0.4 + 0.25 * speed, clock);
+      clump.gave = clock;
+      const soon = Math.max(0.5, bow / closing);
+      const by = Math.min(BOATS.shove[1], Math.max(BOATS.shove[0], clear / soon));
+      push(clump, out, by, BOATS.soon, dt);
+      shake(clump, 0.35 * by, clock);
     } else if (clear > -BOATS.wave && along < long && along > -long - reach - 3) {
       const wave = (1 + Math.min(0, clear) / BOATS.wave) * Math.min(1, speed / 2);
       push(clump, out, BOATS.waves * wave, 3, dt);
@@ -329,26 +377,15 @@ function meet(clump: Clump, hull: Hull, clock: number, dt: number) {
     }
     return;
   }
-  // The hull is as round at its ends as it is broad.
-  const spine = clamp(along, Math.max(0, long - broad));
-  const [ex, ey] = [x - ahead.x * spine, y - ahead.y * spine];
-  const apart = Math.hypot(ex, ey);
-  const into = broad + reach * 0.9 + 0.2 - apart;
-  if (into <= 0) return;
-  const off = apart > 0.05 ? { x: ex / apart, y: ey / apart } : out;
-  push(clump, off, Math.min(0.7, into), 8, dt);
+  const { by, off } = into(clump, reach * 0.9 + 0.2, hull);
+  if (by <= 0) return;
+  push(clump, off, Math.min(0.7, by), 8, dt);
   // Along it, whichever way is more down the river, or it would lie against it for good.
   const round = { x: -off.y, y: off.x };
   const down = round.x * clump.flow.x + round.y * clump.flow.y;
   const sign = Math.abs(down) > 0.1 ? Math.sign(down) : side;
   if (!clump.caught)
-    push(
-      clump,
-      { x: round.x * sign, y: round.y * sign },
-      BOATS.slip * Math.min(1, 3 * into),
-      2,
-      dt,
-    );
+    push(clump, { x: round.x * sign, y: round.y * sign }, BOATS.slip * Math.min(1, 3 * by), 2, dt);
 }
 
 /** Those that touch part softly; the small one gives way to the large, and none waits behind another. */
@@ -382,7 +419,7 @@ export function poked(clump: Clump, at: Spot, clock: number) {
   const near = 1 - Math.max(0, apart - clump.size / 2) / POKE.reach;
   if (near <= 0) return;
   const off = apart > 0.05 ? { x: x / apart, y: y / apart } : { x: 1, y: 0 };
-  clump.vx += off.x * near * POKE.push;
-  clump.vy += off.y * near * POKE.push;
+  // Up to that and no more, or a few quick clicks would throw it.
+  push(clump, off, near * POKE.push, Infinity, 1);
   shake(clump, 0.35 + 0.65 * near, clock);
 }

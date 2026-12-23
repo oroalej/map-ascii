@@ -11,13 +11,11 @@ import type { Pen } from '../touch/touches';
 
 /** A few rosettes, a patch of them, or a whole mat. */
 export type Kind = 0 | 1 | 2;
-/** How many shapes each kind has, and how many ways each may lie. */
+/** How many shapes each kind has. */
 export const SHAPES = 6;
-export const TURNS = 16;
 /** The greens of the leaves: fresher than the trees', and cooler than the grass on the banks. */
-export const GREENS = [0x5fc04a, 0x76c645, 0x4ab558, 0x69bf4f] as const;
-export const FLOWER = 0xcdb6ff,
-  EYE = 0xffd84a;
+export const GREENS = [0x3f9a3c, 0x55a336, 0x2f9446, 0x4a9c3f] as const;
+export const FLOWER = 0x8a5fd0;
 const FOAM = 0xcfeaf6;
 
 /** How many times as high as wide a character is (ascii.ts), near enough to draw by. */
@@ -28,11 +26,17 @@ const ASPECT = 1.66;
  */
 const KINDS = [
   { long: 1.1, rough: 0.1, rosette: 0.8, flowers: [0, 1, 0, 0, 0, 0] },
-  { long: 1.18, rough: 0.12, rosette: 0.5, flowers: [0, 2, 0, 1, 0, 0] },
-  { long: 1.35, rough: 0.14, rosette: 0.27, flowers: [3, 0, 5, 2, 0, 4] },
+  { long: 1.18, rough: 0.12, rosette: 0.5, flowers: [0, 1, 0, 1, 0, 0] },
+  { long: 1.35, rough: 0.14, rosette: 0.27, flowers: [2, 0, 3, 1, 0, 2] },
 ] as const;
 /** Up to how many characters long they are drawn by hand, below; there it is all one how they lie. */
 const BY_HAND = 4;
+/** How many ways one of so many characters may lie: as it turns its ends go half a one at a time. */
+export const turnsOf = (cols: number) => (cols > BY_HAND ? 6 * cols : 1);
+/** How much of a character is covered where a leaf of its rim shows, and where it is all leaves. */
+const RIM = [0.22, 0.5] as const;
+/** A flower to so many characters of its length, at most: more of them hide the leaves. */
+const FEW = 5;
 
 type Spot = { x: number; y: number };
 /** All in half its length: how far its rim is, by the way there, and where its rosettes and flowers are. */
@@ -83,31 +87,27 @@ function shapeOf(kind: Kind, shape: number): Shape {
   return made;
 }
 
-/** By how many characters long they are, less two: six shapes, each twice as it bobs. */
-const SMALL: readonly (readonly (readonly [Art, Art])[])[] = [
+/** By how many characters long they are, less one: six shapes, too small to be told by rule. */
+const SMALL: readonly (readonly Art[])[] = [
+  [[['&', 'p']], [['&', 'l']], [['%', 'p']], [['&', 'p']], [['&', 'l']], [['%', 'p']]],
   [
-    [[['8%', 'ld']], [['&%', 'ld']]],
-    [[['&8', 'lp']], [['8&', 'lp']]],
-    [[['8&', 'ld']], [['&&', 'ld']]],
-    [[['&%', 'pd']], [['8%', 'pd']]],
-    [[['(8', 'pl']], [['(&', 'pl']]],
-    [[['&)', 'ld']], [['8)', 'ld']]],
+    [['&%', 'ld']], [['&&', 'lp']], [['%&', 'lp']], [['&%', 'pd']], [['&&', 'ld']], [['%&', 'pd']],
   ],
   [
-    [[['(8.', 'pld'], ["'&%", 'dpd']], [['.8&', 'plp'], ["'%)", 'ddd']]],
-    [[[',8&', 'plp'], ['(*%', 'pad']], [['(8&', 'plp'], ["'*%", 'dad']]],
-    [[['8&)', 'lpd'], ["&%'", 'pdd']], [['8&.', 'lpd'], ['(%%', 'pdd']]],
-    [[[' 8&', ' lp'], ['(&%', 'ppd']], [['.8&', 'plp'], ['(%%', 'ppd']]],
-    [[['88.', 'lpd'], ['(&%', 'ppd']], [['(8&', 'plp'], [' &%', ' pd']]],
-    [[[',&8', 'ppl'], ["&%'", 'pdd']], [['(&8', 'ppl'], ["&%)", 'pdd']]],
+    [['(&,', 'plp'], ["'%&", 'dpd']],
+    [[',&&', 'plp'], ['(*%', 'pad']],
+    [['&&)', 'lpd'], ["%%'", 'pdd']],
+    [['.&&', 'plp'], ['(%%', 'ppd']],
+    [['&&.', 'lpp'], ['(&%', 'ppd']],
+    [[',&&', 'ppl'], ["&%'", 'pdd']],
   ],
   [
-    [[[' 8&.', ' lpd'], ['(8&%', 'plpd'], [" '%'", ' ddd']], [[' .8&', ' plp'], ['(8&%', 'plpd'], [" (%'", ' ddd']]],
-    [[['.8& ', 'plp '], ['8&*%', 'lpad'], ["'%% ", 'ddd ']], [['(8& ', 'plp '], ['8&*%', 'lpad'], [" %%'", ' ddd']]],
-    [[[' ,8.', ' pld'], ['88&%', 'llpd'], ["(%%'", 'dddd']], [[' (8&', ' plp'], ['8&&%', 'lppd'], ["'%) ", 'ddd ']]],
-    [[['(88.', 'pllp'], [' &&%', ' ppd'], ["  '%", '  dd']], [[' 88&', ' llp'], ['(&%%', 'ppdd'], ["  ')", '  dd']]],
-    [[[' ,. ', ' pp '], ['(88&', 'pllp'], ['(&%%', 'ppdd']], [['    ', '    '], ['(88&', 'pllp'], ['(&%%', 'ppdd'], ["  ' ", '  d ']]],
-    [[['.8& ', 'plp '], ['(&8&', 'pplp'], [" '%%", ' ddd']], [[' 8&.', ' lpd'], ['(8&%', 'plpd'], [" (%'", ' ddd']]],
+    [[' &&.', ' lpd'], ['(&&%', 'plpd'], [" '%'", ' ddd']],
+    [['.&& ', 'plp '], ['&&*%', 'lpad'], ["'%% ", 'ddd ']],
+    [[' ,&.', ' pld'], ['&&&%', 'llpd'], ["(%%'", 'dddd']],
+    [['(&&.', 'pllp'], [' &&%', ' ppd'], ["  '%", '  dd']],
+    [[' ,, ', ' pp '], ['(&&&', 'pllp'], ['(&%%', 'ppdd']],
+    [['.&& ', 'plp '], ['(&&&', 'pplp'], [" '%%", ' ddd']],
   ],
 ]; // prettier-ignore
 
@@ -116,77 +116,81 @@ export type ClumpArt = {
   shape: number;
   /** How many characters long it is. */
   cols: number;
-  /** Which way it lies, of `TURNS`; and which of two ways the water has it as it bobs. */
+  /** Which way it lies, of `turnsOf`; and which of two ways the water has it as it bobs. */
   turn: number;
   step: number;
 };
-/** One, as drawings/stamps.ts takes it: `l` in the light, `d` turned from it, `a` and `c` its flowers. */
+/** One, as drawings/stamps.ts takes it: `l` in the light, `d` turned from it, and `a` its flowers. */
 export function clumpArt({ kind, shape, cols, turn, step }: ClumpArt): Art {
-  if (cols < 2) return [[step ? '%' : '&', 'p']];
-  if (cols <= BY_HAND) return SMALL[cols - 2]![shape]![step]!;
+  if (cols <= BY_HAND) return SMALL[Math.max(1, cols) - 1]![shape]!;
   const { rim, rosettes, flowers } = shapeOf(kind, shape);
   const { rosette } = KINDS[kind];
-  const way = (2 * Math.PI * turn) / TURNS;
+  const way = (2 * Math.PI * turn) / turnsOf(cols);
   const [cos, sin] = [Math.cos(way), Math.sin(way)];
-  /** Characters in its half length; and how far a bob takes it, a third of one. */
-  const per = cols / 2,
-    bob = step * (0.35 / per);
-  const [wide, rows] = [cols + 2, Math.round((cols + 1.2) / ASPECT)];
+  /** Characters in its half length. */
+  const per = cols / 2;
+  const [wide, rows] = [cols + 2, Math.round(cols / ASPECT) + 2];
   const xOf = (col: number) => (col + 0.5 - wide / 2) / per,
     yOf = (row: number) => ((row + 0.5 - rows / 2) * ASPECT) / per;
-  /** A place of it before it was turned, from one on the screen. */
-  const back = (x: number, y: number): Spot => {
-    const [dx, dy] = [x - bob, y - 0.6 * bob];
-    return { x: dx * cos + dy * sin, y: dy * cos - dx * sin };
-  };
-  /** How much of a character it covers, 0-1. */
-  const covered = Array.from({ length: rows * wide }, (_, i) => {
-    let of9 = 0;
-    for (let k = 0; k < 9; k++) {
-      const [dx, dy] = [((k % 3) - 1) / 3, (Math.floor(k / 3) - 1) / 3];
-      const { x, y } = back(xOf((i % wide) + dx), yOf(Math.floor(i / wide) + dy));
-      if (Math.hypot(x, y) < rim(Math.atan2(y, x))) of9++;
+  /** How much of a character it covers, 0-1, by how far its middle is from the rim. */
+  const covered = new Float32Array(rows * wide);
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < wide; col++) {
+      const [x, y] = [xOf(col), yOf(row)];
+      const far = Math.sqrt(x * x + y * y) || 1e-6;
+      const past = (far - rim(Math.atan2(y, x) - way)) * per;
+      const across = (Math.abs(x) + ASPECT * Math.abs(y)) / far;
+      covered[row * wide + col] = 0.5 - past / across;
     }
-    return of9 / 9;
-  });
-  const none = (col: number, row: number) =>
-    col < 0 || row < 0 || col >= wide || row >= rows || covered[row * wide + col]! < 0.3;
+  const full = (col: number, row: number) =>
+    col >= 0 && row >= 0 && col < wide && row < rows && covered[row * wide + col]! >= RIM[1];
+  /** Each rosette has a light and a shade of its own, once there is room for them. */
+  const room = Math.min(1, Math.max(0, rosette * per - 0.9));
+  /** Its places as they are on the screen. */
+  const asItLies = ({ x, y }: Spot): Spot => ({ x: x * cos - y * sin, y: x * sin + y * cos });
+  const turned = rosettes.map(asItLies);
   /** Its character and what it is, where some of it is. */
   const leafAt = (col: number, row: number): readonly [string, string] => {
-    if (none(col, row)) return [' ', ' '];
     const [x, y] = [xOf(col), yOf(row)];
-    const at = back(x, y);
+    const light = -0.42 * x - 0.56 * y;
+    if (!full(col, row)) {
+      if (covered[row * wide + col]! < RIM[0]) return [' ', ' '];
+      // The leaves at the rim hang on those further in, or they would lie about by themselves.
+      const tone = light > 0 ? 'p' : 'd';
+      if (full(col + 1, row)) return ['(', tone];
+      if (full(col - 1, row)) return [')', tone];
+      if (covered[row * wide + col]! < RIM[0] + 0.1) return [' ', ' '];
+      if (full(col, row + 1)) return [x < 0 ? ',' : '.', tone];
+      return full(col, row - 1) ? ["'", tone] : [' ', ' '];
+    }
     let [dx, dy, near] = [0, 0, Infinity];
-    for (const one of rosettes) {
-      const [ex, ey] = [at.x - one.x, at.y - one.y];
-      const far = Math.hypot(ex, ey);
-      if (far < near) [dx, dy, near] = [ex * cos - ey * sin, ex * sin + ey * cos, far];
-    }
-    // Each rosette has its own light and shade, and so has the whole of it.
-    const light = -(0.66 * dx + 0.88 * dy) / rosette - 0.3 * x - 0.41 * y;
-    const [left, right] = [none(col - 1, row), none(col + 1, row)];
-    const above = none(col, row - 1);
-    if (covered[row * wide + col]! < 0.58 && (left || right || above || none(col, row + 1))) {
-      // The rim is loose: a leaf is missing here and there.
-      if (left === right && sample(shape * 8 + kind, row * 32 + col, 305) < 0.3) return [' ', ' '];
-      const glyph = left !== right ? (left ? '(' : ')') : above ? (x < 0 ? ',' : '.') : "'";
-      return [glyph, light > 0.15 ? 'p' : 'd'];
-    }
-    // Between two of them the water shows, once there is room for that.
-    if (cols > 11 && near > 0.52 * rosette && light < -0.3) return [':', 'd'];
-    return light > 0.22 ? ['8', 'l'] : light < -0.22 ? ['%', 'd'] : ['&', 'p'];
+    if (room)
+      for (const one of turned) {
+        const ex = x - one.x,
+          ey = y - one.y;
+        const far = ex * ex + ey * ey;
+        if (far >= near) continue;
+        dx = ex;
+        dy = ey;
+        near = far;
+      }
+    const own = light - (room * (0.6 * dx + 0.8 * dy)) / rosette;
+    // As it bobs, other leaves catch the light.
+    const gleam = sample(shape * 8 + kind, row * 64 + col, 306 + step) < 0.12 ? 0.3 : 0;
+    const lit = own + gleam;
+    const tone = lit > 0.2 ? 'l' : lit > -0.22 ? 'p' : 'd';
+    return [tone === 'd' ? '%' : '&', tone];
   };
   const cells = Array.from({ length: rows * wide }, (_, i) =>
     leafAt(i % wide, Math.floor(i / wide)),
   );
-  for (const { x, y } of flowers) {
-    const col = Math.floor((x * cos - y * sin + bob) * per + wide / 2),
-      row = Math.floor(((x * sin + y * cos + 0.6 * bob) * per) / ASPECT + rows / 2);
-    const i = row * wide + col;
-    if (!cells[i]) continue;
-    cells[i] = ['*', 'a'];
-    // Its eye, once there is room for it.
-    if (cols > 8 && col + 1 < wide && cells[i + 1]![1] !== ' ') cells[i + 1] = ['.', 'c'];
+  for (const { x, y } of flowers.slice(0, Math.ceil(cols / FEW)).map(asItLies)) {
+    const col = Math.floor(x * per + wide / 2),
+      row = Math.floor((y * per) / ASPECT + rows / 2);
+    if (!full(col, row)) continue;
+    cells[row * wide + col] = ['*', 'a'];
+    // More of the spike, once there is room for it.
+    if (cols > 16 && full(col + 1, row)) cells[row * wide + col + 1] = ['*', 'a'];
   }
   return Array.from({ length: rows }, (_, row) => {
     const line = cells.slice(row * wide, (row + 1) * wide);
@@ -214,10 +218,10 @@ export type Floating = Spot & {
  * long, s.
  */
 const TRAIL = { from: 0.45, wide: 1.2, glyphs: ['~', '~', '.'] } as const;
-export const TORN = {
-  seconds: 9,
-  to: [[-1.1, 0.5], [0.4, -1.2], [1.3, 0.9]],
-  glyphs: ['%', '&', ','],
+const TORN = {
+  seconds: 7,
+  to: [[-1.1, 0.5], [0.4, -1.2]],
+  glyphs: ['%', '&'],
 } as const; // prettier-ignore
 
 /** One where it is, on the water. */
@@ -225,17 +229,18 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
   const { seed, kind, size, grown, flow, torn } = clump;
   const { wide, tall } = pen;
   const cols = Math.max(1, Math.round((size * grown) / wide));
-  const turns = Math.round((clump.way / (2 * Math.PI)) * TURNS);
+  const turns = turnsOf(cols);
+  const turn = Math.round((clump.way / (2 * Math.PI)) * turns) % turns;
   const look: ClumpArt = {
     kind,
     shape: seed % SHAPES,
     cols,
-    turn: cols > BY_HAND ? ((turns % TURNS) + TURNS) % TURNS : 0,
-    step: Math.floor(clump.bobs) & 1,
+    turn: (turn + turns) % turns,
+    step: cols > BY_HAND ? Math.floor(clump.bobs) & 1 : 0,
   };
   const green = GREENS[(seed >>> 8) % GREENS.length]!;
   const key = `hyacinth/${kind}/${look.shape}/${cols}/${look.turn}/${look.step}`;
-  pen.art({ key, art: () => clumpArt(look) }, 0, 0, [green, FLOWER, EYE]);
+  pen.art({ key, art: () => clumpArt(look) }, 0, 0, [green, FLOWER]);
 
   // How it goes through the water, not along with it.
   const [dx, dy] = [clump.vx - 0.45 * flow.x, clump.vy - 0.45 * flow.y];

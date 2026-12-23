@@ -8,25 +8,36 @@ import { SHIRT_PAINTS } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import type { LiveTouch } from '../touch/touches';
+import { DIPS, PADDLE, ROUND, walks, type FishBoat } from './fisher-boat';
 import {
+  apart,
+  bearing,
   dipAt,
-  DIPS,
   hands,
   hauledIn,
   lampAt,
   netAt,
-  PADDLE,
+  off,
   PLACES,
   pose,
   pull,
-  ROUND,
   standing,
-  walks,
-  type FishBoat,
   type Place,
-} from './fisher-boat';
-import { drawDip, drawGlints, drawLamp, moths } from './lamp-fish';
-import { drawCatch, drawLine, drawNet, drawSplash, flown, flying, hauled, sinking } from './net';
+} from './fisher-pose';
+import { drawDip } from './lamp-fish';
+import { drawGlow, drawLamp } from './lamp-light';
+import {
+  drawCatch,
+  drawLine,
+  drawNet,
+  drawSplash,
+  enlarged,
+  flown,
+  flying,
+  hauled,
+  NET,
+  sinking,
+} from './net';
 
 const LABELS = {
   'net-fishing': 'Net fishing (simulated)',
@@ -49,9 +60,18 @@ export function crewOf(seed: number): Crew {
 
 export type Boat = FishBoat & { crew: Crew };
 
-/** The boat, and whoever fishes from it right after it (drawings/agents.ts). */
-export function aboard(boat: Boat, clock: number, dark: boolean): [VisibleAgent, VisibleAgent] {
-  const { crew, does, speed, from, faces, glow, since } = boat;
+/**
+ * The boat, and whoever fishes from it right after it (drawings/agents.ts). `shines`: how much of its
+ * light the lamp has at this zoom, 0-1.
+ */
+export function aboard(
+  boat: Boat,
+  clock: number,
+  dark: boolean,
+  shines: number,
+): [VisibleAgent, VisibleAgent] {
+  const { crew, does, speed, from, faces, since } = boat;
+  const glow = boat.glow * shines;
   const at = pose(boat, clock);
   const [cos, sin] = [Math.cos(at.way), Math.sin(at.way)];
   const known = does === 'sits' && (dark || glow > 0) ? 'lamp-fishing' : 'net-fishing';
@@ -113,8 +133,11 @@ function doing(boat: FishBoat, clock: number): number | undefined {
   }
 }
 
+/** How many characters across and down there are from the middle of whoever throws the net to its rim. */
+const CLEAR = [2.6, 1.9] as const;
+
 /** The net, in the air and on the water, with its line. */
-export function round(boat: Boat, clock: number, wide: number): LiveTouch[] {
+export function round(boat: Boat, clock: number, wide: number, tall: number): LiveTouch[] {
   const { does, since, target, from, fish, spot } = boat;
   const age = clock - since;
   const { seed } = spot;
@@ -122,37 +145,54 @@ export function round(boat: Boat, clock: number, wide: number): LiveTouch[] {
     ...{ id, at: from(place), seconds: Infinity, age, glides: true, draw },
     ...(over ? { layer: 'over' } : { layer: 'water', under: true }),
   });
-  /** Its line, from the hands to so far short of the middle of the net, m. */
-  const line = (to: Place, short: number, slack: boolean, over = false) => {
+  /**
+   * Where a net so wide is drawn. From afar it is larger than it is, and would lie on whoever throws
+   * it: there it is a little further out.
+   */
+  const clear = (to: Place, radius: number): Place => {
+    const stands = standing(boat, clock);
+    const way = bearing(stands, to);
+    const rim = radius * enlarged(wide);
+    const across = Math.cos(way) / (rim + CLEAR[0] * wide),
+      down = Math.sin(way) / (rim + CLEAR[1] * tall);
+    return off(stands, way, Math.max(apart(stands, to), 1 / Math.hypot(across, down)));
+  };
+  /** Its line, from the hands to a net so wide, m from its middle, that is there. */
+  const line = (to: Place, radius: number, slack: boolean, over = false) => {
     const hand = hands(boat, clock);
     const [dx, dy] = [to.x - hand.x, to.y - hand.y];
-    const share = Math.max(0, 1 - short / Math.max(0.01, Math.hypot(dx, dy)));
+    const share = Math.max(0, 1 - (radius * enlarged(wide)) / Math.max(0.01, Math.hypot(dx, dy)));
     return at(hand, 1, (pen) => drawLine(pen, [dx * share, -dy * share], slack), over);
   };
   if (does === 'flies') {
-    const hand = hands(boat, clock);
-    const share = flown(age);
-    const place = {
-      x: hand.x + (target.x - hand.x) * share,
-      y: hand.y + (target.y - hand.y) * share,
-    };
     const look = flying(age);
+    const hand = hands(boat, clock);
+    const place = clear(
+      off(hand, bearing(hand, target), apart(hand, target) * flown(age)),
+      look.radius,
+    );
     const net = at(place, 0, (pen) => drawNet(pen, look), true);
     return wide < 0.6 ? [line(place, look.radius, true, true), net] : [net];
   }
   if (does === 'sinks') {
     const look = sinking(age);
-    const [turn, splash] = [seed + boat.rolls, 2] as const;
+    const turn = seed + boat.rolls;
+    const place = clear(target, NET.radius);
     return [
-      line(target, look?.radius ?? 0.4, true),
-      ...(look ? [at(target, 0, (pen) => drawNet(pen, look))] : []),
-      at(target, splash, (pen) => drawSplash(pen, age, turn)),
+      line(place, look?.radius ?? 0.4, true),
+      ...(look ? [at(place, 0, (pen) => drawNet(pen, look))] : []),
+      at(place, 2, (pen) => drawSplash(pen, age, turn)),
     ];
   }
   if (does !== 'hauls') return [];
   const share = hauledIn(boat, clock);
   const look = hauled(share);
-  const place = netAt(boat, clock);
+  // From where it was drawn as it sank.
+  const [lay, is] = [clear(target, NET.radius), netAt(boat, clock)];
+  const place = {
+    x: is.x + (lay.x - target.x) * (1 - share),
+    y: is.y + (lay.y - target.y) * (1 - share),
+  };
   return [
     line(place, look.radius * 0.9, false),
     at(place, 0, (pen) => {
@@ -163,9 +203,9 @@ export function round(boat: Boat, clock: number, wide: number): LiveTouch[] {
 }
 
 /** The lamp and whoever comes to it, and the hand net. */
-export function light(boat: Boat, clock: number, wide: number, dark: boolean): LiveTouch[] {
-  const { glow, shoal, from, does, dipped, spot, way } = boat;
-  const { seed } = spot;
+export function light(boat: Boat, clock: number, wide: number, shines: number): LiveTouch[] {
+  const { shoal, from, dipped, way } = boat;
+  const glow = boat.glow * shines;
   const lamp = lampAt(boat, clock);
   const by = ({ x, y }: Place) => from({ x: lamp.x + x, y: lamp.y + y });
   const all: LiveTouch[] = shoal ? shoal.touches(clock, wide, by) : [];
@@ -178,21 +218,14 @@ export function light(boat: Boat, clock: number, wide: number, dark: boolean): L
       ...{ ...at(dipAt(boat, clock)), id: 301, layer: 'water', under: true, glides: true },
       draw: (pen) => drawDip(pen, wets),
     });
-  if (glow > 0) {
-    // They keep to the water, whichever way the boat rocks.
-    const still = {
-      x: boat.x + Math.cos(way) * PLACES.lamp,
-      y: boat.y + Math.sin(way) * PLACES.lamp,
-    };
-    all.unshift({
-      ...{ ...at(still), id: 302, layer: 'water', under: true },
-      draw: (pen) => drawGlints(pen, clock, glow, seed),
-    });
-  }
-  if (glow > 0 || (does === 'sits' && dark))
-    all.push({
-      ...{ ...at(lamp), id: 303, layer: 'over', glides: true, draw: (pen) => drawLamp(pen, glow) },
-    });
-  if (glow > 0.6) all.push(...moths(seed, clock, wide, by));
+  if (!glow) return all;
+  // The ripples keep to the water, whichever way the boat rocks.
+  all.unshift({
+    ...{ ...at(off(boat, way, PLACES.lamp)), id: 302, layer: 'water', under: true },
+    draw: (pen) => drawGlow(pen, clock, glow),
+  });
+  all.push({
+    ...{ ...at(lamp), id: 303, layer: 'over', glides: true, draw: (pen) => drawLamp(pen, glow) },
+  });
   return all;
 }

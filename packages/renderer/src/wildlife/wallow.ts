@@ -8,17 +8,16 @@ import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { BIRD_SPECIES, BirdPose } from '../life/birds';
 import { drawSeedOf, sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
-import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
-import { Habits, type Spot } from './wallow-habits';
+import { Habits, type Heard, type Spot } from './wallow-habits';
 import * as look from './wallow-look';
-import { WallowSites, type Site } from './wallow-sites';
+import { SITES, WallowSites, type Site } from './wallow-sites';
 
 const HERDS = {
-  /** The most in the view at a time; and where a character covers more ground than this, m, none. */
-  most: 3,
+  /** The most herds in the view at a time; and where a character covers more ground than this, m, none. */
+  most: 2,
   far: 2,
   /** So far outside the view, m, they are there before they are seen, and after. */
   margin: 14,
@@ -27,7 +26,7 @@ const HERDS = {
 } as const;
 /**
  * The heat, minutes past midnight, and how high the sun is then, degrees, and how hard it may rain as
- * they come, 0-1. Whoever lies there stays until it is `dark`, degrees; but if the hour jumps by more
+ * they come, 0-1. Nobody goes while somebody looks, however late it gets; but if the hour jumps by more
  * minutes than `jump` from one frame to the next, the visitor turns the time.
  */
 const HEAT = {
@@ -35,7 +34,6 @@ const HEAT = {
   to: 16 * 60 + 15,
   sun: 12,
   rain: 0.1,
-  dark: 5,
   jump: 4,
 } as const;
 /** How close to one the cursor is looked at, and how close to its back a click is on it, m and characters. */
@@ -49,13 +47,14 @@ const RINGS = { reach: [5.4, 4, 2.9], least: 0.5, after: 0.12, apart: 0.42, seco
  * And the slow ones that go out from it as it breathes: every so many s, for so long, s, so far, m;
  * unless a character covers more ground than `most`, m.
  */
-const LAPS = { every: [7, 12], late: 2, seconds: 4.2, reach: 1.9, most: 1.2 } as const;
+const LAPS = { every: [12, 20], late: 5, seconds: 5, reach: 1.7, most: 1.2 } as const;
 /**
  * The egret that sits on a back: how far behind the middle, m; and off it, m/s, and how soon it is
  * that fast, s; how it bends its way, 1/m; below what m/s it beats its wings hard; for how long it is
- * seen to flee, s; and how far out of the view it is gone, m.
+ * seen to flee, s; how far out of the view it is gone, m; and from how low a sun on it heads for its
+ * roost by itself, degrees.
  */
-const EGRET = { back: 0.3, speed: 6.4, soon: 0.7, bend: 0.035, hard: 4.6, flees: 2.5, gone: 8 } as const; // prettier-ignore
+const EGRET = { home: 5, back: 0.5, speed: 6.4, soon: 0.7, bend: 0.035, hard: 4.6, flees: 2.5, gone: 8 } as const; // prettier-ignore
 /** After so long without a frame, s, everybody is found as they lie. */
 const GAP = 5;
 
@@ -115,11 +114,11 @@ export class Wallow implements Troop {
     this.minutes = minutes;
     this.poked = undefined;
     if (gone < 0 || gone > GAP || Math.min(turned, 24 * 60 - turned) > HEAT.jump) this.forget();
-    if (wide > HERDS.far || sunAltitude < HEAT.dark) {
+    if (wide > HERDS.far) {
       this.forget();
       return NOBODY;
     }
-    this.lookRound(scene);
+    this.lookRound(scene, gone > GAP ? 0 : gone);
 
     const added: VisibleAgent[] = [];
     const flying: VisibleAgent[] = [];
@@ -132,14 +131,19 @@ export class Wallow implements Troop {
     for (const { site, herd } of this.places.values()) {
       if (!herd) continue;
       const { to, from, animals } = herd;
-      const heard = (animal: Habits) => (kind: WildCue['kind']) => {
-        const at = from(animal.placeAt(clock));
-        if (inside(scene, at)) cues.push({ kind, id: animal.drawSeed, lng: at[0], lat: at[1] });
-      };
+      const heard =
+        (animal: Habits): Heard =>
+        (kind, asked) => {
+          const at = from(animal.placeAt(clock));
+          if (!inside(scene, at)) return;
+          const { drawSeed: id } = animal;
+          cues.push({ kind, id, lng: at[0], lat: at[1], ...(asked && { asked }) });
+        };
       const cursor = scene.cursor && to(scene.cursor);
       const dt = gone > 0 && gone <= GAP ? gone : 0;
       for (const animal of animals) animal.live(clock, dt, cursor, reach, heard(animal));
       if (poked) click(herd, to(poked), hit, clock, heard);
+      if (herd.egret?.on !== undefined && sunAltitude < EGRET.home) flush(herd, clock);
       for (const { splashes } of animals)
         if (splashes.some(({ since }) => clock - since < look.FLIES)) fastest = 5;
       added.push(...bathing(herd, !!site.pool, clock));
@@ -148,31 +152,43 @@ export class Wallow implements Troop {
       if (egret && inside(scene, [egret.lng, egret.lat], EGRET.gone)) flying.push(egret);
       else if (egret) herd.egret = undefined;
     }
-    if (!added.length) return NOBODY;
+    if (!added.length && !touches.length) return NOBODY;
     if (flying.length) fastest = Math.max(fastest, EGRET.speed);
     // Whoever flies comes last, so the others keep their places in the list.
     added.push(...flying);
     return { added, touches, ...(cues.length && { cues }), ...(fastest && { fastest }) };
   }
 
-  /** Who lies in the view and around it: they are there as a place comes into it, or not at all. */
-  private lookRound(scene: WildScene) {
+  /**
+   * Who lies in the view and around it, `dt` s after the last frame: they are there as a place comes into
+   * it, or not at all.
+   */
+  private lookRound(scene: WildScene, dt: number) {
     const { clock, tiles, crowd, minutes, sunAltitude, rain } = scene;
     const { places, sites } = this;
     const bounds = scene.bounds.join();
     const changed = sites.update(tiles);
     if (!changed && bounds === this.bounds && clock - this.looked < HERDS.look) return;
     this.bounds = bounds;
-    this.looked = clock;
-    for (const [key, { site }] of places)
-      if (!inside(scene, [site.lng, site.lat], HERDS.margin)) places.delete(key);
+    // Until it has gone through all of the view, it goes on in the next frame.
+    this.looked = -Infinity;
+    for (const [key, { site, herd }] of places) {
+      // Its egret may still be over the view.
+      const flies = herd?.egret && herd.egret.on === undefined;
+      if (!flies && !inside(scene, [site.lng, site.lat], HERDS.margin)) places.delete(key);
+    }
     const hot = minutes >= HEAT.from && minutes <= HEAT.to && sunAltitude >= HEAT.sun;
     let room = HERDS.most;
     for (const { herd } of places.values()) if (herd) room--;
     const [west, south, east, north] = scene.bounds;
     const up = HERDS.margin / METERS_PER_DEGREE;
     const across = up / Math.cos((north * Math.PI) / 180);
-    for (const site of sites.within([west - across, south - up, east + across, north + up])) {
+    const reach = [west - across, south - up, east + across, north + up] as const;
+    const [least, rate] = SITES.atOnce;
+    const found = sites.within([...reach], Math.max(least, dt * rate));
+    if (!found) return;
+    this.looked = clock;
+    for (const site of found) {
       if (places.has(site.key)) continue;
       const comes = hot && rain <= HEAT.rain && site.late < crowd && room > 0;
       if (comes) room--;
@@ -194,52 +210,51 @@ export class Wallow implements Troop {
 }
 
 /** Whoever lies closest to a click that is no further off than `hit` m, if anyone does. */
-function click(
-  herd: Herd,
-  at: Spot,
-  hit: number,
-  clock: number,
-  heard: (animal: Habits) => (kind: 'flop' | 'snort') => void,
-) {
-  const { animals, egret } = herd;
+function click(herd: Herd, at: Spot, hit: number, clock: number, heard: (animal: Habits) => Heard) {
+  const { animals } = herd;
   let [near, which] = [hit, -1];
   animals.forEach((animal, i) => {
-    const { far } = look.fromBack(animal.lyingAt(clock), at[0], -at[1]);
+    const far = Math.hypot(...look.fromBack(animal.lyingAt(clock))(at[0], -at[1]));
     if (far < near) [near, which] = [far, i];
   });
   const animal = animals[which];
   if (!animal?.poke(clock, heard(animal))) return;
   const [x, y] = animal.placeAt(clock);
   for (const other of animals) if (other !== animal) other.stare([x, y], clock);
-  if (!egret || egret.on !== which) return;
-  const way = animal.wayAt(clock);
+  if (herd.egret?.on === which) flush(herd, clock, at);
+}
+/** The egret flies up from the back it sits on, away from a hand that comes down `at` it. */
+function flush(herd: Herd, clock: number, at?: Spot) {
+  const { animals, egret } = herd;
+  if (egret?.on === undefined) return;
+  const [x, y] = animals[egret.on]!.placeAt(clock);
+  const way = animals[egret.on]!.wayAt(clock);
   const from: Spot = [x - Math.cos(way) * EGRET.back, y - Math.sin(way) * EGRET.back];
-  const [dx, dy] = [from[0] - at[0], from[1] - at[1]];
+  const [dx, dy] = at ? [from[0] - at[0], from[1] - at[1]] : [0, 0];
   const dice = (tag: number) => sample(egret.drawSeed, Math.floor(clock), tag);
   herd.egret = {
     ...{ drawSeed: egret.drawSeed, since: clock, from },
-    // Away from the hand, or if that is right over it, off the tail.
+    // Off the tail, if there is no hand or it is right over the bird.
     way: (Math.hypot(dx, dy) > 0.2 ? Math.atan2(dy, dx) : way + Math.PI) + dice(299) - 0.5,
     bend: dice(300) < 0.5 ? EGRET.bend : -EGRET.bend,
   };
 }
 
 function bathing({ animals, from, egret }: Herd, mud: boolean, clock: number): VisibleAgent[] {
-  const { paints } = VEHICLES.carabao;
-  return animals.map((animal, i) => {
+  return animals.map((animal, i): VisibleAgent => {
     const [x, y] = animal.placeAt(clock);
     const way = animal.wayAt(clock);
     const [cos, sin] = [Math.cos(way), Math.sin(way)];
     const [lng, lat] = from([x, y]);
+    const label = LABELS[mud ? 'mud' : 'water'];
     return {
       // In the water, it is under whatever is over the water; in the mud, it is like whoever walks there.
       kind: mud ? 'person' : 'boat',
       vehicle: 'carabao',
       ...{ lng, lat, ahead: from([x + cos, y + sin]), side: from([x + sin, y - cos]), flap: 0 },
-      paint: paints[Math.floor(animal.own(291) * paints.length)]!,
       bathes: animal.stepAt(clock),
       ...(egret?.on === i && { rider: { drawSeed: egret.drawSeed, back: EGRET.back } }),
-      ...{ known: 'bathers', drawSeed: animal.drawSeed, fieldLabel: LABELS[mud ? 'mud' : 'water'] },
+      ...{ known: 'bathers', drawSeed: animal.drawSeed, fieldLabel: label },
     };
   });
 }
@@ -326,6 +341,6 @@ function lap(pen: Pen, animal: Habits, clock: number) {
   const { into, dice } = animal.spell(clock, animal.own(292, LAPS.every), 293);
   look.drawRing(pen, animal.lyingAt(clock), {
     ...{ age: into - dice(1) * LAPS.late, seconds: LAPS.seconds, from: 0.6, to: 0.6 + LAPS.reach },
-    ...{ seed: Math.floor(dice(2) * 2 ** 31), dim: 1 },
+    ...{ seed: Math.floor(dice(2) * 2 ** 31), color: look.LAP, dim: 1 },
   });
 }

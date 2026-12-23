@@ -10,8 +10,9 @@ import { sample } from '../life/exhaust';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
-import { launch, poked, step, type Berth, type Moment, type Place, type Plan } from './fisher-boat';
+import { launch, poked, step, THROW, type Berth, type Moment, type Plan } from './fisher-boat';
 import { aboard, crewOf, light, round, type Boat } from './fisher-look';
+import type { Place } from './fisher-pose';
 import { bankWay, fits, SPOTS, spotIn, type Spot } from './fishing-spots';
 import { Underfoot, type Ground } from './frog-sites';
 import { NET } from './net';
@@ -23,22 +24,31 @@ export const FISHERS = {
   /** How many are in the view at most, and how far apart they are at least, m. */
   most: 3,
   apart: 90,
-  /** Where a character covers more ground than this, m, there are none: from zoom 18 on. */
+  /**
+   * Where a character covers more ground than this, m, there are none: from zoom 18 on. The light of
+   * a lamp shrinks over the last so many m of it.
+   */
   far: 2,
+  shrinks: 0.25,
   /** So far outside the view, m, a boat is already there, and is still there. */
   comes: 20,
   stays: 45,
   /** The share of them that are still out between midnight and this minute of the day. */
   late: 0.5,
   dawn: 4.5 * 60,
-  /** How close an event on the river may be, m, and other boats and bathing animals to its place. */
+  /**
+   * How close an event on the river may be, m, and other boats and bathing animals to its place: whoever
+   * goes by down the middle keeps nobody away.
+   */
   event: 300,
-  room: 14,
+  room: 7,
   /** How often it is looked round for places and for whoever is on the river, s, and after what way, m. */
   looks: 1,
   moves: 8,
   /** How many cells of the lattice are looked at in a frame. */
-  cells: 4,
+  cells: 2,
+  /** So far outside the view, m, a boat's net and light still reach into it. */
+  reach: 20,
 } as const;
 /**
  * They throw the net while the sun is higher than this, degrees, and light the lamp below that; each
@@ -86,7 +96,7 @@ export class Fishers implements Troop {
   private events: LngLat[] = [];
 
   update(scene: WildScene): Wild {
-    const { clock, wide, sunAltitude: sun } = scene;
+    const { clock, wide, tall, sunAltitude: sun } = scene;
     const gone = clock - this.clock;
     const { asked } = this;
     this.clock = clock;
@@ -103,9 +113,10 @@ export class Fishers implements Troop {
     const cues: WildCue[] = [];
     const steps = gone > 0 && gone <= GAP ? Math.ceil(gone / STEP) : 0;
     for (const boat of this.boats) {
-      const now = this.momentOf(boat, scene, plan, (kind, at) => {
+      const now = this.momentOf(boat, scene, plan, (kind, at, asked) => {
         const [lng, lat] = boat.from(at);
-        if (inside(scene.bounds, [lng, lat], 0)) cues.push({ kind, id: boat.spot.key, lng, lat });
+        if (inside(scene.bounds, [lng, lat], 0))
+          cues.push({ kind, id: boat.spot.key, lng, lat, ...(asked && { asked }) });
       });
       if (asked) poked(boat, boat.to(asked), now);
       now.dt = gone / steps;
@@ -117,10 +128,11 @@ export class Fishers implements Troop {
     const added: VisibleAgent[] = [];
     const touches: LiveTouch[] = [];
     let fastest = 0;
+    const shines = Math.min(1, (FISHERS.far - wide) / FISHERS.shrinks);
     for (const boat of this.boats) {
-      added.push(...aboard(boat, clock, this.dark));
-      if (!inside(scene.bounds, boat.from(boat), 10)) continue;
-      touches.push(...round(boat, clock, wide), ...light(boat, clock, wide, this.dark));
+      added.push(...aboard(boat, clock, this.dark, shines));
+      if (!inside(scene.bounds, boat.from(boat), FISHERS.reach)) continue;
+      touches.push(...round(boat, clock, wide, tall), ...light(boat, clock, wide, shines));
       fastest = Math.max(fastest, boat.does === 'flies' ? 7 : boat.shoal?.scared ? 3 : 0);
     }
     return { added, touches, ...(cues.length && { cues }), ...(fastest && { fastest }) };
@@ -168,7 +180,7 @@ export class Fishers implements Troop {
       free: (place) => {
         const at = boat.from(place);
         const spare = NET.radius + CLEAR;
-        if (!fits(at, NET.radius + 0.5, shore) || others(at, spare)) return false;
+        if (!fits(at, NET.radius + THROW.spare, shore) || others(at, spare)) return false;
         return !read || !onLand(new Underfoot(read, at), NET.radius);
       },
       wet: (at) => shore.wet(boat.from(at)),
@@ -213,8 +225,7 @@ export class Fishers implements Troop {
     this.boats = this.boats.filter((boat) => inside(bounds, boat.from(boat), FISHERS.stays));
     for (const [key, { at }] of this.decided)
       if (!inside(bounds, at, FISHERS.stays)) this.decided.delete(key);
-    this.settled = !next && this.survey(bounds);
-    if (this.settled) this.settle(scene, plan);
+    this.settled = !next && this.survey(bounds) && this.settle(scene, plan);
   }
   /** Looks at a few more cells of the lattice: true once all of them in the view are known. */
   private survey([west, south, east, north]: LngLatBounds): boolean {
@@ -231,8 +242,11 @@ export class Fishers implements Troop {
       }
     return true;
   }
-  /** Each place that comes into view has its turn once: nobody turns up later where one looks. */
-  private settle(scene: WildScene, plan: Plan) {
+  /**
+   * Each place that comes into view has its turn once: nobody turns up later where one looks. One boat
+   * in a frame, as it takes a while: true once all have had theirs.
+   */
+  private settle(scene: WildScene, plan: Plan): boolean {
     const { bounds, crowd, minutes, read } = scene;
     const fresh = [...this.cells.values()].filter(
       (spot): spot is Spot =>
@@ -242,7 +256,7 @@ export class Fishers implements Troop {
     const rank = ({ seed }: Spot) => sample(seed, 0, 702);
     for (const spot of fresh.sort((a, b) => rank(a) - rank(b))) {
       this.decided.set(spot.key, spot);
-      if (this.boats.length >= most || plan.wet) continue;
+      if (this.boats.length >= most) continue;
       // It may only be known by now what has been in view for long.
       if (this.shown && inside(this.shown, spot.at, 0) && this.before.knows(spot.at)) continue;
       if (minutes < FISHERS.dawn && sample(spot.seed, 1, 702) >= FISHERS.late) continue;
@@ -260,9 +274,11 @@ export class Fishers implements Troop {
       const berth: Berth = { spot, to, from, x: 0, y: 0 };
       const now = this.momentOf(berth, scene, plan, undefined);
       this.boats.push({ ...launch(berth, now), crew: crewOf(spot.seed) });
+      return false;
     }
     this.shown = [...bounds];
     this.before.update(this.tiles);
+    return true;
   }
 
   poke(at: LngLat) {

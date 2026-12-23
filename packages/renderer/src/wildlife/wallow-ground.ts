@@ -1,11 +1,11 @@
 /**
- * What the tiles know of the land by the water where carabaos bathe (wildlife/wallow-sites.ts): what
- * is built or paved there, and what is farmland. Unlike the ground on screen it reaches beyond the
- * view, so nobody comes or goes as the map is moved.
+ * What a tile knows of the land by the water where carabaos bathe (wildlife/wallow-sites.ts): what is
+ * built or paved there, and what is farmland. Unlike the ground on screen it reaches beyond the view,
+ * so nobody comes or goes as the map is moved.
  */
 import { flatAreasOf } from '../life/areas';
 import type { FlatPolygons } from '../life/flat-polygons';
-import { LifeLine, PLACE_CODES, PLACE_STRIDE, type LifeGeometry } from '../life/geometry';
+import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { LngLat } from './scene';
@@ -77,15 +77,17 @@ function landFrom({ tile, life }: LifeTile): Land {
   const waters: Shape[] = [];
   kinds.forEach((kind, id) => {
     if (!wet[id] && kind !== TREES && !BUILT.has(kind)) return;
-    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     const ring = polys[id]!;
-    for (let i = starts[ring]!; i < starts[ring + 1]!; i++) {
-      const [x, y] = [coords[i * 2]!, coords[i * 2 + 1]!];
-      if (x < box[0]) box[0] = x;
-      if (y < box[1]) box[1] = y;
-      if (x > box[2]) box[2] = x;
-      if (y > box[3]) box[3] = y;
+    let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = starts[ring]! * 2, end = starts[ring + 1]! * 2; i < end; i += 2) {
+      const x = coords[i]!;
+      const y = coords[i + 1]!;
+      if (x < west) west = x;
+      if (y < north) north = y;
+      if (x > east) east = x;
+      if (y > south) south = y;
     }
+    const box: Box = [west, north, east, south];
     let farm = false;
     if (!wet[id] && kind === 'peddler-exclusion') {
       const at = starts[ring]! * 2;
@@ -99,12 +101,6 @@ function landFrom({ tile, life }: LifeTile): Land {
     else shapes.push({ id, box, is: farm ? 'field' : kind === TREES ? 'trees' : 'built' });
   });
   return { meters: metersPerUnit(tile), rings, shapes, waters, farms };
-}
-const lands = new WeakMap<LifeGeometry, Land>();
-function landOf(tile: LifeTile): Land {
-  let land = lands.get(tile.life);
-  if (!land) lands.set(tile.life, (land = landFrom(tile)));
-  return land;
 }
 
 /** How far along the line between two others the closest place to one is, 0-1; and how far off. */
@@ -145,68 +141,53 @@ function reaches(
 }
 
 export class BankLand {
-  private tiles: readonly LifeTile[] = [];
-
-  update(tiles: readonly LifeTile[]) {
-    this.tiles = tiles;
-  }
-  /** The tile a place is in, and where in it that is. */
-  private find(at: LngLat) {
-    for (const tile of this.tiles) {
-      const { x, y } = lngLatToTile(tile.tile, ...at);
-      if (x >= 0 && y >= 0 && x < EXTENT && y < EXTENT) return { tile, x, y, land: landOf(tile) };
-    }
-    return undefined;
+  private readonly land: Land;
+  /** It takes some ms where there are thousands of houses. */
+  constructor(private readonly tile: LifeTile) {
+    this.land = landFrom(tile);
   }
   /** Whether a place has that much room. With none asked for, a field or a tree may be right there. */
   open(at: LngLat, room: Room): boolean {
-    const found = this.find(at);
-    if (!found) return false;
-    const { x, y, land } = found;
-    return !land.shapes.some(({ id, box, is }) => {
-      const far = room[is] / land.meters;
-      return far > 0 && reached(box, x, y, far) && reaches(land.rings, id, x, y, far);
+    const { shapes, rings, meters } = this.land;
+    const { x, y } = lngLatToTile(this.tile.tile, ...at);
+    return !shapes.some(({ id, box, is }) => {
+      const far = room[is] / meters;
+      return far > 0 && reached(box, x, y, far) && reaches(rings, id, x, y, far);
     });
   }
   /**
    * The closest place within so many m where water ends, if there is any. The cut that every shape has
-   * just beyond the edge of its tile is no such place, nor is one between two waters.
+   * just beyond the edge of the tile is no such place.
    */
   bank(at: LngLat, far: number): LngLat | undefined {
+    const { meters, waters, rings } = this.land;
+    const { coords, rings: starts, polys } = rings;
+    const { x, y } = lngLatToTile(this.tile.tile, ...at);
     let near = far;
-    let place: LngLat | undefined;
-    for (const tile of this.tiles) {
-      const { x, y } = lngLatToTile(tile.tile, ...at);
-      const reach = far / metersPerUnit(tile.tile);
-      if (!reached([0, 0, EXTENT, EXTENT], x, y, reach)) continue;
-      const { meters, waters, rings } = landOf(tile);
-      const { coords, rings: starts, polys } = rings;
-      for (const { id, box } of waters) {
-        if (!reached(box, x, y, near / meters)) continue;
-        for (let ring = polys[id]!; ring < polys[id + 1]!; ring++) {
-          const end = starts[ring + 1]!;
-          for (let i = starts[ring]!, j = end - 1; i < end; j = i++) {
-            const [ax, ay] = [coords[i * 2]!, coords[i * 2 + 1]!];
-            const [bx, by] = [coords[j * 2]!, coords[j * 2 + 1]!];
-            const along = nearest(x, y, ax, ay, bx, by);
-            const [u, v] = [ax + (bx - ax) * along, ay + (by - ay) * along];
-            const away = Math.hypot(u - x, v - y) * meters;
-            if (away >= near || u < 0 || v < 0 || u > EXTENT || v > EXTENT) continue;
-            near = away;
-            place = tileToLngLat(tile.tile, { x: u, y: v });
-          }
+    let place: { x: number; y: number } | undefined;
+    for (const { id, box } of waters) {
+      if (!reached(box, x, y, near / meters)) continue;
+      for (let ring = polys[id]!; ring < polys[id + 1]!; ring++) {
+        const end = starts[ring + 1]!;
+        for (let i = starts[ring]!, j = end - 1; i < end; j = i++) {
+          const [ax, ay] = [coords[i * 2]!, coords[i * 2 + 1]!];
+          const [bx, by] = [coords[j * 2]!, coords[j * 2 + 1]!];
+          const along = nearest(x, y, ax, ay, bx, by);
+          const [u, v] = [ax + (bx - ax) * along, ay + (by - ay) * along];
+          const away = Math.hypot(u - x, v - y) * meters;
+          if (away >= near || u < 0 || v < 0 || u > EXTENT || v > EXTENT) continue;
+          near = away;
+          place = { x: u, y: v };
         }
       }
     }
-    return place;
+    return place && tileToLngLat(this.tile.tile, place);
   }
   /** Whether a footpath or the rails go by within so many m of a place. */
   passed(at: LngLat, far: number): boolean {
-    const found = this.find(at);
-    if (!found) return false;
-    const { x, y, land, tile } = found;
-    const { coords, starts, kinds } = tile.life;
-    const near = far / land.meters;
+    const { coords, starts, kinds } = this.tile.life;
+    const { x, y } = lngLatToTile(this.tile.tile, ...at);
+    const near = far / this.land.meters;
     for (let line = 0; line < kinds.length; line++) {
       if (!LINES.has(kinds[line]!)) continue;
       for (let i = starts[line]!; i + 1 < starts[line + 1]!; i++)
@@ -220,11 +201,8 @@ export class BankLand {
   }
   /** Whether there is a field within about so many m of a place. */
   farmed(at: LngLat, far: number): boolean {
-    const found = this.find(at);
-    if (!found) return false;
-    const { x, y, land } = found;
-    return land.farms.some(
-      ([u, v, radius]) => (Math.hypot(u - x, v - y) - radius) * land.meters < far,
-    );
+    const { farms, meters } = this.land;
+    const { x, y } = lngLatToTile(this.tile.tile, ...at);
+    return farms.some(([u, v, radius]) => (Math.hypot(u - x, v - y) - radius) * meters < far);
   }
 }

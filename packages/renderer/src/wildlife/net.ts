@@ -23,7 +23,16 @@ export const NET = {
   /** How much closer together it is once it is down on the bottom, and hauled up to the boat. */
   sunk: 0.88,
   hauled: 0.24,
+  /**
+   * From afar it is drawn larger than it is, up to so many times, for as long as it takes to be this
+   * many characters across: in fewer it has no petals.
+   */
+  least: 7.2,
+  larger: 1.6,
 } as const;
+/** How much larger than it is a net is drawn where a character covers so much ground, m. */
+export const enlarged = (wide: number) =>
+  Math.min(NET.larger, Math.max(1, (NET.least * wide) / (2 * NET.radius)));
 /** What is left of it as it sinks: all of it at first, then its lines, then only its rim, by s. */
 const SINKS = { thin: 0.7, rim: 1.7, gone: 3 } as const;
 /** How far out the ring runs that it leaves, m from its rim, and for how long; and the drops, s. */
@@ -43,7 +52,7 @@ const LINE = 0xb9c4c4,
 export type Weave = 'fine' | 'thin' | 'rim' | 'gathered';
 
 /** The nearest odd number: it has a middle character, from which its lines go out to all sides. */
-const odd = (n: number) => Math.max(1, 2 * Math.round((n - 1) / 2) + 1);
+export const odd = (n: number) => Math.max(1, 2 * Math.round((n - 1) / 2) + 1);
 
 /** `sag`: how far, 0-1, its rim draws in between its six petals; 0 is round. */
 export function netArt(cols: number, rows: number, sag: number, weave: Weave): Art {
@@ -74,7 +83,8 @@ export function netArt(cols: number, rows: number, sag: number, weave: Weave): A
       // Clear between two petals.
       if (sag > 0.25 && cols > 5 && place(x, y)[1] < (cols > 11 ? 0.6 : 0.45))
         return cols > 11 && !((x + y) & 1) ? '.c' : '  ';
-      if (weave === 'rim' && (x + y) & 1) return '  ';
+      // Every other one of its weights, with the two at its ends.
+      if (weave === 'rim' && (x + y + cx) & 1) return '  ';
       // A weight at the end of each line, but none on a corner.
       const corner = x && Math.abs(y) === cy;
       if (spoke && cols > 8 && !sag && !corner) return 'oa';
@@ -142,8 +152,9 @@ export const mixed = (from: number, to: number, share: number) =>
 
 /** Its middle where the pen is. */
 export function drawNet({ art, wide, tall }: Pen, { radius, sag, weave, depth }: NetLook) {
-  const cols = odd((2 * radius) / wide);
-  const rows = Math.min(cols, odd((2 * radius) / tall));
+  const across = 2 * radius * enlarged(wide);
+  const cols = odd(across / wide);
+  const rows = Math.min(cols, odd(across / tall));
   // In steps, so that there are only a few drawings of it at any zoom.
   const drawn = Math.round(sag * 10) / 10;
   const share = Math.ceil(depth * 4) / 4;
@@ -164,10 +175,11 @@ export function drawNet({ art, wide, tall }: Pen, { radius, sag, weave, depth }:
 /** What it does to the water, `age` s after it came down there: its weights prick it all round. */
 export function drawSplash({ mark, wide, tall }: Pen, age: number, seed: number) {
   if (age < 0 || age >= RING.seconds) return;
-  const across = NET.radius / wide;
+  const rim = NET.radius * enlarged(wide);
+  const across = rim / wide;
   if (age < RING.drops && wide < 1.2) {
     const drops = Math.min(18, Math.max(6, Math.round(2.2 * across)));
-    const off = NET.radius + 0.35 + 0.9 * (age / RING.drops);
+    const off = rim + 0.35 + 0.9 * (age / RING.drops);
     for (let i = 0; i < drops; i++) {
       const turn = (2 * Math.PI * (i + 0.6 * sample(seed, i, 301))) / drops;
       const far = off + 0.4 * sample(seed, i, 302);
@@ -218,7 +230,7 @@ export function drawCatch(
   fish: number,
   seed: number,
 ) {
-  const { radius } = hauled(share);
+  const radius = hauled(share).radius * enlarged(wide);
   if (wide < 0.8)
     for (let i = 0; i < 4; i++) {
       const beat = age * 2.4 + i / 4;

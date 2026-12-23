@@ -7,7 +7,7 @@ import { between } from '../touch/ink';
 
 export const TAU = 2 * Math.PI;
 /** How far from the middle of the place they stroll, m; and how long they peck or stand in between, s. */
-export const ROAM = 3.4,
+export const ROAM = 3,
   PAUSE = [0.5, 2.2] as const;
 
 export type Spot = { x: number; y: number };
@@ -39,10 +39,14 @@ export type Pigeon = Spot & {
   pace: number;
   vx: number;
   vy: number;
-  /** When it began with what it does and when it is done with it, takes off, and sees the grain, s. */
+  /**
+   * When it began with what it does and when it is done with it, takes off, comes down after that,
+   * and sees the grain, s.
+   */
   since: number;
   until: number;
   bolt: number;
+  lands: number;
   notices: number;
   /** Its place among the others in the air, 0-1. */
   rank: number;

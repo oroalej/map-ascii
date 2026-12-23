@@ -2,7 +2,7 @@
  * Which way the rivers flow (wildlife/): along the middle line that each is mapped by, whose points
  * run downstream, as OpenStreetMap has them. Canals and ponds stand still.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { tileToLngLat } from '../raster/tile-space';
@@ -43,25 +43,27 @@ export class Rivers {
     this.reaches = tiles.flatMap(reachesOf);
   }
   /** How the nearest river within `far` m flows, if there is one. */
-  flowAt(at: LngLat, far: number): Flow | undefined {
-    const { to } = localMetricProjection([...at]);
+  flowAt([lng, lat]: LngLat, far: number): Flow | undefined {
+    // Asked for hundreds of times as the map moves, so it makes nothing on its way.
+    const ky = METERS_PER_DEGREE,
+      kx = ky * Math.cos((lat * Math.PI) / 180);
+    const [east, north] = [far / kx, far / ky];
     let flow: Flow | undefined;
     let nearest = far;
-    // A degree of longitude is no longer than one of latitude, so nothing nearer is passed over.
-    const [across, down] = [to([at[0] + 1, at[1]])[0], to([at[0], at[1] + 1])[1]];
-    const [east, north] = [far / across, far / down];
     for (const [from, end] of this.reaches) {
-      if (Math.min(from[0], end[0]) > at[0] + east || Math.max(from[0], end[0]) < at[0] - east)
+      if (Math.min(from[0], end[0]) > lng + east || Math.max(from[0], end[0]) < lng - east)
         continue;
-      if (Math.min(from[1], end[1]) > at[1] + north || Math.max(from[1], end[1]) < at[1] - north)
+      if (Math.min(from[1], end[1]) > lat + north || Math.max(from[1], end[1]) < lat - north)
         continue;
-      const [ax, ay] = to([...from]),
-        [bx, by] = to([...end]);
-      const [dx, dy] = [bx - ax, by - ay];
+      const ax = (from[0] - lng) * kx,
+        ay = (from[1] - lat) * ky;
+      const dx = (end[0] - from[0]) * kx,
+        dy = (end[1] - from[1]) * ky;
       const long = Math.hypot(dx, dy);
       if (!long) continue;
       const along = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (long * long)));
-      const [x, y] = [ax + dx * along, ay + dy * along];
+      const x = ax + dx * along,
+        y = ay + dy * along;
       const away = Math.hypot(x, y);
       if (away > nearest) continue;
       nearest = away;

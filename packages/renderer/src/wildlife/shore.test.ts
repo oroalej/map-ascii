@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { packAreas } from '../life/areas';
+import { LifeLine } from '../life/geometry';
 import { lngLatToTile } from '../raster/tile-space';
 import { riverOn } from './fishing-testing';
 import { placeAt } from './frog-testing';
@@ -58,6 +59,25 @@ it('finds the bridges over it', () => {
   expect(shore.bridged(placeAt(40, 5), 12)).toBe(true);
   expect(shore.bridged(placeAt(30, 5), 12)).toBe(false);
   expect(shoreOf(riverOn().tile).bridged(placeAt(50, 5), 12)).toBe(false);
+  // One in many pieces, of which some lie over the water from end to end; and a road along the bank.
+  const { tile } = riverOn({ wide: 40 });
+  const { life } = tile;
+  const piers = [-60, -8, 0, 8, 60].map((south) => [-30, south] as const);
+  const bank = [-28, -27].map((south) => [70 * (south + 27.5), south] as const);
+  const lines = [piers, bank].map((line) =>
+    line.flatMap((spot) => {
+      const { x, y } = lngLatToTile(tile.tile, ...placeAt(...spot));
+      return [x, y];
+    }),
+  );
+  life.coords = Float32Array.from(lines.flat());
+  life.starts = Uint32Array.from([0, 5, 7]);
+  life.kinds = Uint8Array.from([LifeLine.path, LifeLine.roadMinor]);
+  const long = shoreOf(tile);
+  for (const south of [-19, -4, 0, 4, 19])
+    expect(long.bridged(placeAt(-24, south), 7), `${south} m south`).toBe(true);
+  expect(long.bridged(placeAt(-14, 0), 7)).toBe(false);
+  expect(long.bridged(placeAt(0, -18), 12)).toBe(false);
 });
 
 it('says whether its tiles are others', () => {

@@ -1425,9 +1425,9 @@ export const BULB = { radius: 3, strength: 0.6 } as const;
 
 /**
  * The pressure lamp of a boat that fishes at night (life/lights.ts `packCandles`), white and steady:
- * the last meter of its `radius` hardly shows.
+ * the last few meters of its `radius` hardly show. The ripples close to it are in wildlife/lamp-light.ts.
  */
-export const LANTERN = { radius: 6, strength: 0.95 } as const;
+export const LANTERN = { radius: 10, strength: 1 } as const;
 
 /** The bit an agent needs on the cell under it. */
 export const agentBit: Readonly<Record<AgentKind, number>> = {

@@ -10,6 +10,17 @@ import { ramp } from '../life/sky';
 import { between } from '../touch/ink';
 import type { Spot } from './fishing-spots';
 import { Shoal } from './lamp-fish';
+import {
+  apart,
+  bearing,
+  dipAt,
+  lampAt,
+  netAt,
+  off,
+  PLACES,
+  standing,
+  type Place,
+} from './fisher-pose';
 import { CATCH, NET } from './net';
 import type { LngLat, WildSound } from './scene';
 
@@ -21,7 +32,9 @@ export const ROUND = {
   twists: 0.6,
   sinks: [3, 4.2],
   hauls: [4, 5],
-  sorts: [11, 19],
+  sorts: [9, 14],
+  /** How soon they could throw it again once it is in, if the visitor asks them to. */
+  gathers: 1.2,
   /** The share of the last one that they are bent down to the catch. */
   bends: 0.45,
   /** How many throws they make in one place, and how often there is nothing in the net. */
@@ -35,11 +48,6 @@ export const ROUND = {
  * far round from the bow, radians; and how much water it needs round its rim, m.
  */
 export const THROW = { far: [4, 6], asked: [3.2, 7.5], round: 1.7, spare: 0.5 } as const;
-/** How far ahead of the boat's middle they stand to fish, paddle, sit by night, and the lamp is, m. */
-export const PLACES = { bow: 1.25, paddles: -0.7, stern: -1.35, lamp: 2.1 } as const;
-/** How far their hands reach, m, and where the net comes aboard. */
-const HANDS = 0.5,
-  ABOARD = 0.95;
 /**
  * On along the bank: how far, m, how far from its first place in all, and how far at a time to get
  * away from an event on the river; m/s, m/s², rad/s, and strokes a second.
@@ -59,14 +67,10 @@ const WALK = 0.5,
   LOOKS = 5;
 /**
  * How long the lamp takes to burn bright, and to go out, s; and how long it is between dips of the
- * hand net, how long one takes, of which to turn to the side first, s, and how far they reach, m.
+ * hand net, and how long one takes, of which to turn to the side first, s.
  */
 const LAMP = { lights: 1.8, dims: 0.9 } as const;
-export const DIPS = { every: [25, 45], takes: 3, turns: 0.7, reach: 1.15 } as const;
-/** How far it rocks to and fro, m and radians, and how long that takes, s. */
-const ROCKS = { along: [0.35, 27], aside: [0.12, 11], way: [0.04, 14] } as const;
-
-export type Place = { x: number; y: number };
+export const DIPS = { every: [25, 45], takes: 3, turns: 0.7 } as const;
 /**
  * `waits` at the bow with the net over an arm, `twists` back, and throws (`flies`); then it `sinks`,
  * and they haul it in and sort what is in it; they paddle on, or sit at the stern.
@@ -92,9 +96,10 @@ export type FishBoat = Berth & {
   /** Until they go on, and how often there was no room for a throw since the last one. */
   throws: number;
   misses: number;
-  /** Where the net comes down, and how many fish it brings. */
+  /** Where the net comes down, how many fish it brings, and whether the visitor asked for it. */
   target: Place;
   fish: number;
+  asked: boolean;
   /** Where they paddle, and which way along the river they went last. */
   path: Place[];
   sense: 1 | -1;
@@ -126,66 +131,16 @@ export type Moment = {
   along: (from: Place, sense: 1 | -1, meters: number) => Place[];
   /** Which way along the river leads away from whatever they leave for. */
   away: 1 | -1;
-  heard?: ((sound: WildSound, at: Place) => void) | undefined;
+  /** `asked`: it answers the visitor's click. */
+  heard?: ((sound: WildSound, at: Place, asked?: boolean) => void) | undefined;
 };
 
 const roll = (boat: FishBoat, range: Range = [0, 1]) =>
   between(range, sample(boat.spot.seed, boat.rolls++, 601));
-const own = (boat: FishBoat, tag: number, range: Range = [0, 1]) =>
-  between(range, sample(boat.spot.seed, tag, 602));
-const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
-const bearing = (from: Place, to: Place) => Math.atan2(to.y - from.y, to.x - from.x);
-const off = ({ x, y }: Place, way: number, far: number): Place => ({
-  x: x + Math.cos(way) * far,
-  y: y + Math.sin(way) * far,
-});
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 /** Closer to `to` by `by` at most. */
 const towards = (from: number, to: number, by: number) => from + clamp(to - from, by);
-
-/** Where it lies as it rocks on the water, and which way it points. */
-export function pose(boat: FishBoat, clock: number): Place & { way: number } {
-  const wave = ([size, seconds]: Range, tag: number) =>
-    size * Math.sin((2 * Math.PI * clock) / seconds + 6.3 * own(boat, tag));
-  const { way } = boat;
-  const at = off(off(boat, way, wave(ROCKS.along, 1)), way + Math.PI / 2, wave(ROCKS.aside, 2));
-  return { ...at, way: way + wave(ROCKS.way, 3) };
-}
-/** Where whoever is aboard stands, and where their hands are. */
-export function standing(boat: FishBoat, clock: number): Place {
-  const at = pose(boat, clock);
-  return off(at, at.way, boat.seat);
-}
-export const hands = (boat: FishBoat, clock: number) =>
-  off(standing(boat, clock), boat.faces, HANDS);
-export function lampAt(boat: FishBoat, clock: number): Place {
-  const at = pose(boat, clock);
-  return off(at, at.way, PLACES.lamp);
-}
-/** Where the hand net goes into the water, over the side. */
-export const dipAt = (boat: FishBoat, clock: number) =>
-  off(standing(boat, clock), boat.faces, DIPS.reach);
-/** How much of the haul is in, 0-1: it comes in pulls, one hand after the other. */
-export function hauledIn({ since, until }: FishBoat, clock: number): number {
-  const t = ramp(clock, since, until);
-  const pulls = pullsIn(until - since) * 2 * Math.PI;
-  return t - (0.7 * Math.sin(t * pulls)) / pulls;
-}
-const pullsIn = (seconds: number) => Math.round(seconds / 0.62);
-/** Which hand pulls, 0 or 1. */
-export const pull = ({ since, until }: FishBoat, clock: number) =>
-  Math.floor(ramp(clock, since, until) * pullsIn(until - since)) & 1;
-/** Where the middle of the net is as it is hauled in. */
-export function netAt(boat: FishBoat, clock: number): Place {
-  const share = hauledIn(boat, clock);
-  const from = standing(boat, clock);
-  const end = off(from, bearing(from, boat.target), ABOARD);
-  return {
-    x: between([boat.target.x, end.x], share),
-    y: between([boat.target.y, end.y], share),
-  };
-}
 
 /** One that is there already, in the middle of what it does. */
 export function launch(berth: Berth, now: Moment): FishBoat {
@@ -195,18 +150,16 @@ export function launch(berth: Berth, now: Moment): FishBoat {
   const boat: FishBoat = {
     ...{ ...berth, way, speed: 0, turning: 0 },
     ...{ seat: PLACES.bow, faces: way, looks: way, does: 'waits', since: clock, until: clock },
-    ...{ throws: 0, misses: 0, target: { x: 0, y: 0 }, fish: 0, path: [], sense: 1 },
+    ...{ throws: 0, misses: 0, target: { x: 0, y: 0 }, fish: 0, asked: false, path: [], sense: 1 },
     ...{ glow: 0, shoal: undefined, dipped: -Infinity, dips: Infinity, rolls: 0 },
   };
   boat.sense = roll(boat) < 0.5 ? 1 : -1;
   boat.throws = Math.round(roll(boat, ROUND.throws));
   if (now.plan.for === 'net') {
-    // Whoever comes by finds them somewhere in the middle of it.
-    const before = roll(boat, [0, 32]);
-    const [steps, dt] = [Math.ceil(before / 0.1), 0.1];
-    boat.since = boat.until = clock - steps * dt;
-    for (let i = 1; i <= steps; i++)
-      step(boat, { ...now, clock: clock - (steps - i) * dt, dt, heard: undefined });
+    // Whoever comes by finds them somewhere in the middle of it, by steps of a second.
+    boat.since = boat.until = clock - Math.round(roll(boat, [0, 32]));
+    for (let at = boat.since + 1; at <= clock; at++)
+      step(boat, { ...now, clock: at, dt: 1, heard: undefined });
   } else if (now.plan.for === 'lamp' || now.plan.wet) {
     boat.does = 'sits';
     boat.seat = PLACES.stern;
@@ -244,18 +197,19 @@ function aim(boat: FishBoat, now: Moment): Place | undefined {
   }
   return undefined;
 }
-function cast(boat: FishBoat, clock: number, target: Place) {
+function cast(boat: FishBoat, clock: number, target: Place, asked = false) {
   boat.target = target;
+  boat.asked = asked;
   boat.misses = 0;
   // A fish or two mostly, and now and then more of them.
   boat.fish =
     roll(boat) < ROUND.empty ? 0 : 1 + Math.floor((ROUND.fish - 0.01) * roll(boat) ** 1.6);
   begin(boat, 'twists', clock, ROUND.twists);
 }
-/** Whether they have the net over an arm, ready to throw it. */
-const ready = ({ does, since, until, seat }: FishBoat, clock: number) =>
+/** Whether they could throw the net now: they even get up from the catch for that. */
+const ready = ({ does, since, seat }: FishBoat, clock: number) =>
   Math.abs(seat - PLACES.bow) < 0.3 &&
-  (does === 'waits' || (does === 'sorts' && ramp(clock, since, until) > ROUND.bends));
+  (does === 'waits' || (does === 'sorts' && clock - since > ROUND.gathers));
 
 /**
  * The visitor clicked there: they throw the net at once if they can, that way if it is on the water
@@ -265,7 +219,8 @@ export function poked(boat: FishBoat, at: Place, now: Moment) {
   const { clock, plan } = now;
   if (boat.glow > 0.3) {
     const lamp = lampAt(boat, clock);
-    boat.shoal?.scare(clock, { x: at.x - lamp.x, y: at.y - lamp.y });
+    if (boat.shoal?.scare(clock, { x: at.x - lamp.x, y: at.y - lamp.y }))
+      now.heard?.('fish', at, true);
     return;
   }
   if (plan.for !== 'net' || !ready(boat, clock)) return;
@@ -273,7 +228,7 @@ export function poked(boat: FishBoat, at: Place, now: Moment) {
   const far = apart(from, at);
   if (Math.min(far, fromHull(boat, at)) < 1.6) {
     const target = aim(boat, now);
-    if (target) cast(boat, clock, target);
+    if (target) cast(boat, clock, target, true);
     return;
   }
   if (far > THROW.asked[1]) return;
@@ -282,7 +237,7 @@ export function poked(boat: FishBoat, at: Place, now: Moment) {
   for (const more of [0, 0.7, -0.7, 1.4, -1.4, 2.4]) {
     const target = off(from, way, Math.max(THROW.asked[0], far + more));
     if (!clears(boat, target, now)) continue;
-    cast(boat, clock, target);
+    cast(boat, clock, target, true);
     return;
   }
 }
@@ -379,7 +334,7 @@ export function step(boat: FishBoat, now: Moment) {
       break;
     case 'flies':
       if (!done) break;
-      heard?.('net', boat.target);
+      heard?.('net', boat.target, boat.asked);
       begin(boat, 'sinks', boat.until, roll(boat, ROUND.sinks));
       break;
     case 'sinks':

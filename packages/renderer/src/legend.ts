@@ -179,7 +179,7 @@ const FROG = 0x8fdc4c;
 const WILD: readonly (readonly [Known, string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
-  ['lamp-fishing', 'Lamp fishing (simulated)', '.:*:.', 0xffd58a],
+  ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
 ];
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */

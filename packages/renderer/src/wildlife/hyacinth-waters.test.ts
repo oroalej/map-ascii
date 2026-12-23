@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import type { RenderClass } from '../classes';
 import { LifeLine } from '../life/geometry';
 import { metersTo, placeAt, sceneOn, tileOn, type Land } from './frog-testing';
 import { BED, Waters, within, type Spot } from './hyacinth-waters';
@@ -56,6 +55,16 @@ it('knows which way the river flows and how far off its banks are, on the left a
   expect(waters.course(at(0, 70))).toBeUndefined();
 });
 
+it('looks for the banks past a bridge, which is not one of them', () => {
+  // A road that crosses the river at a slant, and one that runs along it on the left bank.
+  const waters = watersOn((x, y) =>
+    Math.abs(x - y) < 5 || (y < -12 && y > -20) ? 'road_mid' : land(x, y),
+  );
+  const [left, right] = waters.banks(at(-2, 12), { x: 1, y: 0 });
+  expect(Math.abs(left! - 24)).toBeLessThan(BED.step);
+  expect(Math.abs(right! - 8)).toBeLessThan(BED.step);
+});
+
 it('floats things on the river, not on the pond beside it, nor on the sea', () => {
   const waters = watersOn(land);
   const floats = (spot: Spot, on = waters) => on.floats(spot, on.course(spot)!);
@@ -90,6 +99,28 @@ it('takes a river nobody has seen to be a small one, until it is on screen', () 
   expect(Math.abs(waters.halves(at(0, 200), course)[1] - 20)).toBeLessThan(BED.step);
 });
 
+it('measures the river again once a tile that has just come has been read as well', () => {
+  const before = sceneOn(() => 'terrain', { tiles: [EAST] });
+  const waters = new Waters(before.bounds);
+  const halves = () => waters.halves(at(0, 0), waters.course(at(0, 0))!);
+  expect(waters.update(before)).toBe(true);
+  expect(halves()).toEqual([BED.half, BED.half]);
+  const after = { ...sceneOn(land), tiles: before.tiles };
+  expect(waters.update(after)).toBe(true);
+  expect(Math.abs(halves()[1] - 20)).toBeLessThan(BED.step);
+  // From then on it stays as wide as it is.
+  expect(waters.update({ ...after, read: { ...after.read! } })).toBe(false);
+});
+
+it('takes the line of a boundary down the river for no bank, but houses and trees for one', () => {
+  const lined = (wide: number) => {
+    const waters = watersOn((x, y) => (Math.abs(y - 0.2) < wide / 2 ? 'admin_city' : land(x, y)));
+    return waters.floats(at(5, 14), waters.course(at(5, 14))!);
+  };
+  expect(lined(1.2)).toBe(true);
+  expect(lined(8)).toBe(false);
+});
+
 it('finds where a river comes into the view, all across it, and not where it leaves', () => {
   const box = [-90, -70, 90, 70] as const;
   const waters = watersOn(land);
@@ -108,7 +139,7 @@ it('finds where a river comes into the view, all across it, and not where it lea
   expect(back.mouths(box).every(({ at: spot }) => spot.x === 90)).toBe(true);
   // Down across the view, it comes in at the top.
   const south = watersOn(
-    (x) => (Math.abs(x) < 10 ? 'water_river' : 'grass') as RenderClass,
+    (x) => (Math.abs(x) < 10 ? 'water_river' : 'grass'),
     river([[0, -300], [0, 300]]), // prettier-ignore
   );
   const tops = south.mouths(box);

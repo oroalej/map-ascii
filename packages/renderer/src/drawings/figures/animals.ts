@@ -381,276 +381,315 @@ $ carabao
 =
 # : p
 $ carabao-bath
-    -    _.     :     a    hh    
-   .-=-.   \    :    llhll   h   
-( (%###%)-@@> ) : a lpllppdfpll a
-   '-=-'   /    :    ddddd   h   
-     -   "'     :      a   hh    
+  .%%%%%.__.   :   llllllpccc  
+ (%######% \   :  lpppppppp c  
+(%########%@@> : lppppppppppllp
+ (%######% /   :  ppppppppd c  
+  '%%%%%'""'   :   pddddddccc  
 -
-      -- _.     :       aa hh    
-   .=--.   \    :    lhlll   h   
-- (%###%)-@@> - : a lpllppdfpll a
-   '-=-'   /    :    ddddd   h   
-    --   "'     :     aa   hh    
+  .%%%%%.__.   :   llllllpccc  
+ (%%#####% \   :  lpppppppp c  
+(%%#######%@@> : lppppppppppllp
+ (%%#####% /   :  ppppppppd c  
+  '%%%%%'""'   :   pddddddccc  
 -
- '  -    _. .  :  a  a    hh a 
-  ,.-=-.   \'  :   allhll   hp 
- -=(%###%)-@@> :  pplpllpdfpllp
- ' '-=-'   /   :  a ddddd   h  
-     -   "'    :      a   hh   
+  .%%%%%.__.   :   llllllpccc  
+ (%######%,\   :  lppppppplpc  
+(%########%%@> : lppppppppppplp
+ (%######%'/   :  ppppppppddc  
+  '%%%%%'""'   :   pddddddccc  
 -
-        ,-@'  :         hhll 
-   .-=-.  %\  :    llhll  ph 
-( (%###%)-  ) : a lpllppdf  h
-   '-=-'   '  :    ddddd   h 
-    -     -   :     a     a  
+  .%%%%%.__@'  :   llllllpccld 
+ (%######%#@\  :  lppppppplllc 
+(%########%  ) : lpppppppppd  c
+ (%######%  '  :  ppppppppd  c 
+  '%%%%%'      :   pdddddd     
 -
-    -     -   :     a     a  
-   .-=-.   .  :    llhll   h 
-( (%###%)-  ) : a lpllppdf  h
-   '-=-'  %/  :    ddddd  ph 
-        '-@.  :         hhll 
+  .%%%%%.      :   llllllp     
+ (%######%  .  :  lpppppppp  c 
+(%########%  ) : lpppppppppp  c
+ (%######%#@/  :  ppppppppddlc 
+  '%%%%%'""@.  :   pddddddccld 
 -
-  .:,-=-.:_.     :   aallhllahh    
- ':(%###%)  \:'  :  aalpllppd  haa 
-:.(%#===#%)@@> ) : aalpllhllppdpl a
- .:(%###%)  /:.  :  aadppppdd  haa 
-  ':'-=-':"'     :   aadddddahh    
+ .%%#%%%%.__.  :  llllllllpccc 
+(%#######%% \  : lpppppppppp c 
+(%#########%@@ : lpppppppppppll
+(%#######%% /  : ppppppppppd c 
+ '%%#%%%%'""'  :  pddddddddccc 
 -
-    '    :     l   
-  /-@-\  :   hhlhh 
-  ' # '  :   h p h 
- . .=. . :  a lhl a
- ( %#% ) :  l plp d
-  (###)  :   lppdp 
-   '='   :    ddd  
-    -    :     a   
+   .@.    :    llp   
+ /-%#%-\  :  cclpdcc 
+ | %#% |  :  c lpd c 
+ '%###%'  :  clppppc 
+ (%###%)  :  lpppppp 
+ (#####)  :  lpppppd 
+ (%###%)  :  ppppppd 
+  '%%%'   :   pdddd  
 -
-    '     :     l    
-  /-@-\   :   hhlhh  
-  ' # '   :   h p h  
-   .=.    :    llh   
-- (%#%) - : a lplpd a
-  (###)   :   lpppd  
- ' '=' '  :  a ddd a 
+   .@.    :    llp   
+ /-%#%-\  :  cclpdcc 
+ | %#% |  :  c lpd c 
+ '%%#%%'  :  clppppc 
+ (%%#%%)  :  lpppppp 
+ (%###%)  :  lpppppd 
+ (%###%)  :  ppppppd 
+  '%%%'   :   pdddd  
 -
-   ,'    :    pl   
-  /-@-\  :   hhlhh 
- .' # '  :  ah p h 
-   .=.   :    lhl  
-  (%#%)  :   lplpd 
- ((###)) :  alpppda
-   '='   :    ddd  
-   "|'   :    apa  
+   .@.    :    llp   
+ /-%%%-\  :  cclpdcc 
+ |,%#%,|  :  clppppc 
+ '%###%'  :  clpppdc 
+ (%###%)  :  lpppppp 
+ (#####)  :  lpppppd 
+ (%###%)  :  ppppppd 
+  '%%%'   :   pdddd  
 -
-  '@-.   :   llhh  
-  /%     :   hp    
- ( =     :  h f    
- ' .=. . :  h lhl a
-  (%#%)  :   lplpd 
- ((###)) :  alpppda
-   '='   :    ddd  
+ .@.-.    :  llpcc   
+ '%%  \   :  pdd  c  
+ | %#% '  :  c llp c 
+ '%###%   :  clpppp  
+ (%###%)  :  lpppppp 
+ (#####)  :  lpppppd 
+ (%###%)  :  ppppppd 
+  '%%%'   :   pdddd  
 -
-   .-@'  :    hhll 
-     %\  :      ph 
-     = ) :      f h
- . .=. ' :  a lhl h
-  (%#%)  :   lplpd 
- ((###)) :  alpppda
-   '='   :    ddd  
+   .-.@.  :    ccllp 
+  /  %%'  :   c  ldd 
+ ' %#% |  :  c lld c 
+  %###%'  :   lppppc 
+ (%###%)  :  lpppppp 
+ (#####)  :  lpppppd 
+ (%###%)  :  ppppppd 
+  '%%%'   :   pdddd  
 -
-   . ' .   :    a l a  
-  :/-@-\:  :   ahhlhha 
- .' '#' '. :  ah ppp ha
- :(%#=#%): :  allphppda
- ((##=##)) :  alpphppda
- :(%###%): :  alpppppda
-  '.'='.'  :   aadddaa 
-   ' : '   :    a a a  
+   .@.    :    llp   
+ /-%#%-\  :  cclpdcc 
+ |%###%|  :  clppppc 
+ (#####)  :  lpppppp 
+(%%###%%) : lpppppppp
+(%#####%) : lpppppppd
+(%%###%%) : ppppppppd
+ '%%%%%'  :  pdddddd 
 -
-        --@' :         hhll
-      -  #)| :       a  pph
-     .-%/  ' :      llpp  h
-   '/%#%) '  :    alplpd a 
-   (%#%/     :    lplpd    
- (  '-'      :  a  ddd     
-    -        :     a       
+      .--@@' :       ccclld
+      ' %#%| :       c lpdc
+   .%%##%% | :    lllllpd c
+  %######% ' :   lppppppd c
+ (%#####%    :  lppppppd   
+ (%###%'     :  pppppdd    
+  '""'       :   pddd      
 -
-        --@'   :         hhll  
-         #)| - :          pph a
-     .-%/  '   :      lhpp  h  
-    /%#%)      :     lplpd     
-   (%#%/ )     :    lplpd a    
-  . '-' '      :   a ddd a     
- -             :  a            
+      .--@@' :       ccclld
+      ' %#%| :       c lpdc
+   .%%%#%% | :    lllllpd c
+  %%#####% ' :   lppppppd c
+ (%%####%    :  lppppppd   
+ (%###%'     :  pppppdd    
+  '""'       :   pddd      
 -
-       .--@' :        phhll
-         #)| :          pph
-     .-%/  ' :      llpp  h
-    /%#%) '  :     lplpd a 
- .-(%#%/     :  pplplpd    
-  ' '-'      :   a ddd     
-   '         :    a        
+      .--%@' :       ccclld
+      ',%#%| :       cllpdc
+   .%%##%%,| :    llllpppdc
+  %######% ' :   lppppppd c
+ (%#####%    :  lppppppd   
+ (%###%'     :  pppppdd    
+  '""'       :   pddd      
 -
-         '   :          l  
-       /-@-\ :        hhlhh
-       ' # ' :        h p h
-     .-%/ .  :      llfp a 
-   '/%#%)    :    alplpd   
-   (%#%/     :    lplpd    
- (  '-'      :  a  ddd     
-    -        :     a       
+      .-.@.  :       ccllp 
+     /  %%'\ :      c  lpdc
+   .%%##%% | :    lllllpd c
+  %######% ' :   lppppppd c
+ (%#####%    :  lppppppd   
+ (%###%'     :  pppppdd    
+  '""'       :   pddd      
 -
-          _.  :           hh 
-     .-%.   \ :      llpp   h
-   '/%#%)-@@> :    alplpdfpll
-   (%#%/    / :    lplpd    h
- (  '-'   "'  :  a  ddd   hh 
-    -         :     a        
+             :             
+      .--.   :       cccc  
+   .%%##%.@@ :    lllllllll
+  %######%%' :   lppppppddd
+ (%#####% /  :  lppppppd c 
+ (%###%'"'   :  pppppddcc  
+  '""'       :   pddd      
 -
-     .  '--@' :      a  ahhll
-    ':.-.#)|. :     aalllppha
-   '/%##%)/': :    alpplpdhaa
-  :/%#=#%).   :   alpphppda  
- .(%#=#%/':   :  alpphppdaa  
- :(%##%/'     :  alppppda    
-  '.--'.'     :   addddap    
+      .--@@' :       ccclld
+   .%% %#%|) :    llp lldcc
+  %%####%%|' :   lppplppdcc
+ (%#######%' :  lpppppppppd
+ (%######%   :  lpppppppd  
+ (%%##%%'    :  ppppppdd   
+  '%%%'      :   pdddd     
 =
- .=._.  :  lhlhh 
-(%#%)@> : lplpdpl
- '='"'  :  dddhh 
+ .%%%._\ :  llllpcc
+(%###%%@ : lppppppl
+ '%%%'"/ :  pddddcc
 -
- =-._.  :  hllhh 
-(%#%)@> : lplpdpl
- '-="'  :  dddhh 
+ .%%%._\ :  llllpcc
+(%%##%%@ : lppppppl
+ '%%%'"/ :  pddddcc
 -
-  .=._,   :   lhlhh  
--=(%#%)@> : pplplpdpl
-  '='"'   :   dddhh  
+ .%%%.,\ :  lllllpc
+(%###%%@ : lpppppdl
+ '%%%'"/ :  pddddcc
 -
- .=.-@  :  lhlhl 
-(%#%)=\ : lplpdph
- '='  ' :  ddd  h
+ .%%%._@ :  llllpcl
+(%###%%) : lpppppdc
+ '%%%' ' :  pdddd c
 -
- .=.  . :  lhl  h
-(%#%)=/ : lplpdph
- '='-@  :  dddhl 
+ .%%%. . :  llllp c
+(%###%%) : lpppppdc
+ '%%%'"@ :  pddddcl
 -
- .:=-._.' :  aalhlhha
-:(%#=%)@> : alplhpdpl
- '.-='"': :  aadddhha
+.%%%%._\ : lllllpcc
+(#####%@ : lppppppl
+'%%%%'"/ : pdddddcc
 -
-/@\ : hlh
-(%) : lpd
-'=' : ddd
+/-@-\ : cclcc
+'%#%' : clppc
+(%#%) : lpppp
+(###) : ppppd
+ '%'  :  pdd 
 -
-/@\ : hlh
-(#) : lhd
-'-' : ddd
+/-@-\ : cclcc
+'%#%' : clppc
+(%%%) : lpppp
+(###) : ppppd
+ '%'  :  pdd 
 -
-/@\, : hlhp
-(%)  : lpd 
-'='| : dddp
+/-@-\ : cclcc
+',#,' : clppc
+(%#%) : lpppp
+(###) : ppppd
+ '%'  :  pdd 
 -
-'@. : lhh
-/%) : hpd
-'=' : ddd
+'@-.  : llcc 
+|%#%\ : cllpc
+(%#%) : lpppp
+(###) : ppppd
+ '%'  :  pdd 
 -
-.@' : hhl
-(%\ : lph
-'=' : ddd
+ .-@' :  ccld
+/%#%| : clldc
+(%#%) : lpppp
+(###) : ppppd
+ '%'  :  pdd 
 -
-./^\. : ahlha
-:(%): : alpda
-'(=)' : alhda
- ' '  :  a a 
+/-@-\ : cclcc
+(%#%) : llplp
+(###) : lpppd
+(%#%) : lpppd
+'%%%' : pdddd
 -
-  -@' :   hll
-.%#|  : llph 
-(%/   : ldd  
+   .-@' :    ccld
+ .%##%| :  lllldc
+(%###%' : lppppdc
+ '%%"   :  pddd  
 -
-  -@' :   hll
-.#%|  : lhph 
-(%/   : ldd  
+   .-@' :    ccld
+ .%%#%| :  lllldc
+(%%##%' : lppppdc
+ '%%"   :  pddd  
 -
-   .@' :    phl
- .%#|  :  llph 
--(%/   : pldd  
+   .-@' :    ccld
+ .%##,| :  lllldc
+(%###%' : lppppdc
+ '%%"   :  pddd  
 -
-  /@\ :   hlh
-.%# ' : llp h
-(%/   : ldd  
+   /@\  :    clc 
+ .%##%) :  lllppc
+(%###%  : lppppd 
+ '%%"   :  pddd  
 -
-   _  :    h 
-.%.@> : llppl
-(%/ " : ldd h
+    _   :     c  
+ .%##.\ :  llllpc
+(%###%@ : lppppdl
+ '%%"/  :  pdddc 
 -
-  :-@' :   ahll
-.'%#|: : aalpha
-:(%/'  : aldda 
- '".   :  aaa  
+  ..-@' :   lpcld
+.%%##%| : llppldc
+(####%' : lppppdc
+'%%%"   : pdddd  
 =
-(#}> : lphl
+ .__,  :  llpc 
+(###%@ : lppppl
+ '""'  :  pddc 
 -
-(%}> : lphl
+ .__,  :  llpc 
+(%##%@ : lppppl
+ '""'  :  pddc 
 -
--(#}> : plphl
+ .__.  :  llpc 
+(##%%@ : lppppl
+ '""'  :  pddc 
 -
-  ,@ :   hl
-(#)  : lpd 
+ .__-@ :  llpcl
+(###%  : lpppp 
+ '""'  :  pddd 
+-
+ .__.  :  lllp 
+(###%  : lpppd 
+ '""-@ :  pddcl
+-
+.%%%,  : lllpc 
+(####@ : lppppl
+'%%%'  : pdddc 
+-
+/@\ : clc
+### : lpp
+'#' : ppd
+-
+/@\ : clc
+#%# : lpp
+'#' : ppd
+-
+/@\ : clc
+### : lpp
+'%' : pdd
+-
+@-. : lcc
+### : llp
+'#' : ppd
+-
+.-@ : ccl
+### : llp
+'#' : ppd
+-
+/@\ : clc
+### : lpp
+### : ppp
+-
+  -@ :   cl
+.##% : llld
+(##' : pppd
+-
+  -@ :   cl
+.#%% : llld
+(##' : pppd
+-
+  -@ :   cl
+.##, : llld
+(##' : pppd
+-
+  @. :   lc
+.##% : llpp
+(##' : pppd
+-
      :     
+.##_ : llpc
+(##@ : pppl
 -
-     :     
-(#)  : lpd 
-  '@ :   hl
--
-:(%#}>: : alpphla
--
-/^\ : hlh
-(#) : lpd
--
-/^\ : hlh
-(%) : lpd
--
-/^) : hlh
-(#) : lpd
--
-^.  : lh 
-(#) : lpd
--
- .^ :  hl
-(#) : lpd
--
-'/^\. : ahlha
-:(#): : alpda
--
- -@ :  hl
-(#' : lpd
--
- -@ :  hl
-(%' : lpd
--
- .@ :  hl
-(#' : lpd
--
- ^, :  lh
-(#' : lpd
--
- _  :  h 
-(#> : lpl
--
-.'-@' : aahla
-:(#': : alpda
+ .-@ :  ccl
+%### : lllp
+(##% : pppd
 =
-(#} : lph
+(##@ : lppl
 -
- ^  :  h 
-(#) : lpd
+ @  :  l 
+### : lpd
 -
- @ :  h
-(# : lp
+ #@ :  pl
+##  : lp 
 =
-# : p
+## : lp
 $ maya
  , :  p
 -o : da
@@ -1026,16 +1065,17 @@ c : a
 -
 & : p
 -
- o :  a
-#  : p 
+#o : pa
 -
- c :  a
-#  : p 
+#c : pa
 -
- . :  b
-#  : p 
+#, : pb
 -
-.# : ap
+#' : pa
+=
+% : p
+-
+, : p
 =
 % : p
 -

@@ -29,7 +29,7 @@ import {
  * and how far ahead of and behind the others they fly, rad; how soon they turn, 1/s; and after how
  * long the first come down, and how much later each of the next, s.
  */
-export const FLY = {
+const FLY = {
   wave: 8,
   off: 2.2,
   fan: 1.9,
@@ -61,6 +61,7 @@ export function takeOff(bird: Pigeon, clock: number, mode: 'round' | 'leave') {
   bird.goal = bird.grain = undefined;
   bird.bolt = Infinity;
   bird.since = clock;
+  bird.until = bird.lands;
   bird.vx = Math.cos(bird.exit) * FLY.off;
   bird.vy = Math.sin(bird.exit) * FLY.off;
 }
@@ -81,7 +82,7 @@ export function startle(flock: Flock, clock: number, from: Spot, heading: number
       // Away from it in a wide fan, those at the sides out to the sides: no two the same way.
       const aside = turnTo(heading, bearing(from, bird));
       bird.exit = heading + clamp(FLY.fan * aside + roll(bird, [-0.35, 0.35]), 2.2);
-      bird.until = clock + FLY.up + FLY.next * (i ^ 1) + roll(bird, [0, 0.35]);
+      bird.lands = clock + FLY.up + FLY.next * (i ^ 1) + roll(bird, [0, 0.35]);
     });
 }
 /** They all go for good, one after another; `heading` is where to. */
@@ -94,19 +95,12 @@ export function dismiss(flock: Flock, clock: number, heading: number) {
     else [bird.mode, bird.bolt] = ['leave', Infinity];
   });
 }
-/** They come back from outside the view, in ones and twos. */
-export function recall(flock: Flock, clock: number, { view }: Now) {
+/** They come back, in ones and twos. */
+export function recall(flock: Flock, clock: number) {
   flock.birds.forEach((bird, i) => {
     bird.bolt = Infinity;
     if (bird.mode === 'leave') [bird.mode, bird.since, bird.until] = ['round', clock, clock + 1];
-    if (bird.mode !== 'away') return;
-    bird.until = clock + FLY.next * 3 * (i ^ 1) + roll(bird, [0, 0.8]);
-    const [cos, sin] = [Math.cos(bird.exit), Math.sin(bird.exit)];
-    const far = Math.min(
-      ((cos < 0 ? view[0] : view[2]) - flock.middle.x) / cos,
-      ((sin < 0 ? view[1] : view[3]) - flock.middle.y) / sin,
-    );
-    bird.from = off(flock.middle, bird.exit, Math.max(20, far + OUTSIDE));
+    if (bird.mode === 'away') bird.until = clock + FLY.next * 3 * (i ^ 1) + roll(bird, [0, 0.8]);
   });
 }
 
@@ -197,7 +191,11 @@ export function fly(flock: Flock, bird: Pigeon, now: Now, stays: boolean) {
     }
     case 'away':
       if (!stays || clock < bird.until) return;
-      Object.assign(bird, bird.from);
+      // From outside the view, wherever that is by now.
+      for (let far = 20; far < 500; far += 8) {
+        Object.assign(bird, off(flock.middle, bird.exit, far));
+        if (outside(bird, view)) break;
+      }
       bird.way = bearing(bird, flock.middle);
       [bird.vx, bird.vy] = [Math.cos(bird.way) * 8, Math.sin(bird.way) * 8];
       bird.goal = spotBy(flock, bird, flock.middle, ROAM * 0.8, now);

@@ -21,7 +21,9 @@ import {
   own,
   part,
   poked,
+  taken,
   type Clump,
+  type Hull,
 } from './hyacinth-drift';
 import { drawClump } from './hyacinth-look';
 import {
@@ -36,24 +38,32 @@ import {
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 export const HYACINTHS = {
-  /** River to each clump, m2, and how many are shown at most. */
-  each: 450,
-  most: 14,
-  /** Where a character covers more ground than this, m, there are none: from zoom 18 on. */
+  /** River to each clump, m2, and how many are shown at most: a few, not many. */
+  each: 700,
+  most: 10,
+  /**
+   * Where a character covers more ground than this, m, there are none: from zoom 18 on; and how many
+   * times that is until the last of them have had the time to go.
+   */
   far: 1.95,
-  /** From how many characters long one shows. */
-  least: 1.15,
-  /** The share that are whole mats, and how long those are and the others, m, the rarest first. */
-  mats: 0.14,
-  sizes: { mats: [4.5, 3], others: [2, 0.8] },
+  going: 1.25,
+  /** From how many characters long one shows: what is smaller reads as stray punctuation. */
+  least: 3.1,
+  /**
+   * The share that are whole mats, and how long those are and the others, m, the rarest first; and up
+   * to what share of the river's width one is, or it would dam a narrow one.
+   */
+  mats: 0.25,
+  sizes: { mats: [7.5, 4.2], others: [4, 2] },
+  narrow: 0.35,
   /** How far around the view they drift, m: there they come and go. */
   margin: 30,
   /**
-   * So many px of the map at this zoom are a cell of their lattice, about 21 m a side in the tropics:
+   * So many px of the map at this zoom are a cell of their lattice, about 26 m a side in the tropics:
    * as much river as one has, so they lie evenly from the start.
    */
   zoom: 13,
-  cell: 2.25,
+  cell: 2.75,
   /** How far the view moves before new ground is looked at, m. */
   moves: 8,
   /** How soon after another the next one comes in, of the time it takes the river on average. */
@@ -74,13 +84,16 @@ export function sizeOf(rank: number): number {
     ? between(sizes.mats, rank / mats)
     : between(sizes.others, (rank - mats) / (1 - mats));
 }
-/** The share of them that shows where a character covers so many m. */
-export function shareAt(wide: number): number {
-  const { mats, sizes, least, far } = HYACINTHS;
-  if (wide > far) return 0;
-  const [most, small] = sizes.others;
-  return Math.min(1, mats + (1 - mats) * Math.max(0, (most - least * wide) / (most - small)));
+/** The share of them that is longer than so many m: `sizeOf` the other way round. */
+export function rankOf(size: number): number {
+  const { mats, sizes } = HYACINTHS;
+  const past = ([most, least]: readonly [number, number]) =>
+    Math.min(1, Math.max(0, (most - size) / (most - least)));
+  return mats * past(sizes.mats) + (1 - mats) * past(sizes.others);
 }
+/** The share of them that shows where a character covers so many m. */
+export const shareAt = (wide: number) =>
+  wide > HYACINTHS.far ? 0 : rankOf(HYACINTHS.least * wide);
 
 /** A place in the lattice where there is one when the view first comes there. */
 type Cell = Spot & {
@@ -111,6 +124,8 @@ export class Hyacinths implements Troop {
   private tiles: readonly LifeTile[] | undefined;
   private read: ClassRead | undefined;
   private wide = 0;
+  /** Whether the map comes from further off than that, where there were none. */
+  private afar = false;
   private crowd = 1;
   /** The share of them that shows, and since when it is no longer more. */
   private shows = 0;
@@ -130,8 +145,9 @@ export class Hyacinths implements Troop {
     this.poked = undefined;
     this.clock = clock;
     this.time = scene.time;
-    if (wide > HYACINTHS.far || (!read && !this.waters)) {
+    if (wide > HYACINTHS.far * HYACINTHS.going || (!read && !this.waters)) {
       if (this.waters) this.clear();
+      this.afar = wide > HYACINTHS.far;
       return NOTHING;
     }
     if (gone < 0 || gone > GAP) this.clear();
@@ -139,6 +155,7 @@ export class Hyacinths implements Troop {
     const view = waters.boxOf(scene.bounds);
     const { margin, moves } = HYACINTHS;
     const box: Box = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
+    const hulls = hullsIn(scene.agents, waters).filter((hull) => within(hull, box, hull.long));
     const moved = !this.box || box.some((side, i) => Math.abs(side - this.box![i]!) > moves);
     if (
       moved ||
@@ -147,12 +164,11 @@ export class Hyacinths implements Troop {
       scene.crowd !== this.crowd ||
       Math.abs(Math.log2(wide / this.wide)) > 0.05
     )
-      this.look(scene, waters, box, view);
+      this.look(scene, waters, box, view, hulls);
 
     if (at) for (const clump of this.clumps) poked(clump, waters.to(at), clock);
     const steps = gone > 0 && gone <= GAP ? Math.ceil(gone / STEP) : 0;
-    if (this.clumps.length) {
-      const hulls = hullsIn(scene.agents, waters).filter((hull) => within(hull, box, hull.long));
+    if (this.clumps.length)
       for (let i = 1; i <= steps; i++) {
         const [now, dt] = [clock - gone + (i * gone) / steps, gone / steps];
         for (const clump of this.clumps) {
@@ -161,7 +177,6 @@ export class Hyacinths implements Troop {
         }
         part(this.clumps, dt);
       }
-    }
     this.sort(box, passed);
     if (steps) this.enter(waters, box, clock);
 
@@ -181,19 +196,18 @@ export class Hyacinths implements Troop {
   }
 
   /** Finds the river in the view and around it, and what has always been on the part that is new. */
-  private look(scene: WildScene, waters: Waters, box: Box, view: Box) {
+  private look(scene: WildScene, waters: Waters, box: Box, view: Box, hulls: readonly Hull[]) {
     const { clock, wide, tiles, read, crowd } = scene;
     const { zoom, each, most } = HYACINTHS;
     const { box: before } = this;
-    const first = ![...this.cells.values()].some(({ taken }) => taken);
     const shows = shareAt(wide);
     const closer = shows > this.shows;
     if (shows < this.shows) this.fewer = clock;
     const fresh = tiles !== this.tiles;
-    if (this.box?.some((side, i) => Math.abs(side - box[i]!) > 1) || fresh) this.mouths = undefined;
+    if (waters.update(scene) || this.box?.some((side, i) => Math.abs(side - box[i]!) > 1))
+      this.mouths = undefined;
     [this.box, this.tiles, this.read] = [box, tiles, read];
     [this.wide, this.crowd, this.shows] = [wide, crowd, shows];
-    waters.update(scene);
 
     const [[x0, y0], [x1, y1]] = [box.slice(0, 2), box.slice(2)].map(([x, y]) =>
       project(...waters.from({ x: x!, y: y! }), zoom).map((px) => px / HYACINTHS.cell),
@@ -214,14 +228,17 @@ export class Hyacinths implements Troop {
         // Too small for the view, unless it has just been there.
         if (rank >= shows && !(kept && known?.taken)) continue;
         if (sample(seed, 1, 401) >= crowd) continue;
-        const one = known ?? this.sow(waters, seed, rank, col, row, (at) => within(at, box));
+        const one = known ?? this.sow(waters, seed, rank, col, row, box);
         if (!one) continue;
         if (!known || fresh) one.course = waters.course(one);
-        if (!one.taken) one.wet = !!one.course && waters.floats(one, one.course);
+        if (!one.taken) {
+          one.wet = !!one.course && waters.floats(one, one.course);
+          one.rank = one.wet ? this.fits(rank, waters.halves(one, one.course!)) : rank;
+        }
         // Closer, there is room for more of them.
         if (wide < 0.93 * one.over) one.over = 0;
         cells.set(key, one);
-        if (!one.wet || rank >= shows) continue;
+        if (!one.wet || one.rank >= shows) continue;
         wanted++;
         if (one.taken || one.over) continue;
         born.push(one);
@@ -240,10 +257,16 @@ export class Hyacinths implements Troop {
         continue;
       }
       one.taken = true;
+      if (taken(one, sizeOf(one.rank), hulls)) continue;
       // It comes with its ground, but where that has been in the view it spreads there.
-      const there = first || !within(one, view, 5) || !within(one, before!);
+      const there = before ? !within(one, view, 5) || !within(one, before) : !this.afar;
       if (this.add(waters, one, one.course!, one.seed, one.rank, +there)) count++;
     }
+  }
+
+  /** How rare one is that finds so much room to its left and right: no larger than the river lets it. */
+  private fits(rank: number, [left, right]: readonly [number, number]): number {
+    return Math.max(rank, rankOf(HYACINTHS.narrow * (left + right)));
   }
 
   private sow(
@@ -252,7 +275,7 @@ export class Hyacinths implements Troop {
     rank: number,
     col: number,
     row: number,
-    inside: (at: Spot) => boolean,
+    box: Box,
   ): Cell | undefined {
     const at = waters.to(
       unproject(
@@ -261,7 +284,7 @@ export class Hyacinths implements Troop {
         HYACINTHS.zoom,
       ),
     );
-    if (!inside(at)) return undefined;
+    if (!within(at, box)) return undefined;
     return { ...at, seed, rank, course: undefined, wet: false, taken: false, over: 0 };
   }
 
@@ -286,11 +309,11 @@ export class Hyacinths implements Troop {
       : [Math.max(0.5, left + course.aside), Math.max(0.5, right - course.aside)];
     const clump: Clump = {
       ...{ x: at.x, y: at.y, id: ++this.serial, seed, rank, size },
-      kind: rank < HYACINTHS.mats ? 2 : size > 1.35 ? 1 : 0,
+      kind: rank < HYACINTHS.mats ? 2 : size > 2.8 ? 1 : 0,
       ...{ vx: 0, vy: 0, flow: { x: course.x, y: course.y }, course },
       ...{ room: banks, felt: [...banks], lane: 0, seeks: 0, caught: false, until: 0, dodges: 0 },
       ...{ feels: 0, wet: undefined, dry: clock, way: 0, bobs: 0, stir: 0 },
-      ...{ grown, goes: false, torn: undefined },
+      ...{ gives: 1, gave: -Infinity, grown, goes: false, torn: undefined },
     };
     // Everything about it is under way by now.
     feel(clump, waters, clock);
@@ -361,7 +384,8 @@ export class Hyacinths implements Troop {
       let at = dice(1 + i) * inflow;
       const mouth = mouths.find(({ inflow }) => (at -= inflow) <= 0) ?? mouths[0]!;
       const seed = Math.floor(dice(9) * 0x100000000);
-      const rank = dice(10) * this.shows;
+      const rank = this.fits(dice(10) * this.shows, mouth.room);
+      if (rank >= this.shows) continue;
       if (this.add(waters, mouth.at, mouth.course, seed, rank, 1, mouth.room)) return;
     }
     this.next = clock + 2;
@@ -372,6 +396,7 @@ export class Hyacinths implements Troop {
   }
   clear() {
     this.waters = undefined;
+    this.afar = false;
     this.clumps = [];
     this.cells = new Map();
     this.box = this.tiles = this.read = this.mouths = this.poked = undefined;

@@ -5,7 +5,8 @@
  */
 import { localMetricProjection } from '@atlas/shared';
 import { drawSeedOf, sample } from '../life/exhaust';
-import { SHIRT_PAINTS, type PersonLook } from '../life/people';
+import type { PersonLook } from '../life/people';
+import { Paint } from '../life/vehicles';
 import { between } from '../touch/ink';
 import { flockAt, scatter, stepFlock } from './flock';
 import {
@@ -29,14 +30,14 @@ import { wayOut } from './way-out';
 
 const FEEDERS = {
   /** How many pigeons there are. */
-  size: [14, 20],
+  size: [11, 15],
   /**
    * How far behind the middle of the round whoever feeds them stands, m, and how far ahead of it the
    * middle of the flock is; and how far to the side of that the child waits.
    */
-  stands: 2.2,
+  stands: 2,
   middle: 0.4,
-  waits: 3.9,
+  waits: 3.4,
   /** This share of them is an elder. */
   elders: 0.35,
 } as const;
@@ -47,10 +48,10 @@ const FEEDERS = {
  * is another.
  */
 const HANDFUL = {
-  every: [5, 9],
+  every: [9, 14],
   grains: [6, 10],
-  far: [1.7, 3.5],
-  wide: 0.62,
+  far: [1.8, 3],
+  wide: 0.42,
   leaves: 0.3,
   arm: 0.9,
   flies: 0.13,
@@ -60,17 +61,21 @@ const HANDFUL = {
 } as const;
 /**
  * The child: how long until they run through the flock, s, and at first sight; how close they are to
- * the first of them as it goes up, m; how long they hop about on the other side, s; and how long they
- * stand in between, while they wait, and how far they shift, m.
+ * the first of them as it goes up, m, and how fast at least, m/s, as some are as close while the child
+ * only waits; how long they hop about on the other side, s; and how long they stand in between, while
+ * they wait, and how far they shift, m.
  */
 const CHILD = {
   every: [50, 90],
-  first: [12, 45],
-  scares: 2,
+  first: [9, 22],
+  scares: 1.4,
+  fast: 2.5,
   hops: [2.4, 3.8],
   stands: [4, 10],
-  shifts: 0.6,
+  shifts: 0.4,
 } as const;
+/** Shirts that nobody takes for a pigeon: neither white nor blue. */
+const SHIRTS = [Paint.red, Paint.yellow, Paint.green, Paint.orange, Paint.purple, Paint.pink];
 /** On foot: m/s about the place, home in the rain, and in a run; m/s²; rad/s; and m a step. */
 export const PACE = {
   strolls: 0.7,
@@ -84,8 +89,8 @@ export const PACE = {
 /** One of them coos no sooner than so many seconds after another did. */
 const COO = [4.5, 14] as const;
 
-/** For so long, s, they have been at it at first sight, long enough that they peck at a handful. */
-export const BEFORE = 4.5;
+/** For so long, s, they have been at it at first sight, which is until a handful lies there. */
+export const BEFORE = 0.7;
 
 export type Person = Spot & {
   seed: number;
@@ -127,9 +132,8 @@ export type Party = {
   runs: number;
   scared: boolean;
   coos: number;
-  /** Whether they stay; and whether anybody has seen the place yet. */
+  /** Whether they stay, or go home. */
   stays: boolean;
-  seen: boolean;
   /** The frame's cues, which only those get that are there. */
   cues: WildCue[];
 };
@@ -219,7 +223,8 @@ function play(party: Party, clock: number) {
       return;
     case 'runs': {
       const near = (bird: Spot) => apart(bird, child) < CHILD.scares;
-      if (!party.scared && birds.some((bird) => bird.mode === 'ground' && near(bird))) {
+      const scares = child.pace > CHILD.fast && !party.scared;
+      if (scares && birds.some((bird) => bird.mode === 'ground' && near(bird))) {
         party.scared = true;
         startle(flock, clock, child, child.way);
       }
@@ -239,8 +244,14 @@ function outOf({ from, axis }: Party, at: Spot, { read, wide }: WildScene): Spot
   const out = wayOut(from([at.x, at.y]), read, wide);
   return out ? { x: at.x + out.x, y: at.y + out.y } : off(at, axis, 60);
 }
+/** Nobody is there yet: they come from out of sight (`keep`). */
+export function dispersed(party: Party) {
+  party.stays = false;
+  party.feeder.gone = party.child.gone = true;
+  for (const bird of party.flock.birds) bird.mode = 'away';
+}
 /** The feeder goes home with the child, or comes back with them. */
-export function keep(party: Party, stays: boolean, scene: WildScene, now: Now) {
+export function keep(party: Party, stays: boolean, scene: WildScene) {
   if (party.stays === stays) return;
   const { feeder, child, flock, home } = party;
   const { clock } = scene;
@@ -256,7 +267,8 @@ export function keep(party: Party, stays: boolean, scene: WildScene, now: Now) {
     party.throws = clock + apart(feeder, home) / PACE.goes + 2;
     party.runs = Math.max(party.runs, party.throws + 20);
     party.until = party.throws;
-    recall(flock, party.throws, now);
+    // The first are there for the first handful.
+    recall(flock, Math.max(clock, party.throws - 3));
     return;
   }
   const end = outOf(party, feeder, scene);
@@ -305,11 +317,13 @@ export function meet(plaza: Plaza, at: LngLat, clock: number, crowd: number): Pa
   const side = sample(seed, 0, 254) < 0.5 ? 1 : -1;
   const axis = way + Math.PI / 2 + between([-0.22, 0.22], sample(seed, 0, 255));
   const elder = sample(seed, 0, 256) < FEEDERS.elders;
+  // The two never wear the same.
+  const shirt = Math.floor(sample(seed, 0, 258) * SHIRTS.length);
   type Look = Pick<Person['look'], 'figure' | 'kind'>;
   const someone = (i: number, look: Look, place: Spot): Person => ({
     ...place,
     ...{ seed: Math.floor(sample(seed, i, 257) * 0x100000000), drawSeed: drawSeedOf(seed, 97 + i) },
-    look: { ...look, paint: SHIRT_PAINTS[Math.floor(sample(seed, i, 258) * SHIRT_PAINTS.length)]! },
+    look: { ...look, paint: SHIRTS[(shirt + 2 * i) % SHIRTS.length]! },
     ...{ way: bearing(place, middle), bearing: bearing(place, middle), pace: 0, walked: 0 },
     ...{ goal: undefined, speed: 0, hands: -Infinity, gone: false, rolls: 0 },
   });
@@ -317,9 +331,9 @@ export function meet(plaza: Plaza, at: LngLat, clock: number, crowd: number): Pa
   const child = someone(1, { figure: 'child' }, off(middle, axis, side * FEEDERS.waits));
   return {
     ...{ plaza, at, to, from, flock, feeder, child, home, side, axis },
-    ...{ throws: clock + 0.5, leaves: Infinity, aim: way },
+    ...{ throws: clock, leaves: Infinity, aim: way },
     ...{ does: 'waits', until: clock, scared: false },
     runs: clock + BEFORE + roll(child, CHILD.first),
-    ...{ coos: clock + BEFORE + roll(feeder, [1, 5]), stays: true, seen: false, cues: [] },
+    ...{ coos: clock + BEFORE + roll(feeder, [1, 5]), stays: true, cues: [] },
   };
 }
