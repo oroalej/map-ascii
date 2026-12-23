@@ -18,9 +18,9 @@ export type Pen = {
   night: number;
   wind: WindNow | null;
   /** `glows`: it shines by itself in the dark, like a lit window. */
-  mark(glyph: string, across: number, down: number, color: number, glows?: boolean): void;
+  mark: (glyph: string, across: number, down: number, color: number, glows?: boolean) => void;
   /** A small brown bird on the wing, heading so far east and south; `wings` counts their beats. */
-  bird(across: number, down: number, heading: readonly [number, number], wings: number): void;
+  bird: (across: number, down: number, heading: readonly [number, number], wings: number) => void;
 };
 
 /**
@@ -34,9 +34,9 @@ export type Touch = {
   /** How long it takes in all. */
   seconds: number;
   layer: TouchLayer;
-  draw?(pen: Pen): void;
-  /** How hard the tree that stands over `at` shakes, 0-1, `age` seconds after the click. */
-  shake?(age: number): number;
+  draw?: (pen: Pen) => void;
+  /** How far the tree that stands over `at` leans, -1 left to 1 right, `age` seconds after the click. */
+  shake?: (age: number) => number;
   /** An emoji bubble over `at`, between two ages, so many characters up. */
   bubble?: { mood: EmojiMood; subject?: EmojiSubject; from: number; to: number; up?: number };
 };
