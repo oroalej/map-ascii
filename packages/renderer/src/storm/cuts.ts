@@ -42,8 +42,8 @@ export const CUTS = {
   /** How often the line spits sparks, and how often it crackles while they work on it. */
   spits: [5, 11],
   crackles: [2.5, 5],
-  /** How much of the view at each edge is left out: there are menus over it. */
-  edge: 0.22,
+  /** How much of the view at each edge is left out, as there may be a menu over it; and if there is nothing within that. */
+  edges: [0.32, 0.18],
   /** How far from its lamp a pole may be, and how far beside the middle of its street, m. */
   reach: 22,
   beside: [1.5, 14],
@@ -102,8 +102,8 @@ type Fault = {
 
 const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: LngLat) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
-function inner([west, south, east, north]: LngLatBounds): LngLatBounds {
-  const [x, y] = [CUTS.edge * (east - west), CUTS.edge * (north - south)];
+function inner([west, south, east, north]: LngLatBounds, edge: number): LngLatBounds {
+  const [x, y] = [edge * (east - west), edge * (north - south)];
   return [west + x, south + y, east - x, north - y];
 }
 
@@ -191,7 +191,9 @@ export class Cuts {
     const { time, now, moment, bounds } = scene;
     const { power, streets, stir, report } = this.grid;
     const tiles = streets();
-    const line = this.choose(inner(bounds), tiles);
+    const [near, further] = CUTS.edges;
+    const line =
+      this.choose(inner(bounds, near), tiles) ?? this.choose(inner(bounds, further), tiles);
     if (!line) {
       this.notBefore = time + CUTS.again;
       return;
@@ -229,11 +231,10 @@ export class Cuts {
         power.mayCut(fixture)
       )
         lamps.push(fixture);
+    if (!lamps.length) return undefined;
     const near = poles().flatMap(({ utilities = [] }) =>
       utilities.flatMap((record) =>
-        record.kind === 'pole' && !record.pole.partner && within(view, record.pole.at)
-          ? [record.pole]
-          : [],
+        record.kind === 'pole' && !record.pole.partner ? [record.pole] : [],
       ),
     );
     const dice = ({ lamp: { base } }: Line) =>

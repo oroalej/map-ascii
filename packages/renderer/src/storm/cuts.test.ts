@@ -54,7 +54,7 @@ beforeEach(() => {
   report.mockClear();
   crackled.mockClear();
   power = new Power();
-  fixtures = [post(0), post(60), post(-60)];
+  fixtures = [post(0), post(45), post(-45)];
   poles = [];
   touches = [];
   scene = {};
@@ -177,13 +177,13 @@ describe('where it comes down', () => {
   const where = () => (first(), power.outage?.fault && to(power.outage.fault.at).map(Math.round));
 
   it('is at a pole near a lamp, one with a transformer before all, and never a drop pole', () => {
-    poles = [pole(70), pole(-50, 0, { transformer: true }), pole(2, 0, { partner: 'x' })];
-    expect(where()).toEqual([-50, 0]);
+    poles = [pole(55), pole(-35, 0, { transformer: true }), pole(2, 0, { partner: 'x' })];
+    expect(where()).toEqual([-35, 0]);
     run(20);
     const { at, street } = cuts.call!;
-    expect(to(at).map(Math.round)).toEqual([-50, 0]);
-    expect(to(street).map(Math.round)).toEqual([-50, -4]);
-    expect(power.outage!.lamp).toEqual(post(-60).base);
+    expect(to(at).map(Math.round)).toEqual([-35, 0]);
+    expect(to(street).map(Math.round)).toEqual([-35, -4]);
+    expect(power.outage!.lamp).toEqual(post(-45).base);
   });
 
   it('is at a lamp where there are no poles, or none beside its own street', () => {
@@ -196,10 +196,15 @@ describe('where it comes down', () => {
 
   it('is well in view, at a lamp that burns, in a block without a traffic light', () => {
     // At the edge, under the menu; broken; and with a signal in the block, which takes 110 m at most.
-    fixtures = [post(120), post(0, 80), post(0, 0, LampState.dead), post(-60), signal(-100)];
+    fixtures = [post(120), post(0, 80), post(0, 0, LampState.dead), post(-40), signal(-100)];
     expect(first()).toBeUndefined();
     fixtures = [...fixtures, post(75)];
     expect(where()).toEqual([75, 0]);
+  });
+
+  it('is nearer to the middle if there is a lamp', () => {
+    fixtures = [80, -80, 85, -85, 90, -90, 50].map((x) => post(x));
+    expect(where()).toEqual([50, 0]);
   });
 });
 
