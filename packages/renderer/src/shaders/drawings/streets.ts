@@ -142,7 +142,7 @@ float drift(ivec2 at) {
 // A blade that the air presses on leans, and lies flat at the crest of a gust; the short ones only that.
 int bent(int blade, vec2 press, float push) {
   if (push < 0.16 || (blade == '.' && push < 0.62)) return blade;
-  return abs(press.x) < 0.4 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
+  return abs(press.x) < 0.3 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
 }
 // The ring over this character, if any: how far from its middle, and how wide it has opened.
 vec3 opened = vec3(99.0);
