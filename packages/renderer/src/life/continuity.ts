@@ -368,6 +368,13 @@ export function projectMover(
       signal: m.routing.signal,
       indicating: false,
     };
+    const crew = m.service?.next,
+      on = crew?.life === target ? crew.streets.indexOf(s.line * 2 + (dir === 1 ? 0 : 1)) : -1;
+    if (on >= 0)
+      preview.routing = {
+        ...preview.routing,
+        route: { from: m.routing.turns, exits: crew!.streets.slice(on + 1) },
+      };
     const plan = m.routing.plan;
     const exitId = plan && source.geo.lineIds?.[plan.exit >> 1];
     if (plan && exitId && plan.line === m.line && plan.dir === m.dir) {
