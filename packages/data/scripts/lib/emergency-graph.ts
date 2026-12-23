@@ -7,6 +7,7 @@ import {
 } from '@atlas/shared';
 import type { AtlasFeature } from '../03-normalize';
 import { localFrame } from './geo';
+import { OPEN_ID_PREFIX } from './open-buildings';
 import { lines } from './road-geometry';
 
 type Segment = { a: number; b: number; flow: -1 | 0 | 1; road: string };
@@ -307,8 +308,10 @@ export function buildEmergencyGraph(
   const targets: EmergencyTarget[] = [],
     cells = new Set<string>(),
     excluded = new Set(config.exclude);
-  for (const feature of [...features].sort((a, b) =>
-    a.properties.id.localeCompare(b.properties.id),
+  // Mapped buildings first: a machine-mapped one only stands in where a cell has no other.
+  const machineMapped = (f: AtlasFeature) => Number(f.properties.id.startsWith(OPEN_ID_PREFIX));
+  for (const feature of [...features].sort(
+    (a, b) => machineMapped(a) - machineMapped(b) || a.properties.id.localeCompare(b.properties.id),
   )) {
     if (excluded.has(feature.properties.id)) continue;
     const p = feature.properties;
