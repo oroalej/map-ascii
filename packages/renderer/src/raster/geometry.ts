@@ -113,6 +113,7 @@ import {
   type NearBuildings,
   type RoadPath,
 } from './road-lines';
+import { tileMarks } from './tile-marks';
 import { packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
@@ -275,6 +276,8 @@ export type TileGeometry = GroundGeometry & {
   trees?: Float32Array;
   /** The buildings' walls (raster/wall-records.ts), for the shadow layer (shadows.ts). */
   walls?: Int16Array;
+  /** Where its street paint and other small things are (raster/tile-marks.ts), for the legend. */
+  marks?: Float32Array;
   /** Whether any of it is mapped woods, which the tree layer fills. */
   woods?: true;
   /**
@@ -1691,7 +1694,7 @@ export function buildTileGeometry(
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         for (const { polygon, points, triangles, pieces: partition } of polygons) {
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT)) walls.push(n);
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0)) walls.push(n);
           if (
             fireworks &&
             !isRegion &&
@@ -1997,8 +2000,14 @@ export function buildTileGeometry(
     points: g.points.finish(),
   });
   const seasonal = rawSeasonal.length ? encodeSeasonalPayload(rawSeasonal) : undefined;
-  return {
+  const own = {
     ...finish(main),
+    ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
+  };
+  const marks = tileMarks(own);
+  return {
+    ...own,
+    ...(marks ? { marks } : {}),
     crowns: {
       ...crowns.finish(),
       indices: Uint32Array.from(crowns.indices),
@@ -2006,7 +2015,6 @@ export function buildTileGeometry(
       surfaceSize: 4,
     },
     ...(trees.length ? { trees: packTrees(trees) } : {}),
-    ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
     ...(woods ? { woods } : {}),
     region: finish(regional),
     labels,
@@ -2051,6 +2059,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
     if (roads) out.push(roads.records.buffer as ArrayBuffer);
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
+  if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

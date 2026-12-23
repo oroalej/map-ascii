@@ -41,6 +41,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { MARK_STRIDE, TileMark } from './tile-marks';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
   extent,
@@ -1228,6 +1229,10 @@ describe('buildTileGeometry', () => {
     expect(near.roads!.records).toHaveLength(ROAD_STRIDE);
     expect(transferables(near)).toContain(near.roads!.records.buffer);
     expect(built(13).roads).toBeUndefined();
+    // What the legend asks after goes with it, from the worker.
+    expect(near.marks![0]).toBe(TileMark.verge);
+    expect(transferables(near)).toContain(near.marks!.buffer);
+    expect(built(13).marks).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {
@@ -1338,6 +1343,11 @@ describe('buildTileGeometry', () => {
     // As high as the cells hold it, or a roof would lie in its own shadow.
     expect(house.walls![4]).toBe(7);
     expect(transferables(house)).toContain(house.walls!.buffer);
+    // A shop's are told from the others, for its awnings in the legend.
+    const shops = (walls?: Int16Array) => walls!.filter((_, i) => i % WALL_STRIDE === 5);
+    expect([...shops(house.walls)]).toEqual([0, 0, 0, 0]);
+    const shop = build({ class: 'building', height: 7.4, frontage: 'food' });
+    expect([...shops(shop.walls)]).toEqual([1, 1, 1, 1]);
     expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
     expect(build({ class: 'grass' }).walls).toBeUndefined();
     expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();
@@ -1981,7 +1991,7 @@ describe('buildTileGeometry life', () => {
     const unit = metersPerUnit(tile);
     const width = 8,
       wide = 2;
-    const { life, lines, fills } = buildTileGeometry(
+    const { life, lines, fills, marks } = buildTileGeometry(
       {
         roads: layer([
           feature(
@@ -2041,6 +2051,16 @@ describe('buildTileGeometry life', () => {
       expect(off(p)).toBeGreaterThan(width / 2 - 0.4);
       expect(off(p)).toBeLessThan(width / 2 + wide + 0.4);
     }
+    // The legend finds both along their middles, and takes no piece of the curve for a crossing's pad.
+    const marked = (kind: number) =>
+      Array.from({ length: marks!.length / MARK_STRIDE }, (_, i) =>
+        marks!.subarray(i * MARK_STRIDE, (i + 1) * MARK_STRIDE),
+      ).filter(([what]) => what === kind);
+    expect(marked(TileMark.pad)).toEqual([]);
+    const middles = marked(TileMark.sidewalk).map(([, x, y]) => ({ x: x!, y: y! }));
+    expect(middles.filter(bent).length).toBeGreaterThan(4);
+    for (const p of middles.filter(bent))
+      expect(Math.abs(off(p) - (width + wide) / 2)).toBeLessThan(0.4);
     // The carriageway that walkers keep out of has the curve too, in few pieces.
     const ground = life.areas!.filter((a) => a.kind === 'carriageway');
     expect(ground.length).toBeLessThan(8);
