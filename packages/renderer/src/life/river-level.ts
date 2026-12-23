@@ -141,10 +141,18 @@ export function edgeShift(
 }
 
 /**
- * The color a river's water leans to, and how far: brown and cloudy in the rains, clearer and a
- * little green when it is low.
+ * The color some of a river's water takes, and how much of it: brown with silt in the rains, clearer
+ * and a little green when it is low. The rest stays blue, so that it is still water from far out.
  */
-export function riverTone(river: number): [red: number, green: number, blue: number, far: number] {
+export function riverTone(river: number): [red: number, green: number, blue: number, share: number] {
   const murk = Math.min(1, Math.max(0, (river - 0.15) / 0.75));
-  return river < 0 ? [0.3, 0.85, 0.72, -0.4 * river] : [0.88, 0.66, 0.4, 0.84 * murk];
+  return river < 0 ? [0.3, 0.85, 0.72, -0.45 * river] : [0.84, 0.62, 0.38, 0.58 * murk];
 }
+/** Whether that color is in this character: it drifts in streaks. After `cellHashGlsl`. */
+export const siltGlsl = /* glsl */ `
+bool silty(ivec2 site, float share) {
+  int row = site.y & 4095;
+  float dice = float(cellHash(ivec2((site.x + 5 * (row & 3)) >> 3 & 4095, row >> 1)) & 255u) / 255.0;
+  return 0.75 * dice + 0.25 * float(cellHash(ivec2(site.x >> 1 & 4095, row)) & 255u) / 255.0 < share;
+}
+`;

@@ -63,7 +63,7 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
 }
 
 /** How differently one kind's trees go through its year, and from how little left they are bare. */
-const APART = 2.4;
+const APART = 4;
 export const BARE = 0.45;
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 

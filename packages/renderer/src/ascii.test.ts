@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { asciiBox, asciiGrid, asciiPass, riverTint, type AsciiFrame } from './ascii';
+import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
 import { ASCII, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
@@ -328,17 +328,6 @@ it('knows what every class of the ground is made of', () => {
       expect(u_stuff[classId(name)], `${name} has no material`).not.toBe(Stuff.earth);
   // Every material is somewhere on the map; dry grass where the shader finds it (life/patches.ts).
   expect(new Set(u_stuff).add(Stuff.straw)).toEqual(new Set(Object.values(Stuff)));
-});
-
-it('turns the water of a river brown in the rains and leaves it as any other between', () => {
-  expect(riverTint()).toEqual([...ASCII.tint[Stuff.water]]);
-  expect(riverTint(0)).toEqual([...ASCII.tint[Stuff.water]]);
-  const [red, , blue, lean] = riverTint(1);
-  expect(red).toBeGreaterThan(blue!);
-  expect(lean).toBeGreaterThan(ASCII.tint[Stuff.water][3]);
-  const low = riverTint(-1);
-  expect(low[2]).toBeGreaterThan(low[0]!);
-  expect(low[1]).toBeGreaterThan(ASCII.tint[Stuff.water][1]);
 });
 
 it('measures each character’s ink in the six parts of its box', () => {

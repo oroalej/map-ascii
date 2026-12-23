@@ -98,7 +98,7 @@ it('keeps to its limits, whatever the level', () => {
   expect([3, 1, 0.5, 0, -1].map(risen)).toEqual([1, 1, 0.5, 0, 0]);
 });
 
-it('is brown and cloudy in the rains, a little green when low, and as it was between', () => {
+it('silts in the rains but never all of it, greens a little when low, and is as it was between', () => {
   const at = (river: number) => {
     const [r, g, b, far] = riverTone(river);
     return { r, g, b, far };
@@ -111,6 +111,8 @@ it('is brown and cloudy in the rains, a little green when low, and as it was bet
   expect(full.g).toBeGreaterThan(full.b);
   expect(low.g).toBeGreaterThan(Math.max(low.r, low.b));
   expect(low.far).toBeLessThan(full.far);
+  // Enough of it stays blue to be told from sand.
+  expect(full.far).toBeLessThan(0.7);
   for (const [a, b] of [
     [0.3, 0.6],
     [0.6, 0.9],

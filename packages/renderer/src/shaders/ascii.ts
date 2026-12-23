@@ -14,6 +14,7 @@ import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
 import { patchGlsl } from '../life/patches';
+import { siltGlsl } from '../life/river-level';
 import { skyNoiseGlsl } from '../life/sky';
 import { RAIN } from '../life/wind';
 import { DRIES, strawGlsl } from '../life/year';
@@ -54,9 +55,9 @@ uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how color
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
 uniform vec2 u_meterStep;
-uniform vec4 u_riverTint;      // and a river's water, by the time of the year
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}
+${cellHashGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
@@ -198,7 +199,8 @@ void main() {
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
-  vec4 tint = stuff == ${Stuff.water} && cellAt(mid).g > 0.5 ? u_riverTint : u_tint[stuff];
+  vec4 tint = u_tint[stuff];
+  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5 && silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {

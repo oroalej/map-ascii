@@ -523,7 +523,7 @@ void main() {
   bool turned = (leaves || way >= ${Way.fronds}) && wood == 0.0 && 0.1 + 1.05 * float(speck >> 18u & 255u) / 255.0 < min(v_stir, 0.75);
   if (turned) tone = min(tone + 1, 2);
   float flower = float(speck >> 10u & 255u) / 255.0;
-  bool gone = foliage && v_year.x < 0.99 && stays < mix(0.78, 0.18, v_year.x);
+  bool gone = foliage && v_year.x < 0.99 && stays < mix(0.94, 0.12, v_year.x);
   if (foliage && flower < v_tree.z) {
     // A small one is all in the sun, so that it shows from afar.
     if (way == ${Way.small}) {
