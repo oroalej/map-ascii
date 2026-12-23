@@ -25,10 +25,22 @@ export const PEDDLER_PROPS = [
 export type PeddlerProp = (typeof PEDDLER_PROPS)[number];
 export type PeddlerHours = { from: number; to: number };
 /** What a buyer walks off with, in one hand. */
-export const PEDDLER_SERVINGS = ['cup', 'cone', 'stick'] as const;
+export const PEDDLER_SERVINGS = ['cup', 'cone', 'stick', 'egg'] as const;
 export type PeddlerServing = (typeof PEDDLER_SERVINGS)[number];
-/** A syllable a peddler can sing out: a vowel, with a consonant before it, after it, or both. */
-export const SHOUT_SYLLABLE = /^[bdghklmnpt]?[aeiou][klmnpt]?$/;
+/** Who comes to a call: when nothing is said, anybody, up to five, in a hurry, whenever it is heard. */
+export type PeddlerBuyers = {
+  who?: 'adults' | 'children';
+  /** At least half as many come, and fewer late at night (life/buyers.ts). */
+  most?: number;
+  pace?: 'walk' | 'run';
+  /** At any other time one of them comes, or nobody. */
+  when?: 'hot-afternoon';
+};
+/**
+ * A syllable a peddler can sing out: a vowel, with a consonant before it, after it, or both. With
+ * the vowel written two or three times the call is drawn out: slow, low and long.
+ */
+export const SHOUT_SYLLABLE = /^[bdghklmnpt]?([aeiou])\1{0,2}[klmnpt]?$/;
 export type PeddlerConfig = {
   id: string;
   label: string;
@@ -42,6 +54,7 @@ export type PeddlerConfig = {
   shout?: string[];
   /** What those who come to the call get; without it nobody comes. */
   serves?: PeddlerServing;
+  buyers?: PeddlerBuyers;
   weather?: { rain?: number; heat?: number; wind?: number };
   near?: { kind: 'stop' | 'terminal'; reach: number };
   lamp?: boolean;

@@ -56,6 +56,13 @@ it('answers as whoever was clicked', () => {
   expect(click({ vehicle: 'cart' })).toBe('coins');
   expect(click({ vehicle: 'cart' }, 1)).toBeUndefined();
   expect(click(peddler('ice', 'box-cart'))).toBe('vendorBell');
+  // Two or three swings of their own bell: always the same.
+  for (const inspectionId of [6, 7]) {
+    const rings = { kind: 'agent', agent: agent({ ...peddler('ice', 'box-cart'), inspectionId }), ...at } as const; // prettier-ignore
+    expect(answer(rings, { bellRingers: new Set(['ice']) })).toEqual([
+      { name: 'vendorBell', who: inspectionId - 4 },
+    ]);
+  }
   expect(click(peddler('smokes', 'chest-tray'))).toBe('takatak');
   expect(click(peddler('broth', 'pole-buckets'))).toBe('shout');
   expect(click(peddler('rags', 'pole-buckets'))).toBe('greeting');

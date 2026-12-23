@@ -1,7 +1,7 @@
 import type { Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
 import type { Level, LocalSounds } from './mix';
-import type { Answer } from './taps';
+import { calledOut, type Answer } from './taps';
 import { closeness, fade, hearFrom, nearness } from './view';
 
 /** What is heard of one vendor: `level.gain` is by how close they are, before the sound's own. */
@@ -12,8 +12,9 @@ const CALL_GAP = 20;
 const SOFTLY = 0.6;
 /** The first portion is heard, and this share of the others. */
 const SCOOPS = 0.6;
-/** Whoever got the first one tastes it this much later, s. */
+/** Whoever got the first one tastes it this much later, s, or cracks it if it is an egg. */
 const TASTE = 1.7;
+const CRACK = 0.8;
 /** Quieter than this, nobody would hear it. */
 const AUDIBLE = 0.02;
 /** Vendors not looked at for this long, s, may have done anything since. */
@@ -29,7 +30,7 @@ export class Vendors {
   step(
     s: Surroundings,
     now: number,
-    { shouts }: LocalSounds = {},
+    local: LocalSounds = {},
     answered?: { has(id: number): boolean },
   ): Hawked[] {
     if (now - this.looked > STALE) this.known.clear();
@@ -52,11 +53,17 @@ export class Vendors {
         out.push({ sound, level: { gain, pan: 0.7 * from.pan, near }, who });
         return true;
       };
-      const words = shouts?.get(peddler.id);
-      if (words && calls > last.calls && !answered?.has(id) && now - this.called > CALL_GAP)
-        if (hear({ name: 'shout', words }, SOFTLY, id)) this.called = now;
+      if (calls > last.calls && !answered?.has(id) && now - this.called > CALL_GAP) {
+        const call = calledOut(agent, local);
+        // A bell is heard now and then anyway (mix.ts), but for whoever was asked to ring it.
+        if (call && (call.words || stand) && hear(call, SOFTLY, call.who ?? id)) this.called = now;
+      }
       if (served <= last.served) continue;
       const first = last.served === 0;
+      if (stand!.serves === 'egg') {
+        if (first) hear({ name: 'crack', after: CRACK });
+        continue;
+      }
       if (first || Math.random() < SCOOPS) hear({ name: 'scoop' });
       if (first) hear({ name: 'mm', after: TASTE });
     }

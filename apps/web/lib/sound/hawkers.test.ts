@@ -49,6 +49,33 @@ it('sings a call: a short syllable, then a long one that rises and falls', () =>
   voices.slice(1).forEach((top, i) => expect(top).toBeGreaterThan(1.1 * voices[i]!));
 });
 
+it('sings a call that is drawn out lower, slower and longer than any other, and as softly', () => {
+  const [brisk, lonely] = [takes('shout:ta-ho'), takes('shout:ba-luuut')];
+  /** For how long it is sung, s: it stays over a third of its loudest. */
+  const sung = (x: Float32Array) => {
+    const loud = Array.from({ length: Math.floor((20 * x.length) / SOUND_RATE) }, (_, i) =>
+      rms(part(x, i / 20, (i + 1) / 20)),
+    );
+    const least = Math.max(...loud) / 3;
+    const at = loud.flatMap((v, i) => (v > least ? [i] : []));
+    return (at.at(-1)! - at[0]! + 1) / 20;
+  };
+  const highest = (x: Float32Array, times: number[]) => Math.max(...times.map((t) => note(x, t)));
+  // The lowest voice of the one against the highest of the other.
+  const top = Math.max(...lonely.map((x) => highest(x, [0.2, 0.7, 1.2, 1.7, 2.2])));
+  for (const x of brisk) expect(highest(x, [0.6, 0.8, 1])).toBeGreaterThan(1.15 * top);
+  expect(Math.min(...lonely.map(sung))).toBeGreaterThan(1.35 * Math.max(...brisk.map(sung)));
+  for (const x of lonely) {
+    // The long syllable rises a little and falls away to the deepest note.
+    const [early, high, late] = [0.62, 1.2, 2.35].map((time) => note(x, time));
+    expect(high).toBeGreaterThan(1.05 * early!);
+    expect(late).toBeLessThan(0.85 * high!);
+    // Neither hiss nor rattle.
+    expect(register(x)).toBeLessThan(700);
+    expect(x.length / SOUND_RATE).toBeLessThan(4.2);
+  }
+});
+
 it('calls out whatever a pack spells', () => {
   const [ho, lut, open, round, four] = ['ta-ho', 'ba-lut', 'a', 'u', 'pa-ni-de-sal'].map((words) =>
     synthesize(`shout:${words}`),
@@ -63,8 +90,28 @@ it('calls out whatever a pack spells', () => {
   }
 });
 
+it('swings the bell twice or three times for a click, there and back', () => {
+  /** How often it begins to ring: the clapper's high notes are gone in no time. */
+  const swings = (x: Float32Array) => {
+    const loud = Array.from({ length: 60 }, (_, i) => {
+      const ring = part(x, i / 40, (i + 1) / 40);
+      return rms(ring.map((v, k) => v - 2 * (ring[k - 1] ?? v) + (ring[k - 2] ?? v)));
+    });
+    return loud.filter((v, i) => v > 0.09 && loud.slice(Math.max(0, i - 5), i).every((w) => w < 0.09)).length; // prettier-ignore
+  };
+  // By itself it goes on and on, or rings in bouts.
+  expect(takes('vendorBell').map(swings)).toEqual([1, 3, 2, 3]);
+});
+
 it('serves softly, with a hum of joy', () => {
-  for (const x of takes('scoop')) expect(register(x)).toBeLessThan(900);
+  for (const name of ['scoop', 'crack'] as const)
+    for (const x of takes(name)) expect(register(x), name).toBeLessThan(900);
+  // Two taps on the shell, over in a moment.
+  for (const x of takes('crack')) {
+    const [tap, between, gives] = [0.01, 0.1, 0.16].map((t) => rms(part(x, t, t + 0.04)));
+    expect(Math.min(tap!, gives!)).toBeGreaterThan(5 * between!);
+    expect(rms(part(x, 0.28, 0.35))).toBeLessThan(0.05 * gives!);
+  }
   for (const x of takes('mm')) {
     expect(note(x, 0.24)).toBeGreaterThan(1.1 * note(x, 0.45));
     expect(register(x)).toBeLessThan(500);

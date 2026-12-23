@@ -3,7 +3,7 @@
  * print the map (ascii.ts, shaders/ascii.ts) and the legend (legend.ts) both read them here, so the
  * legend shows the map's own. The legend loads before the canvas: nothing here brings in a shader.
  */
-import type { CameraState } from '@atlas/shared';
+import type { CameraState, PeddlerServing } from '@atlas/shared';
 import { markerClasses, type RenderClass } from './classes';
 import { metersPerCssPx } from './grid';
 
@@ -41,6 +41,21 @@ export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling
  * between its lines, a house, and whoever moves.
  */
 export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
+
+/**
+ * What people walk off with from a vendor, from straight above: a cup and what is in it, a ball of ice
+ * cream, an egg, and a stick along the way they face. Each as it is for whoever faces right, up, and
+ * between the two, and its colors, one a person.
+ */
+export const SERVED: Readonly<Record<PeddlerServing, readonly [string, ...number[]]>> = {
+  cup: ['OOO', 0xf6e6c0],
+  // Purple yam, mango and cheese.
+  cone: ['%%%', 0xb58ae0, 0xffb43c, 0xffe97a],
+  stick: ['-|/', 0xd08c3c],
+  egg: ['000', 0xc4e8dc],
+};
+/** All of those colors (shaders/drawings/agents.ts). */
+export const SERVED_COLORS = Object.values(SERVED).flatMap(([, ...colors]) => colors);
 
 export const ASCII = {
   /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */

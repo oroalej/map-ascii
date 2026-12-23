@@ -10416,7 +10416,7 @@ export type VisibleAgent = {
     lamp: number;
     /** How often they have called so far, and while they sell in one place, to how many. */
     calls?: number;
-    stand?: { ready: boolean; served: number };
+    stand?: { ready: boolean; served: number; serves?: PeddlerServing };
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
@@ -10830,17 +10830,22 @@ export class LifeWorld {
     });
   }
   /** The dogs around a place take up the noise there, the nearest first. */
-  private barkAt({ at }: Pick<LifeTap, 'at'>, reach: number) {
+  private barkAt({ at: [lng, lat] }: Pick<LifeTap, 'at'>, reach: number) {
+    const first = this.dogNear({ lng, lat }, reach);
+    if (first) this.barkBack(first.life, first.dog);
+  }
+  /** The dog nearest to a place, no more than so many m off. */
+  private dogNear({ lng, lat }: { lng: number; lat: number }, reach: number) {
     let first: { life: TileLife; dog: Mover; far: number } | undefined;
     for (const life of this.tiles.values()) {
-      const from = lngLatToTile(life.tile, ...at);
+      const from = lngLatToTile(life.tile, lng, lat);
       for (const dog of life.movers) {
         if (dog.kind !== 'dog' || !this.owns(life, dog)) continue;
         const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
         if (far <= (first?.far ?? reach)) first = { life, dog, far };
       }
     }
-    if (first) this.barkBack(first.life, first.dog);
+    return first;
   }
   /** The clicked and petted ones on the map that are free to come; one that got there shows it is happy. */
   private comingAlong() {
@@ -11131,7 +11136,12 @@ export class LifeWorld {
         // They call for whoever asks, and only find it funny.
         const mood = HAILED[this.patience.poke(owner, clock)]!;
         owner.hailed = mood;
-        if (!life.scenes.raining) this.buyers.call(life, owner, this.effectCellMeters);
+        if (!life.scenes.raining && this.buyers.call(life, owner, this.effectCellMeters)) {
+          // In the dark a dog has something to say about it, once the call has died away.
+          const dark = (this.peddlerWeather?.sunAltitude ?? 0) < 0;
+          const near = dark && this.dogNear(target.agent, 120);
+          if (near) near.life.requestEmoji(near.dog, 'dog', 'bark', clock, 2.5, 3.5);
+        }
         return { mood, temper: 0 };
       }
       return;
@@ -11535,6 +11545,7 @@ export class LifeWorld {
       !this.keepsStill(m) &&
       !this.inspection?.held(m) &&
       life.canIdle(m),
+    now: () => this.peddlerWeather!,
     held: (owner) => !!this.inspection?.held(owner),
     handOver: (life, from, to) => {
       if ('kind' in from) this.takeOff(life, from);

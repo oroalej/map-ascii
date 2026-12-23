@@ -1910,6 +1910,14 @@ export const Peddler = z.strictObject({
   call: z.enum(['voice', 'bell']).optional(),
   shout: z.array(z.string().regex(SHOUT_SYLLABLE)).min(1).max(4).optional(),
   serves: z.enum(PEDDLER_SERVINGS).optional(),
+  buyers: z
+    .strictObject({
+      who: z.enum(['adults', 'children']).optional(),
+      most: z.int().min(1).max(5).optional(),
+      pace: z.enum(['walk', 'run']).optional(),
+      when: z.literal('hot-afternoon').optional(),
+    })
+    .optional(),
   weather: z
     .strictObject({
       rain: z.number().min(0).max(1).optional(),
@@ -1988,6 +1996,7 @@ export const CityLife = z
       .array(Peddler)
       .max(8)
       .refine((v) => new Set(v.map((p) => p.id)).size === v.length, 'duplicate peddler id')
+      .refine((v) => v.every((p) => p.serves || !p.buyers), 'buyers of nothing')
       .optional(),
     folklore: Folklore.optional(),
     emergency: EmergencyConfigSchema.optional(),

@@ -44,7 +44,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   cheer: 3,
   viva: 3,
   amen: 2,
-  vendorBell: 2,
+  // Two of a call, and two of the few swings that a click gets (taps.ts).
+  vendorBell: 4,
   takatak: 2,
   coins: 3,
   broom: 2,
@@ -79,6 +80,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   shout: 3,
   scoop: 3,
   mm: 2,
+  crack: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,

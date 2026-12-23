@@ -167,14 +167,16 @@
         "hours": { "from": 18, "to": 2 },
         "lines": ["street"],
         "perTile": 1,
-        "shout": ["ba", "lut"],
+        "shout": ["ba", "luuut"],
+        "serves": "egg",
+        "buyers": { "who": "adults", "most": 3, "pace": "walk" },
         "lamp": true,
         "weather": { "rain": 0.5, "heat": 0.7, "wind": 0.5 },
         "source": [
           {
             "title": "The authentic balut: history, culture, and economy of a Philippine food icon",
             "url": "https://doi.org/10.1186/s42779-019-0020-8",
-            "note": "Night-to-dawn baskets and calls in generic Filipino practice. Exact hours, lamp, shares and the way the call is sung are illustrative."
+            "note": "Night-to-dawn baskets and calls in generic Filipino practice. Exact hours, lamp, shares, the way the call is sung and the few grown-ups who come out for an egg, fewer the later it is, are illustrative."
           }
         ]
       },
@@ -188,13 +190,14 @@
         "share": 0.5,
         "call": "bell",
         "serves": "cone",
+        "buyers": { "who": "children", "pace": "run", "when": "hot-afternoon" },
         "weather": { "rain": 0, "heat": 1, "wind": 0.3 },
         "emoji": { "heat": "cool" },
         "source": [
           {
             "title": "Dirty Ice Cream gets a Make Over",
             "url": "https://www.philstar.com/other-sections/starweek-magazine/2008/04/06/54243/dirty-ice-cream-gets-make-over/amp/",
-            "note": "Bell calls and hot-day demand; generic Filipino practice. Exact hours, weather shares and the neighbors who come out for a cone are illustrative."
+            "note": "Bell calls and hot-day demand; generic Filipino practice. Exact hours, weather shares and the children who run out for a cone, only on a hot afternoon, are illustrative."
           }
         ]
       },

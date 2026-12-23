@@ -1,3 +1,4 @@
+import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
@@ -43,7 +44,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.brake) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.food) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -243,6 +244,43 @@ it('has every drawing by hand in full, and says what each character of it is', (
       expect([...roles].map((role) => role === ' ')).toEqual([...glyphs].map((g) => g === ' '));
     }
     for (const turn of [0, 1, 2, 3]) expectSound(artStamp(art, turn));
+  }
+});
+
+it('draws what people have from a vendor from above: round, or a stick along the way they face', () => {
+  const held = (name: PeddlerServing) =>
+    ARTS[name].map((arts) =>
+      arts.map((art) =>
+        art
+          .map(([glyphs]) => glyphs)
+          .join('')
+          .trim(),
+      ),
+    );
+  const all = PEDDLER_SERVINGS.map((name) => [name, held(name)] as const);
+  expect(Object.fromEntries(all.map(([name, sizes]) => [name, sizes[0]]))).toEqual({
+    cup: ['O', 'O', 'O'],
+    cone: ['%', '%', '%'],
+    stick: ['-', '|', '/'],
+    egg: ['0', '0', '0'],
+  });
+  // The same at every size that has a hand, in the place of a candle, which is before the chest.
+  for (const [name, sizes] of all) {
+    expect(sizes).toEqual(Array(4).fill(sizes[0]));
+    expect(ARTS[name][0]!.map((art) => art.map(([, role]) => role.replace('e', 'L')))).toEqual(
+      ARTS.candle[0]!.map((art) => art.map(([, role]) => role)),
+    );
+  }
+});
+
+it('shows the wheels of a cart on both of its sides, as they are from above', () => {
+  for (const name of ['box-cart', 'fry-cart', 'flatbed-cart'] as const) {
+    const [right, up, between] = ARTS[name][0]!.map((art) => art.map(([, roles]) => roles));
+    const wheels = (roles: string) => [...roles].filter((role) => role === 'w').length;
+    expect([right![0]!, right!.at(-1)!].map(wheels), name).toEqual([2, 2]);
+    for (const roles of [...up!, ...between!.slice(0, -1).map((line) => line.trim())])
+      expect(roles[0] === 'w', name).toBe(roles.at(-1) === 'w');
+    expect(up!.filter((roles) => roles[0] === 'w')).toHaveLength(2);
   }
 });
 

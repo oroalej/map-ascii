@@ -356,6 +356,16 @@ it('groups agents separately from map features, omits repeated suffixes and hide
   expect(instance.focus).toHaveBeenLastCalledWith(null);
 });
 
+it('shows what vendors sold in its own colors', async () => {
+  const instance = renderer();
+  useLifeStore.setState({ enabled: true });
+  await mount(instance);
+  act(() => instance.emit('inviewchange', { seen: ['cup', 'cone', 'egg'], installations: [] }));
+  const spans = [...legend().querySelectorAll<HTMLElement>('[aria-hidden="true"] span')];
+  expect(spans.map((span) => span.textContent).join('')).toBe('O%%%0');
+  expect(new Set(spans.map((span) => span.style.color)).size).toBe(5);
+});
+
 it("shows the map's characters beside each entry, turning with the zoom and the latitude", async () => {
   const instance = renderer();
   const sample = (name: string) =>

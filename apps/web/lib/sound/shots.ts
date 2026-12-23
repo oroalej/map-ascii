@@ -618,6 +618,9 @@ export const SHOTS: Record<ShotName, Build> = {
         { tune: 1, shakes: [12] },
         // Another cart, another bell: three short shakes.
         { tune: 0.86, shakes: [3, 3, 5] },
+        // Asked for: two swings, there and back, or three.
+        { tune: 0.95, shakes: [2, 2] },
+        { tune: 0.9, shakes: [2, 2, 2] },
       ],
       take,
     );

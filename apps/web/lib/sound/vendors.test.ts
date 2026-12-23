@@ -58,6 +58,29 @@ it('leaves the call to the click that asked for it', () => {
   expect(step(3, 1)).toEqual(['shout']);
 });
 
+it('hears a bell that was asked for once more, and else leaves it to the street', () => {
+  const { stand } = serving(0).peddler!;
+  const bell = { bellRingers: new Set(['broth']) };
+  const again = (id: number, more: Partial<Peddler>) => {
+    const vendors = new Vendors();
+    const [, heard] = [1, 2].map((calls) =>
+      vendors.step(scene({ agents: [vendor({ calls, ...more }, 0, id)] }), calls / 4, bell),
+    );
+    return heard!.map(({ sound, who }) => [sound.name, who]);
+  };
+  expect([again(6, { stand }), again(7, { stand })]).toEqual([
+    [['vendorBell', 2]],
+    [['vendorBell', 3]],
+  ]);
+  expect(again(6, {})).toEqual([]);
+});
+
+it('hears the first egg crack, and no more', () => {
+  const eggs = (served: number) =>
+    vendor({ calls: 1, stand: { ready: true, served, serves: 'egg' } });
+  expect(looks({}, eggs(0), eggs(1), eggs(2), eggs(3)).map(names)).toEqual([[], ['crack'], [], []]);
+});
+
 it('hears the ladle now and then, and the joy of whoever is first', () => {
   const heard = looks({}, serving(0), serving(1), serving(1), serving(2), serving(3));
   expect(heard.map(names)).toEqual([[], ['scoop', 'mm'], [], ['scoop'], ['scoop']]);

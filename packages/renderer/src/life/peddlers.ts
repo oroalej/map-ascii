@@ -741,6 +741,8 @@ export class PeddlerPopulation {
         (owner.x - leg.route.a.x) * leg.route.hx + (owner.y - leg.route.a.y) * leg.route.hy,
       ),
     );
+    // Along this leg, also if somebody is in the way right at its start.
+    owner.distance = current;
     const distance =
       current + Math.sign(leg.to - current) * Math.min(Math.abs(leg.to - current), dt * 0.84);
     const target = {
@@ -1060,7 +1062,13 @@ export class PeddlerPopulation {
         parasol: prop === 'box-cart' ? owner.canopy : 0,
         lamp: owner.config.lamp && (env.sunAltitude ?? 0) < 0 ? flicker : 0,
         calls: owner.callToken,
-        ...(owner.stand && { stand: { ready: owner.stand.ready, served: owner.stand.served } }),
+        ...(owner.stand && {
+          stand: {
+            ready: owner.stand.ready,
+            served: owner.stand.served,
+            serves: owner.config.serves,
+          },
+        }),
       },
     };
   }
