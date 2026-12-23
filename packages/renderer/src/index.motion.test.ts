@@ -600,7 +600,7 @@ describe('live motion preference', () => {
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
     expect(atlas.isShowering()).toBe(true);
-    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, storm: false });
+    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
     expect(gust).toBeLessThanOrEqual(1);
@@ -639,7 +639,6 @@ describe('live motion preference', () => {
     atlas.setLife({ wind: 'storm' });
     for (const seconds of [82, 90]) at(seconds);
     expect(at(95).rain).toBe(1);
-    expect(atlas.getSurroundings().storm).toBe(true);
     expect(atlas.isShowering()).toBe(false);
     // With reduced motion the picture is a dry one at once, and stays so.
     atlas.setLife({ wind: 'live' });
@@ -691,6 +690,9 @@ describe('live motion preference', () => {
     };
     const lit = flash();
     expect(lit).toBeGreaterThan(0.5);
+    // Its thunder is told of too, for as long as the storm lasts.
+    const strike = strikeAt(clock, seed);
+    expect(atlas.getSurroundings().strike).toEqual(strike);
     // By day it is weaker, and from high up there is none.
     atlas.setLife({ time: 720 });
     expect(flash()).toBeCloseTo(lit * (1 - LIGHTNING.day), 2);
@@ -706,6 +708,7 @@ describe('live motion preference', () => {
       atlas.setLife({ wind });
       expect(flash()).toBe(0);
       expect(atlas.isShowering()).toBe(shower);
+      expect(atlas.getSurroundings().strike).toBeUndefined();
     }
     atlas.setLife({ wind: 'storm' });
     atlas.setFocus({ classes: ['park'], life: [] });
@@ -718,11 +721,13 @@ describe('live motion preference', () => {
     const draws = vi.mocked(asciiPass).mock.calls.length;
     expect([flash(), flash()]).toEqual([0, 0]);
     expect(vi.mocked(asciiPass)).toHaveBeenCalledTimes(draws + 1);
+    expect(atlas.getSurroundings().strike).toEqual(strike);
     visibility.watched = true;
     visibility.changed!(true);
     expect(flash()).toBe(lit);
     atlas.setReducedMotion(true);
     expect(flash()).toBe(0);
+    expect(atlas.getSurroundings().strike).toBeUndefined();
   });
 
   it('has no mist without the pack key', async () => {

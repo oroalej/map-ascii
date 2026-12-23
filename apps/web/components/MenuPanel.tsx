@@ -45,7 +45,7 @@ const WIND_TITLES: Record<WindChoice, string> = {
   calm: 'A calm day',
   breeze: 'A breeze',
   gusty: 'Gusty',
-  storm: 'A storm',
+  storm: 'A storm, with lightning',
 };
 
 /** The time of day in the city, its light and its traffic. An event being played has its own. */

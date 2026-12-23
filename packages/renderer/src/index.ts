@@ -4369,9 +4369,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             { anchor: sky, offset: gustOffset },
             { dir: worldWind((performance.now() - start) / 1000).dir, strength: 1 },
           )(camera.lng, camera.lat),
-      storm:
-        !reducedMotion &&
-        prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
+      strike: lightning(),
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
       agents: lifeActive() ? lifeAgents : [],
       ...eventNow(),

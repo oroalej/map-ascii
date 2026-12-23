@@ -3,6 +3,7 @@ import type { ProcessionRoute } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
 import type { FormationPlace } from './life/formation-places';
+import type { Strike } from './life/lightning';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
@@ -30,8 +31,8 @@ export type Surroundings = {
   wet: number;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
-  /** The rain is a storm's, which thunders, and not a passing shower's. */
-  storm: boolean;
+  /** The last lightning of a storm, whose thunder is on its way or has rolled away. */
+  strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
   /** The agents last drawn; none with Life off. */
