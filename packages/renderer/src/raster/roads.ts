@@ -13,7 +13,19 @@ import {
   RoadShape,
   type RoadMesh,
 } from './road-records';
-import { CURVE_M, distinct, onSegment, roundLine, type Bend, type RoadPath } from './road-lines';
+import {
+  border,
+  CURVE_M,
+  distinct,
+  onSegment,
+  roundLine,
+  type Bend,
+  type NearBuildings,
+  type RoadPath,
+} from './road-lines';
+import { cornerReach } from '../life/curves';
+import { FILLET } from '../life/config';
+import { insidePolygon } from './tile-space';
 
 type Point = { x: number; y: number };
 
@@ -21,6 +33,11 @@ type Point = { x: number; y: number };
 const SMOOTH = { step: Math.PI / 18, off: CURVE_M };
 /** A kerb's corner reaches along a street no farther than where a bend takes it this far off, m. */
 const STRAIGHT_M = 0.15;
+
+/** How far the cells' line round a kerb's corner may be off it, m. */
+const ARC_M = 0.1;
+/** How many sizes a kerb's corner is tried at, from its least to its widest. */
+const CORNER_STEPS = 5;
 
 /** A street's line without repeated points, and the curves of its bends (`bendRoads`). */
 export type RoadLineInput = RoadPath & {
@@ -108,9 +125,10 @@ export class RoadBuilder {
 
   /**
    * `extent` is the tile's size in units: middle paint stops at its edge, where the next tile's
-   * takes over, as the two count their dashes from different ends.
+   * takes over, as the two count their dashes from different ends. So do kerbs' corners, which
+   * keep off the `buildings`.
    */
-  finish(unitMeters: number, extent: number): RoadMesh {
+  finish(unitMeters: number, extent: number, buildings: NearBuildings = () => []): RoadMesh {
     const out: number[] = [];
     const streets = this.lines.map(street).filter((s) => s.points.length > 1);
     taper(nodes(streets), unitMeters);
@@ -120,7 +138,7 @@ export class RoadBuilder {
       // Where a street only bends, its curve is all there is to round.
       if (curved(arms)) continue;
       if (arms.length > 2 || turns(arms)) interrupt(arms, unitMeters);
-      this.fans.push(...corners(arms, unitMeters, out));
+      this.fans.push(...corners(arms, unitMeters, extent, buildings, out));
     }
     tuck(nodes(streets), unitMeters);
     for (const mark of this.marks)
@@ -264,8 +282,16 @@ const bendOf = ({ street, index }: Arm) => street.bends.get(street.points[index]
 const curved = (arms: readonly Arm[]) => arms.length === 2 && arms.every(bendOf);
 
 /** How far along an arm its street still runs straight, but for a hair. */
-function straight({ street, index, step, length }: Arm, unitMeters: number) {
-  const bend = street.bends.get(street.points[index + step]!);
+function straight(arm: Arm, unitMeters: number): number {
+  const { street, index, step, length } = arm;
+  const next = street.points[index + step]!,
+    beyond = street.points[index + 2 * step];
+  const bend = street.bends.get(next);
+  // The archive's own point at the tile's border is no end to it: the street only goes on there.
+  if (!bend && beyond && border(next) && onSegment(next, street.points[index]!, beyond).off < 1)
+    return (
+      length + straight({ ...arm, index: index + step, length: distance(next, beyond) }, unitMeters)
+    );
   if (!bend) return length;
   // A curve is as far off its tangent as the square of the way along it.
   const { before } = bend.curve;
@@ -300,7 +326,13 @@ function interrupt(arms: readonly Arm[], unitMeters: number) {
  * Round the corner between each two neighbouring arms: a kerb never turns on a point. Returns the
  * ground each one adds to the streets.
  */
-function corners(arms: readonly Arm[], unitMeters: number, out: number[]) {
+function corners(
+  arms: readonly Arm[],
+  unitMeters: number,
+  extent: number,
+  buildings: NearBuildings,
+  out: number[],
+) {
   const fans: { points: Point[]; tag: number }[] = [];
   const around = [...arms].sort(
     (a, b) => Math.atan2(a.dir.y, a.dir.x) - Math.atan2(b.dir.y, b.dir.x),
@@ -317,33 +349,75 @@ function corners(arms: readonly Arm[], unitMeters: number, out: number[]) {
     // Where the two edges meet, as far along each arm.
     const alongA = (hb + ha * cos) / sin,
       alongB = (ha + hb * cos) / sin;
-    const room = Math.min(straight(a, unitMeters) - alongA, straight(b, unitMeters) - alongB);
-    const tan = Math.tan(angle / 2);
-    const wanted = ROAD_DESIGN.corner[Math.min(a.street.rank, b.street.rank)]! / unitMeters;
-    const radius = Math.min(wanted, room * tan);
-    if (radius * unitMeters < 0.3) return;
     const node = a.street.points[a.index]!;
     const from = {
       x: node.x + (hb * a.dir.x + ha * b.dir.x) / sin,
       y: node.y + (hb * a.dir.y + ha * b.dir.y) / sin,
     };
+    // The tile it is in sees all there is around it.
+    if (Math.min(from.x, from.y) < 0 || Math.max(from.x, from.y) >= extent) return;
+    const room = Math.min(straight(a, unitMeters) - alongA, straight(b, unitMeters) - alongB);
+    const tan = Math.tan(angle / 2);
+    const rank = Math.min(a.street.rank, b.street.rank);
+    const usual = ROAD_DESIGN.corner[rank]! / unitMeters;
+    let wide = Math.max(usual, ROAD_DESIGN.wideCorner / unitMeters);
+    if (Math.PI - angle < (FILLET.kerbAngle * Math.PI) / 180) {
+      // Traffic goes on through a gentle turn without slowing, along the curve of a bend.
+      const reach = cornerReach(1 / tan, a.length, b.length, 1 / unitMeters);
+      const gentle = (reach - Math.max(alongA, alongB)) * tan;
+      wide = Math.max(wide, Math.min(gentle, ROAD_DESIGN.gentleCorner / unitMeters));
+    }
+    const most = Math.min(wide, room * tan);
+    if (most * unitMeters < 0.3) return;
     const mid = { x: a.dir.x + b.dir.x, y: a.dir.y + b.dir.y };
-    const away = radius / Math.sin(angle / 2) / Math.hypot(mid.x, mid.y);
+    const away = 1 / Math.sin(angle / 2) / Math.hypot(mid.x, mid.y);
+    // The arc faces back at the corner, between the points where it touches the two edges.
+    const back = Math.atan2(-mid.y, -mid.x);
+    const half = (Math.PI - angle) / 2;
+    const rounded = (radius: number) => {
+      const center = { x: from.x + mid.x * away * radius, y: from.y + mid.y * away * radius };
+      const step = Math.sqrt((8 * ARC_M) / unitMeters / radius);
+      return {
+        radius,
+        center,
+        ground: [from, ...arc(center, radius, back - half, 2 * half, step)],
+      };
+    };
+    const { radius, center, ground } = roundest(rounded, Math.min(usual, most), most, buildings);
     const lesser = a.street.rank < b.street.rank ? a.street : b.street;
-    const center = { x: from.x + mid.x * away, y: from.y + mid.y * away };
     const both = edged(a.street) && edged(b.street);
     const code = roadCode(RoadShape.corner, lesser.rank, 0, both);
     const r = radius * unitMeters;
     out.push(from.x, from.y, center.x, center.y, r, r, code, 0, 0, 0);
-    // The arc faces back at the corner, between the points where it touches the two edges.
-    const back = Math.atan2(-mid.y, -mid.x);
-    const half = (Math.PI - angle) / 2;
-    fans.push({
-      points: [from, ...arc(center, radius, back - half, 2 * half)],
-      tag: lesser.tag,
-    });
+    fans.push({ points: ground, tag: lesser.tag });
   });
   return fans;
+}
+
+/**
+ * The roundest of a corner's shapes, from a radius of `least` to `most`, whose ground takes nothing
+ * of a building that the least one leaves.
+ */
+function roundest<T extends { ground: Point[] }>(
+  rounded: (radius: number) => T,
+  least: number,
+  most: number,
+  buildings: NearBuildings,
+): T {
+  const first = rounded(least);
+  if (most <= least) return first;
+  const last = rounded(most);
+  const near = [...buildings(last.ground)];
+  if (!near.length) return last;
+  const free = near.flatMap(([outer]) => outer!).filter((p) => !insidePolygon([first.ground], p));
+  let found = first;
+  for (let i = 1; i <= CORNER_STEPS; i++) {
+    const next = rounded(least + ((most - least) * i) / CORNER_STEPS);
+    if (free.some((p) => insidePolygon([next.ground], p))) break;
+    if (next.ground.some((p, at) => at > 0 && near.some((rings) => insidePolygon(rings, p)))) break;
+    found = next;
+  }
+  return found;
 }
 
 /** Middle paint stops at a crosswalk or an arrow; `at` is on the street or beside it. */
@@ -362,8 +436,15 @@ const edged = (s: Pick<Street, 'rank' | 'width'>) =>
   s.rank === RoadRank.major || (s.rank === RoadRank.mid && s.width >= ROAD_DESIGN.edgedWidth);
 
 /** Points along an arc, close enough together to look round. */
-const arc = (center: Point, radius: number, from: number, sweep: number): Point[] => {
-  const steps = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 8)));
+const arc = (
+  center: Point,
+  radius: number,
+  from: number,
+  sweep: number,
+  /** The most it turns from one to the next, radians. */
+  most = Infinity,
+): Point[] => {
+  const steps = Math.max(1, Math.ceil(Math.abs(sweep) / Math.min(Math.PI / 8, most)));
   return Array.from({ length: steps + 1 }, (_, i) => ({
     x: center.x + Math.cos(from + (sweep * i) / steps) * radius,
     y: center.y + Math.sin(from + (sweep * i) / steps) * radius,

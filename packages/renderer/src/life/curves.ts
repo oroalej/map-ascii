@@ -14,15 +14,10 @@ export type Curve = {
   radius: number;
 };
 
-/** How far before and after its vertex a fillet runs, in tile units. */
-export const filletLength = (lenIn: number, lenOut: number, pm: number): number =>
-  Math.min(FILLET.maxM * pm, lenIn / 2, lenOut / 2);
-
 /**
- * A quadratic between the offset incoming/outgoing tangents, in tile units, running `before`
- * along the route before its vertex and `after` beyond it (`filletLength` for a symmetric one).
- * Undefined when the offset tangents meet outside the fillet's own span, which would loop the
- * path backwards.
+ * The curve down the middle of a road round its corner at (`x`, `y`): a quadratic that leaves the way
+ * in (`ux`, `uy`) and joins the way out (`wx`, `wy`) `reach` from there, tile units. Undefined where
+ * there is hardly a turn, or no room for one.
  */
 export function fillet(
   x: number,
@@ -31,40 +26,23 @@ export function fillet(
   uy: number,
   wx: number,
   wy: number,
-  before: number,
-  after: number,
-  offsetIn: number,
-  offsetOut: number,
+  reach: number,
   pm: number,
 ): Curve | undefined {
-  const dot = Math.max(-1, Math.min(1, ux * wx + uy * wy));
-  const theta = Math.acos(dot),
+  const theta = Math.acos(Math.max(-1, Math.min(1, ux * wx + uy * wy))),
     degrees = (theta * 180) / Math.PI;
-  if (
-    degrees < FILLET.minAngle ||
-    degrees > FILLET.maxAngle ||
-    Math.min(before, after) < FILLET.padM * pm
-  )
-    return;
-  const ax = x - uy * offsetIn,
-    ay = y + ux * offsetIn;
-  const bx = x - wy * offsetOut,
-    by = y + wx * offsetOut;
-  const cross = ux * wy - uy * wx;
-  const t = ((bx - ax) * wy - (by - ay) * wx) / cross;
-  // The control point must lie past the curve's start on the way in and before its end on the
-  // way out; otherwise the quadratic overshoots and the heading swings round.
-  const beyond = (ax + ux * t - bx) * wx + (ay + uy * t - by) * wy;
-  if (t <= -before || beyond >= after) return;
-  const x0 = ax - ux * before,
-    y0 = ay - uy * before;
-  const x1 = ax + ux * t,
-    y1 = ay + uy * t;
-  const x2 = bx + wx * after,
-    y2 = by + wy * after;
-  const radius =
-    Math.min(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x1, y2 - y1)) / Math.tan(theta / 2);
-  return { x0, y0, x1, y1, x2, y2, before, after, radius };
+  if (degrees < FILLET.minAngle || degrees > FILLET.maxAngle || reach < FILLET.padM * pm) return;
+  return {
+    x0: x - ux * reach,
+    y0: y - uy * reach,
+    x1: x,
+    y1: y,
+    x2: x + wx * reach,
+    y2: y + wy * reach,
+    before: reach,
+    after: reach,
+    radius: reach / Math.tan(theta / 2),
+  };
 }
 
 export function curvePose(c: Curve, signedDistance: number, out: Pose): Pose {
@@ -263,6 +241,13 @@ export function cornerPose(c: Corner, distance: number, offset: number, out: Pos
 }
 
 /**
+ * How far a corner runs either side of its vertex, tile units, by how much of a square one's its turn
+ * `needs` (the tangent of half of it) and how much of each leg it may take up.
+ */
+export const cornerReach = (needs: number, before: number, after: number, perMeter: number) =>
+  Math.min(Math.min(FILLET.maxM, FILLET.maxRadiusM * needs) * perMeter, before, after);
+
+/**
  * How far before and after each point of a line (`points`, x and y in turn, tile units) its bend
  * runs. Two bends share the road between them by how far each has to turn, so both turn equally
  * tight, but a gentle one keeps up to a third to be driven at pace: it needs little, and another
@@ -299,10 +284,11 @@ export function bendReaches(points: ArrayLike<number>, perMeter: number): Float6
       given = Math.max(least, (leg * gentle) / (own + other));
     return own <= other ? given : leg - given;
   };
-  const most = (i: number) => Math.min(FILLET.maxM, FILLET.maxRadiusM * need[i]!) * perMeter;
+  const most = (i: number, before: number, after: number) =>
+    cornerReach(need[i]!, before, after, perMeter);
   for (let i = 0; i < count; i++)
-    out[i] = Math.min(
-      most(i),
+    out[i] = most(
+      i,
       i ? share(i, i - 1, legs[i - 1]!) : Infinity,
       i + 1 < count ? share(i, i + 1, legs[i]!) : Infinity,
     );
@@ -310,7 +296,7 @@ export function bendReaches(points: ArrayLike<number>, perMeter: number): Float6
   const inner: number[] = [];
   for (let i = 1; i + 1 < count; i++) if (need[i]) inner.push(i);
   for (const i of inner.sort((a, b) => out[a]! / need[a]! - out[b]! / need[b]! || a - b))
-    out[i] = Math.min(most(i), legs[i - 1]! - out[i - 1]!, legs[i]! - out[i + 1]!);
+    out[i] = most(i, legs[i - 1]! - out[i - 1]!, legs[i]! - out[i + 1]!);
   if (count > 2) {
     out[0] = legs[0]! - out[1]!;
     out[count - 1] = legs[count - 2]! - out[count - 2]!;

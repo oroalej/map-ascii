@@ -322,7 +322,14 @@ import { DialogueMemory } from './dialogue';
 import { crossingBarriers, RAIL_CROSSING, RailCrossings } from './rail-crossings';
 import { SignalControl, SignalPresses, signalState, type SignalOffsets } from './signals';
 import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
-import { bendReaches, cornerCurve, cornerPose, type Corner, type Pose } from './curves';
+import {
+  bendReaches,
+  cornerCurve,
+  cornerPose,
+  cornerReach,
+  type Corner,
+  type Pose,
+} from './curves';
 import { swingFrom, swingPose, type Swing } from './swing';
 import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
 import { bendAt, bendSlope, laneBend, LANE_BEND, type LaneTerrain } from './lane-clearance';
@@ -2726,7 +2733,10 @@ export class TileLife {
           ? this.straightOn(inLine, inDir, outLine, outDir)
           : degrees < FILLET.minAngle,
       back: degrees > FILLET.maxAngle,
-      kerb: joint && degrees >= 45 && (this.roadVertices.get(this.endKey(vertex))?.length ?? 0) > 2,
+      kerb:
+        joint &&
+        degrees >= FILLET.kerbAngle &&
+        (this.roadVertices.get(this.endKey(vertex))?.length ?? 0) > 2,
       halfIn: (this.geo.widths[inLine] || DEFAULT_ROAD_WIDTH_M) / 2,
       halfOut: (this.geo.widths[outLine] || DEFAULT_ROAD_WIDTH_M) / 2,
       entry: this.alongFrom(outLine, outDir, vertex),
@@ -2774,10 +2784,12 @@ export class TileLife {
     let reach = turn.reaches[kind];
     if (reach === undefined) {
       const need = Math.tan(Math.abs(turn.turn) / 2);
-      reach = Math.min(FILLET.maxM, FILLET.maxRadiusM * need);
+      reach = cornerReach(need, turn.before, turn.after, this.perMeter);
       if (turn.kerb)
-        reach = Math.min(reach, Math.max(FILLET.leastKerbM, this.kerbRadius(turn, vehicle) * need));
-      reach = Math.min(reach * this.perMeter, turn.before, turn.after);
+        reach = Math.min(
+          reach,
+          Math.max(FILLET.leastKerbM, this.kerbRadius(turn, vehicle) * need) * this.perMeter,
+        );
       turn.reaches[kind] = reach;
     }
     return reach;

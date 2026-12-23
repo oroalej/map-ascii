@@ -3,7 +3,14 @@
  * joints the archive's simplification left out are put back, and every bend is given the curve
  * that vehicles take through it (life/curves.ts), so that a road runs where its traffic does.
  */
-import { curveCorners, curvePose, fillet, filletLength, type Curve } from '../life/curves';
+import {
+  bendReaches,
+  cornerReach,
+  curveCorners,
+  curvePose,
+  fillet,
+  type Curve,
+} from '../life/curves';
 import { TILE_QUANTIZATION_TOLERANCE, vertexKey } from '../life/geometry';
 import { boundsOf } from '../life/occupancy';
 import { EXTENT, insidePolygon, type TilePoint } from './tile-space';
@@ -45,7 +52,7 @@ export const distinct = (points: readonly TilePoint[]): TilePoint[] =>
 
 const cut = ({ x, y }: TilePoint) => Math.min(x, y) <= -BUFFER || Math.max(x, y) >= EXTENT + BUFFER;
 /** The archive gives a line a point where it leaves the tile, whatever is there. */
-const border = ({ x, y }: TilePoint) => x === 0 || y === 0 || x === EXTENT || y === EXTENT;
+export const border = ({ x, y }: TilePoint) => x === 0 || y === 0 || x === EXTENT || y === EXTENT;
 
 /** What is where by the squares of the tile it is in, to look near a place without reading it all. */
 const SQUARE = 256;
@@ -185,17 +192,27 @@ export function bendRoads(
       else meets.set(key, [[l, i]]);
     }),
   );
-  const bend = (before: TilePoint, p: TilePoint, after: TilePoint, sharing: readonly number[]) => {
+  const rooms = lines.map((line, l) => {
+    const met = (p: TilePoint) => meets.get(vertexKey(p.x, p.y))!.some(([other]) => other !== l);
+    return bendRooms(line, met, perMeter);
+  });
+  /** `into` and `on` are how much of the way there and of the way on it may take up, units. */
+  const bend = (
+    before: TilePoint,
+    p: TilePoint,
+    after: TilePoint,
+    [into, on]: readonly [number, number],
+    sharing: readonly number[],
+  ) => {
     const ux = p.x - before.x,
       uy = p.y - before.y,
       wx = after.x - p.x,
       wy = after.y - p.y;
-    const into = Math.hypot(ux, uy),
-      on = Math.hypot(wx, wy);
-    if (!into || !on) return;
-    // A street the archive cut short is as good as endless: its own tile sees all of it.
-    const whole = filletLength(cut(before) ? 2 * into : into, cut(after) ? 2 * on : on, perMeter);
+    const li = Math.hypot(ux, uy),
+      lo = Math.hypot(wx, wy);
+    if (!li || !lo) return;
     const turn = Math.abs(Math.atan2(ux * wy - uy * wx, ux * wx + uy * wy));
+    const whole = cornerReach(Math.tan(turn / 2), into, on, perMeter);
     let found: Omit<Bend, 'from' | 'to'> | undefined;
     for (const share of SHARES) {
       const reach = whole * share;
@@ -203,10 +220,7 @@ export function bendRoads(
       const shift = (reach * unitMeters * Math.sin(turn / 2)) / 2;
       // In a coarse tile, its rounding hides more.
       if (shift <= Math.max(CURVE_M, unitMeters)) return;
-      const [x, y] = [p.x, p.y];
-      const curve = fillet(
-        ...([x, y, ux / into, uy / into, wx / on, wy / on, reach, reach, 0, 0, perMeter] as const),
-      );
+      const curve = fillet(p.x, p.y, ux / li, uy / li, wx / lo, wy / lo, reach, perMeter);
       if (!curve) return;
       found = { curve, turn, shift };
       if (clear(curve, sharing)) break;
@@ -220,18 +234,21 @@ export function bendRoads(
       if (there.length > 2 || border(p) || cut(p)) return;
       const before = points[i - 1],
         after = points[i + 1];
+      const room = rooms[l]![i]!;
       if (before && after) {
-        const own = there.length === 1 ? bend(before, p, after, [l]) : undefined;
+        const own = there.length === 1 ? bend(before, p, after, [room, room], [l]) : undefined;
         return own && { ...own, from: -own.curve.before, to: own.curve.after };
       }
       const [other, at] = there.find(([m, j]) => m !== l || j !== i) ?? [l, i];
       const line = lines[other]!;
       if ((other === l && at === i) || (at > 0 && at < line.length - 1)) return;
+      if (points.length < 2 || line.length < 2) return;
       // The two streets are one curve, half of it each.
-      const beyond = line[at === 0 ? 1 : at - 1]!;
+      const beyond = line[at === 0 ? 1 : at - 1]!,
+        left = rooms[other]![at]!;
       const half = before
-        ? bend(before, p, beyond, [l, other])
-        : bend(beyond, p, after!, [l, other]);
+        ? bend(before, p, beyond, [room, left], [l, other])
+        : bend(beyond, p, after!, [left, room], [l, other]);
       return (
         half && {
           ...half,
@@ -243,38 +260,84 @@ export function bendRoads(
   }));
 }
 
+/**
+ * How far a line's bends may run at each of its points, units. Traffic takes a street in pieces, from
+ * one that `meets` it to the next, and each piece shares its way out among its own.
+ */
+function bendRooms(line: readonly TilePoint[], meets: (p: TilePoint) => boolean, perMeter: number) {
+  const out: number[] = [];
+  let start = 0;
+  for (let end = 1; end < line.length; end++) {
+    if (end < line.length - 1 && !meets(line[end]!)) continue;
+    const piece = line.slice(start, end + 1);
+    // A street the archive cut short is as good as endless: its own tile sees all of it.
+    if (cut(piece[0]!)) piece[0] = farOn(piece[1]!, piece[0]!);
+    if (cut(piece.at(-1)!)) piece.push(farOn(piece.at(-2)!, piece.pop()!));
+    const reaches = bendReaches(
+      piece.flatMap(({ x, y }) => [x, y]),
+      perMeter,
+    );
+    reaches.forEach((reach, i) => (out[start + i] = reach));
+    start = end;
+  }
+  return out;
+}
+/** A point far on from `a` past `b`. */
+const farOn = (a: TilePoint, b: TilePoint) =>
+  point(b.x + (b.x - a.x) * 100, b.y + (b.y - a.y) * 100);
+
 const point = (x: number, y: number): TilePoint => ({ x, y });
 const turnsRight = (c: Curve) => (c.x1 - c.x0) * (c.y2 - c.y1) - (c.y1 - c.y0) * (c.x2 - c.x1) > 0;
 
+/** The rings of the buildings within `reach` of some points, units. */
+export type NearBuildings = (
+  points: readonly TilePoint[],
+  reach?: number,
+) => Iterable<readonly (readonly TilePoint[])[]>;
+
 /** How near its kerb a vehicle on the inside of a bend comes, m. */
 const KERB_M = 0.5;
+
+/** A tile's buildings, to ask which are near a place. */
+export function buildingsNear(
+  buildings: readonly (readonly (readonly TilePoint[])[])[],
+  unitMeters: number,
+): NearBuildings {
+  // A coarse tile's rounding is more than what streets look for beside them.
+  if (unitMeters > KERB_M) return () => [];
+  const squares: { rings: (typeof buildings)[number]; bounds: ReturnType<typeof boundsOf> }[][] =
+    [];
+  for (const rings of buildings) {
+    const building = { rings, bounds: boundsOf(rings.flat()) };
+    eachSquare(building.bounds, 0, (at) => (squares[at] ??= []).push(building));
+  }
+  return (points, reach = 0) => {
+    const box = boundsOf(points);
+    const near = new Set<(typeof buildings)[number]>();
+    eachSquare(box, reach, (at) => {
+      for (const { rings, bounds } of squares[at] ?? []) {
+        const [west, north, east, south] = bounds;
+        if (west <= box[2] + reach && east >= box[0] - reach)
+          if (north <= box[3] + reach && south >= box[1] - reach) near.add(rings);
+      }
+    });
+    return near;
+  };
+}
 
 /**
  * Whether a curve leaves the vehicles on the inside of it clear of the buildings, in a street
  * `width` m wide. The street itself may reach a little farther: they hide that.
  */
 export function roomBeside(
-  buildings: readonly (readonly (readonly TilePoint[])[])[],
+  buildings: NearBuildings,
   unitMeters: number,
 ): (curve: Curve, width: number) => boolean {
-  // A coarse tile's rounding is more than what this looks for.
-  if (unitMeters > KERB_M) return () => true;
-  const all = buildings.map((rings) => ({ rings, bounds: boundsOf(rings.flat()) }));
-  const squares: (typeof all)[] = [];
-  for (const building of all)
-    eachSquare(building.bounds, 0, (at) => (squares[at] ??= []).push(building));
   return (curve, width) => {
     const { x0, y0, x1, y1, x2, y2, before, after } = curve;
     const reach = Math.max(0, width / 2 - KERB_M) / unitMeters;
-    const box = boundsOf([point(x0, y0), point(x1, y1), point(x2, y2)]);
-    const near = new Set<(typeof all)[number]>();
-    eachSquare(box, reach, (at) => {
-      for (const building of squares[at] ?? []) {
-        const [west, north, east, south] = building.bounds;
-        if (west <= box[2] + reach && east >= box[0] - reach)
-          if (north <= box[3] + reach && south >= box[1] - reach) near.add(building);
-      }
-    });
+    const near = [...buildings([point(x0, y0), point(x1, y1), point(x2, y2)], reach)];
+    if (!near.length) return true;
     const right = turnsRight(curve) ? reach : -reach;
     const length = before + after;
     const steps = Math.ceil((length * unitMeters) / GAP_M);
@@ -282,7 +345,7 @@ export function roomBeside(
     for (let i = 0; i <= steps; i++) {
       const { x, y, hx, hy } = curvePose(curve, (length * i) / steps - before, pose);
       const side = point(x - hy * right, y + hx * right);
-      for (const { rings } of near) if (insidePolygon(rings, side)) return false;
+      if (near.some((rings) => insidePolygon(rings, side))) return false;
     }
     return true;
   };
