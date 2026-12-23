@@ -293,6 +293,9 @@ export function projectMover(
   if (m.roadSteering !== undefined) preview.roadSteering = m.roadSteering;
   if (m.roadBackoff !== undefined) preview.roadBackoff = m.roadBackoff;
   if (m.emergency) preview.emergency = m.emergency;
+  if (m.service) preview.service = m.service;
+  // A crew's stop goes along with its vehicle, and is known by the vehicle itself (`takeOver`).
+  const stopped = m.service ? m : preview;
   if (m.curveLengthM !== undefined) preview.curveLengthM = m.curveLengthM;
   if (m.curveCorner) {
     const x = frame.x + m.curveCorner.x * frame.scale;
@@ -434,7 +437,7 @@ export function projectMover(
     preview.lat = undefined;
     const offset =
       ((oldX - preview.x) * -preview.hy + (oldY - preview.y) * preview.hx) / target.perMeter;
-    preview.lat = offset - target.offsetOf(preview);
+    preview.lat = offset - target.offsetOf(preview, stopped);
     const layout = target.directionalLanes(preview.line);
     const chosen = Math.min(
       layout.count - 1,
@@ -486,7 +489,7 @@ export function projectMover(
   if (m.kind === 'boat' && m.boatShift !== undefined)
     preview.boatShift =
       ((oldX - preview.x) * -preview.hy + (oldY - preview.y) * preview.hx) / target.perMeter;
-  const pose = target.pose(preview);
+  const pose = target.pose(preview, undefined, stopped);
   if (
     !m.train &&
     (Math.hypot(pose.x - oldX, pose.y - oldY) > reach ||

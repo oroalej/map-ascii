@@ -745,6 +745,11 @@ export class Narrows {
     for (const { id } of narrows) if (!this.runs.has(id)) this.start(id);
   }
 
+  /** Every one there is, or is to be as soon as the street is clear. */
+  *all(): Generator<Narrow, void, void> {
+    for (const narrows of this.owners.values()) yield* narrows;
+  }
+
   /** How one is doing; undefined where no loaded tile has its street. */
   get(id: string): NarrowState | undefined {
     const run = this.runs.get(id),

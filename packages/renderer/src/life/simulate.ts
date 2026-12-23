@@ -25,6 +25,7 @@ import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
+import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
   peddlerBodies,
@@ -628,6 +629,8 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 
 /** The segment a mover is on, by its end vertices; negated the other way along it. */
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
+/** Sent out by the city, so it is never left behind for want of room among the ordinary traffic. */
+const onDuty = (m: Mover) => !!(m.emergency || m.service);
 
 /**
  * The lane `x` metres from a vertex (negative before it) where it moves `delta` metres over along a
@@ -718,6 +721,8 @@ export type RoadManeuver = Readonly<{
 /** Something that moves along lines: a vehicle, a person, a dog, or a boat. */
 export type Mover = {
   emergency?: EmergencyState;
+  /** Only a vehicle the city has sent to work has it (life/service-vehicles.ts). */
+  service?: ServiceState;
   crossingWait?: CrossingWaitState;
   /** Displayed social heading, separate from the navigation cursor and detour. */
   momentFacing?: { hx: number; hy: number };
@@ -1690,6 +1695,13 @@ export class TileLife {
       options.reject?.('capQuota');
       return false;
     }
+    if (m.service) {
+      const f = frameBetween(source.tile, this.tile);
+      this.scenes.takeOver(m, source.scenes, (p) => ({
+        x: f.x + p.x * f.scale,
+        y: f.y + p.y * f.scale,
+      }));
+    }
     const preview = this.projectFrom(m, source, options);
     const clock = options.crossingClock ?? source.crossingClock;
     const minimum = options.crossingMinimum ?? source.crossingMinimum;
@@ -1697,8 +1709,10 @@ export class TileLife {
       !preview ||
       !this.crossingWaits.permits(preview, undefined, clock, minimum) ||
       (admit && !admit(preview))
-    )
+    ) {
+      if (m.service) this.scenes.release(m);
       return false;
+    }
     if (replace) this.release(replace);
     this.emoji.adopt(m, source.emoji);
     source.release(m, true);
@@ -1763,6 +1777,7 @@ export class TileLife {
     m.crossingWait = preview.crossingWait;
     m.routing = preview.routing;
     m.train = preview.train;
+    if (m.service) this.scenes.settleStop(m);
     this.movers.push(m);
     if (source.crossingWaits.registry !== this.crossingWaits.registry && m.crossingWait?.waiting)
       source.crossingWaits.registry.release(m.crossingWait.waiting.owner);
@@ -1776,7 +1791,7 @@ export class TileLife {
     this.emoji.release(m);
     const index = this.movers.indexOf(m);
     if (index >= 0) this.movers.splice(index, 1);
-    if (m.emergency && this.suppressedGround) {
+    if ((m.emergency || m.service) && this.suppressedGround) {
       const hidden = this.suppressedGround.movers.hidden;
       const at = hidden.indexOf(m);
       if (at >= 0) hidden.splice(at, 1);
@@ -5314,7 +5329,7 @@ export class TileLife {
     return moved;
   }
 
-  private exitOptions(m: Pick<Mover, 'kind' | 'line' | 'dir'>, vertex: number): number[] {
+  exitOptions(m: Pick<Mover, 'kind' | 'line' | 'dir'>, vertex: number): number[] {
     const options: number[] = [];
     this.writeExitOptions(m.kind, m.line, m.dir, vertex, options);
     return options;
@@ -11566,6 +11581,17 @@ export class LifeWorld {
     }
     return this.narrowRings.index;
   }
+  /** Whatever the city has sent to work on its streets. */
+  readonly service = new ServiceVehicles({
+    lives: () => this.tiles.values(),
+    resting: (m) => [...this.retired.values()].some(({ life }) => life.movers.includes(m)),
+    owns: (life, p) => this.owns(life, p),
+    view: () => this.viewContext,
+    held: (m) => !!this.inspection?.held(m),
+    narrows: () => this.narrows.all(),
+    comingIn: () => this.comingIn(),
+    takeAway: (life, m) => this.takeAway(life, m),
+  });
   /** The garbage round and road repairs, where the pack has them. */
   private works?: StreetWorks;
   setWorks(config: RuntimeStreetWorks | undefined) {
@@ -11837,10 +11863,13 @@ export class LifeWorld {
       ordinary(x, y) || centers.some((p) => Math.hypot(x - p.x, y - p.y) <= radius);
   }
   private releaseEmergency({ life, mover }: EmergencyOwner) {
+    this.takeAway(life, mover);
+    this.emergencyDispatch?.release(mover);
+  }
+  private takeAway(life: TileLife, mover: Mover) {
     this.junctions.release(mover);
     this.inspection?.forgetOwner(mover, this.clock);
     life.release(mover);
-    this.emergencyDispatch?.release(mover);
   }
 
   configureEmergency(config?: EmergencyConfig, data?: EmergencyData) {
@@ -12430,6 +12459,7 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
     this.signalTaps = undefined;
@@ -12798,7 +12828,7 @@ export class LifeWorld {
         })
         .sort(
           (a, b) =>
-            Number(!!b.m.emergency) - Number(!!a.m.emergency) ||
+            Number(onDuty(b.m)) - Number(onDuty(a.m)) ||
             a.m.rank - b.m.rank ||
             a.distance - b.distance ||
             a.key.localeCompare(b.key) ||
@@ -12814,7 +12844,7 @@ export class LifeWorld {
         target.movers.filter(
           (m) =>
             m.kind === kind &&
-            !m.emergency &&
+            !onDuty(m) &&
             gained(m) &&
             !transferred.has(m) &&
             !(this.viewContext && this.previouslyVisible.has(m)) &&
@@ -12825,12 +12855,12 @@ export class LifeWorld {
         if (!membership.get(c.life)!.has(c.m)) continue;
         this.profiler?.countContinuity('attempts');
         let replace: Mover | undefined;
-        const pending = c.m.emergency
+        const pending = onDuty(c.m)
           ? undefined
           : nearestReplacement(pendingPool, c, (seed) => seed.mover);
         if (
           !pending &&
-          ((c.m.emergency ? target.population >= MAX_TILE_AGENTS : count >= limit) ||
+          ((onDuty(c.m) ? target.population >= MAX_TILE_AGENTS : count >= limit) ||
             kind === 'train')
         ) {
           replace = nearestReplacement(replacements, c, (m) => m);
@@ -15068,6 +15098,7 @@ export class LifeWorld {
         (owner) => this.releaseEmergency(owner),
       );
     }
+    if (!this.service.idle && (!shows || shows('vehicle'))) this.service.step(clamped);
     this.retainCrossingClaims();
     this.crossingReservations.resolve();
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
@@ -15399,6 +15430,14 @@ export class LifeWorld {
       choices = preferred.length
         ? [...preferred, ...candidates.filter((c) => !c.stationEntry)]
         : candidates;
+    const comeIn = this.comingIn();
+    for (let i = 0; i < Math.min(32, choices.length); i++) {
+      const owner = choices[(preferred.length ? i : seed + i) % choices.length]!;
+      if (comeIn(owner.life, owner.mover)) return owner;
+    }
+  }
+  /** Puts a vehicle that comes in unseen into the traffic, if there is room for it where it is. */
+  private comingIn() {
     let guard: ReturnType<LifeWorld['groundGuard']> | undefined;
     const context = {
       lives: [...this.tiles.values()],
@@ -15408,14 +15447,12 @@ export class LifeWorld {
       guard: () => (guard ??= this.groundGuard(0, undefined, undefined, true)),
       boatRoom: () => false,
     };
-    for (let i = 0; i < Math.min(32, choices.length); i++) {
-      const owner = choices[(preferred.length ? i : seed + i) % choices.length]!,
-        { life, mover } = owner;
-      if (!birthFits(context, life, mover, context.guard())) continue;
+    return (life: TileLife, mover: Mover) => {
+      if (!birthFits(context, life, mover, context.guard())) return false;
       life.movers.push(mover);
       guard!(life, mover);
-      return owner;
-    }
+      return true;
+    };
   }
 
   /** Connected running routes share an arrival clock, including duplicated buffered lines. */
@@ -15957,6 +15994,7 @@ export class LifeWorld {
             );
             if (beacon) agent.beacon = beacon;
           }
+          if (m.service && this.service.get(m.service.id)?.loading) agent.loading = true;
           if (collectPuffs && effects?.sourceId !== undefined)
             this.actorSources.set(agent, effects.sourceId);
           if (this.still.has(m)) agent.dizzy = true;
