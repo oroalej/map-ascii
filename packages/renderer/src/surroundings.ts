@@ -29,6 +29,8 @@ export type Surroundings = {
   gust: number;
   /** The rain is a storm's, which thunders, and not a passing shower's. */
   storm: boolean;
+  /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
+  showers: readonly { lng: number; lat: number; rain: number }[];
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */
