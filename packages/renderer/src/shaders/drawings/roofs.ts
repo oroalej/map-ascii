@@ -36,6 +36,13 @@ const CLOSE = 1.25;
 /** A roof fewer characters across than this is only its two slopes. */
 const PLAIN = 11;
 
+/**
+ * How bright a roof is in the dead of night, as a share of the evening's, and how many of its kind's
+ * windows are lit while it has all of its light.
+ */
+const ASLEEP = 0.5;
+const AWAKE = 0.4;
+
 /** Where a point of the screen is in the cells' record, and what stands there. */
 const builtGlsl = /* glsl */ `
 uniform sampler2D u_subAttr;
@@ -64,6 +71,7 @@ uniform vec2 u_sun;            // the way to it over the ground, east and south
 uniform vec3 u_air;            // the color the hour gives everything
 uniform float u_night;
 uniform int u_slabs;           // which paints are bare concrete, a bit each
+uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
 ${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
@@ -109,6 +117,8 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
+  // Its own lamps are most of what lights it at night: the darker, the more of its kind sleep.
+  high *= mix(1.0, mix(${ASLEEP}, 1.0, smoothstep(0.0, ${AWAKE}, u_lit[classOf(sub)].x)), u_night);
   // A guess about the past is dimmed at every other character (classes.ts PastBit).
   ivec2 slot = site();
   if ((paintByte(sub) & ${PastBit.guess}) != 0 && ((slot.x + slot.y) & 1) == 1) high *= 0.6;
@@ -140,7 +150,6 @@ uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
 uniform bool u_cut;            // whether there are any without
-uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
 uniform float u_washing;       // how many of the washing lines have their clothes out
 uniform bool u_far;            // a house is a character or two (characters.ts)
 uniform float u_lamps;         // u_night, and less of it from afar: how many of the lit windows show
@@ -232,18 +241,22 @@ void draw(vec2 mid, vec4 seen) {
   bool wall = true;
   ivec2 of = sub;
   // From afar a house is a block, and has only its lamps, on the ground beside it.
-  int steps = !u_far ? 4 : high == 0.0 ? 2 : 1;
+  int steps = !u_far ? 5 : high == 0.0 ? 2 : 1;
+  bool yard = false;
   for (int i = 1; i < steps && rise == 0.0; i++) {
     ivec2 to = subOf(mid - u_box * float(i));
     float more = highAt(to) - high;
     if (more < (high > 0.0 ? 1.6 : 0.6)) continue;
-    wall = !u_far && float(i) <= max(${CLOSE} / across, more * 0.16 / along + 0.5);
-    if (!wall && i > 1) break;
+    float foot = max(${CLOSE} / across, more * 0.16 / along + 0.5);
+    wall = !u_far && float(i) <= foot;
+    // A lit window lights the yard under it.
+    yard = !wall && i > 1 && high == 0.0 && float(i) <= foot + 1.0 && u_lamps > 0.0;
+    if (!wall && !yard && i > 1) break;
     rise = more;
     off = float(i);
     of = to;
   }
-  bool window = rise > 2.4 && (at.x & 1) == 0;
+  bool window = rise > 2.4 && (at.x & 1) == (yard ? 1 : 0);
   vec3 lamp = window && u_lamps > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
   // From farther a low house has no room for its wall, but its lamps still show beside it.
   if (!wall && lamp.b == 0.0) rise = 0.0;
@@ -257,8 +270,8 @@ void draw(vec2 mid, vec4 seen) {
   if (rise > 0.0) {
     float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
     bool pane = window && across < 0.7;
-    glyph = lamp.b > 0.0 || pane ? '"' : '#';
-    ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
+    glyph = yard ? ':' : lamp.b > 0.0 || pane ? '"' : '#';
+    ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) * (yard ? 0.6 : 1.0) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
     return;
   }
   bool slab = slabAt(sub);

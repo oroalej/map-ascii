@@ -241,6 +241,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_air: airOf(frame.daylight, frame.moon),
     u_night: clamp01((0.6 - frame.daylight) / 0.5),
     u_slabs: slabPaints(theme.uniforms.roofs),
+    u_lit: litWindows(frame.weather.windowShare),
   };
   gl.useProgram(roof.program);
   setChangedUniforms(
@@ -250,7 +251,6 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_light: targets.lightTex,
       u_cut: frame.cut,
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
-      u_lit: litWindows(frame.weather.windowShare),
       u_spell: frame.weather.windowSpell ?? 0,
       u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),

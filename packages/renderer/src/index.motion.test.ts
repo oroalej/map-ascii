@@ -800,6 +800,17 @@ describe('live motion preference', () => {
     expect(flash()).toBe(0);
     atlas.setFocus(null);
     expect(flash()).toBe(lit);
+    // A typhoon's story brings its own, and two at once could flash too often.
+    atlas.setScene({
+      name: '',
+      still: 0,
+      length: 10,
+      acts: [{ kind: 'storm', winds: [] }],
+    } as never);
+    expect(flash()).toBe(0);
+    expect(atlas.getSurroundings().strike).toBeUndefined();
+    atlas.setScene(null);
+    expect(flash()).toBe(lit);
     // Whoever looks away in the middle of it leaves a dark map behind, not a pale one.
     visibility.watched = false;
     visibility.changed!(false);
