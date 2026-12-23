@@ -3,23 +3,31 @@ import type { FeatureInfo } from '../raster/geometry';
 import { classId, renderClasses, roofClasses, type RenderClass } from '../classes';
 import { SUB } from '../glyphs/select';
 import type { CellTargets } from '../gpu';
+import { FLOOD, WADE } from '../life/flood';
 import { featureIndex, unpackId } from '../raster/tile-space';
 import type { Readback } from '../readback';
 
-/** What answers a click by itself, whoever may be around. */
-export type GroundKind = 'crown' | 'water' | 'grass' | 'building';
+/** What answers a click by itself, whoever may be around: `flood` is a street or open ground under water. */
+export type GroundKind = 'crown' | 'water' | 'flood' | 'grass' | 'building';
 
-const KINDS: Record<GroundKind, readonly RenderClass[]> = {
+const KINDS: Record<Exclude<GroundKind, 'flood'>, readonly RenderClass[]> = {
   crown: ['tree_crown', 'tree', 'trees'],
   water: ['water_river', 'water_stream', 'water_area', 'water_sea'],
   grass: ['grass', 'park', 'pitch', 'farmland', 'planting', 'shrubs'],
   building: [...roofClasses, 'building_part', 'building_woodwork'],
 };
 const kindOf = new Map<number, GroundKind>(
-  (Object.keys(KINDS) as GroundKind[]).flatMap((kind) =>
+  (Object.keys(KINDS) as (keyof typeof KINDS)[]).flatMap((kind) =>
     KINDS[kind].map((cls) => [classId(cls), kind] as const),
   ),
 );
+
+/** What lies as low as a street does; everything else is a kerb higher. */
+const STREETS: readonly (RenderClass | undefined)[] = ['road_major', 'road_mid', 'road_minor'];
+/** Whether water that stands `depth` deep on a street covers this ground too: fields hold their own. */
+const floods = (kind: GroundKind | undefined, cls: RenderClass | undefined, depth: number) =>
+  (!kind || (kind === 'grass' && cls !== 'farmland')) &&
+  depth - (STREETS.includes(cls) ? 0 : FLOOD.kerb) > WADE.wet;
 
 /** How far round the click the ground is read, m, and at most how many samples each way. */
 export const TOUCH_REACH_M = 24;
@@ -52,6 +60,8 @@ export type GroundFrame = {
   /** Of the class and the feature index attachments. */
   attachments: readonly [number, number];
   featureAt: (index: number) => FeatureInfo | null;
+  /** How deep the flood stands on a street there, m. */
+  flooded?: number;
 };
 
 /**
@@ -132,7 +142,8 @@ export function readGround(
   done: (ground: TouchedGround | undefined, feature: FeatureInfo | null) => void,
 ) {
   readPatch(reads, at, frame, [TOUCH_REACH_M, TOUCH_REACH_M], (patch) => {
-    const kind = patch?.kindAt(0, 0);
+    const dry = patch?.kindAt(0, 0);
+    const kind = floods(dry, patch?.classAt(0, 0), frame.flooded ?? 0) ? 'flood' : dry;
     const feature = patch?.featureAt(0, 0) ?? null;
     if (!patch || !kind) {
       done(undefined, feature);

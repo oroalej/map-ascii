@@ -79,6 +79,8 @@ const PLACES: Record<
   rice: { name: 'grains' },
   crown: { name: 'shake' },
   water: { name: 'plop' },
+  // It is shallow: a flat splash, and no plop.
+  flood: { name: 'splash', rate: 0.85, gain: 0.9 },
   grass: { name: 'swish' },
 };
 

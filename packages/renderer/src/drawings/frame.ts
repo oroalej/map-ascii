@@ -64,6 +64,8 @@ export type DrawingFrame = PickGrid & {
   looks: readonly number[];
   time: number;
   focused: boolean;
+  /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
+  flooded?: ((lng: number, lat: number) => number) | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;

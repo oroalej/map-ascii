@@ -47,6 +47,8 @@ export const WADE = {
   /** From here on light vehicles stay out: half a tire. */
   light: 0.33,
 } as const;
+/** What the flood looks like by day, 0xRRGGBB: murky, and nearly white where something stirs it up. */
+export const FOAM = { water: 0x8c856b, crest: 0xf2efe6 } as const;
 
 /** `dt` seconds later, where it pours as hard as `pour`: how much rain the ground still holds. */
 export function stepSoak(was: number, pour: number, dt: number): number {

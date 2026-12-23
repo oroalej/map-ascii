@@ -5,6 +5,7 @@ import { built, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import type { ShotName } from './synth';
 import { FEET, SHOES } from './takes';
 import { clamp, closeness, fade, hearFrom, metersBetween, ramp } from './view';
+import { wades } from './wading';
 
 /** One footfall: which take, and how many seconds from now. */
 export type Footfall = { name: StepName; take: number; delay: number; rate: number; level: Level };
@@ -31,8 +32,9 @@ type Walker = {
   foot: number;
 };
 
-/** The sound of the ground underfoot. */
-export function stepOn({ cls, street }: Underfoot, s: Surroundings): StepName {
+/** The sound of the ground underfoot; `depth`: how deep the flood stands on a street there, m. */
+export function stepOn({ cls, street }: Underfoot, s: Surroundings, depth = 0): StepName {
+  if (wades(cls, depth)) return 'stepWade';
   const wet = s.wet > 0.4;
   const soil = wet ? 'stepMud' : 'stepEarth';
   const hard = (name: StepName) => (wet ? 'stepWet' : name);
@@ -116,7 +118,7 @@ export class Walkers {
       if (walker.next >= until) continue;
       const under = s.underfoot(agent.lng, agent.lat);
       if (!under) continue;
-      const name = stepOn(under, s);
+      const name = stepOn(under, s, s.flooded(agent.lng, agent.lat));
       const shoes = SHOES.indexOf(shoesOf(id, look));
       for (; walker.next < until; walker.next += (0.96 + 0.08 * Math.random()) / pace) {
         walker.foot = (walker.foot + 1) % FEET;

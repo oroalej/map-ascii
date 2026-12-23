@@ -96,3 +96,20 @@ it('knows the ground by its class, its surroundings and the rain', () => {
   expect(step('farmland', wet)).toBe('stepMud');
   expect(step('road_major', wet)).toBe('stepWet');
 });
+
+it('wades where the flood stands over the street, and further up only once it is deeper', () => {
+  const flooded = (depth: number) =>
+    new Set(
+      listen((t) => ({ ...strolling(0.7)(t), wet: 1, flooded: () => depth })).map(
+        ({ name }) => name,
+      ),
+    );
+  expect(flooded(0.1)).toEqual(new Set(['stepWet']));
+  expect(flooded(0.3)).toEqual(new Set(['stepWade']));
+  const step = (cls: Underfoot['cls'], depth: number) =>
+    stepOn({ cls, street: true }, scene(), depth);
+  expect([step('road_minor', 0.1), step('road_minor', 0.02)]).toEqual(['stepWade', 'stepAsphalt']);
+  // Floors and footbridges are over it.
+  expect(step('building_market', 0.4)).toBe('stepTile');
+  expect(step('water_stream', 0.4)).toBe('stepWood');
+});

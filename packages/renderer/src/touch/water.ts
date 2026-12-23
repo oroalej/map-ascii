@@ -31,31 +31,30 @@ const FISH = {
   orange: 0xff9a3c,
   wake: 0x86aed0,
 } as const;
-const SECONDS = Math.max(
-  OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds,
-  FISH.after + FISH.seconds,
-);
+/** How long the last ring takes to be gone, s. */
+export const OPENED = OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds;
+const SECONDS = Math.max(OPENED, FISH.after + FISH.seconds);
 
 /** The drops that fly off to every side, by how far each goes, characters. */
 const DROPS = [3.2, 2.3, 2.9, 2.1, 2.7];
 
-function plop({ age, mark }: Pen) {
+export function plop({ age, mark }: Pen, color: number = PLOP.color) {
   if (age >= PLOP.seconds) return;
-  mark(age < 0.12 ? 'o' : ':', 0, 0, PLOP.color);
+  mark(age < 0.12 ? 'o' : ':', 0, 0, color);
   DROPS.forEach((reach, i) => {
     const turn = (2 * Math.PI * (i + 0.3)) / DROPS.length;
     const far = reach * easeOut(age / PLOP.seconds, 2);
     const down = (Math.sin(turn) * far) / RINGS.aspect;
-    mark(down < 0 ? "'" : '.', Math.cos(turn) * far, down, PLOP.color);
+    mark(down < 0 ? "'" : '.', Math.cos(turn) * far, down, color);
   });
 }
 
-function rings({ age, mark }: Pen) {
+export function rings({ age, mark }: Pen, fresh: number = OPENING.color) {
   OPENING.reach.forEach((reach, ring) => {
     const t = (age - ring * OPENING.apart) / OPENING.seconds;
     if (t < 0 || t >= 1) return;
     const radius = 0.2 + (reach - 0.2) * easeOut(t, 1.4);
-    const color = faded(OPENING.color, Math.max(Math.floor(t * 3), ring - 1));
+    const color = faded(fresh, Math.max(Math.floor(t * 3), ring - 1));
     const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
     for (let dy = -rows; dy <= rows; dy++)
       for (let dx = -cols; dx <= cols; dx++) {

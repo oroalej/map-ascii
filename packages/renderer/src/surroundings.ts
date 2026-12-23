@@ -108,6 +108,8 @@ export type SoundingAgent = Pick<
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'
+  /** How fast a motor vehicle or whoever wades goes, m/s, where it is told. */
+  | 'speed'
   | 'resting'
   | 'rest'
 >;

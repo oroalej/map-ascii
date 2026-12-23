@@ -22,6 +22,7 @@ import {
 import { BREEZE_SHOTS } from './breeze';
 import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
+import { WADING_SHOTS } from './wading';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
 import { HAND_SHOTS } from './hands';
@@ -1710,6 +1711,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...DEVOTION_SHOTS,
   ...BREEZE_SHOTS,
   ...STEP_SHOTS,
+  ...WADING_SHOTS,
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
   ...HAND_SHOTS,
