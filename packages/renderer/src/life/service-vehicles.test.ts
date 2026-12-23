@@ -72,6 +72,24 @@ describe('one that is sent to a place', () => {
     expect(t.world.service.idle).toBe(true);
   });
 
+  it('stops only as near and as far as it is told to, on either side', () => {
+    const t = town();
+    const stop = (from: number, to: number) => ({
+      at: at([240, 304]),
+      off: { of: at([240, 306]), from, to },
+    });
+    const { service } = t.world;
+    expect([[0, 5], [5, 13], [0, 1]].map(([a, b]) => service.couldStop(stop(a!, b!), 'linetruck'))).toEqual([true, true, false]); // prettier-ignore
+    const run = service.send(round('a', [{ ...stop(5, 13), seconds: 3 }]));
+    t.until(() => run.standing !== undefined, 200);
+    const { x, y, hx, hy } = t.where(run)!,
+      { width } = VEHICLES.garbagetruck;
+    // Its curb, that is.
+    const off = Math.hypot(x - (hy * width) / 2 - 240, y + (hx * width) / 2 - 306);
+    expect(off).toBeGreaterThan(4.5);
+    expect(off).toBeLessThan(13.5);
+  });
+
   it('goes round to the side it can get to on one-way streets', () => {
     const oneway = blocks.map((street) => ({
       ...street,

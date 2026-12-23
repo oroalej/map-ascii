@@ -957,7 +957,8 @@ function packThrong(
 const FULL_CROWD_MASK = new Uint32Array(8).fill(0xffffffff);
 
 /** What lies on the ground keeps no cells for itself: whoever is on it, or in it, comes over it. */
-const lies = (agent: VisibleAgent) => !!(agent.eventScenery || agent.works);
+const lies = ({ eventScenery, works, branch }: VisibleAgent) =>
+  !!(eventScenery || works || (branch && branch.fallen >= 1));
 
 /** The ground that a thing of the street works covers, for the pointer; it casts no shadow. */
 function drawWorks(

@@ -13,18 +13,19 @@ const LEAVES = { count: 14, share: 0.55 } as const;
 const METERS_PER_DEGREE = 111_320;
 
 export class Breaking {
-  /** The branches whose tree has had its turn. */
-  private readonly done = new Set<number>();
+  /** The trees that have had their turn with the branches that are falling now. */
+  private done = new Set<number>();
 
   /** What there is to see of those that have just begun to fall. */
   touches(agents: readonly VisibleAgent[], scene: Pick<TouchScene, 'zoom' | 'wind'>): Touch[] {
-    const out: Touch[] = [];
+    const out: Touch[] = [],
+      falling = new Set<number>();
     for (const { branch, lng, lat } of agents) {
       if (!branch || branch.fallen >= 1) continue;
       const { seed, tree, crown } = branch;
       const id = drawSeedOf(seed, 0);
+      falling.add(id);
       if (this.done.has(id)) continue;
-      this.done.add(id);
       const east = (lng - tree[0]) * METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180),
         south = (tree[1] - lat) * METERS_PER_DEGREE;
       const far = Math.hypot(east, south) || 1;
@@ -52,6 +53,8 @@ export class Breaking {
         },
       );
     }
+    // The same tree may lose another one later.
+    this.done = falling;
     return out;
   }
 }

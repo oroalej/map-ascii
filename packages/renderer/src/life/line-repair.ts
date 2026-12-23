@@ -6,9 +6,10 @@
 import { localMetricProjection } from '@atlas/shared';
 import { LIFE_ZOOM, PEOPLE } from './config';
 import { walkFlap } from './people';
+import { tileToLngLat } from '../raster/tile-space';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, hashString } from './random';
-import type { ServiceRun } from './service-vehicles';
+import type { ServiceRun, ServiceStop } from './service-vehicles';
 import type { LifeWorld, VisibleAgent } from './simulate';
 import { Paint } from './vehicles';
 
@@ -40,10 +41,13 @@ export type Boom = { to: [number, number]; works: boolean };
 export const SHIFT = { swings: 1.2, up: 4.4, folds: 18.4, folded: 21.6, leaves: 24.5 } as const;
 /**
  * The boom, m: how far ahead of the truck's middle it turns, how long it is folded back over its tail,
- * how far it reaches at most, and how short of the pole the basket stays. The truck stops so far
- * `before` the pole, or it would hide under its own boom.
+ * how far it reaches at most, and how short of the pole the basket stays. The truck stops about so
+ * far `before` the pole, and no nearer to it than `least`, or it would hide under its own boom.
  */
-export const BOOM = { turns: 1, folded: 3.9, reach: 14, short: 0.8, before: 7 } as const;
+export const BOOM = {
+  ...{ turns: 1, folded: 3.9, reach: 14, short: 0.8 },
+  ...{ before: 7, least: 4.5 },
+} as const;
 /** The one who stays below, m ahead of the truck's middle and to its right: from the cab's door to near the pole. */
 const BELOW = { door: [2.2, 1.7], stands: [5, 2.3], pace: 1.1 } as const;
 
@@ -55,19 +59,18 @@ function outAt(standing: number) {
   return share * share * (3 - 2 * share);
 }
 
-/** Where the truck is best to stop: with the pole to its right, and a little ahead. */
-function stopFor({ at, street }: RepairCall): [number, number] {
+/**
+ * Where the truck stops: best with the pole to its right and a little ahead, and nowhere from where
+ * the boom doesn't get to it.
+ */
+function stopFor({ at, street }: RepairCall): Omit<ServiceStop, 'seconds'> {
   const { to, from } = localMetricProjection(at);
   const [x, y] = to(street);
   const back = BOOM.before / Math.max(1e-6, Math.hypot(x, y));
-  return from([-y * back, x * back]);
-}
-/** The curb where it can stop, from where the boom gets to the pole. */
-function curbFor(call: RepairCall, { service }: LifeWorld): [number, number] | undefined {
-  const curb = service.curbBy(stopFor(call), 'linetruck', BOOM.reach);
-  if (!curb) return undefined;
-  const [x, y] = localMetricProjection(call.at).to(curb);
-  return Math.hypot(x, y) < BOOM.reach ? curb : undefined;
+  return {
+    at: from([-y * back, x * back]),
+    off: { of: at, from: BOOM.least, to: BOOM.reach - BOOM.turns },
+  };
 }
 /** Places on and round the truck, m ahead of its middle and to its right. */
 function aboutTruck({ lng, lat, ahead, side }: VisibleAgent) {
@@ -120,7 +123,10 @@ export class LineRepair {
     if (!call) return;
     if (call.scout) {
       if (this.scouted?.id !== call.id)
-        this.scouted = { id: call.id, state: curbFor(call, this.world) ? 'able' : 'refused' };
+        this.scouted = {
+          id: call.id,
+          state: this.world.service.couldStop(stopFor(call), 'linetruck') ? 'able' : 'refused',
+        };
       this.receipt = this.scouted;
       return;
     }
@@ -140,10 +146,7 @@ export class LineRepair {
       craft: 'linetruck',
       paint: Paint.white,
       seed: hashString(id),
-      next: () => {
-        const at = !job.done && curbFor(call, this.world);
-        return at ? { at, seconds: Infinity } : 'done';
-      },
+      next: () => (job.done ? 'done' : { ...stopFor(call), seconds: Infinity }),
     });
     return Object.assign(job, { run });
   }
@@ -167,7 +170,13 @@ export class LineRepair {
     const { job } = this;
     const standing = job?.run.standing;
     if (!job || standing === undefined || job.released) return;
-    const truck = admitted.find(({ vehicle }) => vehicle === 'linetruck');
+    const { life, mover } = job.run;
+    if (!life || !mover) return;
+    // Another one may still be on its way home.
+    const { to } = localMetricProjection(tileToLngLat(life.tile, mover));
+    const truck = admitted.find(
+      ({ vehicle, lng, lat }) => vehicle === 'linetruck' && Math.hypot(...to([lng, lat])) < 5,
+    );
     if (!truck?.ahead || !truck.side) return;
     const out = outAt(standing);
     if (out > 0)
@@ -218,6 +227,7 @@ function below(truck: VisibleAgent, { id }: Job, standing: number): VisibleAgent
     lng,
     lat,
     ahead: at(x + fx, y + fy),
+    fieldLabel: 'Line worker (simulated)',
     flap,
     people: [{ figure: 'adult', kind: 'crew', paint: Paint.orange, lateral: 0, back: 0, flap }],
     drawSeed: drawSeedOf(hashString(id), 0),

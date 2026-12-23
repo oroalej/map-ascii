@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { unproject } from '../camera';
 import {
+  depthAt,
   FLOOD,
   floodAt,
   floodInView,
   floodLevel,
   floodOverMap,
   floodUniforms,
+  lowAt,
   lowlandsOf,
   soakSince,
   stepSoak,
@@ -25,7 +27,7 @@ const share = (level: number, deeper = 0) =>
 describe('how much rain the ground holds', () => {
   it('floods after minutes of hard rain, in a storm within one, and never in a short drizzle', () => {
     expect(floodLevel(stepSoak(0, 1, FLOOD.from))).toBe(0);
-    expect(floodLevel(stepSoak(0, 1, 300))).toBeGreaterThan(0.6);
+    expect(floodLevel(stepSoak(0, 1, 300))).toBeGreaterThan(0.3);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 60))).toBeGreaterThan(0.1);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 150))).toBe(1);
     expect(floodLevel(stepSoak(0, 0.5, 200))).toBe(0);
@@ -56,6 +58,14 @@ describe('where the water stands', () => {
     expect(share(1, 0.33)).toBeGreaterThan(0.01);
     expect(share(1, 0.33)).toBeLessThan(0.12);
     expect(share(1, FLOOD.deepest)).toBe(0);
+  });
+  it('is where the lie of the land has it, told in full or only as far as it matters', () => {
+    for (const level of [0.1, 0.5, 1])
+      for (const at of places.slice(0, 500)) {
+        const deep = depthAt(lowAt(at, []), level);
+        if (deep > 0) expect(floodAt(at, level, [])).toBe(deep);
+        else expect(floodAt(at, level, [])).toBeLessThanOrEqual(0);
+      }
   });
   it('stands wider in the lowlands that the pack knows of', () => {
     const lands = [{ at: [0, 0] as Meters, radius: 6000 }];

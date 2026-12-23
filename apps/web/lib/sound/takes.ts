@@ -71,6 +71,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   thunder: 3,
   limbFall: 3,
   limbDrag: 3,
+  arc: 3,
   burst: 3,
   launch: 2,
   creak: 3,

@@ -442,9 +442,11 @@ const floodable = lies(
 /** How far apart a flood is looked for, m, and how many times at most across and down. */
 const FLOODED = { apart: 3, most: 96 } as const;
 const large = [classId('road_major'), classId('road_mid')];
+/** How high the water has stood in the streets of a view without any of it showing. */
+const unflooded = new WeakMap<ClassRead, number>();
 /** Whether water stands in the streets; from afar, so deep that their lines are drawn as water. */
 function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
-  if (!flood || !read.ground) return false;
+  if (!flood || !read.ground || flood.level <= (unflooded.get(read) ?? 0)) return false;
   const largeOnly = far && leastRank(meters) === RoadRank.mid;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
@@ -459,6 +461,7 @@ function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): b
       const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
       if (floodAt(at, flood.level, flood.lowlands) > least) return true;
     }
+  unflooded.set(read, flood.level);
   return false;
 }
 

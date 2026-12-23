@@ -25,7 +25,13 @@ describe('the water in the low streets', () => {
   it('stands already where the map is opened in a storm, or after a long shower', () => {
     expect(run(new Waters(anchor, undefined), storm, 1)).toBe(1);
     const after = { ...dry, ago: (s: number) => (s < 300 ? 1 : 0) };
-    expect(run(new Waters(anchor, undefined), after, 1)).toBeGreaterThan(0.5);
+    const level = run(new Waters(anchor, undefined), after, 1);
+    expect(level).toBeGreaterThan(0.2);
+    expect(level).toBeLessThan(0.6);
+  });
+  it('is hardly there after an ordinary shower', () => {
+    const after = { ...dry, ago: (s: number) => (s < 240 ? 0.75 : 0) };
+    expect(run(new Waters(anchor, undefined), after, 1)).toBeLessThan(0.1);
   });
   it('is what the clock says for whoever comes back after a while', () => {
     const waters = new Waters(anchor, undefined);

@@ -13,11 +13,14 @@ import { ramp, SKY, skyGrid, skyNoise, type Meters, type skyAnchor } from './sky
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
 export const FLOOD = {
-  /** What the ground and the drains take, and what fills every low place, s of a shower's hardest rain. */
-  from: 110,
-  full: 360,
+  /**
+   * What the ground and the drains take, and what fills every low place, s of a shower's hardest rain.
+   * No shower lasts for the latter: only a long and hard one brings the water about halfway.
+   */
+  from: 165,
+  full: 540,
   /** A storm pours so much harder than a shower at its hardest. */
-  storm: 2.5,
+  storm: 3.75,
   /** How long the water takes to go from its highest until the last of it, s. */
   drain: 260,
   /** Lattice cells in the sky's wrap: the low ground, and what makes its shores uneven. */
@@ -40,7 +43,7 @@ export const FLOOD = {
   inlet: utilitySeed('flood:bay'),
 } as const;
 
-/** How deep water changes who gets through, m (docs/cities/naga.md: MMDA flood gauge). */
+/** How deep water changes who gets through, m (the MMDA's flood gauge, docs/cities/naga.md "Storms"). */
 export const WADE = {
   /** Shallower than this, it is only a wet street. */
   wet: 0.04,
@@ -88,31 +91,32 @@ export const metersFrom = ({ point, meters }: Anchor, lng: number, lat: number):
 export const lowlandsOf = (floods: FloodsConfig | undefined, anchor: Anchor): Lowland[] =>
   (floods?.lowlands ?? []).map(({ at, radius }) => ({ at: metersFrom(anchor, ...at), radius }));
 
-/** How low the ground lies at a place, m from the anchor: 0 on a rise, about 1 in the lowest hollows. */
-export function lowAt(at: Meters, lowlands: readonly Lowland[]): number {
+/**
+ * How low the ground lies at a place, m from the anchor: 0 on a rise, about 1 in the lowest hollows.
+ * Where it is dry anyway with the water at a `level`, it needn't be told exactly.
+ */
+export function lowAt(at: Meters, lowlands: readonly Lowland[], level?: number): number {
   let own = 0;
   for (const { at: middle, radius } of lowlands) {
     const away = Math.hypot(at[0] - middle[0], at[1] - middle[1]) / radius;
     if (away < 1) own = Math.max(own, Math.min(1, 2 * (1 - away)));
   }
   const { lows, bays, share, bay } = FLOOD;
+  const low = FLOOD.lowland * own + skyNoise(at, lows, FLOOD.low) * share;
+  if (level !== undefined && low + 1 - share <= shoreAt(level)) return low;
   return (
-    skyNoise(at, lows, FLOOD.low) * share +
+    low +
     skyNoise(at, bays, FLOOD.inlet) * bay +
-    skyNoise(at, PUDDLES.hollows, PUDDLES.hollow) * (1 - share - bay) +
-    FLOOD.lowland * own
+    skyNoise(at, PUDDLES.hollows, PUDDLES.hollow) * (1 - share - bay)
   );
 }
+/** How low a place is that is just at the water's edge. */
+const shoreAt = (level: number) => FLOOD.first + (FLOOD.last - FLOOD.first) * level;
 /** How deep the water stands on a street that lies so low, m; dry from 0 down. */
 export const depthAt = (low: number, level: number): number =>
-  level <= 0
-    ? -1
-    : Math.min(
-        FLOOD.deepest,
-        (low - (FLOOD.first + (FLOOD.last - FLOOD.first) * level)) * FLOOD.depth,
-      );
+  level <= 0 ? -1 : Math.min(FLOOD.deepest, (low - shoreAt(level)) * FLOOD.depth);
 export const floodAt = (at: Meters, level: number, lowlands: readonly Lowland[]): number =>
-  level <= 0 ? -1 : depthAt(lowAt(at, lowlands), level);
+  level <= 0 ? -1 : depthAt(lowAt(at, lowlands, level), level);
 /** How deep the water stands on the street at a place on the map, m; dry from 0 down. */
 export function floodOverMap(flood: Flood | undefined): (lng: number, lat: number) => number {
   if (!flood || flood.level <= 0) return () => -1;

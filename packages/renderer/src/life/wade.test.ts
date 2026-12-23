@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { birthFits, type BirthContext } from './births';
 import { activityLevels } from './config';
-import { floodOverMap, WADE, type Flood } from './flood';
+import { FLOOD, floodOverMap, WADE, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LocalScenes } from './interactions';
 import { LifeWorld, type Mover, type Walker } from './simulate';
@@ -127,18 +127,38 @@ describe('vehicles and deep water', () => {
     expect(life.movers).toEqual([m]);
   });
 
-  it('one that is shut in by the water goes through it in the end', () => {
+  it.each([
+    ['one', 9, undefined],
+    // It has to back up first to get round.
+    ['one with a car parked across from it', 6, -33],
+  ] as const)('%s that is shut in by the water goes through it in the end', (_, wide, car) => {
     // The street ends thirty meters before the hollow, so it comes back and back.
-    const { add, step } = streets((b) => b.line([point(-75), point(200)], LifeLine.roadMid, 9, 1));
+    const { add, step, life } = streets((b) =>
+      b.line([point(-75), point(200)], LifeLine.roadMid, wide, 1),
+    );
+    if (car) life.parked.push({ ...point(car, -2), hx: 1, hy: 0, vehicle: 'car', paint: 0 });
     const m = add(point(-60), { d: 15 * pm });
     let turns = 0;
-    for (let i = 0; i < 1200 && m.x < point(60).x; i++) {
+    for (let i = 0; i < 1500 && m.x < point(60).x; i++) {
       const { dir } = m;
       step();
       if (dir === 1 && m.dir === -1) turns++;
     }
     expect(turns).toBe(2);
     expect(m.x).toBeGreaterThan(point(60).x);
+  });
+
+  it('stand in none that was there before them', () => {
+    const { add, step, life } = road();
+    const there = (x: number, more?: Partial<Mover>) =>
+      add(point(x), { d: (200 + x) * pm, v: undefined, ...more });
+    const [dry, , moving, truck] = [there(-90), there(0), there(4, { v: 0 }), there(20, { vehicle: 'truck' })]; // prettier-ignore
+    step();
+    expect(life.movers).toEqual([dry, moving, truck]);
+    // Nobody is taken away while it rises.
+    const later = there(0);
+    step();
+    expect(life.movers).toContain(later);
   });
 
   it.each(['jeepney', 'bus', 'truck'] as const)('a %s goes through slowly', (vehicle) => {
@@ -238,7 +258,8 @@ describe('people and animals in the water', () => {
     const dog = add(point(-20, 0), { ...person, kind: 'dog', group: undefined, d: 180 * pm });
     dog.pause = 60;
     dog.lying = true;
-    const fastest = { shallow: 0, deep: 0 };
+    const fastest = { shallow: 0, deep: 0 },
+      told = [0, 0];
     let i = 0;
     for (; i < 3000 && m.x < point(48).x; i++) {
       const { x } = m;
@@ -255,10 +276,14 @@ describe('people and animals in the water', () => {
         const [seen] = world
           .visible(20, activityLevels(1), tileToLngLat(tile, m))
           .filter(({ people }) => people);
-        if (deep > WADE.wet) expect(seen!.speed).toBeCloseTo(m.v! / pm);
+        // The path lies a kerb higher than the street beside it.
+        const wades = deep - FLOOD.kerb > WADE.wet;
+        told[wades ? 1 : 0]!++;
+        if (wades) expect(seen!.speed).toBeCloseTo(m.v! / pm);
         else expect(seen).not.toHaveProperty('speed');
       }
     }
+    expect(Math.min(...told)).toBeGreaterThan(2);
     expect(m.x).toBeGreaterThan(point(48).x);
     expect(life.movers).toContain(m);
     expect(fastest.shallow).toBeGreaterThan(0.5);

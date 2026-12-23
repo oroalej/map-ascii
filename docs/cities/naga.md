@@ -588,7 +588,7 @@ For owner review in `pnpm dev`, one place for each day, in today's city. The Tim
 
 ## Storms
 
-What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). The depth from which small vehicles stay out, 33 cm or half a tire, is the gauge used in Metro Manila ("not passable to all types of light vehicles"); no gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it.
+What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it.
 
 For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 

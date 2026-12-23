@@ -225,7 +225,8 @@ export class Wading {
 
   /** How fast somebody goes through the water, m/s, for the wake they leave; undefined out of it. */
   pace(who: Mover | Gatherer, still: boolean): number | undefined {
-    if (this.depth(who.x, who.y) <= WADE.wet) return undefined;
+    const drives = 'kind' in who && who.kind === 'vehicle';
+    if ((drives ? this.depth(who.x, who.y) : this.afoot(who)) <= WADE.wet) return undefined;
     if (still || who.pause > 0) return 0;
     const { perMeter: pm, scenes } = this.life;
     if (!('kind' in who)) return (who.pace ?? 0) / pm;

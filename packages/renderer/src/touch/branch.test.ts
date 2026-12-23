@@ -25,7 +25,11 @@ it('shakes the tree once as its branch breaks off, and lets leaves fly on that s
   expect(flying.reduce((sum, { across }) => sum + across, 0) / flying.length).toBeGreaterThan(1);
   // It has done so; another one's tree has its own turn.
   expect(breaking.touches([branch(0.4), branch(1)], scene)).toEqual([]);
+  breaking.touches([branch(0.4)], scene);
   expect(breaking.touches([branch(0.4), branch(0.1, 8)], scene)).toHaveLength(2);
+  // Once those are down, the first may lose another.
+  breaking.touches([branch(1), branch(1, 8)], scene);
+  expect(breaking.touches([branch(0.1)], scene)).toHaveLength(2);
 });
 
 it('leaves a tree alone whose branch is down already', () => {

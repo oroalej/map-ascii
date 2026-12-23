@@ -991,7 +991,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     own: number,
     flap: number,
   ) => {
-    if (size > WADING.whole || at >= count || !wades(depthOf(agent))) return;
+    if (size > WADING.whole || at >= count || agent.aboard || !wades(depthOf(agent))) return;
     const walks = restOf(agent, time) < WAITS;
     const steps = { heading: heading(), own, time, ...(walks && { flap }) };
     // They open over the kerb as well.

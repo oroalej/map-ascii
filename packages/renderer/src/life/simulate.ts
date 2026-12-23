@@ -878,6 +878,8 @@ export type LifeEnv = {
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** Whether a storm may leave its marks here: it is today's city, and nothing of its past is told. */
+  storms?: true;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
@@ -6022,10 +6024,22 @@ export class TileLife {
   }
 
   /** Route plans and lane progress are prepared for every tile before world arbitration. */
+  /**
+   * The water stands so high in the streets now. Where a tile comes with it standing there already,
+   * these are the light vehicles in it that were only just put down: they wouldn't have gone in.
+   */
+  comesUnder(flood: Flood | undefined): Mover[] {
+    const { wading } = this;
+    this.wading = flood && (wading ?? new Wading(this, this.along, flood));
+    if (!flood) return [];
+    this.wading!.rise(flood.level);
+    return wading
+      ? []
+      : this.movers.filter((m) => m.v === undefined && !m.emergency && this.wading!.floods(m));
+  }
   prepareTraffic(active: (m: Mover) => boolean, flood?: Flood) {
     const { movers, perMeter: pm } = this;
-    this.wading = flood && (this.wading ?? new Wading(this, this.along, flood));
-    if (flood) this.wading!.rise(flood.level);
+    this.comesUnder(flood);
     if (this.speeds.length < movers.length) {
       const size = Math.max(movers.length, 2 * this.speeds.length);
       this.speeds = new Float64Array(size);
@@ -8380,7 +8394,7 @@ export class TileLife {
           if (this.recoverVehicle(m, guard, table, recoveredLines, pass?.owns, dt)) {
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
-            if (turnsBack) this.wading!.turned(m);
+            this.wading?.turned(m);
           }
         }
         m.v = 0;
@@ -11771,8 +11785,12 @@ export class LifeWorld {
     tiles: () => this.tiles.values(),
     owns: (life, at) => inTile(at) && this.owns(life, at),
     ground: (life) => groundFor(life, this.groundTerrain, this.onFoot.fixed(life)),
-    empty: ({ movers, perMeter: pm }, at, reach) =>
-      movers.every((m) => Math.hypot(m.x / pm - at.x, m.y / pm - at.y) > reach),
+    empty: (life, at, reach) =>
+      life.movers.every(
+        (m) =>
+          Math.hypot(m.x / life.perMeter - at.x, m.y / life.perMeter - at.y) > reach ||
+          !life.visibleMover(m, this.lastLevels, this.lastCrowd),
+      ),
     narrows: this.narrows,
     outings: this.outings,
   });
@@ -14598,6 +14616,7 @@ export class LifeWorld {
       | 'today'
       | 'sunAltitude'
       | 'windPreset'
+      | 'storms'
       | 'flood'
     >,
     cellMeters = 0,
@@ -14794,6 +14813,12 @@ export class LifeWorld {
       this.clearSeamRecovery(m);
       return true;
     };
+    if (env.flood)
+      for (const tile of this.tiles.values())
+        for (const m of tile.comesUnder(env.flood)) {
+          guard.remove(m);
+          this.takeAway(tile, m);
+        }
     if (this.narrows.size)
       this.narrows.step(
         this.narrowWorld(!shows || shows('vehicle'), (life, m) => {

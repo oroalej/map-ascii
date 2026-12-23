@@ -109,6 +109,26 @@ const vehicle = (x: number, over: Partial<Mover> = {}) => {
 
 beforeEach(() => town());
 
+it('takes them longer through water, and nobody gives up for that', () => {
+  const [dry, deep] = [Infinity, 0.45].map((most) => {
+    town();
+    life.stride = () => most * pm;
+    let fastest = 0,
+      last: Point | undefined;
+    const how = world.outings.send(neighbor());
+    const time = finish(how, () => {
+      const here = { x: how.x, y: how.y };
+      if (last) fastest = Math.max(fastest, dist(here, last) / 0.1);
+      last = here;
+    });
+    expect(how.state).toBe('over');
+    return { time, fastest };
+  }) as [Record<'time' | 'fastest', number>, Record<'time' | 'fastest', number>];
+  expect(dry.fastest).toBeGreaterThan(2);
+  expect(deep.fastest).toBeLessThan(0.5);
+  expect(deep.time).toBeGreaterThan(2 * dry.time);
+});
+
 describe('a neighbor with a bag', () => {
   it('comes out of the door, leaves the bag at the curb and goes in again', () => {
     const how = world.outings.send(neighbor());

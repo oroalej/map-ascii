@@ -33,9 +33,13 @@ export type ServiceOrder = {
   next(run: DrivingRun): ServiceStop | 'on' | 'done';
 };
 
+/** From so many m to fewer than so many from a place, [lng, lat]. */
+export type StopRange = Readonly<{ of: readonly [number, number]; from: number; to: number }>;
 export type ServiceStop = {
   /** On a street, or beside it: it stops at the right-hand curb nearest to this, [lng, lat]. */
   at: readonly [number, number];
+  /** Only where it is so far, m, from what it comes for. */
+  off?: StopRange;
   /** How long it stands there, s. `Infinity`: until `release`. */
   seconds: number;
 };
@@ -274,13 +278,12 @@ export class ServiceVehicles {
   }
 
   /**
-   * The curb nearest to a place where one of a kind could stand, [lng, lat], no farther off than
-   * `reach` m. Whether it finds a way there shows once it is sent.
+   * Whether one of a kind could stop there at all, going by the streets and what stands at their
+   * curbs. If it finds a way there shows once it is sent.
    */
-  curbBy(at: ServiceStop['at'], craft: ServiceCraft, reach: number): [number, number] | undefined {
+  couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceCraft): boolean {
     if (this.idle) this.roads.update(this.world.lives());
-    const [nearest] = this.roads.curbsNear(at, reach, VEHICLES[craft].width);
-    return nearest && tileToLngLat(nearest.street.life.tile, nearest.spot);
+    return this.roads.curbsNear(at, SERVICE.reach, VEHICLES[craft].width, off).length > 0;
   }
 
   step(dt: number) {
@@ -517,9 +520,9 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at }: ServiceStop): Goal[] {
+  private goalsFor(job: Job, { at, off }: ServiceStop): Goal[] {
     return this.roads
-      .curbsNear(at, SERVICE.reach, VEHICLES[job.order.craft].width)
+      .curbsNear(at, SERVICE.reach, VEHICLES[job.order.craft].width, off)
       .filter(({ street, spot }) => !this.taken(job, street.life, spot));
   }
 

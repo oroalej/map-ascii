@@ -10,6 +10,7 @@ import type { CurbSpot } from './hailing';
 import { INTERACTIONS } from './interactions';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
+import type { StopRange } from './service-vehicles';
 import type { Mover, TileLife } from './simulate';
 import { lngLatToTile } from '../raster/tile-space';
 
@@ -443,12 +444,21 @@ export class ServiceRoads {
     return found;
   }
 
-  /** The nearest curbs to a place in the city within `reach` m, one to each street and direction. */
-  curbsNear(at: readonly [number, number], reach: number, width: number) {
+  /**
+   * The nearest curbs to a place in the city within `reach` m, one to each street and direction, and
+   * all of them within a `range` of something, if there is one.
+   */
+  curbsNear(at: readonly [number, number], reach: number, width: number, range?: StopRange) {
     const found: (Place & { spot: CurbSpot; off: number })[] = [];
     for (const life of this.lives) {
       const { x, y } = lngLatToTile(life.tile, ...at),
-        p = { x: x / life.perMeter, y: y / life.perMeter };
+        p = { x: x / life.perMeter, y: y / life.perMeter },
+        near = range && lngLatToTile(life.tile, ...range.of);
+      const inRange = (spot: Point) => {
+        if (!near) return true;
+        const off = Math.hypot(spot.x - near.x, spot.y - near.y) / life.perMeter;
+        return off >= range!.from && off < range!.to;
+      };
       const { kinds, oneway } = life.geo;
       for (let line = 0; line < kinds.length; line++) {
         if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
@@ -465,7 +475,7 @@ export class ServiceRoads {
             for (const side of i ? [-1, 1] : [1]) {
               const there = middle + i * side * SERVICE_ROADS.step,
                 spot = this.curbAt(street, there);
-              if (!spot) continue;
+              if (!spot || !inRange(spot)) continue;
               const off = Math.hypot(spot.x - x, spot.y - y) / life.perMeter;
               if (off <= reach && off < (best?.off ?? Infinity))
                 best = { street, at: there, spot, off };

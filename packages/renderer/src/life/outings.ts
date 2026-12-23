@@ -445,7 +445,9 @@ export class Outings {
       const goes = how.state === 'going',
         corner = walk.next,
         was = { ...person };
-      const pace = goes ? stop.pace : outing.pace;
+      // Through deep water it takes them longer, and that counts for less.
+      const wanted = goes ? stop.pace : outing.pace,
+        pace = Math.min(wanted, life.stride(person) / perMeter);
       const another = () => void this.findWay(trip, walk);
       const went = walkOn(walk, perMeter, pace, dt, stands, another, !several);
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
@@ -461,7 +463,7 @@ export class Outings {
       if (goes && walk.next === corner + 1) trip.trail.push(walk.path[corner]!);
       // Near enough: beside whoever got there first, or a step from the truck.
       const there = went === 'there' || (went === 'beside' && (goes || crew));
-      trip.spent += dt;
+      trip.spent += dt * (pace / wanted);
       if (goes) {
         if (there) this.arrive(trip, stop);
         else if (trip.spent > trip.limit) this.turn(trip, 'lost');

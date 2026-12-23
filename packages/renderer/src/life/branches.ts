@@ -1,7 +1,7 @@
 /**
  * Branches that a strong gust breaks off the trees by the streets (SPEC.md §4 "Storms"). One falls on
  * the road, the traffic goes round it, and after a while a few neighbors come out, take hold of it and
- * drag it to the roadside, where it withers. Without a wind that strong nothing here runs, and nobody's
+ * drag it to the roadside, where it withers. Without a storm nothing here runs, and nobody's
  * day is any different. Places are in meters of the tile, unless they say otherwise.
  */
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
@@ -24,7 +24,7 @@ import { drawSeedOf, sample } from './random';
 import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
 
 export const BRANCHES = {
-  /** The gust that breaks one off the weakest tree, and off the strongest (life/gusts.ts). */
+  /** The gust of a storm that breaks one off the weakest tree, and off the strongest (life/gusts.ts). */
   holds: [1.05, 1.7],
   /** How many trees are asked in a step, and how long one is left alone, s: it has dropped one, or has
    * no room for it. */
@@ -34,6 +34,8 @@ export const BRANCHES = {
   most: 3,
   apart: 25,
   first: 10,
+  /** Within so many m of one that is in the way, the traffic has no room to take turns at another. */
+  room: 60,
   /** From which zoom on, and how far outside the view one still falls, and stays, m. */
   zoom: 17,
   near: 10,
@@ -86,9 +88,12 @@ export type BranchWorld = {
   outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall'>;
 };
 
+type Weather = Pick<LifeEnv, 'wind' | 'windPreset' | 'storms' | 'rain' | 'gust'>;
 type Branch = Lying & {
   id: string;
   life: TileLife;
+  /** Which of the tile's trees it comes from. */
+  index: number;
   seed: number;
   tree: Point;
   crown: number;
@@ -130,11 +135,12 @@ export class Branches {
   /** `gustAt` is how hard the wind blows at a place, 0 to its strength (life/gusts.ts). */
   step(
     dt: number,
-    { wind, rain, gust }: Pick<LifeEnv, 'wind' | 'rain' | 'gust'>,
+    { wind, windPreset, storms, rain, gust }: Weather,
     zoom: number | undefined,
     gustAt: ((lng: number, lat: number) => number) | undefined,
   ) {
-    const strong = !!wind && wind.strength >= BRANCHES.holds[0];
+    if (!storms) return this.clear();
+    const strong = windPreset === 'storm' && !!wind && wind.strength >= BRANCHES.holds[0];
     // A storm breathes: it isn't over in a lull.
     this.stormy = Math.max(0, this.stormy + (strong ? dt : -dt));
     if (!this.stormy && !this.live.length) return;
@@ -183,7 +189,7 @@ export class Branches {
       const fits = spot && this.fits(life, spot);
       const { dropped, none } = BRANCHES.again;
       spent.set(index, this.clock + (fits ? dropped : none));
-      if (fits) this.breaks(life, tree, spot);
+      if (fits) this.breaks(life, index, tree, spot);
       return;
     }
   }
@@ -197,11 +203,16 @@ export class Branches {
     return this.live.every((other) => {
       const p = lngLatToTile(other.life.tile, lng, lat);
       const at = { x: p.x / other.life.perMeter, y: p.y / other.life.perMeter };
-      return dist(at, other) > 4 * length;
+      return dist(at, other) > (other.narrow ? BRANCHES.room : 4 * length);
     });
   }
 
-  private breaks(life: TileLife, { at: tree, radius: crown, seed }: RoadTree, spot: Spot) {
+  private breaks(
+    life: TileLife,
+    index: number,
+    { at: tree, radius: crown, seed }: RoadTree,
+    spot: Spot,
+  ) {
     const { land, street, heading } = spot;
     const id = `storm-branch:${seed}:${Math.round(this.clock)}`;
     // It hangs at the rim of the crown, on the side where it will fall.
@@ -211,6 +222,7 @@ export class Branches {
       ...{
         id,
         life,
+        index,
         seed,
         tree,
         crown,
@@ -280,7 +292,10 @@ export class Branches {
         if (way?.fits === false) return false;
         if (way?.placed && this.world.empty(life, spot.land, spot.length / 2 + 0.6))
           this.becomes(branch, 'falls');
-        return branch.since < BRANCHES.hangs;
+        if (branch.since < BRANCHES.hangs) return true;
+        // The street was never clear, and the tree still has it.
+        this.spent.get(life.geo)?.set(branch.index, this.clock + BRANCHES.again.none);
+        return false;
       }
       case 'falls':
         if (branch.since < BRANCHES.falls) return true;

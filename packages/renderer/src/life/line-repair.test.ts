@@ -1,5 +1,7 @@
 import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { lngLatToTile } from '../raster/tile-space';
+import { describeAgent } from './describe';
 import { BOOM, LineRepair, SHIFT, type RepairCall } from './line-repair';
 import type { DrivingRun, ServiceOrder, ServiceRun, ServiceStop } from './service-vehicles';
 import type { LifeWorld, VisibleAgent } from './simulate';
@@ -7,24 +9,27 @@ import type { LifeWorld, VisibleAgent } from './simulate';
 const { from, to } = localMetricProjection([123, 13]);
 const call: RepairCall = { id: 4, at: from([1, -9]), street: from([1, -4]) };
 
-type Run = Pick<ServiceRun, 'standing' | 'over'>;
+/** The tile it all happens in, and where the truck is in it. */
+const tile = { z: 16, x: Math.floor((303 / 360) * 2 ** 16), y: 30_394 };
+const parked = { life: { tile }, mover: lngLatToTile(tile, ...from([0, -5])) } as unknown as Run;
+type Run = Pick<ServiceRun, 'standing' | 'over' | 'life' | 'mover'>;
 /** A fleet with one truck, which does as the test says. */
 let orders: ServiceOrder[], run: Run;
 const release = vi.fn(),
   cancel = vi.fn();
-/** Where the nearest curb is, m, if there is one. */
-let curb: [number, number] | undefined;
-const curbBy = vi.fn(() => curb && from(curb));
+/** Whether there is a curb from where they could get to it. */
+let room: boolean;
+const couldStop = vi.fn(() => room);
 let repair: LineRepair;
 beforeEach(() => {
   orders = [];
-  run = {};
+  run = { ...parked };
   release.mockClear();
   cancel.mockClear();
-  curbBy.mockClear();
-  curb = [1 - BOOM.before, -8];
+  couldStop.mockClear();
+  room = true;
   const send = (order: ServiceOrder) => (orders.push(order), run);
-  const world = { service: { send, release, cancel, curbBy } };
+  const world = { service: { send, release, cancel, couldStop } };
   repair = new LineRepair(world as unknown as LifeWorld);
 });
 /** One step of the simulation, with the truck standing at the pole for so long by now. */
@@ -65,9 +70,11 @@ describe('the call', () => {
     const next = () => orders[0]!.next({} as DrivingRun);
     expect(next()).toMatchObject({ seconds: Infinity });
     // On the pole's side of the street, a little before it: whoever drives there has it to the right.
-    const [looked] = curbBy.mock.lastCall as unknown as [[number, number]];
-    expect(to(looked).map(Math.round)).toEqual([1 - BOOM.before, -9]);
-    expect(to((next() as ServiceStop).at).map(Math.round)).toEqual([1 - BOOM.before, -8]);
+    const { at, off } = next() as ServiceStop;
+    expect(to(at).map(Math.round)).toEqual([1 - BOOM.before, -9]);
+    // Neither right under it, nor too far for the boom.
+    expect(off).toMatchObject({ of: call.at, from: BOOM.least });
+    expect(off!.to).toBeLessThan(BOOM.reach);
     expect(step(0)).toBe('working');
     expect(step(SHIFT.folds)).toBe('working');
     expect(step(SHIFT.folded)).toBe('done');
@@ -92,17 +99,14 @@ describe('the call', () => {
     step();
     run.over = 'no-way';
     expect(step()).toBe('refused');
-    // The curb is taken by now, and there is no other from where they could get to it.
-    curb = [1 - BOOM.reach, 0];
-    expect(orders[0]!.next({} as DrivingRun)).toBe('done');
   });
 
   it('only looks whether they could get there while the line may still come down', () => {
     const scout = (id: number) => step(undefined, { ...call, id, scout: true });
     expect([scout(-1), scout(-1)]).toEqual(['able', 'able']);
-    curb = undefined;
+    room = false;
     expect(scout(-1)).toBe('able');
-    expect(curbBy).toHaveBeenCalledOnce();
+    expect(couldStop).toHaveBeenCalledOnce();
     expect(scout(-2)).toBe('refused');
     expect(orders).toHaveLength(0);
     expect(show()).toEqual([truck()]);
@@ -157,6 +161,21 @@ describe('what is seen of them', () => {
     expect(show()[0]).not.toHaveProperty('boom');
   });
 
+  it('is the boom of the truck that is at the pole, not of one on its way home', () => {
+    step(10);
+    const home = {
+      ...truck(),
+      lng: from([60, -5])[0],
+      ahead: from([61, -5]),
+      side: from([60, -6]),
+    };
+    const admitted = [home, truck()];
+    repair.show(admitted, 19, undefined, 100);
+    expect(admitted.map(({ boom }) => !!boom)).toEqual([false, true, false]);
+    run.mover = undefined;
+    expect(show()).toEqual([truck()]);
+  });
+
   it('is somebody at work on the line only while the boom is there', () => {
     const works = (standing: number) => (step(standing), show()[0]!.boom?.works);
     expect([SHIFT.up, 10, SHIFT.folds].map(works)).toEqual([false, true, false]);
@@ -177,6 +196,7 @@ describe('what is seen of them', () => {
     expect(south(helper(0.5))).toBeGreaterThan(1.2);
     const there = helper(10)!;
     expect(there.people).toMatchObject([{ kind: 'crew', flap: 0 }]);
+    expect(describeAgent(there)).toBe('Line worker (simulated)');
     expect(south(there)).toBeCloseTo(2.3, 1);
     expect(helper(12)).toMatchObject({ lng: there.lng, drawSeed: there.drawSeed });
     expect(helper(SHIFT.leaves - 0.4)!.lng).toBeLessThan(there.lng);

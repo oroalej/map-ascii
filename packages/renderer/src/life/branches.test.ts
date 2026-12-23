@@ -8,7 +8,7 @@ import type { Narrow, NarrowState } from './narrows';
 import type { Point } from './occupancy';
 import type { Outing, Outings, OutingState } from './outings';
 import type { LngLatBounds } from './procession';
-import { LifeWorld, type TileLife, type VisibleAgent } from './simulate';
+import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { left } from './testing/continuity';
 
 const pm = 1 / metersPerUnit(left);
@@ -64,12 +64,16 @@ function town(trees: readonly TreeRecord[], houses: readonly number[] = [60, 100
   });
 }
 
-type Wind = { gust: number; strength?: number; dir?: [number, number]; own?: boolean };
+type Wind = { gust: number; strength?: number; dir?: [number, number]; own?: boolean } & Pick<
+  LifeEnv,
+  'windPreset' | 'storms'
+>;
 const DT = 0.1;
 /** A step of the wind that breaks branches: it blows north, over the street. */
-function step({ gust, strength = 1.6, dir = [0.3, -0.95], own }: Wind) {
+function step({ gust, strength = 1.6, dir = [0.3, -0.95], own, ...storm }: Wind) {
+  const weather = { rain: 1, minutes: 600, windPreset: 'storm', storms: true, ...storm } as const;
   const stir = { lngLat: [0, 0], dir: [1, 0], strength: 1, radiusM: 5 } as never;
-  world.step(DT, () => gust, 19, undefined, { dir, strength }, { rain: 1, minutes: 600 }, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
+  world.step(DT, () => gust, 19, undefined, { dir, strength }, weather, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
 }
 const branches = (): VisibleAgent[] => see().filter(({ prop }) => prop === 'branch');
 /** What there is to be seen, all over or within some bounds. */
@@ -83,7 +87,7 @@ function blow(seconds: number, wind: Wind = { gust: 2 }, until: () => boolean = 
   }
   return passed;
 }
-const still: Wind = { gust: 0, strength: 0.3 };
+const still: Wind = { gust: 0, strength: 0.3, windPreset: 'breeze' };
 const placeOf = ({ lng, lat }: Pick<VisibleAgent, 'lng' | 'lat'>): Point => {
   const { x, y } = lngLatToTile(left, lng, lat);
   return { x: x / pm, y: y / pm };
@@ -105,6 +109,20 @@ describe('which tree drops one', () => {
     expect(blow(60, { gust: 2 }, () => narrows.length > 0)).toBeCloseTo(BRANCHES.first, 0);
   });
 
+  it('is only in a storm, in the city of today', () => {
+    // A gusty day breathes, too, and is nearly as strong at times.
+    blow(60, { gust: 1.3, strength: 1.3, windPreset: 'gusty' });
+    blow(60, { gust: 2, storms: undefined });
+    expect(narrows).toHaveLength(0);
+    blow(60, { gust: 2 }, () => narrows.length > 0);
+    expect(narrows).toHaveLength(1);
+    // What is there already doesn't go with the storm, but with the day.
+    step(still);
+    expect(narrows).toHaveLength(1);
+    step({ gust: 2, storms: undefined });
+    expect(narrows).toHaveLength(0);
+  });
+
   it('is not up to the visitor', () => {
     blow(40, { gust: 2, own: true });
     expect(narrows).toHaveLength(0);
@@ -124,16 +142,15 @@ describe('which tree drops one', () => {
   });
 
   it('holds on in a gust that only breaks the weaker ones', () => {
-    const dropped = new Set<string>();
-    for (let s = 0; s < 400; s += DT) {
-      step({ gust: 1.2 });
-      for (const { id } of narrows) dropped.add(id.split(':')[1]!);
-    }
-    expect(dropped.size).toBeGreaterThan(1);
-    // Those same seeds hold in less of a gust: each has a hold of its own.
-    town(SEEDS.filter((seed) => !dropped.has(`${seed}`)).map((seed) => tree(20 + 14 * seed, 212, seed))); // prettier-ignore
-    expect(blow(60, { gust: 1.07 })).toBeGreaterThan(59);
-    expect(narrows).toHaveLength(0);
+    const breaks = (gust: number) =>
+      SEEDS.slice(0, 16).filter((seed) => {
+        town([tree(100, 212, seed)]);
+        return blow(20, { gust }, () => narrows.length > 0) < 19;
+      });
+    const [weak, weakest] = [breaks(1.3), breaks(1.1)];
+    expect(weak.length).toBeLessThan(16);
+    expect(weakest.length).toBeLessThan(weak.length);
+    expect(weak).toEqual(expect.arrayContaining(weakest));
   });
 });
 
@@ -313,6 +330,32 @@ describe('a branch', () => {
     blow(BRANCHES.hangs + 1, still);
     expect(narrows).toHaveLength(0);
     expect(branches()).toHaveLength(0);
+    // The tree still has it, and may lose it another time.
+    placed = true;
+    const { none, dropped } = BRANCHES.again;
+    const later = blow(dropped, { gust: 2 }, () => branches().length > 0);
+    expect(later).toBeGreaterThan(none - 1);
+    expect(later).toBeLessThan(none + 20);
+  });
+
+  it('falls beside nobody, but whoever is not out doesn’t count', () => {
+    const someone = (rank: number): Mover => ({
+      ...{ kind: 'person', line: 0, from: 0, dir: 1, d: 0, ...at(100, STREET + 2), hx: 1, hy: 0 },
+      ...{ speed: 0, paint: 0, lane: 0, pause: 1e6, rank },
+    });
+    for (const [rank, falls] of [
+      [0, false],
+      [5, true],
+    ] as const) {
+      town([tree(100)]);
+      breaks();
+      const { lng, lat } = ((spot) => ({ lng: spot[0], lat: spot[1] }))(narrows[0]!.at);
+      const near = lngLatToTile(left, lng, lat);
+      see();
+      life.movers.push({ ...someone(rank), x: near.x, y: near.y });
+      blow(3, still);
+      expect([rank, branches().length > 0]).toEqual([rank, falls]);
+    }
   });
 
   it.each([

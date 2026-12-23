@@ -2455,8 +2455,12 @@ describe('live motion preference', () => {
     expect(weather().sunAltitude).toBe(
       solarPosition(atCityMinutes(date, zone, 1380), 0, 0).altitude,
     );
-    expect(weather().windPreset).toBe('storm');
-    expect(weather().rain).toBe(1);
+    expect(weather()).toMatchObject({ windPreset: 'storm', storms: true, rain: 1 });
+    // It leaves its marks on today's streets alone.
+    atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+    atlas.setYear(1950);
+    for (let at = 1000; at <= 3000; at += 1000) draw(1000 * WETNESS.start + at);
+    expect(weather()).not.toHaveProperty('storms');
   });
   it('compiles residential samplers only while a fireworks season is selected', async () => {
     atlas.destroy();

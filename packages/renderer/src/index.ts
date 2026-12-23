@@ -1864,6 +1864,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               ...(!inPast() && { today: folkloreDate.epochDay }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
+              ...(stormsHere() && { storms: true as const }),
               ...(flood && { flood }),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
@@ -2997,10 +2998,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // It rains, and no more than that.
       () => {},
     );
-  /** `dt` seconds later. Today's rain floods no year of the past and no story, and a still map has none. */
+  /** Whether a storm leaves its marks on the streets: none in a year of the past, nor in a story. */
+  const stormsHere = () => !inPast() && !playbill.story;
+  /** `dt` seconds later. A still map has no water in its streets. */
   const stepWaters = (dt: number) => {
     if (!waters) return;
-    if (reducedMotion || inPast() || playbill.story) return waters.clear();
+    if (reducedMotion || !stormsHere()) return waters.clear();
     waters.step(dt, {
       rain: currentRain(),
       storm: prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
@@ -3012,15 +3015,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
   };
   const stepCuts = (at: number) => {
-    // None in the past, nor in a story.
-    const today = !inPast() && !playbill.story;
+    const here = stormsHere();
     const changed = cuts?.step({
       time: lifePause.time,
       now: at,
       camera,
       bounds: viewBounds(),
-      lively: lifeActive() && today,
-      open: handsOn() && today,
+      lively: lifeActive() && here,
+      open: handsOn() && here,
       storm: prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm',
       shower,
       moment: now().getTime() / 1000,
