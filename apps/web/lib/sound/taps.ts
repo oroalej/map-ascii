@@ -133,6 +133,16 @@ export function voiceOf(agent: SoundingAgent): Answer | undefined {
   if (kind === 'vehicle') return vehicle && HORNS[vehicle];
 }
 
+/** What a street vendor calls with: a few swings of their own bell, or the words of the pack. */
+export function calledOut(
+  { peddler, inspectionId = 0 }: SoundingAgent,
+  { bellRingers, shouts }: LocalSounds,
+): Answer | undefined {
+  if (bellRingers?.has(peddler!.id)) return { name: 'vendorBell', who: 2 + (inspectionId & 1) };
+  const words = shouts?.get(peddler!.id);
+  return words ? { name: 'shout', words } : undefined;
+}
+
 /** What whoever comes to a window has to say, `after` so many s. */
 function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
   // A dog's yawn, slowed down, is a sleepy neighbor's.
@@ -145,7 +155,7 @@ function atWindow(mood: EmojiMood, temper: number, after: number, who: number): 
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
 export function answer(
   tap: Interaction,
-  { bellRingers, shouts }: LocalSounds = {},
+  local: LocalSounds = {},
   { rain, event, past }: Partial<Pick<Surroundings, 'rain' | 'event' | 'past'>> = {},
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
@@ -205,9 +215,8 @@ export function answer(
   if (agent.event) return [{ name: cheerOf(event) }];
   if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
-    if (bellRingers?.has(peddler.id)) return [{ name: 'vendorBell' }];
-    const words = shouts?.get(peddler.id);
-    if (words) return [{ name: 'shout', words }];
+    const call = calledOut(agent, local);
+    if (call) return [call];
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }

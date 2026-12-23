@@ -23,10 +23,27 @@ const VOICES = [
 ] as const;
 /** What is called by whoever has no words of their own. */
 const ANY = 'a-o';
-/** How long a syllable lasts, s, and the last one, which is drawn out; and how long all may take. */
-const BEAT = 0.25;
-const LONG = 1.4;
-const MOST = 2.05;
+type Manner = {
+  /** How long a syllable lasts, s, and the last one, which is drawn out; and how long all may take. */
+  beat: number;
+  long: number;
+  most: number;
+  /** Where the note of the last one goes: its share of it, and how much higher than the voice. */
+  tune: readonly number[];
+  /** The walls it comes back from: s, and how loud. */
+  walls: readonly (readonly [number, number])[];
+};
+const BRISK: Manner = {
+  ...{ beat: 0.25, long: 1.4, most: 2.05 },
+  tune: [0.02, 1.1, 0.3, 1.36, 0.52, 1.34, 1, 0.94],
+  walls: [[0.09, 0.2], [0.21, 0.12]], // prettier-ignore
+};
+/** With a vowel written more than once ("huuut"): it falls away down an empty street. */
+const LONELY: Manner = {
+  ...{ beat: 0.45, long: 2.3, most: 3.2 },
+  tune: [0.02, 1, 0.3, 1.2, 0.55, 1.14, 1, 0.78],
+  walls: [[0.17, 0.3], [0.36, 0.18], [0.58, 0.1]], // prettier-ignore
+};
 
 type Vowel = keyof typeof VOWELS;
 /** Where each consonant brings the second resonance of the mouth, Hz. */
@@ -38,11 +55,15 @@ const isStop = (letter: string) => 'ptk'.includes(letter);
 const isHum = (letter: string) => 'lmn'.includes(letter);
 
 /** One long call sung in the street: short syllables, and a last one that rises and falls. */
-function shout(rand: Rand, words: string, [pitch, mouth]: readonly [number, number]): Float32Array {
-  const syllables = [...words.matchAll(/([bdghklmnpt]?)([aeiou])([klmnpt]?)/g)];
-  const lead = BEAT * (syllables.length - 1);
-  const seconds = lead + Math.min(LONG * between(rand, 0.94, 1.04), MOST - lead);
-  const out = buffer(seconds + 0.4);
+function shout(rand: Rand, words: string, [own, mouth]: readonly [number, number]): Float32Array {
+  const lonely = /([aeiou])\1/.test(words);
+  const { beat, long, most, tune, walls } = lonely ? LONELY : BRISK;
+  // Whoever it is, that is lower than any brisk call.
+  const pitch = lonely ? 100 + 0.2 * own : own;
+  const syllables = [...words.matchAll(/([bdghklmnpt]?)([aeiou])\2*([klmnpt]?)/g)];
+  const lead = beat * (syllables.length - 1);
+  const seconds = lead + Math.min(long * between(rand, 0.94, 1.04), most - lead);
+  const out = buffer(seconds + 2 * walls.at(-1)![0]);
   const amp = [0, 0];
   const melody: number[] = [];
   const f1: number[] = [];
@@ -54,8 +75,8 @@ function shout(rand: Rand, words: string, [pitch, mouth]: readonly [number, numb
     puff(out, filter(air.slice(), 'band', f, 1, false), time, rise, fall, gain, rand);
   syllables.forEach(([, onset = '', vowel, coda = ''], i) => {
     const last = i === syllables.length - 1;
-    const t = i * BEAT;
-    const end = last ? seconds : t + BEAT;
+    const t = i * beat;
+    const end = last ? seconds : t + beat;
     const [low, high] = VOWELS[vowel as Vowel].map((f) => f * mouth) as [number, number];
     const from = (LOCUS[onset] ?? high / mouth) * mouth;
     // The lips and the tongue open: at once, or out of a hum, or in an "h" while the voice waits.
@@ -74,13 +95,8 @@ function shout(rand: Rand, words: string, [pitch, mouth]: readonly [number, numb
         [0.72, 0.7],
       ] as const)
         add(amp, opens + share * (end - opens), level);
-      for (const [share, note] of [
-        [0.02, 1.1],
-        [0.3, 1.36],
-        [0.52, 1.34],
-        [1, 0.94],
-      ] as const)
-        add(melody, opens + share * (end - opens), pitch * note);
+      for (let k = 0; k < tune.length; k += 2)
+        add(melody, opens + tune[k]! * (end - opens), pitch * tune[k + 1]!);
     } else {
       add(amp, opens + 0.03, 0.7);
       add(melody, t, pitch * 0.98);
@@ -113,15 +129,7 @@ function shout(rand: Rand, words: string, [pitch, mouth]: readonly [number, numb
     rasp: 0.06,
   });
   // It comes down the street, off the walls.
-  return echo(
-    filter(out, 'low', 2600, 0.6, false),
-    [
-      [0.09, 0.2],
-      [0.21, 0.12],
-    ],
-    1400,
-    false,
-  );
+  return echo(filter(out, 'low', lonely ? 1900 : 2600, 0.6, false), walls, 1400, false);
 }
 
 export const HAWKER_SHOTS = {
@@ -136,6 +144,21 @@ export const HAWKER_SHOTS = {
     const tap = between(rand, 0.2, 0.26);
     strike(out, tap, 1180 * f, 0.03, 0.22, false);
     strike(out, tap, 1960 * f, 0.018, 0.08, false);
+    return out;
+  },
+
+  // An egg is cracked: two soft taps, and the shell gives way.
+  crack(rand) {
+    const out = buffer(0.35);
+    const f = between(rand, 0.92, 1.08);
+    for (const [time, level] of [
+      [0.01, 0.6],
+      [0.16, 1],
+    ] as const) {
+      strike(out, time, 520 * f, 0.014, level, false);
+      strike(out, time, 1130 * f, 0.008, 0.25 * level, false);
+    }
+    puff(out, filter(noise(4096, rand), 'low', 800, 0.7, false), 0.17, 0.006, 0.02, 0.3, rand);
     return out;
   },
 

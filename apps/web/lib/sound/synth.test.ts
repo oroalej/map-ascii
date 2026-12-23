@@ -226,7 +226,16 @@ describe('synthesize', () => {
       level(sound(name), 60, from, 0.15) > level(sound(name), 118, from, 0.15);
     expect([lower('clunk', 0.35), lower('clunk', 0.75)]).toEqual([false, true]);
     expect([lower('hum', 0.05), lower('hum', 0.6)]).toEqual([true, false]);
-    for (const [name, take] of all(['ballast', 'clunk', 'hum', 'aww', 'shout', 'scoop', 'mm']))
+    for (const [name, take] of all([
+      'ballast',
+      'clunk',
+      'hum',
+      'aww',
+      'shout',
+      'scoop',
+      'mm',
+      'crack',
+    ]))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
   });
 
