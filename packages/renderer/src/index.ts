@@ -654,6 +654,8 @@ const sameCamera = (a: CameraState, b: CameraState) =>
   a.lat === b.lat && a.lng === b.lng && a.zoom === b.zoom;
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
+/** How far beside a streetlight a click may still be, m: they stand every 30 m along a street. */
+const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
 const SUN_MS = 1000;
 /** While the camera keeps moving, side work for unchanged tiles runs at most this often. */
@@ -2477,6 +2479,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let pull = { x: 0, y: 0, at: -Infinity };
   /** Whether the last tap was on someone to follow, and so not on what lies under them. */
   let tapFollowed = false;
+  /** Whether the last tap opened something's facts. */
+  let tapFactual = false;
   const endRide = (reason: 'stopped' | 'lost' = 'stopped') => {
     if (!ride) return;
     ride = null;
@@ -2573,6 +2577,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const featureId = feature?.id ?? null;
       const index = feature ? source.indexOf(feature.id) : 0;
       if (click) {
+        tapFactual = !!feature;
         const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
         emit('click', { featureId, feature, point, lngLat: [lng, lat] });
       } else if (pointerOver && index !== hoverIndex) {
@@ -3686,12 +3691,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ): LampFixture | undefined => {
     if (!power || !touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return;
     if (!targets || flight || lost || inPast() || labelOver(point)) return;
-    // As far as its head reaches and a little further: a finger is not as sure as a mouse.
+    // As far as its head reaches and a little further: a finger is not as sure as a mouse. From far
+    // out that would be most of the street and the houses along it.
     const [wide, tall] = asciiBox(camera.zoom, dpr),
-      least = (pointerType === 'mouse' ? 12 : 20) * dpr;
+      least = (pointerType === 'mouse' ? 12 : 20) * dpr,
+      most = (LAMP_REACH_M / metersPerCssPx(camera)) * dpr;
     const reach = [
-      Math.max(2 * wide, least) / cellDev().w,
-      Math.max(1.5 * tall, least) / cellDev().h,
+      Math.min(most, Math.max(2 * wide, least)) / cellDev().w,
+      Math.min(most, Math.max(1.5 * tall, least)) / cellDev().h,
     ] as const;
     return power.lampAt(fixtures, groundAt(point), placement.toCell, reach, daylight);
   };
@@ -3828,60 +3835,72 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
   };
 
+  /** What a tap was on, by the picture it was in: a copy, so the camera may move on meanwhile. */
+  const readTapped = (
+    at: readonly [number, number],
+    target: CellTargets,
+    done: Parameters<typeof TouchModule.readGround>[3],
+  ) => {
+    const perPx = metersPerCssPx(camera) / dpr;
+    const ground = {
+      targets: target,
+      cell: placement!.toCell(...at),
+      cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
+      attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
+      featureAt: (index: number) => source.feature(index) ?? null,
+    } as const;
+    touch!.readGround(readback, at, ground, done);
+  };
+  /** A part of a landmark opens the landmark's facts, as it does for the picker. */
+  const factual = (feature: FeatureInfo) =>
+    interactive((feature.parentId && source.featureById(feature.parentId)) || feature);
+  /** Whether a tap is the streetlight's, if there is one: not where what is under it has facts. */
+  const lampAnswers = (lamp: LampFixture | undefined, feature: FeatureInfo | null) => {
+    if (!lamp || (feature && factual(feature))) return false;
+    if (!lost && !destroyed && !inPast()) switchLamp(lamp);
+    return true;
+  };
+
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back. False
-   * where nothing can be read, and the tap is only the simulation's. The camera may ride on
-   * meanwhile: what is read is a copy, and goes by places on the ground.
+   * where nothing can be read, and the tap is only the simulation's.
    */
   const tapGround = (
     tap: Parameters<TapQueue['add']>[0],
     target: CellTargets,
     standing: () => boolean,
+    lamp: LampFixture | undefined,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
-    const perPx = metersPerCssPx(camera) / dpr;
-    touch.readGround(
-      readback,
-      tap.at,
-      {
-        targets: target,
-        cell: placement.toCell(...tap.at),
-        cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
-        attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
-        featureAt: (index) => source.feature(index) ?? null,
-      },
-      (ground) => {
-        if (!standing()) return;
-        const at = performance.now();
-        const reaction =
-          ground &&
-          touch!.react(ground, {
-            zoom: camera.zoom,
-            night: 1 - daylight,
-            minutes: cityMinutes,
-            wind: worldWind((at - start) / 1000),
-            past: inPast(),
-            // A part of a landmark opens the landmark's facts, as it does for the picker.
-            factual: (feature) =>
-              interactive((feature.parentId && source.featureById(feature.parentId)) || feature),
-            rings: ({ id, parentId }) =>
-              !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),
-            again: touches!.press(touch!.nameOf(ground), at),
-          });
-        if (!reaction) {
-          taps.add(tap);
-          return;
-        }
-        touches!.add(reaction.touches, at);
-        drawDirty = true;
-        const [lng, lat] = tap.at;
-        const answer = () => emit('interact', { ...reaction.reply, lng, lat });
-        // A lawn is also where rice falls and fireworks start, which are heard instead.
-        const lawn = ground.kind === 'grass';
-        if (!lawn) answer();
-        taps.add({ ...tap, ground: ground.kind }, lawn ? { otherwise: answer } : undefined);
-      },
-    );
+    readTapped(tap.at, target, (ground, feature) => {
+      if (lampAnswers(lamp, feature) || !standing()) return;
+      const at = performance.now();
+      const reaction =
+        ground &&
+        touch!.react(ground, {
+          zoom: camera.zoom,
+          night: 1 - daylight,
+          minutes: cityMinutes,
+          wind: worldWind((at - start) / 1000),
+          past: inPast(),
+          factual,
+          rings: ({ id, parentId }) =>
+            !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),
+          again: touches!.press(touch!.nameOf(ground), at),
+        });
+      if (!reaction) {
+        taps.add(tap);
+        return;
+      }
+      touches!.add(reaction.touches, at);
+      drawDirty = true;
+      const [lng, lat] = tap.at;
+      const answer = () => emit('interact', { ...reaction.reply, lng, lat });
+      // A lawn is also where rice falls and fireworks start, which are heard instead.
+      const lawn = ground.kind === 'grass';
+      if (!lawn) answer();
+      taps.add({ ...tap, ground: ground.kind }, lawn ? { otherwise: answer } : undefined);
+    });
     return true;
   };
 
@@ -3928,7 +3947,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       } else clearHover();
     },
     poking: (point, pointerType) =>
-      poking(point, performance.now()) || !!lampAt(point, pointerType),
+      poking(point, performance.now()) || (!tapFactual && !!lampAt(point, pointerType)),
     flick: blow,
     press: (point, pointerType) => {
       dropHold();
@@ -3956,12 +3975,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
       const lamp = lampAt(point, pointerType);
-      tapFollowed = false;
+      tapFollowed = tapFactual = false;
       picker.click(point);
       if (!eligible || !target || !source || !shown) {
         // The light is no part of Life: it answers without it.
-        tapFollowed = !!lamp;
-        if (lamp) switchLamp(lamp);
+        if (lamp && target)
+          readTapped([at[0], at[1]], target, (_ground, feature) => lampAnswers(lamp, feature));
         return;
       }
       const agents = lifeAgents;
@@ -4009,13 +4028,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const agent = who === undefined ? undefined : agents[who];
           poked =
             agent?.inspectionId === undefined ? undefined : { id: agent.inspectionId, point, at };
-          if (!agent && !placed && lamp) {
-            tapFollowed = true;
-            switchLamp(lamp);
-            return;
-          }
           if (!agent) {
-            if (placed || !tapGround(tap, target, standing)) taps.add(tap);
+            if (placed || !tapGround(tap, target, standing, lamp)) taps.add(tap);
             return;
           }
           if (followable(agent)) {

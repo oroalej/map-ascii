@@ -71,7 +71,7 @@ import type * as PacingModule from './pacing';
 import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
 import type * as GpuModule from './gpu';
-import type { TileLabel } from './raster/geometry';
+import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { LabelRank } from './labels';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { LifeBuilder, LifeLine } from './life/geometry';
@@ -1122,7 +1122,10 @@ describe('live motion preference', () => {
       revision: 1,
     } as NonNullable<ReturnType<typeof lifeRaster>>);
     vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, at, _frame, done) =>
-      done({ kind: 'building', at, feature: { id: 'osm:way/1', class: 'building' } } as never),
+      done(
+        { kind: 'building', at, feature: { id: 'osm:way/1', class: 'building' } } as never,
+        null,
+      ),
     );
     const react = vi.spyOn(TouchModule, 'react').mockReturnValue(undefined);
     // What answers comes with the drawings, after the first frame.
@@ -1152,7 +1155,7 @@ describe('live motion preference', () => {
         revision: 1,
       } as NonNullable<ReturnType<typeof lifeRaster>>);
       vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, at, _frame, done) =>
-        done({ kind, at, feature: null } as never),
+        done({ kind, at, feature: null } as never, null),
       );
       vi.spyOn(TouchModule, 'react').mockImplementation(({ at }) => ({
         touches: [{ at, seconds: 1, layer: 'over', key: 'it', bubble: mood }],
@@ -1269,8 +1272,11 @@ describe('live motion preference', () => {
     const lamp: [number, number] = [x, y];
     const person = { kind: 'person', inspectionId: 7, lng: 0, lat: 0, flap: 0 } as const;
     let at: number;
+    /** What is on the ground there. */
+    let under: FeatureInfo | null;
     /** One lamp on the map, by night. */
     const night = async (more: Partial<AtlasOptions> = {}) => {
+      under = null;
       atlas.destroy();
       labelFixture.enabled = true;
       // Its head is over it, and the middle of its street to the south. A unit is 2 px at this zoom.
@@ -1299,7 +1305,9 @@ describe('live motion preference', () => {
           return true;
         },
       );
-      vi.spyOn(TouchModule, 'readGround').mockImplementation(() => {});
+      vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, _at, _frame, done) =>
+        done(undefined, under),
+      );
       vi.mocked(lifeRaster).mockReturnValue({
         owners: new Uint32Array(0),
         life: new Uint8Array(0),
@@ -1340,7 +1348,46 @@ describe('live motion preference', () => {
       ]);
       const { lng, lat } = heard.mock.lastCall![0] as Record<'lng' | 'lat', number>;
       atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
-      expect(TouchModule.readGround).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['with Life', {}],
+      ['with the map at rest', { reducedMotion: true }],
+    ])(
+      'leave a click to a landmark under them, and a double tap its zoom, %s',
+      async (_name, more) => {
+        const heard = await night({ ...more, interactive: ({ id }) => id === 'feature/7' });
+        const clicked = vi.fn();
+        atlas.on('click', clicked);
+        const click = (index: number) => {
+          under = { id: `feature/${index}`, class: 'building' };
+          tap();
+          const size = { width: 400, height: 300 };
+          labelFixture.reply!({ point: lamp, click: true, index, camera: atlas.getCamera(), size });
+        };
+        click(7);
+        expect(heard).not.toHaveBeenCalled();
+        expect(clicked.mock.lastCall![0]).toMatchObject({ featureId: 'feature/7' });
+        expect(input.intents!.poking!(lamp, 'mouse')).toBe(false);
+        click(8);
+        expect(heard.mock.calls).toMatchObject([[{ kind: 'lamp', on: false }]]);
+        expect(clicked.mock.lastCall![0]).toMatchObject({ featureId: null });
+        expect(input.intents!.poking!(lamp, 'mouse')).toBe(true);
+      },
+    );
+
+    it('answer from close by only, however little the street is from far out', async () => {
+      const heard = await night();
+      atlas.setCamera({ zoom: 17 });
+      run(400);
+      const switches = (beside: number, pointer: string) => {
+        heard.mockClear();
+        // The lamp is an eighth as far from the middle, and a px is 0.6 m.
+        input.intents!.tap([204 + beside, 152.5], pointer);
+        return heard.mock.calls.length > 0;
+      };
+      for (const pointer of ['mouse', 'touch'])
+        expect([6, 11].map((px) => switches(px, pointer))).toEqual([true, false]);
     });
 
     it('are left alone by a click beside them, or on someone else', async () => {
@@ -2274,7 +2321,7 @@ describe('live motion preference', () => {
           return true;
         },
       );
-      let read: ((ground: undefined) => void) | undefined;
+      let read: Parameters<typeof TouchModule.readGround>[3] | undefined;
       vi.spyOn(TouchModule, 'readGround').mockImplementation(
         (_reads, _at, _frame, done) => (read = done),
       );
@@ -2284,7 +2331,7 @@ describe('live motion preference', () => {
       input.intents!.tap([300, 40], 'mouse');
       run(4);
       expect(atlas.getCamera().lng).not.toBe(lng);
-      read!(undefined);
+      read!(undefined, null);
       expect(added).toHaveBeenCalledOnce();
     });
 
