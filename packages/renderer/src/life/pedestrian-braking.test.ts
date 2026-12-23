@@ -10,6 +10,7 @@ import {
   type WorldGroundGuard,
 } from './simulate';
 import { completeScenarioState, worldTiles } from './testing/scenarios';
+import { expectCruising } from './testing/driving';
 import { remoteGroundEvent } from './testing/processions';
 import { FrameProfiler } from '../profile';
 import { frameBetween } from './frames';
@@ -673,12 +674,12 @@ describe('pedestrian braking targets', () => {
     const miss = brakingFixture();
     miss.human.avoid! += 3;
     miss.world.step(0.1, undefined, 18);
-    expect(miss.car.v! / miss.life.perMeter).toBeCloseTo(8);
+    expectCruising(miss.car.v!, miss.car.speed);
     const hit = brakingFixture('car', 10);
     hit.human.avoid! += 3;
     hit.human.group!.push({ ...hit.human.group![0]!, lateral: hit.human.group![0]!.lateral - 3 });
     hit.world.step(0.1, undefined, 18);
-    expect(hit.car.v! / hit.life.perMeter).toBeLessThan(8);
+    expect(hit.car.v!).toBeLessThan(miss.car.v! - 0.4 * hit.life.perMeter);
   });
   it('retains curb-service identity while predicting the actual lane path', () => {
     const { life, car } = brakingFixture();

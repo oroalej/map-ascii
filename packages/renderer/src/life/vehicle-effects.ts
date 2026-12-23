@@ -15,7 +15,7 @@ import {
 import { BRAKE, brakeHold } from './lamps';
 import { hasTurnSignals, SIGNAL_VEHICLES } from './turn-signals';
 import { VEHICLES, STAMP_MIN_CELLS, type CraftType } from './vehicles';
-import { kinematicsOf } from './config';
+import { DRIVER, kinematicsOf } from './config';
 import { frameBetween } from './frames';
 import { hashString } from './random';
 import type { Mover, TileLife } from './simulate';
@@ -224,7 +224,8 @@ export class VehicleEffectTracker {
         c.vehicle = m.vehicle;
         c.length = hasTurnSignals(m.vehicle) ? VEHICLES[m.vehicle].length : 0;
         const motor = c.length > 0;
-        c.accel = motor ? kinematicsOf(m.vehicle).accel : 0;
+        // The quickest driver's: it only decides whose pose is worth keeping.
+        c.accel = motor ? kinematicsOf(m.vehicle).accel * DRIVER.accel.motorcycle![1] : 0;
         c.kind = motor ? exhaustKind(m.vehicle) : undefined;
       }
       c.mover = m;

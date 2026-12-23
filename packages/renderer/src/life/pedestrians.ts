@@ -339,6 +339,13 @@ export class PedestrianCrossings {
   hasLine(line: number): boolean {
     return this.lines.has(line);
   }
+  /** Whether a mapped crossing of this road, with lights or without, is within `reach` m. */
+  near(line: number, at: Point, reach: number): boolean {
+    for (const lines of [this.lines, this.controlledLines])
+      for (const { body } of lines.get(line) ?? [])
+        if (Math.hypot(body.x - at.x, body.y - at.y) < reach) return true;
+    return false;
+  }
   /**
    * The uncontrolled crossings a step from `from` to `to` (tile metres) walks onto from outside,
    * one record per road line they cross.

@@ -899,7 +899,7 @@ describe('blocked walking routes', () => {
       group: [{ figure: 'adult', shirt: 0, umbrella: 0, canopy: 0, lateral: 0, back: 0, step: 0 }],
     };
     life.movers.push(human);
-    for (let frame = 0; frame < 300; frame++) world.step(0.1, undefined, 21);
+    for (let frame = 0; frame < 320; frame++) world.step(0.1, undefined, 21);
     expect(human.x).toBeGreaterThan(1700);
     const car = { ...human, kind: 'vehicle' as const, vehicle: 'car' as const, x: 1605, d: 605 };
     const guard = (

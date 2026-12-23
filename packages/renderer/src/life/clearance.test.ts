@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { LifeWorld, TileLife, type Mover, type Stall, type VisibleAgent } from './simulate';
 import { activityLevels } from './config';
+import { homeOffset } from './walking';
 import { bodiesOverlap, bodyInside, type Body } from './occupancy';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { resolveTraffic, VEHICLES } from './vehicles';
@@ -239,7 +240,8 @@ describe('traffic clearance', () => {
     }
     expect(detour).toBeGreaterThan(1);
     expect(m.x).toBeGreaterThan(p.x + 20 * pm);
-    expect(Math.abs(m.avoid ?? 0)).toBeLessThan(0.2);
+    // Back on their own part of the width.
+    expect(Math.abs((m.avoid ?? 0) - homeOffset(m, 4))).toBeLessThan(0.2);
   });
   it('cars yield to people in their lane', () => {
     const { world, life } = worldWith(road(LifeLine.roadMinor, 6).finish());
