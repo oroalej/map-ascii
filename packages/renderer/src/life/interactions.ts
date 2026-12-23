@@ -282,7 +282,10 @@ export class LocalScenes {
     }
   >();
   private readonly yieldHeld = new WeakSet<Mover>();
-  private readonly stopCooldown = new Map<Mover, Pick<Service, 'site' | 'from'>>();
+  /** The stop each vehicle last left, which it doesn't serve again while it is near. */
+  private readonly stopCooldown = new Map<Mover, Site>();
+  /** Those still steering back to their lane from one: only they need its curb worked out. */
+  private readonly pullingOut = new Map<Mover, Pick<Service, 'site' | 'from'>>();
   /** Metres a vehicle must move sideways to a road's curb, or its own; set by the tile. */
   curbShift: (m: Mover, line?: number) => number = () => 0;
   /**
@@ -464,6 +467,7 @@ export class LocalScenes {
     this.cooldown.delete(m);
     this.shadeCooldown.delete(m);
     this.stopCooldown.delete(m);
+    this.pullingOut.delete(m);
     this.yielding.delete(m);
     this.yieldHeld.delete(m);
   }
@@ -1820,6 +1824,7 @@ export class LocalScenes {
       } else this.cooldown.set(m, seconds - dt);
     }
     this.settleHails(dt, near, guard, owns);
+    for (const m of this.pullingOut.keys()) if (!this.merging(m)) this.pullingOut.delete(m);
     for (const [m, visit] of this.visits) {
       if (inspecting === m) continue;
       if (this.returnAfterInspection?.delete(m)) this.requestReturn(m, visit);
@@ -2100,7 +2105,7 @@ export class LocalScenes {
       if (m.kind === 'vehicle' && m.vehicle) {
         const modes = TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0;
         if (!modes || this.services.has(m)) continue;
-        const previous = this.stopCooldown.get(m)?.site;
+        const previous = this.stopCooldown.get(m);
         if (previous && this.fromStop(m, previous) > Math.max(40, this.curbReach(m)))
           this.stopCooldown.delete(m);
         // One curb move at a time: the next would start from where this one is still coming back.
@@ -2287,7 +2292,8 @@ export class LocalScenes {
   /** A stop is over, or given up. */
   private leaveStop(m: Mover, service: Service) {
     this.services.delete(m);
-    this.stopCooldown.set(m, {
+    this.stopCooldown.set(m, service.site);
+    this.pullingOut.set(m, {
       site: service.site,
       // Halfway through the move another reach would shift it. From a curb, which can be close to a
       // corner, the way back is as short as it can be.
@@ -2657,12 +2663,15 @@ export class LocalScenes {
   offset(m: Mover, normal: number, curb: number, pose = m): number {
     return this.offsetAt(m, pose, normal, curb);
   }
+  private curbMove(m: Mover): Pick<Service, 'site' | 'from'> | undefined {
+    return this.services.get(m) ?? this.pullingOut.get(m);
+  }
   curbSite(m: Mover): WalkPoint | undefined {
-    return (this.services.get(m) ?? this.stopCooldown.get(m))?.site;
+    return this.curbMove(m)?.site;
   }
   /** Evaluate a future pose without substituting a copy for the service owner. */
   offsetAt(m: Mover, at: WalkPoint, normal: number, curb: number): number {
-    const stop = this.services.get(m) ?? this.stopCooldown.get(m);
+    const stop = this.curbMove(m);
     if (!stop) return normal;
     const reach = Math.min(this.curbReach(m), stop.from ?? Infinity);
     const u = Math.max(0, 1 - this.fromStop(at, stop.site) / reach);
@@ -2689,10 +2698,10 @@ export class LocalScenes {
     return Math.max(0, dist(at, site) / this.perMeter - (site.roadGap ?? 0));
   }
   get hasCurbScenes(): boolean {
-    return this.services.size > 0 || this.stopCooldown.size > 0;
+    return this.services.size > 0 || this.pullingOut.size > 0;
   }
   merging(m: Mover): boolean {
-    const stop = this.services.get(m) ?? this.stopCooldown.get(m);
+    const stop = this.curbMove(m);
     return (
       !!stop && this.fromStop(m, stop.site) <= Math.min(this.curbReach(m), stop.from ?? Infinity)
     );

@@ -1715,7 +1715,8 @@ export class TileLife {
   private cornerNear: Uint8Array = new Uint8Array(0);
   /** Corner curves already checked against fixed obstacles (`clearCorner`). */
   private readonly clearCorners = new Map<string, Curve | null>();
-  private transientCorners = new WeakMap<Mover, { key: string; curve: Curve | undefined }>();
+  /** The last few a vehicle came up with on the move: its way ahead can hold several corners. */
+  private transientCorners = new WeakMap<Mover, { key: string; curve: Curve | undefined }[]>();
   private laneQueryRegion?: readonly [number, number, number, number];
   /** Decisions made after line entry are shared by this mover's clearance retries. */
   private readonly enteredExits = new Map<number, number>();
@@ -2645,8 +2646,8 @@ export class TileLife {
       (site ? `/${site.x}/${site.y}/${m.x}/${m.y}` : '');
     if (steady && this.clearCorners.has(key)) return this.clearCorners.get(key) ?? undefined;
     if (!steady) {
-      const cached = this.transientCorners.get(identity);
-      if (cached?.key === key) return cached.curve;
+      const cached = this.transientCorners.get(identity)?.find((corner) => corner.key === key);
+      if (cached) return cached.curve;
     }
     // The guard's own body, with a hair of room so samples between checks stay clear too.
     const body: Body = {
@@ -2686,7 +2687,12 @@ export class TileLife {
       }
     }
     if (steady) this.clearCorners.set(key, found ?? null);
-    else this.transientCorners.set(identity, { key, curve: found });
+    else {
+      const recent = this.transientCorners.get(identity) ?? [];
+      recent.unshift({ key, curve: found });
+      recent.length = Math.min(recent.length, 6);
+      this.transientCorners.set(identity, recent);
+    }
     return found;
   }
 
