@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
+import { birthFits, type BirthContext } from './births';
 import { activityLevels } from './config';
 import { floodOverMap, WADE, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
+import { LocalScenes } from './interactions';
 import { LifeWorld, type Mover, type Walker } from './simulate';
 import { hollowAt } from './testing/hollow';
 import { worldTiles } from './testing/scenarios';
@@ -50,6 +52,9 @@ function streets(build: (b: LifeBuilder) => void) {
     },
   };
 }
+const walker: Walker = {
+  ...{ figure: 'adult', shirt: 0, umbrella: 1, canopy: 0, lateral: 0, back: 0, step: 0 },
+};
 const road = (oneway: 0 | 1 = 0) =>
   streets((b) => b.line([point(-200), point(200)], LifeLine.roadMid, 9, 1, oneway));
 
@@ -191,12 +196,23 @@ describe('vehicles and deep water', () => {
   });
 });
 
+it('lets no light vehicle appear in deep water', () => {
+  const { add, life, step } = road();
+  step();
+  const fits = (x: number, vehicle: Mover['vehicle']) => {
+    const m = add(point(x), { d: (200 + x) * pm, vehicle });
+    return birthFits({ lives: [life] } as unknown as BirthContext, life, m, () => true);
+  };
+  expect([fits(0, 'tricycle'), fits(0, 'jeepney'), fits(-100, 'tricycle')]).toEqual([
+    false,
+    true,
+    true,
+  ]);
+});
+
 describe('people and animals in the water', () => {
   /** A path through the hollow, and a street beside it that nobody uses. */
   const path = () => streets((b) => b.line([point(-200), point(200)], LifeLine.path, 3));
-  const walker: Walker = {
-    ...{ figure: 'adult', shirt: 0, umbrella: 1, canopy: 0, lateral: 0, back: 0, step: 0 },
-  };
   const person: Partial<Mover> = {
     ...{ kind: 'person', vehicle: undefined, speed: 1.3 * pm, v: undefined, group: [walker] },
   };
@@ -235,6 +251,31 @@ describe('people and animals in the water', () => {
     expect(fastest.deep).toBeLessThan(0.55);
     expect(fastest.deep).toBeGreaterThan(0.3);
   });
+});
+
+it('nobody runs for cover through deep water', () => {
+  const b = new LifeBuilder();
+  b.line(
+    [
+      { x: 0, y: 30 },
+      { x: 200, y: 30 },
+    ],
+    LifeLine.path,
+  );
+  b.site({ x: 60, y: 30 }, 2, 7, true);
+  const covers = [Infinity, 0.45].map((stride) => {
+    const scene = new LocalScenes(b.finish(), 1, 8, []);
+    scene.stride = () => stride;
+    const p: Mover = {
+      ...{ kind: 'person', line: 0, from: 0, dir: 1, d: 30, speed: 1, paint: 0, lane: 0, pause: 0 },
+      ...{ rank: 0, x: 30, y: 30, hx: 1, hy: 0, group: [{ ...walker, umbrella: 1 }] },
+    };
+    scene.reserve(p, 0);
+    for (let i = 0; i < 50; i++) scene.step(0.1, [p], { rain: 1 });
+    return p.x - 30;
+  });
+  expect(covers[0]).toBeGreaterThan(12);
+  expect(covers[1]).toBeCloseTo(5 * 0.45);
 });
 
 describe('traffic about a deep hollow', () => {
