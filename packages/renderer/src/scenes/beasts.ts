@@ -533,8 +533,9 @@ const COATS: Readonly<Record<Walker, readonly Paints[]>> = {
   ],
   chicken: [{ paint: 0xd0783c }, { paint: 0xf4f0e4 }, { paint: 0xb05a34 }, { paint: 0x9aa0ac }],
 };
-/** Which of its drawings an animal gets: 0 is the closest, 3 a mark. */
-const sizeOf = (stage: Stage) => Math.min(3, scaleOf(stage));
+/** Which of its drawings, by size, an animal gets: 0 is the closest, the last a mark. */
+const sizeOf = (stage: Stage, { length }: ArrayLike<unknown>) =>
+  Math.min(length - 1, scaleOf(stage));
 /** How long each is, m. */
 const LONG: Readonly<Record<Walker, number>> = {
   carabao: 2.8,
@@ -546,7 +547,7 @@ const LONG: Readonly<Record<Walker, number>> = {
 };
 /** How long one is as it is drawn from so far, m: at least as long as it is. */
 export const longOf = (stage: Stage, of: Walker) =>
-  BODIES[of][sizeOf(stage)]![0]!.reduce(
+  BODIES[of][sizeOf(stage, BODIES[of])]![0]!.reduce(
     (most, [glyphs]) => Math.max(most, glyphs.length * stage.wide),
     LONG[of],
   );
@@ -572,7 +573,7 @@ export function beast(
   on = 0,
 ) {
   if (isGone(stage) || !stage.sees(x, y, longOf(stage, of))) return;
-  const size = sizeOf(stage);
+  const size = sizeOf(stage, BODIES[of]);
   const paints = coatOf(stage, of, n);
   if (pose === 'sits' || pose === 'lies') {
     // Only a dog does, and it wags its tail.
@@ -615,7 +616,7 @@ export function wader(stage: Stage, n: number, x: number, y: number, left: boole
       stage.set(col, row, Math.abs(dx) > reach * 0.8 ? '~' : '=', mix(FOAM, WATER, 0.35 + 0.65 * age), on); // prettier-ignore
     }
   }
-  const size = sizeOf(stage);
+  const size = sizeOf(stage, BEASTS.wades);
   const steps = BEASTS.wades[size]!;
   const step = (stage.dice(n * 31 + stage.beat(0.3, stage.dice(n, 86)), 87) < 0.3 ? 1 : 0) % steps.length; // prettier-ignore
   const paints = { ...coatOf(stage, 'carabao', n), accent: WATER };
@@ -684,7 +685,7 @@ export function perched(
 ) {
   if (isGone(stage)) return;
   const arts = ARTS[of === 'egret' ? 'egret-sits' : 'maya-sits'];
-  const size = Math.min(arts.length - 1, sizeOf(stage) + smaller);
+  const size = Math.min(arts.length - 1, scaleOf(stage) + smaller);
   const [facing, turn] = facingOf(angle);
   const steps = stepsOf(arts[size]!, facing);
   const mood = stage.dice(n * 13 + stage.beat(of === 'egret' ? 0.7 : 1.6, stage.dice(n, 88)), 89);
@@ -702,7 +703,7 @@ export function perched(
 export function flying(stage: Stage, of: Flier, n: number, x: number, y: number, angle: number) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 4)) return;
   const arts = ARTS[of === 'egret' ? 'egret' : 'maya'];
-  const size = Math.min(arts.length - 1, sizeOf(stage));
+  const size = sizeOf(stage, arts);
   const [facing, turn] = facingOf(angle);
   const steps = stepsOf(arts[size]!, facing);
   const beats = stage.beat(of === 'egret' ? 6 : 10, stage.dice(n, 90)) & 3;

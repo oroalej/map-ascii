@@ -87,7 +87,7 @@ describe('those on foot', () => {
       const one = { kind: 'animals', of, count: 1, path: EAST } as const;
       const sizes = [0.3, 0.5, 0.8, 1.2, 4, 6].map((scale) => seen({ ...one, start: 80 * scale }, 0, scale).length); // prettier-ignore
       expect(sizes, of).toEqual([...sizes].sort((a, b) => b - a));
-      expect(sizes.slice(3), of).toEqual([1, 1, 0]);
+      expect(sizes.slice(4), of).toEqual([1, 0]);
     }
   });
 
