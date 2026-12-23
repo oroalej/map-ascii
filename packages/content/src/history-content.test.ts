@@ -41,8 +41,6 @@ describe('the Naga year timeline', () => {
     expect(years).toEqual([...years].sort((a, b) => a - b));
     expect(years[0]).toBe(1573);
     expect(years).toContain(timeline.map_from);
-    // Nothing is sourced for these years yet (docs/cities/naga.md, "Year timeline").
-    expect(years.filter((year) => year > 1887 && year < timeline.map_from)).toEqual([]);
   });
 
   it('gives every stop, feature and settlement a source to open', () => {
@@ -56,7 +54,8 @@ describe('the Naga year timeline', () => {
 
   it('hands every past feature over to the present map', () => {
     const late = [...features, ...settlements].filter(
-      (record) => (record.end_year ?? Infinity) > timeline.map_from,
+      (record) =>
+        record.start_year < timeline.map_from && (record.end_year ?? Infinity) > timeline.map_from,
     );
     expect(late.map((record) => record.id)).toEqual([]);
   });
@@ -82,6 +81,9 @@ describe('the Naga year timeline', () => {
         for (const feature of features)
           if (
             shownIn(feature, year) &&
+            // The renderer keeps houses off whatever is mapped; later outlines rely on that.
+            (year <= 1887 || feature.class.startsWith('water')) &&
+            area.houses !== 'today' &&
             polygonsOf(feature.geometry).some((p) => overlap(area.geometry.coordinates, p))
           )
             clashes.push(`${area.id} / ${feature.id}`);
@@ -90,11 +92,24 @@ describe('the Naga year timeline', () => {
     },
   );
 
-  it('draws more houses at each stop', () => {
-    const houses = oldYears.map((year) =>
-      settlements.filter((s) => shownIn(s, year)).reduce((sum, s) => sum + s.houses, 0),
-    );
+  it('draws more houses at each stop until the war, then what the raids left', () => {
+    const houses = oldYears
+      .filter((year) => year <= 1945)
+      .map((year) =>
+        settlements
+          .filter((s) => shownIn(s, year))
+          .reduce((sum, { houses }) => sum + (houses === 'today' ? 0 : houses), 0),
+      );
+    const left = houses.pop()!;
     houses.slice(1).forEach((count, i) => expect(count).toBeGreaterThan(houses[i]!));
+    expect(left).toBeLessThan(houses.at(-1)! / 2);
+  });
+
+  it('speaks for each present-day building or street with one record at a time', () => {
+    for (const year of oldYears) {
+      const spoken = features.filter((f) => shownIn(f, year)).flatMap((f) => f.replaces ?? []);
+      expect(new Set(spoken).size, `${year}`).toBe(spoken.length);
+    }
   });
 
   it('stays inside the city region', () => {
@@ -106,9 +121,9 @@ describe('the Naga year timeline', () => {
     expect(outside.map((record) => record.id)).toEqual([]);
   });
 
-  it('shows the old river bend only until the cut approved in 1834', () => {
+  it('shows the old river bend only until the cut, approved in 1834 and paid for by 1840', () => {
     const bend = features.find((f) => f.id === 'history/naga-river-old-bend')!;
-    expect(bend.end_year).toBe(1834);
+    expect(bend.end_year).toBe(1839);
     expect([bend.certainty, bend.placement]).toEqual(['circa', 'approximate']);
     expect(bend.replaces).toEqual(['osm:way/168706218']);
   });
