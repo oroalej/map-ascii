@@ -19,7 +19,7 @@ import type { Gatherer, Mover, TileLife } from './simulate';
 export const BUYERS = {
   /** From how far they come, m, and how much of the ground is looked at in a step, cells. */
   reach: 45,
-  looks: 300,
+  looks: 200,
   /** How many come, never more than so many at once to all the vendors, and how many of them were
    * walking by, no further off than so many m. */
   come: [3, 5],

@@ -25,6 +25,7 @@ const STREET = 200,
   FAR = 420;
 const HOUSES = [282, 300, 318] as const;
 
+/** The corner of a house, or how wide and deep it is, m. */
 type Home = readonly [x: number, y: number];
 const NEAR: Home[] = HOUSES.map((x) => [x, YARDS]);
 const ACROSS: Home[] = HOUSES.map((x) => [x, STREET - 24]);
@@ -45,7 +46,7 @@ let tile: LifeTile;
 let taps = 0;
 const minutes = { now: 480, rain: 0 };
 
-function town(homes: readonly Home[], config = vendor, [wide, deep] = [9, 8] as const) {
+function town(homes: readonly Home[], config = vendor, [wide, deep]: Home = [9, 8]) {
   const b = new LifeBuilder();
   b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
   b.line([at(-15, SIDEWALK), at(620, SIDEWALK)], LifeLine.path, 2.5);
@@ -225,7 +226,7 @@ describe('a vendor who is asked to call', () => {
   });
 
   it('calls people out of a large building, but not out of a kiosk', () => {
-    const come = (size: readonly [number, number]) => {
+    const come = (size: Home) => {
       town([[285, YARDS]], vendor, size);
       vendorAt(300);
       click();
