@@ -8,10 +8,21 @@
 import type { EmojiMood, PeddlerServing } from '@atlas/shared';
 import { hotAt, MAX_TILE_AGENTS } from './config';
 import { FreeGround } from './free-ground';
-import { steerGatherer, turnToward } from './gatherer-motion';
-import { bodiesOverlap, type Body, type Point } from './occupancy';
+import type { Point } from './occupancy';
+import {
+  anyone,
+  newcomer,
+  onOpenGround,
+  roomBeside,
+  scaled,
+  turnTo,
+  walkAlong,
+  walkOn,
+  type FootWorld,
+  type Guard,
+  type Walk,
+} from './on-foot';
 import { peddlerBodies, type PeddlerOwner, type PeddlerSignals, type Stand } from './peddlers';
-import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import { between, random } from './random';
 import type { Gatherer, Mover, TileLife } from './simulate';
 import { doorsNear } from './street-doors';
@@ -60,23 +71,17 @@ export const BUYERS = {
   /** Nobody there: the vendor calls again after so many s, and shrugs so many s later. */
   again: 4.5,
   shrug: 3,
-  /** Someone held up looks for another way after so many s, and after twice as many squeezes past
-   * whoever it is for a moment. Whoever cannot get back at all for so long is let go. */
-  stuck: 1.5,
-  push: 1.5,
+  /** Whoever cannot get back at all for so many s is let go. */
   lost: 15,
 } as const;
 
 /** What someone who comes for something to eat has to do with it (`Gatherer.buys`). */
 export type Buying = { holds?: PeddlerServing };
 
-type Guest = {
+type Guest = Walk & {
   life: TileLife;
-  person: Gatherer;
   round: Round;
   goes: 'over' | 'back' | undefined;
-  path: Point[];
-  next: number;
   /** Where they stand by the vendor, and where they came from, m. */
   spot: Point;
   from: Point;
@@ -85,11 +90,6 @@ type Guest = {
   arrived: number;
   /** Seconds left with what they got. */
   enjoys?: number;
-  /** The least they still had to walk to the next corner, m, and for how long that hasn't changed, s. */
-  least: number;
-  stuck: number;
-  /** Seconds left to push past whoever is in the way. */
-  pushes: number;
 };
 /** Someone about to set out: out of a door, or from where they are walking. */
 type Comer = {
@@ -118,37 +118,16 @@ type Round = {
   until?: number;
 };
 
-type Guard = {
-  (
-    life: TileLife,
-    person: Gatherer | Mover,
-    before?: Gatherer | Mover,
-    ignore?: object,
-    reserve?: boolean,
-    identity?: Gatherer | Mover,
-  ): boolean;
-  remove(owner: object): void;
-};
-/** What they ask of the world. Places are in meters of the tile, as peddlers' are. */
-export type BuyersWorld = {
-  /** Whether someone could stand there: no wall, water, street or track, and in this tile. */
-  open(life: TileLife, at: Point): boolean;
-  /** Parked vehicles, stalls and the other vendors, m. */
-  fixed(life: TileLife, caller: PeddlerOwner): Body[];
+/** What they ask of the world besides. */
+export type BuyersWorld = FootWorld & {
   /** Whether a walker is on their own and free to come along. */
   free(life: TileLife, walker: Mover): boolean;
   /** The time of day and the weather. */
   now(): Pick<PeddlerSignals, 'minutes' | 'rain' | 'sunAltitude'>;
-  /** Whether the pointer holds someone. */
-  held(owner: object): boolean;
   /** One of them goes on as the other. */
   handOver(life: TileLife, from: Mover | Gatherer, to: Mover | Gatherer): void;
   feel(life: TileLife, person: Gatherer, mood: EmojiMood): void;
   shrug(owner: PeddlerOwner): void;
-  /** Whether a tile is on the map, only kept for later, or gone. */
-  state(life: TileLife): 'here' | 'kept' | 'gone';
-  /** Takes someone off the streets who is out of sight; false while they are to be seen. */
-  dismiss(m: Mover): boolean;
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -196,10 +175,7 @@ export class Buyers {
       const taken = [...fixed, ...peddlerBodies(owner.config.prop, at, owner.hx, owner.hy)].filter(
         (body) => dist(body, at) < BUYERS.reach + body.length,
       );
-      const clear = (p: Point) => {
-        const body = { ...p, hx: 1, hy: 0, length: 1, width: 1 };
-        return !taken.some((other) => bodiesOverlap(body, other, 0.05)) && world.open(life, p);
-      };
+      const clear = roomBeside(world, life, taken);
       const spots = spotsRound(at, clear);
       if (!ahead || spots.length > best!.spots.length) best = { at, distance, spots, clear };
       if (spots.length >= BUYERS.places) break;
@@ -396,27 +372,15 @@ export class Buyers {
     const from = pose ? scaled(pose, 1 / perMeter) : comer.from;
     const path = round.ground.route(from, spot, this.standing(round));
     if (!path || lengthOf(path) > BUYERS.far) return true;
-    const to = path[1] ?? spot,
-      far = dist(from, to) || 1;
-    const { x, y } = scaled(from, perMeter);
+    // They show however few people are out, and each has ways of their own.
+    const rank = walker?.rank ?? 0.01 * rng();
+    const look = walker
+      ? { ...walker.group![0]!, lateral: 0, back: 0 }
+      : anyone(comer.child ? 'child' : 'adult', rng);
     const person: Gatherer = {
-      ...{ place: 'bench', behavior: 'gather', buys: {} },
-      ...{ cx: x, cy: y, inner: 0, outer: 0, rx: 1, ry: 0, sign: 1 },
-      ...{ x, y, tx: x, ty: y, speed: perMeter, pause: 0 },
-      hx: pose?.hx ?? (to.x - from.x) / far,
-      hy: pose?.hy ?? (to.y - from.y) / far,
-      walked: walker?.walked ?? 0,
-      // They show however few people are out, and each has ways of their own.
-      rank: walker?.rank ?? 0.01 * rng(),
-      walker: walker
-        ? { ...walker.group![0]!, lateral: 0, back: 0 }
-        : {
-            figure: comer.child ? 'child' : 'adult',
-            shirt: SHIRT_PAINTS[Math.floor(rng() * SHIRT_PAINTS.length)]!,
-            umbrella: rng(),
-            canopy: UMBRELLA_PAINTS[Math.floor(rng() * UMBRELLA_PAINTS.length)]!,
-            ...{ lateral: 0, back: 0, step: rng() < 0.5 ? 0 : 1 },
-          },
+      ...newcomer(life, from, path[1] ?? spot, rank, look),
+      ...(walker && pose && { hx: pose.hx, hy: pose.hy, walked: walker.walked ?? 0 }),
+      buys: {},
     };
     if (walker) {
       life.release(walker);
@@ -430,8 +394,8 @@ export class Buyers {
     }
     life.gatherers.push(person);
     this.guests.set(person, {
-      ...{ life, person, round, path, from, spot, goes: 'over', next: 1 },
-      ...{ arrived: 0, least: Infinity, stuck: 0, pushes: 0 },
+      ...{ life, person, round, from, spot, goes: 'over', ...walkAlong(path) },
+      ...{ arrived: 0, stuck: 0, pushes: 0 },
       ...(walker && { walker }),
     });
     return true;
@@ -455,13 +419,12 @@ export class Buyers {
     const { person, round, life } = guest;
     const here = scaled(person, 1 / life.perMeter);
     const to = guest.goes === 'back' ? guest.from : guest.spot;
-    guest.path = round.ground.route(here, to, this.standing(round, guest)) ?? [here, to];
-    guest.next = 1;
-    guest.least = Infinity;
+    const path = round.ground.route(here, to, this.standing(round, guest)) ?? [here, to];
+    Object.assign(guest, walkAlong(path));
   }
 
   private walk(guest: Guest, dt: number, guard: Guard) {
-    const { life, person, path } = guest;
+    const { life, person } = guest;
     if (this.world.held(person)) return;
     const wet = life.scenes.raining;
     if (!guest.goes) {
@@ -470,67 +433,17 @@ export class Buyers {
       if (guest.enjoys !== undefined && ((guest.enjoys -= dt) <= 0 || wet)) this.sendBack(guest);
       return;
     }
-    if (guest.next >= path.length) {
-      this.arrive(guest, dt, guard);
-      return;
-    }
-    const { perMeter } = life;
-    const target = path[guest.next]!,
-      last = guest.next === path.length - 1,
-      here = scaled(person, 1 / perMeter),
-      left = dist(here, target);
-    if (left <= (last ? 0.15 : 0.5)) {
-      guest.next++;
-      guest.least = Infinity;
-      return;
-    }
-    // Only a good step nearer counts: someone who shuffles about is stuck.
-    if (guest.least === Infinity) guest.least = left;
-    if (left < guest.least - 0.3) {
-      guest.least = left;
-      guest.stuck = 0;
-    } else guest.stuck += dt;
-    // Another way, and then right past what is there, even if they still turn this way and that.
-    if (guest.stuck > 2 * BUYERS.stuck) {
-      guest.pushes = BUYERS.push;
-      guest.stuck = 0;
-    } else if (guest.stuck > BUYERS.stuck && guest.stuck - dt <= BUYERS.stuck) {
-      this.lookForWay(guest);
-      return;
-    }
     const fast = guest.goes === 'over' ? paceOf(guest.round.owner) : wet && BUYERS.pace.hurry;
     const quicker = person.walker.figure === 'child' ? BUYERS.child : 1;
-    person.speed = (fast ? fast * quicker : BUYERS.stroll) * perMeter;
-    const [ux, uy] = [(target.x - here.x) / left, (target.y - here.y) / left];
-    // Round a corner they do not slow down as for a stop.
-    const on = left + (last ? 0 : 1);
-    person.tx = (here.x + ux * on) * perMeter;
-    person.ty = (here.y + uy * on) * perMeter;
-    const before = { ...person };
-    const go = (hx: number, hy: number, move: number) => {
-      const [x, y] = [before.x + hx * move, before.y + hy * move];
-      Object.assign(person, { hx, hy, x, y, walked: before.walked + move / perMeter });
-    };
-    if (guest.pushes > 0) {
-      guest.pushes -= dt;
-      go(ux, uy, Math.min(left * perMeter, person.speed * dt));
-      guard.remove(person);
-      return;
-    }
-    const move = steerGatherer(person, dt, perMeter, true);
-    const { hx, hy, pace } = person;
-    const legal = life.canIdle(before);
-    for (const turn of [0, 0.8, -0.8, 1.5, -1.5]) {
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      go(hx * c - hy * s, hx * s + hy * c, move);
-      if ((!legal || life.canIdle(person)) && guard(life, person, before)) return;
-      Object.assign(person, before, { pace });
-    }
-    person.pace = 0;
-    if (guest.goes === 'over' && last && left < 1.5 && guest.stuck > 1) {
+    const pace = fast ? fast * quicker : BUYERS.stroll;
+    const stands = onOpenGround(life, person, guard);
+    const went = walkOn(guest, life.perMeter, pace, dt, stands, () => this.lookForWay(guest));
+    if (went === 'there') this.arrive(guest, dt, guard);
+    else if (went === 'squeezed') guard.remove(person);
+    else if (went === 'beside' && guest.goes === 'over') {
       // Near enough: beside whoever got there first.
-      guest.spot = here;
-      guest.next = path.length;
+      guest.spot = scaled(person, 1 / life.perMeter);
+      guest.next = guest.path.length;
     }
   }
 
@@ -553,11 +466,7 @@ export class Buyers {
 
   /** Waiting or eating, they turn to the vendor. */
   private face({ life, person, round }: Guest, dt: number, guard: Guard) {
-    const [dx, dy] = [round.at.x - person.x / life.perMeter, round.at.y - person.y / life.perMeter];
-    if (person.hx * dx + person.hy * dy > 0.98 * Math.hypot(dx, dy)) return;
-    const before = { ...person };
-    turnToward(person, dx, dy, 4 * dt);
-    if (!guard(life, person, before)) Object.assign(person, before);
+    turnTo(person, life.perMeter, round.at, 4 * dt, (before) => guard(life, person, before));
   }
 
   /** In at the door, or on along their walk as if nothing had been; false while there is no room. */
@@ -587,7 +496,6 @@ export class Buyers {
 /** Whether `b` is so many m off to a side of `a`, or up or down: drawings are about as wide as high. */
 const roomy = (a: Point, b: Point, room: number) =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= room;
-const scaled = ({ x, y }: Point, by: number): Point => ({ x: x * by, y: y * by });
 
 /** All the places to stand round a vendor. */
 function spotsRound(at: Point, clear: (at: Point) => boolean): Point[] {

@@ -22,6 +22,8 @@ import {
 } from '@atlas/shared';
 import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } from '@atlas/shared';
 import { Buyers, type Buying } from './buyers';
+import type { FootWorld } from './on-foot';
+import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows } from './narrows';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
@@ -955,6 +957,8 @@ export type Gatherer = {
   gazeAt?: number;
   /** Came to a vendor who called: `Buyers` moves them. */
   buys?: Buying;
+  /** Came out to do something: `Outings` moves them. */
+  sent?: Sent;
 };
 
 /**
@@ -1263,6 +1267,7 @@ export class TileLife {
     if ('kind' in person) return this.scenes.visits.has(person);
     return (
       !!person.buys ||
+      !!person.sent ||
       ['sit', 'work'].includes(person.behavior) ||
       person.place === 'worship' ||
       !!person.seasonal
@@ -3847,7 +3852,11 @@ export class TileLife {
       out.length = 1;
       return out;
     }
-    const walkers = mover ? (a.group ?? []) : [a.walker];
+    const sent = mover ? undefined : a.sent;
+    const walkers = mover ? (a.group ?? []) : (sent?.company ?? [a.walker]);
+    // Whoever is out to do something takes no more room than they do, however wide a character is,
+    // and nobody brakes for them unless they are in the street.
+    if (sent) minimum = 0;
     let { hx, hy } = a.momentFacing ?? cursor;
     if (mover && a.bend && !a.momentFacing) {
       // The company swings round a bend with its leader (life/walking.ts).
@@ -3867,7 +3876,7 @@ export class TileLife {
       b.hy = hy;
       b.length = Math.max(memberSize(w.figure).length, minimum);
       b.width = Math.max(memberSize(w.figure).width, minimum);
-      b.kind = BODY_KIND.human;
+      b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -4577,7 +4586,7 @@ export class TileLife {
   /** People at places walk to their next spot, and stand there a while (`PLACES` `pause`). */
   private stepGatherers(dt: number, near?: (x: number, y: number) => boolean, guard?: GroundGuard) {
     for (const g of this.gatherers) {
-      if (g.buys) continue;
+      if (g.buys || g.sent) continue;
       const rng = this.gathererRng(g);
       if (this.inspected === g) continue;
       if (this.ownership && !this.ownership(g)) continue;
@@ -10964,6 +10973,7 @@ export class LifeWorld {
       life.releaseGatherer(someone);
       this.inspection!.handOver(someone, mover);
       this.buyers.lifted(someone, mover);
+      this.outings.lifted(someone, mover);
     }
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
@@ -11553,11 +11563,11 @@ export class LifeWorld {
     }
     this.peddlerOrdinarySnapshot = undefined;
   }
-  /** Whoever comes to a vendor the visitor asked to call. */
-  private readonly buyers = new Buyers({
-    open: (life, at) => this.openGround(life, at),
+  /** What people who walk over open ground ask of it. */
+  private readonly onFoot: FootWorld = {
+    open: (life, at, side, street) => this.openGround(life, at, side, street),
     fixed: (life, caller) => [
-      ...(this.peddlers.get(life)?.owners ?? [])
+      ...((caller && this.peddlers.get(life)?.owners) ?? [])
         .filter((other) => other !== caller)
         .flatMap((other) => peddlerBodies(other.config.prop, other, other.hx, other.hy)),
       ...life.parked.map((p) => {
@@ -11566,6 +11576,18 @@ export class LifeWorld {
       }),
       ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
     ],
+    held: (owner) => !!this.inspection?.held(owner),
+    state: (life) => {
+      if ([...this.tiles.values()].includes(life)) return 'here';
+      return [...this.retired.values()].some((one) => one.life === life) ? 'kept' : 'gone';
+    },
+    dismiss: (m) => this.dismiss(m),
+  };
+  /** People who come out to do something and go back. */
+  readonly outings = new Outings(this.onFoot);
+  /** Whoever comes to a vendor the visitor asked to call. */
+  private readonly buyers = new Buyers({
+    ...this.onFoot,
     free: (life, m) =>
       m.group?.length === 1 &&
       !m.vehicle &&
@@ -11579,7 +11601,6 @@ export class LifeWorld {
       !this.inspection?.held(m) &&
       life.canIdle(m),
     now: () => this.peddlerWeather!,
-    held: (owner) => !!this.inspection?.held(owner),
     handOver: (life, from, to) => {
       if ('kind' in from) this.takeOff(life, from);
       this.inspection?.handOver(from, to);
@@ -11588,24 +11609,23 @@ export class LifeWorld {
     shrug: (owner) => {
       for (const { emoji } of this.peddlers.values()) emoji.poke(owner, 'confused');
     },
-    state: (life) => {
-      if ([...this.tiles.values()].includes(life)) return 'here';
-      return [...this.retired.values()].some((one) => one.life === life) ? 'kept' : 'gone';
-    },
-    dismiss: (m) => this.dismiss(m),
   });
-  /** Where in a tile, in its meters, someone could stand: on no street, track, wall or water. */
-  private openGround(life: TileLife, at: Point): boolean {
+  /**
+   * Where in a tile, in its meters, there is a space so wide for someone to stand: on no track, wall
+   * or water, and on no street unless they may be there.
+   */
+  private openGround(life: TileLife, at: Point, wide = 1.05, street = false): boolean {
     const terrain = this.groundTerrain,
       frame = terrain?.origins.get(life);
     const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
     if (!terrain || !frame || !inTile(p) || !this.owns(life, p)) return false;
-    const side = 1.05 * frame.scale;
+    const side = wide * frame.scale;
     const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
     const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];
     const { blocked, water, seasonal, roadAccess } = terrain;
     return (
-      ![blocked, water, seasonal, roadAccess.roads].some((index) => index.hits(body)) &&
+      ![blocked, water, seasonal].some((index) => index.hits(body)) &&
+      (street || !roadAccess.roads.hits(body)) &&
       !nearTracks(life, at)
     );
   }
@@ -12333,6 +12353,7 @@ export class LifeWorld {
     this.peddlers.clear();
     this.peddlerWeather = undefined;
     this.buyers.clear();
+    this.outings.clear();
     this.folklore.clear();
     this.emergencyDispatch?.clear();
     this.emergencyRegions = undefined;
@@ -14415,7 +14436,10 @@ export class LifeWorld {
     if (!this.tiles.size) {
       this.folklore.clear(true);
       this.arrivals.clear();
-      if (!this.retired.size) this.buyers.clear();
+      if (!this.retired.size) {
+        this.buyers.clear();
+        this.outings.clear();
+      }
       return;
     }
     if (this.emergencyDispatch) {
@@ -14933,6 +14957,7 @@ export class LifeWorld {
     this.stepPeddlers(clamped, zoom, env);
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
+    if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
@@ -16004,6 +16029,7 @@ export class LifeWorld {
               ...(g.seasonal && { season: g.seasonal }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.sent && outForAWhile(g, look)),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };

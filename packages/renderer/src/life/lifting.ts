@@ -72,7 +72,10 @@ export const liftable = (owner: Mover | Gatherer) =>
     ? owner.kind === 'vehicle'
       ? LIGHT.has(owner.vehicle)
       : owner.kind === 'person' && !owner.vehicle
-    : !owner.seasonal && owner.place !== 'worship' && owner.carabao === undefined;
+    : !owner.seasonal &&
+      owner.place !== 'worship' &&
+      owner.carabao === undefined &&
+      !owner.sent?.stays;
 
 /** What someone takes along. All the rest has to do with where they were. */
 const KEPT: ReadonlySet<string> = new Set<keyof Mover>([
