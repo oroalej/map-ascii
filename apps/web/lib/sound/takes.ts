@@ -69,6 +69,12 @@ const TAKES: Partial<Record<SoundName, number>> = {
   alarm: 2,
   hiss: 2,
   aww: 2,
+  relay: 2,
+  falter: 2,
+  mrr: 2,
+  // Two halves each: a flasher's on and off, and a flashlight's.
+  flasher: 2,
+  torch: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,
@@ -103,6 +109,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   grass: 3,
   rice: 2,
   hedge: 2,
+  kite: 2,
   skitter: 3,
   water: 2,
   crickets: 2,

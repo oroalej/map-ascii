@@ -1,5 +1,5 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { RuntimeLifeSounds } from '@atlas/shared';
+import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
@@ -136,8 +136,8 @@ export function answer(
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
-  if (tap.kind === 'signal') return [{ name: 'button' }];
-  if (tap.kind === 'flashlight') return [];
+  if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
+  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
@@ -171,6 +171,8 @@ export function answer(
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
+  // A kite flaps, as slowly as a large bird.
+  if (agent.kite) return [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
   if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
@@ -217,6 +219,21 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
   return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
 }
 
+/** A traffic light that is pressed, and what its controller makes of it (life/signals.ts). */
+function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answer[] {
+  switch (went) {
+    case 'changed':
+      return [{ name: 'button' }, { name: 'relay', after: 0.45 }];
+    case 'busy':
+      return [{ name: 'button', gain: 0.7 }];
+    // Its button is dead at once.
+    case 'broke':
+      return [{ name: 'falter' }];
+    case 'mended':
+      return [{ name: 'relay' }, { name: 'hum', rate: 1.3, gain: 0.5, after: 0.08 }];
+  }
+}
+
 /** How a vehicle, a train or an animal answers, by how it took the click. */
 function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answer[] {
   const { kind, vehicle } = agent;
@@ -235,9 +252,12 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }
 
+/** Moods that a cat has only in the beam of the visitor's flashlight. */
+const CAUGHT: ReadonlySet<EmojiMood | undefined> = new Set<EmojiMood>(['confused', 'gossip']);
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  if (agent.kind === 'cat' && CAUGHT.has(mood)) return { name: 'mrr' };
   if (mood === 'honk' || mood === 'bark' || (mood === 'scared' && agent.kind === 'cat'))
     return voiceOf(agent);
 }

@@ -25,6 +25,7 @@ import { DEVOTION_SHOTS } from './devotion';
 import { HAND_SHOTS } from './hands';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { SWITCH_SHOTS } from './switches';
 import type { ShotName } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
@@ -276,6 +277,35 @@ export const SHOTS: Record<ShotName, Build> = {
       rasp: 0.8,
     });
     return out;
+  },
+
+  // A cat taken by surprise: "mrr?", rolled softly behind closed lips and turning up at the end.
+  mrr(rand, take) {
+    const { seconds, pitch, rolls } = nth(
+      [
+        { seconds: 0.42, pitch: [0, 295, 0.35, 330, 0.7, 390, 1, 520], rolls: 27 },
+        // Shorter, and it wonders twice.
+        { seconds: 0.36, pitch: [0, 340, 0.3, 390, 0.5, 350, 1, 540], rolls: 24 },
+      ],
+      take,
+    );
+    const out = buffer(seconds + 0.06);
+    voice(out, 0.01, seconds, rand, {
+      pitch,
+      amp: [0, 0, 0.18, 0.7, 0.6, 1, 0.82, 0.6, 1, 0],
+      formants: [
+        [[0, 360, 1, 620], 3, 1],
+        [[0, 1050, 1, 1500], 4, 0.3],
+      ],
+      breath: 0.05,
+      rasp: 0.15,
+    });
+    // The roll lets go as the voice climbs.
+    for (let i = 0; i < out.length; i++) {
+      const t = i / out.length;
+      out[i]! *= 1 - 0.4 * (1 - t) * (1 + Math.sin((2 * Math.PI * rolls * i) / SOUND_RATE));
+    }
+    return filter(out, 'low', 1700, 0.6, false);
   },
 
   // Tree sparrows (maya) on the wires: dry "chip" notes that shoot up and drop within 70 ms.
@@ -1677,6 +1707,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...TOUCH_SHOTS,
   ...HAND_SHOTS,
   ...POWER_SHOTS,
+  ...SWITCH_SHOTS,
   ...WING_SHOTS,
 };
 

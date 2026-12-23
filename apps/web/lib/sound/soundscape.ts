@@ -9,6 +9,7 @@ import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } fr
 import { Player } from './player';
 import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
+import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
@@ -137,8 +138,10 @@ export function startSoundscape(
       seconds,
       ended,
     );
-  const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
-    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
+  const say = ({ name, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
+    const loud = SHOT_GAIN[name] * gain * level.gain;
+    player.play(name, { ...level, gain: loud }, after, vary(rate, who), who);
+  };
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
   /** A click on a church rings its bell and opens its facts too, whichever is reported first. */
@@ -154,9 +157,18 @@ export function startSoundscape(
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
     if (!sounds.length) return;
+    if (tap.kind === 'signal' && tap.went === 'mended') {
+      // Nobody clicked: it is heard from where it stands, like the flasher that stops.
+      const near = closeness(hearFrom(s, tap), carryOf('flasher'));
+      const gain = nearness(s.zoom) * fade(near);
+      if (gain > 0) for (const sound of sounds) say(sound, { gain, near, pan: panOf(s, tap) });
+      return;
+    }
     // Its first stroke may have been heard, and rings on.
-    const goesOn = tap.kind === 'bell' && alreadyStruck('interact');
-    if (goesOn) sounds.shift();
+    const struckAlready = tap.kind === 'bell' && alreadyStruck('interact');
+    if (struckAlready) sounds.shift();
+    // Pressed again before it could change, it still changes.
+    const goesOn = struckAlready || (tap.kind === 'signal' && tap.went === 'busy');
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
@@ -167,6 +179,7 @@ export function startSoundscape(
     } else if ('feature' in tap) whom = buildingOf(tap.feature);
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
+    else if (tap.kind === 'signal') whom = 'signal';
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) reply(sound, tap, s, sound.who ?? who, ended);
@@ -182,6 +195,7 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const flights = new Flights();
+  const flasher = new Flasher();
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -249,6 +263,8 @@ export function startSoundscape(
       player.play(name, level, delay, rate, take);
     for (const { name, level, delay, rate } of flights.step(s, now / 1000, answered))
       player.play(name, level, delay, rate);
+    for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
+      player.play('flasher', level, delay, 1, take);
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);

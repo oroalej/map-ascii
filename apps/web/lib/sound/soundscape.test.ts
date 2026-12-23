@@ -1,5 +1,6 @@
 import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useEmojiStore } from '@/state/emoji';
 import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
@@ -318,6 +319,93 @@ it('answers the click that first lets the page make sound', async () => {
   s = { ...s, rain: 0 };
   emit('interact', { kind: 'signal', went: 'changed', lng: 0, lat: 0 } satisfies Interaction);
   await vi.advanceTimersByTimeAsync(100);
-  expect(played()).toBe(1);
+  // Its button, and the relay after it.
+  expect(played()).toBe(2);
   stop();
+});
+
+it('presses a traffic light: clicks while it clears cut nothing short, one that breaks it does', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const press = async (went: 'changed' | 'busy' | 'broke' | 'mended', lng = 0) => {
+    emit('interact', { kind: 'signal', went, lng, lat: 0 } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every sound so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  await press('changed');
+  await press('busy');
+  expect(cut()).toEqual([false, false, false]);
+  await press('broke');
+  expect(cut()).toEqual([true, true, true, false]);
+  play.mockClear();
+  // It works again by itself: heard only from close by, and not by who isn't listening.
+  await press('mended', 0.0001);
+  await press('mended', 0.0004);
+  await press('mended', 0.003);
+  const gains = play.mock.calls.map(([name, { gain }]) => [name, gain] as const);
+  expect(gains.map(([name]) => name)).toEqual(['relay', 'hum', 'relay', 'hum']);
+  expect(gains[0]![1]).toBeGreaterThan(3 * gains[2]![1]);
+  const before = played();
+  context.state = 'suspended';
+  await press('mended');
+  expect([context.state, played()]).toEqual(['suspended', before]);
+  stop();
+  play.mockRestore();
+});
+
+it('ticks while a traffic light is broken, with a horn now and then, not a concert', async () => {
+  s = { ...s, zoom: 19, rain: 0, faults: [{ lng: 0, lat: 0 }] };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  /** Eight drivers at the junction lose patience in turn, two a second. */
+  const honking = (second: number) =>
+    Array.from({ length: 8 }, (_, i) => ({
+      ...{ kind: 'vehicle' as const, vehicle: 'car' as const, lng: 0, lat: 0, inspectionId: i },
+      ...((i - second) % 4 === 0 && {
+        emoji: { id: `${i}/${second}`, subject: 'driver' as const, mood: 'honk' as const },
+      }),
+    }));
+  for (let second = 0; second < 25; second++) {
+    s = { ...s, agents: honking(second) };
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  const names = play.mock.calls.map(([name]) => name);
+  expect(names.filter((name) => name === 'flasher').length).toBeGreaterThan(45);
+  expect(names.filter((name) => name === 'carHorn')).toHaveLength(3);
+  s = { ...s, faults: [], agents: [] };
+  await vi.advanceTimersByTimeAsync(1000);
+  play.mockClear();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(play).not.toHaveBeenCalled();
+  stop();
+  play.mockRestore();
+});
+
+it('has a cat wonder once for each time the light finds it, unless Emoji is off', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const caught = (id: string) => {
+    const emoji = { id, subject: 'cat' as const, mood: 'confused' as const };
+    s = { ...s, agents: [{ kind: 'cat', lng: 0, lat: 0, inspectionId: 1, emoji }] };
+  };
+  const wonders = () => play.mock.calls.filter(([name]) => name === 'mrr').length;
+  caught('a');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(1);
+  caught('b');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: false });
+  caught('c');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: true });
+  stop();
+  play.mockRestore();
 });

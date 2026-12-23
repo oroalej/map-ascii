@@ -205,6 +205,46 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
 });
 
+it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {
+  const press = (went: 'changed' | 'busy' | 'broke' | 'mended', past = false) =>
+    answer({ kind: 'signal', went, ...at }, {}, { past });
+  const [button, relay] = press('changed');
+  expect([button!.name, relay!.name]).toEqual(['button', 'relay']);
+  expect(relay!.after).toBeGreaterThan(0.3);
+  expect(names(press('busy'))).toEqual(['button']);
+  expect(press('busy')[0]!.gain).toBeLessThan(button!.gain ?? 1);
+  // A dead button doesn't beep.
+  expect(names(press('broke'))).toEqual(['falter']);
+  expect(names(press('mended'))).toEqual(['relay', 'hum']);
+  expect(press('mended')[1]!.gain).toBeLessThan(1);
+  expect(press('changed', true)).toEqual([]);
+});
+
+it('clicks the flashlight on and off, each in its own way, in any year', () => {
+  const flick = (on: boolean, past = false) =>
+    answer({ kind: 'flashlight', on, ...at }, {}, { past });
+  const [on, off] = [flick(true), flick(false)];
+  expect([names(on), names(off)]).toEqual([['torch'], ['torch']]);
+  expect(on[0]!.who).not.toBe(off[0]!.who);
+  expect(flick(true, true)).toEqual(on);
+});
+
+it('has a clicked kite flap, not greet', () => {
+  expect(names(poke({ kite: { pull: 1 } }, 0, 'wave'))).toEqual(['wingsBroad']);
+});
+
+it('has a cat wonder at the light, and no other cat', () => {
+  const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood) =>
+    moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood } }))?.name;
+  for (const caught of ['confused', 'gossip'] as const) {
+    expect(mood('cat', caught)).toBe('mrr');
+    for (const other of ['dog', 'person'] as const) expect(mood(other, caught)).toBeUndefined();
+  }
+  expect(mood('cat', 'scared')).toBe('meow');
+  for (const quiet of ['happy', 'sleepy', 'angry', 'sideeye', 'love', 'hot', 'dizzy'] as const)
+    expect(mood('cat', quiet)).toBeUndefined();
+});
+
 it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;
