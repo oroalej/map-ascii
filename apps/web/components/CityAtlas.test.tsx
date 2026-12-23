@@ -61,7 +61,13 @@ const props: CityAtlasProps = {
 afterEach(() => {
   vi.unstubAllGlobals();
   useAtlasInstance.setState({ atlas: null });
-  useUiStore.setState({ startup: null, selection: null, hover: null, lifeHover: null });
+  useUiStore.setState({
+    startup: null,
+    selection: null,
+    hover: null,
+    lifeHover: null,
+    following: null,
+  });
 });
 it('decodes inline Life before the canvas and server HUD consume it', () => {
   const cityLife: RuntimeCityLife = {
@@ -109,7 +115,13 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     selectedId: null,
     camera: { lat: 0, lng: 0, zoom: 17 },
   });
-  useUiStore.setState({ selection: null, startup: null, hover: null, lifeHover: null });
+  useUiStore.setState({
+    selection: null,
+    startup: null,
+    hover: null,
+    lifeHover: null,
+    following: null,
+  });
   useTourStore.setState({ active: null, menuOpen: false });
   useLifeStore.setState({ enabled: true });
   const container = document.createElement('div'),
@@ -144,6 +156,9 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     });
     expect(container.querySelector('[data-lazy=HoverTooltip]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    expect(container.querySelector('[data-lazy=FollowChip]')).toBeNull();
+    act(() => useUiStore.setState({ following: { label: 'Person (simulated)' } }));
+    expect(container.querySelector('[data-lazy=FollowChip]')).not.toBeNull();
     const atlas = {} as Atlas;
     act(() => {
       useAtlasInstance.setState({ atlas });

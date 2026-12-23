@@ -2199,6 +2199,8 @@ export const CityStreets = z.strictObject({
     .optional(),
 });
 
+const ShiftM = z.number().min(-20).max(20);
+
 export const City = z
   .strictObject({
     slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug'),
@@ -2212,6 +2214,21 @@ export const City = z
       within: z.string().min(1).optional(),
     }),
     detail_buffer_km: z.number().min(0).max(50),
+    /**
+     * Fill in buildings OSM lacks from Overture Maps' machine-mapped footprints (Google Open
+     * Buildings and Microsoft ML Buildings). Without it, the city shows OSM's buildings only.
+     */
+    open_buildings: z
+      .strictObject({
+        /** Drop detections their source is less sure of (only Google scores them). */
+        min_confidence: z.number().min(0).max(1),
+        /** East and north shift in meters by source dataset, to line it up with OSM. */
+        offsets_m: z.record(z.string().min(1), z.tuple([ShiftM, ShiftM])).optional(),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
     region: z.union([
       z.strictObject({
         name: z.string().min(1),

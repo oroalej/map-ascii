@@ -107,7 +107,11 @@ it('keeps prior hover evidence after a dropped recheck without prolonging its li
   dropped[0]!.retire?.();
   reads.size = 6;
   hover.update(frame, 129);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Car (simulated)', point: [2, 3] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Car (simulated)',
+    point: [2, 3],
+    followable: true,
+  });
   expect(inspectItem).toHaveBeenCalledTimes(1);
   for (const request of dropped.slice(1)) request.retire?.();
   for (let now = 144; now <= 240; now += 16) hover.update(frame, now);
@@ -157,16 +161,32 @@ it('keeps a connected pagoda, towing boat and paddler held while verifying each 
   hover.update(frame, 1);
   hover.pointer([10, 3]);
   hover.update(frame, 10);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Pagoda (simulated)', point: [10, 3] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Pagoda (simulated)',
+    point: [10, 3],
+    followable: true,
+  });
   finish('water_area');
   hover.update(frame, 11);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Voyador (simulated)', point: [10, 3] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Voyador (simulated)',
+    point: [10, 3],
+    followable: true,
+  });
   hover.pointer([10, 17]);
   hover.update(frame, 20);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Voyador (simulated)', point: [10, 17] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Voyador (simulated)',
+    point: [10, 17],
+    followable: true,
+  });
   finish('water_area');
   hover.update(frame, 21);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Paddler (simulated)', point: [10, 17] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Paddler (simulated)',
+    point: [10, 17],
+    followable: true,
+  });
   expect(inspect.mock.calls).toEqual([[true]]);
   expect(inspectItem.mock.calls).toEqual([[frame.agents[0]]]);
   hover.pointer([10, 3]);
@@ -425,7 +445,11 @@ it.each([true, false])(
     hover.update(next, 16);
     expect(requests).toHaveLength(0);
     if (visible) {
-      expect(emit).toHaveBeenLastCalledWith({ label: 'Car (simulated)', point: [2, 3] });
+      expect(emit).toHaveBeenLastCalledWith({
+        label: 'Car (simulated)',
+        point: [2, 3],
+        followable: true,
+      });
       expect(inspectItem).toHaveBeenLastCalledWith(next.agents[1]);
     } else {
       expect(emit).not.toHaveBeenCalled();
@@ -445,7 +469,11 @@ it('keeps a held tooltip across subcells until rejection and reserves two read s
   hover.pointer([6, 3]);
   hover.update(frame, 10);
   expect(requests).toHaveLength(0);
-  expect(emit).toHaveBeenLastCalledWith({ label: 'Car (simulated)', point: [6, 3] });
+  expect(emit).toHaveBeenLastCalledWith({
+    label: 'Car (simulated)',
+    point: [6, 3],
+    followable: true,
+  });
   expect(inspectItem).toHaveBeenCalledTimes(1);
   reads.size = 3;
   hover.update(frame, 11);

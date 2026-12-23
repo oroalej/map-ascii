@@ -1,7 +1,13 @@
 import type { VisibleAgent } from './simulate';
 import { heldClock } from './effect-clocks';
 
-export type InspectionCommand = { id: number | null; revision: number; time: number };
+export type InspectionCommand = {
+  id: number | null;
+  revision: number;
+  time: number;
+  /** Whom the camera follows (follow.ts). */
+  followed?: number;
+};
 export type InspectionAck = { id: number | null; revision: number };
 // Symbols stay on simulation objects: structured cloning does not send them to the main thread.
 const INSPECTION_RECORD = Symbol('life inspection record');
@@ -33,6 +39,7 @@ export class LifeInspection {
   private next = 0;
   private selected: { owner: object; actor: Actor; at: number; effects: number } | undefined;
   private revision = 0;
+  private followed: number | undefined;
   private time = 0;
   private effectTime = 0;
   private clockHistory = false;
@@ -48,6 +55,7 @@ export class LifeInspection {
     this.epoch = {};
     this.visible.length = 0;
     this.selected = undefined;
+    this.followed = undefined;
     // IDs never repeat in this world, including after a tile reset.
     this.revision = 0;
     this.clockHistory = false;
@@ -60,6 +68,7 @@ export class LifeInspection {
   }
 
   select(command: InspectionCommand, clock: number) {
+    this.followed = command.followed;
     if (command.revision < this.revision) return;
     this.time = clock;
     this.effectTime = command.time;
@@ -85,6 +94,11 @@ export class LifeInspection {
       actor.heldProgress = undefined;
     }
     this.selected = undefined;
+  }
+
+  /** The crowd's share as it is for `owner`: whom the camera follows stays as the rest thin out. */
+  crowd(owner: object, share: number) {
+    return this.followed !== undefined && this.cached(owner)?.id === this.followed ? 1 : share;
   }
 
   /** Whether this identity is currently inspected. */

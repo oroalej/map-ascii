@@ -349,6 +349,11 @@ export class RailCrossings {
     return false;
   }
 
+  /** Whether a point `along` a road (tile units) is within `reach` of a stop at the rails. */
+  near(line: number, along: number, reach: number): boolean {
+    return (this.stops.get(line) ?? []).some((stop) => Math.abs(stop.along - along) < reach);
+  }
+
   /** Room to the next stop on `m`'s way, in tile units, closed or not. */
   protectedRoom(m: Mover): number {
     const stops = this.stops.get(m.line);

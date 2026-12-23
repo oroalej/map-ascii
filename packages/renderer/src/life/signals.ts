@@ -291,6 +291,14 @@ export class SignalControl {
       );
     });
   }
+  /** Whether a point `along` a line (tile units) is within `reach` of a light on it. */
+  near(line: number, along: number, reach: number): boolean {
+    return (this.stops.get(line) ?? []).some(
+      (stop) =>
+        Math.abs(stop.along - along) <
+        reach + (stop.exact ? 0 : stop.signal.radius * this.perMeter),
+    );
+  }
   protectedRoom(m: Mover): number {
     let room = Infinity;
     const progress = this.along[m.from]! + m.dir * m.d;

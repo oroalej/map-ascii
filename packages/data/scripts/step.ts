@@ -58,6 +58,8 @@ export const files = {
   rawDetailGrounds: 'detail-grounds.osm.json',
   rawDetailPools: 'detail-pools.osm.json',
   rawDetailWaterfalls: 'detail-waterfalls.osm.json',
+  /** Overture's buildings that OSM lacks (lib/open-buildings-fetch.ts). */
+  rawOpenBuildings: 'open-buildings.json',
   /** The region relation lookup (tags and bounds only). */
   rawRegionRelation: 'region-relation.osm.json',
   /** Region-wide low-detail layers: coastline, major roads, rivers, lakes, places. */

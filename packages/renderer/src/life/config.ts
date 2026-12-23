@@ -252,8 +252,15 @@ export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 /**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
+ * Someone shut in, who turned back less than `pocketM` ago, stands about for `linger` seconds
+ * instead of pacing to and fro.
  */
-export const WALK_RECOVERY = { blockedTurnSeconds: 4, terrainMinWalkM: 1 } as const;
+export const WALK_RECOVERY = {
+  blockedTurnSeconds: 4,
+  terrainMinWalkM: 1,
+  pocketM: 12,
+  linger: [5, 16],
+} as const;
 /**
  * People wait at the curb while a vehicle moving faster than `movingMs` (m/s) couldn't stop
  * `marginM` short of the crossing.
@@ -261,6 +268,13 @@ export const WALK_RECOVERY = { blockedTurnSeconds: 4, terrainMinWalkM: 1 } as co
 export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
+/**
+ * A vehicle or boat whose heading goes round past `cos` in one step, as where its road ends, is
+ * drawn swinging round (life/swing.ts): half a turn takes `seconds` s and
+ * `perMeter` more for each metre of its length. Within `about` radians of half a turn it goes by
+ * the side it comes out on. It comes about within `reach` metres.
+ */
+export const SWING = { cos: 0.5, seconds: 1.4, perMeter: 0.08, about: 0.6, reach: 15 } as const;
 /**
  * Where walkers keep on a line (life/walking.ts), metres unless noted: at least `margin` inside its
  * edges and at most `reach` from its middle, `rightShare` of them on the right, wandering by `drift`
@@ -287,8 +301,76 @@ export const WALK_PACE = {
   withChild: 0.85,
   blockedShare: 0.6,
 } as const;
-/** How a facing follows a bend: the share closed per metre, a group's limit, and when it is done. */
-export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02 } as const;
+/**
+ * How a facing follows a bend: the share closed per metre, a group's limit, and when it is done.
+ * Past `onSpot` radians people heading another way turn where they stand (`TURN_AROUND`).
+ */
+export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02, onSpot: 2 } as const;
+/**
+ * Kinds of walkers (life/walker-kinds.ts), read from `rank`. Shares are of people walking alone or
+ * in twos (`stroller`: of anyone) with no child. `pace` is a share of their drawn speed, never
+ * under `slowest` m/s, and `pauses` scales `PERSON_PAUSE`. Some elders rest for `rest` s every
+ * `restM` m. `hurried` follows the clock: `rush` around the middle of each of `rushAt` (city
+ * minutes) and `midday` between them, easing over `ramp` minutes.
+ */
+export const WALKER_KIND = {
+  slowest: 0.5,
+  elder: { share: 0.09, pace: [0.6, 0.75], pauses: 1, restM: [30, 55], rest: [3, 6] },
+  stroller: { share: 0.13, pace: [0.8, 0.92], pauses: 1.6 },
+  hurried: {
+    pace: [1.2, 1.35],
+    pauses: 0.15,
+    rushAt: [
+      [390, 510],
+      [960, 1110],
+    ],
+    ramp: 60,
+    rush: 0.3,
+    midday: 0.08,
+    otherwise: 0.12,
+  },
+  /** A group with a child loiters for `slowM` m at `slow`, then makes up for it over `catchUpM`. */
+  family: { everyM: [18, 40], slowM: 1.6, slow: 0.45, catchUpM: 5, catchUp: 1.2 },
+} as const;
+/**
+ * Getting past each other (life/overtaking.ts), metres and seconds: every `every` s walkers look
+ * `ahead` m on for someone at least `gain` m/s slower, and `meet` m for people coming their way.
+ * They move over by `restore` of the gap per metre walked, to `gap` clear of them (never under
+ * `least`, just over the movement guard's own), and come back `behind` m past them. With no room
+ * beside someone slower, or with others there (within `oncoming` m if they are coming), they follow
+ * `follow` m behind, closing `close` of a longer gap a second and never under `crawl` m/s.
+ */
+export const OVERTAKE = {
+  every: 0.4,
+  ahead: 5,
+  meet: 7,
+  behind: 1.4,
+  gain: 0.12,
+  gap: 0.3,
+  least: 0.17,
+  oncoming: 9,
+  restore: 0.8,
+  follow: 1.6,
+  close: 0.5,
+  crawl: 0.3,
+} as const;
+/**
+ * Turning to someone for a talk, a greeting or a look, and back (life/moments-host.ts): radians a
+ * second, once they stand; from `setOff` radians of their way they walk on and finish the turn as
+ * they go. One refused this many seconds (`patience`) leaves the rest to ordinary movement.
+ */
+export const SOCIAL_TURN = { radPerS: 5.5, setOff: 0.6, patience: 1.5 } as const;
+/**
+ * Someone waiting glances aside (life/glances.ts): in `chance` of the spells `every` s long, for
+ * `seconds`, by an `angle` in radians, turning at `radPerS`, as they do to face it on arriving.
+ */
+export const GLANCE = {
+  every: [7, 13],
+  chance: 0.35,
+  seconds: [1, 2.2],
+  angle: [0.25, 0.7],
+  radPerS: 3,
+} as const;
 /** Walking lines shorter than this, m, joined to no other at either end, get no residents. */
 export const STRANDED_WALK_M = 20;
 /**
@@ -476,6 +558,75 @@ export const spawnRules: Readonly<Record<LifeLine, readonly SpawnRule[]>> = {
 export const PERSON_PAUSE = { chance: 0.006, stroll: 0.03, seconds: [2, 8] as const };
 export const PERSON_TURN = { chance: 0.0008, stroll: 0.005 } as const;
 
+/**
+ * Waving down a ride away from the mapped stops, and getting off again (life/hailing.ts). People
+ * can do it at curbs `curb` m off the road's edge with a clear way of at most `footing` m to a
+ * walk, looked for every `step` m of road. In coarse cells they stand farther off, so that their
+ * cell stays `berth` m clear of the road.
+ *
+ * It takes a ride to start with: when one with room can be at such a curb within `coming` s, going
+ * at `pace` of its usual speed, someone who can be there about as soon goes over to wave it down,
+ * and it turns their way. That is someone seen in the last `fresh` s, in a party of
+ * at most `party`, with `walk` m to go, or `back` m the way they came; the nearest `tries` of
+ * them are asked. A tile sends a party every
+ * so often (`every` s). They wait `patience` s, and don't try again for `cooldown` s.
+ *
+ * A driver with room pulls over for `dwell` s, for whoever stands at the curb or is on their `last`
+ * m to it, and spends at most `arrival` s on getting there and waiting for them. `full` of them
+ * never have room; the others take as many parties as they have `seats`. After `ride` s people want
+ * to get off: at the nearest good curb within `search` s, which the driver looks for every `look`
+ * s, `out` s after the vehicle stands. It is the ride they got on, or any other once theirs has
+ * left the area or they are `overdue` s late.
+ *
+ * At most `waiting` parties wait, `riders` ride and `stops` vehicles stand in a tile, `spacing` m
+ * apart and as far from a mapped stop, on roads at least `minWidth` m wide and straight there (a
+ * cosine), `clear` m from junctions, lights and crossings, `deadEnd` m from a dead end and `parked`
+ * m from a parked vehicle. A vehicle comes by faster than `rolling` m/s, `turned` m past a corner
+ * and `rest` s after it last pulled over, and never holds up more than `most` vehicles, or a slow
+ * one, within `reach` m behind it. Whoever waits waves for `seconds` s at a time while a ride is
+ * within `reach` m.
+ */
+export const HAILING = {
+  curb: 0.75,
+  berth: 0.35,
+  footing: 20,
+  step: 6,
+  coming: 35,
+  pace: 0.6,
+  fresh: 5,
+  party: 3,
+  walk: 40,
+  back: 15,
+  tries: 3,
+  every: [4, 10],
+  patience: [40, 60],
+  cooldown: [60, 120],
+  dwell: [3, 7],
+  arrival: 20,
+  last: 14,
+  full: 0.25,
+  seats: { jeepney: 3, tricycle: 2 },
+  ride: [10, 40],
+  search: 90,
+  look: 5,
+  out: 1,
+  overdue: 20,
+  waiting: 4,
+  riders: 6,
+  stops: 3,
+  spacing: 30,
+  minWidth: 5,
+  straight: 0.985,
+  clear: 7,
+  deadEnd: 35,
+  parked: 2.5,
+  rolling: 0.5,
+  turned: 7,
+  rest: 20,
+  behind: { reach: 25, slow: 1.5, most: 1 },
+  wave: { reach: 60, seconds: 2.5 },
+} as const;
+
 /** Dry midday under a high sun; an altitude rule rather than a temperature model. */
 export const HEAT = {
   hours: [660, 870],
@@ -539,6 +690,76 @@ export const CAT = {
 } as const;
 
 /**
+ * Where a street dog or cat belongs (life/pet-habits.ts), in m as the crow flies. It lives where it
+ * was placed, or within `settle` m of that on its own line, `beside` m or less from a cart's
+ * resting place or a tree. It goes out to a distance in `range`, heads back, and is home within
+ * `near`. From `pull.from` of its range it favors ways leading home, by up to e^`strength`. Heading
+ * for home, it turns round when that lies behind it (`awayCos`), `turnWalkM` walked metres after
+ * it last turned and twice that each further time. `at` home, `out` and on its way `back`, `stops`
+ * and `rest` scale how often it stops, and how long a cat rests or how likely a dog's stop is a
+ * lie down.
+ */
+export const PET_HOME = {
+  settle: 20,
+  beside: 5,
+  pull: { from: 0.4, strength: 3.5 },
+  awayCos: -0.5,
+  turnWalkM: 10,
+  dog: {
+    range: [30, 60],
+    near: 10,
+    at: { stops: 1.2, rest: 4 },
+    out: { stops: 1, rest: 0.7 },
+    back: { stops: 0.4, rest: 0.3 },
+  },
+  cat: {
+    range: [12, 28],
+    near: 4,
+    at: { stops: 1.5, rest: 1.4 },
+    out: { stops: 0.9, rest: 0.6 },
+    back: { stops: 0.35, rest: 0.4 },
+  },
+} as const;
+
+/**
+ * The hours of dogs and cats, minutes of the day: dogs lie about more in the midday heat (`HEAT`)
+ * and trot more in the cool of the morning and evening; cats rest less from dusk to early morning.
+ */
+export const PET_HOURS = {
+  plain: { rest: 1, trot: 1 },
+  dog: {
+    morning: [300, 480],
+    evening: [1020, 1200],
+    out: { rest: 0.6, trot: 1.8 },
+    hot: { rest: 2.2, trot: 0.4 },
+  },
+  cat: { hours: [1050, 420], out: { rest: 0.7, trot: 1 }, day: { rest: 1.2, trot: 1 } },
+} as const;
+
+/**
+ * Dogs in company (life/pet-habits.ts), m unless noted. Every `look` s, two within `meetM` of each
+ * other coming the opposite way, no more than `asideM` apart across the line, stop for a sniff, and
+ * with `chance` one within `homeM` of home trots after someone `fromM` ahead for some `metres`,
+ * `keepM` behind, no nearer than `closeM`. It gives up when they get `lostM` away, and keeps to
+ * itself for `apartM` walked after any company.
+ */
+export const PET_COMPANY = {
+  look: 0.5,
+  meetM: 3.4,
+  asideM: 1.2,
+  apartM: 25,
+  follow: {
+    chance: 0.12,
+    homeM: 25,
+    fromM: [1.6, 6],
+    metres: [5, 12],
+    keepM: 2.2,
+    closeM: 1,
+    lostM: 9,
+  },
+} as const;
+
+/**
  * Who walks together (life/people.ts): of the people spawned on a line, the shares that walk
  * alone, in twos, threes, and fours (cumulative); the chance each companion is a child (the
  * first is always an adult); and how far each step goes, m (the figure alternates its stride).
@@ -581,11 +802,42 @@ export function underUmbrella(
 }
 
 /**
+ * Errands: people go into the shops and homes beside their walk (life/errands.ts), metres and
+ * seconds unless noted. A doorway stands `step` off its wall with `front` free on both sides, tried
+ * every `wall` along it and at most `reach` from the walk. Homes are the buildings of `homeArea` m²
+ * at least `homeWidth` wide. A door shows from `sight` along the way there, and each second its
+ * `chance` is to be gone in by (`rain`: by those caught with no umbrella). At most `share` of the
+ * people about are indoors, in small tiles by turns of `window`. They `stay`, `places` to a door,
+ * wait inside while there is no room to come out (`look`), join their walk `onward` of the door,
+ * and go in nowhere `again` for a while.
+ */
+export const ERRANDS = {
+  step: 1,
+  front: 0.7,
+  wall: 5,
+  reach: 8,
+  homeArea: [20, 400],
+  homeWidth: 3.5,
+  maxHomes: 64,
+  shopsPerBuilding: 4,
+  sight: 12,
+  chance: { shop: 0.1, home: 0.03, rain: 0.5 },
+  share: 0.1,
+  window: 90,
+  stay: { shop: [20, 90], home: [60, 180] },
+  closing: 10,
+  places: { shop: 6, home: 4 },
+  look: 1,
+  onward: 1.5,
+  again: [120, 300],
+} as const;
+
+/**
  * People running (life/running.ts): now and then someone walking alone runs at `speed` m/s for
  * `seconds` (`chance` per second), at most `maxPerTile` at once. In the rain those with no
  * umbrella run at `dash` m/s, on their way or to a covered shelter within `shelter.reach` m,
- * which they head for with `shelter.chance` (life/interactions.ts). Unreachable cover waits
- * `shelter.retry` seconds before another route search.
+ * which they head for with `shelter.chance` (life/interactions.ts); elders only step out at
+ * `elderDash`. Unreachable cover waits `shelter.retry` seconds before another route search.
  */
 export const RUN = {
   chance: 0.004,
@@ -593,6 +845,7 @@ export const RUN = {
   speed: [2.6, 3.4] as const,
   maxPerTile: 2,
   dash: [2.8, 3.6] as const,
+  elderDash: [1.3, 1.7] as const,
   shelter: { reach: 60, chance: 0.9, retry: 5 },
 } as const;
 

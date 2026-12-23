@@ -8,6 +8,7 @@ import type { WalkingGraph } from './navigation';
 import { Occupancy, memberSize, sweptBodyOverlap, type Body } from './occupancy';
 import { makeScenario, worldTiles } from './testing/scenarios';
 import { valid } from './testing/scenario-checks';
+import { walkerKind } from './walker-kinds';
 
 const person = (x = 40, kind: Mover['kind'] = 'person'): Mover => ({
   kind,
@@ -34,6 +35,7 @@ const walker: Walker = {
   back: 0,
   step: 0,
 };
+const isElder = (rank: number) => walkerKind({ kind: 'person', rank, group: [walker] }) === 'elder';
 const setup = (kind: number = 0, stalls: Stall[] = []) => {
   const b = new LifeBuilder();
   b.line(
@@ -203,6 +205,15 @@ describe('local interaction scenes', () => {
     expect(scene.dashPace(under)).toBeUndefined();
     expect(scene.caught(outside)).toBe(true);
     expect(scene.dashPace(outside)).toBeGreaterThan(outside.speed);
+    // An elder only steps out.
+    const elder = Object.assign(person(100), {
+      group: outside.group,
+      speed: 0.7,
+      rank: Array.from({ length: 50 }, (_, i) => (i * 0.618) % 1).find(isElder)!,
+    });
+    expect(elder.rank).toBeDefined();
+    expect(scene.dashPace(elder)).toBeGreaterThanOrEqual(RUN.elderDash[0]);
+    expect(scene.dashPace(elder)).toBeLessThanOrEqual(RUN.elderDash[1]);
     scene.step(0.1, [], { rain: 1 });
     expect(scene.caught(under)).toBe(true);
   });

@@ -150,6 +150,20 @@ describe('people', () => {
           ).toMatchObject({ figure, pose, heading: Heading.left });
         }
   });
+  it('draws someone waving down a ride with their arm up', () => {
+    for (const figure of ['adult', 'child'] as const) {
+      const [hail, gesture] = (['hail', 'gesture'] as const).map((pose) =>
+        figureGlyph(figure, true, 0, { scale: 2 }, 0, Heading.left, pose),
+      );
+      expect(hail).toBeDefined();
+      expect(hail).toBe(gesture);
+      const ink = (pose: 'hail' | 'gesture') =>
+        Array.from({ length: 100 }, (_, i) =>
+          figureInk(figure, 0, ((i % 10) + 0.5) / 10, (Math.floor(i / 10) + 0.5) / 10, 10, 0, pose),
+        );
+      expect(ink('hail')).toEqual(ink('gesture'));
+    }
+  });
   it('preserves every legacy descriptor and full canopy while appending fourteen stage glyphs', () => {
     const glyphs = personGlyphs();
     // Frozen pre-change descriptors and masters protect packed glyph meanings, including poses.

@@ -9,14 +9,20 @@ import {
   type MomentAnchor,
   type MomentContext,
 } from './moments';
+import { SOCIAL_TURN, WALK_PACE } from './config';
 import { FIGURE_SIZE_M, figureFit, type PersonPose } from './people';
+import { headingTurn } from './walking';
+import { walkerKind } from './walker-kinds';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
 import { LIFE_SITE_KINDS, type DialogueChoice, type GreetingPeriods } from '@atlas/shared';
 import type { DialogueMemory } from './dialogue';
 import { SceneSpeechHost } from './scene-speech-host';
 
 type Owner = Mover | Gatherer;
-type Guard = (owner: Mover | Gatherer, before?: Mover | Gatherer) => boolean;
+type Guard = (owner: Mover | Gatherer, before?: Mover | Gatherer, reserve?: boolean) => boolean;
+type Facing = NonNullable<Owner['momentFacing']>;
+/** Someone still slowing down for a moment: they turn once they stand. */
+const walking = (owner: Owner) => 'kind' in owner && (owner.v ?? 0) > 0;
 export type MomentOptions = {
   enabled?: boolean;
   rng?: () => number;
@@ -45,7 +51,18 @@ export class MomentHost {
     return this.livePose(owner, member);
   }
   private livePose(owner: Owner | Stall, member: number): PersonPose | undefined {
-    return this.moments.pose(owner) ?? this.scenes.pose(owner, member);
+    if (member === 0 && 'kind' in owner && this.tile.scenes.waving(owner)) return 'hail';
+    const pose = this.moments.pose(owner);
+    if (pose && 'kind' in owner && walking(owner)) return;
+    // Turning back from a moment, they still stand as they did.
+    const turning = this.turns.size > 0 && this.turns.has(owner as Owner);
+    return pose ?? (turning ? 'attentive' : this.scenes.pose(owner, member));
+  }
+  /** Who is still turning: to the way a moment has them face, or (`to` undefined) back to theirs. */
+  private readonly turns = new Map<Owner, { to?: Facing; seconds: number }>();
+  /** Whether someone stands still for a moment, or to turn back from one. */
+  holds(owner: Owner): boolean {
+    return this.moments.busy(owner) || this.turns.has(owner);
   }
   private actors = new WeakMap<Owner, MomentActor<Owner>>();
   private readonly candidates: MomentActor<Owner>[] = [];
@@ -125,8 +142,11 @@ export class MomentHost {
         this.actors.set(owner, actor);
       }
       const pose = 'kind' in owner ? this.tile.pose(owner, this.poseScratch) : owner;
-      actor.x = pose.x;
-      actor.y = pose.y;
+      // Where a walker would come to a stand, so that people who stop for each other keep apart.
+      const v = 'kind' in owner ? (owner.v ?? 0) : 0;
+      const stop = (v * v) / (2 * WALK_PACE.brake * this.tile.perMeter);
+      actor.x = pose.x + owner.hx * stop;
+      actor.y = pose.y + owner.hy * stop;
       actor.hx = owner.hx;
       actor.hy = owner.hy;
       actor.idle = owner.pause > 0;
@@ -155,27 +175,100 @@ export class MomentHost {
     });
     for (const owner of this.tile.movers) delete owner.momentFacing;
     for (const owner of this.tile.gatherers) delete owner.momentFacing;
+    for (const owner of this.turns.keys()) delete owner.momentFacing;
+    this.turns.clear();
     this.actors = new WeakMap();
     this.candidates.length = 0;
     this.living.clear();
     this.sceneAnchors.length = 0;
   }
-  /** A pending release is retried by guarded movement, never an unguarded orientation snap. */
-  release(owner: Owner, guard?: Guard) {
-    if (!owner.momentFacing) return;
-    this.tryFacing(owner, undefined, guard);
+  /**
+   * Turn back the way they go, by at most `most` radians. What the guard refuses is retried, and
+   * at last left to guarded movement: never an unguarded orientation snap.
+   */
+  release(owner: Owner, guard?: Guard, most = Infinity): boolean {
+    return !owner.momentFacing || this.turn(owner, undefined, most, guard);
   }
-  private tryFacing(owner: Owner, next: Owner['momentFacing'], guard?: Guard) {
+  /** One guarded step of a turn toward `to`, or back to their own heading; whether it is done. */
+  turn(owner: Owner, to: Facing | undefined, most: number, guard?: Guard): boolean {
+    const from = this.facing(owner);
+    const { hx, hy } = to ?? owner;
+    const angle = headingTurn(from.hx, from.hy, hx, hy);
+    if (to && owner.momentFacing && Math.abs(angle) < 1e-6) return true;
+    if (Math.abs(angle) <= most) return this.tryFacing(owner, to && { hx, hy }, guard);
+    const by = Math.sign(angle) * most;
+    const c = Math.cos(by),
+      s = Math.sin(by);
+    this.tryFacing(owner, { hx: from.hx * c - from.hy * s, hy: from.hx * s + from.hy * c }, guard);
+    return false;
+  }
+  private facing(owner: Owner): Facing {
+    return (
+      owner.momentFacing ?? ('kind' in owner ? this.tile.pose(owner, this.poseScratch) : owner)
+    );
+  }
+  /** Admit a facing that fits now; they come to a stand and turn to it over the next steps. */
+  private face(owner: Owner, to: Facing, guard?: Guard): boolean {
+    const from = this.facing(owner);
+    if (!walking(owner) && Math.abs(headingTurn(from.hx, from.hy, to.hx, to.hy)) < 0.05) {
+      this.turns.delete(owner);
+      return this.tryFacing(owner, to, guard);
+    }
+    if (!this.tryFacing(owner, to, guard, false)) return false;
+    this.turns.set(owner, { to, seconds: 0 });
+    return true;
+  }
+  /** Someone who left the tile turns back in the one they went to, as they walk on. */
+  forget(owner: Owner) {
+    this.turns.delete(owner);
+  }
+  private leave(owner: Owner) {
+    if (owner.momentFacing) this.turns.set(owner, { seconds: 0 });
+    else this.turns.delete(owner);
+  }
+  private stepTurns(dt: number, here: (owner: Owner) => boolean, guard?: Guard) {
+    const most = SOCIAL_TURN.radPerS * dt;
+    for (const [owner, turn] of this.turns) {
+      if (owner === this.inspected) continue;
+      const { to } = turn;
+      // Ordinary guarded movement brings round whoever is out of view or off on a visit.
+      if (!to && (!here(owner) || ('kind' in owner && this.tile.scenes.visits.has(owner)))) {
+        this.turns.delete(owner);
+        continue;
+      }
+      if (walking(owner)) continue;
+      turn.seconds += dt;
+      let done = this.turn(owner, to, most, guard);
+      if (!to && !done && 'kind' in owner) {
+        const { hx, hy } = owner.momentFacing!;
+        const left = headingTurn(owner.hx, owner.hy, hx, hy);
+        if (Math.abs(left) <= SOCIAL_TURN.setOff) {
+          // The same facing, as what is left of a bend: they walk on and it eases out.
+          delete owner.momentFacing;
+          owner.bend = left;
+          owner.roadYaw = undefined;
+          done = true;
+        }
+      }
+      if (done || (!to && turn.seconds >= SOCIAL_TURN.patience)) this.turns.delete(owner);
+    }
+  }
+  /** Take a facing if every body fits it, or with `keep` false only find out. */
+  private tryFacing(owner: Owner, next: Facing | undefined, guard?: Guard, keep = true) {
     if (owner === this.inspected) return false;
     const before = { ...owner };
     if (next) owner.momentFacing = next;
-    else delete owner.momentFacing;
-    if (!this.tile.canIdle(owner) || (guard && !guard(owner, before))) {
+    else {
+      delete owner.momentFacing;
+      if ('kind' in owner && owner.bend) owner.bend = undefined;
+    }
+    const fits = this.tile.canIdle(owner) && (!guard || guard(owner, before, keep));
+    if (!fits || !keep) {
       if (before.momentFacing) owner.momentFacing = before.momentFacing;
       else delete owner.momentFacing;
-      return false;
+      if ('kind' in owner && owner.bend === undefined) owner.bend = (before as Mover).bend;
     }
-    return true;
+    return fits;
   }
   step(
     dt: number,
@@ -214,9 +307,15 @@ export class MomentHost {
       anchors.push(anchor);
     }
     const sceneChecks = this.sceneHost.step(dt, zoom, env, near, anchors);
+    const here = (owner: Owner) =>
+      inTile(owner) &&
+      (!near || near(owner.x, owner.y)) &&
+      ('kind' in owner
+        ? !env?.levels || owner.rank < peopleShare(owner, env.levels)
+        : owner.rank < gathererShare(owner, env?.levels));
     const eligible = (actor: MomentActor<Owner>) => {
       const owner = actor.owner;
-      if (!inTile(owner) || (near && !near(owner.x, owner.y))) return false;
+      if (!here(owner)) return false;
       if ('kind' in owner) {
         if (
           owner.kind !== 'person' ||
@@ -224,15 +323,10 @@ export class MomentHost {
           this.scenes.busy(owner) ||
           tile.scenes.visits.has(owner) ||
           tile.scenes.cursorHolding(owner) ||
-          (env?.levels && owner.rank >= peopleShare(owner, env.levels))
+          walkerKind(owner, env?.minutes) === 'hurried'
         )
           return false;
-      } else if (
-        owner.seasonal !== undefined ||
-        this.source(owner) === undefined ||
-        owner.rank >= gathererShare(owner, env?.levels)
-      )
-        return false;
+      } else if (owner.seasonal !== undefined || this.source(owner) === undefined) return false;
       return tile.canIdle(owner);
     };
     const living = this.living;
@@ -272,10 +366,12 @@ export class MomentHost {
               : diagonal) + 0.05
         );
       },
-      face: (actor, hx, hy) => this.tryFacing(actor.owner, { hx, hy }, guard),
-      release: (actor) => this.release(actor.owner, guard),
+      face: (actor, hx, hy) => this.face(actor.owner, { hx, hy }, guard),
+      facing: (actor) => !this.turns.has(actor.owner),
+      release: (actor) => this.leave(actor.owner),
     };
     this.moments.step(dt, c);
+    if (this.turns.size) this.stepTurns(dt, here, guard);
     this.scenes.reconcile(MOMENTS.capacity - this.moments.size, (owner) =>
       this.moments.busy(owner),
     );

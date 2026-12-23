@@ -16,7 +16,8 @@ import { UMBRELLA_MOTION } from './config';
 /** Walking or seated people, a child, an umbrella, or a paddler with their paddle. */
 export type CarrierFigure = 'pole-buckets' | 'basket' | 'head-tray' | 'chest-tray';
 export type PersonFigure = 'adult' | 'child' | 'umbrella' | 'rower' | 'seated' | CarrierFigure;
-export type PersonPose = 'attentive' | 'gesture';
+/** `hail`: an arm out to the road, waving down a ride. */
+export type PersonPose = 'attentive' | 'gesture' | 'hail';
 
 /**
  * A walker's `flap` after `walked` m at `stride` m a step (`step` starts them on either foot): bit 0
@@ -44,6 +45,8 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
+  /** What their walk says of them (life/walker-kinds.ts): slow on their feet, or off to work. */
+  kind?: 'elder' | 'worker';
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
 };
@@ -269,8 +272,14 @@ export const POSE_MASTERS = {
   },
 } as const;
 
-const poseMasters = (figure: PersonFigure, pose?: PersonPose) =>
-  pose && (figure === 'adult' || figure === 'child') ? POSE_MASTERS[figure][pose] : undefined;
+/** These figures have one raised arm, whatever it is raised for. */
+const drawnPose = (pose?: PersonPose) => (pose === 'hail' ? 'gesture' : pose);
+const poseMasters = (figure: PersonFigure, pose?: PersonPose) => {
+  const drawn = drawnPose(pose);
+  return drawn && (figure === 'adult' || figure === 'child')
+    ? POSE_MASTERS[figure][drawn]
+    : undefined;
+};
 
 /** An umbrella's canopy: an octagon, its ribs crossing to the tip (just the tip when small). */
 function canopy(n: number, share = 1): string[] {
@@ -521,7 +530,9 @@ export function figureGlyph(
   stage?: 0 | 1,
 ): string {
   if (isCarrier(figure)) figure = 'adult';
-  return byKey.get(keyOf({ figure, across, frame, ...at, stroke, heading, pose, stage }))!;
+  return byKey.get(
+    keyOf({ figure, across, frame, ...at, stroke, heading, pose: drawnPose(pose), stage }),
+  )!;
 }
 
 /** Which figure a glyph draws, if it is one. */
