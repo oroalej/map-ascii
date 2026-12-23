@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { SERVED, SERVED_COLORS } from '../characters';
+import { SERVED, SERVED_COLORS, WORKS } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -20,6 +20,7 @@ import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
+import type { StreetWork, WorksThing } from '../life/street-works';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { lookOf } from '../life/vehicle-plans';
 import {
@@ -65,6 +66,7 @@ import {
   type Stamp,
   type Worn,
 } from './stamps';
+import { CREW, WORK, worksStamp } from './works';
 
 /**
  * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
@@ -259,6 +261,8 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   ambulance: Paint.red,
   police: Paint.white,
   firetruck: Paint.yellow,
+  garbagetruck: Paint.orange,
+  roller: Paint.graphite,
 };
 
 /** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
@@ -457,16 +461,19 @@ const WORN = {
   /** A vendor's, set down. */
   buckets: 8192,
   egg: 16384,
+  sack: 32768,
 } as const satisfies Record<Worn, number>;
 /** What can still be told from further away. */
 const TELLING = ~(WORN.candle - 1);
 /** What someone has in their hands, or has just set down before them: a vendor on foot, a lamp. */
-const handOf = ({ holds, torch, peddler }: VisibleAgent): Worn | undefined =>
+const handOf = ({ holds, torch, peddler, bag }: VisibleAgent): Worn | undefined =>
   peddler?.stand?.ready && peddler.prop === 'pole-buckets'
     ? 'buckets'
     : peddler?.lamp && !isPeddlerCart(peddler.prop)
       ? 'candle'
-      : (holds ?? (torch ? 'phone' : undefined));
+      : bag
+        ? 'sack'
+        : (holds ?? (torch ? 'phone' : undefined));
 /** `drawing` with what is `worn` over it, for one of the `SIZES` and `FACINGS`. */
 const dressed = (drawing: Art, worn: number, size: number, facing: number, step: number) =>
   layered([
@@ -503,6 +510,12 @@ const HAT = { farM: 3, far: 2.5, hops: 3, high: 1 } as const;
 /** What a step goes back and forth with: hands that clap, wave or fan. */
 const THERE: Partial<Record<number, number>> = { 4: 10, 8: 9 };
 const SEATED_THERE: typeof THERE = { 1: 0, 2: 0, 3: 4 };
+/** How many columns further each eighth of a turn is, from facing right; rows are a quarter behind. */
+const WAYS = [1, 1, 0, -1, -1, -1, 0, 1];
+/** A line that way. */
+const LEAN = '-\\|/';
+/** How far off a heap may be for whoever digs to throw onto it, m. */
+const HEAP = 6;
 /** How long someone has to stand still before they are waiting, not walking, s. */
 const WAITS = 0.7;
 /** Which step `who` is on: another one every few seconds, each in their own time. */
@@ -806,10 +819,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     stroke = 0,
     crowd = false,
     hand?: Worn,
+    work?: StreetWork,
   ) => {
     const { canopy, flap, pose, kind } = look;
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
     const open = canopy?.open ?? 1;
+    const crew = kind === 'crew';
     const { figure: name, paint } = canopy && (aloft || open < 0.35) ? canopy : look;
     if (name === 'umbrella' && !aloft) {
       const spun = Math.floor(time / 2.4 + 8 * ownOf(who, 7));
@@ -841,14 +856,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       crown = hat === 'straw' ? STRAW : cap;
       if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
     }
-    if (kind === 'worker') worn |= WORN.bag;
-    else if (!load && hand !== 'buckets' && !seated && !aboard)
+    if (crew) crown = CREW.hat;
+    else if (kind === 'worker') worn |= WORN.bag;
+    else if (!load && hand !== 'buckets' && hand !== 'sack' && !seated && !aboard)
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
     let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
       step = aboard ? stroke : flap;
     const waits = rest > WAITS;
     if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
+    else if (work) [drawn, step] = ['idle', WORK[work].pose];
     else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
@@ -871,7 +888,18 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (colors.length)
       flags |=
         SERVED_COLORS.indexOf(colors[Math.floor(ownOf(who, 8) * colors.length)]!) << Flag.beacon;
-    figure(drawn, step, x, y, paintOf(paint), legs, 0, crown, worn);
+    // Down to a character, a hard hat is all there is to see of one of a crew.
+    const shirt = crew
+      ? size > 2
+        ? CREW.hat
+        : CREW.vests[+(ownOf(who, 9) > 0.7)]!
+      : paintOf(paint);
+    // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
+    // being close to another, or to the roller.
+    if (crew) flags |= Flag.bare;
+    const does = work && labor(work, who, x, y);
+    figure(drawn, step, x, y, shirt, legs, 0, crown, worn);
+    does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
     // It hops along ahead of them, until they have it again.
@@ -883,6 +911,48 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     mark('O', x + fx * far, y + fy * far - up, hat === 'straw' ? STRAW : cap);
     anchor = theirs;
     flags = before;
+  };
+  /**
+   * Turns whoever works on the street to what they do just now, and returns what draws the tool in
+   * their hands over them, in the same characters.
+   */
+  const labor = (work: StreetWork, who: number, x: number, y: number) => {
+    const { rate, pose, does } = WORK[work];
+    const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
+    const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;
+    /** Eighths of a turn from facing right. */
+    const eighths = (dx: number, dy: number) => Math.round((Math.atan2(dy, dx) * 4) / Math.PI);
+    const way = eighths(fx, fy);
+    let turn = turned;
+    // They dig beside the heap that is near them, and swing round to throw onto it.
+    if (work === 'dig')
+      for (const { works, lng, lat } of frame.agents) {
+        if (works?.kind !== 'soil') continue;
+        const [hx, hy] = pxOf(lng, lat);
+        if (Math.hypot(hx - x, hy - y) * metersPerPx > HEAP) continue;
+        const heap = ((eighths(hx - x, hy - y) - way + 20) & 7) - 4;
+        turn = heap + (heap < 0 ? 2 - turned : turned - 2);
+      }
+    if (pose) aside = turn;
+    const to = way + turn;
+    const [dx, dy] = [WAYS[to & 7]!, WAYS[(to + 6) & 7]!];
+    // Whoever is a single character has one more for what they hold.
+    const by = size > 2 ? 1 : Math.max(2, Math.round(reach / Math.hypot(dx * wide, dy * tall)));
+    const put = (glyph: string, by: number, color: number, more = 0) =>
+      mark(glyph, x + (dx * by + more) * box[0], y + dy * by * box[1], color, !pose);
+    return () => {
+      if (size > 3 && pose) return;
+      const before = flags;
+      nearer = 9;
+      if (end) for (let i = pose ? 1 : 2; i < by; i++) put(LEAN[to & 3]!, i, CREW.steel);
+      [...end]
+        .slice(0, size > 1 ? 1 : 2)
+        .forEach((glyph, i) =>
+          put(glyph === 'T' ? LEAN[(to + 2) & 3]! : glyph, by, color, dx < 0 ? -i : i),
+        );
+      nearer = 0;
+      flags = before;
+    };
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
     flags |= Flag.whole;
@@ -912,7 +982,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
-      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent));
+      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent), agent.work); // prettier-ignore
     });
     hatAt = braced = undefined;
   };
@@ -1208,10 +1278,14 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { length, fine } = VEHICLES[name];
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
-    const look = id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1);
+    const look =
+      name === 'garbagetruck' ? +!!agent.loading : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
-    const load = LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+    const load =
+      name === 'garbagetruck' || name === 'roller'
+        ? CREW[agent.loading ? 'bag' : 'hat']
+        : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
     add(
       `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}`,
       () => {
@@ -1226,6 +1300,33 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       load || paintOf(TARPS[Math.floor(own * TARPS.length)]),
       wide + tall,
     );
+  };
+
+  /** What lies where the street is dug up: on the ground's own characters, under all who move. */
+  const works = (thing: WorksThing, x: number, y: number) => {
+    const { kind, amount = 1 } = thing;
+    const lies = kind !== 'cone' && kind !== 'sack';
+    // From afar only what fills some of the street.
+    if (wide > 2.4 && kind !== 'pit' && kind !== 'patch') return;
+    flags |= CellBit.vehicle | CellBit.person | Flag.bare;
+    // A heap grows all the time, and isn't drawn anew for each grain.
+    const [length, width, much] = [thing.length, thing.width, amount].map(
+      (of) => Math.ceil(of * 4) / 4,
+    ) as [number, number, number];
+    const way = lies ? wayOf(32) % 16 : 0;
+    below = lies;
+    add(
+      lies ? `${kind}${way}/${length}/${width}/${much}` : `${kind}${size}`,
+      () =>
+        worksStamp({ kind, length, width, amount: much }, size, (way / 16) * Math.PI, [wide, tall]),
+      x,
+      y,
+      WORKS[kind],
+      CREAM,
+      CREAM,
+      lies ? wide + tall : 0,
+    );
+    below = false;
   };
 
   /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
@@ -1301,6 +1402,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     const [x, y] = pxOf(agent.lng, agent.lat);
     face(agent);
+    if (agent.works) {
+      glides = false;
+      works(agent.works, x, y);
+      return;
+    }
     const paint = paintOf(agent.paint);
     if (isAloft(agent)) {
       flags |= CellBit.bird;

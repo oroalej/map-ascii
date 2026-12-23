@@ -57,6 +57,16 @@ export const SERVED: Readonly<Record<PeddlerServing, readonly [string, ...number
 /** All of those colors (shaders/drawings/agents.ts). */
 export const SERVED_COLORS = Object.values(SERVED).flatMap(([, ...colors]) => colors);
 
+/** What lies or stands where a street is dug up (life/street-works.ts). */
+export const WORKS = {
+  pit: 0x8c7060,
+  soil: 0xc8985c,
+  gravel: 0xa3a9b3,
+  patch: 0x5d6b8c,
+  cone: 0xff7a1c,
+  sack: 0x808594,
+} as const;
+
 export const ASCII = {
   /** A character's width, CSS px, at `zoom` and below; it grows by `grow` a level to `most`. */
   char: { width: 5.6, zoom: 16, grow: 0.4, most: 7.6 },
