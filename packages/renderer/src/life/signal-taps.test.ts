@@ -77,7 +77,7 @@ it('pleases whoever waits at a curb to walk by then', () => {
 });
 
 it('breaks down by five clicks, puzzles people, and pleases them when it works again', () => {
-  const f = signalJunction([20, 30, 45], 12);
+  const f = signalJunction([20, 30], 6);
   const wents = Array.from({ length: FAULT.clicks }, () => f.click());
   expect(wents).toEqual(['changed', 'busy', 'busy', 'busy', 'broke']);
   const until = f.world.signalOffsets![key(f)]!.broken!;
