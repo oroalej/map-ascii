@@ -6,7 +6,7 @@
  */
 import { minutesOf, type FlywayConfig, type FlywaySpecies } from '@atlas/shared';
 import { BIRD_SPECIES, BirdPose } from './birds';
-import { sample } from './exhaust';
+import { drawSeedOf, sample } from './exhaust';
 import type { VisibleAgent } from './simulate';
 
 export const FLYWAY = {
@@ -168,6 +168,7 @@ export function flywayBirds(input: FlywayInput): VisibleAgent[] {
           pose: flap === 1 ? BirdPose.raised : BirdPose.spread,
         },
         fieldLabel: label,
+        drawSeed: drawSeedOf(seed, i),
       });
     }
   }

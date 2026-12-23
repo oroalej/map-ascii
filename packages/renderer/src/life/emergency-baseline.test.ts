@@ -25,12 +25,13 @@ it('pins ordinary state and preserves absent/all-zero complete property sets thr
   const a = makeScenario('junction', 1),
     b = makeScenario('junction', 1);
   // Road behavior changes the ordinary snapshot from emergency PRE's 43fb4a79224f475fa2ece4b2c17abf7145749499aaa648d7aa4018d70f0b652f.
-  // Since the reviewed road head (878d27a, 99aee3c8), only the paints of cars have changed.
+  // Since the reviewed road head (878d27a, 99aee3c8), only the paints of cars have changed,
+  // and the lanes vehicles start with (most keep right).
   expect(
     createHash('sha256')
       .update(JSON.stringify(completeScenarioState(a.world)))
       .digest('hex'),
-  ).toBe('3c03ee4ce9763238c1f16364f6b1d9a5648729c615ffcf1838fc91fe1f3b047f');
+  ).toBe('7eb673763be3a9e9c20ab4ac43e5427954e6c294dc82068816bb10c0dc7594db');
   b.world.configureEmergency(zero, emergencyFixture().data);
   for (let i = 0; i < 20; i++) {
     if (i === 5 || i === 10) {

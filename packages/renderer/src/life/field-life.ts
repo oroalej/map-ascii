@@ -15,7 +15,7 @@ import {
 import type { TilePoint } from '../raster/geometry';
 import { BirdPose } from './birds';
 import { PALAY_SHOW_SHARE } from './config';
-import { sample } from './exhaust';
+import { drawSeedOf, sample } from './exhaust';
 import { unpackFootprints, type LifeGeometry } from './geometry';
 import { DRYING_STRIDE, insideRings } from './palay';
 import type { VisibleAgent } from './simulate';
@@ -200,6 +200,7 @@ function rakers(input: FieldInput, out: VisibleAgent[]) {
         }),
         flap: still ? 0 : Math.floor(time * 2 + offset * 8) & 1,
         fieldLabel: RAKER_LABEL,
+        drawSeed: drawSeedOf(seed, 0),
       });
     }
   }
@@ -296,6 +297,7 @@ function ducks(input: FieldInput, out: VisibleAgent[]) {
         }),
         flap: 0,
         bird: { species: 'duck', pose: BirdPose.perched },
+        drawSeed: drawSeedOf(site.seed, i),
       });
       drawn++;
     }
@@ -341,6 +343,7 @@ function smoke(input: FieldInput, out: FieldFrame) {
         prop: 'ball',
         paint: Paint.orange,
         fieldLabel: EMBER_LABEL,
+        drawSeed: drawSeedOf(site.seed, -2),
       });
   }
 }
