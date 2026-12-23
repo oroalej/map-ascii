@@ -126,8 +126,8 @@ export class ServiceRoads {
   private borders = new WeakMap<Street, readonly Border[]>();
   private readonly trials = new WeakMap<TileLife, Trials>();
   lives: readonly TileLife[] = [];
-  /** The trials left for this step, and whether some had to wait for the next. */
-  private left = 0;
+  /** The trials left for this step, and whether some had to wait for the next (`rest`). */
+  private left = Infinity;
   spent = false;
 
   constructor(
@@ -147,6 +147,12 @@ export class ServiceRoads {
     );
     this.borders = new WeakMap();
     return true;
+  }
+
+  /** The step is over: whoever asks in between is answered at once. */
+  rest() {
+    this.left = Infinity;
+    this.spent = false;
   }
 
   street(life: TileLife, code: number): Street {

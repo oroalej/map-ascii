@@ -307,6 +307,7 @@ export class ServiceVehicles {
       if (!driving(job)) this.enter(job, dt, view);
       else if (this.find(job)) this.drive(job, dt, view, moved);
     }
+    this.roads.rest();
   }
 
   private end(job: Job, over: NonNullable<ServiceRun['over']>) {
