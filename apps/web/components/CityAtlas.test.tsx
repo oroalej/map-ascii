@@ -1,8 +1,8 @@
-import { act, createElement } from 'react';
+import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import type { Atlas } from '@atlas/renderer';
-import type { RuntimeCityLife } from '@atlas/shared';
+import type { RuntimeCityLife, RuntimeDialogueCatalog } from '@atlas/shared';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useAtlasStore, initialAtlasState, useAtlasInstance } from '@/state/store';
 import { useUiStore } from '@/state/ui';
@@ -11,7 +11,8 @@ import { useLifeStore } from '@/state/life';
 import fixture from '@/lib/__fixtures__/ui-payloads.json';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
 import { CityAtlas, type CityAtlasProps } from './CityAtlas';
-const consumers = vi.hoisted(() => ({ canvas: vi.fn(), hud: vi.fn() }));
+import type * as MapMenuModule from './MapMenu';
+const consumers = vi.hoisted(() => ({ canvas: vi.fn(), hud: vi.fn(), menu: vi.fn() }));
 vi.mock('next/dynamic', () => ({
   default: (loader: () => unknown) => {
     const name = /m\.(\w+)/.exec(loader.toString())?.[1] ?? 'unknown';
@@ -30,6 +31,15 @@ vi.mock('./Hud', () => ({
     return null;
   },
 }));
+vi.mock('./MapMenu', async (load) => {
+  const { MapMenu } = await load<typeof MapMenuModule>();
+  return {
+    MapMenu: (props: ComponentProps<typeof MapMenu>) => {
+      consumers.menu(props);
+      return createElement(MapMenu, props);
+    },
+  };
+});
 vi.mock('./SearchBox', () => ({ SearchBox: () => null }));
 vi.mock('./PlacesInView', () => ({ PlacesInView: () => null }));
 vi.mock('./Attribution', () => ({ Attribution: () => null }));
@@ -69,21 +79,42 @@ afterEach(() => {
     following: null,
   });
 });
-it('decodes inline Life before the canvas and server HUD consume it', () => {
+it('decodes inline Life and dialogue before the canvas, the server menu and HUD consume them', () => {
   const cityLife: RuntimeCityLife = {
     source: 'https://example.com/history',
     rhythm: { person: [[0, 0.5]] },
+    seasons: [
+      {
+        id: 'feast',
+        title: { en: 'Feast' },
+        window: { from: { month: 9, day: 1 }, to: { month: 9, day: 30 } },
+      },
+    ],
   };
-  const runtimeGzip = encodeInlineRuntime({ cityLife });
-  renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
-  expect(consumers.canvas).toHaveBeenLastCalledWith(expect.objectContaining({ cityLife }));
-  expect(consumers.hud).toHaveBeenLastCalledWith(
+  const dialogue: RuntimeDialogueCatalog = {
+    native: { code: 'en', label: 'English' },
+    translations: [],
+    exchanges: [],
+  };
+  const render = (runtimeGzip: string) =>
+    renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
+  render(encodeInlineRuntime({ cityLife, dialogue }));
+  expect(consumers.canvas).toHaveBeenLastCalledWith(
+    expect.objectContaining({ cityLife, dialogue }),
+  );
+  expect(consumers.menu).toHaveBeenLastCalledWith(
+    expect.objectContaining({ dialogue, seasons: cityLife.seasons }),
+  );
+  expect(consumers.hud).toHaveBeenLastCalledWith(expect.objectContaining({ cityLife }));
+  render(encodeInlineRuntime({}));
+  expect(consumers.menu).toHaveBeenLastCalledWith(
     expect.objectContaining({ dialogue: undefined, seasons: undefined }),
   );
 });
-it('keeps Drawing and the Tours trigger in the server output before the canvas resolves', () => {
+it('keeps Drawing and the Menu and Tours triggers in the server output before the canvas resolves', () => {
   const html = renderToString(createElement(CityAtlas, props));
   expect(html).toContain('Drawing Fixture City…');
+  expect(html).toContain('aria-keyshortcuts="M"');
   expect(html).toContain('aria-keyshortcuts="T"');
   expect(html).not.toContain('data-lazy');
   const missing = renderToString(
@@ -91,6 +122,7 @@ it('keeps Drawing and the Tours trigger in the server output before the canvas r
   );
   expect(missing).toContain('No map data');
   expect(missing).not.toContain('Drawing');
+  expect(missing).toContain('aria-keyshortcuts="M"');
   expect(missing).not.toContain('aria-keyshortcuts="T"');
 });
 it('loads delayed selected facts before readiness, gates cues/agent tooltips, and suppresses Drawing on errors', async () => {
@@ -100,6 +132,13 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     addEventListener() {},
     removeEventListener() {},
   }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   let finish!: (response: Response) => void;
   vi.stubGlobal(
     'fetch',

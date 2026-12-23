@@ -54,7 +54,7 @@ it.each([false, true])(
   },
 );
 
-it('leaves a paused tour open when Escape gets off a ride', () => {
+it('ends a tour with Escape from a list too, but not when Escape gets off a ride', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const exit = vi.spyOn(tourControls, 'exit').mockImplementation(() => {});
   useAtlasInstance.setState({ atlas: null });
@@ -73,6 +73,12 @@ it('leaves a paused tour open when Escape gets off a ride', () => {
   act(() => useUiStore.setState({ following: { label: 'Jeepney (simulated)', lost: true } }));
   act(() => void escape());
   expect(exit).toHaveBeenCalledOnce();
+  // As with the speech translation, which has no use for the key.
+  const select = document.body.appendChild(document.createElement('select'));
+  select.focus();
+  act(() => void escape());
+  expect(exit).toHaveBeenCalledTimes(2);
+  select.remove();
   act(() => root.unmount());
   useUiStore.setState({ following: null });
   exit.mockRestore();

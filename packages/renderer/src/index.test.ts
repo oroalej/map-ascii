@@ -16,6 +16,8 @@ const fixture = vi.hoisted(() => ({
   region: false,
   cached: false,
   changed: () => {},
+  eraReady: false,
+  era: undefined as number | undefined,
 }));
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
@@ -95,6 +97,7 @@ vi.mock('./tile-cache', () => ({
       pendingCount: 0,
       decodeMsAverage: 0,
       setFireworksActive() {},
+      setHistory() {},
     };
     get size() {
       return fixture.loaded || fixture.cached ? 1 : 0;
@@ -113,6 +116,12 @@ vi.mock('./tile-cache', () => ({
     }
     get(tile: { z: number }) {
       return fixture.region === (tile.z === 11) ? fixture.loaded : null;
+    }
+    prepare() {
+      return fixture.eraReady;
+    }
+    setEra(era: number | undefined) {
+      fixture.era = era;
     }
     suspend() {
       fixture.loaded = undefined;
@@ -144,6 +153,8 @@ describe('first tile frame', () => {
     fixture.loaded = undefined;
     fixture.region = false;
     fixture.cached = false;
+    fixture.eraReady = false;
+    fixture.era = undefined;
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       next = callback;
       return 1;
@@ -185,6 +196,43 @@ describe('first tile frame', () => {
     next(200);
     expect(atlas.getStats().tilesLoaded).toBe(1);
     expect(atlas.getStats().hasDrawnTileFrame).toBe(false);
+  });
+  it('changes year once its tiles are here, and never before the history is', () => {
+    const changes: { year: number; ready: boolean }[] = [];
+    atlas.on('yearchange', (change) => changes.push(change));
+    const stop = (year: number) => ({ year, title: '', note: '', sources: [] });
+    atlas.setYear(1800);
+    expect(changes).toEqual([]);
+    atlas.setHistory({
+      stops: [stop(1573), stop(1792), stop(2016), stop(2026)],
+      mapFrom: 2016,
+      keep: [],
+      features: [],
+      settlements: [],
+      firstSeen: {},
+    });
+    expect(changes).toEqual([{ year: 1800, ready: false }]);
+    next(100);
+    expect([changes.length, fixture.era]).toEqual([1, undefined]);
+    fixture.eraReady = true;
+    next(200);
+    expect(changes.at(-1)).toEqual({ year: 1800, ready: true });
+    expect(fixture.era).toBe(1792);
+    // Another year of the same stop changes nothing.
+    atlas.setYear(1900);
+    expect(changes).toHaveLength(2);
+    // Back before the next stop has loaded: the map already shows this one.
+    atlas.setYear(2016);
+    atlas.setYear(1795);
+    expect(changes.slice(2)).toEqual([
+      { year: 2016, ready: false },
+      { year: 1795, ready: true },
+    ]);
+    // The last stop is today, however far past it the year is.
+    atlas.setYear(2030);
+    next(300);
+    expect(changes.at(-1)).toEqual({ year: 2030, ready: true });
+    expect(fixture.era).toBeUndefined();
   });
   it.each([false, true])(
     'becomes ready after glyph completion with a real tile (region %s), and resets on loss',

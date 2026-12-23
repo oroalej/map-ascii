@@ -16,7 +16,7 @@
  * string so it does not add to the shipped shader payload.
  */
 import { WINDOW_GROUPS } from '@atlas/shared';
-import { classId, Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../classes';
+import { classId, Flags, MAX_CLASSES, PAINT_MASK, ROOF_PAINT_COUNT } from '../classes';
 import {
   BIRD_SHADOW,
   CellBit,
@@ -800,8 +800,8 @@ void main() {
     inkAttr = texelFetch(u_subAttr, nearest.xy, 0);
     paperHeight = texelFetch(u_subAttr, nearest.zw, 0).r;
   }
-  int inkPaint = (u_cellBits[inkClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.xy, 0).a * 255.0 + 0.5) : 0;
-  int paperPaint = (u_cellBits[paperClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.zw, 0).a * 255.0 + 0.5) : 0;
+  int inkPaint = (u_cellBits[inkClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.xy, 0).a * 255.0 + 0.5) & ${PAINT_MASK} : 0;
+  int paperPaint = (u_cellBits[paperClass] & ${CellBit.grounds}) != 0 ? int(texelFetch(u_subId, nearest.zw, 0).a * 255.0 + 0.5) & ${PAINT_MASK} : 0;
   bool open = shadowFalls(cls, sampled, subAttr.r);
   uint worldHash = cellHash(u_origin + cell);
   bool own = bgClass == cls;

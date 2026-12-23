@@ -15,7 +15,7 @@ const tour: Tour = {
   status: 'draft',
   steps: [0, 1].map((i) => ({ camera, duration_ms: 1000, narration: { en: String(i) } })),
 };
-const atlas = { setCamera: vi.fn(), setHighlighted: vi.fn(), setYear: vi.fn() };
+const atlas = { setCamera: vi.fn(), setHighlighted: vi.fn() };
 const runner = { show: vi.fn(), hold: vi.fn(), cancelHold: vi.fn(), stop: vi.fn() };
 
 beforeEach(() => {
@@ -66,7 +66,6 @@ it('restores year and selection, cancels a pending write, and does not rewrite h
   const { push, replace } = history('lat=3&lng=4&z=17&year=1990&sel=osm:way/1');
   expect(useAtlasStore.getState()).toMatchObject({ year: 1990, selectedId: 'osm:way/1' });
   expect(atlas.setCamera).toHaveBeenCalledWith({ lat: 3, lng: 4, zoom: 17 });
-  expect(atlas.setYear).toHaveBeenCalledWith(1990, { animate: false });
   expect(atlas.setHighlighted).toHaveBeenCalledWith([]);
   vi.advanceTimersByTime(1000);
   expect(push).not.toHaveBeenCalled();
@@ -101,7 +100,7 @@ it('resumes normal URL updates after history restoration and removes its listene
   expect(replace).toHaveBeenCalledTimes(1);
   detach?.();
   detach = undefined;
-  atlas.setYear.mockClear();
+  atlas.setCamera.mockClear();
   window.dispatchEvent(new PopStateEvent('popstate'));
-  expect(atlas.setYear).not.toHaveBeenCalled();
+  expect(atlas.setCamera).not.toHaveBeenCalled();
 });

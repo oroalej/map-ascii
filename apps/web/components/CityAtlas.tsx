@@ -11,6 +11,8 @@ import type { MetaState } from '@/lib/city-meta';
 import { useLandmarks } from '@/state/useLandmarks';
 import { useAtlasStore } from '@/state/store';
 import { useAtlasEvents } from '@/state/useAtlasEvents';
+import { usePastShown } from '@/state/timeline';
+import { useTimeline } from '@/state/useTimeline';
 import { useTourPlayer } from '@/state/useTourPlayer';
 import { useUrlSync } from '@/state/useUrlSync';
 import styles from './AtlasCanvas.module.css';
@@ -18,14 +20,13 @@ import { Attribution } from './Attribution';
 
 import { Hud } from './Hud';
 import { PlacesInView } from './PlacesInView';
-import { SearchBox } from './SearchBox';
+import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
 import { isDebugRequested } from '@/lib/debug';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
-import { TourMenu } from './TourMenu';
-import type { TourGroup } from './TourMenu';
+import type { TourGroup } from './TourList';
 
 // WebGL starts on the client; load its engine separately from the HUD and page content.
 const loadCanvas = () => import('./AtlasCanvas');
@@ -42,6 +43,9 @@ const LandmarkFacts = dynamic(() => import('./InteractionDetails').then((m) => m
   ssr: false,
 });
 const DishFacts = dynamic(() => import('./InteractionDetails').then((m) => m.DishFacts), {
+  ssr: false,
+});
+const Timeline = dynamic(() => import('./InteractionDetails').then((m) => m.Timeline), {
   ssr: false,
 });
 const DebugStats = dynamic(() => import('./InteractionDetails').then((m) => m.DebugStats), {
@@ -61,6 +65,8 @@ const subscribeNoop = () => () => {};
 export type CityAtlasProps = {
   metaState: MetaState;
   hasTours: boolean;
+  /** Whether the pack has a history, so the year timeline has something to show. */
+  hasHistory?: boolean;
   tourGroups?: readonly TourGroup[] | undefined;
   slug: string;
   tilesVersion?: string | undefined;
@@ -84,6 +90,7 @@ export type CityAtlasProps = {
 export function CityAtlas({
   metaState,
   hasTours,
+  hasHistory = false,
   tourGroups,
   slug,
   tilesVersion,
@@ -113,8 +120,10 @@ export function CityAtlas({
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
   const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
-  const zoom = useAtlasStore((s) => s.camera?.zoom ?? 0);
+  const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
   const lifeShown = useLifeShown();
+  const timeline = useAtlasStore((s) => s.timelineOpen);
+  const past = usePastShown();
   const debug = useSyncExternalStore(subscribeNoop, isDebugRequested, () => false);
   const clickable = useMemo(
     () => new Set(landmarks.filter(hasFacts).map((l) => l.id)),
@@ -134,6 +143,8 @@ export function CityAtlas({
   // Tours menu does not wait for it behind busy rendering frames.
   useEffect(() => afterFirstTileFrame(slug, () => void import('./InteractionDetails')), [slug]);
   useTourPlayer(slug, hasTours);
+  // Before the URL is read, which may ask for a year.
+  useTimeline(slug, hasHistory);
   useUrlSync();
   useAtlasEvents();
 
@@ -181,20 +192,25 @@ export function CityAtlas({
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
       />
-      <Hud
+      <MapMenu
+        city={slug}
+        subdivisionLabel={subdivisionLabel}
+        hasTours={hasTours}
+        tourGroups={tourGroups}
         dialogue={dialogue}
+        seasons={cityLife?.seasons}
+        climate={climate}
+        timezone={timezone}
+      />
+      <Hud
         city={slug}
         subdivisionLabel={subdivisionLabel}
         climate={climate}
-        timezone={timezone}
         sidewalksDerived={sidewalksDerived}
-        seasons={cityLife?.seasons}
         cityLife={cityLife}
       />
-      <SearchBox city={slug} subdivisionLabel={subdivisionLabel} />
-      <TourMenu hasTours={hasTours} tourGroups={tourGroups} />
       {hover && <HoverTooltip />}
-      {lifeShown && zoom >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM) && <CueBubbles catalog={dialogue} />}
+      {lifeShown && !past && near && <CueBubbles catalog={dialogue} />}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />
@@ -206,6 +222,7 @@ export function CityAtlas({
             dishes={dishes}
           />
         ))}
+      {timeline && <Timeline />}
       {touring && <TourPlayer />}
       {following && <FollowChip />}
       <Attribution />

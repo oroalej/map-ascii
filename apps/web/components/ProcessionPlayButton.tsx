@@ -1,17 +1,17 @@
 'use client';
 
 import { useProcessionPlayback } from './useProcessionPlayback';
-import styles from './Hud.module.css';
+import styles from './MenuPanel.module.css';
 
-/** Shared availability, tooltip and playback behavior for both event menus. */
+/** Plays an event as a time-lapse, once the simulated life it is part of can show. */
 export function ProcessionPlayButton({ id, label }: { id: string; label: string }) {
   const { available, play } = useProcessionPlayback();
   return (
     <button
       type="button"
-      className={styles.button}
+      className={styles.action}
       disabled={!available}
-      title={available ? 'Play it as a time-lapse' : 'Turn Life on to see it'}
+      title="Play it as a time-lapse"
       onClick={() => {
         void play(id);
       }}

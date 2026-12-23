@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cities, mapReady } from '../e2e/helpers';
+import { cities, mapReady, openMenu } from '../e2e/helpers';
 import { serveExport } from './serve-export';
 
 const FPS = 30;
@@ -60,7 +60,7 @@ type Shot = {
    * every glyph cell each frame, which no codec compresses, so only the opening and closing move.
    */
   endZoom?: number;
-  /** Seconds into the shot at which to step the HUD's time-of-day button. */
+  /** Seconds into the shot at which to choose the menu's next time of day. */
   timeSteps?: number[];
   /** Play the season's procession first, then hold at `start.zoom` on its route. */
   event?: boolean;
@@ -174,6 +174,8 @@ async function renderShot(browser: Browser, shot: Shot, index: number, frames: s
       `http://localhost:${port}/${city!.slug}?debug=1&lat=${lat}&lng=${lng}&z=${zoom}`,
     );
     await mapReady(page);
+    // The events and the times are in it. STAGE hides it with the rest.
+    await openMenu(page);
     await page.mouse.move(-10, -10);
     if (shot.event) {
       const button = page.getByRole('button', { name: `▶ ${event!.label!.en}`, exact: true });
@@ -207,7 +209,7 @@ async function renderShot(browser: Browser, shot: Shot, index: number, frames: s
       }
       if (shot.timeSteps?.some((at) => f === Math.round(at * FPS)))
         await page
-          .getByRole('button', { name: /^Time: /, includeHidden: true })
+          .locator('[role="radiogroup"][aria-label="Time"] label:has(:checked) + label input')
           .dispatchEvent('click');
       const fade =
         index === 0 && f < FADE

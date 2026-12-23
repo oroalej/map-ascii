@@ -10,7 +10,7 @@
  *   what tells them apart: a cross, a flag, a dome's rings.
  */
 import { RoofShape } from '@atlas/shared';
-import { Flags, MAX_CLASSES, ROOF_PAINT_COUNT } from '../../classes';
+import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { skyNoiseGlsl } from '../../life/sky';
@@ -76,7 +76,8 @@ uint idAt(ivec2 sub) {
   return id.r | id.g << 8u | id.b << 16u;
 }
 // Which paint a roof has, from 1; 0 where its class says its color.
-int paintAt(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
+int paintByte(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
+int paintAt(ivec2 sub) { return paintByte(sub) & ${PAINT_MASK}; }
 // Whether a roof is a bare slab, by its class, its record or its paint.
 bool slabAt(ivec2 sub) {
   int built = int(u_look[classOf(sub)].a);
@@ -101,6 +102,9 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
+  // A guess about the past is dimmed at every other character (classes.ts PastBit).
+  ivec2 slot = site();
+  if ((paintByte(sub) & ${PastBit.guess}) != 0 && ((slot.x + slot.y) & 1) == 1) high *= 0.6;
   return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
 }
 // A stamp's character, so far from the one at its middle, and its color; 0 where it has none.
@@ -210,7 +214,8 @@ void draw(vec2 mid, vec4 seen) {
   mat2 walls = mat2(ridge, side);
   float half_ = record.b * ${ROOF_HALF};
   bool plain = 2.0 * half_ < ${PLAIN}.0 * across;
-  if (!u_far && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
+  bool past = (paintByte(sub) & ${PastBit.past}) != 0;
+  if (!u_far && !past && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
   if (slab) {
     if (u_far) {
