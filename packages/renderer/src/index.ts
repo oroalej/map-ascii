@@ -164,7 +164,7 @@ import {
 } from './life/sky';
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
-import { glowOf, strikeAt } from './life/lightning';
+import { glowOf, rollingIn, strikeAt } from './life/lightning';
 import { stepWetness, type Wetness } from './life/rain';
 import { showerAt, showerChance, type Shower } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
@@ -1786,6 +1786,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               folkloreDate,
               sunAltitude: emojiSunAltitude,
               windPreset: prevailingWind(life.wind, options.climate, cityMonth).strength,
+              thunder: rollingIn(lightning()),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,

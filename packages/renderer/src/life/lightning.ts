@@ -24,6 +24,8 @@ export const LIGHTNING = {
   farthest: 3000,
   /** The speed of its thunder, meters a second. */
   sound: 343,
+  /** The simulation is told of a thunder for so long, seconds: it may skip a step (`rollingIn`). */
+  told: 2,
   /** The light is up in `rise` seconds, and dies away by e every `decay`. */
   rise: 0.04,
   decay: 0.13,
@@ -88,6 +90,12 @@ export function strikeAt(ms: number, seed: number): Strike | undefined {
   }
   return undefined;
 }
+
+/** The strike (`id`) whose thunder has just come, if one's has. */
+export const rollingIn = (strike: Strike | undefined): number | undefined =>
+  strike && strike.since >= strike.thunder && strike.since < strike.thunder + LIGHTNING.told
+    ? strike.id
+    : undefined;
 
 /** How bright the characters are in a strike's light now, 0–1. */
 export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {

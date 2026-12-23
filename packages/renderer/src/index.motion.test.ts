@@ -725,6 +725,16 @@ describe('live motion preference', () => {
     visibility.watched = true;
     visibility.changed!(true);
     expect(flash()).toBe(lit);
+    // The dogs are told of its thunder once that comes.
+    const step = vi.spyOn(LifeWorld.prototype, 'step');
+    const thunder = (seconds: number) => {
+      clock += 1000 * seconds;
+      flash();
+      clock -= 1000 * seconds;
+      return step.mock.calls.at(-1)![5]!.thunder;
+    };
+    expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    expect(flash()).toBe(lit);
     atlas.setReducedMotion(true);
     expect(flash()).toBe(0);
     expect(atlas.getSurroundings().strike).toBeUndefined();
