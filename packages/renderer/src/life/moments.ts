@@ -26,6 +26,8 @@ export const MOMENTS = {
   retry: 1,
   clearanceExtra: 2,
   gesture: 1,
+  /** Longest anyone waits for the others to stand and face, s, before it begins regardless. */
+  gather: 2,
   scene: { capacity: 4, ambientCapacity: 2, checks: 2, turn: 3, vendorTurn: 1.5 },
   greet: { chance: 0.3, duration: [1.5, 3], speechTurn: 2.5, reach: 3, rearm: 1, opposition: -0.5 },
   talk: { chance: 0.25, third: 0.35, duration: [10, 40], turn: [2, 5], speechTurn: 3, reach: 8 },
@@ -76,6 +78,8 @@ export type MomentContext<Owner extends object = object> = {
   /** Guarded heading admission. A failed call must restore its own state. */
   face(actor: MomentActor<Owner>, hx: number, hy: number): boolean;
   release(actor: MomentActor<Owner>): void;
+  /** Whether they have come to a stand and turned to the way `face` admitted; absent means yes. */
+  facing?(actor: MomentActor<Owner>): boolean;
 };
 type Moment<Owner extends object = object> = {
   id: number;
@@ -98,6 +102,8 @@ type Moment<Owner extends object = object> = {
   flying: boolean;
   phaseStart: number;
   phaseEnd: number;
+  /** Seconds spent so far coming to a stand and turning to each other; it begins after that. */
+  gathering?: number;
 };
 type Approach<Owner extends object = object> = {
   a: MomentActor<Owner>;
@@ -175,7 +181,12 @@ export class Moments<Owner extends object = object> {
   }
   voiceActive(owner: object) {
     const m = this.membership.get(owner);
-    return !!m?.voiced && m.speechStart !== undefined && this.time >= m.speechStart;
+    return (
+      !!m?.voiced &&
+      m.gathering === undefined &&
+      m.speechStart !== undefined &&
+      this.time >= m.speechStart
+    );
   }
   get size() {
     return this.active.length;
@@ -183,7 +194,8 @@ export class Moments<Owner extends object = object> {
   /** A detached cue: participant references never cross the worker boundary. */
   speech(owner: object): SpeechCue | undefined {
     const m = this.membership.get(owner);
-    if (!m?.dialogue || !m.voiced || m.speechStart === undefined) return;
+    if (!m?.dialogue || !m.voiced || m.speechStart === undefined || m.gathering !== undefined)
+      return;
     const seconds = MOMENTS[m.kind].speechTurn;
     const caught = m.dialogue.conditions?.event === 'catch';
     const utterance = m.dialogue.delivery === 'utterance';
@@ -229,6 +241,7 @@ export class Moments<Owner extends object = object> {
   pose(owner: object): PersonPose | undefined {
     const m = this.membership.get(owner);
     if (!m) return undefined;
+    if (m.gathering !== undefined) return 'attentive';
     const index = m.members.findIndex((a) => a.owner === owner);
     if (m.dialogue?.profile && m.kind !== 'ball') {
       const elapsed = this.time - m.start;
@@ -352,6 +365,23 @@ export class Moments<Owner extends object = object> {
       ) {
         this.finish(m, context, true);
         continue;
+      }
+      if (m.gathering !== undefined) {
+        if (m.gathering < MOMENTS.gather && !m.members.every((a) => context.facing!(a))) {
+          m.gathering += dt;
+          for (const at of [
+            'start',
+            'end',
+            'turnStart',
+            'turnEnd',
+            'phaseStart',
+            'phaseEnd',
+          ] as const)
+            m[at] += dt;
+          if (m.speechStart !== undefined) m.speechStart += dt;
+          continue;
+        }
+        delete m.gathering;
       }
       this.completeSpeech(m);
       if (this.time + 1e-9 >= m.end) {
@@ -783,6 +813,7 @@ export class Moments<Owner extends object = object> {
     }
     if (kind === 'ball') m.phaseEnd += between(this.rng, MOMENTS.ball.hold);
     if (kind === 'look') m.point = this.rng() < MOMENTS.look.point;
+    if (c.facing && !members.every((a) => c.facing!(a))) m.gathering = 0;
     if (dialogue)
       this.selector.memory.reserve(
         members.map((a) => a.owner),

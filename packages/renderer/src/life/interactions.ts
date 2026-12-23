@@ -1595,7 +1595,9 @@ export class LocalScenes {
           if (isWalker(m.kind) && (!this.canIdle(m) || (guard && !guard(m, before)))) {
             restoreMover(m, before);
             this.returning(m, visit);
-          }
+          } else if (m.kind === 'person' && m.group?.length === 1)
+            // They come round to it from the way they came (`TileLife.lookAbout`).
+            m.momentFacing = facingNow(before);
           if (visit.state === 'wait' || visit.state === 'shelter' || visit.state === 'shade')
             this.speechEvent(visit.state, m, visit);
         }
