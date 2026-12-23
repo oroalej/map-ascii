@@ -107,6 +107,26 @@ it('marks what is a guess, and names buildings and towns', () => {
   expect(shown).toContainEqual({ id: 'history/town#name', class: 'place_label', name: 'Town' });
 });
 
+it('draws a building in ruins as pieces of its walls', () => {
+  const church = { ...history.features[1]!, kind: 'building=ruins' };
+  const ruined = createEraTiles({ ...history, features: [church], settlements: [] });
+  const walls = ruined.layers({}, tile, 1800, 16).history_buildings!;
+  expect(walls.length).toBeGreaterThan(4);
+  const { properties } = walls.feature(0);
+  expect(properties).toMatchObject({ id: church.id, name: 'Church', roof: 'broken' });
+  // No grove grows over them.
+  const geometry = { type: 'Polygon' as const, coordinates: [box(-3000, -3000, 11_000)] };
+  const wide = { ...church, geometry };
+  const country = createEraTiles({
+    ...history,
+    countryside: true,
+    features: [wide],
+    settlements: [],
+  });
+  const grown = propertiesIn(country.layers({}, tile, 1800, 16));
+  expect(grown.filter((p) => p.class === 'trees' || p.class === 'grass')).toEqual([]);
+});
+
 it('grows the same groves in every tile they reach into, and none in a town', () => {
   const country = createEraTiles({ ...history, countryside: true });
   const groves = (x: number) =>
