@@ -5,11 +5,13 @@ import {
   ARTS,
   artStamp,
   craftStamp,
+  facingsOf,
   lamped,
   FACINGS,
   layered,
   Role,
   type Art,
+  type FigureName,
   type Stamp,
 } from './stamps';
 
@@ -159,9 +161,11 @@ it('marks a craft far away with one character', () => {
 });
 
 it('has every drawing by hand in full, and says what each character of it is', () => {
-  for (const [name, sizes] of Object.entries(ARTS as Record<string, Art[][]>))
+  for (const [name, sizes] of Object.entries(ARTS as Record<FigureName, Art[][]>)) {
+    const facings = facingsOf(name as FigureName);
     for (const arts of sizes)
-      if (arts.length >= FACINGS) expect(arts.length % FACINGS, name).toBe(0);
+      if (arts.length >= facings) expect(arts.length % facings, name).toBe(0);
+  }
   for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {
     const wide = art[0]![0].length;
     for (const line of art) {
@@ -233,6 +237,45 @@ it('lays what someone wears over them, round the same middle', () => {
   ]);
   // What takes something away leaves the ground.
   expect(lines(artStamp(layered([walks!, [['x', 'x']]])))[1]).toBe(' -( )- ');
+});
+
+it('points what rides the roads the way it faces, with the sidecar of a tricycle on its right', () => {
+  // Facing right, up the screen and between, then finer, and from there round to the left.
+  const faces = [0, 90, 45, 22.5, 67.5, 112.5, 135, 157.5];
+  for (const name of ['motorcycle', 'bicycle', 'tricycle'] as const) {
+    const facings = facingsOf(name);
+    for (const [size, arts] of ARTS[name].entries()) {
+      // All of them turn, but for the last mark.
+      expect(arts.length >= facings || arts.length === 1, `${name} ${size}`).toBe(true);
+      if (size > 1) continue;
+      arts.forEach((art, i) => {
+        const facing = Math.floor((i * facings) / arts.length);
+        const { cols, cells } = artStamp(art);
+        /** The middle of whatever is one of `roles`, in widths of a character, up the screen. */
+        const middle = (...roles: Role[]) => {
+          const all = Array.from({ length: cells.length / 2 }, (_, at) => at).filter((at) =>
+            roles.includes(cells[at * 2 + 1]!),
+          );
+          const sum = (of: (at: number) => number) => all.reduce((n, at) => n + of(at), 0);
+          return [
+            sum((at) => at % cols) / all.length,
+            (sum((at) => Math.floor(at / cols)) / all.length) * -1.65,
+          ] as const;
+        };
+        const [cos, sin] = [Math.cos, Math.sin].map((of) => of((faces[facing]! * Math.PI) / 180));
+        const [x, y] = middle(Role.crown);
+        if (name === 'tricycle') {
+          const [rx, ry] = middle(Role.roof);
+          expect((rx - x) * sin! - (ry - y) * cos!, `${size} ${i}`).toBeGreaterThan(1.5);
+        }
+        // From the rider to the lamp ahead of them.
+        const [ax, ay] = middle(Role.head);
+        if (Number.isNaN(ax)) return;
+        const off = Math.atan2(ay - y, ax - x) - (faces[facing]! * Math.PI) / 180;
+        expect(Math.abs(off), `${name} ${size} ${i}`).toBeLessThan(0.25);
+      });
+    }
+  }
 });
 
 it('takes the rider off a parked motorcycle', () => {

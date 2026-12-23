@@ -69,27 +69,107 @@ $ tricycle
  =  |####| :  p  lrrrrd
  o  '----' :  w  dddddd
 -
-        o*  .--. :         wH  llll
-     .-/  ./:'/  :      aas  llgsd 
-    (@)| ./::/'  :     acas llggdd 
-    ='  /=--/o   :     pp  laaadw  
-  =/  ./##/'     :   pp  llrrdd    
- o'   '---'      :  wp   ddddd     
+       o*      :        wH     
+    .-/  .-.   :     aas  lll  
+   (@)| /:':\  :    acas lgsgd 
+   ='  /\::::/ :    pp  laggggd
+ =/  /##\::/'  :  pp  lrraggdd 
+o' ./###\/o    : wp llrrradw   
+   \###/'      :    drrrdd     
+    '--'       :     dddd      
+-
+     .--\=o*   :      aaaspwH  
+  =@==|' .--.  :   pcppsp llll 
+ o='.--'::':\  :  wppllllggsgd 
+ .--'#|##|::') :  llllrarraggsd
+[#|###|#.--'   : ararrrardddd  
+ '-oo--'       :  ddwwddd      
+-
+    *         :     H        
+   o   .--._  :    w   lllll 
+  /+| /:'':.\ :   sts lgssggd
+ (@) /:::::/  :  aca lgggggd 
+ =  |####/    :  p  lrrrrd   
+ = /=--=o     :  p laaaaw    
+o  /####/     : w  lrrrrd    
+   '---'      :    ddddd     
+-
+   _.--.    :    lllll   
+* /.:'':\   : H lggssgd  
+ o \:::::\  :  w lgggggd 
+|+\ \####\  : sts lrrrrd 
+ (@) \=--=o :  aca laaaaw
+   = |####\ :    p lrrrrd
+   =  '---' :    p  ddddd
+    o       :     w      
+-
+      .-.       :       lll      
+     /:':\      :      lgsgp     
+*o  \::::/\o    : Hw  pgggglpw   
+  \-.'\::/##\   :   saappggarrp  
+  |(@) '\/###\. :   saca pparrrpp
+    '=   '\###/ :     pp   pprrrd
+      \=   '--' :       pp   dddd
+       'o       :        pw      
+-
+  .--.         :   llll        
+ /:'::'--.     :  lgsggllll    
+(::|##|##'oo.  : lggarrarrdwwd 
+ '-.###|###|#] :  dddrrrarrrara
+*o='--.---'    : Hwpdddddddd   
+  |==@='       :   tppcpp      
+  \--' =o      :   saaa pw     
 =
  o=@==o* :  wpcppwH
 /#####:\ : prrrrrgp
 \#####:/ : prrrrrgp
 -
- *  /\  :  H  pp 
- o /::\ :  w pggp
- @ |##| :  c prrp
- = |##| :  p prrp
- o \##/ :  w prrp
+*  /\  : H  pp 
+o /::\ : w pggp
+@ |##| : c prrp
+= |##| : p prrp
+o \##/ : w prrp
 -
-    *o __  :     Hw pp 
-   @ /::/  :    c pggp 
-  = /##/   :   p prrp  
- o /##/    :  w prrp   
+   o*    :    wH   
+  @  .-. :   c  ppp
+ = ./::\ :  p ppggp
+o ./#::/ : w pprggp
+  \##/'  :   prrpp 
+   '-'   :    ppp  
+-
+    .=o*  :     ppwH 
+ .=@' .-. :  ppcp ppp
+o'.-'#::/ : wpppprggp
+[###|.-'  : prrrpppp 
+ '-'      :  ppp     
+-
+   *     :    H    
+  o  .-. :   w  ppp
+  @ /::/ :   c pggp
+ = |##/  :  p prrp 
+o  /##/  : w  prrp 
+   '-'   :    ppp  
+-
+   .-.   :    ppp  
+*  \::\  : H  pggp 
+ o  \##| :  w  prrp
+ @  \##\ :  c  prrp
+  =  '-' :   p  ppp
+   o     :    w    
+-
+     .-.   :      ppp  
+    /::\.  :     pggpp 
+*o  \::#\. : Hw  pggrpp
+  @  '\##\ :   c  pprrp
+   =   '-' :    p   ppp
+    o      :     w     
+-
+ .-.      :  ppp     
+/::'#-.   : pggprpp  
+ '-.|###] :  pppprrrp
+ *o='.-.' :  Hwpppppp
+   '@=.   :    pcpp  
+      'o  :       pw 
 =
 o@=o* : wspwH
 [##:] : prrgp
@@ -98,15 +178,50 @@ o@=o* : wspwH
 @|:| : spgp
 o\/  : wpp 
 -
- */\ :  Hpp
-@/#/ : sprp
-o\/  : wpp 
+  o*   :   wH  
+ @ /:\ :  s pgp
+o /#/' : w prpp
+  '-'  :   ppp 
+-
+ .@=o* :  pspwH
+o'.#:] : wpprgp
+[#-'   : prpp  
+-
+  *   :   H  
+ @ /\ :  s pp
+o /:/ : w pgp
+  \/  :   pp 
+-
+  /\  :   pp 
+* \:\ : H pgp
+ @ \/ :  s pp
+  o   :   w  
+-
+  /:\   :   pgp  
+*o'\#\  : Hwpprp 
+  @ '-' :   s ppp
+   o    :    w   
+-
+[:#-.  : pgrpp 
+ '-##] :  pprrp
+*o@=.  : Hwspp 
+    'o :     pw
 =
 @#] : spp
 -
 @# : sp
 -
 @# : sp
+-
+@#] : spp
+-
+@# : sp
+-
+@# : sp
+-
+@# : sp
+-
+@#] : spp
 $ motorcycle
   .--\    :   aaas   
 o=@===|o* : wpcppptwH
@@ -158,6 +273,40 @@ o'       : wp
   (@)|   :   acas  
  /##/    :  cccc   
 /##/     : cccc    
+-
+    .--\o* :     aaaswH
+  =(@)=|   :   pacapt  
+o='  '-'   : wpp  aas  
+-
+    .--\o* :     aaaswH
+  .(@)=|   :   uacapt  
+o(@)'-'    : wuuuaas   
+-
+    .--\o* :     aaaswH
+ .-(@)=|   :  ccacapt  
+|##|'-'    : ccccaas   
+'--'       : cccc      
+-
+    * :     H
+   o  :    w 
+ /+|  :  sts 
+ (@)  :  aca 
+ =    :  p   
+o     : w    
+-
+    * :     H
+   o  :    w 
+ /+|  :  sts 
+ (@)  :  aca 
+(@)   : uuu  
+o     : w    
+-
+    * :     H
+   o  :    w 
+ /+|  :  sts 
+ (@)  :  aca 
+/#/   : ccc  
+/#/   : ccc  
 =
 o=(@)=o : wppcppw
 -
@@ -169,6 +318,14 @@ o=(@)=o : wppcppw
    ,o :    pw
  (@)  :  aca 
 o'    : wp   
+-
+ .(@)=o :  pacapw
+o='     : wpp    
+-
+  o :   w
+(@) : aca
+=   : p  
+o   : w  
 =
 o@=o : wspw
 -
@@ -178,11 +335,23 @@ o : w
 -
  @o :  sw
 o'  : wp 
+-
+ @=o :  spw
+o'   : wp  
+-
+ o :  w
+ @ :  s
+o  : w 
 =
 o@o : wpw
 -
 @ : p
 o : w
+-
+ @ :  p
+o' : wp
+-
+o@o : wpw
 -
  @ :  p
 o' : wp
@@ -220,6 +389,26 @@ o      : w
  (@)|  :  acas 
   /'   :   pu  
 o      : w     
+-
+   .-\-o :    aaspw
+ '(@)|   :  uacat  
+o-' '-'  : wpp aas 
+-
+   .-\-o :    aaspw
+ .(@)|   :  pacat  
+o-','-'  : wppuaas 
+-
+   o :    w
+ /+| :  sts
+ (@) :  aca
+'/   : up  
+o    : w   
+-
+   o :    w
+ /+| :  sts
+ (@) :  aca
+ /'  :  pu 
+o    : w   
 =
 o-(@)-o : wppcppw
 -
@@ -231,6 +420,14 @@ o-(@)-o : wppcppw
    ,o :    pw
  (@)  :  aca 
 o'    : wp   
+-
+ .(@)-o :  pacapw
+o-'     : wpp    
+-
+  o :   w
+(@) : aca
+/   : p  
+o   : w  
 =
 o@-o : wspw
 -
@@ -240,11 +437,23 @@ o : w
 -
  @o :  sw
 o'  : wp 
+-
+ @-o :  spw
+o'   : wp  
+-
+ o :  w
+ @ :  s
+o  : w 
 =
 o@ : ws
 -
 @ : s
 o : w
+-
+ @ :  s
+o' : wp
+-
+o@ : ws
 -
  @ :  s
 o' : wp
