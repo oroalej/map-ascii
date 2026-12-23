@@ -667,7 +667,8 @@ export function drawCrowns(gl: GL, mesh: TileMesh) {
 
 /** Draw what the rivers leave dry, or cover, at this level (life/year.ts `YearNow.river`). */
 export function drawBanks(gl: GL, { banks }: TileMesh, river: number) {
-  if (!banks || river === 0) return;
+  // Rivers that are only lines have none to draw.
+  if (!banks?.count || river === 0) return;
   gl.bindVertexArray(banks.vao);
   const [first, count] = river < 0 ? [0, banks.bed] : [banks.bed, banks.count - banks.bed];
   gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);

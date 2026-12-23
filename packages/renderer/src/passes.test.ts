@@ -388,6 +388,11 @@ it('draws the strips of a river after its tile’s ground, the bed or high water
     const tiles = [
       { tile: { z: 16, x: 55192, y: 30266 }, mesh: { ...mesh, banks } },
       { tile: { z: 16, x: 55193, y: 30266 }, mesh },
+      // Its river is only a line.
+      {
+        tile: { z: 16, x: 55194, y: 30266 },
+        mesh: { ...mesh, banks: { vao: null, count: 0, bed: 0 } },
+      },
     ] as unknown as TileDraw[];
     const programs = { cell: { program: {} } } as unknown as Programs;
     cellPass(gl, programs, targets, view, placement, { region: [], tiles }, river);

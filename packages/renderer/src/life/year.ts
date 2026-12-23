@@ -97,10 +97,15 @@ export const driesHow = (cls: string | undefined): number =>
 export const STRAW = [0.9, 0.71, 0.36] as const;
 const PALE = 1.65;
 
-/** A part of a shader that more than one thing it draws may bring along: only the first one counts. */
+/**
+ * A part of a shader that more than one thing it draws may bring along: only the first one counts.
+ * The breaks around it are its own, since a part ships without those at its ends.
+ */
 const once = (name: string, glsl: string) => `
 #ifndef ${name}
-#define ${name}${glsl}#endif
+#define ${name}
+${glsl}
+#endif
 `;
 /** `turned`, for shaders. */
 export const turnedGlsl = once(
