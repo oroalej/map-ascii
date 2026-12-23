@@ -3,6 +3,7 @@
  * straw, dust, paper and drops of water, each from where it is on the ground; and now and then a loose
  * kite that was lying on a lawn.
  */
+import { KITE_FORMS } from '../drawings/kites';
 import { print } from './art';
 import { readPatch, type GroundFrame, type Patch } from './ground';
 import { frontAt, middleOf, placeOn, reachedAt, ROLL, type Roll } from './gust';
@@ -50,7 +51,7 @@ const KITE = {
   tail: "~~''.",
 } as const;
 /** What it looks like as it comes up: a speck, folded, and open. */
-const KITES = [['.'], ['<>'], ['/^\\', '<+>', '\\v/']] as const;
+const KITES = [['.'], KITE_FORMS[4], KITE_FORMS[2]] as const;
 
 export type GustScene = Pick<TouchScene, 'zoom' | 'night' | 'past' | 'chance'> & {
   dry: boolean;

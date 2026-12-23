@@ -593,6 +593,37 @@ it('draws a train as its cars, and a rope as a line of characters', () => {
   expect(shown.every(({ flags }) => flags & Flag.bare)).toBe(true);
 });
 
+it('flies a kite and its string over the trees and roofs, with the child under them', () => {
+  const string = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  const party = [
+    agent(0, 0, {
+      kind: 'bird',
+      line: { points: [at(0, 0), at(6, 0), at(12, 0)], paints: [1], layer: string },
+    }),
+    agent(12, 0, { kind: 'bird', kite: { pull: 0.5 }, paint: 7 }),
+    agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }),
+  ];
+  for (const zoom of [17, 19, 21]) {
+    const frame = frameOf(party, { camera: { ...camera, zoom } });
+    expect(draw(frame), `${zoom}`).toHaveLength(1);
+    const above = draw(frame, drawBirds);
+    expect(above.every(({ flags }) => flags & CellBit.bird)).toBe(true);
+    // Only the kite itself keeps the ground clear of it: the string and the tail are single marks.
+    const [kite, ...others] = above.filter(({ flags }) => !(flags & Flag.bare));
+    expect(others).toEqual([]);
+    const marks = above.filter((one) => one !== kite);
+    expect(marks.every(({ cols, rows }) => cols <= 3 && rows <= 3)).toBe(true);
+    const middle = kite!.col + kite!.cols / 2;
+    expect(marks.some(({ col }) => col < middle - 2)).toBe(true);
+    expect(marks.some(({ col }) => col > middle)).toBe(true);
+  }
+  const lit = (group: 'kites' | 'traffic' | 'birds') =>
+    draw(frameOf(party, {}, { focused: true, heldLife: new Set([group]) }), drawBirds).every(
+      ({ flags }) => flags & Flag.held,
+    );
+  expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
+});
+
 /** The drawings somebody takes over so many seconds, ten a second, each at first sight. */
 const looks = (one: Partial<VisibleAgent>, seconds: number, from = 0) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });

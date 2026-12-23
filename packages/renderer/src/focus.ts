@@ -12,9 +12,19 @@ export const FOCUS_DIM = 0.5;
 export function focusPulse(time: number, shimmer: boolean): number {
   return shimmer ? 0.75 + 0.25 * Math.sin(3 * time) : 1;
 }
-const groups = ['traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds'] as const;
+const groups = [
+  'traffic',
+  'people',
+  'vendors',
+  'pets',
+  'boats',
+  'trains',
+  'birds',
+  'kites',
+] as const;
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
+  if (agent.kite || agent.line?.layer?.string) return 'kites';
   // A level crossing's barrier is a line too, over the road and not the water.
   if (agent.line?.layer) return 'traffic';
   if (agent.line || agent.kind === 'boat') return 'boats';

@@ -1135,7 +1135,7 @@ function drawAgent(
       return (stamped ? 1 : 0) + vendor;
     }
   }
-  if (agent.bird && agent.ahead)
+  if ((agent.bird || agent.kite) && agent.ahead)
     return drawBird(out, grid, agent, [col, row], theme, glyphIndex) ? 1 : 0;
   const people = agent.people ? drawPeople(out, grid, agent, [col, row], glyphIndex) : 0;
   drawingMember = 0;
@@ -1582,6 +1582,8 @@ function stampMaster(
   return any;
 }
 
+/** The cells of a kite (life/kites.ts), which its drawing lies over: as large as an egret's. */
+const KITE_SHAPE = { species: 'egret', pose: BirdPose.spread } as const;
 /**
  * Draw a bird at its real size (life/birds.ts `birdFit`, its wingspan on screen): far out the
  * theme's glyph for its pose, then a silhouette filling its cell turned to its heading on screen,
@@ -1598,7 +1600,7 @@ function drawBird(
   shadow = false,
 ): boolean {
   const { cols, rows, toCell, cellWidth, cellHeight } = grid;
-  const { species, pose } = agent.bird!;
+  const { species, pose } = agent.bird ?? KITE_SHAPE;
   // Its shadow: the cells it covers, marked for the shader to darken, with no agent in them.
   const cls = shadow ? 0 : classId(lifeClassFor.bird);
   const bits = shadow ? 0 : agentBit.bird;
@@ -1662,14 +1664,16 @@ function drawShadows(
   glyphIndex: (glyph: string) => number,
 ) {
   const tan = Math.tan((Math.max(sun.altitude, 1) * Math.PI) / 180);
-  const meters = Math.min(BIRD_SHADOW.reach, BIRD_SHADOW.altitude / tan);
   const az = (sun.azimuth * Math.PI) / 180;
-  // Away from the sun: east and north, m.
-  const east = -Math.sin(az) * meters;
-  const north = -Math.cos(az) * meters;
   const metersPerDegree = 111_320;
   for (const agent of agents) {
-    if (!agent.bird || !agent.ahead || agent.bird.pose === BirdPose.perched) continue;
+    if (!agent.ahead || !(agent.kite || agent.bird) || agent.bird?.pose === BirdPose.perched)
+      continue;
+    const altitude = agent.kite ? BIRD_SHADOW.kite : BIRD_SHADOW.altitude;
+    const meters = Math.min(BIRD_SHADOW.reach, altitude / tan);
+    // Away from the sun: east and north, m.
+    const east = -Math.sin(az) * meters;
+    const north = -Math.cos(az) * meters;
     const dLat = north / metersPerDegree;
     const dLng = east / (metersPerDegree * Math.cos((agent.lat * Math.PI) / 180));
     const moved: VisibleAgent = {
