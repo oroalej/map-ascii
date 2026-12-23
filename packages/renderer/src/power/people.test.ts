@@ -1,5 +1,5 @@
 import { localMetricProjection } from '@atlas/shared';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { project } from '../camera';
 import { metersPerCssPx } from '../grid';
 import { LifeBuilder } from '../life/geometry';
@@ -22,7 +22,7 @@ const metersOf = ([lng, lat]: readonly [number, number]): TilePoint => {
 
 /** A square block of 160 m round the lamp, that went dark at 10 s. */
 const START = 10_000;
-const outage = (back?: number): Outage => {
+const outage = (back?: number, storm = false): Outage => {
   const size = 80,
     step = 2 / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
   const [x, y] = project(...lamp, 0);
@@ -39,6 +39,7 @@ const outage = (back?: number): Outage => {
     },
     since: START,
     ...(back !== undefined && { back }),
+    ...(storm && { fault: { at: lamp, since: START } }),
   };
 };
 /** Seconds after the lights went out. */
@@ -67,12 +68,16 @@ const town = (houses: readonly Ring[], ponds: readonly Ring[] = []) => {
 /** Three houses in a row to the north of the lamp. */
 const ROW = [box(-20, -20, 8, 8), box(-4, -20, 8, 8), box(12, -20, 8, 8)];
 
-const crowdOf = (tiles: OutageScene['tiles'] = [], minutes = 20 * 60) => {
+const crowdOf = (
+  tiles: OutageScene['tiles'] = [],
+  minutes = 20 * 60,
+  { storm = false, daylight = 0 } = {},
+) => {
   const feel = vi.fn(),
     bubbles: Touch[] = [];
-  const crowd = new OutageCrowd(outage(), feel, (bubble) => bubbles.push(bubble));
+  const crowd = new OutageCrowd(outage(undefined, storm), feel, (bubble) => bubbles.push(bubble));
   const join = (agents: VisibleAgent[], now: number, back?: number, rain = 0) =>
-    crowd.join(agents, outage(back), { now, rain, minutes, tiles })!;
+    crowd.join(agents, outage(back, storm), { now, rain, daylight, minutes, tiles })!;
   return { crowd, feel, bubbles, join };
 };
 const person = (i: number, x: number, over: Partial<VisibleAgent> = {}): VisibleAgent => {
@@ -225,7 +230,7 @@ it('leaves them at home when the power is back at once, and wakes few at night',
 
 it('is over at once when the brownout is called off', () => {
   const { crowd, join } = crowdOf(town(ROW));
-  const scene = { now: s(10), rain: 0, minutes: 1200, tiles: [] };
+  const scene = { now: s(10), rain: 0, daylight: 0, minutes: 1200, tiles: [] };
   expect(join([person(0, 0)], s(9)).length).toBeGreaterThan(1);
   expect(crowd.join([person(0, 0)], undefined, scene)).toBeUndefined();
   // But not once the power is back, when nobody asks for it any more.
@@ -233,4 +238,59 @@ it('is over at once when the brownout is called off', () => {
   after.join([], s(9));
   after.join([], s(10), s(10));
   expect(after.crowd.join([], undefined, { ...scene, now: s(11) })).toHaveLength(3);
+});
+
+describe('a storm took the power', () => {
+  it('has the neighbors look for a while, and come out again when the light is back', () => {
+    const { bubbles, join } = crowdOf(town(ROW), 20 * 60, { storm: true });
+    const out = (now: number, back?: number) => join([], now, back, 1);
+    expect(out(s(15))).toHaveLength(3);
+    // Half a minute later they are in, however long the crew takes.
+    for (const later of [40, 90]) expect(out(s(later))).toEqual([]);
+    const back = s(100);
+    expect(out(back + 5000, back).map(({ people }) => people![0]!.pose)).toEqual(['hail', 'hail', 'hail']); // prettier-ignore
+    expect(bubbles.slice(3).map(({ bubble }) => bubble!.mood).sort()).toEqual(['cheers', 'happy', 'party']); // prettier-ignore
+    // Under their roofs by the time it is over.
+    for (const { lng, lat } of out(back + 11_500, back))
+      expect(-metersOf([lng, lat]).y).toBeGreaterThan(12.5);
+    expect(out(back + 11_600, back)).toBeUndefined();
+  });
+
+  it('never has them jump from one place to another, whenever the light comes back', () => {
+    for (const again of [16, 24, 28, 31, 34]) {
+      const { join } = crowdOf(town(ROW), 20 * 60, { storm: true });
+      const back = s(again);
+      const was = new Map<number, number>();
+      for (let now = s(0); now < back + 11_000; now += 100)
+        for (const { drawSeed, lng, lat } of join([], now, now < back ? undefined : back)) {
+          const north = -metersOf([lng, lat]).y;
+          // Under their own roof nobody sees them.
+          expect(Math.abs(north - (was.get(drawSeed!) ?? 13.2))).toBeLessThan(0.25);
+          was.set(drawSeed!, north);
+        }
+      expect(was.size).toBe(3);
+    }
+  });
+
+  it('gives nobody a light by day', () => {
+    const { crowd, join } = crowdOf(town(ROW), 12 * 60, { storm: true, daylight: 1 });
+    const agents = Array.from({ length: 20 }, (_, i) => person(i, i));
+    const there = join(agents, s(10));
+    expect(there).toHaveLength(23);
+    expect([lit(there), crowd.lights]).toEqual([[], false]);
+  });
+
+  it('has others light one once those who had them are gone', () => {
+    const people = (from: number) => Array.from({ length: 60 }, (_, i) => person(from + i, i));
+    for (const [storm, lights] of [
+      [true, 16],
+      [false, 0],
+    ] as const) {
+      const { crowd, join } = crowdOf([], 20 * 60, { storm });
+      expect(lit(join(people(0), s(6)))).toHaveLength(16);
+      join(people(100), s(20));
+      expect(lit(join(people(100), s(21)))).toHaveLength(lights);
+      expect(crowd.lights).toBe(true);
+    }
+  });
 });

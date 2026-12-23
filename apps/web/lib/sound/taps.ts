@@ -41,6 +41,7 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   firetruck: { name: 'fireHorn' },
   garbagetruck: { name: 'truckHorn', rate: 0.9 },
   roller: { name: 'carHorn', rate: 0.8 },
+  linetruck: { name: 'truckHorn' },
 };
 const NO_ALARM: ReadonlySet<SoundingAgent['vehicle']> = new Set(['bicycle', 'roller']);
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
@@ -82,6 +83,7 @@ const PLACES: Record<
   // It is shallow: a flat splash, and no plop.
   flood: { name: 'splash', rate: 0.85, gain: 0.9 },
   grass: { name: 'swish' },
+  sparks: { name: 'arc' },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -245,14 +247,27 @@ function handled({
   return [{ name: kind === 'lift' ? 'lift' : 'thump', rate }];
 }
 
+/** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
+export function byItself(tap: Interaction): 'flasher' | 'arc' | 'bang' | undefined {
+  if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
+  if (tap.kind === 'sparks') return 'arc';
+  return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
+}
+
 /** A streetlight that is switched, or a brownout that begins or ends, and what the neighbors say. */
 function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer[] {
   if (tap.kind === 'lamp')
     return [{ name: 'lampSwitch' }, ...(tap.on ? [{ name: 'ballast', after: 0.05 } as const] : [])];
+  // A line that comes down is dark a moment later (power.ts `FLARE`).
+  const late = tap.on && tap.cause === 'storm' ? 0.25 : 0;
   const voices: Answer = tap.on
-    ? { name: 'aww', after: 0.35 }
+    ? { name: 'aww', after: 0.35 + 2 * late }
     : { name: 'cheer', gain: 0.6, after: 0.6 };
-  return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
+  return [
+    ...(late ? [{ name: 'bang' } as const] : []),
+    { name: tap.on ? 'clunk' : 'hum', ...(late && { after: late }) },
+    ...(tap.crowd ? [voices] : []),
+  ];
 }
 
 /** A traffic light that is pressed, and what its controller makes of it (life/signals.ts). */

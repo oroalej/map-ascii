@@ -691,6 +691,30 @@ it('has a locomotive smoke, the way the wind blows', () => {
   expect(plume(0, [0, 1])[0]).toBe(0);
 });
 
+it('swings the boom of a line truck over everybody but the birds, with sparks while they work', () => {
+  const truck = (boom?: VisibleAgent['boom']) =>
+    car(0, 0, { vehicle: 'linetruck', inspectionId: 5, ...(boom && { boom }) });
+  const times = Array.from({ length: 20 }, (_, i) => 50 + i / 10);
+  const most = (boom: VisibleAgent['boom'], time?: number) =>
+    Math.max(...(time === undefined ? times : [time]).map((at) => draw(frameOf([truck(boom)], {}, { time: at })).length)); // prettier-ignore
+  const to = at(7, 3);
+  const [folded, out, works] = [most(undefined), most({ to, works: false }), most({ to, works: true })]; // prettier-ignore
+  expect(folded).toBe(1);
+  expect(out).toBeGreaterThan(8);
+  expect(works).toBeGreaterThan(out);
+  // None while the clock stands.
+  expect(most({ to, works: true }, 0)).toBe(out);
+
+  // One that drives by goes under the arm and the basket, which come last.
+  const shown = draw(frameOf([truck({ to, works: false }), car(4, 2)]));
+  const basket = shown.at(-1)!;
+  expect(basket.cols).toBeGreaterThan(1);
+  expect(shown.slice(0, 2).every(({ cols }) => cols > 1)).toBe(true);
+  expect(shown.every(({ flags }) => !(flags & CellBit.bird))).toBe(true);
+  // Trees are over it, as over whoever drives.
+  expect(basket.flags & CellBit.vehicle).toBeTruthy();
+});
+
 it('blinks on both sides of a motorcycle and a tricycle', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const) {
     const look = (side?: 'left' | 'right') => {

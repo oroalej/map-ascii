@@ -1,0 +1,298 @@
+import { localMetricProjection, type UtilityPole } from '@atlas/shared';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StreetFixture } from '../life/fixtures';
+import { LampState } from '../life/lights';
+import type { RepairReceipt } from '../life/line-repair';
+import { Power, type LampFixture } from '../power';
+import type { Touch } from '../touch/touches';
+import { Cuts, CUTS, type StormScene } from './cuts';
+
+const MIDDLE = [123, 13] as const;
+const { from, to } = localMetricProjection(MIDDLE);
+const place = (x: number, y: number) => from([x, y]);
+/** Lamps along a street 4 m to their south. */
+const post = (x: number, y = 0, state: LampState = LampState.working): LampFixture => ({
+  kind: 'streetlight',
+  base: place(x, y),
+  tip: place(x, y),
+  forward: place(x, y),
+  right: place(x, y),
+  roadCenter: place(x, y - 4),
+  state,
+  seed: 0,
+});
+const signal = (x: number, y = 0): StreetFixture => ({
+  ...post(x, y),
+  kind: 'signal',
+  group: 'a',
+  midBlock: false,
+});
+const pole = (x: number, y = 0, more: Partial<UtilityPole> = {}): UtilityPole => ({
+  id: `${x}/${y}`,
+  road: 'road',
+  component: 'road',
+  at: place(x, y),
+  heading: [1, 0],
+  normal: [0, 1],
+  transformer: false,
+  ...more,
+});
+/** 300 m by 200 m around the middle. */
+const bounds = [...place(-150, -100), ...place(150, 100)] as unknown as StormScene['bounds'];
+const camera = { lng: MIDDLE[0], lat: MIDDLE[1], zoom: 18 };
+
+let power: Power;
+let cuts: Cuts;
+let fixtures: StreetFixture[];
+let poles: UtilityPole[];
+let touches: Touch[];
+const report = vi.fn();
+const crackled = vi.fn();
+let time: number;
+let scene: Partial<StormScene>;
+beforeEach(() => {
+  report.mockClear();
+  crackled.mockClear();
+  power = new Power();
+  fixtures = [post(0), post(45), post(-45)];
+  poles = [];
+  touches = [];
+  scene = {};
+  time = 0;
+  cuts = open();
+});
+const open = (seed = 7) =>
+  new Cuts({
+    power,
+    seed,
+    fixtures: () => fixtures,
+    poles: () => [
+      { utilities: poles.map((pole) => ({ version: 1 as const, kind: 'pole' as const, pole })) },
+    ],
+    streets: () => [],
+    stir: (touch) => touches.push(touch),
+    report,
+    crackled,
+  });
+/** So many seconds later; `until` ends it early. */
+const run = (seconds: number, until = () => false) => {
+  for (const end = time + seconds; time < end && !until();) {
+    time += 0.25;
+    const now = time * 1000;
+    cuts.step({
+      time,
+      now,
+      camera,
+      bounds,
+      lively: true,
+      open: true,
+      storm: true,
+      moment: time,
+      ...scene,
+    });
+    power.tick(now, false);
+  }
+};
+const cut = () => power.outage !== undefined;
+/** When the first one comes, s. */
+const first = () => (run(400, cut), cut() ? time : undefined);
+const receipt = (state: RepairReceipt['state']) =>
+  (scene.receipt = { id: power.outage!.id, state });
+
+describe('when a line comes down', () => {
+  it('is never before the storm has blown for a while, and not in step with another storm', () => {
+    const times = [1, 2, 3, 4, 5].map((seed) => {
+      [power, time] = [new Power(), 0];
+      cuts = open(seed);
+      return first()!;
+    });
+    expect(Math.min(...times)).toBeGreaterThan(CUTS.first[0]);
+    expect(Math.max(...times)).toBeLessThan(CUTS.first[1] + 0.5);
+    expect(new Set(times).size).toBeGreaterThan(3);
+  });
+
+  it.each([
+    ['without a storm', { storm: false }],
+    ['in the past, from afar, in flight or with nobody watching', { open: false }],
+    ['in a drizzle', { storm: false, shower: { rain: 0.6, clouds: 1, front: 1 } }],
+    ['once a shower’s first gust is over', { storm: false, shower: { rain: 1, clouds: 1, front: 0 } }], // prettier-ignore
+  ])('is never %s', (_name, more) => {
+    scene = more;
+    expect(first()).toBeUndefined();
+  });
+
+  it('is after the view has come to rest, and once more after it is another one', () => {
+    run(20);
+    const elsewhere = { ...camera, lng: place(200, 0)[0] };
+    scene = { camera: elsewhere };
+    fixtures = fixtures.map((_, i) => post(200 + i));
+    scene.bounds = [...place(50, -100), ...place(350, 100)] as unknown as StormScene['bounds'];
+    expect(first()).toBeGreaterThan(20 + CUTS.first[0]);
+
+    [power, time, scene, fixtures] = [new Power(), 0, {}, [post(0)]];
+    cuts = open();
+    // Someone pans a little all the time.
+    for (let i = 0; i < 100; i++) {
+      scene = { camera: { ...camera, lng: place(i % 2, 0)[0] } };
+      run(1);
+    }
+    expect(cut()).toBe(false);
+    run(CUTS.still + 0.5);
+    expect(cut()).toBe(true);
+  });
+
+  it('is in one hard shower of four, at its first gust, once', () => {
+    const shower = { rain: 0.9, clouds: 1, front: 0.8 };
+    let hit = 0;
+    for (let slot = 0; slot < 200; slot++) {
+      [power, time] = [new Power(), 0];
+      cuts = open();
+      scene = { storm: false, shower, moment: slot * 720 + 100 };
+      run(30, cut);
+      if (!cut()) continue;
+      hit++;
+      expect(time).toBeGreaterThan(CUTS.shower.after);
+      receipt('done');
+      run(400);
+      expect(report).toHaveBeenCalledTimes(2);
+      report.mockClear();
+    }
+    expect(hit).toBeGreaterThan(30);
+    expect(hit).toBeLessThan(70);
+  });
+
+  it('waits until a visitor’s own brownout is over', () => {
+    power.cut(post(0), [], 1000, false);
+    run(30);
+    power.end();
+    power.cut(post(0), [], time * 1000, false);
+    const { id } = power.outage!;
+    run(30);
+    expect(power.outage).toMatchObject({ id });
+    expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('where it comes down', () => {
+  const where = () => (first(), power.outage?.fault && to(power.outage.fault.at).map(Math.round));
+
+  it('is at a pole near a lamp, one with a transformer before all, and never a drop pole', () => {
+    poles = [pole(55), pole(-35, 0, { transformer: true }), pole(2, 0, { partner: 'x' })];
+    expect(where()).toEqual([-35, 0]);
+    run(20);
+    const { at, street } = cuts.call!;
+    expect(to(at).map(Math.round)).toEqual([-35, 0]);
+    expect(to(street).map(Math.round)).toEqual([-35, -4]);
+    expect(power.outage!.lamp).toEqual(post(-45).base);
+  });
+
+  it('is at a lamp where there are no poles, or none beside its own street', () => {
+    fixtures = [post(0)];
+    poles = [pole(5, 14)];
+    expect(where()).toEqual([0, 0]);
+    run(20);
+    expect(cuts.call).toMatchObject({ at: post(0).base, street: post(0).roadCenter });
+  });
+
+  it('is well in view, at a lamp that burns, in a block without a traffic light', () => {
+    // At the edge, under the menu; broken; and with a signal in the block, which takes 110 m at most.
+    fixtures = [post(120), post(0, 80), post(0, 0, LampState.dead), post(-40), signal(-100)];
+    expect(first()).toBeUndefined();
+    fixtures = [...fixtures, post(75)];
+    expect(where()).toEqual([75, 0]);
+  });
+
+  it('is nearer to the middle if there is a lamp', () => {
+    fixtures = [80, -80, 85, -85, 90, -90, 50].map((x) => post(x));
+    expect(where()).toEqual([50, 0]);
+  });
+});
+
+describe('until it is mended', () => {
+  beforeEach(() => void first());
+
+  it('sparks at once, goes dark, spits now and then, and sends for the crew', () => {
+    const start = time;
+    expect(report.mock.calls).toEqual([[true]]);
+    expect(touches).toHaveLength(1);
+    expect(cuts.call).toBeUndefined();
+    run(60, () => !!cuts.call);
+    expect(time - start).toBeGreaterThan(CUTS.sends[0]);
+    expect(time - start).toBeLessThan(CUTS.sends[1] + 0.5);
+    const { call } = cuts;
+    receipt('coming');
+    run(40);
+    // The same one with every step, and it is heard as often as it is seen.
+    expect(cuts.call).toBe(call);
+    const spits = touches.length - 1;
+    expect(spits).toBeGreaterThan(3);
+    expect(spits).toBeLessThan(12);
+    expect(crackled).toHaveBeenCalledTimes(spits);
+    // While they are at it the sparks are drawn with them.
+    receipt('working');
+    run(12);
+    expect(touches).toHaveLength(spits + 1);
+    expect(crackled.mock.calls.length).toBeGreaterThan(spits + 1);
+  });
+
+  it('comes back when they are done, and leaves the city in peace for a while', () => {
+    run(30);
+    receipt('done');
+    run(1);
+    expect([report.mock.lastCall, cuts.call]).toEqual([[false], undefined]);
+    run(20);
+    expect(power.outage).toBeUndefined();
+    const over = time;
+    expect(first()! - over).toBeGreaterThan(CUTS.next[0] - 25);
+  });
+
+  it('comes back a little later when nobody can come, who is not asked again', () => {
+    run(16);
+    const start = time;
+    receipt('refused');
+    run(0.5);
+    expect([cuts.call, report.mock.calls.length]).toEqual([undefined, 1]);
+    scene.receipt = undefined;
+    run(60, () => report.mock.calls.length > 1);
+    expect(time - start).toBeGreaterThan(CUTS.alone[0] - 0.5);
+    expect(time - start).toBeLessThan(CUTS.alone[1] + 1);
+  });
+
+  it('comes back in any case, but not over those who are at it', () => {
+    const start = time;
+    receipt('coming');
+    run(400, () => report.mock.calls.length > 1);
+    expect(time - start).toBeCloseTo(CUTS.most, 0);
+    [power, time, scene] = [new Power(), 0, {}];
+    cuts = open();
+    first();
+    receipt('working');
+    run(CUTS.most + 20);
+    expect(report.mock.lastCall).toEqual([true]);
+    run(CUTS.finish);
+    expect(report.mock.lastCall).toEqual([false]);
+  });
+
+  it.each([
+    ['Life goes off or the year changes', { lively: false }, 1],
+    [
+      'it has been out of view for long',
+      { bounds: [...place(500, 0), ...place(800, 200)] as unknown as StormScene['bounds'] },
+      CUTS.away + 1,
+    ],
+  ])('is as if nothing had been once %s', (_name, more, after) => {
+    run(20);
+    scene = more;
+    run(after);
+    expect([power.outage, cuts.call]).toEqual([undefined, undefined]);
+    expect(report.mock.calls).toEqual([[true]]);
+  });
+
+  it('calls the crew off when the map moves on to another hour', () => {
+    run(20);
+    expect(cuts.call).toBeDefined();
+    power.end();
+    run(0.25);
+    expect(cuts.call).toBeUndefined();
+  });
+});

@@ -149,6 +149,8 @@ export const SHOT_NAMES = [
   'lampSwitch',
   'ballast',
   'clunk',
+  'bang',
+  'arc',
   'aww',
   'hum',
   'relay',

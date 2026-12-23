@@ -15134,7 +15134,7 @@ export class LifeWorld {
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom);
-    this.repair.step(clamped, env, zoom);
+    this.repair.step();
     this.branches.step(clamped, env, zoom, gustAt);
     section('stepPeddlers');
     if (this.profiler)

@@ -19,6 +19,7 @@ import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
+import { BOOM } from '../life/line-repair';
 import type { VisibleAgent } from '../life/simulate';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
@@ -37,6 +38,7 @@ import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
+import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -261,6 +263,7 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   firetruck: Paint.yellow,
   garbagetruck: Paint.orange,
   roller: Paint.graphite,
+  linetruck: Paint.orange,
 };
 
 /** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
@@ -709,7 +712,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
     const over =
-      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1) : flags & Flag.whole ? row + rows + 1 + nearer : below ? 0 : 1; // prettier-ignore
+      flags & CellBit.bird ? OVER_ALL : body ? (parked && !alarmed ? 0 : 1 + nearer) : flags & Flag.whole ? row + rows + 1 + nearer : below ? 0 : 1; // prettier-ignore
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
@@ -1325,7 +1328,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
     const look =
-      name === 'garbagetruck' ? +!!agent.loading : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
+      name === 'garbagetruck' || name === 'linetruck'
+        ? +!!(agent.loading ?? agent.boom)
+        : id === undefined
+          ? 0
+          : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     const load =
@@ -1375,6 +1382,38 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     below = false;
   };
 
+  /** A line truck's boom, over whoever is on the street, and who works in its basket. */
+  const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
+    const [x, y] = pxOf(agent.lng, agent.lat);
+    const { arm, joint: hinge, basket, hat, vest, cone } = BOOM_COLORS;
+    const over = CellBit.vehicle | CellBit.person | held('traffic');
+    // It counts as a body, which people go under, and comes after all the others. It keeps to its
+    // truck's own characters.
+    body = true;
+    const put = (glyph: string, px: number, py: number, color: number) => {
+      flags = over;
+      mark(glyph, px, py, color);
+    };
+    if (size <= LAMPED)
+      for (const [along, across] of CONES)
+        put('o', x + fx * along + rx * across, y + fy * along + ry * across, cone);
+    nearer = 1000;
+    const [left, top] = [x + fx * BOOM.turns, y + fy * BOOM.turns];
+    const [tipX, tipY] = pxOf(...to);
+    const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
+    for (const { glyph, col, row, joint } of armMarks(reach, size))
+      put(glyph, left + col * box[0], top + row * box[1], joint ? hinge : arm);
+    // Bare, or its margin would cut the arm off it.
+    flags = over | Flag.bare;
+    nearer++;
+    add(`basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
+    nearer = 0;
+    if (!works || !time) return;
+    for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0, BASKETS[size]!)) {
+      flags = CellBit.bird;
+      mark(glyph, tipX + col * box[0], tipY + row * box[1], color, true);
+    }
+  };
   /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
   const spray = (agent: VisibleAgent, name: CraftType, x: number, y: number, speed: number) => {
     const { length, width } = VEHICLES[name];
@@ -1524,6 +1563,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       flags = terrain;
       body = false;
       course = undefined;
+      if (agent.boom) {
+        boom(agent, agent.boom);
+        flags = terrain;
+        body = false;
+      }
       if (kind === 'vehicle' && time) {
         const deep = depthOf(agent);
         flags = CellBit.vehicle | held('traffic');

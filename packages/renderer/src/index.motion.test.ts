@@ -27,6 +27,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   return atlas;
 }
 import type { EmojiInView } from './life/emoji-view';
+import { LineRepair, type RepairCall, type RepairReceipt } from './life/line-repair';
 import { LifeWorld } from './life/simulate';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
@@ -1820,6 +1821,38 @@ describe('live motion preference', () => {
       expect(lit()).toBe(1);
       expect(atlas.getSurroundings().dark).toBe(false);
       expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('lose their power to a storm, until whoever is sent has mended the line', async () => {
+      const calls: (RepairCall | undefined)[] = [];
+      let state: RepairReceipt['state'] = 'coming';
+      vi.spyOn(LineRepair.prototype, 'answer').mockImplementation(function (
+        this: LineRepair,
+        call,
+      ) {
+        calls.push(call);
+        this.receipt = call && { id: call.id, state };
+      });
+      const heard = await night({ life: { time: 1320, wind: 'storm' } });
+      const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
+      run(20_000);
+      expect([outages(), lit()]).toEqual([[], 1]);
+      run(30_000);
+      expect(outages()).toMatchObject([{ on: true, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([0, true]);
+      // A click brings nothing back.
+      tap();
+      run(15_000);
+      expect(lit()).toBe(0);
+      const call = calls.at(-1)!;
+      atlas.project([...call.at]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
+
+      state = 'done';
+      run(4000);
+      expect(outages()).toMatchObject([{ on: true }, { on: false, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([1, false]);
+      expect(calls.at(-1)).toBeUndefined();
+      expect(new Set(calls)).toEqual(new Set([undefined, call]));
     });
 
     it.each([

@@ -227,3 +227,54 @@ describe('a brownout', () => {
     expect(power.crowd([{ ...person, kind: 'dog' }])).toBe(false);
   });
 });
+
+describe('a line that a storm brings down', () => {
+  const cut = () => power.cut(post(0), [], start, false, { at: at(6) });
+  /** What the flash lights besides the lamps. */
+  const flash = () => power.lit([]);
+
+  it('flares up before the block goes dark', () => {
+    cut();
+    expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, headless: true }]);
+    power.tick(start + 150, false);
+    expect(flash()).toEqual([]);
+    power.tick(start + 240, false);
+    expect([flash().length, burns(0)]).toEqual([1, 2]);
+    power.tick(start + 700, false);
+    expect([flash().length, burns(0), burns(80)]).toEqual([0, 0, 0]);
+    power.tick(start + 10_000, false);
+    expect(watch(0, start + 10_000, start + 60_000, 100).pictures).toBe(0);
+  });
+
+  it('keeps the block dark until it is mended, whatever the hour and whoever clicks', () => {
+    cut();
+    let told = 0;
+    for (let now = start; now < start + 400_000; now += 500) told += +power.tick(now, false);
+    power.dawn(1);
+    expect(power.press(post(0), start + 400_000, false)).toBeUndefined();
+    expect([told, burns(0), power.mayCut(post(150))]).toEqual([0, 0, false]);
+    expect(power.repaired(start + 400_000, false)).toBe(true);
+    expect(power.repaired(start + 400_100, false)).toBe(false);
+    const { burned } = watch(0, start + 400_100, start + 409_000);
+    expect([burned.at(-1), power.outage, power.mayCut(post(0))]).toEqual([true, undefined, true]);
+  });
+
+  it('has the crew work by a lamp of their own', () => {
+    cut();
+    power.tick(start + 5000, false);
+    const { version } = power;
+    power.tend(true);
+    power.tend(true);
+    expect([power.version - version, flash()]).toMatchObject([1, [{ lng: at(6)[0], own: true }]]);
+    power.tend(false);
+    expect(flash()).toEqual([]);
+  });
+
+  it('is no matter for a crew when a visitor blew the fuse', () => {
+    power.cut(post(0), [], start, false);
+    expect(power.repaired(start + 5000, false)).toBe(false);
+    expect(power.repaired(start + 5000, false)).toBe(false);
+    power.dawn(1);
+    expect(power.repaired(start + 5000, false)).toBe(false);
+  });
+});

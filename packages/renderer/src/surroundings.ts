@@ -122,8 +122,13 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
     /** A streetlight went on or off. */
     | { kind: 'lamp'; on: boolean }
-    /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
-    | { kind: 'outage'; on: boolean; crowd: boolean }
+    /**
+     * The power of a block went out, or came back; `crowd`: with anyone near to say so. A storm that
+     * is the cause of it brings down the line there (storm/cuts.ts), which gives off `sparks` until
+     * it is mended.
+     */
+    | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
+    | { kind: 'sparks' }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works

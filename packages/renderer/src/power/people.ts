@@ -23,6 +23,7 @@ import {
 } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
+import { DUSK } from './lamps';
 import { orderAt, outAt, OUTAGE, type Outage } from './outage';
 
 type LngLat = readonly [number, number];
@@ -55,10 +56,15 @@ const DOORS = {
   sought: 1.5,
   opens: [2, 5],
   home: [2, 6],
+  /** Nobody stands in a storm for long: they look so long, and come again when the light is back. */
+  looks: [18, 30],
+  again: [0.3, 1.5],
+  last: [6, 9],
   bubble: 2.5,
 } as const;
 const WALK = DOORS.inside + DOORS.outside;
-const OVER = DOORS.home[1] + WALK / DOORS.pace;
+/** How long after the light began to come back the last of them is indoors, s. */
+const overAfter = ({ fault }: Outage) => (fault ? DOORS.last : DOORS.home)[1] + WALK / DOORS.pace;
 
 type Reaction = Feel & { after: number };
 /** How those who are out take it, so many seconds later. */
@@ -80,7 +86,10 @@ const free = (a: VisibleAgent) =>
   a.kind === 'person' &&
   !(a.event || a.prop || a.line || a.vehicle || a.aboard || a.peddler || a.candle);
 
-/** `agents` with a light in the hands of some. `lit` is who has one, and keeps it wherever they go. */
+/**
+ * `agents` with a light in the hands of some. `lit` is who has one, and keeps it wherever they go;
+ * a storm's dark lasts so long that whoever is out of sight has to make room for others.
+ */
 function withLights(
   agents: readonly VisibleAgent[],
   outage: Outage,
@@ -89,7 +98,8 @@ function withLights(
   lit: Set<number>,
 ): VisibleAgent[] {
   const { id, since, back } = outage;
-  return agents.map((agent) => {
+  const here = new Set<number>();
+  const joined = agents.map((agent) => {
     const who = agent.inspectionId ?? agent.drawSeed;
     if (who === undefined || !free(agent)) return agent;
     const [dice, turn] = [sample(who, id, 1), sample(who, id, 2)];
@@ -103,9 +113,12 @@ function withLights(
     )
       lit.add(who);
     if (!lit.has(who)) return agent;
+    here.add(who);
     if (back !== undefined && now >= back + 1000 * between(LIGHTS.off, turn)) return agent;
     return handed(agent, who, rain >= LIGHTS.rain || dice < LIGHTS.share / 2);
   });
+  if (outage.fault) for (const who of lit) if (!here.has(who)) lit.delete(who);
+  return joined;
 }
 
 /** Someone who comes out of their house, by the wall nearest to the lamp. */
@@ -186,27 +199,48 @@ export function neighborsOf(
 
 /** A neighbor on their way out or in, or standing before their door. */
 type Out = { neighbor: Neighbor; agent: VisibleAgent; stands: boolean };
+/** When a neighbor comes out and when they turn to go in again, ms: each of the times they do. */
+function visitsOf(
+  { id, since, back, fault }: Outage,
+  seed: number,
+): [opens: number, home: number][] {
+  const after = (from: number, seconds: readonly [number, number], tag: number) =>
+    from + 1000 * between(seconds, sample(seed, id, tag));
+  const opens = after(since, DOORS.opens, 3);
+  const wet = fault ? after(opens, DOORS.looks, 6) : Infinity;
+  if (back === undefined) return [[opens, wet]];
+  // With the power back before they are at the door, they stay in.
+  if (back < opens) return [];
+  if (back < wet) return [[opens, after(back, DOORS.home, 4)]];
+  const indoors = wet + (1000 * WALK) / DOORS.pace;
+  return [
+    [opens, wet],
+    [Math.max(indoors, after(back, DOORS.again, 3)), after(back, DOORS.last, 4)],
+  ];
+}
 /** Those of the neighbors who are out at `now`. */
 function steppedOut(
   neighbors: readonly Neighbor[],
-  { id, since, back }: Outage,
+  outage: Outage,
   now: number,
   rain: number,
+  dark: boolean,
 ): Out[] {
+  const { id, back } = outage;
   const waves = back !== undefined && now >= back + 1000 * JOY.after;
   return neighbors.flatMap((neighbor) => {
     const { door, out, seed } = neighbor;
-    const opens = since + 1000 * between(DOORS.opens, sample(seed, id, 3));
-    const home =
-      back === undefined ? Infinity : back + 1000 * between(DOORS.home, sample(seed, id, 4));
-    // With the power back before they are at the door, they stay in.
-    if (now < opens || (back !== undefined && back < opens)) return [];
+    const visit = visitsOf(outage, seed)
+      .filter(([opens]) => now >= opens)
+      .at(-1);
+    if (!visit) return [];
+    const [opens, home] = visit;
     const gone = Math.max(0, now - home) / 1000;
     const way =
       Math.min(WALK, ((Math.min(now, home) - opens) / 1000) * DOORS.pace) - gone * DOORS.pace;
     if (way <= 0) return [];
     const stands = way === WALK;
-    const torch = rain >= LIGHTS.rain || sample(seed, id, 1) < 0.5;
+    const torch = dark && (rain >= LIGHTS.rain || sample(seed, id, 1) < 0.5);
     const at = (meters: number): [number, number] => [
       door[0] + out[0] * meters,
       door[1] + out[1] * meters,
@@ -233,7 +267,7 @@ function steppedOut(
       people: [look],
       drawSeed: drawSeedOf(seed, 0),
     };
-    return [{ neighbor, agent: handed(agent, seed, torch), stands }];
+    return [{ neighbor, agent: dark ? handed(agent, seed, torch) : agent, stands }];
   });
 }
 
@@ -241,6 +275,8 @@ function steppedOut(
 export type OutageScene = {
   now: number;
   rain: number;
+  /** 1 by day, 0 in the dark. A storm may take the power by day, when nobody needs a light. */
+  daylight: number;
   /** The city's local time, minutes past midnight. */
   minutes: number;
   /** The loaded tiles around. */
@@ -250,6 +286,8 @@ export type OutageScene = {
 /** The people of one brownout, until a moment after its power is back. */
 export class OutageCrowd {
   readonly id: number;
+  /** Whether anyone has a light in their hands just now. */
+  lights = false;
   private readonly lit = new Set<number>();
   private neighbors: readonly Neighbor[] | undefined;
   /** Woken by it. */
@@ -276,11 +314,12 @@ export class OutageCrowd {
   join(
     agents: readonly VisibleAgent[],
     current: Outage | undefined,
-    { now, rain, minutes, tiles }: OutageScene,
+    { now, rain, daylight, minutes, tiles }: OutageScene,
   ): VisibleAgent[] | undefined {
     const outage = (this.outage = current ?? this.outage);
     const { lamp, since, back } = outage;
-    if (back === undefined ? !current : now >= back + 1000 * OVER) return;
+    const dark = 1 - daylight >= DUSK;
+    if (back === undefined ? !current : now >= back + 1000 * overAfter(outage)) return;
     const how = back === undefined ? DISMAY : JOY;
     if (this.took !== how && now >= (back ?? since) + 1000 * how.after) {
       this.took = how;
@@ -290,9 +329,11 @@ export class OutageCrowd {
       this.neighbors = neighborsOf(outage, tiles, minutes);
       this.late = lateAt(minutes);
     }
-    const out = steppedOut(this.neighbors ?? [], outage, now, rain);
+    const out = steppedOut(this.neighbors ?? [], outage, now, rain, dark);
     for (const { neighbor, agent, stands } of out) if (stands) this.speak(neighbor, agent);
-    return [...withLights(agents, outage, now, rain, this.lit), ...out.map(({ agent }) => agent)];
+    const joined = dark ? withLights(agents, outage, now, rain, this.lit) : [...agents];
+    this.lights = dark && (out.length > 0 || this.lit.size > 0);
+    return [...joined, ...out.map(({ agent }) => agent)];
   }
 
   private speak(neighbor: Neighbor, { lng, lat }: VisibleAgent) {

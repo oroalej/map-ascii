@@ -41,6 +41,7 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('firetruck')).toBe('fireHorn');
   expect(horn('garbagetruck')).toBe('truckHorn');
   expect(horn('roller')).toBe('carHorn');
+  expect(horn('linetruck')).toBe('truckHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -225,6 +226,17 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
   expect(names(outage(false, false))).toEqual(['hum']);
   for (const on of [true, false])
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
+});
+
+it('has a line come down with a bang, before the block goes dark', () => {
+  const outage = (on: boolean) =>
+    answer({ kind: 'outage', on, crowd: true, cause: 'storm', ...at });
+  expect(names(outage(true))).toEqual(['bang', 'clunk', 'aww']);
+  const after = outage(true).map(({ after = 0 }) => after);
+  expect(after).toEqual([...after].sort((a, b) => a - b));
+  expect(new Set(after).size).toBe(3);
+  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  expect(names(answer({ kind: 'sparks', ...at }))).toEqual(['arc']);
 });
 
 it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {

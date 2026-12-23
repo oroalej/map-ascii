@@ -40,6 +40,12 @@ const AFTER_MS = 8000;
 const AWAY_MS = 2000;
 /** Whoever is this near to the lamp it began at makes themselves heard, m. */
 const CROWD_M = 60;
+/**
+ * A line that comes down flares up and lights the street this far round it, m: it does at first, and
+ * at each of `turns`, ms, it stops or starts again. The dark follows `dark` ms after the first spark.
+ */
+const FLARE = { reach: 26, turns: [120, 210, 560], dark: 250 } as const;
+const flares = (ms: number) => FLARE.turns.filter((at) => ms >= at).length;
 /** How often a front or a blink is another picture, ms. */
 const STEP_MS = 50;
 /** When the first room lights a candle and when the last one does, ms, and how many do in the end. */
@@ -59,6 +65,27 @@ function wiredAt(fixture: StreetFixture): LngLat | undefined {
   if (record.kind !== 'light-string') return undefined;
   const { from, to } = record;
   return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+}
+
+/** How far the lamp of whoever mends it shines, m. */
+const WORK_LIGHT = 13;
+/** A light at a line that is down, on all that is within `reach` m of it. */
+function lightAt(at: LngLat, reach: number): VisibleLamp {
+  const { from } = localMetricProjection(at);
+  const here: [number, number] = [at[0], at[1]];
+  return {
+    lng: at[0],
+    lat: at[1],
+    center: here,
+    pool: here,
+    east: from([reach, 0]),
+    north: from([0, reach]),
+    // White, and on the roofs as well.
+    state: LampState.flood,
+    seed: 0,
+    headless: true,
+    own: true,
+  };
 }
 
 export class Power {
@@ -99,9 +126,10 @@ export class Power {
     const { outage, now } = this;
     let step = 0;
     if (outage) {
-      const { since, back } = outage;
+      const { since, back, fault } = outage;
       step = pictures(now - since, OUTAGE.darkMs) + markOf(this.candles());
       if (back !== undefined) step += pictures(now - back, this.front(outage));
+      if (fault) step += flares(now - fault.since);
     }
     for (const { since } of this.switched) step += blinks(now - since);
     return step;
@@ -157,7 +185,9 @@ export class Power {
   press({ base: at }: LampFixture, now: number, still: boolean) {
     const { outage } = this;
     if (outage && outAt(outage, at, now)) {
-      if (outage.back !== undefined || now - outage.since < GRACE_MS) return undefined;
+      // What a storm did is for the crew.
+      if (outage.fault || outage.back !== undefined || now - outage.since < GRACE_MS)
+        return undefined;
       this.restore(now, still);
       return 'back';
     }
@@ -175,17 +205,40 @@ export class Power {
     return lamp.on ? 'on' : 'off';
   }
 
-  /** Take the power of the block round a lamp, by the streets of the tiles about it. */
-  cut(lamp: LampFixture, tiles: readonly StreetTile[], now: number, still: boolean) {
+  /**
+   * Take the power of the block round a lamp, by the streets of the tiles about it. With a `line` that
+   * a storm brought down there it stays away until it is `repaired`.
+   */
+  cut(
+    lamp: LampFixture,
+    tiles: readonly StreetTile[],
+    now: number,
+    still: boolean,
+    line?: { at: LngLat },
+  ) {
     this.outage = {
       id: ++this.count,
       lamp: lamp.base,
       block: blockAround({ at: lamp.base, center: lamp.roadCenter }, tiles),
-      since: still ? now - OUTAGE.darkMs : now,
+      since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
+      ...(line && { fault: { at: line.at, since: now } }),
     };
-    this.until = now + LASTS_MS;
+    this.until = line ? Infinity : now + LASTS_MS;
     this.candlesFrom = still ? -Infinity : now;
     this.changed(now);
+  }
+  /** Whether the crew is at the line just now. */
+  tend(works: boolean) {
+    const fault = this.outage?.fault;
+    if (!fault || !!fault.tended === works) return;
+    fault.tended = works;
+    this.changed(this.now);
+  }
+  /** The line a storm brought down is up again. Whether the light comes back for that. */
+  repaired(now: number, still: boolean): boolean {
+    if (!this.outage?.fault || this.outage.back !== undefined) return false;
+    this.restore(now, still);
+    return true;
   }
   private restore(now: number, still: boolean) {
     this.outage!.back = still ? now - this.front(this.outage!) : now;
@@ -197,10 +250,10 @@ export class Power {
     this.outage = undefined;
     this.changed(this.now);
   }
-  /** By day no streetlight burns, and by the next dusk they all do again. */
+  /** By day no streetlight burns, and by the next dusk they all do again; but a line that is down is down. */
   dawn(daylight: number) {
     if (1 - daylight >= DUSK) return;
-    this.end();
+    if (!this.outage?.fault) this.end();
     if (!this.switched.length) return;
     this.switched = [];
     this.changed(this.now);
@@ -210,7 +263,7 @@ export class Power {
   lit(lamps: readonly VisibleLamp[]): readonly VisibleLamp[] {
     const { outage, now } = this;
     if (!outage && !this.switched.length) return lamps;
-    return lamps.flatMap((lamp) => {
+    const burning = lamps.flatMap((lamp) => {
       const at = [lamp.lng, lamp.lat] as const;
       const wired = !lamp.own && lamp.state !== LampState.candle;
       const order = outage && wired ? orderAt(outage.block, at) : 0;
@@ -226,6 +279,11 @@ export class Power {
       if (!switched.on || blinksDark(now - switched.since)) return [];
       return [{ ...lamp, state: LampState.working }];
     });
+    const fault = outage?.fault;
+    if (fault?.tended) burning.push(lightAt(fault.at, WORK_LIGHT));
+    else if (fault && flares(now - fault.since) % 2 === 0)
+      burning.push(lightAt(fault.at, FLARE.reach));
+    return burning;
   }
 
   /** The street hardware, with what stands dark marked `out`; itself while nothing does. */
