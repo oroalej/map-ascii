@@ -26,6 +26,7 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
+export { shadeGround } from './drawings/clouds';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { treesReady } from './drawings/trees';

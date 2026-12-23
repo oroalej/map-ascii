@@ -46,8 +46,9 @@ for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuf
 type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
 type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };
 export type AsciiTarget = {
-  /** What stands still, and that with whoever moves over it. */
+  /** What stands still, and that with the clouds' shadows and whoever moves over it. */
   ground: WebGLFramebuffer;
+  groundPicks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   picks: WebGLTexture;
   /** Takes it all off the GPU. */
@@ -123,6 +124,8 @@ export type AsciiFrame = {
   fresh: boolean;
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
   drawGround?: (grid: PickGrid) => void;
+  /** Copies them (a texture) into the bound picks under the clouds' shadows; false where there are none. */
+  shadeGround?: (grid: PickGrid, ground: WebGLTexture) => boolean;
   drawMoving?: (grid: PickGrid) => void;
   /** Whoever glides between those characters, over the printed map, with what the print is given. */
   printMoving?: (grid: PickGrid, given: Record<string, unknown>) => void;
@@ -150,6 +153,7 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
   return {
     ...all,
     ground: ground.framebuffer,
+    groundPicks: ground.picks,
     slots,
     release: () => {
       for (const { picks, framebuffer } of [ground, all]) {
@@ -236,11 +240,13 @@ export function asciiPass(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     frame.drawGround?.(at);
   }
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
-  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);
+  if (!frame.shadeGround?.(at, target.groundPicks)) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
+    gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  }
   frame.drawMoving?.(at);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);

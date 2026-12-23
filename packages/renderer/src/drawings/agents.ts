@@ -33,6 +33,7 @@ import { lifeCellBits, lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import { cloudUniforms } from './clouds';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -1555,6 +1556,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,
         ...showerUniforms(frame),
+        ...cloudUniforms(frame),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
       },

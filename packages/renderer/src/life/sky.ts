@@ -7,26 +7,39 @@ import type { WindNow } from './wind';
 /** Shared CPU/shader constants. The octave lattices tile the fixed meter wrap. */
 export const SKY = {
   wrap: 8192,
-  coarseCells: 20,
-  fineCells: 51,
-  coarseWeight: 0.65,
-  fineWeight: 0.35,
+  /** The clouds' shapes: patches some 340 m and 130 m across, */
+  coarseCells: 24,
+  fineCells: 61,
+  coarseWeight: 0.55,
+  fineWeight: 0.3,
+  /** and the bulges of 40 m and 16 m along their rims. */
+  rims: [
+    { cells: 197, weight: 0.1 },
+    { cells: 512, weight: 0.05 },
+  ],
   spellSeconds: 3 * 3600,
   wobbleSeconds: 40 * 60,
   wobbleWeight: 0.1,
   clearEdge: 0.32,
   cloudyEdge: 0.85,
   maxCover: 0.75,
-  softness: 0.25,
+  /** By day there are always so many: fair weather has its clouds too. */
+  fair: 0.3,
+  /**
+   * How wide a shadow's rim is, in the noise that makes the clouds: about 8 m on the ground. Any
+   * softer, and it would be a gradient nobody sees.
+   */
+  rim: 0.008,
   shadow: 0.22,
   moonLoss: 0.8,
-  speed: 6 / 0.7,
+  speed: 10 / 0.7,
   maxDt: 0.25,
   dirtyCover: 0.01,
   detailMin: 0.05,
   detailPixels: 4,
   coarsePurpose: utilitySeed('sky:coarse'),
   finePurpose: utilitySeed('sky:fine'),
+  rimPurpose: utilitySeed('sky:rim'),
 } as const;
 
 /** Dawn mist over paddies and water (`mistAmount`, shaders/glyph.ts `mistOver`). */
@@ -42,7 +55,7 @@ export const MIST = {
   /** The most of the ground's color it can hide. */
   alpha: 0.35,
   /** Of the clouds' drift speed. */
-  speed: 0.25,
+  speed: 0.15,
   /** Lattice cells per wrap: patches of about 160 m and 60 m. */
   coarseCells: 51,
   fineCells: 137,
@@ -72,20 +85,23 @@ const timeNoise = (seconds: number, period: number, seed: number): number => {
 };
 
 /**
- * One replacement point for future climate cover; depends only on the shown city moment, and on how
- * far a passing shower's clouds have closed the sky (`gathered`, showers.ts), up to overcast.
+ * One replacement point for future climate cover; depends only on the shown city moment, on how far
+ * a passing shower's clouds have closed the sky (`gathered`, showers.ts), up to overcast, and on the
+ * `daylight`, under which a few clouds always come up.
  */
-export function cloudCover(moment: Date, seed: number, gathered = 0): number {
+export function cloudCover(moment: Date, seed: number, gathered = 0, daylight = 0): number {
   const seconds = moment.getTime() / 1000;
   const spell = timeNoise(seconds, SKY.spellSeconds, utilitySeed('cover:spell', seed));
   const wobble = timeNoise(seconds, SKY.wobbleSeconds, utilitySeed('cover:wobble', seed));
-  const cover =
+  const cover = Math.max(
+    SKY.fair * daylight,
     SKY.maxCover *
-    smoothstep(
-      SKY.clearEdge,
-      SKY.cloudyEdge,
-      spell * (1 - SKY.wobbleWeight) + wobble * SKY.wobbleWeight,
-    );
+      smoothstep(
+        SKY.clearEdge,
+        SKY.cloudyEdge,
+        spell * (1 - SKY.wobbleWeight) + wobble * SKY.wobbleWeight,
+      ),
+  );
   return gathered < 1 ? cover + (1 - cover) * gathered : 1;
 }
 
@@ -128,14 +144,29 @@ export function skyNoise(meters: Meters, scale: number, seed: number): number {
   return top + (bottom - top) * fy;
 }
 
+/**
+ * How high the noise has to be for a cloud, so that `cover` is the share of the ground they shade:
+ * it is seldom far from its middle, so this bends at both ends.
+ */
+export function cloudLine(cover: number): number {
+  const bend = (share: number) => 0.17 * Math.max(0, 1 - share / 0.2) ** 3;
+  return 0.7 - 0.405 * cover + bend(cover) - bend(1 - cover);
+}
+
+/** How far a place is in a cloud's shadow, 0–1: all or nothing but for a narrow rim. */
 export function shadowAt(meters: Meters, cover: number, offset: Meters, seed: number): number {
   if (cover <= 0) return 0;
   if (cover >= 1) return 1;
   const at: Meters = [meters[0] - offset[0], meters[1] - offset[1]];
   const noise =
     skyNoise(at, SKY.coarseCells, seed ^ SKY.coarsePurpose) * SKY.coarseWeight +
-    skyNoise(at, SKY.fineCells, seed ^ SKY.finePurpose) * SKY.fineWeight;
-  return smoothstep(1 - cover, 1 - cover + SKY.softness, noise);
+    skyNoise(at, SKY.fineCells, seed ^ SKY.finePurpose) * SKY.fineWeight +
+    SKY.rims.reduce(
+      (sum, { cells, weight }) => sum + skyNoise(at, cells, seed ^ SKY.rimPurpose) * weight,
+      0,
+    );
+  const line = cloudLine(cover);
+  return smoothstep(line - SKY.rim, line + SKY.rim, noise);
 }
 
 /**
@@ -196,8 +227,15 @@ float skyNoise(vec2 meters, int size, uint seed) {
 float cloudShadow(vec2 meters, float cover, uint seed) {
   if (cover <= 0.0) return 0.0;
   if (cover >= 1.0) return 1.0;
+  vec2 bend = max(1.0 - vec2(cover, 1.0 - cover) / 0.2, 0.0);
+  bend *= bend * bend * 0.17;
+  float line = 0.7 - 0.405 * cover + bend.x - bend.y; // cloudLine
   float noise = skyNoise(meters, ${SKY.coarseCells}, seed ^ ${SKY.coarsePurpose}u) * ${SKY.coarseWeight} +
     skyNoise(meters, ${SKY.fineCells}, seed ^ ${SKY.finePurpose}u) * ${SKY.fineWeight};
-  return smoothstep(1.0 - cover, 1.0 - cover + ${SKY.softness}, noise);
+  // Well inside or outside of it, no bulge of the rim matters.
+  if (noise > line + ${SKY.rim}) return 1.0;
+  if (noise < line - ${SKY.rim + SKY.rims.reduce((sum, { weight }) => sum + weight, 0)}) return 0.0;
+  noise += ${SKY.rims.map(({ cells, weight }) => `skyNoise(meters, ${cells}, seed ^ ${SKY.rimPurpose}u) * ${weight}`).join(' + ')};
+  return smoothstep(line - ${SKY.rim}, line + ${SKY.rim}, noise);
 }
 `;

@@ -89,7 +89,7 @@ import { folklorePass } from './folklore-pass';
 import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
-import { solarPosition } from './life/sun';
+import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
 import { showerAt, showerChance } from './life/showers';
@@ -726,7 +726,8 @@ describe('live motion preference', () => {
     const seed = skyAnchor([-1, -1, 1, 1]).seed;
     const check = () => {
       const call = vi.mocked(glyphPass).mock.calls.at(-1)!;
-      const expected = cloudCover(date, seed);
+      const day = daylight(solarPosition(date, 0, 0).altitude);
+      const expected = cloudCover(date, seed, 0, day);
       expect(call[11]!.cloudCover).toBe(expected);
       expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * (1 - SKY.moonLoss * expected), 10);
       expect(call[11]!.rain).toBe(0);
@@ -747,7 +748,7 @@ describe('live motion preference', () => {
     atlas.setLife({ time: 720 });
     draw(2200);
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover).toBe(
-      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed),
+      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed, 0, 1),
     );
   });
   it('keeps ordinary agents when Wind or Time changes clear folklore', async () => {
