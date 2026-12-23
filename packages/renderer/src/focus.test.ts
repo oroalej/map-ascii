@@ -51,6 +51,7 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
     lifeFocusOf({ ...base, prop: 'works', works: { kind, length: 1, width: 1 } });
   expect([thing('cone'), thing('sack')]).toEqual(['works', 'traffic']);
   expect(lifeFocusOf({ ...base, work: 'dig' })).toBe('works');
+  expect(lifeFocusOf({ ...base, work: 'dig', builds: true })).toBe('construction');
   expect(lifeFocusOf({ ...base, work: 'load' })).toBe('people');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'roller' })).toBe('works');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'garbagetruck' })).toBe('traffic');

@@ -391,6 +391,16 @@ export function legendEntries(
       color: thing(WORKS.cone),
       colors: [WORKS.cone, WORKS.pit, WORKS.soil].map(thing),
     });
+  if (life && inView && has('construction'))
+    simulated({
+      id: 'life:construction',
+      classes: [],
+      label: 'Construction site (simulated)',
+      // Its crane, the building and the fence.
+      glyphs: 'X#+',
+      color: thing(WORKS.crane),
+      colors: [WORKS.crane, WORKS.building, WORKS.hut].map(thing),
+    });
   if (life && inView && has('kites'))
     simulated({
       id: 'life:kites',
@@ -628,6 +638,7 @@ export function legendEntries(
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
     if (entry.id === 'life:works') life.push('works');
+    if (entry.id === 'life:construction') life.push('construction');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

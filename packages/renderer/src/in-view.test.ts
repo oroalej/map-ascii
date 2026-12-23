@@ -137,6 +137,14 @@ it('sees road works while there is a pit or a cone, but not for a bag or an old 
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
 });
 
+it('sees a construction site by whoever and whatever belongs to it', () => {
+  const works = { kind: 'hut', length: 1, width: 1 } as const;
+  const hut = agent(30, 30, 'person', { prop: 'works', works, builds: true });
+  const crew = agent(32, 30, 'person', { work: 'dig', builds: true });
+  for (const there of [hut, crew])
+    expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['construction']);
+});
+
 it('sees a kite over the trees, but not by its string alone', () => {
   const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
   const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });
