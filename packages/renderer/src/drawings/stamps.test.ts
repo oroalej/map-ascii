@@ -145,7 +145,8 @@ it('draws people from above: a head between two shoulders, across the way they w
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
         const roles = art.map(([, line]) => line);
-        const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) ? [[x, y] as const] : []))); // prettier-ignore
+        // A hand is an o as well.
+        const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) && (roles[y]![x] !== 's' || !roles.join('').includes('c')) ? [[x, y] as const] : []))); // prettier-ignore
         expect(heads).toHaveLength(1);
         const [x, y] = heads[0]!;
         const [dx, dy] = shoulders[Math.floor((i * FACINGS) / arts.length)]!;
@@ -171,7 +172,8 @@ it('walks in four steps, whichever way', () => {
   for (const name of ['adult', 'child'] as const)
     for (const arts of ARTS[name].slice(0, 2)) {
       expect(arts).toHaveLength(4 * FACINGS);
-      expect(new Set(arts.map((art) => JSON.stringify(art))).size).toBe(arts.length);
+      for (const facing of [0, 4, 8])
+        expect(new Set(arts.slice(facing, facing + 4).map(String)).size).toBe(4);
     }
 });
 

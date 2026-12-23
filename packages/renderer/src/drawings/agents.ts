@@ -12,7 +12,7 @@ import { CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_STRIDE, sample } from '../life/exhaust';
-import { FIGURE_SIZE_M, PAINT_NONE, SHIRT_PAINTS, type PersonLook } from '../life/people';
+import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
@@ -262,26 +262,26 @@ function forget() {
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
 const ownOf = (id: number | undefined, tag: number) => (id === undefined ? 0 : sample(id, tag, 11));
 
-/** Hair: black, two browns and gray, all light enough for the night. */
-const HAIRS = [0x7d7a80, 0x7d7a80, 0x8a7060, 0xa87f5c, 0xb9b4ac];
-const GRAY = 0xd2cec6;
-const STRAW = 0xecd391;
+/** Hair: nearly black, reddish and brown, only as light as the night needs. */
+const HAIRS = [0x5c4640, 0x5c4640, 0x6e5140, 0x7a4636, 0x8a6240];
+const GRAY = 0xb8bcc4;
+const STRAW = 0xf0c040;
+/** Caps and headscarves. */
+const CAPS = [Paint.red, Paint.blue, Paint.green, Paint.orange, Paint.pink];
 /** Trousers and skirts: denim, khaki, gray, brown, wine, green. */
 const LEGS = [0x86a8dc, 0x86a8dc, 0xd6bf94, 0xaab0ba, 0xb08a68, 0xd08a94, 0x9dbb8e];
 /** What people wear or hold: a bit each, laid over them in this order. */
 const WORN = {
-  long: 1,
-  cap: 2,
-  hat: 4,
-  backpack: 8,
-  bag: 16,
-  cane: 32,
-  phone: 64,
-  candle: 128,
-  'pole-buckets': 256,
-  basket: 512,
-  'head-tray': 1024,
-  'chest-tray': 2048,
+  hat: 1,
+  backpack: 2,
+  bag: 4,
+  cane: 8,
+  phone: 16,
+  candle: 32,
+  'pole-buckets': 64,
+  basket: 128,
+  'head-tray': 256,
+  'chest-tray': 512,
 } as const satisfies Record<Worn, number>;
 /** What can still be told from further away. */
 const TELLING = ~(WORN.candle - 1);
@@ -540,20 +540,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     let worn: number = load | (flags & Flag.candle ? WORN.candle : 0);
     let crown = HAIRS[Math.floor(ownOf(who, 1) * HAIRS.length)]!;
     const [head, pack] = [ownOf(who, 2), ownOf(who, 3)];
+    // Never the color of the shirt.
+    let which = Math.floor(ownOf(who, 1) * CAPS.length);
+    if (CAPS[which] === paint) which = (which + 1) % CAPS.length;
+    const cap = paintOf(CAPS[which]);
     if (kind === 'elder') {
       crown = GRAY;
       worn |= WORN.cane;
     } else if (!child && head < (load ? 0.4 : 0.08)) {
       crown = STRAW;
       worn |= load === WORN['head-tray'] ? 0 : WORN.hat;
-    } else if (kind === 'worker' || head < 0.22) {
-      crown = paintOf(SHIRT_PAINTS[Math.floor(ownOf(who, 1) * SHIRT_PAINTS.length)]);
-      worn |= WORN.cap;
-    } else if (head > 0.5) {
-      worn |= WORN.long;
-      // A headscarf.
-      if (head > 0.94) crown = paintOf(SHIRT_PAINTS[Math.floor(ownOf(who, 1) * 8)]);
-    }
+    } else if (kind === 'worker' || head < 0.25) crown = cap;
     if (kind === 'worker') worn |= WORN.bag;
     else if (!load && !seated && !aboard)
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;

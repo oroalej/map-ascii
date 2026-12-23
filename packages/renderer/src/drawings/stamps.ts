@@ -371,8 +371,7 @@ const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 /** A drawing, and beside it what its characters are (`ROLES`). */
 export type Art = readonly (readonly [string, string])[];
 /** What someone wears or holds, laid over them (`layered`). */
-export type Worn =
-  'long' | 'cap' | 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
+export type Worn = 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
 export type FigureName =
   | PersonFigure
   | 'idle'
