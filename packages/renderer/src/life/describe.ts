@@ -77,6 +77,7 @@ const works: Record<WorksThing['kind'], string> = {
 export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.fieldLabel) return agent.fieldLabel;
   if (agent.works) return `${works[agent.works.kind]} (simulated)`;
+  if (agent.branch) return 'Fallen branch (simulated)';
   if (agent.line || agent.prop) return null;
   if (agent.peddler) return `${agent.peddler.label} (simulated)`;
   let name = kinds[agent.kind];

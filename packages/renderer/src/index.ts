@@ -293,6 +293,7 @@ import { GpuTimer } from './gpu-timer';
 import type { LampFixture, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
+import type { Breaking } from './touch/branch';
 import type { Chickens } from './touch/chickens';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
@@ -1587,6 +1588,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
   };
+  /** The trees that lose a branch in a storm. */
+  let breaking: Breaking | undefined;
   /** The chickens beside the houses. */
   let chickens: Chickens | undefined;
   /** The frame's agents with the wild ones after them, for a cursor there (wildlife/scene.ts). */
@@ -1914,6 +1917,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       easeLife();
       drawnLife = posed().view;
+      // Only in a wind that breaks them.
+      const broken =
+        wind.strength > 1 && drawnLife
+          ? breaking?.touches(drawnLife.agents, { zoom: camera.zoom, wind })
+          : undefined;
+      if (broken?.length) touches!.add(broken, at);
       // What is no agent doesn't wait for them.
       const latest = lifeView();
       for (const { tap, action, reply, went, note } of taps.consume(
@@ -3053,6 +3062,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // Whom the pointer holds already stays there.
             glide.accept(lifeView(), lifePause.time);
             touches = new touch.Touches();
+            breaking = new touch.Breaking();
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
             lights = new touch.TrafficLights();

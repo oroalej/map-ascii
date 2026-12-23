@@ -93,6 +93,7 @@ export type SoundingAgent = Pick<
   | 'bird'
   | 'people'
   | 'prop'
+  | 'branch'
   | 'event'
   | 'line'
   | 'beacon'

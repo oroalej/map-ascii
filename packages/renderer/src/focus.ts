@@ -23,12 +23,14 @@ const groups = [
   'kites',
   'chickens',
   'works',
+  'branches',
 ] as const;
 
 /** What a crew does where a street is dug up. */
 const DIGGING: readonly (string | undefined)[] = ['dig', 'drill', 'rake', 'lean', 'stop', 'go'];
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
+  if (agent.branch) return 'branches';
   if (agent.kite || agent.line?.layer?.string) return 'kites';
   // A level crossing's barrier is a line too, over the road and not the water.
   if (agent.line?.layer) return 'traffic';

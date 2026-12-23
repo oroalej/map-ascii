@@ -1259,6 +1259,25 @@ describe('buildTileGeometry', () => {
     expect(built(15, river).shoreTrees).toBeUndefined();
   });
 
+  it('tells the simulation which trees stand by a street', () => {
+    const tree = feature(1, { id: 'osm:node/1', class: 'tree', crown: 8, height: 8 }, [
+      [[1000, 1000]],
+    ]);
+    const street = (y: number) =>
+      feature(2, { id: 'osm:way/2', class: 'road_minor', width_m: 6 }, [
+        [
+          [500, y],
+          [1500, y],
+        ],
+      ]);
+    const built = (y: number) =>
+      buildTileGeometry({ map: layer([tree, street(y)]) }, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16); // prettier-ignore
+    const near = built(1030);
+    expect([...near.life.roadTrees!.slice(0, 2)]).toEqual([1000, 1000]);
+    expect(transferables(near)).toContain(near.life.roadTrees!.buffer);
+    expect(built(4000).life).not.toHaveProperty('roadTrees');
+  });
+
   it('adds no strips without a tile address or a width', () => {
     const road = feature(2, { id: 'osm:way/21', class: 'road_mid', width: 10 }, [
       [

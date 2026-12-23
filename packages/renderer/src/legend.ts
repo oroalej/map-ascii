@@ -185,6 +185,8 @@ const FROG = 0x8fdc4c;
 const PUDDLE = '#7394b3';
 /** The muddy water of a flood there, where it is not deep. */
 const FLOOD = '#cca878';
+/** The leaves of a branch that a storm broke off (drawings/branch.ts). */
+const LEAVES = '#7fc24b';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
@@ -401,6 +403,14 @@ export function legendEntries(
       label: 'Kites (simulated)',
       glyphs: '<+>~',
       color: thing(theme.vehiclePaints[Paint.red]!),
+    });
+  if (life && inView && has('branches'))
+    simulated({
+      id: 'life:branches',
+      classes: [],
+      label: 'Fallen branches (simulated)',
+      glyphs: '==-<%&',
+      color: LEAVES,
     });
   if (life && inView && has('fish'))
     simulated({
@@ -639,6 +649,7 @@ export function legendEntries(
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
     if (entry.id === 'life:works') life.push('works');
+    if (entry.id === 'life:branches') life.push('branches');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

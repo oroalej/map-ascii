@@ -960,6 +960,53 @@ it('flies a kite and its string over the trees and roofs, with the child under t
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
 });
 
+it('has a branch fall over everybody, and lie under them, lit up by itself', () => {
+  const branch = (over: Partial<NonNullable<VisibleAgent['branch']>> = {}) =>
+    agent(0, 0, {
+      ...{ kind: 'vehicle', prop: 'branch', drawSeed: 7 },
+      branch: {
+        ...{ length: 5, width: 2.4, seed: 7, fallen: 1, withered: 0 },
+        ...{ tree: at(0, 8), crown: 4, ...over },
+      },
+    });
+  const people = agent(0.5, 0, { people: [{ figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  for (const zoom of [18.5, 19.5, 21]) {
+    const frame = (it: VisibleAgent) => frameOf([it, people], { camera: { ...camera, zoom } });
+    const [lies, walks, ...rest] = draw(frame(branch()));
+    expect(rest).toEqual([]);
+    expect(lies!.flags & CellBit.bird, `${zoom}`).toBe(0);
+    const px = 1 / metersPerCssPx({ ...camera, zoom });
+    expect(lies!.cols * 7).toBeGreaterThan(4.5 * px);
+    expect(walks!.cols).toBeLessThan(lies!.cols);
+    // On its way down it is smaller, over the crowns, and over whoever is under it.
+    const [below, falls] = draw(frame(branch({ fallen: 0.2 })));
+    expect(below).toMatchObject({ cols: walks!.cols, rows: walks!.rows });
+    expect(falls!.flags & CellBit.bird).toBeTruthy();
+    expect(falls!.cols).toBeLessThan(lies!.cols);
+  }
+  const lit = (group: 'branches' | 'traffic' | 'people') =>
+    draw(frameOf([branch()], {}, { focused: true, heldLife: new Set([group]) })).every(
+      ({ flags }) => flags & Flag.held,
+    );
+  expect([lit('branches'), lit('traffic'), lit('people')]).toEqual([true, false, false]);
+});
+
+it('has those who haul something hold on to it with both hands', () => {
+  const pair = (work?: 'haul') =>
+    agent(0, 0, {
+      ...(work && { work }),
+      people: [-0.5, 0.5].map((lateral) => ({ figure: 'adult', paint: 3, lateral, back: 0, flap: 1 })), // prettier-ignore
+    });
+  const drawnAs = (work?: 'haul') => {
+    stamps.length = 0;
+    expect(draw(frameOf([pair(work)]))).toHaveLength(2);
+    return [...stamps];
+  };
+  const [walks, hauls] = [drawnAs(), drawnAs('haul')];
+  expect(hauls.length).toBeGreaterThan(0);
+  expect(hauls).not.toEqual(walks);
+});
+
 it('has a kite in the hand, or hardly off it, beside the child and never on top of them', () => {
   /** What is drawn of one, within the margin that a bare one doesn't clear. */
   const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>

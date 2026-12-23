@@ -40,6 +40,7 @@ import {
   personByte,
   type PersonLook,
 } from './people';
+import type { FallenBranch } from './branches';
 import type { LifeLineShape, VisibleAgent } from './simulate';
 import type { WorksThing } from './street-works';
 import type { Sun } from './sun';
@@ -51,6 +52,7 @@ import {
   type LonePlacement,
 } from './group-placement';
 import {
+  Paint,
   PART_GLYPHS,
   planPart,
   stepGlyph,
@@ -1000,7 +1002,8 @@ function drawAgent(
   { parts }: LifeGlyphs,
 ): number {
   const { cols, rows, toCell } = grid;
-  if (agent.line) return drawLine(out, grid, agent.line, glyphIndex) ? 1 : 0;
+  const line = agent.branch ? limbLine(agent, agent.branch) : agent.line;
+  if (line) return drawLine(out, grid, line, glyphIndex) ? 1 : 0;
   const [col, row] = toCell(agent.lng, agent.lat);
   if (agent.peddler && isPeddlerCart(agent.peddler.prop) && agent.ahead && agent.side) {
     const spec = VEHICLES[agent.peddler.prop],
@@ -1844,6 +1847,18 @@ function stamp(
   )
     casters.add(cx, cy, ax, ay, sx, sy, hl, spec.width / 2, spec.height);
   return any;
+}
+
+/** A branch on the street, from its butt to the tips of its twigs. */
+function limbLine({ lng, lat, ahead }: VisibleAgent, { length }: FallenBranch): LifeLineShape {
+  const at = (far: number): [number, number] =>
+    ahead ? [lng + (ahead[0] - lng) * far, lat + (ahead[1] - lat) * far] : [lng, lat];
+  return {
+    points: [at(-length / 2), at(length / 2)],
+    paints: [Paint.green],
+    short: true,
+    layer: { cls: lifeClassFor.vehicle, bit: CellBit.vehicle },
+  };
 }
 
 /**

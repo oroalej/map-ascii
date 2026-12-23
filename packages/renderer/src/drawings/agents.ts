@@ -19,6 +19,7 @@ import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
+import type { FallenBranch } from '../life/branches';
 import { BOOM } from '../life/line-repair';
 import type { VisibleAgent } from '../life/simulate';
 import type { StreetWork, WorksThing } from '../life/street-works';
@@ -39,6 +40,7 @@ import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
+import { BRANCH, branchColors, branchStamp } from './branch';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -74,11 +76,11 @@ import { deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf, type Ripple } from 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
 /**
- * Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground, and
- * a kite in someone's hand is down there with them.
+ * Whether an agent is over the trees and everybody: a bird or a kite, or a branch on its way down. A
+ * chicken keeps to the ground, and a kite in someone's hand is down there with them.
  */
-export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
-  kind === 'bird' && !fowl && !kite?.held;
+export const isAloft = ({ kind, fowl, kite, branch }: VisibleAgent) =>
+  branch ? branch.fallen < 1 : kind === 'bird' && !fowl && !kite?.held;
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -876,6 +878,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       step = aboard ? stroke : flap;
     const waits = rest > WAITS;
     if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
+    else if (work === 'haul') drawn = child || aboard ? drawn : 'haul';
     else if (work) [drawn, step] = ['idle', WORK[work].pose];
     else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
@@ -908,7 +911,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
-    const does = work && labor(work, who, x, y);
+    const does = work && work !== 'haul' ? labor(work, who, x, y) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn);
     does?.();
     aside = 0;
@@ -927,7 +930,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
    * Turns whoever works on the street to what they do just now, and returns what draws the tool in
    * their hands over them, in the same characters.
    */
-  const labor = (work: StreetWork, who: number, x: number, y: number) => {
+  const labor = (work: keyof typeof WORK, who: number, x: number, y: number) => {
     const { rate, pose, does } = WORK[work];
     const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
     const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;
@@ -1382,6 +1385,30 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     below = false;
   };
 
+  /** What a storm broke off a tree: smaller while it comes out of the crown, and drier by and by. */
+  const limb = (agent: VisibleAgent, branch: FallenBranch, x: number, y: number) => {
+    const { seed, length, width, fallen, withered } = branch;
+    const grown = fallen < 1 ? 0.55 + 0.15 * Math.floor(fallen * 3) : 1;
+    const dried = Math.floor(withered * BRANCH.steps) / BRANCH.steps;
+    course = courseOf(agent);
+    const way = wayOf(32);
+    course = undefined;
+    // Everybody else goes over it.
+    below = true;
+    add(
+      `branch${seed}/${way}/${grown}/${dried}`,
+      () => {
+        const whole = { seed, length: length * grown, width: width * grown };
+        return branchStamp(whole, (way / 32) * 2 * Math.PI, [wide, tall], dried);
+      },
+      x,
+      y,
+      ...branchColors(withered),
+      wide + tall,
+    );
+    below = false;
+  };
+
   /** A line truck's boom, over whoever is on the street, and who works in its basket. */
   const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
     const [x, y] = pxOf(agent.lng, agent.lat);
@@ -1414,6 +1441,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       mark(glyph, tipX + col * box[0], tipY + row * box[1], color, true);
     }
   };
+
   /** What its rear wheels throw back off a wet street: a drop or two that come and go. */
   const spray = (agent: VisibleAgent, name: CraftType, x: number, y: number, speed: number) => {
     const { length, width } = VEHICLES[name];
@@ -1485,6 +1513,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       !!(
         agent.parked ||
         agent.eventFootprint ||
+        (agent.branch && !agent.branch.hauled && !isAloft(agent)) ||
         (agent.line?.layer && !agent.line.layer.string) ||
         vehicle === 'cart'
       );
@@ -1517,8 +1546,15 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const paint = paintOf(agent.paint);
     if (isAloft(agent)) {
       flags |= CellBit.bird;
-      if (agent.kite) kite(agent.kite, x, y, paint);
+      if (agent.branch) limb(agent, agent.branch, x, y);
+      else if (agent.kite) kite(agent.kite, x, y, paint);
       else birdLook(agent, x, y);
+      return;
+    }
+    if (agent.branch) {
+      // On the road or beside it; a crown hides only what is under it.
+      flags |= CellBit.vehicle | CellBit.person;
+      limb(agent, agent.branch, x, y);
       return;
     }
     // Whoever is aboard has the boat right around them.

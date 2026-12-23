@@ -89,10 +89,10 @@ type Step = readonly [turned: number, reach: number, end: string, color?: number
  * What each work looks like from above: so many steps a second, as which step of `idle`
  * (figures/people.ts) whoever does it is drawn, and step by step how many eighths they have turned to
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
- * `T` is a bar across it.
+ * `T` is a bar across it. Who hauls has a figure of their own.
  */
 export const WORK: Readonly<
-  Record<StreetWork, { rate: number; pose: number; does: readonly Step[] }>
+  Record<Exclude<StreetWork, 'haul'>, { rate: number; pose: number; does: readonly Step[] }>
 > = {
   dig: {
     rate: 2.2,
