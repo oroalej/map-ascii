@@ -20,7 +20,13 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type { PeddlerConfig, PeddlerProp, PeddlerServing, RuntimeStreetWorks } from '@atlas/shared';
+import type {
+  PeddlerConfig,
+  PeddlerProp,
+  PeddlerServing,
+  RuntimeStreetWorks,
+  RuntimeWaving,
+} from '@atlas/shared';
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
@@ -383,7 +389,16 @@ import {
 } from './junctions';
 import { JunctionTraffic } from './junction-traffic';
 import { JunctionCrossings } from './junction-crossings';
-import { crossingStates, trainLimits, type TrainLimit } from './train-motion';
+import { TrainGreeting } from './train-greeting';
+import {
+  crossingStates,
+  runningTrains,
+  secondsToView,
+  trackAheadOf,
+  trainLimits,
+  type RunningTrain,
+  type TrainLimit,
+} from './train-motion';
 import { Paint } from './vehicles';
 import { walkFlap, SHIRT_PAINTS, UMBRELLA_PAINTS, type PersonLook } from './people';
 import {
@@ -5031,8 +5046,16 @@ export class TileLife {
     }
   }
 
-  /** Admit a complete train on a running line, with enough trail for every coach. */
-  arrive(line: number, rng: () => number, owns?: (m: Mover) => boolean): boolean {
+  /**
+   * Admit a complete train on a running line, with enough trail for every coach: near its end, or
+   * anywhere on it, whichever way it goes, where it `suits`.
+   */
+  arrive(
+    line: number,
+    rng: () => number,
+    owns?: (m: Mover) => boolean,
+    suits?: (m: Mover) => boolean,
+  ): boolean {
     if (this.geo.kinds[line] !== LifeLine.rail || this.population >= MAX_TILE_AGENTS) return false;
     const cars = consist(Math.round(between(rng, TRAIN.coaches)));
     const length = trainLength(cars) * this.perMeter;
@@ -5040,9 +5063,14 @@ export class TileLife {
     const dir = rng() < 0.5 ? 1 : -1;
     const speed = between(rng, [8, 14]) * this.perMeter;
     const paint = TRAIN_PAINTS[Math.floor(rng() * TRAIN_PAINTS.length)]!;
+    const places: [number, 1 | -1][] = [5, 15, 30].map((progress) => [progress, dir]);
+    if (suits)
+      for (const way of [dir, dir === 1 ? -1 : 1] as const)
+        for (let at = 60; at < this.lineLength(line) / this.perMeter; at += 40)
+          places.push([at, way]);
     // Stay inside the owning tile even when the source line includes a tile buffer. Each attempt
     // starts afresh: a failed one may have turned the train onto another line or reversed it.
-    for (const progress of [5, 15, 30]) {
+    for (const [progress, dir] of places) {
       const m: Mover = {
         kind: 'train',
         line,
@@ -5066,7 +5094,8 @@ export class TileLife {
         inTile(m) &&
         (!owns || owns(m)) &&
         !m.train!.edge &&
-        trainCars(this, m).length === cars.length
+        trainCars(this, m).length === cars.length &&
+        (!suits || suits(m))
       ) {
         this.movers.push(m);
         return true;
@@ -11625,6 +11654,22 @@ export class LifeWorld {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
   }
+  /** Those who come out to wave at trains, where the pack has them. */
+  private greeting?: TrainGreeting;
+  setWaving(config: RuntimeWaving | undefined) {
+    this.greeting?.clear();
+    this.greeting = config && new TrainGreeting(config, this);
+  }
+  /** The trains that run, and what they run through, for whoever comes to see one. */
+  readonly tracks = {
+    trains: () => runningTrains([...this.tiles.values()], this.trainOwner()),
+    ahead: (train: RunningTrain) =>
+      trackAheadOf(train, [...this.tiles.values()], this.trainOwner()),
+    view: () => this.viewContext,
+  };
+  private trainOwner() {
+    return this.mixedZoom ? (life: TileLife, p: Point) => this.owns(life, p) : undefined;
+  }
   setPeddlers(config: readonly PeddlerConfig[] | undefined) {
     this.peddlerOrdinarySnapshot = undefined;
     this.peddlerGeneration++;
@@ -12486,6 +12531,7 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.greeting?.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -15135,6 +15181,7 @@ export class LifeWorld {
     if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom);
+    this.greeting?.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -15537,18 +15584,36 @@ export class LifeWorld {
     return this.railTopology.routes;
   }
 
+  /** Trains that have been looked at once (`stepArrivals`). */
+  private readonly metTrains = new WeakSet<Mover>();
   private stepArrivals(dt: number) {
     const keep = new Set<string>();
+    const lives = [...this.tiles.values()],
+      view = this.viewContext,
+      owns = this.trainOwner();
+    if (view)
+      for (const { life, m } of runningTrains(lives, owns)) {
+        if (this.metTrains.has(m)) continue;
+        this.metTrains.add(m);
+        // One that starts out of sight and doesn't come by would only keep the next one waiting.
+        if (
+          outsideView(life, life.birthBodies(m), view, view.spawnMarginM) &&
+          secondsToView(lives, life, m, view, owns) === Infinity
+        )
+          life.release(m);
+      }
+    const known = [...this.arrivals];
     for (const route of this.arrivalRoutes()) {
-      const key = [...new Set(route.map((r) => r.id))].sort((a, b) => a - b).join('/');
+      const ids = new Set(route.map((r) => r.id));
+      const key = [...ids].sort((a, b) => a - b).join('/');
       keep.add(key);
       let clock = this.arrivals.get(key);
       if (!clock) {
         const rng = random(hashString(key) ^ 0x47bd5c31);
-        this.arrivals.set(
-          key,
-          (clock = { rng, left: between(rng, TRAIN.arrivals), occupied: false }),
-        );
+        // A step to the side only adds some track to a route, or takes some off.
+        const same = known.find(([other]) => other.split('/').some((id) => ids.has(+id)))?.[1];
+        const left = between(rng, view ? TRAIN.first : TRAIN.arrivals);
+        this.arrivals.set(key, (clock = same ? { ...same } : { rng, left, occupied: false }));
       }
       const occupied = route.some((r) =>
         r.life.movers.some((m) => m.train && m.line === r.line && this.owns(r.life, m)),
@@ -15566,13 +15631,25 @@ export class LifeWorld {
       // Try the longest track fragments first; short isolated tracks cannot hold a train.
       const meters = (r: (typeof route)[number]) => r.life.lineLength(r.line) / r.life.perMeter;
       const ordered = [...route].sort((a, b) => meters(b) - meters(a) || a.id - b.id);
-      const arrived = ordered.some((r) =>
-        r.life.arrive(
-          r.line,
-          clock.rng,
-          this.covers.has(r.life) ? (m) => this.owns(r.life, m) : undefined,
-        ),
-      );
+      const { rng } = clock;
+      const arrives = (suits?: (life: TileLife, m: Mover) => boolean) =>
+        ordered.some(({ life, line }) =>
+          life.arrive(
+            line,
+            rng,
+            this.covers.has(life) ? (m) => this.owns(life, m) : undefined,
+            suits && ((m) => suits(life, m)),
+          ),
+        );
+      const [soonest, latest] = TRAIN.approach;
+      // It comes from out of sight and through the view, wherever the track runs through that.
+      const arrived = view
+        ? arrives((life, m) => {
+            const seconds = secondsToView(lives, life, m, view, owns);
+            return seconds >= soonest && seconds <= latest;
+          }) ||
+          arrives((life, m) => outsideView(life, life.birthBodies(m), view, view.spawnMarginM))
+        : arrives();
       clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
       clock.occupied = arrived;
     }

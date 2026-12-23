@@ -2176,6 +2176,7 @@ export const CityLife = z
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
     sounds: LifeSounds.optional(),
     works: StreetWorks.optional(),
+    waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {

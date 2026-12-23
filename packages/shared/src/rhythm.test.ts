@@ -84,6 +84,20 @@ describe('CityLife', () => {
     expect(CityLife.safeParse({ rhythm: { bird: [[8, 1]] }, source: 'x' }).success).toBe(false);
   });
 
+  it('has people wave at trains in the hours of one day, without the source at runtime', () => {
+    const waving = { hours: { from: 6, to: 18 }, source: 'Practice' };
+    const parse = (waving: unknown) => CityLife.safeParse({ waving, source: 'x' });
+    expect(runtimeCityLife(parse(waving).data!).waving).toEqual({ hours: waving.hours });
+    expect(runtimeCityLife(CityLife.parse({ source: 'x' }))).not.toHaveProperty('waving');
+    for (const bad of [
+      { hours: waving.hours },
+      { source: 'x' },
+      { ...waving, hours: { from: 18, to: 6 } },
+      { ...waving, people: 7 },
+    ])
+      expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
   it('checks the sounds and drops their sources at runtime', () => {
     const bells = { places: ['osm:way/1', 'osm:relation/2'], angelus: ['06:00'], source: 'Bells' };
     const roosters = { hours: { from: 22, to: 7 }, source: 'Roosters' };

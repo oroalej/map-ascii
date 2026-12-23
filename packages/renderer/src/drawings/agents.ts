@@ -855,15 +855,27 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
     if (crew) crown = CREW.hat;
     else if (kind === 'worker') worn |= WORN.bag;
-    else if (!load && hand !== 'buckets' && hand !== 'sack' && !seated && !aboard)
+    else if (
+      !load &&
+      hand !== 'buckets' &&
+      hand !== 'sack' &&
+      pose !== 'wave' &&
+      !seated &&
+      !aboard
+    )
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
     let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
-      step = aboard ? stroke : flap;
+      step = aboard ? stroke : flap,
+      as = size;
     const waits = rest > WAITS;
     if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (work) [drawn, step] = ['idle', WORK[work].pose];
-    else if (braced) {
+    else if (pose === 'wave') {
+      // Arms up and out by turns, each in their own time; a child is as small as can be told.
+      [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
+      if (size < 3) as += +child;
+    } else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
     } else if (!aboard && (pose || crowd || waits)) {
@@ -895,7 +907,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
     const does = work && labor(work, who, x, y);
-    figure(drawn, step, x, y, shirt, legs, 0, crown, worn);
+    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as);
     does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
@@ -1013,7 +1025,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     add(`${name}${stage}`, () => artStamp(puff[stage]!), x, y, paint, paint, paint);
   };
   /** A rope, a pole, a barrier: a character for each column or row it runs through. */
-  const line = ({ points, paints: along }: NonNullable<VisibleAgent['line']>) => {
+  const line = ({ points, paints: along, short }: NonNullable<VisibleAgent['line']>) => {
     let n = 0;
     let from = pxOf(...points[0]!);
     for (const point of points.slice(1)) {
@@ -1021,7 +1033,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
       const [ax, ay] = [Math.abs(dx) / box[0], Math.abs(dy) / box[1]];
       const steps = Math.max(1, Math.round(Math.max(ax, ay)));
-      const lean = ay < ax * 0.25 ? '-' : ax < ay * 0.6 ? '|' : dx * dy < 0 ? '/' : '\\';
+      // The barrier of a crossing is a bar.
+      const lean = short
+        ? '#'
+        : ay < ax * 0.25
+          ? '-'
+          : ax < ay * 0.6
+            ? '|'
+            : dx * dy < 0
+              ? '/'
+              : '\\';
       for (let i = n ? 1 : 0; i <= steps; i++) {
         const paint = paintOf(along[n++ % along.length]);
         const [x, y] = [from[0] + (dx * i) / steps, from[1] + (dy * i) / steps];

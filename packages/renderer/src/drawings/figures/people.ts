@@ -897,6 +897,70 @@ $ umbrella
 {*} : php
 =
 o : p
+$ wave
+ ##/o :  ppls
+ #@   :  pc  
+ ##\o :  ppls
+-
+  o   :   s  
+ ##   :  pp  
+ #@   :  pc  
+ ##   :  pp  
+  o   :   s  
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+        :        
+o-#@#-o : slpcpls
+        :        
+-
+  o   :   s  
+ ##   :  pp  
+ #@#o :  pcps
+  ##  :   pp 
+      :      
+-
+o     : s    
+ ##   :  pp  
+ #@#  :  pcp 
+  ##  :   pp 
+    o :     s
+=
+  #/  :   pl 
+ #@   :  pc  
+  #\  :   pl 
+-
+  #-o :   pls
+ #@   :  pc  
+  #-o :   pls
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+      :      
+-#@#- : lpcpl
+      :      
+-
+  /   :   l  
+ #@#/ :  pcpl
+      :      
+-
+\     : l    
+ #@#  :  pcp 
+    \ :     l
+=
+\@/ : pcp
+-
+-@- : pcp
+=
+\o/ : ppp
+-
+-o- : ppp
+=
+o : p
 $ hang
 \ @ / : s c s
  ###  :  ppp 

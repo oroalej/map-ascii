@@ -154,6 +154,8 @@ Optional `life.parking` holds daily curves `lot`, `centre` and `home` (each a sh
 
 Optional `life.flyways` lists at most eight roosts: `species` (`egret` or `bat`), `roost` as `[lng, lat]`, one to eight `bearings` in degrees, `distance_m` (500–30,000), `dusk` and `dawn` windows as `[from, to]` local times, and a required `source`. Write an unsourced site or hour as illustrative in `source`.
 
+Optional `life.waving` has people who live beside the track come out and wave at trains: `hours` as `{ from, to }`, local hours within one day, and a required `source`. Which trains run, when, and who waves are illustrative.
+
 Optional `life.dismissal` holds a required `source`, and its presence turns on students leaving on `life.schedules.school` days. It has no other settings. All three cost nothing when absent and need no tile rebuild. Level crossings need no key: they follow mapped rail in every city.
 
 Optional `life.sounds` places and times the ambient sounds that need local knowledge. `bells` has `places` (unique `osm:way/…` or `osm:relation/…` ids of churches that ring, each a `church` landmark in the pack), optional `angelus` local times (`HH:MM`, unique) and a required `source`; bells also ring at `life.schedules.worship` times, so don't repeat those. `roosters` has `hours` (`from`/`to`, 0–24, may wrap midnight) for when they crow most, and a required `source`; a city that has them also gets chickens drawn beside its houses (SPEC.md §4 "Chickens"). `geckos` (tokay geckos calling at night) and `cicadas` (the daytime chorus in trees) take the same `hours` and `source`; `cicadas` may add `months` (unique, 1–12) for its season, and without it they sing all year. `market` has `places` (unique OSM area ids, each a `market` landmark in the pack), the `hours` its vendors are heard and a `source`; `videoke` has `hours` and `source` for when neighbors sing. Any of the six may be left out. Write unsurveyed churches, hours or months as illustrative in `source`; the browser's copy drops every source. No tile rebuild.
@@ -256,6 +258,7 @@ City {                           // cities/<slug>/city.json
     };
     parking?: { lot: [number, number][]; centre: [number, number][]; home: [number, number][]; source: string };
     flyways?: { species: "egret" | "bat"; roost: [number, number]; bearings: number[]; distance_m: number; dusk: [string, string]; dawn: [string, string]; source: string }[];
+    waving?: { hours: { from: number; to: number }; source: string };
     dismissal?: { source: string };
     sounds?: {
       bells?: { places: string[]; angelus?: string[]; source: string };

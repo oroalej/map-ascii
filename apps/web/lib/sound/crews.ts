@@ -16,6 +16,7 @@ const JOBS = {
   shovel: { first: [0.5, 4], every: [4, 9], apart: 1.8 },
   bagThud: { first: [1, 3], every: [2.5, 7], apart: 0.8 },
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
+  kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
 } as const satisfies Partial<Record<ShotName, { first: Span; every: Span; apart: number }>>;
 type Job = keyof typeof JOBS;
 /** Whoever's turn it isn't tries again this much after the other, s. */
@@ -38,7 +39,10 @@ const STALE = 1;
 /** Where it was, when, s, and how fast it went, m/s, once that is known. */
 type Truck = { lng: number; lat: number; at: number; speed: number | undefined };
 
-/** Those at work on the streets: the garbage truck and its crew, and those who mend the road. */
+/**
+ * Those at work on the streets: the garbage truck and its crew, and those who mend the road. And
+ * the children who cheer at a train.
+ */
 export class Crews {
   private looked = -Infinity;
   private trucks = new Map<number, Truck>();
@@ -96,6 +100,8 @@ export class Crews {
       else if (this.laden.has(id)) thrown.push(agent);
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
+      if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
+        goesOn(agent, id, 'kids');
     }
     for (const agent of s.agents) {
       const id = agent.inspectionId;

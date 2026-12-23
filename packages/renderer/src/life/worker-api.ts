@@ -11,6 +11,7 @@ import type {
   FlywayConfig,
   PeddlerConfig,
   RuntimeStreetWorks,
+  RuntimeWaving,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
@@ -96,6 +97,7 @@ export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
+  waving?: RuntimeWaving;
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
   emergency?: EmergencyData;
@@ -132,6 +134,7 @@ export function configureLifeWorld(
     | 'peddlers'
     | 'flyways'
     | 'works'
+    | 'waving'
     | 'staged'
   >,
 ): LifeStages {
@@ -147,7 +150,10 @@ export function configureLifeWorld(
       world.setFolklore(options.folklore);
       world.configureEmergency(options.emergencyConfig, options.emergency);
     },
-    () => world.setWorks(options.works),
+    () => {
+      world.setWorks(options.works);
+      world.setWaving(options.waving);
+    },
   ]);
   if (!options.staged) while (!stages.done) stages.step(Infinity, true);
   return stages;

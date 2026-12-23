@@ -524,7 +524,11 @@ export const TRAIN_SPACING_M = 3000;
  * track, where it pulls back out the way it came.
  */
 export const TRAIN = {
+  /** So long after the last one left the next one comes, s; the first one comes sooner. */
   arrivals: [60, 120] as const,
+  first: [10, 40] as const,
+  /** It sets off out of sight, so long before it comes into view, s. */
+  approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
   dwell: [20, 40] as const,
