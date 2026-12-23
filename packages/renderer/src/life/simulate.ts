@@ -273,6 +273,7 @@ import { isPet, leadPace, PETTING, Petting } from './petting';
 import {
   liftable,
   LIFTING,
+  onTracks,
   overWater,
   passerBy,
   pickUp,
@@ -10093,6 +10094,8 @@ export type VisibleAgent = {
   rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
+  /** People nobody picks up, though they look like the rest (life/lifting.ts `liftable`). */
+  stays?: true;
   /** Just set down by the visitor, and still seeing stars. */
   dizzy?: true;
   /** People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold on. */
@@ -10589,6 +10592,7 @@ export class LifeWorld {
     if (life.population >= MAX_TILE_AGENTS) return false;
     if (mover.kind === 'vehicle' && !life.junctionIndex.canSpawnVehicle(trial)) return false;
     if (mover.kind === 'person' && !this.canIdle(life, trial)) return false;
+    if (onTracks(life, trial)) return false;
     if (open && !life.scenes.canCross(trial, place)) return false;
     // Drawn larger than life where cells are wide, they only need the room they really take up.
     if (!guard(life, trial, trial, undefined, false, mover)) return false;
@@ -15417,6 +15421,7 @@ export class LifeWorld {
               ahead,
               flap: 0,
               people: [look],
+              ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };
             const speech = life.momentHost.moments.speech(g) ?? life.momentHost.scenes.speech(g);

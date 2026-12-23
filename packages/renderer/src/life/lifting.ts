@@ -4,9 +4,9 @@
  */
 import { lngLatToTile } from '../raster/tile-space';
 import { usableLines, WALK_LANE } from './config';
-import { inTile, type LifeLine } from './geometry';
+import { inTile, LifeLine } from './geometry';
 import { LIGHT } from './hold';
-import { bodiesOverlap, segmentBody } from './occupancy';
+import { bodiesOverlap, segmentBody, type Body } from './occupancy';
 import type { Gatherer, Mover, TileLife } from './simulate';
 
 export const LIFTING = {
@@ -18,8 +18,10 @@ export const LIFTING = {
   tries: 24,
   /** Whoever is in the way may walk on: they go on trying for so long, s. */
   patience: 2,
-  /** From open ground they walk back to a path at most this far off, m. */
+  /** From open ground they walk back to a path at most this far off, m, unless that is where they were. */
   footpath: 25,
+  /** Nobody comes down this near to the middle of a track, m. */
+  track: 2.5,
   /** This near to where they were let go still counts as right there, m. */
   there: 3,
   /** They stand about dazed for so long, s. */
@@ -124,20 +126,28 @@ export function passerBy(life: TileLife, g: Gatherer): Mover | undefined {
   );
 }
 
-/** Whether a straight way leads over a river or a canal, which a tile knows as lines. */
-export function overWater({ geo, perMeter }: TileLife, a: Point, b: Point) {
-  const metric = (p: Point) => ({ x: p.x / perMeter, y: p.y / perMeter });
-  const vertex = (v: number) => metric({ x: geo.coords[v * 2]!, y: geo.coords[v * 2 + 1]! });
-  const way = segmentBody(metric(a), metric(b));
+const metric = ({ perMeter }: TileLife, p: Point) => ({ x: p.x / perMeter, y: p.y / perMeter });
+/** Whether a body, in meters, is over a tile's lines of some kinds, which are so wide, m. */
+function overLines(life: TileLife, body: Body, kinds: readonly LifeLine[], wide?: number): boolean {
+  const { geo } = life;
+  const vertex = (v: number) => metric(life, { x: geo.coords[v * 2]!, y: geo.coords[v * 2 + 1]! });
   for (let line = 0; line < geo.kinds.length; line++) {
-    if (!usableLines.boat.includes(geo.kinds[line]! as LifeLine)) continue;
-    for (let v = geo.starts[line]!; v < geo.starts[line + 1]! - 1; v++) {
-      const reach = { ...segmentBody(vertex(v), vertex(v + 1)), width: geo.widths[line] || 4 };
-      if (bodiesOverlap(way, reach, 0)) return true;
-    }
+    if (!kinds.includes(geo.kinds[line]! as LifeLine)) continue;
+    const width = wide ?? (geo.widths[line] || 4);
+    for (let v = geo.starts[line]!; v < geo.starts[line + 1]! - 1; v++)
+      if (bodiesOverlap(body, { ...segmentBody(vertex(v), vertex(v + 1)), width }, 0)) return true;
   }
   return false;
 }
+/** Whether a straight way leads over a river or a canal, which a tile knows as lines. */
+export const overWater = (life: TileLife, a: Point, b: Point) =>
+  overLines(life, segmentBody(metric(life, a), metric(life, b)), usableLines.boat);
+
+const TRACKS = [LifeLine.rail, LifeLine.siding];
+/** Whether a train would run through someone standing there, or stands there already. */
+export const onTracks = (life: TileLife, m: Mover) =>
+  life.railCrossings.onCrossing(m) ||
+  life.groundBodies(m).some((body) => overLines(life, body, TRACKS, 2 * LIFTING.track));
 
 /** The places along the lines someone uses, within reach of a point in tile units. */
 function linesNear(life: TileLife, m: Pick<Mover, 'kind' | 'group'>, at: Point): Place[] {
@@ -194,8 +204,13 @@ function linesNear(life: TileLife, m: Pick<Mover, 'kind' | 'group'>, at: Point):
  * Where someone could come down, the best first: where they were let go if that is on one of their
  * lines, or is ground they can walk back to a path from, and else the nearest places.
  */
-export function placesNear(lives: Iterable<TileLife>, m: Mover, spot: Spot): Place[] {
+export function placesNear(
+  lives: Iterable<TileLife>,
+  m: Mover,
+  spot: Pick<Drop, 'at' | 'back'>,
+): Place[] {
   const places: Place[] = [];
+  const far = spot.back ? LIFTING.reach : LIFTING.footpath;
   for (const life of lives) {
     const at = lngLatToTile(life.tile, ...spot.at);
     const lines = linesNear(life, m, at);
@@ -206,7 +221,7 @@ export function placesNear(lives: Iterable<TileLife>, m: Mover, spot: Spot): Pla
     const walk = (p: Place) => Math.hypot(p.x - at.x, p.y - at.y);
     for (const p of lines) {
       const best = paths.get(p.line);
-      if (!p.on && walk(p) <= LIFTING.footpath * life.perMeter && !(best && walk(best) <= walk(p)))
+      if (!p.on && walk(p) <= far * life.perMeter && !(best && walk(best) <= walk(p)))
         paths.set(p.line, p);
     }
     for (const p of paths.values()) if (!overWater(life, at, p)) places.push({ ...p, open: at });
