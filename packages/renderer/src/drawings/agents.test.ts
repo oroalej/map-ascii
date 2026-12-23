@@ -586,6 +586,17 @@ it('draws a bird along the way it flies', () => {
   expect(east!.rows).toBeLessThan(north!.rows);
 });
 
+it('has the visitor’s bird show where it flies from further out than others', () => {
+  const look = (ahead: [number, number], you: boolean) => {
+    const bird = { ...egret(0, 0), ahead };
+    const over = { camera: { ...camera, zoom: 19.4 } };
+    const { cols, rows } = draw(you ? asYou(bird, [], 19.4) : frameOf([bird], over), drawBirds)[0]!;
+    return [cols, rows];
+  };
+  expect(look(at(1, 0), false)).toEqual(look(at(0, 1), false));
+  expect(look(at(1, 0), true)).not.toEqual(look(at(0, 1), true));
+});
+
 it('draws a train as its cars, and a rope as a line of characters', () => {
   const cars = [-20, -1.4, 17.2].map((x) =>
     agent(x, 0, { kind: 'train', vehicle: x > 10 ? 'locomotive' : 'coach', paint: 9 }),

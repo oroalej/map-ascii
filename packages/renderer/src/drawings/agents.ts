@@ -782,7 +782,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // Between beats it glides, the longer the slower its wings.
       step =
         whim(agent, 0.5) < 0.15 + 0.5 / flap ? 0 : WINGS[beat(agent, Math.min(6, flap * 1.5)) & 3]!;
-    figure(name, step, x, y, vivid(feathers, at), vivid(feathers, at + 3));
+    // The visitor's own keeps its head and tail for longer: it shows them which way they fly.
+    const as = agent.you && size === 2 ? 1 : size;
+    figure(name, step, x, y, vivid(feathers, at), vivid(feathers, at + 3), 0, HAIR, 0, as);
   };
 
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {

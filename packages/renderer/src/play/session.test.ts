@@ -33,7 +33,8 @@ const home: CameraState = { lng: 123.2, lat: 13.6, zoom: 20.5 };
 const meters = createPlayFrame(home.lng, home.lat);
 
 let now = 0,
-  camera = home;
+  camera = home,
+  wet = 0;
 const onPerch = vi.fn(),
   onCall = vi.fn();
 const begin = (kind: PlayKind, from: Partial<CameraState> = {}, width = 1280) => {
@@ -41,7 +42,8 @@ const begin = (kind: PlayKind, from: Partial<CameraState> = {}, width = 1280) =>
   return new PlaySession(kind, camera, now, {
     bounds: limits.bounds,
     maxZoom: 21,
-    width: () => width,
+    size: () => ({ width, height: 800 }),
+    wet: () => wet,
     tiles: () => [],
     onPerch,
     onCall,
@@ -65,6 +67,7 @@ const offset = ({ agent }: PlaySession) => {
 
 beforeEach(() => {
   now = 1000;
+  wet = 0;
   vi.clearAllMocks();
   ground.ready.mockReturnValue(true);
   ground.blocked.mockReturnValue(false);
@@ -213,6 +216,28 @@ describe('their place on the ground', () => {
     expect(Math.abs(x)).toBeGreaterThanOrEqual(6);
   });
 
+  it('moves out of what turns up around them: another year while they were away, or a late tile', () => {
+    const session = begin('person');
+    play(session, 0.1);
+    // The ground still has the year before while the visitor looks elsewhere.
+    session.look();
+    camera = { ...camera, lng: camera.lng + 0.001 };
+    play(session, 0.1);
+    session.resettle();
+    play(session, 0.1);
+    ground.blocked.mockImplementation((body) => Math.abs(body.x) < 6);
+    session.steer({ ...EAST, x: 0.01 }, camera);
+    play(session, 3);
+    const place = () => Math.abs(meters.toMeters(session.agent!.lng, session.agent!.lat).x);
+    expect(place()).toBeGreaterThanOrEqual(6);
+    ground.ready.mockReturnValue(false);
+    play(session, 0.1);
+    ground.blocked.mockImplementation((body) => Math.abs(body.x) < 12);
+    ground.ready.mockReturnValue(true);
+    play(session, 0.1);
+    expect(place()).toBeGreaterThanOrEqual(12);
+  });
+
   it('stays where it is as someone else', () => {
     const session = begin('person');
     session.steer(EAST, camera);
@@ -262,6 +287,27 @@ describe('the camera', () => {
     const behind = -(x * heading[0] + y * heading[1]) * metersPerCssPx(camera);
     expect(speed).toBeGreaterThan(8);
     expect(behind).toBeCloseTo(speed * SESSION.aheadS.car, 0);
+  });
+
+  it('keeps whoever is fast in view, however close', () => {
+    const session = begin('car', { zoom: 21 }, 390);
+    session.steer({ ...GAS, fast: true }, camera);
+    play(session, 5);
+    expect(session.presence!.speed).toBeGreaterThan(18);
+    expect(Math.hypot(...offset(session))).toBeLessThan(0.3 * 390);
+  });
+
+  it('rests over a bird that circles', () => {
+    const session = begin('bird');
+    play(session, 4);
+    const { lng, lat } = camera;
+    const from = session.agent!;
+    play(session, 3);
+    expect([camera.lng, camera.lat]).toEqual([expect.closeTo(lng, 6), expect.closeTo(lat, 6)]);
+    expect([session.agent!.lng, session.agent!.lat]).not.toEqual([
+      expect.closeTo(from.lng, 5),
+      expect.closeTo(from.lat, 5),
+    ]);
   });
 
   it('comes closer from far out in about a second and a half, without a jump', () => {
@@ -350,12 +396,59 @@ describe('what they do', () => {
     expect(onPerch).not.toHaveBeenCalled();
   });
 
-  it('honks', () => {
+  it('keeps its legs while it waves on the move', () => {
+    const session = begin('person');
+    session.steer(EAST, camera);
+    play(session, 1);
+    session.act();
+    const poses = new Set<string | undefined>();
+    for (let i = 0; i < 60; i++) {
+      play(session, 1 / 60);
+      poses.add(session.agent!.people![0]!.pose);
+    }
+    expect(poses).toEqual(new Set([undefined, 'hail']));
+  });
+
+  it('throws up spray behind it on a wet street', () => {
+    const session = begin('car');
+    session.steer(GAS, camera);
+    play(session, 2);
+    expect(session.agent!.speed).toBeUndefined();
+    wet = 1;
+    play(session, 0.1);
+    expect(session.agent!.speed).toBeGreaterThan(5);
+    session.steer(NO_STEER, camera);
+    play(session, 6);
+    expect(session.agent!.speed).toBeUndefined();
+  });
+
+  it('honks, and flashes its lamps', () => {
     const session = begin('car');
     play(session, 0.1);
     session.act();
     expect(session.presence).toMatchObject({ kind: 'car', calls: 1 });
     expect(onCall).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ vehicle: 'car' }));
+    expect(session.agent!.lamps).toEqual({ kind: 'hazard', on: true });
+    play(session, SESSION.againS + 0.1);
+    expect(session.agent!.lamps).toBeUndefined();
+  });
+
+  it('lands while it is steered, and takes off once it is steered again', () => {
+    const session = begin('bird');
+    session.steer(EAST, camera);
+    play(session, 1);
+    session.act();
+    play(session, 1);
+    // As a thumb slides on the pad.
+    session.steer({ ...EAST, x: 0.6, y: 0.4 }, camera);
+    play(session, 1);
+    expect(session.state.perched).toBe(true);
+    expect(session.agent!.bird!.pose).toBe(BirdPose.perched);
+    expect(onPerch).toHaveBeenCalledOnce();
+    session.steer(NO_STEER, camera);
+    session.steer(EAST, camera);
+    play(session, 0.1);
+    expect(session.state.perched).toBe(false);
   });
 
   it('sits down and takes off, by itself or as it is steered', () => {

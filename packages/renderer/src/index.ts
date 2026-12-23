@@ -2399,7 +2399,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       play = new PlaySession(kind, camera, performance.now(), {
         bounds: limits.bounds,
         maxZoom: limits.maxZoom,
-        width: () => cssSize().width,
+        size: cssSize,
+        wet: () => wetness?.wet ?? 0,
         tiles: () => lifeInputs,
         onPerch: () => play && emit('playchange', play.state),
         onCall: (agent) =>
@@ -3663,7 +3664,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       flight = null;
       endRide();
       // Where it is already: nobody is taken away from who they are.
-      if (play && sameCamera(clampCamera(next, limits, cssSize()), camera)) return;
+      if ((play || playWanted) && sameCamera(clampCamera(next, limits, cssSize()), camera)) return;
       endPlay();
       applyCamera(next);
     },

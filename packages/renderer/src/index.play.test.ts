@@ -24,7 +24,7 @@ const fake = vi.hoisted(() => ({
   intents: undefined as InputIntents | undefined,
   drawn: undefined as DrawingFrame | undefined,
   clicks: vi.fn(),
-  ground: { ready: vi.fn(() => true), refresh: vi.fn() },
+  ground: { ready: vi.fn(() => true), blocked: vi.fn(() => false), refresh: vi.fn() },
 }));
 vi.mock('./gpu-context', () => ({
   createPrograms: () => ({ streetText: { count: 0 } }),
@@ -134,7 +134,6 @@ vi.mock('./pacing', async (load) => ({
 vi.mock('./play/ground', () => ({
   createPlayGround: () => ({
     ...fake.ground,
-    blocked: () => false,
     sweeps: () => false,
     onStreet: () => true,
     nearestLane: () => undefined,
@@ -358,18 +357,28 @@ it('goes on in another year and with the camera where it is', async () => {
   const years = vi.fn();
   atlas.on('yearchange', years);
   run(0.1);
-  fake.ground.ready.mockClear();
+  fake.ground.blocked.mockClear();
   run(0.1);
-  expect(fake.ground.ready).not.toHaveBeenCalled();
+  expect(fake.ground.blocked).not.toHaveBeenCalled();
   atlas.setYear(1900);
   run(0.1);
   expect(years).toHaveBeenLastCalledWith({ year: 1900, ready: true });
   // Looks whether they stand in something of that year.
-  expect(fake.ground.ready).toHaveBeenCalled();
+  expect(fake.ground.blocked).toHaveBeenCalled();
   atlas.setCamera(atlas.getCamera());
   run(0.1);
   expect(played).toHaveBeenCalledOnce();
   expect(agents().at(-1)!.you).toBe(true);
+});
+
+it('starts though the camera is set to where it is meanwhile', async () => {
+  await start();
+  atlas.play('person');
+  // As the page does for a landmark that is clicked.
+  atlas.setCamera(atlas.getCamera());
+  await vi.dynamicImportSettled();
+  run(0.1);
+  expect(played).toHaveBeenCalledExactlyOnceWith({ kind: 'person', perched: false });
 });
 
 it('lets the visitor zoom around them and look around', async () => {

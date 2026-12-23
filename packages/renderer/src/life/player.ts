@@ -4,7 +4,7 @@
  * takes no room and calls nobody.
  */
 import { lngLatToTile, localMetricProjection } from '@atlas/shared';
-import type { PlayerPresence } from '../play/types';
+import { ON_FOOT_M, type PlayerPresence } from '../play/types';
 import type { TileId } from '../tiles';
 import { BODY_KIND, Occupancy, type Body } from './occupancy';
 import { pedestrianView, type PedestrianView } from './pedestrians';
@@ -12,8 +12,7 @@ import type { VisibleAgent } from './simulate';
 import { VEHICLES } from './vehicles';
 
 export const PLAYER = {
-  /** Someone on foot, m. */
-  person: { length: 0.5, width: 0.5 },
+  person: { length: ON_FOOT_M, width: ON_FOOT_M },
   /** Others keep clear of where they will be this soon, s: here they are always a step behind. */
   aheadS: 0.3,
   /**

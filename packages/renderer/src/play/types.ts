@@ -9,8 +9,10 @@
 import type { Body, Point } from '../life/occupancy';
 
 /** What the visitor can be. */
-export const PLAY_KINDS = ['person', 'car', 'bird'] as const;
-export type PlayKind = (typeof PLAY_KINDS)[number];
+export type PlayKind = 'person' | 'car' | 'bird';
+
+/** The room a visitor on foot takes, each way, m: a little less than others, to get through a crowd. */
+export const ON_FOOT_M = 0.5;
 
 /** What the visitor's controls ask for, until they ask for something else. */
 export type PlaySteer = {

@@ -19,7 +19,14 @@ import {
   type Point,
 } from '../life/occupancy';
 import { VEHICLES } from '../life/vehicles';
-import type { Avatar, PlayGround, PlayKind, PlaySteer, PlayWorld } from './types';
+import {
+  ON_FOOT_M,
+  type Avatar,
+  type PlayGround,
+  type PlayKind,
+  type PlaySteer,
+  type PlayWorld,
+} from './types';
 
 /** Meters, seconds, m/s, m/s² and radians. */
 export const PLAY = {
@@ -28,7 +35,7 @@ export const PLAY = {
   /** Steering shorter than this is a finger resting on the pad. */
   idle: 0.08,
   person: {
-    size: 0.5,
+    size: ON_FOOT_M,
     walk: 3,
     run: 7,
     accelerate: 22,
@@ -942,6 +949,9 @@ function homeOf(bird: Avatar, side: number, { x0, y0, x1, y1 }: PlayWorld['bound
     y: inside(bird.y + bird.hy * on + bird.hx * side * circle, y0, y1, circle),
   };
 }
+
+/** The middle of the circle that a bird flies while nobody steers it. */
+export const circleOf = (avatar: Avatar): Point | undefined => memories.get(avatar)?.home;
 
 /** The turn that takes it around its circle, rad/s; it keeps to the side it was banking to. */
 function circling(bird: Avatar, memory: Memory, bounds: PlayWorld['bounds']): number {

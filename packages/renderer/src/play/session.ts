@@ -10,10 +10,20 @@ import { metersPerCssPx } from '../grid';
 import { BIRD_SPECIES, BirdPose } from '../life/birds';
 import { MAX_STEP_S } from '../life/config';
 import { animalSize, memberSize, type Body, type Point } from '../life/occupancy';
-import { walkFlap } from '../life/people';
+import { FLAP_PASSING, walkFlap } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { SPRAY } from '../life/vehicle-effects';
 import { isPeddlerCart, Paint, peddlerCartOffset, VEHICLES } from '../life/vehicles';
-import { bodyOf, createAvatar, isFree, perch, settle, stepAvatar, takeOff } from './avatar';
+import {
+  bodyOf,
+  circleOf,
+  createAvatar,
+  isFree,
+  perch,
+  settle,
+  stepAvatar,
+  takeOff,
+} from './avatar';
 import { createPlayFrame, type PlayFrame } from './frame';
 import { createPlayGround, type PlayTile } from './ground';
 import {
@@ -34,8 +44,12 @@ export const SESSION = {
   narrow: { px: 700, zoom: { person: 20.2, car: 19.35, bird: 19.4 } },
   /** As far out as the visitor may zoom. */
   minZoom: { person: 18, car: 18, bird: 16.5 },
-  /** How far ahead of them the camera looks, seconds at their speed. */
+  /**
+   * How far ahead of them the camera looks, seconds at their speed; but no further than this share
+   * of the view's shorter side, or close up they would leave it.
+   */
   aheadS: { person: 0, car: 0.5, bird: 0.5 },
+  aheadShare: 0.25,
   /** How long the camera takes to zoom, seconds: five levels take 1.5 s. */
   zoomS: 0.33,
   /** How long they wait for the ground under them to load, at most, seconds. */
@@ -62,8 +76,10 @@ const YOU = -0x1000002;
 export type PlayOptions = {
   bounds: BBox;
   maxZoom: number;
-  /** How wide the view is, CSS px. */
-  width: () => number;
+  /** How wide and high the view is, CSS px. */
+  size: () => { width: number; height: number };
+  /** How wet the streets are, 0-1 (life/rain.ts). */
+  wet: () => number;
   /** The loaded tiles in view. */
   tiles: () => readonly PlayTile[];
   /** Their bird sat down, or took off. */
@@ -82,6 +98,8 @@ export class PlaySession {
 
   private avatar: Avatar;
   private steering: PlaySteer = NO_STEER;
+  /** The bird sat down while it was steered: it stays until the visitor lets go and steers again. */
+  private held = false;
   private readonly frame: PlayFrame;
   private readonly ground: ReturnType<typeof createPlayGround>;
   private readonly neighbors: PlayNeighbor[] = [];
@@ -154,9 +172,9 @@ export class PlaySession {
   }
 
   private zoomOf(kind: PlayKind) {
-    const { maxZoom, width } = this.options;
+    const { maxZoom, size } = this.options;
     const { narrow, zoom } = SESSION;
-    return Math.min(maxZoom, (width() < narrow.px ? narrow.zoom : zoom)[kind]);
+    return Math.min(maxZoom, (size().width < narrow.px ? narrow.zoom : zoom)[kind]);
   }
 
   /** Someone else from now on, in the same place, with the camera on them. */
@@ -171,7 +189,7 @@ export class PlaySession {
     const zoom = this.zoomOf(this.avatar.kind);
     if (!this.zoomed || camera.zoom < zoom) this.zoomTowards(zoom, camera);
     this.agent = this.around = undefined;
-    this.placed = false;
+    this.placed = this.held = false;
     this.waited = 0;
     this.wavesUntil = 0;
     this.recheck = true;
@@ -185,7 +203,9 @@ export class PlaySession {
   /** What the visitor asks for now. True when it brings the camera back from looking around. */
   steer(steer: PlaySteer, camera: CameraState): boolean {
     this.steering = steer;
-    return !!(steer.x || steer.y) && this.comeBack(camera);
+    const steers = !!(steer.x || steer.y);
+    this.held &&= steers;
+    return steers && this.comeBack(camera);
   }
 
   private comeBack(camera: CameraState): boolean {
@@ -244,7 +264,7 @@ export class PlaySession {
       if (!this.placed) return;
     }
     const { walked, perched } = avatar;
-    stepAvatar(avatar, this.steering, world, dt);
+    stepAvatar(avatar, this.held ? NO_STEER : this.steering, world, dt);
     const gone = Math.abs(avatar.walked - walked);
     this.steps += gone / Math.max(SESSION.strideM, Math.abs(avatar.speed) / SESSION.stepsPerS);
     this.see();
@@ -254,7 +274,9 @@ export class PlaySession {
   /** Give them a place once the ground has loaded, or has been waited for long enough. */
   private settle() {
     const { avatar, world } = this;
-    const ready = this.recheck && this.ground.ready(avatar);
+    const known = !this.away && this.ground.ready(avatar);
+    if (!known) this.recheck = true;
+    const ready = known && this.recheck;
     if (!this.placed) {
       if (!ready && this.waited < SESSION.waitS) return;
       settle(avatar, world);
@@ -271,6 +293,7 @@ export class PlaySession {
     if (avatar.kind === 'bird') {
       if (avatar.perched) takeOff(avatar);
       else perch(avatar);
+      this.held = avatar.perched && !!(this.steering.x || this.steering.y);
       this.see();
       this.perchChanged();
       return;
@@ -335,10 +358,19 @@ export class PlaySession {
     this.followedAt = now;
     if (this.looking) return camera;
     const { avatar, frame, x, y, z } = this;
+    const scale = metersPerCssPx(camera);
+    const { width, height } = this.options.size();
+    const most = SESSION.aheadShare * Math.min(width, height) * scale;
+    const lead = Math.max(-most, Math.min(most, avatar.speed * SESSION.aheadS[avatar.kind]));
     // The camera trails by `FOLLOW.smoothS` at their speed, so it aims that much ahead of them as well.
-    const ahead = avatar.speed * (FOLLOW.smoothS + SESSION.aheadS[avatar.kind]);
-    ease(x, avatar.x + avatar.hx * ahead, dt);
-    ease(y, avatar.y + avatar.hy * ahead, dt);
+    const ahead = avatar.speed * FOLLOW.smoothS + lead;
+    // A bird that circles does so over a map that rests.
+    const to = circleOf(avatar) ?? {
+      x: avatar.x + avatar.hx * ahead,
+      y: avatar.y + avatar.hy * ahead,
+    };
+    ease(x, to.x, dt);
+    ease(y, to.y, dt);
     let { zoom } = camera;
     if (this.zoomTo !== undefined) {
       ease(z, this.zoomTo, dt, SESSION.zoomS);
@@ -349,7 +381,7 @@ export class PlaySession {
       }
     }
     const from = frame.toMeters(camera.lng, camera.lat);
-    const px = metersPerCssPx(camera) / dpr;
+    const px = scale / dpr;
     if (zoom === camera.zoom && Math.abs(x.at - from.x) < px && Math.abs(y.at - from.y) < px)
       return camera;
     const [lng, lat] = frame.toLngLat({ x: x.at, y: y.at });
@@ -361,11 +393,14 @@ export class PlaySession {
     const { avatar, frame, seen } = this;
     const { kind, x, y, hx, hy } = avatar;
     const waves = this.clock < this.wavesUntil;
+    // Its lamps flash with the horn, for whoever has the sound off.
+    const honks = kind === 'car' && this.clock < this.actsFrom;
+    const throws = Math.abs(avatar.speed) > SPRAY.from && this.options.wet() > SPRAY.wet;
     const how =
       kind === 'person'
         ? (Math.abs(avatar.speed) < 0.2 ? 0 : walkFlap(this.steps, 1)) + (waves ? 4 : 0)
         : kind === 'car'
-          ? +avatar.braking
+          ? +avatar.braking + (honks ? 2 : 0)
           : avatar.perched && !avatar.speed
             ? BirdPose.perched
             : Math.floor(this.clock * BIRD_SPECIES.egret.flap) & 1;
@@ -388,8 +423,11 @@ export class PlaySession {
       ahead: frame.toLngLat({ x: x + hx, y: y + hy }),
     };
     if (kind === 'person') {
-      const look = { figure: 'adult' as const, paint: PAINT, lateral: 0, back: 0, flap: how & 3 };
-      this.agent = { ...who, kind, flap: 0, people: [waves ? { ...look, pose: 'hail' } : look] };
+      const flap = how & 3;
+      const look = { figure: 'adult' as const, paint: PAINT, lateral: 0, back: 0, flap };
+      // On the move the arm is up only between steps: whoever has it up has no legs to walk with.
+      const hails = waves && (!avatar.speed || flap & FLAP_PASSING);
+      this.agent = { ...who, kind, flap: 0, people: [hails ? { ...look, pose: 'hail' } : look] };
     } else if (kind === 'car') {
       this.agent = {
         ...who,
@@ -398,7 +436,10 @@ export class PlaySession {
         side: frame.toLngLat({ x: x - hy, y: y + hx }),
         paint: PAINT,
         flap: 0,
-        ...(avatar.braking && { lamps: { kind: 'brake' } }),
+        ...(throws && { speed: Math.abs(avatar.speed) }),
+        ...(honks
+          ? { lamps: { kind: 'hazard', on: true } }
+          : avatar.braking && { lamps: { kind: 'brake' } }),
       };
     } else {
       const pose = how as BirdPose;
