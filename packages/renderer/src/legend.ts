@@ -181,6 +181,8 @@ const POOL = ':(*):';
 const FROG = 0x8fdc4c;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** The leaves of a branch that a storm broke off (drawings/branch.ts). */
+const LEAVES = '#7fc24b';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
@@ -387,6 +389,14 @@ export function legendEntries(
       label: 'Kites (simulated)',
       glyphs: '<+>~',
       color: thing(theme.vehiclePaints[Paint.red]!),
+    });
+  if (life && inView && has('branches'))
+    simulated({
+      id: 'life:branches',
+      classes: [],
+      label: 'Fallen branches (simulated)',
+      glyphs: '==-<%&',
+      color: LEAVES,
     });
   if (life && inView && has('fish'))
     simulated({
@@ -616,6 +626,7 @@ export function legendEntries(
     if (entry.id === 'life:pets') life.push('pets');
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
+    if (entry.id === 'life:branches') life.push('branches');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

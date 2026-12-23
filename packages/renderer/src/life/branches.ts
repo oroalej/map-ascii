@@ -6,7 +6,15 @@
  */
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
-import { roadTreeOf, spotFor, SPOT, type Lying, type Spot, type SpotGround } from './branch-spots';
+import {
+  roadTreeOf,
+  spotFor,
+  SPOT,
+  type Lying,
+  type RoadTree,
+  type Spot,
+  type SpotGround,
+} from './branch-spots';
 import { FreeGround } from './free-ground';
 import type { Narrow, Narrows } from './narrows';
 import type { Point } from './occupancy';
@@ -62,8 +70,9 @@ export type FallenBranch = {
   fallen: number;
   /** How dry its leaves are by now, 0-1. */
   withered: number;
-  /** The tree it comes from, [lng, lat]. */
+  /** The tree it comes from, [lng, lat], and the radius of its crown, m. */
   tree: readonly [number, number];
+  crown: number;
   /** People are dragging it. */
   hauled?: true;
 };
@@ -97,6 +106,7 @@ type Branch = Lying & {
   life: TileLife;
   seed: number;
   tree: Point;
+  crown: number;
   spot: Spot;
   /**
    * It `hangs` until the street under it is clear, `falls`, and `lies` there; neighbors are `called`,
@@ -189,7 +199,7 @@ export class Branches {
       const fits = spot && this.fits(life, spot);
       const { dropped, none } = BRANCHES.again;
       spent.set(index, this.clock + (fits ? dropped : none));
-      if (fits) this.breaks(life, tree.at, tree.radius, tree.seed, spot);
+      if (fits) this.breaks(life, tree, spot);
       return;
     }
   }
@@ -207,18 +217,19 @@ export class Branches {
     });
   }
 
-  private breaks(life: TileLife, tree: Point, radius: number, seed: number, spot: Spot) {
+  private breaks(life: TileLife, { at: tree, radius: crown, seed }: RoadTree, spot: Spot) {
     const { land, street, heading } = spot;
     const id = `storm-branch:${seed}:${Math.round(this.clock)}`;
     // It hangs at the rim of the crown, on the side where it will fall.
     const far = dist(tree, land) || 1,
-      out = Math.min(1, radius / far);
+      out = Math.min(1, crown / far);
     this.live.push({
       ...{
         id,
         life,
         seed,
         tree,
+        crown,
         spot,
         phase: 'hangs',
         since: 0,
@@ -424,7 +435,7 @@ export class Branches {
         admitted.push(this.agentOf(branch));
   }
   private agentOf(branch: Branch): VisibleAgent {
-    const { life, seed, spot, phase, withered, tree } = branch;
+    const { life, seed, spot, phase, withered, tree, crown } = branch;
     const fallen = phase === 'falls' ? branch.since / BRANCHES.falls : 1;
     // It gathers speed on its way down, and turns.
     const down = fallen ** 2;
@@ -443,7 +454,7 @@ export class Branches {
       branch: {
         length: spot.length,
         width: spot.width,
-        ...{ seed, fallen, withered, tree: this.lngLat(life, tree) },
+        ...{ seed, fallen, withered, crown, tree: this.lngLat(life, tree) },
         ...(phase === 'haul' && { hauled: true }),
       },
     };

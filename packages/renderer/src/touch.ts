@@ -15,6 +15,7 @@ import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
 export { bubbleOf } from './carry';
+export { Breaking } from './touch/branch';
 export { asAnswered, Glide, sameOrder } from './life/glide';
 export { Flashlight, mightOf } from './touch/flashlight';
 export { readWay } from './touch/flying';

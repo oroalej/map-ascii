@@ -403,6 +403,7 @@ export type FigureName =
   | PersonFigure
   | 'idle'
   | 'child-idle'
+  | 'haul'
   | 'hang'
   | Worn
   | 'dog'

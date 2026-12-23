@@ -169,6 +169,7 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
  */
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
+  if (agent.branch) return ['branches'];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
@@ -530,7 +531,7 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'branches', 'stalls',
   'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
 ]; // prettier-ignore

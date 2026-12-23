@@ -22,9 +22,11 @@ const groups = [
   'birds',
   'kites',
   'chickens',
+  'branches',
 ] as const;
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
+  if (agent.branch) return 'branches';
   if (agent.kite || agent.line?.layer?.string) return 'kites';
   // A level crossing's barrier is a line too, over the road and not the water.
   if (agent.line?.layer) return 'traffic';
