@@ -107,7 +107,9 @@ export function useTimeline(city: string, hasHistory: boolean) {
 
   // It starts once the visitor is there, and ends when they leave the story.
   const scene = history?.moments.find((moment) => moment.id === selectedId)?.scene;
-  useEffect(() => atlas?.setScene((!waiting && scene) || null), [atlas, scene, waiting]);
+  useEffect(() => {
+    if (history) atlas?.setScene((!waiting && scene) || null);
+  }, [atlas, history, scene, waiting]);
 
   useEffect(() => {
     if (!playing || waiting || !history) return;

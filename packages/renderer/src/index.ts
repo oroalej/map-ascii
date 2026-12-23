@@ -2157,8 +2157,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const storm =
       prevailingWind(life.wind, options.climate, cityTime(now(), zone).month).strength === 'storm';
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
+    // None passes over a story, which has the weather of its own day.
     const passing =
-      life.wind === 'live' && !storm && !reducedMotion
+      life.wind === 'live' && !storm && !reducedMotion && !scene
         ? showerAt(now(), sky.seed, (at) =>
             showerChance(options.climate?.showers, cityTime(at, zone).month),
           )
@@ -3791,6 +3792,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     setScene(next) {
       if (scene?.of === (next ?? undefined)) return;
       scene = next ? { of: next, time: 0 } : undefined;
+      lastSun = -Infinity;
       drawDirty = true;
       // Names come and go with it.
       cellsFor = null;
