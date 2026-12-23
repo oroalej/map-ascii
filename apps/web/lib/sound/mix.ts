@@ -357,14 +357,16 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   const close = ramp(15, 18, s.zoom);
   const homes = clamp(4 * (s.cover.building ?? 0));
   const { roosters, geckos } = local;
-  if (s.rain > 0)
-    out.push({
-      name: 'thunder',
-      perMinute: THUNDER_A_MINUTE,
-      pan: null,
-      gain: SHOT_GAIN.thunder * s.rain,
-    });
-  else if (close > 0) {
+  if (s.rain > 0) {
+    // A passing shower only rains.
+    if (s.storm)
+      out.push({
+        name: 'thunder',
+        perMinute: THUNDER_A_MINUTE,
+        pan: null,
+        gain: SHOT_GAIN.thunder * s.rain,
+      });
+  } else if (close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))
