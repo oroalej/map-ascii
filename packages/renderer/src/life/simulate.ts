@@ -9199,7 +9199,7 @@ export class TileLife {
       this.recoveryProgress.has(m)
     )
       return false;
-    if (this.junctionFootprint(m) || this.narrows?.inside(m)) return false;
+    if (this.junctionFootprint(m) || this.narrows?.keeps(m)) return false;
     const before = { ...m };
     const sourceOwned = (previous = m) => {
       const bodies = this.groundBodies(m),

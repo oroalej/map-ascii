@@ -92,6 +92,8 @@ export const NARROWS = {
   keepClear: { look: 15, room: 3 },
   /** Nobody overtakes or slips past a queue from so far before a stop, m. */
   calm: 45,
+  /** In a queue this long, m, nobody turns round before it got nowhere for so long, s. */
+  jam: { queue: 150, seconds: 120 },
   /** Room to the edge of the road that nobody fits through, m: it is taken along, and this much more. */
   edge: { gap: 1.1, more: 1.5 },
   /** Both ways are held so long for it to empty, s, then let through again for as long as `rest`. */
@@ -582,6 +584,13 @@ export class TileNarrows {
       if (ahead < -NARROWS.past && ahead > -over) return true;
     return false;
   }
+  /** Whether a vehicle that gets nowhere is in line for its turn, or in there: no reason to turn round. */
+  keeps(m: Mover): boolean {
+    if (!this.byLine.has(m.line) || (m.waiting ?? 0) >= NARROWS.jam.seconds) return false;
+    for (const { ahead, over } of this.before(m))
+      if (ahead > -over && ahead < NARROWS.jam.queue) return true;
+    return false;
+  }
   /** Whether a vehicle has one yet to pass on its line. */
   ahead(m: Mover): boolean {
     if (!this.byLine.has(m.line)) return false;
@@ -965,8 +974,13 @@ export class Narrows {
     if (!next) {
       const [a, b] = run.asked;
       if (urgent[0] !== urgent[1]) next = urgent[0] ? 1 : -1;
-      else if (a !== undefined || b !== undefined)
-        next = (b ?? Infinity) < (a ?? Infinity) ? -1 : 1;
+      else if (a !== undefined || b !== undefined) {
+        // First come, first served; of two at once, the nearer.
+        const first =
+          (a ?? Infinity) - (b ?? Infinity) ||
+          (coming[0][0]?.ahead ?? 0) - (coming[1][0]?.ahead ?? 0);
+        next = first > 0 ? -1 : 1;
+      }
     }
     if (!next) return;
     run.turn = next;
@@ -1016,7 +1030,10 @@ function beyondFull({ ahead, half }: Passer, traffic: Traffic, way: number, { st
   if (ahead > NARROWS.keepClear.look) return false;
   const out = stops[1 - way]! + 2 * half + NARROWS.keepClear.room;
   return (['inside', 'past'] as const).some((where) =>
-    traffic[where][way]!.some((p) => p.v < NARROWS.standing && p.t - p.half < out),
+    // Whoever is only just setting off from the stop is not in the way.
+    traffic[where][way]!.some(
+      (p) => p.v < NARROWS.standing && p.t + p.half > 0 && p.t - p.half < out,
+    ),
   );
 }
 
