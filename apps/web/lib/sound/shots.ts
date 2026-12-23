@@ -33,6 +33,7 @@ import type { ShotName } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
 import { WING_SHOTS } from './wings';
+import { WORK_SHOTS } from './works';
 
 export const SHOTS: Record<ShotName, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
@@ -1718,6 +1719,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,
   ...CRITTER_SHOTS,
+  ...WORK_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

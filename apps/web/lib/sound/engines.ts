@@ -30,7 +30,7 @@ interface Engine {
   air?: number;
 }
 
-function engine(rand: Rand, sound: Engine): Float32Array {
+export function engine(rand: Rand, sound: Engine): Float32Array {
   const { seconds, hum, harmonics, putter = 0, lope = 0, air = 0.3 } = sound;
   const out = buffer(seconds);
   const n = out.length;

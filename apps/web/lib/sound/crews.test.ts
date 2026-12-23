@@ -1,0 +1,143 @@
+// @vitest-environment node
+import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Crews } from './crews';
+import { scene } from './scene.test-utils';
+
+const METER = 1 / 111_200;
+const LOOK = 0.25;
+const at = (east: number) => ({ lng: east * METER, lat: 0 });
+const worker = (work: SoundingAgent['work'], id = 1, east = 0): SoundingAgent => ({
+  ...{ kind: 'person', inspectionId: id, ...at(east) },
+  ...(work && { work }),
+});
+const truck = (east: number, over: Partial<SoundingAgent> = {}): SoundingAgent => ({
+  ...{ kind: 'vehicle', vehicle: 'garbagetruck', inspectionId: 9, ...at(east) },
+  ...over,
+});
+
+type Told = ReturnType<Crews['step']>[number] & { time: number };
+/** All that is heard over so many seconds, with when. */
+function listen(
+  agents: (t: number) => SoundingAgent[],
+  seconds: number,
+  over: Partial<Surroundings> = {},
+): Told[] {
+  const crews = new Crews();
+  const heard: Told[] = [];
+  for (let t = 0; t < seconds; t += LOOK)
+    for (const cry of crews.step(scene({ ...over, agents: agents(t) }), t))
+      heard.push({ ...cry, time: t });
+  return heard;
+}
+const only = (heard: readonly Told[], name: Told['name']) =>
+  heard.filter((cry) => cry.name === name);
+const gaps = (heard: readonly Told[]) => heard.slice(1).map(({ time }, i) => time - heard[i]!.time);
+
+// The same chances at every run.
+let seed: number;
+beforeEach(() => {
+  seed = 1;
+  vi.spyOn(Math, 'random').mockImplementation(
+    () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+  );
+});
+afterEach(() => void vi.restoreAllMocks());
+
+it('hammers in bursts with long pauses, and only while somebody does', () => {
+  const heard = listen(() => [worker('drill')], 300);
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['jackhammer']));
+  expect(heard.length).toBeGreaterThan(300 / 17);
+  expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(8);
+  for (const work of ['lean', 'rake', 'load', 'stop', 'go', undefined] as const)
+    expect(listen(() => [worker(work)], 60)).toEqual([]);
+  expect(only(listen((t) => [worker(t < 100 ? 'drill' : 'lean')], 200), 'jackhammer').at(-1)!.time).toBeLessThan(100); // prettier-ignore
+});
+
+it('has diggers work out of step, however many there are', () => {
+  const one = listen(() => [worker('dig')], 240);
+  expect(new Set(one.map(({ name }) => name))).toEqual(new Set(['shovel']));
+  const many = listen(() => [1, 2, 3, 4].map((id) => worker('dig', id, id)), 240);
+  expect(many.length).toBeGreaterThan(one.length);
+  expect(Math.min(...gaps(many))).toBeGreaterThanOrEqual(1.75);
+  // Not one behind the other at a set distance either.
+  expect(new Set(gaps(many)).size).toBeGreaterThan(5);
+  const hammers = listen(() => [worker('drill', 1), worker('drill', 2)], 240);
+  expect(Math.min(...gaps(hammers))).toBeGreaterThanOrEqual(6);
+});
+
+it('is heard only from close by, a jackhammer duller than it is far', () => {
+  const first = (east: number, over: Partial<Surroundings> = {}) =>
+    listen(() => [worker('drill', 1, east)], 20, over)[0]?.level;
+  const [here, away] = [first(0)!, first(35)!];
+  expect(here).toMatchObject({ near: 1, pan: 0 });
+  expect(away.gain).toBeLessThan(0.3 * here.gain);
+  expect(away.near!).toBeLessThan(0.3);
+  expect(away.pan).toBeGreaterThan(0);
+  expect(first(70)).toBeUndefined();
+  expect(first(0, { zoom: 16 })!.gain).toBeLessThan(0.5 * here.gain);
+  expect(first(0, { zoom: 13 })).toBeUndefined();
+});
+
+it('rings the bell of a garbage truck that rolls along slowly, now and then', () => {
+  const rolling = (speed: number, seconds = 120) =>
+    listen((t) => [truck(speed * (t - seconds / 2))], seconds, { zoom: 17 });
+  const heard = rolling(1);
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['truckBell']));
+  expect(heard.length).toBeGreaterThan(3);
+  expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(15);
+  // It has one bell, on one note.
+  expect(new Set(heard.map(({ rate }) => rate)).size).toBe(1);
+  // In a hurry it doesn't, nor while it just stands there.
+  expect(rolling(9, 20)).toEqual([]);
+  expect(rolling(0, 60)).toEqual([]);
+  expect(listen((t) => [truck(t - 10, { vehicle: 'truck' })], 20)).toEqual([]);
+  expect(listen((t) => [truck(t - 10, { parked: true })], 20)).toEqual([]);
+});
+
+it('rings when it has just stopped, once, unless it has only just rung', () => {
+  /** It comes too fast to ring, stops at `s` seconds, and stands. */
+  const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];
+  const heard = listen(stops(6), 60);
+  expect(heard.map(({ name }) => name)).toEqual(['truckBell']);
+  expect(heard[0]!.time).toBeGreaterThan(6);
+  expect(heard[0]!.time).toBeLessThan(8);
+  // From door to door, 5 s each, it isn't rung at every one.
+  const hops = listen((t) => [truck(Math.floor(t / 5) * 12 + Math.min(3, t % 5) * 4 - 60)], 50);
+  expect(only(hops, 'truckBell').length).toBeLessThan(6);
+  expect(Math.min(...gaps(hops))).toBeGreaterThanOrEqual(10);
+});
+
+it('loads with a thud now and then, and rarely the compactor', () => {
+  const heard = listen(() => [truck(0, { loading: true })], 300);
+  const [thuds, presses] = [only(heard, 'bagThud'), only(heard, 'compactor')];
+  expect(thuds.length).toBeGreaterThan(300 / 8);
+  expect(presses.length).toBeGreaterThan(5);
+  expect(presses.length).toBeLessThan(12);
+  expect(presses[0]!.time).toBeGreaterThanOrEqual(8);
+  expect(heard).toHaveLength(thuds.length + presses.length);
+  expect(listen(() => [truck(0)], 60)).toEqual([]);
+});
+
+it('hears a bag land as someone lets go of it at the truck', () => {
+  const neighbor = (east: number, bag: boolean): SoundingAgent => ({
+    ...worker(undefined, 3, east),
+    ...(bag && { bag: true }),
+  });
+  const thuds = (east: number, loading = true) => {
+    const agents = (t: number) => [truck(0, loading ? { loading } : {}), neighbor(east, t < 0.75)];
+    return listen(agents, 1).map(({ name, time }) => [name, time]);
+  };
+  expect(thuds(5)).toEqual([['bagThud', 0.75]]);
+  expect(thuds(30)).toEqual([]);
+  expect(thuds(5, false)).toEqual([]);
+});
+
+it('is silent without anyone at work, and starts over after a while unheard', () => {
+  expect(listen(() => [], 60)).toEqual([]);
+  const crews = new Crews();
+  const look = (t: number, east: number) => crews.step(scene({ agents: [truck(east)] }), t);
+  look(0, 0);
+  // Wherever it went meanwhile, it didn't drive there slowly.
+  expect(look(10, 20)).toEqual([]);
+});

@@ -51,6 +51,20 @@ it('groups engines, and leaves out what is parked or adrift', () => {
   ).toBeGreaterThan(0);
 });
 
+it('runs the city’s own vehicles on engines of their own, and hears none that is parked', () => {
+  const heard = (...agents: SoundingAgent[]) => [...crowds(scene({ agents })).keys()].sort();
+  expect(heard(agent('garbagetruck'))).toEqual(['airBrake', 'truck']);
+  expect(heard({ ...agent('garbagetruck'), loading: true })).toEqual(['airBrake', 'truck']);
+  expect(heard(agent('roller'))).toEqual(['roller']);
+  expect(heard({ ...agent('roller'), parked: true })).toEqual([]);
+  // What lies about the pit makes no sound, and beside a truck a roller adds nothing.
+  expect(heard({ kind: 'person', prop: 'works', lng: 0, lat: 0 })).toEqual([]);
+  const both = loopLevels(scene({ agents: [agent('garbagetruck'), agent('roller')] }));
+  const together = Math.hypot(both.get('truck')!.gain, both.get('roller')!.gain);
+  expect(together).toBeLessThan(1.05 * gain('truck', scene({ agents: [agent('garbagetruck')] })));
+  expect(gain('roller', scene({ agents: [agent('roller', 0.85)] }))).toBe(0);
+});
+
 it('hears the vehicle that passes, never a street full of engines', () => {
   const engines = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
   const together = (agents: SoundingAgent[]) =>

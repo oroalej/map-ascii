@@ -39,6 +39,8 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('police')).toBe('policeWhoop');
   expect(horn('ambulance')).toBe('ambulanceCall');
   expect(horn('firetruck')).toBe('fireHorn');
+  expect(horn('garbagetruck')).toBe('truckHorn');
+  expect(horn('roller')).toBe('carHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -97,10 +99,11 @@ it('honks more the angrier the driver, on the same horn', () => {
 });
 
 it('sets off the alarm of a parked vehicle that minds, and of nothing else', () => {
-  const parked = (vehicle: 'car' | 'bicycle') =>
+  const parked = (vehicle: 'car' | 'bicycle' | 'roller') =>
     ({ kind: 'vehicle', vehicle, parked: true }) as const;
   expect(names(poke(parked('car'), 1))).toEqual(['alarm']);
   expect(poke(parked('bicycle'), 1)).toEqual([]);
+  expect(poke(parked('roller'), 1)).toEqual([]);
 });
 
 it('has people greet, then grumble, and burst out at last', () => {
