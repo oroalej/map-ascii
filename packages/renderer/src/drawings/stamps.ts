@@ -307,7 +307,8 @@ export function craftStamp(
   const aboard = new Set<number>();
   if (garbage)
     for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
-  if (craft === 'roller' && length > along * 2.2) aboard.add(nearest(0, 0));
+  // Nobody is on a roller that only stands by.
+  if (craft === 'roller' && !look && length > along * 2.2) aboard.add(nearest(0, 0));
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -588,8 +589,11 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    // Whoever rides at its rear stands before the lamps, if there is more of it to light.
-    const clear = lit.filter((i) => cells[i * 2 + 1] !== Role.crown);
+    // Whoever rides at its rear (`@`, `o`) stands before the lamps, and so do the bags in it (`&`),
+    // if there is more of it to light.
+    const clear = lit.filter(
+      (i) => cells[i * 2 + 1] !== Role.crown || ![38, 64, 111].includes(cells[i * 2]!),
+    );
     for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;

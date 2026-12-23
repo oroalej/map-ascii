@@ -25,15 +25,14 @@ const groups = [
   'works',
 ] as const;
 
-/** What a crew does where a street is dug up. */
-const DIGGING: readonly (string | undefined)[] = ['dig', 'drill', 'rake', 'lean', 'stop', 'go'];
-
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
   if (agent.kite || agent.line?.layer?.string) return 'kites';
   // A level crossing's barrier is a line too, over the road and not the water.
   if (agent.line?.layer) return 'traffic';
   if (agent.line || agent.kind === 'boat') return 'boats';
-  if (agent.vehicle === 'roller' || DIGGING.includes(agent.work)) return 'works';
+  // Whoever digs up a street is only drawn there; those who come with a truck are in the traffic.
+  const digs = agent.people?.[0]?.kind === 'crew' && agent.inspectionId === undefined;
+  if (agent.vehicle === 'roller' || digs) return 'works';
   // A bag of garbage goes with the truck that comes for it.
   if (agent.works) return agent.works.kind === 'sack' ? 'traffic' : 'works';
   if (agent.vehicle === 'cart' || agent.peddler) return 'vendors';

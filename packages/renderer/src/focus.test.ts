@@ -50,8 +50,11 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   const thing = (kind: 'cone' | 'sack') =>
     lifeFocusOf({ ...base, prop: 'works', works: { kind, length: 1, width: 1 } });
   expect([thing('cone'), thing('sack')]).toEqual(['works', 'traffic']);
-  expect(lifeFocusOf({ ...base, work: 'dig' })).toBe('works');
-  expect(lifeFocusOf({ ...base, work: 'load' })).toBe('people');
+  // At work or on the way to it, and whoever loads that truck is one of the people.
+  const crew = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+  expect(lifeFocusOf({ ...base, people: [crew], work: 'dig' })).toBe('works');
+  expect(lifeFocusOf({ ...base, people: [crew] })).toBe('works');
+  expect(lifeFocusOf({ ...base, people: [crew], inspectionId: 7 })).toBe('people');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'roller' })).toBe('works');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'garbagetruck' })).toBe('traffic');
   // A tow rope is the boats'; the barrier over a level crossing is the road's.

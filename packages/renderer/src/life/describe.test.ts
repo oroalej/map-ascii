@@ -3,7 +3,6 @@ import { agentAt, describeAgent } from './describe';
 import { BIRD_SPECIES, BirdPose } from './birds';
 import { VEHICLES } from './vehicles';
 import type { VisibleAgent } from './simulate';
-import type { WorksThing } from './street-works';
 
 const person: VisibleAgent = { kind: 'person', lng: 0, lat: 0, flap: 0 };
 it('uses a generic pack label for an owned peddler', () => {
@@ -75,21 +74,10 @@ it('uses vendor, carabao, paddler and candle precedence, and omits lines', () =>
     }),
   ).toBeNull();
 });
-it('names who works on the street, and what lies there', () => {
-  const crew = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
-  const name = (over: Partial<VisibleAgent>) =>
-    describeAgent({ ...person, ...over })!.replace(' (simulated)', '');
-  const works = (kind: WorksThing['kind']) =>
-    name({ prop: 'works', works: { kind, length: 1, width: 1 } });
-  expect(works('pit')).toBe('Road repair');
-  expect(works('cone')).toBe('Traffic cone');
-  expect(name({ people: [crew], work: 'dig' })).toBe('Road worker');
-  expect(name({ people: [crew], work: 'stop' })).toBe('Flagger');
-  expect(name({ people: [crew], work: 'load' })).toBe('Garbage collector');
-  expect(name({ people: [crew], bag: true })).toBe('Garbage collector');
-  expect(name({ bag: true })).toBe('Person with a bag of garbage');
-  const own = { kind: 'pit', length: 1, width: 1 } as const;
-  expect(describeAgent({ ...person, prop: 'works', works: own, fieldLabel: 'Mine' })).toBe('Mine');
+it('names who brings out their garbage, and leaves the names of a crew and its things to them', () => {
+  expect(describeAgent({ ...person, bag: true })).toBe('Person with a bag of garbage (simulated)');
+  const works = { kind: 'pit', length: 1, width: 1 } as const;
+  expect(describeAgent({ ...person, prop: 'works', works, fieldLabel: 'Mine' })).toBe('Mine');
 });
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();

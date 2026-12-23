@@ -99,11 +99,10 @@ it('honks more the angrier the driver, on the same horn', () => {
 });
 
 it('sets off the alarm of a parked vehicle that minds, and of nothing else', () => {
-  const parked = (vehicle: 'car' | 'bicycle' | 'roller') =>
+  const parked = (vehicle: 'car' | 'bicycle') =>
     ({ kind: 'vehicle', vehicle, parked: true }) as const;
   expect(names(poke(parked('car'), 1))).toEqual(['alarm']);
   expect(poke(parked('bicycle'), 1)).toEqual([]);
-  expect(poke(parked('roller'), 1)).toEqual([]);
 });
 
 it('has people greet, then grumble, and burst out at last', () => {

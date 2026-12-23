@@ -2,7 +2,6 @@ import type { AgentKind } from './config';
 import type { BirdSpecies } from './birds';
 import type { PersonFigure } from './people';
 import type { VisibleAgent } from './simulate';
-import type { WorksThing } from './street-works';
 import type { CraftType } from './vehicles';
 import type { FolkloreSprite } from './folklore';
 
@@ -63,19 +62,10 @@ const kinds: Record<AgentKind, string> = {
   dog: 'Dog',
   cat: 'Cat',
 };
-const works: Record<WorksThing['kind'], string> = {
-  pit: 'Road repair',
-  soil: 'Dug-up soil',
-  gravel: 'Gravel',
-  patch: 'Repaired road',
-  cone: 'Traffic cone',
-  sack: 'Garbage bag',
-};
 
 /** A decorative agent's public name; ropes and poles are not independent subjects. */
 export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.fieldLabel) return agent.fieldLabel;
-  if (agent.works) return `${works[agent.works.kind]} (simulated)`;
   if (agent.line || agent.prop) return null;
   if (agent.peddler) return `${agent.peddler.label} (simulated)`;
   let name = kinds[agent.kind];
@@ -90,9 +80,6 @@ export function describeAgent(agent: VisibleAgent): string | null {
     else if (agent.aboard) name = group ? 'Paddlers' : 'Paddler';
     else if (agent.candle) name = group ? 'People with candles' : 'Person with a candle';
     else if (group) name = 'People together';
-    else if (agent.work === 'stop' || agent.work === 'go') name = 'Flagger';
-    else if (agent.people?.[0]?.kind === 'crew')
-      name = agent.bag || agent.work === 'load' ? 'Garbage collector' : 'Road worker';
     else if (agent.bag) name = 'Person with a bag of garbage';
     else name = figures[agent.people?.[0]?.figure ?? 'adult'];
   } else if (agent.kind === 'bird' && agent.bird) name = birds[agent.bird.species];

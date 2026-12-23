@@ -112,6 +112,22 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
   }
 });
 
+it('keeps the load of a truck and the racks of a jeepney out of the way of their brake lamps', () => {
+  for (const [craft, look] of [
+    ['truck', 0],
+    ['truck', 3],
+    ['jeepney', 0],
+  ] as const)
+    for (const size of sizes.slice(0, 3)) {
+      const lit = lamped(craftStamp(craft, look, 0, size), 0, size[1] / size[0], { brake: true });
+      const rear = Math.min(...having(lit, (role) => role > Role.clear).map(([col]) => col));
+      const [end, lamps] =
+        [(role: number) => role > Role.clear, (role: number) => role === Role.brake] // prettier-ignore
+          .map((which) => having(lit, which).filter(([col]) => col === rear).length);
+      expect(lamps, `${craft} ${look} ${size[0]} m`).toBe(end);
+    }
+});
+
 it('has two of the crew ride at the back of a garbage truck, or bags in it while it is open', () => {
   for (const size of sizes.slice(0, 3))
     for (let turn = 0; turn < 8; turn++) {

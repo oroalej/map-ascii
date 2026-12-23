@@ -42,7 +42,6 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   garbagetruck: { name: 'truckHorn', rate: 0.9 },
   roller: { name: 'carHorn', rate: 0.8 },
 };
-const NO_ALARM: ReadonlySet<SoundingAgent['vehicle']> = new Set(['bicycle', 'roller']);
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
   swallow: { name: 'twitter' },
@@ -275,7 +274,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   const { kind, vehicle } = agent;
   const { mood, temper } = reply ?? {};
   // Parked, it can only sound its alarm.
-  if (kind === 'vehicle' && agent.parked && reply && !NO_ALARM.has(vehicle))
+  if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [{ name: 'alarm' }];
   // A sleeping dog wakes with a yawn.
   if (kind === 'dog' && agent.resting && !temper) return [{ name: 'yawn' }];
