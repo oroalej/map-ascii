@@ -161,6 +161,8 @@ import {
   TURN_AROUND,
   WALK_LANE,
   WALK_PACE,
+  OVERTAKE,
+  GLANCE,
   WALK_TURN,
   GATHERER_MOTION,
   MINGLE,
@@ -250,6 +252,16 @@ import {
   type GatherCircle,
 } from './gatherer-motion';
 import { runPace } from './running';
+import { glanceAngle } from './glances';
+import { Overtaking } from './overtaking';
+import {
+  elderRest,
+  familyPace,
+  hurriedPace,
+  ownSpeed,
+  pauseShare,
+  walkerKind,
+} from './walker-kinds';
 import {
   easeBend,
   easeSpeed,
@@ -1182,6 +1194,7 @@ export class TileLife {
   private readonly sharedRoadVertices = new Set<number>();
   private inspected?: object;
   readonly momentHost: MomentHost;
+  private readonly overtaking: Overtaking;
   readonly emoji: EmojiObserver;
   /** Observer events and ownership never enter physical flock state. */
   readonly startled: Flock[] = [];
@@ -1768,6 +1781,7 @@ export class TileLife {
     this.along = new Float64Array(geo.coords.length / 2);
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
+    this.overtaking = new Overtaking(this.perMeter);
     this.emoji = new EmojiObserver(seed, this.perMeter, emojiOptions);
     if (!deferred) complete(this.prepare());
   }
@@ -1866,8 +1880,7 @@ export class TileLife {
       this.stalls,
       (m) => this.canIdle(m),
       (m) =>
-        this.momentHost.moments.busy(m) ||
-        (m.kind === 'cat' && (this.catPointer?.get(m)?.left ?? 0) > 0),
+        this.momentHost.holds(m) || (m.kind === 'cat' && (this.catPointer?.get(m)?.left ?? 0) > 0),
       true,
     );
     this.scenes.curbShift = (m) => Math.abs(this.curbLane(m) - this.mergeLane(m));
@@ -2087,6 +2100,7 @@ export class TileLife {
           // Somewhere in their stride, so a crowd doesn't step in time.
           mover.walked = this.looks() * 2 * PEOPLE.stride;
           if (mover.group.some((w) => w.figure === 'child')) mover.speed *= WALK_PACE.withChild;
+          mover.speed = ownSpeed(mover, mover.speed, this.perMeter);
         }
         if (rule.kind === 'dog') mover.walked = rng() * 2 * DOG.stride;
         // Routing splits keep the original population and random draws in their original order.
@@ -7002,6 +7016,7 @@ export class TileLife {
       momentView?.cellAspect ?? DEFAULT_CELLS.aspect,
       this.inspected,
     );
+    if (!shows || shows('person')) this.lookAbout(dt, clock, guard, near, pass?.owns);
     const emojiEnv = env ?? { rain: 0, clock };
     const emojiZoom = momentView?.zoom ?? (!shows || shows('person') ? MOMENTS.zoom : 0);
     const observing = this.emoji.observes(emojiZoom);
@@ -7050,6 +7065,7 @@ export class TileLife {
     if (guard) this.terminalLimits(speeds);
     // Scenes can begin/end visits in this step. Share the main loop's eligibility after that.
     this.captureEffects(clock, dt, env, shows, near, pass);
+    this.lookAhead(dt, env?.minutes);
     this.prepareRecovery();
     const trains = pass?.trains ?? trainLimits([this], dt);
     if (!pass?.trains && this.railCrossings.crossings.length) crossingStates([this]);
@@ -7343,13 +7359,17 @@ export class TileLife {
           if (m.turning.left > 0) continue;
           m.turning = undefined;
         }
-        if (this.momentHost.moments.busy(m)) {
+        if (this.momentHost.holds(m)) {
           m.waiting = 0;
-          if (m.v) m.v = 0;
           env?.diagnostics?.hold(m, 'moment');
           m.pause = Math.max(0, m.pause - dt);
           running -= Number(this.stopRun(m));
-          continue;
+          // The last step or two before standing still, and then they turn.
+          stopping = (m.v ?? 0) > WALK_PACE.brake * dt * this.perMeter;
+          if (!stopping) {
+            m.v = 0;
+            continue;
+          }
         }
         const idle = this.canIdle(m);
         const dash =
@@ -7369,11 +7389,13 @@ export class TileLife {
           }
         }
         const stroll = strolling(this.geo.kinds[m.line]);
+        const kind = walkerKind(m, env?.minutes);
+        const stops = pauseShare(kind);
         if (stopping) {
           // Neither pauses nor turns back again on the way to a standstill.
         } else if (
           idle &&
-          this.walkerRng() < (stroll ? PERSON_PAUSE.stroll : PERSON_PAUSE.chance) * dt
+          this.walkerRng() < (stroll ? PERSON_PAUSE.stroll : PERSON_PAUSE.chance) * stops * dt
         ) {
           const pause = between(this.walkerRng, PERSON_PAUSE.seconds);
           if (!dashing) {
@@ -7386,7 +7408,7 @@ export class TileLife {
           }
         } else if (
           idle &&
-          this.walkerRng() < (stroll ? PERSON_TURN.stroll : PERSON_TURN.chance) * dt &&
+          this.walkerRng() < (stroll ? PERSON_TURN.stroll : PERSON_TURN.chance) * stops * dt &&
           !dashing &&
           !m.crossingWait?.waiting
         ) {
@@ -7409,8 +7431,16 @@ export class TileLife {
         running += Number((m.run ?? 0) > 0) - Number(was);
         if (pace !== undefined) speeds[i] = pace;
         const quick = dashing || pace !== undefined;
+        if (!quick && kind === 'hurried') speeds[i] = speeds[i]! * hurriedPace(m);
         // Nobody dawdles on a crossing.
-        const target = stopping ? 0 : speeds[i]! * (quick || !idle ? 1 : paceShare(m));
+        const share =
+          quick || !idle || kind === 'hurried'
+            ? 1
+            : paceShare(m) * (kind === 'family' ? familyPace(m) : 1);
+        const behind = quick ? undefined : this.overtaking.of(m)?.pace;
+        const target = stopping
+          ? 0
+          : Math.min(speeds[i]! * share, (behind ?? Infinity) * this.perMeter);
         speeds[i] =
           easeSpeed(
             (m.v ?? target) / this.perMeter,
@@ -7619,13 +7649,19 @@ export class TileLife {
         if (Math.abs(m.roadShift) < 1e-8 && m.roadYaw === undefined) m.roadShift = undefined;
       }
       const steering = m.kind === 'vehicle' && (!!before.maneuver || before.latYaw !== undefined);
-      const home = walking ? homeOffset(m, this.geo.widths[m.line] || 4) : 0;
+      const passing = m.kind === 'person' ? this.overtaking.of(m) : undefined;
+      const home = walking ? (passing?.offset ?? homeOffset(m, this.geo.widths[m.line] || 4)) : 0;
       let drift = 0;
       if (walking) {
         if (m.momentFacing) faceGroup(m, m.hx, m.hy);
         // Waiting at a crossing or just refused a place, they keep where they are on the line.
         if (!m.crossingWait && !((m.walked ?? 0) < (m.laneHeld ?? 0))) {
-          drift = lateralStep(m.avoid ?? 0, home, distance / this.perMeter);
+          drift = lateralStep(
+            m.avoid ?? 0,
+            home,
+            distance / this.perMeter,
+            passing?.offset === undefined ? undefined : OVERTAKE.restore,
+          );
           if (drift) m.avoid = (m.avoid ?? 0) + drift;
         }
       }
@@ -7812,9 +7848,7 @@ export class TileLife {
             const side =
               forwardTerrainRejected && Math.abs(before.avoid ?? 0) > 0.05
                 ? -Math.sign(before.avoid!)
-                : Math.abs(from) > 0.05
-                  ? Math.sign(from)
-                  : 1;
+                : (passing?.side ?? (Math.abs(from) > 0.05 ? Math.sign(from) : 1));
             tries = [
               [side, 0.5],
               [0, 0.5],
@@ -7918,7 +7952,11 @@ export class TileLife {
           if (backing) m.roadBackoff = undefined;
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
         if (m.kind === 'vehicle') this.finishLateral(m, before);
-        if (walking && fits) m.walked = (before.walked ?? 0) + Math.max(0, moved) / this.perMeter;
+        if (walking && fits) {
+          m.walked = (before.walked ?? 0) + Math.max(0, moved) / this.perMeter;
+          const rest = elderRest(m, before.walked ?? 0, m.walked);
+          if (rest && this.canIdle(m)) m.pause = Math.max(m.pause, rest);
+        }
         if (m.kind === 'vehicle' && !intentionalHold) {
           const refused = distance > 1e-8 * this.perMeter && (!fits || moved <= distance * 1e-6);
           // A recovery's forward run still hasn't passed what stopped it, so it keeps counting.
@@ -8186,6 +8224,52 @@ export class TileLife {
     if (!shows || shows('bird')) this.stepFlocks(dt, gustAt, near, env, observing);
     if (!this.crossingWaits.shared) this.crossingWaits.registry.resolve();
     if (!pass) this.finishEffects(clock, dt, env?.wind, undefined, env?.gust);
+  }
+
+  /**
+   * Someone waiting alone at a stop, a stall or under cover turns to it gently as they arrive, and
+   * glances aside now and then (life/glances.ts). A company stands as it is: it turns as one body.
+   */
+  private lookAbout(
+    dt: number,
+    clock: number,
+    guard?: GroundGuard,
+    near?: (x: number, y: number) => boolean,
+    owns?: (p: { x: number; y: number }) => boolean,
+  ) {
+    for (const [m, { state }] of this.scenes.visits) {
+      if (m.kind !== 'person' || m.group?.length !== 1 || m === this.inspected) continue;
+      const waits = state === 'wait' || state === 'shelter' || state === 'shade';
+      if (!waits && state !== 'purchase') continue;
+      const angle = waits ? glanceAngle(m.rank, clock) : 0;
+      if ((!angle && !m.momentFacing) || (near && !near(m.x, m.y)) || (owns && !owns(m))) continue;
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      this.momentHost.turn(
+        m,
+        angle ? { hx: m.hx * c - m.hy * s, hy: m.hx * s + m.hy * c } : undefined,
+        GLANCE.radPerS * dt,
+        guard,
+      );
+    }
+  }
+
+  /** Walkers see who is ahead of them on their line (life/overtaking.ts); a runner just runs. */
+  private lookAhead(dt: number, minutes?: number) {
+    this.overtaking.step(
+      dt,
+      this.movers,
+      this.geo.widths,
+      (m, i) => !!this.eligible[i] || m === this.inspected,
+      (m) => this.scenes.visits.has(m) && !this.scenes.hidden(m),
+      (m) =>
+        m.pause > 0 || m.turning || (m.run ?? 0) > 0 || this.momentHost.holds(m)
+          ? 0
+          : Math.max(
+              m.v ?? 0,
+              m.speed * (walkerKind(m, minutes) === 'hurried' ? hurriedPace(m) : 1),
+            ),
+    );
   }
 
   /** Trial heading is part of the body accepted by the guard, including retry and rollback. */
@@ -8631,7 +8715,8 @@ export class TileLife {
       (m.waiting ?? 0) <= 0 &&
       m.group?.length === 1 &&
       m.group[0]!.figure === 'adult' &&
-      this.runRng() < RUN.chance * dt
+      this.runRng() < RUN.chance * dt &&
+      walkerKind(m) !== 'elder'
     )
       m.run = between(this.runRng, RUN.seconds);
     return (m.run ?? 0) > 0 ? runPace(m, RUN.speed, this.perMeter) : undefined;

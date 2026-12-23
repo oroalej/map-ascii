@@ -289,6 +289,71 @@ export const WALK_PACE = {
 } as const;
 /** How a facing follows a bend: the share closed per metre, a group's limit, and when it is done. */
 export const WALK_TURN = { perM: 2.5, groupRadPerM: 2, done: 0.02 } as const;
+/**
+ * Kinds of walkers (life/walker-kinds.ts), read from `rank`. Shares are of people walking alone or
+ * in twos (`stroller`: of anyone) with no child. `pace` is a share of their drawn speed, never
+ * under `slowest` m/s, and `pauses` scales `PERSON_PAUSE`. Some elders rest for `rest` s every
+ * `restM` m. `hurried` follows the clock: `rush` around the middle of each of `rushAt` (city
+ * minutes) and `midday` between them, easing over `ramp` minutes.
+ */
+export const WALKER_KIND = {
+  slowest: 0.5,
+  elder: { share: 0.09, pace: [0.6, 0.75], pauses: 1, restM: [30, 55], rest: [3, 6] },
+  stroller: { share: 0.13, pace: [0.8, 0.92], pauses: 1.6 },
+  hurried: {
+    pace: [1.2, 1.35],
+    pauses: 0.15,
+    rushAt: [
+      [390, 510],
+      [960, 1110],
+    ],
+    ramp: 60,
+    rush: 0.3,
+    midday: 0.08,
+    otherwise: 0.12,
+  },
+  /** A group with a child loiters for `slowM` m at `slow`, then makes up for it over `catchUpM`. */
+  family: { everyM: [18, 40], slowM: 1.6, slow: 0.45, catchUpM: 5, catchUp: 1.2 },
+} as const;
+/**
+ * Getting past each other (life/overtaking.ts), metres and seconds: every `every` s walkers look
+ * `ahead` m on for someone at least `gain` m/s slower, and `meet` m for people coming their way.
+ * They move over by `restore` of the gap per metre walked, to `gap` clear of them (never under
+ * `least`, just over the movement guard's own), and come back `behind` m past them. With no room
+ * beside someone slower, or with others there (within `oncoming` m if they are coming), they follow
+ * `follow` m behind, closing `close` of a longer gap a second and never under `crawl` m/s.
+ */
+export const OVERTAKE = {
+  every: 0.4,
+  ahead: 5,
+  meet: 7,
+  behind: 1.4,
+  gain: 0.12,
+  gap: 0.3,
+  least: 0.17,
+  oncoming: 9,
+  restore: 0.8,
+  follow: 1.6,
+  close: 0.5,
+  crawl: 0.3,
+} as const;
+/**
+ * Turning to someone for a talk, a greeting or a look, and back (life/moments-host.ts): radians a
+ * second, once they stand; from `setOff` radians of their way they walk on and finish the turn as
+ * they go. One refused this many seconds (`patience`) leaves the rest to ordinary movement.
+ */
+export const SOCIAL_TURN = { radPerS: 5.5, setOff: 0.6, patience: 1.5 } as const;
+/**
+ * Someone waiting glances aside (life/glances.ts): in `chance` of the spells `every` s long, for
+ * `seconds`, by an `angle` in radians, turning at `radPerS`, as they do to face it on arriving.
+ */
+export const GLANCE = {
+  every: [7, 13],
+  chance: 0.35,
+  seconds: [1, 2.2],
+  angle: [0.25, 0.7],
+  radPerS: 3,
+} as const;
 /** Walking lines shorter than this, m, joined to no other at either end, get no residents. */
 export const STRANDED_WALK_M = 20;
 /**

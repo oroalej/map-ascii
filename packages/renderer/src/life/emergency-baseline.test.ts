@@ -27,11 +27,12 @@ it('pins ordinary state and preserves absent/all-zero complete property sets thr
   // Road behavior changes the ordinary snapshot from emergency PRE's 43fb4a79224f475fa2ece4b2c17abf7145749499aaa648d7aa4018d70f0b652f.
   // Since the reviewed road head (878d27a, 99aee3c8), only the paints of cars have changed.
   // Then only people: their place across the path, and a slower pace with a child.
+  // Then only the speeds of elders and strollers.
   expect(
     createHash('sha256')
       .update(JSON.stringify(completeScenarioState(a.world)))
       .digest('hex'),
-  ).toBe('457683888340f5630016cb34ddc0b6e1642c74a4171c2d0e59641f30cddd6766');
+  ).toBe('ddfafdb853665d09d81391bdf92bfaf0422845d6cc22ce7eb8824bdf8fd08765');
   b.world.configureEmergency(zero, emergencyFixture().data);
   for (let i = 0; i < 20; i++) {
     if (i === 5 || i === 10) {

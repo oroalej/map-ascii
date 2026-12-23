@@ -41,10 +41,15 @@ export function homeOffset(m: Mover, width: number): number {
 }
 
 /** Sideways metres toward `target` while walking `forward` m: gently, never as a side step. */
-export function lateralStep(offset: number, target: number, forward: number): number {
+export function lateralStep(
+  offset: number,
+  target: number,
+  forward: number,
+  restore: number = WALK_LANE.restore,
+): number {
   const gap = target - offset;
   const most = WALK_LANE.slope * forward;
-  return Math.max(-most, Math.min(most, gap * Math.min(1, WALK_LANE.restore * forward)));
+  return Math.max(-most, Math.min(most, gap * Math.min(1, restore * forward)));
 }
 
 /** A person's pace just now, as a share of their own: it wavers slowly as they walk. */
