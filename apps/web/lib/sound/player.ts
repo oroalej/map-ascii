@@ -235,8 +235,11 @@ export class Player {
     }, FADE * 5000);
   }
 
-  prepare(name: SoundName) {
-    this.bank.get(name, this.next(name));
+  /** Have it made ahead of time: the take that is up, or `all`, if several are to sound at once. */
+  prepare(name: SoundName, all = false) {
+    const count = takesOf(name);
+    const first = this.next(name);
+    for (let i = 0; i < (all ? count : 1); i++) this.bank.get(name, (first + i) % count);
   }
 
   /** The take that is up: any at first, and then any but the last one. */
