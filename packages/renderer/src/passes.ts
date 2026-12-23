@@ -1036,7 +1036,10 @@ export type Weather = {
   mist?: number;
   mistOffset?: readonly [number, number];
   mistDetail?: boolean;
-  /** Where the visitor's cursor has cleared it (wildlife/mist-trail.ts). */
+  /** The same morning's fog over the fields (drawings/fog.ts), and how far it has crept, m. */
+  fog?: number;
+  fogOffset?: readonly [number, number];
+  /** Where the visitor's cursor has cleared them (wildlife/mist-trail.ts). */
   mistTrail?: readonly TrailPoint[];
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;

@@ -47,7 +47,7 @@ export const Ground = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
-const BAND = FITS.kerbs;
+export const BAND = FITS.kerbs;
 
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
@@ -75,8 +75,8 @@ int stroke(float off, vec2 n) {
 }
 `;
 
-/** What both read of the ground, and how they light what they draw. */
-const placeGlsl = /* glsl */ `
+/** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
+export const placeGlsl = /* glsl */ `
 uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
 uniform sampler2D u_subAttr;
 uniform float u_outside;
@@ -107,20 +107,9 @@ vec3 quiet(vec3 ink, float gain) { return ink * clamp(light * gain, 0.35, 1.2); 
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
-export const groundFragment = letters(
-  drawingGlsl +
-    placeGlsl +
-    /* glsl */ `
-uniform float u_time;
+/** What the cells show of the season and the harvest, over the ground and the fog. */
+export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
-uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
-uniform vec2 u_meterStep;
-uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
-uniform float u_wet;
-uniform bool u_fish;
-uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival, candles and drying rice are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -133,6 +122,22 @@ int hung(vec2 at) {
     part == ${Part.carnivalLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
+`;
+
+export const groundFragment = letters(
+  drawingGlsl +
+    placeGlsl +
+    hungGlsl +
+    /* glsl */ `
+uniform float u_time;
+uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
+uniform vec2 u_meterStep;
+uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
+uniform float u_wet;
+uniform bool u_fish;
+uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
+${cellHashGlsl}
+${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);

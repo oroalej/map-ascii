@@ -42,7 +42,7 @@ export const SKY = {
   rimPurpose: utilitySeed('sky:rim'),
 } as const;
 
-/** Dawn mist over paddies and water (`mistAmount`, shaders/glyph.ts `mistOver`). */
+/** Dawn mist over water (`mistAmount`, shaders/glyph.ts `mistOver`). */
 export const MIST = {
   /** Sun altitudes, degrees: it thickens to `full` and thins from `hold` until `gone`. */
   start: -8,
@@ -61,13 +61,25 @@ export const MIST = {
   fineCells: 137,
   coarseWeight: 0.6,
   fineWeight: 0.4,
-  /** How strongly it reaches ground beside a paddy or a bank. */
+  /** How strongly it reaches ground beside the water. */
   edgeWeight: 0.45,
-  /** How far away that paddy or bank can be, cells. */
+  /** How far away that can be, cells. */
   edgeCells: 3,
   coarsePurpose: utilitySeed('mist:coarse'),
   finePurpose: utilitySeed('mist:fine'),
 } as const;
+
+/** The same morning's fog over the fields (life/mist.ts `FOG_BANKS`), which burns off later. */
+export const FOG = {
+  start: MIST.start,
+  full: MIST.full,
+  hold: MIST.hold,
+  gone: 34,
+  /** How fast it creeps along with the season's wind, m/s. */
+  creep: 0.2,
+} as const;
+/** The sun altitudes between which one of the two comes and goes. */
+type Morning = Readonly<Record<'start' | 'full' | 'hold' | 'gone', number>>;
 
 export type Meters = readonly [number, number];
 const wrap = (v: number, period: number = SKY.wrap): number => ((v % period) + period) % period;
@@ -171,19 +183,21 @@ export function shadowAt(meters: Meters, cover: number, offset: Meters, seed: nu
 
 /**
  * How much dawn mist lies out at this sun altitude, on a morning of `monthDensity` (the pack's
- * `climate.mist`, 0–1) and a `dayHash` that makes each day its own (0–1). None in a storm.
+ * `climate.mist`, 0–1) and a `dayHash` that makes each day its own (0–1). None in a storm. `band` is
+ * the water's or the fields'.
  */
 export function mistAmount(
   altitude: number,
   monthDensity: number,
   dayHash: number,
   storm: boolean,
+  band: Morning = MIST,
 ): number {
   if (storm || monthDensity <= 0) return 0;
   const envelope =
-    altitude < MIST.hold
-      ? smoothstep(MIST.start, MIST.full, altitude)
-      : 1 - smoothstep(MIST.hold, MIST.gone, altitude);
+    altitude < band.hold
+      ? smoothstep(band.start, band.full, altitude)
+      : 1 - smoothstep(band.hold, band.gone, altitude);
   return envelope * monthDensity * (MIST.dayBase + MIST.dayRange * dayHash);
 }
 
@@ -194,11 +208,21 @@ export function morningMist(
   altitude: number,
   seed: number,
   storm: boolean,
+  band?: Morning,
 ): number {
   if (!months || moment.minutes >= 12 * 60) return 0;
   const dayHash = utilitySeed(`mist:${moment.day}`, seed) / 0x100000000;
-  return mistAmount(altitude, months[moment.month - 1] ?? 0, dayHash, storm);
+  return mistAmount(altitude, months[moment.month - 1] ?? 0, dayHash, storm, band);
 }
+
+/**
+ * How far the fog has crept by a time, in seconds since 1970: worked out rather than added up, so
+ * every visitor sees the same banks at the same moment.
+ */
+export const creptFog = (seconds: number, dir: Meters): Meters => [
+  wrap(dir[0] * FOG.creep * seconds),
+  wrap(dir[1] * FOG.creep * seconds),
+];
 
 /** Positive downwind displacement. Inactive intervals are rebased by the atlas. */
 export function driftClouds(

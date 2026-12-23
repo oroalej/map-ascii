@@ -508,6 +508,7 @@ void main() {
     if (turned && (glyph == '"' || glyph == ',' || glyph == '|' || glyph == '%')) glyph = over;
   } else if (field) {
     // Rows, and the gusts that run over them: a band where they lean, paler, and lie flat in a hard one.
+    // Thin fog leaves the even characters of the even rows, so that they show through it (fog.ts).
     float wave = gust + (grain - 0.5) * 0.12;
     bool wet = hue.b > hue.g;
     // Close enough, a tuft of three strokes to a plant; farther, a mark.

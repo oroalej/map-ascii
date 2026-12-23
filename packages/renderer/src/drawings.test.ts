@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { linkDrawings } from './drawings';
-import type { GL } from './gpu';
+import { drawGround, linkDrawings } from './drawings';
+import type { DrawingFrame } from './drawings/frame';
+import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking, optionalProgram } from './optional-programs';
 
@@ -13,6 +14,10 @@ const gl = {
   texImage2D: vi.fn(),
   texSubImage2D: vi.fn(),
   texParameteri: vi.fn(),
+  enable: vi.fn(),
+  disable: vi.fn(),
+  stencilFunc: vi.fn(),
+  stencilOp: vi.fn(),
 } as unknown as GL;
 const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 /** What is asked for when all but `failed` have linked, or the compiler is at `pending`. */
@@ -41,4 +46,26 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
 it('waits for the one that compiles, but not for one that failed', () => {
   expect(asked(20, { pending: 'ascii-ground' })).toEqual(['road-strips', 'ascii-ground']);
   expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(10);
+});
+
+it('lays the fog over what grows in the fields, and under roofs and all that stands', () => {
+  const names: string[] = [];
+  vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
+    names.push(name);
+    return undefined;
+  });
+  const drawn = (fog: number) => {
+    names.length = 0;
+    const weather = { rain: 0, wind: null, fog };
+    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true }; // prettier-ignore
+    const programs = { roads: {} } as unknown as Programs;
+    drawGround(gl, programs, {} as CellTargets, frame as unknown as DrawingFrame);
+    return [...names];
+  };
+  const [below, above] = [
+    ['ascii-ground', 'ink-beds'],
+    ['ascii-roofs', 'ascii-marks'],
+  ];
+  expect(drawn(0.6)).toEqual([...below, 'ascii-fog', ...above]);
+  expect(drawn(0)).toEqual([...below, ...above]);
 });
