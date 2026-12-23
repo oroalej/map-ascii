@@ -1,11 +1,11 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId, ROOF_PAINT_COUNT, roofClasses, type RenderClass } from '../classes';
 import type { Programs } from '../gpu-context';
 import { windowShareUniform } from '../life/config';
 import { LETTERS } from '../shaders/ascii';
-import { Built, roofFragment } from '../shaders/drawings/roofs';
+import { Built, roofFragment, wallFragment } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import type { DrawingFrame } from './frame';
@@ -234,54 +234,93 @@ it('gives the hour its color: plain by day, warm at dusk, cool and never black b
   expect(Math.min(...night)).toBeGreaterThan(0.5);
 });
 
-it('pales the roofs under a full moon, the most in blue, and by day or without one not at all', () => {
-  const night = airOf(0);
-  // As dark as every night was before the moon lit any roof.
-  [0.734, 0.804, 0.965].forEach((level, i) => expect(night[i]).toBeCloseTo(level, 5));
-  const gains = airOf(0, 1).map((level, i) => level / night[i]!);
-  expect(gains[0]).toBeGreaterThan(1);
-  expect(gains).toEqual([...gains].sort((a, b) => a - b));
-  const half = airOf(0, 0.5);
-  half.forEach((level, i) => {
-    expect(level).toBeGreaterThan(night[i]!);
-    expect(level).toBeLessThan(airOf(0, 1)[i]!);
-  });
-  expect(airOf(1, 1)).toEqual([1, 1, 1]);
-});
-
-it('leaves the lamps in the windows as they are at every phase of the moon', () => {
+it('leaves the moon to the shaders, which keep it out of the lamps, in the windows and outside', () => {
   const given = (moon: number) => {
     vi.mocked(setChangedUniforms).mockClear();
     drawRoofs(gl, programs(BOTH), targets, { ...frame(18, 1.8), daylight: 0, moon });
     return vi.mocked(setChangedUniforms).mock.calls[0]![1];
   };
   const [dark, full] = [given(0), given(1)];
-  expect(full.u_air).not.toEqual(dark.u_air);
-  for (const name of ['u_night', 'u_lamps', 'u_lit', 'u_spell'])
-    expect(full[name]).toEqual(dark[name]);
-  // The moon is in the air, which a lamp does without.
-  expect(roofFragment(KITS, 10)).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
+  const changed = Object.keys(full).filter((name) => full[name] !== dark[name]);
+  expect(changed.filter((name) => typeof full[name] === 'number')).toEqual(['u_moonlight']);
+  expect(full.u_air).toEqual(dark.u_air);
+  // The moon is in the air, but where a street's lamp or a floodlight is brighter; a lamp has none.
+  const roof = roofFragment(KITS, 10);
+  for (const source of [roof, wallFragment])
+    expect(source).toContain('air = moonlit(u_air, lightOf(seen.rgb));');
+  expect(roof).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
 });
 
-it('darkens the roofs of a town that falls asleep, but not those of who stays up, nor by day', () => {
-  const shares = { home: 0.12, daytime: 0.01, market: 0.12, worship: 0.03, hospital: 0.25, station: 0.12 }; // prettier-ignore
-  const roofs = (home: number, daylight = 0) => {
-    const awake = awakeRoofs(daylight, windowShareUniform({ ...shares, home }));
+describe('awakeRoofs', () => {
+  type Curve = [number, number][];
+  const always = (share: number): Curve => [[0, share]];
+  const windows = {
+    home: [[1, 0.0075], [5, 0.05], [6.5, 0.02], [17.5, 0.04], [19, 0.12], [21.5, 0.12], [23.5, 0.03]] as Curve, // prettier-ignore
+    daytime: [
+      [6.5, 0.01],
+      [17, 0.12],
+      [20, 0.01],
+    ] as Curve,
+    market: always(0),
+    worship: always(0.03),
+    hospital: always(0.25),
+    station: always(0.12),
+    source: 'made up for the test',
+  };
+  const roofs = (hour: number, daylight = 0) => {
+    const awake = awakeRoofs(daylight, hour * 60, { windows });
     return (name: RenderClass) => awake[classId(name)]!;
   };
-  const evening = roofs(0.12),
-    midnight = roofs(0.02),
-    late = roofs(0.0075);
-  expect(evening('building')).toBe(1);
-  expect(evening('building_school')).toBeLessThan(0.7);
-  expect(midnight('building')).toBeLessThan(0.8);
-  expect(late('building')).toBeLessThan(midnight('building'));
-  // They are still there to be seen.
-  expect(late('building')).toBeGreaterThan(0.5);
-  expect(late('building_hospital')).toBe(1);
-  // From afar a character is a block of houses, with the lanes between them.
-  expect(late('road_minor')).toBe(late('building'));
-  expect(roofs(0.0075, 1)('building')).toBe(1);
+
+  it('darkens the roofs of a town that falls asleep, each kind at its own hours', () => {
+    const [evening, midnight, late] = [roofs(21), roofs(24 - 1 / 60), roofs(1)];
+    expect(evening('building')).toBe(1);
+    expect(evening('building_school')).toBeLessThan(0.7);
+    expect(midnight('building')).toBeLessThan(0.8);
+    expect(late('building')).toBeLessThan(midnight('building'));
+    // They are still there to be seen.
+    expect(late('building')).toBeGreaterThan(0.55);
+    // From afar a character is a block of houses, with the lanes between them.
+    expect(late('road_minor')).toBe(late('building'));
+  });
+
+  it('leaves those alone where as many lamps burn all night, few or none though they be', () => {
+    for (const hour of [18, 21, 1, 4])
+      for (const name of [
+        'building_hospital',
+        'building_religious',
+        'building_part',
+        'building_market',
+      ] as const)
+        // prettier-ignore
+        expect(roofs(hour)(name)).toBe(1);
+    expect(new Set(awakeRoofs(0, 60))).toEqual(new Set([1]));
+  });
+
+  it('does not darken a town at nightfall that is still putting its lamps on, nor by day', () => {
+    for (let hour = 17; hour <= 21.5; hour += 0.1) expect(roofs(hour)('building')).toBeCloseTo(1);
+    expect(roofs(1, 1)('building')).toBe(1);
+  });
+
+  it('never jumps from one minute to the next', () => {
+    let before = roofs(12)('building');
+    for (let minute = 1; minute < 1440; minute++) {
+      const now = roofs(((720 + minute) % 1440) / 60)('building');
+      expect(Math.abs(now - before)).toBeLessThan(0.01);
+      before = now;
+    }
+  });
+
+  it('gives every roof its light while the frame says nothing, as with something in focus', () => {
+    const given = (awake?: Float32Array) => {
+      vi.mocked(setChangedUniforms).mockClear();
+      drawRoofs(gl, programs(BOTH), targets, { ...frame(18, 1.8), daylight: 0, awake });
+      return vi.mocked(setChangedUniforms).mock.calls[0]![1].u_awake as Float32Array;
+    };
+    expect(new Set(given())).toEqual(new Set([1]));
+    const awake = awakeRoofs(0, 60, { windows });
+    expect(given(awake)).toBe(awake);
+  });
 });
 
 it('draws the roofs, then domes, walls and marks of each tile that has them', () => {

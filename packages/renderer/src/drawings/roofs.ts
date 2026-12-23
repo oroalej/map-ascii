@@ -4,9 +4,9 @@ import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes'
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { DEFAULT_SUN } from '../glyphs/select';
+import { ALL_UP } from '../ascii';
 import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
-import { MOONLIT, moonShown } from '../life/moon';
 import type { Sun } from '../life/sun';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -139,19 +139,12 @@ export function slabPaints(roofs: ArrayLike<number>): number {
 }
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-/**
- * The color the hour gives every character: warm as the sun goes, and cool by night, the darkest
- * without a moon.
- */
-export function airOf(daylight: number, moon = 0): [number, number, number] {
+/** The color the hour gives every character: warm as the sun goes, and cool by night. */
+export function airOf(daylight: number): [number, number, number] {
   const dusk = 0.5 * (1 - Math.abs(daylight - 0.5) * 2);
   const night = 0.7 * clamp01((0.7 - daylight) / 0.7);
-  const shown = moonShown(moon, daylight);
   return ([1.1, 0.88, 0.7] as const).map(
-    (warm, i) =>
-      (1 + (warm - 1) * dusk) *
-      (1 + ([0.62, 0.72, 0.95][i]! - 1) * night) *
-      (1 + (MOONLIT[i]! - 1) * shown),
+    (warm, i) => (1 + (warm - 1) * dusk) * (1 + ([0.62, 0.72, 0.95][i]! - 1) * night),
   ) as [number, number, number];
 }
 
@@ -176,6 +169,16 @@ function looksOf(colors: ArrayLike<number>): Float32Array {
   return look;
 }
 
+/** Each class with windows, and whose hours they keep (`WINDOW_GROUPS`). */
+const WINDOWED = (
+  [
+    ...Object.entries(WINDOW_GROUP_OF),
+    // A landmark's parts don't say what they are: some lamps burn all night, as a church's do.
+    ['building_part', 'worship'],
+    ['building_woodwork', 'worship'],
+  ] as [RenderClass, WindowGroup][]
+).map(([name, group]) => [classId(name), WINDOW_GROUPS.indexOf(group)] as const);
+const HOME = WINDOW_GROUPS.indexOf('home');
 /** A building shows this many times the pack's share of lit windows (`windowShare`) in its walls. */
 const WALL_SHARE = 4;
 /** Of a home's lit windows, how many are lit by a television. */
@@ -187,16 +190,8 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
   let lit = lits.get(shares);
   if (!lit) {
     lit = new Float32Array(MAX_CLASSES * 2);
-    // A landmark's parts don't say what they are: some lamps burn all night, as a church's do.
-    for (const [name, group] of [
-      ...Object.entries(WINDOW_GROUP_OF),
-      ['building_part', 'worship'],
-      ['building_woodwork', 'worship'],
-    ] as [RenderClass, WindowGroup][])
-      lit.set(
-        [WALL_SHARE * shares[WINDOW_GROUPS.indexOf(group)]!, group === 'home' ? TELEVISIONS : 0],
-        classId(name) * 2,
-      );
+    for (const [id, group] of WINDOWED)
+      lit.set([WALL_SHARE * shares[group]!, group === HOME ? TELEVISIONS : 0], id * 2);
     lits.set(shares, lit);
   }
   return lit;
@@ -204,24 +199,32 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
 
 /** How far it is night, 0-1. */
 const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
-/**
- * How bright a roof is once all under it sleep, as a share of the evening's, and how many of its
- * kind's windows are lit while it has all of its light.
- */
+/** How bright a roof is once all under it sleep, as a share of the evening's. */
 const ASLEEP = 0.55;
-const AWAKE = 0.4;
+const NOON = 720;
 /**
- * How bright each class's roofs are by who is up under them: homes darken as the town falls asleep,
- * a hospital never does. What is no building counts as homes, for the blocks of the map from afar.
+ * How bright each class's roofs are, `minutes` past midnight, by how many under them are still up of
+ * the most since noon: homes darken as the town falls asleep, not before it has lit its lamps, and
+ * where as many are lit all night, as in a hospital, none does. What is no building counts as homes,
+ * for the blocks of the map from afar.
  */
-export function awakeRoofs(daylight: number, shares?: Float32Array): Float32Array {
-  const lit = litWindows(shares),
-    home = classId('building');
-  return Float32Array.from({ length: MAX_CLASSES }, (_, id) => {
-    const stands = BUILT[id]! > Built.none && BUILT[id]! < Built.ground;
-    const dark = 1 - ramp(lit[(stands ? id : home) * 2]!, [0, AWAKE]);
-    return 1 - (1 - ASLEEP) * dark * nightAt(daylight);
+export function awakeRoofs(
+  daylight: number,
+  minutes: number,
+  life?: Parameters<typeof windowShares>[1],
+): Float32Array {
+  const up = (at: number) => windowShareUniform(windowShares(at % 1440, life));
+  const most = up(minutes);
+  const bright = most.slice();
+  for (let at = NOON; at < minutes + (minutes < NOON ? 1440 : 0); at += 30)
+    up(at).forEach((share, i) => (most[i] = Math.max(most[i]!, share)));
+  bright.forEach((share, i) => {
+    const asleep = most[i]! && 1 - share / most[i];
+    bright[i] = 1 - (1 - ASLEEP) * asleep * nightAt(daylight);
   });
+  const roofs = new Float32Array(MAX_CLASSES).fill(bright[HOME]!);
+  for (const [id, group] of WINDOWED) roofs[id] = bright[group]!;
+  return roofs;
 }
 
 /**
@@ -260,10 +263,10 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_look: looksOf(theme.map.tables.colors),
     u_roofs: theme.uniforms.roofs,
     u_sun: sunward(frame.sun),
-    u_air: airOf(frame.daylight, frame.moon),
+    u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
-    u_awake: awakeRoofs(frame.daylight, frame.weather.windowShare),
+    u_awake: frame.awake ?? ALL_UP,
   };
   gl.useProgram(roof.program);
   setChangedUniforms(

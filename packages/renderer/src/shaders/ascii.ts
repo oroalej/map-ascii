@@ -186,7 +186,8 @@ void main() {
   vec3 ink = hue * mix(0.4 - 0.2 * u_far, 1.0, light);
   // On water the moon has its glints.
   if (!u_focus && veil >= 0.9 && here != ${Stuff.water}) ink = moonlit(ink, mean);
-  if (!u_focus && veil >= 0.9 && here == ${Stuff.roof}) ink *= u_awake[classAt(mid)];
+  // A roof has the light of who is up under it, or that of a lamp outside.
+  if (veil >= 0.9 && here == ${Stuff.roof}) ink *= mix(u_awake[classAt(mid)], 1.0, smoothstep(0.25, 0.5, mean));
   o_pick = vec4(ink, float(glyph) / 255.0);
 }
 `;

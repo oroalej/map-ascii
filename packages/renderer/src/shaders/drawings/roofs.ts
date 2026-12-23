@@ -62,11 +62,17 @@ uniform sampler2D u_stamps;    // drawings/furniture.ts stampSheet
 uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
 uniform vec2 u_sun;            // the way to it over the ground, east and south
 uniform vec3 u_air;            // the color the hour gives everything
+vec3 air;                      // and what the moon makes of it, where no lamp outshines it
 uniform float u_night;
 uniform int u_slabs;           // which paints are bare concrete, a bit each
 uniform float u_awake[${MAX_CLASSES}]; // how bright a class's roofs are, by who is up (drawings/roofs.ts)
 ${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
+// How much of a roof's light is left by who is up under it. What falls on it from outside, a street's
+// lamp or a landmark's floodlights, stays.
+float awakeAt(ivec2 sub, vec4 seen) {
+  return mix(u_awake[classOf(sub)], 1.0, smoothstep(0.25, 0.5, lightOf(seen.rgb)));
+}
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat.
 int stroke(float off, vec2 n) {
@@ -105,12 +111,12 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
     float hue = float(cellHash(ivec2(idAt(sub), 7)) & 255u) / 40.6;
     color = 0.8 + 0.2 * cos(hue + vec3(0.0, 2.1, 4.2));
   } else color = clamp(mix(vec3(dot(color, vec3(0.33))), color, 2.0), 0.0, 1.0);
-  color *= u_air;
+  color *= air;
   float light = peakOf(seen.rgb);
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
-  high *= u_awake[classOf(sub)];
+  high *= awakeAt(sub, seen);
   // A guess about the past is dimmed at every other character (classes.ts PastBit).
   ivec2 slot = site();
   if ((paintByte(sub) & ${PastBit.guess}) != 0 && ((slot.x + slot.y) & 1) == 1) high *= 0.6;
@@ -215,7 +221,7 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   vec4 one = stampAt(stamp, ivec2(from));
   if (one.a == 0.0) return false;
   glyph = int(one.a * 255.0 + 0.5) & 127;
-  ink = one.rgb * u_air * light;
+  ink = one.rgb * air * light;
   return true;
 }
 void draw(vec2 mid, vec4 seen) {
@@ -260,7 +266,7 @@ void draw(vec2 mid, vec4 seen) {
     float shade = 0.3 + 0.14 * max(u_sun.x + u_sun.y, 0.0);
     bool pane = window && across < 0.7;
     glyph = lamp.b > 0.0 || pane ? '"' : '#';
-    ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * u_air, 0.6) : paint.rgb * paint.a) * shade;
+    ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * air, 0.6) * awakeAt(of, seen) : paint.rgb * paint.a) * shade;
     return;
   }
   bool slab = slabAt(sub);
@@ -297,7 +303,7 @@ void draw(vec2 mid, vec4 seen) {
     float damp = skyNoise(meters, wide ? 800 : 1600, 41u);
     if (glyph < 0 && damp > 0.6) {
       glyph = wide || damp > 0.72 || (die & 3u) == 0u ? '%' : ':';
-      paint.rgb = mix(paint.rgb, u_air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
+      paint.rgb = mix(paint.rgb, air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
     }
     if (glyph < 0) glyph = (tone & 4u) == 0u ? (wide ? '+' : ':') : (tone & 8u) == 0u ? (wide ? '=' : '.') : wide ? '+' : '-';
     ink = paint.rgb * light;
@@ -331,7 +337,7 @@ void draw(vec2 mid, vec4 seen) {
     glyph = stroke(hip * half_ * u_perMeter / size + dot(aside, n / size), n / size);
   }
   if (glyph >= 0) {
-    ink = mix(paint.rgb, u_air, 0.6) * paint.a;
+    ink = mix(paint.rgb, air, 0.6) * paint.a;
     return;
   }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
@@ -340,7 +346,7 @@ void draw(vec2 mid, vec4 seen) {
   if (mod(row, 2.0) > 0.5) light *= 0.7;
   float column = floor(dot(metersAt(mid), vec2(-down.y, down.x)) / 1.7);
   uint sheet = cellHash(ivec2(column, int(row) + 64 * int(idAt(sub) & 63u) + (sunny ? 0 : 2048))) & 63u;
-  if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * u_air, 0.7) : mix(paint.rgb, u_air, 0.5);
+  if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * air, 0.7) : mix(paint.rgb, air, 0.5);
   // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);
@@ -352,6 +358,7 @@ void draw(vec2 mid, vec4 seen) {
 void main() {
   vec2 mid = middle();
   vec4 seen = sceneAt(mid, 2.5);
+  air = moonlit(u_air, lightOf(seen.rgb));
   draw(mid, seen);
   if (glyph < 0) discard;
   put(glyph, ink, seen);
@@ -450,11 +457,12 @@ void main() {
   vec2 mid = middle();
   vec4 seen = sceneAt(mid, 2.5);
   if (sparked(seen)) discard;
+  air = moonlit(u_air, lightOf(seen.rgb));
   if (v_mark > 0) {
     ivec2 from = ivec2(floor(gl_FragCoord.xy) - floor((v_wall.xy + u_offset) / u_box));
     vec4 one = stampAt(v_stamp, from);
     if (one.a == 0.0) discard;
-    put(int(one.a * 255.0 + 0.5) & 127, one.rgb * u_air * mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb))), seen);
+    put(int(one.a * 255.0 + 0.5) & 127, one.rgb * air * mix(0.6, 1.0, smoothstep(0.06, 0.5, peakOf(seen.rgb))), seen);
     return;
   }
   if (v_mark < 0) {
@@ -465,7 +473,7 @@ void main() {
     float far = max(length(out_), 0.01), apart = max(1.7 * u_perMeter, 2.0 * u_box.y);
     float lit = dot(out_ / far, u_sun);
     int glyph = stroke(far - max(floor(far / apart + 0.5), 1.0) * apart, out_ / far);
-    if (all(lessThanEqual(abs(out_), 0.5 * u_box))) put('+', vec3(1.0, 0.95, 0.7) * u_air * paint.a, seen);
+    if (all(lessThanEqual(abs(out_), 0.5 * u_box))) put('+', vec3(1.0, 0.95, 0.7) * air * paint.a, seen);
     else if (glyph >= 0) put(glyph, paint.rgb * paint.a * (0.78 + 0.22 * lit), seen);
     else put(':', paint.rgb * paint.a * (0.42 + 0.26 * lit), seen);
     return;
@@ -486,7 +494,7 @@ void main() {
   bool sunny = dot(inward, u_sun) < 0.0;
   // A slab has a wall round it; a landmark's parts, often one on another, a line each.
   if (slabAt(inside) && !part) glyph = '#';
-  vec3 color = mix(paint.rgb, u_air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
+  vec3 color = mix(paint.rgb, air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // A shop's awning hangs over the street before it, in its trade's stripes.
   int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
   if ((flags & ${Flags.frontage}) != 0 && metersAcross() < ${FITS.awnings}) {
@@ -496,7 +504,7 @@ void main() {
       ivec2 at = site();
       int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);
       glyph = lies ? (inward.y < 0.0 ? 'V' : '^') : inward.x < 0.0 ? '>' : '<';
-      color = u_awnings[trade + ((lies ? at.x >> 1 : at.y) & 1)] * u_air * paint.a;
+      color = u_awnings[trade + ((lies ? at.x >> 1 : at.y) & 1)] * air * paint.a;
     }
   }
   put(glyph, color, seen);

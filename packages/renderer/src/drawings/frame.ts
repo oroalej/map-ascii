@@ -58,6 +58,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   daylight: number;
   moon: number;
+  /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */
+  awake?: Float32Array | undefined;
   /** Which looks the city's trees take (trees.ts `lookShares`). */
   looks: readonly number[];
   time: number;

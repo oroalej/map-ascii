@@ -706,6 +706,8 @@ const CUES_REST_MS = 150;
 const LIFE_START_MS = 8000;
 /** The hour of a story, and of a year before the map's own, minutes past midnight. */
 const TOLD_AT = { day: 10 * 60, night: 21 * 60 };
+/** The moon of another year's nights, 0–1: nobody noted how it stood, and tonight's isn't it. */
+const TOLD_MOON = 0.5;
 /** What keeps its name while a scene plays. */
 const STREET_RANKS: ReadonlySet<LabelRank> = new Set([
   LabelRank.roadMajor,
@@ -2519,6 +2521,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   let liveOccurrence: string | undefined;
   let windowShare = windowShareUniform(windowShares(0, options.cityLife));
+  let windowsDrawn = windowShare;
   let windowSpell = 0;
   let glint = 0;
   const updateSun = (at: number) => {
@@ -2589,7 +2592,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const gathered = passing?.clouds ?? 0;
     const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
     const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
-    const nextMoon = moonlight(moment, camera.lng, camera.lat) * moonThrough(nextCover);
+    const nextMoon =
+      (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
+      moonThrough(nextCover);
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
     const cropDay = (cropPreview && dateOccurrence(real.year, cropPreview)) ?? real.day;
@@ -2659,10 +2664,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       glint = nextGlint;
       drawDirty = true;
     }
-    const nextWindows = windowShareUniform(windowShares(local.minutes, options.cityLife));
-    // In steps small enough that no two windows on the screen need to go dark at once.
-    if (nextWindows.some((share, i) => Math.abs(share - windowShare[i]!) > 0.0001)) {
-      windowShare = nextWindows;
+    // Always the latest too, so that no two windows on the screen need to go dark at once.
+    windowShare = windowShareUniform(windowShares(local.minutes, options.cityLife));
+    if (windowShare.some((share, i) => Math.abs(share - windowsDrawn[i]!) > 0.001)) {
+      windowsDrawn = windowShare;
       drawDirty = true;
     }
     windowSpell = reducedMotion ? 0 : roomSpell(now());
@@ -3705,6 +3710,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             sun,
             daylight,
             moon,
+            awake:
+              fresh && !isFocused(focus)
+                ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
+                : undefined,
             looks: (treeLooks ??= surfaces!.lookShares(options.climate?.trees?.mix)),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),
@@ -3728,7 +3737,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
           ...(drawn && {
-            awake: drawings!.awakeRoofs(daylight, weather.windowShare),
+            awake: drawn.awake,
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),

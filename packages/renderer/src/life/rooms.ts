@@ -15,8 +15,13 @@ export const ROOM = {
   size: 3.2,
   /** For how long each keeps to one bedtime, s, */
   seconds: 600,
-  /** and how far that is off from one such spell to the next, as a share of itself. */
+  /** and how far that is off from one such spell to the next, as a share of itself, */
   restless: 0.1,
+  /**
+   * while this many are lit: none is off where fewer are, all of it where more are. So that is over
+   * once the town goes to sleep, and whoever has gone to bed stays there.
+   */
+  lively: [0.47, 0.48],
 } as const;
 
 /** Which spell it is, wrapped so that a shader still tells its seconds apart: once in four weeks. */
@@ -26,7 +31,9 @@ export const roomSpell = (date: Date) => (date.getTime() / 1000 / ROOM.seconds) 
 export function roomLit(room: number, share: number, spell: number): boolean {
   // Each room's spells turn at a moment of their own, never all at once.
   const now = cellHash(room, Math.floor(spell + (room & 255) / 256));
-  return hashed(room, -1) * (1 - (ROOM.restless * (now & 255)) / 255) < share;
+  const [none, all] = ROOM.lively;
+  const restless = ROOM.restless * Math.min(1, Math.max(0, (share - none) / (all - none)));
+  return hashed(room, -1) * (1 - (restless * (now & 255)) / 255) < share;
 }
 
 /** Needs `cellHashGlsl` before it. */
@@ -35,6 +42,7 @@ uniform float u_spell;         // which spell it is (roomSpell); still with redu
 bool roomLit(uint room, float share) {
   uint now = cellHash(ivec2(room, int(u_spell + float(room & 255u) / 256.0)));
   float bedtime = float(cellHash(ivec2(room, -1)) >> 8u) / 16777216.0;
-  return bedtime * (1.0 - ${ROOM.restless} * float(now & 255u) / 255.0) < share;
+  float restless = ${ROOM.restless} * clamp((share - ${ROOM.lively[0]}) / ${(ROOM.lively[1] - ROOM.lively[0]).toFixed(3)}, 0.0, 1.0);
+  return bedtime * (1.0 - restless * float(now & 255u) / 255.0) < share;
 }
 `;

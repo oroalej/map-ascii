@@ -508,6 +508,69 @@ describe('live motion preference', () => {
     expect(cover(300)).toBeLessThan(1);
     await vi.dynamicImportSettled();
   });
+
+  it("gives a story's night the same moon whatever tonight's is", async () => {
+    // A full moon, high up at that hour; and a new one.
+    const nights = [new Date('2026-12-24T01:00:00Z'), new Date('2027-01-07T20:00:00Z')];
+    const moons = [];
+    for (const night of nights) {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lat: 0, lng: 0, zoom: 18 },
+        year: 2026,
+        life: { enabled: false, time: 'live', wind: 'live' },
+        now: () => night,
+      });
+      await vi.dynamicImportSettled();
+      atlas.setScene({ name: '', still: 0, length: 10, night: 1, acts: [] } as never);
+      draw(100);
+      const call = vi.mocked(glyphPass).mock.calls.at(-1)!;
+      moons.push(call[13]! / moonThrough(call[11]!.cloudCover!));
+    }
+    expect(moons[0]).toBeGreaterThan(0.2);
+    expect(moons[0]).toBeLessThan(0.8);
+    expect(moons[1]).toBeCloseTo(moons[0]!);
+  });
+
+  it('draws a map at rest anew only once enough windows went dark to be worth it', async () => {
+    atlas.destroy();
+    let date = new Date('2027-01-07T22:00:00Z');
+    const falling: [number, number][] = [
+      [21.5, 0.12],
+      [23.5, 0.03],
+    ];
+    const windows = {
+      ...{ home: falling, daytime: falling, market: falling },
+      ...{ worship: falling, hospital: falling, station: falling, source: 'made up' },
+    };
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 18 },
+      year: 2026,
+      life: { enabled: false, time: 'live', wind: 'calm' },
+      cityLife: { windows } as never,
+      now: () => date,
+      reducedMotion: true,
+    });
+    await vi.dynamicImportSettled();
+    let at = 1000;
+    draw(at);
+    draw((at += 1000));
+    const drawn = () => vi.mocked(glyphPass).mock.calls.length;
+    const before = drawn();
+    const looks = 60;
+    for (let i = 0; i < looks; i++) {
+      date = new Date(date.getTime() + 5000);
+      draw((at += 5000));
+    }
+    // A thousandth goes dark in 80 s; now and then the clouds have it drawn too.
+    expect(drawn() - before).toBeGreaterThan(1);
+    expect(drawn() - before).toBeLessThan(looks / 4);
+  });
+
   it('has the wild animals neither heard nor listed while a story keeps the city away', async () => {
     const chorus = { calls: [], hops: [], hush: 0, count: 3 };
     const flock = { lng: 0, lat: 0, birds: 300, turns: 0 };

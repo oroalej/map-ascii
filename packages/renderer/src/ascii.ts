@@ -41,7 +41,8 @@ export function asciiGrid(
 }
 
 const stuffs = new Int32Array(MAX_CLASSES);
-const ALL_UP = new Float32Array(MAX_CLASSES).fill(1);
+/** Every class's roofs with all of their light (`awake`). */
+export const ALL_UP = new Float32Array(MAX_CLASSES).fill(1);
 for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
 
 type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
@@ -116,8 +117,11 @@ export type AsciiFrame = {
   weather: Weather;
   /** How much the moon lights the ground (life/moon.ts `moonShown`). */
   moonlight: number;
-  /** How bright each class's roofs are (drawings/roofs.ts `awakeRoofs`), once that has loaded. */
-  awake?: Float32Array;
+  /**
+   * How bright each class's roofs are (drawings/roofs.ts `awakeRoofs`), in a fresh frame once that has
+   * loaded; all alike with something in focus.
+   */
+  awake?: Float32Array | undefined;
   time: number;
   /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
   flash: number;

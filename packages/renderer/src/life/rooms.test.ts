@@ -20,15 +20,23 @@ it('lights as many rooms as it is asked for, all of them or none at the ends', (
 });
 
 it('lets them go dark one by one, and none come on again while fewer are up', () => {
-  let up = new Set(lit(EVENING));
-  for (let share = EVENING; share > SMALL; share -= 0.01) {
-    const next = lit(share);
-    expect(next.every((room) => up.has(room))).toBe(true);
-    up = new Set(next);
+  // Two hours of an evening from its last full minute on, as the clock goes.
+  const rooms = ROOMS.slice(0, 1000);
+  const [seconds, step] = [7200, 20];
+  let up = new Set(rooms.filter((room) => roomLit(room, EVENING, 300)));
+  let [dark, again, atOnce] = [0, 0, 0];
+  for (let at = step; at <= seconds; at += step) {
+    const share = EVENING - ((EVENING - LATE) * at) / seconds;
+    const next = new Set(rooms.filter((room) => roomLit(room, share, 300 + at / ROOM.seconds)));
+    const gone = [...up].filter((room) => !next.has(room)).length;
+    dark += gone;
+    atOnce = Math.max(atOnce, gone);
+    again += [...next].filter((room) => !up.has(room)).length;
+    up = next;
   }
-  // A step of the hour's share (index.ts) is four times as much of the windows (drawings/roofs.ts).
-  const [before, after] = [lit(LATE), lit(LATE - 4 * 0.0001)];
-  expect(before.length - after.length).toBeLessThan(6);
+  expect(dark).toBeGreaterThan(200);
+  expect(atOnce).toBeLessThan(8);
+  expect(again / dark).toBeLessThan(0.01);
 });
 
 it('has a few night owls, who are up from evening to morning', () => {
