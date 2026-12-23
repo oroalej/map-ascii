@@ -16,6 +16,7 @@ import {
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import { floodUniforms } from '../life/flood';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
@@ -68,7 +69,7 @@ const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
 /** What both programs read: the streets' strips, and how far the streetlights are on. */
 function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFrame) {
-  const { view, lighting, daylight } = frame;
+  const { view, lighting, daylight, weather } = frame;
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
@@ -77,6 +78,7 @@ function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFra
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
+    ...floodUniforms(weather.flood),
   };
 }
 
@@ -318,13 +320,19 @@ export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): b
 
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, layers, placement, slots, metersPerPx, box } = frame;
+  const { view, grid, layers, placement, slots, metersPerPx, box, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
-    { ...drawingUniforms(targets, frame), u_slots: slots },
+    {
+      ...drawingUniforms(targets, frame),
+      ...floodUniforms(weather.flood),
+      u_slots: slots,
+      u_meterOrigin: lighting.u_meterOrigin,
+      u_meterStep: lighting.u_meterStep,
+    },
     programs.fullUniforms,
   );
   // Farther out there is no room for the small ones.
