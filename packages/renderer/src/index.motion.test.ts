@@ -26,6 +26,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   }
   return atlas;
 }
+import type { EmojiInView } from './life/emoji-view';
 import { LifeWorld } from './life/simulate';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
@@ -2001,7 +2002,7 @@ describe('live motion preference', () => {
 
     it('knows them where they are by now, and shows their mood while the camera moves', async () => {
       const mood = { id: 'them', subject: 'person', mood: 'angry', poke: true } as const;
-      const shown = vi.fn();
+      const shown = vi.fn<(bubbles: EmojiInView[]) => void>();
       await click();
       atlas.on('emojichange', shown);
       run(20);
@@ -2011,14 +2012,14 @@ describe('live motion preference', () => {
         return [{ kind: 'person', inspectionId: 99, lng, lat: 0, flap: 0, emoji: mood }];
       });
       run(3);
-      const [x, y] = shown.mock.lastCall![0][0].point as [number, number];
+      const [x, y] = shown.mock.lastCall![0][0]!.point;
       expect(shown.mock.lastCall![0]).toMatchObject([mood]);
       expect(Math.abs(x - 200)).toBeLessThan(20);
       expect(input.intents!.poking!([x + 6, y + 6])).toBe(true);
       expect(input.intents!.poking!([x + 60, y])).toBe(false);
       atlas.stopFollowing();
       run(8);
-      expect(shown.mock.lastCall![0].filter(({ id }: { id: string }) => id === 'them')).toEqual([]);
+      expect(shown.mock.lastCall![0].filter(({ id }) => id === 'them')).toEqual([]);
     });
 
     it('still hears what is clicked beside the road as it rides on', async () => {
