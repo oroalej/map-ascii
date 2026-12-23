@@ -7,6 +7,7 @@ import {
   driftClouds,
   MIST,
   mistAmount,
+  moonThrough,
   morningMist,
   shadowAt,
   SKY,
@@ -82,6 +83,13 @@ it('closes the sky under a passing shower from whatever cover there is, up to ov
   expect(cloudCover(at, 12, 0)).toBe(cover);
   expect(cloudCover(at, 12, 0.5)).toBeCloseTo((cover + 1) / 2);
   expect(cloudCover(at, 12, 1)).toBe(1);
+});
+
+it('lets most of the moon through broken clouds, and a fifth through a closed sky', () => {
+  expect(moonThrough(0)).toBe(1);
+  expect(moonThrough(SKY.fair)).toBeGreaterThan(0.9);
+  expect(moonThrough(SKY.maxCover)).toBeGreaterThan(0.5);
+  expect(moonThrough(1)).toBeCloseTo(0.2);
 });
 
 it('tiles both octaves continuously, including negative coordinates and both wrap axes', () => {

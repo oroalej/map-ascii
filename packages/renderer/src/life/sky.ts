@@ -105,6 +105,12 @@ export function cloudCover(moment: Date, seed: number, gathered = 0, daylight = 
   return gathered < 1 ? cover + (1 - cover) * gathered : 1;
 }
 
+/**
+ * How much of the moonlight comes through: nearly all of it between broken clouds, so that the night
+ * goes by the moon's phase, and a fifth once the sky has closed.
+ */
+export const moonThrough = (cover: number): number => 1 - SKY.moonLoss * cover * cover;
+
 /** Bounds midpoint, independent of camera, density, DPR and the city's display name. */
 export function skyAnchor(bounds: BBox) {
   const lng = (bounds[0] + bounds[2]) / 2,

@@ -90,7 +90,7 @@ import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
-import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
+import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
 import { showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
@@ -729,7 +729,7 @@ describe('live motion preference', () => {
       const day = daylight(solarPosition(date, 0, 0).altitude);
       const expected = cloudCover(date, seed, 0, day);
       expect(call[11]!.cloudCover).toBe(expected);
-      expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * (1 - SKY.moonLoss * expected), 10);
+      expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * moonThrough(expected), 10);
       expect(call[11]!.rain).toBe(0);
     };
     draw(100);
