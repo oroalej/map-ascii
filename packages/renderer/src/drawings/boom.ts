@@ -15,10 +15,10 @@ export const BOOM_COLORS = {
   vest: 0xff7a1e,
   cone: 0xff7a1e,
 } as const;
-/** Where the cones stand, m ahead of the truck's middle and to its right: one at each end of its curb side. */
+/** Where the cones stand, m ahead of the truck's middle and to its right: behind it, and by who stays below. */
 export const CONES = [
-  [-3.6, 2],
-  [2.4, 2],
+  [-4.5, 1.2],
+  [4.9, 1],
 ] as const;
 
 /** The basket from above at each size of the characters: its rim, and a head with shoulders in it. */

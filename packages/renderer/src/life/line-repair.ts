@@ -41,11 +41,12 @@ type Fleet = {
 export const SHIFT = { swings: 1.2, up: 4.4, folds: 18.4, folded: 21.6, leaves: 24.5 } as const;
 /**
  * The boom, m: how far ahead of the truck's middle it turns, how long it is folded back over its tail,
- * how far it reaches at most, and how short of the pole the basket stays.
+ * how far it reaches at most, and how short of the pole the basket stays. The truck stops so far
+ * `before` the pole, or it would hide under its own boom.
  */
-export const BOOM = { turns: 1, folded: 3.9, reach: 14, short: 0.8 } as const;
-/** The one who stays below, m ahead of the truck's middle and to its right: from the cab's door to under the basket. */
-const BELOW = { door: [2.2, 1.7], stands: [-0.6, 2.3], pace: 1.1 } as const;
+export const BOOM = { turns: 1, folded: 3.9, reach: 14, short: 0.8, before: 7 } as const;
+/** The one who stays below, m ahead of the truck's middle and to its right: from the cab's door to near the pole. */
+const BELOW = { door: [2.2, 1.7], stands: [5, 2.3], pace: 1.1 } as const;
 
 /** How far out the boom is, 0-1, so many seconds after the truck stopped. */
 function outAt(standing: number) {
@@ -55,6 +56,13 @@ function outAt(standing: number) {
   return share * share * (3 - 2 * share);
 }
 
+/** Where the truck is to stop: with the pole to its right, and a little ahead. */
+function stopFor({ at, street }: RepairCall): [number, number] {
+  const { to, from } = localMetricProjection(at);
+  const [x, y] = to(street);
+  const back = BOOM.before / Math.max(1e-6, Math.hypot(x, y));
+  return from([-y * back, x * back]);
+}
 /** Places on and round the truck, m ahead of its middle and to its right. */
 function aboutTruck({ lng, lat, ahead, side }: VisibleAgent) {
   const { to, from } = localMetricProjection([lng, lat]);
@@ -125,7 +133,7 @@ export class LineRepair {
       craft: 'linetruck',
       paint: Paint.white,
       seed: hashString(id),
-      next: () => (job.done ? 'done' : { at: call.at, seconds: Infinity }),
+      next: () => (job.done ? 'done' : { at: stopFor(call), seconds: Infinity }),
     });
     return Object.assign(job, { run });
   }

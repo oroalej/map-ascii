@@ -1,7 +1,7 @@
 import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOM, LineRepair, SHIFT, type RepairCall } from './line-repair';
-import type { ServiceOrder, ServiceRun } from './service-vehicles';
+import type { ServiceOrder, ServiceRun, ServiceStop } from './service-vehicles';
 import type { LifeWorld, VisibleAgent } from './simulate';
 
 const { from, to } = localMetricProjection([123, 13]);
@@ -59,7 +59,10 @@ describe('the call', () => {
     expect(orders).toHaveLength(1);
     expect(orders[0]).toMatchObject({ craft: 'linetruck' });
     const next = () => orders[0]!.next({} as ServiceRun);
-    expect(next()).toEqual({ at: call.at, seconds: Infinity });
+    expect(next()).toMatchObject({ seconds: Infinity });
+    // On the pole's side of the street, a little before it: whoever drives there has it to the right.
+    const [x, y] = to((next() as ServiceStop).at);
+    expect([x, y].map(Math.round)).toEqual([1 - BOOM.before, -9]);
     expect(step(0)).toBe('working');
     expect(step(SHIFT.folds)).toBe('working');
     expect(step(SHIFT.folded)).toBe('done');
@@ -161,7 +164,7 @@ describe('what is seen of them', () => {
     expect(there.people).toMatchObject([{ kind: 'crew', flap: 0 }]);
     expect(south(there)).toBeCloseTo(2.3, 1);
     expect(helper(12)).toMatchObject({ lng: there.lng, drawSeed: there.drawSeed });
-    expect(helper(SHIFT.leaves - 0.1)?.lng ?? Infinity).toBeGreaterThan(there.lng);
+    expect(helper(SHIFT.leaves - 0.4)!.lng).toBeLessThan(there.lng);
     // From afar, or in a full view, only the truck.
     step(10);
     expect([show(14), show(19, 1)].map((shown) => shown.length)).toEqual([1, 1]);
