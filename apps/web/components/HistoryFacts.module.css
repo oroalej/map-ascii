@@ -1,0 +1,82 @@
+.controls {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.step {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #2a2c36;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.step:disabled {
+  color: var(--fg-dim);
+  cursor: default;
+}
+
+.step:hover:enabled,
+.step:focus-visible {
+  border-color: var(--fg-dim);
+}
+
+.text {
+  margin: 0 0 10px;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sources summary,
+.heading {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+
+.sources summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.heading {
+  margin: 14px 0 6px;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.list li + li {
+  margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .controls button {
+    min-width: 36px;
+    height: 40px;
+  }
+
+  .mapOf {
+    display: none;
+  }
+}

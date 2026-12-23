@@ -4,7 +4,13 @@
  * and `history/first-seen.json`; `@atlas/content` checks both and compiles this. No zod here: the
  * browser only checks the shape (`isCityHistory`).
  */
+import type { HistoryLife, HistoryScene } from './history-scene';
 import type { AtlasClass } from './schemas';
+
+export type HistorySource = { title: string; url?: string; note?: string };
+
+/** Where the camera stands for something: a place in the middle of the view, and a zoom. */
+export type HistoryView = { at: HistoryPosition; zoom: number };
 
 /** A year the timeline can stop at. Between stops the map holds the last one. */
 export type HistoryStop = {
@@ -16,7 +22,32 @@ export type HistoryStop = {
   note: string;
   /** Any of it is placed approximately or illustrated, so the timeline says so. */
   approximate?: boolean;
-  sources: readonly { title: string; url?: string }[];
+  /** The whole town as it was, which playback shows before it visits the stop's moments. */
+  view?: HistoryView;
+  /** Its everyday life, for a year before `mapFrom`. */
+  life?: HistoryLife;
+  sources: readonly HistorySource[];
+};
+
+/**
+ * Something that happened between the stop before and this one, or a building of that time: the
+ * timeline takes the visitor there and tells its story.
+ */
+export type HistoryMoment = HistoryView & {
+  /** `moment/<slug>`. */
+  id: string;
+  /** The year of the stop it is shown at. */
+  stop: number;
+  /** When it happened, as written: "21 March 1945". */
+  when: string;
+  circa?: boolean;
+  title: string;
+  text: string;
+  /** The feature it is about, highlighted while the story is open. */
+  feature?: string;
+  /** What plays on the map meanwhile. */
+  scene?: HistoryScene;
+  sources: readonly HistorySource[];
 };
 
 export type HistoryPosition = readonly [number, number];
@@ -45,6 +76,8 @@ export type HistoryFeature = {
    * shown, a building whether it is shown or not, so what opened later stays away until then.
    */
   replaces?: readonly string[];
+  /** For its information dialog; only named features have one. */
+  about?: { circa?: boolean; placed?: 'approximate'; sources: readonly HistorySource[] };
   geometry: HistoryGeometry;
 };
 
@@ -83,6 +116,8 @@ export type BuiltUpGround = {
 export type CityHistory = {
   /** In year order; the last one is the present-day map. */
   stops: readonly HistoryStop[];
+  /** In the order they are visited: by stop, then as the pack lists them. */
+  moments: readonly HistoryMoment[];
   /**
    * The first year drawn from the present-day map. Before it, only `features`, `settlements`,
    * `builtUp` ground and the classes in `keep` (rivers and the like) are drawn, so nothing modern

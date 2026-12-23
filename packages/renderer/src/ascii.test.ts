@@ -296,8 +296,11 @@ it("puts the clouds' shadows into the copy, and copies the ground as it is witho
   });
   pass(view(), 'Mono', { shadeGround, drawMoving });
   // They drift on while the ground stays as it was drawn.
-  pass(view(), 'Mono', { shadeGround, drawMoving, fresh: false });
-  expect(shadeGround).toHaveBeenCalledTimes(2);
+  pass(view(), 'Mono', { shadeGround, drawMoving, fresh: false, shake: [1, -2] });
+  expect(shadeGround.mock.calls.map((call: unknown[]) => call[2])).toEqual([
+    [0, 0],
+    [1, -2],
+  ]);
   expect(calls).not.toHaveProperty('blitFramebuffer');
   pass(view(), 'Mono', { shadeGround: () => false, drawMoving });
   expect(calls.blitFramebuffer).toHaveBeenCalledOnce();

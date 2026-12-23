@@ -43,6 +43,7 @@ float cloudedAt(vec2 meters) {
 
 export const cloudFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_ground;    // the picks of all that stands still
+uniform vec2 u_shake;          // how many characters it is off its place
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 ${cellHashGlsl}
@@ -53,7 +54,10 @@ ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dic
   return glyph;
 }
 void main() {
-  vec4 pick = texelFetch(u_ground, ivec2(gl_FragCoord.xy), 0);
+  ivec2 at = ivec2(gl_FragCoord.xy), from = at - ivec2(u_shake);
+  // What has no ground to come from keeps its own (ascii.ts).
+  if (from != clamp(from, ivec2(0), textureSize(u_ground, 0) - 1)) from = at;
+  vec4 pick = texelFetch(u_ground, from, 0);
   o_pick = pick;
   vec2 meters = u_meterOrigin + (middle() + u_shift) / u_cell * u_meterStep;
   float shade = cloudedAt(meters);

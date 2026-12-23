@@ -75,8 +75,8 @@ const frame = (over: Partial<DrawingFrame> = {}) =>
   }) as unknown as DrawingFrame;
 const ground = 'ground' as unknown as WebGLTexture;
 let programs: Programs;
-const shade = (over?: Partial<DrawingFrame>) =>
-  shadeGround(gl, programs, targets, frame(over), ground);
+const shade = (over?: Partial<DrawingFrame>, shake?: [number, number]) =>
+  shadeGround(gl, programs, targets, frame(over), ground, shake);
 beforeEach(() => {
   vi.clearAllMocks();
   programs = { optional: new Map(), emptyVao: 'vao' } as unknown as Programs;
@@ -104,7 +104,10 @@ it('draws nothing until its program has linked', () => {
     u_cloudDepth: 1,
     u_meterOrigin: [1, 2],
     u_meterStep: [3, 4],
+    u_shake: [0, 0],
   });
+  shade({}, [2, -1]);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });
 });
 
 it('asks for no program at night, or while the legend has something in focus', () => {

@@ -204,7 +204,7 @@ export function AtlasCanvas({
         profiling: isDebugRequested(),
         interactive: (feature) => {
           if (feature?.landmarkId) landmarkRequest.current?.();
-          return isPickable(feature, useUiStore.getState().clickable);
+          return isPickable(feature, useUiStore.getState());
         },
         life: lifeSettings(lifePrefs),
         traffic,

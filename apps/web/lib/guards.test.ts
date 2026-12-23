@@ -316,6 +316,9 @@ describe('isCityHistory', () => {
     expect(isCityHistory(JSON.parse(JSON.stringify(historyFixture)))).toBe(true);
     const builtUp = { years: [1990], west: 0, north: 1, cell: 0.1, rows: ['.0'] };
     expect(isCityHistory({ ...historyFixture, builtUp, subdivisionsFrom: 1990 })).toBe(true);
+    const [first, ...later] = historyFixture.stops;
+    const life = { still: 3, acts: [{ kind: 'smoke', spots: [[123, 13]] }] };
+    expect(isCityHistory({ ...historyFixture, stops: [{ ...first, life }, ...later] })).toBe(true);
   });
   it('rejects a missing file, stops out of order, unknown classes and malformed lists', () => {
     const [first, second] = historyFixture.stops;
@@ -326,6 +329,12 @@ describe('isCityHistory', () => {
       { ...historyFixture, stops: [second, first] },
       { ...historyFixture, stops: [{ ...first, title: '' }] },
       { ...historyFixture, stops: [{ ...first, sources: [{ url: 'https://example.com' }] }] },
+      { ...historyFixture, stops: [{ ...first, view: { at: [1], zoom: 15 } }] },
+      { ...historyFixture, stops: [{ ...first, life: { still: 3 } }] },
+      { ...historyFixture, moments: undefined },
+      { ...historyFixture, moments: [{ ...historyFixture.moments[0], at: undefined }] },
+      { ...historyFixture, moments: [{ ...historyFixture.moments[0], sources: [] }] },
+      { ...historyFixture, features: [{ ...feature, about: { sources: [] } }] },
       { ...historyFixture, mapFrom: '2016' },
       { ...historyFixture, keep: ['lava'] },
       { ...historyFixture, features: [{ ...feature, class: 'lava' }] },

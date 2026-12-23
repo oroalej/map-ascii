@@ -47,13 +47,17 @@ export function cloudUniforms(frame: DrawingFrame) {
   };
 }
 
-/** Copies the ground's picks into those that are bound, with the shadows on them; false: nothing done. */
+/**
+ * Copies the ground's picks into those that are bound, with the shadows on them, and moved by so many
+ * characters while the ground shakes; false: nothing done.
+ */
 export function shadeGround(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
   ground: WebGLTexture,
+  shake: readonly [number, number] = [0, 0],
 ): boolean {
   if (depthOf(frame) <= 0) return false;
   const info = optionalProgram(gl, programs, 'ascii-clouds', fullscreenVertex, cloudFragment);
@@ -65,6 +69,7 @@ export function shadeGround(
       ...drawingUniforms(targets, frame),
       ...cloudUniforms(frame),
       u_ground: ground,
+      u_shake: shake,
     },
     programs.fullUniforms,
   );

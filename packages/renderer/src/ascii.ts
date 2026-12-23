@@ -124,9 +124,11 @@ export type AsciiFrame = {
   fresh: boolean;
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
   drawGround?: (grid: PickGrid) => void;
-  /** Copies them (a texture) into the bound picks under the clouds' shadows; false where there are none. */
-  shadeGround?: (grid: PickGrid, ground: WebGLTexture) => boolean;
+  /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
+  shadeGround?: (grid: PickGrid, ground: WebGLTexture, shake: readonly [number, number]) => boolean;
   drawMoving?: (grid: PickGrid) => void;
+  /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
+  shake?: readonly [number, number];
   /** Whoever glides between those characters, over the printed map, with what the print is given. */
   printMoving?: (grid: PickGrid, given: Record<string, unknown>) => void;
   font: string;
@@ -242,9 +244,21 @@ export function asciiPass(
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);
-  if (!frame.shadeGround?.(at, target.groundPicks)) {
+  const [aside, down] = frame.shake ?? [0, 0];
+  if (!frame.shadeGround?.(at, target.groundPicks, [aside, down])) {
+    const [cols, rows] = slots;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
-    gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.blitFramebuffer(0, 0, cols, rows, 0, 0, cols, rows, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    // What has no ground to come from keeps what it had, so no edge of the screen goes blank.
+    if (aside || down)
+      gl.blitFramebuffer(
+        ...[Math.max(0, -aside), Math.max(0, -down)],
+        ...[cols - Math.max(0, aside), rows - Math.max(0, down)],
+        ...[Math.max(0, aside), Math.max(0, down)],
+        ...[cols + Math.min(0, aside), rows + Math.min(0, down)],
+        gl.COLOR_BUFFER_BIT,
+        gl.NEAREST,
+      );
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   }
   frame.drawMoving?.(at);

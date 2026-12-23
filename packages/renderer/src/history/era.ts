@@ -25,9 +25,11 @@ import {
   EXTENT,
   lngLatToTile,
   MERCATOR_METERS,
+  signedArea,
   tileToLngLat,
   type TilePoint,
 } from '../raster/tile-space';
+import { beyond, centerOf, createClearings, cutOut, touches, type Clearing } from './clearings';
 import { createHouses, scatter, type House } from './houses';
 import { brokenWalls, RUINS } from './ruins';
 
@@ -40,6 +42,8 @@ const BUFFER = 96;
 const FROM_ZOOM = { ground: 12, houses: 12, trees: 15 } as const;
 /** Groves and patches of grass: one try each so many meters, how likely, and how far across, m. */
 const GROVE = { pitch: 170, odds: 0.6, radius: [30, 90] } as const;
+/** What is left of a grove round a clearing is too small for one below so many m². */
+const LEAST_GROVE = 150;
 const MEADOW = { pitch: 110, odds: 0.5, radius: [18, 55] } as const;
 /** Trees on their own: the same, and their crowns, m. */
 const LONE = { pitch: 23, odds: 0.16, crown: [5, 10] } as const;
@@ -68,31 +72,19 @@ function kept(layer: TileLayerLike, keep: (properties: Properties) => boolean): 
     : { extent: layer.extent, length: features.length, feature: (i) => features[i]! };
 }
 
-/** A ring cut to the tile and its buffer (Sutherland–Hodgman). */
+/** A ring cut to the tile and its buffer. */
 export function clipRing(ring: readonly TilePoint[]): TilePoint[] {
   const low = -BUFFER,
     high = EXTENT + BUFFER;
   let out = [...ring];
-  for (const [axis, limit, side] of [
-    ['x', low, 1],
-    ['x', high, -1],
-    ['y', low, 1],
-    ['y', high, -1],
+  for (const [nx, ny, limit] of [
+    [1, 0, low],
+    [-1, 0, -high],
+    [0, 1, low],
+    [0, -1, -high],
   ] as const) {
-    const from = out;
-    out = [];
-    for (let i = 0; i < from.length; i++) {
-      const a = from[(i + from.length - 1) % from.length]!,
-        b = from[i]!;
-      const da = (a[axis] - limit) * side,
-        db = (b[axis] - limit) * side;
-      if (da >= 0 !== db >= 0) {
-        const t = da / (da - db);
-        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-      }
-      if (db >= 0) out.push(b);
-    }
-    if (out.length < 3) return [];
+    out = beyond(out, nx, ny, limit);
+    if (!out.length) return [];
   }
   out.push(out[0]!);
   return out;
@@ -190,6 +182,7 @@ export function createEraTiles(history: CityHistory): EraTiles {
   /** Tile units in a meter at a tile zoom, at the city's latitude. */
   const perMeter = (z: number) =>
     (EXTENT * 2 ** z) / (MERCATOR_METERS * Math.cos((lat * Math.PI) / 180));
+  const clearings = createClearings(history, perMeter(0));
 
   /** The present-day tile, without what came later. */
   const recent = (layers: Layers, year: number): Layers => {
@@ -341,6 +334,7 @@ export function createEraTiles(history: CityHistory): EraTiles {
         tile,
         perMeter(tile.z),
         tile.z >= Math.min(FROM_ZOOM.trees, maxZoom),
+        (reach) => clearings(year, tile, reach),
         (points) => {
           const places = points.map((p) => tileToLngLat(tile, p));
           const within = (ring: readonly HistoryPosition[]) =>
@@ -411,12 +405,6 @@ const isPlainBuilding = ({ class: className, height, detail_parent }: Properties
   typeof height === 'number' &&
   detail_parent === undefined;
 
-const centerOf = (ring: readonly TilePoint[]): TilePoint => {
-  const xs = ring.map((p) => p.x),
-    ys = ring.map((p) => p.y);
-  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-};
-
 /**
  * What the ground round an old town is filled with: groves, patches of grass, and trees on their
  * own. Most of it stays bare, so houses, streets and water stand out.
@@ -426,6 +414,8 @@ function countryside(
   /** Tile units in a meter: the city's, not the tile's, so every tile lays the same grid. */
   perMeter: number,
   lone: boolean,
+  /** Where the year's scenes play, that far round the tile: nothing there may hide them. */
+  clearings: (reach: number) => readonly Clearing[],
   /** Whether people live in this patch, its middle and then its outline: towns grow into groves. */
   settled: (points: readonly TilePoint[]) => boolean,
   add: (
@@ -459,6 +449,9 @@ function countryside(
         );
       }
   };
+  const farthest = GROVE.radius[1] * 1.3 * perMeter;
+  // A grove reaches this far into the tile, and as far out of it on its other side.
+  const clear = clearings(2 * farthest);
   for (const [className, patch] of [
     ['grass', MEADOW],
     ['trees', GROVE],
@@ -472,17 +465,26 @@ function countryside(
         return { x: p.x + Math.cos(angle) * r, y: p.y + Math.sin(angle) * r };
       });
       if (settled([p, ...ring])) return;
-      const cut = clipRing(ring);
+      let pieces: (readonly TilePoint[])[] = [ring];
+      if (className === 'trees')
+        for (const one of clear)
+          if (touches(one, p, farthest)) pieces = pieces.flatMap((piece) => cutOut(piece, one));
+      const smallest = LEAST_GROVE * perMeter ** 2;
+      const cut = pieces
+        .filter((piece) => Math.abs(signedArea(piece)) / 2 > smallest)
+        .map(clipRing)
+        .filter((piece) => piece.length);
       if (!cut.length) return;
       const id = `history/${className}/${key}`;
       const variant = className === 'trees' && { variant: h & 256 ? 'palm' : 'broadleaved' };
-      add('ground', 3, { id, class: className, ...variant }, [cut]);
+      add('ground', 3, { id, class: className, ...variant }, cut);
     });
   if (!lone) return;
   places(LONE, 0, (p, h, key) => {
     if (p.x < 0 || p.y < 0 || p.x >= EXTENT || p.y >= EXTENT) return;
     const [least, most] = LONE.crown;
     const crown = least + ((most - least) * ((h >>> 24) & 255)) / 255;
+    if (clear.some((one) => touches(one, p, (crown / 2) * perMeter))) return;
     const id = `history/tree/${key}`;
     const variant = TREE_LOOKS[h % TREE_LOOKS.length]!;
     add('poi', 1, { id, class: 'tree', crown, height: Math.round(crown * 1.1), variant }, [[p]]);
