@@ -82,6 +82,7 @@ export type SoundingAgent = Pick<
   | 'peddler'
   | 'fieldLabel'
   | 'emoji'
+  | 'rider'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'

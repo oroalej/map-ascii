@@ -39,7 +39,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   hedge: 0.4,
   water: 0.45,
   crickets: 0.1,
-  frogs: 0.16,
+  frogs: 0.22,
   tricycle: 0.3,
   motorcycle: 0.28,
   car: 0.3,
@@ -163,6 +163,13 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   clunk: 0.2,
   aww: 0.14,
   hum: 0.12,
+  // The wild ones are soft (wild.ts), and nobody is softer than a bat.
+  frogCroak: 0.15,
+  frogPip: 0.07,
+  frogHop: 0.1,
+  egretCroak: 0.2,
+  wingsBat: 0.1,
+  batChirp: 0.03,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -226,6 +233,8 @@ const BIRD_CALLS: Partial<Record<string, ShotName>> = {
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
+/** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
+const FROGS = { dry: 0.65, day: 0.18 } as const;
 const THUNDER_A_MINUTE = 1.8;
 const PLACE_SOUNDS = {
   carnival: 'carnival',
@@ -394,12 +403,16 @@ const AUDIBLE = 0.008;
 /** Many sources get louder ever more slowly: one at the center is 0.66, ten are nearly 1. */
 const loudness = (power: number) => Math.sqrt(power / (power + 1.3));
 
-/** How loud each loop plays now, `seconds` into the sound; the ones left out are silent. */
+/**
+ * How loud each loop plays now, `seconds` into the sound; the ones left out are silent. `hush` is the
+ * share of the frogs that the cursor has hushed (wild.ts).
+ */
 export function loopLevels(
   s: Surroundings,
   local: LocalSounds = {},
   heard = crowds(s, local),
   seconds = 0,
+  hush = s.frogs.hush,
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
   const air = airOf(s, local);
@@ -478,7 +491,12 @@ export function loopLevels(
   for (const [name, level, pan, near] of groundLoops(s, local, air, seconds))
     set(name, level * (1 - event), pan, near);
   set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
-  set('frogs', night * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, ['farmland'])));
+  // Rain brings them out, for as long as the ground is wet, and a few of them by day.
+  const damp = ramp(0.05, 0.5, s.wet);
+  const calling = night * (FROGS.dry + (1 - FROGS.dry) * damp) + (1 - night) * FROGS.day * damp;
+  // The field behind them takes note: with one in eight hushed, it is down to a third.
+  const calm = (1 - hush) ** 8;
+  set('frogs', calm * calling * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, FIELDS)));
   return out;
 }
 

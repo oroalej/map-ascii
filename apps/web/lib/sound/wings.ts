@@ -1,4 +1,7 @@
-/** Birds that fly off (flights.ts): the wingbeats of one bird a take, from its first to out of earshot. */
+/**
+ * Birds that fly off (flights.ts): the wingbeats of one bird a take, from its first to out of earshot.
+ * And of a bat, which only passes (wild.ts).
+ */
 import {
   at,
   between,
@@ -10,7 +13,6 @@ import {
   nth,
   type Rand,
   SOUND_RATE,
-  voice,
 } from './dsp';
 
 /** Each kind's wings: what it is that beats the air, whoever flaps it. */
@@ -32,8 +34,6 @@ interface Flight {
   claps?: number;
   /** How much its flight feathers whistle on each stroke. */
   whistle?: number;
-  /** An egret that complains: when, and how long. */
-  croak?: readonly [time: number, seconds: number];
 }
 
 /** Every stroke of a flight: when it starts and ends, in seconds, and how hard it is. */
@@ -85,17 +85,6 @@ function wingbeats({ push, rustle, dull }: Wing, flight: Flight, rand: Rand): Fl
     }
     mix(out, pulse(filter(noise(n, rand), 'band', 760, 1.1, false), pops, 1), 1.5);
   }
-  if (flight.croak)
-    voice(out, ...flight.croak, rand, {
-      pitch: [0, 128, 0.3, 150, 1, 112],
-      amp: [0, 0, 0.12, 0.3, 0.6, 0.24, 1, 0],
-      formants: [
-        [[0, 520, 0.3, 760, 1, 560], 5, 1],
-        [1350, 6, 0.4],
-      ],
-      breath: 0.12,
-      rasp: 0.75,
-    });
   filter(out, 'low', [0, dull, 0.35, dull * 0.8, 1, dull * 0.4], 0.6, false);
   // Into the distance.
   return out.map((v, i) => v * Math.min(1, (n - i) / (0.25 * n)) ** 1.5);
@@ -104,6 +93,8 @@ function wingbeats({ push, rustle, dull }: Wing, flight: Flight, rand: Rand): Fl
 const SMALL: Wing = { push: [520, 1250], rustle: [2100, 0.3], dull: 3600 };
 const PIGEON: Wing = { push: [260, 720], rustle: [1500, 0.35], dull: 2800 };
 const BROAD: Wing = { push: [150, 430], rustle: [900, 0.3], dull: 1700 };
+/** Skin instead of feathers: nothing rustles, and little of it is sharp. */
+const SKIN: Wing = { push: [230, 620], rustle: [780, 0.12], dull: 1500 };
 
 export const WING_SHOTS = {
   // A sparrow or a swallow: too fast to count, a soft "frrrp".
@@ -172,14 +163,28 @@ export const WING_SHOTS = {
       nth<Flight>(
         [
           { seconds: 1.7, rate: [0, 4.6, 0.5, 3.8, 1, 3.2], force: [0, 1, 0.4, 0.8, 1, 0.2] },
-          // One that croaks at whoever came too near.
-          {
-            seconds: 1.8,
-            rate: [0, 5, 0.5, 4, 1, 3.3],
-            force: [0, 1, 0.4, 0.75, 1, 0.2],
-            croak: [0.34, 0.32],
-          },
+          // Off in more of a hurry, and longer until it has its pace.
+          { seconds: 1.8, rate: [0, 5, 0.5, 4, 1, 3.3], force: [0, 1, 0.4, 0.75, 1, 0.2] },
           { seconds: 1.45, rate: [0, 5.4, 1, 3.8], force: [0, 0.8, 0.25, 1, 1, 0.2] },
+        ],
+        take,
+      ),
+      rand,
+    ),
+  // A bat that flits by: soft leathery strokes that come and go, "fup-fup-fup".
+  wingsBat: (rand, take) =>
+    wingbeats(
+      SKIN,
+      nth<Flight>(
+        [
+          { seconds: 0.7, rate: [0, 10.5, 1, 9.5], force: [0, 0.1, 0.4, 1, 1, 0.1] },
+          // It turns on a wingtip after a moth, and goes on.
+          {
+            seconds: 0.85,
+            rate: [0, 10, 0.45, 13, 1, 9.5],
+            force: [0, 0.15, 0.3, 0.9, 0.42, 0.15, 0.6, 0.8, 1, 0.1],
+          },
+          { seconds: 0.55, rate: [0, 11.5, 1, 10.5], force: [0, 0.2, 0.35, 1, 1, 0.15] },
         ],
         take,
       ),

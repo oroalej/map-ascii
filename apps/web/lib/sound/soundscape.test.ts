@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
@@ -320,4 +320,71 @@ it('answers the click that first lets the page make sound', async () => {
   await vi.advanceTimersByTimeAsync(100);
   expect(played()).toBe(1);
   stop();
+});
+
+it('hears a croak as soon as it is seen, though the map is looked at less often', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const calls = (at: number) => ({
+    frogs: { calls: [{ id: 1, at, lng: 0, lat: 0 }], hops: [], hush: 0, count: 4 },
+  });
+  s = { ...s, ...calls(10) };
+  await vi.advanceTimersByTimeAsync(1000);
+  // It was under way already.
+  expect(played()).toBe(0);
+  for (let i = 1; i < 4; i++) {
+    s = { ...s, ...calls(10 + 2 * i) };
+    await vi.advanceTimersByTimeAsync(70);
+    expect(played()).toBe(i);
+    await vi.advanceTimersByTimeAsync(600);
+  }
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(3);
+  stop();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('has one egret cry at a click, whether its flock is off before the answer comes or after', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  // One that is scared always complains.
+  const chance = vi.spyOn(Math, 'random').mockReturnValue(0);
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const egret = (id: number, flees: boolean): SoundingAgent => ({
+    ...{ kind: 'bird', drawSeed: id, lng: 0, lat: 0 },
+    bird: { species: 'egret', ...(flees ? { pose: 0, flees } : { pose: 2 }) },
+  });
+  const click = () =>
+    emit('interact', {
+      kind: 'agent',
+      agent: egret(1, true),
+      lng: 0,
+      lat: 0,
+    } satisfies Interaction);
+  const cries = () => play.mock.calls.filter(([name]) => name === 'egretCroak').length;
+  const land = async () => {
+    s = { ...s, agents: [egret(1, false), egret(2, false)] };
+    await vi.advanceTimersByTimeAsync(10_000);
+    play.mockClear();
+  };
+  const flyUp = async () => {
+    s = { ...s, agents: [egret(1, true), egret(2, true)] };
+    await vi.advanceTimersByTimeAsync(300);
+  };
+  await land();
+  await flyUp();
+  click();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(cries()).toBe(1);
+  await land();
+  click();
+  await flyUp();
+  expect(cries()).toBe(1);
+  expect(play.mock.calls.some(([name]) => name === 'wingsBroad')).toBe(true);
+  stop();
+  play.mockRestore();
+  chance.mockRestore();
 });

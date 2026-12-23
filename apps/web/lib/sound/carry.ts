@@ -9,9 +9,13 @@ import type { LoopName, ShotName } from './synth';
 const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Close by only.
   bicycle: 30,
+  frogHop: 35,
+  wingsBat: 40,
   purr: 40,
   sizzle: 45,
   swish: 45,
+  frogPip: 45,
+  frogCroak: 50,
   musicBox: 50,
   meow: 60,
   hiss: 60,
@@ -31,6 +35,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   quack: 90,
   wingsPigeon: 100,
   wingsBroad: 100,
+  egretCroak: 90,
   bikeBell: 90,
   // Only the next vehicle or two: traffic farther off would add up to a drone.
   car: 80,
