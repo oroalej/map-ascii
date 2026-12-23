@@ -4,7 +4,7 @@
  * gets down and throws them in; then the truck drives on to the next few doors. How it gets through
  * the traffic is up to life/service-vehicles.ts, and how people get about to life/outings.ts.
  */
-import { tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
+import { lngLatToTile, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
 import type { Point } from './occupancy';
 import type { Call, Outing, OutingState, Outings } from './outings';
 import { drawSeedOf, hashString, sample } from './random';
@@ -147,8 +147,7 @@ export class GarbageRound {
     // It couldn't stop where it was told to.
     if (stop?.told) this.leave();
     if (!this.stop?.call.doors?.length) return 'on';
-    const body = this.world.service.bodyOf(run);
-    if (!body || run.life !== stop!.spot.life || dist(body, stop!.spot) < ROUND.least) {
+    if (this.left(run, stop!) < ROUND.least) {
       this.leave();
       return 'on';
     }
@@ -173,10 +172,22 @@ export class GarbageRound {
       this.stop = undefined;
       truck.wait = ROUND.nobody;
     } else {
-      const near = run.life === stop.spot.life && dist(body, stop.spot) < ROUND.near;
-      if (near) stop.neighbors ??= this.neighbors(stop, truck.seed, today);
+      if (this.left(run, stop) < ROUND.near)
+        stop.neighbors ??= this.neighbors(stop, truck.seed, today);
       this.comeOut(stop, dt);
     }
+  }
+
+  /** How far it still is to a stop, m, as the crow flies: the truck may be in another tile yet. */
+  private left(run: ServiceRun, { spot }: Stop): number {
+    const { life } = spot,
+      body = this.world.service.bodyOf(run);
+    if (!body || !run.life) return Infinity;
+    if (run.life === life) return dist(body, spot);
+    const { perMeter: pm } = run.life;
+    const place = tileToLngLat(run.life.tile, { x: body.x * pm, y: body.y * pm });
+    const { x, y } = lngLatToTile(life.tile, ...place);
+    return dist({ x: x / life.perMeter, y: y / life.perMeter }, spot);
   }
 
   /** Looks for the next curb with houses by it. */
