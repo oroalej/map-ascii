@@ -435,7 +435,10 @@ export class Buyers {
     }
     const fast = guest.goes === 'over' ? paceOf(guest.round.owner) : wet && BUYERS.pace.hurry;
     const quicker = person.walker.figure === 'child' ? BUYERS.child : 1;
-    const pace = fast ? fast * quicker : BUYERS.stroll;
+    const pace = Math.min(
+      fast ? fast * quicker : BUYERS.stroll,
+      life.stride(person) / life.perMeter,
+    );
     const stands = onOpenGround(life, person, guard);
     const went = walkOn(guest, life.perMeter, pace, dt, stands, () => this.lookForWay(guest));
     if (went === 'there') this.arrive(guest, dt, guard);
