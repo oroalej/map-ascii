@@ -127,10 +127,10 @@ export class Power {
       else this.restore(now, still);
       return !away;
     }
-    if (outage?.back !== undefined && now >= outage.back + Math.max(AFTER_MS, this.front(outage))) {
-      this.outage = undefined;
-      this.shown = this.picture();
-    } else if (this.picture() !== this.shown) this.changed(now);
+    // Shown once more, as whoever was away meanwhile still sees some of the lamps dark.
+    if (outage?.back !== undefined && now >= outage.back + Math.max(AFTER_MS, this.front(outage)))
+      this.end();
+    else if (this.picture() !== this.shown) this.changed(now);
     return false;
   }
 
@@ -188,7 +188,7 @@ export class Power {
     this.outage!.back = still ? now - this.front(this.outage!) : now;
     this.changed(now);
   }
-  /** The map moved on to another time: the power is as if nothing had been. */
+  /** It is over, or the map moved on to another time: the power is as if nothing had been. */
   end() {
     if (!this.outage) return;
     this.outage = undefined;

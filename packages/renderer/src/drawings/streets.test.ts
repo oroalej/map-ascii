@@ -11,7 +11,15 @@ import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
-import { From, Ground, groundFragment, Hung, Mark, Moves } from '../shaders/drawings/streets';
+import {
+  From,
+  Ground,
+  groundFragment,
+  Hung,
+  Mark,
+  markFragment,
+  Moves,
+} from '../shaders/drawings/streets';
 import type { DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
@@ -244,6 +252,11 @@ it('leaves what stands there without power where it is, with its lights out and 
     [0, Moves.none, 0],
     [0, Moves.none, 0],
   ]);
+  // The others do by being below 0, or an open shop beside them would light them up.
+  const lit = (fixtures: StreetFixture[]) => records(fixtures).map(({ on }) => on);
+  expect(lit(hardware)).toEqual([0, 0, 0, 0, 0]);
+  expect(lit(out)).toEqual([-1, -1, 0, 0, -1]);
+  expect(markFragment).toMatch(/float on = v_half\.x < 0\.0 \? 0\.0 : /);
 });
 
 it("shows a signal's color and its crossing's figure by the shared clock", () => {

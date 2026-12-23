@@ -14,6 +14,7 @@ import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../..
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
+import { TORCH_LIGHT } from '../../life/lights';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl } from '../../power/mark';
@@ -162,7 +163,7 @@ vec3 lampAt(ivec2 of, vec2 meters) {
     // flashlight goes by behind the window.
     float own = float(room >> 16u & 255u) / 255.0, beat = float(room >> 24u);
     if (own >= ${candlesGlsl('power')}) return vec3(0.0);
-    if ((room & 7u) == 0u) return fract((u_time + beat) / 4.0) < 0.4 ? vec3(0.85, 0.95, 1.0) : vec3(0.0);
+    if ((room & 7u) == 0u) return fract((u_time + beat) / 4.0) < 0.4 ? vec3(${TORCH_LIGHT.color.join(', ')}) : vec3(0.0);
     return vec3(1.0, 0.56, 0.2) * (0.62 + 0.18 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
   }
   bool past = (paintByte(of) & ${PastBit.past}) != 0;

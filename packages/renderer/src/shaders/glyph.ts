@@ -29,7 +29,7 @@ import {
 } from '../life/config';
 import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
-import { LampState } from '../life/lights';
+import { LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
 import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
@@ -874,7 +874,8 @@ void main() {
   bool shop = (lampG & 7) == ${LampState.shop};
   // Floods, candles, and open shops light their own place, whatever it is.
   bool everywhere = flood || shop || (lampG & 7) == ${LampState.candle};
-  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : LAMP;
+  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT
+    : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')}) : LAMP;
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});
   // Streetlights light the ground, fading across its edges.
   float pool = 0.0;

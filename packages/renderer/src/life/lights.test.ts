@@ -14,6 +14,7 @@ import {
   createConePackingScratch,
   placeTileLamps,
   SIDE_CELLS,
+  TORCH_LIGHT,
   type LightGrid,
   type LitLine,
   type VisibleLamp,
@@ -22,6 +23,8 @@ import type { VisibleAgent } from './simulate';
 import { candleLamps } from './seasonal-candles';
 import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
+import { bloomExtractFragment } from '../bloom';
+import { BRAKE_GLOW } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
   const candle = { kind: 'season-candle' as const, at: [0, 0] as [number, number], seed: 91 };
@@ -490,7 +493,7 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   packTorches(out, grid, [{ ...person, lat: 2.5, ahead: [11.5, 2.5] }], 1);
   expect(out.some(Boolean)).toBe(false);
   packTorches(out, grid, [{ ...person, torch: true }], 1);
-  const beam = lightByte(LampState.beam, 0);
+  const beam = lightByte(LampState.beam, TORCH_LIGHT.seed);
   // It fades and widens with the distance.
   const [near, mid, far] = [12, 14, 17].map((col) => cell(col, 10)[0]!);
   expect(near).toBeGreaterThan(mid!);
@@ -499,4 +502,9 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   expect([...cell(17, 10)].slice(1)).toEqual([beam, 0, 255]);
   expect([cell(12, 12)[0], cell(17, 12)[0]! > 0]).toEqual([0, true]);
   expect(cell(8, 10)[0]).toBe(0);
+  // Paler than what vehicles throw, on the ground and in its halo.
+  expect([0, BRAKE_GLOW.seed]).not.toContain(TORCH_LIGHT.seed);
+  const pale = `vec3(${TORCH_LIGHT.color.join(', ')})`;
+  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale} : LAMP`);
+  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale} : `);
 });

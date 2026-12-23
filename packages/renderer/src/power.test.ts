@@ -154,6 +154,17 @@ describe('a brownout', () => {
     expect([power.busy, power.outage]).toEqual([false, undefined]);
   });
 
+  it('lights the rest of the block when nobody was there to see the light come back', () => {
+    cut();
+    power.press(post(0), start + 5000, false);
+    power.tick(start + 6000, false);
+    expect([burns(0), burns(80)]).toEqual([1, 0]);
+    const { version } = power;
+    power.tick(start + 15_000, false);
+    expect([burns(80), power.busy]).toEqual([1, false]);
+    expect(power.version).toBeGreaterThan(version);
+  });
+
   it('draws nothing new while the block just lies in the dark', () => {
     cut();
     expect(watch(0, start, start + 10_000).pictures).toBeGreaterThan(10);

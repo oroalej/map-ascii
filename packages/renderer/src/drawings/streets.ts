@@ -128,20 +128,21 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      if (fixture.style === 'lantern') stand('lantern', fixture.base);
+      const on = fixture.out ? -1 : 0;
+      if (fixture.style === 'lantern') stand('lantern', fixture.base, on);
       else if (fixture.state !== LampState.dead) {
         line(Mark.arm, fixture.base, fixture.tip);
-        stand('lamp', fixture.tip);
+        stand('lamp', fixture.tip, on);
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
     else if (fixture.kind === 'season-lantern')
-      if (fixture.out) stand('parol', fixture.lamp.forward);
+      if (fixture.out) stand('parol', fixture.lamp.forward, -1);
       else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
       if (record.kind === 'christmas-tree')
-        if (fixture.out) stand('fir', record.at);
+        if (fixture.out) stand('fir', record.at, -1);
         else move('fir', record.at, Moves.runs, record.seed);
       else if (record.kind === 'light-string')
         line(
@@ -195,7 +196,7 @@ function recorder(tile: TileId) {
     moves = 0,
     looks = 0,
   ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
-  /** `on` shines day and night, not only with the streetlights. */
+  /** `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all. */
   const stand = (kind: StampKind, at: Point, on = 0) =>
     line(Mark.stamp, at, at, stampIndex(kind), on);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>

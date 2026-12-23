@@ -7,7 +7,8 @@ import { placeLampSupports, type LitLine } from '@atlas/shared';
  *   and put on the cell grid as pools of light and lamp heads (`packLights`). Some are out and
  *   some flicker.
  * - floodlights on landmarks (`packLights`, no head);
- * - moving vehicles' headlight beams (`packBeams`) and the candles people carry (`packCandles`).
+ * - moving vehicles' headlight beams (`packBeams`) and the candles and flashlights people carry
+ *   (`packCandles`, `packTorches`).
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
@@ -661,7 +662,13 @@ export function packCandles(
   return lit;
 }
 
-/** The flashlights people carry in a brownout (config.ts `TORCH`), white on the ground before them. */
+/**
+ * What tells a flashlight's beam from a vehicle's lights (seed 0, and `BRAKE_GLOW`), and its color,
+ * paler than any lamp's.
+ */
+export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;
+
+/** The flashlights people carry in a brownout (config.ts `TORCH`), pale on the ground before them. */
 export function packTorches(
   out: Uint8Array,
   grid: LightGrid,
@@ -669,7 +676,7 @@ export function packTorches(
   cellsPerMeter: number,
   clocks?: (cell: number, token: number) => void,
 ) {
-  const g = lightByte(LampState.beam, 0);
+  const g = lightByte(LampState.beam, TORCH_LIGHT.seed);
   for (const { torch, lng, lat, ahead } of agents) {
     if (!torch || !ahead) continue;
     const [x, y] = grid.toCell(lng, lat);

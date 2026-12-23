@@ -845,6 +845,22 @@ it('has whoever is dizzy turn round and round with stars about their head, and t
   expect(stars({}, 100)).toEqual([]);
 });
 
+it('leaves the crowd as it stands while the last one laid out is dizzy', () => {
+  const cell = { agent: agent(0, 0, { paint: 1 }), col: 20, row: 10 };
+  raster.current = { crowd: { cells: [cell] } };
+  const shown = (over: Partial<VisibleAgent>) => {
+    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+    stamps.length = 0;
+    draw(frameOf([agent(0, 0, { inspectionId: 71020, ...over })], {}, { time: 100.5 }));
+    return [...stamps];
+  };
+  const [one, crowd] = shown({ dizzy: true }),
+    [still, crowdBefore] = shown({});
+  expect(one).not.toBe(still);
+  expect(crowd).toBe(crowdBefore);
+  expect(crowd).toBeDefined();
+});
+
 it('has a cat and a dog that are petted lie and tremble', () => {
   for (const kind of ['cat', 'dog'] as const) {
     const pet = { kind, inspectionId: 71030, rest: 'purr' } as const;
