@@ -1,453 +1,1225 @@
-/** People, from above, facing right, then up, then up and to the right. How they are written: drawings/stamps.ts. */
+/**
+ * People, from above, facing right, then up, then up and to the right; how they are written:
+ * drawings/stamps.ts. Their head is always in the middle, so they keep their place from one step to
+ * the next, and what they wear and carry (from `cap` on) can be laid over them.
+ */
 export const PEOPLE = String.raw`
 $ adult
+.-_   : slp  
+=(@-= : upcuu
+  "-' :   pls
+-
+  _-. :   pls
+=(@-= : upcuu
+'-"   : slp  
+-
+ ._   :  sp  
+ (@.  :  pcu 
+  "'  :   ps 
+-
+  _.  :   ps 
+ (@'  :  pcu 
+ '"   :  sp  
+-
+ n  . :  u  s
+/(@)/ : lpcpl
+' "n  : s du 
+-
+.  n  : s  u 
+\(@)\ : lpcpl
+ n" ' :  ud s
+-
+   .  :    u 
+|(@)| : lpcpl
+' " ' : s d s
+-
+ .    :  u   
+|(@)| : lpcpl
+' " ' : s d s
+-
+ _ /  :  l u 
+'/@/. : spcps
+ / "  :  u l 
+-
+ _.   :  ls  
+-/@/- : upcpu
+  '"  :   sl 
+-
+._ .  : sl u 
+ /@/  :  pcp 
+   "' :    ls
+-
+._    : sl   
+ /@/, :  pcpu
+   "' :    ls
+=
+ ._   :  sp  
+-(@-  : upcu 
+  "'  :   ps 
+-
+  _.  :   ps 
+-(@-  : upcu 
+ '"   :  sp  
+-
+ ._   :  sp  
+ (@.  :  pcu 
+  "   :   p  
+-
+  _.  :   ps 
+ (@'  :  pcu 
+  "   :   p  
+-
+n . : u s
+(@) : pcp
+' " : s u
+-
+. n : s u
+(@) : pcp
+" ' : u s
+-
+  . :   u
+(@) : pcp
+'"  : sd 
+-
+.   : u  
+(@) : pcp
+ "' :  ds
+-
+   /  :    u 
+'/@/. : spcps
+ /    :  u   
+-
+  .   :   s  
+-/@/- : upcpu
+  '   :   s  
+-
+   .  :    u 
+ /@/  :  pcp 
+      :      
+-
+      :      
+ /@/  :  pcp 
+ '    :  u   
+=
  _. :  ps
-(@  : ps 
+(o  : pc 
 '"  : sp 
 -
 ._  : sp 
-(@  : ps 
+(o  : pc 
  "' :  ps
 -
 .   : s  
-(@) : psp
- "' :  ps
+(o) : pcp
+ "' :  ds
 -
   . :   s
-(@) : psp
-'"  : sp 
+(o) : pcp
+'"  : sd 
 -
  .  :  s 
-/@/ : psp
+/o/ : pcp
  '  :  s 
 -
   . :   s
-/@/ : psp
+/o/ : pcp
 '   : s  
-=
- _. :  ps
-(@  : ps 
-'"  : sp 
--
-._  : sp 
-(@  : ps 
- "' :  ps
--
-.   : s  
-(@) : psp
- "' :  ps
--
-  . :   s
-(@) : psp
-'"  : sp 
--
- .  :  s 
-/@/ : psp
- '  :  s 
--
-  . :   s
-/@/ : psp
-'   : s  
-=
- _. :  ps
-(o  : ps 
- "  :  p 
--
- _  :  p 
-(o  : ps 
- "' :  ps
--
-.   : s  
-(o) : psp
- "  :  p 
--
-  . :   s
-(o) : psp
- "  :  p 
--
- .  :  s 
-/o/ : psp
-    :    
--
-  . :   s
-/o/ : psp
-    :    
 =
 o : p
-$ gesture
- _   :  p  
-(@   : ps  
- "-- :  pss
+$ idle
+ ._.  :  lps 
+ (@   :  pc  
+ '"'  :  lps 
 -
-  | :   s
-(@) : psp
- "  :  p 
+ ._.  :  lps 
+ (@'  :  pcs 
+ '"'  :  lps 
 -
-   / :    s
- /@/ :  psp
-     :     
+ ._.  :  lps 
+ (@,  :  pcs 
+ '"'  :  lps 
+-
+ ._.  :  lps 
+ (@.  :  pcs 
+ '"/  :  lpl 
+-
+  _\  :   pl 
+ (@ > :  pc s
+  "/  :   pl 
+-
+  _/' :   pls
+ (@   :  pc  
+  "\. :   pls
+-
+  _-. :   pls
+ (@   :  pc  
+ '"'  :  lps 
+-
+ ._.  :  lps 
+ (@   :  pc  
+  "-' :   pls
+-
+        :        
+  ._.   :   lps  
+  (@    :   pc   
+  '"\   :   lpl  
+     '  :      s 
+-
+        :        
+  ._.   :   lps  
+  (@    :   pc   
+  '"-.  :   lpls 
+        :        
+-
+  _-. :   pls
+ (@   :  pc  
+  "-' :   pls
+-
+      :      
+((@)) : lpcpl
+' " ' : s d s
+-
+ .    :  s   
+((@)) : lpcpl
+' " ' : s d s
+-
+   .  :    s 
+((@)) : lpcpl
+' " ' : s d s
+-
+  .-. :   sll
+((@)| : lpcpl
+' "   : s d  
+-
+ /^\  :  lsl 
+.(@). : lpcpl
+  "   :   d  
+-
+.   . : s   s
+\(@)/ : lpcpl
+  "   :   d  
+-
+ .    :  s   
+/(@)) : lpcpl
+  " ' :   d s
+-
+   .  :    s 
+((@)\ : lpcpl
+' "   : s d  
+-
+      . :       s
+     /  :      l 
+ ((@))  :  lpcpl 
+ ' "    :  s d   
+        :        
+-
+     .  :      s 
+     |  :      l 
+ ((@))  :  lpcpl 
+ ' "    :  s d   
+        :        
+-
+ . .  :  s s 
+/(@)\ : lpcpl
+  "   :   d  
+-
+._    : sl   
+ /@/  :  pcp 
+   "' :    ls
+-
+._.   : sls  
+ /@/  :  pcp 
+   "' :    ls
+-
+._ .  : sl s 
+ /@/  :  pcp 
+   "' :    ls
+-
+._ .  : sl s 
+ /@/) :  pcpl
+   "  :    l 
+-
+ _--. :  llls
+ /@/| :  pcpl
+   "  :    l 
+-
+  .     :   s    
+  |     :   l    
+  /@/   :   pcp  
+    "-. :     lls
+        :        
+-
+ _-.  :  lls 
+ /@/  :  pcp 
+   "' :    ls
+-
+._  . : sl  s
+ /@/| :  pcpl
+   "  :    l 
+-
+ ._     :  sl    
+  /@/   :   pcp  
+    "-. :     lls
+-
+ ._   . :  sl   s
+  /@/-  :   pcpl 
+    "   :     l  
+-
+ _-.  :  lls 
+ /@/' :  pcps
+   "  :    l 
 =
- _   :  p  
-(@   : ps  
- "-- :  pss
+  _.  :   ps 
+ (@   :  pc  
+  "'  :   ps 
 -
-  | :   s
-(@) : psp
- "  :  p 
+  _.  :   ps 
+ (@'  :  pcs 
+  "'  :   ps 
 -
-   / :    s
- /@/ :  psp
-     :     
+  _.  :   ps 
+ (@,  :  pcs 
+  "'  :   ps 
+-
+  _.  :   ps 
+ (@.  :  pcs 
+  "/  :   pl 
+-
+  _   :   p  
+ (@>  :  pcs 
+  "   :   p  
+-
+  _/  :   ps 
+ (@   :  pc  
+  "\  :   ps 
+-
+  _-' :   pls
+ (@   :  pc  
+  "   :   p  
+-
+  _   :   p  
+ (@   :  pc  
+  "-. :   pls
+-
+  _   :   p  
+ (@   :  pc  
+  "\. :   pls
+-
+  _   :   p  
+ (@   :  pc  
+  "-' :   pls
+-
+  _.  :   ps 
+ (@   :  pc  
+  "'  :   ps 
+-
+      :      
+ (@)  :  pcp 
+ ' '  :  s s 
+-
+ .    :  s   
+ (@)  :  pcp 
+ ' '  :  s s 
+-
+   .  :    s 
+ (@)  :  pcp 
+ ' '  :  s s 
+-
+  .\  :   sl 
+ (@)  :  pcp 
+ '"   :  sd  
+-
+  ^   :   s  
+ (@)  :  pcp 
+  "   :   d  
+-
+ . .  :  s s 
+ \@/  :  pcp 
+  "   :   d  
+-
+.     : s    
+\(@)  : lpcp 
+  "'  :   ds 
+-
+    . :     s
+ (@)/ :  pcpl
+ '"   :  sd  
+-
+    ' :     s
+ (@)/ :  pcpl
+ '"   :  sd  
+-
+   .  :    s 
+ (@)| :  pcpl
+ '"   :  sd  
+-
+ . .  :  s s 
+ (@)  :  pcp 
+  "   :   d  
+-
+ .    :  s   
+ /@/  :  pcp 
+   '  :    s 
+-
+ ..   :  ss  
+ /@/  :  pcp 
+   '  :    s 
+-
+ . .  :  s s 
+ /@/  :  pcp 
+   '  :    s 
+-
+ . ,  :  s s 
+ /@/) :  pcpl
+      :      
+-
+   ^  :    s 
+ /@/  :  pcp 
+      :      
+-
+ |    :  s   
+ /@/  :  pcp 
+   "- :    ls
+-
+  _.  :   ls 
+ /@/  :  pcp 
+   '  :    s 
+-
+    . :     s
+ /@/| :  pcpl
+ '    :  s   
+-
+ .    :  s   
+ /@/  :  pcp 
+   "- :    ls
+-
+ .  ' :  s  s
+ /@/- :  pcpl
+      :      
+-
+ _.   :  ls  
+ /@/' :  pcps
+      :      
 =
  _  :  p 
-(o  : ps 
+(o  : pc 
+ "  :  p 
+-
+ _  :  p 
+(o  : pc 
  "- :  ps
 -
-  | :   s
-(o) : psp
- "  :  p 
--
-   / :    s
- /o/ :  psp
-     :     
-=
-o : p
-$ candle
- _  :  p 
-(@* : psb
- "  :  p 
--
- *  :  b 
-(@) : psp
- "  :  p 
--
-  * :   b
-/@/ : psp
     :    
-=
- _  :  p 
-(@* : psb
- "  :  p 
+(o) : pcp
+ "  :  d 
 -
- *  :  b 
-(@) : psp
- "  :  p 
+  ' :   s
+(o) : pcp
+ "  :  d 
 -
-  * :   b
-/@/ : psp
     :    
-=
- _  :  p 
-(o* : psb
- "  :  p 
+/o/ : pcp
+    :    
 -
- *  :  b 
-(o) : psp
- "  :  p 
--
-  * :   b
-/o/ : psp
+  . :   s
+/o/ : pcp
     :    
 =
 o : p
 $ child
- _. :  ps
-(o  : ps 
- "  :  p 
+ ._   :  sp  
+-(o-  : upcu 
+  "'  :   ps 
 -
- _  :  p 
-(o  : ps 
- "' :  ps
+  _.  :   ps 
+-(o-  : upcu 
+ '"   :  sp  
 -
-.   : s  
-(o) : psp
- "  :  p 
+ ._   :  sp  
+ (o.  :  pcu 
+  "   :   p  
 -
-  . :   s
-(o) : psp
- "  :  p 
+  _.  :   ps 
+ (o'  :  pcu 
+  "   :   p  
 -
- .  :  s 
-/o/ : psp
-    :    
+n . : u s
+(o) : pcp
+' " : s u
 -
-  . :   s
-/o/ : psp
-    :    
+. n : s u
+(o) : pcp
+" ' : u s
+-
+  . :   u
+(o) : pcp
+'"  : sd 
+-
+.   : u  
+(o) : pcp
+ "' :  ds
+-
+   /  :    u 
+'/o/. : spcps
+ /    :  u   
+-
+  .   :   s  
+-/o/- : upcpu
+  '   :   s  
+-
+   .  :    u 
+ /o/  :  pcp 
+      :      
+-
+      :      
+ /o/  :  pcp 
+ '    :  u   
 =
- _. :  ps
-(o  : ps 
+ ._   :  sp  
+-(o-  : upcu 
+  "'  :   ps 
+-
+  _.  :   ps 
+-(o-  : upcu 
+ '"   :  sp  
+-
+ ._   :  sp  
+ (o.  :  pcu 
+  "   :   p  
+-
+  _.  :   ps 
+ (o'  :  pcu 
+  "   :   p  
+-
+n . : u s
+(o) : pcp
+' " : s u
+-
+. n : s u
+(o) : pcp
+" ' : u s
+-
+  . :   u
+(o) : pcp
+'"  : sd 
+-
+.   : u  
+(o) : pcp
+ "' :  ds
+-
+   /  :    u 
+'/o/. : spcps
+ /    :  u   
+-
+  .   :   s  
+-/o/- : upcpu
+  '   :   s  
+-
+   .  :    u 
+ /o/  :  pcp 
+      :      
+-
+      :      
+ /o/  :  pcp 
+ '    :  u   
+=
+ _  :  p 
+ o. :  cs
  "  :  p 
 -
  _  :  p 
-(o  : ps 
- "' :  ps
+.o  : sc 
+ "  :  p 
+-
+  . :   s
+,o, : pcp
+    :    
 -
 .   : s  
-(o) : psp
- "  :  p 
--
-  . :   s
-(o) : psp
- "  :  p 
--
- .  :  s 
-/o/ : psp
+,o, : pcp
     :    
 -
   . :   s
-/o/ : psp
+'o, : pcp
     :    
+-
+    :    
+'o, : pcp
+.   : s  
 =
 . : p
-o : s
-' : p
+$ child-idle
+  _.  :   ps 
+ (o   :  pc  
+  "'  :   ps 
 -
-,o, : psp
+  _.  :   ps 
+ (o'  :  pcs 
+  "'  :   ps 
 -
-'o, : psp
+  _.  :   ps 
+ (o,  :  pcs 
+  "'  :   ps 
+-
+  _/  :   ps 
+ (o   :  pc  
+  "\  :   ps 
+-
+    :    
+(o) : pcp
+' ' : s s
+-
+.   : s  
+(o) : pcp
+' ' : s s
+-
+  . :   s
+(o) : pcp
+' ' : s s
+-
+. . : s s
+\o/ : pcp
+    :    
+-
+ .    :  s   
+ /o/  :  pcp 
+   '  :    s 
+-
+ ..   :  ss  
+ /o/  :  pcp 
+   '  :    s 
+-
+ . .  :  s s 
+ /o/  :  pcp 
+   '  :    s 
+-
+ '    :  s   
+ /o/  :  pcp 
+   "- :    ps
+=
+  _.  :   ps 
+ (o   :  pc  
+  "'  :   ps 
+-
+  _.  :   ps 
+ (o'  :  pcs 
+  "'  :   ps 
+-
+  _.  :   ps 
+ (o,  :  pcs 
+  "'  :   ps 
+-
+  _/  :   ps 
+ (o   :  pc  
+  "\  :   ps 
+-
+    :    
+(o) : pcp
+' ' : s s
+-
+.   : s  
+(o) : pcp
+' ' : s s
+-
+  . :   s
+(o) : pcp
+' ' : s s
+-
+. . : s s
+\o/ : pcp
+    :    
+-
+ .    :  s   
+ /o/  :  pcp 
+   '  :    s 
+-
+ ..   :  ss  
+ /o/  :  pcp 
+   '  :    s 
+-
+ . .  :  s s 
+ /o/  :  pcp 
+   '  :    s 
+-
+ '    :  s   
+ /o/  :  pcp 
+   "- :    ps
+=
+_ : p
+o : c
+" : p
+-
+,o, : pcp
+-
+'o, : pcp
 =
 . : p
 $ seated
-"_. : fpf
-(@  : ps 
- "' :  pf
+  ._.__ :   lpsuu
+  (@    :   pc   
+  '"'"" :   lpsuu
 -
-. . : f f
-(@) : psp
-""  : fp 
+  ._._  :   lpsu 
+  (@    :   pc   
+  '"'"" :   lpsuu
 -
- .. :  ff
-/@/ : psp
-"   : f  
+  .____ :   lpuuu
+  (@.   :   pcs  
+  '"'"" :   lpsuu
+-
+  ._.__ :   lpsuu
+  (@ %  :   pc h 
+  '"/"" :   lpluu
+-
+  ._.__ :   lpsuu
+  (@    :   pc   
+  '"-%" :   lplhu
+-
+ n n  :  u u 
+.| |. : su us
+((@)) : lpcpl
+ '"'  :  ddd 
+      :      
+-
+ n    :  u   
+.| n  : su u 
+((@)) : lpcpl
+ '"'  :  ddd 
+      :      
+-
+ n n  :  u u 
+ |.|. :  usus
+/(@)) : lpcpl
+ '"'  :  ddd 
+      :      
+-
+ n n  :  u u 
+.| |% : su uh
+((@)/ : lpcpl
+ '"'  :  ddd 
+      :      
+-
+ n n  :  u u 
+.|%|  : suhu 
+((@)\ : lpcpl
+ '"'  :  ddd 
+      :      
+-
+     // :      uu
+  _.//  :   lsuu 
+  /@/'  :   pcps 
+    "   :     l  
+        :        
+-
+      / :       u
+  _.//  :   lsuu 
+  /@/'  :   pcps 
+    "   :     l  
+        :        
+-
+     // :      uu
+  _ ./  :   l su 
+  /@/'  :   pcps 
+    "   :     l  
+        :        
+-
+     // :      uu
+  _.//  :   lsuu 
+  /@/-% :   pcplh
+    "   :     l  
+        :        
+-
+     // :      uu
+  _.//  :   lsuu 
+  /@/   :   pcp  
+    "-% :     llh
+        :        
 =
-"_. : fpf
-(@  : ps 
- "' :  pf
+  ___ :   puu
+ (@   :  pc  
+  """ :   puu
 -
-. . : f f
-(@) : psp
-""  : fp 
+  __  :   pu 
+ (@   :  pc  
+  """ :   puu
 -
- .. :  ff
-/@/ : psp
-"   : f  
+  ___ :   puu
+ (@.  :  pcs 
+  """ :   puu
+-
+  ___ :   puu
+ (@ % :  pc h
+  """ :   puu
+-
+  ___ :   puu
+ (@   :  pc  
+  ""% :   puh
+-
+ n n  :  u u 
+ (@)  :  pcp 
+  "   :   d  
+-
+ n ,  :  u u 
+ (@)  :  pcp 
+  "   :   d  
+-
+ n.n  :  usu 
+ (@)  :  pcp 
+  "   :   d  
+-
+ n n% :  u uh
+ (@)/ :  pcpl
+  "   :   d  
+-
+ n%n  :  uhu 
+ (@)  :  pcp 
+  "   :   d  
+-
+   // :    uu
+ /@/  :  pcp 
+      :      
+-
+   /, :    uu
+ /@/  :  pcp 
+      :      
+-
+  .// :   suu
+ /@/  :  pcp 
+      :      
+-
+   // :    uu
+ /@/% :  pcph
+      :      
+-
+   // :    uu
+ /@/  :  pcp 
+   -% :    lh
 =
- _ :  p
-(o : ps
- " :  p
+ __ :  pu
+(o  : pc 
+ "" :  pu
 -
-(o) : psp
- "  :  p 
+. . : u u
+(o) : pcp
+    :    
 -
-/o/ : psp
+  / :   u
+/o/ : pcp
+    :    
 =
 o : f
 $ rower
- _   :  p  
- @   :  s  
- "\  :  pt 
-   \ :    t
+        :        
+  ._    :   lp   
+  (@.   :   pcs  
+  '"-\  :   lpst 
+      0 :       t
 -
-  _  :   p 
-  @  :   s 
- /"  :  tp 
-/    : t   
+        :        
+  ._    :   lp   
+  (@.   :   pcs  
+  /"'   :   tps  
+ 0      :  t     
 -
-    / :     t
-(@)/  : pspt 
-      :      
+      0 :       t
+   .-/  :    slt 
+ ((@)'  :  lpcps 
+  '"'   :   ddd  
+        :        
 -
-      :      
-(@)\  : pspt 
-    \ :     t
+        :        
+    .   :     s  
+ ((@)'  :  lpcps 
+  '"'\  :   dddt 
+      0 :       t
 -
-   /- :    tt
-/@/   : psp  
+        :        
+  _.    :   ls   
+  /@/-0 :   pcptt
+    "'  :     ls 
+        :        
 -
-/@/  : psp 
-  |  :   t 
-  |  :   t 
+        :        
+  _.    :   ls   
+  /@/   :   pcp  
+    |'  :     ts 
+    0   :     t  
 =
- _   :  p  
- @   :  s  
- "\  :  pt 
-   \ :    t
+  _   :   p  
+ (@.  :  pcs 
+  "\  :   pt 
 -
-  _  :   p 
-  @  :   s 
- /"  :  tp 
-/    : t   
+  _   :   p  
+ (@.  :  pcs 
+ /"   :  tp  
 -
-    / :     t
-(@)/  : pspt 
+   ./ :    st
+ (@)  :  pcp 
       :      
 -
-      :      
-(@)\  : pspt 
+   .  :    s 
+ (@)  :  pcp 
     \ :     t
 -
-   /- :    tt
-/@/   : psp  
+  .   :   s  
+ /@/- :  pcpt
+      :      
 -
-/@/  : psp 
-  |  :   t 
-  |  :   t 
+  .   :   s  
+ /@/  :  pcp 
+   |  :    t 
 =
 _ : p
-o : s
+o : c
 | : t
 -
-(o)- : pspt
+(o)- : pcpt
 -
-/o_ : pst
+/o_ : pct
 =
 o : s
 $ umbrella
- .-.  :  ppp 
-(-*-) : pthtp
- '-'  :  ppp 
+ .-=-.  :  ppppp 
+/#\=/#\ : pdplpdp
+(==*==) : pllhllp
+\#/=\#/ : pdplpdp
+ '-=-'  :  ppppp 
+-
+ .=-=.  :  ppppp 
+/=\#/=\ : plpdplp
+(##*##) : pddhddp
+\=/#\=/ : plpdplp
+ '=-='  :  ppppp 
 =
  .-.  :  ppp 
-(-*-) : pthtp
+(=*=) : plhlp
  '-'  :  ppp 
+-
+ .=.  :  ppp 
+(#*#) : pdhdp
+ '='  :  ppp 
 =
 {*} : php
 =
 o : p
+$ cap
+  ) :   c
+-
+ _  :  c 
+    :    
+    :    
+-
+  , :   c
+    :    
+    :    
+=
+  ) :   c
+-
+ _  :  c 
+    :    
+    :    
+-
+  , :   c
+    :    
+    :    
+$ long
+=   : c  
+-
+    :    
+    :    
+ "  :  c 
+-
+    :    
+    :    
+ "  :  c 
+=
+=   : c  
+-
+    :    
+    :    
+ "  :  c 
+-
+    :    
+    :    
+ "  :  c 
+$ hat
+ _  :  c 
+(@) : ccc
+ "  :  c 
+$ backpack
+[#    : aa   
+-
+    :    
+    :    
+[#] : aaa
+-
+      :      
+      :      
+[#]   : aaa  
+=
+#     : a    
+-
+    :    
+    :    
+ #  :  a 
+-
+    :    
+    :    
+#   : a  
+$ bag
+      :      
+      :      
+[#    : aa   
+-
+        :        
+        :        
+     #] :      aa
+-
+        :        
+        :        
+     #] :      aa
+=
+    :    
+    :    
+#   : a  
+-
+    :    
+    :    
+  # :   a
+-
+    :    
+    :    
+  # :   a
+$ cane
+        :        
+        :        
+      - :       b
+-
+        :        
+        :        
+     -  :      b 
+-
+      / :       b
+        :        
+        :        
+-
+        :        
+      | :       b
+        :        
+-
+      / :       b
+        :        
+        :        
+-
+        :        
+      - :       b
+        :        
+=
+      :      
+      :      
+    - :     b
+-
+      :      
+      :      
+   -  :    b 
+-
+    / :     b
+      :      
+      :      
+-
+      :      
+    | :     b
+      :      
+-
+    / :     b
+      :      
+      :      
+-
+      :      
+    - :     b
+      :      
+$ phone
+    # :     g
+-
+ #  :  g 
+    :    
+    :    
+-
+    # :     g
+      :      
+      :      
+=
+  # :   g
+-
+ #  :  g 
+    :    
+    :    
+-
+  # :   g
+    :    
+    :    
+$ candle
+  * :   L
+-
+ *  :  L 
+    :    
+    :    
+-
+  * :   L
+    :    
+    :    
+=
+  * :   L
+-
+ *  :  L 
+    :    
+    :    
+-
+  * :   L
+    :    
+    :    
+=
+  * :   L
+-
+ *  :  L 
+    :    
+    :    
+-
+  * :   L
+    :    
+    :    
 $ pole-buckets
-O : t
-_ : p
-@ : s
-" : p
-O : t
+[~] : tgt
+ |  :  b 
+    :    
+    :    
+    :    
+ |  :  b 
+[-] : tgt
 -
-O-(@)-O : ttpsptt
+[-] : tgt
+ |  :  b 
+    :    
+    :    
+    :    
+ |  :  b 
+[~] : tgt
 -
-O      : t     
- \     :  t    
- /@/   :  psp  
-    \  :     t 
-     O :      t
+[~]-   -[-] : tgtb   btgt
+-
+[-]-   -[~] : tgtb   btgt
+-
+[~]       : tgt      
+  \       :   b      
+          :          
+      \   :       b  
+      [-] :       tgt
+-
+[-]       : tgt      
+  \       :   b      
+          :          
+      \   :       b  
+      [~] :       tgt
 =
 O : t
-_ : p
-@ : s
-" : p
+  :  
+  :  
+  :  
 O : t
 -
-O-(@)-O : ttpsptt
--
-O      : t     
- \     :  t    
- /@/   :  psp  
-    \  :     t 
-     O :      t
-=
-O : t
-o : s
-O : t
--
-O(o)O : tpspt
+O-   -O : tb   bt
 -
 O     : t    
- /o/  :  psp 
+      :      
     O :     t
 =
-o : p
+O : t
+  :  
+  :  
+  :  
+O : t
+-
+O   O : t   t
+-
+O     : t    
+      :      
+    O :     t
 $ basket
- _  :  p 
-(@  : ps 
- "O :  pt
+      :      
+      :      
+      :      
+      :      
+ (%)  :  tbt 
 -
-.    : s   
-(@)O : pspt
- "   :  p  
+      x   :       x  
+      (%) :       tbt
+      '"' :       ttt
 -
- /@/ :  psp
-   O :    t
+          :          
+          :          
+      (%) :       tbt
 =
- _  :  p 
-(@  : ps 
- "O :  pt
+    :    
+    :    
+    :    
+    :    
+(%) : tbt
 -
-.    : s   
-(@)O : pspt
- "   :  p  
+     %) :      bt
 -
- /@/ :  psp
-   O :    t
+        :        
+        :        
+     %) :      bt
 =
- _  :  p 
-(o  : ps 
- "O :  pt
+  :  
+  :  
+  :  
+  :  
+% : b
 -
-(o)O : pspt
- "   :  p  
+    % :     b
 -
-/o/  : psp 
-  O  :   t 
-=
-o : p
+      :      
+      :      
+    % :     b
 $ head-tray
- _  :  p 
-[%] : ttt
- "  :  p 
--
-([%]) : ptttp
--
-/[%]/ : ptttp
+.-. : ttt
+[%] : tbt
+'-' : ttt
 =
- _  :  p 
-[%] : ttt
- "  :  p 
--
-([%]) : ptttp
--
-/[%]/ : ptttp
+[%] : tbt
 =
-_ : p
-% : t
-" : p
--
-(%) : ptp
--
-/%/ : ptp
-=
-o : p
+% : b
 $ chest-tray
- _   :  p  
-(@[] : pstt
- "   :  p  
+ x  .-. :  x  ttt
+    |%| :     tbt
+ x  '-' :  x  ttt
 -
-[=] : ttt
-(@) : psp
- "  :  p 
+[%%%] : tbbbt
+      :      
+x   x : x   x
 -
-  [] :   tt
-/@/  : psp 
+    [%] :     tbt
+ x      :  x     
+   x    :    x   
 =
- _   :  p  
-(@[] : pstt
- "   :  p  
+   %] :    bt
 -
-[=] : ttt
-(@) : psp
- "  :  p 
+[%] : tbt
+    :    
+    :    
 -
-  [] :   tt
-/@/  : psp 
+   %] :    bt
+      :      
+      :      
 =
- _  :  p 
-(o] : pst
- "  :  p 
+  ] :   t
 -
  =  :  t 
-(o) : psp
- "  :  p 
+    :    
+    :    
 -
   = :   t
-/o/ : psp
-=
-o : p
+    :    
+    :    
 `;

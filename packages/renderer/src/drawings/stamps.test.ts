@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
-import { ARTS, artStamp, craftStamp, FACINGS, Role, type Art, type Stamp } from './stamps';
+import { ARTS, artStamp, craftStamp, FACINGS, layered, Role, type Art, type Stamp } from './stamps';
 
 const lines = ({ cols, rows, cells }: Stamp) =>
   Array.from({ length: rows }, (_, row) =>
@@ -30,7 +30,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.under) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.cloth) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -78,6 +78,42 @@ it('leaves foam behind a boat, and only behind it', () => {
       expect(line.lastIndexOf('~')).toBeLessThan(line.indexOf('>'));
 });
 
+it('gives a boat under way two crests that part, and oars that row', () => {
+  const [ahead, behind] = [0, 1].map((stroke) =>
+    lines(craftStamp('rowboat', 0, 0, sizes[0], true, stroke)),
+  );
+  const crest = (col: number) => ahead!.findIndex((line) => line[col] === '~');
+  expect(crest(2)).toBeGreaterThan(0);
+  expect(crest(2)).toBeLessThan(crest(6));
+  const blade = (rows: string[]) => rows.find((line) => line.includes('0'))!.indexOf('0');
+  expect(blade(ahead!)).toBeGreaterThan(blade(behind!));
+});
+
+it('draws both sides of a craft the same, each part of it told apart', () => {
+  for (const craft of ['car', 'jeepney', 'bus', 'truck', 'ambulance', 'coach'] as const) {
+    const rows = lines(craftStamp(craft, 0, 0, sizes[0])).slice(1, -1);
+    const other = [...rows].reverse().map(
+      (line) =>
+      line.replace(/[\\/]/g, (g) => (g === '/' ? '\\' : '/')).replace(/[-_]/g, '-').replace(/v/g, '^').replaceAll('"', "'"), // prettier-ignore
+    );
+    expect(other[1], craft).toBe(rows[1]);
+    expect(new Set(rows.join('')).size, craft).toBeGreaterThan(5);
+  }
+});
+
+it('lights what faces the upper left of a craft, whichever way it heads', () => {
+  for (const angle of [0, 1.57, 2.2, -2.5]) {
+    const { cols, rows, cells } = craftStamp('car', 0, angle, sizes[0]);
+    const middle = (role: Role) => {
+      let [sum, n] = [0, 0];
+      for (let i = 0; i < cols * rows; i++)
+        if (cells[i * 2 + 1] === role) [sum, n] = [sum + (i % cols) * 0.3 + Math.floor(i / cols) * 0.5, n + 1]; // prettier-ignore
+      return sum / n;
+    };
+    expect(middle(Role.lit)).toBeLessThan(middle(Role.shade));
+  }
+});
+
 it('marks a craft far away with one character', () => {
   expect(lines(craftStamp('car', 0, 0.7, sizes[3]))[1]!.trim()).toBe('o');
 });
@@ -105,13 +141,11 @@ it('draws people from above: a head between two shoulders, across the way they w
     [1, 0],
     [1, 1],
   ] as const;
-  for (const name of ['adult', 'child', 'candle', 'seated', 'gesture', 'music'] as const)
+  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated', 'drum', 'bugle'] as const)
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
         const roles = art.map(([, line]) => line);
-        const row = roles.findIndex((line) => line.includes('s') && /p/.test(roles.join('')));
         const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) ? [[x, y] as const] : []))); // prettier-ignore
-        expect(row).toBeGreaterThanOrEqual(0);
         expect(heads).toHaveLength(1);
         const [x, y] = heads[0]!;
         const [dx, dy] = shoulders[Math.floor((i * FACINGS) / arts.length)]!;
@@ -121,6 +155,42 @@ it('draws people from above: a head between two shoulders, across the way they w
           for (const side of [-1, 1])
             expect(roles[y + side * sy]?.[x + side * sx], `${name} ${i}`).toBe('p');
       });
+});
+
+it('has a head in the middle of whoever walks or waits, so it stays put from step to step', () => {
+  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated'] as const)
+    for (const art of ARTS[name].slice(0, 2).flat()) {
+      const [cols, rows] = [art[0]![0].length, art.length];
+      expect([cols % 2, rows % 2]).toEqual([1, 1]);
+      expect(art[rows >> 1]![0][cols >> 1], name).toMatch(/[@o]/);
+      expect(art[rows >> 1]![1][cols >> 1], name).toBe('c');
+    }
+});
+
+it('walks in four steps, whichever way', () => {
+  for (const name of ['adult', 'child'] as const)
+    for (const arts of ARTS[name].slice(0, 2)) {
+      expect(arts).toHaveLength(4 * FACINGS);
+      expect(new Set(arts.map((art) => JSON.stringify(art))).size).toBe(arts.length);
+    }
+});
+
+it('lays what someone wears over them, round the same middle', () => {
+  const [walks, tray]: Art[] = [
+    [['-(@)-', 'spcps']],
+    [
+      ['[%]', 'tbt'],
+      ['   ', '   '],
+      [' x ', ' x '],
+    ],
+  ];
+  expect(layered([walks!, tray!])).toEqual([
+    [' [%] ', ' tbt '],
+    ['-(@)-', 'spcps'],
+    ['  x  ', '  x  '],
+  ]);
+  // What takes something away leaves the ground.
+  expect(lines(artStamp(layered([walks!, [['x', 'x']]])))[1]).toBe(' -( )- ');
 });
 
 it('takes the rider off a parked motorcycle', () => {
@@ -145,4 +215,50 @@ it('turns a drawing by hand, and what its characters lean to', () => {
   expect(turned(1)).toEqual([' <)\\ ', ' ,_  ']);
   expect(turned(2)).toEqual([` '"  `, ' <)/ ']);
   expect(turned(3)).toEqual([`  "' `, ' \\(> ']);
+});
+
+it('draws every kind of bird and of cart, and a dog and a cat, as nothing but itself', () => {
+  const seen = (
+    [
+      'maya',
+      'swallow',
+      'pigeon',
+      'egret',
+      'bat',
+      'dog',
+      'cat',
+      'box-cart',
+      'fry-cart',
+      'flatbed-cart',
+    ] as const
+  ).map((name) =>
+    // prettier-ignore
+    ARTS[name].slice(0, 2).map((arts) => lines(artStamp(arts[0]!)).join('\n')),
+  );
+  for (const size of [0, 1])
+    expect(new Set(seen.map((sizes) => sizes[size])).size).toBe(seen.length);
+  // A bird is small, but never less than three characters up close.
+  for (const name of ['maya', 'swallow', 'pigeon', 'egret', 'bat'] as const)
+    for (const art of ARTS[name][0]!) {
+      const { cols, rows } = artStamp(art);
+      expect(Math.max(cols, rows) - 2, name).toBeLessThanOrEqual(6);
+      expect(
+        art
+          .map(([glyphs]) => glyphs)
+          .join('')
+          .replaceAll(' ', '').length,
+      ).toBeGreaterThan(1);
+    }
+});
+
+it('keeps an animal in its place while its tail, wings or legs move', () => {
+  for (const name of ['dog', 'cat', 'carabao', 'flag'] as const) {
+    const arts = ARTS[name][0]!;
+    const steps = arts.length / FACINGS;
+    arts.forEach((art, i) => {
+      const first = artStamp(arts[Math.floor(i / steps) * steps]!);
+      const { cols, rows } = artStamp(art);
+      expect([cols, rows], `${name} ${i}`).toEqual([first.cols, first.rows]);
+    });
+  }
 });

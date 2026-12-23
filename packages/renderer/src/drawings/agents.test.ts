@@ -8,6 +8,8 @@ import { CellBit } from '../life/config';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE } from '../life/exhaust';
+import { ProcessionGlyph } from '../life/procession-glyphs';
+import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
@@ -28,6 +30,8 @@ vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current
 const STRIDE = 10;
 type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
 let drawn: Instance[][];
+/** Where on the sheet the first one's drawing is. */
+let stampsAt: number[] = [];
 /** The drawings put on the sheet, as text. */
 const stamps: string[] = [];
 const gl = new Proxy(
@@ -37,13 +41,15 @@ const gl = new Proxy(
       (known[String(name)] ??= /^[A-Z]/.test(String(name))
         ? 1
         : name === 'bufferSubData'
-          ? (_: number, __: number, data: Float32Array) =>
+          ? (_: number, __: number, data: Float32Array) => {
+              stampsAt = [...data.subarray(2, 4)];
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
                   const [col, row, , , cols, rows, , , , flags] = data.subarray(i * STRIDE);
                   return { col, row, cols, rows, flags } as Instance;
                 }),
-              )
+              );
+            }
           : name === 'texSubImage2D'
             ? (...args: unknown[]) => stamps.push(String(args.at(-1)))
             : () => ({})),
@@ -311,6 +317,38 @@ it('draws the smoke of a fire from afar, and of a tailpipe only up close', () =>
   expect([smoke(19), smoke(21)]).toEqual([1, 2]);
 });
 
+it('swells smoke up close as it ages, and keeps a small engine a wisp', () => {
+  const [lng, lat] = at(4, 0);
+  const cols = [0, 0.3, 0.7].map((age) => {
+    const puffs = Float64Array.from([0, lng, lat, age, 0]);
+    return draw(frameOf([], {}, { puffs }))[0]!.cols;
+  });
+  expect(cols).toEqual([...cols].sort((a, b) => a - b));
+  expect(cols[2]).toBeGreaterThan(cols[0]!);
+  const wisp = Float64Array.from([0, lng, lat, 0.7, 1]);
+  expect(draw(frameOf([], {}, { puffs: wisp }))[0]!.cols).toBe(3);
+});
+
+it('pedals and rows only while time passes and they get on', () => {
+  const bicycle = (x: number) => agent(x, 0, { kind: 'vehicle', vehicle: 'bicycle', inspectionId: 7 }); // prettier-ignore
+  const boat = () => agent(0, 0, { kind: 'boat', vehicle: 'rowboat', wake: 1, inspectionId: 8 });
+  /** How many drawings one goes through in a few seconds. */
+  const seen = (one: (step: number) => VisibleAgent, clock: number) => {
+    const all = new Set<string>();
+    for (let step = 0; step < 40; step++) {
+      const frame = frameOf([one(step)], {}, { time: 100 + step * clock });
+      // Where its drawing is on the sheet.
+      draw(frame);
+      all.add(stampsAt.join());
+    }
+    return all.size;
+  };
+  expect(seen((step) => bicycle(step * 0.01), 0.1)).toBe(2);
+  expect(seen((step) => bicycle(step * 0.01), 0)).toBe(1);
+  expect(seen(boat, 0.1)).toBe(2);
+  expect(seen(boat, 0)).toBe(1);
+});
+
 it('holds only what the legend has in focus', () => {
   const held = (focused: boolean) =>
     draw(
@@ -342,4 +380,109 @@ it('draws a train as its cars, and a rope as a line of characters', () => {
   expect(new Set(shown.map(({ col }) => col)).size).toBe(shown.length);
   // Side by side, so none of them clears the ground round itself.
   expect(shown.every(({ flags }) => flags & Flag.bare)).toBe(true);
+});
+
+/** The drawings somebody takes over so many seconds, ten a second, each at first sight. */
+const looks = (one: Partial<VisibleAgent>, seconds: number, from = 0) => {
+  programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+  const made = stamps.length;
+  for (let i = 0; i <= seconds * 10; i++)
+    draw(frameOf([agent(0, 0, one)], {}, { time: from && from + i / 10 }), one.bird ? drawBirds : drawAgents); // prettier-ignore
+  return stamps.slice(made);
+};
+
+it('has a dog wag its tail once it stands, and then sit and lie down', () => {
+  const dog = { kind: 'dog', inspectionId: 71001 } as const;
+  expect(looks(dog, 0.4, 100)).toHaveLength(1);
+  expect(looks({ ...dog, inspectionId: 71002 }, 60, 100).length).toBeGreaterThan(4);
+  // A trotting one goes through its steps instead.
+  const trots = [0, 2, 1, 3].map((flap) => looks({ kind: 'dog', flap }, 0)[0]);
+  expect(new Set(trots).size).toBe(3);
+});
+
+it('beats the wings of birds, each in its own time, and tells the kinds apart', () => {
+  const bird = (species: 'egret' | 'pigeon', inspectionId: number) =>
+    looks({ kind: 'bird', inspectionId, bird: { species, pose: 0 } }, 12, 100);
+  expect(bird('egret', 71010)).toHaveLength(3);
+  expect(bird('egret', 71010)).not.toEqual(bird('pigeon', 71010));
+  const pecks = { kind: 'bird', inspectionId: 71011, bird: { species: 'maya', pose: 2 } } as const;
+  expect(looks(pecks, 30, 100).length).toBeGreaterThan(2);
+});
+
+it('sells one of four things at a stall, and the awning ripples', () => {
+  const stall = { vehicle: 'cart', paint: 3 } as const;
+  const sells = Array.from({ length: 24 }, (_, i) => looks({ ...stall, inspectionId: 71100 + i }, 0, 100)[0]); // prettier-ignore
+  expect(new Set(sells).size).toBeGreaterThanOrEqual(4);
+  expect(looks({ ...stall, inspectionId: 71100 }, 4, 100)).toHaveLength(2);
+});
+
+it('holds everybody still while the clock stands at 0', () => {
+  for (const one of [
+    { kind: 'dog' },
+    { kind: 'cat' },
+    { kind: 'bird', bird: { species: 'egret', pose: 0 } },
+    { vehicle: 'cart' },
+    { glyph: ProcessionGlyph.flag },
+    { glyph: ProcessionGlyph.canopy, eventFootprint: { length: 4, width: 4 } },
+  ] satisfies Partial<VisibleAgent>[])
+    expect(looks({ ...one, inspectionId: 71200 }, 10)).toHaveLength(1);
+});
+
+const person = (over: Partial<PersonLook> = {}): Partial<VisibleAgent> => ({
+  people: [{ figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 0, ...over }],
+});
+
+it('swings the arms and legs of whoever walks through four steps', () => {
+  for (const figure of ['adult', 'child', 'pole-buckets', 'basket'] as const) {
+    const steps = [0, 2, 1, 3].map((flap) => looks(person({ figure, flap }), 0)[0]);
+    expect(new Set(steps).size, figure).toBe(4);
+  }
+});
+
+it('has whoever waits look around in their own time, and nobody while the clock stands at 0', () => {
+  const waits = (inspectionId: number, from?: number) =>
+    looks({ ...person(), inspectionId }, 30, from);
+  // Some look at their phones all the while.
+  const many = Array.from({ length: 12 }, (_, i) => waits(72000 + i, 100).length);
+  expect(many.filter((made) => made > 3).length).toBeGreaterThan(6);
+  for (const pose of [undefined, 'attentive', 'gesture', 'hail'] as const)
+    expect(looks({ ...person({ pose }), inspectionId: 72100 }, 10)).toHaveLength(1);
+  // Those who talk or wave are at it at once.
+  for (const pose of ['gesture', 'hail'] as const)
+    expect(looks({ ...person({ pose }), inspectionId: 72101 }, 5, 100).length).toBeGreaterThan(1);
+  expect(looks({ ...person({ figure: 'seated' }), inspectionId: 72102 }, 40, 100).length).toBeGreaterThan(2); // prettier-ignore
+});
+
+it('dresses people differently, and each always the same', () => {
+  const dress = (inspectionId: number) => looks({ ...person(), inspectionId }, 0)[0];
+  const [first, again] = [0, 1].map(() => Array.from({ length: 40 }, (_, i) => dress(73000 + i)));
+  expect(first).toEqual(again);
+  expect(new Set(first).size).toBeGreaterThan(4);
+  const plain = dress(73000);
+  for (const kind of ['elder', 'worker'] as const)
+    expect(looks({ ...person({ kind }), inspectionId: 73000 }, 0)[0]).not.toBe(plain);
+});
+
+it('opens an umbrella from its owner to a small one to a whole one', () => {
+  const opening = [0.1, 0.5, 0.9].map(
+    (open) =>
+      looks(person({ figure: 'umbrella', canopy: { open, figure: 'adult', paint: 1 } }), 0)[0]!
+        .length,
+  );
+  expect(opening[2]).toBeGreaterThan(opening[1]!);
+  expect(new Set(opening).size).toBe(3);
+});
+
+it('has a crowd clap, cheer and sway', () => {
+  const cells = Array.from({ length: 400 }, (_, i) => ({
+    agent: { kind: 'person', lng: 0, lat: 0, paint: i % 5, flap: 0 },
+    col: 20 + (i % 20),
+    row: 10 + Math.floor(i / 20),
+  }));
+  raster.current = { crowd: { cells } };
+  const places = [0, 100, 101.7].map((time) =>
+    draw(frameOf([], {}, { time })).map(({ col, cols }) => col + cols / 2),
+  );
+  expect(places[1]).not.toEqual(places[2]);
+  expect(draw(frameOf([], {}, { time: 0 })).map(({ col, cols }) => col + cols / 2)).toEqual(places[0]); // prettier-ignore
 });

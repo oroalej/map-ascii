@@ -1,165 +1,723 @@
 /** Animals and birds, from above. How they are written: drawings/stamps.ts. */
 export const ANIMALS = String.raw`
 $ dog
-~(=)o : ppppp
+  \ /.  :   f fd 
+~(#%)@> : ppccpld
+  \ /'  :   f fd 
 -
--(=)o : ppppp
+  , ,.  :   f fd 
+-(#%)@> : ppccpld
+  ' ''  :   f fd 
 -
-o : p
-# : p
+  / \.  :   f fd 
+~(#%)@> : ppccpld
+  / \'  :   f fd 
+-
+\ , ,.  : p f fd 
+ (#%)@> :  pccpld
+  ' ''  :   f fd 
+-
+  , ,.  :   f fd 
+ (#%)@> :  pccpld
+/ ' ''  : p f fd 
+-
+  .   :   d  
+ ,@,  :  dld 
+\(#)\ : fpcpf
+/(#)/ : fpcpf
+  |   :   p  
+-
+  .   :   d  
+ ,@,  :  dld 
+-(#)- : fpcpf
+-(#)- : fpcpf
+  '   :   p  
+-
+  .   :   d  
+ ,@,  :  dld 
+/(#)/ : fpcpf
+\(#)\ : fpcpf
+  |   :   p  
+-
+  .   :   d  
+ ,@,  :  dld 
+-(#)- : fpcpf
+-(#)- : fpcpf
+ /    :  p   
+-
+  .   :   d  
+ ,@,  :  dld 
+-(#)- : fpcpf
+-(#)- : fpcpf
+   \  :    p 
+-
+   .@' :    dld
+ \/#)- :  fpcpf
+ (#//  :  pcpf 
+~'     : pp    
+-
+   .@' :    dld
+ -/#)' :  fpcpf
+-(#/'  : fpcpf 
+/      : p     
+-
+  -.@' :   fdld
+  /#)\ :   pcpf
+\(#/   : fpcp  
+~' '   : pp f  
+-
+   .@' :    dld
+ -/#)' :  fpcpf
+-(#/'  : fpcpf 
+"      : p     
+-
+   .@' :    dld
+ -/#)' :  fpcpf
+ (#/'  :  pcpf 
+ |     :  p    
+=
+~(#)o : ppcpl
+-
+-(#)o : ppcpl
+-
+o : l
+# : c
 | : p
 -
-o : p
-# : p
+o : l
+# : c
 ' : p
 -
-  o :   p
- #  :  p 
+  o :   l
+ #  :  c 
 '   : p  
 -
-  o :   p
- #  :  p 
+  o :   l
+ #  :  c 
 "   : p  
 =
-~(=)o : ppppp
+~=o : pcl
 -
--(=)o : ppppp
+o : l
+" : c
 -
-o : p
-# : p
-| : p
--
-o : p
-# : p
-' : p
--
-  o :   p
- #  :  p 
-'   : p  
--
-  o :   p
- #  :  p 
-"   : p  
+ o :  l
+/  : c 
 =
-~=o : ppp
+, : p
+$ dog-sit
+  _ .  :   d d 
+~(#)@> : ppcpld
+  " '  :   d d 
 -
-o : p
-" : p
+  _ ./ :   d dd
+-(#)@  : ppcpl 
+  " '  :   d d 
+=
+(#o : pcl
+=
+, : p
+$ dog-lie
+ .-=.  :  pppp 
+(##,@) : pccdlp
+ '~-'  :  pdpp 
 -
- o :  p
-/  : p 
+ .=-.  :  pppp 
+(##'@) : pccdlp
+ '~-'  :  pdpp 
+=
+(@) : ccp
 =
 , : p
 $ cat
-~=o : ppp
+  . ,, :   f fd
+~-===o : pppcpl
+  ' '' :   f fd
 -
--=o : ppp
+   ,., :    ffd
+-~===o : pppcpl
+   ' ' :    f d
 -
-o : p
-" : p
+,o, : dld
+'#. : fcf
+.#' : fpf
+ (  :  p 
+ )  :  p 
+-
+,o, : dld
+.#' : fcf
+'#. : fpf
+ )  :  p 
+ (  :  p 
+-
+   ,o. :    dld
+  '#/  :   fcp 
+ ,#/'  :  fppf 
+~'     : pp    
+-
+   ,o. :    dld
+  ,#/' :   fcpf
+ '#/   :  fpp  
+-'     : pp    
+=
+~=o : pcl
+-
+-=o : pcl
+-
+o : l
+" : c
 ' : p
 -
-o : p
-" : p
+o : l
+" : c
 , : p
 -
- o :  p
-"  : p 
+ o :  l
+"  : c 
 -
- o :  p
-'  : p 
+ o :  l
+'  : c 
 =
-~=o : ppp
+~o : pl
 -
--=o : ppp
--
-o : p
-" : p
+o : l
 ' : p
 -
-o : p
-" : p
+ o :  l
+'  : p 
+=
 , : p
+$ cat-sit
+  _, :   dd
+~(=o : ppcl
+  "' :   dd
 -
- o :  p
-"  : p 
--
- o :  p
-'  : p 
+  _. :   dd
+ (=o :  pcl
+~""' : pddd
 =
-~o : pp
+~=o : pcl
 -
-o : p
-' : p
+-=o : pcl
+=
+, : p
+$ cat-groom
+  __  :   dd 
+~(=o) : ppclp
+  "'  :   dd 
 -
- o :  p
-'  : p 
+  _.  :   dd 
+-(o=) : pplcp
+  ""  :   dd 
+=
+=o : cl
+-
+oc : lp
+=
+, : p
+$ cat-lie
+ _,  :  pp 
+(@~) : plcp
+ ""  :  dd 
+-
+ ,_  :  pp 
+(@-) : plcp
+ ""  :  dd 
+=
+(@~ : plc
 =
 , : p
 $ carabao
-  _____\  :   ppppph 
-~(#####)@ : ppppppppp
-  """""/  :   ppppph 
+  ,____,_-_   :   ulllluphh  
+ (%%%%%%)_\   :  lllllllldh  
+~(=======)%@> : upppppppppplu
+ (%%%%%%)"/   :  ddddddddph  
+   '""'""-"   :    uddudphh  
 -
- /@\  :  hph 
-(###) : ppppp
-(###) : ppppp
-(###) : ppppp
-  '   :   p  
+   ,_,____-_  :    ulullllhh 
+ (%%%%%%)_\   :  lllllllldh  
+-(=======)%@- : upppppppppplu
+ (%%%%%%)"/   :  ddddddddph  
+  '""""'"-"   :   udddduphh  
 -
-   -@  :    hp 
- /##|  :  ppph 
-/###/  : ppppp 
-(#/    : ppp   
+\ ,____,_-_   : u ulllluphh  
+ (%%%%%%)-\   :  lllllllldh  
+ (=======)%@> :  pppppppppplu
+ (%%%%%%)"/   :  ddddddddph  
+   '""'""-"   :    uddudphh  
+-
+   .    :    u   
+ /-@-\  :  hhlhh 
+ '(#)'  :  dpppd 
+,(%=%)  : ulppdd 
+ (%=%). :  lppddu
+ (%=%)  :  lppdd 
+  '|'   :   dud  
+-
+   '    :    u   
+ /-@-\  :  hhlhh 
+ '(#)'  :  dpppd 
+ (%=%). :  lppddu
+,(%=%)  : ulppdd 
+ (%=%)  :  lppdd 
+  ';'   :   dud  
+-
+   .    :    u   
+ /-@-\  :  hhlhh 
+ -(#)'  :  dpppd 
+,(%=%)  : ulppdd 
+ (%=%). :  lppddu
+ (%=%)  :  lppdd 
+  '"\   :   ddu  
+-
+     --@' :      hhlu
+  ,/%#)|  :   ullpph 
+ /%=%/ '  :  llppd h 
+(%=%/,    : lppddu   
+/"-'      : uddd     
+-
+     --@- :      hhlu
+ ,/%%#)|  :  ulllpph 
+ /%=%/,'  :  llppduh 
+(%=%/     : lppdd    
+!"-'      : uddd     
+-
+     --@' :      hhlu
+  ,/%#)|  :   ullpph 
+ /%=%/ '  :  llppd h 
+(%=%/,    : lppddu   
+""-'      : uddd     
 =
-  _____\  :   ppppph 
-~(#####)@ : ppppppppp
-  """""/  :   ppppph 
+ _____\  :  lllllh 
+(=====)@ : pppppppl
+ """""/  :  dddddh 
 -
- /@\  :  hph 
-(###) : ppppp
-(###) : ppppp
-(###) : ppppp
-  '   :   p  
+ _____\  :  lllllh 
+(=====)@ : pppppppl
+~""""/   : uddddh  
 -
-   -@  :    hp 
- /##|  :  ppph 
-/###/  : ppppp 
-(#/    : ppp   
+/@\ : hlh
+(%) : lpd
+(%) : lpd
+ '  :  u 
+-
+/@\ : hlh
+(%) : lpd
+(%) : lpd
+ \  :  u 
+-
+  -@ :   hl
+/%/| : lpdh
+(%/  : lpd 
+-
+  -@ :   hl
+/%/| : lpdh
+(%/' : lpdu
 =
-~(##)> : ppppph
+(##)> : lppdh
 -
  ^  :  h 
-(#) : ppp
-(#) : ppp
+(#) : lpd
+(#) : lpd
 -
-  _/ :   hh
-/#/  : ppp 
-"/   : pp  
+ _/ :  hh
+/#/ : lpd
 =
 # : p
-$ bird
-\v/ : ppp
+$ maya
+-o- : pap
+ '  :  d 
 -
--v- : ppp
+~o~ : pap
+ '  :  d 
+-
+'o' : pap
+ "  :  d 
+-
+ , :  p
+-o : da
+ ' :  p
+-
+ . :  p
+-o : da
+ " :  p
+-
+-_o : dpa
+-
+\o : pa
+/\ : dp
+-
+-o : pa
+/' : dp
+-
+.o : pa
+/  : d 
 =
-\v/ : ppp
+-o- : pap
 -
--v- : ppp
+'o' : pap
+-
+=o : pa
+-
+-o : pa
+-
+\o : pa
+-
+-o : pa
 =
 v : p
 -
 - : p
+$ swallow
+/o\ : pap
+ ^  :  p 
+-
+-o- : pap
+ ^  :  p 
+-
+,o, : pap
+ "  :  p 
+-
+ \  :  p 
+>=o : ppa
+ /  :  p 
+-
+ ,  :  p 
+>=o : ppa
+ '  :  p 
+-
+>-o : ppa
+-
+_-o : ppa
+,/| : ppp
+-
+ ,o :  pa
+"/' : ppp
+-
+ .o :  pa
+"/  : pp 
+=
+/v\ : pap
+-
+-v- : pap
+-
+>\ : pp
+-
+>- : pp
+-
+-7 : pa
+-
+/' : pp
 =
 v : p
 -
 - : p
-$ perched
-~o> : ppb
+$ pigeon
+ o  :  a 
+=#= : pap
+ "  :  d 
+-
+ o  :  a 
+/#\ : pap
+ "  :  d 
+-
+ o  :  a 
+(#) : ppp
+ "  :  d 
+-
+ /  :  p 
+=#o : dla
+ \  :  p 
+-
+ _  :  p 
+=#o : dla
+ "  :  p 
+-
+(#o : dpa
+-
+\.o : ppa
+/#\ : dpp
+-
+ _o :  pa
+/#| : dlp
+-
+ .o :  pa
+(#/ : dlp
 =
-~o> : ppb
+=O= : pap
+-
+(O) : pap
+-
+=#o : dpa
+-
+-(o : dpa
+-
+\#' : ppa
+-
+/#' : dpa
+=
+v : p
+-
+= : p
+$ egret
+  |   :   a  
+  o   :   p  
+/=O=\ : ppppp
+  "   :   w  
+-
+  |   :   a  
+  o   :   p  
+~(O)~ : ppppp
+  "   :   w  
+-
+  |  :   a 
+  o  :   p 
+ (O) :  ppp
+  "  :   w 
+-
+  /|   :   pp  
+"=#~o- : wpppla
+  \|   :   pp  
+-
+  _.   :   pp  
+"=#~o- : wpppla
+  "'   :   pp  
+-
+"=#~o- : wpppla
+-
+\_ .' : pp la
+ \O/  :  ppp 
+" '\\ : w ppp
+-
+ _ .' :  p la
+ 'O/  :  ppp 
+"  \  : w  p 
+-
+   .' :    la
+ (O/  :  ppp 
+"'    : wp   
+=
+ i  :  p 
+/O\ : ppp
+-
+ i  :  p 
+-O- : ppp
+-
+-=O~- : wpppa
+-
+-(O~- : wpppa
+-
+\./ : ppa
+'\  : wp 
+-
+.O/ : ppa
+'   : w  
+=
+=O= : ppp
+-
+(O) : ppp
+=
+v : p
+-
+- : p
+$ bat
+^o^ : pap
+-
+/o\ : pap
+-
+'o' : pap
+-
+{ : p
+o : a
+{ : p
+-
+< : p
+o : a
+< : p
+-
+-o : pa
+-
+"\ : pp
+ > :  p
+-
+-o : pa
+ ' :  p
+-
+.o : pa
+=
+^v^ : pap
+-
+/v\ : pap
+=
+^ : p
+-
+- : p
+$ maya-sits
+-o> : dpb
+-
+-o' : dpb
+-
+-o. : dpb
+-
+%o : pp
+-
+. : b
+o : p
+' : d
+-
+ , :  b
+o  : p 
+'  : d 
+-
+: : b
+o : p
+" : d
+-
+c, : pb
+"  : d 
+-
+ o' :  pb
+/   : d  
+-
+.o : bp
+/  : d 
+-
+ o. :  pb
+"   : d  
+-
+.% : pp
+/  : d 
 =
 o> : pb
 =
 . : p
+$ pigeon-sits
+(#o> : dpab
+-
+(#o' : dpab
+-
+(#=. : dpab
+-
+(#) : pap
+-
+ .  :  b 
+ o  :  a 
+(#) : dpd
+-
+ ,  :  b 
+ o  :  a 
+(#) : dpd
+-
+ ;  :  b 
+(o) : dad
+-
+(o) : dad
+ "  :  d 
+-
+  o' :   ab
+(#/  : dpd 
+-
+ .o :  ba
+(#/ : dpd
+-
+  =. :   ab
+(#/  : dpd 
+-
+.o) : bap
+"/  : dd 
+=
+#o : pa
+=
+. : p
+$ egret-sits
+<##~o- : dppppa
+  '    :   w   
+-
+<##=o- : dppppa
+   '   :    w  
+-
+<##~~_ : dppppa
+  '    :   w   
+-
+<#o') : dppap
+  '   :   w  
+-
+ !  :  a 
+ o  :  p 
+(#) : ppp
+ "  :  w 
+-
+ |  :  a 
+ 8  :  p 
+(#) : ppp
+"   : w  
+-
+ !  :  a 
+ (  :  p 
+(#) : ppp
+ "  :  w 
+-
+'o  : ap 
+(#) : ppp
+ "  :  w 
+-
+  o/ :   pa
+/#'  : ppp 
+'    : w   
+-
+  o- :   pa
+/#'  : ppp 
+ '   :  w  
+-
+  ~/ :   pa
+/#'  : ppp 
+'    : w   
+-
+.o  : ap 
+/#) : ppp
+'   : w  
+=
+(#~- : pppa
+=
+o : p
+$ duck-sits
+(#)o= : dpdab
+-
+(#)o- : dpdab
+-
+(#)_= : dpdab
+-
+(#o) : dpap
+-
+ "  :  b 
+ o  :  a 
+(#) : dpd
+-
+ '  :  b 
+ o  :  a 
+(#) : dpd
+ .  :  d 
+-
+ =  :  b 
+(#) : dpd
+-
+ .  :  a 
+(o) : dad
+-
+  o" :   ab
+/#)  : dpp 
+-
+  o- :   ab
+/#)  : dpp 
+'    : d   
+-
+  _= :   ab
+/#)  : dpp 
+-
+ .o :  ba
+/#) : dpp
+=
+(#o : dpa
+=
+o : p
 `;

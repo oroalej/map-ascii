@@ -167,7 +167,12 @@ void main() {
     float at = restless(9.0);
     color = mix(vec3(1.0, 0.55, 0.15), vec3(1.0, 0.88, 0.45), at);
     glow = color * (0.75 + 0.25 * at);
-  } else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
+  } else if (role == ${Role.spin}) {
+    int turn = lit ? int(u_time * 6.0) & 3 : 0;
+    glyph = turn == 0 ? ${letter('|')} : turn == 1 ? ${letter('/')} : turn == 2 ? ${letter('-')} : ${letter('\\')};
+    color = vec3(0.62, 0.65, 0.7);
+  } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(site().x + site().y) * 1.3));
+  else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
     // Lamps: white ahead, red behind, brighter as it brakes, and amber on the side it turns to.
     bool front = role < ${Role.tail};
@@ -177,6 +182,14 @@ void main() {
     color = mix(v_paint, color, 0.55);
     if (!front && (v_flags & ${Flag.brake}) != 0) glow = mix(${vec(BRAKE_COLOR.day)}, ${vec(BRAKE_COLOR.night)}, night);
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${vec(TURN_SIGNAL_COLOR)};
+  }
+  if ((v_flags & ${CellBit.vehicle | CellBit.train}) != 0) {
+    // What it drives past shines in its glass and its bright edges, there on the ground: it slides
+    // over them as they move, and holds still as they do.
+    ivec2 at = site();
+    if ((role == ${Role.glass} || role == ${Role.lit}) && ((at.x + 2 * at.y) & 63) < 4) color = mix(color, vec3(1.0), 0.5);
+    int flash = (v_flags >> ${Flag.beacon}) & 15;
+    if (flash != 0) color = mix(color, beacon((flash & 3) != 0 ? flash & 3 : flash >> 2), 0.2 + 0.2 * night);
   }
   // At night whatever light falls on the ground there falls on it too, and it never goes black.
   float pool = night * smoothstep(0.06, 0.4, lightOf(seen.rgb));

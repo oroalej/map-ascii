@@ -1,23 +1,40 @@
 /**
  * Close-up plans (life/vehicles.ts `VehicleSpec.fine`): the same crafts about twice as finely, for
  * zooms where the coarse plan runs out of resolution. Seen from above, front to the right, one
- * string per row across the craft, its left side first. Letters are parts, as in a coarse plan,
- * plus `W`, dark rubber: `B` body, `R` roof, `G` glass, `H` headlight, `T` taillight, `D` and `L`
- * trim, `A` accent, `.` empty. A craft with several entries varies between individuals
- * (`vehicleLookPlan`); its first is the plain one, and repeating one makes it commoner.
+ * string per row across the craft, its left side first. Letters are parts as in a coarse plan, and
+ * then some (drawings/stamps.ts `PARTS`): `V` windshield, `Q` side window, `W` wheel, `E` empty bed,
+ * `P` chrome, `I` rail, `F` and `N` machinery, `C` cross, and loads: `X` crates, `K` fruit, `O`
+ * sacks, `Y` bamboo, `Z` tarp. Small ones are thin, one character at any size, and never the last of
+ * a row: `s` seam, `r` rib, `n` rung, `d` door, `m` mirror, `h` hatch, `v` fan, `o` head, `e` elbow.
+ * A craft with several entries varies between individuals (`lookOf`); its first is the plain one,
+ * and repeating one makes it commoner.
  */
-// prettier-ignore
-const SEDAN = [
-  // Trunk, rear window, roof, windshield, hood, a mirror each side.
-  '.TBBWWWBBBBBBBBBDWWWBBB.',
-  'TBBGGGGGGGGGGGGGGGGGBBBH',
-  'BBBGGRRRRRRRRRRRGGGGBBBB',
-  'BBBGGRRRRRRRRRRRGGGGBBBB',
-  'BBBGGRRRRRRRRRRRGGGGBBBB',
-  'BBBGGRRRRRRRRRRRGGGGBBBB',
-  'TBBGGGGGGGGGGGGGGGGGBBBH',
-  '.TBBWWWBBBBBBBBBDWWWBBB.',
-] as const;
+/** Both sides of a craft that has the same on its left and right, from the edge in. */
+const both = (...half: readonly string[]) => [...half, ...[...half].reverse()];
+const CAR_SIDE = 'BBBWWWBBBBBBdBBmBBWWWBBB';
+const CAR_WINDOWS = 'BBBsGGGGGGGGGGGGVVsBBBBB';
+/** A car that is the same all the way across. */
+const car = (windows: string, middle: string, side = CAR_SIDE) =>
+  both(side, windows, middle, middle);
+const SEDAN = car(CAR_WINDOWS, 'BBBsGGRRRRRRRRRVVVsBBBBB');
+/** What a truck has on its bed, from the tail to the cab. */
+const TRUCK_BEDS = [
+  // Crates, a tarpaulin over its ropes, nothing, sacks, bananas, bamboo.
+  'IXXXXrXXXXrXXXXrXXXXr',
+  'IZZZzZZZzZZZzZZZzZZZZ',
+  'IEEEEsEEEEEsEEEEEsEEE',
+  'IOOOOOOOOsOOOOOOOOOOO',
+  'IKKKKKKKKKsKKKKKKKKKK',
+  'IYYYYYYYsYYYYYYYYYsYY',
+];
+/** A jeepney with this on its roof, on either side of the middle. */
+const jeepney = (left: string, right: string) => {
+  const side = 'BAWWWQeQAQeQAQeQAWWWmBBBBBBB',
+    stripe = 'BAAAAAAAAAAAAAAAAAAAAVsBBBBB';
+  // The open door at the back; the name over the windshield, and a chrome hood.
+  const row = (roof: string) => `EEr${roof}nVVsPPnPB`;
+  return [side, stripe, row(left), row(right), stripe, side];
+};
 // prettier-ignore
 const SOLO_RIDER = [
   // Wheels fore and aft, the rider's shoulders and helmet, handlebars ahead of them.
@@ -32,39 +49,23 @@ export const FINE_PLANS = {
     // A sedan, the commonest.
     SEDAN,
     SEDAN,
-    // A hatchback: the roof runs almost to the tail.
+    // One with a roof rack, whose glass runs to the tail.
+    car('BsGGGGGGGGGGGGGGVVsBBBBB', 'BsGRRRRrRRRRRrRVVVsBBBBB'),
+    // A pickup: an open bed with a little in it.
     [
-      '.TBWWWBBBBBBBBBBDWWWBBB.',
-      'TBGGGGGGGGGGGGGGGGGGBBBH',
-      'BGGRRRRRRRRRRRRRGGGGBBBB',
-      'BGGRRRRRRRRRRRRRGGGGBBBB',
-      'BGGRRRRRRRRRRRRRGGGGBBBB',
-      'BGGRRRRRRRRRRRRRGGGGBBBB',
-      'TBGGGGGGGGGGGGGGGGGGBBBH',
-      '.TBWWWBBBBBBBBBBDWWWBBB.',
-    ],
-    // A pickup: an open bed with its load floor behind the cab.
-    [
-      '.TBBWWWBBBBBBBBBDWWWBBB.',
-      'TBBBBBBBBBBGGGGGGGGGBBBH',
-      'BBDDDDDDDBBGRRRRGGGGBBBB',
-      'BBDLLDLLDBBGRRRRGGGGBBBB',
-      'BBDLLDLLDBBGRRRRGGGGBBBB',
-      'BBDDDDDDDBBGRRRRGGGGBBBB',
-      'TBBBBBBBBBBGGGGGGGGGBBBH',
-      '.TBBWWWBBBBBBBBBDWWWBBB.',
+      CAR_SIDE,
+      'BBBBBBBBBBsGGGGGVVsBBBBB',
+      'BEXXXEKKKEsRRRRRVVsBBBBB',
+      'BEXXXEKKKEsRRRRRVVsBBBBB',
+      'BEXXXEEEEEsRRRRRVVsBBBBB',
+      'BEEEEEEEEEsRRRRRVVsBBBBB',
+      'BBBBBBBBBBsGGGGGVVsBBBBB',
+      CAR_SIDE,
     ],
     // A van: a long roof and hardly any hood.
-    [
-      '.TBBWWWBBBBBBBBBBDWWWBB.',
-      'TBGGGGGGGGGGGGGGGGGGGBBH',
-      'BBRRRRRRRRRRRRRRRRRGGGBB',
-      'BBRRRRRRRRRRRRRRRRRGGGBB',
-      'BBRRRRRRRRRRRRRRRRRGGGBB',
-      'BBRRRRRRRRRRRRRRRRRGGGBB',
-      'TBGGGGGGGGGGGGGGGGGGGBBH',
-      '.TBBWWWBBBBBBBBBBDWWWBB.',
-    ],
+    car('BBGGGGGGGGGGGGGGGGGVVsBB', 'BsRRRRrRRRRRrRRRRRRVVVsB'),
+    // A taxi, its sign on the roof.
+    car(CAR_WINDOWS, 'BBBsGGRRRRnRRRRVVVsBBBBB'),
   ],
   motorcycle: [
     // A rider alone, the commonest.
@@ -89,65 +90,22 @@ export const FINE_PLANS = {
     ],
   ],
   jeepney: [
-    // Stripes down both sides, the open door at the back, a long hood with its grille.
-    [
-      'TAWWWAAAAAAAAAAAAAWWWAGBBBBH',
-      'BAAAAAAAAAAAAAAAAAAAAAGBBBBB',
-      'DRRRRRRRRRRRRRRRRRRRRRGBBLLB',
-      'DRRRRRRRRRRRRRRRRRRRRRGBBLLB',
-      'BAAAAAAAAAAAAAAAAAAAAAGBBBBB',
-      'TAWWWAAAAAAAAAAAAAWWWAGBBBBH',
-    ],
-    // With a luggage rack on the roof.
-    [
-      'TAWWWAAAAAAAAAAAAAWWWAGBBBBH',
-      'BAAAAAAAAAAAAAAAAAAAAAGBBBBB',
-      'DRDDDDDDDDDDDDDDDDRRRRGBBLLB',
-      'DRDLDLDLDLDLDLDLDDRRRRGBBLLB',
-      'BAAAAAAAAAAAAAAAAAAAAAGBBBBB',
-      'TAWWWAAAAAAAAAAAAAWWWAGBBBBH',
-    ],
+    // Ribs across its roof; luggage on it; and those who found no seat inside.
+    jeepney('RRRRRrRRRRRrRRRR', 'RRRRRrRRRRRrRRRR'),
+    jeepney('XXXKKXXXrKKKXXRR', 'KKXXXXKKrXXXKKRR'),
+    jeepney('RoRRRoRRrXXXXXRR', 'RRRoRRRorXXXXXRR'),
   ],
   bus: [
     // Air conditioners and a roof hatch; a wide windshield ahead of a short nose.
-    [
-      'TBWWWBBBBBBBBBBBBBBBBBBBBWWWBBBBGGBH',
-      'BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBB',
-      'BRRRDDDDRRRRRRRRLLRRRRRRRDDDDRRRGGBB',
-      'BRRRDDDDRRRRRRRRLLRRRRRRRDDDDRRRGGBB',
-      'BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBB',
-      'TBWWWBBBBBBBBBBBBBBBBBBBBWWWBBBBGGBH',
-    ],
+    both(
+      'BBWWWQQQBQQQBQQQBQQQBQQQBWWWBQQQmBBB',
+      'BRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRVVVB',
+      'BRrFFvFrRRRRrGGrRRRRRrFvFFrRRRRRVVVB',
+    ),
   ],
-  truck: [
-    // A bed of crates behind the cab.
-    [
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-      'DLLLLLLLDLLLLLLLDLLLBBBBBBBBGGBB',
-      'DLLLLLLLDLLLLLLLDLLLBBRRRRRRGGBB',
-      'DRRRRRRRDRRRRRRRDRRRBBRRRRRRGGBB',
-      'DLLLLLLLDLLLLLLLDLLLBBBBBBBBGGBB',
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-    ],
-    // A tarpaulin in a second color over its load.
-    [
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-      'DAAAAAAAAAAAAAAAAAAABBBBBBBBGGBB',
-      'DAADAAADAAADAAADAAAABBRRRRRRGGBB',
-      'DAADAAADAAADAAADAAAABBRRRRRRGGBB',
-      'DAAAAAAAAAAAAAAAAAAABBBBBBBBGGBB',
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-    ],
-    // An empty open bed, slatted.
-    [
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-      'DBBBBBBBBBBBBBBBBBBDBBBBBBBBGGBB',
-      'DLDLDLDLDLDLDLDLDLLDBBRRRRRRGGBB',
-      'DLDLDLDLDLDLDLDLDLLDBBRRRRRRGGBB',
-      'DBBBBBBBBBBBBBBBBBBDBBBBBBBBGGBB',
-      'TDWWWDDDDDDDDDDDDDDDBWWWBBBBGGBH',
-    ],
-  ],
+  truck: TRUCK_BEDS.map((bed) =>
+    both('IIWWWWIIIIIIIIIIIIIIIIBWWWBmBBBB', `${bed}sBRRRRRVVVB`, `${bed}sBRRRRRVVVB`),
+  ),
   bicycle: [
     // Two thin wheels, the rider's shoulders and head, handlebars.
     [
@@ -157,65 +115,57 @@ export const FINE_PLANS = {
     ],
   ],
   rowboat: [
-    // Pointed at both ends, three thwarts, the rower and their oars.
+    // Three thwarts, and the rower on the middle one.
     [
-      '....BBBBBBBBBBBB....',
-      '..BBDBBBDDBBBDBBBB..',
-      'BBBBDBBBRRBBBDBBBBBB',
-      '..BBDBBBDDBBBDBBBB..',
-      '....BBBBBBBBBBBB....',
+      'BBBBBBBBBBBBBBBBBBBB',
+      'BBBBsBBBBBABBBBsBBBB',
+      'BBBBsBBBBAoABBBsBBBB',
+      'BBBBsBBBBBABBBBsBBBB',
+      'BBBBBBBBBBBBBBBBBBBB',
     ],
   ],
   motorboat: [
-    // A canopy on ribs, a windscreen, an outboard at the stern, a light at the bow.
+    // A canopy on ribs, a windscreen, an outboard and who steers it, a light at the bow.
     [
-      '..BBBBBBBBBBBBBB..',
-      'BBBBRRDRRDRRGBBBBB',
-      'DBBBRRDRRDRRGBBBBH',
-      'DBBBRRDRRDRRGBBBBH',
-      'BBBBRRDRRDRRGBBBBB',
-      '..BBBBBBBBBBBBBB..',
+      'BBBBBBBBBBBBBBBBBB',
+      'BBABBRrRRRrRVVsBBB',
+      'NBAoARrRRRrRVVsBBH',
+      'NBBABRrRRRrRVVsBBH',
+      'BBBBBRrRRRrRVVsBBB',
+      'BBBBBBBBBBBBBBBBBB',
     ],
   ],
   banca: [
     // Bamboo outriggers on two booms; a slender hull under a ribbed canopy.
     [
-      '....LLLLLLLLLLLLLLLL....',
-      '......B........B........',
-      '......B........B........',
-      '...BBBBBRRDRRDRRBBBBB...',
-      'BAAABBBBRRDRRDRRBBBBAAAH',
-      '...BBBBBRRDRRDRRBBBBB...',
-      '......B........B........',
-      '......B........B........',
-      '....LLLLLLLLLLLLLLLL....',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
+      'BAAABBrRRRrRRRrRRBBAAABB',
+      'NAAoABrRRRrRRRrRRBBAAABH',
+      'BAAABBrRRRrRRRrRRBBAAABB',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
+      'BBBBBBBBBBBBBBBBBBBBBBBB',
     ],
   ],
   locomotive: [
-    // Roof vents along a long hood, the cab's windows, lamps and couplings at both ends.
-    [
-      'TDBBBBBBBBBBBBBBBBBBBBBBGGGGBBBH',
-      'DDBBBBBBBBBBBBBBBBBBBBBBGGGGBBBB',
-      'DDRRLLRRLLRRLLRRLLRRLLRRRRGGBBBB',
-      'LDRDRRDDRRDDRRDDRRDDRRDDRRGGBBBL',
-      'LDRDRRDDRRDDRRDDRRDDRRDDRRGGBBBL',
-      'DDRRLLRRLLRRLLRRLLRRLLRRRRGGBBBB',
-      'DDBBBBBBBBBBBBBBBBBBBBBBGGGGBBBB',
-      'TDBBBBBBBBBBBBBBBBBBBBBBGGGGBBBH',
-    ],
+    // Fans and vents along a hood between two walkways, the cab's windows, lamps at both ends.
+    both(
+      'TIIIIIIIIIIIIIIIIIIIIIIIIBGGGBBB',
+      'TBBBBBBBBBBBBBBBBBBBBBBBsBGGVsBB',
+      'TBrRRRRrRRRRrRRRRrRRRRrRsRRRVsBB',
+      'TBrNvNNrRRRRrNvNNrRRRRrRsRRRVsBB',
+    ),
   ],
   coach: [
-    // A row of windows down each side, roof vents, couplings at both ends.
-    [
-      'BBBGGGBGGGBGGGBGGGBGGGBGGGBGGGBGGBBB',
-      'BBBGGGBGGGBGGGBGGGBGGGBGGGBGGGBGGBBB',
-      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
-      'LRRRDDRRRRRRRDDRRRRRRRRDDRRRRRRDDRRL',
-      'LRRRDDRRRRRRRDDRRRRRRRRDDRRRRRRDDRRL',
-      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
-      'BBBGGGBGGGBGGGBGGGBGGGBGGGBGGGBGGBBB',
-      'BBBGGGBGGGBGGGBGGGBGGGBGGGBGGGBGGBBB',
-    ],
+    // A row of windows down each side, a ribbed roof with vents.
+    both(
+      `BB${'QQQB'.repeat(8)}BB`,
+      'BRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRB',
+      `s${'RRRRRr'.repeat(5)}RRRRB`,
+      `s${'RRhRRr'.repeat(5)}RhRRB`,
+    ),
   ],
   pagoda: [
     // Tiers of decorated canopy around the shrine, ringed with lights.
@@ -237,13 +187,8 @@ export const FINE_PLANS = {
     ],
   ],
   voyador: [
-    // Paddlers in pairs along a long narrow hull, a lamp at the bow.
-    [
-      '..BDBBDBBDBBDBBDBBDBBDBBDBB...',
-      'RRRRRRRRRRRRRRRRRRRRRRRRRRRRRH',
-      'RRRDRRDRRDRRDRRDRRDRRDRRDRRRRH',
-      '..BDBBDBBDBBDBBDBBDBBDBBDBB...',
-    ],
+    // Benches for paddlers in pairs along a long narrow hull, a lamp at the bow.
+    both('B'.repeat(30), `BBB${'sBBB'.repeat(6)}BBH`),
   ],
   baroto: [
     // A dugout, pointed at both ends, with one paddler amidships.
@@ -254,14 +199,14 @@ export const FINE_PLANS = {
     ],
   ],
   sailboat: [
-    // A hull and its mast, the sail bellying out to one side.
+    // A hull and its mast, the sail in panels bellying out to one side.
     [
-      '......AAAAAA....',
-      '...BAAAAAAAAB...',
-      '.BBBBBBDDBBBBBB.',
-      'BBBBBBBDDBBBBBBH',
-      '.BBBBBBBBBBBBBB.',
-      '...BBBBBBBBBB...',
+      'BBBBAAAAAAAABBBB',
+      'BBBAAAxAAAxAABBB',
+      'BBBAAAxAAAxAABBB',
+      'BBsBoBBBBDBBBsBH',
+      'BBsBBBBBBBBBBsBB',
+      'BBBBBBBBBBBBBBBB',
     ],
   ],
   cart: [
@@ -290,39 +235,24 @@ export const FINE_PLANS = {
     ],
   ],
   ambulance: [
-    // A box body with a light bar across its cab, red and white down the sides.
-    [
-      'TAAWWWRRRRRRRRRRRRRRWWWBBH',
-      'BBAAAARRRRRRRRRRRRRLGGGBBB',
-      'BBAAARRRRRRRRRRRRRRLGGGBBB',
-      'BBAAARRRRRRRRRRRRRRLGGGBBB',
-      'BBAAAARRRRRRRRRRRRRLGGGBBB',
-      'TAAWWWRRRRRRRRRRRRRRWWWBAH',
-    ],
+    // A box body with its cross, a light bar across its cab, stripes down the sides.
+    both(
+      'BBWWWWBAAAAAAABBWWWWmBBBBB',
+      'BRRRRRRRRRRRRRRLLGVVVsBBBB',
+      'BRRRRrCCCrRRRRRLLGVVVsBBBB',
+    ),
   ],
   police: [
     // A sedan in livery, the light bar across its roof.
-    [
-      '.TAAWWWBBBBBBBBBDWWWBBA.',
-      'TAAGGGGGGGGGGGGGGGGGBBBH',
-      'BBAGGRRRRRLLRRRRGGGGBBBB',
-      'BBAGGRRRRRLLRRRRGGGGBBBB',
-      'BBAGGRRRRRLLRRRRGGGGBBBB',
-      'BBAGGRRRRRLLRRRRGGGGBBBB',
-      'TAAGGGGGGGGGGGGGGGGGBBBH',
-      '.TAAWWWBBBBBBBBBDWWWBBA.',
-    ],
+    car(CAR_WINDOWS, 'BBBsGGRRRRLLRRRVVVsBBBBB', 'BBBWWWAAAAAAdAAmBBWWWBBB'),
   ],
   firetruck: [
-    // Hose bed and ladder behind a light bar, the crew cab's windows ahead of it.
-    [
-      'TBWWWBBBBBBBBBBBBBBBWWWBBBBH',
-      'BBBBBBDDDDDDDDDDDDDLLGGGGBBB',
-      'BDDBBBDLDLDLDLDLDLDLLGGGGBBB',
-      'BDDBBBDLDLDLDLDLDLDLLGGGGBBB',
-      'BBBBBBDDDDDDDDDDDDDLLGGGGBBB',
-      'TBWWWBBBBBBBBBBBBBBBWWWBBBBH',
-    ],
+    // A ladder over the hose bed, a light bar and the crew cab's windows ahead of it.
+    both(
+      'BBWWWBBdBBdBBdBBdBBBWWWmBBBB',
+      'BBrIIIIIIIIIIIIIIrRLLVVVBBBB',
+      'BErnEEnEEnEEnEEnErRLLVVVBBBB',
+    ),
   ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.

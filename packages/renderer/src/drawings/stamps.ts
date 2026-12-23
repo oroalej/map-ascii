@@ -6,9 +6,10 @@
  * are drawn by hand below, from above as well: a person is a head between two shoulders, which lie
  * across the way they walk.
  */
+import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
-import type { PersonFigure } from '../life/people';
-import { VEHICLES, type CraftType } from '../life/vehicles';
+import type { CarrierFigure, PersonFigure } from '../life/people';
+import { VEHICLES, type CraftType, type PeddlerCraft } from '../life/vehicles';
 import { ANIMALS } from './figures/animals';
 import { PEOPLE } from './figures/people';
 import { RIDES } from './figures/rides';
@@ -51,6 +52,9 @@ export const Role = {
   flame: 23,
   /** Its second color, dimmed: legs, a strap. */
   under: 24,
+  /** A fan, turning; and cloth in its third color, which ripples as it drives. */
+  spin: 25,
+  cloth: 26,
 } as const;
 export type Role = number;
 
@@ -61,17 +65,47 @@ export type Stamp = {
   cells: Uint8Array;
 };
 
-/** The letters of a plan (life/vehicles.ts `planLetters`): what each is, and what draws it. */
+/** Lines by the way a craft lies on the screen: along it, and from side to side. */
+const LEANS = '-|/\\',
+  ACROSS = '|-\\/';
+/**
+ * The letters of a plan (life/vehicle-plans.ts): what each is, and what draws it, one character or
+ * one for each of `LEANS`. A small letter is thin: it is one character at any size.
+ */
 const PARTS: Readonly<Record<string, readonly [Role, string]>> = {
   B: [Role.paint, '='],
   R: [Role.roof, '#'],
   G: [Role.glass, ':'],
+  V: [Role.glass, ACROSS],
+  Q: [Role.glass, ':'],
   H: [Role.head, '*'],
   T: [Role.paint, '='],
   D: [Role.trim, '+'],
   L: [Role.trim, '+'],
   A: [Role.accent, '='],
   W: [Role.wheel, 'o'],
+  E: [Role.faint, '.'],
+  P: [Role.lit, '='],
+  I: [Role.trim, LEANS],
+  X: [Role.crown, '#'],
+  K: [Role.crown, '%'],
+  O: [Role.crown, 'O'],
+  Y: [Role.crown, LEANS],
+  Z: [Role.cloth, '='],
+  C: [Role.accent, '+'],
+  F: [Role.pale, '#'],
+  N: [Role.trim, '#'],
+  s: [Role.shade, ACROSS],
+  r: [Role.trim, ACROSS],
+  z: [Role.cloth, ACROSS],
+  x: [Role.under, ACROSS],
+  n: [Role.pale, ACROSS],
+  v: [Role.spin, '+'],
+  h: [Role.trim, 'O'],
+  o: [Role.skin, '@'],
+  e: [Role.skin, '"'],
+  d: [Role.shade, '='],
+  m: [Role.lit, '^'],
 };
 
 /** `at` drawn with a margin of cleared ground round it, a character wide. */
@@ -111,11 +145,14 @@ const HULLS: Partial<Record<CraftType, number>> = {
   sailboat: 1,
   banca: 0.36,
 };
-const TURNED: Readonly<Record<string, string>> = { '-': '|', '|': '-', '/': '\\', '\\': '/' };
+/** A line as steep as this on the screen, `dx` and `dy` in meters. */
+const leanOf = (dx: number, dy: number) =>
+  LEANS[Math.abs(dy) < 0.35 * Math.hypot(dx, dy) ? 0 : Math.abs(dx) < 0.25 * Math.hypot(dx, dy) ? 1 : dx * dy < 0 ? 2 : 3]!; // prettier-ignore
 
 /**
  * A craft from its plan, `angle` radians clockwise from facing right, a character covering `wide` by
- * `tall` m. `look` picks one of its close-up plans, and `foam` trails behind a boat under way.
+ * `tall` m. `look` picks one of its close-up plans, and `foam` trails behind a boat under way. What
+ * faces the upper left is in the light. `stroke` is where a rower has their oars, ahead or behind.
  */
 export function craftStamp(
   craft: CraftType,
@@ -123,69 +160,123 @@ export function craftStamp(
   angle: number,
   [wide, tall]: readonly [number, number],
   foam = false,
+  stroke = 0,
 ): Stamp {
   const { length, width, fine, plan: coarse } = VEHICLES[craft];
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
-  // A character across it, and along it, m.
+  // A character across it, and along it, m; and how far along it a thin part of it reaches.
   const across = ax * tall + ay * wide,
-    along = ax * wide + ay * tall;
+    along = ax * wide + ay * tall,
+    thin = Math.max(ax * wide, ay * tall) * (ax < 0.25 || ay < 0.35 ? 0.5 : 0.4);
   // One that is only a character or two leaves none to be seen.
   const wake = foam && length > along * 3;
   const beam = HULLS[craft],
     lit = isEmergencyCraft(craft);
-  // Three characters across have room for an outline; less, and it is all one body.
-  const outlined = (width * (beam ?? 1)) / across >= 2.7;
-  const plan = (outlined && fine?.[look % fine.length]) || coarse;
+  // Three characters across have room for an outline, and two for what is inside; less, and it is
+  // all one body.
+  const broadly = (width * (beam ?? 1)) / across;
+  const outlined = broadly >= (beam ? 2.2 : 2.7);
+  const plan = ((beam ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
   // A small one takes every character it covers a good part of.
   const more = outlined ? 0 : wide * 0.4;
   // A slender one is still a character across, or it would have gaps.
   const broad = Math.max(width + more, across * 0.95);
-  const [spanX, spanY] = wake ? [length * 2.2, width * 1.6] : [length, width];
+  const oars = craft === 'rowboat' && outlined;
+  const reach = oars ? 2.6 : wake ? 1.6 : 1;
+  const [spanX, spanY] = [length * (wake ? 2.2 : 1), width * reach];
   const cols = Math.max(1, Math.round((ax * spanX + ay * spanY) / wide));
   const rows = Math.max(1, Math.round((ay * spanX + ax * spanY) / tall));
-  // Which way its sides lean on the screen.
-  const lean = ay < 0.35 ? '-' : ax < 0.25 ? '|' : cos * sin < 0 ? '/' : '\\';
+  // Which way its sides lean on the screen, and what runs from one to the other.
+  const lean = leanOf(cos, sin);
+  const way = LEANS.indexOf(lean);
+  const drawnAs = ([role, glyphs]: readonly [Role, string]): readonly [Role, string] => [
+    role,
+    glyphs[way] ?? glyphs[0]!,
+  ];
+
+  /** Its foam, oars and outriggers, `u` along it and `out` from its middle, m. */
+  const beside = (u: number, out: number, side: number): readonly [Role, string] | undefined => {
+    const half = (width * (beam ?? 1)) / 2;
+    if (wake && u < 0) {
+      if (u < -0.55) return undefined;
+      const back = -u * length;
+      // Two crests that part, and between them the ripples it leaves across its way.
+      if (Math.abs(out - half * 0.5 - back * 0.22) < across / 2) return [Role.foam, '~'];
+      const ripple = Math.abs((back % 1.3) - 0.65) < thin && u > -0.4;
+      return ripple && out < half * 0.5 + back * 0.22
+        ? [Role.foam, u > -0.1 ? 'o' : '.']
+        : undefined;
+    }
+    if (oars) {
+      const pull = stroke ? -0.75 : 0.75;
+      const far = out / width;
+      if (far < 1.2 && far > 0.4 && Math.abs((u - 0.5) * length - pull * (far - 0.3)) < thin)
+        return far > 0.85
+          ? [Role.pale, '0']
+          : [Role.trim, leanOf(pull * cos - side * 0.9 * sin, pull * sin + side * 0.9 * cos)];
+    }
+    if (beam && beam < 1) {
+      // An outrigger down each side, on two booms.
+      if (Math.abs(out - width * 0.43) < across * 0.5 && u > 0.12 && u < 0.88)
+        return [Role.trim, lean === '-' ? '=' : lean];
+      if (out < width * 0.43 && Math.abs(Math.abs(u - 0.5) - 0.18) * length < thin)
+        return [Role.trim, ACROSS[way]!];
+    }
+    // The water it pushes aside.
+    return wake && u > 0.72 && u < 0.97 && out > half * 0.4 && out < half * hull(u) + across
+      ? [Role.foam, u > 0.85 ? "'" : '.']
+      : undefined;
+  };
 
   const partAt = (col: number, row: number): readonly [Role, string] | undefined => {
     const x = (col + 0.5 - cols / 2) * wide,
       y = (row + 0.5 - rows / 2) * tall;
     const u = (x * cos + y * sin) / (length + more) + 0.5;
     const v = (y * cos - x * sin) / broad + 0.5;
-    if (wake && u < 0) {
-      const spread = Math.abs(v - 0.5) * width - (0.2 - u * 0.5) * width * (beam ?? 1);
-      return Math.abs(spread) < across / 2 && u > -0.55 ? [Role.pale, '~'] : undefined;
+    const off = Math.abs(2 * v - 1);
+    if (u >= 1) return undefined;
+    if (u < 0 || v < 0 || v >= 1 || (beam && off > hull(u) * beam + (beam < 1 ? 0 : 0.1)))
+      return beam ? beside(u, (off * broad) / 2, v < 0.5 ? -1 : 1) : undefined;
+    // From either side to the middle, so both sides are the same; one only two characters across
+    // shows more of its roof than of its sides.
+    const edge = Math.min(v, 1 - v);
+    const from = Math.floor((outlined || plan === coarse ? edge : 0.2 + edge * 0.6) * plan.length);
+    const strip = plan[v < 0.5 ? from : plan.length - 1 - from]!;
+    let at = Math.floor(u * strip.length);
+    while (strip[at]! > 'Z') at++;
+    let letter = strip[at]!;
+    if (outlined) {
+      const [first, last] = [u - thin / length, u + thin / length].map(
+        (end) => end * strip.length - 0.5,
+      );
+      for (at = Math.max(0, Math.ceil(first!)); at < last!; at++)
+        if (strip[at]! > 'Z') letter = strip[at]!;
     }
-    if (u < 0 || v < 0 || u >= 1 || v >= 1) return undefined;
-    if (beam) {
-      if (Math.abs(2 * v - 1) > hull(u) * beam + (beam < 1 ? 0 : 0.1)) {
-        if (beam === 1) return undefined;
-        // An outrigger down each side, on two booms.
-        const boom = Math.abs(Math.abs(u - 0.5) - 0.18) * length < along / 2;
-        const side =
-          Math.abs(Math.abs(2 * v - 1) - 0.86) * width < across * 0.55 && u > 0.12 && u < 0.88;
-        return side
-          ? [Role.trim, lean === '-' ? '=' : lean]
-          : boom
-            ? [Role.trim, TURNED[lean]!]
-            : undefined;
-      }
-    }
-    const strip = plan[Math.floor(v * plan.length)]!;
-    const letter = strip[Math.floor(u * strip.length)]!;
-    if (letter === 'L' && lit && (!outlined || craft === 'police' || u > 0.65))
-      return [Role.beacon + (v > 0.5 ? 1 : 0), '*'];
-    // The cross on its roof.
-    if (craft === 'ambulance' && Math.abs(x) <= wide / 2 && Math.abs(y) <= tall / 2)
-      return [Role.accent, '+'];
-    return PARTS[letter] ?? (beam ? PARTS.B : undefined);
+    if (letter === 'L' && lit) return [Role.beacon + (v > 0.5 ? 1 : 0), '*'];
+    // A windshield bulges ahead.
+    if (letter === 'V' && way < 2) return [Role.glass, v < 0.5 === !way ? '\\' : '/'];
+    const part = PARTS[letter] ?? (beam ? PARTS.B : undefined);
+    return part && (letter === 'm' || letter === 'Q' ? part : drawnAs(part));
   };
 
   const parts = Array.from({ length: cols * rows }, (_, i) =>
     partAt(i % cols, Math.floor(i / cols)),
   );
-  const has = (col: number, row: number) =>
-    col >= 0 && row >= 0 && col < cols && row < rows && !!parts[row * cols + col];
+  const has = (col: number, row: number) => {
+    const part = col >= 0 && row >= 0 && col < cols && row < rows && parts[row * cols + col];
+    return !!part && part[0] !== Role.foam;
+  };
+  // A single character sticking out of a turned one is a splinter.
+  if (plan !== coarse && !beam && way > 1)
+    for (let i = 0; i < parts.length; i++) {
+      const [col, row] = [i % cols, Math.floor(i / cols)];
+      const [near, over] = [
+        +has(col - 1, row) + +has(col + 1, row),
+        +has(col, row - 1) + +has(col, row + 1),
+      ];
+      if (near + over < 2) parts[i] = undefined;
+    }
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -197,14 +288,17 @@ export function craftStamp(
       for (const side of [-1, 1]) {
         const u = (end * (length - along)) / 2,
           v = (side * (width - across)) / 2;
-        const col = Math.round((u * cos - v * sin) / wide + cols / 2 - 0.5),
-          row = Math.round((u * sin + v * cos) / tall + rows / 2 - 0.5);
+        const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
+          y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
+        const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
+        let at = 0;
+        for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
         // A tiny one shows only which end is its front.
-        if (length / along > 6 || end > 0) lamps.set(row * cols + col, role + (side > 0 ? 1 : 0));
+        if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
-    if (!part || part[0] === Role.pale) return part;
+    if (!part || part[0] === Role.foam) return part;
     const lamp = lamps.get(row * cols + col);
     if (lamp && outlined) return [lamp, '*'];
     const [left, right, up, down] = [
@@ -214,19 +308,32 @@ export function craftStamp(
       !has(col, row + 1),
     ];
     let [role, glyph] = part;
+    const edge = left || right || up || down;
     if (role === Role.wheel && !outlined) [role, glyph] = PARTS.B!;
     if (glyph === '*' && !outlined) glyph = '=';
-    if ((role === Role.trim && beam && beam < 1) || role >= Role.beacon) return part;
+    if ((beam && role !== Role.paint && role !== Role.accent) || role >= Role.beacon && role < Role.crown) return part; // prettier-ignore
     // From far away there is no more to it than where it is.
     if (cols * rows === 1) return [role, 'o'];
     const side = left !== right;
-    if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
+    // How far it faces the light.
+    const light = +left + +up - +right - +down;
+    if (role === Role.wheel || role === Role.skin) return [lamp ?? role, glyph];
+    // A mirror sticks out.
+    if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
+    else if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
     else if (side && up && down) glyph = beam ? (left ? '<' : '>') : left ? '[' : ']';
     else if (side && (up || down)) glyph = up === left ? '/' : '\\';
-    else if (side) glyph = lean === '-' ? '|' : lean;
-    else if (outlined && (up || down) && role !== Role.wheel) glyph = up ? '-' : '_';
-    // Its outline is all its paint, which is what tells a small one apart.
-    if (role === (outlined ? Role.roof : Role.glass) && (side || up || down)) role = Role.paint;
+    else if (side) glyph = way ? lean : cos > 0 === right && length < 8 ? (right ? ')' : '(') : '|';
+    else if (outlined && (up || down)) glyph = up ? '-' : '_';
+    if (role === Role.paint || role === Role.roof) {
+      if (edge) role = light > 0 ? Role.lit : light < 0 && outlined ? Role.shade : Role.paint;
+      else if (role === Role.roof && outlined) {
+        // A roof stands over the glass round it, so the light catches its near edges.
+        const near = [parts[row * cols + col - 1], parts[(row - 1) * cols + col]];
+        if (near.some((next) => next![0] === Role.glass || next![0] === Role.paint))
+          role = Role.lit;
+      }
+    } else if (role === Role.glass && edge && plan === coarse) role = Role.paint;
     return [lamp ?? role, glyph];
   });
 }
@@ -252,34 +359,51 @@ const ROLES: Readonly<Record<string, Role>> = {
   S: Role.steam,
   L: Role.flame,
   u: Role.under,
+  // Takes away what is under it, whatever its character (`layered`).
+  x: Role.clear,
 };
 const swaps = (pairs: string): Readonly<Record<string, string>> =>
   Object.fromEntries([...pairs].map((glyph, i) => [glyph, pairs[i ^ 1]!]));
 /** What a character turns into when it is seen from the other side. */
-const LEFT_RIGHT = swaps('/\\()<>[]');
-const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^v`), '.': "'" };
+const LEFT_RIGHT = swaps('/\\()<>[]{}');
+const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 
 /** A drawing, and beside it what its characters are (`ROLES`). */
 export type Art = readonly (readonly [string, string])[];
+/** What someone wears or holds, laid over them (`layered`). */
+export type Worn =
+  'long' | 'cap' | 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
 export type FigureName =
   | PersonFigure
-  | 'gesture'
-  | 'candle'
+  | 'idle'
+  | 'child-idle'
+  | Worn
   | 'dog'
+  | 'dog-sit'
+  | 'dog-lie'
   | 'cat'
+  | 'cat-sit'
+  | 'cat-groom'
+  | 'cat-lie'
   | 'carabao'
   | 'hand-tractor'
   | 'cart'
-  | 'peddled'
+  | PeddlerCraft
   | 'parasol'
-  | 'bird'
-  | 'perched'
+  | Exclude<BirdSpecies, 'duck'>
+  | 'maya-sits'
+  | 'pigeon-sits'
+  | 'egret-sits'
+  | 'duck-sits'
   | 'andas'
   | 'flag'
-  | 'music'
+  | 'drum'
+  | 'bugle'
   | 'tricycle'
   | 'motorcycle'
-  | 'ball';
+  | 'bicycle'
+  | 'ball'
+  | 'ember';
 
 /**
  * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
@@ -309,6 +433,24 @@ export const ARTS = Object.fromEntries(
     }),
 ) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
 
+/** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
+export function layered(arts: readonly Art[]): Art {
+  const cols = Math.max(...arts.map((art) => art[0]![0].length)),
+    rows = Math.max(...arts.map((art) => art.length));
+  const all = Array.from({ length: rows }, () => [0, 1].map(() => Array<string>(cols).fill(' ')));
+  for (const art of arts)
+    art.forEach((sides, row) =>
+      sides.forEach((side, i) =>
+        [...side].forEach((letter, col) => {
+          if (sides[1][col] === ' ') return;
+          const line = all[row + (rows - art.length) / 2]![i]!;
+          line[col + (cols - side.length) / 2] = letter;
+        }),
+      ),
+    );
+  return all.map(([glyphs, roles]) => [glyphs!.join(''), roles!.join('')]);
+}
+
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
  * how what heads up and to the right heads down and to the right), and 4 more takes its rider off.
@@ -325,8 +467,12 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     if (upDown) glyph = UP_DOWN[glyph] ?? glyph;
     const role = ROLES[roles[at] ?? ' '];
     if (role === undefined) throw new Error(`No role "${roles[at]}"`);
-    // Without its rider it is its seat, or from afar its other wheel.
-    if (turn > 3 && glyph === '@') return [Role.paint, role === Role.skin ? '=' : 'o'];
+    if (role === Role.clear) glyph = ' ';
+    if (turn > 3) {
+      // Without its rider it is its seat, or from afar its other wheel.
+      if (glyph === '@') return [Role.paint, role === Role.paint ? 'o' : '='];
+      if (role === Role.accent || role === Role.skin || role === Role.under) return undefined;
+    }
     return [role, glyph];
   });
 }

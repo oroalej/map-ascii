@@ -1,158 +1,367 @@
 /** Stalls, vendors' carts and what a procession carries, from above. How they are written: drawings/stamps.ts. */
 export const STALLS = String.raw`
 $ cart
-.-----. : ppppppp
-|#=#=#| : ppapapp
-|#=#=#| : ppapapp
+.-------. : lllllllll
+|#=#=#=#| : papapapap
+'v^v^v^v' : dadadadad
+{oO&88%%} : dbbcccaad
+{O8o8%&%* : dbcbcacaH
+-
+.-------. : lllllllll
+|=#=#=#=| : papapapap
+'^v^v^v^' : dadadadad
+{oO&88%%} : dbbcccaad
+{O8o8%&%* : dbcbcacaH
+-
+.-------. : lllllllll
+|#=#=#=#| : papapapap
+'v^v^v^v' : dadadadad
+{><>=<><} : dgggcgggd
+{<>>o=<>* : dgggscggH
+-
+.-------. : lllllllll
+|=#=#=#=| : papapapap
+'^v^v^v^' : dadadadad
+{><>=<><} : dgggcgggd
+{<>>o=<>* : dgggscggH
+-
+.-------. : lllllllll
+|#=#=#=#| : papapapap
+'v^v^v^v' : dadadadad
+{oO()=O@} : dssssscsd
+{O=oO()o* : dscsssssH
+-
+.-------. : lllllllll
+|=#=#=#=| : papapapap
+'^v^v^v^' : dadadadad
+{oO()=O@} : dssssscsd
+{O=oO()o* : dscsssssH
+-
+.-------. : lllllllll
+|#=#=#=#| : papapapap
+'v^v^v^v' : dadadadad
+{|~|~||~} : dsSsSssSd
+{^*|^*^** : dLLsLLLLH
+-
+.-------. : lllllllll
+|=#=#=#=| : papapapap
+'^v^v^v^' : dadadadad
+{|~|~||~} : dsSsSssSd
+{^*|^*^** : dLLsLLLLH
+-
+|-------| : lllllllll
+|#######| : pdldldldp
+|#######| : pdldldldp
+|#######| : pdldldldp
+'-_---_-' : ppppppppp
+=
+.-----. : lllllll
+|#=#=#| : papapap
+{oO%%%* : dbbccaH
+-
+.-----. : lllllll
+|=#=#=| : papapap
+{oO%%%* : dbbccaH
+-
+.-----. : lllllll
+|#=#=#| : papapap
+{><>><* : dggccgH
+-
+.-----. : lllllll
+|=#=#=| : papapap
+{><>><* : dggccgH
+-
+.-----. : lllllll
+|#=#=#| : papapap
+{oO==O* : dssccsH
+-
+.-----. : lllllll
+|=#=#=| : papapap
+{oO==O* : dssccsH
+-
+.---~-. : llllSll
+|#=#=#| : papapap
+{|*||~* : dsLssSH
+-
+.---~-. : llllSll
+|=#=#=| : papapap
+{|*||~* : dsLssSH
+-
+|-----| : lllllll
+|#####| : pdldldp
 '-----' : ppppppp
 =
-.-----. : ppppppp
-|#=#=#| : ppapapp
-|#=#=#| : ppapapp
-'-----' : ppppppp
-=
-[#=#] : ppapp
-[#=#] : ppapp
+[#=#] : papap
+[o%o] : pbcap
 =
 [#] : pap
 =
 # : p
-$ peddled
- .--. :  pppp
-=|%%| : wpttp
- '--' :  pppp
+$ box-cart
+ .-----. :  lllllll
+=|(O)O8| : wpdbdchp
+ 'o---o' :  pwpppwp
 -
-.--.  : pppp 
-|%%|  : pttp 
-'=='  : pwwp 
+.---. : lllll
+|(O)| : pdbdp
+|8oO| : phhcp
+'o=o' : pwdwp
 -
-  .-. :   ppp
- /%%/ :  pttp
-/'-'  : wppp 
+   .---. :    lllll
+  /(O)/  :   pdbdp 
+ /O8o/   :  pchhp  
+='o-'    : wpwpp   
 =
- .--. :  pppp
-=|%%| : wpttp
- '--' :  pppp
+=[oO] : wpbcp
 -
-.--.  : pppp 
-|%%|  : pttp 
-'=='  : pwwp 
+[oO] : pbcp
+ ""  :  ww 
 -
-  .-. :   ppp
- /%%/ :  pttp
-/'-'  : wppp 
+ /oO] :  pbcp
+'""   : wdd  
 =
-=[#] : wptp
+# : p
+$ fry-cart
+ .~~---. :  dSSdddd
+=|(%)||* : wdwbwssH
+ 'o---o' :  dwdddwd
 -
-[#] : ptp
- "  :  w 
+.---* : ddddH
+|(%)| : dwbwd
+|~||| : dSssd
+'o=o' : dwdwd
 -
- [#] :  ptp
-'    : w   
+   .---* :    ddddH
+  /(%)/  :   dwbwd 
+ /~||/   :  dSssd  
+='o-'    : wdwdd   
+=
+=[%~* : wdbSH
+-
+[%~] : dbSd
+ ""  :  ww 
+-
+ /%~* :  dbSH
+'""   : wdd  
+=
+# : p
+$ flatbed-cart
+ [%%#=ii] :  psshhggp
+=[%##=!i] : wpshhhggp
+  o    o  :   w    w 
+-
+[iii] : pgggp
+[##=] : phhhp
+[%%%] : psssp
+'o=o' : pwdwp
+-
+   .iii] :    pgggp
+  /##=/  :   phhhp 
+ /%%%/   :  psssp  
+='o-'    : wpwpp   
+=
+=[%#i : wpshg
+-
+[%#] : pshp
+ ""  :  ww 
+-
+ /%#i :  pshg
+'""   : wdd  
 =
 # : p
 $ parasol
- .---.  :  papap 
-(#=*=#) : papapap
- '---'  :  papap 
-=
- .---.  :  papap 
-(#=*=#) : papapap
- '---'  :  papap 
+ .---.  :  lllll 
+(\##/=) : appppaa
+(=/##\) : aappppa
+ '---'  :  ddddd 
+-
+ .-|-.  :  lllll 
+(##|==) : ppppaaa
+(==|##) : aaapppp
+ '-|-'  :  ddddd 
 =
 (#=#) : papap
+-
+(=#=) : apapa
 =
 % : p
 $ andas
-+=====+ : rrrrrrr
-|*(@)*| : rhabahr
-+=====+ : rrrrrrr
-=
-+=====+ : rrrrrrr
-|*(@)*| : rhabahr
-+=====+ : rrrrrrr
+ _______  :  rrrrrrr 
+=|*%^%*|= : rrLcLcLrr
+=|%(@)%|= : rracbcarr
+=|*%=%*|= : rrLcacLrr
+ """""""  :  rrrrrrr 
+-
+ _______  :  rrrrrrr 
+=|^%*%^|= : rrLcLcLrr
+=|%(@)%|= : rracbcarr
+=|^%=%^|= : rrLcacLrr
+ """""""  :  rrrrrrr 
 =
 +===+ : rrrrr
-|*@*| : rhbhr
-+===+ : rrrrr
+|*@*| : rLbLr
++%=%+ : rcrcr
 =
 [@] : rbr
 =
 @ : b
 $ flag
-    _ :     t
-~=~=@ : pppps
-    " :     t
+ ~_~-  :  lpld 
+=~=-=@ : aaaaas
+ "~"~' :  pdpdt
 -
-(@)  : tst 
- )   :  p  
- (   :  p  
- )   :  p  
+ _~-~  :  pldl 
+-=~=~@ : aaaaas
+ ~"~"' :  dpdpt
 -
-  /@/ :   tst
- #    :  p   
-#     : p    
+ ~-~_  :  ldlp 
+~=-=~@ : aaaaas
+ "~"~' :  dpdpt
+-
+ @' :  st
+(|) : pap
+)|( : pap
+(|) : dad
+ "  :  d 
+-
+ @' :  st
+)|( : pap
+(|) : pap
+)|( : dad
+ "  :  d 
+-
+ @' :  st
+(|( : pap
+(|( : pap
+)|) : dad
+ "  :  d 
+-
+   ,@' :    pst
+ .~=/  :  llap 
+~=~/   : laap  
+"~"    : ddd   
+-
+   ,@' :    pst
+ _-~/  :  llap 
+-~=/   : laap  
+~"'    : ddd   
+-
+   ,@' :    pst
+ .=-/  :  llap 
+=~-/   : laap  
+"-~    : ddd   
 =
-    _ :     t
-~=~=@ : pppps
-    " :     t
+~=~@ : pals
 -
-(@)  : tst 
- )   :  p  
- (   :  p  
- )   :  p  
+=~=@ : pals
 -
-  /@/ :   tst
- #    :  p   
-#     : p    
-=
-   _ :    t
-=~=o : ppps
-   " :    t
+@ : s
+( : p
+) : a
 -
-(o) : tst
- )  :  p 
- (  :  p 
+@ : s
+) : p
+( : a
 -
- /o/ :  tst
-#    : p   
+ .@ :  ts
+~/  : pa 
+-
+ .@ :  ts
+=/  : pa 
 =
 # : p
-$ music
- _  :  p 
-(@O : psa
- "  :  p 
+$ drum
+ _.    :  ps   
+(@=(=) : pstbhb
+ "\    :  ps   
 -
- O  :  a 
+ _/    :  ps   
+(@=(=) : pstbhb
+ "'    :  ps   
+-
+(=) : bhb
+. / : s s
 (@) : psp
  "  :  p 
 -
-  O :   a
-/@/ : psp
-=
- _  :  p 
-(@O : psa
- "  :  p 
--
- O  :  a 
+(=) : bhb
+\ . : s s
 (@) : psp
  "  :  p 
 -
-  O :   a
-/@/ : psp
+  (=) :   bhb
+/@/'  : psps 
+ '    :  s   
+-
+  (=) :   bhb
+/@/   : psp  
+ '\   :  ss  
 =
  _  :  p 
-(oO : psa
+(oO : psb
  "  :  p 
 -
- O  :  a 
+ O  :  b 
 (o) : psp
  "  :  p 
 -
-  O :   a
+  O :   b
+/o/ : psp
+=
+o : p
+$ bugle
+ _.   :  ps  
+(@=-< : pssbb
+ "'   :  ps  
+-
+ _._< :  psbb
+(@='  : pssb 
+ "'   :  ps  
+-
+ V  :  b 
+.|. : sbs
+(@) : psp
+ "  :  p 
+-
+V   : b  
+.\. : sbs
+(@) : psp
+ "  :  p 
+-
+   V :    b
+  /  :   b 
+/@/  : psp 
+ '   :  s  
+-
+   _< :    bb
+/@/   : psp  
+ '    :  s   
+=
+ _  :  p 
+(o< : psb
+ "  :  p 
+-
+ V  :  b 
+(o) : psp
+ "  :  p 
+-
+  V :   b
 /o/ : psp
 =
 o : p
 $ ball
 o : p
+-
+O : l
+. : f
+=
+o : p
+$ ember
+ ~'~  :  SSS 
+(^*^) : dLLLd
+ "*"  :  dLd 
+=
+^* : LL
+=
+* : L
 `;
