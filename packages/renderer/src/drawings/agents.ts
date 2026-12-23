@@ -5,6 +5,7 @@
  * on the ground's own characters; whoever moves glides between them (glide.ts).
  */
 import type { CarriedLook } from '../carry';
+import { SIZES, TINY } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -52,6 +53,7 @@ import {
   craftStamp,
   facingsOf,
   FACINGS,
+  FLOCKING,
   lamped,
   layered,
   Role,
@@ -62,16 +64,6 @@ import {
   type Worn,
 } from './stamps';
 
-/**
- * From how many meters a character the drawings by hand have less in them, are smaller, are marks of
- * a character or two, and are one: what `ARTS` has in turn.
- */
-const SIZES = [0.34, 0.55, 0.9, 1.6];
-/**
- * From how many meters a character those on foot are left out, and what is parked: a mark each would
- * hide the houses and streets they stand between. Whoever is part of an event stays.
- */
-export const TINY = { foot: 5, parked: 9 };
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -959,7 +951,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { flap } = BIRD_SPECIES[species];
     // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
     // round a bat those it flies with.
-    const { flees, flutters, afoot } = agent.bird ?? {};
+    const { flees, flutters, afoot, mark: flocking } = agent.bird ?? {};
+    if (flocking) {
+      const { glyph, color } = flocking;
+      const looks = size < 2 ? FLOCKING[glyph] : undefined;
+      if (!looks) return mark(glyph, x, y, color, true);
+      const look = agent.flap % looks.length;
+      const draw = () => artStamp(looks[look]!.map((row) => [row, row.replace(/\S/g, 'G')]));
+      flags |= Flag.bare;
+      add(`flocking${glyph}${look}`, draw, x, y, color, color, color);
+      return;
+    }
     const close =
       species === 'bat' ||
       (species === 'egret' && (pose === BirdPose.perched || flees || flutters));

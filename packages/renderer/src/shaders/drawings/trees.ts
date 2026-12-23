@@ -12,12 +12,12 @@ import { SUB } from '../../glyphs/select';
 import { FixturePart } from '../../life/fixtures';
 import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState } from '../../life/lights';
-import { SKY, skyNoiseGlsl } from '../../life/sky';
+import { skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { cutGlsl } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
-import { ambientGlsl } from '../glyph';
+import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
 
@@ -113,6 +113,7 @@ flat out vec3 v_mid;
 flat out vec3 v_lit;
 flat out vec3 v_bloom;
 float cloudShade = 1.0;
+${closedSkyGlsl}
 ${skyNoiseGlsl}
 ${ambientGlsl}
 ${gustGlsl}
@@ -191,7 +192,7 @@ void main() {
   vec2 looks = u_hues[kind];
   float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = 0.82 + 0.3 * dice.x;
   // Under a closed sky it is dimmer; a cloud's own shadow comes over it later (clouds.ts).
-  cloudShade = 1.0 - ${SKY.shadow} * u_daylight * smoothstep(${SKY.maxCover}, 1.0, u_cloudCover);
+  cloudShade = closedSky();
   vec3 day = daylit(vec3(0.7)) / 0.7;
   v_lit = mix(vec3(0.94, 0.95, 0.42), vec3(0.66, 0.95, 0.56), hue) * (0.5 + 0.5 * full) * day;
   v_mid = mix(vec3(0.5, 0.74, 0.2), vec3(0.24, 0.72, 0.42), hue) * full * day;

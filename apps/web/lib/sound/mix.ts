@@ -82,6 +82,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   paddles: 0.36,
   openMass: 0.36,
   purr: 0.16,
+  flock: 0.5,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -172,6 +173,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batChirp: 0.03,
   batFlurry: 0.2,
   batScold: 0.08,
+  flockRush: 0.36,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -343,7 +345,8 @@ function listen(
     // Its cars come one by one, and only the first of them blows.
     if (vehicle === 'locomotive') hear('trainHorn');
   } else if (agent.bird) {
-    const call = BIRD_CALLS[agent.bird.species];
+    // The flock at sunset has twitters of its own (wild.ts `Swarms`).
+    const call = !agent.bird.mark && BIRD_CALLS[agent.bird.species];
     if (call) hear(call);
   } else if (vehicle && !agent.parked) {
     const siren = agent.beacon && SIRENS[vehicle];
@@ -398,6 +401,14 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
   }
   return out;
 }
+
+/** A flock at sunset is heard from this zoom on, and as loud as it gets at the other. */
+const SWARMS_FROM = [15.5, 18] as const;
+/** So many birds are all of it. Straight on it is heard this much, 0-1, and in full once so many bank. */
+const FULL = { birds: 300, turns: 0.35, straight: 0.4 } as const;
+/** How much there is to hear of a flock, 0-1, however far off it is. */
+export const swarming = ({ birds }: Surroundings['swarms'][number], zoom: number) =>
+  ramp(...SWARMS_FROM, zoom) * Math.sqrt(Math.min(1, birds / FULL.birds));
 
 /** Loops below this gain are left out: they add work, and nothing anyone would hear. */
 const AUDIBLE = 0.008;
@@ -499,6 +510,13 @@ export function loopLevels(
   // The field behind them takes note: with one in eight hushed, it is down to a third.
   const calm = (1 - hush) ** 8;
   set('frogs', calm * calling * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, FIELDS)));
+  // Two flocks are too far apart to be heard at once.
+  for (const swarm of s.swarms) {
+    const from = hearFrom(s, swarm);
+    const close = closeness(from, carryOf('flock'));
+    const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
+    set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
+  }
   return out;
 }
 

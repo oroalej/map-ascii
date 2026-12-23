@@ -14,6 +14,10 @@ export const letter = (character: string): number => {
   return index;
 };
 
+/** A color as the shaders write it. */
+export const asVec3 = (color: readonly number[]) =>
+  `vec3(${color.map((part) => part.toFixed(3)).join(', ')})`;
+
 /** A shader's source where a character in quotes is its number in the atlas. */
 export const letters = (source: string) =>
   source.replace(/'(.)'/g, (_, character: string) => `${letter(character)}`);

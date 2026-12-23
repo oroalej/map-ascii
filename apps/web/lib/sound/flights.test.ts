@@ -106,9 +106,21 @@ it('hears bats that are shooed flap off, and one of them scold', () => {
     'batScold',
   ]);
   expect(swerving).toEqual([]);
+  // One that was never seen before is heard all the same, but not after nobody looked for a while.
+  expect(looks({}, [], stream(FLEES))[1]).toHaveLength(5);
+  expect(looks({}, stream(FLEES))[0]).toEqual([]);
+  // It never leaves, so it is heard again and again for as long as someone is after it.
+  const chased = looks({}, ...Array.from({ length: 28 }, () => [bird(1, FLEES, 0, 'bat')]));
+  expect(chased.flat().filter(({ name }) => name === 'batFlurry')).toHaveLength(3);
   // Off to the side of the view as well: that is where the cursor is.
   const [, aside] = looks({}, [bird(1, FLIES, 60, 'bat')], [bird(1, FLEES, 60, 'bat')]);
   expect(aside).toHaveLength(2);
+});
+
+it('leaves the hundreds of a flock at sunset to be heard as one', () => {
+  const mark = { glyph: '>', color: 0 };
+  const swarm = (doing: Doing) => flock({ ...doing, mark }, 40, 'swallow');
+  expect(looks({}, swarm(FLIES), swarm(FLEES), swarm(FLIES)).flat()).toEqual([]);
 });
 
 it('hears an egret flutter after its carabao softly, and not every time', () => {

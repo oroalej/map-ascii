@@ -41,7 +41,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
 const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums']);
 
 /** Loops that stand around the visitor: one take to the left and another to the right, this far. */
-const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge']);
+const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge', 'flock']);
 const APART = 0.55;
 
 /** The weather itself, which nothing muffles. */

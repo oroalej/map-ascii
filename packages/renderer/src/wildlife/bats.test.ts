@@ -207,14 +207,14 @@ it('swerves round the cursor and back on its way', () => {
   const at = [roost.way[i]!, roost.way[i + 1]!] as const;
   const near = (cursor?: LngLat) => {
     let [close, fled, still] = [0, 0, 0];
-    play(new Bats(), [0, 30], (t) => scene(t, { cursor }), (is, was) => {
+    play(new Bats(), [0, 30], (t) => scene(t, { cursor }), (is, was, t) => {
       for (const [bat, { x, y, flees }] of is) {
         const before = was.get(bat);
         if (before) expect(Math.hypot(x - before.x, y - before.y) * 30).toBeLessThan(30);
         const far = Math.hypot(x - at[0], y - at[1]);
         if (far < 2.5) close++;
         if (flees) fled++;
-        if (far > 25 && flees) still++;
+        if (flees && (far > 25 || t > 2)) still++;
       }
     }); // prettier-ignore
     return { close, fled, still };
@@ -224,7 +224,45 @@ it('swerves round the cursor and back on its way', () => {
   expect(calm.fled).toBe(0);
   expect(shy.close).toBeLessThan(calm.close / 4);
   expect(shy.fled).toBeGreaterThan(40);
+  // Once it lies still they only keep clear of it.
   expect(shy.still).toBe(0);
+});
+
+it('is shooed by a wave however quick it is, and by a click', () => {
+  const i = Math.round((roost.wheel + 50) / ROOST.step) * 2;
+  const [x, y] = [roost.way[i]!, roost.way[i + 1]!];
+  const [dx, dy] = [roost.way[i + 2]! - x, roost.way[i + 3]! - y];
+  const long = Math.hypot(dx, dy);
+  /** Across their way, so many m to its left. */
+  const across = (left: number) => from([x - (dy / long) * left, y + (dx / long) * left]);
+  const wave = (cursorAt: (at: number) => LngLat | undefined, taps = false) => {
+    const bats = new Bats();
+    let [aside, fled] = [0, 0];
+    const calm = new Bats();
+    play(bats, [10, 14], (at) => {
+      if (taps && at % 0.5 < 0.02) bats.poke(from([x, y]));
+      return scene(at, { cursor: cursorAt(at) });
+    }, (is, was, at) => {
+      const undisturbed = seen(calm, scene(at));
+      for (const [bat, place] of is) {
+        const [before, there] = [was.get(bat), undisturbed.get(bat)];
+        if (before) expect(Math.hypot(place.x - before.x, place.y - before.y) * 30).toBeLessThan(30);
+        if (there) aside = Math.max(aside, Math.hypot(place.x - there.x, place.y - there.y));
+        if (place.flees) fled++;
+      }
+    }); // prettier-ignore
+    return { aside, fled };
+  };
+  expect(wave(() => undefined)).toEqual({ aside: 0, fled: 0 });
+  // Past them within a frame, and never near them in one: 60 m, there and back every second.
+  const quick = wave((at) => across(Math.floor(at * 2) % 2 ? 30 : -30));
+  expect(quick.aside).toBeGreaterThan(1.5);
+  // Long enough for two looks of whoever plays the sounds.
+  expect(quick.fled).toBeGreaterThan(18);
+  // A finger is there only as it taps.
+  const tapped = wave(() => undefined, true);
+  expect(tapped.aside).toBeGreaterThan(1.5);
+  expect(tapped.fled).toBeGreaterThan(18);
 });
 
 const HAUNTS = hauntsOf(FIXTURES);
@@ -265,9 +303,9 @@ it('circles the lamps, close by for the most part', () => {
 it('keeps off a cursor at its lamp without a jump, whichever way it turns', () => {
   const [{ lamp }] = HAUNTS as [(typeof HAUNTS)[number]];
   const [x, y] = to(lamp.tip);
-  const near = (cursor?: LngLat) => {
+  const near = (cursorAt: (at: number) => LngLat | undefined) => {
     let [close, fled] = [0, 0];
-    play(new Bats(), [0, 20], (at) => atNight(at, { cursor }), (is, was) => {
+    play(new Bats(), [0, 20], (at) => atNight(at, { cursor: cursorAt(at) }), (is, was) => {
       for (const [bat, at] of is) {
         const before = was.get(bat);
         if (before) expect(Math.hypot(at.x - before.x, at.y - before.y) * 30).toBeLessThan(35);
@@ -277,10 +315,13 @@ it('keeps off a cursor at its lamp without a jump, whichever way it turns', () =
     }); // prettier-ignore
     return { close, fled };
   };
-  const [calm, shy] = [near(), near(from([x, y]))];
+  const [calm, shy] = [near(() => undefined), near(() => from([x, y]))];
   expect(calm.close).toBeGreaterThan(40);
   expect(shy.close).toBeLessThan(calm.close / 4);
-  expect(shy.fled).toBeGreaterThan(40);
+  // One that is waved about there shoos them, and one that lies still doesn't for long.
+  const waved = near((at) => from([x + 3 * Math.sin(5 * at), y]));
+  expect(waved.fled).toBeGreaterThan(200);
+  expect(shy.fled).toBeLessThan(waved.fled / 4);
 });
 
 it('leaves a lamp that goes out, and comes back once it is lit', () => {

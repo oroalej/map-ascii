@@ -20,6 +20,7 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   weekday: 1,
   month: 6,
   bursts: [],
+  scene: [],
   places: [],
   sunAltitude: 60,
   rain: 0,
@@ -38,5 +39,6 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   shops: 0,
   underfoot: () => undefined,
   frogs: { calls: [], hops: [], hush: 0, count: 0 },
+  swarms: [],
   ...over,
 });

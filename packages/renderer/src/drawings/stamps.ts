@@ -427,6 +427,26 @@ export type FigureName =
  * and so do `"` and `'` in the row below.
  */
 const DRAWN = PEOPLE + ANIMALS + RIDES + STALLS;
+/**
+ * One of a flock up close, by the character it is from further off (wildlife/flock.ts): with its
+ * wings swept back, and as it beats them. Each is the same on both sides of its way.
+ */
+export const FLOCKING: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  '^': [['/^\\'], ['-^-']],
+  v: [['\\v/'], ['-v-']],
+  '>': [
+    ['\\ ', ' >', '/ '],
+    [' |', ' >', ' |'],
+  ],
+  '<': [
+    [' /', '< ', ' \\'],
+    ['| ', '< ', '| '],
+  ],
+  '-': [['---']],
+  '|': [['|', '|']],
+  '/': [[' /', '/ ']],
+  '\\': [['\\ ', ' \\']],
+};
 /** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
 export const FACINGS = 3;
 /**
@@ -435,23 +455,30 @@ export const FACINGS = 3;
  */
 const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
 export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
+/**
+ * Drawings by hand as they are written down, by name and by size, each a list: a name after each
+ * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
+ * colors them.
+ */
+export const artsOf = <Name extends string>(text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n$ ')
+      .slice(1)
+      .map((drawn) => {
+        const [name, ...lines] = drawn.split('\n');
+        const sizes = lines.join('\n').split('\n=\n');
+        return [
+          name,
+          sizes.map((arts) =>
+            arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
+          ),
+        ];
+      }),
+  ) as unknown as Record<Name, readonly (readonly Art[])[]>;
+
 /** By name and by size, each a list. */
-export const ARTS = Object.fromEntries(
-  DRAWN.replaceAll('\n\n', '\n')
-    .trimEnd()
-    .split('\n$ ')
-    .slice(1)
-    .map((text) => {
-      const [name] = text.split('\n', 1) as [string];
-      const sizes = text.slice(name.length + 1).split('\n=\n');
-      return [
-        name,
-        sizes.map((arts) =>
-          arts.split('\n-\n').map((art) => art.split('\n').map((line) => line.split(' : '))),
-        ),
-      ];
-    }),
-) as unknown as Record<FigureName, readonly (readonly Art[])[]>;
+export const ARTS = artsOf<FigureName>(DRAWN.replaceAll('\n\n', '\n').trimEnd());
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
 export function layered(arts: readonly Art[]): Art {

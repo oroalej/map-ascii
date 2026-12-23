@@ -1,13 +1,11 @@
 import type { Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
-import { SHOT_GAIN, type Level } from './mix';
+import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
-import { atHand, closeness, fade, hearFrom, nearness, ramp } from './view';
+import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
 /** One sound of one animal, now; `who` always has the same take of it. */
 export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
-type Chorus = Surroundings['frogs'];
-type Cue = Chorus['calls'][number];
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
 const FEW = 2;
@@ -40,12 +38,12 @@ export const frogVoice = (id: number) => {
   } as const;
 };
 
-/** Tells which of the things that frogs did in the last second or so are new. */
+/** Tells which of the things that animals did in the last second or so are new. */
 class Fresh {
-  /** When the newest one so far began, on Life's clock. */
+  /** When the newest one so far began, on the clock they go by. */
   private last = -Infinity;
-  /** Those begun since the last look; what was under way before its frog came into view isn't. */
-  of<T extends Cue>(cues: readonly T[], known: boolean): readonly T[] {
+  /** Those begun since the last look; what was under way before it came into view isn't. */
+  of<T extends { at: number }>(cues: readonly T[], known: boolean): readonly T[] {
     if (!cues.length) return cues;
     const { last } = this;
     // From what is there now, so that a clock that starts over is followed.
@@ -165,5 +163,56 @@ export class Bats {
     const gain = SHOT_GAIN[name] * loud * fade(bat.near);
     if (gain < FAINT) return [];
     return [{ name, rate: 0.92 + 0.16 * Math.random(), level: { ...bat, gain } }];
+  }
+}
+
+/** So long after one of a flock twitters another does, s, and this softly: it is one of hundreds. */
+const TWITTER = { gap: [5, 14], gain: 0.5 } as const;
+/** Its halves rush off to either side of where it was split, this far. */
+const HALVES = 0.35;
+
+/**
+ * The flock at sunset, on top of the rustle of all its wings (mix.ts): the rush of them as the cursor
+ * splits it, and now and then a twitter.
+ */
+export class Swarms {
+  private looked = -Infinity;
+  private splits = new Fresh();
+  /** When one of them twitters next, s: not as soon as the flock is near. */
+  private twitters: number | undefined;
+
+  step(s: Surroundings, now: number): Cry[] {
+    const known = now - this.looked < STALE;
+    this.looked = now;
+    const out: Cry[] = [];
+    const add = (name: ShotName, gain: number, near: number, pan: number) => {
+      gain *= SHOT_GAIN[name] * fade(near);
+      if (gain < FAINT) return;
+      const level = { gain, near, pan: clamp(pan, -1, 1) };
+      out.push({ name, rate: 0.94 + 0.12 * Math.random(), level });
+    };
+    const split = this.splits.of(
+      s.swarms.flatMap((swarm) => (swarm.split ? { ...swarm.split, swarm } : [])),
+      known,
+    );
+    for (const { swarm, ...at } of split) {
+      const from = hearFrom(s, at);
+      // Whoever shoos them hears it, off to the side too.
+      const near = atHand(from, carryOf('flockRush'));
+      for (const side of [-HALVES, HALVES])
+        add('flockRush', swarming(swarm, s.zoom), near, 0.7 * from.pan + side);
+    }
+    const carry = carryOf('flock');
+    const [heard] = s.swarms
+      .map((swarm) => ({ swarm, from: hearFrom(s, swarm) }))
+      .filter(({ from }) => closeness(from, carry) > 0);
+    if (!heard) this.twitters = undefined;
+    else if (now >= (this.twitters ??= now + within(TWITTER.gap) / 2)) {
+      this.twitters = now + within(TWITTER.gap);
+      const { swarm, from } = heard;
+      const pan = 0.7 * from.pan + within([-HALVES, HALVES]);
+      add('twitter', TWITTER.gain * swarming(swarm, s.zoom), closeness(from, carry), pan);
+    }
+    return out;
   }
 }
