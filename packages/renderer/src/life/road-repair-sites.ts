@@ -1,0 +1,342 @@
+/**
+ * Where the city digs up a street on a day (SPEC.md §4 "Street works"). Each of the finest tiles
+ * decides alone, from the day and its own place, so every visitor finds the same crews whatever
+ * loaded first and from wherever they came.
+ */
+import {
+  lngLatToTile,
+  TILE_EXTENT,
+  tileToLngLat,
+  type EmergencyTarget,
+  type ProcessionRoute,
+} from '@atlas/shared';
+import { laneLayout, PARKED } from './config';
+import { trafficRings } from './ground-events';
+import { LifeLine, SITE_STRIDE } from './geometry';
+import type { Narrow } from './narrows';
+import {
+  bodyCorners,
+  bodyHitsPolygon,
+  boundsOf,
+  segmentCrossing,
+  type Body,
+  type Point,
+  type Polygon,
+} from './occupancy';
+import { hashString, random, sample } from './random';
+import type { TileLife } from './simulate';
+
+export const REPAIR_SITES = {
+  /** The tile zoom that decides: the archive's finest. In coarser ones nobody digs. */
+  tileZoom: 16,
+  /**
+   * How far a street has to go on by itself either way from the middle, m: for the crew, for whoever
+   * swings round them, and for a few cars that wait their turn.
+   */
+  reach: 48,
+  /** The narrowest that lets a truck by, and from where on cars park along it, m. */
+  width: [6, PARKED.minWidth],
+  /** How far it may stray from a straight line beside the crew, m, and turn before that, as a cosine. */
+  strays: 0.3,
+  turns: Math.cos(Math.PI / 9),
+  /** Between two places looked at along a street, m, and how many each crew tries. */
+  every: 4,
+  tries: 4,
+  /**
+   * How far they keep from where people wait for a ride, from a bridge or a wall that stands in the
+   * street by more than `curb` in all, from the way out of a hospital or a station, and from where
+   * an event goes, m.
+   */
+  clear: { stop: 25, wall: 8, curb: 0.6, station: 45, event: 24 },
+  /** How long the dig itself is, m, and how much more they fence off, for their heaps and tools. */
+  dig: [5.5, 7],
+  around: 12,
+  /** From where to where across the street they fence it off: from just off its center line, to
+   * past its curb by so much that no motorcycle squeezes through there, m. */
+  inner: 0.25,
+  beyond: 0.7,
+} as const;
+
+/** What of a tile's life says where a street can be dug up. */
+export type RepairTile = Pick<
+  TileLife,
+  | 'tile'
+  | 'geo'
+  | 'perMeter'
+  | 'junctionIndex'
+  | 'signals'
+  | 'railCrossings'
+  | 'pedestrianCrossings'
+>;
+
+export type RepairSite = {
+  /** Its day, its tile and its place there. */
+  id: string;
+  seed: number;
+  /** The middle of what is fenced off, on the center line, in the tile's units. */
+  x: number;
+  y: number;
+  /** Along the street, so that the lane on its right is the one dug up: x east and y south. */
+  hx: number;
+  hy: number;
+  /** The street's width, and how long the dig and all that is fenced off are, m. */
+  width: number;
+  dig: number;
+  length: number;
+};
+
+/** What else keeps a crew away, which can come after the tiles do. */
+export type KeptClear = {
+  /** The city's events, whose streets stay whole on every day: visitors can play them at any time. */
+  routes: readonly ProcessionRoute[];
+  /** Where its emergency crews drive to. */
+  targets?: ReadonlyMap<string, EmergencyTarget> | undefined;
+  /** Whether traffic can get round it there, by whoever leads it round (life/narrows.ts). */
+  fits?(life: RepairTile, narrow: Narrow): boolean;
+};
+
+const SALT = 0x5d1c72e9;
+/** Raw hashes of neighboring days and tiles lie close together: never use one as it is. */
+const seedOf = (value: string) => Math.floor(random(hashString(value) ^ SALT)() * 0x1_0000_0000);
+
+/**
+ * Whether a tile has a crew on a day. All tiles draw from one even spread (Roberts' R2 sequence)
+ * that starts elsewhere every day, not each from its own hash: so there are about as many in any
+ * view, where chance alone would crowd one and leave the next without.
+ */
+export function digsOn({ x, y }: { x: number; y: number }, day: number, share: number) {
+  const drawn = seedOf(`repairs/${day}`) / 0x1_0000_0000 + x * 0.7548776662466927 + y * 0.5698402909980532; // prettier-ignore
+  return drawn - Math.floor(drawn) < share;
+}
+
+export const narrowOf = (life: RepairTile, site: RepairSite): Narrow => ({
+  id: site.id,
+  at: tileToLngLat(life.tile, site),
+  heading: [site.hx, site.hy],
+  length: site.length,
+  across: [REPAIR_SITES.inner, site.width / 2 + REPAIR_SITES.beyond],
+});
+
+/**
+ * A piece of street with room for a crew and a queue: between two junctions, say. Its places are m from
+ * the street's start.
+ */
+type Stretch = { seed: number; line: number; places: number[] };
+type Line = { points: Point[]; along: number[] };
+
+function lineOf({ geo, perMeter }: RepairTile, line: number): Line {
+  const points: Point[] = [],
+    along: number[] = [];
+  for (let v = geo.starts[line]!; v < geo.starts[line + 1]!; v++) {
+    const p = { x: geo.coords[v * 2]!, y: geo.coords[v * 2 + 1]! },
+      last = points.at(-1);
+    points.push(p);
+    along.push(last ? along.at(-1)! + Math.hypot(p.x - last.x, p.y - last.y) / perMeter : 0);
+  }
+  return { points, along };
+}
+function pointAt({ points, along }: Line, meters: number): Point {
+  let i = 1;
+  while (i < along.length - 1 && along[i]! < meters) i++;
+  const [a, b] = [points[i - 1]!, points[i]!];
+  const share = (meters - along[i - 1]!) / (along[i]! - along[i - 1]! || 1);
+  return { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share };
+}
+/** The way of a street at a place, if it is straight enough there. */
+function straightAt(road: Line, at: number, half: number, perMeter: number): Point | undefined {
+  const [from, to] = [pointAt(road, at - half), pointAt(road, at + half)];
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const [hx, hy] = [(to.x - from.x) / length, (to.y - from.y) / length];
+  const { points, along } = road;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]!,
+      next = points[i + 1];
+    if (Math.abs(along[i]! - at) <= half) {
+      const off = Math.abs((p.x - from.x) * hy - (p.y - from.y) * hx);
+      if (off > REPAIR_SITES.strays * perMeter) return;
+    }
+    const { reach, turns } = REPAIR_SITES;
+    if (!next || along[i + 1]! < at - reach || along[i]! > at + reach) continue;
+    const step = Math.hypot(next.x - p.x, next.y - p.y);
+    if (step && ((next.x - p.x) * hx + (next.y - p.y) * hy) / step < turns) return;
+  }
+  return { x: hx, y: hy };
+}
+
+const LONGEST = REPAIR_SITES.dig[1] + REPAIR_SITES.around;
+
+type Wall = { rings: Polygon; box: ReturnType<typeof boundsOf> };
+const wallOf = (rings: Polygon): Wall => ({ rings, box: boundsOf(rings[0]!) });
+function meets(road: Body, walls: readonly Wall[]) {
+  const corners = bodyCorners(road);
+  const [west, north, east, south] = boundsOf(corners);
+  return walls.some(
+    ({ rings, box }) =>
+      box[0] <= east &&
+      box[2] >= west &&
+      box[1] <= south &&
+      box[3] >= north &&
+      bodyHitsPolygon(road, rings, corners),
+  );
+}
+/** The lines of a tile's rivers, and whatever stands or lies in the way of a crew. */
+type Barriers = { rivers: number[]; walls: Wall[] };
+const barriersIn = ({ geo }: RepairTile): Barriers => ({
+  rivers: [...geo.kinds.keys()].filter(
+    (line) => geo.kinds[line] === LifeLine.river || geo.kinds[line] === LifeLine.canal,
+  ),
+  walls: (geo.areas ?? [])
+    .filter(({ water, kind }) => water || kind === 'blocked' || kind === 'vehicle-blocked')
+    .map(({ rings }) => wallOf(rings)),
+});
+/** Whether what the tile itself has is in the way of a crew: water or walls, or people who wait. */
+function builtOver({ geo, perMeter }: RepairTile, road: Body, { rivers, walls }: Barriers) {
+  const { clear } = REPAIR_SITES;
+  const near = (x: number, y: number, meters: number) =>
+    Math.hypot(x - road.x, y - road.y) < meters * perMeter;
+  for (let i = 0; i < geo.sites.length; i += SITE_STRIDE)
+    if (near(geo.sites[i]!, geo.sites[i + 1]!, clear.stop)) return true;
+  if (geo.hospitals?.some((h) => near(h.x, h.y, h.radius / perMeter + clear.station))) return true;
+  const vertex = (v: number): Point => ({ x: geo.coords[v * 2]!, y: geo.coords[v * 2 + 1]! });
+  const end = (by: number): Point => ({
+    x: road.x + (road.hx * by * road.length) / 2,
+    y: road.y + (road.hy * by * road.length) / 2,
+  });
+  const [from, to] = [end(-1), end(1)];
+  for (const line of rivers)
+    for (let v = geo.starts[line]! + 1; v < geo.starts[line + 1]!; v++)
+      if (segmentCrossing(from, to, vertex(v - 1), vertex(v))) return true;
+  return meets(road, walls);
+}
+
+const stretches = new WeakMap<RepairTile['geo'], readonly Stretch[]>();
+/** Every stretch of public two-way street in a tile with room for a crew, in a shuffled order. */
+function stretchesIn(life: RepairTile): readonly Stretch[] {
+  const { geo, perMeter } = life;
+  const saved = stretches.get(geo);
+  if (saved) return saved;
+  const out: Stretch[] = [];
+  const streets = new Set(geo.peddlerStreetIds);
+  const barriers = barriersIn(life);
+  const { reach, every, width, clear } = REPAIR_SITES;
+  const room = reach * perMeter;
+  for (let line = 0; line < geo.kinds.length; line++) {
+    const wide = geo.widths[line]!;
+    if (
+      geo.kinds[line]! > LifeLine.roadMinor ||
+      !streets.has(geo.lineIds?.[line] ?? -1) ||
+      geo.oneway?.[line] ||
+      geo.navigationOnly?.[line] ||
+      !(wide >= width[0] && wide < width[1]) ||
+      laneLayout(wide).count > 1
+    )
+      continue;
+    const road = lineOf(life, line);
+    let stretch: Stretch | undefined;
+    for (let at = reach; at <= road.along.at(-1)! - reach; at += every) {
+      const p = pointAt(road, at);
+      if (
+        Math.min(p.x, p.y) < room ||
+        Math.max(p.x, p.y) >= TILE_EXTENT - room ||
+        life.junctionIndex.near(line, at * perMeter, room) ||
+        life.signals.near(line, at * perMeter, room) ||
+        life.railCrossings.near(line, at * perMeter, room) ||
+        life.pedestrianCrossings.near(line, { x: p.x / perMeter, y: p.y / perMeter }, reach)
+      ) {
+        stretch = undefined;
+        continue;
+      }
+      if (!stretch) {
+        const id = `${geo.lineIds![line]}/${Math.round(p.x)}/${Math.round(p.y)}`;
+        out.push((stretch = { seed: seedOf(id), line, places: [] }));
+      }
+      const way = straightAt(road, at, LONGEST / 2, perMeter);
+      const length = (LONGEST + 2 * clear.wall) * perMeter,
+        across = (wide - clear.curb) * perMeter;
+      const fenced = way && { ...p, hx: way.x, hy: way.y, length, width: across };
+      if (fenced && !builtOver(life, fenced, barriers)) stretch.places.push(at);
+    }
+  }
+  const found = out.filter(({ places }) => places.length);
+  found.sort((a, b) => a.seed - b.seed || a.line - b.line);
+  stretches.set(geo, found);
+  return found;
+}
+
+type Free = Pick<KeptClear, 'routes' | 'targets'> & { stretches: readonly Stretch[] };
+const free = new WeakMap<RepairTile['geo'], Free>();
+/** Those of a tile's stretches that aren't by a station or on an event's way. */
+function freeStretches(life: RepairTile, { routes, targets }: KeptClear): readonly Stretch[] {
+  const { tile, geo, perMeter } = life;
+  const { clear } = REPAIR_SITES;
+  const saved = free.get(geo);
+  if (saved?.routes === routes && saved.targets === targets) return saved.stretches;
+  const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
+  const all = stretchesIn(life);
+  const events = !all.length
+    ? []
+    : routes
+        .flatMap(trafficRings)
+        .map((ring) => wallOf([ring.map(inTile)]))
+        .filter(({ box: [x0, y0, x1, y1] }) => Math.max(x0, y0) < TILE_EXTENT && Math.min(x1, y1) > 0); // prettier-ignore
+  const stations = [...(targets?.values() ?? [])]
+    .filter(({ kind }) => kind !== 'building')
+    .map(({ at }) => inTile(at));
+  const found = all.flatMap((stretch) => {
+    const { line } = stretch,
+      road = lineOf(life, line);
+    const places = stretch.places.filter((at) => {
+      const p = pointAt(road, at),
+        { x: hx, y: hy } = straightAt(road, at, LONGEST / 2, perMeter)!;
+      const length = (LONGEST + 2 * clear.event) * perMeter,
+        width = geo.widths[line]! * perMeter;
+      return (
+        !stations.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < clear.station * perMeter) &&
+        !meets({ ...p, hx, hy, length, width }, events)
+      );
+    });
+    return places.length ? [{ ...stretch, places }] : [];
+  });
+  free.set(geo, { routes, targets, stretches: found });
+  return found;
+}
+
+/** Where a tile's crew digs on a day, if it has one and there is room anywhere. */
+export function repairSite(
+  life: RepairTile,
+  day: number,
+  share: number,
+  kept: KeptClear,
+): RepairSite | undefined {
+  const { tile, geo, perMeter } = life;
+  if (tile.z !== REPAIR_SITES.tileZoom || !digsOn(tile, day, share)) return;
+  const all = freeStretches(life, kept),
+    count = all.length;
+  const seed = seedOf(`${day}/${tile.x}/${tile.y}`);
+  // They work their way through the tile, a street a day, and rest a day where there is only one:
+  // nobody digs up again tomorrow what they closed today.
+  const turn = day + (seedOf(`${tile.x}/${tile.y}`) & 1023);
+  if (!count || (count === 1 && turn % 2)) return;
+  for (let skip = 0; skip < count; skip++) {
+    // Tomorrow's and yesterday's streets are not for today, even if no place in today's will do.
+    if (skip === 1 || (skip > 1 && skip === count - 1)) continue;
+    const { line, places } = all[(turn + skip) % count]!;
+    const road = lineOf(life, line);
+    for (let i = 0; i < Math.min(places.length, REPAIR_SITES.tries); i++) {
+      const own = (tag: number) => sample(seed, 64 * skip + i, tag);
+      const at = places[Math.floor(own(1) * places.length)]!;
+      const way = straightAt(road, at, LONGEST / 2, perMeter)!;
+      const side = own(2) < 0.5 ? 1 : -1;
+      const [short, long] = REPAIR_SITES.dig;
+      const dig = short + (long - short) * own(3);
+      const { x, y } = pointAt(road, at);
+      const site: RepairSite = {
+        id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(x)}/${Math.round(y)}`,
+        ...{ seed, x, y, hx: way.x * side, hy: way.y * side, dig },
+        ...{ width: geo.widths[line]!, length: dig + REPAIR_SITES.around },
+      };
+      if (kept.fits?.(life, narrowOf(life, site)) ?? true) return site;
+    }
+  }
+  return;
+}

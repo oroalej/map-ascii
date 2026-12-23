@@ -5,6 +5,7 @@
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { LngLatBounds } from './procession';
+import { RoadRepair } from './road-repair';
 import type { LifeEnv, LifeWorld, VisibleAgent } from './simulate';
 
 /** What someone at work on the street is doing; a flagger holds out red or green. */
@@ -23,13 +24,13 @@ export type WorksThing = {
 };
 
 export class StreetWorks {
-  constructor(
-    private readonly config: RuntimeStreetWorks,
-    private readonly world: LifeWorld,
-  ) {}
+  private readonly repairs?: RoadRepair | undefined;
+  constructor(config: RuntimeStreetWorks, world: LifeWorld) {
+    this.repairs = config.repairs && new RoadRepair(config.repairs, world);
+  }
 
-  step(dt: number, env: LifeEnv, zoom: number | undefined) {
-    void [dt, env, zoom, this.config, this.world];
+  step(dt: number, env: LifeEnv, _zoom: number | undefined) {
+    this.repairs?.step(dt, env);
   }
   /** Adds whoever and whatever is to be seen of them. */
   show(
@@ -38,7 +39,9 @@ export class StreetWorks {
     bounds: LngLatBounds | undefined,
     maxAgents: number,
   ) {
-    void [admitted, zoom, bounds, maxAgents];
+    this.repairs?.show(admitted, zoom, bounds, maxAgents);
   }
-  clear() {}
+  clear() {
+    this.repairs?.clear();
+  }
 }

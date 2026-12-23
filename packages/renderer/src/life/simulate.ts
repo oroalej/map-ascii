@@ -12217,7 +12217,7 @@ export class LifeWorld {
     return terrain.roadAccess.allows(bodies, false) && !terrain.seasonal.hits(bodies);
   }
   private arrivals = new Map<string, { rng: () => number; left: number; occupied: boolean }>();
-  private readonly tiles = new Map<string, TileLife>();
+  readonly tiles = new Map<string, TileLife>();
   private readonly retired = new Map<string, { life: TileLife; at: number }>();
   private readonly history = new WeakMap<TileLife, LifeHistory>();
   private covers = new Map<TileLife, readonly TileId[]>();
@@ -12255,6 +12255,8 @@ export class LifeWorld {
   };
   private eventOwners = new Map<string, object>();
   private eventGrounds = groundsForRoutes([]);
+  /** The city's events, whose streets its own crews leave alone. */
+  eventRoutes: readonly ProcessionRoute[] = [];
   /** Event cheer exchange ids by event kind, from the dialogue catalog. */
   private cheers?: ReturnType<typeof eventCheers>;
   private trafficClosureCache?: {
@@ -12403,7 +12405,8 @@ export class LifeWorld {
       }
   }
 
-  private owns(life: TileLife, p: { x: number; y: number }) {
+  /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
+  owns(life: TileLife, p: { x: number; y: number }) {
     // Uniform-zoom steady state has no covered footprints.
     return !this.mixedZoom || !masked(life.tile, p, this.covers.get(life));
   }
@@ -15379,6 +15382,7 @@ export class LifeWorld {
     this.suspendedLiveOwners = undefined;
     this.releaseEventActors();
     this.eventGrounds = groundsForRoutes(routes);
+    this.eventRoutes = routes;
     this.scenes.clear();
     for (const route of routes)
       this.scenes.set(
