@@ -130,14 +130,15 @@ export function treeStands(
   const cells: [number, number] = [targets.cols, targets.rows];
   const [few, all] = BUSHES.from;
   const come = clamp01((perMeter / view.dpr - few) / (all - few));
-  const records = (u_grow: number, kind: 'trees' | 'walls') => {
+  const records = (u_grow: number, kind: 'trees' | 'walls', corners = 0) => {
     for (const { tile, mesh } of layers.tiles) {
       const held = mesh[kind];
       if (!held) continue;
       const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
       setChangedUniforms(program, { u_grow, u_place }, programs.fullUniforms);
       gl.bindVertexArray(held.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, held.count);
+      if (corners) gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, held.count);
+      else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, held.count);
     }
   };
   const scatter = (
@@ -167,6 +168,8 @@ export function treeStands(
       u_meterStep: step,
     },
     mapped: () => records(Grow.mapped, 'trees'),
+    /** What comes loose from the mapped trees: `corners` to a tree, in triangles. */
+    loose: (corners: number) => records(Grow.mapped, 'trees', corners),
     /** What grows low: bushes, and rows of plants along the houses' walls. */
     low() {
       if (come <= 0) return;
