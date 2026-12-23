@@ -23,11 +23,11 @@ export const GLIDES = {
   boats: true,
   trains: true,
 };
-export function gliderOf({ kind, vehicle }: VisibleAgent): keyof typeof GLIDES {
+export function gliderOf({ kind, vehicle, fowl }: VisibleAgent): keyof typeof GLIDES {
   if (kind === 'boat') return 'boats';
   if (kind === 'train') return 'trains';
+  if (kind === 'dog' || kind === 'cat' || fowl) return 'animals';
   if (kind === 'bird') return 'birds';
-  if (kind === 'dog' || kind === 'cat') return 'animals';
   return kind === 'vehicle' || vehicle ? 'vehicles' : 'people';
 }
 

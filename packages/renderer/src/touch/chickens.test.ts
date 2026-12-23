@@ -1,10 +1,15 @@
 import { localMetricProjection } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { YARD_STRIDE } from '../life/chicken-yards';
+import { CellBit } from '../life/config';
+import { agentAt, describeAgent } from '../life/describe';
+import { packLife } from '../life/draw';
 import { LifeBuilder } from '../life/geometry';
 import type { VisibleAgent } from '../life/simulate';
 import { left as tile } from '../life/testing/continuity';
+import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import { themes } from '../theme';
 import { BROOD, broodOf, perches } from './brood';
 import { Chickens, CROWS, FOWL_LABELS } from './chickens';
 import type { Touch } from './touches';
@@ -73,6 +78,14 @@ const setUp = (tiles: Scene['tiles'], over: Partial<Scene> = {}, chance = () => 
 const roosterOf = (agents: readonly VisibleAgent[]) =>
   agents.filter(({ fowl }) => fowl?.who === 'rooster').at(-1)!;
 const metersOf = ({ lng, lat }: VisibleAgent) => to([lng, lat]);
+type Mark = [glyph: string, across: number, down: number];
+/** What a touch draws at these ages, where a character is `wide` m. */
+const marksOf = ({ draw }: Touch, ages: readonly number[], wide = 1) => {
+  const marks: Mark[] = [];
+  for (const age of ages)
+    draw!({ age, wide, tall: wide * 1.6, night: 0, bird: vi.fn(), mark: (...mark) => marks.push([mark[0], mark[1], mark[2]]) }); // prettier-ignore
+  return marks;
+};
 const SEEDS = Array.from({ length: 400 }, (_, i) => (i * 40503) & 0xffffff);
 
 describe('a brood', () => {
@@ -138,6 +151,38 @@ describe('chickens on the map', () => {
     expect(elsewhere.look(0, people)).toBe(people);
   });
 
+  it('are on the ground for whom the pointer is on, in one list until there is another answer', () => {
+    const tiles = village([[0, 0], [30, 20]]); // prettier-ignore
+    const { chickens, look } = setUp(tiles);
+    const answer = [{ kind: 'person', lng: 0, lat: 0, flap: 0 }] as VisibleAgent[];
+    const drawn = look(0, [{ ...answer[0]! }]);
+    const packed = chickens.pack(answer);
+    expect(packed[0]).toBe(answer[0]);
+    // The same ones at the same places in the list.
+    expect(packed.map(({ drawSeed }) => drawSeed)).toEqual(drawn.map(({ drawSeed }) => drawSeed));
+    expect(new Set(packed.slice(1).map(({ kind }) => kind))).toEqual(new Set(['cat']));
+    // Whom the cells have there, for a click and for the words beside the pointer.
+    const [cols, rows] = [200, 200];
+    const owners = new Uint32Array(cols * rows),
+      life = new Uint8Array(4 * cols * rows);
+    const toCell = (lng: number, lat: number): [number, number] => {
+      const [x, y] = to([lng, lat]);
+      return [100 + 2 * x, 100 - 2 * y];
+    };
+    const cells = { cols, rows, cellWidth: 1, cellHeight: 1, toCell };
+    packLife(life, cells, packed, themes.dark, () => 1, null, undefined, { owners });
+    const { lng, lat } = roosterOf(drawn);
+    const [col, row] = toCell(lng, lat).map(Math.floor);
+    expect(describeAgent(agentAt(owners, cols, rows, drawn, [col!, row!])!)).toBe(FOWL_LABELS.rooster); // prettier-ignore
+    expect(life[4 * (row! * cols + col!) + 2]! & LIFE_AGENT_MASK).toBe(CellBit.person);
+    look(0.1, answer);
+    expect(chickens.pack(answer)).toBe(packed);
+    expect(chickens.pack([...answer])).not.toBe(packed);
+    tiles.length = 0;
+    look(0.2, answer);
+    expect(chickens.pack(answer)).toBe(answer);
+  });
+
   it('come one to a yard, though two tiles know it, and fewer on a low tier', () => {
     const yards = [[0, 0], [30, 20], [-30, 20], [-30, -20]] as const; // prettier-ignore
     const twice = [...village(yards), ...village(yards)];
@@ -195,16 +240,39 @@ describe('a click', () => {
       last = at;
       if (step / 10 > CROWS.back) expect(at).toEqual(metersOf(roosterOf(undisturbed(now))));
     }
-    // What is heard of it goes out from him, on the side he faces.
+    // What is heard of it goes out from him over the ground, the way he faces.
     expect(touches).toHaveLength(1);
+    expect(touches[0]!.layer).toBe('ground');
     expect(to(touches[0]!.at)[0]).toBeCloseTo(metersOf(crowing)[0]);
-    const side = Math.sign(crowing.ahead![0] - crowing.lng);
-    const marks: [string, number][] = [];
-    for (const age of [0.2, 0.6, 1])
-      touches[0]!.draw!({ age, wide: 1, tall: 1.6, night: 0, bird: vi.fn(), mark: (glyph, across) => marks.push([glyph, across]) }); // prettier-ignore
+    const [x, y] = to(touches[0]!.at),
+      [aheadX, aheadY] = to(crowing.ahead!);
+    const marks = marksOf(touches[0]!, [0.2, 0.6, 1]);
     expect(marks.length).toBeGreaterThan(3);
-    for (const [glyph, across] of marks)
-      expect([glyph, Math.sign(across)]).toEqual([side < 0 ? '(' : ')', side]);
+    for (const [, across, down] of marks)
+      expect(across * (aheadX - x) + down * 1.6 * (y - aheadY)).toBeGreaterThan(0);
+  });
+
+  it('sends a crow out ahead of the beak in any direction, ever thinner', () => {
+    // North, north-east, east and so on, and the front of the sound there.
+    const fronts = ['-', '\\', ')', '/', '-', '\\', '(', '/'];
+    const seen = new Map<number, string>();
+    for (let seed = 1; seen.size < 8 && seed < 400; seed++) {
+      const { look, press, touches } = setUp(village([[0, 0]], [seed]));
+      press(roosterOf(look()), 0);
+      const { ahead, lng, lat } = roosterOf(look(0.1));
+      const [[x, y], [aheadX, aheadY]] = [to([lng, lat]), to(ahead!)];
+      const way = Math.round((Math.atan2(aheadX - x, aheadY - y) / Math.PI) * 4 + 8) % 8;
+      const early = marksOf(touches[0]!, [0.2]),
+        late = marksOf(touches[0]!, [1.8]);
+      expect(early).toHaveLength(1);
+      seen.set(way, early[0]![0]);
+      expect(late.map(([glyph]) => glyph)).toEqual(['.']);
+      const far = ([, across, down]: Mark) => Math.hypot(across, down * 1.6);
+      expect(far(late[0]!)).toBeGreaterThan(far(early[0]!));
+      // Closer, each is an arc of three.
+      expect(marksOf(touches[0]!, [0.2], 0.3)).toHaveLength(3);
+    }
+    expect([...seen].sort(([a], [b]) => a - b)).toEqual(fronts.map((front, way) => [way, front]));
   });
 
   it('on a hen makes her cluck first, and then her rooster crows', () => {

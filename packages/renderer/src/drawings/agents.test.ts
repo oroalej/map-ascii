@@ -932,17 +932,44 @@ it('beats the wings of birds, each in its own time, and tells the kinds apart', 
   expect(looks(pecks, 30, 100).length).toBeGreaterThan(2);
 });
 
-it('draws chickens each in its own shape, pose and side, with the birds', () => {
-  const fowl = (who: Fowl['who'], does: Fowl['does'], east = 1) => {
-    const one = { kind: 'bird', fowl: { who, does }, ahead: at(east, 0), drawSeed: 5 } as const;
-    expect(draw(frameOf([agent(0, 0, one)]))).toHaveLength(1);
-    return stampsAt.join();
-  };
-  const kinds = (['rooster', 'hen', 'chick'] as const).map((who) => fowl(who, 'stands'));
-  expect(new Set(kinds).size).toBe(3);
-  const does = ['stands', 'pecks', 'crows', 'sleeps'] as const;
-  expect(new Set(does.map((pose) => fowl('rooster', pose))).size).toBe(4);
-  expect(fowl('rooster', 'crows', -1)).not.toBe(fowl('rooster', 'crows'));
+it('draws chickens each in its own shape and pose, turned the way it faces', () => {
+  const fowl = (who: Fowl['who'], does: Fowl['does'], ahead: [number, number] = [1, 0]) =>
+    looks({ kind: 'bird', fowl: { who, does }, ahead: at(...ahead), drawSeed: 5 }, 0)[0];
+  const whos = ['rooster', 'hen', 'chick'] as const;
+  expect(new Set(whos.map((who) => fowl(who, 'stands'))).size).toBe(3);
+  const does = ['stands', 'walks', 'scratches', 'pecks', 'crows', 'sleeps'] as const;
+  expect(new Set(does.map((pose) => fowl('rooster', pose))).size).toBe(5);
+  // To the east, the north, the west and the north-east. It scratches only once the clock runs.
+  const ways: [number, number][] = [[1, 0], [0, -1], [-1, 0], [0.7, -0.7]]; // prettier-ignore
+  for (const who of whos)
+    for (const pose of does)
+      expect(new Set(ways.map((way) => fowl(who, pose, way))).size, `${who} ${pose}`).toBe(4);
+  const scratches = looks({ kind: 'bird', fowl: { who: 'hen', does: 'scratches' }, drawSeed: 5 }, 9, 100); // prettier-ignore
+  expect(new Set(scratches).size).toBe(3);
+});
+
+it('has a chicken on the ground, under crowns and roofs and beside people, as a dog is', () => {
+  const chicken = { kind: 'bird', fowl: { who: 'rooster', does: 'stands' }, drawSeed: 5 } as const;
+  const [dog] = draw(frameOf([agent(0, 0, { kind: 'dog' })]));
+  const [rooster] = draw(frameOf([agent(0, 0, chicken)]));
+  expect(rooster!.flags).toBe(dog!.flags);
+  expect(rooster!.flags & CellBit.bird).toBe(0);
+  // Whoever stands further down the screen is in front, but no hen is in front of her rooster or her
+  // chick, however they stand; and under a truck there is nothing to see of any of them.
+  const rows = (...them: VisibleAgent[]) => draw(frameOf(them)).map(({ row }) => row);
+  const of = (who: Fowl['who'], south = 0) =>
+    agent(0, south, { ...chicken, fowl: { who, does: 'stands' } });
+  const [behind, before] = rows(agent(0, 1.5, {}), of('hen'));
+  expect(behind).toBeLessThan(before!);
+  for (const who of ['rooster', 'chick'] as const) {
+    const [behind, before] = rows(of(who), of('hen', 1.5));
+    expect(behind, who).toBeGreaterThan(before!);
+  }
+  const parked = car(0, 0, { vehicle: 'truck' });
+  expect(draw(frameOf([parked, agent(0, 0, chicken)]))).toHaveLength(1);
+  const lit = (group: 'chickens' | 'birds') =>
+    !!(draw(frameOf([agent(0, 0, chicken)], {}, { focused: true, heldLife: new Set([group]) }))[0]!.flags & Flag.held); // prettier-ignore
+  expect([lit('chickens'), lit('birds')]).toEqual([true, false]);
 });
 
 it('sells one of four things at a stall, and the awning ripples', () => {

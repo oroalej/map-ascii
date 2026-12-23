@@ -26,11 +26,17 @@ export const BROOD = {
   /** What they do in between: how often each, up to 1. */
   pecks: 0.5,
   scratches: 0.72,
-  /** How closely they huddle in the rain and sleep at night, m from the middle. */
-  huddle: 0.75,
-  /** A chick is where its hen was so long ago, s, one after another, and so far aside, m. */
+  /**
+   * How closely they huddle in the rain and sleep at night, m from the middle: they are drawn larger
+   * than life, and any closer the rooster would be all there is to see.
+   */
+  huddle: 1.2,
+  /**
+   * A chick is where its hen was so long ago, s, one after another, and so far to its own side of
+   * her, m: any closer, it would be under her drawing.
+   */
   behind: 0.9,
-  aside: 0.35,
+  aside: 0.6,
 } as const;
 
 /** Who lives in a yard: the rooster first, then the hens, then the chicks of the first hen. */
@@ -90,10 +96,9 @@ export function perches(
     const nth = i - grown;
     const at = who === 'chick' ? strolls(seed, 1, grown, time - BROOD.behind * (nth + 1)) : strolls(seed, i, grown, time); // prettier-ignore
     if (who === 'chick') {
-      // To the left and to the right of its hen's way, by turns.
-      const aside = nth % 2 ? -BROOD.aside : BROOD.aside;
-      at.x -= at.faces[1] * aside;
-      at.y += at.faces[0] * aside;
+      const side = 2 * Math.PI * (sample(seed, 0, 9) + nth * 0.38);
+      at.x += BROOD.aside * Math.cos(side);
+      at.y += BROOD.aside * Math.sin(side);
     }
     if (!gathered) return at;
     // The rooster in the middle, and the chicks under their hen's wing.

@@ -769,146 +769,463 @@ $ duck-sits
 =
 o : p
 $ rooster
- ,. ^  :  dd c 
-( \#o> : d dpab
-   ''  :    ww 
+ ,__     :  dpp    
+ =##)=>  :  dppacb 
+ '""     :  dpp    
 -
- ,. ^  :  dd c 
-( \#o> : d dpab
-  ' "  :   w w 
-=
-, ^  : d c 
-(#o> : dpab
+ ,__.    :  dppw   
+ =##)=>  :  dppacb 
+ '""     :  dpp    
 -
-. ^  : d c 
-(#o> : dpab
-=
-(#^ : dpc
+ ,__     :  dpp    
+ =##)-=> :  dppaacb
+ '""'    :  dppw   
 -
-{#^ : dpc
+-,__     : wdpp    
+ =##)=>  :  dppacb 
+ '""     :  dpp    
+-
+ ,__     :  dpp    
+ =##)=>  :  dppacb 
+-'""     : wdpp    
+-
+  .   :   b  
+ (!)  :  aca 
+ (#)  :  ppp 
+ /|\  :  ddd 
+      :      
+-
+  .   :   b  
+ (!)  :  aca 
+'(#)  : wppp 
+ /|\  :  ddd 
+      :      
+-
+  '   :   b  
+ (!)  :  aca 
+ (#)' :  pppw
+ /|\  :  ddd 
+      :      
+-
+  .   :   b  
+ (!)  :  aca 
+ (#)  :  ppp 
+ /|\  :  ddd 
+ '    :  w   
+-
+  .   :   b  
+ (!)  :  aca 
+ (#)  :  ppp 
+ /|\  :  ddd 
+   '  :    w 
+-
+   ,/. :    acb
+  /#)  :   ppa 
+ (#/   :  ppp  
+//'    : ddd   
+-
+   ,/. :    acb
+ '/#)  :  wppa 
+ (#/   :  ppp  
+//'    : ddd   
+-
+   ,/' :    acb
+  /#)  :   ppa 
+ (#/'  :  pppw 
+//'    : ddd   
+-
+   ,/. :    acb
+  /#)  :   ppa 
+-(#/   : wppp  
+//'    : ddd   
+-
+   ,/. :    acb
+  /#)  :   ppa 
+ (#/   :  ppp  
+//' '  : ddd w 
 =
-%^ : pc
+<#= : dpc
+-
+<#- : dpc
+-
+i : c
+# : p
+^ : d
+-
+! : c
+# : p
+^ : d
+-
+  / :   c
+/#  : dp 
+-
+  ' :   c
+/#  : dp 
+=
+#= : pc
+-
+#- : pc
+-
+i : c
+# : p
+-
+! : c
+# : p
+-
+ / :  c
+#  : p 
+-
+ ' :  c
+#  : p 
+=
+; : p
 $ rooster-pecks
- ,. ^  :  dd c 
-( \#o> : d dpab
-   ''  :    ww 
+ ,__     :  dpp    
+ =##)~:. :  dppaacd
+ '""     :  dpp    
 -
- ,.    :  dd   
-( \#.  : d dpa 
-   "'o :    wwc
+  ;   :   c  
+ (|)  :  aaa 
+ (#)  :  ppp 
+ /|\  :  ddd 
+      :      
+-
+   ,/: :    aac
+  /#)  :   ppa 
+ (#/   :  ppp  
+//'    : ddd   
 =
-, ^  : d c 
-(#o> : dpab
+<#: : dpc
 -
-,    : d   
-(#., : dpac
+. : c
+# : p
+^ : d
+-
+  . :   c
+/#  : dp 
 =
-(#^ : dpc
+#. : pc
 -
-(#, : dpc
+. : c
+# : p
+-
+ . :  c
+#  : p 
 =
-%^ : pc
--
-%, : pc
+; : p
 $ rooster-crows
-    ^/ :     cb
- ,.(o  :  ddaa 
-( \#'  : d dpa 
-   ''  :    ww 
+   __      :    pp     
+  (##)~~=< :   dppaaacb
+   ""      :    pp     
 -
-    ^' :     cb
- ,.(o  :  ddaa 
-( \#'  : d dpa 
-   ''  :    ww 
-=
-  ^/ :   cb
-, o  : d a 
-(#'  : dpa 
+   __      :    pp     
+  (##)~~=- :   dppaaacb
+   ""      :    pp     
 -
-  ^' :   cb
-, o  : d a 
-(#'  : dpa 
+  v   :   b  
+  !   :   c  
+ (|)  :  aaa 
+ (#)  :  ppp 
+ '"'  :  ddd 
+      :      
+      :      
+-
+  .   :   b  
+  !   :   c  
+ (|)  :  aaa 
+ (#)  :  ppp 
+ '"'  :  ddd 
+      :      
+      :      
+-
+      ,  :       b 
+     ,/- :      acb
+    //   :     aa  
+   /#)   :    ppa  
+  (#/    :   ppp   
+  '      :   d     
+         :         
+         :         
+-
+         :         
+     ,/' :      acb
+    //   :     aa  
+   /#)   :    ppa  
+  (#/    :   ppp   
+  '      :   d     
+         :         
+         :         
 =
-  ^' :   cb
-(#'  : dpa 
+ (#=< :  ppcb
+-
+ (#=- :  ppcb
+-
+v : b
+! : c
+# : p
+" : d
+  :  
+-
+. : b
+! : c
+# : p
+" : d
+  :  
+-
+    ' :     b
+   /  :    c 
+ (#   :  pp  
+      :      
+-
+      :      
+   /' :    cb
+ (#   :  pp  
+      :      
 =
- ^ :  c
-%' : pa
+ #=< :  pcb
+-
+ #=- :  pcb
+-
+v : b
+! : c
+# : p
+  :  
+  :  
+-
+. : b
+! : c
+# : p
+  :  
+  :  
+-
+    ' :     b
+   /  :    c 
+  #   :   p  
+      :      
+-
+      :      
+   /' :    cb
+  #   :   p  
+      :      
+=
+; : c
 $ rooster-sleeps
- ,. ,  :  dd c 
-( \#)  : d dpd 
+   __    :    pp   
+ =(%,)   :  dpacp  
+   ""    :    pp   
 -
- ,. ^  :  dd c 
-( \#o> : d dpab
-=
-, ,  : d c 
-(#)  : dpd 
+      :      
+ .-.  :  ppp 
+ (;)  :  pcp 
+ '%'  :  pap 
+  "   :   d  
 -
-, ^  : d c 
-(#o> : dpab
+   __  :    pp 
+  (%,) :   pacp
+ /""   :  dpp  
+       :       
 =
-(#, : dpc
+<%) : dap
 -
-(#^ : dpc
+_ : p
+% : a
+" : d
+-
+ %) :  ap
+/   : d  
 =
-%, : pc
+<# : dp
+-
+# : p
+" : d
+-
+ # :  p
+'  : d 
+=
+; : p
 $ hen
-  '  :   c 
-\#o> : dpab
- "'  :  ww 
+ ._.    :  ppp   
+ {#)->  :  dppcb 
+ '"'    :  ppp   
 -
-  '  :   c 
-\#o> : dpab
- '"  :  ww 
+ ._.,   :  pppw  
+ {#)->  :  dppcb 
+ '"'    :  ppp   
+-
+ ._.    :  ppp   
+ {#)~-> :  dpppcb
+ '"''   :  pppw  
+-
+-._.    : wppp   
+ {#)->  :  dppcb 
+ '"'    :  ppp   
+-
+ ._.    :  ppp   
+ {#)->  :  dppcb 
+-'"'    : wppp   
+-
+  .   :   b  
+  !   :   c  
+ (#)  :  ppp 
+  "   :   d  
+      :      
+-
+  .   :   b  
+  !   :   c  
+'(#)  : wppp 
+  "   :   d  
+      :      
+-
+  '   :   b  
+  !   :   c  
+ (#)' :  pppw
+  "   :   d  
+      :      
+-
+  .   :   b  
+  !   :   c  
+ (#)  :  ppp 
+ '"   :  wd  
+      :      
+-
+  .   :   b  
+  !   :   c  
+ (#)  :  ppp 
+  "'  :   dw 
+      :      
+-
+    /. :     cb
+  (#)  :   ppp 
+  '"   :   dp  
+       :       
+-
+    /. :     cb
+ '(#)  :  wppp 
+  '"   :   dp  
+       :       
+-
+    /' :     cb
+  (#)  :   ppp 
+  '"'  :   dpw 
+       :       
+-
+    /. :     cb
+  (#)  :   ppp 
+ -'"   :  wdp  
+       :       
+-
+    /. :     cb
+  (#)  :   ppp 
+  '"   :   dp  
+   '   :    w  
 =
-\#' : dpc
+(#- : ppc
 -
-/#' : dpc
+(#' : ppc
+-
+, : c
+# : p
+-
+' : c
+# : p
+-
+  , :   c
+(#  : pp 
+-
+  ' :   c
+(#  : pp 
 =
-\o : dp
+o- : pc
 -
-/o : dp
+o' : pc
+-
+, : c
+o : p
+-
+' : c
+o : p
+-
+ , :  c
+o  : p 
+-
+ ' :  c
+o  : p 
+=
+: : p
+$ hen-pecks
+ ._.    :  ppp   
+ {#)~:. :  dpppcd
+ '"'    :  ppp   
+-
+  ;   :   c  
+  |   :   p  
+ (#)  :  ppp 
+  "   :   d  
+      :      
+-
+    /: :     pc
+  (#)  :   ppp 
+  '"   :   dp  
+       :       
+=
+(#. : ppc
+-
+. : c
+# : p
+-
+  . :   c
+(#  : pp 
+=
+o. : pc
+-
+. : c
+o : p
+-
+ . :  c
+o  : p 
+=
+: : p
+$ hen-sleeps
+   __   :    pp  
+  (#,)  :   ppcp 
+   ""   :    pp  
+-
+      :      
+  _   :   p  
+ (,)  :  pcp 
+ '"'  :  ppp 
+      :      
+-
+   _.  :    pp 
+  (,)  :   pcp 
+  '"   :   pp  
+       :       
+=
+(#) : ppp
 =
 o : p
-$ hen-pecks
-  '  :   c 
-\#o> : dpab
- "'  :  ww 
--
-     :     
-\#.  : dpa 
- "'o :  wwc
 =
-\#' : dpc
+: : p
+$ chick
+ o- :  pb
 -
-\#, : dpc
-=
-\o : dp
+ o. :  pb
 -
-\. : dp
+. : b
+o : p
+  :  
+-
+' : b
+o : p
+  :  
+-
+ o' :  pb
+-
+ c' :  pb
 =
 o : p
 -
 c : p
-$ hen-sleeps
- .-. :  ppp
-(##' : dppc
-=
-(#) : dpd
-=
-() : pp
-=
-o : p
-$ chick
-o' : pb
--
-o. : pb
-=
-o : p
--
-. : p
 =
 . : p
--
-, : p
 `;

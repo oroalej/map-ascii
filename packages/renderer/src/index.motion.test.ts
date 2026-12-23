@@ -1955,6 +1955,11 @@ describe('live motion preference', () => {
       const { agents } = atlas.getSurroundings();
       const rooster = agents.findIndex(({ fowl }) => fowl?.who === 'rooster');
       expect(agents[rooster]).toMatchObject({ kind: 'bird', fieldLabel: 'Rooster (simulated)' });
+      // The cells, by which the pointer finds him, have everybody in the same order.
+      const packed = vi.mocked(lifePass).mock.calls.at(-1)![6];
+      expect(packed.map(({ drawSeed }) => drawSeed)).toEqual(
+        agents.map(({ drawSeed }) => drawSeed),
+      );
       vi.spyOn(TapCapture, 'captureTap').mockImplementation(
         (_point, tap, _frame, _reads, _attachment, _current, done) => {
           done({ ...tap, agent: rooster });

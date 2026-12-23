@@ -23,7 +23,7 @@ export const FOWL_LABELS: Readonly<Record<Fowl['who'], string>> = {
 };
 
 export const CROWS = {
-  /** How long one stretches up for it, s, and then walks back into its day. */
+  /** How long one stretches its neck out for it, s, and then walks back into its day. */
   seconds: 1.9,
   back: 1.5,
   /** How long a hen looks up as she clucks, s; her rooster crows this long after. */
@@ -110,21 +110,41 @@ function yardsOf({ tile, life }: ChickenScene['tiles'][number]): Yard[] {
   return found;
 }
 
-/** What goes out from one that crows, on the side it faces: a few characters, ever thinner. */
-const crowing = (side: number) => (pen: Pen) => {
-  for (let i = 0; i < 3; i++) {
-    const t = (pen.age - 0.15 - 0.3 * i) / 0.9;
-    if (t < 0 || t >= 1) continue;
-    const across = Math.round(0.7 / pen.wide + 2 + 4 * t);
-    const color = faded(0xffe9a8, Math.floor(3 * t));
-    pen.mark(side < 0 ? '(' : ')', side * across, -1 - Math.round(1.4 * t), color, true);
-  }
-};
+/** The front of a sound that goes out over the ground, by its way: clockwise from facing right. */
+const FRONTS = ')/-\\(/-\\';
+/**
+ * What goes out from one that crows, over the ground ahead of its beak, the way it faces: arcs of a
+ * few characters, or of one from further away, ever thinner.
+ */
+const crowing =
+  ([east, south]: Perch['faces']) =>
+  ({ age, wide, tall, mark }: Pen) => {
+    const way = Math.atan2(south, east);
+    // Its drawing is no longer than so many characters, however close the map is.
+    const beak = Math.min(5.2, 1 + 1.2 / wide),
+      far = Math.min(4, 2.4 / wide);
+    for (let i = 0; i < 3; i++) {
+      const t = (age - 0.15 - 0.4 * i) / 0.9;
+      if (t < 0 || t >= 1) continue;
+      const color = faded(0xffe9a8, Math.floor(3 * t));
+      for (const aside of wide < 0.9 ? [-0.55, 0, 0.55] : [0]) {
+        const angle = way + aside;
+        const out = beak + far * t;
+        const front = FRONTS[(Math.round((4 * angle) / Math.PI) + 8) % 8]!;
+        const across = Math.round(out * Math.cos(angle)),
+          down = Math.round((out * Math.sin(angle) * wide) / tall);
+        mark(t < 0.67 ? front : '.', across, down, color, true);
+      }
+    }
+  };
 
 export class Chickens {
   /** All in the loaded tiles, and those last drawn, by their `drawSeed`. */
   private yards: Yard[] = [];
   private drawn = new Map<number, { yard: Yard; i: number; perch: Perch }>();
+  private joined: VisibleAgent[] = [];
+  /** Whom they followed when they were last packed, and that list. */
+  private packed: { after: VisibleAgent[]; all: VisibleAgent[] } | undefined;
   private calls: Call[] = [];
   /** How far they have come together, 0-1, and when that was. */
   private gathered = 0;
@@ -159,7 +179,7 @@ export class Chickens {
     this.calls = this.calls.filter(({ to }) => now < to + 1000 * CROWS.back);
 
     this.drawn.clear();
-    const joined: VisibleAgent[] = [];
+    const joined: VisibleAgent[] = (this.joined = []);
     const [west, south, east, north] = bounds;
     for (const yard of this.yards) {
       const { ground } = yard;
@@ -189,6 +209,23 @@ export class Chickens {
     // The smallest first, so that a rooster is never under his hens.
     return joined.length ? [...agents, ...joined.reverse()] : agents;
   }
+  /**
+   * The same ones after the agents of the simulation's answer, for the cells, which say whom the
+   * pointer is on (life/draw.ts): there each is a cat, on the ground and about as large. It is a new
+   * list only with another answer, or once others are on the screen, so nothing is packed in between.
+   */
+  pack(agents: VisibleAgent[]): VisibleAgent[] {
+    const { joined, packed } = this;
+    const known =
+      packed?.after === agents &&
+      packed.all.length === agents.length + joined.length &&
+      joined.every(({ drawSeed }, i) => packed.all[agents.length + i]!.drawSeed === drawSeed);
+    if (known) return packed.all;
+    const cats = joined.map((one) => ({ ...one, kind: 'cat' as const }));
+    const all = cats.length ? [...agents, ...cats] : agents;
+    this.packed = { after: agents, all };
+    return all;
+  }
 
   /** What a click makes of one of them: it stops where it is, and then catches up with its day. */
   private called(yard: Yard, i: number, perch: Perch, now: number): Perch {
@@ -212,10 +249,10 @@ export class Chickens {
     this.show([
       {
         at: ground.from([x, -y]),
-        seconds: 1.7,
-        layer: 'over',
+        seconds: CROWS.seconds,
+        layer: 'ground',
         key: `crow/${seed}`,
-        draw: crowing(faces[0] < 0 ? -1 : 1),
+        draw: crowing(faces),
       },
     ]);
   }
@@ -303,7 +340,8 @@ export class Chickens {
   }
 
   clear() {
-    this.calls.length = 0;
+    this.calls.length = this.joined.length = 0;
+    this.packed = undefined;
     this.drawn.clear();
     this.clicks = 0;
     this.rested = this.clicked = -Infinity;
