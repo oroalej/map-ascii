@@ -560,3 +560,27 @@ For the balut vendor, set the Time to 22:00 (or 18:00 from September to April, w
 For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot here in every month, and only the live wind brings showers. Click the cart: four or five children run over at `/naga?lat=13.609874&lng=123.173194&z=19`, and four at `/naga?lat=13.619336&lng=123.176378&z=19`. It stays hot until 14:30 where the sun is 45° up that long, so in December until about 13:25, and from February to September all the while. With the Time on Live before noon or later in the afternoon the bell rings and one child comes, or nobody.
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
+
+## Street works
+
+The pack's `life.works` has a garbage round from 05:00 to 11:00 and road repairs from 07:00 to 17:00 (SPEC §4 "Street works"). Both are illustrative simulations, not the city's collection schedule or a record of real projects.
+
+- **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
+- **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+
+With `share` 0.42 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 63% of days, two on 33% and none on 4%, never three (120 days from December 24, 2026, in the simulation).
+
+For owner review in `pnpm dev`, one place for each day, in today's city. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
+
+| Day | Where |
+| --- | --- |
+| December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
+| December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
+| December 26 | `/naga?lat=13.62346&lng=123.18024&z=19` |
+| December 27 | `/naga?lat=13.62505&lng=123.18864&z=19` |
+| December 28 | `/naga?lat=13.62304&lng=123.18192&z=19` |
+| December 29 | `/naga?lat=13.62344&lng=123.18031&z=19` |
+| December 30 | `/naga?lat=13.62654&lng=123.18275&z=19` |
+| December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
+| January 1, 2027 | `/naga?lat=13.62375&lng=123.18789&z=19` |
+| January 2 | `/naga?lat=13.62505&lng=123.18864&z=19` |
