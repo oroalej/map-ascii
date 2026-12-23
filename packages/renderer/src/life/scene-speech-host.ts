@@ -123,6 +123,7 @@ export class SceneSpeechHost {
       const tryAmbient = (owner: Mover | Gatherer) => {
         if (
           ('seasonal' in owner && owner.seasonal) ||
+          ('buys' in owner && owner.buys) ||
           !visible(owner) ||
           (env?.rain ?? 0) >= MOMENTS.rain
         )

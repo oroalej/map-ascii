@@ -40,6 +40,9 @@ const MOODS = {
   driver: ['honk', 'impatient', 'angry', 'furious'],
 } as const satisfies Record<string, readonly EmojiMood[]>;
 
+/** A street vendor asked to call does so again and again, and only finds it funny. */
+export const HAILED = ['happy', 'playful', 'silly', 'silly'] as const satisfies EmojiMood[];
+
 /** What shows on someone of this `temper`. In the road, nobody just looks askance. */
 export function takesIt(who: keyof typeof MOODS, temper: number, inRoad = false): TapReply {
   const moods = MOODS[who];
