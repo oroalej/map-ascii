@@ -170,7 +170,7 @@ describe('moments through the simulation', () => {
   });
   it('removes balls when a player is culled, and never spends existing visible capacity', () => {
     const f = fixture();
-    for (let i = 0; i < 8; i++) f.step();
+    for (let i = 0; i < 14; i++) f.step();
     expect(f.world.visible(21, levels, f.center).some((a) => a.prop === 'ball')).toBe(true);
     expect(f.world.visible(21, levels, f.center, undefined, undefined, 1, 0)).toEqual([]);
     f.players[0]!.rank = 0.9;
@@ -182,7 +182,7 @@ describe('moments through the simulation', () => {
   });
   it('counts groups as records and keeps train/procession exemptions when admitting a ball', () => {
     const f = fixture();
-    for (let i = 0; i < 8; i++) f.step();
+    for (let i = 0; i < 14; i++) f.step();
     f.a.group = Array.from({ length: 6 }, () => ({ ...member }));
     const ordinary = f.world
       .visible(21, levels, f.center)

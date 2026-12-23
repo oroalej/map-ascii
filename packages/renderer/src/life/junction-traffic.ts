@@ -2,6 +2,7 @@ import { metricFrame } from './frames';
 import { VEHICLES } from './vehicles';
 import { COS20, JUNCTION, kinematicsOf } from './config';
 import { cruise } from './driving';
+import { accelShare, hasTemperament } from './temperament';
 import type { JunctionTable, Movement } from './junctions';
 import type { Mover, TileLife } from './simulate';
 
@@ -153,7 +154,7 @@ export class JunctionTraffic {
         v = Math.max(0, (m.v ?? m.speed) / life.perMeter),
         // Dry derived cruise is conservative in rain; observed velocity covers deceleration.
         speed = Math.max(v, cruise(m, false) / life.perMeter),
-        accel = kinematicsOf(m.vehicle).accel,
+        accel = kinematicsOf(m.vehicle).accel * (hasTemperament(m) ? accelShare(m) : 1),
         accelerating = (speed - v) / accel,
         acceleratingDistance = ((v + speed) * accelerating) / 2;
       if (speed > 0 && distance > 0)

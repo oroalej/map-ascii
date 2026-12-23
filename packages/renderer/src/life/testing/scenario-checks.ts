@@ -15,7 +15,7 @@ export function valid(world: LifeWorld) {
       assert.ok([m.x, m.y, m.hx, m.hy].every(Number.isFinite), 'non-finite position');
     }
     const queued = new Set<Mover>();
-    for (const site of tile.scenes.sites) {
+    for (const site of [...tile.scenes.sites, ...tile.scenes.errands.doors]) {
       const seats = new Set<number>();
       for (const m of site.queue) {
         assert.equal(queued.has(m), false, 'duplicate reservation');
@@ -45,7 +45,7 @@ export function valid(world: LifeWorld) {
       if (visit.returnPending || ['return', 'board', 'aboard'].includes(visit.state))
         assert.equal(queued.has(m), false, 'released visit still reserves a queue slot');
       else assert.equal(queued.has(m), true, 'active visit must reserve a seat, including shade');
-      assert.equal(tile.scenes.hidden(m), visit.state === 'aboard');
+      assert.equal(tile.scenes.hidden(m), ['aboard', 'inside'].includes(visit.state));
     }
     for (const m of tile.scenes.services.keys())
       assert.ok(tile.movers.includes(m), 'orphan service');

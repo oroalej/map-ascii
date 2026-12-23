@@ -1,4 +1,6 @@
 import { metersPerUnit } from '../../raster/geometry';
+import { expect } from 'vitest';
+import { DRIVER } from '../config';
 import { LifeBuilder, LifeLine } from '../geometry';
 import { TileLife, type LifeEnv, type Mover } from '../simulate';
 import { left } from './continuity';
@@ -51,5 +53,15 @@ export function driveMover(life: TileLife, x = 1000, speed = 8, rank = 0.3): Mov
 
 export const driveStep = (life: TileLife, rain = 0, env: Omit<LifeEnv, 'rain'> = {}) =>
   life.step(0.1, undefined, undefined, undefined, { ...env, rain });
+
+/** `v` is a free driver's: the full pace, less at most the slow sag of `DRIVER.drift`. */
+export function expectCruising(v: number, pace: number) {
+  expect(v / pace).toBeLessThanOrEqual(1 + 1e-9);
+  expect(v / pace).toBeGreaterThanOrEqual(1 - DRIVER.drift.depth[1] - 1e-9);
+}
+
+/** The quickest launch a craft's drivers ask for, m/s². */
+export const quickest = (craft: string, accel: number) =>
+  accel * (DRIVER.accel[craft] ?? DRIVER.accel.default!)[1];
 
 export const driveStreams = (life: TileLife) => life as unknown as { rushRng: () => number };

@@ -1,12 +1,21 @@
 import { expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld, TileLife, type Mover, type Walker, type WorldGroundGuard } from './simulate';
+import { expectCruising } from './testing/driving';
 import { worldTiles } from './testing/scenarios';
 import { tileToLngLat, metersPerUnit } from '../raster/geometry';
 import { JunctionTable } from './junctions';
 import { packLife } from './draw';
 import { themes } from '../theme';
-import { FOLLOW, WALK_RECOVERY, ROAD_AVOID, PEDESTRIAN, RECOVERY, activityLevels } from './config';
+import {
+  FOLLOW,
+  WALK_RECOVERY,
+  ROAD_AVOID,
+  PEDESTRIAN,
+  RECOVERY,
+  TURN_AROUND,
+  activityLevels,
+} from './config';
 import { VEHICLES } from './vehicles';
 import { snapshotMover, restoreMover } from './mover-pose';
 import { bodiesOverlap, PolygonIndex } from './occupancy';
@@ -141,7 +150,7 @@ it('clears transient blockage after a mapped dead-end turn without a false recov
   }
   expect(turned).toBe(true);
   expect((anchor - car.x) / pm).toBeGreaterThan(100);
-  expect(car.v! / pm).toBeCloseTo(5);
+  expectCruising(car.v!, 5 * pm);
 });
 
 it('walks away from a returned scene before reconciling a refused final facing', () => {
@@ -671,7 +680,8 @@ it.each([false, true])(
       return false;
     });
     expect(reversed).toBe(true);
-    expect(m).toEqual({ ...before, waiting: 4 + 1 / 30 });
+    // Only the wait, and the pace they set off with, have changed.
+    expect(m).toEqual({ ...before, v: expect.any(Number) as number, waiting: 4 + 1 / 30 });
     expect(m.group).toEqual(slots);
     expect(m.group).toBe(before.group);
   },
@@ -699,7 +709,8 @@ it('leaves a social facing pose without moving rear members into a wall', () => 
     travel = (m.x - 1000) / pm - 70;
   after.forEach((b, i) => {
     expect(b.x - before[i]!.x).toBeCloseTo(travel);
-    expect(b.y - before[i]!.y).toBeCloseTo(0);
+    // The company moves as one: only by its leader's way across the path.
+    expect(b.y - before[i]!.y).toBeCloseTo(m.avoid ?? 0);
   });
 });
 
@@ -1355,7 +1366,11 @@ it.each([30, 60])(
   'backs away before reversing beside a physical wall with bounded steps at %s Hz',
   (rate) => {
     const { world, life } = fixture(LifeLine.path, 3, false, (b) => {
-      b.area('blocked', rectangle(1000 + 70.46 * pm, 2048 - 5 * pm, 1000 + 73 * pm, 2048 + 5 * pm));
+      // A millimetre nearer than the slowest pace's half step at 60 Hz.
+      b.area(
+        'blocked',
+        rectangle(1000 + 70.459 * pm, 2048 - 5 * pm, 1000 + 73 * pm, 2048 + 5 * pm),
+      );
     });
     const m = mover('person', 70, 1);
     m.waiting = 4;
@@ -1375,7 +1390,8 @@ it.each([30, 60])(
       expect(
         Math.hypot(after[i]!.x - before[i]!.x, after[i]!.y - before[i]!.y),
       ).toBeLessThanOrEqual(m.speed / pm / rate + 1e-8);
-    for (let frame = 0; frame < 5 * rate; frame++)
+    // Once clear of the wall they turn where they stand, and then walk off.
+    for (let frame = 0; frame < (5 + TURN_AROUND.seconds) * rate; frame++)
       world.step(1 / rate, undefined, 17, undefined, undefined, undefined, 2.9);
     expect(m.waiting).toBe(0);
     expect((m.x - 1000) / pm).toBeLessThan(65);

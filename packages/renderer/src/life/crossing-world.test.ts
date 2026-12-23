@@ -73,10 +73,13 @@ it('retains occupied adult and child slots when a fresh destination inherits gua
   world.sync([signalizedCrossingEntry()]);
   const { life, m } = seedSignalizedCrossing(world);
   (life as unknown as { walkerRng: () => number }).walkerRng = () => 1;
-  m.group!.push({ ...m.group![0]!, figure: 'child', lateral: 1.2 });
+  // Walking each on the side of their own slot, only the child leaves the child's slot.
+  m.group!.push({ ...m.group![0]!, figure: 'child', lateral: -1.2 });
+  m.laneHeld = Infinity;
   let transferred = false;
   for (let i = 0; i < 2400; i++) {
     world.step(0.02, undefined, 19, undefined, undefined, { rain: 0 }, 0.9);
+    if (m.from === 3 && !m.crossingWait) m.avoid = 0.45;
     const wait = m.crossingWait?.waiting;
     if (!wait?.releasing || !world.crossingReservations.claim(wait.owner)?.slots.length) continue;
     const destination = new TileLife(life.tile, structuredClone(life.geo), 2);

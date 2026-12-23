@@ -16,6 +16,7 @@ import { UMBRELLA_MOTION } from './config';
 /** Walking or seated people, a child, an umbrella, or a paddler with their paddle. */
 export type CarrierFigure = 'pole-buckets' | 'basket' | 'head-tray' | 'chest-tray';
 export type PersonFigure = 'adult' | 'child' | 'umbrella' | 'rower' | 'seated' | CarrierFigure;
+/** `hail`: an arm out to the road, waving down a ride. */
 export type PersonPose = 'attentive' | 'gesture' | 'hail';
 
 /**
@@ -44,7 +45,7 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
-  /** Grey, with a cane; or with a cap and a bag of tools. */
+  /** Grey, with a cane; or with a cap and a bag of tools (life/walker-kinds.ts). */
   kind?: 'elder' | 'worker';
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
@@ -530,7 +531,9 @@ export function figureGlyph(
   stage?: 0 | 1,
 ): string {
   if (isCarrier(figure)) figure = 'adult';
-  return byKey.get(keyOf({ figure, across, frame, ...at, stroke, heading, pose, stage }))!;
+  return byKey.get(
+    keyOf({ figure, across, frame, ...at, stroke, heading, pose: masterPose(pose), stage }),
+  )!;
 }
 
 /** Which figure a glyph draws, if it is one. */

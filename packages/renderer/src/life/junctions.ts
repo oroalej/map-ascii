@@ -218,6 +218,14 @@ export class JunctionIndex {
     }
   }
 
+  /** Whether a point `along` a road (tile units) is within `reach` of a junction's box on it. */
+  near(line: number, along: number, reach: number): boolean {
+    for (const j of this.lines.get(line) ?? [])
+      for (const arm of j.arms)
+        if (arm.line === line && Math.abs(arm.along - along) < j.radius + reach) return true;
+    return false;
+  }
+
   /** Seed footprints must enter every box through arbitration, including ordinary junctions. */
   canSpawnVehicle(m: Mover): boolean {
     if (this.internalLines.has(m.line)) return false;

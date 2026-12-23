@@ -71,6 +71,7 @@ for (const [seed, remoteEvent] of [
         d: site.x - 10,
         pause: 0,
         rank: 0,
+        avoid: 0,
         speed: 1.5 * tile.perMeter,
       });
       p.group = [{ ...p.group![0]!, lateral: 0, back: 0 }];

@@ -2,7 +2,14 @@ import { expect, it } from 'vitest';
 import { FOLLOW, kinematicsOf } from './config';
 import { cruise } from './driving';
 import { LifeLine } from './geometry';
-import { driveMover, driveRoad, driveStep, driveStreams } from './testing/driving';
+import {
+  driveMover,
+  driveRoad,
+  driveStep,
+  driveStreams,
+  expectCruising,
+  quickest,
+} from './testing/driving';
 import { makeScenario, worldTiles } from './testing/scenarios';
 import { VEHICLES } from './vehicles';
 import { continuityMover } from './testing/continuity';
@@ -19,10 +26,10 @@ it('eases to wet cruise and back within the existing acceleration and braking bo
         kinematicsOf('car').maxBrake * life.perMeter * 0.1 + 1e-8,
       );
       expect(m.v! - before).toBeLessThanOrEqual(
-        kinematicsOf('car').accel * life.perMeter * 0.1 + 1e-8,
+        quickest('car', kinematicsOf('car').accel) * life.perMeter * 0.1 + 1e-8,
       );
     }
-    expect(m.v).toBeCloseTo(cruise(m, !!rain), 8);
+    expectCruising(m.v!, cruise(m, !!rain));
   }
   expect(life.motionStats.hardCaps).toBe(0);
 });
