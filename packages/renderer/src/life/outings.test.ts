@@ -3,6 +3,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
+import type { FootWorld } from './on-foot';
 import { OUTINGS, type Outing, type OutingState, type OutingStop } from './outings';
 import { LifeWorld, type LifeTile, type Mover, type TileLife } from './simulate';
 import { left } from './testing/continuity';
@@ -156,6 +157,15 @@ describe('a neighbor with a bag', () => {
     expect([how.state, west < 290]).toEqual(['over', true]);
   });
 
+  it('squeezes through where there is room for them, but none to turn', () => {
+    town();
+    const canIdle = life.canIdle.bind(life);
+    life.canIdle = (g, least) => canIdle(g, least) && Math.abs(g.y / pm - 210) > 0.5;
+    const how = world.outings.send(neighbor());
+    finish(how);
+    expect([how.state, how.stop, how.bag]).toEqual(['over', 0, false]);
+  });
+
   it('doesn’t come out where walls are all round, or only the street leads there', () => {
     town([290, 208, 40, 1], [290, 209, 1, 20], [329, 209, 1, 20], [290, 229, 40, 1]);
     const inside = world.outings.send(neighbor());
@@ -172,6 +182,9 @@ describe('a neighbor with a bag', () => {
     run(4, () => how.y < 214);
     const canIdle = life.canIdle.bind(life);
     life.canIdle = (g, least) => canIdle(g, least) && g.y / pm > 210;
+    const { onFoot } = world as unknown as { onFoot: FootWorld };
+    const open = onFoot.open.bind(onFoot);
+    onFoot.open = (tile, p, ...how) => open(tile, p, ...how) && p.y > 210;
     const time = finish(how, () => {
       if (how.out) expect([how.bag, how.y > 209.5]).toEqual([true, true]);
     });

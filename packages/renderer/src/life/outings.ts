@@ -451,10 +451,11 @@ export class Outings {
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
       if (went === 'squeezed') {
         guard.remove(person);
-        // Not even then into the street, or a crew through a car.
+        // Not even then into the street, but for a shoulder, nor one of a crew through a car.
+        const fits = (g: Gatherer) => life.canIdle(g) || this.fits(life, g);
         const legal = crew
           ? !seen || this.inStreet(life, person, true)(was)
-          : life.canIdle(person) || !life.canIdle(was);
+          : fits(person) || !fits(was);
         if (!legal) Object.assign(person, was);
       }
       if (goes && walk.next === corner + 1) trip.trail.push(walk.path[corner]!);
@@ -550,6 +551,10 @@ export class Outings {
       outing.life.releaseGatherer(walk.person);
   }
 
+  /** Whether they are on ground where they may be, without room to spare. */
+  private fits(life: TileLife, person: Gatherer, street = false) {
+    return this.world.open(life, scaled(person, 1 / life.perMeter), OUTINGS.room.body, street);
+  }
   /** Whether one of a crew would walk right into someone else who is out. */
   private crowded(person: Gatherer, at: Point, before?: Point) {
     for (const { walk, how } of this.trips.values()) {
@@ -573,13 +578,12 @@ export class Outings {
       bodies.push(body);
       if (!press && way) bodies.push({ ...body, x, y, length: body.length + way });
     }
-    const open = (p: Point) => this.world.open(life, p, OUTINGS.room.body, true);
     return (was: Gatherer) => {
       const [at, before] = [scaled(person, 1 / perMeter), scaled(was, 1 / perMeter)];
       return (
         !bodies.some((body) => hits(at, body) && !hits(before, body)) &&
         (press || !this.crowded(person, at, before)) &&
-        (open(at) || !open(before))
+        (this.fits(life, person, true) || !this.fits(life, was, true))
       );
     };
   }
