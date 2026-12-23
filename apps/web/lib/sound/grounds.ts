@@ -109,7 +109,8 @@ export function groundLoops(
   const hour = s.minutes / 60;
   const { schedules, videoke } = local;
   const close = ramp(15, 18.5, s.zoom);
-  const homes = close * homely(s);
+  // No radio, no videoke and no mall without power.
+  const homes = s.dark ? 0 : close * homely(s);
   const houses = spread(s, ['building']).pan;
   const school = spread(s, ['building_school']);
   const campus = close * Math.sqrt(clamp(6 * school.share));
@@ -121,7 +122,7 @@ export function groundLoops(
     close *
     fade(church.level) *
     (!s.replay && atService(s, schedules) ? singing(HYMNS, seconds) : 0);
-  const indoors = Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
+  const indoors = s.dark ? 0 : Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
   return [
     ['homes', homes, houses],
     // One house in the neighborhood has the machine out, and keeps it down during a service; the

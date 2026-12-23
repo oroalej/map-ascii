@@ -164,6 +164,15 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
   });
 
+  it('runs the hum of a block down as it goes dark, and up again, without a hiss', () => {
+    const lower = (name: SoundName, from: number) =>
+      level(sound(name), 60, from, 0.15) > level(sound(name), 118, from, 0.15);
+    expect([lower('clunk', 0.35), lower('clunk', 0.75)]).toEqual([false, true]);
+    expect([lower('hum', 0.05), lower('hum', 0.6)]).toEqual([true, false]);
+    for (const [name, take] of all(['ballast', 'clunk', 'hum', 'aww']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+  });
+
   it('rings the basketball at the note of the air inside it', () => {
     const ring = (f: number) => level(sound('bounce'), f, 0.03, 0.08);
     expect(ring(950)).toBeGreaterThan(4 * ring(1230));

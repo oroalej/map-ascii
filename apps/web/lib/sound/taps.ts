@@ -120,7 +120,7 @@ export function answer(
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
-  if (tap.kind === 'lamp' || tap.kind === 'outage') return [];
+  if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
@@ -162,6 +162,16 @@ export function answer(
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }
   return [{ name: 'greeting', rate }];
+}
+
+/** A streetlight that is switched, or a brownout that begins or ends, and what the neighbors say. */
+function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer[] {
+  if (tap.kind === 'lamp')
+    return [{ name: 'lampSwitch' }, ...(tap.on ? [{ name: 'ballast', after: 0.05 } as const] : [])];
+  const voices: Answer = tap.on
+    ? { name: 'aww', after: 0.35 }
+    : { name: 'cheer', gain: 0.6, after: 0.6 };
+  return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
 }
 
 /** How a vehicle, a train or an animal answers, by how it took the click. */
