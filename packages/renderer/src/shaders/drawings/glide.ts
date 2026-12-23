@@ -110,7 +110,7 @@ void main() {
     ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
     ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
   }
-  vec3 color = texelFetch(u_movers, v_on.xy + cell, 0).rgb;
+  vec3 color = flashed(texelFetch(u_movers, v_on.xy + cell, 0).rgb);
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

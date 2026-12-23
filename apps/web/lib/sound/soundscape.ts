@@ -10,6 +10,7 @@ import { Player } from './player';
 import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
 import { Flights } from './flights';
+import { Thunder } from './thunder';
 import { closeness, fade, hearFrom, nearness } from './view';
 import { Walkers } from './walkers';
 import { Bats, Frogs, Hush, Swarms, type Cry } from './wild';
@@ -187,6 +188,7 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const flights = new Flights();
+  const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
@@ -267,6 +269,17 @@ export function startSoundscape(
       player.play(name, level, delay, rate, take);
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
+    // Whoever looks away before it comes doesn't hear it later.
+    for (const { name, level, delay, rate, take } of thunder.step(s))
+      player.play(
+        name,
+        level,
+        delay,
+        rate,
+        take,
+        undefined,
+        player.answerOf(`strike ${s.strike!.id}`, true),
+      );
     bats.step(s, now / 1000).forEach(cry);
     // Made ahead of time, or the first split would be heard late.
     if (s.swarms.length) player.prepare('flockRush');

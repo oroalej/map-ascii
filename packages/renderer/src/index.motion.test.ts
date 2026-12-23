@@ -92,6 +92,7 @@ import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
+import { LIGHTNING, strikeAt } from './life/lightning';
 import { showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
@@ -616,7 +617,7 @@ describe('live motion preference', () => {
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
     expect(atlas.isShowering()).toBe(true);
-    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, storm: false });
+    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
     expect(gust).toBeLessThanOrEqual(1);
@@ -655,7 +656,6 @@ describe('live motion preference', () => {
     atlas.setLife({ wind: 'storm' });
     for (const seconds of [82, 90]) at(seconds);
     expect(at(95).rain).toBe(1);
-    expect(atlas.getSurroundings().storm).toBe(true);
     expect(atlas.isShowering()).toBe(false);
     // With reduced motion the picture is a dry one at once, and stays so.
     atlas.setLife({ wind: 'live' });
@@ -667,6 +667,94 @@ describe('live motion preference', () => {
     // No showers in the pack, no showers on the map.
     await open({ climate: { wind: [], default: { from: 90, strength: 'calm' }, source: 'test' } });
     expect(at(60)).toMatchObject({ rain: 0, wet: 0 });
+  });
+
+  it("lights the characters in a storm's lightning, and only while someone watches it", async () => {
+    const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
+    const { seed } = skyAnchor(bounds);
+    const climate: ClimateConfig = {
+      wind: [],
+      default: { from: 90, strength: 'calm' },
+      source: 'test',
+      showers: { rainyDays: Array<number>(12).fill(28), source: 'test' },
+    };
+    const passing = (ms: number) =>
+      showerAt(new Date(ms), seed, () => showerChance(climate.showers, 11))?.rain;
+    // A strike at its brightest, while a shower passes.
+    let clock = Date.UTC(2026, 10, 5);
+    while (!passing(clock)) clock += 1000;
+    while ((strikeAt(clock, seed)?.since ?? 1) > 0.01) clock += 5;
+    clock += 1000 * LIGHTNING.rise;
+    expect(passing(clock)).toBeGreaterThan(0);
+    atlas.destroy();
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds,
+      initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+      minZoom: 7,
+      year: 2026,
+      timezone: 'Asia/Manila',
+      lifeWorker: false,
+      life: { time: 1320, wind: 'storm' },
+      now: () => new Date(clock),
+      climate,
+    });
+    await vi.dynamicImportSettled();
+    let at = 100;
+    const flash = () => {
+      draw((at += 100));
+      return vi.mocked(asciiPass).mock.calls.at(-1)![4].flash;
+    };
+    const lit = flash();
+    expect(lit).toBeGreaterThan(0.5);
+    // Its thunder is told of too, for as long as the storm lasts.
+    const strike = strikeAt(clock, seed);
+    expect(atlas.getSurroundings().strike).toEqual(strike);
+    // By day it is weaker, and from high up there is none.
+    atlas.setLife({ time: 720 });
+    expect(flash()).toBeCloseTo(lit * (1 - LIGHTNING.day), 2);
+    atlas.setLife({ time: 1320 });
+    atlas.setCamera({ zoom: 12 });
+    expect(flash()).toBe(0);
+    atlas.setCamera({ zoom: 18 });
+    // Only a storm has lightning, not a shower or any other wind.
+    for (const [wind, shower] of [
+      ['live', true],
+      ['breeze', false],
+    ] as const) {
+      atlas.setLife({ wind });
+      expect(flash()).toBe(0);
+      expect(atlas.isShowering()).toBe(shower);
+      expect(atlas.getSurroundings().strike).toBeUndefined();
+    }
+    atlas.setLife({ wind: 'storm' });
+    atlas.setFocus({ classes: ['park'], life: [] });
+    expect(flash()).toBe(0);
+    atlas.setFocus(null);
+    expect(flash()).toBe(lit);
+    // Whoever looks away in the middle of it leaves a dark map behind, not a pale one.
+    visibility.watched = false;
+    visibility.changed!(false);
+    const draws = vi.mocked(asciiPass).mock.calls.length;
+    expect([flash(), flash()]).toEqual([0, 0]);
+    expect(vi.mocked(asciiPass)).toHaveBeenCalledTimes(draws + 1);
+    expect(atlas.getSurroundings().strike).toEqual(strike);
+    visibility.watched = true;
+    visibility.changed!(true);
+    expect(flash()).toBe(lit);
+    // The dogs are told of its thunder once that comes.
+    const step = vi.spyOn(LifeWorld.prototype, 'step');
+    const thunder = (seconds: number) => {
+      clock += 1000 * seconds;
+      flash();
+      clock -= 1000 * seconds;
+      return step.mock.calls.at(-1)![5]!.thunder;
+    };
+    expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    expect(flash()).toBe(lit);
+    atlas.setReducedMotion(true);
+    expect(flash()).toBe(0);
+    expect(atlas.getSurroundings().strike).toBeUndefined();
   });
 
   it('has no mist without the pack key', async () => {
@@ -1079,6 +1167,8 @@ describe('live motion preference', () => {
       year: 2026,
       life: { time: 720, wind: 'storm' },
       lifeHoverPause: 'all',
+      // Between two strikes of its lightning.
+      now: () => new Date('2026-06-01T04:00:00Z'),
     });
     await vi.dynamicImportSettled();
   });

@@ -290,6 +290,20 @@ it('ends what is left of an answer when the same one is clicked again, or nobody
   stop();
 });
 
+it('follows a strike with its thunder, which nobody hears later once they looked away', async () => {
+  s = { ...s, rain: 0, strike: { id: 1, since: 0.1, far: 0, side: 0, thunder: 1.5, twice: false } };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(1);
+  const [peal] = context.sources;
+  expect(peal!.stop).not.toHaveBeenCalled();
+  s = { ...s, watched: false };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(peal!.stop).toHaveBeenCalled();
+  stop();
+});
+
 it('ends the hum of a lamp that is switched off again, or whose block goes dark', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

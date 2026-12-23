@@ -179,16 +179,16 @@ it('hears a little cloud softer than the rain itself, the nearer the louder, and
     expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
 });
 
-it('storms with thunder and rain on roofs, and keeps cicadas and geckos to their hours', () => {
+it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () => {
   const town = ground({ building: 0.4, trees: 0.2 });
-  const storm = scene({ ...town, rain: 1, storm: true });
+  const storm = scene({ ...town, rain: 1 });
   expect(gain('tinRoof', storm)).toBeGreaterThan(0);
+  // Thunder comes with its lightning (thunder.ts), and not by chance.
   const stormy = calls(storm).map((c) => c.name);
-  expect(stormy).toContain('thunder');
-  for (const name of ['chirp', 'kids', 'broom'] as const) expect(stormy).not.toContain(name);
+  for (const name of ['thunder', 'chirp', 'kids', 'broom'] as const)
+    expect(stormy).not.toContain(name);
   // A passing shower is no storm, and drums as hard as it rains.
   const shower = scene({ ...town, rain: 0.6 });
-  expect(calls(shower).map((c) => c.name)).not.toContain('thunder');
   for (const name of ['rain', 'tinRoof'] as const) {
     expect(gain(name, shower)).toBeGreaterThan(0);
     expect(gain(name, shower)).toBeLessThan(gain(name, storm));
