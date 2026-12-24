@@ -1008,7 +1008,7 @@ export class Mayas implements Crew {
     const swing =
       age >= 0 && age < WOBBLE.s ? Math.sin(TAU * WOBBLE.rate * age) * (1 - age / WOBBLE.s) : 0;
     const lean = swing > 0.25 ? 1 : swing < -0.25 ? 2 : 0;
-    const drawn: Drawn[] = [{ figure: bar, step: lean, colors: [paint, COLORS.wood] }];
+    const drawn: Drawn[] = [{ figure: bar, step: lean, colors: [paint, COLORS.wood], tall: 1.6 }];
     if (wide < RAGS.room) {
       const blows = gust(place.lng, place.lat);
       const flies = blows > RAGS.flies;
