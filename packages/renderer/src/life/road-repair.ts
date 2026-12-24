@@ -433,8 +433,7 @@ export class RoadRepair {
     if (today === undefined || since === undefined || minutes === undefined) return this.clear();
     const { world, plans, crews } = this;
     this.time += dt;
-    // On the way to another month there may be a part of a day.
-    this.day = Math.floor(today);
+    this.day = today;
     this.since = since;
     this.hour = minutes / 60;
     this.progress = repairAt(this.hour, this.config.hours);

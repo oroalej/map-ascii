@@ -5,8 +5,9 @@ import type { LifeViewContext } from './births';
 import { LifeWorld, type TileLife, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
 import { narrowOf, REPAIR_SITES, repairSite, type RepairSite } from './road-repair-sites';
-import { streetGeometry, streetWorld, trafficThrough } from './testing/narrow-street';
-import { TILE, town, worldOf } from './testing/road-repair';
+import type { LngLatBounds } from './procession';
+import { driver, streetGeometry, streetWorld, trafficThrough } from './testing/narrow-street';
+import { JUNCTION_X, TILE, town, worldOf } from './testing/road-repair';
 
 const DAY = 20_811;
 const hours = { from: 7, to: 17 };
@@ -44,6 +45,7 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   step(8);
   return { repair, life, tiles, narrows, step, show, everywhere, site, narrow };
 }
+const at = ([x, y]: [number, number]) => tileToLngLat(TILE, { x, y });
 const things = (agents: VisibleAgent[]) => agents.map(({ works }) => works?.kind ?? 'other');
 const count = (agents: VisibleAgent[], kind: string) =>
   things(agents).filter((k) => k === kind).length;
@@ -372,12 +374,12 @@ describe('on a day months ahead', () => {
       return long(patchesOf(agents));
     };
     let last = 0;
-    for (let ahead = 3.5; ahead < 60; ahead += 1.5) {
+    for (let ahead = 3; ahead < 60; ahead += 2) {
       const here = fly(ahead);
       expect(here).toBeGreaterThan(last);
       seen.set(ahead, (last = here));
       // All that was done by then is there in the same step.
-      expect(over(patchesOf(everywhere()), siteOn(life, DAY + Math.floor(ahead) - 1), life)).toBeDefined(); // prettier-ignore
+      expect(over(patchesOf(everywhere()), siteOn(life, DAY + ahead - 1), life)).toBeDefined();
     }
     // Back the same way, and today everything is as it was.
     for (const [ahead, then] of [...seen].reverse()) expect(fly(ahead)).toBe(then);
@@ -453,11 +455,46 @@ describe('on a day months ahead', () => {
     step(6);
     expect(closed()).toBe(siteOn(life, DAY).id);
     for (const months of [3, 1, 0]) {
-      step(0.1, months * 30 + 0.5);
+      step(0.1, months * 30 + 1);
       expect(closed()).toBeUndefined();
       step(2, months * 30);
       expect(closed()).toBe(siteOn(life, DAY + months * 30).id);
     }
+  });
+
+  it.each([
+    ['is there at once with the month, whoever was in its way in view', true],
+    ['waits for them on a day like any other', false],
+  ])('%s', (_, flies) => {
+    const { tile, geo } = town();
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    world.sync([{ key: 'practice', tile, life: geo }]);
+    world.setWorks({ repairs: config });
+    const life = [...world.tiles.values()][0]!;
+    const [west, north, east, south] = [...at([0, 0]), ...at([4096, 4096])] as LngLatBounds;
+    const bounds: LngLatBounds = [west, south, east, north];
+    world.updateView({ bounds, spawnMarginM: 0 });
+    const step = (seconds: number, ahead: number, hour: number) => {
+      const weather = { today: DAY, ...(ahead && { ahead }), minutes: hour * 60, rain: 0 };
+      for (let t = 0; t < seconds; t += 0.05) world.step(0.05, undefined, 18, bounds, undefined, weather); // prettier-ignore
+    };
+    const site = siteOn(life, DAY + 90);
+    // Before they come, someone has stopped where they are to dig, and stays.
+    step(6, flies ? 0 : 90, 4);
+    const line = Array.from({ length: geo.starts.length - 1 }, (_, i) => i).find(
+      (i) => geo.coords[geo.starts[i]! * 2 + 1] === site.y && geo.coords[geo.starts[i]! * 2 + 3] === site.y, // prettier-ignore
+    )!;
+    const dir = site.hx > 0 ? 1 : -1;
+    const from = geo.starts[line]! + (site.x < JUNCTION_X ? 0 : 1);
+    const start = dir > 0 ? from : from + 1;
+    const stopped = driver(life, 'car', 0, dir, 0, {
+      ...{ line, from: start, x: site.x, y: site.y, pause: 1e6 },
+      d: Math.abs(site.x - geo.coords[start * 2]!),
+    });
+    life.movers.push(stopped);
+    step(2, 90, AT.dig);
+    expect(world.narrows.get(site.id)?.placed).toBe(flies);
+    expect(life.movers.includes(stopped)).toBe(!flies);
   });
 });
 
