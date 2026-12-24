@@ -475,17 +475,6 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     // A wide steel drum at each end, the driver between them; no lights.
     plan: ['DDBBBDD', 'DDBRBDD', 'DDBBBDD'],
   },
-  'hand-tractor': {
-    fine: FINE_PLANS['hand-tractor'],
-    height: 1,
-    length: 2.6,
-    width: 1,
-    speed: 0,
-    paints: [P.red, P.orange, P.blue],
-    mini: ['▪', '▪'],
-    // Handles trailing to the farmer, the engine on two wide wheels in front; no lights.
-    plan: ['D....DD.', '.DDBBBBB', 'D....DD.'],
-  },
   rescueboat: {
     // Drawn with whoever is aboard, at any size (drawings/rescue-boat.ts).
     height: 0.6,
@@ -497,6 +486,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     // Three benches in an open hull, pointed at the bow.
     plan: ['.BBBBBB..', 'BADRDADBH', '.BBBBBB..'],
     fine: FINE_PLANS.rescueboat,
+  },
+  'hand-tractor': {
+    fine: FINE_PLANS['hand-tractor'],
+    height: 1,
+    length: 2.6,
+    width: 1,
+    speed: 0,
+    paints: [P.red, P.orange, P.blue],
+    mini: ['▪', '▪'],
+    // Handles trailing to the farmer, the engine on two wide wheels in front; no lights.
+    plan: ['D....DD.', '.DDBBBBB', 'D....DD.'],
   },
 };
 
