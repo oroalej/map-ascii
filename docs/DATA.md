@@ -271,6 +271,16 @@ City {                           // cities/<slug>/city.json
       worship: [number, number][]; hospital: [number, number][]; station: [number, number][];
       source: string;
     };
+    // An evening at home, which lights the houses one by one (SPEC.md §4 "Evening at home"). Without
+    // it they go by `windows.home`. Shares of all homes by the hour from 12 to 36 (25 is 01:00): by
+    // when so many are home, in bed, and up again; none of these may fall. `dinner` is when the first
+    // and the last sit down to it, `tv` the share of the lit homes whose television is on.
+    // Renderer-only, no tile rebuild.
+    evening?: {
+      home: [number, number][]; bed: [number, number][]; rise: [number, number][];
+      dinner: [number, number]; tv: [number, number][];
+      source: string;
+    };
     parking?: { lot: [number, number][]; centre: [number, number][]; home: [number, number][]; source: string };
     flyways?: { species: "egret" | "bat"; roost: [number, number]; bearings: number[]; distance_m: number; dusk: [string, string]; dawn: [string, string]; source: string }[];
     dismissal?: { source: string };
@@ -327,12 +337,13 @@ LandmarkFact {
 
 ```
 
-**The year** (`climate.trees.kinds`, `climate.grass`, `climate.rivers`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees.kinds`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
 | `grass.dry` | 0–1 | The share of the city's grass that has dried to straw. 0.4 is some of the patches brown and the others green, not all of them half brown |
 | `rivers.level` | −1 to 1 | How high the rivers stand. 0 is the banks as mapped, −1 their lowest, with the beds bare along the banks, 1 full. It is no gauge reading and has no meters |
+| `termites.months` | 0–1 | The share of the month's evenings on which winged termites fly to the streetlights. It is the month's own value, with nothing in between |
 | `kinds[].look` | one of the six looks | Which trees of the map it may be. A kind that looks `palm` or `needle` takes no `flowers`, `leaves` or `turning`, because those are drawn the same all year |
 | `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
 | `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |
