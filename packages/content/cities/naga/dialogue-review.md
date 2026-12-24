@@ -143,3 +143,7 @@ The owner chose six improvements: longer talks, people who answer each other, li
 ## Cold mornings and nights (2026-12-24)
 
 The amihan brings a mood of its own, cold: 7 short lines for people, 3 for motorcycle and bicycle drivers, and 3 answers to someone who is cold. The talk about a cold night is now said from November to February, not only in November and December. All of it is original and fictional. "Malipot" (cold), "duros" (wind) and "tamong" (blanket) are Bikol; "jacket" is what people say. Not confirmed with a Naga speaker: "Kalipot!" and "Magsulot ka nin jacket."
+
+## New leaves, amihan and habagat (2026-12-25)
+
+People under a tree notice its new leaves: 6 short lines and 3 answers. Three talks by the time of year: the trees that turn green again (May and June), the amihan of early mornings (November to February), and the habagat (July to September). All of it is original and fictional. "Dahon" (leaf), "kahoy" (tree), "lindong" (shade), "upaw" (bald) and "duros" (wind) are Bikol; "amihan", "habagat", "jacket" and "acacia" are what people say. Not confirmed with a Naga speaker: "Malindong na digdi.", "Nagdadahon na an mga kahoy." and "Kasiram kan duros!"

@@ -204,6 +204,7 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  shiver: 'grumble',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

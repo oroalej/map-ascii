@@ -872,6 +872,8 @@ export type LifeEnv = {
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
   /** The season's wind brings cool air (`climate.wind[].cool`). */
   chill?: boolean;
+  /** Some of the city's trees have new leaves (species.ts `sprouting`). */
+  sprouts?: boolean;
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
@@ -14479,6 +14481,7 @@ export class LifeWorld {
       | 'sunAltitude'
       | 'windPreset'
       | 'chill'
+      | 'sprouts'
       | 'thunder'
     >,
     cellMeters = 0,

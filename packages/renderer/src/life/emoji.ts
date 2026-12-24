@@ -381,6 +381,15 @@ export function ambientPool(
       (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
   )
     add('cold');
+  // Under a tree by day they look up, and see how green it has become.
+  if (
+    env.sprouts &&
+    subject === 'person' &&
+    o.visit?.state === 'shade' &&
+    env.rain < EMOJI.rainThreshold &&
+    (env.sunAltitude ?? 0) > 0
+  )
+    add('sprout');
   if (subject === 'person') {
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (

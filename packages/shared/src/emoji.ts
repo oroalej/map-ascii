@@ -74,6 +74,7 @@ export const EMOJI_MOODS = [
   'curious',
   'calling',
   'cold',
+  'sprout',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -156,6 +157,7 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   curious: '🧐',
   calling: '📣',
   cold: '🥶',
+  sprout: '🌿',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

@@ -208,6 +208,8 @@ export type TreeTile = { tile: TileId; mesh: { trees?: { records?: Float32Array 
 const SEASON = 0.2;
 /** And from this share of its crown on, one is said to have new leaves. */
 const SPROUTS = 0.2;
+/** Whether some kind of the city's trees is coming into leaf. */
+export const sprouting = ({ kinds }: YearNow) => kinds.some((now) => newLeaves(now) >= SPROUTS);
 type Where = [tiles: readonly TreeTile[], bounds: LngLatBounds, city: CityTrees, year: YearNow];
 /** Which kinds are in flower somewhere within bounds. */
 export const bloomsWithin = (...where: Where): TreeKind[] =>

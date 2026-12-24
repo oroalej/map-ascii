@@ -235,7 +235,7 @@ import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
-import type { CityTrees } from './species';
+import { sprouting, type CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
@@ -1992,6 +1992,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               chill: !!windSeason(options.climate, weatherMonth)?.cool,
+              sprouts: sprouting(nature),
               thunder: rollingIn(thundering()),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,

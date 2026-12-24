@@ -1364,6 +1364,16 @@ describe('emoji ambient eligibility', () => {
     o.visit = { state: 'shelter', time: 1, site: {} } as Visit;
     expect(moods(o, { ...cool, minutes: 360 })).not.toContain('cold');
   });
+  it('sees the new leaves over their head, under a tree by day and while it is dry', () => {
+    const { o } = fixture();
+    const may = { sprouts: true, rain: 0, minutes: 600, sunAltitude: 40 };
+    expect(moods(o, may)).not.toContain('sprout');
+    o.visit = { state: 'shade', time: 1, site: {} } as Visit;
+    expect(moods(o, may)).toContain('sprout');
+    expect(moods(o, { ...may, sprouts: false })).not.toContain('sprout');
+    expect(moods(o, { ...may, rain: 1 })).not.toContain('sprout');
+    expect(moods(o, { ...may, sunAltitude: -10 })).not.toContain('sprout');
+  });
   it('melts only hot-eligible people and open drivers, keeping pet heat and excluding wet or low sun', () => {
     const hot = { rain: 0, minutes: 720, sunAltitude: EMOJI.hotAltitude };
     const person = fixture();

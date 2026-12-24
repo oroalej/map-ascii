@@ -53,6 +53,7 @@ const PLACES: Record<
   Exclude<
     Interaction['kind'],
     | 'agent'
+    | 'crown'
     | 'folklore'
     | 'procession'
     | 'tree'
@@ -74,7 +75,6 @@ const PLACES: Record<
   candle: { name: 'flame' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
-  crown: { name: 'shake' },
   water: { name: 'plop' },
   bed: { name: 'stepMud' },
   grass: { name: 'swish' },
@@ -111,6 +111,18 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
+
+/** How full a crown is when its leaves drown out its boughs, and how loud a bare one still rustles. */
+const CROWN = { full: 0.7, least: 0.25, bough: 0.8 } as const;
+/** A shaken tree: its leaves, as many as are on, and the creak of the boughs that are bare. */
+function shaken(leaves: number): Answer[] {
+  const rustle = Math.min(1, Math.max(CROWN.least, leaves / CROWN.full));
+  const bare = 1 - leaves / CROWN.full;
+  return [
+    { name: 'shake', ...(rustle < 1 && { gain: rustle }) },
+    ...(bare > 0.2 ? [{ name: 'creak', gain: CROWN.bough * bare, after: 0.1 } as const] : []),
+  ];
+}
 
 /** The strokes of a church's bell, s after the click, and how loud: the others still ring on. */
 const STROKES = [
@@ -202,6 +214,7 @@ export function answer(
     ];
   }
   if (tap.kind === 'pet' || tap.kind === 'lift' || tap.kind === 'land') return handled(tap);
+  if (tap.kind === 'crown') return shaken(tap.leaves);
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
@@ -298,9 +311,15 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }
 
+/** One in so many who are cold is heard to shiver. */
+const SHIVERS = 3;
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  if (mood === 'cold' && agent.kind === 'person') {
+    if (numberOf(agent.emoji!.id) % SHIVERS) return;
+    return { name: 'shiver', ...(agent.people?.[0]?.figure === 'child' && { rate: 1.25 }) };
+  }
   // The visitor's flashlight has found it, and it wonders.
   if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
   // Someone leans out of a jeepney and calls for passengers.

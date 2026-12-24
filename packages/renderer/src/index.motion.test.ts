@@ -2250,7 +2250,7 @@ describe('live motion preference', () => {
         const leaf = { at: [0, 0], seconds: 1, layer: 'over', key: 'leaf' } as const;
         vi.spyOn(TouchModule, 'react').mockReturnValue({
           touches: [{ ...leaf, draw: () => {} }],
-          reply: { kind: 'crown' },
+          reply: { kind: 'crown', leaves: 1 },
         });
         vi.mocked(TouchModule.readGround).mockImplementation((_reads, at, _frame, done) =>
           done({ kind: 'crown', at, feature: null } as never, null),

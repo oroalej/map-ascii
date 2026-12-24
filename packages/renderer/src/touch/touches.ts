@@ -93,7 +93,9 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
+  | { kind: 'water' | 'bed' | 'grass' }
+  /** A shaken tree, and how full its crown is, with leaves or flowers, 0-1. */
+  | { kind: 'crown'; leaves: number }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

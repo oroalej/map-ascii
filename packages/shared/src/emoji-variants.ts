@@ -85,6 +85,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
   cold: '🥶 🥶💨 ❄️ 🧣 ☕ 🧥 🥶🥶',
+  sprout: '🌿 🌱 🍃 🌳 🌿😊 🍃✨ 😍🌿',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -133,7 +134,16 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
-  ...moving('hop', ['happy', 'playful', 'party', 'festive', 'basketball', 'calling', 'yummy']),
+  ...moving('hop', [
+    'happy',
+    'playful',
+    'party',
+    'festive',
+    'basketball',
+    'calling',
+    'yummy',
+    'sprout',
+  ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
     'scared',

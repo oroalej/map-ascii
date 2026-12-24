@@ -222,6 +222,7 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
 
 export const shakeTree: React = (ground, scene) => {
   const parts = falling(ground, scene);
+  const { leaves = 1, flowers = 0 } = scene.tree?.now ?? {};
   const first = scene.chance(7) < 0.5 ? -1 : 1;
   return {
     touches: [
@@ -243,6 +244,6 @@ export const shakeTree: React = (ground, scene) => {
         },
       },
     ],
-    reply: { kind: 'crown' },
+    reply: { kind: 'crown', leaves: Math.max(leaves, flowers) },
   };
 };

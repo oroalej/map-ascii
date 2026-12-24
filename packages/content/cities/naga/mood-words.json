@@ -1376,6 +1376,42 @@
       ]
     },
     {
+      "moods": ["sprout"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Berde na naman!",
+          "en": "Green again!",
+          "fil": "Berde na naman!"
+        },
+        {
+          "bcl": "Igwa nang bagong dahon!",
+          "en": "New leaves at last!",
+          "fil": "May bagong dahon na!"
+        },
+        {
+          "bcl": "Kagayon kan mga dahon!",
+          "en": "What lovely leaves!",
+          "fil": "Ang ganda ng mga dahon!"
+        },
+        {
+          "bcl": "Nagdadahon na an mga kahoy.",
+          "en": "The trees are leafing out.",
+          "fil": "Nagdadahon na ang mga puno."
+        },
+        {
+          "bcl": "Malindong na digdi.",
+          "en": "It is shady here now.",
+          "fil": "Malilim na rito."
+        },
+        {
+          "bcl": "Salamat sa uran!",
+          "en": "Thanks to the rain!",
+          "fil": "Salamat sa ulan!"
+        }
+      ]
+    },
+    {
       "moods": ["hot"],
       "subjects": ["person"],
       "lines": [
@@ -5453,6 +5489,28 @@
           "bcl": "Magsulot ka nin jacket.",
           "en": "Put on a jacket.",
           "fil": "Magsuot ka ng jacket."
+        }
+      ]
+    },
+    {
+      "moods": ["sprout", "love"],
+      "subjects": ["person"],
+      "to": ["sprout"],
+      "lines": [
+        {
+          "bcl": "Iyo, kagayon!",
+          "en": "Yes, lovely!",
+          "fil": "Oo, ang ganda!"
+        },
+        {
+          "bcl": "Kadto, upaw pa iyan!",
+          "en": "It was still bald before!",
+          "fil": "Dati, kalbo pa iyan!"
+        },
+        {
+          "bcl": "Digdi nguna kita sa lindong.",
+          "en": "Let's stay in the shade a bit.",
+          "fil": "Dito muna tayo sa lilim."
         }
       ]
     },
