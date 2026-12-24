@@ -1994,7 +1994,9 @@ describe('live motion preference', () => {
         life: new Uint8Array(0),
         revision: 1,
       } as NonNullable<ReturnType<typeof lifeRaster>>);
-      // What switches them comes with the drawings, after the first frame.
+      // What switches them comes with the drawings, after the first frame, and what a storm does after
+      // that: on a slow machine the first test would go on without them.
+      await Promise.all([import('./drawings'), import('./power'), import('./storm')]);
       draw(1000);
       await vi.dynamicImportSettled();
       draw((at = 1040));
