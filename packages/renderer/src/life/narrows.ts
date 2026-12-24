@@ -427,6 +427,8 @@ function suits(
     !life.scenes.sites.some(
       (s) =>
         s.modes &&
+        // Not where someone hails a ride just now: they will be gone, and it can stop short of it.
+        s.kind !== 'curb' &&
         s.road === line &&
         Math.abs((s.x - middle.x) * narrow.heading[0] + (s.y - middle.y) * narrow.heading[1]) <
           (reach + 8) * pm,
