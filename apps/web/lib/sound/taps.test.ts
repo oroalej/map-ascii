@@ -138,6 +138,12 @@ it('sets off the alarm of a parked vehicle that minds, and of nothing else', () 
   expect(poke(parked('bicycle'), 1)).toEqual([]);
 });
 
+it('has a fire truck that stands at a fire answer with its horn, not with an alarm', () => {
+  const beacon = { half: 0, colors: [0, 1] } as const;
+  const truck = { kind: 'vehicle', vehicle: 'firetruck', parked: true, beacon } as const;
+  expect(names(poke(truck, 1))).toEqual(['fireHorn']);
+});
+
 it('has people greet, then grumble, and burst out at last', () => {
   expect(poke({}, 0, 'wave')).toEqual([{ name: 'greeting', rate: 1 }]);
   const [annoyed, angry, furious] = [1, 2, 3].map((temper) => poke({}, temper));

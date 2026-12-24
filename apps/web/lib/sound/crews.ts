@@ -44,7 +44,7 @@ type Truck = { lng: number; lat: number; at: number; speed: number | undefined }
 
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house. And the children who cheer at a train.
+ * who build a house. And the children who cheer at a train, and the neighbors at a fire.
  */
 export class Crews {
   private looked = -Infinity;
@@ -53,6 +53,8 @@ export class Crews {
   private laden = new Set<number>();
   /** Whose sign lets the traffic go. */
   private waving = new Set<number>();
+  /** Who is throwing a bucket of water at a fire. */
+  private throwing = new Set<number>();
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
@@ -65,6 +67,7 @@ export class Crews {
       this.trucks.clear();
       this.laden.clear();
       this.waving.clear();
+      this.throwing.clear();
       this.due.clear();
     }
     this.looked = now;
@@ -72,6 +75,7 @@ export class Crews {
     const trucks: typeof this.trucks = new Map();
     const laden: typeof this.laden = new Set();
     const waving: typeof this.waving = new Set();
+    const throwing: typeof this.throwing = new Set();
     const due: typeof this.due = new Map();
     const thrown: SoundingAgent[] = [];
 
@@ -110,6 +114,10 @@ export class Crews {
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
         goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
+      if (agent.work === 'bucket') {
+        if (!this.throwing.has(id)) hear(agent, 'splash', 0.8 + 0.25 * Math.random());
+        throwing.add(id);
+      }
       if (agent.work === 'go') waving.add(id);
       // As a sign turns to stop. The traffic takes turns seldom enough (narrows.ts) for each of them.
       if (agent.work === 'stop' && this.waving.has(id)) hear(agent, 'flagWhistle', 1);
@@ -141,6 +149,7 @@ export class Crews {
     this.trucks = trucks;
     this.laden = laden;
     this.waving = waving;
+    this.throwing = throwing;
     this.due = due;
     return out;
   }

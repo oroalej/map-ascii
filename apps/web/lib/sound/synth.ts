@@ -223,6 +223,10 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  // A house on fire.
+  fireCrackle: 'sizzle',
+  fireRoar: 'gale',
+  hose: 'stream',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -233,6 +237,10 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  // A house on fire.
+  steam: 'swish',
+  glass: 'sheetClang',
+  timber: 'limbFall',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

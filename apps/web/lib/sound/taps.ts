@@ -82,6 +82,7 @@ const PLACES: Record<
     | 'lamp'
     | 'outage'
     | 'roofing'
+    | 'fire'
     | 'pet'
     | 'lift'
     | 'land'
@@ -120,6 +121,12 @@ const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> 
   tears: { name: 'sheetRattle', rate: 0.85 },
   lands: { name: 'sheetClang' },
   weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
+};
+
+/** What breaks in a house on fire: a beam, or the glass of a window. */
+const BLAZE: Record<Extract<Interaction, { kind: 'fire' }>['did'], Answer> = {
+  cracks: { name: 'timber' },
+  bursts: { name: 'glass' },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -220,6 +227,7 @@ export function answer(
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
+  if (tap.kind === 'fire') return past ? [] : [BLAZE[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
@@ -304,6 +312,7 @@ export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return arcOf(tap.loud).name;
   if (tap.kind === 'roofing') return ROOFING[tap.did].name;
+  if (tap.kind === 'fire') return BLAZE[tap.did].name;
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 
@@ -344,9 +353,9 @@ function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answe
 function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answer[] {
   const { kind, vehicle } = agent;
   const { mood, temper } = reply ?? {};
-  // Parked, it can only sound its alarm.
+  // Parked, it can only sound its alarm, but for one that is at work with its lights on.
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
-    return [{ name: 'alarm' }];
+    return [(agent.beacon && vehicle && HORNS[vehicle]) || { name: 'alarm' }];
   // A sleeping dog wakes with a yawn.
   if (kind === 'dog' && agent.resting && !temper) return [{ name: 'dogYawn' }];
   if (kind === 'cat' && mood === 'scared') return [{ name: 'hiss' }];

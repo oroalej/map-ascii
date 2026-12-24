@@ -3,6 +3,7 @@ import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
 import { Bells } from './bells';
+import { Blaze } from './fire';
 import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
@@ -237,6 +238,7 @@ export function startSoundscape(
   const flasher = new Flasher();
   const vendors = new Vendors();
   const crews = new Crews();
+  const blaze = new Blaze();
   const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
@@ -340,6 +342,7 @@ export function startSoundscape(
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
+    blaze.step(s, now / 1000).forEach(cry);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(
