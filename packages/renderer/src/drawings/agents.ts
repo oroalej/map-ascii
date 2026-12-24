@@ -328,7 +328,10 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   carabao: Paint.graphite,
 };
 
-/** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
+/**
+ * What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. One
+ * that brings something (`agent.loading`) has sacks.
+ */
 const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
 
@@ -1563,7 +1566,7 @@ function layOut(
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
     const look =
-      name === 'garbagetruck' ? +!!agent.loading : name === 'roller' ? +!!agent.parked : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
+      name === 'garbagetruck' ? +!!agent.loading : name === 'roller' ? +!!agent.parked : agent.loading ? 3 : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     casting = { height, length, width };

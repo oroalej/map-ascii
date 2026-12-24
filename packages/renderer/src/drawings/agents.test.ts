@@ -1623,6 +1623,16 @@ it('opens a garbage truck only while they load it, whoever it is', () => {
   }
 });
 
+it('has sacks on a truck that brings something, and on others whatever they carry', () => {
+  const beds = (loading?: true) =>
+    [1, 2, 3, 4, 5, 6, 7, 8].map((inspectionId) =>
+      String(looks({ kind: 'vehicle', vehicle: 'truck', paint: 3, inspectionId, loading }, 0)[0]),
+    );
+  expect(new Set(beds()).size).toBeGreaterThan(2);
+  expect(new Set(beds(true)).size).toBe(1);
+  expect(beds()).toContain(beds(true)[0]);
+});
+
 it('shows whoever pushes a cart behind it, whichever way it goes and however large it is', () => {
   glide();
   for (const prop of ['box-cart', 'fry-cart', 'flatbed-cart'] as const)

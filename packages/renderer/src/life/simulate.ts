@@ -10665,7 +10665,7 @@ export type VisibleAgent = {
   works?: WorksThing;
   /** Whoever and whatever belongs to a construction site. */
   builds?: true;
-  /** A garbage truck with its hopper open. */
+  /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
