@@ -26,6 +26,7 @@ import {
   vigilOf,
   windowShares,
   daysAhead,
+  seasonMoment,
   stopFor,
   type CityHistory,
   type HistoryScene,
@@ -395,7 +396,10 @@ export type SeasonState = Readonly<{
  * the time of day the map is lit for.
  */
 export type LifeSettings = {
-  /** Pack season id for preview; omitted or 'auto' follows the real city date. */
+  /**
+   * Pack season id for preview; omitted or 'auto' follows the real city date. One with a `moment` is
+   * shown on that day: its sun, clock, wind and chance of showers (the hour is `time`'s).
+   */
   season?: string;
   /** Show the agents (never with reduced motion, which keeps the map still). */
   enabled: boolean;
@@ -413,7 +417,8 @@ export type LifeSettings = {
   /**
    * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. In
    * today's city its road repairs and building sites are as far as they will be by then
-   * (`daysAhead`). The sun, the weather and the festivals stay where they are.
+   * (`daysAhead`). The sun, the weather and the festivals stay where they are. An event that plays
+   * again has the month of its own day.
    */
   month?: number | undefined;
 };
@@ -848,13 +853,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The shower about now, if any (kept by `updateSun`). */
   let shower: Shower | undefined;
   /** The showers since the morning and the next one, for whoever dries palay (`updateSun`). */
-  let downpours: { slot: number; showers: readonly Downpour[] } | undefined;
+  let downpours: { slot: number; month: number; showers: readonly Downpour[] } | undefined;
   let lastCloudAt = performance.now();
   /** When the rain and the streets last moved on, which they also do while nobody watches. */
   let wetAt = lastCloudAt;
-  /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
+  /**
+   * The month (1–12) of the day that the map shows, which the season's wind follows (kept by
+   * `updateSun`): today, or the day of the picked season or of the event that plays again.
+   */
   let cityMonth = cityTime(now(), zone).month;
-  /** And its day, as days since 1970-01-01. */
+  /** How many months that is from the real one, for the chance of showers. */
+  let monthsAway = 0;
+  /** The real day in the city, as days since 1970-01-01. */
   let cityDay = cityTime(now(), zone).day;
   let emojiDate = {
     epochDay: cityTime(now(), zone).day,
@@ -872,10 +882,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const playbill = new Playbill();
   /** Whether the map shows a time before the present-day map: nothing modern belongs on it. */
   const inPast = () => era !== undefined && !!history && era < history.mapFrom;
-  const resolveCurrentSeason = () => {
+  /** The season to show; while an event plays again (`run`) the one it is part of, or else of its day. */
+  const resolveCurrentSeason = (run?: ProcessionRun) => {
     if (inPast()) return undefined;
+    const seasons = options.cityLife?.seasons;
+    const its = run?.time && processions.find(({ id }) => id === run.id)?.season;
     const local = cityTime(now(), zone);
-    return resolveSeason(options.cityLife?.seasons, life.season, local.year, local.day);
+    return (
+      (its && seasons?.find(({ id }) => id === its)) ||
+      resolveSeason(seasons, life.season, local.year, run?.time?.day ?? local.day)
+    );
   };
   let season = resolveCurrentSeason();
   const seasonState = (): SeasonState | null =>
@@ -925,7 +941,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     life.wind === 'live' ? showerAt(at, sky.seed, showerChanceAt) : undefined;
   /** How likely a slot that starts then is to have a shower. */
   const showerChanceAt = (at: Date) =>
-    showerChance(options.climate?.showers, cityTime(at, zone).month);
+    showerChance(options.climate?.showers, ((cityTime(at, zone).month + monthsAway + 11) % 12) + 1);
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
   const storming = (): boolean =>
     prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
@@ -2037,7 +2053,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               season: season?.id ?? null,
               date: emojiDate,
               folkloreDate,
-              ...(era === undefined && { today: folkloreDate.epochDay, ...(ahead && { ahead }) }),
+              ...(era === undefined && { today: worksDay, ...(ahead && { ahead }) }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               ...(stormsHere() && { storms: true as const }),
@@ -2777,6 +2793,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let turning: { from: YearNow; to: YearNow; at: number } | undefined;
   /** The same for the street works, in days ahead of today. */
   let leap = { from: 0, to: 0, at: -Infinity };
+  /** The day they count from: the real one, as no season moves them, or that of the event that is played. */
+  let worksDay = cityDay;
   let natureSet = false;
   /** Show the year so; `arrived` where it stays, and is not on its way. */
   const showNature = (next: YearNow, arrived: boolean) => {
@@ -2821,7 +2839,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The event last started with `playProcession`, until stopped (its run may still be pending). */
   let played: string | undefined;
   const updateSeason = () => {
-    const next = resolveCurrentSeason();
+    const next = resolveCurrentSeason(eventRun().run);
     if (next === season) return;
     clearTaps();
     carnivalBoosts = undefined;
@@ -2831,14 +2849,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lifeHover.clear();
     power?.end();
     season = next;
-    // A replay belongs to its season: showing another season ends it.
-    const run = lifeView()?.procession;
-    const replayed = processions.find((p) => p.id === (run && !run.live ? run.id : played));
-    if (replayed?.season && replayed.season !== season?.id) {
-      played = undefined;
-      host.stop();
-      reportProcession();
-    }
     source.setFireworksActive(!!season?.fireworks && camera.zoom < FIREWORKS.hideZoom);
     seasonSnapshot = seasonState();
     host.invalidateFrame();
@@ -2847,8 +2857,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cellsFor = null;
     emit('seasonchange', seasonSnapshot);
   };
+  /** A replay belongs to its season, and shows it: whoever picks another one ends it. */
+  const endOtherReplay = () => {
+    const run = lifeView()?.procession;
+    const replayed = processions.find((p) => p.id === (run && !run.live ? run.id : played));
+    if (!replayed?.season || replayed.season === resolveCurrentSeason()?.id) return;
+    played = undefined;
+    host.stop();
+    reportProcession();
+  };
   let liveOccurrence: string | undefined;
-  /** What the city's clock shows, for what goes by the day and the hour of it. */
+  /** What the clock of the day on the map shows, for what goes by the day and the hour of it. */
   const cityClock = () => ({
     minutes: cityMinutes,
     month: cityMonth,
@@ -2896,8 +2915,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     else livePause.reset();
     host.setLive(live?.id, live?.progress, occurrence);
     // The moment the map shows: now, or today at the fixed time in the city. What the clock says now
-    // is nothing to another year: that has its day, and a story the day or the night it was.
-    const playedTime = lifeActive() ? lifeView()?.procession?.time : undefined;
+    // is nothing to another year: that has its day, and a story the day or the night it was. A season
+    // that is picked has its best day, and an event that plays again its own.
+    const real = cityTime(now(), zone);
+    const playedTime = eventRun().run?.time;
     const told = playbill.story;
     const hour =
       life.time !== 'live'
@@ -2905,14 +2926,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : told || inPast()
           ? TOLD_AT[(told?.night ?? 0) > 0.5 ? 'night' : 'day']
           : undefined;
+    const pickedDay =
+      season && season.id === life.season && !told ? seasonMoment(season, real.day) : undefined;
+    const daysAway = pickedDay === undefined ? 0 : pickedDay - real.day;
     const moment = playedTime
       ? new Date(playedTime.instantMs)
-      : hour === undefined
+      : hour === undefined && !daysAway
         ? now()
-        : atCityMinutes(now(), zone, hour);
+        : atCityMinutes(now(), zone, hour ?? real.minutes, daysAway);
+    const local = cityTime(moment, zone);
     const position = solarPosition(moment, camera.lng, camera.lat);
     const next = daylightAt(position.altitude);
-    cityMonth = cityTime(now(), zone).month;
+    cityMonth = local.month;
+    monthsAway = local.month - real.month;
     const storm = storming();
     stormy = storm;
     stormSince = storm ? (stormSince ?? sharedTime()) : undefined;
@@ -2920,9 +2946,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // None passes over a story, which has the weather of its own day.
     const passing = storm || reducedMotion || playbill.story ? undefined : passingShower(now());
     const slot = Math.floor(sharedTime() / SHOWERS.slot);
-    if (slot !== downpours?.slot && options.climate?.crops?.rice?.harvest)
+    if (
+      (slot !== downpours?.slot || cityMonth !== downpours.month) &&
+      options.climate?.crops?.rice?.harvest
+    )
       downpours = {
         slot,
+        month: cityMonth,
         showers: showersBetween(
           sharedTime() - PALAY_DAY,
           sharedTime() + SHOWERS.slot,
@@ -2939,18 +2969,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const nextMoon =
       (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
       moonThrough(nextCover);
-    const local = cityTime(moment, zone);
-    const real = cityTime(now(), zone);
-    // The day of what grows: today, or in the middle of the month that is asked for.
+    // The day of what grows: the event's, or today, or in the middle of the month that is asked for.
     const shownDay = life.month ? { month: life.month, day: 15 } : cropPreview;
+    const { year: growingYear } = playedTime ? local : real;
     const growing =
-      ((shownDay && dateOccurrence(real.year, shownDay)) ?? real.day) - epochDay(real.year, 1, 1);
-    cropCalendar = { crops: options.climate?.crops, year: real.year, dayOfYear: growing };
-    crop = cropStageAt(cropCalendar.crops, real.year, growing);
-    const grown = yearAt(options.climate, real.year, growing);
+      (playedTime ? local.day : ((shownDay && dateOccurrence(real.year, shownDay)) ?? real.day)) -
+      epochDay(growingYear, 1, 1);
+    cropCalendar = { crops: options.climate?.crops, year: growingYear, dayOfYear: growing };
+    crop = cropStageAt(cropCalendar.crops, growingYear, growing);
+    const grown = yearAt(options.climate, growingYear, growing);
     const river = riverWhile(grown.river, eventRun().route?.kind, !!told);
     // An event that is played again has a day of its own, and its street works are of that.
-    const ahead = life.month && !playedTime ? daysAhead(life.month, cityMonth) : 0;
+    const ahead = life.month && !playedTime ? daysAhead(life.month, real.month) : 0;
+    worksDay = playedTime ? local.day : real.day;
     if (ahead !== leap.to) {
       const flies = natureSet && !reducedMotion && !playedTime;
       leap = { from: daysOn(at), to: ahead, at: flies ? at : -Infinity };
@@ -2968,19 +2999,23 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     folkloreDate = {
       epochDay: local.day,
-      ...(life.season !== 'auto' && options.cityLife?.seasons?.some((s) => s.id === life.season)
+      ...(life.season !== 'auto' &&
+      options.cityLife?.seasons?.some((s) => s.id === life.season) &&
+      (!playedTime || season?.id === life.season)
         ? { preview: life.season }
         : {}),
     };
     const automatic = resolveSeason(options.cityLife?.seasons, 'auto', real.year, real.day);
     emojiDate = {
-      epochDay: real.day,
-      weekday: real.weekday,
+      epochDay: local.day,
+      weekday: local.weekday,
+      // Its clock stands still at the best hour, so it is looked at, not lived: also on its own days.
       preview:
         !!season &&
         life.season !== 'auto' &&
         life.season === season.id &&
-        season.id !== automatic?.id,
+        (season.id !== automatic?.id ||
+          (pickedDay !== undefined && hour !== undefined && !playedTime)),
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
@@ -5386,11 +5421,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         power?.end();
       }
       const wasEnabled = life.enabled;
+      const repicked = next.season !== life.season;
       life = next;
       if (!life.enabled) endRide();
       if (!wasEnabled && life.enabled) host.start();
       if (!life.enabled) cancelHostTurn();
       settleEveryday();
+      if (repicked) endOtherReplay();
       updateSeason();
       lifePause.tick(performance.now(), lifeRunning());
       speech.clear();

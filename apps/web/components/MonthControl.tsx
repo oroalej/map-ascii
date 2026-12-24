@@ -13,13 +13,15 @@ import { useLifeStore } from '@/state/life';
 import { useTodayShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { capitalize, Choices } from './MenuControls';
-import { useCityToday } from './SeasonControl';
+import { monthOf, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
 export const MONTHS =
   'January February March April May June July August September October November December'.split(
     ' ',
   );
+
+export const EVENT_SETS = 'The event sets the time and the month while it plays.';
 
 /**
  * What a month changes on the map: what grows, and in today's city how far its street works are, as
@@ -40,7 +42,7 @@ export function useMonthly(
 /**
  * The month whose trees, grass, rivers and fields the map shows, for packs that say what these do
  * through the year, and by when it shows the building sites and road repairs of those that have any.
- * The clock, the weather and the festivals keep to today.
+ * The clock, the weather and the festivals keep to today, or to the day of the season that is picked.
  */
 export function MonthControl({
   climate,
@@ -51,11 +53,14 @@ export function MonthControl({
   streetWorks: RuntimeStreetWorks | undefined;
   timezone: string | undefined;
 }) {
-  const month = useLifeStore((s) => s.month);
+  const chosen = useLifeStore((s) => s.month);
   const today = useCityToday(timezone).month;
   const { things, works, any } = useMonthly(climate, streetWorks);
-  // An event that is played again has the street works of its own day.
+  // An event that is played again has the month of its own day, and the street works are of that too.
   const replaying = useUiStore((s) => s.procession?.live === false);
+  const month = useUiStore((s) =>
+    replaying && s.procession?.time ? monthOf(s.procession.time.day) : chosen,
+  );
   if (!any) return null;
   const invites = [
     things.length && `its ${listed(things)}`,
@@ -64,7 +69,6 @@ export function MonthControl({
   const hints = month && [
     monthHint(climate, month),
     month !== today &&
-      !replaying &&
       works.length &&
       `${capitalize(listed(works))} as far as they are by ${MONTHS[month - 1]}.`,
   ];
@@ -73,13 +77,15 @@ export function MonthControl({
       label="Month"
       layout={styles.months}
       value={String(month ?? '')}
+      title={replaying ? EVENT_SETS : undefined}
+      disabled={replaying}
       options={[
-        { value: '', label: 'Today', title: monthHint(climate, today) },
+        { value: '', label: 'Today', title: replaying ? EVENT_SETS : monthHint(climate, today) },
         ...MONTHS.map((name, i) => ({
           value: String(i + 1),
           label: name.slice(0, 3),
           name,
-          title: monthHint(climate, i + 1),
+          title: replaying ? EVENT_SETS : monthHint(climate, i + 1),
         })),
       ]}
       note={

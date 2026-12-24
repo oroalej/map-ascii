@@ -15,7 +15,7 @@ import { useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
 import { useMouse } from '@/lib/screen';
 import { flashlightNear, toggleFlashlight, useFlashlightStore } from '@/state/flashlight';
-import { TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
+import { minutesOf, TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
@@ -25,18 +25,16 @@ import { currentUrl } from '@/state/useUrlSync';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
-import { MonthControl } from './MonthControl';
-import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
+import { EVENT_SETS, MonthControl } from './MonthControl';
+import { SeasonControl, SeasonEvents, useShownDay } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
-export const TIME_LABELS: Record<TimeChoice, string> = {
-  live: 'Live',
-  dawn: '06:00',
-  morning: '08:00',
-  noon: '12:00',
-  dusk: '18:00',
-  night: '22:00',
-};
+export function timeLabel(time: TimeChoice) {
+  if (time === 'live') return 'Live';
+  const minutes = minutesOf(time);
+  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+const inOrder = (time: TimeChoice) => (time === 'live' ? -1 : minutesOf(time));
 
 const TIME_TITLES = {
   live: 'The time of day in the city now',
@@ -51,24 +49,37 @@ const WIND_TITLES: Record<WindChoice, string> = {
   storm: 'A storm, with lightning',
 };
 
-/** The time of day in the city, its light and its traffic. An event being played has its own. */
+/**
+ * The time of day in the city, its light and its traffic. The hour that a season has set is one more
+ * choice for as long as it is the chosen one. An event being played has its own clock, which stands
+ * where it moves none of the others as it runs.
+ */
 function TimeControl() {
   const time = useLifeStore((s) => s.time);
   const replaying = useUiStore((s) => s.procession?.live === false);
+  const clock = useUiStore((s) => (s.procession?.live === false ? s.procession.time?.time : null));
   // Not a note: its line would move the events from under the pointer that starts one.
-  const why = replaying ? 'The event sets the time while it plays.' : undefined;
+  const why = replaying ? EVENT_SETS : undefined;
+  const times: TimeChoice[] = [...TIME_CHOICES];
+  if (typeof time === 'number' && !clock)
+    times.splice(times.filter((other) => inOrder(other) < time).length, 0, time);
+  const options = times.map((choice) => ({
+    value: String(choice),
+    label: timeLabel(choice),
+    title: why ?? TIME_TITLES[choice === 'live' ? 'live' : 'fixed'],
+  }));
+  if (clock) options.splice(1, 0, { value: 'event', label: clock, title: EVENT_SETS });
   return (
     <Choices
       label="Time"
-      value={time}
+      layout={styles.times}
+      value={clock ? 'event' : String(time)}
       title={why}
-      options={TIME_CHOICES.map((value) => ({
-        value,
-        label: TIME_LABELS[value],
-        title: why ?? TIME_TITLES[value === 'live' ? 'live' : 'fixed'],
-      }))}
+      options={options}
       disabled={replaying}
-      onChoose={(next) => useLifeStore.setState({ time: next })}
+      onChoose={(next) =>
+        useLifeStore.setState({ time: times.find((choice) => String(choice) === next)! })
+      }
     />
   );
 }
@@ -89,14 +100,12 @@ function useShowering() {
  */
 function WindControl({
   climate,
+  seasons,
   timezone,
-}: {
-  climate: ClimateConfig | undefined;
-  timezone: string | undefined;
-}) {
+}: Pick<MenuPanelProps, 'climate' | 'seasons' | 'timezone'>) {
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
-  const { month } = useCityToday(timezone);
+  const { month } = useShownDay({ seasons, timezone });
   const shower = useShowering();
   return (
     <Choices
@@ -164,7 +173,7 @@ function MapToggles() {
     : !near
       ? `Zoom in to z ${FLASHLIGHT_ZOOM} for the flashlight.`
       : flashlight && !dark
-        ? `The flashlight shines after dark, for example at ${TIME_LABELS.night}.`
+        ? `The flashlight shines after dark, for example at ${timeLabel('night')}.`
         : undefined;
   return (
     <>
@@ -260,7 +269,7 @@ export function MenuPanel({
     <div ref={ref} id={id} className={styles.panel}>
       <MenuSection title="Sky and season">
         <TimeControl />
-        <WindControl climate={climate} timezone={timezone} />
+        <WindControl climate={climate} seasons={seasons} timezone={timezone} />
         <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>

@@ -2,6 +2,7 @@
 import { useEmojiStore, loadEmojiPrefs, saveEmojiPrefs } from '@/state/emoji';
 
 import { createAtlas, DEFAULT_CELLS, type Atlas, type CellSchedule } from '@atlas/renderer';
+import { cityTime } from '@atlas/renderer/hud';
 import {
   zoomLevel,
   type RuntimeCityLife,
@@ -21,7 +22,7 @@ import { parseLifeHoverPause } from '@/lib/life-hover-config';
 import { SMALL_SCREEN } from '@/lib/screen';
 import { listenReducedMotion, prefersReducedMotion } from '@/lib/motion';
 import { loadFlashlightPrefs, saveFlashlightPrefs, useFlashlightStore } from '@/state/flashlight';
-import { lifeSettings, loadLifePrefs, saveLifePrefs, useLifeStore } from '@/state/life';
+import { lifeSettings, restoreLife, saveLifePrefs, useLifeStore } from '@/state/life';
 import {
   loadQualityPref,
   loadQualityTier,
@@ -164,16 +165,18 @@ export function AtlasCanvas({
     // city's default view. Only lat, lng, and zoom are taken from the meta: meta files built
     // before the map went flat also carry pitch and bearing.
     const { lat, lng, zoom } = meta.defaultCamera;
+    const url = parseViewParams(window.location.search);
     const camera = store.camera ?? {
       lat,
       lng,
       zoom,
-      ...parseViewParams(window.location.search).camera,
+      ...url.camera,
     };
     store.initCamera(camera);
     // The life layer's settings are remembered in this browser; its month is the URL's.
-    const lifePrefs = loadLifePrefs(slug, cityLife?.seasons);
-    useLifeStore.setState(lifePrefs);
+    const { day } = cityTime(new Date(), { timezone, lng: camera.lng });
+    const month = useLifeStore.getState().month ?? url.month;
+    restoreLife(slug, cityLife?.seasons, day, month);
     const speechPrefs = dialogue
       ? loadSpeechPrefs(slug, dialogue)
       : { enabled: false, translation: null };

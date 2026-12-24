@@ -5,12 +5,14 @@ import {
   activeSeason,
   eventOccurrence,
   resolveSeason,
+  seasonMoment,
   type RuntimeSeasonConfig,
 } from '@atlas/shared';
 import { useId, useSyncExternalStore } from 'react';
 import { useReducedMotion } from '@/lib/motion';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
-import { useLifeStore } from '@/state/life';
+import { pickSeason, useLifeStore } from '@/state/life';
+import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { Choices } from './MenuControls';
 import { ProcessionPlayButton } from './ProcessionPlayButton';
@@ -26,6 +28,7 @@ export function useSeasonState() {
 }
 
 const DAY_MS = 86_400_000;
+export const monthOf = (day: number) => new Date(day * DAY_MS).getUTCMonth() + 1;
 const everyMinute = (changed: () => void) => {
   const timer = window.setInterval(changed, 60_000);
   return () => window.clearInterval(timer);
@@ -37,8 +40,7 @@ export function useCityToday(timezone: string | undefined) {
   const lng = useAtlasStore((s) => (timezone ? 0 : Math.round(s.camera?.lng ?? 0)));
   // The menu can stay open past midnight.
   const day = useSyncExternalStore(everyMinute, () => cityTime(new Date(), { timezone, lng }).day);
-  const date = new Date(day * DAY_MS);
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day };
+  return { year: new Date(day * DAY_MS).getUTCFullYear(), month: monthOf(day), day };
 }
 
 type SeasonProps = {
@@ -46,25 +48,73 @@ type SeasonProps = {
   timezone?: string | undefined;
 };
 
-/** Preview changes the decorative calendar only; time, timeline and URL remain independent. */
-export function SeasonControl({ seasons, timezone }: SeasonProps) {
+/**
+ * The day on the map and its season: today, or the day of the season that is picked, or that of the
+ * event that plays again, which brings the season that it is part of (`eventSeason`).
+ */
+export function useShownDay({ seasons, timezone }: SeasonProps) {
   const choice = useLifeStore((s) => s.season);
-  const { year, day } = useCityToday(timezone);
+  const today = useCityToday(timezone);
+  const past = usePastShown();
+  // Its day only, as its clock runs on all the time.
+  const played = useUiStore((s) =>
+    s.procession?.live === false ? s.procession.time?.day : undefined,
+  );
+  const eventSeason = useUiStore((s) =>
+    s.procession?.live === false
+      ? s.processions.find((p) => p.id === s.procession!.id)?.season
+      : undefined,
+  );
+  const picked = past ? undefined : seasons?.find((s) => s.id === choice);
+  const moved = played ?? (picked && seasonMoment(picked, today.day));
+  const day = moved ?? today.day;
+  const shown =
+    seasons?.find((s) => s.id === eventSeason) ??
+    resolveSeason(seasons, choice, today.year, played ?? today.day);
+  return {
+    today,
+    day,
+    month: monthOf(day),
+    moved: moved !== undefined,
+    picked,
+    shown,
+    eventSeason,
+  };
+}
+
+/** Picking a season shows it on its day, if it has one: the time and the month go along with it. */
+export function SeasonControl({ seasons, timezone }: SeasonProps) {
+  const { today, day, moved, picked, shown, eventSeason } = useShownDay({ seasons, timezone });
   if (!seasons?.length) return null;
-  const today = activeSeason(seasons, year, day);
+  const active = activeSeason(seasons, today.year, today.day);
+  const date = new Date(day * DAY_MS).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const choose = (id: string) => {
+    // The map ends it by itself only for another choice than the last: Today may be that already.
+    if (eventSeason && resolveSeason(seasons, id, today.year, today.day)?.id !== eventSeason)
+      useAtlasInstance.getState().atlas?.stopProcession();
+    const season = seasons.find((s) => s.id === id);
+    useLifeStore.setState((prefs) => pickSeason(prefs, season, today.day));
+  };
   return (
     <Choices
       label="Season"
-      value={seasons.find((s) => s.id === choice)?.id ?? 'auto'}
+      value={(eventSeason ? shown : picked)?.id ?? 'auto'}
       options={[
-        { value: 'auto', label: `Today${today ? ` · ${today.title.en}` : ''}` },
+        { value: 'auto', label: `Today${active ? ` · ${active.title.en}` : ''}` },
         ...seasons.map((s) => ({
           value: s.id,
           label: s.title.en,
-          title: 'Preview seasonal decorations',
+          title: s.moment
+            ? 'Shows it at its best: sets the time and the month'
+            : 'Preview seasonal decorations',
         })),
       ]}
-      onChoose={(season) => useLifeStore.setState({ season })}
+      note={moved ? `On ${date}. Sets the time and month.` : undefined}
+      onChoose={choose}
     />
   );
 }
@@ -72,9 +122,7 @@ export function SeasonControl({ seasons, timezone }: SeasonProps) {
 /** The shown season's events in the order they happen, then the events of no season. */
 export function SeasonEvents({ seasons, timezone }: SeasonProps) {
   const noteId = useId();
-  const choice = useLifeStore((s) => s.season);
-  const { year, day } = useCityToday(timezone);
-  const shown = resolveSeason(seasons, choice, year, day);
+  const { shown } = useShownDay({ seasons, timezone });
   const processions = useUiStore((s) => s.processions);
   const life = useLifeStore((s) => s.enabled);
   const reduced = useReducedMotion();

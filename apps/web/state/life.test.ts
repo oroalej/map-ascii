@@ -1,5 +1,14 @@
+import { epochDay } from '@atlas/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lifeSettings, loadLifePrefs, saveLifePrefs, type LifePrefs } from './life';
+import {
+  lifeSettings,
+  loadLifePrefs,
+  pickSeason,
+  restoreLife,
+  saveLifePrefs,
+  useLifeStore,
+  type LifePrefs,
+} from './life';
 
 const KEY = 'atlas.life';
 const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
@@ -28,6 +37,40 @@ describe('life preferences', () => {
     saveLifePrefs('city', { ...DEFAULTS, month: 5 });
     expect(window.localStorage.getItem(KEY)).not.toContain('month');
     expect(loadLifePrefs('city').month).toBeUndefined();
+  });
+
+  it('remembers an hour of a season, and takes only a minute of the day for one', () => {
+    saveLifePrefs('city', { ...DEFAULTS, time: 1430 });
+    expect(loadLifePrefs('city').time).toBe(1430);
+    expect(lifeSettings({ ...DEFAULTS, time: 1430 }).time).toBe(1430);
+    for (const [saved, time] of [
+      ['1320', 'night'],
+      ['1440', 'live'],
+      ['-1', 'live'],
+      ['9.5', 'live'],
+    ]) {
+      window.localStorage.setItem(KEY, `{"time":${saved}}`);
+      expect(loadLifePrefs('city').time).toBe(time);
+    }
+  });
+
+  it('gives a remembered season its month, unless the URL has one, and lets go of it all', () => {
+    const window = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+    const seasons = [{ id: 'winter', window, moment: { day: -13, at: 1140 } }];
+    const april = epochDay(2027, 4, 10);
+    const open = (month?: number) => {
+      restoreLife('city', seasons, april, month);
+      return useLifeStore.getState();
+    };
+    expect([open().month, open().picked]).toEqual([undefined, undefined]);
+    saveLifePrefs('city', { ...DEFAULTS, season: 'winter', time: 1140 });
+    expect(open()).toMatchObject({ season: 'winter', time: 1140, month: 12 });
+    // Nobody knows what there was before; most likely the city now.
+    const back = { season: 'auto', time: 'live', month: undefined };
+    expect(pickSeason(open(), undefined, april)).toMatchObject(back);
+    expect(open(4).month).toBe(4);
+    expect(pickSeason(open(4), undefined, april)).toMatchObject({ ...back, month: 4 });
+    useLifeStore.setState({ ...DEFAULTS, month: undefined, picked: undefined });
   });
 
   it('moves a time of day saved as daylight to an hour', () => {

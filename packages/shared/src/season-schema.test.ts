@@ -176,6 +176,19 @@ describe('season content validation', () => {
       expect(Season.safeParse({ ...only, ...wrong }).success).toBe(false);
   });
 
+  it("takes a moment on one of the season's own days, at a minute of it", () => {
+    const sources = [{ title: 'Calendar', url: 'https://example.com/calendar' }];
+    const takes = (window: object, moment: object) =>
+      Season.safeParse({
+        ...{ id: 'feast', title: { en: 'Feast' }, sources, window, moment },
+        lanterns: { label: 'Stars', shape: 'star' },
+      }).success;
+    const winter = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+    const feast = { anchor: { month: 9, weekday: 0, nth: 3, offset_days: 0 }, days_before: 9, days_after: 2 }; // prettier-ignore
+    expect([-36, 0, -37, 1].map((day) => takes(winter, { day, at: 0 }))).toEqual([true, true, false, false]); // prettier-ignore
+    expect([-9, 2, -10, 3].map((day) => takes(feast, { day, at: 1439 }))).toEqual([true, true, false, false]); // prettier-ignore
+    for (const at of [-1, 1440, 9.5]) expect(takes(winter, { day: 0, at })).toBe(false);
+  });
   it("takes a Christmas and shows only on the season's own days", () => {
     const [mass, landmarks] = [[240, 300], ['landmark/church']];
     const day = (month: number, day: number) => ({ month, day });

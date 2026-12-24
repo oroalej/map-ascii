@@ -704,6 +704,7 @@
             "day": 1
           }
         },
+        "moment": { "day": -1, "at": 1430 },
         "fireworks": {
           "label": "Fireworks and smoke",
           "variants": ["peony", "chrysanthemum", "ring", "willow"]
@@ -792,6 +793,10 @@
             "title": "Manila Observatory: New Year 2024 Particle Pollution Measurements",
             "url": "https://www.observatory.ph/wp-content/uploads/2024/02/MO-AQ-NY2024.pdf",
             "note": "Documents Philippine New Year fireworks and particles affected by wind and dispersion. Provides general seasonal context, not a Naga launch location or a physical smoke/air-quality model."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. Ten minutes before midnight on December 31: the streets are full, fireworks are up, homes are lit and the countdown is about to run."
           }
         ],
         "includes": ["christmas"],
@@ -849,6 +854,7 @@
             "day": 6
           }
         },
+        "moment": { "day": -13, "at": 1140 },
         "vigils": [
           {
             "eve": {
@@ -998,6 +1004,10 @@
           {
             "title": "Project owner: red Christmas tree and yellow light patches, Magsaysay (2026-10-03)",
             "note": "The owner's October 3 red/yellow annotation (codex-clipboard-chBEf7.png; its base image is not established by the retained handoff) requests a Christmas tree at the red spot and denser lights in three yellow forecourt patches. Yellow now denotes hanging lights rather than paved access. Registered against the mapped house; dimensions and placement are schematic, not surveyed or a verified annual installation. Keep roads and the house clear; do not restore paving or parking markings."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. December 24 at 19:00: carolers are out, the pastoras dance, the plazas are lit and families sit down to their feast from nightfall on."
           }
         ],
         "installations": [
@@ -1820,6 +1830,7 @@
           "days_before": 9,
           "days_after": 0
         },
+        "moment": { "day": -3, "at": 1140 },
         "bunting": {
           "label": "Fiesta banners",
           "near": ["worship"],
@@ -2074,6 +2085,10 @@
             "title": "Basilica Minore Bulletin: Fr. Juan Pablo Z. Carpio on the Peñafrancia feast calendar (2021)",
             "url": "https://www.basilicaminorebulletin.com/2021/09/katekismo-corner-on-celebrating-feast.html",
             "note": "Explains that the solemnity follows September 15 on a Sunday, between September 16 and 22, and that the preceding nine days form the novena. This supports the recurring feast rule, not decoration or stall positions."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. The Thursday before the feast at 19:00: the novena procession with candles and the concert are both on, and that day also has the dancers and a dawn procession."
           }
         ],
         "emoji": [
@@ -2136,6 +2151,7 @@
             "day": 2
           }
         },
+        "moment": { "day": -1, "at": 1140 },
         "candles": {
           "label": "Candles on graves",
           "share": 0.75
@@ -2237,6 +2253,10 @@
             "title": "Bishop: Blessing of tombs are free",
             "url": "https://newsinfo.inquirer.net/1184804/bishop-blessing-of-tombs-are-free",
             "note": "November 2, 2019. Clergy bless tombs at a cemetery in Metro Manila on All Souls' Day. The hours, route and followers of the blessing shown in Naga are illustrative."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. November 1 at 19:00: by the season's own curve the cemeteries are at their fullest, with candles lit after dark."
           }
         ]
       }

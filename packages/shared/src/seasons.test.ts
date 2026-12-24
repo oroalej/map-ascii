@@ -9,6 +9,7 @@ import {
   resolveSeason,
   seasonContains,
   seasonDay,
+  seasonMoment,
   validMonthDay,
   type RuntimeSeasonShow,
   type SeasonWindow,
@@ -57,6 +58,34 @@ describe('annual season calendars', () => {
     expect([on(2026, 12, 31, winter), on(2027, 1, 6, winter), on(2027, 1, 7, winter)]).toEqual([
       ...[-6, 0, undefined],
     ]);
+  });
+  it('takes the moment of the season under way, else of the next one to come', () => {
+    const season = (id: string) => cityPack.life.seasons.find((s) => s.id === id)!;
+    const on = (id: string, [year, month, day]: readonly [number, number, number]) => {
+      const shown = seasonMoment(season(id), epochDay(year, month, day))!;
+      return new Date(shown * 86_400_000).toISOString().slice(0, 10);
+    };
+    for (const [id, now, day] of [
+      ['christmas', [2026, 11, 30], '2026-12-24'],
+      ['christmas', [2026, 12, 28], '2026-12-24'],
+      ['christmas', [2027, 1, 6], '2026-12-24'],
+      ['christmas', [2027, 1, 7], '2027-12-24'],
+      ['new-year', [2027, 1, 1], '2026-12-31'],
+      ['new-year', [2027, 1, 2], '2027-12-31'],
+      ['penafrancia-fiesta', [2027, 4, 10], '2027-09-16'],
+      ['penafrancia-fiesta', [2027, 9, 19], '2027-09-16'],
+      ['penafrancia-fiesta', [2026, 12, 24], '2027-09-16'],
+      ['all-saints', [2026, 11, 2], '2026-11-01'],
+      ['all-saints', [2026, 11, 3], '2027-11-01'],
+    ] as const)
+      expect(on(id, now), `${id} ${now.join('-')}`).toBe(day);
+    expect(seasonMoment({ window: winter }, epochDay(2026, 12, 24))).toBeUndefined();
+    // Four years to the next one, or eight.
+    const leap = { from: { month: 2, day: 29 }, to: { month: 2, day: 29 } };
+    const moment = { day: 0, at: 720 };
+    expect(seasonMoment({ window: leap, moment }, epochDay(2097, 3, 1))).toBe(
+      epochDay(2104, 2, 29),
+    );
   });
   it('prioritizes New Year across the year boundary and keeps Christmas outside its window', () => {
     const seasons = [

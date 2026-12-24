@@ -1,13 +1,15 @@
 import type { LifeSettings, WindChoice } from '@atlas/renderer';
-import { WIND_STRENGTHS } from '@atlas/shared';
+import { seasonMoment, WIND_STRENGTHS, type SeasonMoment, type SeasonWindow } from '@atlas/shared';
 import { create } from 'zustand';
 
+type NamedTime = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
 /**
- * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
- * the sun at that hour and with the traffic of that hour (the city's daily rhythm).
+ * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city, lit by the sun
+ * at that hour and with the traffic of that hour (the city's daily rhythm). The hour of a picked
+ * season that is none of them is a number, in minutes past midnight.
  */
-export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
-export const TIME_CHOICES: readonly TimeChoice[] = [
+export type TimeChoice = NamedTime | number;
+export const TIME_CHOICES: readonly NamedTime[] = [
   'live',
   'dawn',
   'morning',
@@ -16,7 +18,7 @@ export const TIME_CHOICES: readonly TimeChoice[] = [
   'night',
 ];
 /** Each fixed choice's local time, in minutes past midnight. */
-export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
+export const TIME_MINUTES: Record<Exclude<NamedTime, 'live'>, number> = {
   // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
   dawn: 6 * 60,
   morning: 8 * 60,
@@ -24,12 +26,19 @@ export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
   dusk: 18 * 60,
   night: 22 * 60,
 };
+export const minutesOf = (time: Exclude<TimeChoice, 'live'>) =>
+  typeof time === 'number' ? time : TIME_MINUTES[time];
+/** The choice for so many minutes: one of the menu's if there is one. */
+const timeAt = (minutes: number): TimeChoice =>
+  TIME_CHOICES.find((name) => name !== 'live' && TIME_MINUTES[name] === minutes) ?? minutes;
 /** Choices saved before the fixed times were hours (they were amounts of daylight). */
-const RENAMED: Record<string, TimeChoice> = { day: 'noon' };
+const RENAMED: Record<string, NamedTime> = { day: 'noon' };
 
 const timeChoice = (saved: unknown): TimeChoice => {
+  if (typeof saved === 'number')
+    return Number.isInteger(saved) && saved >= 0 && saved < 1440 ? timeAt(saved) : 'live';
   const choice = typeof saved === 'string' ? (RENAMED[saved] ?? saved) : saved;
-  return TIME_CHOICES.includes(choice as TimeChoice) ? (choice as TimeChoice) : 'live';
+  return TIME_CHOICES.includes(choice as NamedTime) ? (choice as NamedTime) : 'live';
 };
 
 /** The menu's wind choices: the season's wind, or a strength (from the season's direction). */
@@ -50,7 +59,41 @@ export type LifePrefs = {
    * shown; without one, today's.
    */
   month?: number | undefined;
+  /** The time and month that picking the season set, and what they were before: not remembered. */
+  picked?: { time: TimeChoice; month: number; before: Moment } | undefined;
 };
+type Moment = Pick<LifePrefs, 'time' | 'month'>;
+/** What of a pack's season picking it goes by. */
+type PickedSeason = { id: string; window: SeasonWindow; moment?: SeasonMoment };
+
+/** The time and the month at which a season is shown when it is picked on `day` in the city. */
+function momentOf(season: PickedSeason | undefined, day: number) {
+  const shown = season && seasonMoment(season, day);
+  if (shown === undefined) return undefined;
+  const month = new Date(shown * 86_400_000).getUTCMonth() + 1;
+  return { time: timeAt(season!.moment!.at), month };
+}
+
+/**
+ * What picking a season changes (none: today's): the time and the month go along with one that has a
+ * moment, and are back as they were with any other. What the visitor has set by hand since then stays.
+ */
+export function pickSeason(
+  { time, month, picked }: LifePrefs,
+  season: PickedSeason | undefined,
+  day: number,
+): Partial<LifePrefs> {
+  const before = {
+    time: picked && picked.time === time ? picked.before.time : time,
+    month: picked && picked.month === month ? picked.before.month : month,
+  };
+  const moment = momentOf(season, day);
+  return {
+    season: season?.id ?? 'auto',
+    ...(moment ?? before),
+    picked: moment && { ...moment, before },
+  };
+}
 
 const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
 
@@ -94,6 +137,28 @@ export function loadLifePrefs(slug: string, seasons: readonly { id: string }[] =
   }
 }
 
+/**
+ * Put what this browser remembers into the store, once. The month is only in the URL (`month`): without
+ * one there, a remembered season has its own.
+ */
+export function restoreLife(
+  slug: string,
+  seasons: readonly PickedSeason[] | undefined,
+  day: number,
+  month: number | undefined,
+) {
+  const prefs = loadLifePrefs(slug, seasons);
+  const moment = momentOf(
+    seasons?.find((s) => s.id === prefs.season),
+    day,
+  );
+  useLifeStore.setState({
+    ...prefs,
+    month: month ?? moment?.month,
+    picked: moment && { ...moment, before: { time: 'live', month: undefined } },
+  });
+}
+
 export function saveLifePrefs(slug: string, prefs: LifePrefs) {
   try {
     const storage = window.localStorage;
@@ -116,7 +181,7 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 /** The renderer's settings for the preferences. */
 export const lifeSettings = ({ enabled, time, wind, season, month }: LifePrefs): LifeSettings => ({
   enabled,
-  time: time === 'live' ? 'live' : TIME_MINUTES[time],
+  time: time === 'live' ? 'live' : minutesOf(time),
   wind,
   season: season ?? 'auto',
   month,
