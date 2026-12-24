@@ -457,7 +457,7 @@ export class Outings {
         was = { ...person };
       const pace = goes ? stop.pace : outing.pace;
       const another = () => void this.findWay(trip, walk);
-      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several, true);
       let went = step();
       if (walk.next === corner + 1) {
         if (goes) trip.trail.push(walk.path[corner]!);

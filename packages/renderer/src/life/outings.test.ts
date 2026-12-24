@@ -3,7 +3,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
-import type { FootWorld } from './on-foot';
+import { walkAlong, walkOn, type FootWorld } from './on-foot';
 import { OUTINGS, type Outing, type OutingState, type OutingStop } from './outings';
 import { LifeWorld, type LifeTile, type Mover, type TileLife } from './simulate';
 import { left } from './testing/continuity';
@@ -261,6 +261,30 @@ describe('a neighbor with a bag', () => {
     expect(ways.size).toBeGreaterThan(2);
     const running = steps.findIndex((far) => far > 0.2);
     expect(Math.min(...steps.slice(running))).toBeGreaterThan(0.1);
+  });
+
+  it('looks where they go while they step round someone', () => {
+    world.outings.send(neighbor());
+    run(5, () => people().length > 0);
+    const { perMeter } = life;
+    const step = (sidles: boolean) => {
+      const person = { ...people()[0]!, x: 0, y: 0, hx: 0, hy: -1, pace: perMeter };
+      const way = walkAlong([
+        { x: 0, y: 0 },
+        { x: 0, y: -10 },
+      ]);
+      const walk = { person, stuck: 0, pushes: 0, ...way };
+      // Straight on there is somebody.
+      let tries = 0;
+      const stands = () => ++tries > 1;
+      walkOn(walk, perMeter, 1, 0.1, stands, () => {}, true, sidles);
+      return person;
+    };
+    const [turns, sidles] = [step(false), step(true)];
+    expect(Math.abs(sidles.x)).toBeGreaterThan(0.05 * perMeter);
+    expect([sidles.x, sidles.y]).toEqual([turns.x, turns.y]);
+    expect(turns.hy).toBeGreaterThan(-0.8);
+    expect(sidles.hy).toBeCloseTo(-1);
   });
 
   it('is called back with the bag, or before there was anyone to see', () => {

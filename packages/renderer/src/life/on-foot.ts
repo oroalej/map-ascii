@@ -128,7 +128,8 @@ export function turnTo(
 /**
  * A step along their way, at `pace` m/s. `stands` says whether they may stand where they are by now,
  * instead of where they were; `another` looks for another way for them. Says whether they are
- * `there`, `squeezed` past someone, or can't get any nearer, right `beside` the place.
+ * `there`, `squeezed` past someone, or can't get any nearer, right `beside` the place. Who `sidles`
+ * looks where they go while they step round someone, instead of turning there and back at once.
  */
 export function walkOn(
   walk: Walk,
@@ -138,6 +139,7 @@ export function walkOn(
   stands: (before: Gatherer) => boolean,
   another: () => void,
   hurried = true,
+  sidles = false,
 ): 'on' | 'there' | 'squeezed' | 'beside' {
   const { person, path } = walk;
   if (walk.next >= path.length) return 'there';
@@ -186,6 +188,7 @@ export function walkOn(
   for (const turn of [0, 0.8, -0.8, 1.5, -1.5]) {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     go(hx * c - hy * s, hx * s + hy * c, move);
+    if (sidles) Object.assign(person, { hx, hy });
     if (stands(before)) return 'on';
     Object.assign(person, before, { pace: gait });
   }
