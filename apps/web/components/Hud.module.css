@@ -176,8 +176,11 @@
 
 .scale {
   display: flex;
+  align-self: flex-start;
   align-items: flex-end;
   gap: 6px;
+  padding: 0 4px;
+  background: rgb(4 5 10 / 70%);
   color: var(--fg-dim);
 }
 
