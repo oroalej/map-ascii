@@ -673,19 +673,43 @@ describe('in the flood', () => {
   const beside = (who: VisibleAgent, depth: number, time = 100, zoom = 21) =>
     draw(frameOf([who], { camera: { ...camera, zoom } }, deep(depth, time)));
 
+  /** After three seconds of going east at `speed`, m/s. */
+  const going = (depth: number, speed: number, zoom?: number, time = 100, many = 1) => {
+    let seen: ReturnType<typeof draw> = [];
+    for (let i = 0; i <= 30; i++) {
+      const cars = Array.from(
+        { length: many },
+        (_, k) =>
+        car((i / 10 - 3) * speed + (k % 20) * 1.5, Math.floor(k / 20) * 2, { speed, inspectionId: k + 1 }), // prettier-ignore
+      );
+      const now = time && time + i / 10;
+      seen = draw(frameOf(cars, zoom ? { camera: { ...camera, zoom } } : {}, deep(depth, now)));
+    }
+    return seen;
+  };
+
   it('leaves a wake instead of spray, the longer the faster, and none while the clock stands', () => {
     // It heads right: what is behind it is to the left.
-    const behind = (depth: number, speed: number, time?: number) => {
-      const [body, ...marks] = beside(car(0, 0, { speed }), depth, time);
-      return body!.col - Math.min(body!.col, ...marks.map(({ col }) => col));
+    const behind = (depth: number, speed: number) => {
+      const seen = going(depth, speed, 21);
+      const cols = seen.map(({ col }) => col);
+      return Math.max(...cols) - Math.min(...cols);
     };
-    expect(behind(0.2, 4)).toBeGreaterThan(behind(0.2, 1) + 3);
-    expect(behind(0.2, 1)).toBeGreaterThan(0);
+    expect(behind(0.2, 3)).toBeGreaterThan(behind(0.2, 1) + 3);
+    expect(behind(0.2, 1)).toBeGreaterThan(2);
     // Only a wet street, and a map that keeps still.
     expect(beside(car(0, 0, { speed: 8 }), 0.03).length).toBeLessThanOrEqual(5);
-    expect(beside(car(0, 0, { speed: 8 }), 0.3, 0)).toHaveLength(1);
+    expect(going(0.3, 2, 21, 0)).toHaveLength(1);
     // Whoever stands in it pushes nothing.
-    expect(beside(car(0, 0, { speed: 0 }), 0.06)).toHaveLength(1);
+    expect(going(0.06, 0, 21)).toHaveLength(1);
+  });
+
+  it('has the wake under whoever is there', () => {
+    // Of two that are drawn one after the other, neither has the wake of the other over it.
+    const seen = going(0.3, 2, 21, 100, 2);
+    const first = seen.findIndex(({ cols }) => cols > 3);
+    expect(first).toBeGreaterThan(12);
+    expect(seen.slice(first).every(({ cols }) => cols > 3)).toBe(true);
   });
 
   it('shines amber round a car while its hazard lamps are on', () => {
@@ -697,14 +721,12 @@ describe('in the flood', () => {
   });
 
   it('has hardly anything round what is only a character or two, and an end to it all', () => {
-    const marks = (zoom: number) => beside(car(0, 0, { speed: 4 }), 0.3, 100, zoom).length - 1;
+    const marks = (zoom: number) => going(0.3, 3, zoom).length - 1;
     expect(marks(20)).toBeGreaterThan(8);
-    expect(marks(18.5)).toBeLessThanOrEqual(2);
+    expect(marks(18.5)).toBeLessThanOrEqual(4);
     expect(marks(17)).toBe(0);
-    const jam = Array.from({ length: 200 }, (_, i) =>
-      car((i % 20) * 1.5, Math.floor(i / 20) * 2, { speed: 4 }),
-    );
-    expect(draw(frameOf(jam, {}, deep(0.3))).length).toBeLessThanOrEqual(200 + WADING.most);
+    // Each has a wave ahead of it as well.
+    expect(going(0.3, 3, undefined, 100, 200).length).toBeLessThanOrEqual(200 * 5 + WADING.most);
   });
 
   it('opens rings round the legs of whoever walks through it, under umbrellas as well', () => {
@@ -712,10 +734,16 @@ describe('in the flood', () => {
     const wet = { figure: 'umbrella', canopy: { figure: 'adult', paint: 2, open: 1 }, ...look };
     for (const people of [[{ figure: 'adult', ...look }], [wet]] as VisibleAgent['people'][]) {
       const who = agent(0, 0, { people: people!, drawSeed: 40 });
-      expect(beside(who, 0.3).length).toBeGreaterThan(1);
+      const steps = (depth: number, over: Partial<VisibleAgent> = {}) => {
+        const at = (flap: number) => ({ ...who, ...over, people: people!.map((one) => ({ ...one, flap })) }); // prettier-ignore
+        beside(at(2), depth);
+        beside(at(1), depth, 100.1);
+        return beside(at(1), depth, 100.2).length;
+      };
+      expect(steps(0.3)).toBeGreaterThan(1);
       // A sidewalk is higher than its street, unless the simulation says that they are in it.
-      expect(beside(who, 0.1)).toHaveLength(1);
-      expect(beside({ ...who, speed: 0.6 }, 0.1).length).toBeGreaterThan(1);
+      expect(steps(0.1)).toBe(1);
+      expect(steps(0.1, { speed: 0.6 })).toBeGreaterThan(1);
     }
   });
 

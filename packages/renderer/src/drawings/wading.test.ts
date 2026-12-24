@@ -1,109 +1,146 @@
 import { expect, it } from 'vitest';
 import { FLOOD, WADE } from '../life/flood';
 import { VEHICLES } from '../life/vehicles';
-import { craftStamp, Role, type Stamp } from './stamps';
-import { crestAt, deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf } from './wading';
+import { crestAt, deepIn, wades, WADING, Wash } from './wading';
 
-/** A character is 0.4 m wide and 0.7 m tall, as at zoom 20.5. */
-const [WIDE, TALL] = [0.4, 0.7];
-const way = (degrees: number) => {
-  const turn = (degrees * Math.PI) / 180;
-  const [x, y] = [Math.cos(turn), Math.sin(turn)];
-  return [[x / WIDE, y / TALL] as const, [-y / WIDE, x / TALL] as const] as const;
-};
-const CAR = { ...VEHICLES.car, speed: 2, deep: 0.2, own: 0.3, time: 100 };
-const wake = (over: Partial<typeof CAR> = {}, degrees = 0, size = 1) =>
-  wakeOf({ ...CAR, ...over }, ...way(degrees), size);
-/** How far each mark is ahead and to the right of the middle, m. */
-const from = (marks: ReturnType<typeof wake>, degrees: number) => {
-  const turn = (degrees * Math.PI) / 180;
-  return marks.map(({ across, down }) => {
-    const [x, y] = [across * WIDE, down * TALL];
-    return [x * Math.cos(turn) + y * Math.sin(turn), y * Math.cos(turn) - x * Math.sin(turn)];
+/** A character is 0.4 m wide and 0.7 m tall, as at zoom 20.5, and a degree is a meter. */
+const cell = [0.4, 0.7] as const;
+const scale = { degrees: [1, 1], cell } as const;
+const DT = 1 / 30;
+const man = { cols: 5, rows: 5 };
+type Seen = { glyph: string; x: number; y: number };
+/** Goes on for so many seconds, `each` frame at another time, and returns what is on the water after each. */
+function film(wash: Wash, seconds: number, each: (time: number) => void, from = 100) {
+  return Array.from({ length: Math.round(seconds / DT) }, (_, i) => {
+    const time = from + i * DT;
+    wash.begin(time, scale);
+    each(time);
+    const seen: Seen[] = [];
+    wash.each((glyph, { lng, lat }, x, y) => seen.push({ glyph, x: lng + x, y: lat + y }));
+    return seen;
   });
-};
-const TIMES = Array.from({ length: 24 }, (_, i) => 100 + i / 6);
-
-it('pushes a wave ahead of a vehicle and trails two arms that part behind it, whatever its way', () => {
-  for (const degrees of [0, 35, 90, 200, 300]) {
-    const marks = TIMES.flatMap((time) => from(wake({ time }, degrees), degrees));
-    const ahead = marks.filter(([along]) => along! > CAR.length / 2);
-    expect(ahead.length).toBeGreaterThan(TIMES.length);
-    for (const [, out] of ahead) expect(Math.abs(out!)).toBeLessThan(CAR.width / 2 + TALL);
-    const tail = (from: number, to: number) =>
-      marks
-        .filter(([along, out]) => -along! >= from && -along! < to && Math.abs(out!) > 0.6)
-        .map(([, out]) => out!);
-    const [near, far] = [tail(2, 2.6), tail(3, 4)];
-    for (const side of [-1, 1]) {
-      const reach = (outs: number[]) => Math.max(...outs.map((out) => out * side));
-      expect(reach(far)).toBeGreaterThan(reach(near));
-    }
-  }
-});
-
-it('trails further the faster and the deeper it goes, up to a limit, and stands in still water', () => {
-  const tail = (over: Partial<typeof CAR>) =>
-    Math.max(...TIMES.flatMap((time) => from(wake({ ...over, time }), 0).map(([x]) => -x!)));
-  expect(tail({ speed: 3 })).toBeGreaterThan(tail({ speed: 1 }) + 1);
-  expect(tail({ deep: 0.4 })).toBeGreaterThan(tail({ deep: 0.1 }) + 0.5);
-  expect(tail({ speed: 20, deep: 0.5 })).toBeLessThan(CAR.length / 2 + WADING.trail.most + 1);
-  expect(wake({ speed: 0 })).toEqual([]);
-  // From afar there is room for a mark or two, and then for none.
-  expect(wake({}, 0, WADING.hint).length).toBeLessThanOrEqual(2);
-  expect(wake({}, 0, WADING.hint + 1)).toEqual([]);
-});
-
-it('is the same for the same vehicle and time, and another for its neighbor', () => {
-  expect(wake()).toEqual(wake());
-  const look = (own: number) => TIMES.map((time) => JSON.stringify(wake({ own, time }))).join();
-  expect(look(0.3)).not.toBe(look(0.8));
-});
-
-it('laps over the edges of a drawing in deep water, never over its lamps or its middle', () => {
-  const stamp: Stamp = craftStamp('car', 0, 0, [WIDE, TALL], false);
-  const roleAt = (across: number, down: number) => {
-    const [col, row] = [across + (stamp.cols - 1) / 2, down + (stamp.rows - 1) / 2];
-    return stamp.cells[(row * stamp.cols + col) * 2 + 1]!;
+}
+/** A car that goes east at `speed`, m/s, from 0 at 100 s on. */
+const east = (wash: Wash, speed: number, deep = 0.2, small = false) => {
+  let bow: ReturnType<Wash['drives']> = [];
+  const step = (time: number) => {
+    const at = { lng: (time - 100) * speed, lat: 0 };
+    bow = wash.drives({ id: 7, ...at, deep, ahead: [1, 0] }, VEHICLES.car, small);
   };
-  const drawn = Array.from({ length: stamp.cols * stamp.rows }, (_, i) => stamp.cells[i * 2 + 1]!);
-  const whole = drawn.filter((role) => role > Role.clear).length;
-  let most = 0;
-  for (const time of TIMES) {
-    expect(lapsOver(stamp, 0.08, 5, time)).toEqual([]);
-    const marks = lapsOver(stamp, FLOOD.deepest, 5, time);
-    most = Math.max(most, marks.length);
-    for (const { across, down } of marks) {
-      expect(roleAt(across, down)).toBeGreaterThan(Role.clear);
-      expect([Role.head, Role.tail, Role.brake, Role.signal]).not.toContain(roleAt(across, down));
-    }
+  return { step, bow: () => bow };
+};
+
+it('trails two arms that part behind a vehicle, and nothing ahead of it', () => {
+  const wash = new Wash();
+  const seen = film(wash, 6, east(wash, 2).step).at(-1)!;
+  const x = 6 * 2;
+  expect(seen.length).toBeGreaterThan(8);
+  for (const one of seen) expect(one.x).toBeLessThan(x);
+  for (const side of [-1, 1]) {
+    const arm = seen.filter(({ y }) => y * side > VEHICLES.car.width / 2).sort((a, b) => a.x - b.x);
+    expect(arm.length).toBeGreaterThan(3);
+    expect(arm[0]!.y * side).toBeGreaterThan(arm.at(-1)!.y * side + 0.4);
   }
-  expect(most).toBeGreaterThan(1);
-  // It stays easy to tell what it is.
-  expect(most).toBeLessThan(0.3 * whole);
 });
 
-it('sends a ring out from each foot as it lands, and one now and then round whoever stands', () => {
-  const man = { cols: 5, rows: 5 };
-  const going = { heading: 0, own: 0.4, time: 100 };
-  const sides = [0, 1].map((flap) => ripplesOf(man, { ...going, flap }).map(({ down }) => down));
-  // Heading right, one foot is up the screen from the other.
-  expect(Math.max(...sides[0]!)).toBeLessThan(0);
-  expect(Math.min(...sides[1]!)).toBeGreaterThan(0);
-  const wider = (flap: number) =>
-    Math.max(...ripplesOf(man, { ...going, flap }).map(({ across }) => Math.abs(across)));
-  expect(wider(2)).toBeGreaterThan(wider(0));
-  const rings = Array.from({ length: 60 }, (_, i) =>
-    ripplesOf(man, { heading: 0, own: 0.4, time: 100 + i * 0.1 }).map(({ across }) => across),
-  );
-  const open = rings.filter((ring) => ring.length);
-  expect(open.length).toBeGreaterThan(10);
-  expect(open.length).toBeLessThan(50);
-  for (const ring of open) expect([Math.min(...ring) < 0, Math.max(...ring) > 0]).toEqual([true, true]); // prettier-ignore
+it('trails further the faster and the deeper it goes, up to a limit', () => {
+  const tail = (speed: number, deep?: number) => {
+    const wash = new Wash();
+    const seen = film(wash, 6, east(wash, speed, deep).step).at(-1)!;
+    return 6 * speed - Math.min(...seen.map(({ x }) => x));
+  };
+  expect(tail(3)).toBeGreaterThan(tail(1) + 1);
+  expect(tail(2, 0.4)).toBeGreaterThan(tail(2, 0.1) + 0.5);
+  expect(tail(12, 0.5)).toBeLessThan(VEHICLES.car.length + WADING.trail + 1);
+});
+
+it('leaves the wake where it was made, until it has worn off, when the vehicle stops', () => {
+  const wash = new Wash();
+  const car = east(wash, 2);
+  const stop = (time: number) => car.step(Math.min(time, 104));
+  const frames = film(wash, 9, stop);
+  const [going, after, later] = [3.9, 4.6, 8.5].map((s) => frames[Math.round(s / DT)]!);
+  // No crest is anywhere else from one frame to the next, but a little further out.
+  frames.slice(1).forEach((seen, i) => {
+    for (const { x, y } of seen) {
+      const near = frames[i]!.some((was) => Math.hypot(was.x - x, was.y - y) < 0.05);
+      const born = x < Math.min(8, (i + 1) * DT * 2) && Math.abs(y) < 2;
+      expect(near || born).toBe(true);
+    }
+  });
+  expect(after!.length).toBeGreaterThan(0.4 * going!.length);
+  expect(later).toEqual([]);
+});
+
+it('pushes a wave ahead that comes and goes with its pace', () => {
+  const wash = new Wash();
+  const car = east(wash, 2);
+  film(wash, 0.1, car.step);
+  expect(car.bow()).toEqual([]);
+  film(wash, 3, car.step, 100.1);
+  expect(car.bow().length).toBeGreaterThan(2);
+  for (const { across, down } of car.bow()) {
+    expect(across * cell[0]).toBeGreaterThan(VEHICLES.car.length / 2);
+    expect(Math.abs(down * cell[1])).toBeLessThan(VEHICLES.car.width / 2 + cell[1]);
+  }
+  const stands = (time: number) => (time < 103 ? car.step(time) : car.step(103));
+  film(wash, 0.2, stands, 103.1);
+  expect(car.bow().length).toBeGreaterThan(2);
+  film(wash, 3, stands, 103.3);
+  expect(car.bow()).toEqual([]);
+});
+
+it('is only the churned water behind it from afar, and none that was not driven', () => {
+  const wash = new Wash();
+  const far = film(wash, 4, east(wash, 2, 0.2, true).step).at(-1)!;
+  for (const { y } of far) expect(y).toBe(0);
+  const moved = new Wash();
+  const jumps = (time: number) =>
+    moved.drives({ id: 1, lng: time > 101 ? 90 : 0, lat: 0, deep: 0.2, ahead: [1, 0] }, VEHICLES.car, false); // prettier-ignore
+  expect(film(moved, 2, jumps).flat()).toEqual([]);
+});
+
+it('sends a crest out from each foot as it lands, on its side', () => {
+  const wash = new Wash();
+  const walks = (time: number) => {
+    const steps = (time - 100) / 0.6;
+    const flap = (Math.floor(steps) & 1) | (steps % 1 >= 0.5 ? 2 : 0);
+    const at = { lng: (time - 100) * 0.6, lat: 0 };
+    wash.treads({ id: 3, ...at, deep: 0.2, ahead: [1, 0] }, man, flap, 0.4);
+  };
+  const frames = film(wash, 1.75, walks);
+  const [one, both] = [0.7, 1.3].map((s) => frames[Math.round(s / DT)]!);
+  // Heading right, the right foot is further down the screen.
+  expect(one!.length).toBe(2);
+  for (const { y } of one!) expect(y).toBeGreaterThan(0);
+  expect(both!.some(({ y }) => y < 0)).toBe(true);
+});
+
+it('opens a ring round whoever stands, now and then, and not as they stop', () => {
+  const wash = new Wash();
+  const stands = (flap?: number) => () =>
+    wash.treads({ id: 3, lng: 0, lat: 0, deep: 0.2, ahead: [1, 0] }, man, flap, 0.4);
+  film(wash, 0.5, stands(1));
+  expect(film(wash, 0.2, stands(), 100.5).at(-1)).toEqual([]);
+  const frames = film(wash, 3 * WADING.ring.every, stands(), 100.7);
+  const open = frames.filter((seen) => seen.length);
+  expect(open.length / frames.length).toBeGreaterThan(0.3);
+  expect(open.length / frames.length).toBeLessThan(0.7);
+  const wide = open.map((seen) => Math.max(...seen.map(({ x }) => x)));
+  // It never closes again, and widens by less than a character at a time.
+  for (let i = 1; i < wide.length; i++)
+    if (wide[i]! > wide[0]! + 0.02) expect(wide[i]! - wide[i - 1]!).toBeLessThan(0.05);
+});
+
+it('forgets what it knew when the clock is set', () => {
+  const wash = new Wash();
+  film(wash, 3, east(wash, 2).step);
+  wash.begin(50, scale);
+  expect(wash.crests).toEqual([]);
 });
 
 it('bends a crest round what made it, and knows a sidewalk is higher than its street', () => {
-  expect([crestAt(-3, 0), crestAt(3, 0), crestAt(0, 2)]).toEqual(['(', ')', '~']);
+  expect([crestAt(-3, 0), crestAt(3, 0), crestAt(0, 2), crestAt(2, 1), crestAt(2, -1)]).toEqual(['(', ')', '~', '/', '\\']); // prettier-ignore
   const shallow = WADE.wet + FLOOD.kerb / 2;
   expect([wades(deepIn(shallow, true)), wades(deepIn(shallow, false))]).toEqual([true, false]);
 });
