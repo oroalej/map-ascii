@@ -26,7 +26,7 @@ import { fullscreenVertex } from './shaders/fullscreen';
 import { castFragment, castVertex, LEAF, shadowFragment } from './shaders/shadows';
 import { speciesUniforms, type CityTrees } from './species';
 import { FALL, shadowFall } from './sunlight';
-import { shakenNow } from './touch/shaken';
+import { swingUniforms } from './touch/swing';
 import type { LiveTouch } from './touch/touches';
 import { woodsLattice } from './trees';
 
@@ -41,8 +41,6 @@ export const SHADOWS = {
   open: { dark: [0.39, 0.47, 0.69], light: [0.5, 0.55, 0.71] },
   /** The sun on open ground, over the frame's own light. */
   sunlit: { dark: [1.13, 1.1, 1.04], light: [1.04, 1.03, 1] },
-  /** How far a tree swings that the visitor shakes, m, and at least so many characters. */
-  swing: [1, 1.4],
   /** Trees at least this wide from their trunk, CSS px (trees.ts `LEAST`). */
   least: 2.5,
 } as const;
@@ -215,7 +213,7 @@ export type ShadowFrame = {
   time: number;
   weather: Weather;
   lighting: FrameLighting;
-  /** What answers the visitor's clicks: a tree that is shaken swings, and what it casts with it. */
+  /** What answers the visitor's clicks: the shadow of a tree that is shaken swings. */
   touches?: readonly LiveTouch[] | undefined;
   onDark: boolean;
   /** Whether trees draw themselves over it (trees.ts), rather than the cells. */
@@ -232,15 +230,7 @@ export function castPass(
   targets: CellTargets,
   frame: Pick<
     ShadowFrame,
-    | 'view'
-    | 'grid'
-    | 'placement'
-    | 'layers'
-    | 'species'
-    | 'sun'
-    | 'weather'
-    | 'lighting'
-    | 'touches'
+    'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
   >,
   walls = true,
 ): ShadowTarget {
@@ -251,8 +241,7 @@ export function castPass(
   const { lng, lat, zoom } = view.camera;
   const fall = shadowFall(frame.sun);
   const kinds = speciesUniforms(frame.species, frame.weather.year);
-  const u_shaken = shakenNow(frame);
-  const key = [lng, lat, zoom, ...fall, ...kinds.u_species, ...u_shaken].join();
+  const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
@@ -269,11 +258,6 @@ export function castPass(
       u_perMeter: perMeter,
       u_fall: fall,
       u_reach: SHADOWS.reach,
-      u_shaken,
-      u_swing: Math.max(
-        SHADOWS.swing[0],
-        (SHADOWS.swing[1] * characterWidth(zoom) * view.dpr) / perMeter,
-      ),
       u_least: (SHADOWS.least * view.dpr) / perMeter,
       u_back: (view.cellDev.h * 0.7) / perMeter,
       ...kinds,
@@ -352,6 +336,8 @@ export function shadowPass(
   const { classTex, attrTex } = frame.trees ? targets.subBase : targets.sub;
   const tone = frame.onDark ? 'dark' : 'light';
   const wide = characterWidth(view.camera.zoom) * view.dpr;
+  const perMeter = view.cellDev.w / lighting.u_meterStep[0];
+  const fall = shadowFall(sun);
   bindFrame(gl, view);
   gl.useProgram(composite.program);
   setChangedUniforms(
@@ -366,7 +352,7 @@ export function shadowPass(
       u_height: view.height,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
-      u_perMeter: view.cellDev.w / lighting.u_meterStep[0],
+      u_perMeter: perMeter,
       u_sunlit: SHADOWS.sunlit[tone],
       u_road: ROAD_IDS,
       u_rain: Math.min(1, weather.rain),
@@ -375,7 +361,8 @@ export function shadowPass(
       u_open: SHADOWS.open[tone],
       u_time: frame.time,
       ...gustUniforms(weather, view.cellDev, grid, [wide, wide]),
-      u_sunFall: shadowFall(sun),
+      ...swingUniforms(frame.touches, frame, fall, perMeter, wide),
+      u_sunFall: fall,
       u_strength: frame.strength,
     },
     programs.fullUniforms,

@@ -77,13 +77,15 @@ ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dic
 vec4 castAt(vec2 at) {
   return textureLod(u_casts, vec2(at.x, u_size.y * ${SCENE}.0 - at.y) / (u_size * ${SCENE}.0), 0.0);
 }
-float shadeAt(vec2 at, vec2 meters) {
+float shadeAt(vec2 at, vec2 meters, float dice) {
   float moving = texelFetch(u_shade, ivec2(gl_FragCoord.xy), 0).r;
   float still = 0.0;
   if (u_dark.y > 0.0) at -= leanAt(at, meters, castAt(at).g);
   for (int i = 0; i < 6; i++) {
-    still += castAt(at + (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box / vec2(2.0, 3.0)).b / 6.0;
+    still += castAt(at + (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box * 1.5 / vec2(2.0, 3.0)).b / 6.0;
   }
+  // Leaves have no edge: as they stir, the characters there come and go one by one, not by the row.
+  still += (dice - 0.5) * still * (1.0 - still);
   return max(moving * u_dark.x, still * u_dark.y);
 }
 void main() {
@@ -105,7 +107,7 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
-  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box, meters) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};

@@ -18,7 +18,6 @@ import { cellHashGlsl } from './hash';
 import { HIGH, leanGlsl } from './lean';
 import { RoadCover } from './roads';
 import { speciesGlsl } from '../species';
-import { shakenGlsl } from '../touch/shaken';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -65,16 +64,13 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
-uniform float u_swing;                 // how far a tree that is shaken swings, m
 out vec2 v_at;                         // m along the fall and across it, from the wall's start or the trunk
 flat out vec2 v_wall;                  // its other end
 flat out vec4 v_long;                  // a wall's shadow, height, foot; a crown's middle, half length, radius
 flat out vec2 v_turn;
 flat out vec4 v_leaf;                  // the stamp's slot; its texels to a m; 1 for a palm; its leaves
-flat out vec2 v_swing;                 // how far its crown is off its place, as v_at
 ${cellHashGlsl}
 ${speciesGlsl}
-${shakenGlsl}
 bool wooded(vec2 at) {
   ivec2 size = textureSize(u_baseClass, 0);
   ivec2 sub = ivec2(floor((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)));
@@ -86,7 +82,6 @@ void main() {
   vec2 from = a_who.xy * u_place.xy + u_place.zw;
   vec2 dir = u_fall.xy;
   vec4 box;
-  v_swing = vec2(0.0);
   if (u_cast == 0) {
     vec2 span = ((a_who.zw - a_who.xy) * u_place.xy) / u_perMeter;
     vec2 across = vec2(-dir.y, dir.x);
@@ -127,8 +122,6 @@ void main() {
     }
     ivec2 is = treeLook(seed, kind, u_cast == 2);
     int look = is.x;
-    // A crown in the woods is as wide as this again.
-    float crown = u_cast == 2 ? radius / 0.85 : radius;
     bool palm = look == 4;
     // The barer it is, the more of the sun comes through.
     vec4 now = treeNow(is.y, seed);
@@ -144,10 +137,6 @@ void main() {
     v_leaf = vec4(float(slot), ${float((LEAF.size * LEAF.reach) / 2)} / max(radius, 0.01), palm ? 1.0 : 0.0, leaves);
     float edge = 1.0 / ${float(LEAF.reach)};
     box = vec4(min(-0.3, mid - half_ * edge), -radius * edge, mid + half_ * edge, radius * edge);
-    // It swings as the crown does (shaders/drawings/trees.ts), to one side of the screen and the other.
-    float swing = clamp(u_swing * shakenAt(from, crown * u_perMeter), -0.55 * radius, 0.55 * radius);
-    v_swing = swing * vec2(dir.x, -dir.y);
-    box += vec4(-abs(v_swing), abs(v_swing));
     if (radius <= 0.0) box = vec4(0.0);
     v_wall = vec2(0.0);
   }
@@ -166,7 +155,6 @@ flat in vec2 v_wall;
 flat in vec4 v_long;
 flat in vec2 v_turn;
 flat in vec4 v_leaf;
-flat in vec2 v_swing;
 uniform int u_cast;
 uniform float u_perMeter;
 uniform float u_back;          // how far under its own roof a shadow starts, m: the cells' edges are coarse
@@ -201,7 +189,7 @@ void main() {
     o_cast = vec4(shade, high, 0.0, foot * foot);
     return;
   }
-  vec2 q = (v_at - v_swing - vec2(v_long.x, 0.0)) / v_long.yz;
+  vec2 q = vec2((v_at.x - v_long.x) / v_long.y, v_at.y / v_long.z);
   q = vec2(q.x * v_turn.x - q.y * v_turn.y, q.x * v_turn.y + q.y * v_turn.x) * ${float(LEAF.reach)};
   float far = max(v_at.x, 0.0);
   float blur = max(${float(CAST.blur[0])} + ${float(CAST.blur[1])} * far, px);
@@ -211,11 +199,10 @@ void main() {
   float leaves = on ? textureLod(u_leaves, uv, clamp(log2(blur * v_leaf.y), 0.0, 5.0)).r * mix(${float(CAST.bare)}, 1.0, v_leaf.w) : 0.0;
   // The crown without its gaps: the ground there still has a height of shade, for the sun's flecks.
   bool within = on && v_leaf.w > 0.6 && textureLod(u_leaves, uv, 5.0).r > 0.62;
-  // The trunk's, from its foot, which stays where it is, to the leaves.
-  float aside = v_at.y - v_swing.y * clamp(v_at.x / max(v_long.x, 0.1), 0.0, 1.0);
+  // The trunk's, from its foot to the leaves.
   float thick = (v_leaf.z > 0.5 ? 0.16 : 0.1 + 0.03 * v_long.z) * (1.0 - 0.4 * far / max(v_long.x, 0.1));
   float soft = max(0.5 * blur, 0.5 * px);
-  float trunk = v_at.x < v_long.x && v_at.x > 0.0 ? 0.85 * smoothstep(thick + soft, thick - soft, abs(aside)) : 0.0;
+  float trunk = v_at.x < v_long.x && v_at.x > 0.0 ? 0.85 * smoothstep(thick + soft, thick - soft, abs(v_at.y)) : 0.0;
   float shade = max(leaves, trunk);
   if (shade < 0.01 && !within) discard;
   o_cast = vec4(0.0, within || shade > 0.15 ? packHigh(v_long.w * ${float(CAST.crown[0])}) : 0.0, shade, 0.0);

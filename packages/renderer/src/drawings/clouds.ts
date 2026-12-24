@@ -16,6 +16,7 @@ import type { Weather } from '../passes';
 import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
+import { swingUniforms } from '../touch/swing';
 import { castShade, sunShade } from './shade';
 import { shadowFall } from '../sunlight';
 
@@ -81,6 +82,7 @@ export function shadeGround(
   const info = linkClouds(gl, programs);
   if (!info) return false;
   const shade = moving > 0 ? castShade(gl, programs, targets, frame) : undefined;
+  const fall = shadowFall(frame.sun);
   gl.viewport(0, 0, ...frame.slots);
   gl.useProgram(info.program);
   setChangedUniforms(
@@ -89,7 +91,8 @@ export function shadeGround(
       ...drawingUniforms(targets, frame),
       ...cloudUniforms(frame),
       ...gustUniforms(frame.weather, frame.view.cellDev, frame.grid, frame.box),
-      u_sunFall: shadowFall(frame.sun),
+      ...swingUniforms(frame.touches, frame, fall, 1 / frame.metersPerPx, frame.box[0]),
+      u_sunFall: fall,
       u_shade: shade ?? ground,
       u_casts: still ? programs.shadows!.texture : ground,
       u_dark: [shade ? moving : 0, still],

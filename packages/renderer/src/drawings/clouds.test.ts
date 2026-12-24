@@ -81,6 +81,8 @@ const frame = (over: Partial<DrawingFrame> = {}) =>
     scene: {},
     base: [0, 0],
     slots: [20, 10],
+    box: [8, 14],
+    metersPerPx: 0.1,
     theme: { uniforms: {} },
     daylight: 1,
     moon: 0,

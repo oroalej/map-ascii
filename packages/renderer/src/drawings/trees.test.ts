@@ -19,10 +19,10 @@ import {
   LEAF_WIND,
   leafVertex,
   inkTreeVertex,
+  SHAKEN,
 } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
 import { cityTrees } from '../species';
-import { SHAKEN } from '../touch/shaken';
 import { FLOOR, OPEN } from '../trees';
 import { STAMPS } from './foliage';
 import type { DrawingFrame } from './frame';
