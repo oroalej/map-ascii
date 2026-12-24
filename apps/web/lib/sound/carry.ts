@@ -49,6 +49,9 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   knock: 70,
   chirp: 70,
   arc: 80,
+  // A line that is down.
+  buzz: 45,
+  snap: 65,
   wingsSmall: 70,
   wingsFlock: 70,
   steps: 70,

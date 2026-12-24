@@ -473,14 +473,15 @@ it('hears a storm from where it brings a line down, and only near by where that 
   const gains = (lng: number) => {
     play.mockClear();
     emit('interact', { kind: 'outage', on: true, crowd: false, cause: 'storm', lng, lat: 0 } satisfies Interaction); // prettier-ignore
-    emit('interact', { kind: 'sparks', lng, lat: 0 } satisfies Interaction);
+    for (const loud of [0.9, 0.3]) emit('interact', { kind: 'sparks', loud, lng, lat: 0 } satisfies Interaction); // prettier-ignore
     return Object.fromEntries(play.mock.calls.map(([name, { gain }]) => [name, gain]));
   };
   // 11 m and 110 m from the middle of the view.
   const [near, far] = [gains(0.0001), gains(0.001)];
-  expect(Object.keys(near)).toEqual(['bang', 'clunk', 'arc']);
+  expect(Object.keys(near)).toEqual(['bang', 'clunk', 'arc', 'snap']);
   expect(Object.keys(far)).toEqual(['bang', 'clunk']);
   expect(near.bang).toBeGreaterThan(far.bang!);
+  expect(near.arc).toBeGreaterThan(1.5 * near.snap!);
   stop();
   play.mockRestore();
 });

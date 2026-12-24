@@ -106,6 +106,15 @@ it('hums low beside a generator, the nearest only, and is gone down the street',
   expect(gain('generator', beside(0.0008))).toBe(0);
 });
 
+it('buzzes softly right beside a line that is down, and nowhere else', () => {
+  const down = (lng: number, zoom = 19) => scene({ zoom, places: [{ kind: 'wire', lng, lat: 0 }] });
+  const one = gain('buzz', down(0));
+  expect(one).toBeGreaterThan(0.01);
+  const generator = scene({ places: [{ kind: 'generator', lng: 0, lat: 0 }] });
+  expect(one).toBeLessThan(0.6 * gain('generator', generator));
+  expect([gain('buzz', down(0, 17)), gain('buzz', down(0.0006))]).toEqual([0, 0]);
+});
+
 it('laps in the streets where much of the ground around is under water', () => {
   const about = (flooded: Surroundings['flooded'], zoom = 19) => scene({ flooded, zoom });
   const bed = (s: Surroundings) => loopLevels(s).get('flood');
