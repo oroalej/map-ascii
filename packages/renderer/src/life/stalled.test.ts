@@ -353,10 +353,10 @@ describe('what they say and show', () => {
     return { bubbles, died, grips, runs };
   };
 
-  it('is a sigh, a count now and then with an effort between, and thumbs up', () => {
+  it('is a scare, a count now and then with an effort between, and thumbs up', () => {
     const { bubbles, died, grips, runs } = watch({ dialogue: STORM_LINES });
-    const sighs = bubbles.of('tired', 'impatient').filter(({ who }) => who.startsWith('Stalled'));
-    expect(sighs[0]!.at - died).toBeLessThan(0.5);
+    const scares = bubbles.of('confused', 'scared').filter(({ who }) => who.startsWith('Stalled'));
+    expect(scares[0]!.at - died).toBeLessThan(0.5);
 
     const counts = bubbles.of('push');
     expect(counts[0]!.at - grips).toBeLessThan(0.5);

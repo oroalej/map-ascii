@@ -382,7 +382,7 @@ export class StalledCars {
         this.smokes(stall, jerks);
         if (share || speed > 0.05) break;
         stall.calls = this.callOut(life, mover, pose);
-        this.world.voices.drives(life, mover, sample(seed, 0, 148) < 0.5 ? 'tired' : 'impatient');
+        this.world.voices.drives(life, mover, sample(seed, 0, 148) < 0.5 ? 'confused' : 'scared');
         this.becomes(stall, 'waits');
         break;
       }
