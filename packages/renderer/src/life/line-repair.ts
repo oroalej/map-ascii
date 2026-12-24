@@ -91,7 +91,14 @@ function stopFor({ at, street }: RepairCall): Omit<ServiceStop, 'seconds'> {
 const orderFor = (call: RepairCall) => {
   const id = `line/${call.id}`;
   const next = (): ServiceStop => ({ ...stopFor(call), seconds: Infinity });
-  return { id, craft: 'linetruck', paint: Paint.white, seed: hashString(id), next } as const;
+  return {
+    id,
+    craft: 'linetruck',
+    paint: Paint.white,
+    seed: hashString(id),
+    next,
+    soon: true,
+  } as const;
 };
 /** Places on and round the truck, m ahead of its middle and to its right. */
 function aboutTruck({ lng, lat, ahead, side }: VisibleAgent) {
