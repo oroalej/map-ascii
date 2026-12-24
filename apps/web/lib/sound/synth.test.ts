@@ -392,13 +392,31 @@ describe('synthesize', () => {
       const high = over(over(x.slice()));
       return (rms(high) / rms(x)) ** 2;
     };
-    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch', 'kite', 'mrr'])) {
+    for (const [name, take] of all([
+      'relay',
+      'falter',
+      'flasher',
+      'torch',
+      'kite',
+      'kiteLoop',
+      'mrr',
+    ])) {
+      // prettier-ignore
       const x = sound(name, take);
       expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(900);
       expect(top(x), `${name} ${take}`).toBeLessThan(0.005);
     }
     for (const [name, take] of all(['kite']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('swoops once as a kite flies its loop, loudest in the dive', () => {
+    for (const [name, take] of all(['kiteLoop'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => rms(x.slice(from * x.length, to * x.length));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0, 0.15));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0.75, 1));
+    }
   });
 
   it('has a relay give up after two or three tries, and the hum run down', () => {

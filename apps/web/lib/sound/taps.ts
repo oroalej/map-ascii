@@ -202,8 +202,9 @@ export function answer(
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
-  // A kite flaps, as slowly as a large bird.
-  if (agent.kite) return [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
+  // A kite flaps, as slowly as a large bird, unless it flies a loop for it.
+  const loop: Answer[] = reply?.loops ? [{ name: 'kiteLoop' }] : [];
+  if (agent.kite) return loop.length ? loop : [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
   if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
@@ -228,7 +229,7 @@ export function answer(
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }
-  return [{ name: 'greeting', rate }];
+  return [{ name: 'greeting', rate }, ...loop];
 }
 
 /** What is heard of whoever is petted, picked up or set down; a cat's purr goes on by itself (mix.ts). */
