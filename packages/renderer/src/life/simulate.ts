@@ -5278,15 +5278,55 @@ export class TileLife {
     }
     // Finish every legacy placement and conditional RNG draw before changing live parking.
     const eligible = (line: number) => PARKED.classes.some((kind) => kind === geo.kinds[line]);
+    const ways = yield* this.parkingWays();
     let kept = 0;
     for (const record of this.parked) {
       const line = curbSources.get(record);
-      if (line === undefined || eligible(line)) this.parked[kept++] = record;
+      if (line === undefined ? !ways?.hits([this.parkedBody(record)]) : eligible(line))
+        this.parked[kept++] = record;
     }
     this.parked.length = kept;
     for (const line of this.parkingLines) if (!eligible(line)) this.parkingLines.delete(line);
     this.laneLayouts.length = 0;
     yield* this.classifyParked(curbSources);
+  }
+
+  /** A parked vehicle's body, m. */
+  private parkedBody({ x, y, hx, hy, vehicle }: Parked): Body {
+    const { length, width } = VEHICLES[vehicle];
+    return { x: x / this.perMeter, y: y / this.perMeter, hx, hy, length, width };
+  }
+
+  /** The middle of each street near a lot's stalls, which whoever parks there leaves free, m. */
+  private *parkingWays(): Generator<void, PolygonIndex | undefined, void> {
+    const { geo, perMeter } = this;
+    if (!geo.spots.length) return;
+    const near = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < geo.spots.length; i += 4)
+      for (const axis of [0, 1]) {
+        near[axis] = Math.min(near[axis]!, geo.spots[i + axis]! / perMeter);
+        near[axis + 2] = Math.max(near[axis + 2]!, geo.spots[i + axis]! / perMeter);
+      }
+    const ways = new PolygonIndex(),
+      at = (v: number) => ({
+        x: geo.coords[v * 2]! / perMeter,
+        y: geo.coords[v * 2 + 1]! / perMeter,
+      });
+    for (let line = 0; line < geo.kinds.length; line++) {
+      if (geo.kinds[line]! > LifeLine.roadMinor) continue;
+      const width = geo.widths[line] || DEFAULT_ROAD_WIDTH_M,
+        way = Math.max(Math.min(width, PARKED.way), width - 2 * PARKED.strip);
+      for (let v = this.first(line); v < this.last(line); v++) {
+        const body = { ...segmentBody(at(v), at(v + 1)), width: way };
+        const corners = bodyCorners(body),
+          [x0, y0, x1, y1] = boundsOf(corners);
+        const reach = LONGEST_ROAD_VEHICLE_M / 2;
+        if (x0 - reach > near[2]! || x1 + reach < near[0]!) continue;
+        if (y0 - reach > near[3]! || y1 + reach < near[1]!) continue;
+        yield* ways.addSteps([corners]);
+      }
+    }
+    return ways;
   }
 
   /**
@@ -14730,7 +14770,11 @@ export class LifeWorld {
     // Parking is a fixed physical obstacle just like a mapped curb. Plan the
     // bend before reaching it; every actual move still uses the swept guard.
     const parking = new PolygonIndex();
-    for (const body of parkingBodies) parking.add([bodyCorners(body)]);
+    const kept = 2 * LANE_BEND.parked * o.scale;
+    for (const body of parkingBodies) {
+      const { length, width } = body;
+      parking.add([bodyCorners({ ...body, length: length + kept, width: width + kept })]);
+    }
     const sample: Body[] = [{ x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 }];
     const reader: LaneTerrain = {
       near: (x0, y0, x1, y1) => {

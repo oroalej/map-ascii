@@ -630,7 +630,8 @@ export const TRAIN_FOLLOW = { minGap: 30, lookahead: 400, tolerance: 2.5 } as co
 /**
  * Parked vehicles: shown from `zoom`; along both curbs of about `chance` of secondary/minor roads at least
  * `minWidth` m wide, in a strip `strip` m wide, one every vehicle length plus `gap` m with
- * `taken` of the places filled; and on `lotTaken` of parking lots' stalls.
+ * `taken` of the places filled; and on `lotTaken` of parking lots' stalls. Where a street runs through
+ * a lot, its middle stays free, at least `way` m wide: a car may stand on its edge, not in the way.
  */
 export const PARKED = {
   classes: [LifeLine.roadMid, LifeLine.roadMinor],
@@ -641,6 +642,7 @@ export const PARKED = {
   gap: 1.5,
   taken: 0.6,
   lotTaken: 0.65,
+  way: 3.2,
   junctionGap: 5,
 } as const;
 
