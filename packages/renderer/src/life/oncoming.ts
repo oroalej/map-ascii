@@ -8,12 +8,13 @@
  * It is worked out anew each step from where everyone is. All that is remembered is who has the right
  * of way and who waits since when, so whoever is turned round or lifted out can't upset it.
  */
-import { FOLLOW, kinematicsOf, MEET } from './config';
+import { FOLLOW, kinematicsOf, MEET, ROAD_AVOID } from './config';
 import type { LifeDiagnostics } from './diagnostics';
 import { emergencyParked, isUrgent } from './emergency';
 import { LifeLine } from './geometry';
 import type { Movement } from './junctions';
 import { bendAt, LANE_BEND, laneSweep } from './lane-clearance';
+import { steerLength, steerLimits } from './lane-steer';
 import { approach, type MotionLimit } from './motion';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -46,6 +47,8 @@ type Driver = {
   /** How far left of its lane it is now, below 0, and for how much further than its nose, m. */
   aside: number;
   still: number;
+  /** What is left of the first of these until it is as far over as it means to go, m. */
+  pending: number;
   /** It isn't on the line yet, and whether it can still wait elsewhere. */
   outside: boolean;
   committed: boolean;
@@ -61,13 +64,49 @@ type Driver = {
 type Stretch = { a: Driver; b: Driver; from: number; to: number };
 
 type Span = { from: number; to: number };
-type Right = Span & { line: number; side: Side; since: number; stood: number; step: number };
-type Wait = { line: number; since: number; seen: number };
-type Retreat = { line: number; side: Side; to: number; since: number; step: number };
+type Right = Span & { side: Side; since: number; stood: number; step: number };
+type Wait = { since: number; seen: number };
+type Retreat = {
+  line: number;
+  side: Side;
+  since: number;
+  step: number;
+  /** The way back is ours, and nobody else's idea. */
+  backs: boolean;
+};
 type Knock = { m: Mover; at: number; aside: number };
 
 /** One line's traffic both ways, for a step. */
 type Street = { line: number; total: number; drivers: Driver[]; stretches: Stretch[] };
+
+/**
+ * What is remembered of a vehicle on a line. It can be on two at once: before it is out of one
+ * street it asks for its turn in the next, and places on one mean nothing on the other.
+ */
+class PerLine<T> {
+  private readonly lines = new Map<number, Map<Mover, T>>();
+  get(line: number, m: Mover): T | undefined {
+    return this.lines.get(line)?.get(m);
+  }
+  set(line: number, m: Mover, value: T): void {
+    let known = this.lines.get(line);
+    if (!known) this.lines.set(line, (known = new Map<Mover, T>()));
+    known.set(m, value);
+  }
+  delete(line: number, m: Mover): void {
+    this.lines.get(line)?.delete(m);
+  }
+  /** Forget a vehicle on every line. */
+  forget(m: Mover): void {
+    for (const known of this.lines.values()) known.delete(m);
+  }
+  drop(stale: (value: T) => boolean): void {
+    for (const [line, known] of this.lines) {
+      for (const [m, value] of known) if (stale(value)) known.delete(m);
+      if (!known.size) this.lines.delete(line);
+    }
+  }
+}
 
 const overlap = (a: Span, b: Span) => a.from < b.to && b.from < a.to;
 const exitOf = (m: Mover) => m.routing?.plan?.exit ?? m.next;
@@ -78,8 +117,8 @@ export class Oncoming {
   private readonly limits = new Map<Mover, number>();
   /** Road ahead until someone has to give way, m. */
   private readonly rooms = new Map<Mover, number>();
-  private readonly rights = new Map<Mover, Right>();
-  private readonly waits = new Map<Mover, Wait>();
+  private readonly rights = new PerLine<Right>();
+  private readonly waits = new PerLine<Wait>();
   private readonly retreats = new Map<Mover, Retreat>();
   /** Those at a junction who want into a line that is taken, by the line and direction. */
   private readonly knocks = new Map<number, Knock[]>();
@@ -89,6 +128,8 @@ export class Oncoming {
   private readonly passed = new WeakMap<Mover, number>();
   /** Since when one that backs out finds no room, and when it gave that up. */
   private readonly failed = new WeakMap<Mover, number>();
+  /** Since when one that is out to overtake stands there, by step so far, s. */
+  private readonly stuck = new Map<Mover, { since: number; step: number }>();
   private step = 0;
 
   constructor(private readonly life: TileLife) {}
@@ -108,11 +149,16 @@ export class Oncoming {
     for (const list of this.knocks.values()) list.length = 0;
     for (const street of this.streets.values()) this.arbitrate(street);
     const { step } = this;
-    for (const [m, right] of this.rights) if (right.step !== step) this.rights.delete(m);
+    this.rights.drop((right) => right.step !== step);
     // Whoever waits for a light or the junction as well doesn't ask every time, but keeps its place.
-    for (const [m, wait] of this.waits)
-      if (this.life.time - wait.seen > MEET.lapse) this.waits.delete(m);
-    for (const [m, retreat] of this.retreats) if (retreat.step !== step) this.retreats.delete(m);
+    this.waits.drop((wait) => this.life.time - wait.seen > MEET.lapse);
+    for (const [m, retreat] of this.retreats) {
+      if (retreat.step === step) continue;
+      this.retreats.delete(m);
+      // Nobody is left to make way for.
+      if (retreat.backs) m.roadBackoff = undefined;
+    }
+    for (const [m, { step: last }] of this.stuck) if (last !== step) this.stuck.delete(m);
   }
 
   /** Has a vehicle slow down and stop where it gives way. Returns whether it stands held there. */
@@ -151,7 +197,7 @@ export class Oncoming {
       half = VEHICLES[m.vehicle].length / 2;
     const course = this.courseOf(m, exit.line, exit.out);
     // Right after the junction, as it would wait there.
-    const nose = junction.radius / pm + 2 * half + FOLLOW.minGap + MEET.clear;
+    const room = junction.radius / pm + half + FOLLOW.minGap;
     const ghost: Driver = {
       m,
       side,
@@ -166,6 +212,7 @@ export class Oncoming {
           ? -MEET.swing
           : 0,
       still: 2 * half,
+      pending: 0,
       outside: true,
       committed: false,
       knocks: false,
@@ -176,11 +223,10 @@ export class Oncoming {
       if (other.side === side || other.m === m) return false;
       const stretch =
         side === 0 ? this.scan(street, ghost, other, 1) : this.scan(street, other, ghost, -1);
-      return !!stretch && (side === 0 ? stretch.from - along : along - stretch.to) < nose;
+      return !!stretch && this.waitBefore(exit.line, ghost, stretch) < room;
     });
     if (!taken || (this.free.get(m) ?? 0) > this.life.time) return false;
-    const right = this.rights.get(m);
-    const allowed = right?.line === exit.line && right.side === side;
+    const allowed = this.rights.get(exit.line, m)?.side === side;
     if (ahead / pm > this.notice(m, Math.max(0, (m.v ?? m.speed) / pm))) return !allowed;
     const at = Math.hypot((exit.x ?? junction.x) - m.x, (exit.y ?? junction.y) - m.y) / pm;
     const key = exit.line * 2 + (exit.out === 1 ? 1 : 0);
@@ -243,6 +289,7 @@ export class Oncoming {
         hi: at + half,
         aside: 0,
         still: 0,
+        pending: 0,
         outside: false,
         committed: false,
         knocks: false,
@@ -313,6 +360,7 @@ export class Oncoming {
       const shift = m.maneuver?.kind === 'pass' ? (m.maneuver.shift ?? 0) : 0;
       driver.passes = true;
       driver.aside = Math.min(aside, shift);
+      driver.pending = aside - driver.aside;
       driver.still = Math.max(0, back - own - driver.half);
     } else if (Math.abs(aside) > MEET.noise) {
       driver.aside = aside;
@@ -376,6 +424,16 @@ export class Oncoming {
   private inside = (d: Driver, s: Span) =>
     this.before(d, s) < -MEET.past && (d.side === 0 ? d.lo < s.to : d.hi > s.from);
 
+  /**
+   * How far a driver has to where it can wait before a span, m: at the stop before the rails if it
+   * would stand on them otherwise, which is less than nothing where it is past that already.
+   */
+  private waitBefore(line: number, d: Driver, s: Span): number {
+    const nose = d.side === 0 ? s.from - MEET.clear : s.to + MEET.clear,
+      at = this.life.railCrossings.waitingPlace(line, d.side === 0 ? 1 : -1, nose, 2 * d.half);
+    return d.side === 0 ? at - d.hi : d.lo - at;
+  }
+
   private arbitrate(street: Street) {
     const { drivers, stretches } = street;
     const sides = [0, 1].map((side) => drivers.filter((d) => d.side === side)) as [
@@ -409,6 +467,9 @@ export class Oncoming {
       (s) => !s.a.passes && !s.b.passes && this.inside(s.a, s) && this.inside(s.b, s),
     );
     if (facing.length) this.partWays(street, facing, sides, now);
+    for (const s of stretches)
+      if ((s.a.passes || s.b.passes) && this.inside(s.a, s) && this.inside(s.b, s))
+        this.letIn(street, s, now);
 
     /** What a driver has to have for itself next, all of it that it can't wait in. */
     const blockOf = (d: Driver, list: readonly Stretch[]) => {
@@ -418,8 +479,8 @@ export class Oncoming {
         if (this.inside(d, s)) continue;
         if (!block) block = { from: s.from, to: s.to };
         else if (
-          (d.side === 0 ? s.from - block.to : block.from - s.to) <
-          2 * d.half + 2 * MEET.clear
+          this.waitBefore(street.line, d, s) <
+          (d.side === 0 ? block.to - d.hi : d.lo - block.from) + 2 * d.half + MEET.clear
         ) {
           block.from = Math.min(block.from, s.from);
           block.to = Math.max(block.to, s.to);
@@ -444,9 +505,9 @@ export class Oncoming {
       );
       const block = blockOf(d, list);
       if (!block) continue;
-      const ahead = this.before(d, block),
+      const ahead = this.waitBefore(street.line, d, block) + MEET.clear,
         brake = kinematicsOf(d.m.vehicle).brake,
-        right = this.rights.get(d.m);
+        right = this.rights.get(street.line, d.m);
       const late = (d.v * d.v) / (2 * brake * MEET.hardBrake) > ahead + MEET.past;
       if (
         d.stands ||
@@ -456,8 +517,8 @@ export class Oncoming {
         (!d.knocks && ahead > this.notice(d.m, d.v))
       )
         continue;
-      const wait = this.waits.get(d.m);
-      const waited = wait?.line === street.line ? now - wait.since : 0;
+      const wait = this.waits.get(street.line, d.m);
+      const waited = wait ? now - wait.since : 0;
       asks.push({ d, list, block, ahead, waited, late, had: !!right });
     }
     const patient = (ask: Ask) => (ask.waited >= MEET.patience ? ask.waited : 0);
@@ -477,16 +538,15 @@ export class Oncoming {
       const otherOf = (s: Stretch) => (s.a === d ? s.b : s.a);
       const taken = against.some((s) => {
         const other = otherOf(s),
-          right = this.rights.get(other.m);
-        return this.inside(other, s) || (right?.line === street.line && overlap(right, s));
+          right = this.rights.get(street.line, other.m);
+        return this.inside(other, s) || (!!right && overlap(right, s));
       });
       const must = late || d.committed,
         full = !must && (this.beyondFull(street, d, block) || this.behind(street, d, block));
       const claimed = !had && claims.some((c) => c.side !== d.side && overlap(c, block));
       if (!taken && (must || (!full && !claimed))) {
-        const right = this.rights.get(d.m);
-        this.rights.set(d.m, {
-          line: street.line,
+        const right = this.rights.get(street.line, d.m);
+        this.rights.set(street.line, d.m, {
           side: d.side,
           from: Math.min(block.from, right?.from ?? Infinity),
           to: Math.max(block.to, right?.to ?? -Infinity),
@@ -494,7 +554,7 @@ export class Oncoming {
           stood: right?.stood ?? now,
           step: this.step,
         });
-        this.waits.delete(d.m);
+        this.waits.delete(street.line, d.m);
         continue;
       }
       if (!full && waited >= MEET.patience) claims.push({ ...block, side: d.side });
@@ -506,24 +566,21 @@ export class Oncoming {
           against.filter((s) => this.inside(otherOf(s), s)),
           now,
         );
-      const wait = this.waits.get(d.m);
-      this.waits.set(d.m, {
-        line: street.line,
-        since: wait?.line === street.line ? wait.since : now,
-        seen: now,
-      });
+      const since = this.waits.get(street.line, d.m)?.since ?? now;
+      this.waits.set(street.line, d.m, { since, seen: now });
       if (waited > MEET.enough) {
         // Whatever keeps the other in there won't let it out: go and see.
         this.free.set(d.m, now + MEET.rest);
-        this.waits.delete(d.m);
+        this.waits.delete(street.line, d.m);
       }
     }
     for (const [d, list] of own) {
       if (d.passes || (this.free.get(d.m) ?? 0) > now || this.retreats.has(d.m)) continue;
-      const right = this.rights.get(d.m);
+      const right = this.rights.get(street.line, d.m);
       for (const s of list) {
-        if (this.inside(d, s) || (right?.line === street.line && overlap(right, s))) continue;
-        this.stop(d, this.before(d, s) - MEET.clear);
+        if (this.inside(d, s) || (right && overlap(right, s))) continue;
+        const wait = this.waitBefore(street.line, d, s);
+        this.stop(d, wait > -MEET.past ? wait : this.before(d, s) - MEET.clear);
       }
     }
   }
@@ -537,9 +594,8 @@ export class Oncoming {
   /** Forget the right of whoever is through, went elsewhere, or doesn't use it. */
   private keepRights({ line, drivers, stretches }: Street, now: number) {
     for (const d of drivers) {
-      const right = this.rights.get(d.m);
-      if (!right || right.step === this.step) continue;
-      if (right.line !== line || right.side !== d.side) continue;
+      const right = this.rights.get(line, d.m);
+      if (!right || right.step === this.step || right.side !== d.side) continue;
       const through = d.side === 0 ? d.lo >= right.to : d.hi <= right.from;
       if (through || d.stands) continue;
       if (d.v > MEET.standing) right.stood = now;
@@ -554,8 +610,7 @@ export class Oncoming {
     }
     // Only those kept above count from here on.
     for (const d of drivers) {
-      const right = this.rights.get(d.m);
-      if (right?.line === line && right.step !== this.step) this.rights.delete(d.m);
+      if (this.rights.get(line, d.m)?.step !== this.step) this.rights.delete(line, d.m);
     }
   }
 
@@ -581,8 +636,8 @@ export class Oncoming {
       if (o === d || o.side !== d.side || o.v >= MEET.crawl) return false;
       if (this.before(o, block) < -MEET.past || this.before(o, block) >= this.before(d, block))
         return false;
-      const right = this.rights.get(o.m);
-      return right?.line !== line || !overlap(right, block);
+      const right = this.rights.get(line, o.m);
+      return !right || !overlap(right, block);
     });
   }
 
@@ -606,15 +661,6 @@ export class Oncoming {
       groups.push(joined);
     }
     for (const group of groups) {
-      // Whoever is out there to overtake gets back in by itself: the others only stop for it.
-      const passer = group.list.flatMap((s) => [s.a, s.b]).find((d) => this.overtakes(d));
-      if (passer) {
-        for (const s of group.list) {
-          const other = s.a === passer ? s.b : s.a;
-          if (!this.overtakes(other)) this.stop(other, (s.b.lo - s.a.hi) / 2 - MEET.apart);
-        }
-        continue;
-      }
       const plans = ([0, 1] as const).map((side) => this.wayOut(street, group, sides[side], side));
       const backing = ([0, 1] as const).find((side) =>
         group.list.some((s) => this.retreats.get((side === 0 ? s.a : s.b).m)?.side === side),
@@ -659,8 +705,58 @@ export class Oncoming {
     if (cost < Infinity) for (const move of moves) this.retreat(street.line, move.d, move.to, now);
   }
 
-  private overtakes(d: Driver): boolean {
-    return d.v > MEET.standing && this.life.passing.back(d.m) !== undefined;
+  /**
+   * Someone comes at one who is out to overtake and is on the road it still needs. It stops as soon
+   * as it can, and most of the time that is all it takes. Where they stand nose to nose, the one who
+   * is out backs up until it has the road to steer back in, or the other does where it can't.
+   */
+  private letIn(street: Street, s: Stretch, now: number) {
+    const gap = s.b.lo - s.a.hi;
+    const out = [s.a, s.b].filter((d) => d.passes);
+    for (const d of out) {
+      const other = d === s.a ? s.b : s.a;
+      // One that only pulls out lets whoever is still by it go first, and has reckoned with that.
+      const n = d.course.left.length,
+        by = Math.round((d.lo + d.hi) / 2 / LANE_BEND.sampleM);
+      const over = this.reach(d, by, n) + d.pending + this.reach(other, by, n) < MEET.gap;
+      if (over && !other.passes && !this.retreats.has(other.m))
+        this.stop(other, gap - d.still - MEET.clear);
+      if (d.v > MEET.standing) continue;
+      const known = this.stuck.get(d.m);
+      this.stuck.set(d.m, { since: known?.since ?? now, step: this.step });
+    }
+    const [first] = out;
+    if (!out.every((d) => now - (this.stuck.get(d.m)?.since ?? now) >= MEET.nose)) return;
+    const more = this.backIn(first!) + MEET.apart - gap;
+    if (more <= 0) return;
+    for (const d of [first!, first === s.a ? s.b : s.a]) {
+      const to = d.side === 0 ? d.hi - more : d.lo + more;
+      if (!this.canBack(street, d, to, now)) continue;
+      this.retreat(street.line, d, to, now);
+      return;
+    }
+  }
+
+  /** The road one needs in front of it to steer back into its lane from a stand, m. */
+  private backIn(d: Driver): number {
+    return steerLength(d.aside, -(d.m.latYaw ?? 0), steerLimits(d.m.vehicle, 0));
+  }
+
+  /** Whether one can back up until its nose is at a place. */
+  private canBack({ total, line }: Street, d: Driver, to: number, now: number): boolean {
+    const { life } = this,
+      { perMeter: pm } = life;
+    const tail = d.side === 0 ? to - 2 * d.half : total - to - 2 * d.half,
+      far = Math.abs((d.side === 0 ? d.hi : d.lo) - to),
+      swept = d.side === 0 ? to - 2 * d.half + far / 2 : to + 2 * d.half - far / 2;
+    return (
+      !d.outside &&
+      !d.stands &&
+      tail >= 0.5 &&
+      (this.failed.get(d.m) ?? -Infinity) <= now - MEET.retry &&
+      !life.junctionIndex.near(line, swept * pm, (far / 2) * pm) &&
+      !life.railCrossings.backsOnto(d.m, far * pm)
+    );
   }
 
   /** All of a stretch, also what is behind the two in it. */
@@ -678,15 +774,8 @@ export class Oncoming {
   }
 
   /** Where everyone of one side has to back to for the others to come out, and what that takes. */
-  private wayOut(
-    { total }: Street,
-    span: Span,
-    drivers: Driver[],
-    side: Side,
-    now = this.life.time,
-  ) {
-    const { life } = this,
-      { perMeter: pm } = life;
+  private wayOut(street: Street, span: Span, drivers: Driver[], side: Side, now = this.life.time) {
+    const { total } = street;
     const moves: { d: Driver; to: number }[] = [];
     /** Places from here on are metres from where this side comes in. */
     const nose = (d: Driver) => (side === 0 ? d.hi : total - d.lo);
@@ -699,23 +788,17 @@ export class Oncoming {
     const behind = drivers.filter((d) => nose(d) <= to).sort((c, d) => nose(d) - nose(c));
     for (const d of [...line, ...behind]) {
       if (nose(d) <= to + MEET.past) break;
-      const tail = to - 2 * d.half,
-        far = nose(d) - to;
-      const swept = side === 0 ? tail + far / 2 : total - tail - far / 2;
-      if (
-        d.outside ||
-        d.stands ||
-        tail < 0.5 ||
-        (this.failed.get(d.m) ?? -Infinity) > now - MEET.retry ||
-        life.junctionIndex.near(d.m.line, swept * pm, (far / 2) * pm)
-      )
-        cost = Infinity;
+      // Nobody waits on the rails.
+      const { railCrossings } = this.life,
+        nosed = side === 0 ? to : total - to;
+      const at = railCrossings.waitingPlace(street.line, side === 0 ? 1 : -1, nosed, 2 * d.half);
+      to = side === 0 ? at : total - at;
+      const far = nose(d) - to;
+      if (!this.canBack(street, d, at, now)) cost = Infinity;
       cost = Math.max(cost, far) + MEET.each;
       if (isUrgent(d.m)) cost += 100;
-      // Whoever is over there for no need of its own gives way first.
-      if (d.m.maneuver?.shift !== undefined) cost -= 50;
-      moves.push({ d, to: side === 0 ? to : total - to });
-      to = tail - FOLLOW.minGap;
+      moves.push({ d, to: at });
+      to -= 2 * d.half + FOLLOW.minGap;
     }
     return { moves, cost };
   }
@@ -727,9 +810,11 @@ export class Oncoming {
     const left = side === 0 ? d.hi - to : to - d.lo;
     if (left <= MEET.past) return;
     const known = this.retreats.get(m);
-    const since = known?.line === line && known.side === side ? known.since : now;
-    this.retreats.set(m, { line, side, to, since, step: this.step });
-    this.rights.delete(m);
+    const same = known?.line === line && known.side === side,
+      since = same ? known.since : now;
+    const retreat = { line, side, since, step: this.step, backs: same && known.backs };
+    this.retreats.set(m, retreat);
+    this.rights.forget(m);
     if (d.v > MEET.standing) {
       this.stop(d, 0);
       return;
@@ -743,6 +828,8 @@ export class Oncoming {
       this.stop(d, 0);
       return;
     }
-    m.roadBackoff = left;
+    // Bit by bit, for as long as someone wants to come out.
+    m.roadBackoff = Math.min(left, ROAD_AVOID.room);
+    retreat.backs = true;
   }
 }

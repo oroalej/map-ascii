@@ -362,10 +362,10 @@ export class RailCrossings {
   }
 
   /**
-   * Whether a vehicle that backs up from beyond the rails has its tail past the stop there. One
-   * whose middle is still short of the rails leaves them that way.
+   * Whether a vehicle that backs up from beyond the rails has its tail past the stop there, or would
+   * so much further back, tile units. One whose middle is still short of the rails leaves them that way.
    */
-  backsOnto(m: Mover): boolean {
+  backsOnto(m: Mover, further = 0): boolean {
     const stops = this.stops.get(m.line);
     if (!stops) return false;
     const { perMeter } = this;
@@ -374,8 +374,28 @@ export class RailCrossings {
     // The stop on the far side of the rails is the one for whoever comes the other way.
     return stops.some((stop) => {
       const past = m.dir * (progress - stop.along);
-      return stop.dir !== m.dir && past < half && past > -RAIL_CROSSING.stopBack * perMeter;
+      return (
+        stop.dir !== m.dir && past < half + further && past > -RAIL_CROSSING.stopBack * perMeter
+      );
     });
+  }
+
+  /**
+   * Where someone `length` long waits instead of with its nose at a place that has it on the rails:
+   * at the stop before them. All in m along the line.
+   */
+  waitingPlace(line: number, dir: 1 | -1, nose: number, length: number): number {
+    const stops = this.stops.get(line);
+    if (!stops) return nose;
+    const clear = RAIL_CROSSING.stopBack + RAIL_CROSSING.pathReach + length;
+    // The stop for one track can be on the next.
+    for (let i = 0; i < stops.length; i++)
+      for (const stop of stops) {
+        const at = stop.along / this.perMeter,
+          past = dir * (nose - at);
+        if (stop.dir === dir && past > 1e-6 && past < clear) nose = at;
+      }
+    return nose;
   }
 
   /** Whether a point `along` a road (tile units) is within `reach` of a stop at the rails. */
