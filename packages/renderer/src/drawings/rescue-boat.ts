@@ -152,6 +152,12 @@ type Aboard = {
   /** What to draw a shirt or an umbrella in. */
   paintOf: (paint: number) => number;
 };
+const LAMP = { color: RESCUE_COLORS.lamp, glows: true } as const;
+/** The light at its stern, on and off. */
+const blinking = (time: number, own: number): Pick<Lit, 'color' | 'glows'> => {
+  const on = (time * LOOK.blinks + own) % 1 < LOOK.lit;
+  return { color: RESCUE_COLORS.blink[+!on]!, ...(on && { glows: on }) };
+};
 /** Everything that is in the hull and over it, in characters from its middle, the lowest first. */
 export function aboardMarks(
   { seats, rains, waves }: RescueLook,
@@ -160,7 +166,7 @@ export function aboardMarks(
   const { length, width, seats: places } = hullOf(angle, cell);
   const [wide, tall] = cell;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const { hat, vest, pole, lamp, blink } = RESCUE_COLORS;
+  const { hat, vest, pole } = RESCUE_COLORS;
   const spot = (ahead: number, right: number) =>
     [(ahead * cos - right * sin) / wide, (ahead * sin + right * cos) / tall] as const;
   const marks: Lit[] = [];
@@ -211,22 +217,22 @@ export function aboardMarks(
   });
   const char = charAlong(cos, sin, cell);
   const [bow, stern] = [spot(length / 2 + 0.5 * char, 0), spot(-length / 2 + 0.3 * char, 0)];
-  const on = (time * LOOK.blinks + own) % 1 < LOOK.lit;
-  const light = (at: readonly [number, number], color: number, glows: boolean) =>
-    marks.push({
-      ...{ glyph: '*', col: Math.round(at[0]), row: Math.round(at[1]), color },
-      ...(glows && { glows }),
-    });
-  light(stern, blink[+!on]!, on);
-  if (dark) light(bow, lamp, true);
+  const light = ([x, y]: readonly [number, number], look: Pick<Lit, 'color' | 'glows'>) =>
+    marks.push({ glyph: '*', col: Math.round(x), row: Math.round(y), ...look });
+  light(stern, blinking(time, own));
+  if (dark) light(bow, LAMP);
   return marks;
 }
 
-/** From further off it is an orange boat a few characters long, with a white tip and who is in it. */
+/**
+ * From further off it is an orange boat a few characters long, with a white tip and who is in it; in
+ * the dark its lamps are its ends.
+ */
 export function smallMarks(
   { seats, rains }: RescueLook,
-  { angle, cell, size, paintOf }: Pick<Aboard, 'angle' | 'cell' | 'paintOf'> & { size: number },
+  { angle, cell, size, time, own, dark, paintOf }: Omit<Aboard, 'goes'> & { size: number },
 ): Lit[] {
+  type One = Omit<Lit, 'col' | 'row'>;
   const [wide, tall] = cell;
   const { hull, white, hat } = RESCUE_COLORS;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -234,26 +240,24 @@ export function smallMarks(
   const far = size > LOOK.hint;
   // Up or down the screen it has a side on either side of them, and else only its ends.
   const sides = !far && Math.abs(sin) > 0.5;
-  const inside = [0, 1].map((i): [string, number] => {
+  const plank: One = { glyph: '#', color: hull };
+  const inside = [0, 1].map((i): One => {
     const one = seats[i];
-    if (!one) return i ? ['=', hull] : ['@', hat];
+    if (!one) return i ? { glyph: '=', color: hull } : { glyph: '@', color: hat };
     return rains && one.canopy !== undefined
-      ? ['*', paintOf(one.canopy)]
-      : ['o', paintOf(one.shirt)];
+      ? { glyph: '*', color: paintOf(one.canopy) }
+      : { glyph: 'o', color: paintOf(one.shirt) };
   });
-  const end: [string, number] = ['#', hull];
-  const row = [
-    [tipOf(angle), white] as const,
-    ...(far ? [] : sides ? inside : [end, ...inside]),
-    end,
+  const row: One[] = [
+    dark ? { glyph: '*', ...LAMP } : { glyph: tipOf(angle), color: white },
+    ...(far ? [] : sides ? inside : [plank, ...inside]),
+    dark && !far ? { glyph: '*', ...blinking(time, own) } : plank,
   ];
-  return row.flatMap(([glyph, color], i) => {
+  return row.flatMap((one, i) => {
     const ahead = ((row.length - 1) / 2 - i) * char;
     const place = { col: Math.round((ahead * cos) / wide), row: Math.round((ahead * sin) / tall) };
-    const own = { ...place, glyph, color };
-    if (!sides || !i) return [own];
-    const side = { ...place, glyph: '#', color: hull };
-    return [{ ...side, col: place.col - 1 }, own, { ...side, col: place.col + 1 }];
+    if (!sides || !i) return [{ ...place, ...one }];
+    return [-1, 0, 1].map((by) => ({ ...place, ...(by ? plank : one), col: place.col + by }));
   });
 }
 export const isSmall = (size: number) => size > LOOK.whole;

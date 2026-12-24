@@ -4,7 +4,7 @@ import { floodOverMap, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import { bodiesOverlap, type Point } from './occupancy';
 import type { LngLatBounds } from './procession';
-import { RESCUE, type RescueBoat } from './rescue-boat';
+import { RESCUE } from './rescue-boat';
 import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { left } from './testing/continuity';
 import { hollowAt } from './testing/hollow';
@@ -40,6 +40,7 @@ beforeEach(() => {
     ] as const)
       b.area('blocked', [[at(x, y0), at(x + 9, y0), at(x + 9, y1), at(x, y1), at(x, y0)]], false);
   world = new LifeWorld(undefined, undefined, undefined, true);
+  world.enableTaps();
   world.sync([{ key: 'town', tile: left, life: b.finish() }]);
   life = world.resident('town')!;
   life.movers.length = life.gatherers.length = life.stalls.length = life.parked.length = 0;
@@ -51,11 +52,9 @@ beforeEach(() => {
 const DT = 0.1;
 const see = () => world.visible(19.5, 1, tileToLngLat(left, at(265, STREET)), undefined, view);
 const boatIn = (agents: VisibleAgent[]) => agents.find((a) => a.vehicle === 'rescueboat');
+const storm = () => ({ rain: 1, minutes: 600, storms: true, flood }) as const;
 function step(env: Partial<LifeEnv> = {}) {
-  world.step(DT, undefined, 19.5, undefined, undefined, {
-    ...{ rain: 1, minutes: 600, storms: true, flood },
-    ...env,
-  });
+  world.step(DT, undefined, 19.5, undefined, undefined, { ...storm(), ...env });
   return see();
 }
 
@@ -180,12 +179,17 @@ describe('its way', () => {
 
   it('has people in it who wave at whoever clicks on them', () => {
     until(5, (boat) => !!boat);
-    const boat = boatIn(see())!;
+    const agents = see(),
+      boat = boatIn(agents)!;
     expect(boat.rescue!.waves).toBeUndefined();
-    const { rescue } = world as unknown as { rescue: RescueBoat };
-    const { owner } = rescue.body()!;
-    expect(rescue.wave({})).toBeUndefined();
-    expect(rescue.wave(owner)).toEqual({ mood: 'wave', temper: 0 });
+    world.step(DT, undefined, 19.5, undefined, undefined, storm(), 1, 1.8, 1, undefined, undefined, undefined, [
+      {
+        ...{ id: 1, generation: 1, frame: world.tapSources!.frame, pointer: 'mouse', cellMeters: 1 },
+        at: [boat.lng, boat.lat],
+        agent: agents.indexOf(boat),
+      },
+    ]); // prettier-ignore
+    expect(world.tapReceipts![0]!.reply).toEqual({ mood: 'wave', temper: 0 });
     expect(boatIn(step())!.rescue!.waves).toBe(true);
     expect(until(5, (one) => !one!.rescue!.waves)).toBeCloseTo(RESCUE.waves, 0);
   });

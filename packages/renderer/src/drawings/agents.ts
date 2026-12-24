@@ -1385,10 +1385,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       add(`rescueboat/${way}`, () => hullStamp(angle, cell), x, y, hull, white, white, wide + tall);
     const goes = (agent.speed ?? 0) > 0.2 && time > 0;
     const own = ownOf(idOf(agent), 23);
-    const more = { angle, cell, paintOf };
+    const more = { angle, cell, time, own, dark: frame.daylight < 0.5, paintOf };
     const marks = isSmall(size)
       ? smallMarks(look, { ...more, size })
-      : aboardMarks(look, { ...more, ...{ time, own, goes, dark: frame.daylight < 0.5 } });
+      : aboardMarks(look, { ...more, goes });
     for (const { glyph, col, row, color, glows } of marks)
       mark(glyph, x + col * box[0], y + row * box[1], color, glows);
     flags = before;

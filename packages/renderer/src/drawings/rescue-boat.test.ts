@@ -118,8 +118,8 @@ describe('who is in it', () => {
 
 it('is an orange boat a few characters long from further off, and two at last', () => {
   expect([0, 1, 2, 3, 4].map(isSmall)).toEqual([false, false, false, true, true]);
-  const rows = (size: number, angle: number, look = full) => {
-    const marks = smallMarks(look, { angle, cell: cell(1.5), size, paintOf: (n) => n });
+  const rows = (size: number, angle: number, look = full, dark = false) => {
+    const marks = smallMarks(look, { ...view, dark, angle, cell: cell(1.5), size });
     return [...new Set(marks.map(({ row }) => row))]
       .sort((a, b) => a - b)
       .map((row) =>
@@ -134,4 +134,7 @@ it('is an orange boat a few characters long from further off, and two at last', 
   expect(rows(3, 0, { seats: [] })).toEqual(['#=@#>']);
   expect(rows(3, -Math.PI / 2)).toEqual(['^', '#*#', '#o#', '###']);
   expect(rows(4, 0)).toEqual(['#>']);
+  // In the dark its lamps are its ends.
+  expect(rows(3, 0, full, true)).toEqual(['*o*#*']);
+  expect(rows(4, 0, full, true)).toEqual(['#*']);
 });
