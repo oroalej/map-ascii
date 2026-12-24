@@ -134,14 +134,16 @@ const JOBS: Record<BuildingStage, readonly StreetWork[]> = {
   sheets: ['hammer', 'lean'],
   done: [],
 };
+/** Beside the building, m along the street: from its front there it is round the corner. */
+const BESIDE = -11.6;
 /** And round it: where, and what they face there. */
 const YARD: readonly (readonly [at: Spot, faces: Spot, work?: StreetWork])[] = [
   [[-2.6, -8.4], [-1, -0.2], 'dig'],
   [[-0.4, -8.6], [-1, -1], 'lean'],
   [[5.9, -8.4], [-1, -0.6], 'dig'],
-  [[-11.6, 0], [-1, 0], 'lean'],
+  [[BESIDE, 0], [-1, 0], 'lean'],
   [
-    [-11.6, 3.5],
+    [BESIDE, 3.5],
     [-1, 0],
   ],
   [
@@ -165,6 +167,8 @@ type Hand = {
   been: number;
   walked: number;
   way?: Spot | undefined;
+  /** On the building's side of the corner. */
+  beside: boolean;
   /** Out of the rain, or gone home. */
   inside: boolean;
 };
@@ -261,9 +265,10 @@ class Site {
     this.holds = this.between(holds, this.lifts, 33);
   }
 
-  /** What someone does next, and where. */
-  private send(hand: Hand, i: number, { stage, amount }: BuildingProgress) {
-    const ordinal = hand.been++ * 16 + i;
+  /** What one of the hands does next, and where. */
+  private send(hands: readonly Hand[], i: number, { stage, amount }: BuildingProgress) {
+    const hand = hands[i]!,
+      ordinal = hand.been++ * 16 + i;
     hand.left = this.between(BUILDING.keeps, ordinal, 41);
     delete hand.work;
     if (hand.top) {
@@ -276,22 +281,27 @@ class Site {
       hand.faces = [Math.cos(turn), Math.sin(turn)];
       return;
     }
-    // Never two of them in one place.
-    const [at, faces, work] = YARD[(hand.been * 3 + i * 2) % YARD.length]!;
+    // Never two of them in one place: there are more places than hands.
+    const has = ([at]: (typeof YARD)[number]) =>
+      hands.some((other) => other !== hand && other.goal === at);
+    let next = hand.been * 3 + i * 2;
+    while (has(YARD[next % YARD.length]!)) next++;
+    const [at, faces, work] = YARD[next % YARD.length]!;
     Object.assign(hand, { goal: at, faces, work });
   }
   private comeIn(progress: BuildingProgress, works: boolean): Hand[] {
     const { top, yard } = BUILDING.crew;
     const many = [top, yard].map(([least, most], i) => Math.round(this.between([least, most], i, 51))); // prettier-ignore
-    return Array.from({ length: many[0]! + many[1]! }, (_, i) => {
-      const hand: Hand = {
-        ...{ top: i < many[0]!, at: [0, 0], goal: [0, 0], faces: [1, 0] },
-        ...{ left: 0, been: 0, walked: 0, inside: !works },
-      };
-      this.send(hand, i, progress);
+    const hands = Array.from({ length: many[0]! + many[1]! }, (_, i): Hand => ({
+      ...{ top: i < many[0]!, at: [0, 0], goal: [0, 0], faces: [1, 0] },
+      ...{ left: 0, been: 0, walked: 0, beside: false, inside: !works },
+    }));
+    for (const [i, hand] of hands.entries()) {
+      this.send(hands, i, progress);
       hand.at = works ? hand.goal : this.door(hand);
-      return hand;
-    });
+      hand.beside = hand.at[0] === BESIDE;
+    }
+    return hands;
   }
   /** The stairs down, or the door of the hut. */
   private door({ top }: Hand): Spot {
@@ -310,15 +320,22 @@ class Site {
       if (hand.inside && (hand.left -= dt) > 0) continue;
       const goal = works ? hand.goal : this.door(hand);
       hand.inside = false;
-      const [x, y] = [goal[0] - hand.at[0], goal[1] - hand.at[1]];
+      // Nobody walks through the building.
+      const turns = hand.beside !== (goal[0] === BESIDE),
+        to: Spot = turns ? [BESIDE, this.front - 1] : goal;
+      const [x, y] = [to[0] - hand.at[0], to[1] - hand.at[1]];
       const far = Math.hypot(x, y);
       if (far <= BUILDING.there) {
+        if (turns) {
+          hand.beside = !hand.beside;
+          continue;
+        }
         delete hand.way;
         if (!works) {
           hand.inside = true;
           // They don't all come back out at once.
           hand.left = this.between([1, 12], i, 46);
-        } else if ((hand.left -= dt) <= 0) this.send(hand, i, progress);
+        } else if ((hand.left -= dt) <= 0) this.send(this.hands, i, progress);
         continue;
       }
       const by = Math.min(far, BUILDING.walk * dt);

@@ -207,4 +207,29 @@ describe('a construction site', () => {
     expect(kinds(16)).toEqual([]);
     expect(kinds(17)).toEqual(['lot', 'building', 'crane']);
   });
+
+  it('has everyone in the yard in a place of their own, and round the building on their way', () => {
+    const { step, show, spot } = siteAt(12);
+    const { length, width } = thing(show(), 'building')!.works!,
+      [, middle] = spot(thing(show(), 'building')!);
+    const indoors = ([along, away]: readonly [number, number]) =>
+      Math.abs(along) < length / 2 && Math.abs(away - middle) < width / 2;
+    const places = () => crewOf(show()).map(spot);
+    const yard = places().map((at) => !indoors(at));
+    expect(yard.filter(Boolean).length).toBeGreaterThan(1);
+    const inYard = () => places().filter((_, i) => yard[i]);
+    const been = inYard().map(() => new Set<string>());
+    let last = inYard();
+    for (let i = 0; i < 900; i++) {
+      step(0.5);
+      const now = inYard();
+      expect(now.some(indoors), `${i}`).toBe(false);
+      const stands = now.filter(([x, y], k) => x === last[k]![0] && y === last[k]![1]);
+      expect(new Set(stands.map(([x, y]) => `${x.toFixed(1)}/${y.toFixed(1)}`)).size).toBe(stands.length); // prettier-ignore
+      now.forEach(([x], k) => been[k]!.add(x.toFixed()));
+      last = now;
+    }
+    // All the same they come by every place, those beside the building among them.
+    for (const all of been) expect(all.has('-12')).toBe(true);
+  });
 });
