@@ -231,6 +231,109 @@ describe('a neighbor with a bag', () => {
     expect(stood.map((s) => Math.round(s))).toEqual([0, 1, 2]);
   });
 
+  it('does what comes next at the same place without a step', () => {
+    const waits = { ...toss, bag: undefined, work: undefined, stay: Infinity };
+    const how = world.outings.send(neighbor({ stops: [waits, { ...waits, pose: 'wave' }] }));
+    run(20, () => how.state === 'there');
+    const [person] = people();
+    const { walked } = person!;
+    world.outings.onward(how);
+    step();
+    expect(how).toMatchObject({ state: 'there', stop: 1 });
+    expect(person!.sent!.pose).toBe('wave');
+    expect(person!.walked).toBe(walked);
+  });
+
+  it('goes round a corner without a stop', () => {
+    town([298, 208, 14, 4]);
+    const [far, away] = [{ x: 305, y: CURB }, 2];
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, to: far }] }));
+    const steps: number[] = [],
+      ways = new Set<number>();
+    let last: Point | undefined;
+    run(30, () => {
+      if (!how.out) return;
+      if (last) steps.push(dist(how, last));
+      last = { x: how.x, y: how.y };
+      ways.add(Math.round(Math.atan2(how.hy, how.hx) * 2));
+      return dist(how, far) < away;
+    });
+    expect(ways.size).toBeGreaterThan(2);
+    const running = steps.findIndex((far) => far > 0.2);
+    expect(Math.min(...steps.slice(running))).toBeGreaterThan(0.1);
+  });
+
+  it('goes past someone who comes towards them after a moment', () => {
+    // One goes in where the other comes out.
+    const both = [DOOR.y, CURB + 1].map((y, seed, [door, curb]) => {
+      const to = { x: DOOR.x, y: (seed ? door : curb)! };
+      const stops = [{ to, pace: 1.6, stay: 1 }];
+      return world.outings.send(neighbor({ seed, from: { x: DOOR.x, y }, stops }));
+    });
+    const still = [0, 0],
+      last: Point[] = [];
+    let most = 0;
+    run(40, () => {
+      for (const [i, { x, y, out, state }] of both.entries()) {
+        const moves = !last[i] || dist(last[i], { x, y }) > 0.01;
+        still[i] = moves || !out || state === 'there' ? 0 : still[i]! + 0.1;
+        most = Math.max(most, still[i]);
+        last[i] = { x, y };
+      }
+      return both.every(({ out, state }) => !out && state !== 'going');
+    });
+    expect(both.map(({ state }) => state)).toEqual(['over', 'over']);
+    expect(most).toBeLessThan(1.3);
+  });
+
+  it('does not go to and fro for a place they only got near to', () => {
+    const canIdle = life.canIdle.bind(life);
+    life.canIdle = (g, least) => canIdle(g, least) && dist({ x: g.x / pm, y: g.y / pm }, toss.to) > 0.8; // prettier-ignore
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
+    finish(how, () => {
+      expect([how.state, how.stop]).not.toEqual(['going', 1]);
+      // What they put down lies there from then on.
+      if (how.stop === 1) expect(how.bag).toBe(false);
+    });
+    expect([how.state, how.stop]).toEqual(['over', 1]);
+  });
+
+  it('does what comes next where they stand without a step, and from its beginning', () => {
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
+    const worked: number[] = [];
+    finish(how, () => {
+      expect([how.state, how.stop]).not.toEqual(['going', 1]);
+      for (const { work, worked: by } of drawn()) if (work) worked.push(by!);
+    });
+    expect([how.state, how.stop]).toEqual(['over', 1]);
+    expect(worked[0]).toBeLessThan(0.11);
+    expect(worked.at(-1)).toBeCloseTo(toss.stay, 0);
+    expect(worked).toEqual([...worked].sort((a, b) => a - b));
+  });
+
+  it('turns to step round someone, not all at once', () => {
+    // One out to the curb and one in from there, a shoulder's width to the side.
+    const both = [DOOR.y, CURB + 1].map((y, seed, [door, curb]) => {
+      const x = DOOR.x + 0.4 * seed,
+        to = { x, y: (seed ? door : curb)! };
+      const stops = [{ to, pace: 1.6, stay: 1 }];
+      return world.outings.send(neighbor({ seed, from: { x, y }, stops }));
+    });
+    let most = 0;
+    const was = new Map<object, Point>();
+    run(40, () => {
+      for (const g of people()) {
+        const before = was.get(g) ?? { x: g.hx, y: g.hy };
+        most = Math.max(most, Math.acos(Math.min(1, before.x * g.hx + before.y * g.hy)));
+        was.set(g, { x: g.hx, y: g.hy });
+      }
+      return both.every(({ out, state }) => !out && state !== 'going');
+    });
+    expect(both.map(({ state }) => state)).toEqual(['over', 'over']);
+    expect(most).toBeGreaterThan(0.2);
+    expect(most).toBeLessThan(OUTINGS.turn.most * 0.1 + 0.01);
+  });
+
   it('is called back with the bag, or before there was anyone to see', () => {
     const how = world.outings.send(neighbor());
     run(4, () => how.y < 212);
@@ -491,6 +594,24 @@ describe('a crew', () => {
     drive(8, car);
     finish(how);
     expect(how.state).toBe('over');
+  });
+
+  it('do not wait for one that is not out', () => {
+    const over = () => {
+      const from = world.outings.send(crew({ x: 305, y: STREET + 5 }, { x: 305, y: STREET - 5 }));
+      let steps = 0;
+      while (from.state !== 'over' && steps < 600) {
+        step();
+        steps++;
+      }
+      return steps;
+    };
+    const free = over(),
+      car = vehicle(303);
+    Object.assign(car, { rank: 2, v: 8 * life.perMeter });
+    drawn();
+    expect(over()).toBeLessThan(free + 5);
+    expect(life.movers).toContain(car);
   });
 });
 

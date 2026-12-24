@@ -334,7 +334,10 @@ describe('a narrow that comes and goes', () => {
     const cars = [-40, -60, -80].map((at) => driver(life, 'car', at, 1));
     life.movers.push(...cars);
     for (let i = 0; i < 40 * 12; i++) stepStreet(world, 1 / 12, near.bounds);
-    expect(life.movers).toEqual([]);
+    // Others may have come in for them, but those are on their way.
+    for (const car of cars) expect(life.movers).not.toContain(car);
+    for (const m of life.movers) expect(m.v).toBeGreaterThan(0);
+    life.movers.length = 0;
     const both = [driver(life, 'car', -60, 1), driver(life, 'jeepney', 80, -1)] as const;
     life.movers.push(...both);
     world.updateView(all);

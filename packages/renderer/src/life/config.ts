@@ -630,7 +630,8 @@ export const TRAIN_FOLLOW = { minGap: 30, lookahead: 400, tolerance: 2.5 } as co
 /**
  * Parked vehicles: shown from `zoom`; along both curbs of about `chance` of secondary/minor roads at least
  * `minWidth` m wide, in a strip `strip` m wide, one every vehicle length plus `gap` m with
- * `taken` of the places filled; and on `lotTaken` of parking lots' stalls.
+ * `taken` of the places filled; and on `lotTaken` of parking lots' stalls. Where a street runs through
+ * a lot, its middle stays free, at least `way` m wide: a car may stand on its edge, not in the way.
  */
 export const PARKED = {
   classes: [LifeLine.roadMid, LifeLine.roadMinor],
@@ -641,6 +642,7 @@ export const PARKED = {
   gap: 1.5,
   taken: 0.6,
   lotTaken: 0.65,
+  way: 3.2,
   junctionGap: 5,
 } as const;
 
@@ -672,6 +674,8 @@ export const TRAIN = {
   approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
+  /** How far from either end of a car it stands on the track, as a share of its length. */
+  bogies: 0.15,
   dwell: [20, 40] as const,
   stationReach: 25,
   stationGap: 150,
@@ -1347,6 +1351,8 @@ export type Activity = Readonly<Record<AgentKind, number>> & {
   harvest?: HarvestNow;
   /** Share of parked cars showing per slot, when the city's parking follows the day. */
   parking?: Readonly<Record<ParkingSlot, number>>;
+  /** Of those, the share that is drawn at a lower quality, which may be more for some. */
+  drawn?: (owner: object) => number;
 };
 
 /** Share of drying slots that hold palay at the peak of the harvest (life/palay.ts). */

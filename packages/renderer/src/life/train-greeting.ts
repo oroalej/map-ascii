@@ -43,17 +43,26 @@ export const WAVING = {
   stands: [5.4, 7],
   clear: 4.8,
   beside: 3.3,
+  /** So much room they have there on every side, m. */
+  turns: 0.4,
   /** They come out within so many s, but in time, so fast, m/s, a child faster, and go home. */
   within: 5,
   early: 4,
   hurry: [1.9, 2.4],
   child: 0.7,
-  home: 1.1,
-  /** They wave from when it is so near until its end has gone so far, m, one longer than another. */
-  waves: 60,
+  home: [0.9, 1.3],
+  /**
+   * They wave from when it is so near to the place, m, one after another, until its end has gone so
+   * far from them.
+   */
+  waves: [34, 64],
   until: [14, 40],
-  /** Nobody waits any longer than this for it to come by, s. */
-  patience: 60,
+  /** Then they lower their arms and look after it for so long, s. */
+  after: [1.5, 5],
+  /** Until it comes they look at each other now and then, for so long, s, and so often. */
+  glances: { lasts: 1.8, share: 0.3 },
+  /** Nobody waits any longer than so many s for it to come by. */
+  patience: [50, 60],
 } as const;
 const SALT = 0x77617665;
 /** Shirts that show from above, beside a gray track. */
@@ -77,11 +86,16 @@ export type GreetingWorld = {
 
 /** A place beside the track, on the right of a train or on its left. */
 type Beside = { track: TrackPlace; side: 1 | -1; at: Point };
-/** Someone who comes out: when, s, and until the end of the train has gone how far, m. */
+/** Someone who comes out: when, s, and from how near on they wave until its end has gone how far, m. */
 type Waver = {
   looks: Outing['looks'];
+  seed: number;
   wait: number;
+  from: number;
   until: number;
+  patience: number;
+  /** For how long they have waved, s. */
+  waved: number;
   /** Follows the train, m in the tile: what `Outings` has them turn to. */
   eye: Point;
   go: () => OutingState;
@@ -232,7 +246,11 @@ export class TrainGreeting {
       const along = ((i % 2 ? 1 : -1) * Math.ceil(i / 2) + 0.5 * (own(i, 4) - 0.5)) * WAVING.beside,
         out = side * spread(WAVING.stands, own(i, 5));
       const to = { x: track.x + hx * along - hy * out, y: track.y + hy * along + hx * out };
-      if (!leadsTo(to) || nearTracks(life, to, WAVING.clear)) continue;
+      // With room to turn round, which there isn't right by a wall.
+      const roomy = [-WAVING.turns, WAVING.turns].every((x) =>
+        [-WAVING.turns, WAVING.turns].every((y) => leadsTo({ x: to.x + x, y: to.y + y })),
+      );
+      if (!roomy || nearTracks(life, to, WAVING.clear)) continue;
       const door = doors[Math.floor((people.length * Math.min(3, doors.length)) / wanted)]!;
       const child = own(i, 6) < WAVING.children;
       const pace = spread(WAVING.hurry, own(i, 7)) + (child ? WAVING.child : 0);
@@ -244,31 +262,38 @@ export class TrainGreeting {
       // No two alike side by side.
       const paint = SHIRTS[(Math.floor(own(0, 8) * SHIRTS.length) + i) % SHIRTS.length]!;
       const looks = [{ figure: child ? 'child' : 'adult', paint } as const];
+      const person = hashString(`${name}/${i}`) >>> 0;
       people.push({
-        eye,
-        looks,
+        ...{ eye, looks, seed: person },
         wait: Math.min(WAVING.within * own(i, 9), Math.max(0, spare - WAVING.early)),
+        from: spread(WAVING.waves, (((i + here) % wanted) + own(i, 11)) / wanted),
         until: spread(WAVING.until, own(i, 10)),
+        patience: spread(WAVING.patience, own(i, 12)),
+        waved: 0,
         go: () =>
           outings.send({
-            ...{ life, seed: hashString(`${name}/${i}`) >>> 0, from: door },
-            ...{ pace: WAVING.home, who: 'neighbor' },
+            ...{ life, seed: person, from: door },
+            ...{ pace: spread(WAVING.home, own(i, 13)), who: 'neighbor' },
             looks,
-            stops: [stop, { ...stop, pose: 'wave' }],
+            stops: [
+              ...[stop, { ...stop, pose: 'wave' } as const],
+              { ...stop, stay: spread(WAVING.after, own(i, 14)) },
+            ],
           }),
       });
     }
     return people.length >= WAVING.people[0] ? { ...beside, people, spent: 0 } : undefined;
   }
 
-  /** They come out, wave, and look after it. */
+  /** They come out, wave, and look after it; whoever isn't there by the time it has gone turns back. */
   private greet({ train }: Passing, spot: Spot, dt: number) {
     const { outings } = this.world,
       { life } = spot.track;
     spot.spent += dt;
-    const late = spot.spent > WAVING.patience;
-    const body = trainIn(train, life);
-    for (const one of spot.people) {
+    const body = trainIn(train, life),
+      near = nearest(body, spot.track).far;
+    for (const [i, one] of spot.people.entries()) {
+      const late = spot.spent > one.patience;
       if (!one.how) {
         if ((one.wait -= dt) <= 0 && !late) one.how = one.go();
         continue;
@@ -276,9 +301,18 @@ export class TrainGreeting {
       const { state, stop } = one.how;
       if (state !== 'going' && state !== 'there') continue;
       const { at, far, last } = nearest(body, one.how);
-      Object.assign(one.eye, { x: at.x, y: at.y });
-      if (late || (last && far > one.until)) outings.recall(one.how);
-      else if (state === 'there' && !stop && far < WAVING.waves) outings.onward(one.how);
+      const { lasts, share } = WAVING.glances;
+      const glance = Math.floor(spot.spent / lasts + sample(one.seed, 0, 1));
+      const beside = spot.people[(i + 1) % spot.people.length]!.how;
+      const aside = !stop && beside?.out && sample(one.seed, glance, 2) < share;
+      const { x, y } = aside ? beside : at;
+      Object.assign(one.eye, { x, y });
+      if (state === 'there' && stop === 1) one.waved += dt;
+      // Nor do they wave on and on at one that has stopped.
+      const gone = (last && far > one.until) || one.waved > one.patience / 3;
+      if (late || (gone && !stop)) outings.recall(one.how);
+      else if (state === 'there' && (stop ? stop === 1 && gone : near < one.from))
+        outings.onward(one.how);
     }
   }
 
@@ -287,13 +321,9 @@ export class TrainGreeting {
     const all = new Set<Outing['looks']>();
     for (const { train, spots } of this.passings.values())
       for (const { track, people } of spots) {
-        const body = trainIn(train, track.life);
-        for (const { how, looks } of people)
-          if (
-            how?.stop === 0 &&
-            (how.state === 'going' || how.state === 'there') &&
-            nearest(body, how).far >= WAVING.waves
-          )
+        const { far } = nearest(trainIn(train, track.life), track);
+        for (const { how, looks, from } of people)
+          if (how?.stop === 0 && (how.state === 'going' || how.state === 'there') && far >= from)
             all.add(looks);
       }
     return all;

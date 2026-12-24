@@ -11,9 +11,8 @@
 import { createTexture, type GL } from '../gpu';
 import type { VisibleAgent } from '../life/simulate';
 import { optionalProgram, type LinkQueue } from '../optional-programs';
-import { letter } from '../shaders/drawings';
 import { glideFragment, glideVertex, SLACK } from '../shaders/drawings/glide';
-import { Role, type Stamp } from './stamps';
+import { isBlinker, Role, type Stamp } from './stamps';
 
 /** Who glides. The rest step from one character of the ground to the next. */
 export const GLIDES = {
@@ -51,6 +50,11 @@ export type Mover = {
   stands: boolean;
   /** It and others like it are all to be seen where they meet: a leaf in a whirl (wildlife/leaf-whirls.ts). */
   mingles?: boolean;
+  /**
+   * It hides as many characters as it has, however it lies between them: smoke over a train. Those
+   * next to it would come and go else as the train passes under it.
+   */
+  airy?: boolean;
 };
 
 /** How many characters wide the sheet is, and the bytes of which ones are hidden. */
@@ -63,8 +67,6 @@ const MARGIN = 1 << 30;
 let into = new Float64Array(512);
 /** What `hide` found: a byte a character of those that somebody is in front of. */
 let hidden = new Uint8Array(4 * TRAY);
-/** What a blinker beside a vehicle is drawn with (stamps.ts `lamped`). */
-const BLINKER = letter('*');
 /**
  * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/swallows.ts), a star round
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
@@ -109,8 +111,9 @@ export function hide(
         const who = board[(r + dy) * across + c + dx]!;
         const other = (who & ~MARGIN) - 1;
         if (!who || other === one) continue;
-        const offX = Math.abs(dx * w + into[other * 2]! - into[one * 2]!),
-          offY = Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!);
+        const x = dx * w + into[other * 2]! - into[one * 2]!,
+          y = dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!;
+        const [offX, offY] = [Math.abs(x), Math.abs(y)];
         // A margin hides what has its middle in it, but nobody beside a vehicle, nor the vehicle beside
         // someone: only a character that is on another gives way there.
         // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
@@ -119,8 +122,9 @@ export function hide(
           if (offX * 2 < w && offY * 2 < h && !movers[one]!.solid && !movers[other]!.solid)
             return true;
         } else if (
-          offX < (blanks ? nearX : mostX) &&
-          offY < (blanks ? nearY : mostY) &&
+          (movers[other]!.airy
+            ? x * 2 > -w && x * 2 <= w && y * 2 > -h && y * 2 <= h
+            : offX < (blanks ? nearX : mostX) && offY < (blanks ? nearY : mostY)) &&
           !(isFree(movers[one]!) && isFree(movers[other]!))
         )
           return true;
@@ -159,7 +163,7 @@ export function hide(
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
       // A blinker beside someone gives way to all, also to those behind them.
-      if (role === Role.signal && cells[at * 2] === BLINKER) {
+      if (isBlinker(stamp, at)) {
         if (!stands) blinkers.push(one, at, c, r);
       } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
         put(one, at);

@@ -1789,6 +1789,7 @@ export class LocalScenes {
     this.returnSteps.clear();
     const rain = env.rain ?? 0;
     this.rain = rain;
+    this.levels = env.levels;
     this.pointerPeople = env.pointerPeople;
     this.cursorCatFlee = env.cursorCatFlee;
     this.pointerShade = (env.pointerRest ?? 0) >= 1 && hotAt(env.minutes, rain, env.sunAltitude);
@@ -2606,6 +2607,8 @@ export class LocalScenes {
     return site;
   }
 
+  /** Who is out in this step. */
+  private levels?: Activity;
   /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
   private pullsOver(m: Mover, movers: readonly Mover[]): boolean {
     const { behind } = HAILING;
@@ -2623,6 +2626,7 @@ export class LocalScenes {
     if (standing >= HAILING.stops) return false;
     for (const other of movers) {
       if (other.line !== m.line || other.dir !== m.dir || other === m || !other.vehicle) continue;
+      if (this.levels && other.rank >= moverShare(other, this.levels)) continue;
       const back = -ahead(other, m) / this.perMeter;
       if (back <= 0 || back > behind.reach) continue;
       if (
