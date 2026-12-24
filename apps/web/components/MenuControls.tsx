@@ -23,17 +23,26 @@ export function Choices<T extends string>({
   disabled = false,
   title,
   note,
+  layout,
   onChoose,
 }: {
   label: string;
   /** Shown after the label, and left out of its accessible name. */
   mark?: string | undefined;
   value: T;
-  options: readonly { value: T; label: string; title?: string | undefined }[];
+  options: readonly {
+    value: T;
+    label: string;
+    /** Its accessible name, when the label is short for it. */
+    name?: string;
+    title?: string | undefined;
+  }[];
   disabled?: boolean;
   title?: string | undefined;
   /** What a visitor needs to know about the setting now, such as why it can't change. */
   note?: string | undefined;
+  /** A class that lays the choices out another way than one after the other. */
+  layout?: string | undefined;
   onChoose: (value: T) => void;
 }) {
   const id = useId();
@@ -49,7 +58,7 @@ export function Choices<T extends string>({
         {label}
         {mark && ` ${mark}`}
       </span>
-      <div className={styles.options}>
+      <div className={layout ? `${styles.options} ${layout}` : styles.options}>
         {options.map((option) => (
           <label key={option.value} className={styles.option}>
             <input
@@ -57,10 +66,13 @@ export function Choices<T extends string>({
               name={id}
               checked={option.value === value}
               disabled={disabled}
+              aria-label={option.name}
               title={option.title}
               onChange={() => onChoose(option.value)}
             />
-            <span className={styles.choice}>{option.label}</span>
+            <span className={styles.choice} aria-hidden={option.name ? true : undefined}>
+              {option.label}
+            </span>
           </label>
         ))}
         {note && (

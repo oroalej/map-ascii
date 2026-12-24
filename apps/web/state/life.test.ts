@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadLifePrefs, saveLifePrefs, type LifePrefs } from './life';
+import { lifeSettings, loadLifePrefs, saveLifePrefs, type LifePrefs } from './life';
 
 const KEY = 'atlas.life';
 const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
@@ -20,6 +20,14 @@ describe('life preferences', () => {
       wind: 'breeze',
       season: 'auto',
     });
+  });
+
+  it('shows a month without remembering it, so that whoever comes back sees today', () => {
+    expect(lifeSettings({ ...DEFAULTS, month: 5 }).month).toBe(5);
+    expect(lifeSettings(DEFAULTS).month).toBeUndefined();
+    saveLifePrefs('city', { ...DEFAULTS, month: 5 });
+    expect(window.localStorage.getItem(KEY)).not.toContain('month');
+    expect(loadLifePrefs('city').month).toBeUndefined();
   });
 
   it('moves a time of day saved as daylight to an hour', () => {

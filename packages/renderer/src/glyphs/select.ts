@@ -135,6 +135,7 @@ export const subcellClasses: readonly RenderClass[] = [
   'building_woodwork',
   'water_area',
   'water_sea',
+  'river_bed',
   'park',
   'trees',
   'grass',

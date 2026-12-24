@@ -8,7 +8,8 @@ import { CROP_STAGE } from './glyphs/select';
 import { KEEP_SHIFT } from './life/config';
 import { lifeCellBits } from './passes';
 
-export { clearCrowns, lookShares } from './trees';
+export { clearCrowns } from './trees';
+export { bareTrees, cityTrees, treeAt } from './species';
 
 export const SURFACES = {
   /** They come in over these zooms: below, a cell covers more than a surface can show. */
@@ -23,6 +24,7 @@ const KEEP: readonly (readonly [number, readonly RenderClass[]])[] = [
   [0.6, ['tree_crown']],
   [0.15, ['trees', 'shrubs']],
   [0.3, ['water_river', 'water_area', 'water_sea']],
+  [0.2, ['river_bed']],
   // A stream is often one cell wide: its strokes are the most of it.
   [0.85, ['water_stream']],
   [0.25, ['farmland']],

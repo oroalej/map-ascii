@@ -7,6 +7,7 @@ import type { Pen, Touch, TouchScene } from './touches';
 const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = {
   t: ['crown', 'tree_crown'],
   w: ['water', 'water_river'],
+  m: ['bed', 'river_bed'],
   g: ['grass', 'grass'],
   f: ['grass', 'farmland'],
   '#': ['building', 'building'],
@@ -14,7 +15,7 @@ const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = 
 };
 
 /**
- * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `g`rass, `f`ield, `#` house, `.`
+ * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `m`ud, `g`rass, `f`ield, `#` house, `.`
  * street, read from its middle.
  */
 export function patchFrom(rows: readonly string[]): Patch {
@@ -40,6 +41,7 @@ export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo
     at: [123.19, 13.62],
     feature: { id: 'osm:way/1', class: classAt(0, 0)!, height: 4, ...feature },
     kindAt,
+    classAt,
     sameAt: (east, south) => kindAt(east, south) === kind,
     readAt,
   };

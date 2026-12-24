@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { isPastId, PRESENT_YEAR } from '@/lib/timeline';
+import { useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
@@ -19,6 +20,7 @@ export function currentUrl(): string | null {
     camera: s.camera,
     year: s.year,
     defaultYear: PRESENT_YEAR,
+    month: useLifeStore.getState().month,
     sel: s.selectedId,
     tour:
       s.tour ??
@@ -34,13 +36,18 @@ function restoreSelection(sel: string | null = null) {
   if (isPastId(sel)) timelineControls.open();
 }
 
+/** Only a month that differs: whatever is set in the life store ends the people's talk (`setLife`). */
+function showMonth(month: number | undefined) {
+  if (useLifeStore.getState().month !== month) useLifeStore.setState({ month });
+}
+
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 /**
  * Mirror the view in the URL (ARCHITECTURE.md §6):
- * - on load, the selection and year come from the URL (the camera is read when the atlas is
+ * - on load, the selection, year and month come from the URL (the camera is read when the atlas is
  *   created, since it needs the city's meta as a fallback);
- * - camera, year, and tour changes `replaceState`, debounced;
+ * - camera, year, month, and tour changes `replaceState`, debounced;
  * - a new selection or a tour start `pushState`s, so Back returns to the previous one (during a
  *   tour, and while the timeline plays, selections replace instead, so each is one entry);
  * - Back and Forward apply the URL to the store, the tour player, and the atlas.
@@ -50,10 +57,18 @@ export function attachUrlSync() {
   tourControls.restoreFromUrl(initial.tour ?? null, initial.step ?? 0);
   restoreSelection(initial.sel);
   if (initial.year !== undefined) timelineControls.setYear(initial.year, { animate: false });
+  showMonth(initial.month);
 
   let timer: number | undefined;
   /** Set while applying Back/Forward, so that doesn't push a new entry. */
   let fromHistory = false;
+  const replaceSoon = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const next = currentUrl();
+      if (next && next !== here()) window.history.replaceState(null, '', next);
+    }, REPLACE_DELAY_MS);
+  };
 
   const unsubscribe = useAtlasStore.subscribe((s, prev) => {
     if (fromHistory) return;
@@ -80,21 +95,15 @@ export function attachUrlSync() {
       s.tour !== prev.tour ||
       s.selectedId !== prev.selectedId
     ) {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const next = currentUrl();
-        if (next && next !== here()) window.history.replaceState(null, '', next);
-      }, REPLACE_DELAY_MS);
+      replaceSoon();
     }
   });
 
   const offPending = useTourStore.subscribe((state, previous) => {
-    if (fromHistory || state.pending === previous.pending) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      const next = currentUrl();
-      if (next && next !== here()) window.history.replaceState(null, '', next);
-    }, REPLACE_DELAY_MS);
+    if (!fromHistory && state.pending !== previous.pending) replaceSoon();
+  });
+  const offMonth = useLifeStore.subscribe((state, previous) => {
+    if (!fromHistory && state.month !== previous.month) replaceSoon();
   });
 
   const onPopState = () => {
@@ -109,6 +118,7 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       restoreSelection(params.sel);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
+      showMonth(params.month);
     } finally {
       fromHistory = false;
     }
@@ -119,6 +129,7 @@ export function attachUrlSync() {
     window.clearTimeout(timer);
     unsubscribe();
     offPending();
+    offMonth();
     window.removeEventListener('popstate', onPopState);
   };
 }
