@@ -59,6 +59,49 @@ describe('an accident that no help comes to', () => {
   });
 });
 
+describe('the police, in the line on the wrong side of it', () => {
+  it('have those ahead of them go one after the other, though nobody directs them yet', () => {
+    const t = crashTown(),
+      { service } = t.world,
+      send = service.send.bind(service);
+    // Whoever is last in the line behind the two is the one with the siren.
+    const last = () => {
+      const street = t.scene()?.street;
+      if (!street) return;
+      const line = street.place.life.movers
+        .map((m) => ({ m, along: street.along(m) ?? 0 }))
+        .filter(({ m, along }) => m.kind === 'vehicle' && along < -8 && along > -90);
+      return line.sort((a, b) => a.along - b.along)[0]?.m;
+    };
+    vi.spyOn(service, 'send').mockImplementation((order) =>
+      order.craft !== 'police'
+        ? send(order)
+        : {
+            ...{ id: order.id, order, made: 0 },
+            get mover() {
+              return last();
+            },
+            get life() {
+              return t.scene()!.street.place.life;
+            },
+          },
+    );
+    const story = new Story(t),
+      past = new Set<Mover>();
+    const { time } = story.until(() => vi.mocked(service.send).mock.calls.at(-1)?.[0].craft === 'police'); // prettier-ignore
+    const { street } = t.scene()!;
+    const passes = () => {
+      for (const m of street.place.life.movers)
+        if (m.kind === 'vehicle' && (street.along(m) ?? 0) > 6 && (street.along(m) ?? 0) < 20) past.add(m); // prettier-ignore
+    };
+    passes();
+    const before = past.size;
+    story.until((now) => (passes(), now.time > time + 45));
+    expect(t.scene()!.directed).toBe(false);
+    expect(past.size - before).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('an accident that no tow truck comes to', () => {
   let story: Story, lead: Mover, rear: Mover;
   beforeAll(() => {

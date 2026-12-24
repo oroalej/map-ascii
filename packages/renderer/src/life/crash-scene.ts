@@ -48,7 +48,7 @@ export const SCENE = {
   /** How long the police and the tow truck may take, s, before everyone helps themselves. */
   patience: { police: 120, truck: 130, other: 25 },
   /** One that is in the line already gets so much more, and so does one sent after another that got lost. */
-  more: { line: 60, again: 60, times: 2 },
+  more: { line: 60, again: 130, times: 2 },
   /** The truck has no siren, m/s. */
   truckPace: 7,
   /**
@@ -441,13 +441,16 @@ export class CrashScene {
     const { waits, goes } = SCENE.shy;
     yield* this.until(() => !!this.state?.placed);
     while (this.fenced && !this.directed) {
-      yield* this.until(() => this.directed, waits);
+      yield* this.until(() => this.directed || this.urged, waits);
       this.hold('crash');
-      yield* this.until(() => this.directed || !!this.state?.inside[0], goes);
+      yield* this.until(() => this.directed || (!this.urged && !!this.state?.inside[0]), goes);
       if (!this.directed) this.hold('crash', 'own');
     }
     this.hold('crash');
   }
+
+  /** One with a siren is stuck among those who wait behind them: then nobody hesitates any more. */
+  private urged = false;
 
   // The drivers --------------------------------------------------------------------------------
 
@@ -604,8 +607,10 @@ export class CrashScene {
     let run = send();
     for (let left = within, waits = 0; left > 0; left -= this.dt) {
       yield;
-      if (run.over === 'lost' && stuck.length < more.times) {
+      if (run.over && run.over !== 'done' && stuck.at(-1)!.life && stuck.length < more.times) {
         left = Math.max(left, more.again);
+        this.urged = false;
+        this.hold(craft);
         run = send();
       }
       if (run.over) break;
@@ -614,7 +619,14 @@ export class CrashScene {
       if (!mover || !life) continue;
       Object.assign(stuck.at(-1)!, { life, code: mover.line * 2 + (mover.dir === 1 ? 0 : 1) });
       if (!state || life !== street.place.life) continue;
-      const place = street.along(mover, way);
+      const place = street.along(mover, way),
+        // It has to turn round beyond it first, and is in the line on the other side until then.
+        past = street.along(mover, way === 1 ? -1 : 1);
+      const short = past === undefined ? 0 : past * way,
+        urges = !!order.siren && short > 0 && short < waved;
+      if (urges !== this.urged) this.hold(craft, ...(urges ? [side] : []));
+      this.urged = urges;
+      if (urges) continue;
       // Those before it in the line are let go first.
       const near = (world.service.wayLeft(run) ?? Infinity) < waved;
       if (near && waits < more.line) {
@@ -625,12 +637,12 @@ export class CrashScene {
       if (place === undefined) continue;
       const along = place * way,
         stops = -state.stops[mine],
-        short = stops - (along + length / 2);
+        gap = stops - (along + length / 2);
       const first = ![...this.traffic(way)].some((one) => one.along * way > along && one.along * way < stops); // prettier-ignore
-      if (short > next || !first) continue;
+      if (gap > next || !first) continue;
       // It is the next one, and has it for itself then.
       this.hold(craft, may() ? other : side);
-      if (!may() || short > from || short < to || state.turn === -way || state.inside[theirs]) continue; // prettier-ignore
+      if (!may() || gap > from || gap < to || state.turn === -way || state.inside[theirs]) continue; // prettier-ignore
       const car = new Car(mover, street.of(life.pose(mover)));
       car.comes = (mover.v ?? 0) / life.perMeter;
       car.flashes = true;
@@ -642,6 +654,7 @@ export class CrashScene {
       return car;
     }
     this.hold(craft);
+    this.urged = false;
     world.service.cancel(run.id);
     return undefined;
   }

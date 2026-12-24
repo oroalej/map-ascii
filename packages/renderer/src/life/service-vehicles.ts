@@ -6,7 +6,7 @@
  */
 import type { VehicleType } from '@atlas/shared';
 import { BIRTHS, outsideView, viewRect, type LifeViewContext } from './births';
-import { FILLET, MAX_TILE_AGENTS } from './config';
+import { FILLET, MAX_TILE_AGENTS, STALL } from './config';
 import { inTile } from './geometry';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
@@ -154,8 +154,11 @@ export const SERVICE = Object.freeze({
   lost: { every: 3, within: 30 },
   /** It waits so long at most to get to a curb it has begun to pull over to, s. */
   arrival: 60,
-  /** What stops it for so long, s, on its way over to a curb or along a street, is there to stay. */
-  walled: { curb: 3, street: 10 },
+  /**
+   * What stops it for so long, s, on its way over to a curb or along a street, is there to stay. It
+   * looks for another way before it would be gone for that (`STALL`).
+   */
+  walled: { curb: 3, street: STALL.terrainSeconds - 2 },
   /**
    * So many ways are tried for one past everything fixed. After it the streets go on for so many m at
    * least, or as far as they are known.
