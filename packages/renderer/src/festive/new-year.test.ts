@@ -4,8 +4,11 @@ import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { FeatureInfo } from '../raster/geometry';
 import { newYear } from './new-year';
 import { doingsOf } from './new-year/clock';
-import { placeOf } from './new-year/ground';
+import { isLit } from './new-year/bursts';
+import { groundOf, placeOf } from './new-year/ground';
 import { sitesOf } from './new-year/sites';
+import { Sky } from './new-year/sky';
+import { tellBubbles } from './bubbles';
 import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
 import type { FestiveClick } from './types';
 
@@ -70,7 +73,7 @@ describe("new year's eve", () => {
 
   it('keeps families beside the street, on open ground near a house', () => {
     const sites = sitesOf(tile, Infinity);
-    expect(sites.length).toBeGreaterThan(8);
+    expect(sites.length).toBeGreaterThan(3);
     // Water is south of the street, so all of them are north of it, between it and the houses.
     const [[, walls], [, kerb]] = [placeOf(place(0, 37)), placeOf(place(0, 47))];
     for (const { y } of sites) {
@@ -84,13 +87,38 @@ describe("new year's eve", () => {
     const early = drawn(newYear(), at(20), view).count('*+');
     const midnight = drawn(newYear(), at(0, 1), view);
     expect(still).toBe(0);
-    expect(midnight.count('*+')).toBeGreaterThan(150);
-    expect(midnight.count('*+')).toBeGreaterThan(1.5 * early);
-    expect(midnight.count('o')).toBeGreaterThan(60);
+    expect(midnight.count('*+')).toBeGreaterThan(40);
+    expect(midnight.count('*+')).toBeGreaterThan(early);
+    // The crowd: heads, and arms that are up.
+    expect(midnight.count('@')).toBeGreaterThan(40);
+    expect(midnight.count('\\')).toBeGreaterThan(5);
     expect(Math.max(...midnight.stage.light.filter((_, i) => i % 4 === 0))).toBeGreaterThan(60);
     const morning = drawn(newYear(), at(6), view);
     expect(morning.count('+')).toBeLessThan(10);
     expect(morning.count(',\'"%~;')).toBeGreaterThan(30);
+  });
+
+  it('has only a few fireworks up at once, each of them whole', () => {
+    // From far up, and from among the people.
+    for (const [wide, zoom, most] of [
+      [6.5, 16, 9],
+      [1, 19, 1],
+    ] as const) {
+      const [sky, stage] = [new Sky(), { wide, cols: 300, rows: 160 }];
+      const [east, south] = place(300 * wide, 160 * 1.65 * wide);
+      const bounds = [0, south, east, 0];
+      let seen = 0;
+      for (let time = 40; time < 70; time += 0.25) {
+        const frame = at(0, 1, { time, zoom, bounds });
+        const up = sky.shots(frame, 1, groundOf(frame), stage).filter((shot) => isLit(shot) && !shot.hidden); // prettier-ignore
+        seen = Math.max(seen, up.length);
+        for (const one of up)
+          for (const other of up)
+            if (one !== other) expect(Math.hypot(one.x - other.x, one.y - other.y) * groundOf(frame).meters).toBeGreaterThan(one.radius + other.radius); // prettier-ignore
+      }
+      expect(seen).toBeGreaterThan(0);
+      expect(seen).toBeLessThanOrEqual(most);
+    }
   });
 
   it('lights one thing after another where the visitor clicks, and all of them at once', () => {
@@ -101,7 +129,7 @@ describe("new year's eve", () => {
     const lit = [20, 45, 70, 95].map((east) => part.tap!(click(east, 78), frame));
     expect(lit).toEqual(['fountain', 'wheel', 'rocket', 'string'].map((of) => `new-year-${of}`));
     const later = at(21, 0, { time: 43 });
-    expect(drawn(part, later, view).count('*+#@')).toBeGreaterThan(before + 40);
+    expect(drawn(part, later, view).count('*+#@')).toBeGreaterThan(before + 10);
     expect(part.sounds!(later).map(({ of }) => of)).toEqual(expect.arrayContaining(['new-year-fizz', 'new-year-string'])); // prettier-ignore
     part.clear!();
     expect(part.sounds!(at(15)).map(({ of }) => of)).not.toContain('new-year-fizz');
@@ -147,6 +175,14 @@ describe("new year's eve", () => {
 
     expect(told(at(23, 59 + 58 / 60))).toEqual([expect.objectContaining({ topic: 'midnight', turn: 0 })]); // prettier-ignore
     expect(told(at(0, 2 / 60))).toEqual(expect.arrayContaining([expect.objectContaining({ topic: 'midnight', turn: 1 })])); // prettier-ignore
+    // Whatever others have to say then waits.
+    const others = { id: 'christmas', at: place(50, 60), mood: 'star' as const };
+    const all = tellBubbles(
+      [others, ...told(at(23, 59 + 58 / 60))],
+      new Map([['midnight', ['line']]]),
+      [-1, -1, 1, 1],
+    );
+    expect(all.map(({ id }) => id)).toEqual(['new-year/count']);
     // Nobody is out in the small hours.
     expect([90, 92, 94, 96, 98].flatMap((time) => told(at(4, 30, { time })))).toEqual([]);
   });

@@ -56,7 +56,7 @@ export class Visitor {
   /** Their rockets in the air. */
   rockets = (time: number): Shot[] =>
     this.now(time).flatMap(({ what, own, age, x, y }) =>
-      what === 'rocket' ? [rocketOf(own, age, x, y, 24)] : [],
+      what === 'rocket' ? [rocketOf(own, age, x, y, 26)] : [],
     );
 
   /** How loud whoever is at a place answers a horn blown near them, 0-1. */

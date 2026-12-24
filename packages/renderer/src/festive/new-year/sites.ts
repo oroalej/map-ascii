@@ -26,11 +26,13 @@ export type Site = {
 };
 
 /** One in so many m of a street, or as far apart on a plaza. */
-const APART = 14,
-  ON_PLAZA = 9;
+const APART = 34,
+  ON_PLAZA = 20;
 /** How much room a family needs round its middle, and how far from the carriageway it may be, m. */
-const ROOM = 2.3,
-  BESIDE = [2.6, 3.8, 5.2, 7];
+const ROOM = 3,
+  BESIDE = [3.4, 4.6, 6, 7.6];
+/** There is no more than one in a square of so many m. */
+const SQUARE = 16;
 /** A home is within so many m, or nobody comes out there. */
 const HOME = 15;
 /** How many of them are a community's, on a street and on a plaza. */
@@ -155,7 +157,7 @@ function* search({ tile, life }: LifeTile, sites: Site[]) {
   /** Nobody stands where others do. */
   const taken = new Set<number>();
   const add = (x: number, y: number, along: number, away: number, plaza: boolean) => {
-    const key = Math.floor(x / ROOM / 2) * 65536 + Math.floor(y / ROOM / 2);
+    const key = Math.floor(x / SQUARE) * 65536 + Math.floor(y / SQUARE);
     if (x < 0 || y < 0 || x >= side || y >= side || taken.has(key)) return false;
     if (!obstacles.free(x, y, ROOM)) return false;
     taken.add(key);

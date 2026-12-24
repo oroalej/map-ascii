@@ -7,16 +7,8 @@ import { softly } from '../../scenes/noise';
 import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
 
 const TURN = Math.PI * 2;
-/** The color it opens in, and its second one. */
-export type Hues = readonly [Ink, Ink];
-export const HUES: readonly Hues[] = [
-  [0xffc84a, 0xfff2c8],
-  [0xff4838, 0xffd060],
-  [0x58f088, 0xf0ffe4],
-  [0x58a4ff, 0xf4f8ff],
-  [0xff5cc0, 0xffe0a0],
-  [0xff9a2c, 0xff5038],
-];
+/** The one color each has, beside white: gold is the most common. */
+export const HUES: readonly Ink[] = [0xffc452, 0xffc452, 0xdfe8ff, 0xff8068, 0x82b4ff];
 
 export type Shot = {
   /** Which it is, always the same number for the same one. */
@@ -27,23 +19,23 @@ export type Shot = {
   /** How far its sparks fly, m. */
   radius: number;
   kind: FireworkVariant;
-  hues: Hues;
+  hue: Ink;
+  /** Only its light is seen: another one is up there already, or one stands right under them. */
+  hidden?: boolean;
   /** Since it was fired, s, and how long it takes to climb. */
   age: number;
   rise: number;
 };
 
-/** Nearer than this, m a character, large sparks are three characters wide. */
-const FAT = 1.4;
 /** How long sparks last from the moment they fly, s: a willow's hang on and come down as embers. */
-const LASTS: Record<FireworkVariant, number> = { peony: 3, chrysanthemum: 3.4, ring: 2.7, willow: 4.6 }; // prettier-ignore
+const LASTS: Record<FireworkVariant, number> = { peony: 3.4, chrysanthemum: 3.8, ring: 3.2, willow: 4.8 }; // prettier-ignore
 /** How soon it is open: the larger, the more this is. */
-const OPENS = 2.6;
+const OPENS = 3;
 /** How fast the wind takes sparks, m/s for a wind of 1, and smoke. */
-const DRIFTS = 1.6,
+const DRIFTS = 1.2,
   BLOWS = 3.4;
 /** The smoke of one is there from so long after it opens, and gone after so many s. */
-export const SMOKE = [0.7, 7.5] as const;
+export const SMOKE = [1.6, 5] as const;
 
 /** How far open it is after `t` s, 0-1: sparks fly fast and are soon held back by the air. */
 const opened = (t: number) => 1 - Math.exp(-OPENS * t);
@@ -51,57 +43,32 @@ const opened = (t: number) => 1 - Math.exp(-OPENS * t);
 /** How strongly it lights what is under it, 0-1: it comes and goes, and never flashes. */
 export function shineOf({ age, rise, kind }: Shot): number {
   const t = age - rise;
-  return t < 0 ? 0 : ease(0, 0.45, t) * (1 - ease(0.3, 1, t / LASTS[kind]));
+  return t < 0 ? 0 : ease(0, 0.45, t) * (1 - ease(0.35, 1, t / LASTS[kind]));
+}
+/** How dark the map is behind it, 0-1: from just before it opens until its embers are out. */
+export function shadeOf({ age, rise, kind }: Shot): number {
+  const t = age - rise;
+  return ease(-0.4, 0.2, t) * (1 - ease(0.75, 1, t / LASTS[kind]));
 }
 
 /** Whether there is anything of it but smoke. */
 export const isLit = ({ age, rise, kind }: Shot) => age < rise + LASTS[kind];
 
-/** One sheet of sparks: how far out it is, 0-1, how many there are, and how each looks. */
-type Sheet = {
-  out: number;
-  count: number;
-  ink: Ink;
-  /** How long a tail each draws behind it toward the middle, 0-1 of its way. */
-  tail: number;
-  tag: number;
+/** From where to where the rays of each kind run, 0-1 of the way, and every other one of them. */
+const RAYS: Record<FireworkVariant, { from: number; to: number; other: number }> = {
+  peony: { from: 0.3, to: 1, other: 0.66 },
+  chrysanthemum: { from: 0.16, to: 1, other: 0.9 },
+  ring: { from: 0.7, to: 1, other: 1 },
+  willow: { from: 0.12, to: 1, other: 0.82 },
 };
+/** How many rays there are, by how many characters it is from its middle to a side. */
+const raysOf = (across: number) => (across < 7 ? 8 : across < 13 ? 12 : across < 30 ? 16 : 20);
+const WHITE: Ink = 0xfffaf0;
 
-/** How many characters a circle takes that is so many m wide. */
-const around = ({ wide, tall }: Stage, radius: number) => Math.PI * (radius / wide + radius / tall);
-
-function sheetsOf(stage: Stage, { kind, radius, hues: [ink, second] }: Shot): Sheet[] {
-  const round = around(stage, radius);
-  const some = (share: number, most: number) => Math.round(clamp(round * share, 7, most));
-  switch (kind) {
-    case 'ring':
-      return [
-        { out: 1, count: some(0.8, 210), ink, tail: 0.05, tag: 1 },
-        { out: 0.34, count: some(0.2, 44), ink: second, tail: 0, tag: 2 },
-      ];
-    case 'chrysanthemum':
-      return [
-        { out: 1, count: some(0.4, 84), ink, tail: 0.42, tag: 1 },
-        { out: 0.55, count: some(0.18, 38), ink: second, tail: 0.3, tag: 2 },
-      ];
-    case 'willow':
-      return [{ out: 1, count: some(0.34, 66), ink: 0xffc050, tail: 0.62, tag: 1 }];
-    default:
-      return [
-        { out: 1, count: some(0.74, 190), ink, tail: 0.12, tag: 1 },
-        { out: 0.7, count: some(0.44, 110), ink, tail: 0.08, tag: 2 },
-        { out: 0.36, count: some(0.2, 44), ink: second, tail: 0, tag: 3 },
-      ];
-  }
-}
-
-/** What a spark looks like as it burns down. */
-const headOf = (share: number, far: boolean) =>
-  far && share < 0.17 ? '#' : share < 0.62 ? '*' : share < 0.8 ? '+' : share < 0.9 ? "'" : '.';
-/** From farther up than this, m a character, they are denser as they fly off, and their tails brighter: thin ones are lost among roofs. */
-const FAR = 2.6;
-
-/** One at its place on the stage, `wind` m/s across and down. */
+/**
+ * One at its place on the stage, `wind` m/s across and down: a white heart, straight rays in one color
+ * with a star at the end of each, evenly round it, and then embers that burn out from the middle.
+ */
 export function burst(
   stage: Stage,
   shot: Shot,
@@ -109,70 +76,57 @@ export function burst(
   y: number,
   wind: readonly [number, number],
 ) {
-  const { age, rise, radius, id, kind } = shot;
-  if (age < rise) {
-    climb(stage, shot, x, y);
-    return;
-  }
+  const { age, rise, radius, id, kind, hue } = shot;
+  if (age < rise) return climb(stage, shot, x, y);
   const t = age - rise,
     share = t / LASTS[kind];
   if (share >= 1) return;
   const { wide, tall } = stage;
   const open = opened(t);
-  const [dx, dy] = [wind[0] * DRIFTS * t, wind[1] * DRIFTS * t];
-  // White-hot as they fly off, and dark red embers at the end.
-  const hot = 1 - ease(0, 0.35, t),
-    old = ease(0.6, 1, share);
-  // Close by each spark is more than a character.
-  const fat = wide < FAT && radius > 30 * wide;
-  for (const { out, count, ink, tail, tag } of sheetsOf(stage, shot)) {
-    const turn = stage.dice(id, 60 + tag) * TURN;
-    const paint = mix(mix(ink, 0xfffbe8, 0.85 * hot), dimmed(ink, 0.45), old);
-    for (let i = 0; i < count; i++) {
-      const own = (id * 61 + i) & 0xffff;
-      const loose = stage.dice(own, 70 + tag);
-      // They go out one by one, the first of them soon after half its time.
-      if (share > 0.5 + 0.5 * stage.dice(own, 80 + tag)) continue;
-      const angle = turn + ((i + 0.55 * (loose - 0.5)) / count) * TURN;
-      const far = radius * out * open * (0.92 + 0.12 * stage.dice(own, 90 + tag));
-      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-      const long = tail * far * (1 - 0.35 * old);
-      // Each step of its tail is a character farther in.
-      const step = Math.max(1e-6, 1 / (Math.abs(cos) / wide + Math.abs(sin) / tall));
-      const steps = Math.min(16, Math.floor(long / step));
-      const lean = leanOf(cos, sin);
-      for (let n = steps; n > 0; n--) {
-        const back = n / (steps + 1);
-        // It is thin where it began, and has gaps as it burns down.
-        if (stage.dice(own + n * 7, 100) < old * 0.8 + back * 0.25) continue;
-        const at = far - n * step;
-        const glyph = back < 0.35 ? '+' : back < 0.8 && share < 0.6 ? lean : "'";
-        stage.mark(x + dx + cos * at, y + dy + sin * at, glyph, dimmed(paint, wide > FAR ? 0.4 * back : 0.12 + 0.55 * back), On.lit); // prettier-ignore
-      }
-      // Some of the last ones crackle.
-      const crackles = share > 0.55 && kind !== 'willow' && stage.dice(own, 200 + stage.beat(5)) < 0.12; // prettier-ignore
-      spark(stage, x + dx + cos * far, y + dy + sin * far, crackles ? '*' : headOf(share + 0.1 * loose, wide > FAR), crackles ? 0xfff4d8 : paint, fat); // prettier-ignore
+  const [mx, my] = [x + wind[0] * DRIFTS * t, y + wind[1] * DRIFTS * t];
+  const hot = 1 - ease(0.05, 0.5, t),
+    old = ease(0.5, 1, share);
+  const { from, to, other } = RAYS[kind];
+  const rays = raysOf(radius / wide);
+  const paint = dimmed(mix(hue, WHITE, 0.8 * hot), 0.5 * old);
+  for (let i = 0; i < rays; i++) {
+    // One of them points straight up, whatever its number.
+    const angle = (i / rays) * TURN - TURN / 4;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const far = radius * open * (i % 2 ? other : to);
+    // It burns down from the middle.
+    const near =
+      radius * open * Math.max(from, 0.92 * ease(0.3, 0.95, share) * (i % 2 ? other : to));
+    const step = 1 / Math.max(Math.abs(cos) / wide, Math.abs(sin) / tall);
+    const lean = leanOf(cos, sin);
+    for (let at = far - step, n = 1; at > near; at -= step, n++) {
+      const back = (far - at) / Math.max(1e-6, far);
+      // Embers have gaps, and more of them the longer they fall.
+      if (old > 0 && stage.dice(id + i * 31 + n * 7, 100) < old) continue;
+      const glyph = share < 0.45 ? lean : share < 0.7 ? (n % 2 ? '+' : lean) : '.';
+      put(stage, mx + cos * at, my + sin * at, glyph, dimmed(paint, 0.5 * back));
     }
+    const tip = share < 0.62 ? '*' : share < 0.82 ? '+' : '.';
+    put(stage, mx + cos * far, my + sin * far, tip, mix(paint, WHITE, 0.55 * (1 - old)));
   }
-  if (t < 0.3) heart(stage, x, y, Math.min(radius * 0.12, 5) * (1 - t / 0.3));
+  heart(stage, mx, my, Math.min(radius * 0.13, 3.4 * wide) * (1 - ease(0.3, 0.55, share)));
 }
 
-/** One of its sparks, with the map kept off both its sides, or it would drown among the roofs. */
-function spark(stage: Stage, x: number, y: number, glyph: string, ink: Ink, fat: boolean) {
+/** One character of it, with nothing right beside it. */
+function put(stage: Stage, x: number, y: number, glyph: string, ink: Ink) {
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  const beside = fat ? 2 : 1;
-  for (let n = -beside; n <= beside; n++) if (n && stage.isFree(col + n, row)) stage.clear(col + n, row); // prettier-ignore
-  if (fat) for (const n of [-1, 1]) stage.set(col + n, row, glyph === '*' ? '+' : glyph, dimmed(ink, 0.25), On.lit); // prettier-ignore
+  for (const by of [col - 1, col + 1]) if (stage.isFree(by, row)) stage.clear(by, row);
   stage.set(col, row, glyph, ink, On.lit);
 }
 
-/** The flash in its middle, a few characters at most. */
+/** Its bright middle. */
 function heart(stage: Stage, x: number, y: number, radius: number) {
   const { wide, tall } = stage;
+  if (radius < wide * 0.3) return;
   for (let dy = -Math.floor(radius / tall); dy <= radius / tall; dy++)
     for (let dx = -Math.floor(radius / wide); dx <= radius / wide; dx++)
       if (Math.hypot(dx * wide, dy * tall) <= radius)
-        stage.mark(x + dx * wide, y + dy * tall, dx || dy ? '#' : '@', 0xfffbea, On.lit);
+        stage.mark(x + dx * wide, y + dy * tall, dx || dy ? '#' : '@', WHITE, On.lit);
 }
 
 /** It comes up: from a point to a star with sparks round it, a thread of them behind. */
@@ -200,7 +154,7 @@ function climb(stage: Stage, { age, rise, id, radius }: Shot, x: number, y: numb
 /** Its grays, from thin to thick, */
 const GRAYS = Array.from({ length: 12 }, (_, i) => mix(0x3c4250, 0x7c8494, i / 11));
 /** and its characters, from dense to thin. */
-const PUFF = '%o%:;:,.';
+const PUFF = '::;:,,..';
 /** Where it is no thicker than this, not even the thickest of its clumps shows. */
 const THIN = 0.088;
 /** The smoke it leaves: soft clumps that spread and go with the wind, lit by whatever goes off near. */
