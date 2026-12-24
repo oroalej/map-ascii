@@ -833,27 +833,37 @@ it('has whoever holds on to their head raise a hand to it at once', () => {
   expect(lay({})).toEqual(walking);
 });
 
-it('has whoever waves swing both arms, up and out by turns, each in their own time', () => {
-  const people = [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] as const;
-  /** The characters somebody is made of. */
-  const lay = (inspectionId: number, time: number, over = {}) => {
-    const one = agent(0, 0, { inspectionId, people: [{ ...people[0], ...over }] });
+it('has whoever waves swing their arms, up and out by turns, each in their own time', () => {
+  /** What somebody looks like, who looks at what is `ahead`, m. */
+  const lay = (id: number, time: number, ahead: [number, number], zoom: number) => {
+    const people = [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0, pose: 'wave' }];
+    const one = agent(0, 0, { inspectionId: id, ahead: at(...ahead) });
     stamps.length = 0;
     // Another drawing sheet, so that everything is made anew.
     programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
-    draw(frameOf([one], {}, { time }));
-    return stamps.join().split(',');
+    draw(frameOf([{ ...one, people } as VisibleAgent], { camera: { ...camera, zoom } }, { time }));
+    const codes = stamps.join().split(',').map(Number);
+    return codes.map((code) => [...'/\\-oY@['].find((c) => letter(c) === code) ?? '').join('');
   };
-  const has = (made: readonly string[], c: string) => made.includes(String(letter(c)));
-  const waves = (id: number) =>
-    Array.from({ length: 20 }, (_, i) => lay(id, 100 + i / 10, { pose: 'wave' }));
-  const [one, other] = [waves(1), waves(5)];
-  for (const seen of [one, other]) {
-    expect(seen.some((made) => has(made, '/') && has(made, '\\'))).toBe(true);
-    expect(seen.some((made) => has(made, '-'))).toBe(true);
-  }
-  expect(one.map((made) => has(made, '-'))).not.toEqual(other.map((made) => has(made, '-')));
-  expect(has(lay(1, 100), '/')).toBe(false);
+  const waves = (id: number, ahead: [number, number], zoom = 19.6) =>
+    Array.from({ length: 300 }, (_, i) => lay(id, 100 + i / 10, ahead, zoom));
+  // Near by they turn to what they wave at: their arms go up the map, or down it.
+  const [up, down] = [waves(1, [0, -1], 21), waves(1, [0, 1], 21)];
+  expect(up[0]).not.toBe(down[0]);
+  // A child's head is an o, and their hands are too small.
+  expect(up.join('')).not.toContain('@');
+  // Whoever has a pack on their back keeps it on.
+  const packs = Array.from({ length: 12 }, (_, id) =>
+    waves(id, [1, 0], 21).map((look) => look.includes('[')),
+  );
+  expect(packs.some((carried) => carried.every(Boolean))).toBe(true);
+  // From further away they are seen from the front, whichever way that is, and lift one arm or both.
+  const [one, other] = [waves(1, [0, -1]), waves(5, [0, -1])];
+  expect(waves(1, [0, 1])).toEqual(one);
+  for (const seen of [one, other])
+    expect(new Set(seen)).toEqual(new Set(['\\o/', '-o-', 'o/', 'o-']));
+  expect(one).not.toEqual(other);
+  expect(new Set(waves(1, [0, 1], 18))).toEqual(new Set(['Y', 'o']));
 });
 
 it('draws birds after everybody, and over the trees', () => {

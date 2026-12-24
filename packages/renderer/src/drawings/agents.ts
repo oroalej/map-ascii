@@ -628,6 +628,24 @@ const LEAN = '-\\|/';
 const HEAP = 6;
 /** How long someone has to stand still before they are waiting, not walking, s. */
 const WAITS = 0.7;
+/**
+ * For how many beats somebody waves one way: up to so often with `both` arms, from then on with one,
+ * and from `holds` on they hold both up.
+ */
+const WAVES = { beats: 5, both: 0.6, holds: 0.88 };
+/** The same by a child, whose head is smaller and whose hands are too small to be seen. */
+const childish = (name: 'wave' | 'wave-one'): Figure => ({
+  key: `child-${name}`,
+  sizes: [1, 1, 2, 3, 4].map((size) =>
+    sizesOf(name)[size]!.map((art) =>
+      art.map(([text, roles]) => [
+        [...text].map((c, i) => (roles[i] === 's' ? ' ' : c === '@' ? 'o' : c)).join(''),
+        roles.replaceAll('s', ' '),
+      ]),
+    ),
+  ),
+});
+const CHILD_WAVES = [childish('wave'), childish('wave-one')] as const;
 /** Which step `who` is on: another one every few seconds, each in their own time. */
 function actOf(who: number, time: number, among: readonly number[]): number {
   if (!time) return among[0]!;
@@ -1040,7 +1058,6 @@ function layOut(
       !load &&
       hand !== 'buckets' &&
       hand !== 'sack' &&
-      pose !== 'wave' &&
       !seated &&
       !aboard &&
       fishes === undefined &&
@@ -1048,17 +1065,20 @@ function layOut(
     )
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
-    let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
-      step = aboard ? stroke : flap,
-      as = size;
+    let drawn: FigureName | Figure = child ? 'child' : seated || aboard ? name : 'adult',
+      step = aboard ? stroke : flap;
     const waits = rest > WAITS;
     if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (work) [drawn, step] = ['idle', WORK[work].pose];
     else if (pose === 'wave') {
-      // Arms up and out by turns, each in their own time; a child is as small as can be told.
-      [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
-      if (size < 3) as += +child;
+      // Arms up and out by turns, each in their own time: both or one of them, for a few beats, or
+      // they hold them up.
+      const beat = time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7);
+      const how = sample(who, Math.floor(beat / WAVES.beats), 14);
+      const one = +(how > WAVES.both && how < WAVES.holds);
+      drawn = child ? CHILD_WAVES[one]! : one ? 'wave-one' : 'wave';
+      step = how < WAVES.holds ? Math.floor(beat) : 0;
     } else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
@@ -1091,7 +1111,7 @@ function layOut(
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
     const does = work && labor(work, who, x, y);
-    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
+    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, size, undefined, wears);
     does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
