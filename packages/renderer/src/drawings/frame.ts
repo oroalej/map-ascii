@@ -125,3 +125,13 @@ export const windUniforms = ({ weather, view, grid, box, lighting, time }: Drawi
   u_meterOrigin: lighting.u_meterOrigin,
   u_meterStep: lighting.u_meterStep,
 });
+
+/**
+ * Lets a drawing read, from `picks`, the characters that it draws over: those are of whoever moves,
+ * and start as a copy of these anyway (ascii.ts).
+ */
+export function copyPicks(gl: GL, { slots: [width, height], ground, framebuffer }: DrawingFrame) {
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
+  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+}

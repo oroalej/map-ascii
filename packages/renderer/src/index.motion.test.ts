@@ -642,7 +642,7 @@ describe('live motion preference', () => {
     expect(weather().mist).toBe(0);
   });
 
-  it('has the fog over the fields outlast the mist, in the same place for everyone', async () => {
+  it('has the fog outlast the mist, in the same place for everyone', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     let clock = Date.parse('2026-11-05T04:00:00Z');
     const open = async (time: number, options: Partial<AtlasOptions> = {}) => {
@@ -672,10 +672,7 @@ describe('live motion preference', () => {
     const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
     const early = 5 * 60 + 40,
       late = 6 * 60 + 50;
-    // Amid a town it can wait.
-    await open(early);
-    expect(weather().fog).toBe(0);
-    ground.cls = 'farmland';
+    // Whatever ground is on screen: it lies in the streets as well.
     await open(early);
     expect(weather().fog).toBeGreaterThan(0);
     expect(weather().fog).toBe(weather().mist);

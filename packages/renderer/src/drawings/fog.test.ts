@@ -3,6 +3,7 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { fogFrom, mistInk } from '../life/mist';
+import { fogOver } from '../life/street-fog';
 import { optionalProgram } from '../optional-programs';
 import { fogFragment } from '../shaders/drawings/fog';
 import { drawFog } from './fog';
@@ -19,10 +20,12 @@ const gl = {
   TRIANGLES: 'TRIANGLES',
   useProgram: vi.fn(),
   bindVertexArray: vi.fn(),
+  bindFramebuffer: vi.fn(),
+  blitFramebuffer: vi.fn(),
   drawArrays,
 } as unknown as GL;
 const programs = { roads: { texture: 'strips' }, emptyVao: 'empty' } as unknown as Programs;
-const targets = { sub: {}, subBase: {}, fixtureTex: 'fixtures', glyphTex: 'glyphs' } as unknown as CellTargets; // prettier-ignore
+const targets = { sub: {}, subBase: {}, fixtureTex: 'fixtures', glyphTex: 'glyphs', lightTex: 'lights' } as unknown as CellTargets; // prettier-ignore
 const foggy: DrawingFrame['weather'] = {
   rain: 0,
   wind: null,
@@ -37,11 +40,20 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) =>
     box: [7, 12],
     base: [0, 0],
     offset: [0, 0],
+    slots: [100, 60],
+    picks: 'picks',
+    time: 3,
     scene: { texture: 'scene', width: 350, height: 360 },
     view: { camera: { lng: 123.19, lat: 13.62, zoom }, dpr: 1, cellDev: { w: 7, h: 12 } },
     grid: { shiftX: 0, shiftY: 0 },
     theme: { uniforms: { accent: [1, 1, 1] } },
-    lighting: { u_lampShow: 1, u_lampDay: 0.5, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    lighting: {
+      u_daylight: 0.5,
+      u_lampDay: 0.4,
+      u_lampShow: 1,
+      u_meterOrigin: [40, 50],
+      u_meterStep: [0.3, 0.6],
+    },
     weather: foggy,
     daylight: 0.5,
     focused: false,
@@ -83,6 +95,27 @@ it('has its own amount and place, and the way the cursor cleared through the mis
     u_share: fogFrom(1).lay.share,
   });
   expect((given().u_trail as number[]).slice(0, 4)).toEqual([10, 11, 0.5, -3]);
+});
+
+it('lies in town as the drivers and the legend have it, over a copy of what is there', () => {
+  drawFog(gl, programs, targets, frame(19));
+  const { lay, low } = fogOver(0.6, 0);
+  expect(given()).toMatchObject({
+    u_streetShare: lay.share,
+    u_streetLow: low,
+    u_picks: 'picks',
+    u_light: 'lights',
+    u_lampDay: 0.4,
+  });
+  expect(gl.blitFramebuffer).toHaveBeenCalledOnce();
+  // As `fogOver` does; a street, a court or a lot looks for no low ground.
+  expect(fogFragment).toContain('low = paved ? 0.0 : lowAt(mid);');
+  expect(fogFragment).toContain('float town = u_afar ? 0.0 : 1.0 - low;');
+  expect(fogFragment).toContain('share = mix(u_share, u_streetShare, town);');
+  expect(fogFragment).toContain('low = mix(low, u_streetLow, town)');
+  // From afar the streets are lines over it, and it keeps to low ground.
+  drawFog(gl, programs, targets, frame(16));
+  expect(gl.blitFramebuffer).toHaveBeenCalledOnce();
 });
 
 it('is there from afar too, where it thins and looks no farther for low ground', () => {

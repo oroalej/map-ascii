@@ -511,7 +511,7 @@ it('sees mist where some lies on the water, and none over land, once it lifts or
   expect(seen(frame('water_river', dawn, [], 15))).toEqual([]);
 });
 
-it('sees the fog over fields and what lies between them, also from afar, and none elsewhere', () => {
+it('sees the fog over fields and what lies between them, also from afar, and near by in town', () => {
   const dawn = { fog: 0.75, fogOffset: [0, 0] } as const;
   // Over some places there is a hole in it.
   const at = (
@@ -533,15 +533,21 @@ it('sees the fog over fields and what lies between them, also from afar, and non
   const strip = (cls: RenderClass) => Array.from({ length: SIZE }, (_, y) => [30, y, cls] as const);
   expect(at('park', strip('farmland'))).toContain(true);
   expect(at('park', strip('water_river'))).toContain(true);
+  // From afar the streets are lines over it, and it keeps to low ground.
+  for (const cls of ['park', 'road_minor', 'road_major', 'paving', 'parking'] as const) {
+    expect(at(cls), cls).toContain(true);
+    expect(at(cls, [], 16), cls).not.toContain(true);
+    // It is gone from the town before it is from the fields.
+    expect(at(cls, [], 18, 0.04), cls).not.toContain(true);
+  }
   for (const none of [
-    at('park'),
     at('farmland', [], 18, 0),
     at('farmland', [], 20, 0.75, false),
     at('farmland', [], 14),
-    // The river has its mist, and streets stay clear.
+    // The river has its mist, and a roof has none.
     at('water_river'),
-    at('road_minor', strip('water_river')),
     at('building_part', strip('water_river')),
+    at('building_part', strip('road_minor'), 16),
   ])
     expect(none).not.toContain(true);
 });
