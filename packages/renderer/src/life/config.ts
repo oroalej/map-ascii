@@ -145,7 +145,7 @@ export const FOLLOW = {
 export const DRIVE = {
   rain: { pace: [0.8, 0.85], headway: 1.8, gap: 2.5, lateral: 0.8 },
   /** Rain this hard (0-1) starts to hide the road, and the hardest as much as fog does at `blind`. */
-  downpour: { from: 0.6, blind: 0.75 },
+  downpour: { from: 0.6, blind: 0.7 },
   /** Where a driver sees nothing (sight.ts): halfway there it does half of it. */
   fog: {
     pace: [0.56, 0.64],
