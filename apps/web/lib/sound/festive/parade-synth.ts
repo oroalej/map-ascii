@@ -48,9 +48,9 @@ export const PARADE_LOOP_BUILDS: Record<keyof typeof PARADE_LOOPS, Build> = {
     each(nth(CADENCES, take), (time, mark, i) => {
       if (mark === 'c') {
         const wood = between(rand, 0.97, 1.03);
-        strike(out, time, 820 * wood, 0.012, 0.5);
-        strike(out, time, 1460 * wood, 0.008, 0.32);
-        strike(out, time, 330 * wood, 0.02, 0.2);
+        strike(out, time, 820 * wood, 0.012, 0.85);
+        strike(out, time, 1460 * wood, 0.008, 0.5);
+        strike(out, time, 330 * wood, 0.02, 0.35);
       } else if (mark === 'r')
         for (let k = 0; k < 3; k++) beat(time + (k * BEAT) / 12, 2 + k, 0.24 + 0.1 * (i % 4));
       else beat(time, mark === 'X' ? (i >> 2) % 2 : 2 + (i % 3), mark === 'X' ? 0.85 : 0.6);
