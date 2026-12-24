@@ -27,7 +27,7 @@ const gl = {
 } as unknown as GL;
 const programs = { emptyVao: 'empty' } as unknown as Programs;
 const targets = { sub: {}, subBase: {}, lightTex: 'lights' } as unknown as CellTargets;
-const frame = (blackout?: boolean, daylight = 0) =>
+const frame = (blackout?: boolean, daylight = 0, focused = false) =>
   ({
     metersPerPx: 0.25,
     box: [7, 12],
@@ -38,7 +38,7 @@ const frame = (blackout?: boolean, daylight = 0) =>
     grid: { shiftX: 0, shiftY: 0 },
     theme: { uniforms: { accent: [1, 1, 1] } },
     daylight,
-    focused: false,
+    focused,
     blackout,
   }) as unknown as DrawingFrame;
 const given = () => vi.mocked(setChangedUniforms).mock.lastCall![1];
@@ -51,6 +51,9 @@ it('costs nothing without a storm, and asks for its program with one, before a l
   expect(optionalProgram).toHaveBeenCalledOnce();
   expect(drawArrays).not.toHaveBeenCalled();
   drawBlackout(gl, programs, targets, frame(true));
+  expect(drawArrays).toHaveBeenCalledOnce();
+  // The legend's focus stays plain to see.
+  drawBlackout(gl, programs, targets, frame(true, 0, true));
   expect(drawArrays).toHaveBeenCalledOnce();
 });
 

@@ -55,8 +55,18 @@ describe('the neighborhood a storm leaves in the dark', () => {
     expect([taken > 24, left > 15]).toEqual([true, true]);
   });
 
-  it('has nothing in it that stays lit, and is all of one piece', () => {
-    const { size, order } = around(gridOf(roadMinor, 90, 70, 0.6));
+  /** Two blocks of 20 by 24 m side by side, and a square of streets as close as the lanes of one road. */
+  const SLIVERS = streets(
+    ...([-60, -40, -20] as const).map((x): [number, ...Meters[]] => [roadMinor, [x, -56], [x, -32]]), // prettier-ignore
+    ...([-56, -32] as const).map((y): [number, ...Meters[]] => [roadMinor, [-60, y], [-20, y]]),
+    ...([20, 25, 30] as const).map((x): [number, ...Meters[]] => [roadMinor, [x, -56], [x, 4]]),
+    ...Array.from({ length: 12 }, (_, i): [number, ...Meters[]] => [roadMinor, [20, 5 * i - 56], [30, 5 * i - 56]]), // prettier-ignore
+  );
+  it.each([
+    ['of blocks alone', [gridOf(roadMinor, 90, 70, 0.6)]],
+    ['with small ones and a road of several lines among them', [BLOCKS, SLIVERS]],
+  ])('has nothing in it that stays lit, and is all of one piece: %s', (_, tiles) => {
+    const { size, order } = around(...tiles);
     // From a corner of the grid over all that is not in it: whatever is left is a hole.
     const reached = new Set([0]);
     for (const cell of reached)

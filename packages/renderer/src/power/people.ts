@@ -70,6 +70,8 @@ const WALK = DOORS.inside + DOORS.outside;
 const overAfter = ({ fault }: Outage) => (fault ? DOORS.last : DOORS.home)[1] + WALK / DOORS.pace;
 
 type Reaction = Feel & { after: number };
+/** And for so long it is news, s. */
+const NEWS = 3;
 /** How those who are out take it, so many seconds later. */
 const DISMAY: Reaction = {
   after: OUTAGE.darkMs / 1000,
@@ -354,9 +356,11 @@ export class OutageCrowd {
     const dark = 1 - daylight >= DUSK;
     if (back === undefined ? !current : now >= back + 1000 * overAfter(outage)) return;
     const how = back === undefined ? DISMAY : JOY;
-    if (this.took !== how && now >= (back ?? since) + 1000 * how.after) {
+    const at = (back ?? since) + 1000 * how.after;
+    if (this.took !== how && now >= at) {
       this.took = how;
-      this.feel(lamp, how.moods, how.reach, how.cap, how.says);
+      // Whoever looks at them only later finds them used to it.
+      if (now < at + 1000 * NEWS) this.feel(lamp, how.moods, how.reach, how.cap, how.says);
     }
     if (!this.neighbors && back === undefined && now >= since + 1000 * DOORS.sought) {
       this.neighbors = neighborsOf(outage, tiles, minutes);

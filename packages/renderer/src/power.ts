@@ -57,11 +57,10 @@ const AWAY_MS = 2000;
 /** Whoever is this near to the lamp it began at makes themselves heard, m. */
 const CROWD_M = 60;
 /**
- * A line that comes down flares up and lights the street this far round it, m: it does at first, and
- * at each of `turns`, ms, it stops or starts again. The dark follows `dark` ms after the first spark.
+ * A line that comes down flares up and lights the street this far round it, m, for so long, ms, and
+ * without a flicker, as there may be lightning too. The dark follows `dark` ms after the first spark.
  */
-const FLARE = { reach: 26, turns: [120, 210, 560], dark: 250 } as const;
-const flares = (ms: number) => FLARE.turns.filter((at) => ms >= at).length;
+const FLARE = { reach: 26, over: 560, dark: 250 } as const;
 /** How often a front or a blink is another picture, ms. */
 const STEP_MS = 50;
 /** When the first room lights a candle and when the last one does, ms, and how many do in the end. */
@@ -162,9 +161,11 @@ export class Power {
     if (outage) {
       const { since, back, fault, block } = outage;
       const every: Partial<typeof OUTAGE.steps> = block.steps ? OUTAGE.steps : {};
-      step = pictures(now - since, darkAfter(block, 255), every.dark) + markOf(this.candles());
+      step = markOf(this.candles());
+      // The first of it is a picture too.
+      if (now >= since) step += 1 + pictures(now - since, darkAfter(block, 255), every.dark);
       if (back !== undefined) step += pictures(now - back, this.front(outage), every.back);
-      if (fault) step += flares(now - fault.since);
+      if (fault && now >= fault.since + FLARE.over) step++;
       // At most four turns each.
       if (fault?.burst) step += 5 * fault.burst.count + turnsIn(fault.burst, now);
       step += turnsOf(outage, now);
@@ -246,7 +247,7 @@ export class Power {
   /**
    * Take the power of the block round a lamp, by the streets of the tiles about it. With a `line` that
    * a storm brought down there it is that of the whole neighborhood, where nobody lights a candle,
-   * and it stays away until the line is `repaired`.
+   * and it stays away until the line is `repaired`. `block`: that ground, where it is known already.
    */
   cut(
     lamp: LampFixture,
@@ -254,12 +255,12 @@ export class Power {
     now: number,
     still: boolean,
     line?: { at: LngLat; wire?: FallenWire },
+    block = (line ? areaAround : blockAround)({ at: lamp.base, center: lamp.roadCenter }, tiles),
   ) {
-    const at = { at: lamp.base, center: lamp.roadCenter };
     this.outage = {
       id: ++this.count,
       lamp: lamp.base,
-      block: line ? areaAround(at, tiles) : blockAround(at, tiles),
+      block,
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
       ...(line && { fault: { ...line, since: now } }),
     };
@@ -281,6 +282,13 @@ export class Power {
         .map(({ at: [lng, lat] }) => ({ kind: 'generator' as const, lng, lat })),
       ...(fault && !fault.tended ? [{ kind: 'wire' as const, lng: fault.at[0], lat: fault.at[1] }] : []), // prettier-ignore
     ];
+  }
+  /** Nobody watches any more: no arcs are left as they were on a map that stands still. */
+  douse() {
+    const burst = this.outage?.fault?.burst;
+    if (!burst) return;
+    burst.since = -Infinity;
+    this.changed(this.now);
   }
   /** Whether the crew is at the line just now. */
   tend(works: boolean) {
@@ -346,7 +354,7 @@ export class Power {
       const middle = fault.wire?.way.slice(0, 1) ?? [];
       for (const [east, south] of [[0, 0], ...middle] as const)
         burning.push(lightAt(from([east, -south]), WORK_LIGHT));
-    } else if (fault && flares(now - fault.since) % 2 === 0)
+    } else if (fault && now < fault.since + FLARE.over)
       burning.push(lightAt(fault.at, FLARE.reach));
     else if (fault?.burst && outage?.back === undefined && turnsIn(fault.burst, now) % 2)
       // Cold and blue, on the walls and the roofs as well.

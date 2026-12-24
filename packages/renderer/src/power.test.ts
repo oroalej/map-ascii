@@ -238,15 +238,31 @@ describe('a line that a storm brings down', () => {
 
   it('flares up before the block goes dark', () => {
     cut();
-    expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, headless: true }]);
-    power.tick(start + 150, false);
-    expect(flash()).toEqual([]);
-    power.tick(start + 240, false);
-    expect([flash().length, burns(0)]).toEqual([1, 2]);
+    // One steady light, as there may be lightning too.
+    for (const ms of [0, 150, 240]) {
+      power.tick(start + ms, false);
+      expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, headless: true }]);
+      expect(burns(0)).toBe(2);
+    }
+    // The dark is a new picture the moment it begins.
+    const { version } = power;
+    power.tick(start + 260, false);
+    expect([power.version, burns(0)]).toEqual([version + 1, 1]);
     power.tick(start + 700, false);
     expect([flash().length, burns(0), burns(80)]).toEqual([0, 0, 0]);
     power.tick(start + 10_000, false);
     expect(watch(0, start + 10_000, start + 60_000, 100).pictures).toBe(0);
+  });
+
+  it('has no arc left as it was once nobody watches', () => {
+    cut();
+    const { fault } = power.outage!;
+    fault!.burst = { count: 1, since: start + 3000, kind: 'strike', at: [at(6)], lit: [0, 260], sway: 0 }; // prettier-ignore
+    power.tick(start + 3050, false);
+    expect(flash()).toMatchObject([{ seed: ARC_LIGHT.seed }]);
+    const { version } = power;
+    power.douse();
+    expect([flash(), power.version, fault!.burst.count]).toEqual([[], version + 1, 1]);
   });
 
   describe('over a whole neighborhood', () => {

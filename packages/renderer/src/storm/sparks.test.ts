@@ -1,11 +1,12 @@
 import { localMetricProjection } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { ASCII, characterMeters } from '../characters';
-import { ARC_LIGHT } from '../power/mark';
-import { turnsIn, type FallenWire, type Outage } from '../power/outage';
-import type { Pen } from '../touch/touches';
+import { Power, type LampFixture } from '../power';
+import { LampState } from '../life/lights';
+import type { FallenWire, Outage } from '../power/outage';
+import type { LiveTouch, Pen } from '../touch/touches';
 import type { SightScene } from './sights';
-import { ARCS, burstOf, Sparks } from './sparks';
+import { ARCS, bang, burstOf, Sparks } from './sparks';
 import { Wire } from './wire';
 
 const POLE = [123, 13] as const;
@@ -24,7 +25,7 @@ const outageOf = (id = 3) =>
 type Shown = { glyph: string; col: number; row: number; color: number; glows: boolean };
 /** Every character the line gives off at a moment, as wide and tall as they are at a zoom. */
 function seen(
-  sights: readonly { step: Sparks['step'] }[],
+  sights: readonly { step: (scene: SightScene) => readonly LiveTouch[] }[],
   outage: Outage,
   now: number,
   zoom: number,
@@ -53,19 +54,22 @@ function seen(
   }
   return out;
 }
-/** Its bursts for so long, one after another as storm/cuts.ts has them. */
+/** A line that comes down, and its bursts for so long, one after another as storm/cuts.ts has them. */
 function play(
   seconds: number,
   step: number,
-  frame: (outage: Outage, now: number) => void,
-  id = 3,
-  from: number = ARCS.first[0],
+  frame: (outage: Outage, now: number, lights: ReturnType<Power['lit']>) => void,
+  id: number,
 ) {
-  const outage = outageOf(id);
-  let next = from;
-  for (let now = from; now < from + seconds * 1000; now += step) {
-    if (now >= next) ({ burst: outage.fault.burst, next } = burstOf(outage.fault, id, now));
-    frame(outage, now);
+  const power = new Power();
+  const lamp = { base: POLE, roadCenter: from([0, -4]), state: LampState.working } as LampFixture;
+  power.cut(lamp, [], 0, false, { at: POLE, wire });
+  const outage = Object.assign(power.outage!, { id });
+  let next: number = ARCS.first[0];
+  for (let now = 0; now < seconds * 1000; now += step) {
+    if (now >= next) ({ burst: outage.fault!.burst, next } = burstOf(outage.fault!, id, now));
+    power.tick(now, false);
+    frame(outage, now, power.lit([]));
   }
 }
 const bursts = (count: number, id = 3) => {
@@ -239,15 +243,19 @@ describe('how safe it is', () => {
       const wide = characterMeters({ lng: POLE[0], lat: POLE[1], zoom });
       for (const night of [0, 1])
         for (const id of [3, 8, 77]) {
-          const sights = [new Wire(), new Sparks()];
+          const falls = bang(POLE, id);
+          const down = {
+            step: ({ now }: SightScene) =>
+              now < 1000 * falls.seconds ? [{ ...falls, id: 0, age: now / 1000 }] : [],
+          };
+          const sights = [new Wire(), down, new Sparks()];
           type Place = { up: boolean; edge: number; ups: number[] };
           const places = new Map<string, Place>();
           play(
-            14,
+            15,
             20,
-            (outage, now) => {
-              const { burst } = outage.fault!;
-              const lit = night && burst && turnsIn(burst, now) % 2 ? burst.at.map(to) : [];
+            (outage, now, lights) => {
+              const lit = night ? lights.map(({ lng, lat, east }) => ({ at: to([lng, lat]), reach: localMetricProjection([lng, lat]).to(east)[0] })) : []; // prettier-ignore
               const marks = new Map<string, number>();
               // What has no light of its own is as dark as the night.
               for (const { glyph, col, row, color, glows } of seen(sights, outage, now, zoom, night))
@@ -256,9 +264,9 @@ describe('how safe it is', () => {
                 if (!places.has(at)) places.set(at, { up: false, edge: 0, ups: [] });
               for (const [at, place] of places) {
                 const [col, row] = at.split(' ').map(Number) as [number, number];
-                const ground = lit.map(([east, north]) => {
+                const ground = lit.map(({ at: [east, north], reach }) => {
                   const far = Math.hypot(col * wide - east, row * wide * ASCII.tall + north);
-                  return 0.5 * Math.max(0, 1 - far / ARC_LIGHT.reach) ** 1.5;
+                  return 0.5 * Math.max(0, 1 - far / reach) ** 1.5;
                 });
                 const bright = marks.get(at) ?? Math.max(0.02, ...ground);
                 // As WCAG has it: up by a tenth of all there is, and down again before the next.

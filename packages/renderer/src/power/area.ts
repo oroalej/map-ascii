@@ -83,12 +83,13 @@ function partsOf(lines: Uint8Array, lamp: BlockLamp) {
   for (let start = 0; start < CELLS; start++) {
     if (lines[start] || of[start]) continue;
     const id = add();
-    let [found, whole] = [1, true];
+    let found = 1;
+    let whole = true;
     queue[0] = start;
     of[start] = id;
     for (let i = 0; i < found; i++)
-      for (const side of SIDES) {
-        const to = queue[i]! + side;
+      for (let side = 0; side < SIDES.length; side++) {
+        const to = queue[i]! + SIDES[side]!;
         if (lines[to]) whole &&= lines[to] !== BEYOND;
         else if (!of[to]) {
           of[to] = id;
@@ -96,11 +97,13 @@ function partsOf(lines: Uint8Array, lamp: BlockLamp) {
         }
       }
     const lots = !whole || found * M2 > AREA.large ? new Map([[NaN, id]]) : undefined;
-    let [lot, own] = [NaN, id];
+    let lot = NaN;
+    let own = id;
     for (let i = 0; i < found; i++) {
       const cell = queue[i]!;
       if (lots) {
-        const [e, s] = [eastOf(cell), southOf(cell)];
+        const e = eastOf(cell);
+        const s = southOf(cell);
         const row = Math.floor((e * east + s * south) / LOT + 0.05);
         const next = row * 64 + Math.floor((s * east - e * south) / LOT + 0.5 * (row & 1) + 0.3);
         if (next !== lot) {
@@ -121,7 +124,8 @@ function partsOf(lines: Uint8Array, lamp: BlockLamp) {
   // Who is beside whom: across, and down.
   for (const along of [1, SIZE])
     for (let line = 0; line < SIZE; line++) {
-      let [last, since] = [0, 0];
+      let last = 0;
+      let since = 0;
       for (let i = 0; i < SIZE; i++) {
         const cell = (along === 1 ? line * SIZE : line) + i * along;
         const id = of[cell]!;
@@ -133,7 +137,8 @@ function partsOf(lines: Uint8Array, lamp: BlockLamp) {
           parts[last]!.beside.add(id);
           parts[id]!.beside.add(last);
         }
-        [last, since] = [id, 0];
+        last = id;
+        since = 0;
       }
     }
   return { of, parts };
@@ -165,8 +170,6 @@ export function areaAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Block
     return next;
   };
   while (count < enough && take(({ whole, cells }) => whole && cells >= AREA.least / M2));
-  // None that lies between them stays lit.
-  while (take(({ beside }) => [...beside].every((id) => taken.has(id))));
 
   // One after another, in even steps by how much ground there is.
   const { steps } = AREA;
@@ -190,5 +193,30 @@ export function areaAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Block
     order[cell] = first & 255;
   });
   order[(SIZE / 2) * SIZE + SIZE / 2] ||= 1;
+  fillHoles(order);
   return { ...block, steps };
+}
+
+/** Nothing that lies between them stays lit: it goes dark with what is beside it to the west. */
+function fillHoles(order: Uint8Array) {
+  // All the way round it from a corner; it never reaches the sides of the grid.
+  const outside = new Uint8Array(CELLS);
+  const queue = new Int32Array(CELLS);
+  outside[0] = 1;
+  let found = 1;
+  for (let i = 0; i < found; i++) {
+    const cell = queue[i]!;
+    const col = cell % SIZE;
+    for (let side = 0; side < SIDES.length; side++) {
+      const step = SIDES[side]!;
+      const to = cell + step;
+      if (to < 0 || to >= CELLS || (step === 1 && col === SIZE - 1) || (step === -1 && !col))
+        continue;
+      if (order[to] || outside[to]) continue;
+      outside[to] = 1;
+      queue[found++] = to;
+    }
+  }
+  for (let cell = 1; cell < CELLS; cell++)
+    if (!order[cell] && !outside[cell]) order[cell] = order[cell - 1]!;
 }

@@ -69,14 +69,8 @@ const SMOKE = [
   [':', "'", 0x74716c],
 ] as const;
 
-/** The moment it comes down, with the light of it on the ground (`FLARE` in power.ts): how many sparks for how long, s, and how far, m and characters. */
-const BANG = {
-  sparks: 18,
-  seconds: 1.3,
-  reach: 6,
-  least: 4.5,
-  lit: [0, 0.12, 0.21, 0.56],
-} as const;
+/** The moment it comes down: how many sparks for how long, s, and for how long its light, like that on the ground (`FLARE` in power.ts). */
+const BANG = { sparks: 26, seconds: 1.3, lit: 0.56 } as const;
 /** The light itself, a character at a time from its middle. */
 const RAYS = [
   ['-', -2, 0],
@@ -109,21 +103,14 @@ export const bang = (at: LngLat, seed: number): Touch => ({
   seconds: BANG.seconds,
   layer: 'over',
   key: 'line',
-  draw({ age, wide, tall, mark }) {
-    const { sparks, seconds, reach, least, lit } = BANG;
-    const far = Math.max(reach, least * wide);
-    for (let i = 0; i < sparks; i++) {
-      // Each its own way and as far as it has the force for; some go out sooner.
-      const way = ((i + sample(seed, i, 1)) / sparks) * 2 * Math.PI;
-      const flown = age / (seconds * (0.55 + 0.45 * sample(seed, i, 2)));
-      if (flown >= 1) continue;
-      const off = far * (0.35 + 0.65 * sample(seed, i, 3)) * easeOut(flown);
-      const [glyph, color] = HEAT[Math.floor(flown * HEAT.length)]!;
-      mark(glyph, (Math.cos(way) * off) / wide, (Math.sin(way) * off) / tall, color, true);
-    }
-    if (lit.filter((at) => age >= at).length % 2 === 0) return;
-    star(mark, RAYS, HEAT[1][1]);
-    mark('*', 0, 0, HEAT[0][1], true);
+  draw(pen) {
+    const { sparks, seconds, lit } = BANG;
+    // None goes by where its light is.
+    const lies = [[0, 0], ...RAYS.map(([, col, row]) => [col, row] as const)] as const;
+    shower(seed, sparks, [0, 2 * Math.PI], pen.age / seconds, [0, 0], lies.map(([col, row]) => ({ col, row })), pen); // prettier-ignore
+    if (pen.age >= lit) return;
+    star(pen.mark, RAYS, HEAT[1][1]);
+    pen.mark('*', 0, 0, HEAT[0][1], true);
   },
 });
 

@@ -37,6 +37,8 @@ export const GENERATORS = {
   /** When they start, s after the cut, so that all is dark at first; and how long after the one before: a place between two of them would flash too often while both falter. */
   starts: [25, 45],
   apart: 2.1,
+  /** While lightning is near none starts sooner than so long from now, ms, for the same reason. */
+  waits: 500,
   /** How far from the wall it stands, m: from one whose front the map shows a bit more; how much room it needs there, and how far from the middle of a street it is. */
   off: [1.5, 3],
   room: 1.1,
@@ -326,6 +328,13 @@ const smoke =
       mark(PUFFS[Math.floor(age * PUFFS.length)]!, east / wide, south / tall, color);
     }
   };
+
+/** Those that haven't started yet wait for lightning to pass, each as long after the one before as ever. */
+export function holdBack({ generators = [], since }: Outage, now: number) {
+  const waiting = generators.filter(({ starts }) => now < since + starts);
+  const late = now + GENERATORS.waits - since - Math.min(...waiting.map(({ starts }) => starts));
+  if (late > 0) for (const generator of waiting) generator.starts += late;
+}
 
 export class Generators implements Sight {
   step({ now, camera, bounds, wind, outage }: SightScene): readonly LiveTouch[] {

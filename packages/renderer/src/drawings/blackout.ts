@@ -18,7 +18,8 @@ export const drawBlackout: Drawing = (gl, programs, targets, frame) => {
   if (frame.blackout === undefined) return;
   // It is asked for with the storm, to be there with the first line that comes down.
   const info = link(gl, programs);
-  if (!info || !frame.blackout) return;
+  // What the legend's focus holds has to stay plain to see.
+  if (!info || !frame.blackout || frame.focused) return;
   gl.useProgram(info.program);
   setChangedUniforms(
     info,

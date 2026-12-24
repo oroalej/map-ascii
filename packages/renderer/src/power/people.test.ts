@@ -242,6 +242,14 @@ it('is over at once when the brownout is called off', () => {
   expect(after.crowd.join([], undefined, { ...scene, now: s(11) })).toHaveLength(3);
 });
 
+it('is no news to those who are only looked at a minute later', () => {
+  const { feel, join } = crowdOf(town(ROW));
+  join([], s(60));
+  expect(feel).not.toHaveBeenCalled();
+  join([], s(61), s(60));
+  expect(feel).toHaveBeenCalledOnce();
+});
+
 describe('a storm took the power', () => {
   it('has the neighbors look for a while, and come out again when the light is back', () => {
     const { bubbles, join } = crowdOf(town(ROW), 20 * 60, { storm: true });

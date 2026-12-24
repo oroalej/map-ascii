@@ -1680,12 +1680,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The people of the brownout there is, or was until a moment ago. */
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
+    const outage = currentOutage();
     // From farther out nobody on foot is drawn.
     if (!touch || camera.zoom < touch.TOUCH_ZOOM) {
-      outageCrowd = undefined;
+      if (outageCrowd?.id !== outage?.id) outageCrowd = undefined;
+      else if (outageCrowd) outageCrowd.lights = false;
       return agents;
     }
-    const outage = currentOutage();
     if (outage && outageCrowd?.id !== outage.id)
       outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
     const scene = {
@@ -3871,7 +3872,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       stepSights(now, drying, wind);
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
-      flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
+      const seen = strike && now - 1000 * strike.since >= (cuts?.calm ?? 0);
+      flash = seen ? glowOf(strike, daylight, camera.zoom) : 0;
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
@@ -4232,7 +4234,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
-            blackout: currentOutage()?.fault ? true : stormy ? false : undefined,
+            blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
             theme: themeRes,
             lighting,
             weather,
@@ -4495,8 +4497,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!watched) {
       dropHold();
       clearLifePointer();
-      // The map stands still from here on, and must not stay as lightning lit it.
-      if (flash > 0) drawDirty = true;
+      // The map stands still from here on, and must not stay as lightning or a broken line lit it.
+      if (flash > 0 || power?.outage?.fault) drawDirty = true;
+      power?.douse();
       // Nor does its thunder wait for whoever comes back.
       struck = undefined;
     }

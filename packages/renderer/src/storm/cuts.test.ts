@@ -4,6 +4,7 @@ import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import type { RepairReceipt } from '../life/line-repair';
 import { Power, type LampFixture } from '../power';
+import { HOLDS_MS, type Generator } from '../power/generators';
 import type { Touch } from '../touch/touches';
 import { Cuts, CUTS, type StormScene } from './cuts';
 import { ARCS } from './sparks';
@@ -265,6 +266,29 @@ describe('whom it asks first', () => {
   });
 });
 
+describe('beside lightning', () => {
+  it('comes down only once that is over, and has light again only then', () => {
+    run(400, () => !!cuts.call?.scout);
+    scene.bright = true;
+    run(3);
+    expect(cut()).toBe(false);
+    scene.bright = false;
+    run(0.5);
+    expect(cut()).toBe(true);
+    run(20);
+    scene.bright = true;
+    receipt('done');
+    run(3);
+    expect(report.mock.calls).toEqual([[true]]);
+    expect(cuts.calm).toBeLessThan(time * 1000);
+    scene.bright = false;
+    run(0.25);
+    expect(report.mock.lastCall).toEqual([false]);
+    // And no strike is seen until the last block has its light.
+    expect(cuts.calm).toBeGreaterThan(time * 1000 + 1000);
+  });
+});
+
 describe('until it is mended', () => {
   beforeEach(() => void first());
 
@@ -330,11 +354,56 @@ describe('until it is mended', () => {
     expect(bursts()).toBeGreaterThan(after);
   });
 
+  it('has no burst just before the light is back, nor beside a generator that starts', () => {
+    run(16);
+    receipt('refused');
+    let last = 0;
+    run(60, () => {
+      last = power.outage?.fault?.burst?.since ?? last;
+      return report.mock.calls.length > 1;
+    });
+    expect(time * 1000 - last).toBeGreaterThan(1000 * CUTS.hushes);
+
+    [power, time, scene] = [new Power(), 0, {}];
+    cuts = open();
+    first();
+    run(10);
+    const { outage } = power;
+    const [x, y] = to(outage!.fault!.at);
+    const starts = 1000 * time + 6000 - outage!.since;
+    const generator = (glow: (readonly [number, number])[]) =>
+      [{ starts, glow }] as unknown as Generator[];
+    const during = (glow: (readonly [number, number])[]) => {
+      power.supply(generator(glow));
+      const [from, to] = [outage!.since + starts - 1000 * CUTS.hushes, outage!.since + starts + HOLDS_MS + 1000]; // prettier-ignore
+      let count = 0;
+      run((to + 1000) / 1000 - time, () => {
+        const { since } = outage!.fault!.burst!;
+        if (since > from && since < to) count++;
+        return false;
+      });
+      return count;
+    };
+    expect(during([place(x + 200, y), place(x + 20, y)])).toBe(0);
+  });
+
+  it('stands still with the map', () => {
+    run(10);
+    const [burst, sign, now] = [bursts(), signs(), time * 1000];
+    for (let ms = 0; ms < 20_000; ms += 250)
+      cuts.step({ ...{ time, now: now + ms, camera, bounds, lively: true, open: false }, storm: true, moment: 0 }); // prettier-ignore
+    expect([bursts(), signs()]).toEqual([burst, sign]);
+    run(5);
+    expect(bursts()).toBeGreaterThan(burst);
+  });
+
   it('comes back when they are done, and leaves the city in peace for a while', () => {
     run(30);
     receipt('done');
     run(1);
     expect([report.mock.lastCall, cuts.call]).toEqual([[false], undefined]);
+    // Its sign goes with it.
+    expect(touches.at(-1)).toMatchObject({ key: 'sign', seconds: 0 });
     run(20);
     expect(power.outage).toBeUndefined();
     const over = time;

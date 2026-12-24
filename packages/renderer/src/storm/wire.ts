@@ -1,8 +1,7 @@
 /**
  * The wire of a line that came down (storm/cuts.ts), seen from above: it lies in a loose curve along
- * the side of its street, from the pole out toward the road. It whips about as it falls, and now and
- * then jerks to another side; sparks run down it to its end, which glows (sparks.ts has it burst).
- * The crew hauls it in.
+ * the side of its street, from the pole out toward the road. Now and then it jerks to another side;
+ * sparks run down it to its end, which glows (sparks.ts has it burst). The crew hauls it in.
  */
 import { localMetricProjection } from '@atlas/shared';
 import { SHIFT } from '../life/line-repair';
@@ -23,19 +22,14 @@ export const WIRE = {
   out: { share: 0.75, least: 2.6, most: 3.8 },
   /** From this zoom on. */
   zoom: 17.8,
-  /**
-   * As it falls it swings so many m to either side at first, so many times a second, and is still
-   * after so long, s. At a swing its bright end passes a place twice, which is as often as any may
-   * light up in a second.
-   */
-  whip: { reach: 4, rate: 0.6, seconds: 1.9 },
-  /** Later it jerks from one side to the other, so far off its way at most, m, all at once: on its way it would have places flash. */
+  /** It jerks from one side to the other, so far off its way at most, m, all at once: on its way it would have places flash, and so it does as it falls. */
   jerk: 1.8,
   /** A spark runs down it so fast, m/s, so many characters long. */
   runs: 24,
   tail: 4,
-  /** How far its end lights the ground in the dark, m. */
+  /** How far its end lights the ground in the dark, m, and from when on, s after the flash as it fell. */
   glow: 2.7,
+  glows: 1.2,
   /** The crew takes it in between these moments, s after the truck stopped, in so many pulls. */
   hauled: { from: SHIFT.up, to: SHIFT.folds - 1.5, pulls: 7 },
   /** It is gone so soon if the light comes back without them, s. */
@@ -156,20 +150,16 @@ type Now = {
   dead: boolean;
 };
 
-/** How far its end is off to a side `age` s after it began to swing, m. */
-const swing = ({ reach, rate, seconds }: (typeof WIRE)['whip'], age: number) =>
-  age < seconds ? reach * (1 - age / seconds) ** 2 * Math.sin(2 * Math.PI * rate * age) : 0;
-
 const draw =
   (wire: FallenWire, seed: number, { fell, ran, sway, share, dead }: Now) =>
   ({ wide, tall, night, mark }: Pen) => {
-    const { whip, runs, tail, glow } = WIRE;
-    const points = curveOf(wire, seed, share, sway + swing(whip, fell));
+    const { runs, tail, glow, glows } = WIRE;
+    const points = curveOf(wire, seed, share, sway);
     const line = strokes(points, wide, tall);
     const [east, south] = points.at(-1)!;
     const [ex, ey] = [east / wide, south / tall];
     const dark = night >= 0.5;
-    if (dark && !dead && fell >= whip.seconds) {
+    if (dark && !dead && fell >= glows) {
       // The ground round its end is lit by it.
       const [across, down] = [Math.ceil(glow / wide), Math.ceil(glow / tall)];
       for (let y = -down; y <= down; y++)

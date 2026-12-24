@@ -9,7 +9,7 @@ import { OWN_MARK } from '../power/mark';
 import { backAfter, type Outage } from '../power/outage';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
-import { GENERATORS, Generators, generatorsIn } from './generators';
+import { GENERATORS, Generators, generatorsIn, holdBack } from './generators';
 import type { SightScene } from './sights';
 
 /** The lamp, and the ground round it in meters east and south. */
@@ -128,6 +128,20 @@ describe('who has a generator', () => {
       expect(starts).toHaveLength(3);
       starts.slice(1).forEach((at, i) => expect(at - starts[i]!).toBeGreaterThanOrEqual(HOLDS_MS));
     }
+  });
+
+  it('waits for lightning to pass, and those after it wait as long', () => {
+    const dark = outage();
+    dark.generators = generatorsIn(dark, town([...small, ...large]));
+    const [first, ...later] = dark.generators.map(({ starts }) => starts) as [number, ...number[]];
+    holdBack(dark, START + first - GENERATORS.waits - 10);
+    expect(dark.generators.map(({ starts }) => starts)).toEqual([first, ...later]);
+    for (let ms = first - 1000; ms < first + 3000; ms += 100) holdBack(dark, START + ms);
+    const late = 3000 - 100 + GENERATORS.waits;
+    expect(dark.generators.map(({ starts }) => starts - late)).toEqual([first, ...later].map((starts) => expect.closeTo(starts, 6) as number)); // prettier-ignore
+    // One that runs already is not stopped by it.
+    holdBack(dark, START + first + late + 10);
+    expect(dark.generators[0]!.starts).toBeCloseTo(first + late, 6);
   });
 
   it('stands beside the wall with room round it, away from the fronts that the map shows', () => {

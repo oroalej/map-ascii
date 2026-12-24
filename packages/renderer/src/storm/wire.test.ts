@@ -126,14 +126,14 @@ describe('at a frame', () => {
 
   const run: Burst = { count: 1, since: 6000, kind: 'run', at: [], lit: [], sway: 1.5 };
 
-  it('whips as it falls, lies still, and lies elsewhere at once when it jerks', () => {
+  it('lies there at once and still, and lies elsewhere at once when it jerks', () => {
     const line = (now: number, burst?: Burst) =>
       marks(new Wire(), scene(now, { outage: outage(burst && { burst }) }))
         .filter(({ glyph }) => '-|/\\'.includes(glyph))
         .map(({ across, down }) => `${across} ${down}`)
         .join();
-    expect(line(200)).not.toBe(line(500));
-    expect(line(4000)).toBe(line(9000));
+    expect(line(20)).toBe(line(500));
+    expect(line(500)).toBe(line(9000));
     const jerked = { ...run, since: 9000, kind: 'strike' } as const;
     expect(line(9000, jerked)).not.toBe(line(8980));
     expect(line(9000, jerked)).toBe(line(12_000, jerked));
