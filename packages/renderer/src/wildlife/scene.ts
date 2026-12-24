@@ -9,6 +9,8 @@ import type { StreetFixture } from '../life/fixtures';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { WindNow } from '../life/wind';
+import type { TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
 
 export type LngLat = readonly [number, number];
@@ -40,6 +42,10 @@ export type WildScene = {
   heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
+  /** The tiles with the trees that stand in them; the wind, and how hard its gusts blow at a place. */
+  trees?: readonly TreeTile[];
+  wind?: WindNow;
+  gust?: (lng: number, lat: number) => number;
   /** What stands in the streets, and whether the streetlights are on. */
   fixtures: readonly StreetFixture[];
   lit: boolean;
@@ -101,7 +107,9 @@ export type WildSound =
   | 'quacks'
   | 'sweep'
   // The waves of a boat reach the bank (river/).
-  | 'lap';
+  | 'lap'
+  // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
+  | 'creak';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

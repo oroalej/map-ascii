@@ -1214,6 +1214,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
+  const banked = options.climate?.trees?.banks;
+  if (banked) source.setBamboo(banked.share);
 
   const names = new AtlasLabels();
   let labelsForReport: TileLabel[] | undefined;
@@ -1722,20 +1724,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     wind: WindNow,
   ) => {
     let all = agents;
+    const gust = gustOverMap({ anchor: sky, offset: gustOffset }, wind);
     // In the past the farmland has its plain rows, and nobody goes about in a quiet story.
     if (inPast() || playbill.story?.quiet) fields?.clear();
     else if (fields)
       all = fields.update({
         ...wildScene(all, cursor),
         wind,
-        gust: gustOverMap({ anchor: sky, offset: gustOffset }, wind),
+        gust,
         storm: stormy,
       });
     // They know those of the fields as they do everyone else: an egret goes with a plow as well.
     // The waves of the boats, before what floats is rocked by them.
     if (watered()) water!.update(wildScene(all, cursor));
     else water?.clear();
-    if (wildlife) all = wildlife.update(wildScene(all, cursor));
+    if (wildlife) all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
     for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
       for (const cue of cues ?? []) emit('cue', cue);
     return all;

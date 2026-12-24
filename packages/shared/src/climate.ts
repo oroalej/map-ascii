@@ -312,11 +312,20 @@ export type ClimateConfig = {
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
-  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
+  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; banks?: BankTrees; source: string };
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
+};
+
+/** What stands in clumps along a city's rivers, where the map has no trees of its own. */
+export type BankTrees = {
+  name: string;
+  look: 'bamboo';
+  /** The share of the banks that has them, 0–1, where nothing else is in their way. */
+  share: number;
+  source: string;
 };
 
 /** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */

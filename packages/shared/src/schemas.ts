@@ -1543,6 +1543,14 @@ export const Climate = z
             message: 'needs a look with a weight above 0',
           }),
         kinds: SpeciesListSchema.optional(),
+        banks: z
+          .strictObject({
+            name: z.string().min(1),
+            look: z.literal('bamboo'),
+            share: z.number().gt(0).max(1),
+            source: z.string().min(1),
+          })
+          .optional(),
         source: z.string().min(1),
       })
       .optional(),

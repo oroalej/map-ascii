@@ -2,13 +2,14 @@
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
  * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk; and the small scenes
  * around them: carabaos that bathe, fishers in their boats, water hyacinths on the river and pigeons
- * that are fed at a plaza. They are drawn with whoever the simulation shows, which never hears of them:
+ * that are fed at a plaza, and the leaves that bamboo drops on the water. They are drawn with whoever the simulation shows, which never hears of them:
  * they come after everyone else in the list, and draw none of its random numbers. Loaded by itself
  * after the drawings.
  */
 import type { ClassRead, Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
+import { Bamboo } from './bamboo';
 import { Bats } from './bats';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
@@ -49,6 +50,7 @@ export class Wildlife {
       new Fishers(),
       // After the fishers, whose boats push them aside like any other.
       new Hyacinths(),
+      new Bamboo(),
       new Pigeons(),
     ];
   }

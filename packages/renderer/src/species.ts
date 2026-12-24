@@ -62,6 +62,12 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
   };
 }
 
+/**
+ * The look of what the map says is bamboo (classes.ts `TREE_KINDS`), after all those that a tree may have
+ * by its dice: where it is among the kinds of crown (shaders/drawings/trees.ts).
+ */
+export const BAMBOO = 9;
+
 /** How differently one kind's trees go through its year, and from how little left they are bare. */
 const APART = 4;
 export const BARE = 0.45;
@@ -83,6 +89,7 @@ ivec2 treeLook(uint seed, int mapped, bool wood) {
     if (dice >= u_mix[i]) { look = i + 1; from = u_mix[i]; }
   float into = min((dice - from) / max(u_mix[look] - from, 0.0001), 0.9999);
   if (wood && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u & 1u);
+  if (mapped == 4) return ivec2(${BAMBOO}, -1);
   if (mapped == 1) look = 4;
   else if (mapped == 2) look = 5;
   else if (mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);
@@ -130,6 +137,7 @@ export function treeLook({ looks, kinds }: CityTrees, seed: number, mapped: numb
     from = 0;
   for (let i = 0; i < 5; i++) if (dice >= looks[i]!) [look, from] = [i + 1, looks[i]!];
   const into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
+  if (mapped === 4) return { look: BAMBOO, kind: -1 };
   if (mapped === 1) look = 4;
   else if (mapped === 2) look = 5;
   else if (mapped === 3 && look > 3) return { look: (seed >> 10) & 1, kind: -1 };
