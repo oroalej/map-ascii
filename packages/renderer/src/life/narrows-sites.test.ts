@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/geometry';
 import { lngLatToTile } from '../raster/tile-space';
 import { LifeLine } from './geometry';
-import { narrowFits, NARROWS, type Narrow } from './narrows';
+import { narrowFits, NARROWS } from './narrows';
 import type { LifeWorld, Mover } from './simulate';
 import {
   driver,
@@ -123,7 +123,7 @@ describe('a narrow that comes and goes', () => {
     ['where all go one way', { oneway: 1 }, {}],
   ] as const)('waits for the street to empty, and moves nobody aside %s', (_, road, more) => {
     const { world, life } = street(road);
-    const pit = inTheWay(more as Partial<Narrow>);
+    const pit = inTheWay(more);
     // Everyone sees the whole street.
     world.updateView(view(-200, 200));
     let asked = 0,

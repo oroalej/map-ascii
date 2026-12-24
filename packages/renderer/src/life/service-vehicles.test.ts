@@ -118,7 +118,7 @@ describe('one that is sent to a place', () => {
     const order = (stops: Parameters<typeof round>[1]) => {
       const told = round('a', stops),
         asks: number[] = [];
-      const next: typeof told.next = (run) => (run.mover!.v && asks.push(run.made), told.next(run));
+      const next: typeof told.next = (run) => (run.mover.v && asks.push(run.made), told.next(run));
       return { asks, ...told, next };
     };
     const back = order([
