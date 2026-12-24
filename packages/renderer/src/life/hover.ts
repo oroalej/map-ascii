@@ -19,6 +19,8 @@ const HOVER_FRAME_INTERVAL_COUNT = 4;
 
 export type HoverFrame = LifeSurfaceFrame & {
   folklore?: readonly FolkloreQuad[];
+  /** What a thing there is called that nobody simulates (storm/sights.ts). */
+  thing?: (point: readonly [number, number]) => string | undefined;
   generation?: number;
   revision: number;
   /** Whether a hold works here, so that it can be hinted at. */
@@ -168,7 +170,13 @@ export class LifeHoverController {
     }
     const c = this.candidate();
     if (!c || !frame) {
-      this.clear();
+      const thing = this.point && !frame?.labelsCover(this.point) && frame?.thing?.(this.point);
+      if (!thing) this.clear();
+      else {
+        this.held = this.pending = this.confirmed = undefined;
+        this.setInspection(false);
+        this.publish(thing);
+      }
       return;
     }
     if (this.pending && (this.pending.key !== c.key || now - this.pending.at >= validity)) {

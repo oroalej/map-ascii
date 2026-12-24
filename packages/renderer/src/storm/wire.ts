@@ -1,7 +1,8 @@
 /**
  * The wire of a line that came down (storm/cuts.ts), seen from above: it lies in a loose curve along
- * the side of its street, from the pole out toward the road. It whips about as it falls and jerks
- * whenever it spits; sparks run down it to its end, which glows. The crew hauls it in.
+ * the side of its street, from the pole out toward the road. It whips about as it falls, and now and
+ * then jerks to another side; sparks run down it to its end, which glows (sparks.ts has it burst).
+ * The crew hauls it in.
  */
 import { localMetricProjection } from '@atlas/shared';
 import { SHIFT } from '../life/line-repair';
@@ -28,17 +29,12 @@ export const WIRE = {
    * light up in a second.
    */
   whip: { reach: 4, rate: 0.6, seconds: 1.9 },
-  /** When it spits it jerks to one side and back, once: so far, m, before it slackens, and for so long, s. */
-  jerk: { reach: 2.4, rate: 0.9, seconds: 0.55 },
-  /**
-   * A spark runs down it so fast, m/s, so many characters long. Then sparks fly off its end for so
-   * long, s, from so near to so far, m, spread out so wide, radians: ahead, where it doesn't jerk.
-   */
+  /** Later it jerks from one side to the other, so far off its way at most, m, all at once: on its way it would have places flash. */
+  jerk: 1.8,
+  /** A spark runs down it so fast, m/s, so many characters long. */
   runs: 24,
   tail: 4,
-  burst: { seconds: 0.6, sparks: 9, from: 0.9, reach: 2.6, fan: 2.6 },
-  /** How often its end takes another shape, times a second, and how far it lights the ground in the dark, m. */
-  flickers: 2,
+  /** How far its end lights the ground in the dark, m. */
   glow: 2.7,
   /** The crew takes it in between these moments, s after the truck stopped, in so many pulls. */
   hauled: { from: SHIFT.up, to: SHIFT.folds - 1.5, pulls: 7 },
@@ -48,8 +44,9 @@ export const WIRE = {
 
 /** That much, in degrees, is more than it is long. */
 const BESIDE = 2e-4;
+/** What burns with electricity, from white hot on. */
+export const BLUE = [0xffffff, 0xbfe4ff, 0x74b6ff, 0x3f78d8] as const;
 const COPPER = { day: 0xff4a1c, night: 0xf2683a } as const;
-const BLUE = [0xffffff, 0xbfe4ff, 0x74b6ff, 0x3f78d8] as const;
 
 /**
  * How the wire of the pole at `at` lies: on from the crew's truck, which stops short of it
@@ -149,51 +146,44 @@ export function lying(worked: number | undefined): number {
 
 /** What is known of it at a frame, besides how it lies. */
 type Now = {
-  /** Seconds since it fell, and since it last spat, if it has. */
+  /** Seconds since it fell, and since the last spark set out down it, if one has. */
   fell: number;
-  spat: number;
+  ran: number;
+  /** How far off its way it lies, m at its end. */
+  sway: number;
   share: number;
   /** They are at it: it has no power any more. */
   dead: boolean;
 };
 
 /** How far its end is off to a side `age` s after it began to swing, m. */
-const swing = ({ reach, rate, seconds }: (typeof WIRE)['whip' | 'jerk'], age: number) =>
-  age >= 0 && age < seconds
-    ? reach * (1 - age / seconds) ** 2 * Math.sin(2 * Math.PI * rate * age)
-    : 0;
+const swing = ({ reach, rate, seconds }: (typeof WIRE)['whip'], age: number) =>
+  age < seconds ? reach * (1 - age / seconds) ** 2 * Math.sin(2 * Math.PI * rate * age) : 0;
 
 const draw =
-  (wire: FallenWire, seed: number, { fell, spat, share, dead }: Now) =>
+  (wire: FallenWire, seed: number, { fell, ran, sway, share, dead }: Now) =>
   ({ wide, tall, night, mark }: Pen) => {
-    const { whip, jerk, runs, tail, burst, flickers, glow } = WIRE;
-    // Since the spark that ran down it has flown off its end, s: then it jerks.
-    const flown = dead ? Infinity : spat - wire.length / runs;
-    const aside = swing(whip, fell) + swing(jerk, flown);
-    const points = curveOf(wire, seed, share, aside);
+    const { whip, runs, tail, glow } = WIRE;
+    const points = curveOf(wire, seed, share, sway + swing(whip, fell));
     const line = strokes(points, wide, tall);
-    const placed = ([east, south]: Meters) => [east / wide, south / tall] as const;
-    const [ex, ey] = placed(points.at(-1)!);
-    // Its light and the sparks stay there when it jerks, or places near it would flash.
-    const rest = aside ? curveOf(wire, seed, share, 0) : points;
-    const [rx, ry] = placed(rest.at(-1)!);
+    const [east, south] = points.at(-1)!;
+    const [ex, ey] = [east / wide, south / tall];
     const dark = night >= 0.5;
-    const falls = fell < whip.seconds;
-    if (dark && !dead && !falls) {
+    if (dark && !dead && fell >= whip.seconds) {
       // The ground round its end is lit by it.
       const [across, down] = [Math.ceil(glow / wide), Math.ceil(glow / tall)];
       for (let y = -down; y <= down; y++)
         for (let x = -across; x <= across; x++) {
           const far = Math.hypot(x * wide, y * tall) / glow;
           if (far >= 1 || (x + y) % 2) continue;
-          mark(far < 0.55 ? ':' : '.', rx + x, ry + y, faded(BLUE[3], far < 0.55 ? 0 : 1), true);
+          mark(far < 0.55 ? ':' : '.', ex + x, ey + y, faded(BLUE[3], far < 0.55 ? 0 : 1), true);
         }
     }
     // Nothing right beside it, or it would be lost among the waves and the marks of the road.
     for (const { col, row } of line.slice(1))
       for (const side of [col - 1, col + 1]) if (side || row) mark(' ', side, row, 0);
     // The head of the spark that runs down it, in characters from the pole.
-    const at = dead ? -1 : Math.floor((spat * runs * line.length) / wire.length);
+    const at = dead ? -1 : Math.floor((ran * runs * line.length) / wire.length);
     line.forEach(({ glyph, col, row }, i) => {
       if (!i) return;
       const behind = at - i;
@@ -201,23 +191,8 @@ const draw =
         mark(behind ? glyph : '*', col, row, BLUE[Math.min(2, behind)]!, true);
       else mark(glyph, col, row, dark ? COPPER.night : COPPER.day, dark);
     });
-    if (dead) return;
-    const gone = flown / burst.seconds;
-    if (gone >= 0 && gone < 1) {
-      const [a, b] = rest.slice(-2) as [Meters, Meters];
-      const ahead = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      for (let i = 0; i < burst.sparks; i++) {
-        const way = ahead + ((i + sample(seed, i, 43)) / burst.sparks - 0.5) * burst.fan;
-        const far = Math.max(burst.reach, 3 * wide) * (0.5 + 0.5 * sample(seed, i, 44));
-        const off = burst.from + Math.max(0, far - burst.from) * Math.sqrt(gone);
-        const step = Math.min(2, Math.floor(gone * 3));
-        mark('*+.'[step]!, rx + (Math.cos(way) * off) / wide, ry + (Math.sin(way) * off) / tall, BLUE[step + 1]!, true); // prettier-ignore
-      }
-    }
-    // It never quite goes out, and takes another shape again and again, but not while it swings.
-    const swings = falls || flown < 1;
-    const shape = swings ? 0 : Math.floor(sample(seed, Math.floor(fell * flickers), 45) * 4);
-    mark('*x+*'[shape]!, ex, ey, BLUE[shape === 0 ? 0 : 1], true);
+    // It never quite goes out.
+    if (!dead) mark('*', ex, ey, BLUE[1], true);
   };
 
 export class Wire implements Sight {
@@ -240,7 +215,7 @@ export class Wire implements Sight {
     const { at, wire } = fault;
     const share = lyingStill(outage!, now, this.worked?.seconds);
     if (share <= 0.03 || camera.zoom < WIRE.zoom || !inView(at, bounds, BESIDE)) return [];
-    const { since, spat = -Infinity } = fault;
+    const { since, burst } = fault;
     const fell = Math.max(0, now - since) / 1000;
     return [
       {
@@ -252,7 +227,8 @@ export class Wire implements Sight {
         under: true,
         draw: draw(wire, outage!.id, {
           fell,
-          spat: (now - spat) / 1000,
+          ran: burst?.kind === 'run' ? (now - burst.since) / 1000 : Infinity,
+          sway: burst?.sway ?? 0,
           share,
           dead: !!fault.tended || outage!.back !== undefined,
         }),

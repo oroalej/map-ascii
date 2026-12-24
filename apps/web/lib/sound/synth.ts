@@ -72,6 +72,8 @@ export const LOOP_NAMES = [
   'roller',
   'flock',
   'gabble',
+  // A line that is down.
+  'buzz',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -201,6 +203,8 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  // A line that is down.
+  'snap',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];

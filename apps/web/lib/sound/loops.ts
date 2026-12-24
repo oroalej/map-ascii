@@ -30,6 +30,7 @@ import { GENERATOR_LOOPS } from './generator';
 import { HAND_LOOPS } from './hands';
 import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
+import { POWER_LOOPS } from './power';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WADING_LOOPS } from './wading';
 import { WATER } from './water';
@@ -522,6 +523,7 @@ export const LOOPS: Record<LoopName, Build> = {
   ...PLACE_LOOPS,
   ...ENGINE_LOOPS,
   ...GENERATOR_LOOPS,
+  ...POWER_LOOPS,
   ...VEHICLE_LOOPS,
   ...PARADE_LOOPS,
   ...DEVOTION_LOOPS,

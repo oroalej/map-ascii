@@ -133,10 +133,10 @@ export type Interaction = { lng: number; lat: number } &
     /**
      * The power of a block went out, or came back; `crowd`: with anyone near to say so. A storm that
      * is the cause of it brings down the line there (storm/cuts.ts), which gives off `sparks` until
-     * it is mended.
+     * it is mended: one burst after another, more or less `loud`, 0-1.
      */
     | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
-    | { kind: 'sparks' }
+    | { kind: 'sparks'; loud: number }
     /**
      * A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. Later
      * a stone `weighs` down the tarp over the hole, one after another.
@@ -170,10 +170,10 @@ export type Interaction = { lng: number; lat: number } &
   );
 export type SoundingPlace = {
   /**
-   * A `generator` runs beside a building without power (storm/generators.ts), and a `whirl` turns
-   * over a storm drain (storm/whirls.ts).
+   * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
+   * that is down has power (storm/cuts.ts), and a `whirl` turns over a storm drain (storm/whirls.ts).
    */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl';
+  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl' | 'wire';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

@@ -1,5 +1,5 @@
 /** What the power sounds like: a streetlight that is switched, and a block that loses it. */
-import { between, buffer, type Build, filter, noise, nth, puff, strike, tone } from './dsp';
+import { between, buffer, type Build, filter, noise, nth, puff, strike, swell, tone } from './dsp';
 import { crackle, replay, say, tune } from './places';
 
 /** How loud each harmonic of the mains is. A small speaker plays only the higher ones. */
@@ -83,6 +83,19 @@ export const POWER_SHOTS = {
     return filter(out, 'low', 2400, 0.6, false);
   },
 
+  // Most of its arcs are smaller: a tick or a few, and the mains behind them for a moment.
+  snap(rand, take) {
+    const out = buffer(0.34);
+    const [ticks, burns] = nth([[2, 0.06], [4, 0.12], [3, 0.09], [6, 0.17]] as const, take); // prettier-ignore
+    tone(out, 0.01, burns, 120, [0, 0, 0.1, 0.55, 0.6, 0.3, 1, 0], HUM);
+    for (let k = 0; k < ticks; k++) {
+      const time = 0.01 + (burns * (k + 0.6 * rand())) / ticks;
+      strike(out, time, between(rand, 850, 1900), 0.0022, between(rand, 0.4, 0.9), false);
+      strike(out, time, between(rand, 260, 420), 0.006, 0.4, false);
+    }
+    return filter(out, 'low', 2200, 0.6, false);
+  },
+
   // And it comes back: the same hum climbs to its note.
   hum() {
     const out = buffer(0.85);
@@ -102,5 +115,17 @@ export const POWER_SHOTS = {
       replay(out, say(rand, between(rand, 0.78, 0.92), who, words), late, between(rand, 0.6, 1));
     });
     return filter(out, 'low', 2200, 0.6, false);
+  },
+} satisfies Record<string, Build>;
+
+export const POWER_LOOPS = {
+  // The wire on the ground: the mains' own hum, low, that swells and sinks and catches now and then.
+  buzz(rand) {
+    const out = buffer(5);
+    tone(out, 0, 5, 120, [0, 1, 1, 1], HUM);
+    tone(out, 0, 5, 60, [0, 1, 1, 1], [0.5, 0, 0.3]);
+    const [slow, quick] = [swell(out.length, 5, rand), swell(out.length, 46, rand)];
+    for (let i = 0; i < out.length; i++) out[i]! *= 0.35 + 0.4 * slow[i]! + 0.45 * quick[i]! ** 3;
+    return filter(out, 'low', 520, 0.6);
   },
 } satisfies Record<string, Build>;

@@ -93,6 +93,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   roller: 0.34,
   flock: 0.5,
   gabble: 0.14,
+  // A line that is down (power.ts): lower than a generator, right beside it.
+  buzz: 0.09,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -229,6 +231,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  // A line that is down: most of its arcs are heard no more than a twig.
+  snap: 0.05,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -325,6 +329,7 @@ const PLACE_SOUNDS = {
   ghost: 'ghost',
   generator: 'generator',
   whirl: 'whirl',
+  wire: 'buzz',
 } as const;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -567,6 +572,7 @@ export function loopLevels(
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
+    else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;

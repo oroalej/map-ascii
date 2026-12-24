@@ -456,6 +456,17 @@ describe('synthesize', () => {
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(300);
   });
 
+  it('has a line that is down buzz low, and snap without a hiss, no two alike', () => {
+    expect(pitchOfEnergy(sound('buzz'))).toBeLessThan(400);
+    const snaps = sounds.get('snap')!;
+    expect(snaps).toHaveLength(4);
+    for (const snap of snaps) {
+      expect(pitchOfEnergy(snap)).toBeLessThan(1100);
+      // Much shorter than when all of it crackles.
+      expect(snap.length).toBeLessThan(0.7 * sound('arc').length);
+    }
+  });
+
   it('purrs low and soft, 25 times a second', () => {
     const purr = sound('purr');
     expect(pitchOfEnergy(purr)).toBeLessThan(400);

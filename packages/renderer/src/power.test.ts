@@ -6,7 +6,7 @@ import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
 import { BLINK_MS } from './power/lamps';
-import { markOf } from './power/mark';
+import { ARC_LIGHT, markOf } from './power/mark';
 import { OUTAGE } from './power/outage';
 
 const { from } = localMetricProjection([123, 13]);
@@ -366,6 +366,48 @@ describe('a line that a storm brings down', () => {
     expect([burned.at(-1), power.outage, power.mayCut(post(0))]).toEqual([true, undefined, true]);
   });
 
+  it('lights the ground, the walls and the roofs with every burst of its arcs', () => {
+    cut();
+    // Once the last candle is lit.
+    const now = start + 60_000;
+    const places = [at(6), at(16)];
+    const burst = { count: 1, since: now, kind: 'strike', at: places, lit: [0, 220, 380, 640], sway: 0 } as const; // prettier-ignore
+    const { fault } = power.outage!;
+    fault!.burst = burst;
+    const versions = new Set<number>();
+    for (let ms = 0; ms < 1000; ms += 10) {
+      power.tick(now + ms, false);
+      versions.add(power.version);
+    }
+    expect(versions.size).toBe(4);
+    power.tick(now + 100, false);
+    expect(flash()).toMatchObject(
+      places.map(([lng]) => ({ lng, own: true, state: LampState.beam, seed: ARC_LIGHT.seed })),
+    );
+    expect(ARC_LIGHT.reach).toBeGreaterThanOrEqual(12);
+    expect(ARC_LIGHT.reach).toBeLessThanOrEqual(18);
+    power.tick(now + 300, false);
+    expect(flash()).toEqual([]);
+    // The next one counts on from there, and there is none once they are at it.
+    const { version } = power;
+    fault!.burst = { ...burst, count: 2, since: now + 2000 };
+    power.tick(now + 2000, false);
+    expect([power.version > version, flash().length]).toEqual([true, 2]);
+    power.tend(true);
+    expect(flash().map(({ state }) => state)).not.toContain(LampState.beam);
+  });
+
+  it('hums for as long as it has power', () => {
+    cut();
+    power.tick(start + 5000, false);
+    expect(power.running()).toEqual([{ kind: 'wire', lng: at(6)[0], lat: at(6)[1] }]);
+    power.tend(true);
+    expect(power.running()).toEqual([]);
+    power.tend(false);
+    power.repaired(start + 9000, false);
+    expect(power.running()).toEqual([]);
+  });
+
   it('has the crew work by a lamp of their own', () => {
     cut();
     power.tick(start + 5000, false);
@@ -409,13 +451,14 @@ describe('a line that a storm brings down', () => {
     power.supply([generator]);
     const shop = (east: number) => burns(east, { state: LampState.shop }) - flash().length;
     power.tick(start + 8900, false);
-    expect([shop(0), shop(20), flash().length, power.running()]).toEqual([0, 0, 0, []]);
+    const running = () => power.running().filter(({ kind }) => kind === 'generator');
+    expect([shop(0), shop(20), flash().length, running()]).toEqual([0, 0, 0, []]);
     const { version } = power;
     const { pictures } = watch(0, start + 9000, start + 12_000);
     expect([pictures, power.version - version]).toEqual([5, 5]);
     expect([shop(0), shop(20)]).toEqual([1, 0]);
     expect(flash()).toMatchObject([{ lng: at(0)[0], state: LampState.shop, own: true }]);
-    expect(power.running()).toMatchObject([{ kind: 'generator', lng: at(8)[0] }]);
+    expect(running()).toMatchObject([{ kind: 'generator', lng: at(8)[0] }]);
     power.repaired(start + 20_000, false);
     expect(power.running()).toEqual([]);
   });
