@@ -3031,7 +3031,7 @@ describe('live motion preference', () => {
     atlas = createAtlas(canvas, {
       tilesUrl: '/test.pmtiles',
       bounds: [-1, -1, 1, 1],
-      initialCamera: { lng: 0, lat: 0, zoom: 18.5 },
+      initialCamera: { lng: 0, lat: 0, zoom: 16.5 },
       year: 2026,
       life: { season: 'feast' },
       cityLife: {
@@ -3054,10 +3054,10 @@ describe('live motion preference', () => {
         .some((f) => f.kind === 'season-bunting');
     draw(100);
     expect(hasBunting()).toBe(false);
-    atlas.setCamera({ zoom: 18.75 });
+    atlas.setCamera({ zoom: 16.75 });
     draw(200);
     expect(hasBunting()).toBe(true);
-    atlas.setCamera({ zoom: 18.5 });
+    atlas.setCamera({ zoom: 16.5 });
     draw(300);
     expect(hasBunting()).toBe(false);
   });
