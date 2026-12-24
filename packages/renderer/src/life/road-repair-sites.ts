@@ -296,6 +296,8 @@ function* stretchesIn(life: TileLife): Generator<void, Stretch[], void> {
   let looks = 0;
   const { width, every, queue, clear, breath } = REPAIR_SITES;
   const streets = new Set(geo.peddlerStreetIds);
+  // They lay asphalt: a dirt road is none of theirs.
+  for (const id of geo.dirtLineIds ?? []) streets.delete(id);
   const lines = [...geo.kinds.keys()].filter((line) => {
     const wide = geo.widths[line]!;
     return (

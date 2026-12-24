@@ -61,7 +61,13 @@ export type DrawingFrame = PickGrid & {
   paddies?: Drawing | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
-  clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
+  clock: {
+    at: number;
+    runs?: boolean;
+    offsets?: SignalOffsets | undefined;
+    /** The same clock where whoever moves is drawn, between two of its steps (life/glide.ts). */
+    drawn?: number | undefined;
+  };
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
   theme: ThemeResources;

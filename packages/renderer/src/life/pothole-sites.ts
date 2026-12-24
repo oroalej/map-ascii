@@ -24,8 +24,10 @@ export const POTHOLE_SITES = {
   /** How large it gets, m along the street and across; most are among the smaller ones. */
   length: [0.7, 2],
   width: [0.6, 1.5],
-  /** How far it keeps from the edge of the asphalt that is to cover it, m. */
-  rim: 0.08,
+  /** How far it keeps from the edge of the asphalt that is to cover it, and from the next one, m: the
+   * asphalt round it is broken too. */
+  rim: 0.25,
+  apart: 0.5,
 } as const;
 
 export type Pothole = {
@@ -98,7 +100,7 @@ export function holesOn(
 ): Pothole[] {
   const out: Pothole[] = [];
   if (!lookedAround(life)) return out;
-  const { lead, slot, share, rough, grows, opens, rim } = POTHOLE_SITES;
+  const { lead, slot, share, rough, grows, opens, rim, apart } = POTHOLE_SITES;
   const seedOfTile = (life.tile.x * 73_856_093) ^ (life.tile.y * 19_349_663);
   for (const [section, days] of visitsOf(life, day, rules)) {
     const i = days.findIndex((visit) => visit > day || (visit === day && !finished));
@@ -131,7 +133,7 @@ export function holesOn(
       const [length, width] = [longest * grown, widest * grown];
       // Inside its slot, and inside the asphalt to come. Most lie where the outer wheels go.
       const pitch = dig / slots,
-        slack = Math.max(0, (pitch - longest) / 2);
+        slack = Math.max(0, (pitch - longest - apart) / 2);
       const along = PIT - dig / 2 + pitch * (n + 0.5) + (own(TAGS.along) * 2 - 1) * slack;
       const free = Math.max(0, asphalt / 2 - rim - widest / 2);
       const across = lane + free * (1 - 2 * own(TAGS.across) ** 1.6);

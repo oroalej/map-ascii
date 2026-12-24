@@ -95,7 +95,7 @@ export class StreetWorks {
         ? env
         : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
-    this.potholes?.step(dt, shown, view, this.leaps);
+    this.potholes?.step(dt, shown, view, this.leaps, zoom);
     this.construction?.step(dt, shown, view);
   }
   /** Whether the days fly by right now, on the way to a month that was picked. */
@@ -120,9 +120,14 @@ export class StreetWorks {
    */
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.round?.show(admitted, zoom);
-    // Under the crew, and whatever they lay over them.
-    this.potholes?.show(admitted, zoom, bounds);
-    this.repairs?.show(admitted, zoom, bounds);
+    const repairs: VisibleAgent[] = [],
+      holes: VisibleAgent[] = [];
+    this.repairs?.show(repairs, zoom, bounds);
+    this.potholes?.show(holes, zoom, bounds);
+    // They open in old asphalt too, and are under the crew and its heaps.
+    const crew = repairs.findIndex(({ works }) => works?.kind !== 'patch');
+    if (holes.length) repairs.splice(crew < 0 ? repairs.length : crew, 0, ...holes);
+    admitted.push(...repairs);
     this.construction?.show(admitted, zoom, bounds);
   }
   clear() {

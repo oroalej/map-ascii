@@ -7184,6 +7184,236 @@
           "fil": "Dali, Cubao! Lalarga na!"
         }
       ]
+    },
+    {
+      "moods": ["soaked"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Hoy, luway-luway man!",
+          "en": "Hey, slow down!",
+          "fil": "Hoy, dahan-dahan naman!"
+        },
+        {
+          "bcl": "Basang-basa na ako!",
+          "en": "I'm soaking wet!",
+          "fil": "Basang-basa na ako!"
+        },
+        {
+          "bcl": "An bado ko!",
+          "en": "My clothes!",
+          "fil": "Ang damit ko!"
+        },
+        {
+          "bcl": "Pati sapatos ko, basa!",
+          "en": "Even my shoes are wet!",
+          "fil": "Pati sapatos ko, basa!"
+        },
+        {
+          "bcl": "Ay, kalipot!",
+          "en": "Oh, that's cold!",
+          "fil": "Ay, ang lamig!"
+        },
+        {
+          "bcl": "Libreng karigos, hmp!",
+          "en": "A free bath, hmph!",
+          "fil": "Libreng ligo, hmp!"
+        },
+        {
+          "bcl": "Hiling man sa dalan!",
+          "en": "Watch the road, will you!",
+          "fil": "Tumingin ka naman sa daan!"
+        }
+      ]
+    },
+    {
+      "moods": ["soaked"],
+      "subjects": ["person"],
+      "figure": "adult",
+      "lines": [
+        {
+          "bcl": "Bago pa man an bado ko!",
+          "en": "And my shirt is new!",
+          "fil": "Bago pa naman ang damit ko!"
+        },
+        {
+          "bcl": "Mapuli na sana ako...",
+          "en": "I'll just go home...",
+          "fil": "Uuwi na lang ako..."
+        }
+      ]
+    },
+    {
+      "moods": ["soaked"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Nanay, basa na ako!",
+          "en": "Mom, I'm wet!",
+          "fil": "Nanay, basa na ako!"
+        },
+        {
+          "bcl": "Hihi! Saro pa!",
+          "en": "Heehee! Again!",
+          "fil": "Hihi! Isa pa!"
+        }
+      ]
+    },
+    {
+      "moods": ["jolted"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Aray, an likod ko!",
+          "en": "Ouch, my back!",
+          "fil": "Aray, ang likod ko!"
+        },
+        {
+          "bcl": "Aray, an payo ko!",
+          "en": "Ouch, my head!",
+          "fil": "Aray, ang ulo ko!"
+        },
+        {
+          "bcl": "An goma ko!",
+          "en": "My tire!",
+          "fil": "Ang gulong ko!"
+        },
+        {
+          "bcl": "Ay, kabayo!",
+          "en": "Yikes!",
+          "fil": "Ay, kabayo!"
+        },
+        {
+          "bcl": "Dai ko nahiling idto!",
+          "en": "I didn't see that one!",
+          "fil": "Hindi ko nakita 'yon!"
+        }
+      ]
+    },
+    {
+      "moods": ["jolted"],
+      "subjects": ["driver"],
+      "rides": ["jeepney", "bus"],
+      "lines": [
+        {
+          "bcl": "Luway-luway tabi, boss!",
+          "en": "Slow down please, boss!",
+          "fil": "Dahan-dahan po, boss!"
+        },
+        {
+          "bcl": "Kapot kamo!",
+          "en": "Hold on, everyone!",
+          "fil": "Kapit kayo!"
+        },
+        {
+          "bcl": "Nakalayog kami!",
+          "en": "We took off!",
+          "fil": "Lumipad kami!"
+        }
+      ]
+    },
+    {
+      "moods": ["jolted"],
+      "subjects": ["driver"],
+      "rides": ["motorcycle", "tricycle"],
+      "lines": [
+        {
+          "bcl": "Kapot nin marhay!",
+          "en": "Hold on tight!",
+          "fil": "Kapit nang mabuti!"
+        },
+        {
+          "bcl": "Aray, an tukawan ko!",
+          "en": "Ouch, my seat!",
+          "fil": "Aray, ang upuan ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["sorry"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Ay, sori tabi!",
+          "en": "Oh, sorry!",
+          "fil": "Ay, sori po!"
+        },
+        {
+          "bcl": "Pasensya na tabi!",
+          "en": "My apologies!",
+          "fil": "Pasensya na po!"
+        },
+        {
+          "bcl": "Dai ko tinuyo!",
+          "en": "I didn't mean to!",
+          "fil": "Hindi ko sinasadya!"
+        },
+        {
+          "bcl": "Oops! Sala ko idto!",
+          "en": "Oops! That was my fault!",
+          "fil": "Oops! Kasalanan ko 'yon!"
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "to": ["soaked"],
+      "lines": [
+        {
+          "bcl": "Haha, libreng karigos!",
+          "en": "Haha, a free bath!",
+          "fil": "Haha, libreng ligo!"
+        },
+        {
+          "bcl": "Haha, basang-basa ka!",
+          "en": "Haha, you're soaked!",
+          "fil": "Haha, basang-basa ka!"
+        },
+        {
+          "bcl": "Hihi, garo ka sira!",
+          "en": "Heehee, you're like a fish!",
+          "fil": "Hihi, para kang isda!"
+        },
+        {
+          "bcl": "Haha! Hain an payong mo?",
+          "en": "Haha! Where's your umbrella?",
+          "fil": "Haha! Nasaan ang payong mo?"
+        },
+        {
+          "bcl": "Haha! Halat, masibog ako!",
+          "en": "Haha! Wait, I'll move back!",
+          "fil": "Haha! Teka, aatras ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["curious"],
+      "subjects": ["person"],
+      "to": ["soaked"],
+      "lines": [
+        {
+          "bcl": "Uy, okey ka sana?",
+          "en": "Hey, are you okay?",
+          "fil": "Uy, okay ka lang?"
+        },
+        {
+          "bcl": "Hala, basa ka na!",
+          "en": "Oh no, you're all wet!",
+          "fil": "Hala, basa ka na!"
+        },
+        {
+          "bcl": "Gusto mo nin tuwalya?",
+          "en": "Do you want a towel?",
+          "fil": "Gusto mo ng tuwalya?"
+        },
+        {
+          "bcl": "Sain hali idto?",
+          "en": "Where did that come from?",
+          "fil": "Saan galing 'yon?"
+        }
+      ]
     }
   ]
 }

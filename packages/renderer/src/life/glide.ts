@@ -156,6 +156,14 @@ export class Glide {
     return this.shown;
   }
 
+  /** The simulation's own clock (`FrameView.signalClock`) where they are drawn, between two answers. */
+  get drawnClock(): number | undefined {
+    const [from, next] = this.answers;
+    if (!from || !next) return from?.view.signalClock;
+    const share = Math.max(0, (this.clock - from.at) / (next.at - from.at));
+    return between(from.view.signalClock, next.view.signalClock, share);
+  }
+
   clear() {
     this.answers.length = this.stays.length = 0;
     this.latest = this.held = undefined;
@@ -183,10 +191,14 @@ export class Glide {
       // they are drawn.
       const seen = this.stay(view, last.at);
       const drawn = finder(this.shown);
+      const signalClock = this.drawnClock ?? seen.signalClock;
       this.answers = [{ view: seen, at: last.at }];
       if (this.clock < last.at)
         this.answers.unshift({
-          view: { ...seen, agents: seen.agents.map((agent) => drawn(agent) ?? agent) },
+          view: {
+            ...{ ...seen, signalClock },
+            agents: seen.agents.map((agent) => drawn(agent) ?? agent),
+          },
           at: this.clock,
         });
       this.show(this.answers[0]!.view.agents);
@@ -346,6 +358,12 @@ export class Glide {
       const [from, to] = [moved[key], next[key]];
       if (from !== undefined && to !== undefined && from !== to)
         this.parts.push((share) => (moved[key] = between(from, to, share)));
+    }
+    // What a wheel does to a pothole is known on the way there, and starts right as it gets there.
+    const hit = next.works?.hit;
+    if (hit && moved.works && !moved.works.hit) {
+      moved.works = { ...moved.works, hit };
+      this.parts.push(() => {});
     }
     const { people, line, kite } = moved;
     const [near, far] = [kite?.off, next.kite?.off];

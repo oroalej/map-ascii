@@ -160,3 +160,20 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`), 
 - `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
 - The other wordings use words that are in the catalog already, but for `basura` and `paghalat` ("Salamat sa paghalat!", from `halat`). What is shouted across the street ends in `!!`, which shows larger.
 - Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
+
+## Potholes (2026-12-24)
+
+Two moods are new: `soaked` for whoever a wheel splashes from a pothole, and `jolted` for whoever rides through a deep one. Nine sets of short words (34 lines) go with them. All are original and fictional, **no native speaker has checked them**, and every word in the Bikol lines was in this pack already, so none is new to look up.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| soaked | anybody who is splashed | Hoy, luway-luway man! |
+| soaked | a grown-up, or a child | Bago pa man an bado ko! / Hihi! Saro pa! |
+| jolted | any driver | Aray, an likod ko! |
+| jolted | somebody on a jeepney or a bus | Luway-luway tabi, boss! |
+| jolted | somebody on a motorcycle or in a tricycle | Kapot nin marhay! |
+| sorry | the driver who did it, and one who had to fall back while overtaking | Ay, sori tabi! |
+| laugh, curious | whoever sees somebody splashed | Haha, libreng karigos! / Uy, okey ka sana? |
+
+- No line names the pothole or the splash. No source for a Bikol word for either was found: *labot* (a hole, marked as from Naga) and *lamaw* (a puddle) are on Wiktionary only, *luho* is marked as from Tabaco, Legazpi and Sorsogon, and *lubak* is Tagalog. A Naga speaker should say what a hole in the street is called here before a line uses it.
+- Least certain: "garo ka sira" (you are like a fish) after "Garo na kitang mga sira!", which is in the pack, and "Bago pa man an bado ko!" for "and it is new, too".

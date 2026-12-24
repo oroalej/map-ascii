@@ -104,6 +104,13 @@ it('has birds of a flock pass each other whole, but nobody else', () => {
   expect(left(mark('G'), mover(50, 40))).toBeLessThan(6);
 });
 
+it('has the leaves of a whirl pass each other whole, but not whoever goes by over them', () => {
+  const leaf = (over: Partial<Mover> = {}) => mover(50, 40, { stamp: artStamp([['%', 'p']]), bare: true, mingles: true, ...over }); // prettier-ignore
+  expect(seen(leaf(), leaf())[1]).toHaveLength(1);
+  expect(seen(leaf(), leaf({ mingles: false }))[1]).toHaveLength(0);
+  expect(seen(mover(50, 40), leaf({ x: 57, y: 52 }))[1]).toHaveLength(0);
+});
+
 it('takes those at the edge of the screen', () => {
   for (const [x, y] of [
     [-20, -30],

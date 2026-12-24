@@ -1827,6 +1827,29 @@ describe('answers to a mood', () => {
     side.owner.y -= f.m.hx * 5 * f.tile.perMeter;
     expect(answersTo(f, 'angry', side)).toEqual([]);
   });
+  it('come to whoever is asked to show something too, where it says so', () => {
+    const f = fixture('person');
+    const other = beside(f, 4);
+    const asked = (answers?: true) => {
+      const observer = new EmojiObserver(5, f.tile.perMeter, { rng: () => 0.99 });
+      observer.memory.chance = () => true;
+      const env = { rain: 0, minutes: 720, clock: 10 };
+      observer.step(0.5, 19, { ...env, clock: 9.5 }, [f.o, other]);
+      const request = {
+        ...({ owner: f.m, subject: 'person', mood: 'soaked' } as const),
+        ...{ eligible: true, speaking: false, duration: EMOJI.duration, expires: 15 },
+        ...(answers && { answers }),
+      };
+      observer.step(0.5, 19, env, [f.o, other], [], [], [], [], [request]);
+      return [observer.cue(f.m), observer.cue(other.owner)] as const;
+    };
+    const [soaked, answer] = asked(true);
+    expect(soaked).toMatchObject({ mood: 'soaked', order: 0 });
+    expect(answer).toMatchObject({ to: 'soaked', order: 1, pair: soaked!.pair });
+    expect(['laugh', 'curious']).toContain(answer!.mood);
+    const [alone, nobody] = asked();
+    expect([alone?.mood, alone?.pair, nobody]).toEqual(['soaked', undefined, undefined]);
+  });
   it('never come from somebody who talks', () => {
     const f = fixture('person');
     expect(answersTo(f, 'hungry', { ...beside(f, 3), speaking: true })).toEqual([]);

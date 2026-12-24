@@ -42,6 +42,7 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   confused: near('thumbs'),
   mosquito: near('laugh'),
   coffee: near('coffee'),
+  soaked: near('laugh', 'laugh', 'curious'),
 };
 const ahead = (...moods: EmojiMood[]): Answer => ({ by: 'driver', reach: 16, moods });
 const TO_DRIVER: Partial<Record<EmojiMood, Answer>> = {

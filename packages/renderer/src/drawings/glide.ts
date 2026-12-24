@@ -49,6 +49,8 @@ export type Mover = {
   bare: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
+  /** It and others like it are all to be seen where they meet: a leaf in a whirl (wildlife/leaf-whirls.ts). */
+  mingles?: boolean;
 };
 
 /** How many characters wide the sheet is, and the bytes of which ones are hidden. */
@@ -68,7 +70,8 @@ const BLINKER = letter('*');
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
  * be some that blink at any time if one gave way wherever two meet.
  */
-const isFree = ({ stamp, bare }: Mover) => bare && stamp.cells.includes(Role.glow);
+const isFree = ({ stamp, bare, mingles }: Mover) =>
+  mingles || (bare && stamp.cells.includes(Role.glow));
 const rowsOf = (bytes: number) => Math.ceil(bytes / TRAY);
 
 /**

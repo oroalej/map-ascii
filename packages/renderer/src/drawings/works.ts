@@ -6,6 +6,7 @@ import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
+import { potholeStamp } from './potholes';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
 
 /** What a crew wears and carries, and the red and green a flagger holds out. */
@@ -53,6 +54,7 @@ export function worksStamp(
 ): Stamp {
   const { kind, length, width, amount = 1 } = thing;
   if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
+  if (kind === 'pothole') return potholeStamp(thing, angle, [wide, tall]);
   const small = SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

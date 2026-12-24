@@ -87,6 +87,8 @@ export type Outing = {
   looks: readonly Partial<PersonLook>[];
   /** What to call them, unless they are just anyone: "… (simulated)". */
   label?: string;
+  /** They are only about: something can startle them (`startle`), and send them home. */
+  idles?: true;
 };
 /** How it goes, for whoever sent them: kept up to date for as long as it does. */
 export type OutingState = {
@@ -120,6 +122,7 @@ export type Sent = {
   work?: StreetWork;
   pose?: PersonPose;
   label?: string;
+  idles?: true;
 };
 /** What there is to see of them, where anyone else in their place has this `look`. */
 export function outForAWhile(
@@ -189,6 +192,8 @@ type Trip = {
   wait: number;
   tries: number;
   hastes: boolean;
+  /** How long something still has them stand where they are, s, and whether they go home then. */
+  startled?: { left: number; leaves: boolean };
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -257,6 +262,15 @@ export class Outings {
     else this.end(trip, 'over');
   }
 
+  /** Something got whoever `idles` out there: they stand for a moment, and `leaves` them no wish to stay. */
+  startle(person: Gatherer, seconds: number, leaves: boolean) {
+    for (const trip of this.trips.values())
+      if (trip.walk?.person === person) {
+        trip.startled = { left: seconds, leaves };
+        Object.assign(person, { pause: seconds, pace: 0 });
+      }
+  }
+
   /**
    * Asks who could come to `at`, a place at the curb, m in the tile: the houses on that side of the
    * street from which it is no more than `reach` m to walk over open ground. The answer takes some
@@ -296,9 +310,24 @@ export class Outings {
       const { person } = walk;
       if (life.hides(person)) continue;
       if (!life.gatherers.includes(person)) this.end(trip, 'lost');
-      else if (!(trip.how.held = world.held(person))) this.goOn(trip, walk, dt, guard, seen);
+      else if (!(trip.how.held = world.held(person)) && !this.gathers(trip, person, dt))
+        this.goOn(trip, walk, dt, guard, seen);
     }
     for (const mover of this.strays) if (world.dismiss(mover)) this.strays.delete(mover);
+  }
+
+  /** Whether they still have to get over what startled them. */
+  private gathers(trip: Trip, person: Gatherer, dt: number): boolean {
+    const { startled, how } = trip;
+    if (!startled) return false;
+    if ((startled.left -= dt) > 0) {
+      person.pause = startled.left;
+      return true;
+    }
+    delete trip.startled;
+    person.pause = how.state === 'there' ? 1 : 0;
+    if (startled.leaves) this.recall(how);
+    return false;
   }
 
   /** Looks at some more of the ground, and answers one of those who asked who could come. */
@@ -601,7 +630,7 @@ export class Outings {
 
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label, stops }: Outing,
+  { life, looks, who, label, stops, idles }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
@@ -634,6 +663,7 @@ function someone(
       ...(several && { company }),
       ...(stays && { stays }),
       ...(label && { label }),
+      ...(idles && { idles }),
     },
   };
   return person;
