@@ -185,9 +185,9 @@ describe('how large it is', () => {
       const strike = across(during('strike', 50).see(zoom));
       expect(strike).toBeGreaterThanOrEqual(3);
       expect(strike).toBeLessThan(8);
-      const rests = during('strike', 1200).see(zoom);
-      expect(rests.map(({ glyph }) => glyph).join('')).toBe('--*');
-      expect(across(rests)).toBe(3);
+      const { burst } = during('strike', 0).outage.fault;
+      const rests = during('strike', burst!.lit.at(-1)! + 1000).see(zoom);
+      expect(rests.map(({ glyph }) => glyph).join('')).toBe('*');
     }
     expect(during('strike', 50).see(15.4)).toEqual([]);
   });
@@ -203,10 +203,18 @@ describe('how large it is', () => {
       }
   });
 
-  it('crackles on between two bursts, at the pole and nowhere else', () => {
-    const all = shining(during('strike', 1200).see(19.2));
-    expect(all.length).toBeGreaterThan(5);
-    for (const { col, row } of all) expect(Math.abs(col) + Math.abs(row)).toBeLessThanOrEqual(2);
+  it('crackles on at the pole for a moment, less and less, until only its middle glows', () => {
+    const alone = { wire: undefined };
+    const ends = during('strike', 0, alone).outage.fault.burst!.lit.at(-1)!;
+    const left = [150, 400, 700, 1000].map((ms) =>
+      shining(during('strike', ends + ms, alone).see(19.2)),
+    );
+    for (const { col, row } of left.flat())
+      expect(Math.abs(col) + Math.abs(row)).toBeLessThanOrEqual(2);
+    const counts = left.map((all) => all.length);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    expect(counts[0]).toBeGreaterThan(2);
+    expect(counts[3]).toBe(1);
   });
 });
 

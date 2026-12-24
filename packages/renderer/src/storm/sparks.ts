@@ -27,13 +27,16 @@ export const ARCS = {
   /** How far the branches go, m, but so many characters at least; how many leap at once, and with how many kinks. */
   reach: 2.6,
   least: 5.4,
-  branches: [2, 5],
+  branches: [4, 6],
   kinks: 4,
   /** From farther off they are such a share as large. */
   star: 0.5,
   /** While the light is on they leap anew every so many ms, about, and then die away in so many. */
   leap: 55,
   dies: 110,
+  /** So much of a branch, from its root on, crackles on after that: each character for so long at most, ms. */
+  root: 0.34,
+  fades: 1000,
   /** No two bursts are as large; at two places at once one of them starts later, by such a share of the time that the light is on. */
   sizes: [0.75, 1.15],
   late: [0.15, 0.5],
@@ -177,8 +180,8 @@ export function branches(seed: number, leap: number, far: number): Meters[][] {
   });
 }
 
-/** A character of arcs: from which leap on it is there and until which, how it looks from each of them on, how far out it is, 0-1, and whether it is white or blue. */
-type Arc = { from: number; until: number; glyphs: [leap: number, glyph: string][]; share: number; color: 0 | 1 }; // prettier-ignore
+/** A character of arcs: from which leap on it is there and until which, how it looks from each of them on, how far out it is, 0-1, for how long it crackles on, ms, and whether it is white or blue. */
+type Arc = { from: number; until: number; glyphs: [leap: number, glyph: string][]; share: number; stays: number; color: 0 | 1 }; // prettier-ignore
 type Shapes = { on: number; off: number; leapAt: (ms: number) => number; cells: Map<string, Cell & Arc> }; // prettier-ignore
 /**
  * All the shapes the arcs of a burst have at one of its places, one after another, while its light is
@@ -193,7 +196,7 @@ function shapesOf(
   [ox, oy]: Meters,
   { wide, tall }: Pen,
 ): Shapes {
-  const { leap, reach, least } = ARCS;
+  const { leap, reach, least, root, fades } = ARCS;
   const off = lit[2 * strike + 1]!;
   const on = between([lit[2 * strike]!, off], late);
   const far = size * Math.max(reach, least * wide);
@@ -215,49 +218,40 @@ function shapesOf(
         if (!cell) {
           // White round its root, and blue farther out.
           const color = Math.hypot(col * wide - ox, row * tall - oy) < 0.45 * far ? 0 : 1;
-          cells.set(at, (cell = { col, row, from: i, until: i, glyphs: [], share: 0, color }));
+          cells.set(at, (cell = { col, row, from: i, until: i, glyphs: [], share: 0, stays: 0, color })); // prettier-ignore
         }
         cell.until = i;
         cell.share = (k + 1) / line.length;
+        cell.stays = cell.share > root ? 0 : fades * sample(seed, 8 * own + k, 96);
         cell.glyphs.push([i, glyph]);
       });
     }
   }
   // Its middle is there all the time.
   const [col, row] = [Math.round(ox / wide), Math.round(oy / tall)];
-  cells.set(`${col},${row}`, { col, row, from: 0, until: Infinity, glyphs: [[0, '*']], share: 0, color: 0 }); // prettier-ignore
+  cells.set(`${col},${row}`, { col, row, from: 0, until: Infinity, glyphs: [[0, '*']], share: 0, stays: fades, color: 0 }); // prettier-ignore
   return { on, off, leapAt, cells };
 }
-/** Those arcs, `ms` after the burst began, and then for a moment what is left of the last ones, less and less from their tips on. */
+/**
+ * Those arcs, `ms` after the burst began, and then what is left of the last ones: they die away from
+ * their tips on, and round their middle some of it crackles on, less and less. That gets nothing
+ * brighter again.
+ */
 function leap({ on, off, leapAt, cells }: Shapes, ms: number, mark: Pen['mark']) {
   const dying = (ms - off) / ARCS.dies;
-  if (ms < on || dying >= 1) return;
+  if (ms < on || ms - off >= ARCS.fades) return;
   const now = leapAt(ms);
-  for (const { col, row, from, until, glyphs, share, color } of cells.values()) {
-    if (from > now || until < now || (dying > 0 && share > 0.75 * (1 - dying))) continue;
-    const [, glyph] = glyphs.filter(([since]) => since <= now).at(-1)!;
+  for (const { col, row, from, until, glyphs, share, stays, color } of cells.values()) {
+    if (from > now || until < now) continue;
+    if (dying > 0 && share > 0.75 * (1 - dying) && ms - off >= stays) continue;
+    let [, glyph] = glyphs.filter(([since]) => since <= now).at(-1)!;
+    // Each changes by itself then.
+    const dice = dying > 0 && share ? sample(9 * col + row, Math.floor((ms + stays) / ARCS.leap), 95) : 1; // prettier-ignore
+    if (dice < 0.4) glyph = dice < 0.2 ? '+' : 'x';
     // What is at its middle anyway shines nearly as bright.
     mark(glyph, col, row, BLUE[dying <= 0 ? color : until === Infinity ? 1 : 2], true);
   }
 }
-
-/**
- * What crackles there between two bursts too: a few characters that change shape and never go out, nor
- * get any brighter by it.
- */
-const crackle = (seed: number, now: number, mark: Pen['mark']) =>
-  ROUND.forEach(([across, down, glyphs], i) => {
-    const glyph = glyphs[Math.floor(sample(seed + i, Math.floor(now / ARCS.leap), 95) * 4)]!;
-    mark(glyph, across, down, BLUE[across && down ? 3 : 2], true);
-  });
-const ROUND = [
-  [-1, 0, 'x-+*'],
-  [1, 0, '-x*+'],
-  [0, -1, '|/\\+'],
-  [0, 1, '\\|/+'],
-  [-2, 0, '-~=-'],
-  [2, 0, '-=~-'],
-] as const;
 
 /**
  * Sparks that fly off a place, `flown` of their time: all round, or in a `fan` about one way, radians.
@@ -393,12 +387,8 @@ export class Sparks implements Sight {
     if (over) return all;
     const ms = burst ? now - burst.since : Infinity;
     const seed = id * 64 + (burst?.count ?? 0);
-    // It never quite goes out, and no single drop of rain hides it.
-    add(({ mark }) => {
-      if (near) crackle(id, now, mark);
-      else for (const side of [-1, 1]) mark('-', side, 0, BLUE[2], true);
-      mark('*', 0, 0, BLUE[near ? 2 : 1], true);
-    });
+    // Its middle never quite goes out.
+    add(({ mark }) => mark('*', 0, 0, BLUE[near ? 2 : 1], true));
     if (!burst) return all;
     const strike = burst.lit.filter((turn, i) => i % 2 === 0 && ms >= turn).length - 1;
     if (!near) {
