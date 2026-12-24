@@ -124,7 +124,7 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   }
   // The fire is in their middle, on ground that is dark and empty round all of them.
   const table = act === 'table' && frame.night > 0.5;
-  const out = Math.max(shared ? 5.6 : 5, stage.wide * 5);
+  const out = Math.max(shared ? 5.6 : 5, stage.wide * (5 - 1.5 * cover));
   blank(stage, x, y, out + 1.2 + stage.wide * 2);
   if (doings.wet > 0 && frame.night > 0.4) shine(stage, x, y, out + 1.2 + stage.wide, doings.wet);
   if (table) {
@@ -151,8 +151,9 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
       if (isUnder(each.own, doings) === under) member(stage, each, i, mood, doings);
   if (call > 0) rings(stage, x, y, frame.time, call);
   else {
-    // What the rain takes of the night's light they make up for in noise: now and then, and all at midnight.
-    const turns = (frame.time + (seed % 41)) * CHEERS;
+    // What the rain takes of the night's light they make up for in noise: now and then, and
+    // all of them together at midnight.
+    const turns = (joy > 0 ? Math.max(0, midnight) : frame.time + (seed % 41)) * CHEERS;
     const noisy = streets > 0.05 && sample(seed, Math.floor(turns) & 0xffff, 327) < 0.3 * streets;
     const loud = cover * Math.max(joy, noisy ? 0.7 : 0);
     if (loud > 0) cheer(stage, x, y, turns, out + 0.5, out + 6, loud);

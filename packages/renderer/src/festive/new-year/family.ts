@@ -60,7 +60,7 @@ export function cheer(
   if (!stage.sees(x, y, radius)) return;
   const [least, most] = [Math.max(0, radius - tall) ** 2, (radius + tall) ** 2];
   // Bright round them, and so dim farther out that no place blinks where two of them meet.
-  const ink = dimmed(0xffd23c, 1 - joy * Math.max(0.42 * (1 - out * 0.5), 1 - 1.3 * out));
+  const ink = dimmed(0xffd23c, 1 - joy * Math.max(0.62 * (1 - out * 0.4), 1 - 1.3 * out));
   for (let row = Math.floor((y - radius) / tall); row <= (y + radius) / tall; row++)
     for (let col = Math.floor((x - radius) / wide); col <= (x + radius) / wide; col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];

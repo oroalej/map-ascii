@@ -137,7 +137,8 @@ export function crowds(scene: Scene) {
     // Over all their heads.
     for (const { mine, mx, my, up } of roofs) brolly(stage, mine, mx, my, up, doings);
     const joy = joyOf(midnight) * cover;
-    if (joy > 0) cheer(stage, x, y, time * CHEERS, radius * EMPTY + 1, radius * 1.9, joy);
+    if (joy > 0)
+      cheer(stage, x, y, Math.max(0, midnight) * CHEERS, radius * EMPTY + 1, radius * 1.9, joy);
   }
 }
 

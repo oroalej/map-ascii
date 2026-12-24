@@ -191,7 +191,8 @@ describe("new year's eve", () => {
     };
     const [dry, wet, blown] = [{}, { weather: rain }, { weather: storm, wind: gale }].map((weather) => look(0, weather)); // prettier-ignore
     // Umbrellas are round: a row that opens, and one that closes.
-    const umbrellas = ({ lines }: { lines: string[] }) => lines.join().match(/\/(##|@@)\\/g)?.length ?? 0;
+    const umbrellas = ({ lines }: { lines: string[] }) =>
+      lines.join().match(/\/(##|@@)\\/g)?.length ?? 0;
     expect(umbrellas(dry!)).toBe(0);
     expect(umbrellas(wet!)).toBeGreaterThan(8);
     expect(umbrellas(blown!)).toBeGreaterThan(5);

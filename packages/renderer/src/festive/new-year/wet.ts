@@ -113,8 +113,8 @@ export function brolly(
   stage.whole(x, y, () => {
     if (wide > PAIR) return stage.set(col, row, up ? '@' : 'O', lit, on);
     if (wide > ROUND) {
-      stage.set(col, row, '(', mix(lit, 0xffffff, 0.12), on);
-      return stage.set(col + 1, row, ')', lit, on);
+      stage.set(col, row, '(', mix(lit, 0xffffff, 0.35), on);
+      return stage.set(col + 1, row, ')', mix(lit, 0xffffff, 0.15), on);
     }
     // Now and then a gust turns one inside out.
     const blown = gale > 0.5 && (stage.beat(0.6, sample(own, 8, 381)) & 15) === 0;
