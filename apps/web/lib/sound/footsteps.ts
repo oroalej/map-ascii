@@ -36,13 +36,11 @@ const WORN: Record<(typeof SHOES)[number], Shoe> = {
     roll: 0.045,
     ball: 0.6,
     rise: 0.002,
-    fall: 0.004,
-    bright: 1300,
+    fall: 0.006,
+    bright: 900,
     scuff: 1,
-    slap: 0.28,
+    slap: 0.12,
   },
-  // A hard heel, then a leather toe.
-  shoes: { roll: 0.125, ball: 0.62, rise: 0.001, fall: 0.002, bright: 2800, scuff: 0.75 },
   // Rubber rolls from one to the other.
   sneakers: { roll: 0.08, ball: 0.8, rise: 0.003, fall: 0.006, bright: 1000, scuff: 0.8 },
 };

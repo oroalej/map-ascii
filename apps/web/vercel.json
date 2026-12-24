@@ -21,6 +21,11 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
+      "source": "/sounds/(.*)\\.mp3",
+      "has": [{ "type": "query", "key": "v", "value": "[a-f0-9]{8}" }],
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
       "source": "/tiles/(.*)\\.json",
       "headers": [
         {

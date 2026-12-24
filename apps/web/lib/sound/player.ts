@@ -1,5 +1,6 @@
 import { brightness } from './air';
 import type { Level } from './mix';
+import { load, PAD, recordingsOf } from './recordings';
 import {
   SOUND_RATE,
   synthesize,
@@ -8,7 +9,7 @@ import {
   type SoundName,
   type Worded,
 } from './synth';
-import { PARTS, takesOf, KEPT } from './takes';
+import { GRUMBLERS, KEPT, PARTS, SUNG, takesOf } from './takes';
 import { clamp } from './view';
 
 const MASTER_GAIN = 1.6;
@@ -16,8 +17,12 @@ const MASTER_GAIN = 1.6;
 const FOLLOW = 0.4;
 /** Seconds to fade everything out, so that stopping doesn't click. */
 const FADE = 0.02;
-/** What is kept of the sounds that were made, in samples (24 MB). The ones not used for longest go. */
-const KEEP = 6_000_000;
+/** What is kept of the sounds that were made, in samples (40 MB). The ones not used for longest go. */
+const KEEP = 10_000_000;
+/** Before a recording that didn't load is tried again. */
+const RETRY_MS = 30_000;
+/** What is sung once through fades from this long before its end, s, this fast. */
+const LAST_BREATH = { from: 0.6, ease: 0.15 } as const;
 /** A silent loop is let go after this long. */
 const LET_GO_MS = 4000;
 /** A sound that was still being made when it was due plays if it is no later than this. */
@@ -52,6 +57,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'corps',
   'tambol',
   'eveningShow',
+  ...SUNG,
 ]);
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
 const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums', 'paradeCadence']);
@@ -74,6 +80,17 @@ const OPEN: ReadonlySet<SoundName> = new Set([
 ]);
 
 type Samples = Float32Array<ArrayBuffer>;
+/** One take, ready to play. A lap of it, if it is a loop, begins at `from` and lasts `lap` seconds. */
+type Take = {
+  buffer: AudioBuffer;
+  from: number;
+  lap: number;
+  /** Made in the place of a recording that didn't load: when to try that again, ms. */
+  retry?: number | undefined;
+};
+type Ready = (made: Take) => void;
+/** How many takes there are to choose from: recordings, or else the ones that are made. */
+const countOf = (name: SoundName) => recordingsOf(name)?.length ?? takesOf(name);
 type Channel = {
   gain: GainNode;
   pan: StereoPannerNode;
@@ -89,17 +106,22 @@ type Turn = {
   /** When its first lap began, s, and how long a lap is. */
   from: number;
   lap: number;
+  /** When it is over, s, if it isn't to go on (`Level.ending`). */
+  over?: number;
 };
 
-/** Makes each take of a sound once, when it is first wanted, in a worker where there is one. */
+/**
+ * Gets each take of a sound once, when it is first wanted: a recording is loaded, and what has none,
+ * or can't be loaded, is made, in a worker where there is one.
+ */
 class SoundBank {
-  private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly buffers = new Map<string, Take>();
   private kept = 0;
-  private readonly waiting = new Map<
-    string,
-    { name: SoundName; take: number; ready: ((buffer: AudioBuffer) => void)[] }
-  >();
+  private readonly waiting = new Map<string, { name: SoundName; take: number; ready: Ready[] }>();
+  /** Which of them are being made, not loaded. */
+  private readonly making = new Set<string>();
   private worker: Worker | undefined;
+  private closed = false;
 
   constructor(private readonly context: BaseAudioContext) {
     try {
@@ -107,63 +129,89 @@ class SoundBank {
       this.worker.onmessage = ({
         data,
       }: MessageEvent<{ name: SoundName; take: number; samples: Samples }>) =>
-        this.made(data.name, data.take, data.samples);
+        this.unpack(data.name, data.take, data.samples);
       this.worker.onerror = () => {
         this.worker?.terminate();
         this.worker = undefined;
-        for (const { name, take } of this.waiting.values()) this.make(name, take);
+        for (const [key, { name, take }] of this.waiting)
+          if (this.making.has(key)) this.make(name, take);
       };
     } catch {
       // No module workers here: sounds are made on this thread, between frames.
     }
   }
 
-  /** The take, if it is made; `ready` hears of it otherwise. */
-  get(
-    name: SoundName,
-    take: number,
-    ready?: (buffer: AudioBuffer) => void,
-  ): AudioBuffer | undefined {
+  /** The take, if it is here; `ready` hears of it otherwise. */
+  get(name: SoundName, take: number, ready?: Ready): Take | undefined {
     const key = `${name}/${take}`;
-    const buffer = this.buffers.get(key);
-    if (buffer) {
-      // To the end of the line.
+    const made = this.buffers.get(key);
+    if (made) {
       this.buffers.delete(key);
-      this.buffers.set(key, buffer);
-      return buffer;
+      if (made.retry === undefined || performance.now() < made.retry) {
+        // To the end of the line.
+        this.buffers.set(key, made);
+        return made;
+      }
+      this.kept -= made.buffer.length;
     }
     const waiting = this.waiting.get(key);
     if (waiting) {
       if (ready) waiting.ready.push(ready);
     } else {
       this.waiting.set(key, { name, take, ready: ready ? [ready] : [] });
-      this.make(name, take);
+      const recording = recordingsOf(name)?.[take];
+      if (!recording) this.make(name, take);
+      else
+        load(name, take).then(
+          (buffer) => {
+            const lap = recording[1];
+            this.made(name, take, buffer, lap ? PAD : 0, lap);
+          },
+          () => this.make(name, take),
+        );
     }
   }
 
   private make(name: SoundName, take: number) {
+    if (this.closed) return;
+    this.making.add(`${name}/${take}`);
     if (this.worker) this.worker.postMessage({ name, take });
-    else setTimeout(() => this.made(name, take, synthesize(name, take) as Samples));
+    else setTimeout(() => this.unpack(name, take, synthesize(name, take) as Samples));
   }
 
-  private made(name: SoundName, take: number, samples: Samples) {
+  private unpack(name: SoundName, take: number, samples: Samples) {
+    this.making.delete(`${name}/${take}`);
+    const buffer = this.context.createBuffer(1, samples.length, SOUND_RATE);
+    buffer.copyToChannel(samples, 0);
+    const missed = recordingsOf(name)?.[take] !== undefined;
+    this.made(name, take, buffer, 0, undefined, missed ? performance.now() + RETRY_MS : undefined);
+  }
+
+  private made(
+    name: SoundName,
+    take: number,
+    buffer: AudioBuffer,
+    from = 0,
+    lap?: number,
+    retry?: number,
+  ) {
     const key = `${name}/${take}`;
     const waiting = this.waiting.get(key);
     if (!waiting) return;
     this.waiting.delete(key);
-    const buffer = this.context.createBuffer(1, samples.length, SOUND_RATE);
-    buffer.copyToChannel(samples, 0);
-    this.buffers.set(key, buffer);
+    const made = { buffer, from, lap: lap ?? buffer.duration, retry };
+    this.buffers.set(key, made);
     this.kept += buffer.length;
-    for (const [oldest, { length }] of this.buffers) {
+    for (const [oldest, { buffer: old }] of this.buffers) {
       if (this.kept <= KEEP) break;
       this.buffers.delete(oldest);
-      this.kept -= length;
+      this.kept -= old.length;
     }
-    for (const ready of waiting.ready) ready(buffer);
+    for (const ready of waiting.ready) ready(made);
   }
 
   close() {
+    this.closed = true;
     this.worker?.terminate();
     this.waiting.clear();
     this.buffers.clear();
@@ -253,29 +301,38 @@ export class Player {
 
   /** Have it made ahead of time: the take that is up, or `all`, if several are to sound at once. */
   prepare(name: SoundName, all = false) {
-    const count = takesOf(name);
+    const count = countOf(name);
     const first = this.next(name);
     for (let i = 0; i < (all ? count : 1); i++) this.bank.get(name, (first + i) % count);
+  }
+
+  /** Have the one that is always `who`'s made ahead of time. */
+  prepareFor(name: SoundName, who: number) {
+    this.bank.get(name, who % countOf(name));
   }
 
   /** The take that is up: any at first, and then any but the last one. */
   private next(name: SoundName): number {
     let take = this.takes.get(name);
     if (take === undefined) {
-      take = Math.floor(Math.random() * takesOf(name));
+      take = Math.floor(Math.random() * countOf(name));
       this.takes.set(name, take);
     }
     return take;
   }
 
   private played(name: SoundName, take: number) {
-    const count = takesOf(name);
+    const count = countOf(name);
     this.takes.set(name, (take + 1 + Math.floor(Math.random() * (count - 1))) % count);
   }
 
-  private source(buffer: AudioBuffer): AudioBufferSourceNode {
+  /** What plays a take, round and round if it `loops`. */
+  private source({ buffer, from, lap }: Take, loops: boolean): AudioBufferSourceNode {
     const source = this.context.createBufferSource();
     source.buffer = buffer;
+    source.loop = loops;
+    source.loopStart = from;
+    source.loopEnd = from + lap;
     return source;
   }
 
@@ -294,11 +351,11 @@ export class Player {
     return { gain: gainNode, pan: panNode, far };
   }
 
-  /** Start the take of a loop that is up, in the place of `last`. */
-  private turn(name: LoopName, buffer: AudioBuffer, into: AudioNode, last?: Turn): Turn {
+  /** Start this take of a loop, in the place of `last`. */
+  private turn(name: LoopName, made: Take, into: AudioNode, last?: Turn): Turn {
     this.played(name, this.next(name));
     const time = this.context.currentTime;
-    const lap = buffer.duration;
+    const { lap } = made;
     const part = PARTS.has(name);
     const seconds = part ? PART_EASE : CHANGE_EASE;
     let at = time;
@@ -308,23 +365,22 @@ export class Player {
       at = last.from + Math.ceil((time + 0.1 - last.from) / last.lap) * last.lap;
       offset = 0;
     } else if (IN_STEP.has(name)) offset = time % lap;
-    else if (KEPT.has(name)) offset = 0;
+    else if (part || KEPT.has(name) || SUNG.has(name)) offset = 0;
     if (last) {
       last.ease.gain.setTargetAtTime(0, at, seconds);
       last.source.stop(at + 8 * seconds);
     }
-    const source = this.source(buffer);
-    source.loop = true;
+    const source = this.source(made, true);
     const ease = this.context.createGain();
     ease.gain.value = last ? 0 : 1;
     if (last) ease.gain.setTargetAtTime(1, at, seconds);
     source.connect(ease).connect(into);
     source.onended = () => ease.disconnect();
-    source.start(at, offset);
+    source.start(at, made.from + offset);
     const from = at - offset;
     let until = Infinity;
-    if (takesOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
-    else if (takesOf(name) > 1 && !KEPT.has(name))
+    if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
+    else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
     return { source, ease, until, from, lap };
   }
@@ -339,19 +395,31 @@ export class Player {
     const time = this.context.currentTime;
     const heard = new Set<string>();
     for (const [name, level, side] of sides(levels)) {
-      const { gain, pan, near, rate = 1 } = level;
+      const { gain, pan, near, rate = 1, ending } = level;
       const key = `${name}${side}`;
-      heard.add(key);
       let loop = this.loops.get(key);
+      if (loop?.turn.over !== undefined && time > loop.turn.over) {
+        loop.pan.disconnect();
+        this.loops.delete(key);
+        loop = undefined;
+      }
+      heard.add(key);
       if (!loop) {
-        const buffer = this.bank.get(name, this.next(name));
-        if (!buffer) continue;
+        const made = this.bank.get(name, level.take ?? this.next(name));
+        if (!made || ending) continue;
         const channel = this.channel(name, { ...level, gain: 0 });
-        loop = { ...channel, turn: this.turn(name, buffer, channel.far), quietSince: null };
+        loop = { ...channel, turn: this.turn(name, made, channel.far), quietSince: null };
         this.loops.set(key, loop);
       } else if (time > loop.turn.until) {
-        const buffer = this.bank.get(name, this.next(name));
-        if (buffer) loop.turn = this.turn(name, buffer, loop.far, loop.turn);
+        const made = this.bank.get(name, this.next(name));
+        if (made) loop.turn = this.turn(name, made, loop.far, loop.turn);
+      }
+      if (ending && loop.turn.over === undefined) {
+        const { from, lap, source, ease } = loop.turn;
+        loop.turn.over = from + Math.ceil((time - from) / lap) * lap;
+        const last = Math.max(time, loop.turn.over - LAST_BREATH.from);
+        ease.gain.setTargetAtTime(0, last, LAST_BREATH.ease);
+        source.stop(loop.turn.over);
       }
       loop.quietSince = null;
       loop.gain.gain.setTargetAtTime(gain, time, FOLLOW);
@@ -392,16 +460,17 @@ export class Player {
     seconds?: number,
     ended?: AbortSignal,
   ) {
-    const take = who === undefined ? this.next(name) : who % takesOf(name);
+    if (who !== undefined && name === 'grumble') who = GRUMBLERS[who % GRUMBLERS.length]!;
+    const take = who === undefined ? this.next(name) : who % countOf(name);
     // The context's own clock stands still until the browser lets it run.
     const asked = performance.now();
     const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
-    const start = (buffer: AudioBuffer) => {
+    const start = (made: Take) => {
       if (ended?.aborted || !this.running || performance.now() - asked > 1000 * delay + LATE_MS)
         return;
       if (this.shots.size >= MAX_SHOTS) return;
       const { far, gain, pan: end } = this.channel(name, level);
-      const source = this.source(buffer);
+      const source = this.source(made, seconds !== undefined);
       source.connect(far);
       source.playbackRate.value = rate;
       this.shots.add(source);
@@ -421,11 +490,10 @@ export class Player {
         this.shots.delete(source);
       });
       if (seconds === undefined) return;
-      source.loop = true;
       cut(at + seconds);
     };
-    const buffer = this.bank.get(name, take, start);
-    if (buffer) start(buffer);
+    const made = this.bank.get(name, take, start);
+    if (made) start(made);
     if (who !== undefined) return;
     // Have the one after it ready in time.
     this.played(name, take);

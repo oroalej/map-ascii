@@ -72,7 +72,7 @@ for (const city of cities.filter((city) => city.hasMeta)) {
         expect(currentLayout, 'Served tiles must match this detail layout').toBe(true);
       }
       test.skip(!hasCredit || !currentLayout, 'Pinned tiles predate this detail layout');
-      const sources = page.getByRole('region', { name: 'Additional map sources' });
+      const sources = page.getByRole('region', { name: 'Map and sound sources' });
       await expect(sources).toBeHidden();
       await page.getByRole('button', { name: 'Sources', exact: true }).click();
       await expect(sources).toBeVisible();
