@@ -7,6 +7,11 @@ export const FESTIVE: readonly FestiveRow[] = [
   // The streets' processions and their Masses.
 
   // The parade.
+  ['parade-contingents', 'School contingents marching in step (simulated)', '@#@', 0xb9d78a],
+  ['parade-bands', 'Marching bands and majorettes (simulated)', '=@O', 0xffc22e],
+  ['parade-colors', 'Color guard with flags (simulated)', '@##', 0x5f86ff],
+  ['parade-spectators', 'Rope and small flags along the parade (simulated)', '-/-', 0xffd23f],
+  ['parade-stand', 'Reviewing stand (simulated)', '=h=', 0xf0f2ff],
 
   // The river's procession.
   ['river-candles', 'Candles on the river (simulated)', '~*~', 0xffb040],

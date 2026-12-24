@@ -7,7 +7,7 @@
  * membership as the formation advances. With a worker pool (`throng-pool.ts`), chunks are
  * classified and terrain-checked off the main thread, several at once.
  */
-import { localMetricProjection, PROCESSION_GEOMETRY, type ProcessionRoute } from '@atlas/shared';
+import { localMetricProjection, type ProcessionRoute } from '@atlas/shared';
 import type { GridPlacement } from '../grid';
 import type { TileId } from '../tiles';
 import { project, unproject, TILE_SIZE } from '../camera';
@@ -25,6 +25,7 @@ import { formationLayout } from './formation-layout';
 import { PROCESSION, routePolyline } from './procession';
 import { ProcessionGlyph } from './procession-glyphs';
 import { figureFit } from './people';
+import { STAND, type ReviewingStand } from './reviewing-stand';
 export const MAX_THRONG_CELLS = 16000;
 /** Lattice pitch of the zoom-independent crowd field, m. */
 export const THRONG_FIELD_PITCH_M = 1;
@@ -239,20 +240,27 @@ function classify(
   event: Exclude<ProcessionRoute, { kind: 'mass' | 'fluvial' }>,
   near: ReturnType<typeof nearest>,
   area: boolean,
-  blockWidth: number,
+  stand: ReviewingStand | undefined,
 ) {
   const segment = event.segments[near.segment];
   if (!segment) return area ? 1 : 0;
   const half = segment.width_m / 2,
     side = near.off > 0 ? 'left' : 'right';
+  // Those on the reviewing stand are drawn with it (festive/parade.ts).
+  if (
+    stand?.side === side &&
+    near.s > stand.from - 1 &&
+    near.s < stand.to + 1 &&
+    Math.abs(near.off) > half &&
+    Math.abs(near.off) < half + STAND.depth + 1
+  )
+    return 0;
   const verge = Math.max(streetSidewalks(segment)[side], segment.verge_m?.[side] ?? 0);
   return (
     (area || (Math.abs(near.off) > half && Math.abs(near.off) <= half + verge) ? 1 : 0) |
-    (Math.abs(near.off) <= half ? 2 : 0) |
-    (Math.abs(near.off) < blockWidth ? 4 : 0)
+    (Math.abs(near.off) <= half ? 2 : 0)
   );
 }
-const densityScratch: [number, number] = [0, 0];
 /**
  * Membership density of one street point `back` metres behind the formation's head. A
  * procession's crowd travels with the images: spectators gather ahead of the head, walk
@@ -263,9 +271,10 @@ export function movingDensity(
   back: number,
   flags: number,
   layout: ReturnType<typeof formationLayout> | undefined,
-  paint: number,
-): [number, number] {
+): number {
   const t = PROCESSION.throng;
+  // A parade has the street to itself: nobody stands where its contingents march.
+  if (event.kind === 'parade' && flags & 2) return 0;
   let density = 0;
   if (flags & 1)
     density =
@@ -281,28 +290,9 @@ export function movingDensity(
             ? t.stream
             : // Passed: most devotees have joined the stream, a few remain.
               Math.max(t.passed, t.tail - ((back - layout!.tail) / t.gather) * (t.tail - t.passed));
-  if (flags & 2) {
-    if (event.kind === 'procession' && back >= -layout!.leading && back <= layout!.tail)
-      density =
-        back <= Math.min(t.streamLength, layout!.tail) ? t.stream : Math.max(density, t.tail);
-    if (event.kind === 'parade' && flags & 4) {
-      let lo = 0,
-        hi = layout!.blocks.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (layout!.blocks[mid]!.back <= back) lo = mid + 1;
-        else hi = mid;
-      }
-      const block = layout!.blocks[lo - 1];
-      if (block && back <= block.back + block.length) {
-        density = 0.98;
-        paint = block.paint;
-      }
-    }
-  }
-  densityScratch[0] = density;
-  densityScratch[1] = paint;
-  return densityScratch;
+  if (flags & 2 && event.kind === 'procession' && back >= -layout!.leading && back <= layout!.tail)
+    density = back <= Math.min(t.streamLength, layout!.tail) ? t.stream : Math.max(density, t.tail);
+  return density;
 }
 
 type FieldChunk = {
@@ -500,10 +490,6 @@ function buildChunk(field: Field, index: number) {
   const street = event.kind === 'procession' || event.kind === 'parade';
   const route = event.kind === 'mass' ? undefined : routeIndex(event);
   const layout = street ? formationLayout(event) : undefined;
-  const blockWidth = layout
-    ? (((layout.blocks[0]?.columns ?? layout.columns) - 1) * PROCESSION_GEOMETRY.columnPitch) / 2 +
-      PROCESSION_GEOMETRY.person.width / 2
-    : 0;
   const facing =
     event.kind === 'mass'
       ? localMetricProjection(event.site.altar?.at ?? event.site.location)
@@ -533,7 +519,7 @@ function buildChunk(field: Field, index: number) {
       } else {
         const near = nearest(route!, point);
         if (street) {
-          bits |= classify(event, near, !!field.area?.has(i, j), blockWidth) << FLAG_SHIFT;
+          bits |= classify(event, near, !!field.area?.has(i, j), layout?.stand) << FLAG_SHIFT;
           chunk.along![k] = near.s;
           const h = route!.line.at(near.s);
           chunk.heading[k] = headingByte(h.hx, h.hy);
@@ -736,7 +722,6 @@ let visits = new Uint32Array(0);
 const bucketCounts = new Uint32Array(256);
 const bucketOffsets = new Uint32Array(256);
 const sortedCells: ThrongCell[] = [];
-const weights = new Float64Array(16);
 /** A detailed cell is admitted only where its corners share its centre's ground class. */
 const FINE_CORNERS = [
   [0.05, 0.05],
@@ -1138,54 +1123,29 @@ export function throng(
     if (col < left || col >= right || row < top || row >= bottom) continue;
     const hash = cells.hash[index]!,
       kind = cells.kind[index]!;
-    let density = 0,
-      paint = 3 + (hash % 8);
+    const paint = 3 + (hash % 8);
+    let density = 0;
     if (event.kind === 'mass') {
       // Stable cells drain outside-in as the Mass ends.
       if (massRamp < 1 && cells.dist[index]! / outer > massRamp) continue;
       density = PROCESSION.throng.mass;
     } else if (event.kind === 'fluvial') density = PROCESSION.throng.bank;
     else if (classes) {
-      weights.fill(0);
       let sum = 0,
         count = 0;
       for (let flags = 0; flags < 8; flags++) {
         const n = classes[index * 16 + flags]!;
         if (!n) continue;
-        const [w, p] = movingDensity(
-          event,
-          head - classes[index * 16 + flags + 8]! / n,
-          flags,
-          layout,
-          paint,
-        );
-        sum += w * n;
+        const along = classes[index * 16 + flags + 8]! / n;
+        sum += n * movingDensity(event, head - along, flags, layout);
         count += n;
-        weights[p]! += w * n;
       }
       density = sum / count;
-      let best = 0;
-      for (let p = 0; p < weights.length; p++)
-        if (weights[p]! > best) {
-          best = weights[p]!;
-          paint = p;
-        }
-    } else
-      [density, paint] = movingDensity(
-        event,
-        head - cells.s[index]!,
-        kind >>> FLAG_SHIFT,
-        layout,
-        paint,
-      );
+    } else density = movingDensity(event, head - cells.s[index]!, kind >>> FLAG_SHIFT, layout);
     if ((hash & 0xffff) / 65536 >= density) continue;
     const seated = !!(kind & SEATED) && !(kind & STANDING);
     let agent = cells.agents[index];
     if (!agent) agent = cells.agents[index] = crowdAgent(view, cells, index, event, paint, seated);
-    else if (agent.paint !== paint) {
-      agent.paint = paint;
-      if (agent.people) agent.people = [{ ...agent.people[0]!, paint }];
-    }
     let throngCell = cells.cells[index];
     if (!throngCell)
       throngCell = cells.cells[index] = {

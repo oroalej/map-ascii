@@ -19,7 +19,7 @@ import {
 
 /** Beats a minute for the band and for the boots behind it: quick time, one step a beat. */
 export const MARCH_TEMPO = 120;
-const BEAT = 60 / MARCH_TEMPO;
+export const BEAT = 60 / MARCH_TEMPO;
 
 /** One cycle of a brass instrument: played softly, and what blowing harder adds to it. */
 interface Brass {
@@ -28,7 +28,7 @@ interface Brass {
 }
 
 /** The levels of a horn's harmonics, soft and loud, as cycles to look up. */
-function brass(soft: readonly number[], loud: readonly number[]): Brass {
+export function brass(soft: readonly number[], loud: readonly number[]): Brass {
   const horn = { soft: new Float32Array(1025), edge: new Float32Array(1025) };
   loud.forEach((gain, h) => {
     const low = soft[h] ?? 0;
@@ -58,7 +58,7 @@ interface Player {
  * Adds a line `[note, beats, …]` (note 0 is a rest). The tongue starts each note a little flat and
  * too hard, it settles, and the louder it is at any moment the brighter it is.
  */
-function blow(
+export function blow(
   out: Float32Array,
   { soft, edge }: Brass,
   line: readonly number[],
@@ -212,13 +212,13 @@ const CYMBALS = [
 ];
 
 /** Calls `play` with each hit of a pattern: its time in seconds, its mark and its sixteenth. */
-function each(pattern: string, play: (time: number, mark: string, i: number) => void): void {
+export function each(pattern: string, play: (time: number, mark: string, i: number) => void): void {
   for (let i = 0; i < pattern.length; i++)
     if (pattern[i] !== '.') play((i * BEAT) / 4, pattern[i]!, i);
 }
 
 /** Three snare drums struck together, never quite at once. */
-function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
+export function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
   const hit = buffer(0.3);
   for (let player = 0; player < 3; player++) {
     const late = player * 0.004 * between(rand, 0.4, 1.4);
