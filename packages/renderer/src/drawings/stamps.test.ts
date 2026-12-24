@@ -48,7 +48,8 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.food) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.food && role !== Role.flash)
+      wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -114,6 +115,26 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
     expect(road).toEqual(lamps.map(([col, row]) => [col - 1, row, ':']));
     expect(having(lit, (role) => role === Role.tail || role === Role.tail + 1)).toEqual([]);
   }
+});
+
+it('lights its two front corners as its headlights blink, and the road right before them', () => {
+  for (const craft of ['car', 'jeepney', 'truck'] as const)
+    for (const size of sizes.slice(0, 3)) {
+      const plain = craftStamp(craft, 0, 0, size);
+      const lit = lamped(plain, 0, size[1] / size[0], { flash: true });
+      expectSound(lit);
+      const lamps = having(lit, (role) => role === Role.flash);
+      expect(lamps.length).toBeGreaterThan(0);
+      expect(lamps.length).toBeLessThanOrEqual(2);
+      expect(new Set(lamps.map(([, , glyph]) => glyph))).toEqual(new Set('*'));
+      const road = having(lit, (role) => role === Role.clear).filter(
+        ([, , glyph]) => glyph !== ' ',
+      );
+      expect(road).toEqual(lamps.map(([col, row]) => [col + 1, row, '+']));
+      // The rest of it is as it was.
+      const body = (stamp: Stamp) => having(stamp, (role) => role > Role.clear).length;
+      expect(body(lit)).toBe(body(plain));
+    }
 });
 
 it('keeps the load of a truck and the racks of a jeepney out of the way of their brake lamps', () => {

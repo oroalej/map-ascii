@@ -196,9 +196,11 @@ describe('live pedestrian readers', () => {
     expect(closed).toBe(true);
   });
   it.each([
-    ['brakes for whoever is out', 0.4, true],
-    ["drives on past whoever isn't, as nobody sees them", 0.9, false],
-  ])('%s, also where a city has emergency services', (_, rank, brakes) => {
+    ['brakes for whoever is out', 0.4, 1, true],
+    ["drives on past whoever isn't, as nobody sees them", 0.9, 1, false],
+    ['drives on past whoever a lower quality leaves out', 0.4, 0.3, false],
+    ['brakes for whoever a lower quality still draws', 0.1, 0.3, true],
+  ])('%s, also where a city has emergency services', (_, rank, crowd, brakes) => {
     const { world, life, view } = dispatchFixture();
     const at = life.placeSeed({ ...continuityMover(life, 1700), vehicle: 'car' }, 1700 - 200)!;
     const car = { ...at, speed: 8 * life.perMeter, v: 8 * life.perMeter, rank: 0 };
@@ -206,7 +208,8 @@ describe('live pedestrian readers', () => {
     life.movers.push(car, stands);
     let slowest = Infinity;
     for (let i = 0; i < 180; i++) {
-      world.visible(18, { ...activityLevels(1), person: 0.5 }, [0, 0], undefined, view.bounds);
+      const levels = { ...activityLevels(1), person: 0.5 };
+      world.visible(18, levels, [0, 0], undefined, view.bounds, crowd);
       world.step(1 / 30, undefined, 18, view.bounds);
       slowest = Math.min(slowest, car.v / life.perMeter);
     }

@@ -25,7 +25,7 @@ import { candleLamps } from './seasonal-candles';
 import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
 import { bloomExtractFragment } from '../bloom';
-import { BRAKE_GLOW } from './lamps';
+import { BRAKE_GLOW, FLASH, FLASH_BEAM } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
   const candle = { kind: 'season-candle' as const, at: [0, 0] as [number, number], seed: 91 };
@@ -485,6 +485,25 @@ describe('packBeams', () => {
     // Behind it, and past its reach: dark.
     expect(at(out, 2, 10)[0]).toBe(0);
     expect(at(out, Math.ceil(5.5 + 2 * (2 + BEAM.length)), 10)[0]).toBe(0);
+  });
+
+  it('throws it further and brighter while the headlights blink, and as ever between two blinks', () => {
+    const cast = (flash?: number) => {
+      const out = new Uint8Array(big.cols * big.rows * 4),
+        scratch = createConePackingScratch();
+      // The same car twice, so that its usual beam comes from the scratch.
+      for (let i = 0; i < 3; i++)
+        expect(packBeams(out.fill(0), big, [{ ...car(2), flash: i < 2 ? undefined : flash }], scratch)).toBe(1); // prettier-ignore
+      return out;
+    };
+    const [plain, lit, between] = [cast(), cast(0.1), cast(FLASH.on + 0.1)];
+    expect(between).toEqual(plain);
+    const past = Math.ceil(5.5 + 2 * (2 + BEAM.length)) + 2;
+    expect(at(plain, past, 10)[0]).toBe(0);
+    expect(at(lit, past, 10)[0]!).toBeGreaterThan(0);
+    expect(at(lit, 14, 10)[0]!).toBeGreaterThan(at(plain, 14, 10)[0]!);
+    expect(at(lit, 14, 10)[1]).toBe(lightByte(LampState.beam, FLASH_BEAM.seed));
+    expect([0, BRAKE_GLOW.seed, TORCH_LIGHT.seed]).not.toContain(FLASH_BEAM.seed);
   });
 
   it('casts none from parked vehicles, or when zoomed out', () => {

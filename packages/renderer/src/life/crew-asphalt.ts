@@ -30,29 +30,42 @@ export function crewWear(day: number, last = -Infinity, next = Infinity): number
   return Math.round(Math.max(faded, due) * STEPS) / STEPS;
 }
 
-/** What the crew of the day is at: `finished` for the day, or where it digs, and if that is closed. */
-export type CrewNow = { finished: boolean; digs?: Section | undefined; surfaced?: boolean };
+/**
+ * What the crew of the day is at: `finished` for the day, or where it digs, if that is closed, and
+ * how much of what it dug up has its new asphalt, 0-1.
+ */
+export type CrewNow = { finished: boolean; digs?: Section | undefined; surfaced?: number };
 
 /** The asphalt of a tile's crews on a day, as in `CrewAsphalt.patches`. */
 export function crewPatches(life: TileLife, day: number, now: CrewNow, rules: Rules): number[] {
   const out: number[] = [];
   const visits = visitsOf(life, day, rules);
+  const half = REPAIR_SITES.section / 2;
   let run: { first: Section; last: Section; wear: number } | undefined;
+  const put = (first: Section, last: Section, wear: number, from = -half, to = half) => {
+    const width = first.width / 2 - 2 * SEAM;
+    const end = (section: Section, along: number) =>
+      tileToLngLat(life.tile, spotIn(section, life, [PIT + along, SEAM + width / 2]));
+    out.push(...end(first, from), ...end(last, to), width, wear);
+  };
   const lay = () => {
-    if (!run || run.wear === GRAY) return;
-    const { first, last, wear } = run,
-      width = first.width / 2 - 2 * SEAM;
-    const end = (section: Section, by: number) => {
-      const spot = [PIT + (by * REPAIR_SITES.section) / 2, SEAM + width / 2] as const;
-      return tileToLngLat(life.tile, spotIn(section, life, spot));
-    };
-    out.push(...end(first, -1), ...end(last, 1), width, wear);
+    if (run && run.wear !== GRAY) put(run.first, run.last, run.wear);
+    run = undefined;
   };
   for (const section of sectionsIn(life)) {
     const days = visits.get(section) ?? [];
     const comes = days.findIndex((visit) => visit > day || (visit === day && !now.finished));
     const [last, next] = comes < 0 ? [days.at(-1)] : [days[comes - 1], days[comes]];
-    const wear = now.digs === section ? Number(!now.surfaced) : crewWear(day, last, next);
+    const { surfaced = 0 } = now;
+    if (now.digs === section && surfaced % 1) {
+      // It gets on from one end of the pit (road-repair.ts).
+      const on = (surfaced - 0.5) * section.dig;
+      lay();
+      put(section, section, 0, -half, on);
+      put(section, section, 1, on, half);
+      continue;
+    }
+    const wear = now.digs === section ? 1 - surfaced : crewWear(day, last, next);
     if (run?.wear === wear && run.last.row === section.row) run.last = section;
     else {
       lay();

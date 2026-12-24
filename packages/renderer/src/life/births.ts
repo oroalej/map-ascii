@@ -149,7 +149,10 @@ export type BirthContext = {
   count?: (event: ContinuityCounter) => void;
 };
 
-/** Replacement stock is inert until admitted; no background catch-up or population refill. */
+/**
+ * Replacement stock is inert until admitted; no background catch-up or population refill. Vehicles
+ * that drive out of what moves are made up for elsewhere (newcomers.ts).
+ */
 export function admitBirths(context: BirthContext, dt: number) {
   const view = context.view;
   const lives = context.lives

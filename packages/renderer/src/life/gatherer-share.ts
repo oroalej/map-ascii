@@ -12,8 +12,11 @@ export function gathererShare(
   levels?: Activity,
 ): number {
   // Whoever came out to a vendor, or to do something, is out, whatever the hour.
-  if (owner.buys || owner.sent) return 1;
-  return owner.seasonal
-    ? (levels?.season?.[owner.seasonal] ?? 0)
-    : (levels?.places[owner.place] ?? 1);
+  const drawn = levels?.drawn?.(owner) ?? 1;
+  if (owner.buys || owner.sent) return drawn;
+  return (
+    (owner.seasonal
+      ? (levels?.season?.[owner.seasonal] ?? 0)
+      : (levels?.places[owner.place] ?? 1)) * drawn
+  );
 }

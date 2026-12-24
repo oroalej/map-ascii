@@ -3,7 +3,14 @@ import { GRAY, PATCH_STRIDE, PAVEMENT, type CrewAsphalt } from '../pavement';
 import { lngLatToTile } from '../raster/tile-space';
 import { complete } from './cooperate';
 import { CrewStreets, crewWear } from './crew-asphalt';
-import { lookAround, repairSite, sectionsIn, type Section } from './road-repair-sites';
+import { PIT, spotIn } from './road-repair';
+import {
+  lookAround,
+  REPAIR_SITES,
+  repairSite,
+  sectionsIn,
+  type Section,
+} from './road-repair-sites';
 import type { TileLife } from './simulate';
 import { TILE, town, worldOf } from './testing/road-repair';
 
@@ -15,7 +22,7 @@ function streets({ look = true } = {}) {
   const { world, tiles } = worldOf(life);
   if (look) complete(lookAround(life));
   /** What the crews say of themselves. */
-  const crew = { finished: false, surfaced: false, digs: undefined as Section | undefined };
+  const crew = { finished: false, surfaced: 0, digs: undefined as Section | undefined };
   const all = new CrewStreets(config, world, {
     ...{ digging: () => crew.digs },
     get finished() {
@@ -39,6 +46,8 @@ const patchesOf = ({ patches }: CrewAsphalt) =>
     const [from, to] = [lngLatToTile(TILE, west!, south!), lngLatToTile(TILE, east!, north!)];
     return { from, to, width: width!, wear: wear! };
   });
+/** The middle of a pit. */
+const spotted = (digs: Section, life: TileLife) => ({ ...digs, ...spotIn(digs, life, [PIT, 0]) });
 const siteOn = (life: TileLife, day: number) => repairSite(life, day, 1, { routes: [] })!.section;
 /** How worn it is in the middle of where they dig: gray where there is no patch. */
 const wearAt = (asphalt: CrewAsphalt, { x, y, hx }: Section, { perMeter }: TileLife) =>
@@ -87,7 +96,16 @@ describe('the asphalt of the crews', () => {
     const { life, on } = streets();
     const digs = siteOn(life, DAY);
     expect(wearAt(on(DAY, { digs })!, digs, life)).toBe(1);
-    expect(wearAt(on(DAY, { surfaced: true })!, digs, life)).toBe(0);
+    // It gets on from one end of the pit to the other.
+    const half = patchesOf(on(DAY, { surfaced: 0.5 })!);
+    const { x, y, hx, hy } = spotted(digs, life);
+    const along = (at: { x: number; y: number }) => ((at.x - x) * hx + (at.y - y) * hy) / life.perMeter; // prettier-ignore
+    const parts = half
+      .map(({ from, to, wear }) => [along(from), along(to), wear] as const)
+      .filter(([from, to]) => Math.abs(from) < 0.01 !== Math.abs(to) < 0.01)
+      .filter(([from, to]) => Math.abs(to - from) < REPAIR_SITES.section / 2 + 0.01);
+    expect(parts.map(([from, to, wear]) => [Math.round(from), Math.round(to), wear])).toEqual([[-4, 0, 0], [0, 4, 1]]); // prettier-ignore
+    expect(wearAt(on(DAY, { surfaced: 1 })!, digs, life)).toBe(0);
   });
 
   it('is laid over the whole of the lane they dug up, and nowhere twice', () => {

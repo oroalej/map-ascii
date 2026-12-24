@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANE, SWING, TIGHT } from './config';
+import { LANE, SWING, TIGHT, activityLevels } from './config';
 import { LifeLine } from './geometry';
 import { BRAKE } from './lamps';
 import { settleFrom } from './motion';
@@ -190,19 +190,52 @@ describe('the way vehicles move', () => {
     },
   );
 
-  it('leaves nobody on top of another where the street goes out of sight', () => {
-    const { world, life } = streetWorld(streetGeometry({ width: 8, ends: [-200, 200] }));
-    const cars = [0, 1, 2, 3].map((i) => driver(life, 'car', -100 + 14 * i, 1, 9));
-    life.movers.push(...cars);
-    // What the view shows ends in the middle; everything stands from 100 m after that on.
+  it('lets one drive in for each that drives out, all of it out of sight', () => {
+    const { world, life } = streetWorld(streetGeometry({ width: 8, ends: [-290, 290] }));
+    const first = [0, 1, 2, 3].map((i) => driver(life, 'car', 30 + 14 * i, 1, 9));
+    life.movers.push(...first);
+    // What the view shows; everything stands from 100 m around it on.
     const [west, south] = place(-150, 60),
-      [east, north] = place(0, -60);
-    for (let i = 0; i < 30 * 30; i++) stepStreet(world, 1 / 30, [west, south, east, north]);
-    const left = cars.filter((m) => life.movers.includes(m));
-    expect(left.length).toBeGreaterThan(0);
-    for (const a of left)
-      for (const b of left)
-        if (a !== b) expect(Math.abs(placeOf(life, a).x - placeOf(life, b).x)).toBeGreaterThan(5);
+      [east, north] = place(150, -60);
+    const known = new Set(life.movers);
+    let least = Infinity;
+    for (let i = 0; i < 60 * 30; i++) {
+      stepStreet(world, 1 / 30, [west, south, east, north]);
+      const there = life.movers.map((m) => ({ m, ...placeOf(life, m) }));
+      least = Math.min(least, there.length);
+      for (const { m, x } of there) {
+        if (!known.has(m)) expect(Math.abs(x)).toBeGreaterThan(180);
+        expect(Math.abs(x)).toBeLessThan(251);
+        known.add(m);
+      }
+      for (const a of there)
+        for (const b of there)
+          if (a !== b && Math.abs(a.y - b.y) < 2) expect(Math.abs(a.x - b.x)).toBeGreaterThan(4.5);
+    }
+    expect(first.some((m) => life.movers.includes(m))).toBe(false);
+    expect(least).toBeGreaterThanOrEqual(3);
+    expect(life.movers).toHaveLength(4);
+  });
+
+  it('lets nobody show up on top of another as the quality goes up', () => {
+    const { world, life, center } = streetWorld(streetGeometry({ width: 8, ends: [-200, 200] }));
+    const step = (crowd: number) => {
+      world.visible(18, activityLevels(1), center, undefined, undefined, crowd);
+      stepStreet(world, 1 / 30);
+    };
+    // Those with a higher rank stand unseen at the lower quality, and whoever is drawn drives on.
+    const rank = 0.5 * activityLevels(1).vehicle,
+      under = driver(life, 'car', 0, 1, 9, { rank }),
+      clear = driver(life, 'car', 60, 1, 9, { rank }),
+      seen = driver(life, 'car', -20, 1, 9);
+    life.movers.push(under, clear, seen);
+    for (let i = 0; i < 300 && placeOf(life, seen).x < 0; i++) step(0.3);
+    expect(placeOf(life, seen).x).toBeGreaterThanOrEqual(0);
+    expect(placeOf(life, under).x).toBeCloseTo(0, 5);
+    step(1);
+    expect(life.movers).toContain(seen);
+    expect(life.movers).toContain(clear);
+    expect(life.movers).not.toContain(under);
   });
 
   it('brakes evenly for a stop it sees late', () => {

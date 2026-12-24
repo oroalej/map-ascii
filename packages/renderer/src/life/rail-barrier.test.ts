@@ -75,6 +75,47 @@ describe('crossing barriers', () => {
     }
   });
 
+  it('comes down from the right of whoever waits, after a moment of blinking, and goes up faster', () => {
+    const { world, life, crossing } = setup();
+    const { blinks, lowers, lifts } = RAIL_CROSSING;
+    /** How long they are, m, and that they keep the same end. */
+    const long = () => {
+      const all = barriers(world).map((agent) =>
+        agent.line!.points.map(([lng, lat]) => lngLatToTile(tile, lng, lat)),
+      );
+      for (const [a] of all) expect((a!.x - 2048) * (a!.y - 2048)).toBeGreaterThan(0);
+      return all.map(([a, b]) => Math.abs(a!.x - b!.x) / pm);
+    };
+    const sweep = (seconds: number) => {
+      for (let t = 0; t < seconds - 1e-6; t += 0.05) life.railCrossings.sweep(0.05);
+    };
+    const whole = 12 + 2 * RAIL_CROSSING.barrierOverhang;
+    sweep(1);
+    expect(long()).toEqual([]);
+    crossing.closed = true;
+    sweep(blinks);
+    for (const far of long()) expect(far).toBeCloseTo(0, 1);
+    sweep(lowers / 2);
+    const [half] = long();
+    expect(half).toBeGreaterThan(whole / 2);
+    expect(half).toBeLessThan(whole * 0.9);
+    sweep(lowers);
+    for (const far of long()) expect(far).toBeCloseTo(whole, 1);
+    crossing.closed = false;
+    sweep(lowers / lifts);
+    for (const far of long()) expect(far).toBeLessThan(0.5);
+    sweep(blinks);
+    expect(long()).toEqual([]);
+  });
+
+  it('is down already where it is closed from the start', () => {
+    const { world, life, crossing } = setup();
+    crossing.closed = true;
+    const before = barriers(world);
+    life.railCrossings.sweep(0.05);
+    expect(barriers(world)).toEqual(before);
+  });
+
   it('swaps red and white every half second of the life clock', () => {
     const { world, crossing } = setup();
     crossing.closed = true;
