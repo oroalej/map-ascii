@@ -122,7 +122,10 @@ describe('how it moves', () => {
     const [heat, burnt] = [0.4, 0.2];
     const place = [3, -2] as const;
     const at = (since: number, did: 'bursts' | 'cracks' = 'cracks') =>
-      flames({ heat, burnt, broke: { did, at: 40, place }, age: 40 + since }, { lean: [0, 0] });
+      flames(
+        { heat, burnt, broke: { did, at: 40, place, nth: 0 }, age: 40 + since },
+        { lean: [0, 0] },
+      );
     const count = (all: All) => away(all).length;
     expect(count(flames({ heat, burnt }))).toBe(0);
     expect(count(at(0.5))).toBeGreaterThan(5);
@@ -153,10 +156,10 @@ describe('how safe it is', () => {
         if (heat <= 0 && time > 8) blaze.out = (blaze.out ?? 0) + dt;
         for (const at of [3, 9])
           if (time >= at && (blaze.broke?.at ?? 0) < at)
-            blaze.broke = { did: at < 5 ? 'bursts' : 'cracks', at, place: [2, 1.5] };
+            blaze.broke = { did: at < 5 ? 'bursts' : 'cracks', at, place: [2, 1.5], nth: 0 };
         const lean = [0.7 * Math.cos(time / 9), 0.7 * Math.sin(time / 9)] as const;
         const { all } = seenOf([drawAshes, drawFlames], blaze, { zoom, time, night, lean });
-        const marks = new Map(all.map(({ col, row, color, glows }) => [`${col} ${row}`, luminance(color) * (night && !glows ? 0.2 : 1)])); // prettier-ignore
+        const marks = new Map(all.map(({ col, row, color, glows }) => [`${col} ${row}`, luminance(color) * (night && !glows ? 0.5 : 1)])); // prettier-ignore
         for (const at of marks.keys())
           if (!places.has(at)) places.set(at, { up: false, edge: 0.05, ups: [] });
         for (const [at, place] of places) {

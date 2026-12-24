@@ -3,6 +3,7 @@
  * and water never lie over each other in one box. Places are characters from the middle of the house.
  */
 import { between } from '../touch/ink';
+import type { Meters } from '../life/sky';
 import type { Pen } from '../touch/touches';
 
 /** So much of the way from one color to another, 0xRRGGBB. */
@@ -14,7 +15,6 @@ export const mixed = (from: number, to: number, share: number) =>
 
 /** Which of two goes over the other. `pall`: the smoke over the far side of the house, flames and all. */
 export const Over = { ash: 0, ember: 1, smoke: 2, flame: 3, pall: 4, steam: 5, water: 6, spark: 7 } as const; // prettier-ignore
-export type Over = (typeof Over)[keyof typeof Over];
 
 export type Mark = {
   col: number;
@@ -22,11 +22,14 @@ export type Mark = {
   glyph: string;
   color: number;
   glows: boolean;
-  over: Over;
+  /** One of `Over`, and up to 1 more of what lies over others of its kind. */
+  over: number;
 };
 
 export class Cells {
-  private readonly marks = new Map<number, Mark>();
+  private marks = new Map<number, Mark>();
+  /** How many characters its middle is from that of what it is `beside`. */
+  private off: readonly [cols: number, rows: number] = [0, 0];
   /** `sees`: whether a place is on the screen, with a little to spare. */
   constructor(
     readonly wide: number,
@@ -35,15 +38,22 @@ export class Cells {
   ) {}
 
   /** Puts a character there, `glows` if it shines by itself in the dark, unless something lies over it. */
-  set(col: number, row: number, glyph: string, color: number, over: Over, glows = false) {
-    if (!this.sees(col, row)) return;
+  set(here: number, there: number, glyph: string, color: number, over: number, glows = false) {
+    if (!this.sees(here, there)) return;
+    const [col, row] = [here + this.off[0], there + this.off[1]];
     const key = (row + 4096) * 8192 + col + 4096;
-    const there = this.marks.get(key);
-    if (there && there.over > over) return;
+    if ((this.marks.get(key)?.over ?? -1) > over) return;
     this.marks.set(key, { col, row, glyph, color, glows, over });
   }
   at(col: number, row: number): Readonly<Mark> | undefined {
-    return this.marks.get((row + 4096) * 8192 + col + 4096);
+    const [cols, rows] = this.off;
+    return this.marks.get((row + rows + 4096) * 8192 + col + cols + 4096);
+  }
+  /** The same characters for another house, counted from its middle, so many m east and south. */
+  beside([east, south]: Meters): Cells {
+    const off = [Math.round(east / this.wide), Math.round(south / this.tall)] as const;
+    const sees = (col: number, row: number) => this.sees(col + off[0], row + off[1]);
+    return Object.assign(new Cells(this.wide, this.tall, sees), { marks: this.marks, off });
   }
   get size() {
     return this.marks.size;
@@ -76,7 +86,7 @@ const lightOf = ({ glyph, color, glows }: Mark, night: number) =>
     : (0.2126 * LIGHT[(color >> 16) & 255]! +
         0.7152 * LIGHT[(color >> 8) & 255]! +
         0.0722 * LIGHT[color & 255]!) *
-      (glows ? 1 : 1 - 0.8 * night);
+      (glows ? 1 : 1 - 0.5 * night);
 
 /** What is known of a place: what it shows, in which frame, and since its last turn how bright or dark it got. */
 type Place = { put: Mark; frame: number; up: boolean; edge: number; rises: [number, number] };

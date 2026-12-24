@@ -28,6 +28,8 @@ const SMOKE = {
   sway: 0.45,
   /** How much a gust tears one of them along, against the others. */
   feels: [0.82, 1.18],
+  /** A wind faster than that, m/s, tears it: the faster, the thinner. */
+  tears: 2.6,
   /** The last wisps come from the wet ruin for so long, s. */
   wisps: 65,
   /** How much higher it is for each m it went. */
@@ -131,6 +133,7 @@ export class Smoke {
     const { heat, wet, age, out = -1 } = blaze;
     const [east, south] = blow(blaze.seat);
     const speed = Math.hypot(east, south) || 1;
+    const torn = Math.min(1, (SMOKE.tears / speed) ** 0.8);
     const smokes = out < 0 ? Math.min(1, age / 2) : 1 - out / SMOKE.wisps;
     // A drizzle alone hardly makes any.
     const steams = clamp(1.4 * wet - 0.3) * (out < 0 ? Math.min(1, 4 * heat) : 1);
@@ -139,7 +142,7 @@ export class Smoke {
       this.due[i]! += dt * aging(i > 0, heat, speed) * SMOKE.heads[i]!;
       while (this.due[i]! > 1) {
         this.due[i]! -= 1;
-        this.send(blaze, i > 0, strength, [east / speed, south / speed]);
+        this.send(blaze, i > 0, strength * torn, [east / speed, south / speed]);
       }
     });
     const ease = 1 - Math.exp(-dt / SMOKE.soon);
@@ -323,13 +326,14 @@ export class Smoke {
         const shade = Math.round(bright * (SHADES - 1));
         const close = night > 0 ? Math.max(0, Math.ceil(8 - (8 * Math.sqrt(x * x + y * y)) / lit)) : 0; // prettier-ignore
         const key = (i * SHADES + shade) * 9 + close;
+        const along = x * east + y * south;
         marks.push({
           col,
           row,
           glyph: glyphs[Math.floor(share * glyphs.length * 0.999)]!,
           color: (known[key] ||= paint(i, shade, close)),
-          // The far side of the house is under it, flames and all.
-          over: dense > 0.6 && x * east + y * south > hides ? Over.pall : Over.smoke,
+          // The far side of the house is under it, flames and all; and thin smoke under dense.
+          over: (dense > 0.6 && along > hides && along < 4 * hides ? Over.pall : Over.smoke) + 0.9 * dense, // prettier-ignore
           glows: close > 0,
         });
       }

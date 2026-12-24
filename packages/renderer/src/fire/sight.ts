@@ -33,7 +33,8 @@ export const SEEN = {
 
 export class FireSight implements Sight {
   places: readonly SoundingPlace[] = [];
-  private readonly smoke = new Smoke();
+  /** One for each house, by where they are among them. */
+  private smokes: Smoke[] = [];
   private calm = new Calm();
   private of: number | undefined;
   /** Life's clock at the last frame, and whether there was anything to be seen in it. */
@@ -42,10 +43,11 @@ export class FireSight implements Sight {
   /** The water that ran off it, on the side they stand on. */
   private pool: Laid['pool'] = { at: [0, 0], share: 0 };
 
-  constructor(private readonly fires: Pick<Fires, 'blaze'>) {}
+  constructor(private readonly fires: Pick<Fires, 'blazes'>) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
-    const { blaze } = this.fires;
+    const { blazes } = this.fires;
+    const [blaze] = blazes;
     if (!blaze) return (this.clear(), []);
     const { time, wind, night, camera, bounds, anchor, gustOffset, agents } = scene;
     if (this.of !== blaze.id) {
@@ -63,7 +65,7 @@ export class FireSight implements Sight {
     };
     const hoses = agents.flatMap(({ hose }) => (hose ? [hose] : []));
     const running = hoses.filter((hose) => hose.to);
-    this.listen(blaze, running);
+    this.listen(blazes, running);
     const [left, top] = off([bounds[0], bounds[3]]);
     const [right, bottom] = off([bounds[2], bounds[1]]);
     const { beside } = SEEN;
@@ -73,10 +75,13 @@ export class FireSight implements Sight {
     const { dir = [0.8, -0.6], strength = 0 } = wind ?? {};
     const gustOver = ([east, south]: Meters) =>
       wind ? gustAt([here[0] + east, here[1] + south], gustOffset, dir) : 0;
-    this.smoke.step(blaze, dt, (place) => {
-      const speed = SEEN.air + SEEN.wind * strength + SEEN.gust * gustOver(place);
-      return [dir[0] * speed, dir[1] * speed];
-    });
+    const asides = blazes.map(({ house }) => off(house.at));
+    asides.forEach(([east, south], i) =>
+      (this.smokes[i] ??= new Smoke()).step(blazes[i]!, dt, ([x, y]) => {
+        const speed = SEEN.air + SEEN.wind * strength + SEEN.gust * gustOver([x + east, y + south]);
+        return [dir[0] * speed, dir[1] * speed];
+      }),
+    );
     const streams = running.map((hose): Stream => ({ from: off(hose.way.at(-1)!), to: off(hose.to!) })); // prettier-ignore
     const { pool } = this;
     // It stays where it began, whoever else comes with a hose.
@@ -107,9 +112,12 @@ export class FireSight implements Sight {
         ...{ id: 1, layer: 'over' },
         draw: (pen) => {
           const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall));
-          if (camera.zoom >= SEEN.roof) drawAshes(cells, blaze, view);
-          drawFlames(cells, blaze, view);
-          this.smoke.draw(cells, blaze, view);
+          blazes.forEach((one, i) => {
+            const its = i ? cells.beside(asides[i]!) : cells;
+            if (camera.zoom >= SEEN.roof) drawAshes(its, one, view);
+            drawFlames(its, one, view);
+            this.smokes[i]!.draw(its, one, view);
+          });
           drawJets(cells, streams, view);
           cells.draw(pen, this.calm, time, ground);
         },
@@ -118,26 +126,28 @@ export class FireSight implements Sight {
   }
 
   /** What is to be heard of it, in view or not. */
-  private listen({ house, heat, wet }: Blaze, running: readonly Hose[]) {
+  private listen(blazes: readonly Blaze[], running: readonly Hose[]) {
     const from = (kind: SoundingPlace['kind'], [lng, lat]: LngLat, force: number) => ({ kind, lng, lat, force }); // prettier-ignore
     this.places = [
-      ...(heat > 0.05 ? [from('fire', house.at, heat)] : []),
+      ...blazes.flatMap(({ house, heat }) => (heat > 0.05 ? [from('fire', house.at, heat)] : [])),
       ...running.flatMap(({ way }) => [from('hose', way.at(-1)!, 1), from('pump', way[0]!, 1)]),
       // It only hisses while there is something hot left.
-      ...(wet > 0.1 ? [from('steam', house.at, wet)] : []),
+      ...blazes.flatMap(({ house, wet }) => (wet > 0.1 ? [from('steam', house.at, wet)] : [])),
     ];
   }
 
   labelAt(at: LngLat, wide: number) {
-    const { blaze } = this.fires;
-    if (!blaze || !this.shows || blaze.faded > 0.5) return undefined;
-    const [east, north] = localMetricProjection(blaze.house.at).to(at);
-    // The roof alone, where the smoke comes from: the wind has the rest of it over other houses.
-    if (Math.hypot(east, north) > Math.sqrt(blaze.house.area) / 2 + wide) return undefined;
-    return blaze.out === undefined ? 'House on fire (simulated)' : 'Burnt roof (simulated)';
+    if (!this.shows) return undefined;
+    const there = this.fires.blazes.find(({ house, faded }) => {
+      const [east, north] = localMetricProjection(house.at).to(at);
+      // The roof alone, where the smoke comes from: the wind has the rest of it over other houses.
+      return faded <= 0.5 && Math.hypot(east, north) <= Math.sqrt(house.area) / 2 + wide;
+    });
+    if (!there) return undefined;
+    return there.out === undefined ? 'House on fire (simulated)' : 'Burnt roof (simulated)';
   }
   clear() {
-    this.smoke.clear();
+    this.smokes = [];
     this.calm = new Calm();
     this.places = [];
     this.of = undefined;

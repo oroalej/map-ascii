@@ -2,11 +2,11 @@
 import type { Meters } from '../life/sky';
 import { sample } from '../life/random';
 import { noise } from '../scenes/noise';
-import { leanOf } from '../scenes/stage';
 import { strokes } from '../storm/wire';
 import { between } from '../touch/ink';
 import type { Stream } from './blaze';
 import { mixed, Over, type Cells } from './cells';
+import { leanOf } from './roof';
 import type { View } from './view';
 
 export const WATER = {

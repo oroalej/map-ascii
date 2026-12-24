@@ -86,7 +86,7 @@ describe('Smoke', () => {
       const there = marks.filter((_, i) => along[i]! >= from * long && along[i]! < to * long);
       return there.filter(({ glyph }) => '@8&%'.includes(glyph)).length / there.length;
     };
-    expect(dense(0.1, 0.4)).toBeGreaterThan(0.6);
+    expect(dense(0.1, 0.4)).toBeGreaterThan(0.5);
     expect(dense(0.8, 1)).toBeLessThan(0.35);
   });
 
@@ -166,7 +166,7 @@ describe('Smoke', () => {
       burn({ wide, night, blow: [wind, -0.4 * wind] }, [30, 48], (cells, now) => {
         const marks = new Map<string, number>();
         const mark: Pen['mark'] = (_, col, row, color, glows) => {
-          const light = luminance(color) * (night && !glows ? 0.2 : 1);
+          const light = luminance(color) * (night && !glows ? 0.5 : 1);
           marks.set(`${col} ${row}`, light);
           shown++;
           if (cells.at(col, row)!.color !== color) held++;

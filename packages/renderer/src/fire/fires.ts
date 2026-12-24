@@ -1,6 +1,7 @@
 /**
  * The house fires (SPEC.md §4 "House fires"): now and then a small house in view begins to smoke,
- * bursts into flames, and burns until the fire trucks (life/fire-crew.ts) have put it out. Which house
+ * bursts into flames, and burns until the fire trucks (life/fire-crew.ts) have put it out. The wind
+ * fans it and may carry it to the next house (fire/spread.ts), and rain helps against it. Which house
  * and when is hashed, never drawn at random. Its flames, smoke and water are drawn by fire/sight.ts.
  */
 import { HAPPENING_ZOOM, localMetricProjection } from '@atlas/shared';
@@ -11,6 +12,7 @@ import type { Meters } from '../life/sky';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import type { Blaze, Break, FireLight, House, LngLat } from './blaze';
+import { fanOf, nextTo, SPREADS, warms, type Gale, type Next } from './spread';
 
 /** Seconds are Life's own: they stand still while nobody watches. */
 export const FIRES = {
@@ -30,19 +32,26 @@ export const FIRES = {
   /** How many houses it asks about, as many have no street a truck gets into, and how long the simulation has to say so, s. */
   tries: 24,
   asks: 3,
-  /** It only smokes for so long, and then takes so long to its worst if nobody does anything. */
+  /** It only smokes for so long, and a house that catches it from another so long; and then it takes so long to its worst in still air if nobody does anything. */
   smokes: 7,
-  grows: 24,
-  /**
-   * All the water there can be puts out the worst of it in so many s; and a downpour counts so much:
-   * with the neighbors' buckets it no more than holds the fire, or there were none left for the trucks.
-   */
+  catches: 3,
+  grows: 30,
+  /** In still air it grows and eats as it does, and in a hard wind so many times faster. */
+  fans: [1, 1.7],
+  /** All the water there can be puts out the worst of it in so many s. */
   dies: 26,
-  rain: 0.09,
+  /**
+   * A downpour slows it down by so much, and counts as so much water. But it only gets at the flames
+   * that stand out over the roof, so hot, until so much of that is gone, or the hoses are at it.
+   */
+  damps: 0.4,
+  rain: 0.4,
+  stands: [0.35, 0.65],
+  opens: [0.15, 0.4],
   /** Less water than that only keeps it from growing. */
   holds: 0.25,
   /** By itself it eats up the whole roof in so many s, at its worst, and then goes out in so many. */
-  eats: 120,
+  eats: 150,
   starves: 20,
   /** How fast it gets wet, and dry again once it is out, s. */
   wets: 5,
@@ -82,8 +91,9 @@ export type FireScene = {
   lively: boolean;
   open: boolean;
   quiet: boolean;
-  /** How hard it rains, 0-1. */
+  /** How hard it rains, 0-1, and how it blows. */
   rain: number;
+  wind?: Gale | undefined;
   receipt?: FireReceipt | undefined;
 };
 /** What it needs of the map. */
@@ -108,7 +118,10 @@ type Plan = {
 export class Fires {
   /** What the simulation is told, if anything. */
   call: FireCall | undefined;
-  blaze: Blaze | undefined;
+  /** The house where it began, and those that caught it from there. */
+  blazes: Blaze[] = [];
+  /** Those round each of them that could be next. */
+  private readonly nexts = new Map<Blaze, Next[]>();
   private plan: Plan | undefined;
   /** The visitor wants one, near there. */
   private wish: LngLat | undefined;
@@ -123,22 +136,36 @@ export class Fires {
   /** When it went out, and whether they have all gone home since. */
   private ended: number | undefined;
   private home = false;
-  /** When its sign shows next, and how much of it has broken. */
+  /** When its sign shows next. */
   private signs = 0;
-  private broken = 0;
 
   constructor(private readonly grid: FireGrid) {}
 
+  /** The house where it began. */
+  get blaze(): Blaze | undefined {
+    return this.blazes[0];
+  }
   /** Whether something burns now. */
   get burning() {
-    return !!this.blaze && this.blaze.out === undefined;
+    return this.blazes.some(({ out }) => out === undefined);
   }
-  /** What it shines on. */
+  /** What it shines on: one light for all of them. */
   get light(): FireLight | undefined {
-    const { blaze } = this;
-    if (!blaze || blaze.heat < 0.04) return undefined;
-    const strength = Math.min(1, 0.35 + 0.75 * blaze.heat);
-    return { at: blaze.house.at, reach: between(FIRES.shines, blaze.heat), strength };
+    const hot = this.blazes.filter(({ heat }) => heat >= 0.02);
+    if (!hot.length) return undefined;
+    const heat = Math.max(...hot.map((blaze) => blaze.heat));
+    const strength = Math.min(1, 4 * heat, 0.35 + 0.75 * heat);
+    let { at } = hot[0]!.house;
+    let wide = 0;
+    if (hot.length > 1) {
+      const { to, from } = localMetricProjection(at);
+      const all = hot.reduce((sum, blaze) => sum + blaze.heat, 0);
+      const places = hot.map(({ house }) => to(house.at));
+      const mid = [0, 1].map((axis) => places.reduce((sum, place, i) => sum + (place[axis]! * hot[i]!.heat) / all, 0)); // prettier-ignore
+      wide = Math.max(...places.map(([x, y]) => Math.hypot(x - mid[0]!, y - mid[1]!)));
+      at = from([mid[0]!, mid[1]!]);
+    }
+    return { at, reach: between(FIRES.shines, heat) + wide, strength };
   }
 
   /** The visitor wants to see one, near the middle of the view. Whether there can be one now. */
@@ -190,13 +217,13 @@ export class Fires {
   }
 
   /** Asks about one house after the other whether a truck could get near, and lights the first where one could. */
-  private scout({ time, bounds, receipt }: FireScene) {
+  private scout({ time, bounds, receipt, wind }: FireScene) {
     const plan = (this.plan ??= { houses: this.housesIn(bounds) });
     const { asked, houses } = plan;
     if (asked) {
       const state = receipt?.id === asked.id ? receipt.state : undefined;
       if (!state && time - asked.since < FIRES.asks) return;
-      if (state !== 'refused') return this.light_(asked.house, time);
+      if (state !== 'refused') return this.begin(asked.house, time, wind);
     }
     const house = houses.shift();
     if (house) {
@@ -204,7 +231,7 @@ export class Fires {
       const id = --this.asks;
       plan.asked = { house, id, since: time };
       this.call = { id, ...placed(house), scout: true, age: 0, heat: 0 };
-    } else if (plan.any && this.wish) this.light_(plan.any, time);
+    } else if (plan.any && this.wish) this.begin(plan.any, time, wind);
     else {
       if (this.wish) this.grid.report(false);
       this.call = this.plan = this.wish = undefined;
@@ -229,83 +256,132 @@ export class Fires {
     return [...houses].sort((a, b) => order.get(a)! - order.get(b)!).slice(0, FIRES.tries);
   }
 
-  private light_(house: House, time: number) {
+  private begin(house: House, time: number, wind: Gale | undefined) {
     this.call = this.plan = this.wish = undefined;
     this.count++;
     const seed = Math.floor(2 ** 31 * this.chance(2));
-    this.blaze = {
-      id: this.count,
-      house,
-      seed,
-      seat: within(house, seed, 11),
-      ...{ age: 0, heat: 0, wet: 0, burnt: 0, faded: 0 },
-    };
+    this.catch({ id: this.count, house, seed, seat: within(house, seed, 11), age: 0 }, wind);
     this.seen = time;
     this.ended = undefined;
     this.home = false;
-    this.signs = this.broken = 0;
+    this.signs = 0;
     this.grid.report(true);
   }
+  /** One more burns. The wind of that moment decides which way it eats through the roof. */
+  private catch(of: Pick<Blaze, 'id' | 'house' | 'seed' | 'seat' | 'age'>, wind: Gale | undefined) {
+    const [fan, [x, y]] = [fanOf(wind), wind?.dir ?? [0, 0]];
+    const blaze = {
+      ...of,
+      fanned: [x * fan, y * fan] as const,
+      heat: 0,
+      wet: 0,
+      burnt: 0,
+      faded: 0,
+    };
+    this.blazes.push(blaze);
+    const { from } = localMetricProjection(of.house.at);
+    const [west, south] = from([-SPREADS.near, -SPREADS.near]);
+    const [east, north] = from([SPREADS.near, SPREADS.near]);
+    this.nexts.set(blaze, nextTo(of.house, this.grid.houses([west, south, east, north])));
+  }
 
-  private burn(blaze: Blaze, dt: number, { time, bounds, rain, receipt }: FireScene) {
-    const { at } = blaze.house;
+  private burn(first: Blaze, dt: number, scene: FireScene) {
+    const { time, bounds, receipt } = scene;
+    const { at } = first.house;
     const [west, south, east, north] = bounds;
     const inView = at[0] >= west && at[0] <= east && at[1] >= south && at[1] <= north;
     if (inView) this.seen = time;
     else if (time - this.seen > FIRES.away) return this.rest(time);
-    const answer = receipt?.id === blaze.id ? receipt : undefined;
-    blaze.age += dt;
-    if (blaze.out === undefined) {
-      const water = Math.min(1, (answer?.water ?? 0) + FIRES.rain * rain);
-      const starved = blaze.burnt >= 1;
-      if (blaze.age > FIRES.smokes) {
-        const grows = starved
-          ? -1 / FIRES.starves
-          : water < FIRES.holds
-            ? (1 - water / FIRES.holds) / FIRES.grows
-            : -(water - FIRES.holds) / (1 - FIRES.holds) / FIRES.dies;
-        blaze.heat = Math.min(1, Math.max(0, blaze.heat + dt * grows));
-        blaze.burnt = Math.min(1, blaze.burnt + (dt * blaze.heat) / FIRES.eats);
-        // The first flame takes hold of something.
-        blaze.burnt = Math.max(blaze.burnt, Math.min(0.12, 0.01 * (blaze.age - FIRES.smokes)));
-      }
-      blaze.wet += (water - blaze.wet) * Math.min(1, dt / FIRES.wets);
-      if (blaze.heat <= 0 && blaze.age > FIRES.smokes + 4) {
-        blaze.out = 0;
-        this.ended = time;
-        this.grid.report(false);
-      } else this.tell(blaze);
-    } else {
-      blaze.out += dt;
-      blaze.wet *= Math.exp(-dt / FIRES.dries);
-      blaze.faded = Math.min(1, Math.max(0, (blaze.out - FIRES.stays) / FIRES.fades));
+    const answer = receipt?.id === first.id ? receipt : undefined;
+    this.blazes.forEach((blaze, i) => {
+      if (blaze.out === undefined) this.feed(blaze, dt, scene, answer?.water[i] ?? 0);
+      else this.cool(blaze, dt);
+    });
+    this.spread(dt, scene);
+    if (this.burning) this.sign(first);
+    else if (this.ended === undefined) {
+      this.ended = time;
+      this.grid.report(false);
     }
-    this.home ||= blaze.out !== undefined && (answer?.state === 'gone' || blaze.out > FIRES.leaves);
-    if (blaze.faded >= 1) return this.rest(time);
+    this.home ||= this.ended !== undefined && (answer?.state === 'gone' || time - this.ended > FIRES.leaves); // prettier-ignore
+    if (this.blazes.every(({ faded }) => faded >= 1)) return this.rest(time);
+    const more = this.blazes.slice(1).map(({ house, heat }) => ({ ...placed(house), heat }));
     this.call =
-      this.home || blaze.age < FIRES.noticed
+      this.home || first.age < FIRES.noticed
         ? undefined
         : {
-            id: blaze.id,
-            ...placed(blaze.house),
-            age: blaze.age,
-            heat: blaze.heat,
-            ...(blaze.out !== undefined && { out: true }),
+            id: first.id,
+            ...placed(first.house),
+            age: first.age,
+            heat: first.heat,
+            ...(more.length && { more }),
+            ...(!this.burning && { out: true }),
           };
   }
 
-  /** Its sign over the roof now and then; and what breaks in it. */
-  private tell(blaze: Blaze) {
-    const { house, seed, age, heat, burnt } = blaze;
-    const { sign, breaks, apart } = FIRES;
-    if (heat >= sign.heat && age >= this.signs) {
-      this.signs = age + sign.shows + between(sign.again, sample(seed, Math.floor(age), 9));
-      this.grid.stir({ at: house.at, seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
+  /** One that burns: the wind feeds it, and the water, 0-1, and the rain are against it. */
+  private feed(blaze: Blaze, dt: number, { rain, wind }: FireScene, hosed: number) {
+    const { smokes, holds, starves, grows, dies, eats, damps, stands, opens, wets } = FIRES;
+    const { burnt, heat } = blaze;
+    blaze.age += dt;
+    const share = ([from, to]: Meters, at: number) => (at - from) / (to - from);
+    const bare = hosed > holds ? 1 : Math.max(0, share(stands, heat), share(opens, burnt));
+    const water = Math.min(1, hosed + FIRES.rain * rain * Math.min(1, bare));
+    if (blaze.age > smokes) {
+      const fanned = between(FIRES.fans, fanOf(wind));
+      const more =
+        burnt >= 1
+          ? -1 / starves
+          : water < holds
+            ? ((1 - water / holds) * fanned * (1 - damps * rain)) / grows
+            : -(water - holds) / (1 - holds) / dies;
+      blaze.heat = Math.min(1, Math.max(0, heat + dt * more));
+      const eaten = Math.min(1, burnt + (dt * blaze.heat * fanned) / eats);
+      // The first flame takes hold of something.
+      blaze.burnt = Math.max(eaten, Math.min(0.12, 0.01 * (blaze.age - smokes)));
     }
-    const next = breaks[this.broken];
-    if (!next || heat < next[1] || burnt < next[2] || age < (blaze.broke?.at ?? 0) + apart) return;
-    const place = within(house, seed, 20 + 2 * this.broken++);
-    blaze.broke = { did: next[0], at: age, place };
+    blaze.wet += (water - blaze.wet) * Math.min(1, dt / wets);
+    if (blaze.heat <= 0 && blaze.age > smokes + 4) blaze.out = 0;
+    else this.breaks(blaze);
+  }
+  /** One that is out. */
+  private cool(blaze: Blaze, dt: number) {
+    blaze.out! += dt;
+    blaze.wet *= Math.exp(-dt / FIRES.dries);
+    blaze.faded = Math.min(1, Math.max(0, (blaze.out! - FIRES.stays) / FIRES.fades));
+  }
+  /** Whether the next house catches it. */
+  private spread(dt: number, { rain, wind }: FireScene) {
+    for (const [{ id, heat, wet }, nexts] of [...this.nexts])
+      for (const next of nexts) {
+        const { house, way } = next;
+        if (this.blazes.length >= SPREADS.most) return;
+        if (heat <= 0 || this.blazes.some((one) => one.house.id === house.id)) continue;
+        const slow = between(SPREADS.uneven, sample(id, house.area, 12));
+        next.warm += (dt * (1 - wet) * warms(next, heat, wind, rain)) / slow;
+        if (next.warm < 1) continue;
+        const seed = Math.floor(2 ** 31 * this.chance(30 + this.blazes.length));
+        // It begins at the wall toward the fire.
+        const seat = inward(house, [-way[0], -way[1]]);
+        this.catch({ id, house, seed, seat, age: FIRES.smokes - FIRES.catches }, wind);
+      }
+  }
+
+  /** Its sign over the roof now and then. */
+  private sign({ house, seed, age }: Blaze) {
+    const { sign } = FIRES;
+    if (age < this.signs || !this.blazes.some(({ heat }) => heat >= sign.heat)) return;
+    this.signs = age + sign.shows + between(sign.again, sample(seed, Math.floor(age), 9));
+    this.grid.stir({ at: house.at, seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
+  }
+  /** What breaks in it. */
+  private breaks(blaze: Blaze) {
+    const { house, seed, age, heat, burnt, broke } = blaze;
+    const nth = broke ? broke.nth + 1 : 0;
+    const next = FIRES.breaks[nth];
+    if (!next || heat < next[1] || burnt < next[2] || age < (broke?.at ?? 0) + FIRES.apart) return;
+    const place = within(house, seed, 20 + 2 * nth);
+    blaze.broke = { did: next[0], at: age, place, nth };
     this.grid.broke(next[0], localMetricProjection(house.at).from([place[0], -place[1]]));
   }
 
@@ -316,7 +392,9 @@ export class Fires {
   }
   private end() {
     if (this.burning) this.grid.report(false);
-    this.call = this.plan = this.blaze = this.wish = this.over = this.ended = undefined;
+    this.call = this.plan = this.wish = this.over = this.ended = undefined;
+    this.blazes = [];
+    this.nexts.clear();
   }
   /** The map is elsewhere or shows another time. */
   clear() {
@@ -334,4 +412,9 @@ function within({ ring }: House, seed: number, tag: number): Meters {
   const [x, y] = ring[Math.floor(ring.length * sample(seed, 0, tag))]!;
   const share = 0.45 * sample(seed, 0, tag + 1);
   return [x * share, y * share];
+}
+/** Just inside its walls on the side toward (`x`, `y`), 1 long. */
+function inward({ ring }: House, [x, y]: Meters): Meters {
+  const out = Math.max(...ring.map(([east, south]) => east * x + south * y));
+  return [x * out * 0.7, y * out * 0.7];
 }

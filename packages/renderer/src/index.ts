@@ -3366,7 +3366,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // No house burns, and that is fine.
       () => {},
     );
-  const stepFires = () =>
+  const stepFires = (at: number) =>
     fires?.step({
       time: lifePause.time,
       camera,
@@ -3375,6 +3375,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       open: lifeRunning() && !flight,
       quiet: !drawnLife?.procession && !storming(),
       rain: currentRain(),
+      wind: reducedMotion ? undefined : worldWind((at - start) / 1000),
       receipt: lifeView()?.fire,
     });
   /** Whether a storm leaves its marks on the streets: none in a year of the past, nor in a story. */
@@ -3809,7 +3810,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     stepCuts(now);
-    stepFires();
+    stepFires(now);
     if (power?.busy) {
       const { version } = power;
       if (power.tick(now, !lifeActive())) reportOutage(false);

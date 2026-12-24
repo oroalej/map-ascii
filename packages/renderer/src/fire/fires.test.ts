@@ -37,7 +37,7 @@ function city(all: readonly House[] = [houseAt(30), houseAt(-20), houseAt(8)], s
     while (time - from < seconds && !until()) {
       time += step;
       const said = fires.call && say(fires.call);
-      const receipt = said && { id: fires.call!.id, state: 'called' as const, water: 0, ...said };
+      const receipt = said && { id: fires.call!.id, state: 'called' as const, water: [0], ...said };
       const camera = now.camera ?? CAMERA;
       fires.step({ time, camera, bounds: [...boundsOf(camera)], lively: true, open: true, quiet: true, rain: 0, ...now, receipt }); // prettier-ignore
     }
@@ -55,7 +55,9 @@ function city(all: readonly House[] = [houseAt(30), houseAt(-20), houseAt(8)], s
   return { fires, grid, now, run, began, burn, answer, all };
 }
 /** Trucks that stand there, and so much water. */
-const fought = (water = 1): Say => () => ({ state: 'there', water }); // prettier-ignore
+const fought =
+  (...water: number[]): Say =>
+  () => ({ state: 'there', water });
 
 describe('when one begins by itself', () => {
   it('is minutes after the visitor came to look, and not for every seed at the same time', () => {
@@ -255,32 +257,53 @@ describe('how it burns', () => {
     expect(fires.call).toBeUndefined();
   });
 
-  it('is held back by a little water, and by the rain', () => {
-    const { burn, run, answer, now } = city();
+  it('is held back by a little water, and gives way to a hose', () => {
+    const { burn, run, answer } = city();
     const blaze = burn(FIRES.smokes + 6);
     const { heat } = blaze;
     answer(fought(FIRES.holds));
     run(20);
     expect(blaze.heat).toBeCloseTo(heat, 1);
-    // A downpour and all the neighbors with their buckets do no more than that.
-    now.rain = 1;
-    answer(fought(0.16));
-    run(40);
-    expect(blaze.heat).toBeCloseTo(heat, 1);
-    now.rain = 0.3;
-    run(20);
-    expect(blaze.heat).toBeGreaterThan(heat);
-    // With a hose they get the better of it.
     answer(fought(0.5));
     run(20);
     expect(blaze.heat).toBeLessThan(heat);
+  });
+
+  it('grows faster in a wind, and slower in the rain', () => {
+    const after = (scene: Partial<FireScene>) => {
+      const { burn, now } = city([houseAt(8)]);
+      Object.assign(now, scene);
+      return burn(FIRES.smokes + 12).heat;
+    };
+    const wind = (strength: number) => ({ wind: { dir: [1, 0] as const, strength } });
+    expect(after(wind(0.25))).toBe(after({}));
+    expect(after(wind(0.7))).toBeGreaterThan(1.2 * after({}));
+    expect(after(wind(1))).toBeGreaterThan(after(wind(0.7)));
+    expect(after({ rain: 1 })).toBeLessThan(0.7 * after({}));
+  });
+
+  it('goes out in a downpour once that gets in through the roof, and sooner under a hose', () => {
+    const lasts = (rain: number, ...water: number[]) => {
+      const { burn, run, answer, now } = city([houseAt(8)]);
+      now.rain = rain;
+      const blaze = burn(FIRES.smokes + 25);
+      // Till then it burns under its roof, so there is something left for the trucks.
+      expect(blaze.heat).toBeGreaterThan(0.4);
+      answer(fought(...water));
+      return run(400, () => blaze.out !== undefined);
+    };
+    const [dry, wet] = [lasts(0, 0.5), lasts(1, 0.5)];
+    expect(wet).toBeLessThan(0.7 * dry);
+    const alone = lasts(1);
+    expect(alone).toBeGreaterThan(60);
+    expect(alone).toBeLessThan(200);
   });
 
   it('eats up the roof and goes out by itself where nobody comes', () => {
     const { burn, run } = city();
     const blaze = burn(30);
     let last = 0;
-    const took = run(300, () => {
+    const took = run(400, () => {
       expect(blaze.burnt).toBeGreaterThanOrEqual(last);
       last = blaze.burnt;
       return blaze.out !== undefined;
@@ -383,5 +406,63 @@ describe('when the visitor is gone', () => {
     // There is nothing more to be told.
     fires.clear();
     expect(grid.report).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('the next house', () => {
+  /** Two houses with 3 m between their walls, and `strength` of wind from the first to the second. */
+  const row = (strength: number, scene: Partial<FireScene> = {}) => {
+    const all = city([houseAt(8), houseAt(21), houseAt(34), houseAt(47)]);
+    Object.assign(all.now, { wind: { dir: [1, 0], strength }, ...scene });
+    all.burn();
+    return all;
+  };
+  it('catches it downwind in gusts, before the trucks could have come', () => {
+    const { run, fires, grid } = row(1);
+    const took = run(200, () => fires.blazes.length > 1);
+    expect(took).toBeGreaterThan(30);
+    expect(took).toBeLessThan(60);
+    const [first, second] = fires.blazes;
+    expect([second!.house.id, second!.id, second!.heat]).toEqual(['osm:way/21', first!.id, 0]);
+    // It begins on the side toward the fire.
+    expect(second!.seat[0]).toBeLessThan(-2);
+    run(0.2);
+    expect(fires.call!.more).toMatchObject([{ at: second!.house.at, heat: 0 }]);
+    expect(fires.call!.more![0]!.ring).toHaveLength(4);
+    expect(grid.report.mock.calls).toEqual([[true]]);
+    // And never more than three of them.
+    run(300);
+    expect(fires.blazes.map(({ house }) => house.id)).toEqual(['osm:way/8', 'osm:way/21', 'osm:way/34']); // prettier-ignore
+  });
+
+  it('does not in still air, nor upwind, nor in a downpour, nor where the hoses are in time', () => {
+    const stays = (scene: Partial<FireScene>, strength = 1, water = 0) => {
+      const { run, fires, answer } = row(strength, scene);
+      run(35);
+      answer(fought(water));
+      run(120);
+      return fires.blazes.length === 1;
+    };
+    expect(stays({}, 0.25)).toBe(true);
+    expect(stays({ wind: { dir: [-1, 0], strength: 1 } })).toBe(true);
+    expect(stays({ rain: 1 }, 1, 0.5)).toBe(true);
+    expect(stays({}, 0.7, 1)).toBe(true);
+  });
+
+  it('burns on until each has its water, and only then it is over', () => {
+    const { run, fires, grid, answer } = row(1);
+    run(200, () => (fires.blazes[1]?.heat ?? 0) > 0.5);
+    const lit = fires.light!;
+    expect(lit.at[0]).toBeGreaterThan(fires.blaze!.house.at[0]);
+    expect(lit.at[0]).toBeLessThan(fires.blazes[1]!.house.at[0]);
+    answer(fought(1, 0));
+    run(60, () => fires.blaze!.out !== undefined);
+    expect([fires.burning, fires.call!.out, fires.call!.heat]).toEqual([true, undefined, 0]);
+    expect(grid.report.mock.calls).toEqual([[true]]);
+    answer(fought(0, 1, 1));
+    run(90, () => !fires.burning);
+    expect(grid.report.mock.calls).toEqual([[true], [false]]);
+    run(0.2);
+    expect(fires.call!.out).toBe(true);
   });
 });

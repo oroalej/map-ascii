@@ -14,6 +14,8 @@ export const ROOF = {
   least: [5.4, 3.2],
   /** How far apart its rafters are, m, or so many characters at least. */
   rafters: [1.5, 3],
+  /** How much sooner a hard wind takes the fire to its far side, as a share of the way. */
+  fans: 0.5,
 } as const;
 
 /** A character of it. */
@@ -62,14 +64,18 @@ const spanOf = (ring: readonly Meters[]) =>
   [0, 1].map((axis) => Math.max(...ring.map((at) => Math.abs(at[axis]!)))) as [number, number];
 
 function lay(blaze: Blaze, wide: number, tall: number, grown: boolean): Spot[] {
-  const { seed, seat, house } = blaze;
+  const { seed, seat, house, fanned = [0, 0] } = blaze;
   const { ring } = house;
   const [gx, gy] = grown ? growthOf(blaze, wide, tall) : [1, 1];
   const [w, h] = [wide / gx, tall / gy];
   const span = spanOf(ring);
   const cols = Math.ceil((span[0] + ROOF.over) / w);
   const rows = Math.ceil((span[1] + ROOF.over) / h);
-  const far = Math.max(...ring.map(([x, y]) => Math.hypot(x - seat[0], y - seat[1])));
+  /** How far the fire has to go to a place: the wind takes it one way, and it has to eat against it the other. */
+  const goes = (x: number, y: number) =>
+    Math.hypot(x - seat[0], y - seat[1]) -
+    ROOF.fans * ((x - seat[0]) * fanned[0] + (y - seat[1]) * fanned[1]);
+  const far = Math.max(...ring.map(([x, y]) => goes(x, y)));
   const beamAt = beams(ring, seed, w, h);
   const spots: Spot[] = [];
   for (let row = -rows; row <= rows; row++)
@@ -78,7 +84,7 @@ function lay(blaze: Blaze, wide: number, tall: number, grown: boolean): Spot[] {
       const inside = depthIn(ring, x, y);
       if (inside < -ROOF.over) continue;
       const off = Math.hypot(x - seat[0], y - seat[1]);
-      const away = off / far;
+      const away = Math.max(0, goes(x, y)) / far;
       // It eats its way in fits and starts.
       const ragged = 0.6 * (noise(x * 0.6 + 40, y * 0.6 + 40, seed & 63) - 0.5) * Math.min(1, 2 * away); // prettier-ignore
       const turn = Math.min(1, Math.max(0, away ** 1.4 + ragged * (1.15 - away)));

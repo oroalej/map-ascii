@@ -81,6 +81,8 @@ export const CREW = {
   /** It takes so long until there is water, and they hold on so long once it is out. */
   opens: 1.3,
   after: 3,
+  /** So far, m, a hose reaches from whoever holds it to the middle of another house that burns. */
+  spans: 32,
   /**
    * The hose lies in about so many bends, each at least so long, and so far to either side of the
    * way they went.
@@ -139,6 +141,9 @@ type Truck = {
   /** Who has got down from it: the first has the hose. */
   mates: OutingState[];
   nozzle?: Point;
+  /** Which house its water is for, by where that is among those that burn; and where they stand and look. */
+  aims: number;
+  posts: OutingStop[];
   /** Where the hose comes out of it, and where it lies from there. */
   outlet: Point;
   laid: Point[];
@@ -240,23 +245,27 @@ function cheapest(spots: readonly Spot[], more: (spot: Spot) => number): Spot | 
   return best;
 }
 
-/** The house as a tile has it, if one has all the ground round it. */
-function siteOf(world: FireWorld, { at, ring }: FireCall, margin: number): Site | undefined {
+/** A house as a tile has it. */
+function siteIn(life: TileLife, { at, ring }: Pick<FireCall, 'at' | 'ring'>): Site {
+  const { tile, perMeter } = life;
+  const place = ([lng, lat]: LngLat): Point => {
+    const { x, y } = lngLatToTile(tile, lng, lat);
+    return { x: x / perMeter, y: y / perMeter };
+  };
+  const [mid, walls] = [place(at), ring.map(place)];
+  return { life, mid, ring: walls, radius: Math.max(...walls.map((p) => dist(p, mid))) };
+}
+/** That of the first tile that has all the ground round it. */
+function siteOf(world: FireWorld, call: FireCall, margin: number): Site | undefined {
   for (const life of world.tiles()) {
-    const { tile, perMeter } = life;
-    const place = ([lng, lat]: LngLat): Point => {
-      const { x, y } = lngLatToTile(tile, lng, lat);
-      return { x: x / perMeter, y: y / perMeter };
-    };
-    const mid = place(at);
+    const { perMeter } = life;
+    const site = siteIn(life, call),
+      { mid } = site;
     const has = (dx: number, dy: number) => {
       const p = { x: (mid.x + dx * margin) * perMeter, y: (mid.y + dy * margin) * perMeter };
       return inTile(p) && world.owns(life, p);
     };
-    if (![-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => has(dx, dy)))) continue;
-    const walls = ring.map(place);
-    const radius = Math.max(...walls.map((p) => dist(p, mid)));
-    return { life, mid, ring: walls, radius };
+    if ([-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => has(dx, dy)))) return site;
   }
 }
 const kerbOf = ({ at }: FireCall): Omit<ServiceStop, 'seconds'> => ({
@@ -266,8 +275,11 @@ const kerbOf = ({ at }: FireCall): Omit<ServiceStop, 'seconds'> => ({
 
 /** All who come to one house. */
 class Scene {
-  water = 0;
+  /** On each of the houses. */
+  water: readonly number[] = [0];
   private site: Site | undefined;
+  /** Those that caught it from there. */
+  private others: Site[] = [];
   /** Who could come, and where from there anybody could go; and which way the street is. */
   private homes: Call | undefined;
   private front: Point = { x: 1, y: 0 };
@@ -291,7 +303,7 @@ class Scene {
 
   constructor(
     private readonly world: FireWorld,
-    readonly call: FireCall,
+    public call: FireCall,
     private readonly nth: number,
   ) {
     this.seed = hashString(`fire/${call.at.join()}`);
@@ -316,8 +328,9 @@ class Scene {
   }
 
   /** The main thread still has it. */
-  heard() {
+  heard(call: FireCall) {
     this.unheard = 0;
+    this.call = call;
   }
   /** It is out, or nobody looks any more: they go home. */
   end(won: boolean) {
@@ -367,15 +380,22 @@ class Scene {
     );
   }
 
-  /** All the water that comes down on it by now. */
+  /** All the water that comes down on each of them by now. */
   private pour(dt: number) {
     const { each, most } = CREW[this.alone ? 'alone' : 'splash'];
     let buckets = 0;
     for (const { ago } of this.people) if (ago < CREW.splash.lasts) buckets += each;
-    const jets = this.trucks.reduce((sum, { flow }) => sum + flow / 2, 0);
-    const wanted = this.packs && !jets ? 0 : Math.min(1, jets + Math.min(most, buckets));
+    const jets = this.jets;
     const by = CREW.swells * dt;
-    this.water += Math.min(by, Math.max(-by, wanted - this.water));
+    this.water = [this.call, ...(this.call.more ?? [])].map((_, i) => {
+      const hosed = this.trucks.reduce(
+        (sum, { flow, aims }) => sum + (aims === i ? flow / 2 : 0),
+        0,
+      );
+      const thrown = i || (this.packs && !jets) ? 0 : Math.min(most, buckets);
+      const was = this.water[i] ?? 0;
+      return was + Math.min(by, Math.max(-by, Math.min(1, hosed + thrown) - was));
+    });
   }
 
   /** Which tile has the house by now: with another one they all come out anew. */
@@ -384,6 +404,7 @@ class Scene {
     if (site && world.state(site.life) !== 'gone') return;
     if (site) {
       this.homes = undefined;
+      this.others = [];
       this.taken = [];
       this.people = [];
       for (const truck of this.trucks) truck.mates = [];
@@ -563,7 +584,17 @@ class Scene {
     if (!this.packs && trucks.length < 2 && ready) {
       const id = `fire/${this.nth}/${trucks.length}`;
       const truck: Omit<Truck, 'run'> = {
-        ...{ id, mates: [], outlet: { x: 0, y: 0 }, laid: [], bend: 2, stands: 0, flow: 0 },
+        ...{
+          id,
+          mates: [],
+          outlet: { x: 0, y: 0 },
+          laid: [],
+          bend: 2,
+          stands: 0,
+          flow: 0,
+          aims: 0,
+          posts: [],
+        },
       };
       const run = service.send({
         ...{ id, craft: 'firetruck', paint: Paint.red, seed: hashString(id), siren: true },
@@ -614,6 +645,31 @@ class Scene {
     this.world.service.cancel(truck.id);
   }
 
+  /** The house, and those that caught it from there. */
+  private sites(): Site[] {
+    const { others, call } = this,
+      site = this.site!;
+    for (const one of (call.more ?? []).slice(others.length)) others.push(siteIn(site.life, one));
+    return [site, ...others];
+  }
+  /** Each house that burns gets a hose before any has two, and nobody holds one on a house that is out while another burns. */
+  private aim(truck: Truck, from: Point) {
+    const { call } = this,
+      sites = this.sites();
+    const heats = [call.heat, ...(call.more ?? []).map(({ heat }) => heat)];
+    const burns = (i: number) => heats[i]! > (i && 0.1) && dist(from, sites[i]!.mid) < CREW.spans;
+    const hoses = (i: number) =>
+      this.trucks.filter(
+        (one) => one !== truck && one.aims === i && one.mates[0] && active(one.mates[0]),
+      ).length;
+    const [best] = heats
+      .flatMap((heat, i) => (burns(i) ? [{ i, heat, has: hoses(i) }] : []))
+      .sort((a, b) => a.has - b.has || b.heat - a.heat);
+    if (!best || (burns(truck.aims) && hoses(truck.aims) <= best.has)) return;
+    truck.aims = best.i;
+    for (const post of truck.posts) post.facing = sites[best.i]!.mid;
+  }
+
   /** What those do who came with a truck. */
   private work(truck: Truck, site: Site, dt: number) {
     const { run, mates } = truck;
@@ -636,7 +692,12 @@ class Scene {
   /** The one with the hose, and then the other, who stays right behind. */
   private getDown(truck: Truck, body: ServiceBody, site: Site) {
     const { mates } = truck;
-    const { mid } = site;
+    if (!mates.length) {
+      truck.posts = [];
+      this.aim(truck, body);
+    }
+    const target = this.sites()[truck.aims]!;
+    const { mid } = target;
     const side = Math.sign((mid.y - body.y) * body.hx - (mid.x - body.x) * body.hy) || 1;
     const beside = (along: number, off: number): Point => ({
       x: body.x + body.hx * along - body.hy * side * (body.width / 2 + off),
@@ -645,7 +706,7 @@ class Scene {
     let to: Point | undefined;
     if (!mates.length) {
       truck.outlet = beside(-1, 0);
-      to = truck.nozzle = this.nozzleFor(truck, site);
+      to = truck.nozzle = this.nozzleFor(truck, target) ?? this.nozzleFor(truck, site);
       if (to)
         truck.bend = Math.max(CREW.hose.least, (1.25 * dist(truck.outlet, to)) / CREW.hose.bends);
     } else if (truck.nozzle) {
@@ -660,6 +721,11 @@ class Scene {
     }
     if (!to) return;
     const first = !mates.length;
+    const post: OutingStop = {
+      ...{ to, facing: mid, pace: CREW.pull, stay: Infinity },
+      ...(first ? { work: 'hose', underway: 'hose' } : { pose: 'attentive' }),
+    };
+    truck.posts.push(post);
     const outing: Outing = {
       ...{ life: site.life, seed: hashString(`${truck.id}/${mates.length}`) >>> 0 },
       ...{
@@ -671,12 +737,7 @@ class Scene {
       },
       looks: [{ figure: 'adult', kind: 'firefighter', paint: Paint.yellow }],
       label: 'Firefighter (simulated)',
-      stops: [
-        {
-          ...{ to, facing: mid, pace: CREW.pull, stay: Infinity },
-          ...(first ? { work: 'hose', underway: 'hose' } : { pose: 'attentive' }),
-        },
-      ],
+      stops: [post],
     };
     mates.push(this.world.outings.send(outing));
   }
@@ -696,8 +757,11 @@ class Scene {
     const { mid } = site,
       { outlet } = truck,
       bodies = this.bodies();
+    const rest = this.sites().filter((one) => one.mid !== mid);
     const spots = around(site, CREW.nozzle, (p, _, wall) => {
       if (!leads(p) || bodies.some((body) => inside(p, body, 0.8))) return Infinity;
+      // Not right beside the other one that burns.
+      if (rest.some((one) => dist(p, wallBy(one.ring, p)) < CREW.nozzle[0])) return Infinity;
       let cost = dist(p, outlet) + 3 * Math.max(0, CREW.near - dist(p, wall));
       for (const other of others) {
         const far = dist(p, mid) * dist(other, mid);
@@ -710,7 +774,7 @@ class Scene {
     const round = (p: Point) => {
       for (let by = 1.5; by < dist(p, outlet); by++)
         if (bodies.some((body) => inside(toward(outlet, p, by), body, 0.2))) return true;
-      return through(site, outlet, p);
+      return this.sites().some((one) => through(one, outlet, p));
     };
     return cheapest(spots, ({ at, wall }) => {
       const inStreet = !this.world.open(site.life, at, 0.9);
@@ -724,6 +788,7 @@ class Scene {
     const here = holder.state === 'there';
     truck.stands = here ? truck.stands + dt : 0;
     const on = this.over === undefined || (this.won && this.over < CREW.after);
+    if (here && this.over === undefined) this.aim(truck, holder);
     const opens = here && truck.stands > CREW.opens && on;
     const first = opens && !this.jets;
     if (opens && !truck.flow) {
@@ -755,7 +820,7 @@ class Scene {
     const way = [outlet, ...laid.map((_, i) => this.loose(truck, i, holder, site)), holder];
     person.sent.hose = {
       way: way.map(place),
-      ...(truck.flow > 0 && { to: place(this.lands(truck, holder, site)) }),
+      ...(truck.flow > 0 && { to: place(this.lands(truck, holder, this.sites()[truck.aims]!)) }),
     };
   }
   /** Where a hose lies that nobody pulls straight: a little to one side of where they went. */
@@ -864,16 +929,16 @@ export class FireCrew {
     if (!call) return;
     const { id } = call;
     if (call.scout) {
-      if (this.scouted?.id !== id) this.scouted = { id, state: this.scout(call), water: 0 };
+      if (this.scouted?.id !== id) this.scouted = { id, state: this.scout(call), water: [0] };
       this.receipt = this.scouted;
       return;
     }
     for (const scene of this.scenes) if (scene.call.id !== id) scene.end(false);
     let scene = this.scenes.find((one) => one.call.id === id && (call.out || !one.packs));
     if (!scene && !call.out) this.scenes.push((scene = new Scene(this.world, call, ++this.count)));
-    scene?.heard();
+    scene?.heard(call);
     if (call.out) scene?.end(true);
-    this.receipt = { id, state: scene?.state ?? 'gone', water: scene?.water ?? 0 };
+    this.receipt = { id, state: scene?.state ?? 'gone', water: scene?.water ?? [0] };
   }
   /** Whether a truck could stop near a house, for all that is known, and its crew get to it. */
   private scout(call: FireCall): 'able' | 'refused' {

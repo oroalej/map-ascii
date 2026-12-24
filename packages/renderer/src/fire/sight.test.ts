@@ -67,7 +67,7 @@ describe('how safe it is', () => {
     [19.5, 1],
   ])('gets no place brighter more than twice a second at z%s, night %s', (zoom, night) => {
     const blaze = blazeOf();
-    const sight = new FireSight({ blaze });
+    const sight = new FireSight({ blazes: [blaze] });
     const places = new Map<string, { up: boolean; edge: number; ups: number[] }>();
     let worst = 0;
     for (let frame = 0; frame < 110; frame++) {
@@ -80,7 +80,7 @@ describe('how safe it is', () => {
         if (!places.has(at)) places.set(at, { up: false, edge: 0, ups: [] });
       for (const [at, was] of places) {
         const mark = marks.get(at);
-        const bright = mark ? luminance(mark.color) * (night && !mark.glows ? 0.2 : 1) : 0.05;
+        const bright = mark ? luminance(mark.color) * (night && !mark.glows ? 0.5 : 1) : 0.05;
         if (was.up ? bright < was.edge - 0.1 : bright <= was.edge + 0.1) {
           was.edge = was.up ? bright : Math.min(was.edge, bright);
           was.up = false;
@@ -223,14 +223,14 @@ describe('the hoses', () => {
 
 describe('the whole of it', () => {
   it('is nothing without a fire', () => {
-    const sight = new FireSight({ blaze: undefined });
+    const sight = new FireSight({ blazes: [] });
     expect(sight.step(sceneOf({ hoses: hoses(true) }))).toEqual([]);
     expect([sight.places, sight.labelAt(HOUSE, 1)]).toEqual([[], undefined]);
   });
 
   it('has the hoses under who moves, and the rest over everything', () => {
     const now = { hoses: hoses(true) };
-    const [ground, roof] = new FireSight({ blaze: blazeOf() }).step(sceneOf(now));
+    const [ground, roof] = new FireSight({ blazes: [blazeOf()] }).step(sceneOf(now));
     expect(ground).toMatchObject({ layer: 'flood', under: true, at: HOUSE });
     expect(roof).toMatchObject({ layer: 'over', at: HOUSE });
     expect(shown([ground!], now).size).toBeGreaterThan(20);
@@ -239,7 +239,7 @@ describe('the whole of it', () => {
 
   it('is heard where each of them is, for as long as it is there', () => {
     const blaze = blazeOf({ wet: 0.6 });
-    const sight = new FireSight({ blaze });
+    const sight = new FireSight({ blazes: [blaze] });
     const heard = (hosed: Hose[] = []) => {
       sight.step(sceneOf({ hoses: hosed }));
       return sight.places.map(({ kind, lng, lat, force }) => {
@@ -262,7 +262,7 @@ describe('the whole of it', () => {
   });
 
   it('goes on being heard out of view, where nothing is drawn', () => {
-    const sight = new FireSight({ blaze: blazeOf() });
+    const sight = new FireSight({ blazes: [blazeOf()] });
     const far = SEEN.beside + 60;
     expect(sight.step(sceneOf({ middle: [far, 0] }))).toEqual([]);
     expect(sight.places.map(({ kind }) => kind)).toEqual(['fire']);
@@ -274,7 +274,7 @@ describe('the whole of it', () => {
 
   it('is called what it is over the roof alone, and never more than simulated', () => {
     const blaze = blazeOf();
-    const sight = new FireSight({ blaze });
+    const sight = new FireSight({ blazes: [blaze] });
     sight.step(sceneOf({}));
     expect(sight.labelAt(HOUSE, 0.7)).toBe('House on fire (simulated)');
     expect(sight.labelAt(place([4, 3]), 0.7)).toBe('House on fire (simulated)');
@@ -288,7 +288,7 @@ describe('the whole of it', () => {
   });
 
   it('has a puddle that dries again, and none at the next house', () => {
-    const fires = { blaze: blazeOf({ out: 1, heat: 0 }) };
+    const fires = { blazes: [blazeOf({ out: 1, heat: 0 })] };
     const sight = new FireSight(fires);
     const pool = (time: number, runs: boolean) => {
       const now = { time, hoses: runs ? hoses(true) : [] };
@@ -300,7 +300,7 @@ describe('the whole of it', () => {
     const wet = pool(131, false);
     expect(wet).toBeGreaterThan(40);
     expect(pool(131 + SEEN.dries / 2, false)).toBeLessThan(wet);
-    fires.blaze = blazeOf({ id: 2 });
+    fires.blazes = [blazeOf({ id: 2 })];
     expect(pool(190, false)).toBe(0);
   });
 });

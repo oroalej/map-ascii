@@ -28,6 +28,49 @@ const burning: FireCall = { id: 1, at: at(MID), ring: RING.map(at), age: FIRES.n
 const off = ([x, y]: P) =>
   Math.hypot(Math.max(X - x, 0, x - X - WIDE), Math.max(Y - y, 0, y - Y - DEEP));
 
+describe('a fire that the wind carried to the next house', () => {
+  it('has a hose for each, and both for the one that still burns', () => {
+    const t = serviceTown(grid(60, 420, 120), [150, 220, 330, 400], undefined, [
+      [X, Y, WIDE, DEEP],
+      [X + 14, Y, WIDE, DEEP],
+    ]);
+    const crew = t.world.fire;
+    const life = t.lives()[0]!;
+    const next = {
+      at: at([MID[0] + 14, MID[1]]),
+      ring: RING.map(([x, y]) => at([x + 14, y])),
+    };
+    let [first, second] = [1, 0];
+    let receipt: FireReceipt | undefined;
+    /** On the roofs where the water lands: 0 for the first house, 1 for the next. */
+    const lands = () =>
+      life.gatherers.flatMap(({ sent }) => {
+        const to = sent?.hose?.to && inM(sent.hose.to);
+        return to ? [+(to[0] > MID[0] + 7)] : [];
+      });
+    const go = (seconds: number, until: () => boolean) => {
+      for (let time = 0; time < seconds && !until(); time += 0.1) {
+        crew.answer({ ...burning, age: 30, heat: first, more: [{ ...next, heat: second }] });
+        receipt = crew.receipt;
+        t.step(0.1);
+      }
+      return until();
+    };
+    expect(go(90, () => lands().length === 2)).toBe(true);
+    expect(lands()).toEqual([0, 0]);
+    // It takes hold of the second one: one of them turns there.
+    second = 0.5;
+    go(8, () => false);
+    expect(lands().sort()).toEqual([0, 1]);
+    expect(receipt!.water).toEqual([expect.closeTo(0.5, 1), expect.closeTo(0.5, 1)]);
+    // The first one is out, and they are not done yet.
+    first = 0;
+    go(8, () => false);
+    expect(lands()).toEqual([1, 1]);
+    expect(receipt).toMatchObject({ state: 'there', water: [0, 1] });
+  });
+});
+
 describe('a fire, from the cry for help until everybody is home', () => {
   /** A row of houses along the street, with a gap between them, and one behind it. */
   const HOUSES: House[] = [-2, -1, 0, 1, 2].flatMap((i) => [
@@ -64,7 +107,7 @@ describe('a fire, from the cry for help until everybody is home', () => {
       const receipt = crew.receipt!;
       t.step(dt);
       age += dt;
-      const { water } = receipt,
+      const [water = 0] = receipt.water,
         { holds, grows, dies, smokes } = FIRES;
       // As fire/fires.ts has it.
       if (age > smokes)
@@ -111,7 +154,7 @@ describe('a fire, from the cry for help until everybody is home', () => {
   };
 
   it('goes on until it is out, and then until nobody is left', () => {
-    expect(scouted).toEqual({ id: -1, state: 'able', water: 0 });
+    expect(scouted).toEqual({ id: -1, state: 'able', water: [0] });
     const states = frames.map(({ receipt }) => receipt.state);
     expect([...new Set(states)]).toEqual(['called', 'coming', 'there', 'leaving', 'gone']);
     // It takes about as long as the main thread gives them.
@@ -139,18 +182,18 @@ describe('a fire, from the cry for help until everybody is home', () => {
   it('only slows it down with buckets, and puts it out with two hoses', () => {
     const before = frames.filter((one) => !one.people.some(({ hose }) => hose?.to));
     const buckets = Math.max(
-      ...before.filter(({ time }) => time < out!).map((f) => f.receipt.water),
+      ...before.filter(({ time }) => time < out!).map((f) => f.receipt.water[0]!),
     );
     expect(buckets).toBeGreaterThan(0);
     expect(buckets).toBeLessThan(FIRES.holds);
-    expect(Math.max(...frames.map(({ receipt }) => receipt.water))).toBe(1);
+    expect(Math.max(...frames.map(({ receipt }) => receipt.water[0]!))).toBe(1);
     // It swells, and never jumps.
     frames.slice(1).forEach(({ receipt, time }, i) => {
-      const by = Math.abs(receipt.water - frames[i]!.receipt.water);
+      const by = Math.abs(receipt.water[0]! - frames[i]!.receipt.water[0]!);
       expect(by).toBeLessThanOrEqual(CREW.swells * (time - frames[i]!.time) + 0.01);
     });
     // With water in their hoses nobody runs with a bucket any more.
-    const jets = frames.filter(({ receipt }) => receipt.water >= 0.6);
+    const jets = frames.filter(({ receipt }) => receipt.water[0]! >= 0.6);
     expect(jets.flatMap(({ people }) => people.filter(({ work }) => work === 'bucket'))).toEqual(
       [],
     );
@@ -321,7 +364,7 @@ describe('what they do when it goes otherwise', () => {
 
   it('asks once for each house whether a truck could get near', () => {
     const scout = (id: number) => (go(0.1, { id, scout: true }), crew.receipt);
-    expect([scout(-1), scout(-1)]).toEqual(Array(2).fill({ id: -1, state: 'able', water: 0 }));
+    expect([scout(-1), scout(-1)]).toEqual(Array(2).fill({ id: -1, state: 'able', water: [0] }));
     room = false;
     expect(scout(-1)?.state).toBe('able');
     expect(scout(-2)?.state).toBe('refused');
@@ -347,10 +390,10 @@ describe('what they do when it goes otherwise', () => {
   });
 
   it('is up to the neighbors where no truck can come', () => {
-    expect(go(2)).toMatchObject({ id: 1, state: 'called', water: 0 });
+    expect(go(2)).toMatchObject({ id: 1, state: 'called', water: [0] });
     expect(outs.length).toBeGreaterThanOrEqual(3);
     expect(outs.every(({ outing }) => outing.who === 'crew')).toBe(true);
-    const slows = go(18)!.water;
+    const slows = go(18)!.water[0]!;
     expect(slows).toBeGreaterThan(0);
     expect(slows).toBeLessThan(FIRES.holds);
     expect(carriers()).toHaveLength(CREW.carry.length);
@@ -360,10 +403,10 @@ describe('what they do when it goes otherwise', () => {
     go(20);
     // More of them come, with enough water to put it out.
     expect(carriers()).toHaveLength(CREW.carry.length + CREW.more);
-    expect(crew.receipt!.water).toBeGreaterThan(FIRES.holds);
-    expect(crew.receipt!.water).toBeLessThanOrEqual(CREW.alone.most);
+    expect(crew.receipt!.water[0]).toBeGreaterThan(FIRES.holds);
+    expect(crew.receipt!.water[0]).toBeLessThanOrEqual(CREW.alone.most);
     expect(crew.receipt!.state).toBe('called');
-    expect(go(30, { out: true })).toEqual({ id: 1, state: 'gone', water: 0 });
+    expect(go(30, { out: true })).toEqual({ id: 1, state: 'gone', water: [0] });
     expect(outs.every(({ how }) => how.state === 'over')).toBe(true);
   });
 

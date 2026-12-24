@@ -59,8 +59,9 @@ export const SPARKS = {
   lane: 1,
   every: 1.3,
   flies: 1.15,
-  /** How far, m: with the wind; and all round from where something breaks, so many at once. */
-  far: [6, 11],
+  /** How far, m: with the wind, and in still air so much less of it; and all round from where something breaks, so many at once. */
+  far: [7, 13],
+  still: 0.7,
   burst: { many: 28, far: [4, 9], drift: 2 },
 } as const;
 const HOT = [
@@ -187,7 +188,8 @@ export function drawFlames(cells: Cells, blaze: Blaze, view: View) {
     const shapes = band[1] || TONGUES[leanOf(dx, dy)]!;
     cells.set(col, row, shapes[Math.floor(time * licks + 4 * dice - 0.8 * far) & 3]!, band[2], Over.flame, true); // prettier-ignore
   }
-  if (wide < SPARKS.small) sparks(cells, blaze, time, burned[Math.floor(time / TICK) & (KEPT - 1)]!.lean, restless); // prettier-ignore
+  if (wide < SPARKS.small)
+    sparks(cells, blaze, time, burned[Math.floor(time / TICK) & (KEPT - 1)]!, restless);
 }
 const placeOf = (col: number, row: number) => row * 8192 + col;
 
@@ -199,11 +201,11 @@ function sparks(
   cells: Cells,
   { seat, seed, heat, broke, age, house }: Blaze,
   time: number,
-  [lx, ly]: Meters,
+  { lean: [lx, ly], press }: Burns,
   taken: Set<number>,
 ) {
   const { wide, tall } = cells;
-  const { burst, every, flies, far } = SPARKS;
+  const { burst, every, flies, far, still } = SPARKS;
   /** One that has `flown` so much of its way. */
   const fly = ([x, y]: Meters, flown: number) => {
     const [col, row] = [Math.round(x / wide), Math.round(y / tall)];
@@ -241,7 +243,8 @@ function sparks(
     const own = (tag: number) => sample(seed + Math.floor(turn), i + 50, tag);
     if (own(47) > 0.4 + 0.6 * heat) continue;
     const flown = ((turn % 1) * every) / flies;
-    const off = 5 * own(48) + between(far, own(49)) * easeOut(flown, 1.4);
+    const off =
+      5 * own(48) + between(far, own(49)) * between([still, 1], press) * easeOut(flown, 1.4);
     const aside = (i + 0.12 * Math.sin(5 * flown + 6 * own(50))) * lane;
     fly([seat[0] / 2 + lx * off - ly * aside, seat[1] / 2 + ly * off + lx * aside], flown);
   }

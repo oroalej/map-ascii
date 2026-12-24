@@ -18,7 +18,9 @@ export type FireCall = {
   /** How long it has burned by now, s of Life's clock, and how hard it burns, 0-1. */
   age: number;
   heat: number;
-  /** It is out: they cheer, roll up their hoses and leave. */
+  /** The houses that caught it from there, in the order they did, and how hard each of them burns. */
+  more?: readonly { at: LngLat; ring: readonly LngLat[]; heat: number }[];
+  /** All of it is out: they cheer, roll up their hoses and leave. */
   out?: true;
 };
 
@@ -31,8 +33,8 @@ export type FireReceipt = {
    * up. `gone`: everybody is home.
    */
   state: 'able' | 'refused' | 'called' | 'coming' | 'there' | 'leaving' | 'gone';
-  /** How much water comes down on it just now, 0-1: a hose is a half, a bucket a little. */
-  water: number;
+  /** How much water comes down on it just now, and on each that caught it from there, 0-1: a hose is a half, a bucket a little. */
+  water: readonly number[];
 };
 
 /** A hose in somebody's hands, as it is seen from above (`VisibleAgent.hose`). */
