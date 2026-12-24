@@ -4,7 +4,9 @@ import type { FestiveSeen } from './types';
 export type FestiveRow = readonly [name: FestiveSeen, label: string, glyphs: string, color: number];
 
 export const FESTIVE: readonly FestiveRow[] = [
-  // The streets' processions and parades.
+  // The streets' processions and their Masses.
+
+  // The parade.
 
   // The river's procession.
   ['river-candles', 'Candles on the river (simulated)', '~*~', 0xffb040],

@@ -1,4 +1,4 @@
-/** The events of the streets: processions, parades, and the Masses they end in. */
+/** A procession through the streets, and the Mass it ends with: the image, its bearers and the crowd. */
 import type { Festivity } from './types';
 
 export type StreetSound = never;

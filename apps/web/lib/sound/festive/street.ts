@@ -1,4 +1,4 @@
-/** The processions, parades and Masses in the streets: its own sounds, and what each part and each click is heard as (festive.ts of the renderer). */
+/** The processions through the streets, and their Masses: its own sounds, and what each part and each click is heard as (festive.ts of the renderer). */
 import type { StreetSound, StreetTap } from '@atlas/renderer';
 import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 

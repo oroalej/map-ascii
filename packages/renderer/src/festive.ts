@@ -8,6 +8,7 @@ import type { DrawingFrame } from './drawings/frame';
 import { christmas } from './festive/christmas';
 import { fiesta } from './festive/fiesta';
 import { newYear } from './festive/new-year';
+import { parade } from './festive/parade';
 import { river } from './festive/river';
 import { street } from './festive/street';
 import type {
@@ -28,7 +29,15 @@ import { layStage, stageReady, stageView } from './stage-pass';
 export const FESTIVE = { rate: 12 } as const;
 
 /** In the order they lie over each other. */
-const PARTS: readonly (() => Festivity)[] = [undas, fiesta, christmas, newYear, river, street];
+const PARTS: readonly (() => Festivity)[] = [
+  undas,
+  fiesta,
+  christmas,
+  newYear,
+  river,
+  parade,
+  street,
+];
 
 export class Festive {
   private readonly parts: readonly Festivity[];

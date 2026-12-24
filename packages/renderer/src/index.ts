@@ -356,6 +356,7 @@ export type { FestiveSound, FestiveSoundKind, FestiveTapKind } from './festive/t
 export type { ChristmasSound, ChristmasTap } from './festive/christmas';
 export type { FiestaSound, FiestaTap } from './festive/fiesta';
 export type { NewYearSound, NewYearTap } from './festive/new-year';
+export type { ParadeSound, ParadeTap } from './festive/parade';
 export type { RiverSound, RiverTap } from './festive/river';
 export type { StreetSound, StreetTap } from './festive/street';
 export type { UndasSound, UndasTap } from './festive/undas';

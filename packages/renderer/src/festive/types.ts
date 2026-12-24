@@ -11,6 +11,7 @@ import type { GroundKind } from '../touch/ground';
 import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
 import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
 import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
+import type { ParadeSeen, ParadeSound, ParadeTap } from './parade';
 import type { RiverSeen, RiverSound, RiverTap } from './river';
 import type { StreetSeen, StreetSound, StreetTap } from './street';
 import type { UndasSeen, UndasSound, UndasTap } from './undas';
@@ -19,13 +20,13 @@ export type LngLat = readonly [lng: number, lat: number];
 
 /** What is heard of them (`Surroundings.festive`). */
 export type FestiveSoundKind =
-  ChristmasSound | FiestaSound | NewYearSound | RiverSound | StreetSound | UndasSound;
+  ChristmasSound | FiestaSound | NewYearSound | ParadeSound | RiverSound | StreetSound | UndasSound;
 /** What a click on them did (`Interaction`). */
 export type FestiveTapKind =
-  ChristmasTap | FiestaTap | NewYearTap | RiverTap | StreetTap | UndasTap;
+  ChristmasTap | FiestaTap | NewYearTap | ParadeTap | RiverTap | StreetTap | UndasTap;
 /** What the legend lists of them (in-view.ts `Seen`). */
 export type FestiveSeen =
-  ChristmasSeen | FiestaSeen | NewYearSeen | RiverSeen | StreetSeen | UndasSeen;
+  ChristmasSeen | FiestaSeen | NewYearSeen | ParadeSeen | RiverSeen | StreetSeen | UndasSeen;
 
 /** Something to hear, and where. */
 export type FestiveSound = {
