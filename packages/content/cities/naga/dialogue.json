@@ -3622,6 +3622,215 @@
       "speakers": [0]
     },
     {
+      "id": "accident-bumped",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Raot an bumper ko!",
+          "en": "My bumper is damaged!",
+          "fil": "Sira ang bumper ko!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/7282e5df-ff89-40cc-a816-aa64137e3b70",
+          "note": "RA'ÓT: damaged, to have something wrong. Composed after its example Ra'ót an aúto ko, with the English word bumper for the car; not a quotation. Who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "bumped"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-sorry",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pasensya na tabi.",
+          "en": "I'm sorry.",
+          "fil": "Pasensya na po."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Useful Bikol phrases (Omniglot)",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives Pasénsya na tabi for sorry; stress marks are left out. Who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "sorry"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-unhurt",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Mayo man nin nalugadan!",
+          "en": "Nobody is hurt!",
+          "fil": "Wala namang nasaktan!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/5baa5261-bf83-4d41-8cc0-aa4aee95e77f",
+          "note": "MÁYO': none, no one, nobody; MÁN softens a negative. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/7fe7d144-a266-4d98-9e5f-6c562cdaf0a4",
+          "note": "LÚGAD: a wound; with MA-+-AN, to get wounded or injured. The past form nalugadan follows from it and was not seen in print."
+        }
+      ],
+      "conditions": {
+        "works": "unhurt"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-call-police",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Umapod ka nin pulis!",
+          "en": "Call the police!",
+          "fil": "Tumawag ka ng pulis!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Useful Bikol phrases (Omniglot)",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives Umapód ka nin pulis for call the police; stress marks are left out. Who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/4ed21412-d403-4d98-a0bb-fa48c1dade48",
+          "note": "APÓD: to call someone, to summon."
+        }
+      ],
+      "conditions": {
+        "works": "call-police"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-police-here",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an pulis!",
+          "en": "The police are here!",
+          "fil": "Nandiyan na ang pulis!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/cb98459a-6507-4cf1-a9b0-c42f6249631b",
+          "note": "YÁ'ON: over there; YÁ'ON DIGDÍ: over here. As in the calls for the garbage truck and the train. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "POLÍS: a policeman, the police department. Pulis is how the phrases of Omniglot spell it."
+        }
+      ],
+      "conditions": {
+        "works": "police-here"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-queued",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Grabe an trapik!",
+          "en": "The traffic is terrible!",
+          "fil": "Grabe ang trapik!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "Grábe an trápik: the traffic is heavy; stress marks are left out. Who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "queued"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-towing",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Nice and slow!",
+          "fil": "Dahan-dahan lang!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/7fe7d144-a266-4d98-9e5f-6c562cdaf0a4",
+          "note": "LÚWAY-LÚWAY: slow, slowly, carefully. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SANÁ: only, just."
+        }
+      ],
+      "conditions": {
+        "works": "towing"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "accident-road-open",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Bukas na an tinampo!",
+          "en": "The road is open again!",
+          "fil": "Bukas na ang kalsada!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TINAMPÓ: road, highway, street. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/588542b2-1072-424f-a6c7-f44842fd3f90",
+          "note": "BUKÁS: open."
+        }
+      ],
+      "conditions": {
+        "works": "road-open"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "heave-push",
       "kind": "talk",
       "profile": "heave",

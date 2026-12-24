@@ -10,8 +10,11 @@ export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
 /** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out
  * with a bag; `bag-taken`: the collector who takes one; `flag-stop` and `flag-go`: the flagger as the
  * sign turns; `nearly-done`: a road crew at its last work; `pouring`: whoever pours concrete;
- * `train-coming` and `train-passing`: the people who came out to wave at a train. */
-export const DialogueWork = z.enum([
+ * `train-coming` and `train-passing`: the people who came out to wave at a train. Where two cars have
+ * bumped (`life.accidents`), `bumped` and `sorry`: their drivers; `unhurt`: whoever of them tells the
+ * police; `call-police` and `police-here`: those who look on; `queued` and `detour`: whoever waits in line behind
+ * it; `towing`: the driver of the tow truck; `road-open`: the police once it is all cleared. */
+const WORKS = [
   'truck-here',
   'bag-taken',
   'flag-stop',
@@ -20,8 +23,23 @@ export const DialogueWork = z.enum([
   'pouring',
   'train-coming',
   'train-passing',
-]);
+] as const;
+const ACCIDENT = [
+  'bumped',
+  'sorry',
+  'unhurt',
+  'call-police',
+  'police-here',
+  'queued',
+  'detour',
+  'towing',
+  'road-open',
+] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
+/** Those of them that have to do with an accident, and all others. */
+export type AccidentMoment = (typeof ACCIDENT)[number];
+export type WorksMoment = (typeof WORKS)[number];
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
 export type DialogueDelivery = z.infer<typeof DialogueDelivery>;
 export const DialogueProfile = z.enum([

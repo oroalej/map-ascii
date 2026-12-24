@@ -10,6 +10,8 @@ import {
 import type { Source } from './schemas';
 import {
   runtimeStreetWorks,
+  type AccidentsConfig,
+  type RuntimeAccidents,
   type RuntimeStreetWorks,
   type StreetWorksConfig,
   type WorkHours,
@@ -208,15 +210,21 @@ export type CityLifeConfig = {
   windows?: WindowCurves;
   /** The garbage round and road repairs; a city without them has none. */
   works?: StreetWorksConfig;
+  /** Two cars that bump now and then, the police and the tow truck; without it, nobody ever does. */
+  accidents?: AccidentsConfig;
   /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
   waving?: WavingConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons' | 'sounds' | 'works' | 'waving'> & {
+export type RuntimeCityLife = Omit<
+  CityLifeConfig,
+  'seasons' | 'sounds' | 'works' | 'accidents' | 'waving'
+> & {
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
+  accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
 };
 function runtimeLifeSounds({
@@ -241,12 +249,13 @@ function runtimeLifeSounds({
   };
 }
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { seasons, sounds, works, waving, ...general } = life;
+  const { seasons, sounds, works, accidents, waving, ...general } = life;
   return {
     ...general,
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),
+    ...(accidents && { accidents: { every: accidents.every } }),
     ...(waving && { waving: { hours: waving.hours } }),
   };
 }

@@ -12,6 +12,10 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   allowed.add('😡');
   allowed.add('⚡');
   allowed.add('✋');
+  allowed.add('💥');
+  allowed.add('📞');
+  allowed.add('📝');
+  allowed.add('💡');
   for (const subject of EMOJI_SUBJECTS)
     for (const mood of EMOJI_MOODS) {
       const glyph = emojiGlyph(subject, mood);
@@ -24,9 +28,9 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   expect(emojiGlyph('dog', 'scared')).toBe('❗');
   expect(EMOJI_MOODS.filter((mood) => mood === 'crying')).toHaveLength(1);
   expect(new Set(EMOJI_MOODS).size).toBe(EMOJI_MOODS.length);
-  expect(EMOJI_MOODS).toHaveLength(64);
+  expect(EMOJI_MOODS).toHaveLength(68);
   expect(emojiGlyph('dog', 'bark')).toBe('💢');
-  expect(EMOJI_MOODS.slice(-5)).toEqual(['bell', 'bark', 'dizzy', 'zap', 'halt']);
+  expect(EMOJI_MOODS.slice(-9).join()).toBe('bell,bark,dizzy,zap,halt,crash,call,ticket,idea');
   expect(emojiGlyph('person', 'zap')).toBe('⚡');
   expect(emojiGlyph('person', 'candle')).toBe('🕯️');
   expect(emojiGlyph('person', 'melting')).toBe('😵');
