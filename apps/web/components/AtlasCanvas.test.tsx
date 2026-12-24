@@ -1,4 +1,4 @@
-import type { CityMeta, ClimateConfig, Relief } from '@atlas/shared';
+import type { CityMeta, ClimateConfig, Relief, Silt } from '@atlas/shared';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -20,6 +20,10 @@ const reliefFixture: Relief = {
   unit: 10,
   heights: [0, 90, 0, 40],
 };
+/** And a river on it. */
+const siltFixture: Silt = {
+  reaches: [{ line: [0, 0, 1, 1], half: [50, 50], own: { from: 0, part: 1 } }],
+};
 const mountainClimate: ClimateConfig = {
   wind: [],
   default: { from: 90, strength: 'breeze' },
@@ -35,6 +39,10 @@ const mountainClimate: ClimateConfig = {
       ],
       months: Array<number>(12).fill(1),
       cap: Array<number>(12).fill(0.2),
+    },
+    rain: {
+      river: { name: { en: 'Fixture River' }, view: { lat: 0, lng: 0, zoom: 17 } },
+      source: 'Fixture',
     },
     source: 'Fixture',
   },
@@ -116,10 +124,17 @@ it.each([
             ? Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
             : url.endsWith('.emergency.json')
               ? emergency
-              : url.endsWith('.relief.json')
+              : url.endsWith('.relief.json') || url.endsWith('.silt.json')
                 ? Promise.resolve({
                     ok: mode !== '404',
-                    json: () => Promise.resolve(mode === 'malformed' ? {} : reliefFixture),
+                    json: () =>
+                      Promise.resolve(
+                        mode === 'malformed'
+                          ? {}
+                          : url.endsWith('.silt.json')
+                            ? siltFixture
+                            : reliefFixture,
+                      ),
                   })
                 : events,
       ),
@@ -136,6 +151,7 @@ it.each([
       setProcessions: vi.fn(),
       setEmergency: vi.fn(),
       setRelief: vi.fn(),
+      setSilt: vi.fn(),
       destroy: vi.fn(),
       setQuality: vi.fn(),
       setSpeech: vi.fn(),
@@ -248,7 +264,8 @@ it.each([
       expect(requests.some((url) => url.endsWith('.emergency.json'))).toBe(
         mode !== 'absent' && mode !== 'zero',
       );
-      expect(requests.filter((url) => url.endsWith('.relief.json'))).toHaveLength(mountain ? 1 : 0);
+      for (const file of ['.relief.json', '.silt.json'])
+        expect(requests.filter((url) => url.endsWith(file))).toHaveLength(mountain ? 1 : 0);
       expect(useUiStore.getState().processions).toEqual([]);
       await act(async () => {
         finishEvents({
@@ -260,6 +277,9 @@ it.each([
       expect(atlas.setProcessions).toHaveBeenLastCalledWith(routes);
       expect(atlas.setRelief.mock.calls).toEqual(
         mode === 'late' || mode === 'recovery' ? [[reliefFixture]] : [],
+      );
+      expect(atlas.setSilt.mock.calls).toEqual(
+        mode === 'late' || mode === 'recovery' ? [[siltFixture]] : [],
       );
       expect(useUiStore.getState().processions).toEqual(routes);
       expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({ tilesVersion: '1234abcd' });

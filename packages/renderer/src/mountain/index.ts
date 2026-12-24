@@ -19,12 +19,15 @@ import type { LngLatBounds } from '../life/procession';
 import { SKY, type Meters } from '../life/sky';
 import type { Sun } from '../life/sun';
 import type { WindNow } from '../life/wind';
+import type { Fall } from '../silt/flow';
 import type { Touch } from '../touch/touches';
 import type { LngLat } from '../wildlife/scene';
 import { MistTrail } from '../wildlife/mist-trail';
 import { coverAt, heapAt, HEAP, turnsAt, type Billows } from './billows';
 import { DRY, spellOf, Spells, wetAt, type Pour } from './rain';
 import { drawBillows, leftAt } from './drawing';
+import { drawFalls, FALLS, fallHeard, fallsNow, type FallsNow } from './falls';
+import { FallsLayer, type FallsPart } from './falls-shader';
 import { placeOf } from './ground';
 import { cloudLight, type CloudLight } from './light';
 import { Layer, type CloudLayer } from './shader';
@@ -66,6 +69,9 @@ export type SkyNow = {
   moon: number;
   /** How far a shower's clouds have gathered, 0–1, and all of it in a storm. */
   gathered: number;
+  /** How high the rivers stand for the month (life/year.ts), and the real clock, s: for the falls. */
+  river: number;
+  seconds: number;
 };
 
 /** What makes it rain there, besides the visitor: seconds of the real clock. */
@@ -85,6 +91,8 @@ export class MountainClouds {
   private aim: { share: number; base: number } | undefined;
   private billows: Billows | undefined;
   private light: CloudLight | undefined;
+  /** The same on white water, which shines out of the gloom under a cloud heavy with rain. */
+  private foam: CloudLight | undefined;
   private mood: CloudsHere = 'few';
   private spells = new Spells();
   /** What rain there is on it now, and what has come of it. */
@@ -92,6 +100,9 @@ export class MountainClouds {
   /** The way the cursor opened. */
   private trail = new MistTrail();
   private last: { at: Meters; when: number; count: number } | undefined;
+  /** How high the rivers stand for the month, and what comes down its falls. */
+  private river = 0;
+  private water: FallsNow = { flow: 0, mud: 0 };
 
   constructor(
     private config: MountainConfig,
@@ -119,6 +130,10 @@ export class MountainClouds {
     const own = chance && spellOf(seconds, seed, chance);
     return (this.pour = this.spells.at(seconds, { storm, own }));
   }
+  /** When it rains there, and lately did. */
+  get falls(): readonly Fall[] {
+    return this.spells.falls;
+  }
   /** How hard it rains on a place on its slopes, 0–1. */
   rainOn([lng, lat]: LngLat): number {
     const { rain } = this.pour;
@@ -141,7 +156,12 @@ export class MountainClouds {
   }
 
   /** What the sky makes of them now; true if the map has to be drawn for it, where nothing moves. */
-  sky({ month, minutes, sun, daylight, moon, gathered }: SkyNow, still: boolean): boolean {
+  sky(
+    { month, minutes, sun, daylight, moon, gathered, river, seconds }: SkyNow,
+    still: boolean,
+  ): boolean {
+    this.river = river;
+    this.water = fallsNow(river, this.falls, seconds);
     const { share, base } = slopeClouds(this.config, { month, minutes });
     const { dark } = this.pour;
     // Rain has clouds of its own, whatever the hour.
@@ -152,7 +172,13 @@ export class MountainClouds {
     };
     this.aim = aim;
     this.mood = closing > 0.6 ? 'covered' : cloudMood(this.config, { month, minutes });
-    this.light = cloudLight(sun, { daylight, moon, closed: gathered, dark });
+    const shines = { daylight, moon, closed: gathered };
+    this.light = cloudLight(sun, { ...shines, dark });
+    this.foam = cloudLight(sun, {
+      ...shines,
+      closed: 0.3 * gathered,
+      dark: FALLS.gloom * dark,
+    });
     const { billows: before } = this;
     if (before && !still) return false;
     this.billows = {
@@ -167,6 +193,7 @@ export class MountainClouds {
   step(seconds: number, wind: WindNow, clock: number) {
     const { billows, aim } = this;
     if (!billows || !aim) return;
+    this.water = fallsNow(this.river, this.falls, clock);
     const dt = Math.max(0, Math.min(SKY.maxDt, seconds));
     const toward = (from: number, to: number, most: number) =>
       from + Math.max(-most * dt, Math.min(most * dt, to - from));
@@ -274,12 +301,26 @@ export class MountainClouds {
     };
   }
 
-  /** Below whoever moves: their shadows, and close up the wisps among them. */
+  /** How near a view is to one of its falls, 0–1, and how much comes down that. */
+  fallsIn(bounds: LngLatBounds, camera: CameraState): { near: number; flow: number } {
+    const near = fallHeard(this.config.falls ?? [], bounds, camera);
+    return { near, flow: near > 0 ? this.water.flow : 0 };
+  }
+  private drawWater([gl, programs, targets, frame]: DrawnAt, part: FallsPart) {
+    const { config, water: now, foam: light } = this;
+    if (!config.falls || !light || frame.focused) return;
+    drawFalls(gl, programs, targets, frame, { falls: config.falls, now, light }, part);
+  }
+
+  /** Below whoever moves: their shadows, its falls, and close up the wisps among them. */
   drawUnder(...to: DrawnAt) {
-    this.draw(to, [Layer.shadow, Layer.wisps]);
+    this.draw(to, [Layer.shadow]);
+    this.drawWater(to, FallsLayer.water);
+    this.draw(to, [Layer.wisps]);
   }
   /** Over everything but the names. */
   drawTops(...to: DrawnAt) {
+    this.drawWater(to, FallsLayer.mist);
     this.draw(to, this.pour.rain > 0 ? [Layer.tops, Layer.rain] : [Layer.tops]);
   }
   private draw([gl, programs, targets, frame, now]: DrawnAt, layers: readonly CloudLayer[]) {

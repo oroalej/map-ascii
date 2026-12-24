@@ -36,6 +36,7 @@ import type {
   ProcessionRoute,
   MountainRain,
   Relief,
+  Silt,
   TrafficMix,
   EmergencyData,
   CropNow,
@@ -328,6 +329,7 @@ import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
 import type { MountainClouds } from './mountain';
+import type { MuddyWater } from './silt';
 
 const EMPTY_OWNERS = new Uint32Array(0);
 const EMPTY_LIFE_CELLS = new Uint8Array(0);
@@ -644,6 +646,8 @@ export type Atlas = {
   setEmergency(data?: EmergencyData): void;
   /** How high the ground lies, for the clouds on the pack's mountain (`climate.mountain`). */
   setRelief(relief?: Relief): void;
+  /** The rivers that turn brown after rain on that mountain. */
+  setSilt(silt?: Silt): void;
   /** Transient legend focus; null restores ordinary map colours. */
   setFocus(focus: LegendFocus | null): void;
   setSpeech(enabled: boolean): void;
@@ -2773,16 +2777,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Like the showers it comes by itself on a live wind, by the real clock, and more often in the
     // wet months; and the more clouds an hour of the day brings, the more often then.
     const chance = (at: Date) => showerChanceAt(at) * mountain!.shareAt(cityTime(at, zone));
+    const seconds = sharedTime();
+    const dry = told || !canRainOnMountain();
     const { now: comes, rise } = mountain.rain(
-      told || !canRainOnMountain()
+      dry
         ? undefined
         : {
-            seconds: sharedTime(),
+            seconds,
             storm,
             seed: sky.seed,
             chance: life.wind === 'live' ? chance : undefined,
           },
     );
+    if (dry) mud?.settle();
+    // Nothing else may move on the map while it creeps down the rivers.
+    else if (mud?.follow(mountain.falls, seconds)) drawDirty = true;
     const can = canRainOnMountain();
     if (comes !== was || can !== couldRain) emit('mountainrainchange', comes ?? null);
     couldRain = can;
@@ -2925,7 +2934,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     monthRiver = riverWhile(grown.river, eventRun().route?.kind, !!told);
     // As high in the dry months as in the wet ones: it has further to go then.
     const river = monthRiver + (RAIN_LEVEL - monthRiver) * rush;
-    turnNature({ ...grown, river, rush }, at);
+    turnNature({ ...grown, river, rush, own: monthRiver }, at);
     const stage = crop ? CROP_STAGES.indexOf(crop.stage) : -1;
     // A field has no look between two, so it takes the next one halfway to a month that is picked.
     if (
@@ -3014,6 +3023,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       daylight: next,
       moon: nextMoon,
       gathered: closed ? 1 : gathered,
+      river: monthRiver,
+      seconds: sharedTime(),
     };
     if (mountain?.sky(slopes, reducedMotion)) drawDirty = true;
     if (
@@ -3373,6 +3384,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         drawDirty = true;
       },
       // Its slopes stay as clear as they were.
+      () => {},
+    );
+  };
+  /** The mud that its rain washes into the city's rivers, once those have come (silt/). */
+  let mud: MuddyWater | undefined;
+  let rivers: Silt | undefined;
+  const loadMud = (silt: Silt) => {
+    const view = options.climate?.mountain?.rain?.river.view;
+    if (!view) return;
+    void import('./silt').then(
+      (of) => {
+        if (silt !== rivers) return;
+        mud = new of.MuddyWater(silt, [view.lng, view.lat]);
+        lastSun = -Infinity;
+      },
+      // The rivers rise without it.
       () => {},
     );
   };
@@ -4259,6 +4286,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           accent: themeRes.uniforms.accent,
           ...(drawn && {
             awake: drawn.awake,
+            drawMud: (at) => mud?.draw(gl, programs!, { ...drawn, ...at }, sharedTime()),
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
@@ -5248,6 +5276,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellDirty = true;
       cellsFor = null;
       drawDirty = true;
+    },
+    setSilt(silt) {
+      mud = undefined;
+      rivers = silt;
+      drawDirty = true;
+      if (silt) loadMud(silt);
     },
     setRelief(relief) {
       mountain = undefined;

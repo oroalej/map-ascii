@@ -12,7 +12,7 @@ import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import { weedsDry } from './life/patches';
-import { riverTone } from './life/river-look';
+import { muddyUniforms, riverTone } from './life/river-look';
 import { rainGlyphIndex } from './life/wind';
 import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
@@ -139,6 +139,8 @@ export type AsciiFrame = {
    * camera. Whoever moves is drawn every time.
    */
   fresh: boolean;
+  /** Draws how muddy the rivers are (silt/) before all else, or nothing where none is. */
+  drawMud?: (grid: PickGrid) => WebGLTexture | undefined;
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
   drawGround?: (grid: PickGrid) => void;
   /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
@@ -226,6 +228,7 @@ export function asciiPass(
     groundPicks: target.groundPicks,
   };
   if (frame.fresh) {
+    at.mud = frame.drawMud?.(at);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scene.texture);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -260,7 +263,8 @@ export function asciiPass(
         u_meterStep: weather.meterStep ?? [0, 0],
         ...strawUniforms(weather.year),
         u_weeds: weedsDry(weather.year?.dry ?? 0, view.camera.zoom),
-        u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
+        u_riverTone: riverTone(weather.year),
+        ...muddyUniforms(at.mud, scene.texture),
       },
       programs.fullUniforms,
     );
