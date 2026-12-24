@@ -13,7 +13,7 @@ const FADE = 0.02;
 const KEEP = 6_000_000;
 /** A silent loop is let go after this long. */
 const LET_GO_MS = 4000;
-/** A sound that was still being made plays if it is no later than this. */
+/** A sound that was still being made when it was due plays if it is no later than this. */
 const LATE_MS = 1500;
 /** Shots sounding at once: more are dropped. */
 const MAX_SHOTS = 16;
@@ -377,7 +377,8 @@ export class Player {
     const asked = performance.now();
     const due = () => Math.max(0, delay - (performance.now() - asked) / 1000);
     const start = (buffer: AudioBuffer) => {
-      if (ended?.aborted || !this.running || performance.now() - asked > LATE_MS) return;
+      if (ended?.aborted || !this.running || performance.now() - asked > 1000 * delay + LATE_MS)
+        return;
       if (this.shots.size >= MAX_SHOTS) return;
       const { far, gain, pan: end } = this.channel(name, level);
       const source = this.source(buffer);

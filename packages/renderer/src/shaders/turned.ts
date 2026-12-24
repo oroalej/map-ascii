@@ -63,9 +63,9 @@ void main() {
   int glyph = codeOf(pick);
   if (glyph >= ${DRAWN}) glyph -= ${DRAWN};
   else pick.rgb = stroked(pick.rgb, on - u_offset, corner + 0.5 * u_box - u_offset);
-  vec3 color = mix(u_paper, pick.rgb, inkOf(glyph, on - corner));
+  vec3 color = mix(u_paper, flashed(pick.rgb), inkOf(glyph, on - corner));
   vec2 rain = rainAt(screen);
-  if (rain.x > 0.0) color = mix(color * ${float(BEHIND_RAIN)}, u_rainColor * ${float(RAIN.ink)}, rain.y);
+  if (rain.x > 0.0) color = mix(color * ${float(BEHIND_RAIN)}, flashed(u_rainColor * ${float(RAIN.ink)}), rain.y);
   o_color = vec4(color, 1.0);
 }
 `;
@@ -154,6 +154,7 @@ void main() {
     if (any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
+  mover.rgb = flashed(mover.rgb);
   float ink = inkOf(code - ${DRAWN}, at - corner);
   vec2 rain = rainAt(screen);
   if (rain.x > 0.0) {

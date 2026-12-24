@@ -69,6 +69,7 @@ import { StepAside } from './step-aside';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Drenched } from './drenched';
+import { Thunder, THUNDER, thunderstruck } from './thunder';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
@@ -869,6 +870,8 @@ export type LifeEnv = {
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
+  thunder?: number;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
@@ -11065,8 +11068,7 @@ export class LifeWorld {
   }
   /** The other dogs around answer it, the nearest first. */
   private barkBack(life: TileLife, dog: Mover) {
-    const clock = this.emojiClock;
-    const barking = (m: Mover) => (this.barkUntil?.get(m) ?? 0) > clock;
+    const barking = (m: Mover) => (this.barkUntil?.get(m) ?? 0) > this.emojiClock;
     if (barking(dog)) return;
     const dogs = life.movers
       .map((m, index) => ({ m, index, distance: Math.hypot(m.x - dog.x, m.y - dog.y) }))
@@ -11081,13 +11083,29 @@ export class LifeWorld {
           a.index - b.index,
       )
       .slice(0, 6);
+    this.barkInTurn(
+      dogs.map(({ m }) => ({ life, dog: m })),
+      dog,
+    );
+  }
+  /** They bark one after another, the first in `after` seconds. The `clicked` one does so at once. */
+  private barkInTurn(dogs: readonly { life: TileLife; dog: Mover }[], clicked?: Mover, after = 0) {
+    const clock = this.emojiClock;
     this.barkUntil ??= new WeakMap();
-    dogs.forEach(({ m }, index) => {
-      const delay = index === 0 ? 0 : 0.4 + ((index - 1) * 0.8) / Math.max(1, dogs.length - 2);
-      this.barkUntil!.set(m, clock + delay + 2.5);
-      if (m === dog) life.pokeEmoji(m, 'dog', 'bark', clock);
-      else life.requestEmoji(m, 'dog', 'bark', clock, 2.5, delay);
+    dogs.forEach(({ life, dog }, index) => {
+      const delay =
+        after + (index === 0 ? 0 : 0.4 + ((index - 1) * 0.8) / Math.max(1, dogs.length - 2));
+      this.barkUntil!.set(dog, clock + delay + 2.5);
+      if (dog === clicked) life.pokeEmoji(dog, 'dog', 'bark', clock);
+      else life.requestEmoji(dog, 'dog', 'bark', clock, 2.5, delay);
     });
+  }
+  private readonly thunder = new Thunder();
+  /** The dogs bark at the thunder that has just come. One that shelters or rests by a stall stays there. */
+  private barkAtThunder(view: LngLatBounds) {
+    const dogs = thunderstruck(this.tiles.values(), view, (life, dog) => this.free(life, dog));
+    for (const { life, dog } of dogs) if (!life.engaged(dog)) life.wake(dog, this.clock);
+    this.barkInTurn(dogs, undefined, THUNDER.after);
   }
   /** The clicked and petted ones on the map that are free to come; one that got there shows it is happy. */
   private comingAlong() {
@@ -11562,6 +11580,15 @@ export class LifeWorld {
           life.flushFlock(flock, zoom);
     }
   }
+  /** Whether it is there to be seen, and nobody has a hand on it. */
+  private free(life: TileLife, owner: Mover | Flock) {
+    return (
+      this.owns(life, owner) &&
+      !this.inspection?.held(owner) &&
+      !this.keepsStill(owner) &&
+      (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd))
+    );
+  }
   private drenched?: Drenched;
   /** The visitor's little clouds rain on whoever is under them, until the ground is dry again. */
   private shower(bursts: readonly Cloudburst[] = [], zoom = 19, cellMeters: number) {
@@ -11575,11 +11602,7 @@ export class LifeWorld {
         emojiClock: this.emojiClock,
         zoom,
         cellMeters,
-        free: (owner) =>
-          this.owns(life, owner) &&
-          !this.inspection?.held(owner) &&
-          !this.keepsStill(owner) &&
-          (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd)),
+        free: (owner) => this.free(life, owner),
       });
     }
   }
@@ -14546,6 +14569,7 @@ export class LifeWorld {
       | 'folkloreDate'
       | 'sunAltitude'
       | 'windPreset'
+      | 'thunder'
     >,
     cellMeters = 0,
     cellAspect = DEFAULT_CELLS.aspect,
@@ -14623,6 +14647,8 @@ export class LifeWorld {
       zoom === undefined
         ? undefined
         : (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
+    if (this.thunder.comes(weather?.thunder) && bounds && (!shows || shows('dog')))
+      this.barkAtThunder(bounds);
     const env: LifeEnv = {
       inspecting: this.inspection?.owner,
       clock: this.clock,

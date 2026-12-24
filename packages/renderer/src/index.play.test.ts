@@ -45,6 +45,7 @@ vi.mock('./drawings', () => ({
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
+  awakeRoofs: () => new Float32Array(1),
   drawGround: vi.fn(),
   drawMoving: vi.fn<typeof DrawingsModule.drawMoving>((_gl, _programs, _targets, frame) => {
     fake.drawn = frame;

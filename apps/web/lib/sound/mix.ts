@@ -263,7 +263,6 @@ const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
 const FROGS = { dry: 0.65, day: 0.18 } as const;
-const THUNDER_A_MINUTE = 1.8;
 const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
@@ -316,6 +315,9 @@ export const built = ({ cover }: Surroundings) =>
     0.25,
     ROOFS.reduce((sum, cls) => sum + (cover[cls] ?? 0), 0),
   );
+
+/** How many homes there are around the visitor, 0-1. */
+export const houses = (s: Surroundings) => clamp(4 * share(s, ['building']));
 
 /** How thick the crowd of an event is around the visitor, 0-1. */
 export const gathering = (heard: ReadonlyMap<Heard, Crowd>) =>
@@ -607,7 +609,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   const day = ramp(-4, 2, s.sunAltitude);
   const green = share(s, GREEN);
   const close = ramp(15, 18, s.zoom);
-  const homes = clamp(4 * share(s, ['building']));
+  const homes = houses(s);
   // What a gust bends or shakes complains while it passes.
   const strain = close * ramp(0.75, 1.4, air.gust);
   const litter = clamp(3 * share(s, TREES)) * clamp(3 * share(s, PAVED));
@@ -626,16 +628,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
   const { roosters, geckos } = local;
-  if (s.rain > 0) {
-    // A passing shower only rains.
-    if (s.storm)
-      out.push({
-        name: 'thunder',
-        perMinute: THUNDER_A_MINUTE,
-        pan: null,
-        gain: SHOT_GAIN.thunder * s.rain,
-      });
-  } else if (close > 0) {
+  if (s.rain === 0 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))
