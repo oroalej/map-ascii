@@ -3,10 +3,11 @@
  * street with a large one in their middle, each with room round it. From afar it is a sparse glitter.
  */
 import { clamp, type Stage } from '../../scenes/stage';
+import { swung } from '../shelter';
 import type { FestiveFrame } from '../types';
 import type { Glow } from './parol';
 import { gatesOf, ontoStage, placeOf } from './places';
-import { FAR, makeOf, string, type Bulbs } from './strings';
+import { failed, FAR, makeOf, string, type Bulbs } from './strings';
 
 /** What lies between a street and the gates, m. */
 export const VERGE = 1.4;
@@ -16,6 +17,10 @@ const LARGER = 6,
 /** What share of the gates has a lantern: as many as one can tell apart, and by fours fewer from afar. */
 const NEAR = 0.16,
   GLITTER = 0.5;
+/** How far a storm swings a garland's middle, and a lantern on its hook, m. */
+const SWINGS = 2.2;
+export const SWAYS = 1.5;
+const NONE = [0, 0] as const;
 /** So many characters across at the least, or it would not be a star. */
 const STAR = 2.75;
 
@@ -27,12 +32,14 @@ export type Shows = (x: number, y: number) => number;
 /** Draws the garlands, and tells `hang` of the lanterns, which are over all of those; `quiet` has only glitter. */
 export function streets(
   stage: Stage,
-  { night, tiles, dark }: FestiveFrame,
+  frame: FestiveFrame,
   shows: Shows,
   hang: (star: Star) => void,
   quiet = false,
 ) {
   const { wide } = stage;
+  const { night, tiles, dark, time, weather } = frame;
+  const { gale, cover } = weather;
   const lit = night > 0.3;
   // From afar only a few of them, or it would be all lights and no city.
   const far = quiet || wide >= FAR;
@@ -80,7 +87,7 @@ export function streets(
       look.late = row * 0.09;
 
       if (far) {
-        if (lit) put(own, x, y, 0);
+        if (lit && !failed(own, gale)) put(own, x, y, 0);
         continue;
       }
       if (gates.right[i]) {
@@ -88,10 +95,15 @@ export function streets(
         if (((row % each) + each) % each === gates.street[i]! % each) {
           bulbs.own = row;
           bulbs.make = makeOf(gates.street[i]!);
+          bulbs.out = out || failed(own, gale);
+          bulbs.swing = cover ? swung(frame, time, own, SWINGS) : undefined;
           string(stage, x, y, mx - nx * half, my - ny * half, bulbs);
           if (large) {
             look.reach = 8;
-            put(own >> 1, mx, my, Math.max(4, STAR * wide));
+            look.out = bulbs.out;
+            const [dx, dy] = bulbs.swing ?? NONE;
+            put(own >> 1, mx + dx, my + dy, Math.max(4, STAR * wide));
+            look.out = out;
           }
         }
       }
@@ -99,7 +111,9 @@ export function streets(
       if (dice > share || (!lit && wide > 1.6)) continue;
       const size = 1.8 + (((own >> 3) % 89) / 89) * 0.9;
       look.reach = 2 + size;
-      put(own, x, y, wide > 1.6 ? 0 : Math.max(size, STAR * wide));
+      look.out = out || failed(own, gale, 0.3);
+      const [dx, dy] = cover ? swung(frame, time, own, SWAYS) : NONE;
+      put(own, x + dx, y + dy, wide > 1.6 ? 0 : Math.max(size, STAR * wide));
     }
   }
 }

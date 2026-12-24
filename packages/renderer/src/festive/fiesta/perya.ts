@@ -4,13 +4,17 @@
  * The rides are the seasonal layer's records, and whatever more of them the pack names.
  */
 import type { SeasonalCarnivalRecord } from '@atlas/shared';
-import { mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { sample } from '../../life/exhaust';
+import { ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import type { FestiveBubble } from '../bubbles';
+import { Halts, shed, sheet, TARPS, yields } from '../shelter';
 import type { FestiveClick, FestiveFrame, FestiveSound, LngLat } from '../types';
+import type { WeatherSeen } from '../weather';
+import { isGone, person } from '../../scenes/people';
 import { balloon, crowd, seller, sugar, type Line } from './crowd';
 import { gateOf, ground, lamps } from './lamps';
 import { isOn, lanesOf, lineAt, placeOf, ROUND, type Lanes, type Stand } from './lanes';
-import { fill, placed, put, type Place } from './place';
+import { fill, outOf, placed, put, type Place } from './place';
 import {
   bumpers,
   carousel,
@@ -50,9 +54,27 @@ const FLIES = 9,
 /** How often a ride squeals, and with it somebody says so; and how often a booth rings, s. */
 const SQUEALS = 7.3,
   RINGS = 3.1;
+/** How many rides stand still for want of riders when it rains; in a storm all of them do. */
+const IDLE = 0.4;
+/** How far a ride has come to a stop, 0-1: it runs down, and starts up slowly. */
+const stopOf = ({ seed }: Stand, { cover, gale }: FestiveFrame['weather']) =>
+  Math.max(ease(0.05, 0.6, gale), yields(seed, 181, IDLE) ? ease(0.4, 1, cover) : 0);
+/** Whether somebody has put out its lamps, or its canvas over it, by now. */
+const isShut = ({ seed }: Stand, tag: number, gale: number) =>
+  gale > 0.35 + 0.5 * sample(seed, tag, 41);
+/** In a storm most booths are shut, and people stand under the roofs of the others. */
+const SHUT = 0.45;
+/** How a ride that stands still rocks for a click, in its own seconds, and for how long, s. */
+const ROCKS = 5;
+const rocking = (age: number) =>
+  age < ROCKS ? 0.4 * Math.sin(age * 4.2) * (1 - age / ROCKS) ** 1.5 : 0;
 /** Now from one of them, now from another. */
 const inTurn = (from: readonly Stand[], id: number) => from[(id * 5) % (from.length || 1)];
-const wild = (rides: readonly Stand[]) => rides.filter(({ style }) => style !== 'carousel');
+const goes = (rides: readonly Stand[], { weather }: FestiveFrame) =>
+  rides.filter((ride) => ride.style !== 'carousel' && stopOf(ride, weather) < 0.5);
+/** From how many umbrellas on the legend names them. */
+const SEVERAL = 4;
+const angleOf = ({ cos, sin }: Place) => Math.atan2(sin, cos);
 type Carnival = {
   key: string;
   lot?: Stand | undefined;
@@ -76,9 +98,15 @@ const standOf = (r: {
 
 export class Perya {
   private readonly rushes = new Rushes();
+  private readonly halts = new Halts();
+  /** When a ride or a booth that is shut was clicked. */
+  private readonly rocks = new Map<string, number>();
+  /** What is up against the rain, as last drawn. */
+  private dry: readonly WeatherSeen[] = [];
   private prizes: { at: LngLat; from: number; own: number }[] = [];
   private own = 0;
-  private tapped: { of: 'ride' | 'booth'; stand: Stand; from: number } | undefined;
+  private tapped:
+    { of: 'ride' | 'booth' | 'ride-rocks' | 'canvas'; stand: Stand; from: number } | undefined;
   private fixtures: unknown;
   private season: unknown;
   private all: Carnival[] = [];
@@ -108,30 +136,41 @@ export class Perya {
   }
 
   draw(stage: Stage, frame: FestiveFrame) {
-    const { time, night } = frame;
+    const { time, weather, dark } = frame;
+    const { cover, gale } = weather;
+    this.dry = [];
     for (const carnival of this.of(frame)) {
       const { lot, rides, booths } = carnival;
       const middle = lot ?? rides[0] ?? booths[0]!;
       const [x, y] = stage.spot([...middle.at]);
       if (!stage.sees(x, y, Math.hypot(...middle.half) + 30)) continue;
+      const out = frame.night > 0.3 && dark(middle.at);
+      const night = out ? 0 : frame.night;
+      if (cover > 0.4 && stage.sees(x, y, Math.max(...middle.half))) this.dry = ['tents'];
       if (lot) {
-        ground(stage, lot, night);
-        lamps(stage, lot, frame);
+        ground(stage, lot, night, weather.wet, time);
+        lamps(stage, lot, frame, out);
       }
-      for (const booth of booths) this.booth(stage, booth, frame);
+      for (const booth of booths) this.booth(stage, booth, frame, night);
       // The wheel's shadow lies under the others.
       for (const ride of [...rides].sort(
         (a, b) => Number(b.style === 'ferris-wheel') - Number(a.style === 'ferris-wheel'),
       )) {
         // prettier-ignore
         const going: Going = {
-          time: time + this.rushes.ahead(ride.key, time) + ride.seed * 0.37,
+          time:
+            this.halts.time(ride.key, time, 1 - stopOf(ride, weather)) +
+            this.rushes.ahead(ride.key, time) +
+            ride.seed * 0.37 +
+            rocking(time - (this.rocks.get(ride.key) ?? -Infinity)),
           rush: this.rushes.how(ride.key, time),
-          night,
+          // Its lamps are out in a storm.
+          night: isShut(ride, 182, gale) ? 0 : night,
         };
         const place = placed(stage, ride.at, ride.angle);
         if (!stage.sees(place.x, place.y, 2.5 * Math.max(...ride.half))) continue;
         if (isRide(ride.style)) DRAWS[ride.style](stage, place, ride.half, going, ride.seed);
+        if (isShut(ride, 183, gale)) this.shroud(stage, ride, place, frame);
         this.sparks(stage, ride, frame);
       }
       this.people(stage, carnival, frame);
@@ -139,27 +178,75 @@ export class Perya {
     }
   }
 
-  private people(stage: Stage, { key, lanes, lines }: Carnival, frame: FestiveFrame) {
-    if (!lanes) return;
-    crowd(stage, lanes, lines, frame, (of) => this.rushes.how(of.key, frame.time));
-    // Whoever sells balloons carries all of them, and somebody else spins sugar.
-    const [first, second] = [lanes.loops[0]?.[1], lanes.loops[3]?.[2]];
-    if (first) seller(stage, first, key.length, frame.time);
-    if (second) sugar(stage, second, frame.time);
+  /** What is tied over a ride: over its machine, or over all of its cars. */
+  private shroud(
+    stage: Stage,
+    { key, half, seed, style }: Stand,
+    place: Place,
+    frame: FestiveFrame,
+  ) {
+    const [wide, tall] = half;
+    const covers: Readonly<Record<string, readonly [number, number]>> = {
+      'bumper-cars': [wide * 0.72, tall * 0.6],
+      ship: [wide * 0.62, Math.max(tall * 0.8, 1.4 * stage.tall)],
+      carousel: [wide * 0.66, wide * 0.5],
+      swings: [wide * 0.42, wide * 0.36],
+      octopus: [wide * 0.36, wide * 0.3],
+    };
+    const size = covers[style];
+    if (!size) return;
+    sheet(stage, place, size, seed, frame, { ink: TARPS[seed % 3]! });
+    shed(stage, place, size, frame.time - (this.rocks.get(key) ?? -Infinity), frame.wind.dir);
   }
 
-  private booth(
-    stage: Stage,
-    { at, half, angle, seed, key, style }: Stand,
-    { time, night }: FestiveFrame,
-  ) {
+  private people(stage: Stage, { key, lanes, lines }: Carnival, frame: FestiveFrame) {
+    if (!lanes) return;
+    const { cover, gale } = frame.weather;
+    const umbrellas = crowd(stage, lanes, lines, frame, (of) =>
+      this.rushes.how(of.key, frame.time),
+    );
+    if (umbrellas > SEVERAL) this.dry = [...this.dry, 'umbrellas'];
+    // Whoever sells balloons carries all of them, and somebody else spins sugar.
+    const [first, second] = [lanes.loops[0]?.[1], lanes.loops[3]?.[2]];
+    if (first && cover < 0.3) seller(stage, first, key.length, frame.time);
+    if (!second) return;
+    if (gale < 0.5) sugar(stage, second, frame.time);
+    // Sugar melts.
+    if (cover > 0.3) sheet(stage, placed(stage, second), [1.9, 1.5], 1, frame, { ink: TARPS[1]! });
+  }
+
+  private booth(stage: Stage, stand: Stand, frame: FestiveFrame, lamplit: number) {
+    const { at, half, angle, seed, key, style } = stand;
+    const { time, wind, weather } = frame;
+    const { cover, gale } = weather;
+    const shut = yields(seed, 184, SHUT) && isShut(stand, 185, gale);
+    const night = shut ? 0 : lamplit;
     const place = placed(stage, at, angle);
     if (!stage.sees(place.x, place.y, 9)) return;
     const ink = AWNINGS[seed % AWNINGS.length]!;
     const on = night > 0.3 ? On.lit : 0;
     const rush = this.rushes.how(key, time);
     if (night > 0.05) stage.glow(place.x, place.y, 8, 0xffc070, night * (0.4 + 0.3 * rush));
-    if (style === 'tickets') return tickets(stage, place, half, night);
+    const age = time - (this.rocks.get(key) ?? -Infinity);
+    if (style === 'tickets') {
+      tickets(stage, place, half, night);
+      return shed(stage, place, half, age, wind.dir);
+    }
+    if (shut) {
+      sheet(stage, place, half, seed, frame);
+      return shed(stage, place, half, age, wind.dir);
+    }
+    if (cover > 0.3) {
+      // A sheet tied out before the counter, for those who stand there.
+      const [u, v] = [0, half[1] + 1.1];
+      const [x, y] = outOf(place, u, v);
+      const before = { ...place, x, y };
+      if (gale > 0.3 && !isGone(stage))
+        for (let i = 0; i < 4; i++)
+          person(stage, i % 3 ? 'villager' : 'child', seed * 4 + i, ...outOf(before, (i - 1.5) * 1.5, 1.9), angleOf(place) - Math.PI / 2, { bare: true, stands: stage.beat(0.4, i) & 3 }); // prettier-ignore
+      sheet(stage, before, [half[0] + 0.6, 1.3], seed, frame, { lamp: 0xffc070 });
+      shed(stage, before, [half[0] + 0.6, 1.3], age, wind.dir);
+    }
     fill(stage, place, half, (u, v) => {
       if (half[1] - v < stage.tall * 0.8 && stage.wide < 2) {
         // The lamps over its counter.
@@ -214,14 +301,24 @@ export class Perya {
     stage.aloft = false;
   }
 
-  tap({ at, agent, crowd }: FestiveClick, frame: FestiveFrame): 'ride' | 'booth' | undefined {
+  tap(
+    { at, agent, crowd }: FestiveClick,
+    frame: FestiveFrame,
+  ): 'ride' | 'booth' | 'ride-rocks' | 'canvas' | undefined {
     if (agent || crowd) return undefined;
-    const { time } = frame;
+    const { time, weather } = frame;
     for (const { rides, booths } of this.of(frame)) {
       const ride = rides.find((stand) => isOn(stand, at, 0.6));
       const booth = ride ? undefined : booths.find((stand) => isOn(stand, at, 0.6));
       const hit = ride ?? booth;
       if (!hit) continue;
+      // What stands still only rocks, with nobody in it; and what is under canvas sheds its water.
+      if (ride ? stopOf(ride, weather) > 0.5 : weather.gale > 0.5) {
+        this.rocks.set(hit.key, time);
+        const of = ride ? 'ride-rocks' : 'canvas';
+        this.tapped = { of, stand: hit, from: time };
+        return of;
+      }
       this.rushes.start(hit.key, time);
       this.tapped = { of: ride ? 'ride' : 'booth', stand: hit, from: time };
       if (ride) return 'ride';
@@ -233,17 +330,20 @@ export class Perya {
   }
 
   sounds(frame: FestiveFrame): FestiveSound[] {
-    const { time } = frame;
+    const { time, weather } = frame;
+    const { cover, gale } = weather;
     return this.of(frame).flatMap(({ rides, booths, lot }) => {
       const out: FestiveSound[] = [];
       const middle = lot ?? rides[0];
-      if (middle) out.push({ of: 'perya', lng: middle.at[0], lat: middle.at[1] });
+      const level = (1 - 0.5 * cover) * (1 - 0.85 * gale);
+      if (middle) out.push({ of: 'perya', lng: middle.at[0], lat: middle.at[1], level });
+      if (gale > 0.5) return out;
       const turns = (of: 'squeal' | 'ding', from: readonly Stand[], every: number) => {
         const id = Math.floor(time / every);
         const stand = inTurn(from, id);
-        if (stand) out.push({ of, id, age: time - id * every, lng: stand.at[0], lat: stand.at[1] });
+        if (stand) out.push({ of, id, age: time - id * every, lng: stand.at[0], lat: stand.at[1], level }); // prettier-ignore
       };
-      turns('squeal', wild(rides), SQUEALS);
+      turns('squeal', goes(rides, frame), SQUEALS);
       turns('ding', booths, RINGS);
       return out;
     });
@@ -255,6 +355,11 @@ export class Perya {
     return this.of(frame).flatMap(({ key, rides, lines, lanes }): FestiveBubble[] => {
       const { of, stand, from } = this.tapped ?? {};
       const line = lines.find((waits) => waits.of === stand);
+      if (stand && time - from! < STAYS && (of === 'ride-rocks' || of === 'canvas')) {
+        const [id, at] = [`${key}/${from}`, stand.at];
+        const storm = frame.weather.gale > 0.5;
+        return [of === 'canvas' || Math.floor(from!) & 1 ? { id, at, mood: storm ? 'windy' : 'rained' } : { id, at, topic: storm ? 'gale' : 'rain', turn: Math.floor(from!) >> 1 }]; // prettier-ignore
+      }
       if (stand && line && time - from! < STAYS) {
         const [id, at] = [`${key}/${from}`, stand.at];
         const waits = { id: `${id}/waits`, at: line.at.at(-1) ?? at, mood: 'happy' } as const;
@@ -264,19 +369,27 @@ export class Perya {
       }
       const turn = Math.floor(time / SQUEALS);
       if (time - turn * SQUEALS > STAYS) return [];
-      const ride = inTurn(wild(rides), turn);
+      // Whoever is still there in a storm waits under a roof.
+      if (frame.weather.gale > 0.5) return turn % 3 || !lines.length ? [] : [{ id: `${key}/${turn}`, at: (lines.at(-1)!.at[0] ?? lines.at(-1)!.of.at), topic: 'gale', turn, own: true }]; // prettier-ignore
+      const ride = inTurn(goes(rides, frame), turn);
       const id = `${key}/${turn}`;
       // Who sells balloons, and sugar.
-      const sold = lanes?.loops[turn % 8 < 4 ? 0 : 3]?.[turn % 8 < 4 ? 1 : 2];
-      if (turn % 4 === 3 && sold) return [{ id, at: sold, mood: turn % 8 < 4 ? 'balloon' : 'yummy' }]; // prettier-ignore
+      const sold =
+        frame.weather.cover < 0.3 && lanes?.loops[turn % 8 < 4 ? 0 : 3]?.[turn % 8 < 4 ? 1 : 2];
+      if (turn % 4 === 3 && sold) return [{ id, at: sold, mood: turn % 8 < 4 ? 'balloon' : 'yummy', own: true }]; // prettier-ignore
       if (!ride) return [];
-      if (turn % 4 === 1) return [{ id, at: ride.at, mood: turn % 8 < 4 ? 'scared' : 'dizzy' }];
-      return [{ id, at: ride.at, topic: 'carnival', turn: turn >> 1 }];
+      if (turn % 4 === 1)
+        return [{ id, at: ride.at, mood: turn % 8 < 4 ? 'scared' : 'dizzy', own: true }];
+      return [{ id, at: ride.at, topic: 'carnival', turn: turn >> 1, own: true }];
     });
   }
 
+  seen = () => this.dry;
   clear() {
     this.rushes.clear();
+    this.halts.clear();
+    this.rocks.clear();
+    this.dry = [];
     this.prizes = [];
     this.tapped = undefined;
   }

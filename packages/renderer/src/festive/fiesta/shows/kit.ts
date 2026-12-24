@@ -9,13 +9,17 @@ export type Now = {
   /** Since the last click on it, s, and where that was, in m on the stage. */
   since: number;
   at: readonly [x: number, y: number];
+  /** Its own clock, for whoever walks: they stand still in a storm. */
+  walked: number;
 };
+/** What a show has put up against the rain. */
+export type Dry = { umbrellas?: number; canvas?: boolean };
 /** Draws one, and says whether a place on the stage is on it, where one hears it, and where else somebody of it is. */
 export type Shows = (
   stage: Stage,
   show: RuntimeSeasonShow,
   now: Now,
-) => { hit: (x: number, y: number) => boolean; heard: LngLat; others: LngLat };
+) => { hit: (x: number, y: number) => boolean; heard: LngLat; others: LngLat } & Dry;
 
 const UNIT = 111_319.49;
 /** Where one is on a path after so many m; it goes round and round. */

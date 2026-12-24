@@ -6,7 +6,9 @@
  */
 import type { StreetFixture } from '../../life/fixtures';
 import { ease, On, type Stage } from '../../scenes/stage';
+import { swung, yields } from '../shelter';
 import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from '../types';
+import type { WeatherSeen } from '../weather';
 import { called, CALLS, carol, COMES, GIVES, groupsIn, type Group } from './carolers';
 import { before, crib, faithful, stallAt, stalls, STEAMS, stream, WAITS } from './church';
 import { churchesIn, type Church } from './churches';
@@ -17,8 +19,8 @@ import { parol } from './parol';
 import { DANCES, pastoras, ringOf, ROOMY } from './pastoras';
 import { gatesOf, ontoStage, placeAt, placeOf } from './places';
 import { outshone } from './revels';
-import { streets, VERGE, type Shows, type Star } from './streets';
-import { canopy, FAR, makeOf, string } from './strings';
+import { streets, SWAYS, VERGE, type Shows, type Star } from './streets';
+import { canopy, failed, FAR, makeOf, string } from './strings';
 import { admirers, drawTree, SHOWS, type Tree } from './tree';
 import { Voices, type Mind } from './voices';
 
@@ -44,7 +46,8 @@ export type ChristmasSeen =
   | 'rice-cakes'
   | 'crib'
   | 'christmas-feast'
-  | 'pastoras';
+  | 'pastoras'
+  | WeatherSeen;
 
 /** From this zoom on a neighborhood glitters. */
 const NEAREST = 15.5;
@@ -59,6 +62,8 @@ const COMING = { topic: 'dawn-mass', turn: 0 } as const,
   SELLING = { topic: 'dawn-mass', turn: 1 } as const;
 /** One in how many streetlights has a lantern. */
 const LAMPS = 4;
+/** From how many umbrellas on the legend names them. */
+const SEVERAL = 4;
 /** The bells before a dawn Mass: every so many seconds. */
 const TOLLS = 9;
 
@@ -82,6 +87,8 @@ class Christmas implements Festivity {
   private stage: Stage | undefined;
   /** Whether there are fireworks, which outshine it (revels.ts). */
   private quiet = false;
+  /** How many umbrellas it has drawn. */
+  private umbrellas = 0;
   private targets: Target[] = [];
   private parols: number[] = [];
   private stars: Star[] = [];
@@ -134,6 +141,7 @@ class Christmas implements Festivity {
     this.parols.length = 0;
     this.stars = [];
     this.shown.clear();
+    this.umbrellas = 0;
     this.heard = [];
     const { time, night, season, tiles } = frame;
     const of = season!.christmas!;
@@ -142,9 +150,7 @@ class Christmas implements Festivity {
     // On New Year's night only the trees and a glitter are left.
     if ((this.quiet = outshone(frame))) hours.carols = hours.pastoras = false;
     else houses(stage, frame, shows);
-    if (hours.feast) {
-      this.feasts(stage, frame);
-    }
+    if (hours.feast) this.feasts(stage, frame);
     this.streets(stage, frame, shows);
     this.hung(stage, frame, shows, hours);
     if (hours.carols && stage.wide < CLOSE) this.carolers(stage, frame);
@@ -152,11 +158,13 @@ class Christmas implements Festivity {
     if (of.dawn)
       for (const church of churchesIn(tiles, of.dawn.landmarks))
         this.church(stage, frame, church, hours);
+    if (this.umbrellas > SEVERAL) this.shown.add('umbrellas');
     if (this.parols.length) this.shown.add('parols');
     const [first] = this.parols;
     if (first !== undefined && night > 0.3) {
       const [west, south, east, north] = frame.bounds;
-      this.heard.push({ of: 'parols', lng: (west + east) / 2, lat: (south + north) / 2, level: 0.5 }); // prettier-ignore
+      // Their shells touch the harder it blows.
+      this.heard.push({ of: 'parols', lng: (west + east) / 2, lat: (south + north) / 2, level: 0.5 + 0.35 * frame.weather.gale }); // prettier-ignore
     }
   }
 
@@ -209,7 +217,7 @@ class Christmas implements Festivity {
 
   /** On the lamps and in the plazas, as the season's fixtures say. */
   private hung(stage: Stage, frame: FestiveFrame, shows: Shows, hours: Hours) {
-    const { night } = frame;
+    const { night, time, weather } = frame;
     const trees: Tree[] = [];
     /** The trees that they dance round, and since when with all their might. */
     const dances = new Map<Tree, number | undefined>();
@@ -222,8 +230,10 @@ class Christmas implements Festivity {
         // One lamp in so many, or they would run into each other.
         if (seed % LAMPS) continue;
         const [x, y] = stage.spot([...forward]);
-        if (stage.sees(x, y, 8) && (night > 0.3 || stage.wide < 2.4))
-          lamps.push({ own: seed, x, y, size: Math.max(2.8, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out, shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
+        if (stage.sees(x, y, 8) && (night > 0.3 || stage.wide < 2.4)) {
+          const [dx, dy] = weather.cover ? swung(frame, time, seed, SWAYS) : [0, 0];
+          lamps.push({ own: seed, x: x + dx, y: y + dy, size: Math.max(2.8, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out || failed(seed, weather.gale, 0.3), shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
+        }
       } else if (fixture.kind === 'season-installation') {
         const { record } = fixture;
         const out = !!fixture.out;
@@ -231,21 +241,24 @@ class Christmas implements Festivity {
           const [from, to] = [stage.spot([...record.from]), stage.spot([...record.to])];
           const make = record.palette === 'christmas' ? makeOf(record.seed) : 0;
           const on = record.mount === 'canopy' ? On.over : 0;
-          string(stage, ...from, ...to, { night, own: record.seed & 31, out, make, on, reach: 4, shows: shows(...from) }); // prettier-ignore
+          const fails = failed(record.seed, weather.gale);
+          const swing = weather.cover ? swung(frame, time, record.seed & 31, 1.4) : undefined;
+          string(stage, ...from, ...to, { night, own: record.seed & 31, out: out || fails, make, on, reach: 4, shows: shows(...from), swing }); // prettier-ignore
           this.shown.add('christmas-lights');
         } else if (record.kind === 'decorated-canopy') {
           const [x, y] = stage.spot([...record.at]);
-          canopy(stage, x, y, record.radius_m, { night, own: record.seed & 31, out, shows: shows(x, y) }); // prettier-ignore
+          const swing = weather.cover ? swung(frame, time, record.seed & 31, 1.6) : undefined;
+          canopy(stage, x, y, record.radius_m, { night, own: record.seed & 31, out, shows: shows(x, y), swing, fails: 0.45 * weather.gale }); // prettier-ignore
           this.shown.add('christmas-lights');
         } else if (record.kind === 'christmas-tree') {
           const [x, y] = stage.spot([...record.at]);
           const { radius_m: radius, id, at } = record;
-          const tree: Tree = { x, y, radius, own: record.seed & 1023, night, out, since: this.since(id, SHOWS), plain: this.quiet }; // prettier-ignore
+          const tree: Tree = { x, y, radius, own: record.seed & 1023, night, out, since: this.since(id, SHOWS), plain: this.quiet, sky: frame }; // prettier-ignore
           trees.push(tree);
-          if (hours.pastoras && radius >= ROOMY && stage.wide < CLOSE) {
+          if (hours.pastoras && radius >= ROOMY && stage.wide < CLOSE && weather.gale < 1) {
             tree.dances = ringOf(radius);
             dances.set(tree, this.since(`${id}/pastoras`, DANCES));
-            this.pastoras(stage, tree, id, at);
+            this.pastoras(stage, tree, id, at, weather.cover);
           }
           this.target(x, y, radius + 0.8, id, 'christmas-tree', ['christmas', { mood: 'photo' }]);
           this.heard.push({ of: 'christmas-tree', lng: at[0], lat: at[1], level: Math.min(1, radius / 3) }); // prettier-ignore
@@ -259,32 +272,43 @@ class Christmas implements Festivity {
     for (const tree of trees) drawTree(stage, tree);
     this.lanterns(stage);
     for (const tree of trees) {
-      if (dances.has(tree)) pastoras(stage, tree, night, dances.get(tree));
-      if (!this.quiet)
-        admirers(stage, tree, dances.has(tree) ? ringOf(tree.radius) - tree.radius : 0);
+      const danced = dances.has(tree);
+      const looks = () => {
+        if (!this.quiet) this.umbrellas += admirers(stage, tree, danced ? ringOf(tree.radius) - tree.radius : 0); // prettier-ignore
+      };
+      // The canvas they wait under is over whoever stands there.
+      if (weather.cover) looks();
+      const shows = danced && pastoras(stage, tree, night, dances.get(tree));
+      if (shows) this.shown.add(shows);
+      if (!weather.cover) looks();
     }
   }
 
   /** Whoever clicks anywhere on their ring has them dance; the tree in it keeps its own answer. */
-  private pastoras(stage: Stage, { x, y, radius }: Tree, id: string, at: LngLat) {
+  private pastoras(stage: Stage, { x, y, radius }: Tree, id: string, at: LngLat, cover: number) {
     const ring = ringOf(radius);
     this.target(x, y, ring + 2, `${id}/pastoras`, 'pastoras', ['pastoras', { mood: 'music' }], radius + 0.8); // prettier-ignore
-    this.heard.push({ of: 'pastoras', lng: at[0], lat: at[1] });
+    // They play on only for who asks.
+    const plays = this.since(`${id}/pastoras`, DANCES) === undefined ? 1 - cover : 1;
+    if (plays) this.heard.push({ of: 'pastoras', lng: at[0], lat: at[1], level: plays });
     if (!stage.sees(x, y, ring)) return;
     this.shown.add('pastoras');
     if (stage.sees(x, y)) this.voices.add(placeAt(stage, at, x, y - ring), 'pastoras', { mood: 'music' }); // prettier-ignore
   }
 
-  private carolers(stage: Stage, { tiles, time, night }: FestiveFrame) {
-    for (const group of groupsIn(stage, tiles, time, this.cheered)) this.group(stage, group, night);
+  private carolers(stage: Stage, frame: FestiveFrame) {
+    // In a storm one group after the other goes home.
+    for (const group of groupsIn(stage, frame.tiles, frame.time, this.cheered))
+      if (!yields(group.id, 143, frame.weather.gale)) this.group(stage, group, frame);
   }
-  private group(stage: Stage, group: Group, night: number) {
-    carol(stage, group, night);
+  private group(stage: Stage, group: Group, frame: FestiveFrame) {
+    group.dark = frame.night > 0.3 && frame.dark(group.at);
+    if (carol(stage, group, frame)) this.umbrellas += 3;
     const { x, y, id, at, sings, since } = group;
     if (!stage.sees(x, y)) return;
     this.shown.add('carolers');
     if (sings !== undefined && since === undefined)
-      this.heard.push({ of: 'carolers', lng: at[0], lat: at[1] });
+      this.heard.push({ of: 'carolers', lng: at[0], lat: at[1], level: 1 - 0.35 * frame.weather.cover }); // prettier-ignore
     if (sings !== undefined) this.voices.add(at, 'carols', { mood: 'music' }, 'carols');
     const tap = () => {
       this.cheered.set(id, this.frame!.time);
@@ -294,15 +318,17 @@ class Christmas implements Festivity {
     this.targets.push({ x, y, reach: 3.2, tap });
   }
   /** Those who come to the gate of a house where somebody has knocked. */
-  private visit(stage: Stage, { time, night }: FestiveFrame) {
+  private visit(stage: Stage, frame: FestiveFrame) {
+    const { time } = frame;
     const { call } = this;
     if (!call) return;
     const since = time - call.since;
     if (since < 0 || since > CALLS) this.call = undefined;
-    else this.group(stage, called(stage, call, since), night);
+    else this.group(stage, called(stage, call, since), frame);
   }
 
-  private feasts(stage: Stage, { tiles, night, time, bounds }: FestiveFrame) {
+  private feasts(stage: Stage, frame: FestiveFrame) {
+    const { tiles, time, bounds, weather } = frame;
     const near = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] as const;
     const [midX, midY] = stage.spot([...near]);
     // Of all the tables the one nearest to the middle of the screen is heard.
@@ -321,26 +347,27 @@ class Christmas implements Festivity {
       if (far < least) [least, heard] = [far, at];
       if (stage.sees(x, y)) this.voices.add(at, 'noche-buena', { mood: 'love' }, 'noche-buena', { mood: 'feast' }); // prettier-ignore
     };
-    feast(stage, tiles, night, seat);
-    if (heard) this.heard.push({ of: 'christmas-feast', lng: heard[0], lat: heard[1] });
+    if (feast(stage, tiles, frame, seat)) this.shown.add('tents');
+    if (heard) this.heard.push({ of: 'christmas-feast', lng: heard[0], lat: heard[1], level: 1 - 0.5 * weather.cover }); // prettier-ignore
   }
   private clickAt: LngLat | undefined;
 
   private church(stage: Stage, frame: FestiveFrame, church: Church, hours: Hours) {
-    const { night, wind, time, minutes } = frame;
+    const { night, time, minutes, weather } = frame;
     const { id, at } = church;
     const [x, y] = stage.spot([...at]);
     if (!stage.sees(x, y, 260)) return;
     const { dawn } = hours;
     if (dawn) {
-      stream(stage, church, dawn);
+      this.umbrellas += stream(stage, church, dawn, frame);
       this.shown.add('dawn-mass');
       if (dawn.part === 'comes' && dawn.gone > 0.4) {
         const toll = Math.floor(time / TOLLS);
         this.heard.push({ of: 'dawn-bell', lng: at[0], lat: at[1], id: toll, age: time % TOLLS });
       }
     }
-    faithful(stage, church, hours, night);
+    this.umbrellas += faithful(stage, church, hours, frame, night > 0.3 && frame.dark(at));
+    if (dawn && weather.cover > 0.4 && stage.sees(x, y)) this.shown.add('tents');
     if (dawn?.part === 'prays') this.heard.push({ of: 'dawn-mass', lng: at[0], lat: at[1] });
     if (dawn) {
       const [fx, fy] = before(stage, church, WAITS, 0);
@@ -357,14 +384,15 @@ class Christmas implements Festivity {
     // They pack up for the night, but for the hours around the dawn Mass.
     if (!church.stalls.length || (minutes < 5 * 60 && !dawn && !hours.feast)) return;
     const busy = dawn ? (dawn.part === 'leaves' ? 1 : 0.5) : night > 0.3 ? 0.7 : 0.4;
-    stalls(stage, church, { night, wind, busy, steams: (n) => this.since(`${id}/${n}`, STEAMS) });
+    stalls(stage, church, frame, { busy, steams: (n) => this.since(`${id}/${n}`, STEAMS) });
     for (let n = 0; n < church.stalls.length; n++) {
       const [sx, sy] = stallAt(stage, church, n);
       this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes', dawn ? [SELLING, { mood: 'yummy' }] : [{ mood: 'yummy' }]); // prettier-ignore
       if (stage.sees(sx, sy)) this.shown.add('rice-cakes');
+      if (stage.sees(sx, sy) && weather.cover > 0.4) this.shown.add('tents');
       if (stage.sees(sx, sy) && !n) this.voices.add(placeAt(stage, at, sx, sy), { mood: 'yummy' });
     }
-    this.heard.push({ of: 'rice-cakes', lng: at[0], lat: at[1] });
+    this.heard.push({ of: 'rice-cakes', lng: at[0], lat: at[1], level: 1 - 0.5 * weather.gale });
   }
 
   hangs({ kind, record }: StreetFixture & { record?: { kind: string } }) {
@@ -400,7 +428,7 @@ class Christmas implements Festivity {
     return undefined;
   }
   /** Somebody knocks at a house: its lights and those around play, and carolers come to its gate. */
-  private knock([lng, lat]: LngLat, { tiles, time }: FestiveFrame) {
+  private knock([lng, lat]: LngLat, { tiles, time, weather }: FestiveFrame) {
     const stage = this.stage!;
     const [x, y] = stage.spot([lng, lat]);
     let least = HOUSE;
@@ -418,6 +446,9 @@ class Christmas implements Festivity {
     }
     if (!gate) return;
     this.waves.push({ at: gate.gate, since: time });
+    this.knocked = { at: gate.gate, since: time, id: Math.floor(time * 10) };
+    // No child is out in a storm: whoever is at home says so.
+    if (weather.gale > 0.5) return this.voices.say(gate.gate, 'gale', time + 0.8);
     // Those who are on their way already go on to it.
     if (!this.call || time - this.call.since > CALLS / 2) {
       this.call = gate;
@@ -426,7 +457,6 @@ class Christmas implements Festivity {
       this.voices.say(gate.gate, { mood: 'gift' }, time + COMES + GIVES, 0);
       this.voices.say(gate.gate, 'carols', time + COMES + GIVES + 1.5, 1);
     }
-    this.knocked = { at: gate.gate, since: time, id: Math.floor(time * 10) };
   }
   private knocked: { at: LngLat; since: number; id: number } | undefined;
 

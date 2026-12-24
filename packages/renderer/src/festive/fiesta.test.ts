@@ -142,3 +142,76 @@ it('hangs rows of flags and an arch of lamps over a street, and a gust goes thro
   const far = (time: number) => rows(time).lines.map((line) => line.slice(0, 12)).join('').replace(/[ \-.|]/g, ''); // prettier-ignore
   expect(far(2.5).length).toBeGreaterThan(far(0.5).length);
 });
+
+/** In a shower that has gone on for a while, and in a storm. */
+const rain = { rain: 0.8, wet: 1, storm: false, cover: 1, gale: 0 };
+const storm = { rain: 1, wet: 1, storm: true, cover: 1, gale: 1 };
+
+it('goes on with a show under umbrellas, and stops it under canvas for a storm', () => {
+  for (const [hour, kind] of [
+    [8, 'corps'],
+    [15, 'dancers'],
+    [20, 'concert'],
+  ] as const) {
+    const part = fiesta();
+    const now = (time: number, weather = rain) => at(hour, { time, weather });
+    drawn(part, now(2));
+    expect(part.seen!(now(2))).toEqual(expect.arrayContaining([kind, 'umbrellas']));
+    const [wet] = part.sounds!(now(2));
+    expect(wet).toMatchObject({ of: kind });
+    expect(wet!.level).toBeLessThan(1);
+    drawn(part, now(3, storm));
+    expect(part.seen!(now(3, storm))).toEqual(expect.arrayContaining([kind, 'tents']));
+    expect(part.sounds!(now(3, storm))).toEqual([]);
+    // Its canvas sheds the water, and they speak of the storm.
+    const click = { at: [wet!.lng, wet!.lat] as const };
+    expect(part.tap!(click, now(3, storm))).toBe('canvas');
+    expect(part.bubbles!(now(3.1, storm))).toMatchObject([{ topic: 'gale' }]);
+  }
+});
+
+it('goes on with a procession of candles in any weather', () => {
+  const vigil = seasonOf('feast', { window, shows: [show('vigil', 18, { count: 60 })] });
+  const part = fiesta();
+  const now = (weather = storm) => at(19, { season: vigil, weather });
+  drawn(part, now());
+  expect(part.seen!(now())).toEqual(['vigil', 'umbrellas']);
+  expect(part.sounds!(now())).toMatchObject([{ of: 'vigil' }]);
+});
+
+it('stops the rides in a storm, which only rock for a click, and starts them again after it', () => {
+  const part = fiesta();
+  const now = (time: number, weather: typeof rain | undefined = undefined) =>
+    carnival({ time, night: 1, ...(weather && { weather }) });
+  const picture = (...from: Parameters<typeof now>) => {
+    // The wheel alone, north-west of all that a storm still moves.
+    const { stage, cols } = { ...drawn(part, now(...from)), cols: 100 };
+    const out: number[] = [];
+    for (let row = 9; row < 21; row++) for (let i = (row * cols + 24) * 4; i < (row * cols + 27) * 4; i++) out.push(stage.marks[i]!); // prettier-ignore
+    return out.join();
+  };
+  expect(picture(4)).not.toBe(picture(5));
+  const still = picture(6, storm);
+  expect(picture(9, storm)).toBe(still);
+  expect(part.sounds!(now(9, storm)).map(({ of }) => of)).toEqual(['perya']);
+  expect(part.seen!(now(9, storm))).toContain('tents');
+  expect(part.tap!({ at: place(25, 30) }, now(9, storm))).toBe('ride-rocks');
+  expect(part.tap!({ at: place(50, 80) }, now(9, storm))).toBe('canvas');
+  expect(part.bubbles!(now(9.5, storm))).toHaveLength(1);
+  picture(20);
+  expect(picture(21)).not.toBe(picture(23));
+});
+
+it('has the flags whip in a storm, some of them torn loose, and hang limp in the rain', () => {
+  const view = viewOf(100, 100, 1, 1);
+  const wind = (strength: number) => ({ from: 45, dir: [-0.7, 0.7] as [number, number], strength });
+  const rows = (over: object) => drawn(fiesta(), hung({ time: 3, ...over }), view);
+  const up = (over: object) => rows(over).count('V<>^/');
+  expect(up({ weather: rain, wind: wind(0.7) })).toBeLessThan(up({ wind: wind(0.7) }));
+  const whipped = { weather: storm, wind: wind(1.5) };
+  // Beyond the street, where none hangs in the dry.
+  const far = (over: object) => rows(over).lines.filter((_, row) => row < 42 || row > 58).join('').trim().length; // prettier-ignore
+  expect(far({})).toBe(0);
+  expect(far(whipped)).toBeGreaterThan(3);
+  expect(fiesta().sounds!(hung(whipped))).toEqual([]);
+});

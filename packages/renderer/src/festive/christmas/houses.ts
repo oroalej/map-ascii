@@ -9,7 +9,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from '../../raster/tile-space';
 import { clamp, type Stage } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
 import { ontoStage } from './places';
-import { round } from './strings';
+import { failed, round } from './strings';
 import type { Shows } from './streets';
 
 /** How far round a house is, m: not a shed, and not a mall either. */
@@ -85,7 +85,11 @@ export function housesOf({ tile, life }: LifeTile): Houses {
   return houses;
 }
 
-export function houses(stage: Stage, { night, tiles, dark }: FestiveFrame, shows: Shows) {
+export function houses(
+  stage: Stage,
+  { night, tiles, dark, weather: { gale } }: FestiveFrame,
+  shows: Shows,
+) {
   if (night <= 0.3) return;
   const share = shareAt(stage.wide);
   const path: number[] = [];
@@ -98,7 +102,7 @@ export function houses(stage: Stage, { night, tiles, dark }: FestiveFrame, shows
       const x = onto.x + of[at]! * onto.by,
         y = onto.y + of[at + 1]! * onto.down;
       if (!stage.sees(x, y, of[at + 2])) continue;
-      if (dark(places[i]!)) continue;
+      if (failed(of[at + 4]!, gale, 0.5) || dark(places[i]!)) continue;
       path.length = 0;
       for (let v = starts[i]!; v < starts[i + 1]!; v++)
         path.push(onto.x + coords[v * 2]! * onto.by, onto.y + coords[v * 2 + 1]! * onto.down);
