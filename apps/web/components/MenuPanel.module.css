@@ -204,6 +204,19 @@
   white-space: nowrap;
 }
 
+/* All in one row, equally wide: on the smallest phone too, just as wide as an hour. */
+.hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(5ch + 2px), 1fr));
+}
+
+.hours .choice {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+}
+
 /* Today, and beside it the two halves of the year. */
 .months {
   display: grid;

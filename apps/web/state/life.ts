@@ -6,9 +6,10 @@ import { create } from 'zustand';
  * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
  * the sun at that hour and with the traffic of that hour (the city's daily rhythm).
  */
-export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
+export type TimeChoice = 'live' | 'late' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
 export const TIME_CHOICES: readonly TimeChoice[] = [
   'live',
+  'late',
   'dawn',
   'morning',
   'noon',
@@ -17,6 +18,8 @@ export const TIME_CHOICES: readonly TimeChoice[] = [
 ];
 /** Each fixed choice's local time, in minutes past midnight. */
 export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
+  // The small hours, when hardly anyone is out and traffic lights may only blink.
+  late: 2 * 60,
   // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
   dawn: 6 * 60,
   morning: 8 * 60,

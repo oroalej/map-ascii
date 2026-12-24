@@ -31,6 +31,7 @@ import styles from './MenuPanel.module.css';
 
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
+  late: '02:00',
   dawn: '06:00',
   morning: '08:00',
   noon: '12:00',
@@ -68,6 +69,7 @@ function TimeControl() {
         title: why ?? TIME_TITLES[value === 'live' ? 'live' : 'fixed'],
       }))}
       disabled={replaying}
+      layout={styles.hours}
       onChoose={(next) => useLifeStore.setState({ time: next })}
     />
   );
@@ -263,7 +265,9 @@ export function MenuPanel({
         <WindControl climate={climate} timezone={timezone} />
         <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
         {past ? (
-          <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
+          <p className={styles.note}>
+            Seasons, events, speech, emoji and brownouts belong to the city today.
+          </p>
         ) : (
           <>
             <SeasonControl seasons={seasons} timezone={timezone} />

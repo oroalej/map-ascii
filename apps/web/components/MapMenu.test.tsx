@@ -183,6 +183,7 @@ beforeEach(() => {
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => false,
       isDark: () => dark,
+      isBrownout: () => false,
       stopProcession,
     } as unknown as Atlas,
   });
@@ -296,6 +297,16 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
 
 it('sets the time, wind, month, season and quality in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
+  // By the hour, from the start of the day.
+  expect([...group('Time')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+    'Live',
+    '02:00',
+    '06:00',
+    '08:00',
+    '12:00',
+    '18:00',
+    '22:00',
+  ]);
   act(() => radio('Time', '12:00').click());
   act(() => radio('Wind', 'Storm').click());
   act(() => radio('Month', 'Apr').click());
@@ -549,7 +560,7 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   act(() => useAtlasStore.getState().setCamera({ zoom: SPEECH_ZOOM - 1 }));
   expect(bubbles()).toBe(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`);
   click('Life');
-  expect(bubbles()).toBe('Speech and emoji need Life on.');
+  expect(bubbles()).toBe('Speech, emoji and the brownout need Life on.');
   expect(events()).toBe('Turn Life on to play one.');
   expect(button('▶ Illustrative event').disabled).toBe(true);
   click('Life');
@@ -578,6 +589,7 @@ it('names a passing shower under the live wind only', async () => {
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => showering,
       isDark: () => true,
+      isBrownout: () => false,
       stopProcession,
     } as unknown as Atlas,
   });
@@ -689,8 +701,8 @@ it('opens the timeline, and leaves modern things out of the years before the map
   useLifeStore.setState({ season: 'feast' });
   useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
   await mount(DESKTOP);
-  const modern = ['▶ Illustrative event', 'Speech', 'Emoji'];
-  const note = 'Seasons, events, speech and emoji belong to the city today.';
+  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'Brownout'];
+  const note = 'Seasons, events, speech, emoji and brownouts belong to the city today.';
   const present = () => {
     expect(names()).toEqual(expect.arrayContaining(modern));
     expect(radio('Season', 'Feast').checked).toBe(true);

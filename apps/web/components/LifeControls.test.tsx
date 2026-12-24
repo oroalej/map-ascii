@@ -75,10 +75,16 @@ it('lists Speech and Emoji as disabled with the reason, and keeps their preferen
   act(() => toggle('Life').click());
   expect(useLifeStore.getState().enabled).toBe(false);
   expect(pressed('Life')).toBe('false');
-  unavailable('Speech and emoji need Life on.', true);
+  const why = 'Speech, emoji and the brownout need Life on.';
+  unavailable(why, true);
+  expect(toggle('Brownout').disabled).toBe(true);
+  expect(reason('Brownout')).toBe(why);
   act(() => toggle('Life').click());
   act(() => zoomTo(17));
   unavailable(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`, true);
+  // It flies to a traffic light from any height.
+  expect(toggle('Brownout').disabled).toBe(false);
+  expect(reason('Brownout')).toBeNull();
   act(() => zoomTo(SPEECH_ZOOM));
   available(true);
 
@@ -95,7 +101,7 @@ it('shows Life off for reduced motion without changing the preference', () => {
   reduced = true;
   act(() => root.render(createElement(LifeControls, { dialogue })));
   const why = 'Life is off while your system asks for reduced motion.';
-  for (const label of ['Life', 'Speech', 'Emoji']) {
+  for (const label of ['Life', 'Speech', 'Emoji', 'Brownout']) {
     expect(toggle(label).disabled).toBe(true);
     expect(reason(label)).toBe(why);
   }
@@ -114,10 +120,10 @@ it('leaves Speech out of a pack without a dialogue catalog', () => {
     zoomTo(17);
     root.render(createElement(LifeControls));
   });
-  expect(labels()).toEqual(['[x] Life', '[ ] Sound', '[x] Emoji']);
+  expect(labels()).toEqual(['[x] Life', '[ ] Sound', '[x] Emoji', '[ ] Brownout']);
   expect(reason('Emoji')).toBe(`Zoom in to z ${SPEECH_ZOOM} for emoji.`);
   act(() => useLifeStore.setState({ enabled: false }));
-  expect(reason('Emoji')).toBe('Emoji need Life on.');
+  expect(reason('Emoji')).toBe('Emoji and the brownout need Life on.');
   act(() => {
     useLifeStore.setState({ enabled: true });
     zoomTo(SPEECH_ZOOM);
@@ -126,7 +132,7 @@ it('leaves Speech out of a pack without a dialogue catalog', () => {
   expect(translation()).toBeNull();
 });
 
-it('leaves speech and moods out of a year before the present-day map', () => {
+it('leaves speech, moods and the brownout out of a year before the present-day map', () => {
   useTimelineStore.setState({ history: historyFixture });
   useAtlasStore.setState({ year: 1887 });
   act(() => root.render(createElement(LifeControls, { dialogue })));

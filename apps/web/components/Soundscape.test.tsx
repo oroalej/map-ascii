@@ -17,7 +17,8 @@ class FakeContext {
   resume = () => Promise.resolve();
   close = closed;
 }
-const atlas = {} as Atlas;
+// Its switch stands beside the brownout's, which asks for one.
+const atlas = { on: () => () => {}, isBrownout: () => false } as unknown as Atlas;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal('AudioContext', FakeContext);
