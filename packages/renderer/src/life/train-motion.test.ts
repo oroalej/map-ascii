@@ -201,11 +201,18 @@ describe('trains that arrive while somebody looks', () => {
     return bounds;
   }
   /** A minute and a half with such a view, and each train that comes meanwhile. */
-  function watch(from: number, to: number, rounds = 1) {
+  function watch(from: number, to: number, rounds = 1, beside = 0) {
     const world = new LifeWorld(undefined, undefined, undefined, true);
-    const bounds = watched(world, from, to);
+    let bounds = watched(world, from, to);
     const life = worldTiles(world).get('rail')!;
     life.movers.length = 0;
+    // The visitor was a little way off the track before.
+    const [w, s, e, n] = bounds,
+      off = 3 * (n - s);
+    const away: typeof bounds = [w, s + off, e, n + off];
+    if (beside) world.updateView({ bounds: away, spawnMarginM: 6 });
+    for (let i = 0; i < beside * 10; i++) world.step(0.1, undefined, 19, away);
+    if (beside) bounds = watched(world, from, to);
     const seen = new Map<Mover, { set: number; from: number; shows?: number }>();
     for (let i = 0; i < rounds * 900; i++) {
       world.step(0.1, undefined, 19, bounds);
@@ -232,6 +239,14 @@ describe('trains that arrive while somebody looks', () => {
       const took = first!.shows! - first!.set;
       expect(took).toBeGreaterThanOrEqual(TRAIN.approach[0] - 1);
       expect(took).toBeLessThanOrEqual(TRAIN.approach[1] + 5);
+    }
+  });
+
+  it('has one come as soon for whoever was beside the track for a while', () => {
+    for (const beside of [45, 60]) {
+      const [first] = watch(250, 360, 1, beside);
+      expect(first!.set).toBeLessThanOrEqual(TRAIN.first[1]);
+      expect(first!.shows).toBeDefined();
     }
   });
 

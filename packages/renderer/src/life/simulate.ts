@@ -15665,7 +15665,8 @@ export class LifeWorld {
             const seconds = secondsToView(lives, life, m, view, owns);
             return seconds >= soonest && seconds <= latest;
           }) ||
-          arrives((life, m) => outsideView(life, life.birthBodies(m), view, view.spawnMarginM))
+          // Or whichever comes through it at all: nobody needs one that doesn't.
+          arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity)
         : arrives();
       clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
       clock.occupied = arrived;

@@ -47,6 +47,8 @@ export type ServiceStop = {
   seconds: number;
   /** How far from there it may stop at most, m, if it isn't `SERVICE.reach`. */
   within?: number;
+  /** The way it has to stand, x east and y south, where the curb across the street won't do. */
+  heading?: readonly [number, number];
 };
 
 /** A vehicle at its job. */
@@ -106,8 +108,11 @@ export type ServiceState = Readonly<{
 }>;
 
 export const SERVICE = Object.freeze({
-  /** How fast it drives where nothing keeps it, m/s: they go slowly from stop to stop. */
-  pace: [5, 6.5],
+  /**
+   * How fast it drives where nothing keeps it, m/s: they go slowly from stop to stop. Any faster, and
+   * one that comes straight through a crossroads can't stop at the first curb after it any more.
+   */
+  pace: [4.4, 5],
   /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
   entry: { every: 0.5, ways: 16, within: 30 },
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
@@ -295,7 +300,8 @@ export class ServiceVehicles {
       [, ...next] = job.way.streets.slice(job.way.leg);
     let gone = 0;
     for (const place of [this.roads.placeOf(job.life, job.mover), ...next]) {
-      if (place.street === street) return gone + at - place.at;
+      // Behind it on its own street it gets there once it has been round the block.
+      if (place.street === street && place.at <= at) return gone + at - place.at;
       gone += this.roads.endOf(place.street, place.at) - place.at;
     }
     return;
@@ -559,14 +565,18 @@ export class ServiceVehicles {
     }
     if (walled(m, SERVICE.walled.street)) this.roads.close(this.roads.placeOf(life, m).street);
     if (this.offRoute(job)) this.plan(job, view);
-    const { goal } = job;
-    if (goal && goal.spot.road === m.line && goal.spot.direction === m.dir) {
+    const { goal } = job,
+      here = this.roads.placeOf(life, m);
+    if (goal && goal.street === here.street) {
+      const left = goal.at - here.at,
+        // Round the block, or it is still looking for the way there.
+        around = left <= 0 && job.way?.leg !== (job.way?.streets.length ?? 0) - 1;
       // Someone may have parked there since.
       const free = this.roads.curbAt(goal.street, goal.at) && !this.taken(job, life, goal.spot);
       const now = !free
         ? 'missed'
-        : // Not out of the corner yet.
-          this.roads.placeOf(life, m).at < FILLET.maxM
+        : // Not out of the corner yet, or on the straight stretch before the curb.
+          around || here.at < FILLET.maxM || left > this.roads.straightBefore(goal.street)
           ? 'ahead'
           : life.scenes.pullOver(m, goal.spot, dt);
       if (now === 'pulling') job.pulling = 0;
@@ -664,10 +674,14 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at, within = SERVICE.reach }: ServiceStop): Curb[] {
+  private goalsFor(job: Job, { at, within = SERVICE.reach, heading }: ServiceStop): Curb[] {
     return this.roads
       .curbsNear(at, within, VEHICLES[job.order.craft].width)
-      .filter(({ street, spot }) => !this.taken(job, street.life, spot));
+      .filter(
+        ({ street, spot }) =>
+          !(heading && spot.hx * heading[0] + spot.hy * heading[1] <= 0) &&
+          !this.taken(job, street.life, spot),
+      );
   }
 
   /** Whether it has no plan, or has turned off it: somebody was in its way, or its tile changed. */

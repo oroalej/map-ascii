@@ -176,6 +176,23 @@ describe('the garbage round', () => {
     expect(who('neighbor').every(({ how }) => how.bag)).toBe(true);
   });
 
+  it('drives on if its stop was given up while it pulled over', () => {
+    const { service } = t.world,
+      left = service.wayLeft.bind(service);
+    t.until(() => (runs[0] as { pulling?: number } | undefined)?.pulling !== undefined);
+    const [run] = runs as [ServiceRun];
+    // Its tile was swapped for another, and someone is in its way for a while.
+    const lost = vi.spyOn(service, 'wayLeft').mockReturnValue(undefined);
+    vi.spyOn(service, 'spotAhead').mockReturnValue(undefined);
+    vi.spyOn(service, 'curbInView').mockReturnValue(undefined);
+    held = (who) => who === run.mover;
+    t.until(() => false, ROUND.noWay + 1, 0.1);
+    held = () => false;
+    lost.mockImplementation(left);
+    t.until(() => run.standing !== undefined, 20);
+    expect(t.until(() => run.standing === undefined, 20)).toBeLessThan(1);
+  });
+
   it('leaves nobody of its crew behind whom the visitor holds', () => {
     t.until(() => who('crew').some(({ how }) => how.state === 'home'));
     const { gatherers } = runs[0]!.life!;
@@ -263,6 +280,21 @@ describe('the garbage round', () => {
     town([]);
     t.until(() => false, 60, 0.1);
     expect([runs, sent]).toEqual([[], []]);
+    // Nor where there is no curb to stop at, until the visitor moves on to one.
+    town();
+    const curb = vi.spyOn(t.world.service, 'curbInView').mockReturnValue(undefined);
+    t.until(() => false, 60, 0.1);
+    expect(runs).toEqual([]);
+    curb.mockRestore();
+    expect(t.until(() => runs.length > 0, 60, 0.1)).toBeLessThan(ROUND.again.lost[1] + 1);
+  });
+
+  it('has nobody come out for it once the hours are over', () => {
+    t.until(() => !!runs[0]?.stop);
+    expect(who('neighbor')).toEqual([]);
+    t.env.minutes = 22 * 60;
+    t.until(() => !!runs[0]!.over, 200, 0.1);
+    expect([runs[0]!.over, runs[0]!.made, who('neighbor')]).toEqual(['done', 0, []]);
   });
 
   it('only comes in the hours of the collection, and finishes the stop it is at', () => {

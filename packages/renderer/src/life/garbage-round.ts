@@ -176,10 +176,11 @@ export class GarbageRound {
     const id = `garbage/${today}/${this.sent + 1}`;
     const { seed } = (this.round ??= this.start(hashString(id) >>> 0));
     // It comes in where it gets to somebody's door from, if there is one by a street in view.
-    if (!this.stop && !this.aim() && this.round.been.length) {
-      // It has been to all of them.
-      this.round = undefined;
-      this.wait = this.between(ROUND.again.done, 3);
+    if (!this.stop && !this.aim()) {
+      // It has been to all of them, or there is none here, though the visitor may move on.
+      const all = this.round.been.length > 0;
+      if (all) this.round = undefined;
+      this.wait = this.between(ROUND.again[all ? 'done' : 'lost'], 3);
       return;
     }
     if (this.stop && !this.knock(this.stop)) return;
@@ -213,7 +214,8 @@ export class GarbageRound {
     }
     stop.told = true;
     truck.aimless = truck.aimed = 0;
-    return { at: stop.spot.at, seconds: Infinity, within: ROUND.there };
+    const { at, hx, hy } = stop.spot;
+    return { at, seconds: Infinity, within: ROUND.there, heading: [hx, hy] };
   }
 
   private drive(truck: Truck, dt: number, today: number) {
@@ -223,6 +225,8 @@ export class GarbageRound {
     if (!body) return;
     if (run.standing !== undefined) {
       if (stop) this.stand(run, stop, body, run.standing, dt, today);
+      // It was pulling over as its stop was given up.
+      else this.world.service.release(run.id);
       return;
     }
     if (!stop?.told) truck.aimless += dt;
@@ -232,7 +236,8 @@ export class GarbageRound {
       if (stop.call.doors && !this.knock(stop) && !stop.aimed) truck.wait = ROUND.nobody;
     } else if (run.stop) {
       stop.noWay = this.world.service.wayLeft(run) === undefined ? stop.noWay + dt : 0;
-      if (stop.noWay > ROUND.noWay) {
+      // Nobody else comes out once it is past the hours.
+      if (stop.noWay > ROUND.noWay || !(this.open || stop.neighbors)) {
         this.skip();
         this.world.service.askAgain(run);
         return;
@@ -393,7 +398,9 @@ export class GarbageRound {
     if (!stop.stood) {
       // It had to stop somewhere else: nobody takes their bags that far.
       this.round!.been.push(spot.at);
-      if (run.life !== spot.life || dist(body, spot) > ROUND.off) return this.release(run);
+      const across = body.hx * spot.hx + body.hy * spot.hy <= 0;
+      if (run.life !== spot.life || across || dist(body, spot) > ROUND.off)
+        return this.release(run);
       stop.stood = true;
     }
     // The ground here may be another tile's by now: then they have nobody to wait for.

@@ -120,7 +120,7 @@ describe('those who wave at a train', () => {
     expect(out.length).toBeGreaterThan(all.length / 2);
     expect(out.length).toBeLessThan(all.length);
     for (const people of out) {
-      expect(people.length).toBeGreaterThan(1);
+      expect(people.length).toBeGreaterThanOrEqual(WAVING.people[0]);
       expect(people.length).toBeLessThanOrEqual(2 * WAVING.people[1]);
       const places = people.map(({ outing }) => outing.stops[0]!.to);
       for (const [i, a] of places.entries())

@@ -534,6 +534,17 @@ export class ServiceRoads {
     const spot = this.legalAt(street, at);
     return spot && this.roomAt({ street, at, spot }, true) ? spot : undefined;
   }
+  /** So much of a street is straight before every curb on it, m (`legalAt`). */
+  straightBefore({ life, code }: Street): number {
+    const width = roadWidth(life, code >> 1),
+      lanes = laneLayout(width, life.geo.oneway?.[code >> 1] ?? 0);
+    // Out of the innermost lane it takes the more road to get to the curb the wider the street is.
+    const across = width / 2 - ROAD_MARGIN_M - (lanes.start + lanes.width / 2);
+    return Math.max(
+      SERVICE_ROADS.before,
+      FILLET.maxM + INTERACTIONS.curbTightest * across + INTERACTIONS.stopPad,
+    );
+  }
   /** That, but for whether a vehicle fits in there (`roomAt`), which takes longer to find out. */
   private legalAt(street: Street, at: number): CurbSpot | undefined {
     const { life, code } = street,
@@ -542,14 +553,8 @@ export class ServiceRoads {
       direction = code & 1 ? -1 : 1;
     const { after, border, signal, stop, narrow } = SERVICE_ROADS;
     const width = roadWidth(life, line),
-      lanes = laneLayout(width, life.geo.oneway?.[line] ?? 0);
-    // Out of the innermost lane it takes the more road to get to the curb the wider the street is.
-    const across = width / 2 - ROAD_MARGIN_M - (lanes.start + lanes.width / 2);
-    const before = Math.max(
-      SERVICE_ROADS.before,
-      FILLET.maxM + INTERACTIONS.curbTightest * across + INTERACTIONS.stopPad,
-    );
-    const start = at - before;
+      before = this.straightBefore(street),
+      start = at - before;
     if (start < 0 || at + after > street.length) return;
     const middle = this.pointAt(street, at),
       { hx, hy } = middle;
@@ -732,7 +737,9 @@ export class ServiceRoads {
         if (roadWidth(life, line) < width) continue;
         const { x, y } = lngLatToTile(life.tile, ...at),
           p = { x: x / life.perMeter, y: y / life.perMeter };
-        if (this.nearest(this.street(life, line * 2), p).off > reach) continue;
+        // The curbs are off its center line by half its width.
+        const off = this.nearest(this.street(life, line * 2), p).off;
+        if (off > reach + roadWidth(life, line) / 2 + HAILING.curb) continue;
         for (const code of [line * 2, line * 2 + 1]) {
           if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
           const street = this.street(life, code),

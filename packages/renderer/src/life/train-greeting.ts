@@ -255,7 +255,7 @@ export class TrainGreeting {
           }),
       });
     }
-    return people.length > 1 ? { ...beside, people, spent: 0 } : undefined;
+    return people.length >= WAVING.people[0] ? { ...beside, people, spent: 0 } : undefined;
   }
 
   /** They come out, wave, and look after it. */
