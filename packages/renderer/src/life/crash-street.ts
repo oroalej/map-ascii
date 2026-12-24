@@ -172,8 +172,11 @@ export function curve(a: Stand, b: Stand): Path {
     from: a.along,
     to: b.along,
     right(along) {
-      const u = Math.max(0, Math.min(1, (along - a.along) / long)),
+      const u = (along - a.along) / long,
         [u2, u3] = [u * u, u * u * u];
+      // Straight on beyond both ends: whoever is there faces the way it does.
+      if (u < 0) return a.right + Math.tan(a.turn) * (along - a.along);
+      if (u > 1) return b.right + Math.tan(b.turn) * (along - b.along);
       return (
         (2 * u3 - 3 * u2 + 1) * a.right +
         (u3 - 2 * u2 + u) * m +
@@ -190,6 +193,8 @@ export type Pace = {
   picksUp: number;
   slows: number;
   ends?: number;
+  /** From there on, m, it goes no faster than that: round a tight bend. */
+  bend?: { from: number; most: number };
 };
 
 /** One on its way along a path: call `step` until it is there. */
@@ -211,13 +216,14 @@ export class Drive {
   }
   /** Goes on for `dt` s, but no farther than `room` m. Whether it is there. */
   step(dt: number, room = Infinity): boolean {
-    const { most, picksUp, slows, ends = 0 } = this.pace;
+    const { most, picksUp, slows, ends = 0, bend } = this.pace;
     const stops = (left: number, end: number) =>
       Math.sqrt(end * end + 2 * slows * Math.max(0, left));
     this.speed = Math.min(
       this.speed + picksUp * dt,
       Math.max(most, this.speed - slows * dt),
       stops(this.left, ends),
+      bend ? stops((bend.from - this.at) * this.way, bend.most) : Infinity,
       stops(room, 0),
     );
     const by = Math.min(this.left, Math.max(0, room), this.speed * dt);

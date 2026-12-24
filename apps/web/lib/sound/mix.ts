@@ -505,7 +505,8 @@ function listen(
     if (call === 'quack') hear('gabble');
   } else if (vehicle) {
     towing(agent, hear);
-    if (agent.parked) return;
+    // A police car that has got there has its engine and its siren off, with its lamps on.
+    if (agent.parked || (agent.dim && !agent.engine)) return;
     const siren = agent.beacon && SIRENS[vehicle];
     if (siren) hear(siren);
     // Twenty paddlers a boat pull a fluvial procession's barge.

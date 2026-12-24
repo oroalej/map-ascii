@@ -1200,7 +1200,9 @@ export class Narrows {
       traffic.coming[way].forEach((p, i) => {
         const held = goes ? i === 0 && beyondFull(p, traffic, way, shape) : !late || canStop(p),
           // Farther back they stop as well as they can.
-          stop = back ? Math.min(p.ahead, Math.max(p.ahead - back, braking(p))) : p.ahead;
+          stop = back
+            ? Math.min(p.ahead, Math.max(p.ahead - back, braking(p) / NARROWS.hardBrake))
+            : p.ahead;
         set(p.m, held ? stop : undefined, run.placed ? Math.max(0, p.ahead) : undefined);
         if (p.v < NARROWS.standing && (!goes || held || i > 0)) waiting++;
       });

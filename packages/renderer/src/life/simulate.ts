@@ -17281,6 +17281,8 @@ export class LifeWorld {
           if (this.still.has(m)) agent.dizzy = true;
           this.crash?.dress(m, agent, inspection?.clock(m, this.clock) ?? this.clock);
           push(m, agent);
+          // Those who wait behind an accident have something to say as well.
+          if (this.crash?.scene) owners?.set(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
           const wading = life.wading?.pace(m, inspection?.owner === m || this.still.has(m));

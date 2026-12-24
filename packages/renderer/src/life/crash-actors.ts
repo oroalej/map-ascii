@@ -101,9 +101,12 @@ export class Car {
 }
 
 /** Someone on foot there, always within what is fenced off, so no driver has to mind them. */
+/** How fast they turn round, rad/s. */
+const TURNS = 7;
 export class Someone {
-  /** Where they turn to while they stand. */
+  /** Where they turn to while they stand, and how far they have turned there by now. */
   faces = 0;
+  private turned?: number;
   walked = 0;
   way: Spot[] = [];
   pace = 1.25;
@@ -116,6 +119,13 @@ export class Someone {
     public at: Spot,
   ) {}
   step(dt: number) {
+    const turned = (this.turned ??= this.faces);
+    this.walks(dt);
+    const by = Math.atan2(Math.sin(this.faces - turned), Math.cos(this.faces - turned)),
+      most = TURNS * dt;
+    this.turned = turned + Math.max(-most, Math.min(most, by));
+  }
+  private walks(dt: number) {
     let left = this.pace * dt;
     while (left > 0 && this.way.length) {
       const [to] = this.way as [Spot],
@@ -143,7 +153,7 @@ export class Someone {
   agent(street: CrashStreet): VisibleAgent {
     const walks = this.way.length > 0;
     const flap = walks ? walkFlap(this.walked, 0.7) : 0;
-    const { side: _side, ...place } = street.pose({ ...this.at, turn: this.faces });
+    const { side: _side, ...place } = street.pose({ ...this.at, turn: this.turned ?? this.faces });
     const look: PersonLook = {
       ...{ figure: 'adult', lateral: 0, back: 0, flap, ...this.look },
       ...(this.pose && !walks && { pose: this.pose }),

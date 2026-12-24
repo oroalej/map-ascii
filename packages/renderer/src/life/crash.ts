@@ -59,11 +59,11 @@ export const ACCIDENT = {
   apart: 130,
   /** How long it takes at most to find out how everyone gets past it, and for two to come along, s. */
   measures: 4,
-  casting: 55,
+  casting: 80,
   /** How often two are sent there before it looks elsewhere. */
   pairs: 2,
-  /** How fast they come, m/s: the first one, while the other catches up, and that one. */
-  pace: { lead: 6.8, waits: 3.4, rear: 10 },
+  /** How fast they come, m/s: the first one, while the other catches up or is far behind, and that one. */
+  pace: { lead: 6.8, waits: 3.4, crawls: 2.2, rear: 10 },
   /** So near they are one behind the other, m; and so far off the middle of what is fenced off they may end. */
   gap: [2.5, 15],
   off: 0.9,
@@ -164,7 +164,11 @@ export class Crash {
         this.world.narrows.set(CRASH, [site.fence]);
         this.casting = { site, street: new CrashStreet(site.place), time: 0, pairs: 0 };
       } else if (!done) continue;
-      else this.due = this.time + ACCIDENT.retry;
+      else {
+        // Nowhere, for now: then wherever nobody got to in time is worth another try.
+        this.due = this.time + ACCIDENT.retry;
+        this.spent.clear();
+      }
       this.search = undefined;
       return;
     }
@@ -268,7 +272,6 @@ export class Crash {
       return;
     }
     if (!state.fits || !state.shared) return this.giveUp(true);
-    if (casting.time > ACCIDENT.casting * (casting.pairs + 1)) return this.giveUp(true);
     if (this.bumps(casting, state.stops[0])) return;
     this.sends(casting);
     casting.passersby?.comes(dt);
@@ -293,8 +296,13 @@ export class Crash {
       { pace, gap } = ACCIDENT,
       { service } = this.world;
     const gone = (run?: ServiceRun) => !run || !!run.over || run.made > 0;
-    if (gone(lead) && gone(rear)) {
+    // One of them is by without the other, or it is still so far off that it won't be there in time.
+    const left = Math.max(...[lead, rear].map((run) => (run && service.wayLeft(run)) ?? 0)),
+      late = left / pace.lead > ACCIDENT.casting * casting.pairs - casting.time;
+    if (late || gone(lead) || gone(rear)) {
+      for (const run of [lead, rear]) if (run) service.cancel(run.id);
       if (casting.pairs >= ACCIDENT.pairs) return this.giveUp(true);
+      casting.time = ACCIDENT.casting * casting.pairs;
       const k = casting.pairs++;
       const stop: ServiceStop = {
         ...{ at: fence.at, heading: fence.heading, through: true, seconds: 0 },
@@ -322,10 +330,11 @@ export class Crash {
     const [first, second] = [along(lead), along(rear)];
     if (first !== undefined && first > -ACCIDENT.others && rear.mover)
       casting.passersby ??= new Passersby(service, passages, fence.id, seed);
-    const near = (first ?? Infinity) - (second ?? -Infinity) < gap[1] + 4;
-    const there = first !== undefined && first > -45;
     // The first one takes its time until the other is right behind it.
-    lead.pace = near || first === undefined ? pace.lead : there ? 2.2 : pace.waits;
+    const [ahead, behind] = [service.wayLeft(lead), service.wayLeft(rear)],
+      apart = second === undefined || first === undefined ? (behind ?? 0) - (ahead ?? 0) : first - second; // prettier-ignore
+    const slowly = apart > gap[1] + 25 || (first !== undefined && first > -45);
+    lead.pace = apart < gap[1] + 4 ? pace.lead : slowly ? pace.crawls : pace.waits;
     rear.pace = pace.rear;
   }
   /** Whether two are there now who can bump just here: then they do. */
@@ -356,8 +365,8 @@ export class Crash {
       const bump = bumpFor(pair);
       if (!bump || Math.abs(bump.ends) > off) continue;
       const after = line[i + 2];
-      // Whoever comes next has to be able to stop before all this.
-      if (after && after.along + after.length / 2 + (after.v * after.v) / 5 + 1 > -stops) continue;
+      // Whoever comes next stands at the stop by now, or has to be able to get to stand there.
+      if (after && after.along + after.length / 2 + (after.v * after.v) / 5 - 1 > -stops) continue;
       // And nobody drives right before them.
       const before = line[i - 1];
       if (before && before.along - before.length / 2 < lead.along + lead.length / 2 + 9) continue;

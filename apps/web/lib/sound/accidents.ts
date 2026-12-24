@@ -91,7 +91,8 @@ function whatIs({ agents }: Surroundings) {
     if (wreck && wreck.since < FRESH) hit ??= agent;
     if (tow) truck ??= agent;
     // Nobody gets out of a police car before it stands.
-    if (wreck || tow || (agent.vehicle === 'police' && agent.parked)) cars.push(agent);
+    if (wreck || tow || (agent.vehicle === 'police' && (agent.parked || agent.dim)))
+      cars.push(agent);
   }
   return { cars, skids, hit, truck, sweeper };
 }

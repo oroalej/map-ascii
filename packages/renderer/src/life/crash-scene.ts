@@ -19,6 +19,7 @@ import {
   type Spot,
   type Stand,
 } from './crash-street';
+import { walkRound } from './crash-walk';
 import type { Narrow, Narrows, NarrowState } from './narrows';
 import type { Point } from './occupancy';
 import { SHIRT_PAINTS } from './people';
@@ -33,11 +34,12 @@ export const SCENE = {
   room: 0.55,
   /**
    * Where things stand along it, m from its middle: the police car, askew and with its nose to those
-   * who wait, as it comes from the other side; it turns in `from` there; the tow truck, and the cones.
+   * who wait, as it comes from the other side; it turns in `from` there, no faster than `most` m/s; the
+   * tow truck, and the cones.
    */
-  police: { along: -9, turn: Math.PI - 0.2, from: 0 },
+  police: { along: -12, turn: Math.PI - 0.14, from: -2.5, most: 2.6 },
   truck: 7.4,
-  cones: { from: -12, to: 10.4, apart: 3.4 },
+  cones: { from: -16, to: 10.4, apart: 3.4 },
   /** From where to where the tow truck comes over to its place, m, by its rear wheels. */
   cutsIn: { by: 11, to: 23 },
   /** How the two ways take turns past it, s, and how long everyone hesitates before they are told to. */
@@ -270,8 +272,12 @@ export class CrashScene {
     }
     return true;
   }
+  /** On foot from place to place, round whatever stands in the way. */
   private *goes(one: Someone, ...way: Spot[]): Wait {
-    one.way = way;
+    const all = this.cars.flatMap(({ carried, stand, long, wide }) =>
+      carried ? [] : [{ ...stand, long, wide }],
+    );
+    one.way = way.flatMap((to, i) => walkRound(way[i - 1] ?? one.at, to, all, this.inner));
     yield* this.until(() => !one.way.length);
   }
   private *drives(car: Car, to: Stand, pace: Pace, speed = 0): Wait {
@@ -717,19 +723,19 @@ export class CrashScene {
   }
   /** By them in its own lane, and then across in front of those who wait. */
   private *stopsAskew(police: Car): Wait {
-    const { along, turn, from } = SCENE.police,
+    const { along, turn, from, most } = SCENE.police,
       { street } = this,
       start = rearOf(police.stand, police.long),
       lane = (at: number) => street.lane('police', at, false, -1),
       off = start.right - lane(start.along);
-    const there = rearOf({ along, right: this.lane - 0.05, turn }, police.long),
+    const there = rearOf({ along, right: this.lane + 0.08, turn }, police.long),
       across = curve({ along: from, right: lane(from), turn: Math.PI }, there);
     const path = {
       ...{ from: start.along, to: there.along },
       right: (at: number) =>
         at < from ? across.right(at) : lane(at) + off * (1 - ease((start.along - at) / 6)),
     };
-    police.drive = new Drive(path, SCENE.arrives, police.comes, true);
+    police.drive = new Drive(path, { ...SCENE.arrives, bend: { from, most } }, police.comes, true);
     yield* this.until(() => !police.drive);
   }
   private *truckComes(truck: { car: Car | undefined; over: boolean }): Task {
@@ -788,7 +794,7 @@ export class CrashScene {
   // The tow truck -------------------------------------------------------------------------------
 
   private *tows(truck: Car, notes: Someone, second: Someone): Wait {
-    const { street, rear, world, seed, curb } = this,
+    const { street, rear, world, seed } = this,
       { slides, front, end } = TOW_BED;
     truck.tow = { bed: 0 };
     // Past them in the other lane, just as everyone else goes, and then in before them.
@@ -817,7 +823,6 @@ export class CrashScene {
     truck.hazards = true;
     yield* this.wait(0.8);
     // And back into the lane before them.
-    notes.way = [{ along: 1.6, right: curb - 0.35 }];
     truck.backs = true;
     this.run(this.guides(notes, truck));
     const right = rear.stand.right - 0.1;
@@ -911,7 +916,7 @@ export class CrashScene {
     yield* this.drivesOff(truck);
   }
   private *guides(one: Someone, truck: Car): Task {
-    yield* this.until(() => !one.way.length, 10);
+    yield* this.goes(one, { along: 1.6, right: this.curb - 0.35 });
     if (!truck.backs) return;
     one.looksAt(truck.stand);
     one.work = 'go';
