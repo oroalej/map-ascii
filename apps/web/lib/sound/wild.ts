@@ -171,12 +171,21 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   scatter: { name: 'scatter', rate: [0.9, 1.1], from: STREETS_FROM },
   // The same leaves, slower and softer: nobody drives through them.
   rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },
+  gravel: { name: 'gravel', rate: [0.88, 1.08], from: STREETS_FROM },
+  // The mud of the rice fields, lower and slower than under a foot.
+  mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
 };
 /**
  * Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time,
  * and traffic goes over the same holes and leaves one after the other.
  */
-const GAP: Partial<Record<ShotName, number>> = { coo: 5, puddle: 2, jolt: 4, scatter: 3 };
+const GAP: Partial<Record<ShotName, number>> = {
+  coo: 5,
+  puddle: 2,
+  jolt: 4,
+  scatter: 3,
+  gravel: 4,
+};
 
 /** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */
 export const awaited = ({ agents }: Pick<Surroundings, 'agents'>): readonly ShotName[] =>

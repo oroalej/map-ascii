@@ -41,6 +41,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   puddle: 60,
   jolt: 45,
   scatter: 45,
+  gravel: 45,
   peep: 40,
   snort: 60,
   coo: 60,

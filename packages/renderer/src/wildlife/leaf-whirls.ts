@@ -12,6 +12,7 @@ import { SPRAY } from '../life/vehicle-effects';
 import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
+import { Bystanders, idOf } from './bystanders';
 import { curbsBy, litterAt, type Meters } from './drift-curbs';
 import { FLIGHT, leafLight, leafLook } from './leaf-flight';
 import { inside } from './plane';
@@ -64,10 +65,8 @@ export const LEAF_WHIRLS = {
   near: 0.6,
   /** How soon the leaves are down once something else has ended it, s. */
   ends: 1.4,
-  /** How near a passer-by notices, m, how many do, 0-1, and how long they show it, s. */
-  notice: 7,
-  noticed: 0.6,
-  shows: 2.6,
+  /** How near a passer-by notices, m, and how many of them show it, 0-1. */
+  notice: { reach: 7, chance: 0.6 },
   /** From so many m to a character on nobody could tell its leaves apart, so there is none. */
   far: 1.6,
   /** From how many leaves on it is heard. */
@@ -77,7 +76,7 @@ export const LEAF_WHIRLS = {
   /** How fast its leaves go, m/s. */
   fastest: 4,
 } as const;
-const TAGS = { which: 601, start: 602, wait: 603, notice: 604 } as const;
+const TAGS = { which: 601, start: 602, wait: 603 } as const;
 
 /** What lies along the curbs of a corner, m east and south of its crossing, and how much, 0-1. */
 type Litter = { heaps: Heap[]; lies: number };
@@ -91,9 +90,9 @@ type Spinning = {
   shows?: boolean;
   /** Whether it is over before its time. */
   torn?: true;
-  /** How often it was heard, and who has noticed it: until when they show it. */
+  /** How often it was heard, and whether whoever may notice it has been asked. */
   heard: number;
-  noticed?: { id?: number; until: number };
+  noticed?: true;
 };
 /** One of its leaves as it is drawn. */
 type Spun = LiveTouch & { leaf: Whirling };
@@ -118,6 +117,8 @@ export class LeafWhirls implements Troop {
   private roll: number | undefined;
   /** Where the vehicles near one were in the last frame. */
   private tracks = new Map<number, { at: LngLat; clock: number }>();
+
+  private readonly others = new Bystanders('windy');
 
   /** `lift`: fewer leaves lie at a place from now on (leaf-wakes.ts). */
   constructor(private readonly lift?: (at: LngLat, reach: number) => void) {}
@@ -161,6 +162,7 @@ export class LeafWhirls implements Troop {
     this.looked = -Infinity;
     this.rests.clear();
     this.tracks.clear();
+    this.others.clear();
   }
 
   /** Whether it is weather for them: dry, and more than a calm. */
@@ -266,31 +268,16 @@ export class LeafWhirls implements Troop {
   }
 
   /** Somebody who walks by near one at its height shows that they have seen it. */
-  private notice({ agents, clock }: WildScene): Map<number, VisibleAgent> | undefined {
-    let changed: Map<number, VisibleAgent> | undefined;
+  private notice(scene: WildScene) {
+    const { reach, chance } = LEAF_WHIRLS.notice;
     for (const one of this.whirls) {
-      const { whirl, born, serial, corner } = one;
-      const t = clock - born;
-      if (!one.noticed) {
-        if (t < whirl.gathers + 0.6 || one.torn) continue;
-        one.noticed = { until: clock + LEAF_WHIRLS.shows };
-        if (sample(serial, 0, TAGS.notice) >= LEAF_WHIRLS.noticed) continue;
-        const at = placed(corner.middle, whirl.middle(t));
-        let nearest: number = LEAF_WHIRLS.notice;
-        for (const agent of agents) {
-          if (!sees(agent) || Math.abs(agent.lat - at[1]) > 1e-4) continue;
-          const far = apart(at, [agent.lng, agent.lat]);
-          if (far < nearest) [nearest, one.noticed.id] = [far, idOf(agent)!];
-        }
-      } else if (clock < one.noticed.until && one.noticed.id !== undefined) {
-        const { id } = one.noticed;
-        const i = agents.findIndex((agent) => idOf(agent) === id && sees(agent));
-        if (i < 0) continue;
-        const emoji = { id: `whirl/${serial}`, subject: 'person', mood: 'windy' } as const;
-        (changed ??= new Map()).set(i, { ...agents[i]!, emoji });
-      }
+      const { whirl, born, corner } = one;
+      const t = scene.clock - born;
+      if (one.noticed || one.torn || t < whirl.gathers + 0.6) continue;
+      one.noticed = true;
+      this.others.ask(scene, placed(corner.middle, whirl.middle(t)), { reach, chance });
     }
-    return changed;
+    return this.others.show(scene);
   }
 
   /** Now and then one begins, at a corner that a gust is over. */
@@ -490,10 +477,6 @@ function spun(whirl: Whirl, leaf: Whirling, first: number, at: LngLat, seed: num
 
 /** A corner's own number, by where it is. */
 const ownOf = ({ at: [lng, lat] }: Corner) => Math.round(1e6 * lng) ^ Math.round(1e6 * lat);
-const idOf = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
-/** Whether it is somebody who may show that they have seen something. */
-const sees = (agent: VisibleAgent) =>
-  agent.kind === 'person' && !agent.aboard && !agent.emoji && !agent.speech && !agent.prop && !agent.event && idOf(agent) !== undefined; // prettier-ignore
 const placed = (from: LngLat, [east, south]: Meters): LngLat =>
   localMetricProjection([...from]).from([east, -south]);
 const apart = (a: LngLat, b: LngLat) => Math.hypot(...localMetricProjection([...a]).to(b));

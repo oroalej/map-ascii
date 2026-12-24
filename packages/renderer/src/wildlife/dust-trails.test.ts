@@ -165,3 +165,45 @@ describe('the dust behind a vehicle', () => {
     expect(at(60, 12.2)).toBe(0);
   });
 });
+
+describe('whoever is in the dust', () => {
+  /** A car that goes by so many m from someone, in the frames of some seconds. */
+  const past = (other: Partial<VisibleAgent>, over: Partial<WildScene> = {}, pace = 6) => {
+    const trails = new DustTrails();
+    return Array.from({ length: 6 / FRAME }, (_, i) => {
+      const clock = i * FRAME;
+      const east = -18 + pace * clock;
+      const [[lng, lat], ahead, [east2, south2]] = [placeAt(east, 1), placeAt(east + 1, 1), placeAt(0, 4)]; // prettier-ignore
+      const car = { kind: 'vehicle', vehicle: 'car', lng, lat, ahead, flap: 0, inspectionId: 1 } as VisibleAgent; // prettier-ignore
+      const one = { kind: 'person', lng: east2, lat: south2, flap: 0, ...other };
+      return trails.update(scene({ clock, agents: [car, one], ...over }));
+    });
+  };
+  const shows = (frames: ReturnType<typeof past>) =>
+    frames.flatMap(({ changed }) => [...(changed ?? [])]);
+
+  it('coughs, or rubs their eyes, but not in the rainy months or behind one at a crawl', () => {
+    // More than half of them do: some of these.
+    const ids = [11, 12, 13, 14, 15, 16];
+    const those = ids.map((inspectionId) => shows(past({ inspectionId })));
+    const who = those.filter((one) => one.length);
+    expect(who.length).toBeGreaterThan(1);
+    expect(who.length).toBeLessThanOrEqual(ids.length);
+    for (const [i, agent] of who.flat()) {
+      expect(i).toBe(1);
+      expect(agent.emoji).toMatchObject({ mood: 'dusty', subject: 'person' });
+    }
+    const wet = { year: { dry: 0, river: 0, kinds: [] } };
+    expect(ids.flatMap((inspectionId) => shows(past({ inspectionId }, wet)))).toEqual([]);
+    expect(ids.flatMap((inspectionId) => shows(past({ inspectionId }, {}, 2.5)))).toEqual([]);
+  });
+
+  it('hears the wheels on the stones, now and then', () => {
+    const cues = (frames: ReturnType<typeof past>) => frames.flatMap((wild) => wild.cues ?? []);
+    const heard = cues(past({ inspectionId: 11 }));
+    expect(heard.length).toBeGreaterThan(0);
+    expect(heard.length).toBeLessThan(3);
+    for (const cue of heard) expect(cue).toMatchObject({ kind: 'gravel', id: 1 });
+    expect(cues(past({ inspectionId: 11 }, {}, 2.5))).toEqual([]);
+  });
+});

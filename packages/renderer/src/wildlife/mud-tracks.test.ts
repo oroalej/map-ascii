@@ -8,7 +8,7 @@ import { placeAt, sceneOn, tileOn } from './frog-testing';
 import { mouthsOf, Plane, wayOut } from './mud-mouths';
 import { wheelsOf } from './mud-tires';
 import { MUD_TRACKS, MudTracks } from './mud-tracks';
-import type { WildScene } from './scene';
+import type { Wild, WildScene } from './scene';
 
 const [DIRT, PAVED] = [7, 8];
 /** A paved street from west to east, and a dirt road that comes to its middle from the south. */
@@ -412,5 +412,51 @@ describe('a mouth', () => {
     expect(out.way.at(-1)!.y).toBeCloseTo(1.5, 0);
     expect(wayOut(dirt[0]!, { ...east, oneway: -1 }, 1.8)).toBeUndefined();
     expect(wayOut({ ...dirt[0]!, oneway: 1 }, east, 1.8)).toBeUndefined();
+  });
+});
+
+describe('whoever comes off the mud', () => {
+  const told = (ids: number[], over: Partial<WildScene> = {}, others: VisibleAgent[] = []) =>
+    ids.map((id) => {
+      const tracks = begun();
+      const wilds: Wild[] = [];
+      for (let clock = 0; clock < 9; clock += FRAME) {
+        const agents = [vehicleAt(outOf(PACE * clock), 'car', id), ...others];
+        wilds.push(tracks.update(scene({ clock, agents, ...over })));
+      }
+      return wilds;
+    });
+
+  it('is heard once, as the tires let go of it', () => {
+    const [wilds] = told([1]);
+    const heard = wilds!.map(({ cues = [] }) => cues.length);
+    expect(heard.reduce((sum, many) => sum + many, 0)).toBe(1);
+    // On the pavement by then.
+    const when = heard.indexOf(1) * FRAME;
+    expect(outOf(PACE * when).south).toBeLessThan(4);
+    expect(wilds![heard.indexOf(1)]!.cues![0]).toMatchObject({ kind: 'mire', id: 1 });
+    const dry = told([1], { mud: { level: 0, shower: 5 } })[0]!;
+    expect(dry.some(({ cues }) => cues)).toBe(false);
+  });
+
+  it('grumbles about it, or somebody who stands there does', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => 20 + i);
+    const shown = (all: Wild[][]) =>
+      all.map((wilds) => wilds.flatMap(({ changed }) => [...(changed ?? [])]));
+    const drivers = shown(told(ids)).filter((one) => one.length);
+    expect(drivers.length).toBeGreaterThan(1);
+    expect(drivers.length).toBeLessThan(ids.length);
+    for (const [i, { emoji }] of drivers.flat())
+      expect([i, emoji]).toMatchObject([0, { mood: 'muddy', subject: 'driver' }]);
+    const [lng, lat] = placeAt(8, -4);
+    const people = ids.map((id) => {
+      const one = { kind: 'person', lng, lat, flap: 0, inspectionId: id } as VisibleAgent;
+      return shown(told([1], {}, [one])).flat();
+    });
+    const those = people.filter((one) => one.length);
+    expect(those.length).toBeGreaterThan(1);
+    expect(those.length).toBeLessThan(ids.length);
+    for (const [i, { emoji }] of those.flat())
+      expect([i, emoji]).toMatchObject([1, { mood: 'muddy', subject: 'person' }]);
   });
 });

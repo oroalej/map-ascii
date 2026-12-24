@@ -9,10 +9,11 @@ import { MUD, MUD_STRIDE, type MudView } from '../life/mud';
 import { hashString, sample } from '../life/random';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
+import { Bystanders, free, idOf } from './bystanders';
 import { onDirt } from './dust-trails';
 import { mouthsOf, Plane, wayOut, type Mouth, type Spot } from './mud-mouths';
 import { mudSticks, mudTaken, wheelsOf, type Wheels } from './mud-tires';
-import type { Troop, Wild, WildScene } from './scene';
+import type { Troop, Wild, WildCue, WildScene } from './scene';
 
 export const MUD_TRACKS = {
   /** How far a vehicle goes from one look at what it drives over to the next, m. */
@@ -32,6 +33,12 @@ export const MUD_TRACKS = {
   leaps: 40,
   /** How large a character may be, m across, for any to show: from farther up streets are lines. */
   wide: 3.2,
+  /**
+   * With how much mud on them, 0-1, tires are heard as they come off it; and how near whoever has
+   * something to say about it is, m, and how many of them do, 0-1: the driver, or somebody on foot.
+   */
+  squelch: 0.3,
+  grumbles: { reach: 7, chance: 0.4 },
   /** How far beyond the view they are laid and known, m. */
   beyond: 16,
   /** After so long without a frame whoever drives is met anew, s. */
@@ -115,12 +122,15 @@ export class MudTracks implements Troop, MudView {
   private dry = false;
   private near = false;
   private records = new Float32Array(64 * MUD_STRIDE);
+  private cues: WildCue[] = [];
+  private readonly others = new Bystanders('muddy');
 
   update(scene: WildScene): Wild {
     const { clock, mud, wide, tiles } = scene;
     const gone = clock - this.clock,
       steady = gone >= 0 && gone <= MUD_TRACKS.gap;
     this.clock = clock;
+    this.cues = [];
     if (gone < 0) this.clear();
     this.level = mud?.level ?? 0;
     this.near = wide <= MUD_TRACKS.wide;
@@ -152,13 +162,18 @@ export class MudTracks implements Troop, MudView {
       }
     }
     this.thin();
-    return this.tracks.some((track) => this.shows(track, 0)) ? SHOWN : NOTHING;
+    const wild = this.tracks.some((track) => this.shows(track, 0)) ? SHOWN : NOTHING;
+    const { cues } = this,
+      changed = this.others.show(scene);
+    if (!cues.length && !changed) return wild;
+    return { ...wild, ...(cues.length && { cues }), ...(changed && { changed }) };
   }
   clear() {
     this.tracks = [];
     this.inView = [];
     this.drivers.clear();
     this.met.clear();
+    this.others.clear();
     this.dry = false;
   }
 
@@ -362,7 +377,7 @@ export class MudTracks implements Troop, MudView {
   private follow(agent: VisibleAgent, scene: WildScene) {
     const { kind, parked, vehicle, lng, lat, ahead } = agent;
     if (kind !== 'vehicle' || parked || !vehicle || !ahead) return;
-    const id = agent.inspectionId ?? agent.drawSeed;
+    const id = idOf(agent);
     if (id === undefined) return;
     const { clock } = scene,
       { view, plane } = this;
@@ -435,7 +450,17 @@ export class MudTracks implements Troop, MudView {
       driver.load = Math.min(sticks, full ? 1 : driver.load + went / MUD.picks);
     } else {
       driver.load = Math.max(0, driver.load);
-      if (driver.track) driver.went += went;
+      if (driver.track) {
+        // Really off it by now, and not only between two pieces of the same dirt road.
+        const { off, squelch, grumbles } = MUD_TRACKS;
+        if (driver.went <= off && driver.went + went > off && driver.load > squelch) {
+          this.cues.push({ kind: 'mire', id, lng: place[0], lat: place[1] });
+          const who = (one: VisibleAgent) => idOf(one) === id && free(one);
+          if (!this.others.ask(scene, place, grumbles))
+            this.others.ask(scene, place, { ...grumbles, who });
+        }
+        driver.went += went;
+      }
     }
     if (driver.track && (driver.went >= wheels.reach || !driver.load)) {
       driver.track = undefined;

@@ -87,6 +87,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
   soaked: '💦 😫💦 😠💦 😖 😤💦 😱💦 👕💦',
   jolted: '🤕 😖 💥 😣 😬 😵 😱',
+  dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
+  muddy: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -144,6 +146,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'sneeze',
     'laugh',
     'soaked',
+    'dusty',
   ]),
   ...moving('hop', [
     'happy',
@@ -169,6 +172,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'tired',
     'coffee',
     'halt',
+    'muddy',
   ]),
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {

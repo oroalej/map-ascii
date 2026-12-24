@@ -76,6 +76,8 @@ export const EMOJI_MOODS = [
   'calling',
   'soaked',
   'jolted',
+  'dusty',
+  'muddy',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -160,6 +162,8 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   calling: '📣',
   soaked: '💦',
   jolted: '🤕',
+  dusty: '😷',
+  muddy: '😖',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

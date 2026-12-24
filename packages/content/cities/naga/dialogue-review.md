@@ -177,3 +177,19 @@ Two moods are new: `soaked` for whoever a wheel splashes from a pothole, and `jo
 
 - No line names the pothole or the splash. No source for a Bikol word for either was found: *labot* (a hole, marked as from Naga) and *lamaw* (a puddle) are on Wiktionary only, *luho* is marked as from Tabaco, Legazpi and Sorsogon, and *lubak* is Tagalog. A Naga speaker should say what a hole in the street is called here before a line uses it.
 - Least certain: "garo ka sira" (you are like a fish) after "Garo na kitang mga sira!", which is in the pack, and "Bago pa man an bado ko!" for "and it is new, too".
+
+## Dust and mud (2026-12-24)
+
+Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in the dry months, and `muddy` where tires bring the mud onto the pavement. Eight sets of short words (25 lines) go with them. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| dusty | anybody on foot | Kaalpog man digdi! |
+| dusty | a grown-up, or a child | An labada ko, puro alpog! / Hihi, garo ako kalag! |
+| dusty | whoever rides in the open | Kof! Dai ko mahiling! |
+| muddy | anybody on foot | Hala, an sapatos ko! |
+| muddy | a grown-up, or a child | Siisay an mahugas kaiyan? / Hihi, laboy! |
+| muddy | the driver | An goma ko, puro laboy! |
+
+- New to the pack are `alpog` (dust) and `laboy` (mud), both in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary) as ALPÓG and LABÓY and on Wiktionary as Bikol Central. The Tagalog words are *alikabok* and *putik*.
+- `Kaalpog` and `Kalaboy` ("so dusty", "so muddy") are formed as `Kakusog` and `Kahalaba` are, which the pack has. Neither was found written anywhere, so they are the least certain, with "Pirong nguna, may alpog!".

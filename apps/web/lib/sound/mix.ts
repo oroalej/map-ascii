@@ -177,6 +177,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   puddle: 0.2,
   jolt: 0.17,
   scatter: 0.11,
+  gravel: 0.1,
   // Evened out by how loud each is measured to be: soft ground a little under a sidewalk.
   stepConcrete: 0.45,
   stepAsphalt: 0.48,

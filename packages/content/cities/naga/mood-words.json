@@ -7414,6 +7414,183 @@
           "fil": "Saan galing 'yon?"
         }
       ]
+    },
+    {
+      "moods": ["dusty"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kof, kof! Alpog!",
+          "en": "Cough, cough! Dust!",
+          "fil": "Ubo, ubo! Alikabok!"
+        },
+        {
+          "bcl": "Kaalpog man digdi!",
+          "en": "It's so dusty here!",
+          "fil": "Ang alikabok naman dito!"
+        },
+        {
+          "bcl": "Hatsing! Alpog!",
+          "en": "Achoo! Dust!",
+          "fil": "Hatsing! Alikabok!"
+        },
+        {
+          "bcl": "Ay, an mata ko!",
+          "en": "Oh, my eyes!",
+          "fil": "Ay, ang mata ko!"
+        },
+        {
+          "bcl": "Hoy, luway-luway man!",
+          "en": "Hey, slow down!",
+          "fil": "Hoy, dahan-dahan naman!"
+        },
+        {
+          "bcl": "Pirong nguna, may alpog!",
+          "en": "Close your eyes, there's dust!",
+          "fil": "Pikit muna, may alikabok!"
+        }
+      ]
+    },
+    {
+      "moods": ["dusty"],
+      "subjects": ["person"],
+      "figure": "adult",
+      "lines": [
+        {
+          "bcl": "An labada ko, puro alpog!",
+          "en": "My laundry is all dusty!",
+          "fil": "Ang labada ko, puro alikabok!"
+        },
+        {
+          "bcl": "Sain na daw an uran?",
+          "en": "Where is that rain?",
+          "fil": "Nasaan na kaya ang ulan?"
+        }
+      ]
+    },
+    {
+      "moods": ["dusty"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Nanay, garo aso!",
+          "en": "Mom, it's like smoke!",
+          "fil": "Nanay, parang usok!"
+        },
+        {
+          "bcl": "Hihi, garo ako kalag!",
+          "en": "Heehee, I look like a ghost!",
+          "fil": "Hihi, para akong multo!"
+        }
+      ]
+    },
+    {
+      "moods": ["dusty"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Kof! Dai ko mahiling!",
+          "en": "Cough! I can't see!",
+          "fil": "Ubo! Hindi ko makita!"
+        },
+        {
+          "bcl": "Kaalpog kan dalan!",
+          "en": "What a dusty road!",
+          "fil": "Ang alikabok ng daan!"
+        },
+        {
+          "bcl": "Luway-luway man, boss!",
+          "en": "Slow down, boss!",
+          "fil": "Dahan-dahan naman, boss!"
+        },
+        {
+          "bcl": "Pati payo ko, may alpog!",
+          "en": "There's dust even on my head!",
+          "fil": "Pati ulo ko, may alikabok!"
+        },
+        {
+          "bcl": "Hatsing! An mata ko!",
+          "en": "Achoo! My eyes!",
+          "fil": "Hatsing! Ang mata ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["muddy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kalaboy digdi!",
+          "en": "It's so muddy here!",
+          "fil": "Ang putik dito!"
+        },
+        {
+          "bcl": "Hala, an sapatos ko!",
+          "en": "Oh no, my shoes!",
+          "fil": "Hala, ang sapatos ko!"
+        },
+        {
+          "bcl": "Mahalnas, ingat!",
+          "en": "Slippery, careful!",
+          "fil": "Madulas, ingat!"
+        },
+        {
+          "bcl": "Puro laboy an dalan!",
+          "en": "The road is all mud!",
+          "fil": "Puro putik ang daan!"
+        }
+      ]
+    },
+    {
+      "moods": ["muddy"],
+      "subjects": ["person"],
+      "figure": "adult",
+      "lines": [
+        {
+          "bcl": "Siisay an mahugas kaiyan?",
+          "en": "Who's going to wash that?",
+          "fil": "Sino'ng maghuhugas niyan?"
+        }
+      ]
+    },
+    {
+      "moods": ["muddy"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Hihi, laboy!",
+          "en": "Heehee, mud!",
+          "fil": "Hihi, putik!"
+        }
+      ]
+    },
+    {
+      "moods": ["muddy"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "An goma ko, puro laboy!",
+          "en": "My tires are all mud!",
+          "fil": "Ang gulong ko, puro putik!"
+        },
+        {
+          "bcl": "Kalaboy kan dalan!",
+          "en": "What a muddy road!",
+          "fil": "Ang putik ng daan!"
+        },
+        {
+          "bcl": "Mahalnas! Luway-luway sana.",
+          "en": "Slippery! Nice and slow.",
+          "fil": "Madulas! Dahan-dahan lang."
+        },
+        {
+          "bcl": "Malinig pa ini kasubago!",
+          "en": "This was clean a while ago!",
+          "fil": "Malinis pa 'to kanina!"
+        }
+      ]
     }
   ]
 }

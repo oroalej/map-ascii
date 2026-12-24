@@ -298,12 +298,12 @@ describe('the rice fields', () => {
   });
 });
 
-describe('holes and leaves in the street', () => {
+describe('holes, leaves and loose stones in the street', () => {
   const cueAt = (kind: WildCue['kind'], east = 0, id = -7) =>
     ({ kind, id, lng: east * METER, lat: 0 }) as const;
   const hear = (kind: WildCue['kind'], east = 0, zoom = 19.5) =>
     new Cues().hear(scene({ zoom }), cueAt(kind, east), 0);
-  const kinds = ['puddle', 'jolt', 'scatter'] as const;
+  const kinds = ['puddle', 'jolt', 'scatter', 'gravel'] as const;
 
   it('have a sound each, softer than an oar’s slap and only from close by', () => {
     for (const kind of kinds) {
@@ -326,6 +326,13 @@ describe('holes and leaves in the street', () => {
     expect(level.gain).toBeLessThan(0.5 * SHOT_GAIN.scatter);
   });
 
+  it('have tires come off the mud with the squelch of a field, lower', () => {
+    const { name, rate, level } = hear('mire')!;
+    expect(name).toBe('squelch');
+    expect(rate).toBeLessThan(0.82);
+    expect(level.gain).toBeLessThan(SHOT_GAIN.squelch);
+  });
+
   it('are heard from where footsteps are, not over the whole city', () => {
     for (const kind of kinds) {
       expect(hear(kind, 0, 17), kind).toBeUndefined();
@@ -340,7 +347,7 @@ describe('holes and leaves in the street', () => {
       const times = Array.from({ length: 240 }, (_, i) => i / 4);
       return times.filter((now) => cues.hear(scene({ zoom: 20 }), cueAt(kind, 0, now), now)).length;
     });
-    expect(minute).toEqual([30, 15, 20]);
+    expect(minute).toEqual([30, 15, 20, 15]);
     const cues = new Cues();
     const s = scene({ zoom: 20 });
     const splashes = [0, 1, 2, 3].map((id) => cues.hear(s, cueAt('puddle', 0, id), 0));

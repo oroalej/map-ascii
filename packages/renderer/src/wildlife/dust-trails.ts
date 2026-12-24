@@ -15,8 +15,9 @@ import { VEHICLES } from '../life/vehicles';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
+import { Bystanders, idOf, inTheOpen } from './bystanders';
 import { inside } from './plane';
-import type { LngLat, Troop, Wild, WildScene } from './scene';
+import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
 
 type Meters = readonly [east: number, south: number];
 
@@ -41,6 +42,13 @@ export const TRAILS = {
   /** How far beyond the view vehicles are still followed, m, and after how long without a frame anew, s. */
   beyond: 12,
   gap: 1,
+  /**
+   * From how fast on it is heard on the loose stones, m/s, and after how long again, s; and how near
+   * somebody in the open gets some of it in the face, m, and how many of them show it, 0-1.
+   */
+  crunch: 3,
+  again: 4,
+  coughs: { reach: 8, chance: 0.6 },
   /** How fast the fastest grains go, m/s. */
   fastest: 2,
 } as const;
@@ -156,8 +164,15 @@ function grain(id: number, at: LngLat, born: number, way: Way, face: string, ink
   };
 }
 
-/** Where a vehicle last raised some, and how many it wants to hang behind it. */
-type Track = { lng: number; lat: number; since: number; seen: number; wants: number };
+/** Where a vehicle last raised some, how many it wants to hang behind it, and when it was last heard. */
+type Track = {
+  lng: number;
+  lat: number;
+  since: number;
+  seen: number;
+  wants: number;
+  heard: number;
+};
 const NOTHING: Wild = {};
 /** How long a grain hangs in the air, taken all together, s. */
 const MEAN = GRAIN.seconds[0] + (GRAIN.seconds[1] - GRAIN.seconds[0]) / (1 + GRAIN.few);
@@ -168,39 +183,49 @@ export class DustTrails implements Troop {
   private grains: Grain[] = [];
   private clock = -Infinity;
   private serial = 0;
+  private cues: WildCue[] = [];
+  private readonly others = new Bystanders('dusty');
 
   update(scene: WildScene): Wild {
     const { clock, year, wet, rain, wide, tiles } = scene;
     const gone = clock - this.clock;
     this.clock = clock;
     if (gone < 0 || gone > TRAILS.gap) this.clear();
+    this.cues = [];
     const season = year ? dustSeason(year) : 0;
     const dry = season * (1 - ramp(Math.max(wet, rain), [0, TRAILS.wet]));
     if (dry > 0 && wide <= TRAILS.wide && tiles.some(({ life }) => life.dirtLineIds?.length)) {
       for (const agent of scene.agents) this.follow(agent, dry, scene);
       for (const [id, { seen }] of this.tracks) if (seen !== clock) this.tracks.delete(id);
     } else this.tracks.clear();
-    if (!this.grains.length) return NOTHING;
     this.grains = this.grains.filter(({ born, way }) => clock - born < way.seconds);
     const touches = this.grains.filter(({ born }) => born <= clock);
     for (const one of touches) one.age = clock - one.born;
-    if (!touches.length) return NOTHING;
-    return { touches, ...(touches.some(({ age }) => age < 1) && { fastest: TRAILS.fastest }) };
+    const { cues } = this,
+      changed = this.others.show(scene);
+    if (!touches.length && !cues.length && !changed) return NOTHING;
+    return {
+      touches,
+      ...(touches.some(({ age }) => age < 1) && { fastest: TRAILS.fastest }),
+      ...(cues.length && { cues }),
+      ...(changed && { changed }),
+    };
   }
   clear() {
     this.tracks.clear();
     this.grains = [];
+    this.others.clear();
   }
 
   private follow(agent: VisibleAgent, dry: number, scene: WildScene) {
-    const { kind, parked, vehicle, lng, lat, ahead, inspectionId, drawSeed } = agent;
+    const { kind, parked, vehicle, lng, lat, ahead } = agent;
     if (kind !== 'vehicle' || parked || !vehicle || !ahead || vehicle === 'bicycle') return;
-    const id = inspectionId ?? drawSeed;
+    const id = idOf(agent);
     if (id === undefined || !inside(scene.bounds, [lng, lat], TRAILS.beyond)) return;
     const { clock } = scene;
     const track = this.tracks.get(id);
     if (!track) {
-      this.tracks.set(id, { lng, lat, since: clock, seen: clock, wants: 0 });
+      this.tracks.set(id, { lng, lat, since: clock, seen: clock, wants: 0, heard: -Infinity });
       return;
     }
     track.seen = clock;
@@ -221,6 +246,12 @@ export class DustTrails implements Troop {
       if (wet > TRAILS.wet && apart(rains, at) < radiusM) return;
     const [least, most] = TRAILS.size;
     const size = Math.min(most, Math.max(least, Math.cbrt((length * width * height) / TRAILS.car)));
+    if (pace >= TRAILS.crunch && clock - track.heard >= TRAILS.again) {
+      track.heard = clock;
+      this.cues.push({ kind: 'gravel', id, lng, lat });
+    }
+    const who = (other: VisibleAgent) => idOf(other) !== id && inTheOpen(other);
+    if (pace >= TRAILS.crunch) this.others.ask(scene, at, { ...TRAILS.coughs, who });
     track.wants = TRAILS.grains * size * (0.65 + 0.35 * ramp(pace, TRAILS.pace)) * dry;
     // They share what may be in the air, so that a trail is as even with many as with one.
     let all = 0;

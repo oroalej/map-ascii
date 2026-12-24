@@ -112,6 +112,9 @@ export type WildSound =
   | 'puddle'
   | 'jolt'
   | 'scatter'
+  // Off the pavement: wheels on the loose stones of a dirt road, and muddy tires that come off it.
+  | 'gravel'
+  | 'mire'
   // Leaves that go round in the wind.
   | 'rustle';
 /**
