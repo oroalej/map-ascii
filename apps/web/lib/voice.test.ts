@@ -107,6 +107,7 @@ describe('feels', () => {
     const voice = new Voice(voices, 'bcl', always);
     for (const said of [
       ...times(20, () => voice.feels(hot, false)),
+      ...times(20, () => voice.feels({ ...hot, wordless: true }, true)),
       ...times(20, () => voice.feels({ subject: 'dog', mood: 'hot' }, true)),
     ]) {
       expect(said.line).toBeUndefined();

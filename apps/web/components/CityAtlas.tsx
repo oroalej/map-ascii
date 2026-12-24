@@ -216,6 +216,7 @@ export function CityAtlas({
         dialogue={dialogue}
         seasons={cityLife?.seasons}
         climate={climate}
+        streetWorks={cityLife?.works}
         timezone={timezone}
       />
       <Hud

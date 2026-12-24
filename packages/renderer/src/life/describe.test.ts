@@ -24,6 +24,7 @@ it('names every craft, species, pet and figure as simulated', () => {
     ['ambulance', 'Ambulance'],
     ['police', 'Police car'],
     ['firetruck', 'Fire truck'],
+    ['garbagetruck', 'Garbage truck'],
   ] as const)
     expect(describeAgent({ ...person, kind: 'vehicle', vehicle })).toBe(`${name} (simulated)`);
   expect(describeAgent({ ...person, kind: 'vehicle', vehicle: 'ambulance', parked: true })).toBe(
@@ -72,6 +73,11 @@ it('uses vendor, carabao, paddler and candle precedence, and omits lines', () =>
       },
     }),
   ).toBeNull();
+});
+it('names who brings out their garbage, and leaves the names of a crew and its things to them', () => {
+  expect(describeAgent({ ...person, bag: true })).toBe('Person with a bag of garbage (simulated)');
+  const works = { kind: 'pit', length: 1, width: 1 } as const;
+  expect(describeAgent({ ...person, prop: 'works', works, fieldLabel: 'Mine' })).toBe('Mine');
 });
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();

@@ -397,6 +397,8 @@ export const RECOVERY = {
   visitReturnSeconds: 8,
   vehicleApproachSeconds: 8,
   contactRetrySeconds: 0.5,
+  /** How long one that found no room to back into isn't asked again. */
+  backoffRetrySeconds: 1,
   reciprocalSeconds: 0.25,
   walkerRetreats: [0, 0.05, 0.15, 0.3, 0.5],
   bypassOffsets: [1.2, 1, 0.8, 0.65],
@@ -442,6 +444,7 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   ambulance: { accel: 1.6, brake: 2.5, maxBrake: 5.5, lateral: 2, turnRadius: 6 },
   police: { accel: 2, brake: 3, maxBrake: 6, lateral: 2.5, turnRadius: 5.5 },
   firetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
+  garbagetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>
   KINEMATICS[craft ?? ''] ?? KINEMATICS.default!;
@@ -523,9 +526,15 @@ export const TRAIN_SPACING_M = 3000;
  * track, where it pulls back out the way it came.
  */
 export const TRAIN = {
+  /** So long after the last one left the next one comes, s; the first one comes sooner. */
   arrivals: [60, 120] as const,
+  first: [10, 40] as const,
+  /** It sets off out of sight, so long before it comes into view, s. */
+  approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
+  /** How far from either end of a car it stands on the track, as a share of its length. */
+  bogies: 0.15,
   dwell: [20, 40] as const,
   stationReach: 25,
   stationGap: 150,

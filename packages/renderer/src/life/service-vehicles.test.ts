@@ -1,0 +1,436 @@
+import { describe, expect, it } from 'vitest';
+import { activityLevels } from './config';
+import { SERVICE, type ServiceOrder, type ServiceRun } from './service-vehicles';
+import { at, grid, home, round, serviceTown, streetTile, type Streets } from './testing/service';
+import { VEHICLES } from './vehicles';
+
+type Town = ReturnType<typeof serviceTown>;
+/** Blocks of 120 m, with corners at 60, 180, 300 …, and a view that ends in the middle of the outer ones. */
+const blocks = grid(60, 540, 120),
+  VIEW = [120, 120, 480, 480] as const;
+const town = (streets: Streets = blocks, view: Parameters<Town['look']>[0] = VIEW) =>
+  serviceTown(streets, view);
+const speed = (run: ServiceRun) => (run.mover!.v ?? 0) / run.life!.perMeter;
+/** Whether someone could see it. */
+const seen = (t: Town, run: ServiceRun, [x0, y0, x1, y1]: readonly number[] = VIEW) => {
+  const { x, y } = t.where(run)!;
+  return x > x0! && x < x1! && y > y0! && y < y1!;
+};
+const agents = (t: Town) =>
+  t.world.visible(18, activityLevels(1), at([300, 300])).filter((a) => a.vehicle);
+const truck = (t: Town) => agents(t).find((a) => a.vehicle === 'garbagetruck');
+
+describe('one that is sent to a place', () => {
+  it.each([20, 60])('comes in, stops by the curb, stays and goes, at %i frames a second', (hz) => {
+    const t = town(),
+      dt = 1 / hz;
+    // Beside the right-hand curb of whoever goes east.
+    const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds: 12 }]));
+    expect([run.life, run.mover]).toEqual([undefined, undefined]);
+    t.until(() => !!run.mover, 5, dt);
+    expect(seen(t, run)).toBe(false);
+
+    t.until(() => run.standing !== undefined, 200, dt);
+    const stood = t.where(run)!;
+    expect(Math.abs(stood.x - 240)).toBeLessThan(1.5);
+    expect([stood.hx, stood.hy].map(Math.round)).toEqual([1, 0]);
+    expect(300 + 4 - (stood.y + VEHICLES.garbagetruck.width / 2)).toBeLessThan(0.5);
+    expect(speed(run)).toBe(0);
+    expect(run.made).toBe(0);
+
+    const lamps = new Set<unknown>();
+    const stay = t.until(
+      () => run.made === 1,
+      20,
+      dt,
+      () => {
+        if (run.standing === undefined) return;
+        const agent = truck(t)!;
+        expect(agent.lamps?.kind).toBe('hazard');
+        lamps.add(agent.lamps?.kind === 'hazard' && agent.lamps.on);
+        expect(t.where(run)!.x).toBeCloseTo(stood.x, 5);
+      },
+    );
+    expect(stay).toBeCloseTo(12, 0);
+    expect(lamps).toEqual(new Set([true, false]));
+
+    let last = stood;
+    t.until(
+      () => !!run.over,
+      200,
+      dt,
+      () => {
+        const now = run.over ? last : t.where(run)!;
+        // Never a jump.
+        expect(Math.hypot(now.x - last.x, now.y - last.y)).toBeLessThan(8 * dt + 0.05);
+        last = now;
+      },
+    );
+    expect(run.over).toBe('done');
+    expect(last.x < 120 || last.x > 480 || last.y < 120 || last.y > 480).toBe(true);
+    expect(t.lives()[0]!.movers).toEqual([]);
+    expect(t.world.service.idle).toBe(true);
+  });
+
+  it('goes round to the side it can get to on one-way streets', () => {
+    const oneway = blocks.map((street) => ({
+      ...street,
+      oneway: street.id === 'row 300' ? (-1 as const) : (0 as const),
+    }));
+    const t = town(oneway);
+    const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds: 3 }]));
+    t.until(() => run.standing !== undefined, 200);
+    expect(Math.round(t.where(run)!.hx)).toBe(-1);
+    expect(Math.abs(t.where(run)!.x - 240)).toBeLessThan(1.5);
+  });
+
+  it('turns round where the street ends', () => {
+    // Only this street, and it ends in the view: just before that is no room on the way in.
+    const t = town([{ id: 'lane', points: [[60, 300], [400, 300]], width: 9.5 }]); // prettier-ignore
+    const run = t.world.service.send(round('a', [{ at: at([240, 305]), seconds: 3 }, { at: at([360, 295]), seconds: 3 }])); // prettier-ignore
+    t.until(() => run.made === 1, 200);
+    t.until(() => run.standing !== undefined, 200);
+    // On the way out: the curb it was sent to is on the other side of the street.
+    expect(Math.round(t.where(run)!.hx)).toBe(-1);
+    t.until(() => !!run.over, 200);
+    expect(run.over).toBe('done');
+  });
+
+  it('stands the way it was told to, though the other curb of a narrow lane is nearer by road', () => {
+    // A lane without a way out at its end, off a street.
+    const lane = { id: 'lane', points: [[300, 60], [300, 400]], width: 4 } as const; // prettier-ignore
+    const street = { id: 'street', points: [[60, 60], [540, 60]] } as const; // prettier-ignore
+    const heads = [undefined, [0, -1], [0, 1]].map((heading) => {
+      const t = town([street, lane], [180, 100, 420, 480]);
+      const stop = { at: at([300, 240]), seconds: 3, within: 6 } as const;
+      const run = t.world.service.send(
+        round('a', [heading ? { ...stop, heading: heading as [number, number] } : stop]),
+      );
+      t.until(() => run.standing !== undefined || !!run.over, 200, 0.1);
+      return Math.round(t.where(run)!.hy);
+    });
+    expect(heads).toEqual([1, -1, 1]);
+  });
+
+  const order = (stops: Parameters<typeof round>[1]) => {
+    const told = round('a', stops),
+      asks: number[] = [];
+    const next: typeof told.next = (run) => (run.mover.v && asks.push(run.made), told.next(run));
+    return { asks, ...told, next };
+  };
+  it.each([
+    ['behind it', 225],
+    ['too near ahead of it', 270],
+  ])('gets to a curb %s on its own street round the block, told only once', (_, x) => {
+    const t = town(),
+      left: number[] = [];
+    const back = order([
+      { at: at([250, 304]), seconds: 1 },
+      { at: at([x, 304]), seconds: 1, within: 8 },
+    ]);
+    const run = t.world.service.send(back);
+    t.until(() => run.made === 1 && !!run.stop, 200, 0.1);
+    t.until(
+      () => run.standing !== undefined || !!run.over,
+      200,
+      0.1,
+      () => left.push(t.world.service.wayLeft(run) ?? 0),
+    );
+    // Round the block, and all that is still before it.
+    expect(Math.max(...left)).toBeGreaterThan(300);
+    expect(Math.min(...left)).toBeGreaterThan(-1);
+    expect(Math.abs(t.where(run)!.x - x)).toBeLessThan(8);
+    expect(back.asks.filter((made) => made === 1).length).toBeLessThan(2);
+  });
+
+  it('gets to a curb past a bend, told only once', () => {
+    const bend: Streets = [{ id: 'bend', points: [[300, 60], [300, 300], [540, 300]] }]; // prettier-ignore
+    const bent = town(bend, [180, 180, 480, 420]);
+    const past = order([{ at: at([327, 304]), seconds: 1, within: 6, heading: [1, 0] }]);
+    const next = bent.world.service.send(past);
+    bent.until(() => next.standing !== undefined || !!next.over, 200, 0.1);
+    const { x, hx } = bent.where(next)!;
+    expect([Math.abs(x - 327) < 3, Math.round(hx), past.asks]).toEqual([true, 1, []]);
+  });
+
+  it('can stop at the first curb after a crossroads, as fast as it ever drives', () => {
+    const t = town();
+    const { service } = t.world;
+    let first: ReturnType<typeof service.spotAhead>;
+    const run = service.send({
+      ...round('a', []),
+      next: ({ made }) => (made ? 'done' : first ? { at: first.at, seconds: 1, within: 3 } : 'on'),
+    });
+    t.until(() => !!run.mover, 5);
+    run.mover!.speed = SERVICE.pace[1] * run.life!.perMeter;
+    const none = (s: { x: number; y: number }) => Math.min(...[s.x, s.y].map((v) => v)) < 0;
+    t.until(() => !!(first ??= service.spotAhead(run, 40, 75, none)), 60);
+    expect(t.until(() => run.made === 1, 60)).toBeLessThan(40);
+  });
+
+  it('goes over from one tile to the next', () => {
+    const east = { ...home, x: home.x + 1 };
+    const wide: Streets = [
+      { id: 'main', points: [[300, 300], [900, 300]] }, // prettier-ignore
+      { id: 'side', points: [[640, 60], [640, 300], [640, 540]] }, // prettier-ignore
+    ].map((street) => ({ ...street, points: street.points as [number, number][] }));
+    const view = [400, 150, 800, 450] as const;
+    const t = serviceTown(wide, view, [home, east]);
+    const run = t.world.service.send(round('a', [{ at: at([740, 304]), seconds: 3 }, { at: at([500, 296]), seconds: 3 }])); // prettier-ignore
+    const tiles = new Set<number>();
+    t.until(
+      () => !!run.over,
+      400,
+      0.05,
+      () => run.standing !== undefined && tiles.add(run.life!.tile.x),
+    );
+    expect([run.over, run.made]).toEqual(['done', 2]);
+    expect(tiles).toEqual(new Set([home.x, east.x]));
+  });
+
+  it('keeps to the curb right before it, though it looks for the way again there', () => {
+    // As it does when it comes to the edge of a tile; another one it would be too late for.
+    const t = town();
+    const { service } = t.world;
+    const run = service.send(round('a', [{ at: at([360, 304]), seconds: 2 }]));
+    t.until(() => (service.wayLeft(run) ?? Infinity) < 30, 120);
+    type Curb = { at: number };
+    const inside = service as unknown as {
+      world: { view(): object };
+      jobs: Map<string, { goal?: Curb | undefined }>;
+      first(job: object, goals: Curb[], view: object): { way: { cost: number } };
+    };
+    const job = inside.jobs.get(run.id)!,
+      goal = { ...job.goal!, at: job.goal!.at - service.wayLeft(run)! + 22 };
+    const far = () => inside.first(job, [goal], inside.world.view()).way.cost;
+    expect(far()).toBeLessThan(60);
+    // Or it is once round the block.
+    job.goal = undefined;
+    expect(far()).toBeGreaterThan(200);
+  });
+});
+
+describe('the traffic', () => {
+  it('waits behind it and goes on after it', () => {
+    const lane: Streets = [{ id: 'lane', points: [[60, 300], [540, 300]] }]; // prettier-ignore
+    const t = town(lane);
+    const run = t.world.service.send(round('a', [{ at: at([330, 304]), seconds: 25 }]));
+    t.until(() => !!run.mover);
+    // Two cars come up behind.
+    const east = Math.round(t.where(run)!.hx) === 1;
+    expect(east).toBe(true);
+    t.until(() => run.standing !== undefined, 200);
+    const cars = [t.car(0, 200), t.car(0, 180)];
+    t.until(() => run.made === 1, 30);
+    const { perMeter } = t.lives()[0]!;
+    for (const car of cars) expect(car.v).toBeLessThan(0.05 * perMeter);
+    const back = t.where(run)!.x - VEHICLES.garbagetruck.length / 2;
+    const nose = cars.map((car) => car.x / perMeter + VEHICLES.car.length / 2);
+    // With room for the crew behind it.
+    expect(back - nose[0]!).toBeGreaterThan(4.4);
+    expect(back - nose[0]!).toBeLessThan(7);
+    expect(nose[1]).toBeLessThan(nose[0]! - VEHICLES.car.length);
+    t.until(() => cars.every((car) => car.x / perMeter > 420), 60);
+    expect(cars.every((car) => car.x / perMeter > 420)).toBe(true);
+  });
+
+  it('has nothing of it but on the vehicle itself, and nothing at all without an order', () => {
+    const t = town();
+    const car = t.car(0, 200);
+    t.step();
+    expect(t.world.service.idle).toBe(true);
+    expect(Object.hasOwn(car, 'service')).toBe(false);
+    const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds: 3 }]));
+    t.until(() => !!run.mover);
+    expect(Object.hasOwn(run.mover!, 'service')).toBe(true);
+    expect(t.lives()[0]!.movers.filter((m) => Object.hasOwn(m, 'service'))).toEqual([run.mover]);
+  });
+});
+
+/** Drives about, and stops wherever it can. */
+const roaming = (id: string, seed: number, stops: number): ServiceOrder & { town?: Town } => {
+  const order: ServiceOrder & { town?: Town } = {
+    id,
+    craft: 'garbagetruck',
+    paint: 0,
+    seed,
+    next(run) {
+      if (run.made >= stops) return 'done';
+      const spot = order.town!.world.service.spotAhead(run);
+      return spot ? { at: spot.at, seconds: 4 } : 'on';
+    },
+  };
+  return order;
+};
+const roam = (seed: number, stops: number, hz = 20) => {
+  const t = town();
+  const order = roaming('round', seed, stops);
+  order.town = t;
+  const run = t.world.service.send(order);
+  const at: { x: number; y: number; hx: number; hy: number }[] = [];
+  const time = t.until(
+    () => !!run.over,
+    600,
+    1 / hz,
+    () => {
+      if (run.standing !== undefined && at.length === run.made) at.push(t.where(run)!);
+    },
+  );
+  return { run, at, time };
+};
+
+describe('a round', () => {
+  it('makes one stop after another along ever new streets', () => {
+    const { run, at, time } = roam(3, 14);
+    expect([run.over, run.made]).toEqual(['done', 14]);
+    const streets: string[] = [];
+    for (const { x, y, hx, hy } of at) {
+      const row = Math.abs(hx) > 0.5,
+        [along, across] = row ? [x, y] : [y, x];
+      const street = Math.round((across - 60) / 120),
+        name = `${row ? 'row' : 'column'} ${street}, block ${Math.floor((along - 60) / 120)}`;
+      if (name !== streets.at(-1)) streets.push(name);
+      // On its right-hand side, and near no corner.
+      expect(Math.sign(across - 60 - 120 * street)).toBe(Math.round(row ? hx : -hy));
+      const corner = (along - 60) % 120;
+      expect(Math.min(corner, 120 - corner)).toBeGreaterThan(11);
+    }
+    expect(streets.length).toBeGreaterThan(4);
+    expect(new Set(streets).size).toBe(streets.length);
+    expect(time / run.made).toBeLessThan(25);
+  });
+  it('goes the same for the same seed, and another way for another', () => {
+    const [a, b, c] = [roam(3, 4), roam(3, 4), roam(4, 4)];
+    expect(a.at).toEqual(b.at);
+    expect(a.time).toBe(b.time);
+    expect(c.at).not.toEqual(a.at);
+  });
+  it('never goes where it cannot get out again', () => {
+    // Long streets and short ones, and off every corner a one-way alley that ends in a yard.
+    const ways = [40, 80, 280, 320, 520, 560],
+      ends = [-15, ...ways, 640];
+    const streets = ways.flatMap((way) => [
+      { id: `row ${way}`, points: ends.map((x) => [x, way] as const) },
+      { id: `column ${way}`, points: ends.map((y) => [way, y] as const) },
+    ]);
+    const alleys = ways.flatMap((x) =>
+      ways.map((y) => ({
+        id: `alley ${x}/${y}`,
+        points: [[x, y], [x + 25, y + 25]] as const, // prettier-ignore
+        oneway: 1 as const,
+      })),
+    );
+    const t = town([...streets, ...alleys], [140, 140, 460, 460]);
+    const run = t.world.service.send({ ...round('a', []), seed: 3, next: () => 'on' });
+    t.until(() => !!run.mover, 30);
+    let off = 0;
+    const beside = (m: number) => Math.min(...ways.map((way) => Math.abs(m - way)));
+    t.until(
+      () => !!run.over,
+      150,
+      0.1,
+      () => {
+        const { x, y } = t.where(run)!;
+        off = Math.max(off, Math.min(beside(x), beside(y)));
+      },
+    );
+    expect(run.over).toBeUndefined();
+    expect(off).toBeLessThan(8);
+  });
+});
+
+describe('a stop', () => {
+  const standing = (seconds: number) => {
+    const t = town();
+    const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds }]));
+    t.until(() => run.standing !== undefined, 200);
+    return { t, run };
+  };
+  it('stays put when the visitor zooms out and in again', () => {
+    const { t, run } = standing(20);
+    const before = t.where(run)!,
+      { mover } = run;
+    t.until(() => run.standing! > 5, 10);
+    const parent = { z: 15, x: home.x >> 1, y: home.y >> 1 };
+    for (const tile of [parent, home]) {
+      t.world.sync([streetTile(blocks, tile)]);
+      for (const life of t.lives())
+        for (let i = life.movers.length - 1; i >= 0; i--)
+          if (!life.movers[i]!.service) life.movers.splice(i, 1);
+      t.step();
+      expect(run.mover).toBe(mover);
+      expect(run.life!.tile).toEqual(tile);
+      expect(run.standing).toBeGreaterThan(5);
+      const now = t.where(run)!;
+      expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(0.5);
+      expect(speed(run)).toBe(0);
+    }
+    t.until(() => run.made === 1, 20);
+    expect(run.made).toBe(1);
+    t.empty = () => {};
+    t.until(() => !!run.over, 200);
+    expect(run.over).toBe('done');
+  });
+  it('goes on until it is released, whatever the visitor clicks', () => {
+    const { t, run } = standing(Infinity);
+    run.life!.moveOn(run.mover!);
+    t.until(() => false, 90);
+    expect(run.standing).toBeGreaterThan(85);
+    t.world.service.release('a');
+    t.until(() => run.standing === undefined, 2);
+    expect(run.made).toBe(1);
+    t.until(() => !!run.over, 200);
+    expect(run.over).toBe('done');
+  });
+  it('ends when it is called off', () => {
+    const { t, run } = standing(Infinity);
+    t.world.service.cancel('a');
+    t.step();
+    expect(run.standing).toBeUndefined();
+    t.until(() => !!run.over, 200);
+    expect([run.over, run.made]).toEqual(['done', 0]);
+  });
+  it('shows what is loaded while it is', () => {
+    const { t, run } = standing(5);
+    expect(truck(t)!.loading).toBeUndefined();
+    run.loading = true;
+    expect(truck(t)!.loading).toBe(true);
+    run.loading = false;
+    expect(truck(t)!.loading).toBeUndefined();
+  });
+});
+
+describe('one that cannot', () => {
+  it('get there never comes', () => {
+    const t = town();
+    // No street near it.
+    const run = t.world.service.send(round('a', [{ at: at([1500, 1500]), seconds: 3 }]));
+    const time = t.until(() => !!run.over, 100, 0.1);
+    expect(run.over).toBe('no-way');
+    expect(time).toBeCloseTo(SERVICE.entry.within, 0);
+    expect(run.mover).toBeUndefined();
+  });
+  it('come in, as every street has a truck that waits in it, never comes', () => {
+    const t = town([]);
+    const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds: 3 }]));
+    t.until(() => !!run.over, 100, 0.1);
+    expect(run.over).toBe('no-way');
+  });
+  it('be seen any more is gone, and can be sent again elsewhere', () => {
+    const far = grid(60, 1500, 120);
+    const east = { ...home, x: home.x + 1 };
+    const t = serviceTown(far, VIEW, [home, east]);
+    const order = round('a', [{ at: at([240, 304]), seconds: Infinity }]);
+    const run = t.world.service.send(order);
+    t.until(() => run.standing !== undefined, 200);
+    t.look([700, 120, 1060, 480]);
+    const time = t.until(() => !!run.over, 200, 0.1);
+    expect(run.over).toBe('lost');
+    expect(time).toBeCloseTo(SERVICE.gone.standing, 0);
+    expect(t.lives().flatMap((life) => life.movers)).toEqual([]);
+    const again = t.world.service.send({ ...order, next: () => ({ at: at([840, 304]), seconds: 3 }) }); // prettier-ignore
+    expect(again).not.toBe(run);
+    t.until(() => again.standing !== undefined, 200);
+    expect(Math.abs(t.where(again)!.x - 840)).toBeLessThan(1.5);
+  });
+});

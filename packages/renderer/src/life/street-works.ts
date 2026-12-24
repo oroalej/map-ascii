@@ -1,0 +1,130 @@
+/**
+ * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round, road
+ * repairs, and new buildings beside them. Only where the city's pack has them, and only in today's
+ * city, the last stop of the timeline; without them nothing here runs, and nobody's day is any
+ * different.
+ */
+import type { RuntimeStreetWorks } from '@atlas/shared';
+import type { LifeViewContext } from './births';
+import { Construction } from './construction';
+import { GarbageRound } from './garbage-round';
+import type { Point } from './occupancy';
+import type { LngLatBounds } from './procession';
+import { RoadRepair } from './road-repair';
+import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
+
+/**
+ * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
+ * and throw it into the truck; a flagger holds out red or green.
+ */
+export type StreetWork =
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go';
+
+/**
+ * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
+ * `side` its width, both in m. `amount` is how much of it there is, 0-1: how deep a pit is, how high
+ * a pile, how fresh a patch.
+ */
+export type WorksThing = {
+  kind: RepairThing | 'sack' | BuildingThing;
+  length: number;
+  width: number;
+  amount?: number;
+  /** Of a building: what is being done, how high it stands, m, and which of the roofs it gets. */
+  stage?: BuildingStage;
+  high?: number;
+  look?: number;
+  /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
+  load?: BuildingThing;
+  /** Of what is fenced off: how far along the street from its middle its gate is, m. */
+  gate?: number;
+};
+export type RepairThing = 'pit' | 'soil' | 'gravel' | 'patch' | 'cone';
+/** On a building site: all that is fenced off, the building, and what stands about. */
+export type BuildingThing =
+  'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';
+/**
+ * How far a building is: staked out, and its footings in; then for every floor its columns, the
+ * boards the next floor is cast on, its steel, and the concrete; at last the roof.
+ */
+export type BuildingStage =
+  'clear' | 'pit' | 'columns' | 'deck' | 'steel' | 'slab' | 'rafters' | 'sheets' | 'done';
+
+/** What the repairs and the building sites go by. */
+export type WorksEnv = Pick<LifeEnv, 'today' | 'minutes' | 'rain'> & {
+  /** The city's real day, where `today` is one that lies months ahead; else they are the same. */
+  since?: number;
+  /** Whether the days fly by right now, on the way to a month that was picked. */
+  flying?: boolean;
+};
+/** A leap to another month: when it has come to rest, and how long it clears the street for, s. */
+export const LEAP = { rests: 0.3, clears: 2.5 } as const;
+
+export class StreetWorks {
+  /** How many days ahead they are, and since when, s. */
+  private ahead?: number | undefined;
+  private rested = Infinity;
+  private readonly round?: GarbageRound | undefined;
+  private readonly repairs?: RoadRepair | undefined;
+  private readonly construction?: Construction | undefined;
+  constructor(
+    readonly config: RuntimeStreetWorks,
+    world: LifeWorld,
+  ) {
+    this.round = config.collection && new GarbageRound(config.collection, world);
+    this.repairs = config.repairs && new RoadRepair(config.repairs, world);
+    this.construction = config.construction && new Construction(config.construction, world);
+  }
+
+  step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
+    const { today, ahead = 0 } = env;
+    if (today === undefined) {
+      // Back from an earlier year they are there at once, as when the page opens.
+      this.rested = Infinity;
+      this.ahead = undefined;
+    } else {
+      this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
+      this.ahead = ahead;
+    }
+    // The garbage is of today, whatever month they show.
+    this.round?.step(dt, env, zoom);
+    const shown: WorksEnv =
+      today === undefined || (!ahead && this.rested >= LEAP.rests)
+        ? env
+        : { ...env, today: today + ahead, since: today, flying: this.flying };
+    this.repairs?.step(dt, shown, view);
+    this.construction?.step(dt, shown, view);
+  }
+  /** Whether the days fly by right now, on the way to a month that was picked. */
+  get flying(): boolean {
+    return this.rested < LEAP.rests;
+  }
+  /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
+  get leaps(): boolean {
+    return this.rested < LEAP.clears;
+  }
+  /** Whether a place in a tile, in its meters, is fenced off beside the street. */
+  fenced(life: TileLife, at: Point): boolean {
+    return !!this.construction?.covers(life, at);
+  }
+  /** Whether a way in a tile, in its units, comes nearer than `room`, m, to what is fenced off so. */
+  crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
+    return !!this.construction?.crossed(life, from, to, room);
+  }
+  /**
+   * Adds whoever and whatever is to be seen of them. They are few, and all are shown however many
+   * others there are: the traffic goes round them in any case.
+   */
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
+    this.round?.show(admitted, zoom);
+    this.repairs?.show(admitted, zoom, bounds);
+    this.construction?.show(admitted, zoom, bounds);
+  }
+  clear() {
+    this.round?.clear();
+    this.repairs?.clear();
+    this.construction?.clear();
+    delete this.ahead;
+    this.rested = Infinity;
+  }
+}

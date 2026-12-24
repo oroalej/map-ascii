@@ -80,6 +80,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   bell: '🔔 🔔🔔 🔔🎶 🔔✨',
   bark: '📢 💢 ❗ 🗯️',
   dizzy: '😵 💫 😵💫 🥴 🌀',
+  halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
   phone: '📱 🤳 📱😄 📲 💬 🔋 📶 📱😮',
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
@@ -173,7 +174,17 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'trickling',
     'muddy',
   ]),
-  ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
+  ...moving('nod', [
+    'thumbs',
+    'gossip',
+    'curious',
+    'sideeye',
+    'bored',
+    'cool',
+    'tired',
+    'coffee',
+    'halt',
+  ]),
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));

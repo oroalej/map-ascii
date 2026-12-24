@@ -57,7 +57,7 @@ export class Voice {
     if (flair && this.random() < VOICE.flair) said.glyph = this.fresh.pick(flair, (g) => g);
     return said;
   }
-  /** A mood as an emoji, as words (only `spoken`), or as both. */
+  /** A mood as an emoji, as words (only `spoken`, and not if it is `wordless`), or as both. */
   feels(cue: Omit<EmojiInView, 'point' | 'id'>, spoken: boolean): Said {
     const { voices } = this;
     const { subject, mood } = cue;
@@ -66,7 +66,7 @@ export class Voice {
     const said: Said = move ? { move } : {};
     const told = cue.to || cue.bound || !!THINGS_MOODS[subject];
     const chance = told ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
-    if (spoken && this.random() < chance) {
+    if (spoken && !cue.wordless && this.random() < chance) {
       const line = this.pickLine(this.wordsOf(cue));
       if (line) {
         said.line = line;

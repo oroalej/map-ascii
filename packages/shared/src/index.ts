@@ -16,6 +16,7 @@ export * from './relief';
 export * from './silt';
 export * from './rhythm';
 export * from './peddlers';
+export * from './works';
 export * from './routes';
 export * from './traits';
 export * from './seasons';

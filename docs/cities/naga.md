@@ -8,7 +8,7 @@ This brief holds everything Naga-specific. The generic docs (`SPEC.md`, `ARCHITE
 
 Whole-city extent (2026-10-07): the pack retains the downtown rectangle plus the whole city boundary, with camera bounds `[123.1695, 13.602, 123.3764733, 13.6743613]`. The verified and pinned [October 7 whole-city release](https://github.com/oroalej/map-ascii/releases/tag/tiles-naga-20261007-1229) contains all 27 barangays and 698 search entries, including Panicuason and Carolina. Its archive is 4,449,946 bytes; the emergency sidecar is 31,491 bytes gzip, with all 14 mapped service targets and 261 building destinations. Display geometry, utilities, seasonal records, art anchors, decoded emergency geography and event routes pass territory admission. Both downtown church fixtures use their complete regenerated source rings and the published archive hash. All eight published file hashes match the locally verified candidate.
 
-Ambient dialogue contains 576 illustrative scenes (284 independent utterances and 292 exchanges) in eighteen scene categories, with Bikol first and optional English/Tagalog translations. Catalog text and context metadata live in `packages/content/cities/naga/dialogue.json`; `dialogue-review.md` records linguistic references and the outstanding native-speaker review. The catalog includes greetings, reunions, farewells, directions, courtesy, weather (18 of them about the clouds on Isarog, for whoever is on its slopes, and 20 about the rain up there, eleven of them for people by the river), food, school, daily plans, vendor orders/thanks, transit, companions, ball play, place reactions, longer talks, lines for an hour, month or season, and lines for one kind of character. It uses existing inhabitants and mapped anchors, and makes no claim about actual residents, businesses, fares or schedules. Changes need a web build for production, not tile regeneration.
+Ambient dialogue contains 576 illustrative scenes (284 independent utterances and 292 exchanges) in eighteen scene categories, with Bikol first and optional English/Tagalog translations. Catalog text and context metadata live in `packages/content/cities/naga/dialogue.json`; `dialogue-review.md` records linguistic references and the outstanding native-speaker review. Six event cheers, 83 peddler calls and eight lines for the garbage round, road and building crews and people who wave at trains come on top. The catalog includes greetings, reunions, farewells, directions, courtesy, weather (18 of them about the clouds on Isarog, for whoever is on its slopes, and 20 about the rain up there, eleven of them for people by the river), food, school, daily plans, vendor orders/thanks, transit, companions, ball play, place reactions, longer talks, lines for an hour, month or season, and lines for one kind of character. It uses existing inhabitants and mapped anchors, and makes no claim about actual residents, businesses, fares or schedules. Changes need a web build for production, not tile regeneration.
 
 | Field | Value |
 |---|---|
@@ -76,6 +76,8 @@ Ambient sound (2026-12-23): `life.sounds` rings bells at the pack's five Catholi
 - **Parking.** The curves are the project's impression. The [Ateneo de Naga campus policy](https://sites.google.com/gbox.adnu.edu.ph/handbook/appendix-o) limiting parking to class hours is the one local hint.
 - **Dismissal.** Students leave from `schedules.school.out`, itself illustrative: [DepEd sets no single dismissal time](https://philstar.com/headlines/2024/09/20/2386592/deped-issues-guidelines-flexible-teaching-schedules/amp). The city's [Oplan Disiplina](https://www2.naga.gov.ph/naga-to-strictly-enforce-oplan-disiplina/) names school zones and tricycles as traffic concerns, without hours.
 - **Level crossings.** The merged data has 17 rail-road crossings, including Almeda Highway and Roxas Avenue. Their barriers and queues are simulated, not a survey of what stands at each.
+- **Trains.** The map's trains are decorative and follow no timetable. As of 2026-12-14, [Wikipedia](https://en.wikipedia.org/wiki/PNR_Bicol_Commuter) lists the Sipocot–Naga commuter line as running and Naga–Legazpi as suspended since 10 November 2025, after a typhoon damaged a bridge; no timetable was found.
+- **Waving.** People come out to wave where houses stand close to the track (`life.waving`): try 13.62186, 123.19412 by the crossing east of the center, 13.61652, 123.18367, or the street called Tabing Relis ("beside the rails") at 13.62240, 123.18972. Who waves, and when, is illustrative.
 
 Farms and other crops (2026-12-24): the farmland is drawn as made-up plots with dikes, and every farm keeps dates of its own (`climate.crops.rice.stagger`), so work of every kind can be seen on any day. No source has plot lines, or what any one field grows.
 
@@ -339,7 +341,7 @@ Street detail: the October 1 rebuild with the market-area direction corrections 
 
 ### Human speech (2026-10-01)
 
-`dialogue.json` contains 688 entries: 576 illustrative Bikol scenes (284 independent utterances and 292 exchanges across eighteen categories), 23 lines for someone the visitor clicks, 83 calls of peddlers and 6 sourced event cheers. With their other wordings (`also`) that makes 2455 different lines. `mood-words.json` adds 1228 short words and sounds in 222 sets, for the moods of people, drivers, dogs, cats and birds, for a cloud on Isarog that is blown open, for Malabsay Falls and for a muddy river: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
+`dialogue.json` contains 696 entries: 576 illustrative Bikol scenes (284 independent utterances and 292 exchanges across eighteen categories), 23 lines for someone the visitor clicks, 83 calls of peddlers, 6 sourced event cheers and 8 lines for the street works and the trains (`works-*`). With their other wordings (`also`) that makes 2492 different lines. `mood-words.json` adds 1228 short words and sounds in 222 sets, for the moods of people, drivers, dogs, cats and birds, for a cloud on Isarog that is blown open, for Malabsay Falls and for a muddy river: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
 
 Waiting jeepneys and buses call the ends of `life.routes`: 10 jeepney and 5 bus routes, each with its source. Best supported are the five inside the city (Centro to Del Rosario, San Isidro, San Felipe, Pacol and Panicuason, from the route plan approved with Ordinance 2025-070), Canaman and Magarao (Ordinance 2006-036), Milaor (its mapped terminal) and the buses to Daet, Iriga, Legazpi and Lagonoy (the Bicol Central Station charter). Weaker: Camaligan and Calabanga (Ordinance 2006-044 names them for jeepneys and vans together) and Cubao (a schedule site). The routes to Canaman, Magarao, Calabanga and Milaor really end at their terminals, not at the market where the map has "Centro".
 
@@ -616,3 +618,41 @@ For the balut vendor, set the Time to 22:00 (or 18:00 from September to April, w
 For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot here in every month, and only the live wind brings showers. Click the cart: four or five children run over at `/naga?lat=13.609874&lng=123.173194&z=19`, and four at `/naga?lat=13.619336&lng=123.176378&z=19`. It stays hot until 14:30 where the sun is 45° up that long, so in December until about 13:25, and from February to September all the while. With the Time on Live before noon or later in the afternoon the bell rings and one child comes, or nobody.
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
+
+## Street works
+
+The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
+
+- **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
+- **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
+
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 77% of days, two on 13% and none on 10% (120 days from December 24, 2026, in the simulation).
+
+For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
+
+| Day | Where |
+| --- | --- |
+| December 24, 2026 | `/naga?lat=13.62870&lng=123.18796&z=19` |
+| December 25 | `/naga?lat=13.62675&lng=123.18382&z=19` |
+| December 26 | `/naga?lat=13.62536&lng=123.18444&z=19` |
+| December 27 | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| December 28 | `/naga?lat=13.62391&lng=123.18798&z=19` |
+| December 29 | `/naga?lat=13.62351&lng=123.18843&z=19` |
+| December 30 | `/naga?lat=13.62668&lng=123.18277&z=19` |
+| December 31 | `/naga?lat=13.62669&lng=123.18378&z=19` |
+| January 1, 2027 | `/naga?lat=13.62542&lng=123.18446&z=19` |
+| January 2 | `/naga?lat=13.62357&lng=123.18846&z=19` |
+
+A month picked in the menu (`&month=1` for January, in the links) moves both on: it is the next one of that name to come, counted from today in steps of 30 days. On December 24 the crew on Jacob Street works its way along it, and leaves new asphalt behind (`/naga?lat=13.6290&lng=123.1881&z=18.6` shows it all, with `&month=1`, `&month=3` or `&month=6`).
+
+With `share` 0.25 there are 11 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones on December 24, 2026, at 10:00:
+
+| Where | From the center | Today | With a month picked |
+| --- | --- | --- | --- |
+| `/naga?lat=13.61648&lng=123.18290&z=19.5` | 0.9 km | first floor of three | January second floor, February third, March roof, April finished |
+| `/naga?lat=13.63293&lng=123.18495&z=19.5` | 1.0 km | second floor of three | January third floor, February roof, March finished |
+| `/naga?lat=13.62059&lng=123.19441&z=19.5` | 1.1 km | stakes; the pit from tomorrow | January columns, February to April a floor each, May finished |
+| `/naga?lat=13.62607&lng=123.17395&z=19.5` | 1.2 km | last floor of four | January finished |
+| `/naga?lat=13.62891&lng=123.17922&z=19.5` | 0.8 km | nothing yet | February pit, March to May a floor each, June rafters, July finished |
+| `/naga?lat=13.61915&lng=123.18751&z=19.5` | 0.6 km | nothing yet | May pit, June to August the floors, September roof, October finished |

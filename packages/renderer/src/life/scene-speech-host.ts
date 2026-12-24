@@ -207,6 +207,7 @@ export class SceneSpeechHost {
         if (
           ('seasonal' in owner && owner.seasonal) ||
           ('buys' in owner && owner.buys) ||
+          ('sent' in owner && owner.sent) ||
           !visible(owner) ||
           (env?.rain ?? 0) >= MOMENTS.rain
         )

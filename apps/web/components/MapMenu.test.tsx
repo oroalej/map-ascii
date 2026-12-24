@@ -10,6 +10,7 @@ import {
   type MountainRain,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
+  type RuntimeStreetWorks,
   type Tour,
 } from '@atlas/shared';
 import { act } from 'react';
@@ -537,6 +538,32 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(status()).toBe('Showing 06:00');
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'gusty' });
+});
+
+it('names a month that only moves street works on, and only where there are any', () => {
+  media.width = DESKTOP;
+  const hours = { from: 7, to: 17 };
+  const status = () => container.textContent.includes('Showing April');
+  const show = (streetWorks: RuntimeStreetWorks) =>
+    act(() =>
+      root.render(
+        <MapMenu city="test" subdivisionLabel="district" hasTours streetWorks={streetWorks} />,
+      ),
+    );
+  act(() => useLifeStore.setState({ month: 4 }));
+  show({ repairs: { hours, share: 0.4 } });
+  click('Menu');
+  expect(status()).toBe(true);
+  act(() => {
+    timelineControls.configure('test', true);
+    useTimelineStore.setState({ history: historyFixture, status: 'ready' });
+    timelineControls.toStop(4);
+  });
+  expect(status()).toBe(false);
+  act(() => timelineControls.toPresent());
+  expect(status()).toBe(true);
+  show({ collection: { hours } });
+  expect(status()).toBe(false);
 });
 
 it('says why the wind, life, speech, emoji and events cannot be used', async () => {

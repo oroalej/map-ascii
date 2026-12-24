@@ -95,6 +95,8 @@ export type EmojiCue = {
   to?: EmojiMood;
   /** The end of their route they call out (route-calls.ts). */
   bound?: string;
+  /** It is about something that the words for such a mood know nothing of (works-cues.ts). */
+  wordless?: true;
 };
 export type EmojiRequest = {
   owner: object;
@@ -191,6 +193,8 @@ export type EmojiObservation = {
   still?: boolean;
   vendor?: boolean;
   cursorShaded?: boolean;
+  /** At work on the street, with their mind on that (works-cues.ts). */
+  busy?: boolean;
   peddler?: PeddlerObservation;
 };
 export type PeddlerObservation = {
@@ -248,7 +252,7 @@ const PETS: Record<'dog' | 'cat', { still: readonly Small[]; about: readonly Sma
  * than what the place, the hour or the weather puts there, but there are many of them.
  */
 function* smallThings(
-  { subject, figure, mover: m, gatherer: g }: EmojiObservation,
+  { subject, figure, mover: m, gatherer: g, busy }: Omit<EmojiObservation, 'owner'>,
   env: LifeEnv,
   still: boolean,
   stop: number,
@@ -260,7 +264,8 @@ function* smallThings(
     return;
   }
   // At worship and at work they have their minds on that, and nobody dawdles in the rain.
-  if (g?.place === 'worship' || g?.behavior === 'work' || env.rain >= EMOJI.rainThreshold) return;
+  if (g?.place === 'worship' || g?.behavior === 'work' || busy || env.rain >= EMOJI.rainThreshold)
+    return;
   if (subject !== 'person' && subject !== 'driver') return;
   yield ['music', subject === 'driver' ? 0.7 : 0.4];
   yield ['happy', 0.4];
@@ -287,7 +292,7 @@ function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
 export function seasonalPool(
-  o: EmojiObservation,
+  o: Pick<EmojiObservation, 'subject' | 'figure'>,
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[],
 ): Weighted[] {
@@ -309,7 +314,7 @@ export function seasonalPool(
   });
 }
 export function ambientPool(
-  o: EmojiObservation,
+  o: Omit<EmojiObservation, 'owner'> & { owner: { rank: number } },
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[] = [],
   cruise = 0,

@@ -36,6 +36,7 @@ import type { MadeShot } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
 import { WING_SHOTS } from './wings';
+import { WORK_SHOTS } from './works';
 
 export const SHOTS: Record<MadeShot, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
@@ -1672,6 +1673,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,
   ...CRITTER_SHOTS,
+  ...WORK_SHOTS,
   ...RIVER_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,

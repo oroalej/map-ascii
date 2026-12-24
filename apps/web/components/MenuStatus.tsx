@@ -1,6 +1,5 @@
 'use client';
 
-import { yearlyThings } from '@atlas/shared';
 import { useRef } from 'react';
 import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
@@ -10,18 +9,19 @@ import { useUiStore } from '@/state/ui';
 import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { TIME_LABELS, type MenuPanelProps } from './MenuPanel';
-import { MONTHS } from './MonthControl';
+import { MONTHS, useMonthly } from './MonthControl';
 import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
 
-type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate'>;
+type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetWorks'>;
 
 /** What the menu was left at that isn't the city now, and the way back. */
-function ChangedStatus({ seasons, climate }: StatusProps) {
+function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   const time = useLifeStore((s) => s.time);
   const wind = useLifeStore((s) => s.wind);
   const month = useLifeStore((s) => s.month);
   const season = useLifeStore((s) => s.season);
+  const monthly = useMonthly(climate, streetWorks);
   const past = usePastShown();
   const reduced = useReducedMotion();
   const preview = past ? undefined : seasons?.find((s) => s.id === season);
@@ -36,7 +36,7 @@ function ChangedStatus({ seasons, climate }: StatusProps) {
     labels.push(`wind: ${wind}`);
     live.wind = 'live';
   }
-  if (month && yearlyThings(climate).length) {
+  if (month && monthly.any) {
     labels.push(MONTHS[month - 1]!);
     live.month = undefined;
   }

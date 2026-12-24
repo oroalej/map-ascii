@@ -30,6 +30,7 @@ import {
   type PersonLook,
 } from './people';
 import type { VisibleAgent } from './simulate';
+import type { WorksThing } from './street-works';
 import { Paint, STALL_GLYPH, VehiclePart } from './vehicles';
 
 const glyphs = [
@@ -2040,5 +2041,64 @@ describe('packLife people', () => {
     expect(cart(0.2).cells.find((c) => c.texel[1] === classId('life_vehicle'))!.texel[0]).toBe(
       glyphIndex(STALL_GLYPH),
     );
+  });
+});
+
+describe('street works', () => {
+  /** On a grid of a cell a meter, `turn` radians from heading right. */
+  const thing = (kind: WorksThing['kind'], length: number, width: number, turn = 0) => {
+    const [lng, lat] = [10.5, 7.5];
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    return {
+      kind: 'person',
+      flap: 0,
+      lng,
+      lat,
+      ahead: [lng + cos, lat + sin],
+      side: [lng - sin, lat + cos],
+      prop: 'works',
+      works: { kind, length, width },
+    } satisfies VisibleAgent;
+  };
+  const pack = (agents: VisibleAgent[]) => {
+    const big: LifeGrid = { ...grid, cols: 21, rows: 15 };
+    const owners = new Uint32Array(big.cols * big.rows);
+    const shadows = new Uint8Array(big.cols * big.rows * 4);
+    const sun = { azimuth: 90, altitude: 30 };
+    packLife(shadows, big, agents, themes.dark, glyphIndex, sun, undefined, { owners });
+    const of = (n: number) =>
+      [...owners].flatMap((owner, i) =>
+        owner === n ? [[i % big.cols, Math.floor(i / big.cols)] as const] : [],
+      );
+    return { of, shaded: owners.map((owner, i) => (owner ? 0 : shadows[4 * i]!)) };
+  };
+
+  it('covers the ground they lie on, turned with the street, and casts no shadow', () => {
+    const flat = pack([thing('pit', 5, 3)]);
+    expect(flat.of(1)).toHaveLength(15);
+    expect(flat.shaded.every((glyph) => glyph === 0)).toBe(true);
+    const up = pack([thing('pit', 5, 3, Math.PI / 2)]).of(1);
+    expect(new Set(up.map(([col]) => col)).size).toBe(3);
+    expect(new Set(up.map(([, row]) => row)).size).toBe(5);
+    // Askew it has no holes, and is not the box around it.
+    const askew = pack([thing('pit', 9, 3, Math.PI / 4)]).of(1);
+    expect(askew.length).toBeGreaterThan(24);
+    expect(askew.length).toBeLessThan(50);
+    expect(pack([thing('cone', 0.4, 0.4)]).of(1)).toEqual([[10, 7]]);
+  });
+
+  it('leaves whoever stands in a pit their own cells, in whatever order they come', () => {
+    const { lng, lat, ahead } = thing('pit', 5, 3);
+    const digger: VisibleAgent = { kind: 'person', lng, lat, ahead, flap: 0, work: 'dig' };
+    for (const agents of [
+      [thing('pit', 5, 3), digger],
+      [digger, thing('pit', 5, 3)],
+    ]) {
+      const { of } = pack(agents);
+      const [pit, worker] = agents[0] === digger ? [2, 1] : [1, 2];
+      expect(of(worker).length).toBeGreaterThan(0);
+      expect(of(worker)).toContainEqual([10, 7]);
+      expect(of(pit).length).toBe(15 - of(worker).length);
+    }
   });
 });

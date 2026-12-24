@@ -2154,6 +2154,27 @@ const LifeSounds = z.strictObject({
   videoke: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
 });
 
+/** Working hours within one day. */
+const WorkHours = z
+  .strictObject({ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) })
+  .refine((h) => h.from < h.to, 'work must end after it starts, on the same day');
+/** The garbage round, road repairs and construction sites (works.ts). */
+const StreetWorks = z
+  .strictObject({
+    collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
+    repairs: z
+      .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
+      .optional(),
+    construction: z
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        days: z.number().int().min(14).max(365).optional(),
+        source: Sources.optional(),
+      })
+      .optional(),
+  })
+  .refine((works) => Object.values(works).some(Boolean), 'no work at all');
 const PackId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id');
 const TransitRoutes = z
   .strictObject({
@@ -2365,6 +2386,8 @@ export const CityLife = z
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
     sounds: LifeSounds.optional(),
+    works: StreetWorks.optional(),
+    waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {
