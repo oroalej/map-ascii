@@ -151,8 +151,18 @@ export const WORK: Readonly<Record<StreetWork | 'carry', Work>> = {
     strays: 0.35,
     does: [0.85, 1.75, 1.8, 1.5, 1.15].map((reach): Step => [0, reach, 'T']),
   },
-  hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
-  lean: { rate: 0, pose: 10, does: [[0, 0.75, '0']] },
+  // Up, where the arm hides it, and down: a few blows, and a look at them.
+  hammer: {
+    rate: 4.5,
+    pose: 10,
+    does: Array.from('0101010111101010101011111010101111111', (down): Step => [0, 0.95, +down ? 'T' : '']), // prettier-ignore
+  },
+  // Now and then they look aside.
+  lean: {
+    rate: 0.45,
+    pose: 10,
+    does: Array.from('0000100000220000001', (way): Step => [[0, 1, -1][+way]!, 0.75, '0']),
+  },
   // Both hands down to a bag; and one beside them, for whoever is but a character.
   lift: { rate: 0, pose: 10, does: [[0, 0, '']] },
   carry: { rate: 0, pose: 10, does: [[2, 0.8, '&', CREW.bag]] },

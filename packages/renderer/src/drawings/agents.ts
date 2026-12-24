@@ -331,7 +331,10 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   carabao: Paint.graphite,
 };
 
-/** What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. */
+/**
+ * What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. One
+ * that brings something (`agent.loading`) has sacks.
+ */
 const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
 
@@ -835,6 +838,8 @@ function layOut(
     crown: number,
     /** For drawings that are made for the size of the characters. */
     scale = 0,
+    /** Whose it is, if it is drawn anew as it gets on: it is as it was until there is time for that. */
+    whose = '',
   ) => {
     const casts = casting;
     casting = undefined;
@@ -842,12 +847,14 @@ function layOut(
     if (slot?.scale !== scale) {
       if (scale && fresh <= 0) {
         late = true;
+        slot ??= sheet.slots.get(whose);
         if (!slot || Math.abs(Math.log2(slot.scale / scale)) > 0.4) return;
       } else {
         sheet.slots.set(key, (slot = place(gl, sheet, draw(), scale)));
         if (scale) fresh -= slot.cells.length / 2;
       }
     }
+    if (whose) sheet.slots.set(whose, slot);
     const { cols, rows } = slot;
     // Up in the hand it stands clear of its shadow, however tall it is.
     const up = aloft ? aloft.up * ((rows + 1) / 2 + (aloft.clear * view.dpr) / box[1]) : 0;
@@ -1661,7 +1668,7 @@ function layOut(
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
     const look =
-      name === 'garbagetruck' ? +!!agent.loading : name === 'roller' ? +!!agent.parked : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
+      name === 'garbagetruck' ? +!!agent.loading : name === 'roller' ? +!!agent.parked : agent.loading ? 3 : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
     casting = { height, length, width };
@@ -1686,7 +1693,7 @@ function layOut(
   };
 
   /** What lies where the city works: on the ground's own characters, under all who move. */
-  const works = (thing: WorksThing, x: number, y: number) => {
+  const works = (thing: WorksThing, x: number, y: number, id?: number) => {
     const { kind, amount = 1, stage, high = 0, gate } = thing;
     const site = kind === 'lot' || kind === 'building';
     const lies = !['cone', 'sack', 'mixer'].includes(kind);
@@ -1718,10 +1725,13 @@ function layOut(
     // A building's is as those of the mapped ones are.
     if (height > 0.1)
       casting = { height, length: thing.length, width: thing.width, dims: kind === 'building' };
+    const key = lies
+      ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
+      : `${kind}${size}`;
+    // On the way to another month it gets on with each frame, however much else is drawn anew.
+    if (kind === 'building' && !sheet.slots.has(key)) fresh = Math.max(fresh, 1);
     add(
-      lies
-        ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
-        : `${kind}${size}`,
+      key,
       () =>
         worksStamp(
           { ...thing, length, width, amount: site ? amount : much },
@@ -1735,30 +1745,46 @@ function layOut(
       accent!,
       crown!,
       lies ? wide + tall : 0,
+      lies && id !== undefined ? `${kind}${id}` : '',
     );
     below = false;
     nearer = 0;
   };
   /** A tower crane: its mast, the jib that swings over everything, and what hangs from it. */
-  const crane = ({ amount = 1 }: WorksThing, x: number, y: number) => {
-    const { crane: paint, blocks, bars } = WORKS;
+  const crane = ({ amount = 1, high = JIB.up, load }: WorksThing, x: number, y: number) => {
+    const { crane: paint, blocks } = WORKS;
     const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
     const step = 1 / Math.max(cols, rows),
       level = cols >= rows;
-    // Its shadow goes round over the ground with it.
-    const middle = (JIB.out - JIB.back) / 2;
-    cast(
-      { height: JIB.thick, length: JIB.back + JIB.out, width: JIB.thick, up: JIB.up },
-      (x + fx * middle + offset[0]!) / box[0],
-      (y + fy * middle + offset[1]!) / box[1],
-      0,
-      0,
-    );
-    const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
+    const hook = amount * JIB.out,
+      [tall, off, from, by] = level ? [box[1], offset[1]!, y, fy] : [box[0], offset[0]!, x, fx];
+    // Its shadow goes round over the ground with it, and that of its load comes nearer as it is let
+    // down.
+    const casts = (far: number, length: number, width: number, up: number) =>
+      cast(
+        { height: width, length, width, up },
+        (x + fx * far + offset[0]!) / box[0],
+        (y + fy * far + offset[1]!) / box[1],
+        0,
+        0,
+      );
+    casts((JIB.out - JIB.back) / 2, JIB.back + JIB.out, JIB.thick, JIB.up);
+    if (load) casts(hook, 1.5, 1.5, high);
+    /** Which row it is in there, or column. So it leans over bit by bit as it swings, not at once. */
+    const lane = (i: number) => Math.round((from + by * i * step + off) / tall - 0.5);
+    const rail = (i: number) =>
+      lane(i) !== lane(i + 1) ? (fx * fy < 0 ? '/' : '\\') : level ? '=' : '|';
     /** `far` m along the jib from its mast, and characters beside it. */
-    const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
+    const put = (
+      glyph: string,
+      far: number,
+      color: number,
+      beside = 0,
+      glows = false,
+      rows = level,
+    ) => {
       flags = (flags & Flag.held) | CellBit.bird;
-      const [dx, dy] = level ? [0, beside * box[1]] : [beside * box[0], 0];
+      const [dx, dy] = rows ? [0, beside * box[1]] : [beside * box[0], 0];
       mark(glyph, x + fx * far + dx, y + fy * far + dy, color, glows);
     };
     const [back, out] = [Math.round(JIB.back / step), Math.round(JIB.out / step)];
@@ -1767,14 +1793,18 @@ function layOut(
       sides = near ? [-1, 0, 1] : [0];
     for (let i = -back; i <= out; i++)
       for (const beside of sides) {
-        const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail;
+        const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail(i);
         // Its counterweights are at its short end.
         if (i < -back * 0.55) put('#', i * step, blocks, beside);
         else if (Math.abs(i) < sides.length / 2) put('#', i * step, paint, beside);
-        else if (beside) put(rail, i * step, paint, beside);
+        else if (beside) put(rail(i), i * step, paint, beside);
         else put(brace, i * step, near ? mixed(paint, 0, 0.35) : paint);
       }
-    put('#', amount * JIB.out, bars);
+    // Its hook runs along it, with what hangs there sticking out on both sides, smaller on its way down.
+    const glyph = high > JIB.up * 0.6 ? '#' : high > JIB.up * 0.25 ? '%' : ':';
+    for (const beside of !load ? [] : near ? [-2, -1, 1, 2] : [-1, 1])
+      put(glyph, hook, WORKS[load as keyof typeof WORKS], beside, false, false);
+    put('0', hook, CREW.steel);
     if (frame.daylight >= 0.5) return;
     put('*', out * step, CREW.stop, 0, true);
     // The yard is lit from its mast.
@@ -1937,7 +1967,7 @@ function layOut(
     face(agent);
     if (agent.works) {
       glides = false;
-      works(agent.works, x, y);
+      works(agent.works, x, y, idOf(agent));
       return;
     }
     const paint = paintOf(agent.paint);

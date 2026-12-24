@@ -995,6 +995,24 @@ it('lights a crane, up in the air, with the rest of its construction site', () =
     }
 });
 
+it('has the jib of a crane lean over character by character as it swings', () => {
+  const looks = (degrees: number) => {
+    const works = { kind: 'crane', length: 26, width: 1.5 } as const;
+    draw(frameOf([heads(degrees, { prop: 'works', works })], { camera: { ...camera, zoom: 19 } }));
+    return sheetAt.map(String);
+  };
+  const level = new Set(looks(0));
+  const [slant] = looks(45).filter((look) => !level.has(look));
+  const shares = Array.from({ length: 46 }, (_, degrees) => {
+    const all = looks(degrees);
+    return all.filter((look) => look === slant).length / all.length;
+  });
+  expect(shares[0]).toBe(0);
+  expect(shares[45]).toBeGreaterThan(0.2);
+  for (const [i, share] of shares.entries())
+    if (i) expect(Math.abs(share - shares[i - 1]!), `${i}`).toBeLessThan(0.25);
+});
+
 it('turns the nose of a delta into the wind, and draws each kind in its two colors', () => {
   const kite = (x: number, y: number, over: Partial<NonNullable<VisibleAgent['kite']>> = {}) =>
     agent(0, 0, { kind: 'bird', paint: 3, ahead: at(x, y), kite: { pull: 0.5, form: 'delta', trim: 7, ...over } }); // prettier-ignore
@@ -1533,7 +1551,15 @@ it('has each of a crew at work in their own time, and none while the clock stand
     const still = [0, 0].map(() => at(work, 0));
     expect(still[0], work).toBe(still[1]);
   }
-  for (const work of ['lean', 'stop'] as const) expect(at(work, 100)).toBe(at(work, 104));
+  // A few blows and a pause, and one can see them from each zoom that shows the tool.
+  const blows = Array.from({ length: 80 }, (_, i) => at('hammer', 100 + i / 10));
+  expect(new Set(blows).size).toBe(2);
+  expect(blows.filter((look, i) => i && look !== blows[i - 1]).length).toBeGreaterThan(20);
+  expect(at('stop', 100)).toBe(at('stop', 104));
+  // Whoever leans on something looks aside at times.
+  const looks = Array.from({ length: 60 }, (_, i) => at('lean', 100 + i));
+  expect(new Set(looks).size).toBeGreaterThan(2);
+  expect(looks.filter((look, i) => i && look !== looks[i - 1]).length).toBeLessThan(24);
 });
 
 it('swings a shovel evenly round to the heap, and the soil flies on to it', () => {
@@ -1688,6 +1714,22 @@ it('turns a long strip of new asphalt with its street, so that its ends stay in 
       expect(Math.abs(over(degrees)[i] - level[i]), `${degrees}`).toBeLessThan(1.6);
 });
 
+it('has nothing go missing while the days fly by and all of it is drawn anew', () => {
+  const thing = (i: number, works: Partial<WorksThing>) =>
+    agent(i * 24 - 48, 0, { drawSeed: -i, prop: 'works', works: { kind: 'patch', length: 40, width: 40, ...works } }); // prettier-ignore
+  const day = (at: number) => [
+    ...[1, 2].map((i) => thing(i, { length: 40 + at })),
+    thing(3, { kind: 'building', length: 22, width: 14, stage: 'deck', high: 6.4, amount: at / 9 }), // prettier-ignore
+  ];
+  for (let i = 0; i < 4; i++) draw(frameOf(day(0)));
+  for (let at = 1; at < 9; at++) {
+    const made = stamps.length;
+    expect(draw(frameOf(day(at))).length, `${at}`).toBe(3);
+    // The first of the strips, and the building.
+    expect(stamps.length - made).toBe(2);
+  }
+});
+
 it('draws a heap anew only now and then while it grows', () => {
   const heap = (size: number) =>
     agent(0, 0, { prop: 'works', works: { kind: 'soil', length: 3 * size, width: size, amount: size } }); // prettier-ignore
@@ -1704,6 +1746,16 @@ it('opens a garbage truck only while they load it, whoever it is', () => {
     expect(bags(truck()).length).toBe(0);
     expect(bags(truck(true)).length).toBeGreaterThan(1);
   }
+});
+
+it('has sacks on a truck that brings something, and on others whatever they carry', () => {
+  const beds = (loading?: true) =>
+    [1, 2, 3, 4, 5, 6, 7, 8].map((inspectionId) =>
+      String(looks({ kind: 'vehicle', vehicle: 'truck', paint: 3, inspectionId, loading }, 0)[0]),
+    );
+  expect(new Set(beds()).size).toBeGreaterThan(2);
+  expect(new Set(beds(true)).size).toBe(1);
+  expect(beds()).toContain(beds(true)[0]);
 });
 
 it('shows whoever pushes a cart behind it, whichever way it goes and however large it is', () => {
@@ -2430,6 +2482,10 @@ it('casts what stands where the city works as high as it is by now, and a jib up
   // Of all its characters it is one, and its long end is over the site.
   const [jib, ...rest] = shades('crane');
   expect(rest).toEqual([]);
+  // What hangs from it has a shadow of its own, nearer the lower it is.
+  const [, load, ...none] = shades('crane', { high: 9, load: 'bars' });
+  expect(none).toEqual([]);
+  expect(load![6]).toBeCloseTo(9);
   expect(jib![6]).toBeGreaterThan(15);
   const { box, metersPerPx } = frameOf([]);
   expect(2 * Math.hypot(jib![2]! * box[0], jib![3]! * box[1]) * metersPerPx).toBeCloseTo(JIB.back + JIB.out, 0); // prettier-ignore

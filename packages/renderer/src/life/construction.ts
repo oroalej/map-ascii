@@ -11,7 +11,7 @@ import {
   type ProcessionRoute,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
-import { JIB } from '../characters';
+import { columnsOf, JIB } from '../characters';
 import { complete } from './cooperate';
 import {
   buildsOn,
@@ -27,7 +27,7 @@ import { Paint } from './vehicles';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, hashString, sample } from './random';
-import type { ServiceRun, ServiceVehicles } from './service-vehicles';
+import type { ServiceBody, ServiceRun, ServiceVehicles } from './service-vehicles';
 import type { TileLife, VisibleAgent } from './simulate';
 import type {
   BuildingStage,
@@ -56,21 +56,32 @@ export const BUILDING = {
   margin: 50,
   /** How many work on the building, and round it. */
   crew: { top: [2, 4], yard: [2, 3] },
-  /** How long someone keeps at it in one place, s, and how fast they walk to the next, m/s. */
-  keeps: [7, 24],
-  walk: 0.9,
-  there: 0.05,
+  /** How long someone keeps at it in one place, s, or at most when all are to do something else. */
+  keeps: [8, 26],
+  /** The same where there is nothing for them to do but take something, or have a look. */
+  looks: [3, 7],
+  stops: 7,
+  /** On their way to the next: how fast they walk, m/s, gain speed, and turn, a second. */
+  walk: [0.95, 1.25],
+  gains: 2,
+  turns: 5,
+  /** How near is there, m, and how near to a corner they are round it. */
+  there: 0.01,
+  corner: 0.5,
+  /** Whoever is so near in front of them they walk round, m; to work they need more room. */
+  apart: 1.4,
   stride: 0.7,
   /**
    * The crane: how fast it swings, rad/s, and what hangs from it travels, m/s, how fast each gets
-   * going, a second, and how long it holds still at each end, s.
+   * going, a second, how long it stops at each end, s, and lets its hook down and up again.
    */
-  crane: { swings: 0.2, travels: 0.9, eases: 0.6, holds: [3, 7] },
+  crane: { swings: 0.13, travels: 0.9, eases: 0.6, holds: [9, 15], lowers: 3.5 },
   /**
-   * A truck with sand, steel or blocks comes now and then to a site that is watched from this zoom
-   * on, after so many s. It stands by the gate for so long, s, or so far from it at most, m.
+   * A truck with sacks comes now and then to a site that is watched from this zoom
+   * on, after so many s. It stands by the gate for so long, s, or so far from it at most, m. So
+   * many of them unload it, and take so long with each sack, s.
    */
-  truck: { zoom: 18, again: [90, 300], stays: [40, 75], within: 10 },
+  truck: { zoom: 18, again: [90, 300], stays: [55, 85], within: 10, hands: 2, takes: [1.2, 3] },
 } as const;
 
 /** What stands where, m from the middle of what is fenced off: along the street, and away from it. */
@@ -79,7 +90,7 @@ const PLACE = {
   back: 2.7,
   mast: [1.4, 2.4],
   gate: 9,
-  hut: { at: [-10.6, -9.4], size: [5, 2.6], door: [-8.6, -7.6] },
+  hut: { at: [-10.6, -9.4], size: [5, 2.6], door: [-8.6, -7.8] },
   sand: { at: [-4.8, -8.9], size: [4, 3.2] },
   gravel: { at: [4, -9.3], size: [3, 2.4] },
   mixer: { at: [-1.4, -9.6], size: [1.4, 1.2] },
@@ -135,57 +146,87 @@ export function buildingAt(at: number, storeys: number): BuildingProgress {
   return { stage: 'done', amount: 1, high: top };
 }
 
-/** What those on the building do at each stage, by turns. */
+/** What those on the building do at each stage, by turns; who leans on something looks on. */
 const JOBS: Record<BuildingStage, readonly StreetWork[]> = {
-  clear: ['lean', 'dig'],
+  clear: ['hammer', 'dig', 'lean'],
   pit: ['dig', 'dig', 'lean'],
-  columns: ['hammer', 'lean'],
+  columns: ['hammer', 'hammer', 'lean'],
   deck: ['hammer', 'hammer', 'lean'],
-  steel: ['lean', 'hammer'],
+  steel: ['hammer', 'hammer', 'lean'],
   slab: ['rake', 'rake', 'dig'],
-  rafters: ['hammer', 'lean'],
-  sheets: ['hammer', 'lean'],
+  rafters: ['hammer', 'hammer', 'lean'],
+  sheets: ['hammer', 'hammer', 'lean'],
   done: [],
 };
+/** Until they build, and once there is only the roof left, no heaps lie about but the blocks. */
+const BARE: readonly BuildingStage[] = ['clear', 'rafters', 'sheets', 'done'];
+const lies = (kind: BuildingThing, stage: BuildingStage) =>
+  kind === 'blocks' ? stage !== 'clear' : !BARE.includes(stage);
+
+/** Whether the crane stands yet. */
+const craned = (stage: BuildingStage) => stage !== 'clear' && stage !== 'pit';
+
 /** Beside the building, m along the street: from its front there it is round the corner. */
 const BESIDE = -11.6;
-/** And round it: where, and what they face there. */
-const YARD: readonly (readonly [at: Spot, faces: Spot, work?: StreetWork])[] = [
-  [[-2.6, -8.4], [-1, -0.2], 'dig'],
-  [[-0.4, -8.6], [-1, -1], 'lean'],
-  [[5.9, -8.4], [-1, -0.6], 'dig'],
-  [[BESIDE, 0], [-1, 0], 'lean'],
-  [
-    [BESIDE, 3.5],
-    [-1, 0],
-  ],
-  [
-    [10.2, -6.6],
-    [1, 0],
-  ],
+/** Round it: where, what they face there and do, and what for; without that it is open ground. */
+type Place = readonly [at: Spot, faces: Spot, work?: StreetWork, by?: BuildingThing];
+const MIXER: Place = [[-0.4, -8.6], [-1, -1], 'lean', 'mixer'];
+const BLOCKS: readonly Place[] = [-6.5, -8].map((at) => [[10.1, at], [1, 0], undefined, 'blocks']);
+const YARD: readonly Place[] = [
+  [[-2.6, -8.4], [-1, -0.2], 'dig', 'sand'],
+  MIXER,
+  [[5.9, -8.4], [-1, -0.6], 'dig', 'gravel'],
+  [[BESIDE, 0], [-1, 0], 'lean', 'bars'],
+  [[BESIDE, 3.5], [-1, 0], 'hammer', 'bars'],
+  ...BLOCKS,
   [
     [7.4, -9.8],
     [0, -1],
   ],
 ];
+/** The same where nothing lies. */
+const OPEN: readonly Place[] = [
+  [[-4.6, -8.4], [0.2, 1], 'lean'],
+  [
+    [-1.4, -9.6],
+    [0.4, 1],
+  ],
+  [[4.4, -8.8], [-0.4, 1], 'lean'],
+  [[BESIDE, 1], [1, 0.3], 'lean'],
+];
 
+/** A corner on somebody's way; `under` the floors nobody sees them until they are there. */
+type Stop = readonly [along: number, away: number, under?: true];
 type Hand = {
   top: boolean;
   at: Spot;
+  /** Where they go, corner by corner, and what they do there; for whoever works round it, it is one
+   * of the places above, or the truck. */
+  way: Stop[];
   goal: Spot;
-  faces: Spot;
   work?: StreetWork | undefined;
+  /** Which way they face there and are turned by now, rad, and how fast they walk, m/s. */
+  faces: number;
+  turn: number;
+  pace: number;
   /** How long they keep at it, s, how many places they have been to, and how far they walked, m. */
   left: number;
   been: number;
   walked: number;
-  way?: Spot | undefined;
-  /** On the building's side of the corner. */
-  beside: boolean;
+  /** They carry a sack. */
+  bag: boolean;
   /** Out of the rain, or gone home. */
   inside: boolean;
 };
+/** Where a truck is unloaded: beside it, near its end; and what the crane takes from it. */
+type Unloads = { at: readonly Spot[]; bed: Spot };
 type Swing = { turn: number; out: number; speed: number; pace: number };
+/** The turn from one way to another, the shorter way round, rad. */
+const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** One step from a value toward another, `most` at a time. */
+const toward = (now: number, wanted: number, most: number) =>
+  now + Math.min(most, Math.max(-most, wanted - now));
+const apart = ([x, y]: Spot | Stop, [toX, toY]: Spot | Stop) => Math.hypot(toX - x, toY - y);
 
 /** One building, with whoever and whatever is at work there. */
 class Site {
@@ -196,11 +237,16 @@ class Site {
   private readonly mast: Spot;
   private hands?: Hand[];
   private readonly crane: Swing;
-  private lifts = 0;
+  private lifts = 1;
   private holds = 0;
-  /** What was being done, and the day that its heaps are of. */
+  /** Where it reaches to now, and what hangs from it. */
+  private aim: ReturnType<Site['lift']>;
+  private load?: BuildingThing | undefined;
+  /** What was being done, whether they were at work, and the day that its heaps are of. */
   private stage?: BuildingStage;
+  private works = false;
   private stocked: number;
+  private truck?: Unloads | undefined;
 
   constructor(
     readonly life: TileLife,
@@ -212,12 +258,14 @@ class Site {
     this.middle = this.deep - PLACE.back - site.deep / 2;
     this.front = this.middle - site.deep / 2;
     this.mast = [PLACE.mast[0], this.front - PLACE.mast[1]];
-    this.crane = { ...this.lift(false), speed: 0, pace: 0 };
+    this.aim = this.lift();
+    const { turn, out } = this.aim;
+    this.crane = { turn, out, speed: 0, pace: 0 };
   }
 
-  /** On the curb, just before the gate, [lng, lat]. */
+  /** On the curb, so that a truck's end is by the gate, [lng, lat]. */
   get curb(): [number, number] {
-    const { lng, lat } = this.at([PLACE.gate - 5, -this.deep - SITES.curb], [1, 0], 0);
+    const { lng, lat } = this.at([PLACE.gate + 4, -this.deep - SITES.curb], [1, 0], 0);
     return [lng, lat];
   }
   /** Whether a place in its tile, m, is inside the fence or right at it. */
@@ -228,6 +276,19 @@ class Site {
       Math.abs(dx * site.hx + dy * site.hy) < SITES.lot[0] / 2 + room &&
       Math.abs(dy * site.hx - dx * site.hy) < this.deep + room
     );
+  }
+
+  /** Where a truck is unloaded that stands there, in its own tile. */
+  unloads({ x, y, length, width }: ServiceBody, { tile }: TileLife): Unloads {
+    const { site, life } = this;
+    const [dx, dy] = [
+      x + ((tile.x - life.tile.x) * TILE_EXTENT - site.x) / life.perMeter,
+      y + ((tile.y - life.tile.y) * TILE_EXTENT - site.y) / life.perMeter,
+    ];
+    const [along, away] = [dx * site.hx + dy * site.hy, dy * site.hx - dx * site.hy];
+    const beside = away + width / 2 + 0.6,
+      end = along - length / 2;
+    return { at: [[end + 0.6, beside], [end + 2.1, beside]], bed: [along - 1.5, away] }; // prettier-ignore
   }
 
   /** Whether a way in its tile, in the tile's units, comes nearer to the fence than `room`, m. */
@@ -245,135 +306,296 @@ class Site {
   private between([least, most]: readonly [number, number], ordinal: number, tag: number) {
     return least + (most - least) * this.own(ordinal, tag);
   }
-  /** Somewhere on the building; `at` a place along it, 0-1, only near that. */
-  private onTop(ordinal: number, tag: number, at?: number): Spot {
-    const { site } = this;
-    const dice = this.own(ordinal, tag);
-    const along = at === undefined ? dice : Math.min(1, Math.max(0, at + (dice - 0.5) * 0.25));
-    return [
-      (along - 0.5) * (site.long - 1.6),
-      this.middle + (this.own(ordinal, tag + 1) - 0.5) * (site.deep - 1.6),
-    ];
-  }
-
-  /** Where the crane reaches to next: by turns into the yard, and to where things are needed. */
-  private lift(works: boolean) {
-    const { lifts, mast } = this;
-    const yard = [PLACE.bars.at, PLACE.blocks.at, PLACE.sand.at, PLACE.gravel.at];
-    const [x, y] = !works
+  /** Where the crane reaches to next: by turns to what is needed, and to the building with it. */
+  private lift(stage?: BuildingStage) {
+    const { lifts, mast, truck, site } = this;
+    const heaps = (['bars', 'blocks', 'sand', 'gravel'] as const).filter(
+        (kind) => stage && lies(kind, stage),
+      ),
+      kind = heaps[Math.floor(this.own(lifts, 31) * heaps.length)]!;
+    const [x, y] = !stage
       ? [mast[0] + 9, mast[1] + 6]
       : lifts & 1
-        ? yard[Math.floor(this.own(lifts, 31) * yard.length)]!
-        : this.onTop(lifts, 32);
+        ? (truck?.bed ?? PLACE[kind].at)
+        : [
+            (this.own(lifts, 32) - 0.5) * (site.long - 3),
+            this.middle + (this.own(lifts, 33) - 0.5) * (site.deep - 3),
+          ];
     const [dx, dy] = [x - mast[0], y - mast[1]];
-    return { turn: Math.atan2(dy, dx), out: Math.min(Math.hypot(dx, dy), JIB.out) };
+    return {
+      turn: Math.atan2(dy, dx),
+      out: Math.min(Math.hypot(dx, dy), JIB.out),
+      load: truck ? 'sand' : kind,
+      ...{ rests: !stage, truck: !!stage && !!(lifts & 1) && !!truck },
+    };
   }
-  private swing(dt: number, works: boolean) {
+  private swing(dt: number, stage: BuildingStage, works: boolean) {
     const { crane } = this,
       { swings, travels, eases, holds } = BUILDING.crane;
-    const goal = this.lift(works);
-    let turn = goal.turn - crane.turn;
-    turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
-    const out = goal.out - crane.out;
+    // What hangs from it is not left there.
+    const rests = !works && !this.load && !this.holds;
+    if (rests !== this.aim.rests || (this.aim.truck && !this.truck && !this.holds))
+      this.aim = this.lift(rests ? undefined : stage);
+    const { aim } = this;
+    const [turn, out] = [turned(crane.turn, aim.turn), aim.out - crane.out];
     // As fast as it may go and still come to rest there.
-    const toward = (now: number, left: number, most: number) => {
-      const wanted = Math.sign(left) * Math.min(most, Math.abs(left) * eases);
-      const by = most * eases * dt;
-      return now + Math.min(by, Math.max(-by, wanted - now));
-    };
-    crane.speed = toward(crane.speed, turn, swings);
-    crane.pace = toward(crane.pace, out, travels);
+    const gets = (now: number, left: number, most: number) =>
+      toward(now, Math.sign(left) * Math.min(most, Math.abs(left) * eases), most * eases * dt);
+    crane.speed = gets(crane.speed, turn, swings);
+    crane.pace = gets(crane.pace, out, travels);
     crane.turn += crane.speed * dt;
     crane.out += crane.pace * dt;
-    if (!works || Math.abs(turn) > 0.03 || Math.abs(out) > 0.3) return;
-    if ((this.holds -= dt) > 0) return;
+    if (rests || (!this.holds && (Math.abs(turn) > 0.02 || Math.abs(out) > 0.2))) return;
+    // There it lets its hook down, and up again.
+    const long = this.between(holds, this.lifts, 34);
+    this.holds += dt;
+    if (this.holds > long / 2) this.load = this.lifts & 1 ? aim.load : undefined;
+    if (this.holds < long) return;
     this.lifts++;
-    this.holds = this.between(holds, this.lifts, 33);
+    this.holds = 0;
+    this.aim = this.lift(stage);
+  }
+  /** How high its hook is, m. */
+  private get hook() {
+    const { holds, lowers } = BUILDING.crane;
+    const long = this.between(holds, this.lifts, 34);
+    const down = Math.min(1, Math.max(0, Math.min(this.holds, long - this.holds) / lowers));
+    return JIB.up * (1 - 0.9 * down * down * (3 - 2 * down));
+  }
+
+  /** What someone on the building does next, and where: they are where the work has got to. */
+  private job(
+    ordinal: number,
+    i: number,
+    many: number,
+    { stage, amount, high }: BuildingProgress,
+    tries: number,
+  ) {
+    const { long, deep } = this.site,
+      dice = (tag: number) => this.own(ordinal, tag);
+    const jobs = JOBS[stage],
+      work = jobs[Math.floor(dice(42) * jobs.length)]!;
+    // Whoever looks on stands back a bit.
+    const off = work === 'lean' ? 2.6 : 1;
+    let [u, v, faces] = [0, 0, 0];
+    /** Whether the stairs are there, which nobody stands on. */
+    const stairs = (u: number) => high > 0 && u > 0.5 && u < 5.1;
+    if (['clear', 'pit', 'columns'].includes(stage)) {
+      // At the next column, or where one will stand.
+      const [[nu, apartU], [nv, apartV]] = [columnsOf(long), columnsOf(deep)];
+      const all = (nu + 1) * (nv + 1),
+        next = Math.floor(amount * all + (3 + tries) * dice(43)) % all;
+      [u, v] = [
+        Math.floor(next / (nv + 1)) * apartU + 0.4 - long / 2,
+        (next % (nv + 1)) * apartV + 0.4 - deep / 2,
+      ];
+      const from = Math.atan2(-v, -u) + (dice(44) - 0.5) * 2;
+      [u, v] = [u + Math.cos(from) * off, v + Math.sin(from) * off];
+      faces = from + Math.PI;
+    } else {
+      // Along the edge of what is done; on the boards, as there is nothing yet to stand on beyond.
+      const edge = (amount - 0.5) * long;
+      u = edge + (stage === 'deck' ? -off : off);
+      u = Math.min(long / 2 - 0.8, Math.max(0.8 - long / 2, u));
+      // Side by side, each with a part of it.
+      v = ((i + 0.15 + 0.7 * dice(43)) / many) * (stairs(u) ? deep - 4.5 : deep) - deep / 2;
+      faces = (u < edge ? 0 : Math.PI) + (dice(44) - 0.5) * 0.7;
+    }
+    v = Math.min(deep / 2 - 0.8, Math.max(0.8 - deep / 2, v));
+    if (stairs(u) && v > deep / 2 - 4.5) v = deep / 2 - 5;
+    return { at: [u, this.middle + v] as Spot, faces, work };
   }
 
   /** What one of the hands does next, and where. */
-  private send(hands: readonly Hand[], i: number, { stage, amount }: BuildingProgress) {
+  private send(hands: readonly Hand[], i: number, progress: BuildingProgress) {
     const hand = hands[i]!,
-      ordinal = hand.been++ * 16 + i;
+      { truck } = this,
+      { hands: many, takes } = BUILDING.truck;
+    const others = hands.filter((other) => other !== hand);
+    const [ordinal, from] = [hand.been * 16 + i, hand.goal];
     hand.left = this.between(BUILDING.keeps, ordinal, 41);
-    delete hand.work;
+    hand.bag = false;
+    let goal: Pick<Hand, 'faces' | 'work'> & { at: Spot };
     if (hand.top) {
-      const jobs = JOBS[stage];
-      hand.work = jobs[Math.floor(this.own(ordinal, 42) * jobs.length)];
-      // They are where the work has got to.
-      const front = ['deck', 'steel', 'slab', 'rafters', 'sheets'].includes(stage);
-      hand.goal = this.onTop(ordinal, 43, front ? amount : undefined);
-      const turn = this.own(ordinal, 45) * 2 * Math.PI;
-      hand.faces = [Math.cos(turn), Math.sin(turn)];
+      // Not right beside another, nor do two look on at once; but there may be no room for it.
+      let tries = 0;
+      const many = hands.filter(({ top }) => top).length;
+      do goal = this.job(ordinal + 1024 * tries, i, many, progress, tries);
+      while (
+        ++tries < 16 &&
+        others.some(
+          ({ goal: at, top, work }) =>
+            apart(at, goal.at) < BUILDING.apart * 1.6 ||
+            (top && work === 'lean' && work === goal.work),
+        )
+      );
+    } else {
+      const all = [...YARD.filter(([, , , by]) => !by || lies(by, progress.stage)), ...(BARE.includes(progress.stage) ? OPEN : [])]; // prettier-ignore
+      // There are more places than hands, but beside the building there is room for one, and none
+      // where a wall of two floors shows (drawings/construction.ts `walls`).
+      const wall = progress.high > 4 && this.site.hx + this.site.hy < 0;
+      const free = ([at]: Place) =>
+        !(wall && at[0] === BESIDE) &&
+        !others.some(
+          (other) =>
+            other.goal === at ||
+            (at[0] === BESIDE && (other.goal[0] === BESIDE || other.at[0] < BESIDE + 0.5)),
+        );
+      let next = hand.been * 3 + i * 2;
+      while (!free(all[next % all.length]!)) next++;
+      let place = all[next % all.length]!;
+      // Sacks go from the truck to the blocks, and from there into the mixer.
+      const [has, puts] = [truck?.at.includes(from), BLOCKS.some(([at]) => at === from)];
+      const more = truck && others.filter(({ goal, bag }) => bag || truck.at.includes(goal)).length < many; // prettier-ignore
+      if (has) place = BLOCKS.find(free) ?? BLOCKS[0]!;
+      else if (more) place = truck.at.map((at): Place => [at, [0, -1]]).find(free)!;
+      else if (puts && lies('mixer', progress.stage) && free(MIXER)) place = MIXER;
+      hand.bag = has || (puts && place === MIXER);
+      const [at, [x, y], work] = place;
+      goal = { at, faces: Math.atan2(y, x), work };
+      if (!work) hand.left = this.between(has || more ? takes : BUILDING.looks, ordinal, 41);
+    }
+    hand.been++;
+    this.go(hand, goal.at, progress);
+    Object.assign(hand, { faces: goal.faces, work: goal.work });
+  }
+
+  /**
+   * Has somebody go somewhere. Nobody walks through the building nor what lies about: between it and
+   * the heaps there is a lane, and everything is reached from there. Those on its floors take the
+   * stairs, and come out at its front.
+   */
+  private go(hand: Hand, goal: Spot, { high }: BuildingProgress) {
+    const { front, site, deep, middle } = this,
+      { at } = hand;
+    const door = 4.2,
+      stairs = middle + site.deep / 2 - 2.6;
+    const zone = ([x, y]: Spot) =>
+      y < -deep ? 'street' : y < front ? 'yard' : Math.abs(x) < site.long / 2 ? 'top' : 'beside';
+    /** Where on the lane they come from a place, or go there, and what lies between, both ways. */
+    const by = (p: Spot): [along: number, out: Stop[], back: Stop[]] => {
+      const where = zone(p),
+        kerb: Stop[] = [[PLACE.gate, -deep - 1.2]];
+      if (where === 'street') return [PLACE.gate, kerb, kerb];
+      // To the blocks by the gate, not along them past whoever stands there.
+      if (where !== 'top' || !high) return [Math.min(p[0], PLACE.gate), [], []];
+      const [up, front] = [
+        [2.8, stairs],
+        [door, this.front + 0.2],
+      ] as const;
+      return [door, [up, [...front, true]], [front, [...up, true]]];
+    };
+    Object.assign(hand, { goal, work: undefined });
+    if (zone(at) === zone(goal) && zone(at) !== 'yard') {
+      hand.way = [goal];
       return;
     }
-    // Never two of them in one place: there are more places than hands.
-    const has = ([at]: (typeof YARD)[number]) =>
-      hands.some((other) => other !== hand && other.goal === at);
-    let next = hand.been * 3 + i * 2;
-    while (has(YARD[next % YARD.length]!)) next++;
-    const [at, faces, work] = YARD[next % YARD.length]!;
-    Object.assign(hand, { goal: at, faces, work });
+    const [[x, out], [to, , back]] = [by(at), by(goal)];
+    // They keep to the right. By the gate nothing is in the way.
+    const lane = front - 0.9 + Math.sign(to - x) * 0.3;
+    const along: Stop[] = x > 6 && to > 6 ? [] : [[x, lane], [to, lane]]; // prettier-ignore
+    hand.way = [...out, ...along, ...back, goal];
+  }
+
+  /** How long after the start somebody comes out of the hut, s: one after another. */
+  private after(i: number) {
+    return i * 3 + this.between([1, 3], i, 46);
   }
   private comeIn(progress: BuildingProgress, works: boolean): Hand[] {
-    const { top, yard } = BUILDING.crew;
+    const { top, yard } = BUILDING.crew,
+      { door } = PLACE.hut;
     const many = [top, yard].map(([least, most], i) => Math.round(this.between([least, most], i, 51))); // prettier-ignore
     const hands = Array.from({ length: many[0]! + many[1]! }, (_, i): Hand => ({
-      ...{ top: i < many[0]!, at: [0, 0], goal: [0, 0], faces: [1, 0] },
-      ...{ left: 0, been: 0, walked: 0, beside: false, inside: !works },
+      ...{ top: i < many[0]!, at: door, way: [], goal: door, faces: 0, turn: 0, pace: 0 },
+      ...{ left: 0, been: 0, walked: 0, bag: false, inside: !works },
     }));
     for (const [i, hand] of hands.entries()) {
-      this.send(hands, i, progress);
-      hand.at = works ? hand.goal : this.door(hand);
-      hand.beside = hand.at[0] === BESIDE;
+      if (works) {
+        this.send(hands, i, progress);
+        Object.assign(hand, { at: hand.goal, way: [], turn: hand.faces, bag: false });
+      } else hand.left = this.after(i);
     }
     return hands;
   }
-  /** The stairs down, or the door of the hut. */
-  private door({ top }: Hand): Spot {
-    return top ? [2.8, this.middle + this.site.deep / 2 - 2.6] : PLACE.hut.door;
+
+  /** Has somebody walk on, or turn to what they do. */
+  private move(hand: Hand, i: number, dt: number, hands: readonly Hand[]) {
+    const { walk, gains, turns, there, corner, apart: room } = BUILDING;
+    const { at, way } = hand;
+    while (way.length > 1 && apart(at, way[0]!) < corner) way.shift();
+    const [next] = way,
+      last = way.length === 1;
+    let [goes, far] = [hand.faces, 0];
+    if (next) {
+      far = apart(at, next);
+      if (far <= there) {
+        Object.assign(hand, { at: hand.goal, way: [], bag: false });
+        return;
+      }
+      goes = Math.atan2(next[1] - at[1], next[0] - at[0]);
+      // Round whoever is in front of them, on the right if they come straight at each other.
+      if (!next[2] && !(last && far < corner))
+        for (const other of hands) {
+          const near = apart(at, other.at);
+          if (other === hand || other.inside || other.way[0]?.[2] || near > room) continue;
+          const side = turned(goes, Math.atan2(other.at[1] - at[1], other.at[0] - at[0]));
+          if (Math.abs(side) < 1.4) goes -= (side > 0.1 ? 1 : -1) * 1.1 * (1 - near / room);
+        }
+    }
+    const off = turned(hand.turn, goes);
+    hand.turn += toward(0, off * Math.min(1, 8 * dt), turns * dt);
+    let wanted = next ? this.between(walk, i, 47) * Math.max(0, Math.cos(off)) : 0;
+    if (last) wanted = Math.min(wanted, 0.1 + far * 1.6);
+    hand.pace = toward(hand.pace, wanted, gains * dt);
+    const by = Math.min(far, hand.pace * dt);
+    const [x, y] = [at[0] + Math.cos(goes) * by, at[1] + Math.sin(goes) * by];
+    // Those in the yard step aside for others, but not into the building.
+    const edge = this.front - 0.2;
+    const passes = !hand.top && at[1] <= edge && Math.abs(x) < this.site.long / 2;
+    hand.at = [x, passes ? Math.min(y, edge) : y];
+    hand.walked += by;
   }
 
-  step(dt: number, progress: BuildingProgress, works: boolean, flying: boolean) {
+  step(dt: number, progress: BuildingProgress, works: boolean, flying: boolean, truck?: Unloads) {
     // Coming and going with every day that flies by they would only flicker.
     if (!flying) this.stocked = this.age;
-    // The next part of the work is another for whoever is on the building.
-    if (progress.stage !== this.stage)
-      for (const hand of this.hands ?? []) if (hand.top && !hand.inside) hand.left = 0;
-    this.stage = progress.stage;
-    if (progress.stage === 'done') {
+    const { stage } = progress;
+    if (stage === 'done') {
       delete this.hands;
       return;
     }
-    this.swing(dt, works);
-    this.hands ??= this.comeIn(progress, works);
-    for (const [i, hand] of this.hands.entries()) {
-      if (hand.inside && !works) continue;
-      if (hand.inside && (hand.left -= dt) > 0) continue;
-      const goal = works ? hand.goal : this.door(hand);
-      hand.inside = false;
-      // Nobody walks through the building.
-      const turns = hand.beside !== (goal[0] === BESIDE),
-        to: Spot = turns ? [BESIDE, this.front - 1] : goal;
-      const [x, y] = [to[0] - hand.at[0], to[1] - hand.at[1]];
-      const far = Math.hypot(x, y);
-      if (far <= BUILDING.there) {
-        if (turns) {
-          hand.beside = !hand.beside;
-          continue;
-        }
-        delete hand.way;
-        if (!works) {
-          hand.inside = true;
-          // They don't all come back out at once.
-          hand.left = this.between([1, 12], i, 46);
-        } else if ((hand.left -= dt) <= 0) this.send(this.hands, i, progress);
-        continue;
+    if (craned(stage)) this.swing(dt, stage, works);
+    this.hands ??= ((this.works = works), (this.stage = stage), this.comeIn(progress, works));
+    const hands = this.hands;
+    // The next part of the work is another for them, a truck has those in the yard come, and all go
+    // when their hours are over; but nobody drops what they do at once.
+    const calls = (all: boolean, some: (hand: Hand) => boolean, tag: number) => {
+      if (!all) return;
+      for (const [i, hand] of hands.entries())
+        if (some(hand)) hand.left = Math.min(hand.left, BUILDING.stops * this.own(hand.been * 16 + i, tag)); // prettier-ignore
+    };
+    if (!flying) {
+      calls(stage !== this.stage, ({ inside }) => !inside, 52);
+      this.stage = stage;
+    }
+    calls(!!truck && !this.truck, ({ top }) => !top, 53);
+    calls(works !== this.works, ({ inside }) => !inside, 54);
+    this.works = works;
+    const gone = !truck && this.truck?.at;
+    this.truck = truck && (this.truck ?? truck);
+    for (const [i, hand] of hands.entries()) {
+      // It drove off before they were there.
+      if (gone && gone.includes(hand.goal)) this.send(hands, i, progress);
+      this.move(hand, i, dt, hands);
+      if (hand.way.length || (!works && hand.inside) || (hand.left -= dt) > 0) continue;
+      if (works) {
+        hand.inside = false;
+        this.send(hands, i, progress);
+      } else if (hand.goal !== PLACE.hut.door) this.go(hand, PLACE.hut.door, progress);
+      else {
+        hand.inside = true;
+        hand.left = this.after(i);
       }
-      const by = Math.min(far, BUILDING.walk * dt);
-      hand.way = [x / far, y / far];
-      hand.at = [hand.at[0] + hand.way[0] * by, hand.at[1] + hand.way[1] * by];
-      hand.walked += by;
     }
   }
 
@@ -382,30 +604,30 @@ class Site {
     const { site } = this,
       { stage, amount, high } = progress;
     if (fenced) yield this.thing('lot', [0, 0], SITES.lot, 1, { gate: PLACE.gate });
+    const { hut, sand, gravel, blocks, bars, mixer } = PLACE,
+      near = zoom >= BUILDING.near;
+    if (near && lies('bars', stage)) yield this.thing('bars', bars.at, bars.size, 6);
     yield this.thing('building', [0, this.middle], [site.long, site.deep], 2, {
       ...{ stage, amount, high, look: Math.floor(this.own(0, 61) * 60) },
     });
     if (stage === 'done') return;
-    const crane = stage !== 'clear' && stage !== 'pit';
-    if (zoom >= BUILDING.near) {
-      const { hut, sand, gravel, blocks, bars, mixer } = PLACE;
+    if (near) {
       yield this.thing('hut', hut.at, hut.size, 3);
-      if (stage !== 'clear') {
+      if (lies('blocks', stage)) {
         // More comes every few days, and less is left each day until then.
         const left = (tag: number, every: number) =>
           1 - (0.75 * ((this.stocked + Math.floor(this.own(0, tag) * every)) % every)) / every;
         const heap = ({ at, size }: typeof sand | typeof gravel, left: number) =>
           [at, [size[0] * Math.sqrt(left), size[1] * Math.sqrt(left)]] as const;
-        if (stage !== 'rafters' && stage !== 'sheets') {
+        if (lies('sand', stage)) {
           yield this.thing('sand', ...heap(sand, left(62, 4)), 4, { amount: left(62, 4) });
           yield this.thing('gravel', ...heap(gravel, left(63, 5)), 5, { amount: left(63, 5) });
-          yield this.thing('bars', bars.at, bars.size, 6);
           yield this.thing('mixer', mixer.at, mixer.size, 8);
         }
         yield this.thing('blocks', blocks.at, blocks.size, 7);
       }
     }
-    if (crane) {
+    if (craned(stage)) {
       const { turn, out } = this.crane;
       const faces: Spot = [Math.cos(turn), Math.sin(turn)];
       yield this.thing(
@@ -413,13 +635,13 @@ class Site {
         this.mast,
         [JIB.back + JIB.out, 1.5],
         9,
-        { amount: out / JIB.out },
+        { amount: out / JIB.out, high: this.hook, ...(this.load && { load: this.load }) },
         faces,
       );
     }
-    if (zoom >= BUILDING.near)
+    if (near)
       for (const [i, hand] of (this.hands ?? []).entries())
-        if (!hand.inside) yield this.person(hand, 16 + i);
+        if (!hand.inside && !hand.way[0]?.[2]) yield this.person(hand, 16 + i);
   }
 
   /** Where a spot is on the map, with a point 1 m ahead of it and one to its right. */
@@ -452,23 +674,25 @@ class Site {
       ...{ builds: true, fieldLabel: `${name} (simulated)` },
     };
   }
-  private person({ at, faces, way, work, walked }: Hand, ordinal: number): VisibleAgent {
-    const flap = way ? walkFlap(walked, BUILDING.stride) : 0;
+  private person({ at, faces, turn, way, work, walked, bag }: Hand, ordinal: number): VisibleAgent {
+    const flap = way.length ? walkFlap(walked, BUILDING.stride) : 0;
+    // Nobody begins before they have turned to it.
+    const begins = !way.length && Math.abs(turned(turn, faces)) < 0.4;
     const look: PersonLook = {
       ...{ figure: 'adult', paint: Paint.orange, lateral: 0, back: 0, flap, kind: 'crew' },
     };
-    const { side: _side, ...place } = this.at(at, way ?? faces, ordinal);
+    const { side: _side, ...place } = this.at(at, [Math.cos(turn), Math.sin(turn)], ordinal);
     return {
       ...{ ...place, kind: 'person', flap, people: [look], stays: true },
       ...{ builds: true, fieldLabel: 'Construction worker (simulated)' },
-      ...(!way && work && { work }),
+      ...{ ...(begins && work && { work }), ...(bag && { bag }) },
     };
   }
 }
 
 /** What the sites need of the world (life/simulate.ts `LifeWorld`). */
 export type ConstructionWorld = {
-  readonly service: Pick<ServiceVehicles, 'send' | 'cancel' | 'remove'>;
+  readonly service: Pick<ServiceVehicles, 'send' | 'cancel' | 'remove' | 'bodyOf'>;
   readonly tiles: ReadonlyMap<string, TileLife>;
   readonly eventRoutes: readonly ProcessionRoute[];
   /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
@@ -518,7 +742,8 @@ export class Construction {
     this.plan(today, env.since ?? today, view);
     const works = worked >= 0 && worked < 1 && rain < BUILDING.rain;
     for (const { sites } of this.plans.values())
-      for (const site of sites) site.step(dt, this.progress(site), works, flying);
+      for (const site of sites)
+        site.step(dt, this.progress(site), works, flying, this.unloads(site));
     if (flying) this.callOff();
     else this.deliver(dt, today, works);
   }
@@ -543,7 +768,15 @@ export class Construction {
       next: ({ made }) =>
         made ? 'done' : { at: watched.curb, within, seconds: between(stays, 2) },
     });
+    run.loading = true;
     this.truck = { run, to: watched };
+  }
+  /** Where the truck that stands at a site is unloaded. */
+  private unloads(site: Site): Unloads | undefined {
+    const { run, to } = this.truck ?? {};
+    if (!run?.life || to !== site || run.standing === undefined) return;
+    const body = this.world.service.bodyOf(run);
+    return body && site.unloads(body, run.life);
   }
   /** The truck drives on if the site it comes to is gone in the month to be seen now, or finished. */
   private callOff() {

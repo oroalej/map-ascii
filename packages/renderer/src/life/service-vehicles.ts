@@ -66,7 +66,7 @@ export type ServiceRun = {
   standing?: number;
   /** How many stops it has made. */
   made: number;
-  /** Set by whoever sent it, while something is being loaded: its hopper is open. */
+  /** Set by whoever sent it: of a garbage truck, its hopper is open; of others, they bring sacks. */
   loading?: boolean;
   /**
    * Nothing more comes of this order: it has left for good; it never found a way in, or none to
