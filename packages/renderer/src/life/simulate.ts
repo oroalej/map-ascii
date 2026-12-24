@@ -687,6 +687,8 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
 /** Sent out by the city, so it is never left behind for want of room among the ordinary traffic. */
 const onDuty = (m: Mover) => !!(m.emergency || m.service);
+/** How much more room whoever comes behind it leaves a garbage truck, for its crew, m. */
+const crewRoom = ({ vehicle }: Mover) => (vehicle === 'garbagetruck' ? 3 : 0);
 
 /**
  * The lane `x` metres from a vertex (negative before it) where it moves `delta` metres over along a
@@ -7170,7 +7172,8 @@ export class TileLife {
       (leader.dir * this.along[leader.from]! + leader.d) / this.perMeter +
       (next ? next.left - next.entry : (-m.dir * this.along[m.from]! - m.d) / this.perMeter) -
       (VEHICLES[m.vehicle!].length + VEHICLES[leader.vehicle!].length) / 2 -
-      FOLLOW.minGap
+      FOLLOW.minGap -
+      crewRoom(leader)
     );
   }
 
@@ -8129,6 +8132,7 @@ export class TileLife {
         (leader.terrainWait ?? 0) > 0
       )
         gap -= ROAD_AVOID.room;
+      gap -= crewRoom(leader);
       const room = Math.max(0, gap - FOLLOW.minGap) * pm;
       if (room < 0.5 * pm) diagnostics?.following(m, leader);
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
@@ -11567,16 +11571,23 @@ export function trainCars(life: TileLife, m: Mover): VisibleAgent[] {
   let back = 0;
   for (const car of m.train!.cars) {
     const { length } = VEHICLES[car];
-    const at = alongTrail(trail, (back + length / 2) * perMeter);
+    // It stands on the track near its front and near its rear: where the track has a corner it turns
+    // little by little, and its ends don't swing round at once.
+    const [front, rear] = [TRAIN.bogies, 1 - TRAIN.bogies].map((share) =>
+      alongTrail(trail, (back + share * length) * perMeter),
+    );
     back += length + TRAIN.coupling;
-    if (!at) break;
-    const [lng, lat] = tileToLngLat(tile, at);
+    if (!front || !rear) break;
+    const [dx, dy] = [front.x - rear.x, front.y - rear.y];
+    const [x, y] = [(front.x + rear.x) / 2, (front.y + rear.y) / 2];
+    const a = perMeter / (Math.hypot(dx, dy) || 1);
+    const [lng, lat] = tileToLngLat(tile, { x, y });
     out.push({
       kind: 'train',
       lng,
       lat,
-      ahead: tileToLngLat(tile, { x: at.x + at.hx * perMeter, y: at.y + at.hy * perMeter }),
-      side: tileToLngLat(tile, { x: at.x - at.hy * perMeter, y: at.y + at.hx * perMeter }),
+      ahead: tileToLngLat(tile, { x: x + dx * a, y: y + dy * a }),
+      side: tileToLngLat(tile, { x: x - dy * a, y: y + dx * a }),
       vehicle: car,
       paint: m.paint,
       flap: 0,
@@ -11608,11 +11619,19 @@ export type VisibleAgent = {
   bag?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
+  /**
+   * How many strokes of it they have done, and how far they are with the next; how far a sign has
+   * turned. For how long those who were sent out have been at it, s (life/outings.ts).
+   */
+  worked?: number | undefined;
+  /** Whose tool they carry while they do nothing, and where what they dig up is thrown. */
+  carries?: StreetWork | undefined;
+  throws?: { to: [number, number]; what: 'soil' | 'gravel' };
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
   /** Whoever and whatever belongs to a construction site. */
   builds?: true;
-  /** A garbage truck with its hopper open. */
+  /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
@@ -16251,6 +16270,7 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
+    for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {
       source: TileLife;

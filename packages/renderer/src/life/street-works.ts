@@ -13,8 +13,12 @@ import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
 import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
-/** What someone at work on the street is doing; a flagger holds out red or green. */
-export type StreetWork = 'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go';
+/**
+ * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
+ * and throw it into the truck; a flagger holds out red or green.
+ */
+export type StreetWork =
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go';
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
@@ -30,6 +34,8 @@ export type WorksThing = {
   stage?: BuildingStage;
   high?: number;
   look?: number;
+  /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
+  load?: BuildingThing;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
 };

@@ -140,6 +140,8 @@ export function walkOn(
   stands: (before: Gatherer) => boolean,
   another: () => void,
   hurried = true,
+  /** For how long they wait for others to get out of their way, s. */
+  patience: number = ON_FOOT.stuck,
 ): 'on' | 'there' | 'squeezed' | 'beside' {
   const { person, path } = walk;
   if (walk.next >= path.length) return 'there';
@@ -160,10 +162,10 @@ export function walkOn(
     walk.stuck = 0;
   } else walk.stuck += dt;
   // Another way, and then right past what is there, even if they still turn this way and that.
-  if (walk.stuck > 2 * ON_FOOT.stuck) {
+  if (walk.stuck > 2 * patience) {
     walk.pushes = ON_FOOT.push;
     walk.stuck = 0;
-  } else if (walk.stuck > ON_FOOT.stuck && walk.stuck - dt <= ON_FOOT.stuck) {
+  } else if (walk.stuck > patience && walk.stuck - dt <= patience) {
     another();
     return 'on';
   }
@@ -192,5 +194,5 @@ export function walkOn(
     Object.assign(person, before, { pace: gait });
   }
   person.pace = 0;
-  return last && left < 1.5 && walk.stuck > 1 ? 'beside' : 'on';
+  return last && left < 1.5 && walk.stuck > Math.min(1, 1.5 * patience) ? 'beside' : 'on';
 }
