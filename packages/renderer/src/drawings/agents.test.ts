@@ -645,6 +645,19 @@ it('keeps a parked car and its neighbors where they are while its alarm blinks',
     }
 });
 
+it('keeps whoever stands beside a damaged car there while its hazard lamps blink', () => {
+  const crash = { end: 'tail', since: 9, steam: 0 } as const;
+  for (const zoom of [19, 19.4, 19.8])
+    for (let x = -3; x <= 3; x += 0.2) {
+      const [off, on] = [false, true].map((on) => {
+        const lamps = { kind: 'hazard', on } as const;
+        const them = [car(0, 0, { wreck: crash, lamps }), agent(x, 1.4, { kind: 'person' })];
+        return draw(frameOf(them, { camera: { ...camera, zoom } })).filter(({ flags }) => flags & Flag.whole).length; // prettier-ignore
+      });
+      expect(on).toBe(off);
+    }
+});
+
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
 const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });

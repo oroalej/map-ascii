@@ -94,6 +94,7 @@ export type SoundingAgent = Pick<
   | 'lat'
   | 'vehicle'
   | 'parked'
+  | 'dim'
   | 'wake'
   | 'bird'
   | 'people'

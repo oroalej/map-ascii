@@ -680,6 +680,8 @@ const drawn: Slot[] = [];
 const solid: boolean[] = [];
 /** Which one it rides on, or -1: it stays on top of that. */
 const rides: number[] = [];
+/** Whether it is only the lamps of the one before it: whoever is where they shine stands before them. */
+const lights: boolean[] = [];
 /** Which of them are part of the ground, and keep to its characters: what is parked, and stages. */
 const stands: boolean[] = [];
 /** And which of those everybody else is over. */
@@ -923,7 +925,8 @@ function layOut(
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
-    rides[count] = riding ? count - 1 : -1;
+    rides[count] = riding || alarmed ? count - 1 : -1;
+    lights[count] = alarmed;
     stands[count] = standing;
     lowest[count] = flat;
     longs[count] = flags & (Flag.bare | CellBit.bird) ? 0 : long;
@@ -2222,9 +2225,10 @@ function layOut(
         before = count;
       course = courseOf(agent);
       const { lamps } = agent;
-      const alarm = isPut(agent) && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
+      const stays = isPut(agent) || agent.wreck || agent.tow;
+      const alarm = stays && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
-      // go on; and then they shine over all of them.
+      // go on, and whoever stands beside it would be gone; and then they shine over all of them.
       craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
       if (alarm && count > before) {
         flags = terrain | Flag.bare;
@@ -2664,8 +2668,9 @@ function shown(slots: readonly [number, number]) {
         }
         covered(...who);
       }
-      if (vehicles) each(one, (place) => (bodies[place] ||= one + 1));
-      else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
+      if (vehicles) {
+        if (!lights[one]) each(one, (place) => (bodies[place] ||= one + 1));
+      } else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
     }
   }
   const kept = front.filter((one) => !gone.has(one)).reverse();

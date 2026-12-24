@@ -113,7 +113,7 @@ describe('those who wait', () => {
   it('stay where nobody can turn round', () => {
     expect(turned(queue(9), 60, [true, false, false, false])).toEqual([]);
     expect(turned(queue(9), 60, undefined, false)).toEqual([]);
-    const jeepneys = queue(9).map((m) => ({ ...m, vehicle: 'jeepney' }));
+    const jeepneys = queue(9).map((m) => ({ ...m, vehicle: 'jeepney' as const }));
     expect(turned(jeepneys, 60)).toEqual([]);
   });
 });
