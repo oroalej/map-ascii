@@ -1499,7 +1499,15 @@ it('has each of a crew at work in their own time, and none while the clock stand
     const still = [0, 0].map(() => at(work, 0));
     expect(still[0], work).toBe(still[1]);
   }
-  for (const work of ['lean', 'stop'] as const) expect(at(work, 100)).toBe(at(work, 104));
+  // A few blows and a pause, and one can see them from each zoom that shows the tool.
+  const blows = Array.from({ length: 80 }, (_, i) => at('hammer', 100 + i / 10));
+  expect(new Set(blows).size).toBe(2);
+  expect(blows.filter((look, i) => i && look !== blows[i - 1]).length).toBeGreaterThan(20);
+  expect(at('stop', 100)).toBe(at('stop', 104));
+  // Whoever leans on something looks aside at times.
+  const looks = Array.from({ length: 60 }, (_, i) => at('lean', 100 + i));
+  expect(new Set(looks).size).toBe(3);
+  expect(looks.filter((look, i) => i && look !== looks[i - 1]).length).toBeLessThan(12);
 });
 
 it('holds the flag of a flagger out beside them, however small they are', () => {

@@ -131,8 +131,18 @@ export const WORK: Readonly<
   // It shakes in their hands.
   drill: { rate: 7, pose: 10, does: ['#', 'H'].map((end): Step => [0, 0.7, end]) },
   rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
-  hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
-  lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
+  // Up, where the arm hides it, and down: a few blows, and a look at them.
+  hammer: {
+    rate: 4.5,
+    pose: 10,
+    does: Array.from('0101010111101010101011111010101111111', (down): Step => [0, 0.95, +down ? 'T' : '']), // prettier-ignore
+  },
+  // Now and then they look aside.
+  lean: {
+    rate: 0.45,
+    pose: 10,
+    does: Array.from('0000100000220000001', (way): Step => [[0, 1, -1][+way]!, 0.6, '0']),
+  },
   // Up from the ground beside them, and in.
   load: {
     rate: 1.4,
