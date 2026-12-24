@@ -3974,6 +3974,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               halfGrid,
               placement,
               layersShown()!,
+              // How old the asphalt was in an earlier year nobody knows.
+              inPast()
+                ? undefined
+                : { day: folkloreDate.epochDay + daysOn(now), crews: drawnLife?.asphalt },
             );
           }
           if (shown) {

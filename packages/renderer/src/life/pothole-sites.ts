@@ -60,7 +60,7 @@ type Visits = { from: number; to: number; rules: Rules; of: Map<Section, number[
 const seen = new WeakMap<TileLife['geo'], Visits>();
 /** How many days either way a window reaches past the day it is made for, so that it lasts a while. */
 const SPAN = 60;
-function visitsOf(life: TileLife, day: number, rules: Rules): Visits['of'] {
+export function visitsOf(life: TileLife, day: number, rules: Rules): Visits['of'] {
   const [before, after] = [day - POTHOLE_SITES.lead, day + POTHOLE_SITES.lead];
   const saved = seen.get(life.geo);
   if (

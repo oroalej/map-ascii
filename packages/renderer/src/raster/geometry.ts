@@ -1591,6 +1591,8 @@ export function buildTileGeometry(
               rank: roadRank(className, feature.properties.kind),
               tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
               oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
+              // Nobody knows how old the asphalt of an earlier year was.
+              ...(!feature.properties.past && { id: hashString(featureId) }),
             });
         // Past where a river is mapped from bank to bank, its line is all there is of it.
         const brook = (a: TilePoint, b: TilePoint) =>
@@ -2155,7 +2157,11 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
     ...lifeTransferables(geometry.life),
   );
   for (const roads of [geometry.roads, region.roads])
-    if (roads) out.push(roads.records.buffer as ArrayBuffer);
+    if (roads)
+      out.push(
+        roads.records.buffer as ArrayBuffer,
+        ...(roads.keys ? [roads.keys.buffer as ArrayBuffer] : []),
+      );
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);

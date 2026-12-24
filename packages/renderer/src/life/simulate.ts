@@ -12642,6 +12642,10 @@ export class LifeWorld {
     this.works = config && new StreetWorks(config, this);
     this.clearWorksCues();
   }
+  /** The asphalt where the repair crews work, the same object while it is as it was. */
+  get crewAsphalt() {
+    return this.works?.asphalt;
+  }
   /** What everyone at the works says, and whoever waves at a train. */
   private worksCues?: WorksCues | undefined;
   private worksEnv?: LifeEnv;

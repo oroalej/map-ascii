@@ -15,6 +15,10 @@ export const RoadShape = {
   arrow: 4,
   /** A railway's track. */
   rail: 5,
+  /** A speed hump, across the street (humps.ts). */
+  hump: 6,
+  /** New asphalt that a crew has laid, or what they are due to dig up (life/crew-asphalt.ts). */
+  patch: 7,
 } as const;
 
 /** How streets outrank each other: what a junction interrupts, and how bright they are. */
@@ -54,6 +58,8 @@ export type RoadMesh = {
   records: Float32Array;
   /** How many of the records are tracks. */
   rails: number;
+  /** Which street each of the others is of (pavement.ts `paveKey`), or 0. */
+  keys?: Uint32Array;
   /** Ground meters in a tile unit. */
   unitMeters: number;
 };

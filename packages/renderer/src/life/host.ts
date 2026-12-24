@@ -10,6 +10,7 @@ import {
   type EmergencyData,
 } from '@atlas/shared';
 import type { MomentOptions } from './moments-host';
+import type { CrewAsphalt } from '../pavement';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
 import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
@@ -98,6 +99,8 @@ export type FrameView = {
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
   cellGuard: LifeWorld['groundCellGuard'];
+  /** Where the repair crews work, as they have left it. */
+  asphalt?: CrewAsphalt | undefined;
 };
 export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
@@ -270,6 +273,7 @@ export function createWorkerHost(
   let view: FrameView | undefined;
   let acceptedPost: number | undefined;
   let terrain: ReturnType<typeof cellTerrainFrom> | undefined;
+  let asphalt: CrewAsphalt | undefined;
   let fallback: LifeHost | undefined;
   let tiles: readonly LifeTile[] = [];
   let focus: readonly [number, number] | undefined;
@@ -425,6 +429,8 @@ export function createWorkerHost(
           },
         })
         .then((result) => {
+          // It says so only once, and it is the same for every generation.
+          if (result.asphalt !== undefined) asphalt = result.asphalt ?? undefined;
           if (disposed || generation !== requestedGeneration) return;
           if (result.terrain !== undefined) {
             const start = profiler?.time();
@@ -478,6 +484,7 @@ export function createWorkerHost(
           const cellTerrain = terrain;
           view = {
             agents,
+            asphalt,
             folklore:
               folkloreEpoch === requestedFolkloreEpoch
                 ? (result.folklore ?? EMPTY_FOLKLORE)

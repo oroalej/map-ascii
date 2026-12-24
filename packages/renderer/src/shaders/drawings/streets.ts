@@ -23,12 +23,13 @@ import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
+import { GRAY } from '../../pavement';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
+import { pavedGlsl, ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
@@ -58,6 +59,9 @@ export const BAND = FITS.kerbs;
 
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
+
+/** And those that old asphalt breaks into, m; or in characters, where those are larger. */
+const CRACKS = { plate: 3, boxes: 6 } as const;
 
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
@@ -93,7 +97,7 @@ uniform float u_outside;
 uniform float u_scale;
 uniform int u_made[${MAX_CLASSES}];
 uniform float u_lamps;         // 0-1: how far the streetlights are on
-${roadDistanceGlsl}
+${roadDistanceGlsl}${pavedGlsl}
 vec4 seen;
 float light;
 ${strokeGlsl}vec4 strip(vec2 at) {
@@ -102,6 +106,13 @@ ${strokeGlsl}vec4 strip(vec2 at) {
 }
 // How far inside a street, canvas px.
 float inside(vec2 at) { return ${SCENE}.0 * unpackInside(strip(at).r); }
+// The rank of the street here, -1 off it, and how worn its asphalt is (pavement.ts).
+vec2 pavedAt(vec2 at) {
+  ivec2 all = textureSize(u_road, 0), px = ivec2(at / ${SCENE}.0);
+  return unpackPaved(texelFetch(u_road, clamp(ivec2(px.x, all.y - 1 - px.y), ivec2(0), all - 1), 0).a);
+}
+// How far that is past plain gray, 0-1.
+float oldness(float wear) { return max(0.0, (wear - ${float(GRAY)}) / ${float(1 - GRAY)}); }
 int madeAt(vec2 at) {
   int made = u_made[classAt(at)];
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
@@ -234,20 +245,22 @@ vec2 bedAt(vec2 at) {
   vec4 of = texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0);
   return vec2(of.b, of.a * ${float(BED_RISE_M)});
 }
-// Mud dries into plates some two meters and a half across: the crack that is nearest, m, and the way over it.
-vec3 crackAt(vec2 meters) {
-  vec2 from = meters / ${float(PLATE)}, own = vec2(0.0), next = vec2(0.0);
+// What dries or wears out breaks into plates, so many meters across: the crack that is nearest, m, the
+// way over it, and its own dice, 0-1.
+vec4 crackAt(vec2 meters, float across) {
+  vec2 from = meters / across, own = vec2(0.0), next = vec2(0.0);
   float near = 9.0, second = 9.0;
+  uint a = 0u, b = 0u;
   for (int i = 0; i < 9; i++) {
     ivec2 plate = ivec2(floor(from)) + ivec2(i % 3, i / 3) - 1;
     uint h = cellHash(plate + 5000);
     vec2 to = vec2(plate) + 0.15 + 0.7 * vec2(h & 255u, (h >> 8) & 255u) / 255.0 - from;
     float far = dot(to, to);
-    if (far < near) { second = near; next = own; near = far; own = to; }
-    else if (far < second) { second = far; next = to; }
+    if (far < near) { second = near; next = own; b = a; near = far; own = to; a = h; }
+    else if (far < second) { second = far; next = to; b = h; }
   }
   vec2 way = normalize(next - own);
-  return vec3(dot(0.5 * (own + next), way) * ${float(PLATE)}, way);
+  return vec4(dot(0.5 * (own + next), way) * across, way, float(((a ^ b) >> 7u) & 1023u) / 1023.0);
 }
 // A river's bed from above: sand in ripples or cracked mud, darker where it is still wet; the lines
 // the falling water has left along it, small pools, and here and there a branch it brought.
@@ -286,7 +299,7 @@ int bedPart(vec2 mid, vec2 meters, float dice, float patchy, out vec3 ink) {
       }
     }
     if (sand < 0.4 && wide < 0.3 && away > 1.6 && patchy > 0.45) {
-      vec3 crack = crackAt(meters);
+      vec4 crack = crackAt(meters, ${float(PLATE)});
       int part = stroke(crack.x * u_perMeter, crack.yz);
       if (part >= 0) {
         return part;
@@ -339,8 +352,12 @@ void main() {
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0) {
-      float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
-      put(':', pooled(max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), pool), seen);
+      vec2 top = pavedAt(mid);
+      // New asphalt is a fine grain, and old asphalt has holes in it.
+      float fresh = 1.0 - min(1.0, top.y / ${float(GRAY)}), old = oldness(top.y), dice = float(cellHash(site()) & 255u) / 255.0;
+      bool worn = dice < 0.4 * old;
+      vec3 gray = mix(vec3(0.62, 0.68, 0.8), vec3(0.76, 0.72, 0.66), old) * (0.76 + 0.14 * clamp(top.x, 0.0, 3.0)) * (worn ? 0.55 : 1.0 - 0.25 * fresh);
+      put(worn ? (dice < 0.2 * old ? ',' : '.') : dice < 1.6 * fresh ? '.' : ':', pooled(max(quiet(gray, 4.0), 0.34 * gray / 0.8), pool), seen);
       return;
     }
   } else if (d > -1.5 * u_box.y) {
@@ -409,7 +426,22 @@ void main() {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
-    ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
+    float wear = pavedAt(mid).y, fresh = 1.0 - min(1.0, wear / ${float(GRAY)}), old = oldness(wear);
+    // New asphalt is black and smooth: fewer and darker grains, until the sun has bleached it.
+    if (fresh > 0.0 && glyph != ':' && float(hash >> 20u & 255u) / 255.0 < 0.75 * fresh) glyph = ' ';
+    ink = moonlit(mix(mix(vec3(0.5, 0.55, 0.68), vec3(0.4, 0.42, 0.62), fresh), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy) * (1.0 - 0.45 * fresh), light);
+    if (old > 0.0) {
+      // Old, it is pale and coarse, and it breaks: a few cracks at first, that later run together.
+      if (glyph == '.' && dice < 0.5 * old) glyph = ':';
+      ink = mix(ink, dot(ink, vec3(0.34)) * vec3(1.14, 1.09, 1.0), old);
+      float across = ${float(CRACKS.plate)} * exp2(max(0.0, ceil(log2(${float(CRACKS.boxes)} * u_box.x / (${float(CRACKS.plate)} * u_perMeter)))));
+      vec4 crack = crackAt(meters + 0.12 * across * sin(meters.yx * vec2(1.9, 2.3)), across);
+      int part = crack.w < old * (0.55 + 0.6 * patchy) ? stroke(crack.x * u_perMeter, crack.yz) : -1;
+      if (part >= 0) {
+        glyph = part;
+        ink *= vec3(0.62, 0.56, 0.52);
+      }
+    }
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
@@ -770,7 +802,11 @@ void draw(vec2 mid) {
   bool steep = over.x >= over.y;
   float pace = max(over.x, over.y), next = max(on.x, on.y);
   float wide = mix(v_half.x, v_half.y, clamp(x / max(span, 1e-3), 0.0, 1.0));
-  vec3 paint = clear(vec3(0.92, 0.92, 0.88));
+  // Paint is whitest on new asphalt, and wears off with the street.
+  float wear = pavedAt(mid).y, old = oldness(wear);
+  bool gone = old > 0.0 && float(cellHash(site() + 40) & 255u) / 255.0 < 0.7 * old - 0.12;
+  float white = 1.2 - 0.2 * min(1.0, wear / ${float(GRAY)}) - 0.4 * old;
+  vec3 paint = clear(vec3(0.92, 0.92, 0.88)) * white;
   bool along = x >= 0.0 && x < span;
   int line = along ? stroke(y, n) : -1;
   vec2 up = y < 0.0 ? -n : n;
@@ -816,12 +852,13 @@ void draw(vec2 mid) {
     if (painting != ${RoadLine.none} && x >= painted.x && x <= painted.y && 2.0 * wide >= (steep ? 5.0 : 2.6) * pace) {
       float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
       if (!solid) line = -1;
-      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2));
+      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2)) * white;
       if (line < 0 && lanes > 1 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
         line = other;
         paint *= 0.8;
       }
       if (line >= 0) {
+        if (gone) discard;
         mark(line, paint);
         return;
       }
@@ -844,12 +881,13 @@ void draw(vec2 mid) {
       return;
     }
     vec2 newer = vec2((patch_ * 47.0 + 14.0 + float(draw & 15u)) * u_perMeter - s, (float((draw >> 4) & 7u) / 7.0 - 0.5) * wide - y);
-    if ((draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
+    if (wear < 0.35 || (draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
     mark(':', quiet(vec3(0.3, 0.33, 0.42), 3.0) * 0.7);
   } else if (bars) {
     if (x < -0.3 * next || x > span + 0.3 * next || abs(y) > wide) discard;
     // Bars along the street, one to every other column, or to each row.
     int bar = steep || pitch > 1.7 * pace ? other : 0;
+    if (gone && bar >= 0) discard;
     mark(bar < 0 ? ' ' : steep ? bar : '=', paint * (meters > 0.7 ? 0.7 : 0.9));
   } else if (shape == ${RoadShape.stop}) {
     if (abs(y) > wide || other < 0) discard;

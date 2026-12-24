@@ -1651,18 +1651,18 @@ it('lays what is dug up under whoever is there, and on the characters of the gro
   glide();
   const [still] = draw(frameOf([thing('cone', 0.13)]));
   expect([still!.col % 1, still!.row % 1]).toEqual([0, 0]);
-  // From afar there are only the pit and the patch.
-  const kinds = ['pit', 'patch', 'soil', 'gravel', 'cone', 'sack'] as const;
+  // From afar there is only the pit.
+  const kinds = ['pit', 'soil', 'gravel', 'cone', 'sack'] as const;
   const from = (zoom: number, dpr = 1) =>
     kinds.map((kind) => draw(frameOf([thing(kind)], { camera: { ...camera, zoom }, dpr })).length);
-  expect(from(17)).toEqual([1, 1, 0, 0, 0, 0]);
+  expect(from(17)).toEqual([1, 0, 0, 0, 0]);
   // From where the rest has its name in the tooltip it is drawn, on any screen.
   expect(ROUND.sacks).toBe(REPAIR.near);
   for (const dpr of [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.625, 3])
-    expect(from(REPAIR.near, dpr), `${dpr}`).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(from(REPAIR.near, dpr), `${dpr}`).toEqual([1, 1, 1, 1, 1]);
 });
 
-it('turns a long strip of new asphalt with its street, so that its ends stay in the lane', () => {
+it('turns a long pit with its street, so that its ends stay in the lane', () => {
   const zoomed = { ...camera, zoom: 19 };
   const [length, width] = [46, 2.6];
   // How large one character of the ground is, m.
@@ -1673,7 +1673,7 @@ it('turns a long strip of new asphalt with its street, so that its ends stay in 
     const [x, y] = [Math.cos(turn), Math.sin(turn)];
     const strip = agent(0, 0, {
       ...{ ahead: at(x, y), side: at(-y, x), prop: 'works' },
-      works: { kind: 'patch', length, width, amount: 1 },
+      works: { kind: 'pit', length, width, amount: 1 },
     });
     const [{ cols, rows }] = draw(frameOf([strip], { camera: zoomed })) as [Instance];
     return [cols - (length * x + width * y) / col, rows - (length * y + width * x) / row] as const;
@@ -2417,7 +2417,7 @@ it('casts what stands where the city works as high as it is by now, and a jib up
   expect(high('hut')[0]).toBeGreaterThan(2);
   expect(high('soil', { amount: 0.5 })[0]).toBeCloseTo(high('soil')[0]! / 2);
   expect(high('building', { stage: 'slab', high: 6.4, amount: 0.2 })).toEqual([expect.closeTo(6.4)]); // prettier-ignore
-  for (const flat of ['pit', 'patch', 'lot'] as const) expect(high(flat), flat).toEqual([]);
+  for (const flat of ['pit', 'lot'] as const) expect(high(flat), flat).toEqual([]);
   expect(high('building', { stage: 'pit', high: 0 })).toEqual([]);
   // A building only dims the ground, as those of the map do; all else has characters of its own.
   const kinds = ['building', 'hut', 'cone', 'crane'] as const;
@@ -2436,8 +2436,8 @@ it('has whatever is flat on the ground lie in the shade as the ground does', () 
     const works = { kind, length: 4, width: 2, stage: 'slab', high: 6.4 } as const;
     return draw(frameOf([agent(0, 0, { prop: 'works', works })])).every(({ flags }) => flags & Flag.lies); // prettier-ignore
   };
-  const all = ['patch', 'lot', 'pit', 'cone', 'soil', 'hut', 'building', 'crane'] as const;
-  expect(all.filter(lies)).toEqual(['patch', 'lot', 'pit']);
+  const all = ['lot', 'pit', 'cone', 'soil', 'hut', 'building', 'crane'] as const;
+  expect(all.filter(lies)).toEqual(['lot', 'pit']);
   // Also where it is drawn on the sheet apart, on which its characters have other places.
   expect(agentFragment()).toMatch(/ivec2 ground = [^;]*v_place[^;]*;\s*if \(lies && inShade\(ground\)\) discard/); // prettier-ignore
   expect(DIM).toBeLessThan(FROM);

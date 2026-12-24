@@ -45,14 +45,6 @@ it('piles soil and gravel up in the middle, and more of it the higher they are',
   }
 });
 
-it('has a new patch fade into the street around it', () => {
-  const glyphs = [1, 0.5, 0].map((amount) =>
-    text(worksStamp(thing('patch', { amount }), 0, 0, NEAR))[2]!.trim(),
-  );
-  expect(new Set(glyphs).size).toBe(3);
-  for (const row of glyphs) expect(new Set(row).size).toBe(1);
-});
-
 it('shows a cone or a bag as one character from further away, and never nothing', () => {
   for (const kind of ['cone', 'sack'] as const) {
     expect(count(worksStamp(thing(kind), 0, 0, NEAR)), kind).toBe(3);
