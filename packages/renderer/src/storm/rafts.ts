@@ -22,7 +22,7 @@ import {
   type Street,
 } from './kerbs';
 import type { Sight, SightScene, WideStreets } from './sights';
-import { drainsOf } from './whirls';
+import { drainsOf, WHIRLS } from './whirls';
 
 export const RAFTS = {
   /** At most so many in view, and how far they keep from each other, m. */
@@ -55,8 +55,9 @@ export const RAFTS = {
   tries: 24,
   rim: 0.12,
   clear: 3,
-  /** How far off the whirlpools they gather, which would draw them down, m. */
+  /** How far off the whirlpools they gather, and from how near one takes them, m. */
   drains: 9,
+  drawn: 3,
 } as const;
 
 /** Dead leaves and green ones, twigs; and what somebody will miss: a basin, a slipper, a pail. */
@@ -176,7 +177,7 @@ export class Rafts implements Sight {
 
   private drift(raft: Raft, { time, wind, depth, bounds }: SightScene, dt: number) {
     const { street, seed } = raft;
-    const { pace, aside, kerb, lies, frees, turn, grows, aground } = RAFTS;
+    const { pace, aside, kerb, lies, frees, turn, grows, aground, drawn } = RAFTS;
     const { way } = placeOn(street, raft.far);
     const [east, south] = wind ? wind.dir : [1, 0];
     const strength = Math.min(1, wind?.strength ?? 0);
@@ -206,6 +207,9 @@ export class Rafts implements Sight {
     const gone =
       at[0] < west - 1e-4 || at[0] > right + 1e-4 || at[1] < low - 1e-4 || at[1] > top + 1e-4;
     if (gone || raft.far < 1 || raft.far > long - 1 || depth(...at) < aground) raft.goes = true;
+    // A whirlpool takes it, or it would lie on top of that.
+    if (nearDrain(raft.tile, at, drawn, (drain) => depth(...drain) > WHIRLS.deep[0]))
+      raft.goes = true;
     raft.grown = gone ? 0 : ramp(raft.grown + (raft.goes ? -dt : dt) / grows, 0, 1);
   }
 
@@ -224,8 +228,7 @@ export class Rafts implements Sight {
       if (depth(...at) < deep) continue;
       if (this.rafts.some((other) => metersApart(this.placeOf(other), at) < apart)) continue;
       const found = this.streetAt(tiles, at);
-      if (found && drainsOf(found.tile).some((drain) => metersApart(drain.at, at) < drains))
-        continue;
+      if (found && nearDrain(found.tile, at, drains)) continue;
       if (!found || crossed(streetsOf(found.tile), found.street, found.place, clear)) continue;
       const room = Math.max(0, found.street.half - kerb);
       this.rafts.push({
@@ -253,8 +256,15 @@ export class Rafts implements Sight {
     return undefined;
   }
 }
-const metersApart = (a: readonly [number, number], b: readonly [number, number]) =>
+type LngLat = readonly [number, number];
+const metersApart = (a: LngLat, b: LngLat) =>
   Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
+const nearDrain = (
+  tile: WideStreets,
+  at: LngLat,
+  within: number,
+  is: (drain: LngLat) => boolean = () => true,
+) => drainsOf(tile).some((drain) => metersApart(drain.at, at) < within && is(drain.at));
 
 /** One, as it lies just now. */
 export function drawRaft(

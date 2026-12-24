@@ -4,6 +4,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space'
 import type { LiveTouch } from '../touch/touches';
 import { raftArt, Rafts, RAFTS } from './rafts';
 import type { SightScene, WideStreets } from './sights';
+import { drainsOf } from './whirls';
 
 const tile = { z: 16, x: 55188, y: 30275 };
 const scale = metersPerUnit(tile);
@@ -56,16 +57,19 @@ describe('rafts of debris', () => {
       expect(Math.abs(placeOf(touch).y)).toBeLessThan(4);
     }
   });
+  /** Deep enough for them, and nowhere for a whirlpool. */
+  const calm = (...[lng, lat]: [number, number]) =>
+    drainsOf(street).some(({ at }) => at[0] === lng && at[1] === lat) ? 0.1 : 0.4;
   it('drift slowly down the wind, and lie at the lee kerb for a while', () => {
     const rafts = new Rafts();
-    const [first] = run(rafts, 0, 1);
+    const [first] = run(rafts, 0, 1, { depth: calm });
     const start = placeOf(first!);
-    const [then] = run(rafts, 1, 20);
+    const [then] = run(rafts, 1, 20, { depth: calm });
     const gone = placeOf(then!).x - start.x;
     expect(gone).toBeGreaterThan(20 * RAFTS.pace[0]);
     expect(gone).toBeLessThan(20 * RAFTS.pace[1] + 0.5);
     // The wind across the street now: it is taken to the south side, and stays there.
-    const south = { wind: { from: 0, dir: [0, 1] as const, strength: 1 } };
+    const south = { depth: calm, wind: { from: 0, dir: [0, 1] as const, strength: 1 } };
     let lay = 0;
     let before = placeOf(then!);
     for (let i = 0; i < 90; i++) {
@@ -79,6 +83,22 @@ describe('rafts of debris', () => {
       before = now;
     }
     expect(lay).toBeGreaterThan(5);
+  });
+  it('are taken by a whirlpool on their way, and never lie on one', () => {
+    const drains = drainsOf(street).map(({ at }) => placeOf({ at } as LiveTouch));
+    const longest = (over: Partial<SightScene>) => {
+      const rafts = new Rafts();
+      const on = new Map<number, number>();
+      for (let i = 0; i < 300; i++)
+        for (const touch of run(rafts, i, 1, over)) {
+          const { x, y } = placeOf(touch);
+          if (drains.some((drain) => Math.hypot(drain.x - x, drain.y - y) < RAFTS.drawn))
+            on.set(touch.id, (on.get(touch.id) ?? 0) + 1);
+        }
+      return Math.max(0, ...on.values());
+    };
+    expect(longest({ depth: calm })).toBeGreaterThan(8);
+    expect(longest({})).toBeLessThanOrEqual(Math.ceil(RAFTS.grows));
   });
   it('come apart where the water has gone, and are not there after a pause elsewhere', () => {
     const rafts = new Rafts();
