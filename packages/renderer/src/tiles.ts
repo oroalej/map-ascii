@@ -26,6 +26,8 @@ export type WorkerRequest =
       roosters?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
+  /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
+  | { type: 'rivers' }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -356,6 +358,11 @@ export class TileSource {
     if (active === this.fireworksActive) return;
     this.fireworksActive = active;
     this.post({ type: 'fireworks', active });
+  }
+
+  /** Has the tiles from now on bring what their rivers bare and cover. */
+  setRivers() {
+    this.post({ type: 'rivers' });
   }
 
   setHistory(history: CityHistory) {

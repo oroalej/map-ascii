@@ -57,6 +57,8 @@ export function stepOn({ cls, street }: Underfoot, s: Surroundings, depth = 0): 
     case 'shrubs':
     case 'planting':
       return 'stepGrass';
+    case 'river_bed':
+      return 'stepMud';
     case 'farmland':
       return wet ? 'stepMud' : 'stepGrass';
     // Wet litter no longer crackles.

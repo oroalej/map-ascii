@@ -3,7 +3,6 @@
  * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down.
  */
 import { cellHash } from '../glyphs/select';
-import { hashString } from '../raster/tile-space';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, React, TouchScene } from './touches';
@@ -26,13 +25,29 @@ const LEAVES = {
   drift: 1.6,
   rests: 0.45,
   greens: [0xcdf25c, 0xffd64d, 0x9ee04a, 0xe8f07a, 0xf2994d],
-  /** The clicks that also take petals off, and how many of what falls then are. */
+  /**
+   * How much of what falls off a tree in full flower is petals. In a city that names no kinds of tree:
+   * the clicks that also take petals off, and how many of what falls then are.
+   */
+  blaze: 0.85,
   petals: [0.25, 0.6],
 } as const;
-/** A tree's flowers, by its hash as they are drawn (shaders/drawings/trees.ts `petals`). */
+/** The flowers of a tree of no kind, by its hash as they are drawn (shaders/drawings/trees.ts `petals`). */
 const [RED, YELLOW, PINK, VIOLET] = [0xff5733, 0xffd140, 0xff6bb8, 0xcc99ff];
 const PETALS = [RED, RED, RED, YELLOW, YELLOW, PINK, PINK, VIOLET];
-const petalsOf = (id: string) => PETALS[(cellHash(hashString(id) & 0xffffff, 5) >>> 9) & 7]!;
+
+/** What a tree has to lose: its petals and the leaves that have turned, and how much of what falls each is. */
+type Loose = { petals: number; petal: number; turned: number; turning: number };
+function looseOf({ tree, chance }: TouchScene): Loose {
+  const { kind, now, named, seed } = tree ?? { seed: 0, named: false };
+  const wild = !named && chance(2) < LEAVES.petals[0];
+  return {
+    petals: wild ? LEAVES.petals[1] : kind?.flowers === undefined ? 0 : LEAVES.blaze * now!.flowers,
+    petal: kind?.flowers ?? PETALS[(cellHash(seed, 5) >>> 9) & 7]!,
+    turned: kind?.turning === undefined ? 0 : now!.turning,
+    turning: kind?.turning ?? 0,
+  };
+}
 /** Every way a leaf turns as it falls, one after the other; the last is how it lies. */
 const TURNS = ["'~,~,", "\"'~',", '*~"~,'] as const;
 const PETAL_TURNS = "*'+'.";
@@ -79,7 +94,7 @@ export function leaf(
   { wind }: Pick<TouchScene, 'wind'>,
   wide: number,
   side: number,
-  petals: number | undefined,
+  { petals, petal, turned, turning }: Loose,
   dice: (k: number) => number,
 ): Part {
   const turn = Math.PI * (1.25 * side - 0.125);
@@ -94,9 +109,9 @@ export function leaf(
     radius * (0.55 * Math.sin(turn) - 0.75 * dice(3)),
   ];
   const [after, falls] = [LEAVES.after * dice(4) ** 1.5, between(LEAVES.falls, dice(5))];
-  const petal = petals !== undefined && dice(6) < LEAVES.petals[1];
-  const turns = petal ? PETAL_TURNS : one(TURNS, dice(7));
-  const color = petal ? petals : one(LEAVES.greens, dice(6));
+  const flower = dice(6) < petals;
+  const turns = flower ? PETAL_TURNS : one(TURNS, dice(7));
+  const color = flower ? petal : dice(10) < turned ? turning : one(LEAVES.greens, dice(6));
   return {
     until: after + falls + 2 * LEAVES.rests,
     draw({ age, wide, tall, mark }) {
@@ -170,10 +185,13 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
   const [wide] = characterMeters(ground, scene);
   const diceOf = (of: number) => (k: number) => chance(100 * of + k);
   const most = between(LEAVES.count, chance(1)) * LEAVES.left ** again;
-  const count = Math.max(2, Math.round(most * Math.min(1, crown.radius / wide / LEAVES.full)));
-  const petals = chance(2) < LEAVES.petals[0] ? petalsOf(ground.feature?.id ?? '') : undefined;
+  // Fewer off a tree that has dropped most of its leaves, unless it is in flower.
+  const { leaves = 1, flowers = 0 } = scene.tree?.now ?? {};
+  const has = Math.max(0.3, leaves, flowers) * Math.min(1, crown.radius / wide / LEAVES.full);
+  const count = Math.max(2, Math.round(most * has));
+  const loose = looseOf(scene);
   const parts = Array.from({ length: count }, (_, i) =>
-    leaf(crown, scene, wide, (i + chance(50 + i)) / count, petals, diceOf(i + 1)),
+    leaf(crown, scene, wide, (i + chance(50 + i)) / count, loose, diceOf(i + 1)),
   );
   if (chance(3) < FRUIT.share) parts.push(fruit(crown, diceOf(40)));
   if (!again && chance(4) < BIRDS.share) {

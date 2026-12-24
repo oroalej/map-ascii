@@ -29,6 +29,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
 import type { EmojiInView } from './life/emoji-view';
 import { LineRepair, type RepairCall, type RepairReceipt } from './life/line-repair';
 import { LifeWorld } from './life/simulate';
+import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
 import * as TouchModule from './touch';
@@ -93,7 +94,7 @@ import { folklorePass } from './folklore-pass';
 import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
-import { solarPosition } from './life/sun';
+import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
 import { showerAt, showerChance } from './life/showers';
@@ -249,6 +250,7 @@ vi.mock('./tile-cache', () => ({
       decodeMsAverage: 0,
       setFireworksActive: vi.fn(),
       setHistory: vi.fn(),
+      setRivers: vi.fn(),
     };
     size = labelFixture.enabled ? 1 : 0;
     constructor(_gl: unknown, _url: string, arrive: () => void) {
@@ -491,6 +493,38 @@ describe('live motion preference', () => {
     });
   });
 
+  it("closes the sky over a storm's story, whatever the day's own clouds", async () => {
+    atlas.setLife({ time: 'live', wind: 'live' });
+    const story = (kind: string) =>
+      atlas.setScene({ name: '', still: 0, length: 10, acts: [{ kind, winds: [] }] } as never);
+    const cover = (at: number) => {
+      draw(at);
+      return vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover;
+    };
+    story('rain');
+    expect(cover(100)).toBeLessThan(1);
+    story('storm');
+    expect(cover(200)).toBe(1);
+    atlas.setScene(null);
+    expect(cover(300)).toBeLessThan(1);
+    await vi.dynamicImportSettled();
+  });
+  it('tells the wild animals of a story that keeps the city away', async () => {
+    const update = vi.spyOn(Wildlife.prototype, 'update');
+    draw(500);
+    await vi.dynamicImportSettled();
+    const quiet = (at: number) => {
+      draw(at);
+      return update.mock.lastCall?.[0].quiet;
+    };
+    expect(quiet(1000)).toBe(false);
+    const story = { name: '', still: 0, length: 10, acts: [] };
+    atlas.setScene({ ...story, quiet: true });
+    expect(quiet(1300)).toBe(true);
+    atlas.setScene(story);
+    expect(quiet(1600)).toBe(false);
+  });
+
   it('shows the shown morning its mist, drifts it slowly, and lifts it by storm, hour and quality', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     const open = async (time: number, strength: 'breeze' | 'storm' = 'breeze') => {
@@ -730,7 +764,8 @@ describe('live motion preference', () => {
     const seed = skyAnchor([-1, -1, 1, 1]).seed;
     const check = () => {
       const call = vi.mocked(glyphPass).mock.calls.at(-1)!;
-      const expected = cloudCover(date, seed);
+      const day = daylight(solarPosition(date, 0, 0).altitude);
+      const expected = cloudCover(date, seed, 0, day);
       expect(call[11]!.cloudCover).toBe(expected);
       expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * (1 - SKY.moonLoss * expected), 10);
       expect(call[11]!.rain).toBe(0);
@@ -751,7 +786,7 @@ describe('live motion preference', () => {
     atlas.setLife({ time: 720 });
     draw(2200);
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover).toBe(
-      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed),
+      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed, 0, 1),
     );
   });
   it('keeps ordinary agents when Wind or Time changes clear folklore', async () => {
@@ -2347,6 +2382,172 @@ describe('live motion preference', () => {
     expect(activity.places.farm).toBe(
       activityLevels(1, { minutes: 480, weekday: 3 }).places.farm * 0.35,
     );
+  });
+
+  describe('the rivers', () => {
+    const levels = [-1, -0.8, -0.5, -0.5, -0.4, 0.5, 1, 1, 0.8, 0.6, 0.2, -0.5];
+    const boats: FluvialRoute = {
+      id: 'boats',
+      kind: 'fluvial',
+      title: { en: 'Boats' },
+      status: 'draft',
+      route: [
+        [0, 0],
+        [0.001, 0],
+      ],
+      length_m: 100,
+      schedule: {
+        month: 9,
+        weekday: 6,
+        nth: 3,
+        offset_days: 0,
+        start: '12:00',
+        duration_min: 240,
+        timezone: 'Asia/Manila',
+      },
+    };
+    /** The map in July, with one tile on it that has a river or none. */
+    const open = async (banks: boolean) => {
+      atlas.destroy();
+      labelFixture.enabled = true;
+      labelFixture.loaded = {
+        mesh: { crowns: { count: 0 }, ...(banks && { banks: { count: 0, bed: 0 } }) },
+        labels: [],
+        life: new LifeBuilder().finish(),
+      } as unknown as LoadedTile;
+      onTestFinished(() => void (labelFixture.loaded = undefined));
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lng: 0, lat: 0, zoom: 18 },
+        year: 2026,
+        timezone: 'Asia/Manila',
+        lifeWorker: false,
+        life: { time: 720, month: 7 },
+        now: () => new Date('2026-06-01T04:00:00Z'),
+        processions: [boats],
+        climate: {
+          wind: [],
+          default: { from: 90, strength: 'calm' },
+          source: 'Fixture',
+          rivers: { level: levels, source: 'Fixture' },
+          crops: {
+            rice: {
+              source: 'Fixture',
+              calendar: [
+                { from: '01-01', stage: 'fallow' },
+                { from: '07-01', stage: 'growing' },
+              ],
+            },
+          },
+        },
+      });
+      await vi.dynamicImportSettled();
+      draw(100);
+      vi.mocked(cellPass).mockClear();
+    };
+    const drawn = () => vi.mocked(cellPass).mock.calls.map((call) => call[6]!);
+    const shown = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!.year!.river;
+    const play = (from: number, to: number) => {
+      for (let at = from; at <= to; at += 16) draw(at);
+    };
+
+    it('ease to a month in steps, and draw the cells again only where there is one', async () => {
+      await open(true);
+      const sync = vi.spyOn(LifeWorld.prototype, 'sync');
+      const labels = vi.mocked(overlayPass).mock.calls.length;
+      atlas.setLife({ month: 4 });
+      play(116, 132);
+      const settled = [sync.mock.calls.length, vi.mocked(overlayPass).mock.calls.length];
+      vi.mocked(cellPass).mockClear();
+      play(148, 2000);
+      const steps = drawn();
+      // From 1 to −0.5 in steps of a 24th, where every frame would be a hundred.
+      expect(steps.length).toBeGreaterThan(20);
+      expect(steps.length).toBeLessThanOrEqual(37);
+      expect(steps).toEqual([...steps].sort((a, b) => b - a));
+      expect(steps.at(-1)).toBeCloseTo(-0.5, 2);
+      expect(steps.at(-1)).toBe(shown());
+      // The rest of the map stands: its names and Life’s tiles are not worked out again.
+      expect(settled[1]).toBeGreaterThan(labels);
+      expect([sync.mock.calls.length, vi.mocked(overlayPass).mock.calls.length]).toEqual(settled);
+
+      await open(false);
+      atlas.setLife({ month: 4 });
+      play(2016, 2032);
+      vi.mocked(cellPass).mockClear();
+      play(2048, 4000);
+      expect(shown()).toBeCloseTo(-0.5, 2);
+      expect(drawn()).toEqual([]);
+    });
+
+    it('leave a tap on someone be while they ease', async () => {
+      await open(true);
+      vi.mocked(lifeRaster).mockReturnValue({
+        owners: new Uint32Array(0),
+        life: new Uint8Array(0),
+        revision: 1,
+      } as NonNullable<ReturnType<typeof lifeRaster>>);
+      const current: (() => boolean)[] = [];
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation((...args) => {
+        current.push(args[5]);
+        return true;
+      });
+      atlas.setLife({ month: 4 });
+      play(116, 600);
+      vi.mocked(cellPass).mockClear();
+      input.intents!.tap([20, 20], 'touch');
+      play(616, 700);
+      expect(drawn().length).toBeGreaterThan(1);
+      expect(current.map((still) => still())).toEqual([true]);
+    });
+
+    it('pick a month without clearing the clicks and bubbles of whoever is about', async () => {
+      await open(true);
+      const cleared = vi.spyOn(TapQueue.prototype, 'clear');
+      // The page hands over every setting, with only the month another.
+      atlas.setLife({ ...atlas.getLife(), month: 4 });
+      expect(cleared).not.toHaveBeenCalled();
+      expect(atlas.getLife().month).toBe(4);
+      atlas.setLife({ month: 5, time: 60 });
+      expect(cleared).toHaveBeenCalled();
+    });
+
+    it('stand at their banks while a river procession plays, and while a story is open', async () => {
+      await open(true);
+      expect(shown()).toBeCloseTo(1, 1);
+      expect(atlas.playProcession('boats')).toBe(true);
+      play(116, 4000);
+      expect(shown()).toBe(0);
+      expect(drawn().at(-1)).toBe(0);
+      atlas.stopProcession();
+      play(4016, 6000);
+      expect(shown()).toBeCloseTo(1, 1);
+      const story = { id: 'story', acts: [] };
+      atlas.setScene(story as unknown as Parameters<Atlas['setScene']>[0]);
+      play(6016, 8000);
+      expect(shown()).toBe(0);
+      atlas.setScene(null);
+      play(8016, 10_000);
+      expect(shown()).toBeCloseTo(1, 1);
+    });
+
+    it('have the fields change halfway to the month', async () => {
+      await open(true);
+      const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage;
+      expect(stage()).toBe(CROP_STAGE.growing);
+      atlas.setLife({ month: 4 });
+      play(116, 860);
+      expect(stage()).toBe(CROP_STAGE.growing);
+      play(876, 1000);
+      expect(stage()).toBe(CROP_STAGE.fallow);
+      // With less motion all of it is there at once.
+      atlas.setReducedMotion(true);
+      atlas.setLife({ month: 7 });
+      draw(1016);
+      expect(stage()).toBe(CROP_STAGE.growing);
+      expect(shown()).toBeCloseTo(1, 1);
+    });
   });
 
   it('previews a crop date for crops alone and ignores a malformed one', async () => {

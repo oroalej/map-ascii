@@ -19,13 +19,21 @@ import {
   linkLines,
   linkMarks,
 } from './drawings/streets';
-import { drawBeds, drawLeaves, drawTrees, linkBeds, linkTrees } from './drawings/trees';
+import {
+  drawBeds,
+  drawFarPetals,
+  drawLeaves,
+  drawTrees,
+  linkBeds,
+  linkTrees,
+} from './drawings/trees';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
+export { shadeGround } from './drawings/clouds';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { treesReady } from './drawings/trees';
@@ -37,6 +45,7 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawRoofs,
   drawFarStreets,
+  drawFarPetals,
   drawFurniture,
   drawLeaves,
 ];

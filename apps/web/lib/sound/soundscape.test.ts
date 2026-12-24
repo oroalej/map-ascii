@@ -612,6 +612,34 @@ it('hears a croak as soon as it is seen, though the map is looked at less often'
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('has both halves of a flock rush off at once as it is split, made before', async () => {
+  // Nothing that is asked for from the split on is ever made.
+  let split = false;
+  const asked: string[] = [];
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      postMessage(wanted: { name: string; take: number }) {
+        if (split) return void asked.push(wanted.name);
+        this.onmessage?.({ data: { ...wanted, samples: new Float32Array(8) } });
+      }
+      terminate = vi.fn();
+    },
+  );
+  const at = { lng: 0, lat: 0 };
+  s = { ...s, rain: 0, swarms: [{ ...at, birds: 300, turns: 0 }] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  await vi.advanceTimersByTimeAsync(300);
+  split = true;
+  s = { ...s, swarms: [{ ...at, birds: 300, turns: 0.5, split: { ...at, at: 1 } }] };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(played()).toBe(2);
+  expect(asked).not.toContain('flockRush');
+  stop();
+});
+
 it('hears what the river does the moment it is done, unless nobody listens', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

@@ -3,6 +3,7 @@ import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
 import { ASCII, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
+import type { PickGrid } from './drawings/frame';
 import type * as GpuModule from './gpu';
 import { KITS } from './drawings/roofs';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
@@ -283,6 +284,29 @@ it('shows no grain in the light in a gap that a drawing leaves on purpose', () =
   expect(crown).toMatch(/if \(glyph == 0\) color = vec3\(0\.0\);\s*put\(glyph, color .*\);\s*\}$/);
 });
 
+it('dries the grass by the day of the year, where on the ground it lies', () => {
+  const { pass } = setup();
+  pass(view());
+  // While nothing is dry the weeds are left out too: there are only dry ones.
+  expect(uniforms().pick).toMatchObject({ u_straw: 0, u_weeds: 0, u_meterOrigin: [0, 0] });
+  const weather = {
+    rain: 0,
+    wind: null,
+    year: { dry: 0.4, river: 0, kinds: [] },
+    meterOrigin: [12, 34],
+    meterStep: [0.5, 0.9],
+  } as const;
+  pass(view(), 'Mono', { weather });
+  expect(uniforms().pick).toMatchObject({
+    u_straw: 0.4,
+    u_weeds: 0.7,
+    u_meterOrigin: [12, 34],
+    u_meterStep: [0.5, 0.9],
+  });
+  pass(view({ camera: { lat: 13.62, lng: 123.19, zoom: 12.6 } }), 'Mono', { weather });
+  expect(uniforms().pick).toMatchObject({ u_straw: 0.4, u_weeds: 0 });
+});
+
 it("draws over the ground's characters before they are printed", () => {
   const { programs, pass } = setup();
   const v = view();
@@ -312,6 +336,35 @@ it("draws over the ground's characters before they are printed", () => {
   expect(calls.generateMipmap).toHaveBeenCalledOnce();
 });
 
+it("puts the clouds' shadows into the copy, and copies the ground as it is without them", () => {
+  const { programs, pass } = setup();
+  const drawMoving = vi.fn();
+  const shadeGround = vi.fn((_: PickGrid, ground: WebGLTexture) => {
+    expect(ground).toBe(programs.ascii!.groundPicks);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
+      'FRAMEBUFFER',
+      programs.ascii!.framebuffer,
+    ]);
+    expect(drawMoving).toHaveBeenCalledTimes(shadeGround.mock.calls.length - 1);
+    return true;
+  });
+  pass(view(), 'Mono', { shadeGround, drawMoving });
+  // They drift on while the ground stays as it was drawn.
+  pass(view(), 'Mono', { shadeGround, drawMoving, fresh: false, shake: [1, -2] });
+  expect(shadeGround.mock.calls.map((call: unknown[]) => call[2])).toEqual([
+    [0, 0],
+    [1, -2],
+  ]);
+  expect(calls).not.toHaveProperty('blitFramebuffer');
+  pass(view(), 'Mono', { shadeGround: () => false, drawMoving });
+  expect(calls.blitFramebuffer).toHaveBeenCalledOnce();
+  expect(calls.bindFramebuffer!.mock.calls).toContainEqual([
+    'READ_FRAMEBUFFER',
+    programs.ascii!.ground,
+  ]);
+  expect(drawMoving).toHaveBeenCalledTimes(3);
+});
+
 it('prints whoever glides last, over the map, with what the map was printed with', () => {
   const { programs, pass } = setup();
   const printMoving = vi.fn(() => {
@@ -338,8 +391,8 @@ it('knows what every class of the ground is made of', () => {
   for (const name of priority.flat())
     if (!plain.has(name))
       expect(u_stuff[classId(name)], `${name} has no material`).not.toBe(Stuff.earth);
-  // Every material is somewhere on the map.
-  expect(new Set(u_stuff)).toEqual(new Set(Object.values(Stuff)));
+  // Every material is somewhere on the map; dry grass where the shader finds it (life/patches.ts).
+  expect(new Set(u_stuff).add(Stuff.straw)).toEqual(new Set(Object.values(Stuff)));
 });
 
 it('measures each character’s ink in the six parts of its box', () => {

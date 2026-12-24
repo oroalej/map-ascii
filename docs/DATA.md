@@ -219,7 +219,14 @@ City {                           // cities/<slug>/city.json
     floods?: { lowlands: { name: string; at: [number, number]; radius: number }[]; source: string; notes?: string };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
-    trees?: { mix: Partial<Record<'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle', number>>; source: string };
+    trees?: {
+      mix: Partial<Record<Look, number>>; // Look: 'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle'
+      kinds?: TreeSpecies[]; // the trees behind the looks and their year (below); at most 8
+      source: string;
+    };
+    // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
+    grass?: { dry: Monthly; source: string };
+    rivers?: { level: Monthly; source: string };
   };
   // The city's IANA time zone, e.g. "Asia/Manila": the life layer's clock, fixed times of day,
   // and seasons follow it. Without it: the sun's time at the city's longitude.
@@ -286,6 +293,17 @@ City {                           // cities/<slug>/city.json
 
 WindStrength = "calm" | "breeze" | "gusty" | "storm";
 
+Monthly = number[];              // twelve values, January first, each for the middle of its month
+TreeSpecies {                    // climate.trees.kinds
+  name: string;                  // the common name, e.g. "Narra"; the menu's hints use it
+  look: Look;                    // which of the six looks its trees have
+  share: number;                 // its share of the trees that take that look, in (0, 1]
+  flowers?: { color: "#rrggbb"; months: Monthly; carpet: number };  // carpet 0–1
+  leaves?: Monthly;              // absent: evergreen
+  turning?: { color: "#rrggbb"; months: Monthly };
+  source: string;
+}
+
 LocalizedText = { en: string } & { [lang: string]: string };  // keys limited to "en" + city.languages
 Weights = { car?: number; motorcycle?: number; tricycle?: number; jeepney?: number; bus?: number; truck?: number; bicycle?: number };  // ≥ 0, at least one > 0
 BoatWeights = { rowboat?: number; motorboat?: number; banca?: number };  // ≥ 0, at least one > 0
@@ -313,6 +331,26 @@ LandmarkFact {
 }
 
 ```
+
+**The year** (`climate.trees.kinds`, `climate.grass`, `climate.rivers`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+
+| Field | Unit | What it means |
+|---|---|---|
+| `grass.dry` | 0–1 | The share of the city's grass that has dried to straw. 0.4 is some of the patches brown and the others green, not all of them half brown |
+| `rivers.level` | −1 to 1 | How high the rivers stand. 0 is the banks as mapped, −1 their lowest, with the beds bare along the banks, 1 full. It is no gauge reading and has no meters |
+| `kinds[].look` | one of the six looks | Which trees of the map it may be. A kind that looks `palm` or `needle` takes no `flowers`, `leaves` or `turning`, because those are drawn the same all year |
+| `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
+| `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |
+| `kinds[].flowers.carpet` | 0–1 | How thickly its petals lie on the ground under a tree in full flower |
+| `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen |
+| `kinds[].turning.months` | 0–1 | The share of its leaves that have changed color before they fall |
+
+- **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
+- **What needs a source:** when a kind flowers, sheds and turns, that the city or its country has it, and when the rains and the rivers are low and high. Prefer local sources, and say in `source` when one is from elsewhere.
+- **What may be illustrative**, if the `source` says so: which tree on the map is of which kind (OpenStreetMap seldom records species), the shares, and the twelve numbers themselves where a source has only words ("from April to June"). Where a survey contradicts the shares, the `source` says that too.
+- **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.
+- **Words for the numbers** (`monthHint`, beside `monthlyAt`): a kind is "in flower" from 0.3 (the three fullest are named), "changing color" from 0.4 and "mostly bare" with 0.4 of its leaves or fewer; grass is "dry in patches" from 0.25 and "dry" from 0.7; rivers are "low" from −0.3 down and "full" from 0.5 up. Check a new pack's twelve hints for sense.
+- The sources stay in the pack: the page carries the climate without them (`runtimeClimate`), since they are most of its size.
 
 Every fact source index must be less than the landmark’s sources length. Invalid references identify the fact index and `facts[index].source`. Facts may be undated without certainty, or dated with certainty omitted, exact or circa. These constraints are separate from landmark-level certainty, which still permits unknown. Fact dates do not establish a construction date for the current mapped footprint.
 

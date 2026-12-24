@@ -53,8 +53,8 @@ export const KITES = {
   /** How soon they notice that the weather turned against them, and for them, s. */
   leaves: [0.2, 2.5],
   comes: [3, 14],
-  /** Nobody starts with less time left than this, s. */
-  worth: 90,
+  /** Nobody comes for less time there than this, s. */
+  worth: 40,
   /** What the wind pulls with between its gusts, at strength 1, and what a gust adds. */
   steady: 0.22,
   gust: 0.75,
@@ -272,7 +272,7 @@ export class Kites {
         // The wind may only have risen since they would have come.
         const { seed, leg } = party;
         if (since > leg.since) leg.since = since + between(KITES.comes, sample(seed, 0, 20));
-        if (leg.since > party.leaves - KITES.worth) leg.go = false;
+        if (leg.since > party.leaves - party.walk - KITES.worth) leg.go = false;
       }
       this.turnRound(party, time, fair);
       const { there } = poseAt(party, time);
@@ -317,14 +317,14 @@ export class Kites {
 
   /** They come or pack up as the weather and their time have it, a moment after it turns. */
   private turnRound(party: Party, time: number, fair: boolean) {
-    const { leg, leaves, seed } = party;
+    const { leg, leaves, walk, seed } = party;
     const over = time >= leaves;
     const { showers } = this.air;
     const dry = () =>
       !showers?.length ||
       (!rainedOn(tileToLngLat(party.tile, party.spot), showers) &&
         !rainedOn(this.kiteAt(party, 0, time).at, showers));
-    const go = fair && !over && (leg.go || time < leaves - KITES.worth) && dry();
+    const go = fair && !over && (leg.go || time < leaves - walk - KITES.worth) && dry();
     if (go === leg.go) {
       party.due = undefined;
       return;

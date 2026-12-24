@@ -12,6 +12,7 @@ import type { GroundKind, Patch, TouchedGround } from './touch/ground';
 import { slosh } from './touch/flood';
 import type { Roll } from './touch/gust';
 import type { React, TouchScene } from './touch/touches';
+import { squelch } from './touch/mud';
 import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
@@ -35,6 +36,7 @@ const REACT: Record<GroundKind, React> = {
   crown: shakeTree,
   water: splash,
   flood: slosh,
+  bed: squelch,
   grass: brush,
   building: knock,
 };

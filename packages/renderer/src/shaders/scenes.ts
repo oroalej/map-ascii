@@ -6,7 +6,10 @@ import { classId, MAX_CLASSES } from '../classes';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { MIDDLE, On } from '../scenes/stage';
 import { SUB } from '../glyphs/select';
-import { drawingGlsl } from './drawings';
+import { skyNoiseGlsl } from '../life/sky';
+import { asVec3, drawingGlsl } from './drawings';
+import { cloudyGlsl, SHADED } from './drawings/clouds';
+import { cellHashGlsl } from './hash';
 
 /** What a draw of it is for. */
 export const Pass = { light: 0, under: 1, over: 2 } as const;
@@ -20,6 +23,11 @@ uniform sampler2D u_light;             // light to add, and how much is kept of 
 uniform int u_pass;
 uniform int u_grounds[${MAX_CLASSES}]; // which of On's grounds each class is
 uniform float u_daylight;
+uniform vec2 u_meterOrigin;
+uniform vec2 u_meterStep;
+${cellHashGlsl}
+${skyNoiseGlsl}
+${cloudyGlsl}
 // Whether a tree is over a character.
 bool covered(ivec2 at) {
   vec2 middle = vec2(at) * u_box - u_offset + 0.5 * u_box;
@@ -42,12 +50,17 @@ void main() {
   bool over = (rule & ${On.over}) != 0;
   if (glyph < 0 || over != (u_pass == ${Pass.over})) discard;
   // Nobody is half there: they show while their middle does.
-  if (!over && covered(at + ivec2(texelFetch(u_hearts, at, 0).rg * 255.0 + 0.5) - ${MIDDLE})) discard;
+  ivec2 heart = at + ivec2(texelFetch(u_hearts, at, 0).rg * 255.0 + 0.5) - ${MIDDLE};
+  if (!over && covered(heart)) discard;
   int grounds = rule & ${On.roofs | On.land | On.water};
   if (grounds != 0 && (grounds & u_grounds[classAt(middle())]) == 0) discard;
   vec3 color = mark.rgb;
-  if ((rule & ${On.lit}) == 0)
+  if ((rule & ${On.lit}) == 0) {
     color = min(color * mix(0.74, 1.0, u_daylight) * mix(0.35, 1.0, light.a) + color * light.rgb, vec3(1.0));
+    // All of whoever is in a cloud's shadow is dimmer, by where their middle is.
+    vec2 stands = (vec2(heart) + 0.5) * u_box - u_offset;
+    color *= mix(vec3(1.0), ${asVec3(SHADED.life)}, u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep));
+  }
   put(glyph, color, vec4(0.0));
 }
 `;

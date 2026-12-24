@@ -10,6 +10,8 @@ import { leaf, SHAKE, swing } from './tree';
 
 /** How many leaves come off with it, and how much of its crown they come from. */
 const LEAVES = { count: 14, share: 0.55 } as const;
+/** They are all green, whatever its flowers. */
+const GREEN = { petals: 0, petal: 0, turned: 0, turning: 0 } as const;
 const METERS_PER_DEGREE = 111_320;
 
 export class Breaking {
@@ -36,7 +38,7 @@ export class Breaking {
       };
       const [wide] = characterMeters({ at: tree }, scene);
       const parts = Array.from({ length: LEAVES.count }, (_, i) =>
-        leaf(middle, scene, wide, (i + sample(seed, i, 151)) / LEAVES.count, undefined, (k) =>
+        leaf(middle, scene, wide, (i + sample(seed, i, 151)) / LEAVES.count, GREEN, (k) =>
           sample(seed, 20 * i + k, 152),
         ),
       );

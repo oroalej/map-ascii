@@ -174,7 +174,8 @@ export class Flights {
         known.set(rider.drawSeed, { perched: true, flees: false, heard });
       }
       const id = agent.inspectionId ?? agent.drawSeed;
-      if (kind !== 'bird' || !bird || id === undefined) continue;
+      // The flock at sunset is heard as one (wild.ts `Swarms`), not one by one.
+      if (kind !== 'bird' || !bird || bird.mark || id === undefined) continue;
       const { species } = bird;
       const last = this.known.get(id);
       const perched = bird.pose === PERCHED;

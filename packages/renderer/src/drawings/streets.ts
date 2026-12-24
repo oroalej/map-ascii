@@ -21,8 +21,10 @@ import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
+import { riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalLight, signalState } from '../life/signals';
+import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -58,6 +60,7 @@ const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
   [Ground.street, ['road_major', 'road_mid', 'road_minor']],
   [Ground.yard, [...roofClasses, 'building_part', 'building_woodwork']],
   [Ground.water, ['water_river', 'water_area', 'water_sea', 'water_stream']],
+  [Ground.bed, ['river_bed']],
   [Ground.spot, ['furniture', 'monument', 'entrance', 'barrier']],
   [Ground.seat, ['seating']],
   [Ground.field, ['farmland']],
@@ -251,6 +254,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
   const program = linkMarks(gl, programs);
   if (!program || !programs.roads) return undefined;
   const { view, grid, placement, slots } = frame;
+  const river = frame.weather.year?.river ?? 0;
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
@@ -261,6 +265,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
+      u_river: river,
+      u_riverTone: riverTone(river),
     },
     programs.fullUniforms,
   );
@@ -288,10 +294,12 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_fixtures: targets.fixtureTex,
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
+      u_riverTone: riverTone(weather.year?.river ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
+      ...strawUniforms(weather.year),
     },
     programs.fullUniforms,
   );

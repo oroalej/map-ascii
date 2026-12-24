@@ -1,9 +1,10 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
- * carabao, frogs after rain, and bats at dusk; and the small scenes around them: carabaos that bathe,
- * fishers in their boats, water hyacinths on the river and pigeons that are fed at a plaza. They are
- * drawn with whoever the simulation shows, which never hears of them: they come after everyone else in
- * the list, and draw none of its random numbers. Loaded by itself after the drawings.
+ * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk; and the small scenes
+ * around them: carabaos that bathe, fishers in their boats, water hyacinths on the river and pigeons
+ * that are fed at a plaza. They are drawn with whoever the simulation shows, which never hears of them:
+ * they come after everyone else in the list, and draw none of its random numbers. Loaded by itself
+ * after the drawings.
  */
 import type { Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
@@ -14,13 +15,15 @@ import { Fishers } from './fishers';
 import { Frogs } from './frogs';
 import { Hyacinths } from './hyacinths';
 import { Pigeons } from './pigeons';
-import type { Chorus, LngLat, Troop, WildCue, WildScene } from './scene';
+import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
+import { Swallows } from './swallows';
 import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
 
 export class Wildlife {
   private frogs = new Frogs();
+  private swallows = new Swallows();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that fly or run, m/s (pacing.ts `outpacesIdle`). */
@@ -33,6 +36,7 @@ export class Wildlife {
     this.troops = troops ?? [
       new Egrets(),
       this.frogs,
+      this.swallows,
       new Bats(),
       // After the egrets, which keep to carabaos that walk.
       new Wallow(),
@@ -79,6 +83,9 @@ export class Wildlife {
   }
   get chorus(): Chorus {
     return this.frogs.chorus;
+  }
+  get swarms(): readonly Swarm[] {
+    return this.swallows.swarms;
   }
   /** The visitor clicked there. */
   poke(at: LngLat) {

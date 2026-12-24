@@ -45,6 +45,7 @@ import type { SeasonState } from './index';
 import type { Known } from './life/simulate';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
+import { driesHow } from './life/year';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
 
 export type LegendEntryId =
@@ -54,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mist' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -85,6 +86,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
+    entry.id === 'info:clouds' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -127,6 +129,7 @@ const SAMPLES: Partial<Record<RenderClass, string>> = {
   water_stream: waves,
   water_area: waves,
   water_sea: waves,
+  river_bed: ':.:.:',
   barrier: '--+--',
   monument: '[@]',
   entrance: '.--.',
@@ -165,6 +168,21 @@ const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyp
 
 /** A color as the map's characters wear it. */
 const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;
+
+/** What of the ground is grass (life/year.ts). */
+const GRASS: readonly RenderClass[] = ['grass', 'park', 'pitch'];
+/** From how much of all grass its line says so. */
+const PARTLY = 0.2;
+/** Its color once `dry` of all grass is straw: green, straw, or what the two make from afar. */
+function grassy(cls: RenderClass, hex: number, dry: number): string {
+  const share = Math.min(1, 1.4 * dry * driesHow(cls));
+  const [green, straw] = [inked(STUFFS[cls]!, hex), inked(Stuff.straw, hex)];
+  const mixed = [16, 8, 0].reduce((out, shift) => {
+    const [a, b] = [(green >> shift) & 255, (straw >> shift) & 255];
+    return out * 256 + Math.round(a + (b - a) * share);
+  }, 0);
+  return `#${mixed.toString(16).padStart(6, '0')}`;
+}
 
 /**
  * Street vendors (life/simulate.ts `Stall`) aren't a map class of their own (their carts are
@@ -208,6 +226,8 @@ const LEAVES = '#7fc24b';
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
 const MIST = '#99a6b5';
+/** A roof and a street in a cloud's shadow (shaders/drawings/clouds.ts `SHADED`). */
+const CLOUDED = '#69748f';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -314,6 +334,7 @@ export function legendEntries(
   /** How much ground a character covers, m, but for its rounding to a screen's pixels (in-view.ts). */
   const meters = characterMeters(camera);
   const thing = (hex: number) => css(Stuff.thing, hex);
+  const dry = inView?.dry ?? 0;
   const onScreen = present && new Set(present);
   const has = (what: Seen) => !inView || inView.seen.includes(what) || focused === `life:${what}`;
   const room = (what: 'standing' | 'kerbs' | 'arrows' | 'awnings', seen: Seen) =>
@@ -346,7 +367,9 @@ export function legendEntries(
     const label =
       canonical === 'farmland' && riceCalendar
         ? 'Farmland (illustrative rice stages)'
-        : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
+        : canonical === 'grass' && dry >= PARTLY
+          ? 'Grass, partly dry'
+          : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
     const existing = byId.get(id);
     if (existing) {
       existing.classes.push(...presentMembers);
@@ -357,7 +380,9 @@ export function legendEntries(
         classes: isCellClass(cls) ? presentMembers : [cls],
         label,
         glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far, meters),
-        color: css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
+        color: GRASS.includes(cls)
+          ? grassy(cls, style.color, dry)
+          : css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
       });
   }
   const entries = [...byId.values()];
@@ -366,6 +391,22 @@ export function legendEntries(
     const people = entries.findIndex((e) => e.id === 'life:people');
     entries.splice(people < 0 ? entries.length : people + 1, 0, vendorsEntry(theme, far));
   }
+  if (inView?.blooms?.length)
+    entries.push({
+      id: 'info:blooms',
+      classes: [],
+      label: `In flower: ${inView.blooms.map(({ name }) => name).join(', ')} (illustrative)`,
+      glyphs: '*%&@',
+      color: thing(inView.blooms[0]!.color),
+    });
+  if (inView && has('weeds'))
+    entries.push({
+      id: 'info:weeds',
+      classes: [],
+      label: 'Dry weeds on open ground (illustrative)',
+      glyphs: ground(Stuff.straw),
+      color: css(Stuff.straw, theme.styles.grass!.color),
+    });
   if (inView && has('plants'))
     entries.push({
       id: 'info:plants',
@@ -531,6 +572,14 @@ export function legendEntries(
       label: 'Mist (simulated)',
       glyphs: '(-~=)',
       color: MIST,
+    });
+  if (inView && has('clouds'))
+    simulated({
+      id: 'info:clouds',
+      classes: [],
+      label: 'Cloud shadows (simulated)',
+      glyphs: '=#:.',
+      color: CLOUDED,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.

@@ -3,6 +3,7 @@ import {
   eventOccurrence,
   eventTime,
   SPEECH_ZOOM,
+  type ClimateConfig,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type Tour,
@@ -45,6 +46,12 @@ const seasons: RuntimeSeasonConfig[] = [
     window: { from: { month: 12, day: 1 }, to: { month: 12, day: 31 } },
   },
 ];
+const climate: ClimateConfig = {
+  wind: [],
+  default: { from: 90, strength: 'breeze' },
+  source: 'Synthetic',
+  rivers: { level: [1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 1], source: 'Synthetic' },
+};
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
@@ -88,6 +95,7 @@ const mount = async (width: number) => {
         subdivisionLabel="district"
         hasTours
         seasons={seasons}
+        climate={climate}
         dialogue={dialogue}
       />,
     );
@@ -179,7 +187,13 @@ beforeEach(() => {
     } as unknown as Atlas,
   });
   useMenuStore.setState({ open: null, coordinates: false });
-  useLifeStore.setState({ enabled: true, time: 'live', wind: 'live', season: 'auto' });
+  useLifeStore.setState({
+    enabled: true,
+    time: 'live',
+    wind: 'live',
+    season: 'auto',
+    month: undefined,
+  });
   useQualityStore.setState({ choice: 'auto' });
   useSoundStore.setState({ enabled: false });
   useSpeechStore.setState({ enabled: true, translation: null });
@@ -274,13 +288,19 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
   expect(lit()).toBe(true);
 });
 
-it('sets the time, wind, season and quality in one click, and flips each toggle', async () => {
+it('sets the time, wind, month, season and quality in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
   act(() => radio('Time', '12:00').click());
   act(() => radio('Wind', 'Storm').click());
+  act(() => radio('Month', 'Apr').click());
   act(() => radio('Season', 'Winter').click());
   act(() => radio('Quality', 'Low').click());
-  expect(useLifeStore.getState()).toMatchObject({ time: 'noon', wind: 'storm', season: 'winter' });
+  expect(useLifeStore.getState()).toMatchObject({
+    time: 'noon',
+    wind: 'storm',
+    month: 4,
+    season: 'winter',
+  });
   expect(useQualityStore.getState().choice).toBe('low');
   expect(radio('Time', '12:00').checked).toBe(true);
   expect(radio('Time', 'Live').checked).toBe(false);
@@ -461,15 +481,16 @@ it('while closed, says what is not live and takes it all back in one click', asy
   const status = () =>
     [...container.querySelectorAll('p')].find((p) => p.textContent.startsWith('Showing'))
       ?.textContent;
-  act(() => useLifeStore.setState({ time: 'night', wind: 'storm', season: 'winter' }));
+  act(() => useLifeStore.setState({ time: 'night', wind: 'storm', month: 4, season: 'winter' }));
   expect(status()).toBeUndefined();
   click('Menu');
-  expect(status()).toBe('Showing 22:00 · wind: storm · Winter');
+  expect(status()).toBe('Showing 22:00 · wind: storm · April · Winter');
   act(() => useLifeStore.setState({ time: 'live' }));
-  expect(status()).toBe('Showing wind: storm · Winter');
+  expect(status()).toBe('Showing wind: storm · April · Winter');
   focus(button('Back to live'));
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'live', season: 'auto' });
+  expect(useLifeStore.getState().month).toBeUndefined();
   expect(status()).toBeUndefined();
   expect(document.activeElement).toBe(map);
   // What the line leaves out stays as it was chosen.
@@ -659,9 +680,14 @@ it('opens the timeline, and leaves modern things out of the years before the map
   expect(container.querySelector('select')).toBeNull();
   expect(container.textContent).toContain(note);
   expect(names()).toEqual(expect.arrayContaining(['Life', 'Sound']));
-  // Nor does the season count as something to take back.
+  // Nor does the season count as something to take back. Trees and rivers had their months then too.
   click('Menu');
   expect(names()).not.toContain('Back to live');
+  click('Menu');
+  act(() => radio('Month', 'Apr').click());
+  click('Menu');
+  expect(names()).toContain('Back to live');
+  click('Back to live');
   click('Menu');
 
   act(() => timelineControls.toStop(3));
