@@ -1044,11 +1044,13 @@ export class Narrows {
       if (!world.owns(life, m)) continue;
       const out = all || world.out(life, m);
       if (!out || (!all && !world.moves(life, m))) {
-        // In there it might face someone once it moves again. One that isn't out at all goes from
-        // near the stops too: whoever is behind it would stand there for no reason to be seen.
+        // In there it might face someone once it moves again, and just past it whoever comes out
+        // would stop on top of it. One that isn't out at all goes from before the stops too: whoever
+        // is behind it would stand there for no reason to be seen.
         const near =
           m.line === line && (where !== 'past' || t - half < stops[1 - way]! + NARROWS.look);
-        if (world.shown && (where === 'inside' || (!out && near))) hidden.push(m);
+        if (world.shown && (where === 'inside' || (near && (!out || where === 'past'))))
+          hidden.push(m);
         continue;
       }
       traffic[where][way].push({ m, t, half, v, ahead });

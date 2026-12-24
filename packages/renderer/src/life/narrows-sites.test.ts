@@ -311,6 +311,26 @@ describe('a narrow that comes and goes', () => {
     expect(placeOf(life, across).x).toBeLessThan(-22);
   });
 
+  it('lets nobody pile up just past it, where everyone stands still, to be in the way later', () => {
+    const { world, life } = street({ width: 7, ends: [-290, 290] });
+    const [all, near] = [view(-290, 200), view(-290, -66)];
+    world.updateView(all);
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    // Some 8 m past the stop for those who come out.
+    world.updateView(near);
+    const cars = [-40, -60, -80].map((at) => driver(life, 'car', at, 1));
+    life.movers.push(...cars);
+    for (let i = 0; i < 40 * 12; i++) stepStreet(world, 1 / 12, near.bounds);
+    expect(life.movers).toEqual([]);
+    const both = [driver(life, 'car', -60, 1), driver(life, 'jeepney', 80, -1)] as const;
+    life.movers.push(...both);
+    world.updateView(all);
+    for (let i = 0; i < 40 * 12; i++) stepStreet(world, 1 / 12, all.bounds);
+    expect(placeOf(life, both[0]).x).toBeGreaterThan(30);
+    expect(placeOf(life, both[1]).x).toBeLessThan(-30);
+  });
+
   it('stays while the tiles change under it, and so does everyone by it', () => {
     const { world } = street({});
     world.updateView(view(-200, 200));
