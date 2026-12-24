@@ -73,7 +73,7 @@ describe('the police, in the line on the wrong side of it', () => {
         .filter(({ m, along }) => m.kind === 'vehicle' && along < -8 && along > -90);
       return line.sort((a, b) => a.along - b.along)[0]?.m;
     };
-    vi.spyOn(service, 'send').mockImplementation((order) =>
+    const sent = vi.spyOn(service, 'send').mockImplementation((order) =>
       order.craft !== 'police'
         ? send(order)
         : {
@@ -88,7 +88,7 @@ describe('the police, in the line on the wrong side of it', () => {
     );
     const story = new Story(t),
       past = new Set<Mover>();
-    const { time } = story.until(() => vi.mocked(service.send).mock.calls.at(-1)?.[0].craft === 'police'); // prettier-ignore
+    const { time } = story.until(() => sent.mock.calls.at(-1)?.[0].craft === 'police'); // prettier-ignore
     const { street } = t.scene()!;
     const passes = () => {
       for (const m of street.place.life.movers)

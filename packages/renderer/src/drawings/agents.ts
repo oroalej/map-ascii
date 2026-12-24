@@ -47,7 +47,7 @@ import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { BRANCH, branchColors, branchStamp } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
-import { asides, BESIDE, type Beside } from './beside';
+import { asides, BESIDE, stepOut, type Beside } from './beside';
 import { coverUniforms } from './cover';
 import {
   CROWN,
@@ -722,6 +722,10 @@ const owners: number[] = [];
 /** The frame's vehicles, and which of the instances each is. */
 const abreast: Beside[] = [];
 const vehicles: number[] = [];
+/** Those on foot who are there for a while: whose they are, and which instances of the frame's they are. */
+const folk: { id: number; from: number; end: number }[] = [];
+/** The steam of damaged cars. */
+const vapor: number[] = [];
 /** What birds are drawn after. */
 const OVER_ALL = 1 << 12;
 /**
@@ -794,7 +798,7 @@ function layOut(
   const paints = Array.from({ length: PAINT_COUNT }, (_, i) => vivid(colors, i * 3));
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
-  count = abreast.length = vehicles.length = 0;
+  count = abreast.length = vehicles.length = folk.length = vapor.length = 0;
   const parasols = parasolsOn(targets);
   parasols.clear();
   let flags = 0,
@@ -1961,7 +1965,9 @@ function layOut(
     const put = (marks: readonly Colored[], ahead: number, glows: boolean) => {
       for (const { glyph, col, row, color } of marks) {
         flags = CellBit.bird;
+        const from = count;
         mark(glyph, x + fx * ahead + col * box[0], y + fy * ahead + row * box[1], color, glows);
+        if (!glows && count > from) vapor.push(from);
       }
     };
     body = false;
@@ -2364,7 +2370,12 @@ function layOut(
     else if (kind === 'dog' || kind === 'cat') pet(agent, kind, x, y);
     else if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
     else if (agent.kite) kite(agent.kite, x, y, paint);
-    else people(agent, x, y);
+    else {
+      const id = agent.inspectionId ?? agent.drawSeed,
+        from = count;
+      people(agent, x, y);
+      if (agent.stays && !measured && id !== undefined && glides && count > from) folk.push({ id, from, end: count }); // prettier-ignore
+    }
     if (agent.dropped) {
       const [scoop, ...colors] = SERVED.cone;
       const of = Math.floor(ownOf(whoIs(agent, agent.people![0]!, 0), 8) * colors.length);
@@ -2639,15 +2650,12 @@ function layOut(
  */
 function stepAside(box: readonly [number, number], time: number) {
   const by = asides(abreast, box);
-  const at = new Map<number, Aside>();
-  for (const [i, one] of vehicles.entries()) {
-    const owner = owners[one]!;
-    if (owner < 0 || abreast[i]!.stands) continue;
-    const [x, y] = [by[i * 2]!, by[i * 2 + 1]!];
-    let now = moved.get(owner);
+  /** How far one is moved by now, on its way to where it is to be. */
+  const eased = (id: number, x: number, y: number): Aside | undefined => {
+    let now = moved.get(id);
     if (!now) {
-      if (!x && !y) continue;
-      moved.set(owner, (now = { x, y, time, frame: frames }));
+      if (!x && !y) return;
+      moved.set(id, (now = { x, y, time, frame: frames }));
     }
     // Whoever has just come into view is where it should be, and so is everybody where nothing moves.
     const seconds = now.frame < frames - 1 || !time ? Infinity : Math.max(0, time - now.time);
@@ -2656,17 +2664,35 @@ function stepAside(box: readonly [number, number], time: number) {
     now.y += (y - now.y) * share;
     now.time = time;
     now.frame = frames;
-    if (!x && !y && Math.hypot(now.x, now.y) < 0.5) moved.delete(owner);
-    else at.set(owner, now);
-  }
-  if (!at.size) return;
-  for (let one = 0; one < count; one++) {
-    const aside = at.get(owners[one]!);
-    if (!aside) continue;
+    if (x || y || Math.hypot(now.x, now.y) >= 0.5) return now;
+    moved.delete(id);
+    return;
+  };
+  const shift = (one: number, aside: Aside) => {
     const [x, y] = [Math.round(aside.x) / box[0], Math.round(aside.y) / box[1]];
     list[one * STRIDE]! += x;
     list[one * STRIDE + 1]! += y;
     casters.shift(one, x, y);
+  };
+  const at = new Map<number, Aside>();
+  for (const [i, one] of vehicles.entries()) {
+    const owner = owners[one]!;
+    if (owner < 0 || abreast[i]!.stands) continue;
+    const now = eased(owner, by[i * 2]!, by[i * 2 + 1]!);
+    if (now) at.set(owner, now);
+    abreast[i]!.x += now ? Math.round(now.x) : 0;
+    abreast[i]!.y += now ? Math.round(now.y) : 0;
+  }
+  if (at.size)
+    for (let one = 0; one < count; one++) {
+      const aside = at.get(owners[one]!);
+      if (aside) shift(one, aside);
+    }
+  for (const { id, from, end } of folk) {
+    const place = from * STRIDE;
+    const who = { stamp: drawn[from]!, x: list[place]! * box[0], y: list[place + 1]! * box[1] };
+    const now = eased(id, ...stepOut(who, abreast, box));
+    for (let one = from; now && one < end; one++) shift(one, now);
   }
 }
 
@@ -2745,6 +2771,7 @@ function shown(slots: readonly [number, number]) {
   const gone = new Set<number>(),
     over = new Set<number>();
   const front = Array.from(order.subarray(0, count), (at) => at % 65536).reverse();
+  const apart = new Set(folk.map(({ from }) => from));
   /** Each character of an instance that is on the screen, by its place there. */
   const each = (one: number, visit: (place: number) => void) => {
     const { cols, rows, cells } = drawn[one]!;
@@ -2767,8 +2794,10 @@ function shown(slots: readonly [number, number]) {
         const who = [drawn[one]!, col, row, slots] as const;
         const [c, r] = [col + (cols >> 1), row + (rows >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
-        // A vehicle beside another one is told from it without a margin (glide.ts `hide`).
-        const least = vehicles && !stands[one] && flags & CellBit.vehicle ? 2 : 1;
+        // A vehicle beside another one is told from it without a margin (glide.ts `hide`), and so
+        // are those who stand together for a while.
+        const rolls = vehicles && !stands[one] && flags & CellBit.vehicle;
+        const least = rolls || apart.has(one) ? 2 : 1;
         if (under || covered(...who, least) >= 0.5) {
           gone.add(one);
           continue;
@@ -2780,6 +2809,20 @@ function shown(slots: readonly [number, number]) {
       } else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
     }
   }
+  // It is over everybody, but for those who are there for a while.
+  const middle = (one: number, i: 0 | 1) =>
+    list[one * STRIDE + i]! + list[one * STRIDE + 4 + i]! / 2;
+  for (const one of vapor)
+    if (
+      folk.some(
+        ({ from }) =>
+          !gone.has(from) &&
+          Math.abs(middle(one, 0) - middle(from, 0)) < 1 &&
+          Math.abs(middle(one, 1) - middle(from, 1)) < 1,
+      )
+    )
+      // prettier-ignore
+      gone.add(one);
   const kept = front.filter((one) => !gone.has(one)).reverse();
   return { gone, kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }

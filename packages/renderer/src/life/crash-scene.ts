@@ -62,6 +62,8 @@ export const SCENE = {
   passes: { most: 4, picksUp: 1, slows: 1.3 },
   reverses: { most: 1.9, picksUp: 0.6, slows: 0.7 },
   leaves: { most: 4.2, picksUp: 1.1, slows: 2, ends: 3.6 },
+  /** So far beyond the fence, m, next to the street, those wait who took part in it. */
+  verge: 0.25,
   /** The bed takes so long out or back, s, and the winch pulls so fast, m/s. */
   bed: 4.5,
   winch: 0.55,
@@ -147,6 +149,8 @@ export class CrashScene {
   private readonly lane: number;
   private readonly inner: number;
   private readonly curb: number;
+  /** Where those who took part wait, beside the street. */
+  private readonly verge: number;
 
   constructor(
     private readonly world: SceneWorld,
@@ -167,6 +171,7 @@ export class CrashScene {
     this.bump = new Bump(pair, notices);
     this.inner = fence.across[0];
     this.curb = fence.across[1];
+    this.verge = this.curb + SCENE.verge;
     this.lane = street.lane('car', 0);
     this.run(this.story());
     this.fenceOff();
@@ -341,10 +346,10 @@ export class CrashScene {
   private gathers() {
     const { street, seed, curb, world } = this,
       count = 3 + Math.floor(sample(seed, 1, 5) * 3);
-    const places = [-3.4, 2.6, -7.2, 5.8, -0.6].slice(0, count).map((along, k) =>
+    const places = [-1.6, 5.2, -8, 7.2, 1.7].slice(0, count).map((along, k) =>
       street.inTile({
         along: along + 0.8 * sample(seed, k, 9),
-        right: curb + 0.9 + 0.9 * sample(seed, k, 10),
+        right: curb + 1.2 + 0.8 * sample(seed, k, 10),
       }),
     );
     const sight = street.inTile({ along: 0, right: this.lane });
@@ -473,13 +478,15 @@ export class CrashScene {
     this.people = this.people.filter((other) => other !== one);
   }
 
-  /** They meet at the bumper, are upset, find that nobody is hurt, and call the police. */
+  /**
+   * They meet where nobody drives, out of the steam and so far apart that both can be seen, are upset,
+   * and call the police.
+   */
   private *quarrel(first: Someone, second: Someone): Wait {
     const { lead, rear } = this,
-      beside = Math.min(this.door(lead).right, this.door(rear).right) - 0.02,
       at = lead.tail;
-    this.run(this.goes(first, { along: at + 0.75, right: beside }));
-    yield* this.goes(second, { along: at - 0.75, right: beside });
+    this.run(this.toTheCurb(lead, first, at + 3.2));
+    yield* this.toTheCurb(rear, second, at + 0.9);
     yield* this.until(() => !first.way.length, 6);
     first.looksAt(rear.stand);
     second.looksAt(lead.stand);
@@ -501,20 +508,20 @@ export class CrashScene {
     delete second.pose;
     first.work = 'phone';
     this.bubble(first, 'call');
-    // They wait where nobody drives.
+    // And then they wait.
     yield* this.wait(0.8);
-    this.run(this.toTheCurb(rear, second, -1.4));
+    this.run(this.goes(second, { along: -3.6, right: this.verge }));
     yield* this.wait(3.6);
     delete first.work;
-    this.run(this.toTheCurb(lead, first, 0.6));
+    this.run(this.goes(first, { along: 2.2, right: this.verge }));
   }
   /** Round the free end of their vehicle to the side of the street. */
   private *toTheCurb(car: Car, one: Someone, along: number): Task {
     const front = car === this.lead,
       round = front ? car.nose + 0.7 : car.tail - 0.7,
       { right } = one.at,
-      curb = this.curb - 0.35;
-    yield* this.goes(one, { along: round, right }, { along: round, right: curb }, { along, right: curb }); // prettier-ignore
+      { verge } = this;
+    yield* this.goes(one, { along: round, right }, { along: round, right: verge }, { along, right: verge }); // prettier-ignore
     one.faces = -Math.PI / 2;
   }
   /** Back from the side of the street to the wheel. */
@@ -699,7 +706,7 @@ export class CrashScene {
   // The police ----------------------------------------------------------------------------------
 
   private *policeAtWork(police: Car, first: Someone, second: Someone): Wait {
-    const { lead, rear, curb, seed } = this;
+    const { lead, rear, seed } = this;
     yield* this.stopsAskew(police);
     police.off = true;
     this.against = undefined;
@@ -726,7 +733,7 @@ export class CrashScene {
     this.run(this.truckComes(truck));
 
     // One of them hears what the two have to say.
-    yield* this.goes(notes, { along: -3.4, right: curb - 0.4 });
+    yield* this.goes(notes, { along: -5.9, right: this.verge });
     notes.looksAt(second.at);
     second.looksAt(notes.at);
     notes.work = 'note';
@@ -956,7 +963,7 @@ export class CrashScene {
     yield* this.drivesOff(truck);
   }
   private *guides(one: Someone, truck: Car): Task {
-    yield* this.goes(one, { along: 1.6, right: this.curb - 0.35 });
+    yield* this.goes(one, { along: 1.6, right: this.verge });
     if (!truck.backs) return;
     one.looksAt(truck.stand);
     one.work = 'go';
@@ -1029,7 +1036,7 @@ export class CrashScene {
     this.gathering?.leave();
     this.gathering = undefined;
     const door = this.door(police, -1);
-    this.run(this.goes(notes, { along: police.tail + 0.5, right: this.curb - 0.3 }, { along: door.along + 0.6, right: this.curb - 0.3 }, door)); // prettier-ignore
+    this.run(this.goes(notes, { along: police.tail + 0.5, right: this.verge }, { along: door.along + 0.6, right: this.verge }, door)); // prettier-ignore
     yield* this.wait(SCENE.bubble);
     delete traffic.work;
     yield* this.goes(traffic, this.door(police, 1));

@@ -754,6 +754,23 @@ it('keeps whoever stands beside a damaged car there while its hazard lamps blink
     }
 });
 
+it('shows both drivers beside their cars, also in the steam and right next to each other', () => {
+  glide();
+  const crash = (end: 'tail' | 'nose') => ({ end, since: 9, steam: 1 });
+  for (const zoom of [18.6, 19, 19.4, 20])
+    for (let x = -4; x <= 3; x += 0.2) {
+      const them = [
+        car(2.2, 0, { wreck: crash('tail'), inspectionId: 1 }),
+        car(-2.2, 0, { wreck: crash('nose'), inspectionId: 2 }),
+        ...[x, x + 2.4].map((x, i) => agent(x, 1.5, { stays: true, inspectionId: 3 + i })),
+      ];
+      const people = draw(frameOf(them, { camera: { ...camera, zoom } }, { time: 5 })).filter(({ flags }) => flags & Flag.whole && !(flags & CellBit.vehicle)); // prettier-ignore
+      expect(people.length, `${zoom} ${x.toFixed(1)}`).toBe(2);
+      // Where they are more than one character, a vehicle may be in front of some of them.
+      if (zoom <= 19) expect(people.some(({ hidden }) => hidden)).toBe(false);
+    }
+});
+
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
 const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
