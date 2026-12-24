@@ -84,7 +84,7 @@ function crownOf({ kindAt }: TouchedGround) {
   const radius = ends.reduce((sum, [x, y]) => sum + Math.hypot(x - east, y - south), 0) / 8;
   return { east, south, radius: Math.max(CROWN.step, radius) };
 }
-type Crown = ReturnType<typeof crownOf>;
+export type Crown = ReturnType<typeof crownOf>;
 /** One thing that comes out of it, and until when, s. */
 type Part = { until: number; draw: (pen: Pen) => void };
 

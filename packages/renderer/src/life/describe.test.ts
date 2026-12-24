@@ -115,3 +115,7 @@ it('bounds checks frame-local ownership', () => {
   ] as [number, number][])
     expect(agentAt(owners, 2, 2, agents, point)).toBeNull();
 });
+it('says what somebody is like', () => {
+  expect(describeAgent({ ...person, trait: 'joker' })).toBe('Person, a joker (simulated)');
+  expect(describeAgent({ ...person, trait: 'shy' })).toBe('Person, shy (simulated)');
+});

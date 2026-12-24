@@ -64,7 +64,9 @@ const PLATE = 2.4;
 
 /** How fast waves go, of a gust's speed, and the water in the streets, which houses shelter. */
 const WAVES = 0.1;
-const CREEP = 0.03;
+const CREEP = 0.05;
+/** From afar, where no wave is to be seen, the light on that: patches of some 22 m (life/sky.ts `wrap`). */
+const GLINTS = { pace: 0.3, cells: 364 } as const;
 
 /**
  * Water that stands in the streets after long rain (life/flood.ts), by how deep it is, m: what lies
@@ -258,8 +260,8 @@ int leaping(vec2 mid, ivec2 at) {
   return since > 0.0 || leap.y != 0.0 || abs(ahead) > 1.0 ? -1 : ahead < 0.0 ? '~' : ahead == 0.0 ? '0' : leap.w > 0.0 ? '>' : '<';
 }
 // Where on the water this is, which the wind carries in rows, each at a pace of its own.
-ivec2 afloat(ivec2 at, float pace) {
-  vec2 carried = u_gustOffset * pace * u_perMeter / u_box;
+ivec2 afloat(ivec2 at) {
+  vec2 carried = u_gustOffset * ${WAVES} * u_perMeter / u_box;
   int row = at.y - int(floor(carried.y + float(cellHash(ivec2(at.x >> 4, 78)) & 255u) / 256.0));
   uint own = cellHash(ivec2(row, 77));
   float along = float(at.x) - carried.x * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u);
@@ -267,12 +269,19 @@ ivec2 afloat(ivec2 at, float pace) {
 }
 // Waves are short runs in those rows.
 uint waveAt(ivec2 at) { return cellHash(ivec2(int(floor(float(at.x) / 5.0)), at.y)); }
-float runAt(ivec2 at) { return float(waveAt(afloat(at, ${WAVES})) & 255u) / 255.0; }
+float runAt(ivec2 at) { return float(waveAt(afloat(at)) & 255u) / 255.0; }
+// And on that between the houses. It runs along its rows only: where a patch of it is so small, one
+// that takes a step down would be seen to jump.
+ivec2 adrift(ivec2 at) {
+  vec2 carried = u_gustOffset * ${CREEP} * u_perMeter / u_box.x;
+  uint own = cellHash(ivec2(at.y, 77));
+  return ivec2(int(floor(float(at.x) - (carried.x - 0.5 * carried.y) * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u))), at.y);
+}
 // A flood so deep, m: muddy, and all of one piece, but broken up along its shore. The deeper the
 // darker and the calmer, with the sky on some of its waves, and a leaf or a slipper here and there.
 // Beside the street it is thinner, so that one still sees where the street is. -1: what is under it.
 int muddy(float deep, bool street, bool band, ivec2 at, float dice, out vec3 ink) {
-  ivec2 on = afloat(at, ${CREEP});
+  ivec2 on = adrift(at);
   // By night there is no sky to light it, only lamps.
   vec3 lit = clamp(0.4 + 4.0 * light, 0.5, 1.2) * (!street ? 0.5 : band ? 1.25 : 1.0) * mix(vec3(1.0), vec3(0.62, 0.66, 0.8), u_lamps);
   uint wave = waveAt(on);
@@ -401,7 +410,8 @@ void main() {
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
   vec2 across = vec2(1.0, 0.0);
-  if (flood <= 0.0 && paved && u_wet > 0.0) {
+  // Where the edge of a flood is broken up they show too: they are there before it and after it.
+  if (flood < ${float(UNDER.shore)} && paved && u_wet > 0.0) {
     // Under a little cloud it stands higher, or a round between two hollows would stay dry. There are
     // fewer where a street is a band, which they would cut to pieces.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
@@ -478,8 +488,8 @@ void main() {
     }
   }
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
-  // Under water there is no mud to be seen, but right at its edge.
-  if (glyph < 0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
+  // Under water there is no mud to be seen, but right at its edge, nor in a puddle until that has dried.
+  if (glyph < 0 && puddle <= 0.0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   if (glyph >= 0) {
     blades = false;
     puddle = -1.0;
@@ -1043,6 +1053,7 @@ export const farFragment = letters(
     /* glsl */ `
 flat in vec4 v_ends;
 flat in int v_rank;
+uniform vec2 u_gustOffset;
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
   float span = length(way);
@@ -1060,9 +1071,12 @@ void main() {
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
   if ((glyph < 0 && !wide) || sparked(seen)) discard;
   vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
-  if (floodAt(metersAt(mid)).x > ${float(UNDER.line)}) {
-    glyph = '~';
-    ink = ${MUD.line};
+  vec2 meters = metersAt(mid);
+  if (floodAt(meters).x > ${float(UNDER.line)}) {
+    // It lies there in the light, which wanders over it with the wind.
+    float sky = skyNoise(meters - u_gustOffset * ${GLINTS.pace}, ${GLINTS.cells}, 93u);
+    glyph = sky > 0.36 ? '~' : '-';
+    ink = ${MUD.line} * (0.62 + 0.55 * sky);
   } else if (glyph < 0) discard;
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }

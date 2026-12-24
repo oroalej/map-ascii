@@ -21,6 +21,8 @@ export type CueConfig<C> = {
   /** One that answers the visitor, which goes before all others, however close to them. */
   first?(this: void, cue: C): boolean;
   spread?: number;
+  /** What else the page needs to know of whoever it is over. */
+  tell?(this: void, agent: VisibleAgent, cue: C): C;
   kind: 'speech' | 'emoji';
 };
 export type CueFrame = LifeSurfaceFrame & {
@@ -143,7 +145,7 @@ export class CueController<C extends { id: string }> {
         at = (row * targets.cols + col) * 4;
       out.push({
         key: `${frame.geometry}/${this.config.key(cue)}`,
-        cue: { ...cue, point },
+        cue: { ...(this.config.tell?.(agent, cue) ?? cue), point },
         col,
         row,
         cls: unpackGlyph(frame.life[at]!, frame.life[at + 1]!).cls,

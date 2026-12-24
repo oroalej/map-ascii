@@ -336,7 +336,7 @@ describe('what they do when it goes otherwise', () => {
         callOut: (_, at) => ({ at, doors, leadsTo: () => true }),
         send: (outing) => {
           const { x, y } = outing.stops[0]!.to;
-          const how: OutingState = { state: 'there', stop: 0, x, y, hx: 1, hy: 0, bag: false, out: true }; // prettier-ignore
+          const how: OutingState = { state: 'there', stop: 0, x, y, hx: 1, hy: 0, bag: false, out: true, pulls: 0 }; // prettier-ignore
           outs.push({ outing, how });
           return how;
         },

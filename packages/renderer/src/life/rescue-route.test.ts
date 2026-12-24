@@ -103,3 +103,13 @@ it('tells where a boat is so far along it', () => {
   expect(placeOn(channel, -5)).toMatchObject({ x: channel[0]!.x, y: channel[0]!.y });
   expect(placeOn(channel, 1e3).y).toBeCloseTo(channel.at(-1)!.y, 3);
 });
+
+it('turns all along a bend, so that a boat at the curb goes round it without a jump', () => {
+  const channel = wayIn([{ points: [[0, 0], [60, 0], [110, 25]] }])!; // prettier-ignore
+  const curb = (at: number) => {
+    const { x, y, heading } = placeOn(channel, at);
+    return { x: x - 2 * heading.y, y: y + 2 * heading.x };
+  };
+  for (let at = 0; at + 0.1 < lengthOf(channel); at += 0.1)
+    expect(far(curb(at), curb(at + 0.1))).toBeLessThan(0.17);
+});

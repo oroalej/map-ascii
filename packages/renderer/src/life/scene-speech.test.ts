@@ -252,6 +252,22 @@ describe('scene-owned dialogue', () => {
     f.scenes.step(0.1, false);
     expect(f.scenes.size).toBe(0);
   });
+  it('gives each turn as long as its words take, or as the service leaves', () => {
+    for (const [remaining, turn] of [
+      [20, 2.4],
+      [4.2, 2],
+    ] as const) {
+      const f = fixture({ ...vendor, seconds: 2.4 });
+      f.scene.remaining = remaining;
+      expect(f.scenes.admit(f.scene, 12)).toBe(true);
+      f.scenes.step(turn - 0.1, true);
+      expect(f.scenes.speech(f.a)).toMatchObject({ line: 0 });
+      f.scenes.step(0.2, true);
+      expect(f.scenes.speech(f.b)).toMatchObject({ line: 1 });
+      f.scenes.step(turn, true);
+      expect(f.scenes.size).toBe(0);
+    }
+  });
   it('does not stretch short services or exceed shared capacity', () => {
     const f = fixture();
     expect(f.scenes.admit({ ...f.scene, remaining: 2.9 }, 12)).toBe(false);

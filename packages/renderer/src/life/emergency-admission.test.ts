@@ -4,6 +4,7 @@ import { dispatchFixture, emergencyMovers } from './testing/emergency-replay';
 import { emergencyConfig } from './testing/emergency';
 import { tileToLngLat } from '../raster/geometry';
 import { outsideView } from './births';
+import { activityLevels } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld } from './simulate';
 import { left, right, continuityMover } from './testing/continuity';
@@ -129,4 +130,33 @@ it('admits from the viewport edges even when a two-tile view is wider than 800 m
   expect(outsideView(owners[0]!.life, owners[0]!.life.birthBodies(owners[0]!.m), view, 12)).toBe(
     true,
   );
+});
+
+it('leaves nobody in the way whose hour it is not, in a storm or for the line crew', () => {
+  const passes = (windPreset: 'storm' | 'breeze', crew = false) => {
+    const { world, life, view } = dispatchFixture({
+      source: 'fixture',
+      fire: emergencyConfig.fire,
+    });
+    const car = (x: number, rank: number) => {
+      const m = continuityMover(life, x);
+      Object.assign(m, { d: x - 200, rank, routing: { seed: 1, turns: 0 } });
+      life.movers.push(m);
+      return m;
+    };
+    const [m, asleep] = [car(1700, 0), car(1700 + 30 * life.perMeter, 1)];
+    if (crew)
+      world.service.send({ ...{ id: 'line', craft: 'linetruck', paint: 0, seed: 1, soon: true }, next: () => 'on' }); // prettier-ignore
+    for (let i = 0; i < 150; i++) {
+      world.visible(18, activityLevels(0), tileToLngLat(life.tile, { x: 2100, y: 2000 }));
+      world.step(0.1, undefined, 18, view.bounds, undefined, {
+        rain: 1,
+        minutes: 1320,
+        windPreset,
+      });
+    }
+    return m.x > asleep.x + 10 * life.perMeter;
+  };
+  expect(passes('storm')).toBe(true);
+  expect(passes('breeze', true)).toBe(true);
 });

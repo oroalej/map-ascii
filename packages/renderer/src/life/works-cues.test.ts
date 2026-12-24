@@ -62,6 +62,17 @@ describe('what people at the street works say', () => {
     const faces = bubbles(cuesOf([]), WORKS_MOMENTS[moment]);
     expect(faces.length).toBeGreaterThan(0);
     expect(faces.every(({ who }) => who.emoji)).toBe(true);
+    // Words for just any 👍 would not fit what they remark on.
+    const fits = ['halt', 'thumbs', 'sorry', 'wave'];
+    for (const { what, who } of faces) if (fits.includes(what)) expect(who.emoji!.wordless).toBe(true); // prettier-ignore
+    if (moment === 'pouring') expect(faces.some(({ who }) => !who.emoji!.wordless)).toBe(true);
+  });
+
+  it('shows words for as long as they take to read', () => {
+    const slow = cuesOf([{ id: 'slow', kind: 'cheer', turns: 1, seconds: 4, conditions: { works: 'train-coming' } }]); // prettier-ignore
+    const said = bubbles(slow, WORKS_MOMENTS['train-coming']).filter(({ what }) => what === 'slow');
+    expect(said.length).toBeGreaterThan(0);
+    for (const { from, to } of said) expect(to - from).toBeGreaterThan(3.8);
   });
 
   it.each(MOMENTS)('is one bubble at a time, with quiet in between: %s', (moment) => {
@@ -105,6 +116,12 @@ describe('what people at the street works say', () => {
     expect(later.agents[0]).not.toHaveProperty('emoji');
   });
 
+  it('is not that they are nearly done while the roller comes in and nobody works yet', () => {
+    const roller = thing(9, { kind: 'vehicle', vehicle: 'roller' });
+    const all = bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1), roller]));
+    expect(whats(all)).not.toContain('nearly-done');
+  });
+
   it('is about a train before it is there, and then children only wave', () => {
     const comes = 12;
     const all = bubbles(cuesOf(), (clock) =>
@@ -146,8 +163,10 @@ describe('what people at the street works say', () => {
     const faces = bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'dig')]), 900);
     for (const [i, { from }] of faces.entries())
       if (i) expect(from - faces[i - 1]!.from).toBeGreaterThan(WORKS_CUES.still - 0.05);
-    // Whoever only stands there on a fair day has nothing to show for it.
-    expect(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'lean')]))).toEqual([]);
+    // Whoever only stands there has time for the small things of an ordinary day.
+    const leans = whats(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'lean')]), 900));
+    expect(leans).toContain('phone');
+    expect(leans).not.toContain('working');
   });
 });
 
@@ -257,6 +276,16 @@ describe('when they keep quiet', () => {
       bubbles(cuesOf(), neighbor({ stands }), 60).filter(({ what }) => news.includes(what));
     expect(says()[0]!.from).toBe(0);
     expect(says(0)).toEqual([]);
+  });
+
+  it('is thanks from one of the crew who takes a bag to the truck, not that they are late', () => {
+    const { agent, ...one } = sent(worker(1, undefined, { ahead: [0, 0] }), { bag: true });
+    const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+    const carries = (clock: number) =>
+      frameOf(clock, [], [{ ...one, agent: { ...agent } }], {}, [truck]);
+    const said = whats(bubbles(cuesOf(), carries));
+    expect(said).toContain('bag-taken');
+    for (const what of news) expect(said).not.toContain(what);
   });
 
   it('is outside of the view, and where nobody works', () => {

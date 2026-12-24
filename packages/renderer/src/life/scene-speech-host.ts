@@ -6,14 +6,46 @@ import { MOMENTS, type MomentAnchor } from './moments';
 import { inTile } from './geometry';
 import { SceneSpeech, type SceneSpeaker } from './scene-speech';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
-import { DIALOGUE_WEATHER, type DialogueAct, type DialogueProfile } from '@atlas/shared';
-import { makeDialogueContext } from './dialogue';
+import { DIALOGUE_WEATHER, traitOf, type DialogueAct, type DialogueProfile } from '@atlas/shared';
+import { dialogueDay, makeDialogueContext } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
+
+/** What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. */
+export const ASKED: readonly DialogueProfile[] = ['greeting', 'noticed', 'character', 'times'];
+/** What two who walk or sit together talk about. */
+const TOGETHER: readonly DialogueProfile[] = ['companion', 'chat', 'times', 'place-reaction'];
+const SEATED: readonly DialogueProfile[] = [...TOGETHER, 'weather', 'food', 'daily-plans'];
+/** How often they say something by themselves, each minute: the shy hardly ever do. */
+const talkative = (owner: Owner) => {
+  const trait = traitOf(owner.rank);
+  return trait === 'chatty' ? 0.45 : trait === 'shy' ? 0.1 : undefined;
+};
+/** What somebody says to themselves. */
+const ALONE: readonly DialogueProfile[] = [
+  'weather',
+  'food',
+  'school',
+  'daily-plans',
+  'times',
+  'character',
+  'place-reaction',
+];
+/** How often two on a bench begin to talk, each minute. */
+const SEATED_CHANCE = 0.5;
+type Owner = Mover | Gatherer;
+const speaker = (owner: Owner, member = 0): SceneSpeaker => {
+  const walker = 'kind' in owner ? owner.group![member]! : owner.walker;
+  const trait = traitOf(owner.rank, member);
+  return { owner, member, figure: walker.figure, ...(trait && { trait }) };
+};
+/** Whoever is like something in particular is participant 0, whom the lines are about (`trait`). */
+const pair = (a: SceneSpeaker, b: SceneSpeaker) => (!a.trait && b.trait ? [b, a] : [a, b]);
 
 export class SceneSpeechHost {
   readonly speech: SceneSpeech;
   private readonly enabled: boolean;
+  private readonly chats: boolean;
   private sceneCursor = 0;
   private sceneTime = 0;
   private sceneScan = MOMENTS.interval as number;
@@ -31,7 +63,7 @@ export class SceneSpeechHost {
     owner: Mover | Gatherer,
     clock: number,
     minutes: number,
-    profile: DialogueProfile = 'greeting',
+    profile: DialogueProfile | readonly DialogueProfile[] = ASKED,
     { act, lasts }: { act?: DialogueAct; lasts?: () => boolean } = {},
   ) {
     const { tile } = this;
@@ -47,11 +79,15 @@ export class SceneSpeechHost {
       {
         key: {},
         requested: true,
-        kind: profile === 'greeting' ? 'greet' : 'talk',
-        speakers: [{ owner, member: 0, figure: walker.figure }],
-        profiles: [profile],
+        speakers: [speaker(owner)],
+        profiles: [profile].flat(),
         context: {
-          ...{ minutes, rain: 0, wind: 0, figures: [walker.figure], delivery: 'utterance' },
+          minutes,
+          rain: 0,
+          wind: 0,
+          figures: [walker.figure],
+          delivery: 'utterance',
+          day: dialogueDay(this.sceneEnv),
           ...(act && { act }),
         },
         stationary: () => owner.pause > 0,
@@ -72,6 +108,7 @@ export class SceneSpeechHost {
     options: MomentOptions,
   ) {
     this.enabled = options.enabled !== false && !!options.dialogue?.some((e) => e.profile);
+    this.chats = !!options.dialogue?.some((e) => e.profile === 'chat');
     this.speech = new SceneSpeech(seed, options.dialogue ?? [], options.periods, options.memory);
   }
   clear() {
@@ -117,6 +154,7 @@ export class SceneSpeechHost {
           : 'place' in owner
             ? tile.gatherers.includes(owner) && !tile.momentHost.moments.busy(owner)
             : tile.stalls.includes(owner) && owner.open !== false);
+      const day = dialogueDay(env);
       const contextFor = (owner: Mover | Gatherer) => ({
         ...makeDialogueContext([owner], anchors, {
           perMeter: tile.perMeter,
@@ -127,7 +165,36 @@ export class SceneSpeechHost {
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,
         sunAltitude: env?.sunAltitude,
+        day,
       });
+      /** Two on the same bench talk to each other; whether these are two of them. */
+      const trySeated = (g: Gatherer, ordinary: readonly Gatherer[]) => {
+        if (!this.chats || g.behavior !== 'sit' || g.source === undefined) return false;
+        const other = ordinary.find(
+          (o) => o !== g && o.behavior === 'sit' && o.source === g.source && visible(o),
+        );
+        if (!other) return false;
+        const seated = () =>
+          visible(g) && visible(other) && (this.sceneEnv?.rain ?? 0) < MOMENTS.rain;
+        const now = env?.clock ?? this.sceneTime;
+        const { memory } = this.speech.selector;
+        if (
+          seated() &&
+          memory.ready([g, other], now) &&
+          memory.ambientAttempt(g, now, SEATED_CHANCE)
+        )
+          this.speech.admit(
+            {
+              key: keyFor(g, `seated:${Math.floor(now / MOMENTS.cooldown)}`),
+              speakers: pair(speaker(g), speaker(other)),
+              profiles: SEATED,
+              context: { ...contextFor(g), delivery: 'exchange' },
+              valid: seated,
+            },
+            MOMENTS.capacity - tile.momentHost.moments.size,
+          );
+        return true;
+      };
       const tryAmbient = (owner: Mover | Gatherer) => {
         if (
           ('seasonal' in owner && owner.seasonal) ||
@@ -146,13 +213,16 @@ export class SceneSpeechHost {
         if (!eligible()) return;
         const now = env?.clock ?? this.sceneTime;
         const memory = this.speech.selector.memory;
-        if (!memory.ambientReady([owner], now) || !memory.ambientAttempt(owner, now)) return;
-        const walker = 'kind' in owner ? owner.group![0]! : owner.walker;
+        if (
+          !memory.ambientReady([owner], now) ||
+          !memory.ambientAttempt(owner, now, talkative(owner))
+        )
+          return;
         this.speech.admit(
           {
             key: keyFor(owner, `ambient:${Math.floor(now / MOMENTS.cooldown)}`),
-            speakers: [{ owner, member: 0, figure: walker.figure }],
-            profiles: ['weather', 'food', 'school', 'daily-plans'],
+            speakers: [speaker(owner)],
+            profiles: ALONE,
             context: { ...contextFor(owner), delivery: 'utterance' },
             ambient: true,
             stationary: () => owner.pause > 0 || ('behavior' in owner && owner.behavior === 'sit'),
@@ -188,10 +258,9 @@ export class SceneSpeechHost {
         const m = pending[0];
         if (!m) return;
         const other = pending[1];
-        const speakers: SceneSpeaker[] = [{ owner: m, member: 0, figure: m.group![0]!.figure }];
-        if (m.group!.length > 1)
-          speakers.push({ owner: m, member: 1, figure: m.group![1]!.figure });
-        else if (other) speakers.push({ owner: other, member: 0, figure: other.group![0]!.figure });
+        const speakers: SceneSpeaker[] = [speaker(m)];
+        if (m.group!.length > 1) speakers.push(speaker(m, 1));
+        else if (other) speakers.push(speaker(other));
         const participants = [...new Set(speakers.map((s) => s.owner as Mover))].map((owner) => ({
           owner,
           visit: tile.scenes.visits.get(owner)!,
@@ -222,7 +291,7 @@ export class SceneSpeechHost {
         if (!m.group?.length || !visible(m)) return;
         const visit = tile.scenes.visits.get(m);
         const context = { ...contextFor(m), arrival };
-        const first: SceneSpeaker = { owner: m, member: 0, figure: m.group[0]!.figure };
+        const first = speaker(m);
         if (visit?.state === 'purchase' && visit.site.stall) {
           const vendor = visit.site.stall;
           this.speech.admit(
@@ -253,19 +322,14 @@ export class SceneSpeechHost {
               visible(person) &&
               tile.scenes.visits.get(person)?.state === visit.state,
           );
-          const second =
-            m.group.length > 1
-              ? { owner: m, member: 1, figure: m.group[1]!.figure }
-              : other
-                ? { owner: other, member: 0, figure: other.group![0]!.figure }
-                : undefined;
+          const second = m.group.length > 1 ? speaker(m, 1) : other ? speaker(other) : undefined;
           const sheltered = visit.state === 'shelter' && visit.site.covered;
           const shaded = visit.state === 'shade';
           if (!sheltered && !shaded && visit.site.kind !== 'stop' && visit.site.kind !== 'terminal')
             return;
           const state = visit.state;
-          const pair = second?.owner;
-          const pairVisit = pair && pair !== m ? tile.scenes.visits.get(pair) : visit;
+          const mate = second?.owner as Mover | undefined;
+          const mateVisit = mate && mate !== m ? tile.scenes.visits.get(mate) : visit;
           this.speech.admit(
             {
               key: keyFor(
@@ -275,17 +339,17 @@ export class SceneSpeechHost {
               speakers: second ? [first, second] : [first],
               profiles: sheltered || shaded ? ['weather'] : ['transit'],
               context: { ...context, sheltered, shaded },
-              remaining: shaded ? Math.min(visit.time, pairVisit?.time ?? visit.time) : undefined,
+              remaining: shaded ? Math.min(visit.time, mateVisit?.time ?? visit.time) : undefined,
               valid: () =>
                 visible(m) &&
-                (!pair || visible(pair)) &&
+                (!mate || visible(mate)) &&
                 tile.scenes.visits.get(m) === visit &&
                 visit.state === state &&
-                (!pair ||
-                  pair === m ||
-                  (tile.scenes.visits.get(pair) === pairVisit &&
-                    pairVisit?.state === state &&
-                    tile.scenes.visits.get(pair)?.site === visit.site)) &&
+                (!mate ||
+                  mate === m ||
+                  (tile.scenes.visits.get(mate) === mateVisit &&
+                    mateVisit?.state === state &&
+                    tile.scenes.visits.get(mate)?.site === visit.site)) &&
                 (shaded
                   ? hotAt(
                       this.sceneEnv?.minutes,
@@ -303,8 +367,8 @@ export class SceneSpeechHost {
           this.speech.admit(
             {
               key: keyFor(m, state),
-              speakers: [first, { owner: m, member: 1, figure: m.group[1]!.figure }],
-              profiles: ['companion'],
+              speakers: pair(first, speaker(m, 1)),
+              profiles: TOGETHER,
               context,
               stationary: () => m.pause > 0,
               valid: () =>
@@ -338,7 +402,10 @@ export class SceneSpeechHost {
           this.sceneBudget--;
           const index = this.sceneCursor++ % count;
           if (index < tile.movers.length) tryScene(tile.movers[index]!);
-          else tryAmbient(ordinary[index - tile.movers.length]!);
+          else {
+            const g = ordinary[index - tile.movers.length]!;
+            if (!trySeated(g, ordinary)) tryAmbient(g);
+          }
         }
       }
     }

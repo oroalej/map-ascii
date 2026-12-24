@@ -4,7 +4,13 @@
  * at a train. A crew has one bubble at a time and is quiet between two of them. Most crews are only
  * drawn (life/street-works.ts), so nobody else speaks for them, nor answers when they are clicked.
  */
-import type { DialogueChoice, DialogueWork, EmojiMood, RuntimeStreetWorks } from '@atlas/shared';
+import {
+  traitOf,
+  type DialogueChoice,
+  type DialogueWork,
+  type EmojiMood,
+  type RuntimeStreetWorks,
+} from '@atlas/shared';
 import { MERCATOR_METERS } from '../raster/tile-space';
 import { ambientPool, type EmojiCue, type EmojiMemory } from './emoji';
 import { EventTaps } from './event-taps';
@@ -18,7 +24,8 @@ import type { Gatherer, LifeEnv, VisibleAgent } from './simulate';
 import type { TapReply, TapSources, TapTarget } from './tap';
 
 export const WORKS_CUES = {
-  /** How long a bubble shows, and how long it is from one to the next of the same crew, s. */
+  /** How long a bubble shows, unless its words take longer to read or less, and how long it is from
+   * one to the next of the same crew, s. */
   lasts: 2.8,
   quiet: 8,
   /** With nothing to remark on, somebody shows how they are after so long, s. */
@@ -32,9 +39,8 @@ export const WORKS_CUES = {
   /** People at the same kind of work who are so near to each other are one crew, m; and all of those
    * round the garbage truck, of which there is one to a view. */
   crew: 45,
-  /** The truck has come for whoever is so near to it, and a bag for a collector so near, m. */
+  /** The truck has come for whoever is so near to it, m. */
   truck: 60,
-  bag: 5,
   /** They are tired in the last of their working hours, h. */
   late: 1.5,
   /** So many in view speak or show how they are, others counted, before one of a crew does not. */
@@ -126,17 +132,18 @@ const apart = ([lng, lat]: LngLat, [east, north]: LngLat) =>
   (MERCATOR_METERS / 360) * Math.hypot((east - lng) * Math.cos((lat * Math.PI) / 180), north - lat);
 const near = (a: VisibleAgent, b: VisibleAgent, m: number) => apart(placeOf(a), placeOf(b)) < m;
 
-/** The ids of the lines a city has for each moment. */
+/** The lines a city has for each moment. */
 export function worksLines(choices: readonly DialogueChoice[] = []) {
-  const lines = new Map<DialogueWork, string[]>();
-  for (const { id, kind, conditions } of choices)
-    if (kind === 'cheer' && conditions?.works)
-      lines.set(conditions.works, [...(lines.get(conditions.works) ?? []), id]);
+  const lines = new Map<DialogueWork, DialogueChoice[]>();
+  for (const choice of choices) {
+    const work = choice.kind === 'cheer' && choice.conditions?.works;
+    if (work) lines.set(work, [...(lines.get(work) ?? []), choice]);
+  }
   return lines;
 }
 
 export class WorksCues {
-  private readonly lines: ReadonlyMap<DialogueWork, readonly string[]>;
+  private readonly lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>;
   private groups: Group[] = [];
   /** Those who are only drawn, by their `drawSeed`: which sign they held when they were last seen,
    * and when it had turned. */
@@ -223,7 +230,8 @@ export class WorksCues {
         if (builds)
           yield { ...person, crew: 'site', busy, ...(work === 'rake' && { moment: 'pouring' }) };
         else {
-          const rolled = rolls.some((roller) => near(roller, agent, WORKS_CUES.crew));
+          // It also runs as it comes in, before anyone has begun.
+          const rolled = work && rolls.some((roller) => near(roller, agent, WORKS_CUES.crew));
           yield { ...person, crew: 'repair', busy, ...(rolled && { moment: 'nearly-done' }) };
         }
       }
@@ -275,12 +283,16 @@ export class WorksCues {
     const all = (news.length ? news : people).filter((one) => !moment || one.moment === moment);
     const { says, moods }: At = moment ? AT[moment] : { says: 0, moods: [] };
     const id = `works:${group.seed}:${turn}`;
-    const begin = ({ owner, agent }: Person, cue: Cue): Bubble | undefined => {
+    const begin = (
+      { owner, agent }: Person,
+      cue: Cue,
+      seconds: number = lasts,
+    ): Bubble | undefined => {
       if (!give(agent, cue, room)) return;
       if (moment) group.remarked.set(moment, clock);
       group.free = clock + quiet;
       group.idle = clock + idle[0] + (idle[1] - idle[0]) * own(5);
-      return { owner, moment, until: clock + lasts, cue };
+      return { owner, moment, until: clock + seconds, cue };
     };
 
     const line = moment && oneOf(this.lines.get(moment) ?? [], 6);
@@ -289,12 +301,12 @@ export class WorksCues {
     if (
       line &&
       speaker &&
-      !lately(group.said.get(line), again) &&
+      !lately(group.said.get(line.id), again) &&
       room.speech > 0 &&
       (!this.emoji || own(8) < says)
     ) {
-      group.said.set(line, clock);
-      return begin(speaker, { speech: { id, exchangeId: line, line: 0 } });
+      group.said.set(line.id, clock);
+      return begin(speaker, { speech: { id, exchangeId: line.id, line: 0 } }, line.seconds);
     }
     if (!this.emoji) return;
     const children = all.filter(({ child }) => child);
@@ -306,7 +318,13 @@ export class WorksCues {
       group.idle = clock + idle[0];
       return;
     }
-    const bubble = begin(them, { emoji: { id, subject: 'person', mood } });
+    const trait = traitOf(them.rank);
+    const emoji: EmojiCue = {
+      ...{ id, subject: 'person', mood },
+      ...(trait && { trait }),
+      ...(news.length > 0 && { wordless: true }),
+    };
+    const bubble = begin(them, { emoji });
     if (bubble && !news.length) group.remarked.set(mood, clock);
     return bubble;
   }
@@ -323,6 +341,8 @@ export class WorksCues {
       {
         ...{ owner: { rank }, subject: 'person', figure: child ? 'child' : 'adult' },
         ...{ eligible: true, speaking: false },
+        // Nobody looks at their phone with a shovel or a sign in their hands.
+        busy: !!busy || (!!agent.work && agent.work !== 'lean'),
       },
       env,
     );
@@ -407,7 +427,6 @@ function* sentOut(
   if (!out.length) return;
   const shown = new Set(agents);
   const trucks = agents.filter(({ vehicle }) => vehicle === 'garbagetruck');
-  const bags = agents.filter(({ works }) => works?.kind === 'sack');
   for (const { owner, agent, sent, still, rank } of out) {
     if (!shown.has(agent)) continue;
     const [look] = agent.people ?? [];
@@ -421,13 +440,14 @@ function* sentOut(
     const truck = trucks.find((one) => near(one, agent, WORKS_CUES.truck));
     if (!truck || !(sent.bag || look?.kind === 'crew')) continue;
     const [here, to] = [placeOf(agent), placeOf(truck)];
-    const busy = sent.work === 'load';
-    const given = busy && bags.some((bag) => near(bag, agent, WORKS_CUES.bag));
+    const busy = !!sent.work;
     // Not whoever steps up from the line, nor whoever takes theirs home again.
     if (sent.bag && still) inLine.add(owner);
+    // The crew thank whoever put it there, from when they pick one up until it is in.
+    const taken = look?.kind === 'crew' && (sent.bag || sent.work === 'lift');
     const hurries =
       sent.bag && !inLine.has(owner) && apart(agent.ahead ?? here, to) < apart(here, to);
-    const moment = given ? 'bag-taken' : hurries ? 'truck-here' : undefined;
+    const moment = taken ? 'bag-taken' : hurries ? 'truck-here' : undefined;
     yield { ...person, crew: 'round', busy, moment, news: !!moment };
   }
 }

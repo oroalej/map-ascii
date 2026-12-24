@@ -1,10 +1,10 @@
 /**
  * The boat that fetches people out of a flooded street (life/rescue-boat.ts), in characters, seen
- * from straight above: an orange hull with a white bow and a white band round its middle, dark
- * inside. One with a hard hat and a pole is at either end, and between them whoever they have
- * fetched, some under umbrellas. Where the characters are large it is larger than life, or nobody
- * would see who is in it.
+ * from straight above: an orange hull with a white bow, its planks darker. One with a hard hat and a
+ * pole is at either end, and between them whoever they have fetched, some under umbrellas. Where the
+ * characters are large it is larger than life, or nobody would see who is in it.
  */
+import { cellHash } from '../glyphs/select';
 import type { RescueLook } from '../life/rescue-boat';
 import { VEHICLES } from '../life/vehicles';
 import { stringMarks, type Mark } from './kites';
@@ -27,17 +27,17 @@ const LOOK = {
   /** How many characters one who rows takes along a level boat, an umbrella, and those without one. */
   seats: [1, 3, 2],
   /** How much closer they sit where it lies on a slant. */
-  slant: 0.14,
+  slant: 0.05,
   /** What it has before the first of them and behind the last, characters. */
-  ends: [2.1, 1.7],
-  /** Its bow is white from here on, 0 (its middle) to 1, and so is a band round its middle. */
-  bow: 0.58,
-  /** How often a second they push, and for how much of that the pole is in the water. */
-  pushes: 0.45,
+  ends: [2.4, 1.1],
+  /** Its bow is white from here on, 0 (its middle) to 1, and its sides close in on the tip there, rad. */
+  bow: 0.52,
+  closes: 0.6,
+  /** For how much of a push the pole is in the water. */
   pull: 0.62,
-  /** How far a pole reaches out from the side, m and at least so many characters, and how far it goes
-   * back and forth, m. */
-  pole: { reach: 1.1, least: 1.6, swing: 1.1 },
+  /** How far a pole reaches out from the side, m and at least so many characters, how much of that they
+   * draw in for the next push, and how far it goes back and forth, m. */
+  pole: { reach: 1.1, least: 1.6, draws: 0.4, swing: 1.1 },
   /** How often a second its light blinks, for how much of that, and how often they wave. */
   blinks: 1.4,
   lit: 0.45,
@@ -96,8 +96,12 @@ const beamAt = (u: number) =>
 const TIPS = '>v<^';
 const tipOf = (angle: number) => TIPS[(Math.round((angle * 2) / Math.PI) + 8) % 4]!;
 
+/** Whether one of its characters is there yet, while so much of it is `shown`, 0-1. */
+export const isThere = (col: number, row: number, shown: number) =>
+  (cellHash(col, row) & 255) < shown * 256;
+
 /** The hull, empty: it lies `angle` radians clockwise from facing right. */
-export function hullStamp(angle: number, cell: Cell): Stamp {
+export function hullStamp(angle: number, cell: Cell, shown = 1): Stamp {
   const [wide, tall] = cell;
   const { length, width } = hullOf(angle, cell);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -113,7 +117,13 @@ export function hullStamp(angle: number, cell: Cell): Stamp {
       v = (2 * (y * cos - x * sin)) / width;
     return { u, v, within: beamAt(u) - Math.abs(v) };
   };
-  const has = (col: number, row: number) => at(col, row).within >= 0;
+  const covers = (col: number, row: number) => at(col, row).within >= 0;
+  const beside = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const;
   // The character furthest ahead is its tip.
   let tip = { col: 0, row: 0, far: -1 };
   for (let row = 0; row <= 2 * r; row++)
@@ -122,20 +132,25 @@ export function hullStamp(angle: number, cell: Cell): Stamp {
       const far = u - Math.abs(v) / 9;
       if (within >= 0 && far > tip.far) tip = { col, row, far };
     }
-  const char = charAlong(cos, sin, cell);
+  const isTip = (col: number, row: number) => col === tip.col && row === tip.row;
+  // One that hangs on by a single side is a splinter.
+  const has = (col: number, row: number) =>
+    covers(col, row) &&
+    (isTip(col, row) || beside.filter(([dx, dy]) => covers(col + dx, row + dy)).length > 1);
   return framed(2 * c + 1, 2 * r + 1, (col, row) => {
-    if (!has(col, row)) return undefined;
-    if (col === tip.col && row === tip.row) return [Role.accent, tipOf(angle)];
-    const [left, right, above, below] = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ].map(([dx, dy]) => has(col + dx!, row + dy!));
-    if (left && right && above && below) return [Role.clear, ' '];
-    const { u } = at(col, row);
-    const white = u > LOOK.bow || Math.abs(u) * length < char;
-    return [white ? Role.accent : Role.paint, '#'];
+    if (!has(col, row) || !isThere(col, row, shown)) return undefined;
+    if (isTip(col, row)) return [Role.accent, tipOf(angle)];
+    // Solid all through, or it is only some strokes on the water.
+    if (beside.every(([dx, dy]) => has(col + dx, row + dy))) return [Role.shade, '='];
+    const { u, v } = at(col, row);
+    if (u <= LOOK.bow) return [Role.paint, '#'];
+    if (Math.abs(v) < 0.1) return [Role.accent, '#'];
+    // Its sides close in on the tip.
+    const side = angle - Math.sign(v) * LOOK.closes;
+    const lean = Math.round(
+      (Math.atan2(Math.sin(side) / tall, Math.cos(side) / wide) * 4) / Math.PI,
+    );
+    return [Role.accent, lean & 1 ? '/\\'[((lean + 5) >> 1) & 1]! : '#'];
   });
 }
 
@@ -146,8 +161,6 @@ type Aboard = {
   time: number;
   /** What is its own, 0-1. */
   own: number;
-  /** Whether it gets on, and whether it is dark. */
-  goes: boolean;
   dark: boolean;
   /** What to draw a shirt or an umbrella in. */
   paintOf: (paint: number) => number;
@@ -160,8 +173,8 @@ const blinking = (time: number, own: number): Pick<Lit, 'color' | 'glows'> => {
 };
 /** Everything that is in the hull and over it, in characters from its middle, the lowest first. */
 export function aboardMarks(
-  { seats, rains, waves }: RescueLook,
-  { angle, cell, time, own, goes, dark, paintOf }: Aboard,
+  { seats, rains, waves, stroke }: RescueLook,
+  { angle, cell, time, own, dark, paintOf }: Aboard,
 ): Lit[] {
   const { length, width, seats: places } = hullOf(angle, cell);
   const [wide, tall] = cell;
@@ -201,12 +214,15 @@ export function aboardMarks(
   [0, 1].forEach((i) => {
     const place = places[i ? 4 : 0]!,
       side = i ? 1 : -1;
-    const turn = (time * LOOK.pushes + own + i / 2) % 1;
-    const pushes = goes && turn < LOOK.pull;
-    const back = goes ? (pushes ? turn / LOOK.pull : (1 - turn) / (1 - LOOK.pull)) : 0.5;
-    const swing = LOOK.pole.swing * (1 - 2 * back);
+    const turn = (stroke + i / 2) % 1,
+      { pull } = LOOK;
+    const pushed = Math.min(1, turn / pull),
+      drawn = Math.max(0, (turn - pull) / (1 - pull));
+    const swing = LOOK.pole.swing * (1 - 2 * (pushed - drawn));
     const char = charAlong(sin, cos, cell);
-    const reach = Math.max(LOOK.pole.reach, LOOK.pole.least * char) * (pushes ? 1 : 0.6);
+    const reach =
+      Math.max(LOOK.pole.reach, LOOK.pole.least * char) *
+      (1 - LOOK.pole.draws * Math.sin(Math.PI * drawn));
     const line = [
       spot(place + 0.2 * swing, side * (width / 2 + 0.1 * char)),
       spot(place + swing, side * (width / 2 + reach)),
@@ -216,7 +232,8 @@ export function aboardMarks(
     put(arms ? '\\@/' : broad ? '(@)' : '@', spot(place, 0), hat, vest);
   });
   const char = charAlong(cos, sin, cell);
-  const [bow, stern] = [spot(length / 2 + 0.5 * char, 0), spot(-length / 2 + 0.3 * char, 0)];
+  // Right behind the one at the stern, never over them.
+  const [bow, stern] = [spot(length / 2 + 0.5 * char, 0), spot(places[4]! - char, 0)];
   const light = ([x, y]: readonly [number, number], look: Pick<Lit, 'color' | 'glows'>) =>
     marks.push({ glyph: '*', col: Math.round(x), row: Math.round(y), ...look });
   light(stern, blinking(time, own));
@@ -230,7 +247,7 @@ export function aboardMarks(
  */
 export function smallMarks(
   { seats, rains }: RescueLook,
-  { angle, cell, size, time, own, dark, paintOf }: Omit<Aboard, 'goes'> & { size: number },
+  { angle, cell, size, time, own, dark, paintOf }: Aboard & { size: number },
 ): Lit[] {
   type One = Omit<Lit, 'col' | 'row'>;
   const [wide, tall] = cell;

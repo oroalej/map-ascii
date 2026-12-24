@@ -18,7 +18,7 @@ export const FLOOD = {
    * What the ground and the drains take, and what fills every low place, s of a shower's hardest rain.
    * No shower lasts for the latter: only a long and hard one brings the water about halfway.
    */
-  from: 165,
+  from: 150,
   full: 540,
   /** A storm pours so much harder than a shower at its hardest. */
   storm: 3.75,
@@ -30,9 +30,14 @@ export const FLOOD = {
   /** How much of the lie of the land is the low ground's and the bays'; the puddles' hollows have the rest. */
   share: 0.66,
   bay: 0.26,
-  /** How low a place is that floods first, and at last. */
+  /**
+   * How low a place is that has water on it early on, and at last. Before that, until it stands
+   * `fills` high, it wells up from the very `bottom`, or every hollow would be full all at once.
+   */
   first: 0.86,
   last: 0.63,
+  bottom: 1.02,
+  fills: 0.3,
   /** How much lower the ground of a lowland lies, from half its radius in. */
   lowland: 0.15,
   /** Water where it is as low as can be, m for each 1 of the land's 0-1, and the most of it. */
@@ -101,8 +106,18 @@ export function lowAt(at: Meters, lowlands: readonly Lowland[], level?: number):
     skyNoise(at, PUDDLES.hollows, PUDDLES.hollow) * (1 - share - bay)
   );
 }
+/** How far its edge climbs over all of its rise, were it as fast as while the hollows fill, and as after. */
+const WELLS = +((FLOOD.bottom - FLOOD.first) / FLOOD.fills + FLOOD.first - FLOOD.last).toFixed(4),
+  RISES = +(FLOOD.first - FLOOD.last).toFixed(4);
 /** How low a place is that is just at the water's edge. */
-const shoreAt = (level: number) => FLOOD.first + (FLOOD.last - FLOOD.first) * level;
+const shoreAt = (level: number) =>
+  Math.max(FLOOD.first - RISES * level, FLOOD.bottom - WELLS * level);
+/** How high it still stands as it leaves a place that was so deep under it at its `peak`, m. */
+export function leaves(stood: number, peak: number): number {
+  const low = stood / FLOOD.depth + shoreAt(peak);
+  const level = Math.max((FLOOD.first - low) / RISES, (FLOOD.bottom - low) / WELLS);
+  return Math.max(0, Math.min(peak, level));
+}
 /** How deep the water stands on a street that lies so low, m; dry from 0 down. */
 export const depthAt = (low: number, level: number): number =>
   level <= 0 ? -1 : Math.min(FLOOD.deepest, (low - shoreAt(level)) * FLOOD.depth);
@@ -173,7 +188,12 @@ uniform vec2 u_mire;           // 0-1: how high it stood lately, if that was hig
 uniform int u_lowlandCount;
 uniform vec3 u_lowlands[${MAX_LOWLANDS}];  // the low ground in view: its middle and how far it reaches, m
 // How low a place is that is just at the edge of the water at this level.
-float shoreAt(float level) { return mix(${float(FLOOD.first)}, ${float(FLOOD.last)}, level); }
+float shoreAt(float level) { return max(${float(FLOOD.first)} - ${float(RISES)} * level, ${float(FLOOD.bottom)} - ${float(WELLS)} * level); }
+// How high the water still stands as it leaves a place that was so deep under it at its peak, m.
+float leaves(float stood, float peak) {
+  float low = stood / ${float(FLOOD.depth)} + shoreAt(peak);
+  return clamp(max((${float(FLOOD.first)} - low) / ${float(RISES)}, (${float(FLOOD.bottom)} - low) / ${float(WELLS)}), 0.0, peak);
+}
 // How deep the water stands on a street here, m, dry from 0 down; and in y how deep it did at its
 // highest, however deep that was. Beside the streets the ground is ${float(FLOOD.kerb)} m higher.
 vec2 floodAt(vec2 meters) {

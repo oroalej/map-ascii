@@ -1,9 +1,20 @@
 import type { Readback } from '../readback';
 import type { EmojiCue } from './emoji';
+import type { VisibleAgent } from './simulate';
 import { CueController, type CueInView } from './cue';
 import type { CueReadback } from './cue-readback';
-export type EmojiInView = CueInView<EmojiCue>;
+/** `under`: a bubble that has no room above its point begins so far below it at least, CSS px. */
+export type EmojiInView = CueInView<EmojiCue> & { under?: number };
 export const EMOJI_SPREAD_PX = 80;
+/** The mood of `agent` with who they are, which their words depend on. */
+export function moodOf(
+  { people, vehicle }: Pick<VisibleAgent, 'people' | 'vehicle'>,
+  cue: EmojiCue,
+): EmojiCue {
+  if (cue.subject === 'driver') return vehicle ? { ...cue, ride: vehicle } : cue;
+  const figure = cue.subject === 'person' && people?.[0]?.figure;
+  return figure === 'adult' || figure === 'child' ? { ...cue, figure } : cue;
+}
 export class EmojiController extends CueController<EmojiCue> {
   constructor(
     readback: Pick<Readback, 'size' | 'request'>,
@@ -24,6 +35,7 @@ export class EmojiController extends CueController<EmojiCue> {
         pick: (a) =>
           !a.speech && !a.aboard && !a.prop && (!a.parked || a.emoji?.poke) ? a.emoji : undefined,
         key: (c) => `${c.id}/${c.mood}`,
+        tell: moodOf,
         group: (c) => c.pair,
         order: (c) => c.order ?? 0,
         first: (c) => !!c.poke,

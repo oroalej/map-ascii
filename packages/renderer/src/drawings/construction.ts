@@ -2,7 +2,7 @@
  * A building going up, from straight above (life/construction.ts): the cleared land inside its
  * fence, and the building as far as it is, from the stakes over each floor to its roof.
  */
-import { WORKS } from '../characters';
+import { columnsOf, WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { WorksThing } from '../life/street-works';
 import { framed, Role, type Stamp } from './stamps';
@@ -87,9 +87,7 @@ export function siteStamp(
       return [dice < 0.4 ? Role.paint : Role.shade, ',.:.`:.,.:.'[Math.floor(dice * 15)] ?? ' '];
     });
 
-  // Columns stand about 4.5 m apart.
-  const [nu, nv] = [Math.round(length / 4.5), Math.round(width / 4.5)];
-  const [apartU, apartV] = [(length - 0.8) / nu, (width - 0.8) / nv];
+  const [[nu, apartU], [nv, apartV]] = [columnsOf(length), columnsOf(width)];
   /** Which column is there, `size` m wide, from 0 to 1 by when its turn is; or none. */
   const column = (u: number, v: number, size: number) => {
     const [i, j] = [Math.round((u + endU - 0.4) / apartU), Math.round((v + endV - 0.4) / apartV)];

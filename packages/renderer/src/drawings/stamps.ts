@@ -452,6 +452,7 @@ export type FigureName =
   | 'child-idle'
   | 'haul'
   | 'wave'
+  | 'wave-one'
   | 'hang'
   | 'fisher'
   | Worn
@@ -617,6 +618,10 @@ export type Lamps = {
   tails?: 0 | 1 | 2;
   brake?: boolean;
 };
+/** What a blinker beside a vehicle is drawn with, and whether a character of a stamp is one. */
+const BLINKER = 42;
+export const isBlinker = ({ cells }: Stamp, at: number) =>
+  cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
@@ -674,10 +679,12 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    // Whoever rides at its rear (`@`, `o`) stands before the lamps, and so do the bags in it (`&`),
-    // if there is more of it to light.
+    // Whoever rides it (`@`) stands before the lamps, and so do those at its rear (`o`) and the bags
+    // in it (`&`), if there is more of it to light.
     const clear = lit.filter(
-      (i) => cells[i * 2 + 1] !== Role.crown || ![38, 64, 111].includes(cells[i * 2]!),
+      (i) =>
+        cells[i * 2] !== 64 &&
+        (cells[i * 2 + 1] !== Role.crown || ![38, 111].includes(cells[i * 2]!)),
     );
     for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
@@ -705,7 +712,7 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[nearest(body, front, side < 0 ? left : right) * 2 + 1] = Role.signal;
     for (const u of [front - inset, rear + inset].slice(0, lamps.ends)) {
       const at = nearest(beside, u, side < 0 ? left - step : right + step);
-      cells[at * 2] = 42;
+      cells[at * 2] = BLINKER;
       cells[at * 2 + 1] = Role.signal;
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
@@ -734,7 +741,8 @@ export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
 
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
- * how what heads up and to the right heads down and to the right), and 4 more takes its rider off.
+ * how what heads up and to the right heads down and to the right), and 4 more takes its rider off, or
+ * 12 more off one with a sidecar, which has its colors too.
  */
 export function artStamp(drawing: Art, turn = 0): Stamp {
   const cols = Math.max(...drawing.map(([glyphs]) => glyphs.length));
@@ -752,7 +760,8 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     if (turn > 3) {
       // Without its rider it is its seat, or from afar its other wheel.
       if (glyph === '@') return [Role.paint, role === Role.paint ? 'o' : '='];
-      if (role === Role.accent || role === Role.skin || role === Role.under) return undefined;
+      const limb = role === Role.accent || role === Role.skin || role === Role.under;
+      if (limb && turn < 12) return undefined;
     }
     return [role, glyph];
   });

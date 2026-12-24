@@ -123,30 +123,25 @@ void main() {
     if (any(lessThanEqual(share, slack)) || any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
-  // So is rain: a drop takes the place of the character it falls on.
   ivec2 under = boxOf(corner + box / 2);
-  bool wet = dropAt((u_base + under) & 4095);
-  if (wet && !u_over) discard;
+  // Drops fall in front of what is parked only, and those that are printed there stay.
+  bool wet = u_stands && dropAt((u_base + under) & 4095);
   vec3 color = shown.rgb;
   float lit = litAt(under);
   if (u_stands) code = heavier(code, color, lit);
   code -= ${DRAWN};
-  ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
-  float ink = wet ? 0.0 : texelFetch(u_letters, letter + at - corner, 0).r, falls = 0.0;
-  if (dropAt((u_base + boxOf(at)) & 4095)) {
-    ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
-    falls = texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
-  }
+  int glyph = wet ? u_rainGlyph : code;
+  float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at - corner, 0).r;
   // As lit as the ground under its middle.
   color = flashed(relit(color, lit));
   if (u_over) {
-    // The drops that were printed there stay.
     bool blank = blankAt(cell, at - corner, box, slack);
-    o_color = blank ? vec4(mix(u_paper, color, ink), 1.0 - falls) : vec4(color, ink * (1.0 - falls));
+    float falls = wet ? ink : 0.0;
+    if (wet) ink = 0.0;
+    o_color = blank ? vec4(mix(u_paper, color, ink), 1.0 - falls) : vec4(color, ink);
     if (o_color.a == 0.0) discard;
     return;
   }
-  ink *= 1.0 - falls;
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

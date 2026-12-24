@@ -6,7 +6,7 @@ import { windAt, type WindNow } from '../life/wind';
 import { patchFrom } from '../touch/testing';
 import type { LiveTouch } from '../touch/touches';
 import { metersOf, placeOf } from './below';
-import { Litter, LITTER, shareOf } from './litter';
+import { EDDY, Litter, LITTER, shareOf } from './litter';
 import type { SightScene } from './sights';
 
 const anchor = skyAnchor([123, 13, 123.2, 13.2]);
@@ -41,7 +41,7 @@ const step = (more: Partial<SightScene> = {}): readonly LiveTouch[] => {
 const run = (seconds: number, visit: (shown: readonly LiveTouch[]) => void) => {
   for (let i = 0; i < seconds * 20; i++) visit(step());
 };
-const flies = ({ layer }: LiveTouch) => layer === 'over';
+const flies = (leaf: LiveTouch) => (leaf as { lain?: number }).lain === undefined;
 const spot = ({ at }: LiveTouch) => metersOf(anchor, at);
 
 it('flies in the gusts with the wind, and lies down between them', () => {
@@ -71,6 +71,80 @@ it('flies in the gusts with the wind, and lies down between them', () => {
   expect(along / (seen * 0.05)).toBeLessThan(9);
 });
 
+it('bends round a house, and is never thrown about', () => {
+  // Houses all over, with streets between them.
+  patch = patchFrom(
+    Array.from({ length: 60 }, (_, y) =>
+      Array.from({ length: 90 }, (_, x) => (x % 22 < 9 && y % 18 < 9 ? '#' : 't')).join(''),
+    ),
+  );
+  litter = new Litter({ window, lie: { ...window, patch, serial: 1 } }, 3);
+  const before = new Map<number, { at: Meters; v?: Meters }>();
+  let [seen, thrown] = [0, 0];
+  run(30, (shown) => {
+    for (const leaf of shown) {
+      const [at, was] = [spot(leaf), before.get(leaf.id)];
+      const v: Meters | undefined = was && [(at[0] - was.at[0]) / 0.05, (at[1] - was.at[1]) / 0.05];
+      if (v && was?.v) {
+        seen++;
+        // Hardly more than two thirds of what it could have at all.
+        if (Math.hypot(v[0] - was.v[0], v[1] - was.v[1]) > 6) thrown++;
+      }
+      before.set(leaf.id, { at, ...(v && { v }) });
+    }
+  });
+  expect(seen).toBeGreaterThan(5000);
+  expect(thrown / seen).toBeLessThan(0.001);
+});
+
+it('goes from sight step by step wherever it comes down, in a crown too', () => {
+  for (const letter of ['t', 'g', '.']) {
+    over(letter);
+    let before = new Map<number, { at: Meters; layer: string; inks: number[] }>();
+    let gone = 0;
+    run(40, (shown) => {
+      const now: typeof before = new Map();
+      for (const leaf of shown) {
+        const inks = before.get(leaf.id)?.inks ?? [];
+        leaf.draw!({ mark: (_: string, _a: number, _d: number, ink: number) => void (ink !== inks.at(-1) && inks.push(ink)) } as never); // prettier-ignore
+        now.set(leaf.id, { at: spot(leaf), layer: leaf.layer, inks });
+        // Under the leaves of a crown nobody would see it any more.
+        if (letter === 't') expect(leaf.layer).toBe('over');
+      }
+      for (const [id, { at, inks }] of before) {
+        if (now.has(id) || [0, 1].some((k) => Math.abs(at[k]! - window.at[k]!) > window.reach[k]!))
+          continue;
+        gone++;
+        const [bright, , darkest] = inks.slice(-3);
+        expect(darkest).toBeLessThan(bright!);
+      }
+      before = now;
+    });
+    expect(gone).toBeGreaterThan(10);
+  }
+});
+
+it('goes round in a corner between houses, one leaf after the other', () => {
+  // Houses with two wings, all over.
+  patch = patchFrom(
+    Array.from({ length: 60 }, (_, y) =>
+      Array.from({ length: 90 }, (_, x) =>
+        (x % 24 < 13 && y % 24 < 6) || (x % 24 < 6 && y % 24 < 13) ? '#' : '.',
+      ).join(''),
+    ),
+  );
+  litter = new Litter({ window, lie: { ...window, patch, serial: 1 } }, 3);
+  const round = (leaf: LiveTouch) => !!(leaf as { eddy?: object }).eddy;
+  let [most, before] = [0, new Set<number>()];
+  run(60, (shown) => {
+    const now = new Set(shown.filter(round).map(({ id }) => id));
+    expect([...now].filter((id) => !before.has(id)).length).toBeLessThanOrEqual(EDDY.most);
+    most = Math.max(most, now.size);
+    before = now;
+  });
+  expect(most).toBeGreaterThanOrEqual(EDDY.leaves[0]);
+});
+
 it('takes little from a street, and nothing off roofs and water', () => {
   const most = (letter: string) => {
     over(letter);
@@ -90,6 +164,8 @@ it('is dark at night but under a streetlight', () => {
   const inks = { lit: new Set<number>(), unlit: new Set<number>() };
   for (let i = 0; i < 400; i++)
     for (const leaf of step({ night: 1, fixtures: () => [lamp] as never }).filter(flies)) {
+      // It is dim as it goes up, too.
+      if (leaf.age < LITTER.rises) continue;
       const [x, y] = spot(leaf);
       const lit = Math.hypot(x - window.at[0], y - window.at[1]) < LITTER.lamp;
       leaf.draw!({ mark: (_: string, _a: number, _d: number, ink: number) => inks[lit ? 'lit' : 'unlit'].add(ink) } as never); // prettier-ignore

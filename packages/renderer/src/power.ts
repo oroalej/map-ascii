@@ -19,6 +19,8 @@ import { ARC_LIGHT, markOf } from './power/mark';
 import {
   backAfter,
   darkAfter,
+  diedIn,
+  glareOf,
   orderAt,
   outAt,
   OUTAGE,
@@ -166,8 +168,11 @@ export class Power {
       if (now >= since) step += 1 + pictures(now - since, darkAfter(block, 255), every.dark);
       if (back !== undefined) step += pictures(now - back, this.front(outage), every.back);
       if (fault && now >= fault.since + FLARE.over) step++;
-      // At most four turns each.
-      if (fault?.burst) step += 5 * fault.burst.count + turnsIn(fault.burst, now);
+      if (fault?.burst) {
+        // At most four turns each, and three steps to a turn.
+        const turns = turnsIn(fault.burst, now);
+        step += 16 * fault.burst.count + 3 * turns + (turns % 2 ? diedIn(fault.burst, now) : 0);
+      }
       step += turnsOf(outage, now);
     }
     for (const { since } of this.switched) step += blinks(now - since);
@@ -356,10 +361,13 @@ export class Power {
         burning.push(lightAt(from([east, -south]), WORK_LIGHT));
     } else if (fault && now < fault.since + FLARE.over)
       burning.push(lightAt(fault.at, FLARE.reach));
-    else if (fault?.burst && outage?.back === undefined && turnsIn(fault.burst, now) % 2)
+    else if (fault?.burst && outage?.back === undefined) {
+      const reach = ARC_LIGHT.reach * glareOf(fault.burst, now);
       // Cold and blue, on the walls and the roofs as well.
-      for (const at of fault.burst.at)
-        burning.push({ ...lightAt(at, ARC_LIGHT.reach), state: LampState.beam, seed: ARC_LIGHT.seed }); // prettier-ignore
+      if (reach)
+        for (const at of fault.burst.at)
+          burning.push({ ...lightAt(at, reach), state: LampState.beam, seed: ARC_LIGHT.seed });
+    }
     return burning;
   }
 

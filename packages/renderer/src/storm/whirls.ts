@@ -27,20 +27,26 @@ export const WHIRLS = {
   /** How far it reaches at its weakest and its strongest, m, give or take a share. */
   reach: [1.4, 2],
   uneven: 0.06,
+  /** It opens from a dimple over its drain, and closes to that: below so much force it is smaller. */
+  opens: 0.25,
   /** How strong it is while the water rises, stands and goes down; and how long it takes to change, s. */
   force: { rising: 0.4, still: 0.65, falling: 1 },
   settles: 3,
   /** The level is told in steps: it stands still after so long without one, s. */
   stands: 9,
-  /** Seconds for one turn. */
-  turn: 1.8,
+  /** Seconds for one turn: at its rim a brisk walk. */
+  turn: 4.4,
   /** Arms of foam, and how far each winds round from its end to the middle, turns. */
   arms: 2,
   winds: 0.6,
-  /** Leaves in it at a time, how long one takes from the rim down the drain, s, and how often it goes round. */
+  /**
+   * Leaves in it at a time, how long one takes to be drawn in from outside its rim and down the drain,
+   * s, and how much more often than the foam it goes round, nearly all of that at the end.
+   */
   leaves: 3,
-  sinks: 4.5,
-  rounds: 2.6,
+  sinks: 7,
+  from: 1.45,
+  rounds: 1.3,
   /** From how much ground a character covers, m, there is none to be seen: from about zoom 18.5 on. */
   far: 1.45,
   /** How often it looks for them, s, and how far beyond the view, degrees. */
@@ -84,7 +90,7 @@ const ROUND = [')', '/', '-', '\\', '(', '/', '-', '\\'] as const;
 /** Foam on an arm, what trails behind it, and the drain. */
 const PAINTS = [FOAM.crest, 0x94774c, 0x9a7a4a] as const;
 /** In how many steps an arm goes round to where the next one was. */
-const STEPS = 12;
+const STEPS = 24;
 /** So far to each side of its middle, characters; `spin` 1 turns clockwise. Between its arms it is a dark hole in the waves. */
 export function whirlArt(
   cols: number,
@@ -124,35 +130,48 @@ const LEAVES = [
   ['&', 0x9a7434],
 ] as const;
 
-/** One of them, `force` strong, at a moment `time`, s. */
-export function drawWhirl(
-  { wide, tall, mark, art }: Pen,
-  seed: number,
-  force: number,
-  time: number,
-) {
-  const { reach, uneven, turn, arms, leaves, sinks, rounds } = WHIRLS;
-  const size = between(reach, force) * (1 + uneven * (2 * sample(seed, 0, 511) - 1));
+/** How many characters it reaches to each side, and up and down. */
+function reachOf({ wide, tall }: Pen, seed: number, force: number): [number, number] {
+  const { reach, uneven, opens } = WHIRLS;
+  const own = 1 + uneven * (2 * sample(seed, 0, 511) - 1);
+  const size = between(reach, force) * ramp(force, 0, opens) * own;
+  return [size / wide, size / tall];
+}
+const spinOf = (seed: number) => (sample(seed, 0, 512) < 0.5 ? -1 : 1);
+/** The foam of one of them, `force` strong, at a moment `time`, s. */
+export function drawWhirl(pen: Pen, seed: number, force: number, time: number) {
+  const { turn, arms } = WHIRLS;
+  const [across, down] = reachOf(pen, seed, force);
   // Never less than the drain with water on both of its sides.
-  const [cols, rows] = [Math.max(1, Math.round(size / wide)), Math.round(size / tall + 0.1)];
-  const spin = sample(seed, 0, 512) < 0.5 ? -1 : 1;
+  const [cols, rows] = [Math.max(1, Math.round(across)), Math.round(down + 0.1)];
+  const spin = spinOf(seed);
   const turned = time / turn + sample(seed, 0, 513);
   const step = Math.floor(fraction(turned * arms) * STEPS);
   const strong = force > 0.55;
   const key = `whirl/${cols}/${rows}/${spin}/${step}/${+strong}`;
-  art({ key, art: () => whirlArt(cols, rows, spin, step, strong), bare: true }, 0, 0, PAINTS);
+  pen.art({ key, art: () => whirlArt(cols, rows, spin, step, strong), bare: true }, 0, 0, PAINTS);
+}
+/** And the leaf number `i` in it. */
+export function drawLeaf(pen: Pen, seed: number, force: number, time: number, i: number) {
+  const { turn, leaves, sinks, from, rounds } = WHIRLS;
+  const [cols, rows] = reachOf(pen, seed, force);
   // From farther up it is so small that more of them would hide it.
-  for (let i = 0; i < (cols > 2 ? leaves : 1); i++) {
-    const at = time / sinks + (i + sample(seed, i, 514)) / leaves;
-    const [one, gone] = [Math.floor(at) * leaves + i, at % 1];
-    const [glyph, color] = LEAVES[Math.floor(sample(seed, one, 515) * LEAVES.length)]!;
-    const far = 1.05 * (1 - gone) ** 0.8;
-    // The closer to the middle, the faster it goes round.
-    const way = spin * 2 * Math.PI * (sample(seed, one, 516) + rounds * gone ** 1.5);
-    const [x, y] = [Math.cos(way) * far * cols, Math.sin(way) * far * rows];
-    // Down the drain with it, which it never hides.
-    if (Math.hypot(x, y) > 0.7) mark(glyph, x, y, color);
-  }
+  if (i && cols < 2.5) return;
+  const at = time / sinks + (i + sample(seed, i, 514)) / leaves;
+  const [one, gone] = [Math.floor(at) * leaves + i, at % 1];
+  const [glyph, color] = LEAVES[Math.floor(sample(seed, one, 515) * LEAVES.length)]!;
+  const far = from * (1 - gone) ** 0.8;
+  // Down the drain with it, which it never hides.
+  if (far * Math.min(cols, 1.7 * rows) < 1.3) return;
+  const turns = sample(seed, one, 516) + (gone * sinks) / turn + rounds * gone ** 3;
+  const way = spinOf(seed) * 2 * Math.PI * turns;
+  // It comes up out of the murk.
+  pen.mark(
+    gone < 0.07 ? '.' : glyph,
+    Math.cos(way) * far * cols,
+    Math.sin(way) * far * rows,
+    color,
+  );
 }
 
 export class Whirls implements Sight {
@@ -176,10 +195,13 @@ export class Whirls implements Sight {
       const force = this.pull * ramp(depth(...at), ...WHIRLS.deep);
       if (force <= 0.05) continue;
       this.places.push({ kind: 'whirl', lng: at[0], lat: at[1], force });
-      touches.push({
-        ...{ at, id: seed, age: time, seconds: Infinity, layer: 'flood', under: true },
-        draw: (pen) => drawWhirl(pen, seed, force, time),
-      });
+      const one = { at, age: time, seconds: Infinity, layer: 'flood', under: true } as const;
+      touches.push({ ...one, id: seed, draw: (pen) => drawWhirl(pen, seed, force, time) });
+      for (let i = 0; i < WHIRLS.leaves; i++)
+        touches.push({
+          ...{ ...one, id: seed + i + 1, glides: true },
+          draw: (pen) => drawLeaf(pen, seed, force, time, i),
+        });
     }
     return touches;
   }

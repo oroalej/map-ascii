@@ -5,7 +5,7 @@ import { ROUND } from './garbage-round';
 import type { Point } from './occupancy';
 import type { Outing, OutingState } from './outings';
 import type { ServiceRun } from './service-vehicles';
-import type { VisibleAgent } from './simulate';
+import type { Gatherer, VisibleAgent } from './simulate';
 import { at, grid, home, homePm, serviceTown, type House } from './testing/service';
 import { VEHICLES } from './vehicles';
 
@@ -27,8 +27,8 @@ type Town = ReturnType<typeof serviceTown>;
 let t: Town;
 let runs: ServiceRun[];
 let sent: { outing: Outing; how: OutingState }[];
-/** Has the neighbors take ages to get to the truck. */
-let slowly: boolean;
+/** Has them find no way out of their doors. */
+let shut: boolean;
 /** How far from where it is told to stop it does, m along the street. */
 let astray: number;
 /** Whom the pointer holds. */
@@ -45,7 +45,7 @@ function town(
   t.world.setWorks(COLLECTION);
   runs = [];
   sent = [];
-  slowly = false;
+  shut = false;
   astray = 0;
   held = () => false;
   vi.spyOn(t.world.inspection!, 'held').mockImplementation((who) => held(who));
@@ -68,9 +68,8 @@ function town(
     return runs.at(-1)!;
   });
   vi.spyOn(outings, 'send').mockImplementation((outing) => {
-    const late = slowly && outing.who === 'neighbor';
-    const stops = outing.stops.map((stop) => ({ ...stop, ...(late && { pace: 0.15 }) }));
-    sent.push({ outing, how: walk({ ...outing, stops }) });
+    const looks = shut && outing.who === 'neighbor' ? [] : outing.looks;
+    sent.push({ outing, how: walk({ ...outing, looks }) });
     return sent.at(-1)!.how;
   });
 }
@@ -109,7 +108,8 @@ describe('the garbage round', () => {
         }
       },
     );
-    expect([...seen]).toEqual(expect.arrayContaining(['sorry', 'thumbs']));
+    expect(seen).toContain('sorry');
+    expect(seen.has('thumbs') || seen.has('happy')).toBe(true);
   });
 
   it('has its crew and the neighbors answer a click like anyone in the street', () => {
@@ -142,7 +142,7 @@ describe('the garbage round', () => {
           sacks = agents.filter((a) => a.works?.kind === 'sack');
         // Nobody puts down anything before it is there and open.
         if (run.standing === undefined) expect([!!run.loading, sacks.length]).toEqual([false, 0]);
-        for (const sack of sacks) expect(dist(where(sack), rear())).toBeLessThan(3.2);
+        for (const sack of sacks) expect(dist(where(sack), rear())).toBeLessThan(4.6);
         if (sacks.length) expect(run.loading).toBe(true);
         // They show from where they are drawn, however many others there are.
         if (sacks.length && !most)
@@ -159,8 +159,9 @@ describe('the garbage round', () => {
     const neighbors = who('neighbor');
     expect(neighbors.length).toBeGreaterThan(0);
     expect(neighbors.length).toBeLessThanOrEqual(ROUND.neighbors);
-    for (const { how } of neighbors) expect(how).toMatchObject({ bag: false, stop: 1 });
+    for (const { how } of neighbors) expect(how).toMatchObject({ bag: false, stop: 2 });
     // The truck has not left anyone of its crew behind.
+    t.until(() => who('crew').every(({ how }) => !how.out), 0.3);
     expect(who('crew').map(({ how }) => how.state)).toEqual(['over', 'over']);
     expect(run.loading).toBe(false);
     expect(drawn().some((a) => a.works)).toBe(false);
@@ -181,11 +182,24 @@ describe('the garbage round', () => {
     expect(brought.length).toBeGreaterThan(2);
   });
 
+  it('gives a stop up that it went past, instead of going all the way round again', () => {
+    const { service } = t.world;
+    t.until(() => !!runs[0]?.stop, 120);
+    const [run] = runs;
+    const { stop } = run!;
+    t.step(0.1);
+    vi.spyOn(service, 'wayLeft').mockReturnValueOnce(9).mockReturnValueOnce(300);
+    const again = vi.spyOn(service, 'askAgain');
+    t.until(() => again.mock.calls.length > 0, 1, 0.1);
+    expect(again).toHaveBeenCalled();
+    expect(run!.stop).not.toBe(stop);
+  });
+
   it('stands by the work: two at the back of the truck, who load once there is a bag', () => {
     // Nobody rides at its back once they are down from it.
     t.until(() => !!runs[0]?.loading, 400);
     expect(who('crew')).toHaveLength(2);
-    t.until(() => who('crew').every(({ how }) => how.state === 'there'), 10);
+    t.until(() => who('crew').every(({ how }) => how.state === 'there' && how.stop > 0), 10);
     const crew = () => drawn().filter((a) => a.people?.[0]?.kind === 'crew');
     const { hx, hy } = t.where(runs[0]!)!;
     expect(crew().map((a) => a.fieldLabel)).toEqual(Array(2).fill('Garbage collector (simulated)'));
@@ -193,12 +207,99 @@ describe('the garbage round', () => {
       const { x, y } = where(one),
         back = rear();
       const behind = (back.x - x) * hx + (back.y - y) * hy;
-      expect(behind).toBeGreaterThan(0.6);
-      expect(behind).toBeLessThan(2.2);
+      expect(behind).toBeGreaterThan(1.4);
+      expect(behind).toBeLessThan(2.5);
     }
     expect(crew().some((a) => a.work)).toBe(false);
-    t.until(() => crew().every((a) => a.work === 'load'), 30);
+    t.until(() => crew().some((a) => a.work === 'load'), 30);
     expect(who('neighbor').some(({ how }) => !how.bag)).toBe(true);
+  });
+
+  it('has the crew pick up one bag after another by turns, and throw each in once', () => {
+    let last = new Map<number, VisibleAgent>();
+    let down = 0;
+    const lifted: number[] = [],
+      thrown: number[] = [];
+    t.until(
+      () => runs[0]?.made === 3,
+      300,
+      0.1,
+      () => {
+        const agents = drawn(),
+          sacks = agents.filter((a) => a.works?.kind === 'sack').map(where);
+        const now = new Map(agents.flatMap((a) => (a.work ? [[a.inspectionId!, a] as const] : [])));
+        for (const [id, agent] of now) {
+          if (last.get(id)?.work === agent.work) continue;
+          const crew = agent.people![0]!.kind === 'crew';
+          if (!crew) down++;
+          else if (agent.work === 'load') thrown.push(id);
+          else {
+            lifted.push(id);
+            // It lies right before them.
+            const near = Math.min(...sacks.map((sack) => dist(sack, where(agent))));
+            expect(near).toBeLessThan(1.3);
+          }
+        }
+        last = now;
+      },
+    );
+    expect(down).toBeGreaterThan(2);
+    expect([lifted.length, thrown]).toEqual([down, lifted]);
+    // Two crews of two: never one of them twice in a row.
+    thrown.slice(1).forEach((id, i) => expect(id).not.toBe(thrown[i]));
+  });
+
+  it('gets down and up again one after the other, off and onto its step', () => {
+    t.until(() => runs[0]?.standing !== undefined, 400);
+    /** When each of them got off its step, and when they were back on it, s. */
+    const left: number[] = [],
+      back: (number | undefined)[] = [];
+    let time = 0;
+    t.until(
+      () => runs[0]!.made === 1,
+      60,
+      0.05,
+      () => {
+        time += 0.05;
+        for (const [i, { how }] of who('crew').entries()) {
+          if (!how.out) continue;
+          const off = dist(how, rear()) > 1;
+          if (off) left[i] ??= time;
+          if (left[i]) back[i] = off ? undefined : (back[i] ?? time);
+        }
+      },
+    );
+    const last = back.map((at) => at ?? Infinity);
+    for (const at of [left, last]) {
+      expect(at).toHaveLength(2);
+      expect(Math.abs(at[0]! - at[1]!)).toBeGreaterThan(0.2);
+    }
+    // And it doesn't leave before they stand there.
+    expect(time - Math.max(...last)).toBeGreaterThan(0.4);
+  });
+
+  it('has nobody stand in the way of another at the truck', () => {
+    const held = new Map<OutingState, { at: Point; since: number }>();
+    let [time, longest, closest] = [0, 0, Infinity];
+    t.until(
+      () => runs[0]?.made === 4,
+      400,
+      0.1,
+      () => {
+        time += 0.1;
+        const out = sent.flatMap(({ how }) => (how.out ? [how] : []));
+        for (const [i, how] of out.entries()) {
+          for (const other of out.slice(0, i)) closest = Math.min(closest, dist(how, other));
+          const was = held.get(how);
+          if (!was || how.state === 'there' || dist(was.at, how) > 0.2)
+            held.set(how, { at: { x: how.x, y: how.y }, since: time });
+          else longest = Math.max(longest, time - was.since);
+        }
+      },
+    );
+    expect(who('neighbor').length).toBeGreaterThan(4);
+    expect(longest).toBeLessThan(1);
+    expect(closest).toBeGreaterThan(0.85);
   });
 
   it('has nobody wait in the street for a truck that is stuck', () => {
@@ -229,6 +330,20 @@ describe('the garbage round', () => {
     expect(who('neighbor').every(({ how }) => how.bag)).toBe(true);
   });
 
+  it('does not stand, and nobody gets down from it, where nobody can come out', () => {
+    shut = true;
+    let longest = 0;
+    t.until(
+      () => who('neighbor').length > 5,
+      240,
+      0.1,
+      () => (longest = Math.max(longest, runs[0]?.standing ?? 0)),
+    );
+    expect(who('neighbor').length).toBeGreaterThan(5);
+    expect(who('crew')).toEqual([]);
+    expect(longest).toBeLessThan(1);
+  });
+
   it('drives on if its stop was given up while it pulled over', () => {
     const { service } = t.world,
       left = service.wayLeft.bind(service);
@@ -247,7 +362,10 @@ describe('the garbage round', () => {
   });
 
   it('leaves nobody of its crew behind whom the visitor holds', () => {
-    t.until(() => who('crew').some(({ how }) => how.state === 'home'));
+    // As one of them is about to get up on its step again.
+    const boards = ({ how, outing }: (typeof sent)[number]) =>
+      how.stop > 1 && dist(outing.stops.at(-1)!.to, rear()) < 1;
+    t.until(() => who('crew').some(boards));
     const { gatherers } = runs[0]!.life!;
     held = (who) => gatherers.includes(who as (typeof gatherers)[number]);
     t.until(() => false, 3 * ROUND.boards, 0.1);
@@ -262,7 +380,7 @@ describe('the garbage round', () => {
       before = 0;
     t.until(
       () => runs.at(-1)?.over === 'done',
-      400,
+      700,
       0.1,
       () => {
         const run = runs.at(-1);
@@ -379,12 +497,13 @@ describe('the garbage round', () => {
   });
 
   it('does not wait for whoever is too late: they take their bag home', () => {
-    // As if they had to come from far off.
-    slowly = true;
+    // Each of them stays before their door as long as that.
+    held = (who) => (who as Partial<Gatherer>).sent?.looks[0]?.kind === 'home';
     t.until(() => runs[0]?.standing !== undefined);
     expect(t.until(() => runs[0]!.made === 1, 60)).toBeLessThan(
       ROUND.stands[1] + ROUND.boards + 0.5,
     );
+    held = () => false;
     t.until(() => who('neighbor').every(({ how }) => !how.out), 60);
     expect(who('neighbor').length).toBeGreaterThan(0);
     for (const { how } of who('neighbor')) expect(how).toMatchObject({ state: 'over', bag: true });

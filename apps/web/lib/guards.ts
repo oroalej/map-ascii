@@ -26,6 +26,7 @@ import {
   type CityProcessions,
   type SearchIndexFile,
   type SubdivisionArea,
+  type Voices,
 } from '@atlas/shared';
 /** Decoding it costs the page a long task, so that check is the Life worker's. */
 export const isCityEmergency = isEmergencyShape;
@@ -602,3 +603,9 @@ export function isSearchIndexFile(v: unknown): v is SearchIndexFile {
     })
   );
 }
+
+/** `app/voices/[file]/route.ts` writes it from the validated pack. */
+export const isVoices = (v: unknown): v is Voices =>
+  isRecord(v) &&
+  Array.isArray(v.words) &&
+  ['lines', 'flair', 'emoji', 'own', 'moves'].every((key) => isRecord(v[key]));

@@ -22,13 +22,17 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type {
-  PeddlerConfig,
-  PeddlerProp,
-  PeddlerServing,
-  RuntimeStreetWorks,
-  RuntimeWaving,
+import {
+  traitOf,
+  type PeddlerConfig,
+  type PeddlerProp,
+  type PeddlerServing,
+  type RuntimeRoutes,
+  type RuntimeStreetWorks,
+  type RuntimeWaving,
+  type Trait,
 } from '@atlas/shared';
+import { RouteCalls } from './route-calls';
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
@@ -40,7 +44,7 @@ import { comesThrough, MAKE_WAY, MakeWay } from './make-way';
 import { OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
 import { SERVICE, ServiceVehicles, type ServiceState } from './service-vehicles';
-import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
+import { StreetWorks, type StreetWork, type Tool, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
 import { REPAIRS } from './road-repair';
@@ -690,6 +694,8 @@ function setCreep(m: Mover, creep?: EmergencyState['creep']) {
     m.emergency = state;
   }
 }
+/** How much more room whoever comes behind it leaves a garbage truck, for its crew, m. */
+const crewRoom = ({ vehicle }: Mover) => (vehicle === 'garbagetruck' ? 3 : 0);
 
 /**
  * The lane `x` metres from a vertex (negative before it) where it moves `delta` metres over along a
@@ -1021,6 +1027,10 @@ export type Stall = {
  * `activityLevels`, by place). A farm worker walks the field's rows (`rx`, `ry`, turning at each
  * end: `sign`), leading a carabao in `carabao`'s paint.
  */
+type TileEmojiOptions = Omit<EmojiObserverOptions, 'bound'> & {
+  routes?: () => RouteCalls | undefined;
+};
+
 export type Gatherer = {
   crossingWait?: CrossingWaitState;
   seasonal?: 'visitors' | 'congregations';
@@ -1304,6 +1314,7 @@ export class TileLife {
     duration = 2.5,
     delay = 0,
     lifetime = 5,
+    wordless = false,
   ) {
     (this.tapRequests ??= new TapReactions()).add(
       {
@@ -1314,6 +1325,7 @@ export class TileLife {
         speaking: false,
         duration,
         expires: clock + delay + lifetime,
+        ...(wordless && { wordless: true }),
       },
       clock + delay,
     );
@@ -1357,6 +1369,8 @@ export class TileLife {
         eligible: true,
         speaking: false,
         poke: true,
+        // Not a varied one: what a dog shows next waits for just this long (STARTLE.bubble).
+        duration: EMOJI.duration,
         expires: clock + 5,
       },
       clock,
@@ -2147,7 +2161,7 @@ export class TileLife {
     deferred = false,
     momentOptions?: MomentOptions,
     private readonly forageMode: ForageMode = 'standalone',
-    emojiOptions?: EmojiObserverOptions,
+    emojiOptions?: TileEmojiOptions,
   ) {
     this.perMeter = 1 / metersPerUnit(tile);
     this.rng = random(seed);
@@ -2173,7 +2187,20 @@ export class TileLife {
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
     this.overtaking = new Overtaking(this.perMeter);
-    this.emoji = new EmojiObserver(seed, this.perMeter, emojiOptions);
+    this.emoji = new EmojiObserver(seed, this.perMeter, {
+      ...emojiOptions,
+      bound: (m) =>
+        m.vehicle &&
+        emojiOptions?.routes?.()?.bound(
+          m,
+          m.vehicle,
+          tileToLngLat(tile, m),
+          tileToLngLat(tile, {
+            x: m.x + m.hx * this.perMeter,
+            y: m.y + m.hy * this.perMeter,
+          }),
+        ),
+    });
     if (!deferred) complete(this.prepare());
   }
 
@@ -6934,7 +6961,8 @@ export class TileLife {
       (leader.dir * this.along[leader.from]! + leader.d) / this.perMeter +
       (next ? next.left - next.entry : (-m.dir * this.along[m.from]! - m.d) / this.perMeter) -
       (VEHICLES[m.vehicle!].length + VEHICLES[leader.vehicle!].length) / 2 -
-      FOLLOW.minGap
+      FOLLOW.minGap -
+      crewRoom(leader)
     );
   }
 
@@ -7846,6 +7874,7 @@ export class TileLife {
         (leader.terrainWait ?? 0) > 0
       )
         gap -= ROAD_AVOID.room;
+      gap -= crewRoom(leader);
       const room = Math.max(0, gap - FOLLOW.minGap) * pm;
       if (room < 0.5 * pm) diagnostics?.following(m, leader);
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
@@ -8668,7 +8697,8 @@ export class TileLife {
           const stalled = env?.stalled?.get(m);
           if (stalled !== undefined) {
             limit.target = Math.min(limit.target, stalled * this.perMeter);
-            intentionalHold = true;
+            // Whoever pushes it steers round what is in its way.
+            if (!stalled) intentionalHold = true;
             turnsBack = false;
           }
 
@@ -9012,8 +9042,10 @@ export class TileLife {
       this.enteredExits.clear();
       if (m.kind === 'vehicle') {
         this.tickRoadTimers(m, dt);
-        this.updateLane(i, dt, table, intentionalHold);
-        this.passing.update(i, dt, table);
+        // Nor does one that is pushed change lanes or overtake.
+        const pushed = !!env?.stalled?.has(m);
+        this.updateLane(i, dt, table, intentionalHold || pushed);
+        if (!pushed || m.maneuver) this.passing.update(i, dt, table);
       }
       // What caps its step does so along the route.
       const inner =
@@ -9229,6 +9261,8 @@ export class TileLife {
           ];
           if (m.kind === 'vehicle' && before.roadShift !== undefined) tries.unshift([0, 1]);
           let limit = 0;
+          /** How fast somebody blocked steps aside, m/s: slower in water. */
+          let aside = 1.5;
           const steeringSpeed = Math.min(ROAD_AVOID.steer, m.speed / this.perMeter / Math.SQRT2);
           if (
             m.kind === 'vehicle' &&
@@ -9328,6 +9362,7 @@ export class TileLife {
             ];
             // Refused only the way back to their own place: walk on at full pace beside it.
             if (drift) tries.unshift([0, 1]);
+            aside = Math.min(aside, this.stride(m) / this.perMeter);
           } else if (
             m.kind === 'vehicle' &&
             (!before.maneuver || backing) &&
@@ -9349,7 +9384,7 @@ export class TileLife {
               const was = before.avoid ?? 0;
               m.avoid = Math.max(
                 Math.min(was, -limit),
-                Math.min(Math.max(was, limit), was + side! * dt * 1.5),
+                Math.min(Math.max(was, limit), was + side! * dt * aside),
               );
               drift = m.avoid - was;
               if (share === 0 && !drift) continue;
@@ -9429,6 +9464,8 @@ export class TileLife {
         if (m.kind === 'vehicle') this.finishLateral(m, before);
         if (walking && fits) {
           m.walked = (before.walked ?? 0) + Math.max(0, moved) / this.perMeter;
+          // Nobody is carried sideways through the water: that takes steps as well.
+          if (drift && moved <= 0 && this.wades(m)) m.walked += Math.abs(drift);
           const rest = elderRest(m, before.walked ?? 0, m.walked);
           if (rest && this.canIdle(m)) m.pause = Math.max(m.pause, rest);
         }
@@ -9661,6 +9698,7 @@ export class TileLife {
             ? m.roadBackoff === undefined
             : m.waiting >= (this.wading?.giveUp(m) ?? JUNCTION.giveUp) || fixedAhead) &&
           !intentionalHold &&
+          !env?.stalled?.has(m) &&
           !pass?.recoveryAttempts?.has(m) &&
           distance > 1e-8 * this.perMeter
         ) {
@@ -11255,16 +11293,23 @@ export function trainCars(life: TileLife, m: Mover): VisibleAgent[] {
   let back = 0;
   for (const car of m.train!.cars) {
     const { length } = VEHICLES[car];
-    const at = alongTrail(trail, (back + length / 2) * perMeter);
+    // It stands on the track near its front and near its rear: where the track has a corner it turns
+    // little by little, and its ends don't swing round at once.
+    const [front, rear] = [TRAIN.bogies, 1 - TRAIN.bogies].map((share) =>
+      alongTrail(trail, (back + share * length) * perMeter),
+    );
     back += length + TRAIN.coupling;
-    if (!at) break;
-    const [lng, lat] = tileToLngLat(tile, at);
+    if (!front || !rear) break;
+    const [dx, dy] = [front.x - rear.x, front.y - rear.y];
+    const [x, y] = [(front.x + rear.x) / 2, (front.y + rear.y) / 2];
+    const a = perMeter / (Math.hypot(dx, dy) || 1);
+    const [lng, lat] = tileToLngLat(tile, { x, y });
     out.push({
       kind: 'train',
       lng,
       lat,
-      ahead: tileToLngLat(tile, { x: at.x + at.hx * perMeter, y: at.y + at.hy * perMeter }),
-      side: tileToLngLat(tile, { x: at.x - at.hy * perMeter, y: at.y + at.hx * perMeter }),
+      ahead: tileToLngLat(tile, { x: x + dx * a, y: y + dy * a }),
+      side: tileToLngLat(tile, { x: x - dy * a, y: y + dx * a }),
       vehicle: car,
       paint: m.paint,
       flap: 0,
@@ -11288,6 +11333,8 @@ export type VisibleAgent = {
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** Somebody by themselves: what they are like. */
+  trait?: Trait;
   /** Where the ice cream lies that they dropped. */
   dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
@@ -11296,18 +11343,29 @@ export type VisibleAgent = {
   hails?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
+  /**
+   * How many strokes of it they have done, and how far they are with the next; how far a sign has
+   * turned. For how long those who were sent out have been at it, s (life/outings.ts).
+   */
+  worked?: number | undefined;
+  /** Whose tool they carry while they do nothing, and where what they dig up is thrown. */
+  carries?: Tool | undefined;
+  throws?: { to: [number, number]; what: 'soil' | 'gravel' };
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
   /** Whoever and whatever belongs to a construction site. */
   builds?: true;
-  /** A garbage truck with its hopper open. */
+  /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
-  /** A line truck with its boom out. */
+  /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;
   /** Whoever holds the end of a fire hose. */
   hose?: Hose;
+  cones?: readonly boolean[];
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
+  /** One whose driver has got out. */
+  empty?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
   engine?: Engine;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
@@ -13264,7 +13322,7 @@ export class LifeWorld {
       true,
       this.momentOptions,
       'world',
-      { memory: this.emojiMemory, enabled: this.emojiObserver },
+      this.emojiOptions,
     ).prepare();
     if (this.emergencyRouter) life.emergencyRouter = this.emergencyRouter;
     if (this.profiler) {
@@ -13454,6 +13512,18 @@ export class LifeWorld {
   private lastRain = 0;
   private river = 0;
   readonly emojiMemory = new EmojiMemory();
+  private routeCalls?: RouteCalls;
+  /** Where the city's jeepneys and buses go, for their drivers to call out. */
+  setRoutes(routes: RuntimeRoutes | undefined) {
+    this.routeCalls = routes && new RouteCalls(routes);
+  }
+  private get emojiOptions(): TileEmojiOptions {
+    return {
+      memory: this.emojiMemory,
+      enabled: this.emojiObserver,
+      routes: () => this.routeCalls,
+    };
+  }
   private emojiView?: LifeEnv['emojiView'];
   setEmojiView(view: Parameters<LifeWorld['visible']>) {
     this.emojiView = {
@@ -13642,7 +13712,7 @@ export class LifeWorld {
               false,
               this.momentOptions,
               'world',
-              { memory: this.emojiMemory, enabled: this.emojiObserver },
+              this.emojiOptions,
             );
           this.retired.delete(key);
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
@@ -15738,12 +15808,14 @@ export class LifeWorld {
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
     // Global event admission needs every body rank; ordinary movement retains its normal
-    // activity, view and query-only attendant rules while replaying those reservations.
+    // activity, view and query-only attendant rules while replaying those reservations. With every
+    // rank in it, whoever isn't out at this hour still stands in everybody's way: not in a storm, nor
+    // in the way of the line crew.
     const guard = this.groundGuard(
       cellMeters,
       undefined,
       bounds,
-      !!this.emergencyDispatch,
+      !!this.emergencyDispatch && env.windPreset !== 'storm' && !this.service.urgent,
       undefined,
       true,
       groundEvent ? eventGroundBounds(eventScene.ground) : undefined,
@@ -15921,6 +15993,7 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
+    for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {
       source: TileLife;
@@ -16966,6 +17039,11 @@ export class LifeWorld {
           (!agent.parked && agent.vehicle !== 'carabao' && agent.vehicle !== 'hand-tractor'))
       )
         agent.emoji = cue;
+      const { people } = agent;
+      if (people?.length === 1 && 'rank' in owner && !agent.aboard && !agent.vehicle) {
+        const trait = traitOf(owner.rank as number);
+        if (trait) agent.trait = trait;
+      }
       return present(owner, agent);
     };
     let birdCues: Map<VisibleAgent, Flock> | undefined;
@@ -17138,6 +17216,7 @@ export class LifeWorld {
           if (stalled?.engine) agent.engine = stalled.engine;
           if (stalled?.label) agent.fieldLabel = stalled.label;
           if (stalled?.dim) agent.dim = true;
+          if (stalled?.empty) agent.empty = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&

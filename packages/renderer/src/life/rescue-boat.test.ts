@@ -114,7 +114,14 @@ describe('whether there is one', () => {
 
   it('goes with the water, and with the storms', () => {
     until(5, (boat) => !!boat);
-    expect(boatIn(step({ flood: undefined }))).toBeUndefined();
+    // Not all at once: it goes by characters.
+    const shown: (number | undefined)[] = [];
+    for (let s = 0; s < RESCUE.fades - DT; s += DT)
+      shown.push(boatIn(step({ flood: undefined }))?.rescue!.shown);
+    expect(shown).toEqual([...shown].sort((a, b) => b! - a!));
+    expect(shown.at(-1)).toBeLessThan(0.2);
+    for (let s = 0; s < 3 * DT; s += DT) step({ flood: undefined });
+    expect(boatIn(see())).toBeUndefined();
     until(5, (boat) => !!boat);
     expect(boatIn(step({ storms: undefined }))).toBeUndefined();
   });
@@ -160,7 +167,7 @@ describe('its way', () => {
     const seats: number[] = [];
     let [waded, home] = [0, 0];
     let before: ReturnType<typeof poseOf> | undefined;
-    for (let s = 0; s < 200; s += DT) {
+    for (let s = 0; s < 215; s += DT) {
       const all = step();
       const boat = boatIn(all);
       if (!boat) continue;
@@ -184,6 +191,90 @@ describe('its way', () => {
     expect(Math.max(...seats)).toBeLessThanOrEqual(RESCUE.seats);
     expect(seats.lastIndexOf(0)).toBeGreaterThan(1);
     expect(seats.lastIndexOf(0)).toBeLessThan(seats.length - 1);
+  });
+
+  it('lets them climb out one after the other, over its side, and turns once they are clear of it', () => {
+    let [most, turns] = [0, 0];
+    const was = new Map<number, { x: number; y: number; seat: number }>();
+    let seats = 0;
+    until(130, (boat, all) => {
+      if (!boat) return false;
+      const { x, y, hx, hy } = poseOf(boat);
+      const off = all.filter(isOff);
+      // Nobody is gone from their seat before they are to be seen out of it.
+      const fresh = off.filter(({ inspectionId }) => !was.has(inspectionId!));
+      expect(fresh.length).toBe(Math.max(0, seats - aboard(boat)!));
+      seats = aboard(boat)!;
+      for (const one of off) {
+        const at = place(one),
+          before = was.get(one.inspectionId!);
+        const [ahead, right] = [(at.x - x) * hx + (at.y - y) * hy, (at.y - y) * hx - (at.x - x) * hy]; // prettier-ignore
+        // They are first seen in it, and go straight over its side.
+        const { seat, ...from } = before ?? { ...at, seat: ahead };
+        if (!before) expect([Math.abs(right) < 0.2, Math.abs(ahead) < 2]).toEqual([true, true]);
+        if (Math.abs(right) < width / 2 && Math.abs(ahead) < length / 2)
+          expect(Math.abs(ahead - seat)).toBeLessThan(0.3);
+        expect(Math.hypot(at.x - from.x, at.y - from.y)).toBeLessThan(0.2);
+        was.set(one.inspectionId!, { ...at, seat });
+        most = Math.max(most, off.length);
+        if (boat.speed === 0 && Math.abs(hx) < 0.9) {
+          turns++;
+          expect(Math.hypot(ahead, right)).toBeGreaterThan(2.8);
+        }
+      }
+      return false;
+    });
+    expect(was.size).toBeGreaterThan(1);
+    expect(most).toBeGreaterThan(1);
+    expect(turns).toBeGreaterThan(0);
+  });
+
+  it('eases into whatever it does, and moves aside only with its bow turned that way', () => {
+    type Way = { v: number; aside: number; spin: number };
+    let before: ReturnType<typeof poseOf> | undefined, was: Way | undefined;
+    let leans = 0;
+    until(120, (boat) => {
+      if (!boat) return false;
+      const pose = poseOf(boat);
+      if (before) {
+        const [dx, dy] = [(pose.x - before.x) / DT, (pose.y - before.y) / DT];
+        const now = {
+          v: dx * pose.hx + dy * pose.hy,
+          aside: dy * pose.hx - dx * pose.hy,
+          spin: Math.asin(before.hx * pose.hy - before.hy * pose.hx) / DT,
+        };
+        // No more than it slides as it turns, or comes to rest.
+        expect(Math.abs(now.aside)).toBeLessThan(0.3);
+        if (Math.abs(now.v) > 0.5 && Math.abs(dy) > 0.2) leans += +(dy * pose.hy > 0) || -9;
+        if (was) {
+          expect(Math.abs(now.v - was.v)).toBeLessThan(0.12);
+          expect(Math.abs(now.spin - was.spin)).toBeLessThan(0.12);
+        }
+        was = now;
+      }
+      before = pose;
+      return false;
+    });
+    expect(leans).toBeGreaterThan(20);
+  });
+
+  it('has nobody in it before they have climbed in to their seat', () => {
+    until(5, (boat) => !!boat);
+    let [there, seats] = [Infinity, aboard(boatIn(see()))!];
+    until(60, (boat, all) => {
+      const { x, y, hx, hy } = poseOf(boat!);
+      const one = all.find(isWading);
+      if (aboard(boat)! > seats) return true;
+      seats = aboard(boat)!;
+      if (one) {
+        const at = place(one);
+        // Those in it already sit at the bow.
+        const [ahead, right] = [(at.x - x) * hx + (at.y - y) * hy, (at.y - y) * hx - (at.x - x) * hy]; // prettier-ignore
+        there = Math.hypot(ahead - RESCUE.places[1], right);
+      }
+      return false;
+    });
+    expect(there).toBeLessThan(RESCUE.climbs + 0.2);
   });
 
   it('goes round whoever stands on one side of the street', () => {
@@ -348,10 +439,17 @@ describe('what they say to it', () => {
     return bubbles;
   };
 
-  it('is a call from the curb, and thanks from the last to get off, once each way', () => {
+  it('is a call from whoever comes out to it, and thanks from the last to get off, once each way', () => {
     town({ dialogue: STORM_LINES });
-    const said = watch(270).of('call', 'thanks');
-    expect(said.map(({ shows }) => shows)).toEqual(['thanks', 'call', 'thanks', 'thanks']);
+    const said = watch(285).of('call', 'thanks');
+    expect(said.map(({ shows }) => shows)).toEqual([
+      'call',
+      'thanks',
+      'call',
+      'thanks',
+      'call',
+      'thanks',
+    ]);
     for (const { who, shows } of said)
       expect(who).toContain(shows === 'call' ? 'Waiting for the rescue boat' : 'off the rescue');
   });
@@ -363,7 +461,8 @@ describe('what they say to it', () => {
     const { x } = place(boatIn(see())!);
     const there = place(see().find(isWading)!).x;
     stands(x + 6 * Math.sign(there - x));
-    const [first, ...more] = watch(40)
+    // Until it gives up and turns round.
+    const [first, ...more] = watch(RESCUE.patience - 0.5)
       .of('call')
       .map(({ at }) => at);
     expect(first).toBeLessThan(0.2);

@@ -7,10 +7,18 @@ import {
   type DialogueChoice,
   type GreetingPeriods,
   type PlaceKind,
+  type Trait,
 } from '@atlas/shared';
 import type { PersonPose } from './people';
 import { between, random } from './random';
-import { DialogueSelector, makeDialogueContext, type DialogueMemory } from './dialogue';
+import {
+  DialogueSelector,
+  endingOf,
+  makeDialogueContext,
+  type DialogueDay,
+  type DialogueMemory,
+} from './dialogue';
+import type { VoiceCompletion } from './emoji';
 
 /** Moments run between nearby people; event cheers (`cheer`) belong to running events. */
 export type MomentKind = Exclude<DialogueChoice['kind'], 'cheer'>;
@@ -52,18 +60,29 @@ export type MomentActor<Owner extends object = object> = {
   hx: number;
   hy: number;
   figure: 'adult' | 'child';
+  trait?: Trait;
   idle: boolean;
   place?: PlaceKind;
   /** Original place record ordinal, never an inferred coordinate match. */
   source?: number;
 };
-export type MomentAnchor = { x: number; y: number; source: number; kind: DialogueAnchor };
+export type MomentAnchor = {
+  x: number;
+  y: number;
+  source: number;
+  kind: DialogueAnchor;
+  /** How far it reaches around its point, m: a church, a market. */
+  radius?: number;
+  /** Many points of one thing, a river's bank: whoever has seen one has seen it for so far, m. */
+  stretch?: number;
+};
 export type MomentContext<Owner extends object = object> = {
   zoom: number;
   rain: number;
   minutes?: number;
   wind?: number;
   clock?: number;
+  day?: DialogueDay;
   reserved?: number;
   sceneChecks?: number;
   perMeter: number;
@@ -116,8 +135,14 @@ type Pending<Owner extends object = object> = {
   anchor?: MomentAnchor;
   next: number;
 };
+/** How long one turn of what they say stays, s: as long as its words take, or else the same for all. */
+const turnOf = (kind: MomentKind, dialogue?: DialogueChoice) =>
+  dialogue?.seconds ?? MOMENTS[kind].speechTurn;
 const kinds: readonly MomentKind[] = ['greet', 'talk', 'ball', 'look'];
 const social = new Set<PlaceKind>(['monument', 'fountain', 'worship', 'school']);
+/** From somebody to the edge of what they look at, m. */
+const lookDistance = (a: { x: number; y: number }, anchor: MomentAnchor, perMeter: number) =>
+  distance(a, anchor) / perMeter - (anchor.radius ?? 0);
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -175,9 +200,9 @@ export class Moments<Owner extends object = object> {
     object,
     { start: number; token: object; completed: boolean }
   >();
-  private readonly completions: { token: object; owners: readonly object[] }[] = [];
+  private readonly completions: VoiceCompletion[] = [];
   get voiceCompletions() {
-    return this.completions as readonly { token: object; owners: readonly object[] }[];
+    return this.completions as readonly VoiceCompletion[];
   }
   voiceActive(owner: object) {
     const m = this.membership.get(owner);
@@ -196,7 +221,7 @@ export class Moments<Owner extends object = object> {
     const m = this.membership.get(owner);
     if (!m?.dialogue || !m.voiced || m.speechStart === undefined || m.gathering !== undefined)
       return;
-    const seconds = MOMENTS[m.kind].speechTurn;
+    const seconds = turnOf(m.kind, m.dialogue);
     const caught = m.dialogue.conditions?.event === 'catch';
     const utterance = m.dialogue.delivery === 'utterance';
     if (caught && utterance && m.caught === undefined) return;
@@ -245,7 +270,7 @@ export class Moments<Owner extends object = object> {
     const index = m.members.findIndex((a) => a.owner === owner);
     if (m.dialogue?.profile && m.kind !== 'ball') {
       const elapsed = this.time - m.start;
-      const seconds = MOMENTS[m.kind].speechTurn;
+      const seconds = turnOf(m.kind, m.dialogue);
       const line = Math.floor(elapsed / seconds);
       const speaking = m.dialogue.speakers?.[line] === index;
       const phase = elapsed % seconds;
@@ -265,8 +290,8 @@ export class Moments<Owner extends object = object> {
     const gesture =
       m.kind === 'greet'
         ? m.dialogue
-          ? index === Math.floor((this.time - m.start) / MOMENTS.greet.speechTurn) &&
-            (this.time - m.start) % MOMENTS.greet.speechTurn < MOMENTS.gesture
+          ? index === Math.floor((this.time - m.start) / turnOf('greet', m.dialogue)) &&
+            (this.time - m.start) % turnOf('greet', m.dialogue) < MOMENTS.gesture
           : this.time - m.start < MOMENTS.gesture
         : m.kind === 'look'
           ? m.point && this.time - m.start < MOMENTS.gesture
@@ -328,7 +353,7 @@ export class Moments<Owner extends object = object> {
     const occurrence = this.occurrences.get(m);
     if (!occurrence || occurrence.completed || occurrence.start !== m.speechStart || !m.dialogue)
       return;
-    const seconds = MOMENTS[m.kind].speechTurn;
+    const seconds = turnOf(m.kind, m.dialogue);
     const end =
       m.dialogue.conditions?.event === 'catch'
         ? m.caught === undefined
@@ -338,7 +363,11 @@ export class Moments<Owner extends object = object> {
     // A physical game may contain several exchanges or end halfway through one.
     if (this.time + 1e-9 < end || end > m.end + 1e-9) return;
     occurrence.completed = true;
-    this.completions.push({ token: occurrence.token, owners: m.members.map((a) => a.owner) });
+    this.completions.push({
+      token: occurrence.token,
+      owners: m.members.map((a) => a.owner),
+      ...endingOf(m.dialogue, (slot) => m.members[slot]?.owner),
+    });
   }
   step(dt: number, context: MomentContext<Owner>) {
     this.completions.length = 0;
@@ -393,7 +422,7 @@ export class Moments<Owner extends object = object> {
           m.speaker = (m.speaker + 1) % m.members.length;
           m.turnStart = m.turnEnd;
           const turn = between(this.rng, MOMENTS.talk.turn);
-          m.turnEnd += m.dialogue ? MOMENTS.talk.speechTurn : turn;
+          m.turnEnd += m.dialogue ? turnOf('talk', m.dialogue) : turn;
         }
       if (m.kind === 'ball')
         while (this.time + 1e-9 >= m.phaseEnd) {
@@ -449,6 +478,19 @@ export class Moments<Owner extends object = object> {
   ) {
     return Math.max(base, c.clearance(a) + c.clearance(b) + MOMENTS.clearanceExtra);
   }
+  /** The first anchor somebody is near, looking from the `from`th on. */
+  private inReach(
+    a: MomentActor<Owner>,
+    anchors: readonly MomentAnchor[],
+    from: number,
+    perMeter: number,
+  ) {
+    for (let i = 0; i < anchors.length; i++) {
+      const anchor = anchors[(from + i) % anchors.length]!;
+      if (lookDistance(a, anchor, perMeter) <= MOMENTS.look.reach) return anchor;
+    }
+    return undefined;
+  }
   private attempt(key: string, p: Pending<Owner>, c: MomentContext<Owner>) {
     if (this.start(p.kind, p.members, p.anchor, c)) this.pending.delete(key);
     else {
@@ -465,7 +507,7 @@ export class Moments<Owner extends object = object> {
           (a.idle &&
             (a.place === 'monument' || a.place === 'fountain') &&
             a.source === p.anchor!.source)) &&
-        distance(a, p.anchor!) / c.perMeter <= MOMENTS.look.reach
+        lookDistance(a, p.anchor!, c.perMeter) <= MOMENTS.look.reach
       );
     if (
       p.kind === 'greet' &&
@@ -609,10 +651,10 @@ export class Moments<Owner extends object = object> {
         const visitor = a.type === 'gatherer';
         const anchor = visitor
           ? lookAnchors.find((entry) => entry.source === a.source)
-          : lookAnchors[this.neighbors[k]!++ % lookAnchors.length];
-        if (!anchor) continue;
-        const d = distance(a, anchor) / c.perMeter;
-        if (d <= 0 || d > MOMENTS.look.reach || !this.available(a, c)) continue;
+          : this.inReach(a, lookAnchors, this.neighbors[k]!++, c.perMeter);
+        if (!anchor || distance(a, anchor) <= 0) continue;
+        const d = lookDistance(a, anchor, c.perMeter);
+        if (d > MOMENTS.look.reach || !this.available(a, c)) continue;
         if (visitor) {
           // These visitors already attend their monument while paused. Give that action
           // its reaction once, using the same guarded admission and cooldown as walkers.
@@ -626,9 +668,13 @@ export class Moments<Owner extends object = object> {
           );
           continue;
         }
-        const approach = `look:${this.ids.get(a.owner)}:${anchor.source}`;
+        const approach = `look:${this.ids.get(a.owner)}:${anchor.stretch ? anchor.kind : anchor.source}`;
         if (this.approaches.has(approach)) continue;
-        this.approaches.set(approach, { a, b: anchor, radius: MOMENTS.look.rearm });
+        this.approaches.set(approach, {
+          a,
+          b: anchor,
+          radius: anchor.stretch ?? MOMENTS.look.rearm + (anchor.radius ?? 0),
+        });
         if (this.rng() < MOMENTS.look.chance)
           this.attempt(approach, { kind, members: [a], anchor, next: this.time }, c);
         continue;
@@ -726,6 +772,9 @@ export class Moments<Owner extends object = object> {
     anchor: MomentAnchor | undefined,
     c: MomentContext<Owner>,
   ) {
+    // Whoever is like something in particular is participant 0, whom the lines are about (`trait`).
+    if (kind === 'talk' && !members[0]!.trait && members[1]!.trait)
+      members = [members[1]!, members[0]!, ...members.slice(2)];
     const center = anchor ?? {
       x: members.reduce((sum, a) => sum + a.x, 0) / members.length,
       y: members.reduce((sum, a) => sum + a.y, 0) / members.length,
@@ -753,7 +802,7 @@ export class Moments<Owner extends object = object> {
     );
     const dialogue = this.selector.choose(
       kind,
-      context,
+      { ...context, traits: members.map((a) => a.trait), day: c.day },
       members.map((a) => a.owner),
       false,
     );
@@ -804,12 +853,12 @@ export class Moments<Owner extends object = object> {
     };
     if (m.dialogue && kind !== 'ball') m.speechStart = m.start;
     if (m.dialogue && kind === 'greet')
-      m.end = m.start + MOMENTS.greet.speechTurn * m.dialogue.turns;
+      m.end = m.start + turnOf('greet', m.dialogue) * m.dialogue.turns;
     if (m.dialogue?.profile && kind === 'talk')
-      m.end = m.start + MOMENTS.talk.speechTurn * m.dialogue.turns;
+      m.end = m.start + turnOf('talk', m.dialogue) * m.dialogue.turns;
     if (kind === 'talk') {
       const turn = between(this.rng, MOMENTS.talk.turn);
-      m.turnEnd += m.dialogue ? MOMENTS.talk.speechTurn : turn;
+      m.turnEnd += m.dialogue ? turnOf('talk', m.dialogue) : turn;
     }
     if (kind === 'ball') m.phaseEnd += between(this.rng, MOMENTS.ball.hold);
     if (kind === 'look') m.point = this.rng() < MOMENTS.look.point;
