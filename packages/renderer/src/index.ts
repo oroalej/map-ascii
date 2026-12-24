@@ -4214,7 +4214,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             grid,
             placement: placement,
             layers: layersShown()!,
-            agents: agentsShown(),
+            agents: (!isFocused(focus) && festive?.others(agentsShown())) || agentsShown(),
             followed: ride?.find(lifeAgents)?.agent,
             puffs:
               lifeActive() && !playing?.of.quiet

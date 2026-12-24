@@ -93,6 +93,8 @@ export interface Festivity {
   on(frame: FestiveFrame): boolean;
   /** Puts its characters and light on the stage, about `FESTIVE.rate` times a second. */
   draw(stage: Stage, frame: FestiveFrame): void;
+  /** Whether it draws somebody of the simulation itself, who is not drawn with the rest then. */
+  owns?: (this: void, agent: VisibleAgent) => boolean;
   /** Answers a click, if it is on something of its own. */
   tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
   /** What of it is to be heard now. */

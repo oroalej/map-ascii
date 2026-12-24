@@ -22,6 +22,7 @@ import type {
 import { undas } from './festive/undas';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
+import type { VisibleAgent } from './life/simulate';
 import { Stage, type StageView } from './scenes/stage';
 import { layStage, stageReady, stageView } from './stage-pass';
 
@@ -45,6 +46,8 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** Whether its picture lies on the map by now: the shaders for it take a moment. */
+  private laid = false;
   /** Which event, and which season. */
   private what: string | undefined;
 
@@ -89,11 +92,19 @@ export class Festive {
   draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
     if (!this.busy) {
       this.drawn = '';
+      this.laid = false;
       return;
     }
-    if (!stageReady(gl, programs)) return;
+    this.laid = stageReady(gl, programs);
+    if (!this.laid) return;
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, !changed);
+  }
+
+  /** Who is left to be drawn with the simulation: all but those whom a part draws itself. */
+  others(agents: VisibleAgent[]): VisibleAgent[] {
+    const owners = this.laid ? this.on.flatMap(({ owns }) => owns ?? []) : [];
+    return owners.length ? agents.filter((agent) => !owners.some((owns) => owns(agent))) : agents;
   }
 
   /** The one that answers a click, if any: whatever lies on top comes first. */

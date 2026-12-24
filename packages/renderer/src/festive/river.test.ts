@@ -1,34 +1,152 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import type { VisibleAgent } from '../life/simulate';
 import { river } from './river';
-import { drawn, eventOf, frameOf, place } from './stage.test-utils';
+import { STROKE } from './river/boats';
+import { drawn, eventOf, frameOf, place, viewOf } from './stage.test-utils';
+import type { FestiveFrame } from './types';
 
-const flowing = frameOf({ event: eventOf('fluvial') });
-const click = { at: place(50, 50), ground: 'water' } as const;
+/** The river runs east through the middle of the view, 40 m wide. */
+const event = eventOf('fluvial', 0.5, {
+  ...{ route: [place(0, 50), place(100, 50)], banks: [[20, 20], [20, 20]] }, // prettier-ignore
+  ...{ length_m: 100, width_m: 20, departure_m: 0, landing_m: 100 },
+});
+const boat = (vehicle: string, east: number, south: number, over: object = {}) => {
+  const [[lng, lat], ahead] = [place(east, south), place(east + 1, south)];
+  return {
+    kind: 'boat',
+    event: true,
+    vehicle,
+    lng,
+    lat,
+    ahead,
+    ...over,
+  } as unknown as VisibleAgent;
+};
+const barge = boat('pagoda', 50, 50);
+const towing = boat('voyador', 75, 50);
+const banca = boat('baroto', 20, 60);
+const aboard = { event: true, kind: 'person', aboard: true } as unknown as VisibleAgent;
+const fisher = { ...banca, event: undefined } as unknown as VisibleAgent;
+const fleet = [barge, towing, banca];
+const flowing = (over: Partial<FestiveFrame> = {}) =>
+  frameOf({ event, agents: fleet, minutes: 17.8 * 60, night: 0.7, ...over });
+const click = { at: place(35, 40), ground: 'water' } as const;
+const clickOn = (agent: VisibleAgent) => ({ at: [agent.lng, agent.lat] as const, agent, ground: 'water' }) as const; // prettier-ignore
+const around = (lines: readonly string[], east: number, south: number, reach: number) =>
+  lines
+    .slice(Math.floor((south - reach) / 2), Math.ceil((south + reach) / 2))
+    .map((line) => line.slice(east - reach, east + reach))
+    .join('\n');
 
-it('sets a candle on the water while the procession is on, which floats off and burns down', () => {
-  const part = river();
-  expect(part.tap!(click, frameOf())).toBeUndefined();
-  expect(part.tap!({ ...click, ground: 'grass' }, flowing)).toBeUndefined();
-  expect(part.seen!(flowing)).toEqual([]);
-  expect(part.tap!(click, flowing)).toBe('river-candle');
-  expect(part.seen!(flowing)).toEqual(['river-candles']);
+describe('what is on the river', () => {
+  it('is there with its procession only, and not from far up', () => {
+    const part = river();
+    expect(part.on(frameOf())).toBe(false);
+    expect(part.on(frameOf({ event: eventOf('parade') }))).toBe(false);
+    expect(part.on(flowing())).toBe(true);
+    expect(part.on(flowing({ zoom: 14 }))).toBe(false);
+  });
 
-  const at = (time: number) => {
-    const { lines, stage } = drawn(part, { ...flowing, time });
-    const row = lines.findIndex((line) => line.trim());
-    return { row, col: row < 0 ? -1 : lines[row]!.search(/\S/), lit: Math.max(...stage.light.filter((_, i) => i % 4 === 0)) }; // prettier-ignore
-  };
-  const [soon, later] = [at(2), at(40)];
-  expect(soon.lit).toBeGreaterThan(60);
-  expect(soon.row).toBe(25);
-  expect(later.col).toBeGreaterThan(soon.col + 5);
-  expect(at(200)).toMatchObject({ row: -1, lit: 0 });
+  it('draws the boats and crews of the procession itself, but nobody else', () => {
+    const { owns } = river();
+    expect([barge, towing, banca, aboard].map((agent) => owns!(agent))).toEqual(
+      Array(4).fill(true),
+    );
+    const watching = { event: true, kind: 'person' } as unknown as VisibleAgent;
+    expect([fisher, watching].map((agent) => owns!(agent))).toEqual([false, false]);
+  });
+
+  it('has the barge in its middle: a cross on tiers, full of men', () => {
+    const { lines } = drawn(river(), flowing());
+    expect(lines[25]![50]).toBe('+');
+    expect(around(lines, 50, 50, 8).match(/[@0]/g)!.length).toBeGreaterThan(25);
+    expect(around(lines, 50, 50, 8).match(/#/g)!.length).toBeGreaterThan(12);
+    // One of so few characters is a light still.
+    const far = drawn(river(), flowing({ zoom: 16 }), viewOf(40, 20, 6, 10)).lines;
+    expect(far[5]!.slice(4, 13)).toMatch(/[#*][+][#*]/);
+  });
+
+  it('fills with lights as the day goes', () => {
+    const lit = (over: Partial<FestiveFrame>) =>
+      drawn(river(), flowing({ agents: [], ...over })).count('*+');
+    const [noon, dusk] = [lit({ minutes: 13 * 60, night: 0 }), lit({})];
+    expect(noon).toBeGreaterThan(0);
+    expect(dusk).toBeGreaterThan(3 * noon);
+  });
+
+  it('dips all paddles at once', () => {
+    const splashes = (time: number) =>
+      around(drawn(river(), flowing({ agents: [towing], time })).lines, 75, 50, 7).match(/'/g)?.length ?? 0; // prettier-ignore
+    const [pulls, rests] = [splashes(STROKE * 10.1), splashes(STROKE * 10.7)];
+    expect(pulls).toBeGreaterThan(rests + 5);
+  });
 });
 
-it('forgets the candles once it is over', () => {
+describe('a click', () => {
+  it('sets a candle on the water, which drifts off and burns for minutes', () => {
+    const part = river();
+    expect(part.tap!(click, frameOf())).toBeUndefined();
+    expect(part.tap!({ ...click, ground: 'grass' }, flowing())).toBeUndefined();
+    expect(part.tap!({ ...click, crowd: true }, flowing())).toBeUndefined();
+    expect(part.tap!(click, flowing())).toBe('river-candle');
+    const light = (time: number, east: number) => {
+      const { stage } = drawn(part, flowing({ agents: [], time }));
+      return stage.light[(20 * stage.cols + east) * 4]!;
+    };
+    const none = (time: number, east: number) =>
+      drawn(river(), flowing({ agents: [], time })).stage.light[(20 * 100 + east) * 4]!;
+    expect(light(5, 34)).toBeGreaterThan(none(5, 34) + 60);
+    // The river takes it down with it, and that is against the way the procession goes.
+    expect(light(60, 14)).toBeGreaterThan(none(60, 14) + 60);
+    expect(light(500, 14)).toBe(none(500, 14));
+  });
+
+  it('greets the barge: light runs out over the water, and the doves go up', () => {
+    const part = river();
+    expect(part.tap!(clickOn(barge), flowing())).toBe('river-barge');
+    const calm = drawn(river(), flowing({ time: 1.5 }));
+    const glad = drawn(part, flowing({ time: 1.5 }));
+    const aloft = ({ stage }: typeof calm) => stage.rules.filter((rule) => rule & 8).length;
+    expect(aloft(calm)).toBe(0);
+    expect(aloft(glad)).toBeGreaterThan(5);
+    expect(glad.lines).not.toEqual(calm.lines);
+    expect(drawn(part, flowing({ time: 60 })).stage.rules.some((rule) => rule & 8)).toBe(false);
+  });
+
+  it('has the boat it is on raise its paddles, and no other', () => {
+    const part = river();
+    expect(part.tap!(clickOn(towing), flowing())).toBe('river-boat');
+    expect(part.tap!(clickOn(fisher), flowing())).toBeUndefined();
+    const near = (of: ReturnType<typeof river>, east: number) =>
+      around(drawn(of, flowing({ time: 0.1 })).lines, east, 50, 7);
+    expect(near(part, 75)).not.toEqual(near(river(), 75));
+    expect(near(part, 50)).toEqual(near(river(), 50));
+  });
+});
+
+it('is heard close to its boats, and the bell as it comes to its church', () => {
   const part = river();
-  part.tap!(click, flowing);
+  const of = (progress: number, time = 0) =>
+    part.sounds!(flowing({ time, event: { ...event, progress } })).map(({ of }) => of);
+  expect(part.sounds!(frameOf())).toEqual([]);
+  expect(of(0.5)).toEqual(['river-hulls']);
+  expect(of(0.95, 10)).toContain('river-bell');
+  // It rings for a while, and then again.
+  expect(of(0.95, 50)).not.toContain('river-bell');
+  expect(of(0.95, 98)).toContain('river-bell');
+});
+
+it('is in the legend as long as it is in view, and forgets it all once it is over', () => {
+  const part = river();
+  expect(part.seen!(flowing())).toEqual(['river-barge', 'river-boats', 'river-candles', 'river-lights']); // prettier-ignore
+  expect(part.seen!(flowing({ agents: [banca] }))).not.toContain('river-barge');
+  const [east, south] = place(300, 300);
+  const elsewhere = { bounds: [place(200, 0)[0], south, east, place(0, 200)[1]] } as const;
+  expect(part.seen!(flowing(elsewhere))).toEqual([]);
+  part.tap!(click, flowing());
+  part.tap!(clickOn(barge), flowing());
   part.clear!();
-  expect(part.seen!(flowing)).toEqual([]);
-  expect(drawn(part, flowing).lines.join('').trim()).toBe('');
+  expect(drawn(part, flowing({ time: 2 })).lines).toEqual(
+    drawn(river(), flowing({ time: 2 })).lines,
+  );
 });
