@@ -16,6 +16,11 @@ export const FESTIVE: readonly FestiveRow[] = [
   // New Year.
 
   // All Saints and All Souls.
+  ['undas-candles', 'Candles on the graves (simulated)', "*'*", 0xffb347],
+  ['undas-families', 'Families at the graves (simulated)', '(o)', 0xf2d6a8],
+  ['undas-tents', 'Awnings for the night (simulated)', '#=#', 0x3f82ee],
+  ['undas-blessing', 'Blessing of the graves (simulated)', '+*+', 0xffe08a],
+  ['undas-stands', 'Candle and flower stands (simulated)', '%@%', 0xff8fb4],
 
   // The days of the fiesta.
 ];

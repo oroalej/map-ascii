@@ -1910,13 +1910,13 @@ export function buildTileGeometry(
               }
             if (insidePolygon(polygon, anchor)) life.roof(featureId, polygon, anchor);
           }
+          if (
+            !isRegion &&
+            className === 'grass' &&
+            ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
+          )
+            life.cemeteryArea(featureId, polygon, !finest);
           if (!isRegion && finest) {
-            if (
-              className === 'grass' &&
-              ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
-            ) {
-              life.cemeteryArea(featureId, polygon);
-            }
             if (
               className === 'building_part' &&
               String(feature.properties.kind).startsWith('burial=')

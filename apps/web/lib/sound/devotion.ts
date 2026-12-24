@@ -35,7 +35,7 @@ type Vowel = keyof typeof VOWELS;
 type Syllable = readonly [vowel: Vowel | '-', note: number, seconds: number, loud?: number];
 
 /** The bare throat of a man and of a woman, a cycle each: the higher voice needs fewer harmonics. */
-const throats = () =>
+export const throats = () =>
   [44, 24].map((top) => cycle(Array.from({ length: top }, (_, h) => (h + 1) ** -1.05))) as [
     Float32Array,
     Float32Array,
@@ -53,7 +53,7 @@ interface Speaker {
 }
 
 /** Adds one person saying `words`: the bare throat, without the mouth. */
-function recite(
+export function recite(
   out: Float32Array,
   throat: Float32Array,
   words: readonly Syllable[],
@@ -117,7 +117,7 @@ function recite(
 }
 
 /** Voices that say the same `words`, from the start of `x`, through a mouth `size` times a man's. */
-function speak(
+export function speak(
   x: Float32Array,
   words: readonly Syllable[],
   size: number,
@@ -188,7 +188,7 @@ function many(
  * A prayer said by heart, squeezed into `seconds`: nearly one note, rising a little on the stressed
  * vowels (capitals) and sinking before each breath (","). ":" draws a vowel out.
  */
-function prayer(line: string, seconds: number): Syllable[] {
+export function prayer(line: string, seconds: number): Syllable[] {
   const words = [...line.matchAll(/([a-z])(:?)|,/gi)].map((match): Syllable => {
     const [, letter, long] = match;
     if (!letter) return ['-', 0, 1.3];
