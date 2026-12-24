@@ -599,30 +599,32 @@ The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repair
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 68% of days, two on 28% and none on 4% (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 77% of days, two on 13% and none on 10% (120 days from December 24, 2026, in the simulation).
 
 For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
 | Day | Where |
 | --- | --- |
-| December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
-| December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
-| December 26 | `/naga?lat=13.62505&lng=123.18864&z=19` |
-| December 27 | `/naga?lat=13.62542&lng=123.18446&z=19` |
-| December 28 | `/naga?lat=13.62379&lng=123.18791&z=19` |
-| December 29 | `/naga?lat=13.62542&lng=123.18446&z=19` |
-| December 30 | `/naga?lat=13.62505&lng=123.18864&z=19` |
-| December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
-| January 1, 2027 | `/naga?lat=13.62335&lng=123.18834&z=19` |
-| January 2 | `/naga?lat=13.62539&lng=123.18445&z=19` |
+| December 24, 2026 | `/naga?lat=13.62870&lng=123.18796&z=19` |
+| December 25 | `/naga?lat=13.62675&lng=123.18382&z=19` |
+| December 26 | `/naga?lat=13.62536&lng=123.18444&z=19` |
+| December 27 | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| December 28 | `/naga?lat=13.62391&lng=123.18798&z=19` |
+| December 29 | `/naga?lat=13.62351&lng=123.18843&z=19` |
+| December 30 | `/naga?lat=13.62668&lng=123.18277&z=19` |
+| December 31 | `/naga?lat=13.62669&lng=123.18378&z=19` |
+| January 1, 2027 | `/naga?lat=13.62542&lng=123.18446&z=19` |
+| January 2 | `/naga?lat=13.62357&lng=123.18846&z=19` |
 
-With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones, at 10:00:
+A month picked in the menu (`&month=1` for January, in the links) moves both on: it is the next one of that name to come, counted from today in steps of 30 days. On December 24 the crew on Jacob Street works its way along it, and leaves new asphalt behind (`/naga?lat=13.6290&lng=123.1881&z=18.6` shows it all, with `&month=1`, `&month=3` or `&month=6`).
 
-| Where | From the center | Until January 5, 2027 |
-| --- | --- | --- |
-| `/naga?lat=13.62891&lng=123.17922&z=19.5` | 0.8 km | begins January 3: stakes, then the pit on January 5 |
-| `/naga?lat=13.61648&lng=123.18290&z=19.5` | 0.9 km | first floor on December 24, second from December 29, third from January 4 |
-| `/naga?lat=13.63293&lng=123.18495&z=19.5` | 1.0 km | second floor on December 24, third from December 29, rafters on January 3, roof from January 5 |
-| `/naga?lat=13.62059&lng=123.19441&z=19.5` | 1.1 km | pit December 24–27, columns on December 28, first floor from December 30 |
-| `/naga?lat=13.62607&lng=123.17395&z=19.5` | 1.2 km | last floor on December 24, rafters, roof from December 27, finished December 29 – January 2 |
-| `/naga?lat=13.62480&lng=123.19914&z=19.5` | 1.5 km | rafters on December 24, roof, finished December 27–31 |
+With `share` 0.25 there are 11 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones on December 24, 2026, at 10:00:
+
+| Where | From the center | Today | With a month picked |
+| --- | --- | --- | --- |
+| `/naga?lat=13.61648&lng=123.18290&z=19.5` | 0.9 km | first floor of three | January second floor, February third, March roof, April finished |
+| `/naga?lat=13.63293&lng=123.18495&z=19.5` | 1.0 km | second floor of three | January third floor, February roof, March finished |
+| `/naga?lat=13.62059&lng=123.19441&z=19.5` | 1.1 km | stakes; the pit from tomorrow | January columns, February to April a floor each, May finished |
+| `/naga?lat=13.62607&lng=123.17395&z=19.5` | 1.2 km | last floor of four | January finished |
+| `/naga?lat=13.62891&lng=123.17922&z=19.5` | 0.8 km | nothing yet | February pit, March to May a floor each, June rafters, July finished |
+| `/naga?lat=13.61915&lng=123.18751&z=19.5` | 0.6 km | nothing yet | May pit, June to August the floors, September roof, October finished |
