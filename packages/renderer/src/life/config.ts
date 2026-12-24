@@ -676,6 +676,29 @@ export function hotAt(minutes: number | undefined, rain: number, sunAltitude: nu
 }
 
 /**
+ * The low sun whose light people look up at: its altitudes, degrees, and the most `cover` of the sky,
+ * a little more than fair weather's (life/sky.ts `SKY.maxCover`), before a shower closes it.
+ */
+export const LOW_SUN = { altitude: [-2, 7], cover: 0.85 } as const;
+
+/** Whether the sun can be seen to come up or go down now, and which of the two. */
+export function lowSun({
+  minutes = 0,
+  rain,
+  sunAltitude = -90,
+  cover = 0,
+}: {
+  minutes?: number;
+  rain: number;
+  sunAltitude?: number;
+  cover?: number;
+}): 'sunrise' | 'sunset' | undefined {
+  const [from, to] = LOW_SUN.altitude;
+  if (rain > 0 || cover > LOW_SUN.cover || sunAltitude < from || sunAltitude > to) return;
+  return minutes < 720 ? 'sunrise' : 'sunset';
+}
+
+/**
  * Street dogs (askals, life/pet-motion.ts). Sniffs come in clusters: one begins with `chance` per
  * second, after slowing for `slow` s to `pace` of its walk, lasts `seconds`, and with the chance
  * `again` another follows `apart` s on. Now and then a stop is a long lie down (`lie.chance` of

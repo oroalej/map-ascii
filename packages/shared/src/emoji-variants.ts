@@ -84,6 +84,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
+  sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
+  sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -137,6 +139,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('tremble', ['scared', 'crying', 'hot', 'melting', 'mosquito', 'rushing', 'hungry']),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
   ...moving('drift', ['sleeping', 'sleepy', 'yawn', 'relaxed', 'smoke', 'windy', 'balloon']),
+  ...moving('sway', ['sunrise', 'sunset']),
   ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
@@ -155,6 +158,8 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  sunrise: '🌅 😊 🌄 🧡',
+  sunset: '🌇 😍 🌆 🧡',
 };
 const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
   greeting: '👋 😊 😄 🙂 🤗',

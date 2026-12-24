@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hotAt, cropWork, activityLevels } from './config';
+import { hotAt, cropWork, activityLevels, LOW_SUN, lowSun } from './config';
 import { CROP_STAGES } from '@atlas/shared';
 
 it('scales only ordinary farm attendance and preserves absent-calendar values', () => {
@@ -31,5 +31,25 @@ describe('midday heat', () => {
     [720, 0, undefined, false],
   ] as const)('checks minute %s, rain %s, altitude %s', (minutes, rain, altitude, expected) => {
     expect(hotAt(minutes, rain, altitude)).toBe(expected);
+  });
+});
+
+describe('the low sun', () => {
+  const dusk = { minutes: 1035, rain: 0, sunAltitude: 3 };
+  it('comes up before noon and goes down after it', () => {
+    expect(lowSun({ ...dusk, minutes: 375 })).toBe('sunrise');
+    expect(lowSun(dusk)).toBe('sunset');
+  });
+  it('is there only while it is low, under an open sky without rain', () => {
+    for (const sunAltitude of LOW_SUN.altitude)
+      expect(lowSun({ ...dusk, sunAltitude }), `${sunAltitude}`).toBe('sunset');
+    for (const change of [
+      { sunAltitude: -2.1 },
+      { sunAltitude: 7.1 },
+      { sunAltitude: undefined },
+      { rain: 0.01 },
+      { cover: LOW_SUN.cover + 0.01 },
+    ])
+      expect(lowSun({ ...dusk, ...change }), JSON.stringify(change)).toBeUndefined();
   });
 });

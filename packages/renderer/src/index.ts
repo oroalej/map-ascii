@@ -1988,6 +1988,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               date: emojiDate,
               folkloreDate,
               sunAltitude: emojiSunAltitude,
+              cover,
               windPreset: prevailing.strength,
               thunder: rollingIn(thundering()),
             },

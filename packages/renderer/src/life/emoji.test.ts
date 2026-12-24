@@ -1297,6 +1297,45 @@ describe('emoji ambient eligibility', () => {
         expect(moods(o, dry)).not.toContain(mood);
     }
   });
+  it('has people notice the low sun, mostly where there is an outlook', () => {
+    const dusk = { rain: 0, minutes: 1035, sunAltitude: 3 },
+      dawn = { ...dusk, minutes: 375 };
+    const weights = (o: EmojiObservation, env: LifeEnv, outlook = false) =>
+      ambientPool(o, env, [], 0, false, 0, outlook).filter(({ mood }) =>
+        ['sunrise', 'sunset'].includes(mood),
+      );
+    const walker = fixture().o;
+    expect(weights(walker, dusk, true)).toEqual([{ mood: 'sunset', weight: EMOJI.lowSun.outlook }]);
+    expect(weights(walker, dawn)).toEqual([{ mood: 'sunrise', weight: EMOJI.lowSun.elsewhere }]);
+    for (const env of [
+      { ...dusk, sunAltitude: 30 },
+      { ...dusk, sunAltitude: -10 },
+      { ...dusk, rain: 0.1 },
+      { ...dusk, cover: 1 },
+    ])
+      expect(weights(walker, env, true), JSON.stringify(env)).toEqual([]);
+    for (const kind of ['vehicle', 'dog', 'cat'] as const)
+      expect(weights(fixture(kind).o, dusk, true), kind).toEqual([]);
+    const { o, g } = worshipper();
+    expect(weights(o, dusk, true)).toEqual([]);
+    g.place = 'monument';
+    expect(weights(o, dusk, true)).toHaveLength(1);
+    g.behavior = 'work';
+    expect(weights(o, dusk, true)).toEqual([]);
+  });
+  it('asks for the outlook only while the sun is low', () => {
+    const { o, m, tile } = fixture();
+    const outlook = vi.fn(() => true);
+    const watch = (sunAltitude: number) => {
+      const observer = new EmojiObserver(123, tile.perMeter, { rng: () => 0, outlook });
+      for (let clock = 0; clock < 4; clock += 0.5)
+        observer.step(0.5, 19, { rain: 0, minutes: 1035, clock, sunAltitude }, [o]);
+    };
+    watch(40);
+    expect(outlook).not.toHaveBeenCalled();
+    watch(3);
+    expect(outlook).toHaveBeenCalledWith(m);
+  });
   it('is hungrier at mealtimes', () => {
     const hunger = (minutes: number) =>
       ambientPool(fixture().o, { rain: 0, minutes }).find((p) => p.mood === 'hungry')!.weight;
