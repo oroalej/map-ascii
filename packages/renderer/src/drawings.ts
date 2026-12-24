@@ -39,6 +39,7 @@ export { drawMoving, printMoving } from './drawings/agents';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
+export { fogAround } from './life/street-fog';
 export { sunShade } from './drawings/shade';
 export { treesReady } from './drawings/trees';
 

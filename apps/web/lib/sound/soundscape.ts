@@ -7,7 +7,7 @@ import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
-import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, buildingOf, fogHorn, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
@@ -33,6 +33,8 @@ const TAP_GAIN = 1.6;
 const MOODS_A_TICK = 2;
 /** Drivers who honk of their own accord are heard only this long after another, in ms. */
 const HONK_GAP_MS = 10_000;
+/** From this much fog on they only tap it (taps.ts `fogHorn`). */
+const FOGGY = 0.15;
 /** Whoever was clicked has answered: their bubble is silent for this long. */
 const ANSWERED_MS = 3000;
 /** What a click woke and the facts it opened are reported within this long of each other. */
@@ -153,9 +155,20 @@ export function startSoundscape(
       ended,
     );
   };
-  const say = ({ name, words, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
+  const say = (
+    { name, words, rate = 1, gain = 1, after, seconds }: Answer,
+    level: Level,
+    who?: number,
+  ) => {
     const loud = SHOT_GAIN[name] * gain * level.gain;
-    player.play(worded(name, words), { ...level, gain: loud }, after, vary(rate, who), who);
+    player.play(
+      worded(name, words),
+      { ...level, gain: loud },
+      after,
+      vary(rate, who),
+      who,
+      seconds,
+    );
   };
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
@@ -271,7 +284,9 @@ export function startSoundscape(
         lastHonk = now;
       }
       played++;
-      say(sound, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
+      const horn = agent.kind === 'vehicle' && agent.emoji.mood === 'honk';
+      for (const part of horn && s.fog > FOGGY ? fogHorn(sound) : [sound])
+        say(part, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
     }
     moods = showing;
   };

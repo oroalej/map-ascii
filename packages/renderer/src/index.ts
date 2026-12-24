@@ -4992,6 +4992,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      fog: drawings?.fogAround(fogLies(), [camera.lng, camera.lat]) ?? 0,
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
