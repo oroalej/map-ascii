@@ -22,6 +22,7 @@ import type {
 import { undas } from './festive/undas';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
+import type { VisibleAgent } from './life/simulate';
 import { Stage, type StageView } from './scenes/stage';
 import { layStage, stageReady, stageView } from './stage-pass';
 
@@ -95,6 +96,12 @@ export class Festive {
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, !changed);
   }
+
+  /** Whether the stage has somebody of the simulation already (drawings/agents.ts). */
+  readonly draws = (agent: VisibleAgent) => {
+    const { frame } = this;
+    return !!frame && this.on.some((part) => part.draws?.(agent, frame));
+  };
 
   /** The one that answers a click, if any: whatever lies on top comes first. */
   tap(click: FestiveClick): FestiveTapKind | undefined {

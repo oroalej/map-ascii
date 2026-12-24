@@ -44,7 +44,6 @@ export const PROCESSION = {
     gather: 300,
     mass: 0.95,
     bank: 0.9,
-    uniforms: [3, 4, 5, 6, 7, 8, 9, 10] as const,
   },
   mass: { queueSpread: 0.15, arrivalEnd: 0.25, disperseStart: 0.75 },
   street: {
@@ -55,8 +54,18 @@ export const PROCESSION = {
     marshalGap: 8,
     devoteeGap: 8,
     guardGap: 8,
-    bandGap: 5,
-    contingentGap: 6,
+    /** From one rank of flags to the next, and how long the flag is that goes behind them, m. */
+    guardRank: 5,
+    flag: 12,
+    /** What majorettes need ahead of a band, m from one rank of its players to the next, and after them. */
+    bandLead: 12,
+    bandRank: 3,
+    bandGap: 6,
+    /** Between contingents, with their officer and their guidon in it. */
+    contingentGap: 10,
+    /** A float or a truck goes after every so many contingents, and how long one is, m. */
+    floatEvery: 8,
+    float: 9,
     vehicleGap: 6,
     tailPadding: 10,
   },

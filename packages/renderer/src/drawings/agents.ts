@@ -1949,7 +1949,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       !agent.parked &&
       !isAloft(agent) &&
       (wide <= TINY.foot || agent.event || !afoot(agent)) &&
-      !isCarried(agent)
+      !isCarried(agent) &&
+      !(agent.eventGround && frame.staged?.(agent))
     )
       one(agent);
 

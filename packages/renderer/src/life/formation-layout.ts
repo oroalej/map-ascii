@@ -8,6 +8,8 @@ import {
 import { ProcessionGlyph } from './procession-glyphs';
 import { PROCESSION, motionProfile, profileAt } from './procession';
 import { hashString } from './random';
+import { laneOf } from './formation-lane';
+import { reviewingStand } from './reviewing-stand';
 type Member = {
   back: number;
   off: number;
@@ -20,9 +22,10 @@ export type FormationBlock = {
   length: number;
   count: number;
   columns: number;
-  paint: number;
   index: number;
 };
+/** Something else in a parade that nobody simulates (festive/parade.ts), by its front. */
+export type FormationPart = { back: number; length: number; index: number };
 const cached = new WeakMap<StreetRoute, ReturnType<typeof build>>();
 function build(route: StreetRoute) {
   const g = PROCESSION_GEOMETRY;
@@ -30,37 +33,35 @@ function build(route: StreetRoute) {
     route.kind,
     route.kind === 'parade' ? route.formation?.vehicles : [],
   );
-  // The entire column reflows before a transition. This conservative width includes bends
-  // and every segment touched by a member, without changing identities during the run.
-  const clear = Math.min(...route.segments.map((s) => Math.min(s.width_m, s.clear_m ?? minimum)));
+  // As many go abreast as the street has room for but for its short narrow places, where they close
+  // up shoulder to shoulder: nobody changes places on the way.
   const maxColumns = route.formation?.columns ?? PROCESSION_DEFAULTS[route.kind].columns;
-  const columns = Math.max(
-    1,
-    Math.min(
-      maxColumns,
-      Math.floor(
-        (clear - 2 * (g.probePadding + g.clearanceMargin) - g.person.width) / g.columnPitch + 1e-9,
-      ) + 1,
-    ),
-  );
+  const { columns, across } = laneOf(route, minimum, maxColumns);
   const actors: Member[] = [],
-    blocks: FormationBlock[] = [];
+    blocks: FormationBlock[] = [],
+    bands: FormationPart[] = [],
+    flags: FormationPart[] = [],
+    floats: FormationPart[] = [];
   const row = (
     count: number,
     back: number,
     paint: number,
     glyph?: string | ((index: number) => string),
+    /** m from one rank to the next, and how many go abreast. */
+    apart: number = g.rowPitch,
+    abreast = columns,
   ) => {
-    for (let i = 0; i < count; i++)
+    const pitch = (g.columnPitch * (columns - 1)) / Math.max(1, abreast - 1);
+    for (let i = 0; i < count; i++) {
+      const rank = Math.floor(i / abreast);
       actors.push({
-        back: back + Math.floor(i / columns) * g.rowPitch,
-        off:
-          ((i % columns) - (Math.min(columns, count - Math.floor(i / columns) * columns) - 1) / 2) *
-          g.columnPitch,
+        back: back + rank * apart,
+        off: ((i % abreast) - (Math.min(abreast, count - rank * abreast) - 1) / 2) * pitch,
         paint,
         glyph: typeof glyph === 'function' ? glyph(i) : glyph,
       });
-    return Math.ceil(count / columns) * g.rowPitch;
+    }
+    return Math.ceil(count / abreast) * apart;
   };
   let tail = 0,
     leading = 0;
@@ -111,23 +112,28 @@ function build(route: StreetRoute) {
     );
   } else {
     const f = { ...PROCESSION_DEFAULTS.parade, vehicles: [], ...route.formation };
-    let back = row(f.color_guard, 0, 5, ProcessionGlyph.flag) + PROCESSION.street.guardGap;
+    const { bandLead, bandRank, guardRank, flag, float, floatEvery } = PROCESSION.street;
+    // Those who carry the colors go fewer abreast, or their flags would hang over each other.
+    const guards = Math.max(1, Math.min(columns, Math.ceil(columns / 2) + 1));
+    let back = row(f.color_guard, 0, 5, ProcessionGlyph.flag, guardRank, guards);
+    flags.push({ back, length: flag, index: 0 });
+    back += flag + PROCESSION.street.guardGap;
     for (let k = 0; k < f.contingents; k++) {
-      if (f.bands && k % Math.max(1, Math.ceil(f.contingents / f.bands)) === 0)
-        back +=
-          row(f.band, back, 4, (i) => (i % 2 ? ProcessionGlyph.bugle : ProcessionGlyph.drum)) +
-          PROCESSION.street.bandGap;
+      if (f.bands && k % Math.max(1, Math.ceil(f.contingents / f.bands)) === 0) {
+        // Majorettes and a drum major dance ahead of the players.
+        const play = (i: number) => (i % 2 ? ProcessionGlyph.bugle : ProcessionGlyph.drum);
+        const length = bandLead + row(f.band, back + bandLead, 4, play, bandRank);
+        bands.push({ back, length, index: bands.length });
+        back += length + PROCESSION.street.bandGap;
+      }
       const count = f.ranks * f.columns,
         length = Math.ceil(count / columns) * g.rowPitch;
-      blocks.push({
-        back,
-        length,
-        count,
-        columns,
-        paint: PROCESSION.throng.uniforms[k % PROCESSION.throng.uniforms.length]!,
-        index: k,
-      });
+      blocks.push({ back, length, count, columns, index: k });
       back += length + PROCESSION.street.contingentGap;
+      if (k % floatEvery === floatEvery >> 1) {
+        floats.push({ back, length: float, index: floats.length });
+        back += float + PROCESSION.street.contingentGap;
+      }
     }
     for (const vehicle of f.vehicles) {
       const length = g.vehicles[vehicle].length;
@@ -141,8 +147,14 @@ function build(route: StreetRoute) {
   return {
     actors,
     blocks,
+    bands,
+    flags,
+    floats,
     columns,
-    clear,
+    /** How far left of the route's line somebody of this `off` goes, `s` m along it. */
+    across,
+    /** Where it is saluted. */
+    stand: route.kind === 'parade' ? reviewingStand(route) : undefined,
     tail,
     leading,
     head: (progress: number) =>
