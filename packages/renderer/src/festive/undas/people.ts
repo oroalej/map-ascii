@@ -111,7 +111,7 @@ function thing(
 }
 
 /** Every family of a yard that is there at this hour. */
-export function families(scene: Scene, yard: Yard) {
+function families(scene: Scene, yard: Yard) {
   const { stage, field, hour, prays } = scene;
   const { wide, tall, time } = stage;
   if (wide > THINGS) return;
@@ -236,7 +236,7 @@ function gathersWax(scene: Scene, yard: Yard, n: number, ox: number, oy: number)
 /** How far apart those on their way are, m, and how fast they walk, m/s. */
 const GOERS = { apart: 3.4, pace: 0.75 };
 /** Visitors on their way in with flowers, and out without. */
-export function goers(scene: Scene, yard: Yard, alley: Alley) {
+function goers(scene: Scene, yard: Yard, alley: Alley) {
   const { stage, field, hour } = scene;
   const { wide } = stage;
   if (wide > SEEN) return;
@@ -277,7 +277,7 @@ export function priestAt({ time }: Pick<Stage, 'time'>, { length }: Alley) {
 }
 
 /** A cross and two candles go before the priest, who sprinkles the graves; a few pray behind them. */
-export function blessing(scene: Scene, yard: Yard, alley: Alley) {
+function blessing(scene: Scene, yard: Yard, alley: Alley) {
   const { stage, hour } = scene;
   const { wide, time } = stage;
   if (wide > THINGS || !blesses(hour)) return;
@@ -337,7 +337,7 @@ export function standsOf(yard: Yard, alley: Alley): Stand[] {
 }
 
 /** Candles and flowers in buckets, by the light of a bulb at night. */
-export function stands(scene: Scene, yard: Yard, alley: Alley) {
+function stands(scene: Scene, yard: Yard, alley: Alley) {
   const { stage, hour } = scene;
   if (stage.wide > THINGS || (hour.minutes < 5 * 60 && hour.night > 0.5)) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
@@ -366,7 +366,7 @@ export function stands(scene: Scene, yard: Yard, alley: Alley) {
 }
 
 /** What rises from the candles by day, when no flame shows from far, and thins out down the wind. */
-export function smoke({ stage, hour, wind }: Scene, yard: Yard) {
+function smoke({ stage, hour, wind }: Scene, yard: Yard) {
   const { wide, time } = stage;
   if (wide > THINGS || hour.night > 0.5) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
@@ -385,20 +385,28 @@ export function smoke({ stage, hour, wind }: Scene, yard: Yard) {
   stage.aloft = false;
 }
 
-/** All of them, those nearer to the eye over the others. */
-export function people(scene: Scene, yards: readonly Yard[]) {
-  for (const yard of yards) {
-    const { stage } = scene;
+/** The yards on the screen, and the way through each. */
+function seenOf({ stage }: Scene, yards: readonly Yard[]) {
+  return yards.flatMap((yard) => {
     const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
-    if (ox > stage.width + 8 || oy > stage.height + 8) continue;
-    if (ox + yard.east < -8 || oy + yard.south < -8) continue;
-    const alley = alleyOf(yard);
+    if (ox > stage.width + 8 || oy > stage.height + 8) return [];
+    if (ox + yard.east < -8 || oy + yard.south < -8) return [];
+    return [[yard, alleyOf(yard)] as const];
+  });
+}
+/** Whoever stays where they are, and what they have with them. */
+export function resting(scene: Scene, yards: readonly Yard[]) {
+  for (const [yard, alley] of seenOf(scene, yards)) {
     if (alley) stands(scene, yard, alley);
     families(scene, yard);
-    if (alley) {
-      goers(scene, yard, alley);
-      blessing(scene, yard, alley);
-    }
     smoke(scene, yard);
+  }
+}
+/** And whoever walks, over them. */
+export function moving(scene: Scene, yards: readonly Yard[]) {
+  for (const [yard, alley] of seenOf(scene, yards)) {
+    if (!alley) continue;
+    goers(scene, yard, alley);
+    blessing(scene, yard, alley);
   }
 }

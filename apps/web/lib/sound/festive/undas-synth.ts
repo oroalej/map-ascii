@@ -98,7 +98,7 @@ export const UNDAS_LOOP_BUILDS: Record<keyof typeof UNDAS_LOOPS, Build> = {
     for (const [when, note] of air)
       pluck(out, when * beat + between(rand, 0.004, 0.03), note, between(rand, 0.55, 0.7));
     // The wood it is made of, and fingertips on the strings.
-    const skin = filter(noise(4096, rand), 'band', 900, 0.8);
+    const skin = filter(noise(8192, rand), 'band', 900, 0.8);
     for (let k = 0; k < 32; k++) puff(out, skin, k * 0.5 * beat, 0.003, 0.012, 0.05, rand);
     mix(out, filter(out.slice(), 'band', 118, 1.4), 0.5);
     return filter(echo(filter(out, 'low', 2600, 0.6), [[0.061, 0.12]], 1200), 'high', 70);

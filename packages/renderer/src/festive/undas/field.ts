@@ -6,6 +6,7 @@
 import { sample } from '../../life/random';
 import type { WindNow } from '../../life/wind';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { LETTERS } from '../../shaders/ascii';
 import type { Yard } from './ground';
 import type { Hour } from './hours';
 
@@ -29,7 +30,6 @@ const EMBER: Ink = 0x8f3a0e,
 /** A flame's color by how bright it is, 0-1. */
 export const flameInk = (v: number) =>
   v < 0.45 ? mix(EMBER, AMBER, v / 0.45) : v < 0.75 ? mix(AMBER, GOLD, (v - 0.45) / 0.3) : mix(GOLD, PALE, (v - 0.75) / 0.25); // prettier-ignore
-const INKS = Array.from({ length: 65 }, (_, i) => flameInk(i / 64));
 /** Its character, from an ember to a flare. */
 const glyphOf = (v: number) =>
   v > 0.66 ? '*' : v > 0.5 ? '+' : v > 0.36 ? ':' : v > 0.2 ? "'" : '.';
@@ -48,44 +48,115 @@ export type Gifts = {
 };
 /** How many candles somebody who lights them sets out. */
 export const GIFT = 5;
+/** Pictures a second, as `FESTIVE.rate` says. */
+const FESTIVE_RATE = 12;
 /** How many characters across and down waver together. */
-const BLOCK = [4, 2] as const;
+const BLOCKS = { far: [4, 2], close: [8, 4] } as const;
 
 /** How bright each color is by how warm its place is, in so many steps. */
 const STEPS = 15;
 const NIGHT: Ink = 0x0a0c12,
   GLOW: Ink = 0xffa84a;
 
-/** What stands on the ground and holds still, and the flames, each in one character. */
-type Still = { cell: number; glyph: string; ink: Ink };
-type Flame = { cell: number; much: number; own: number; block: number };
+/** A flame: how much burns there, and whose it is. */
+type Flame = { cell: number; much: number; own: number };
+/** Part of the ground, in characters: it holds them all, so a view that pans only looks elsewhere. */
+type Region = { x: number; y: number; cols: number; rows: number };
+
+const number = (glyph: string) => LETTERS.indexOf(glyph) + 1;
+/** Four bytes as one number, so that a character or its light is laid with a single write. */
+const packed = (red: number, green: number, blue: number, last: number) =>
+  new Uint32Array(Uint8Array.of(red, green, blue, last).buffer)[0]!;
+/** What each flame looks like by how bright it is, in steps. */
+const looks = (glyph: (v: number) => string) =>
+  Uint32Array.from({ length: 65 }, (_, i) => {
+    const ink = flameInk(i / 64);
+    return packed(ink >> 16, (ink >> 8) & 255, ink & 255, number(glyph(i / 64)));
+  });
+const FAR = looks(glyphOf),
+  CLOSE = looks((v) => (v > 0.55 ? '*' : v > 0.26 ? "'" : '.'));
+/** How warm a place may be, in how many steps, and in how many the wind has its light waver. */
+const WARMEST = 1.25,
+  WARMTHS = 255,
+  WAVERS = 16;
+/** The light of so warm a place at each of those; `strong` is how much of it there is. */
+const lights = (strong: number) =>
+  Uint32Array.from({ length: (WARMTHS + 1) * WAVERS }, (_, i) => {
+    const warm = (Math.floor(i / WAVERS) / WARMTHS) * WARMEST;
+    const much = warm * strong * (0.8 + (0.2 * (i % WAVERS)) / (WAVERS - 1));
+    const [red, green, blue] = [188 * much, 92 * much * (0.55 + 0.45 * warm), 28 * much * warm];
+    return packed(Math.min(255, red), Math.min(255, green), blue, 255);
+  });
+/** A flame has its own beat, slower than the pictures: so each picture sees to one in so many. */
+const TURNS = 3;
+/** How much more than the view is worked out, as a share of it, so that a pan rarely has to wait. */
+const BEYOND = 0.25;
 
 export class Field {
   private key = '';
   private yards: readonly Yard[] = [];
-  /** Candles in each character, by the m² it covers. */
+  private zoomed = 0;
+  private region: Region = { x: 0, y: 0, cols: 0, rows: 0 };
+  /** Candles in each character of the region, by the m² it covers. */
   private heat = new Float32Array(0);
-  private box = [0, 0, 0, 0] as [number, number, number, number];
-  private rest: Still[] = [];
+  /** The picture of the region (`Stage.marks`, `rules` and `light`), in which only flames move. */
+  private marks = new Uint8Array(0);
+  private rules = new Uint8Array(0);
+  private light = new Uint8ClampedArray(0);
   private flames: Flame[] = [];
-  /** Characters with light on them, which block of them each is in, and its red, green and blue. */
-  private warmed = new Int32Array(0);
-  private glows = new Float32Array(0);
-  private blocks: { east: number; south: number }[] = [];
+  /** Where each row's flames begin. */
+  private starts = new Int32Array(0);
+  /** How warm each character is, 0-`WARMTHS`, and what light that makes; none by day. */
+  private warmth = new Uint8Array(0);
+  private lights: Uint32Array | undefined;
+  /** How the wind has each block of characters waver now, 0-1. */
   private waves = new Float32Array(0);
+  private block: readonly [number, number] = BLOCKS.far;
+  /** Where the ground is counted from for the wind, in characters: the sines of small numbers are quick. */
+  private origin: readonly [number, number] = [0, 0];
+  private fresh = true;
   private inks = new Map<number, Ink>();
   /** Whether each candle is drawn by itself. */
   lone = false;
 
   bake(stage: Stage, yards: readonly Yard[], hour: Hour, gifts: Gifts) {
-    const { cols, rows, wide, tall } = stage;
-    const spots = yards.map((yard) => stage.spot([yard.at[0], yard.at[1]]));
-    const key = [cols, rows, wide, tall, ...stage.corner, ...spots.flat().map((at) => at.toFixed(2)), Math.floor(hour.minutes), hour.night.toFixed(2), gifts.version].join(); // prettier-ignore
-    if (key === this.key && yards === this.yards) return;
+    const { wide, tall } = stage;
+    const [cx, cy] = stage.corner;
+    // Where the yards are on the ground, which a pan doesn't change.
+    const places = yards.map((yard) => {
+      const [x, y] = stage.spot([yard.at[0], yard.at[1]]);
+      return [cx + x / wide, cy + y / tall] as const;
+    });
+    const key = [wide.toPrecision(4), tall.toPrecision(4), ...places.flat().map((at) => at.toFixed(1)), Math.floor(hour.minutes / 4), Math.round(hour.night * 20), gifts.version].join(); // prettier-ignore
+    const { region } = this;
+    const holds = cx >= region.x && cy >= region.y && cx + stage.cols <= region.x + region.cols && cy + stage.rows <= region.y + region.rows; // prettier-ignore
+    if (holds && key === this.key && yards === this.yards) return;
     this.key = key;
     this.yards = yards;
+    // While one zooms it is worked out anew each time: then little more than what is seen.
+    const more = Math.abs(wide / this.zoomed - 1) < 1e-3 ? BEYOND : 0.08;
+    this.zoomed = wide;
+    const [px, py] = [Math.ceil(stage.cols * more), Math.ceil(stage.rows * more)];
+    const [cols, rows] = [stage.cols + 2 * px, stage.rows + 2 * py];
+    this.region = { x: cx - px, y: cy - py, cols, rows };
+    this.origin = [Math.floor(places[0]?.[0] ?? 0), Math.floor(places[0]?.[1] ?? 0)];
+    this.block = wide < 0.8 ? BLOCKS.close : BLOCKS.far;
+    this.waves = new Float32Array(
+      Math.ceil(cols / this.block[0]) * Math.ceil(rows / this.block[1]),
+    );
+    if (this.rules.length !== cols * rows) {
+      this.marks = new Uint8Array(cols * rows * 4);
+      this.rules = new Uint8Array(cols * rows);
+      this.light = new Uint8ClampedArray(cols * rows * 4);
+      this.heat = new Float32Array(cols * rows);
+      this.warmth = new Uint8Array(cols * rows);
+    }
+    this.marks.fill(0);
+    this.rules.fill(0);
+    this.light.fill(0);
+    for (let i = 3; i < this.light.length; i += 4) this.light[i] = 255;
+    this.fresh = true;
     this.lone = wide < LONE;
-    this.rest = [];
     this.flames = [];
     this.inks.clear();
     const many = new Float32Array(cols * rows);
@@ -93,22 +164,24 @@ export class Field {
     const put = (x: number, y: number, much: number) => {
       const col = Math.floor(x / wide),
         row = Math.floor(y / tall);
+      if (col < 0 || row < 0 || col >= cols || row >= rows) return;
       left = Math.min(left, col);
       right = Math.max(right, col);
       top = Math.min(top, row);
       bottom = Math.max(bottom, row);
-      if (col >= 0 && row >= 0 && col < cols && row < rows) many[row * cols + col]! += much;
+      many[row * cols + col]! += much;
     };
     const dressed: { x: number; y: number; grave: Grave; stub: boolean; laid: boolean }[] = [];
+    const [width, height] = [cols * wide, rows * tall];
     yards.forEach((yard, i) => {
-      const [ox, oy] = spots[i]!;
-      if (ox > stage.width + MARGIN || oy > stage.height + MARGIN) return;
-      if (ox + yard.east < -MARGIN || oy + yard.south < -MARGIN) return;
+      const [ox, oy] = [(places[i]![0] - this.region.x) * wide, (places[i]![1] - this.region.y) * tall]; // prettier-ignore
+      if (ox > width || oy > height || ox + yard.east < 0 || oy + yard.south < 0) return;
       const lit = gifts.lit.get(yard.id),
         laid = gifts.laid.get(yard.id);
-      yard.graves.forEach((grave, n) => {
-        const [x, y] = [ox + grave.x, oy + grave.y];
-        if (!stage.sees(x, y, MARGIN)) return;
+      for (const grave of yard.graves) {
+        const x = ox + grave.x,
+          y = oy + grave.y;
+        if (x < -2 || y < -2 || x > width + 2 || y > height + 2) continue;
         const { own, warm, dx, dy } = grave;
         const gift = !!lit?.has(own);
         const candles = gift ? GIFT : candlesOf(own, warm, hour);
@@ -123,48 +196,51 @@ export class Field {
             }
           else put(x - dy * 0.8, y + dx * 0.8, candles * left_ * yard.each);
         }
-        if (wide < DRESSED && !(yard.each > 1) && stage.sees(x, y, 1))
+        if (wide < DRESSED && !(yard.each > 1))
           dressed.push({ x, y, grave, stub: !candles, laid: !!laid?.has(own) });
-      });
+      }
     });
     this.warm(stage, many, [left, top, right, bottom], hour);
     for (const one of dressed) this.dress(stage, one, hour);
-    const [ox, oy] = stage.corner;
     const full = this.lone ? 1 : THICK * wide * tall;
-    for (let row = Math.max(0, top); row <= Math.min(rows - 1, bottom); row++)
-      for (let col = Math.max(0, left); col <= Math.min(cols - 1, right); col++) {
+    const { x: ox, y: oy } = this.region;
+    this.starts = new Int32Array(rows + 1);
+    for (let row = 0; row < rows; row++) {
+      for (let col = left; col <= right; col++) {
         const cell = row * cols + col;
         const much = many[cell]! / full;
         if (much <= 0) continue;
+        this.rules[cell] = On.lit;
         this.flames.push({
           // From far, whatever stands in the thick of it looks brighter.
           much: this.lone ? Math.min(1.15, much ** 0.6) : Math.min(1.2, 0.42 * much ** 0.6 + 0.6 * this.heat[cell]! ** 1.7), // prettier-ignore
           ...{ cell, own: ((ox + col) * 7919 + (oy + row) * 104729) & 0xffffff },
-          block: this.blockOf(col, row),
         });
       }
+      this.starts[row + 1] = this.flames.length;
+    }
   }
 
   /** How warm it is anywhere: the candles there, blurred as far as their light reaches. */
   private warm(
-    stage: Stage,
+    { wide, tall }: Stage,
     many: Float32Array,
     [left, top, right, bottom]: readonly [number, number, number, number],
     { night }: Hour,
   ) {
-    const { cols, rows, wide, tall } = stage;
-    if (this.heat.length !== cols * rows) this.heat = new Float32Array(cols * rows);
+    const { cols, rows } = this.region;
     this.heat.fill(0);
+    this.warmth.fill(0);
+    // Up close it would drown the flames themselves.
+    this.lights = night < 0.02 ? undefined : lights(night * (this.lone ? 0.42 : 1));
     const [mx, my] = [Math.ceil(MARGIN / wide), Math.ceil(MARGIN / tall)];
-    const box = (this.box = [
+    const box = [
       Math.max(0, left - mx),
       Math.max(0, top - my),
       Math.min(cols, right + mx + 1),
       Math.min(rows, bottom + my + 1),
-    ]);
-    this.blocks = [];
-    this.warmed = new Int32Array(0);
-    if (box[0] >= box[2] || box[1] >= box[3]) return;
+    ] as const;
+    if (right < 0) return;
     const w = box[2] - box[0];
     for (const [reach, share] of REACH) {
       const near = blurred(many, cols, box, reach / 2 / wide, reach / 2 / tall);
@@ -173,42 +249,26 @@ export class Field {
         for (let col = box[0]; col < box[2]; col++)
           this.heat[row * cols + col]! += scale * near[(row - box[1]) * w + col - box[0]]!;
     }
-    const [ox, oy] = stage.corner;
-    for (let row = box[1]; row < box[3]; row += BLOCK[1])
-      for (let col = box[0]; col < box[2]; col += BLOCK[0])
-        this.blocks.push({ east: (ox + col) * wide, south: (oy + row) * tall });
-    this.waves = new Float32Array(this.blocks.length);
-    if (night < 0.02) return;
-    const warmed: number[] = [],
-      glows: number[] = [];
     for (let row = box[1]; row < box[3]; row++)
       for (let col = box[0]; col < box[2]; col++) {
-        const warm = Math.min(1.25, this.heat[row * cols + col]!);
-        if (warm < 0.012) continue;
-        warmed.push(row * cols + col, this.blockOf(col, row));
-        const much = warm * night;
-        glows.push(178 * much, 98 * much * (0.55 + 0.45 * warm), 36 * much * warm);
+        const cell = row * cols + col;
+        this.warmth[cell] = Math.round((Math.min(WARMEST, this.heat[cell]!) / WARMEST) * WARMTHS);
       }
-    this.warmed = Int32Array.from(warmed);
-    this.glows = Float32Array.from(glows);
-  }
-  /** Which of `blocks` a character is in. */
-  private blockOf(col: number, row: number) {
-    const [left, top, right] = this.box;
-    const across = Math.ceil((right - left) / BLOCK[0]);
-    return Math.floor((row - top) / BLOCK[1]) * across + Math.floor((col - left) / BLOCK[0]);
   }
 
   /** How warm it is at a place of the stage, 0-1 and more in the thick of it. */
   at(stage: Stage, x: number, y: number) {
-    const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-    if (col < 0 || row < 0 || col >= stage.cols || row >= stage.rows) return 0;
-    return this.heat[row * stage.cols + col] ?? 0;
+    const { region } = this;
+    const [cx, cy] = stage.corner;
+    const col = Math.floor(x / stage.wide) + cx - region.x,
+      row = Math.floor(y / stage.tall) + cy - region.y;
+    if (col < 0 || row < 0 || col >= region.cols || row >= region.rows) return 0;
+    return this.heat[row * region.cols + col] ?? 0;
   }
 
   /** What a color looks like at a place, by the candles or the day. */
   lit(stage: Stage, ink: Ink, x: number, y: number, hour: Hour) {
-    return this.shade(ink, Math.round(clamp(this.at(stage, x, y)) * STEPS), hour);
+    return this.shade(ink, this.stepAt(stage, x, y), hour);
   }
   /** Which of so many steps of light a place has, for whoever keeps their colors. */
   stepAt(stage: Stage, x: number, y: number) {
@@ -227,18 +287,22 @@ export class Field {
 
   /** Fresh paint on a grave, flowers at its head, and at its foot what is left of a candle. */
   private dress(
-    stage: Stage,
+    { wide, tall }: Stage,
     { x, y, grave, stub, laid }: { x: number; y: number; grave: Grave; stub: boolean; laid: boolean }, // prettier-ignore
     hour: Hour,
   ) {
-    const { wide, tall, cols, rows } = stage;
+    const { cols, rows } = this.region;
     const { own, dx, dy } = grave;
     const dark = hour.night > 0.4;
     const add = (px: number, py: number, glyph: string, ink: Ink, dim = 0) => {
-      const [col, row] = [Math.floor(px / wide), Math.floor(py / tall)];
+      const col = Math.floor(px / wide),
+        row = Math.floor(py / tall);
       if (col < 0 || row < 0 || col >= cols || row >= rows) return;
-      const seen = this.lit(stage, ink, px, py, hour);
-      this.rest.push({ cell: row * cols + col, glyph, ink: dim ? mix(seen, NIGHT, dim * hour.night) : seen }); // prettier-ignore
+      const cell = row * cols + col;
+      let seen = this.shade(ink, Math.round(clamp(this.heat[cell]!) * STEPS), hour);
+      if (dim && hour.night > 0) seen = mix(seen, NIGHT, dim * hour.night);
+      this.marks.set([seen >> 16, (seen >> 8) & 255, seen & 255, number(glyph)], cell * 4);
+      this.rules[cell] = On.lit;
     };
     // By candlelight only from close by, and darker than the flames.
     if ((!dark || wide < 0.8) && sample(own, 5, 631) < hour.dressed) {
@@ -251,7 +315,7 @@ export class Field {
     }
     const [fx, fy] = [x - dy * 0.85, y + dx * 0.85];
     if (stub && !dark && wide < 1.2 && own % 3) add(fx, fy, own & 4 ? ',' : '.', WAX);
-    const share = laid ? 1 : hour.dressed * (wide > 1.2 ? 0.14 : wide > 0.8 ? (dark ? 0.22 : 0.38) : dark ? 0.5 : 0.6); // prettier-ignore
+    const share = laid ? 1 : hour.dressed * (wide > 1.2 ? 0.14 : wide > 0.8 ? (dark ? 0.22 : 0.38) : dark ? 0.45 : 0.4); // prettier-ignore
     if (sample(own, 6, 631) >= share) return;
     const petal = PETALS[(own >> 5) % PETALS.length]!;
     const [hx, hy] = [x + dy * 0.85, y - dx * 0.85];
@@ -263,38 +327,96 @@ export class Field {
     if (full) add(hx - wide, hy, laid ? '%' : '"', laid ? petal : LEAF);
   }
 
-  /** Graves and flames, and their light on whatever is there. */
+  /**
+   * Lays the graves, the flames and their light on a stage which has nothing on it yet: of all that
+   * is festive, this is drawn first (`PARTS`, festive.ts).
+   */
   draw(stage: Stage, wind: WindNow) {
-    const { cols, light, time } = stage;
-    const { warmed, glows, waves, blocks } = this;
-    const [wx, wy] = wind.dir;
-    // A breath of wind goes over the field: the flames before it stand up, and behind it duck.
-    const pace = time * (0.9 + 1.4 * wind.strength);
-    for (let i = 0; i < blocks.length; i++) {
-      const { east, south } = blocks[i]!;
-      waves[i] = 0.5 + 0.5 * Math.sin((east * wx + south * wy - pace) / 5.5 + 1.4 * Math.sin((east * wy - south * wx) / 19 + time * 0.13)); // prettier-ignore
+    const { region, flames, starts } = this;
+    const { cols } = region;
+    const [cx, cy] = stage.corner;
+    const [left, top] = [cx - region.x, cy - region.y];
+    const all = this.fresh || stage.still;
+    this.fresh = false;
+    const turn = stage.beat(FESTIVE_RATE) % TURNS;
+    const marks = new Uint32Array(this.marks.buffer);
+    const inks = this.lone ? CLOSE : FAR;
+    // What is worked out anew: every third band of what one sees, or at first the whole region.
+    const [from, to] = all ? [0, region.rows] : [top, top + stage.rows];
+    const [first, last] = all ? [0, cols] : [left, left + stage.cols];
+    for (let band = Math.floor(from / this.block[1]); band * this.block[1] < to; band++) {
+      if (!all && band % TURNS !== turn) continue;
+      this.blow(stage, wind, band, first, last);
+      for (
+        let row = band * this.block[1];
+        row < Math.min(region.rows, (band + 1) * this.block[1]);
+        row++
+      ) {
+        this.shine(row, first, last);
+        for (let n = starts[row]!; n < starts[row + 1]!; n++) {
+          const { cell, much, own } = flames[n]!;
+          const beat = Math.floor(stage.time * (2 + (own & 3) * 0.35) + (own & 255) / 256);
+          const lick = sample(own, beat & 0xffff, 641);
+          const wave = this.waves[this.blockOf(cell - row * cols, row)]!;
+          const v = Math.min(1, much * (0.66 + 0.34 * lick) * (0.76 + 0.24 * wave));
+          marks[cell] = inks[Math.round(v * 64)]!;
+        }
+      }
     }
-    for (let k = 0, g = 0; k < warmed.length; k += 2, g += 3) {
-      const i = warmed[k]! * 4,
-        wave = 0.8 + 0.2 * waves[warmed[k + 1]!]!;
-      light[i] = light[i]! + glows[g]! * wave;
-      light[i + 1] = light[i + 1]! + glows[g + 1]! * wave;
-      light[i + 2] = light[i + 2]! + glows[g + 2]! * wave;
+    for (let row = 0; row < stage.rows; row++) {
+      const start = (row + top) * cols + left,
+        end = start + stage.cols;
+      stage.marks.set(this.marks.subarray(start * 4, end * 4), row * stage.cols * 4);
+      stage.rules.set(this.rules.subarray(start, end), row * stage.cols);
+      if (this.lights) stage.light.set(this.light.subarray(start * 4, end * 4), row * stage.cols * 4); // prettier-ignore
     }
-    for (const { cell, glyph, ink } of this.rest)
-      stage.set(cell % cols, (cell / cols) | 0, glyph, ink, On.lit);
-    for (const { cell, much, own, block } of this.flames) {
-      const beat = Math.floor(time * (2 + (own & 3) * 0.35) + (own & 255) / 256);
-      const lick = sample(own, beat & 0xffff, 641);
-      const v = Math.min(1, much * (0.66 + 0.34 * lick) * (0.76 + 0.24 * waves[block]!));
-      const glyph = this.lone ? (v > 0.55 ? '*' : v > 0.26 ? "'" : '.') : glyphOf(v);
-      stage.set(cell % cols, (cell / cols) | 0, glyph, INKS[Math.round(v * 64)]!, On.lit);
+  }
+  /** Which block of characters one is in, which waver together. */
+  private blockOf(col: number, row: number) {
+    return Math.floor(row / this.block[1]) * Math.ceil(this.region.cols / this.block[0]) + Math.floor(col / this.block[0]); // prettier-ignore
+  }
+  /** A breath of wind goes over the field: the flames before it stand up, and behind it duck. */
+  private blow(
+    { wide, tall, time }: Stage,
+    { dir: [wx, wy], strength }: WindNow,
+    band: number,
+    first: number,
+    last: number,
+  ) {
+    // prettier-ignore
+    const south = (this.region.y - this.origin[1] + band * this.block[1]) * tall;
+    const pace = time * (0.9 + 1.4 * strength);
+    for (let col = first - (first % this.block[0]); col < last; col += this.block[0]) {
+      const east = (this.region.x - this.origin[0] + col) * wide;
+      const bend = 1.4 * Math.sin((east * wy - south * wx) / 19 + time * 0.13);
+      this.waves[this.blockOf(col, band * this.block[1])] = 0.5 + 0.5 * Math.sin((east * wx + south * wy - pace) / 5.5 + bend); // prettier-ignore
+    }
+  }
+  /** The light on part of a row. */
+  private shine(row: number, first: number, last: number) {
+    const { warmth, lights, waves } = this;
+    if (!lights) return;
+    const light = new Uint32Array(this.light.buffer);
+    const start = row * this.region.cols;
+    let block = this.blockOf(first, row);
+    for (let col = first - (first % this.block[0]); col < last; col += this.block[0], block++) {
+      const waver = Math.round(waves[block]! * (WAVERS - 1));
+      for (let cell = start + col; cell < start + Math.min(col + this.block[0], last); cell++) {
+        const warm = warmth[cell]!;
+        if (warm) light[cell] = lights[warm * WAVERS + waver]!;
+      }
     }
   }
 
-  /** Whether any flame is on the screen, and how near enough each is to be told from the next. */
-  get shows() {
-    return this.flames.length > 0;
+  /** Whether any flame is on the screen of a stage. */
+  shows(stage: Stage) {
+    const { region } = this;
+    const [left, top] = [stage.corner[0] - region.x, stage.corner[1] - region.y];
+    return this.flames.some(({ cell }) => {
+      const col = (cell % region.cols) - left,
+        row = Math.floor(cell / region.cols) - top;
+      return col >= 0 && row >= 0 && col < stage.cols && row < stage.rows;
+    });
   }
 }
 

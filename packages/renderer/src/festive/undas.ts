@@ -4,12 +4,14 @@
  * (ground.ts), by the hours of the city's season (hours.ts).
  */
 import type { LifeTile } from '../life/simulate';
+import type { Stage } from '../scenes/stage';
 import { alleyOf, along } from './undas/alley';
 import { Answers, lngLatIn, placeIn } from './undas/answers';
 import { Field } from './undas/field';
 import { inside, yardsOf, type Place, type Yard } from './undas/ground';
 import { hourOf, type Hour } from './undas/hours';
-import { blesses, comes, doingOf, people, priestAt, SITE, standsOf, THINGS } from './undas/people';
+import { Layer } from './undas/layer';
+import { blesses, comes, doingOf, moving, priestAt, resting, SITE, standsOf, THINGS } from './undas/people'; // prettier-ignore
 import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './types';
 
 export type UndasSound =
@@ -32,11 +34,15 @@ const NEAR = { grave: 3.2, family: 2.6, stand: 2.2 };
 const BELL = { every: 47, strokes: 3, apart: 2.7 };
 /** How often a vendor calls, s. */
 const CALLS = 23;
+/** How often a second those who stay at a grave are drawn anew. */
+const STIRS = 3;
 
 export function undas(): Festivity {
   let known: readonly LifeTile[] = [];
   let yards: Yard[] = [];
   let wide = 1;
+  let last: Stage | undefined;
+  const crowd = new Layer();
   const field = new Field();
   const answers = new Answers();
   const observed = ({ season, zoom }: FestiveFrame) => !!season?.candles && zoom >= FROM_ZOOM;
@@ -78,12 +84,16 @@ export function undas(): Festivity {
     draw(stage, frame) {
       const hour = hourOf(frame);
       wide = stage.wide;
+      last = stage;
       answers.step(frame.time);
       field.bake(stage, grounds(frame), hour, answers.gifts);
       field.draw(stage, frame.wind);
       answers.draw(stage, field, hour);
-      const scene = { stage, field, hour, wind: frame.wind, prays: (x: number, y: number) => answers.depth(stage, x, y) }; // prettier-ignore
-      people(scene, grounds(frame));
+      const sceneOn = (stage: Stage) => ({ stage, field, hour, wind: frame.wind, prays: (x: number, y: number) => answers.depth(stage, x, y) }); // prettier-ignore
+      // Whoever stays with a grave only shifts from foot to foot.
+      if (wide < THINGS) crowd.lay(stage, STIRS, [yards.length, hour.night, Math.floor(hour.minutes)].join(), (own) => resting(sceneOn(own), yards)); // prettier-ignore
+      const scene = sceneOn(stage);
+      moving(scene, yards);
       answers.errand(scene);
     },
 
@@ -168,7 +178,8 @@ export function undas(): Festivity {
           }),
         );
       const out: UndasSeen[] = [];
-      if (field.shows) out.push('undas-candles');
+      // From close by the season has a row for them already.
+      if (last && field.shows(last) && !frame.fixtures.some(({ kind }) => kind === 'season-candle')) out.push('undas-candles'); // prettier-ignore
       if (doing((what) => what !== 'camps')) out.push('undas-families');
       if (doing((what) => what === 'camps')) out.push('undas-tents');
       if (blesses(hour) && some((yard) => {

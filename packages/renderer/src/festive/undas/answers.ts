@@ -213,7 +213,7 @@ export class Answers {
       for (let k = 0; k < 2; k++) stage.mark(px + (hand + k) * stage.wide, py, k ? '%' : '@', petal, On.lit); // prettier-ignore
     }
   }
-  /** Petals fly up from the stand, and fall round it. */
+  /** Petals fly up from the stand, and fall round it: no `*`, or they would look like flames. */
   private burst(stage: Stage, x: number, y: number, age: number) {
     const gone = age / BURST;
     const far = Math.max(3, 5 * stage.wide) * ease(0, 0.6, gone);
@@ -221,7 +221,7 @@ export class Answers {
     for (let k = 0; k < 18; k++) {
       const turn = k * 2.4;
       const out = far * (0.35 + 0.65 * stage.dice(k, 67));
-      stage.mark(x + Math.cos(turn) * out, y + Math.sin(turn) * out * 0.8, gone < 0.5 ? '*' : gone < 0.8 ? '%' : '.', mix(PETALS[k % PETALS.length]!, 0x202020, 0.6 * ease(0.7, 1, gone)), On.lit); // prettier-ignore
+      stage.mark(x + Math.cos(turn) * out, y + Math.sin(turn) * out * 0.8, gone > 0.8 ? '.' : k & 1 ? '%' : '@', mix(PETALS[k % PETALS.length]!, 0x202020, 0.6 * ease(0.7, 1, gone)), On.lit); // prettier-ignore
     }
   }
 }
