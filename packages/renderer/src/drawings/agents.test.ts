@@ -25,6 +25,7 @@ import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
 import { GLIDES } from './glide';
+import { KITE_FORMS } from './kites';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
@@ -890,6 +891,39 @@ it('flies a kite and its string over the trees and roofs, with the child under t
       ({ flags }) => flags & Flag.held,
     );
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
+});
+
+it('turns the nose of a delta into the wind, and draws each kind in its two colors', () => {
+  const kite = (x: number, y: number, over: Partial<NonNullable<VisibleAgent['kite']>> = {}) =>
+    agent(0, 0, { kind: 'bird', paint: 3, ahead: at(x, y), kite: { pull: 0.5, form: 'delta', trim: 7, ...over } }); // prettier-ignore
+  const shows = (who: VisibleAgent, art: Art, turn: number) => {
+    stamps.length = 0;
+    const [one] = above(frameOf([who]));
+    const cells = artStamp(art, turn).cells;
+    expect(stamps).toContain(String(cells.map((v, i) => (i & 1 || !v ? v : letter(String.fromCharCode(v)))))); // prettier-ignore
+    return one!;
+  };
+  const [right, up] = KITE_FORMS.delta.sizes[0]!;
+  // Its tail trails to the left, to the right, down and up.
+  shows(kite(-1, 0), right!, 0);
+  shows(kite(1, 0), right!, 2);
+  shows(kite(0, 1), up!, 0);
+  const { colors } = shows(kite(0, -1), up!, 2);
+  expect(colors[0]).not.toBe(colors[1]);
+  shows(kite(0, 1, { form: 'round' }), KITE_FORMS.round.sizes[0]![0]!, 0);
+});
+
+it('has a kite that has torn off lie there whole, down among people, until its child is there', () => {
+  const kite = (off: number) =>
+    agent(0, 0, { kind: 'bird', paint: 3, kite: { pull: 0, off, held: true, loose: 'lies' } });
+  const [lies, ...tail] = draw(frameOf([kite(20)]));
+  expect(lies!.cols).toBeGreaterThan(6);
+  expect(lies!.flags & CellBit.bird).toBe(0);
+  expect(tail.length).toBeGreaterThan(3);
+  // It doesn't stir.
+  expect(draw(frameOf([kite(20)], {}, { time: 1.3 }))).toEqual([lies, ...tail]);
+  const [near, ...none] = draw(frameOf([kite(1)]));
+  expect([near!.cols, none]).toEqual([4, []]);
 });
 
 it('has a kite in the hand, or hardly off it, beside the child and never on top of them', () => {

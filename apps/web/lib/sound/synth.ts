@@ -125,6 +125,7 @@ export const SHOT_NAMES = [
   'shake',
   'swish',
   'whoosh',
+  'kiteLoop',
   'knock',
   'grumble',
   'alarm',

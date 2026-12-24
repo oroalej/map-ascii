@@ -148,6 +148,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   shake: 0.2,
   swish: 0.14,
   whoosh: 0.16,
+  kiteLoop: 0.3,
   knock: 0.4,
   grumble: 0.2,
   alarm: 0.08,

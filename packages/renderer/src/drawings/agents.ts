@@ -62,7 +62,7 @@ import {
   type Mover,
   type Tray,
 } from './glide';
-import { KITE_FORMS, kiteArt, kiteTail, stringMarks } from './kites';
+import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import {
   artStamp,
   craftStamp,
@@ -367,6 +367,8 @@ const KITE_ROOM = [
   { hand: [1.5, 1], whole: [2.5, 2.5] },
   { hand: [1.5, 1], whole: [2.5, 2] },
 ] as const;
+/** How many times a second one that has torn off is seen from another side. */
+const TUMBLES = 6;
 /** So many characters of a row in a shadow in the visitor's flashlight. Black, they keep out of the light (shaders/ascii.ts). */
 const unlit = (cols: number): Stamp => ({
   cols,
@@ -1109,28 +1111,37 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
    * its smallest, without a tail, and beside them.
    */
   const kite = (
-    { off = Infinity, held }: NonNullable<VisibleAgent['kite']>,
+    { off = Infinity, held, form = 'diamond', trim, bend = 0, loose }: NonNullable<VisibleAgent['kite']>, // prettier-ignore
     x: number,
     y: number,
     paint: number,
   ) => {
     const { hand, whole } = KITE_ROOM[size]!;
+    const accent = trim === undefined ? CREAM : paintOf(trim);
     /** How far off that many columns or rows are, m. */
     const clear = ([cols, rows]: readonly [number, number]) =>
       Math.min((cols * box[0]) / Math.abs(fx), (rows * box[1]) / Math.abs(fy));
-    if (held || off < clear(whole)) {
+    if ((held && loose !== 'lies') || off < clear(whole)) {
       const by = Math.max(0, clear(hand) - off);
-      const form = kiteArt(KITE_FORMS.at(-1)!);
       // Whoever has it clears the ground round them, but not of that.
       flags |= Flag.bare;
       nearer = 6;
-      add('held', () => artStamp(form), x + fx * by, y + fy * by, paint, CREAM, paint);
+      figure(KITE_FORMS[form], 0, x + fx * by, y + fy * by, paint, accent, 0, paint, 0, 3);
       nearer = 0;
       return;
     }
-    add(`kite${size}`, () => artStamp(kiteArt(KITE_FORMS[size]!)), x, y, paint, CREAM, paint);
-    for (const { glyph, col, row } of kiteTail(size, [fx / box[0], fy / box[1]], time))
+    // As it tumbles it turns its edge up time and again.
+    const as = size + +(loose === 'falls' && Math.floor(time * TUMBLES) % 3 === 2);
+    tying = true;
+    // Its nose is away from its tail.
+    aside = 4;
+    figure(KITE_FORMS[form], 0, x, y, paint, accent, 0, paint, 0, as);
+    aside = 0;
+    const along = [fx / box[0], fy / box[1]] as const;
+    for (const { glyph, col, row } of kiteTail(as, along, loose === 'lies' ? 0 : time, bend * wide))
       mark(glyph, x + col * box[0], y + row * box[1], paint);
+    tying = false;
+    tied = undefined;
   };
 
   /** Which step an agent is at of what it does by itself; nobody is in time with another. */

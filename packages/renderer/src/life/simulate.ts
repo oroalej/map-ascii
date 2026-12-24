@@ -338,6 +338,7 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { KiteForm } from '../drawings/kites';
 import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
@@ -10559,7 +10560,19 @@ export type VisibleAgent = {
    * A kite (life/kites.ts): how hard the wind pulls at it, 0-1, and how many meters behind it the hand
    * is. `held`: with no string out it is carried, down among people.
    */
-  kite?: { pull: number; off?: number; held?: true };
+  kite?: {
+    pull: number;
+    off?: number;
+    held?: true;
+    /** Its kind, and the paint of its pattern: a diamond's spars are cream unless it says so. */
+    form?: KiteForm;
+    trim?: number;
+    /** How high up it is, as a share of the usual, and how far its tail bends, radians a meter. */
+    high?: number;
+    bend?: number;
+    /** Its string has snapped: it tumbles down, or lies on the ground, `held` there. */
+    loose?: 'falls' | 'lies';
+  };
   /** A chicken beside a house (touch/chickens.ts), and what it does. */
   fowl?: Fowl;
   /**
@@ -11348,7 +11361,7 @@ export class LifeWorld {
                 return true;
               },
               agent: (target, tap) =>
-                this.kites.wave(target.owner) ??
+                this.kites.wave(target.owner, target.agent) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
@@ -16416,7 +16429,7 @@ export class LifeWorld {
     const { kites: day, minutes, time, wind } = weather.field ?? {};
     if (!day || minutes === undefined || time === undefined || !wind) return;
     const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
-    this.kites.watch(time, minutes, fair);
+    this.kites.watch(time, minutes, fair, day.gusty);
     if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
     const shown = this.kites.show({
       tiles: [...this.tiles.values()],

@@ -91,6 +91,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   shake: 3,
   swish: 2,
   whoosh: 2,
+  kiteLoop: 2,
   knock: 3,
   grumble: 4,
   alarm: 2,

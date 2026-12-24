@@ -251,6 +251,22 @@ export function standsClear(geo: LifeGeometry, { x, y }: TilePoint): boolean {
 }
 
 /**
+ * Whether a kite can come down at `to`, where one can stand all around, and whoever runs after it from
+ * `from` gets there past water, streets, houses and trees; through a crop, if they have to.
+ */
+export function landsClear(geo: LifeGeometry, from: TilePoint, to: TilePoint): boolean {
+  const { cells } = grounds.get(geo) ?? {};
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const steps = Math.ceil(Math.hypot(dx, dy) / UNIT);
+  for (let n = 1; n < steps; n++) {
+    const cell = cells?.[cellOf(from.x + (dx * n) / steps, from.y + (dy * n) / steps)];
+    if ((cell ?? Cell.barred) & (Cell.tall | Cell.barred)) return false;
+  }
+  const around = [-UNIT, 0, UNIT];
+  return around.every((x) => around.every((y) => standsClear(geo, { x: to.x + x, y: to.y + y })));
+}
+
+/**
  * Where whoever flies one comes from and goes back to: a `way` near by, which is a street or a path,
  * or else some way off. They go round a crop if they can, and if not they cross it as the people of
  * the farms do, rather along its rows than aslant.

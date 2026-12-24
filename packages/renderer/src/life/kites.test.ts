@@ -11,6 +11,7 @@ import { CROPS } from '../fields/testing';
 import { activityLevels, LIFE_ZOOM } from './config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { kiteDay, kiteShare } from './kite-day';
+import { standsClear } from './kite-ground';
 import { KITE_LABELS, KITES, Kites, type KiteInput } from './kites';
 import { LifeWorld, type VisibleAgent } from './simulate';
 
@@ -48,7 +49,7 @@ const at = (time: number, more: Partial<KiteInput> = {}): KiteInput => ({
   ...more,
 });
 const look = (kites: Kites, input: KiteInput, fair = true) => {
-  kites.watch(input.time, input.minutes, fair);
+  kites.watch(input.time, input.minutes, fair, input.day.gusty);
   return kites.show(input).map(({ agent }) => agent);
 };
 /** One in the air, and not in someone's hand. */
@@ -69,14 +70,14 @@ const { one, flying } = (() => {
 
 describe('when kites fly', () => {
   it('takes a breeze or a gusty wind, and has them nearly everywhere, but for fewer in class', () => {
-    for (const [wind, windy] of [
-      ['calm', false],
-      ['breeze', true],
-      ['gusty', true],
-      ['storm', false],
+    for (const [wind, windy, gusty] of [
+      ['calm', false, false],
+      ['breeze', true, false],
+      ['gusty', true, true],
+      ['storm', false, false],
     ] as const)
       // prettier-ignore
-      expect(kiteDay(wind, 3, undefined, 'fallow')).toEqual({ windy, free: false, crop: 'fallow' });
+      expect(kiteDay(wind, 3, undefined, 'fallow')).toEqual({ windy, gusty, free: false, crop: 'fallow' });
     expect([0, 6].every((day) => kiteDay('breeze', day, undefined, undefined).free)).toBe(true);
     const school = { schedules: { school: { weekdays: [0], in: '07:00', out: '12:00' } } };
     expect(kiteDay('breeze', 0, school, undefined).free).toBe(false);
@@ -366,6 +367,192 @@ describe('a party', () => {
   });
 });
 
+describe('a loop', () => {
+  /** A party that is clicked on its kite at such moments, and where that is from then on. */
+  const clicked = (...after: number[]) => {
+    const [kites, others] = [new Kites(), new Kites()];
+    const look2 = (from: Kites, t: number) => look(from, at(flying + t, one));
+    look2(kites, 0);
+    const replies: unknown[] = [];
+    const path = [];
+    const clicks = [...after];
+    for (let t = 0; t < 16; t += 0.05) {
+      while (t >= (clicks[0] ?? Infinity)) {
+        clicks.shift();
+        const shown = kites.show(at(flying + t, one));
+        const { owner, agent } = shown.find(({ agent }) => isKite(agent))!;
+        replies.push(kites.wave(owner, agent));
+      }
+      const agents = look2(kites, t);
+      const kite = agents.find(isKite)!;
+      const still = look2(others, t).find(isKite)!;
+      const flier = agents.find(isChild)!;
+      const heads = Math.atan2(kite.ahead![1] - kite.lat, kite.ahead![0] - kite.lng);
+      path.push({ t, kite, flier, agents, heads, from: meters(kite, still) });
+    }
+    return { path, replies };
+  };
+  /** How long it is off its place. */
+  const lasts = ({ path }: ReturnType<typeof clicked>) =>
+    path.filter(({ from }) => from > 0.05).at(-1)!.t;
+
+  it('is flown at once for a click, down and round and back up, its tail behind it', () => {
+    const run = clicked(0);
+    expect(run.replies).toEqual([{ mood: 'wave', temper: 0, loops: true }]);
+    const { path } = run;
+    expect(path.find(({ t }) => t > 0.2)!.from).toBeGreaterThan(0.5);
+    const lowest = path.reduce((a, b) => (b.kite.kite!.high! < a.kite.kite!.high! ? b : a), path[1]!); // prettier-ignore
+    expect(lowest.t).toBeGreaterThan(0.7);
+    expect(lowest.t).toBeLessThan(1.3);
+    expect(lowest.kite.kite!.high).toBeLessThan(0.5);
+    // Toward the child, and never on top of them.
+    expect(lowest.from).toBeGreaterThan(12);
+    expect(Math.min(...path.map(({ kite, flier }) => meters(kite, flier)))).toBeGreaterThan(8);
+    expect(lasts(run)).toBeLessThan(KITES.loop.takes + 0.1);
+    let round = 0;
+    path.slice(1).forEach(({ heads, kite, agents }, i) => {
+      const by = heads - path[i]!.heads;
+      round += by - 2 * Math.PI * Math.round(by / (2 * Math.PI));
+      expect(meters(kite, path[i]!.kite) / 0.05).toBeLessThan(65);
+      const string = agents.find(({ line }) => line)!.line!.points;
+      expect(string).toHaveLength(5);
+      expect(string.at(-1)).toEqual([kite.lng, kite.lat]);
+    });
+    expect(Math.abs(round)).toBeGreaterThan(5.8);
+    expect(path.some(({ flier }) => flier.people![0]!.pose === 'hail')).toBe(true);
+  });
+
+  it('follows another for each quick click, up to some, and turns the other way the next time', () => {
+    expect(lasts(clicked(0, 0.3, 0.6))).toBeCloseTo(3 * KITES.loop.takes, 0);
+    const many = lasts(clicked(...Array.from({ length: 30 }, (_, i) => 0.03 * i)));
+    expect(many).toBeGreaterThan(4 * KITES.loop.takes);
+    expect(many).toBeLessThanOrEqual((KITES.loop.most + 1) * KITES.loop.takes);
+    const { path } = clicked(0, 4);
+    const bends = [1, 5].map((s) => Math.sign(path.find(({ t }) => t > s)!.kite.kite!.bend!));
+    expect(bends[0]).toBe(-bends[1]!);
+  });
+
+  it('waits until there is a string out', () => {
+    const kites = new Kites();
+    look(kites, at(flying, one), false);
+    let time = flying;
+    while (!look(kites, at(time, one)).length) time += 1;
+    const { owner, agent } = kites.show(at(time, one)).find(({ agent }) => agent.kite)!;
+    expect(agent.kite!.held).toBe(true);
+    expect(kites.wave(owner, agent)).toEqual({ mood: 'wave', temper: 0 });
+  });
+});
+
+describe('a string that snaps', () => {
+  const GUSTY = { ...DAY, gusty: true };
+  const step = 0.25;
+  /** Everything of the first party with one kite that loses it, from before that until it flies again. */
+  const story = (() => {
+    for (const entry of FOUR) {
+      const more = { tiles: [entry], day: GUSTY };
+      const kites = new Kites();
+      for (let time = START; time < START + 3600; time += 5) {
+        if (!look(kites, at(time, more)).some(({ kite }) => kite?.loose)) continue;
+        const again = new Kites();
+        const frames = [];
+        for (let t = time - 10; t < time + 150; t += step)
+          frames.push({ t, agents: look(again, at(t, more)) });
+        return { entry, more, frames };
+      }
+    }
+    throw new Error('never');
+  })();
+  const kiteOf = (agents: VisibleAgent[]) => agents.find(({ kite }) => kite)!;
+  const lost = story.frames.findIndex(({ agents }) => kiteOf(agents).kite!.loose);
+  const down = story.frames.findIndex(({ agents }) => kiteOf(agents).kite!.loose === 'lies');
+  const got = story.frames.findIndex(({ agents }, i) => i > down && !kiteOf(agents).kite!.loose);
+  const again = story.frames.findIndex(({ agents }, i) => i > got && !kiteOf(agents).kite!.held);
+
+  it('lets the kite tumble downwind and lie on open ground until the child has it', () => {
+    const { frames, entry } = story;
+    expect([lost, down, got, again].every((n, i, all) => n > (all[i - 1] ?? 0))).toBe(true);
+    const [from, to] = [frames[lost - 1]!, frames[down]!].map(({ agents }) => kiteOf(agents));
+    expect(meters(from!, to!)).toBeGreaterThan(17);
+    expect(meters(from!, to!)).toBeLessThan(45);
+    expect(to!.lng).toBeGreaterThan(from!.lng);
+    expect(standsClear(entry.geo, lngLatToTile(entry.tile, to!.lng, to!.lat))).toBe(true);
+    // It sinks all the while, and then doesn't stir.
+    const fall = frames.slice(lost, down).map(({ agents }) => kiteOf(agents).kite!.high!);
+    expect(fall).toEqual([...fall].sort((a, b) => b - a));
+    for (const { agents } of frames.slice(down, got)) {
+      expect(meters(kiteOf(agents), to!)).toBeLessThan(0.01);
+      expect(kiteOf(agents).kite!.held).toBe(true);
+    }
+    // The end in the hand drops at once, and there is no new one before they run with it.
+    const strings = frames.map(({ agents }) => agents.some(({ line }) => line));
+    expect(strings.slice(lost + 1.5 / step, again)).not.toContain(true);
+    expect(strings[again]).toBe(true);
+  });
+
+  it('has the child run after it, startled, and come back glad, and flies it once more', () => {
+    const { frames } = story;
+    const flier = (i: number) => frames[i]!.agents.find(isChild)!;
+    expect(flier(lost + 1).emoji?.mood).toBe('scared');
+    expect(flier(lost + 2 / step).fieldLabel).toBe(KITE_LABELS.chases);
+    expect(flier(got).emoji?.mood).toBe('happy');
+    expect(flier(got + 1).fieldLabel).toBe(KITE_LABELS.carries);
+    // To where it lies, on foot.
+    expect(meters(flier(got), kiteOf(frames[down]!.agents))).toBeLessThan(KITES.hand + 0.5);
+    frames.slice(1).forEach(({ agents }, i) => {
+      const before = new Map(frames[i]!.agents.map((agent) => [agent.drawSeed, agent]));
+      for (const agent of agents.filter(isChild))
+        expect(meters(before.get(agent.drawSeed)!, agent) / step).toBeLessThan(4.5);
+    });
+    expect((again - lost) * step).toBeLessThan(110);
+    expect(frames.slice(again).every(({ agents }) => !kiteOf(agents).kite!.loose)).toBe(true);
+  });
+
+  it('is the same for whoever comes later, and is never in a breeze, or for a wind that has just risen', () => {
+    const { frames, more } = story;
+    for (const i of [lost + 8, down + 4, got + 20, again + 8]) {
+      const { t, agents } = frames[i]!;
+      const late = look(new Kites(), at(t, more));
+      agents.forEach((agent, n) => {
+        // Only how the wind had it as it broke loose is their own.
+        expect(meters(agent, late[n]!)).toBeLessThan(0.5);
+        expect(late[n]!.fieldLabel).toBe(agent.fieldLabel);
+      });
+    }
+    const [breeze, rising] = [new Kites(), new Kites()];
+    for (const { t } of frames) {
+      const [calm, risen] = [
+        look(breeze, at(t, { ...more, day: DAY })),
+        look(rising, at(t, { ...more, day: t > frames[lost]!.t ? GUSTY : DAY })),
+      ];
+      expect(kiteOf(calm).kite!.loose ?? kiteOf(risen).kite!.loose).toBeUndefined();
+    }
+  });
+
+  it('happens once in a stay, and not to every party', () => {
+    let [parties, snaps] = [0, 0];
+    for (const entry of FOUR.slice(0, 6)) {
+      const kites = new Kites();
+      let last: string | undefined;
+      const stays = new Map<number, number>();
+      for (let time = START; time < START + 3600; time += 3) {
+        const kite = look(kites, at(time, { tiles: [entry], day: GUSTY })).find((a) => a.kite);
+        if (!kite) continue;
+        const { loose } = kite.kite!;
+        const seed = kite.drawSeed!;
+        stays.set(seed, (stays.get(seed) ?? 0) + +(loose === 'falls' && last !== 'falls'));
+        last = loose;
+      }
+      for (const count of stays.values()) {
+        parties++;
+        snaps += count;
+        expect(count).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(snaps).toBeGreaterThan(0);
+    expect(snaps).toBeLessThan(parties);
+  });
+});
+
 describe('in the world', () => {
   const [entry] = one.tiles;
   const world = () => {
@@ -411,6 +598,6 @@ describe('in the world', () => {
     const agent = w.tapSources!.latest().findIndex((target) => target?.agent === kite);
     const tap = { id: 1, generation: 0, frame: w.tapSources!.frame, at: [kite.lng, kite.lat], pointer: 'mouse', cellMeters: 1, agent } as const; // prettier-ignore
     w.step(0.1, () => 1, 19, undefined, undefined, undefined, 1, undefined, 1, undefined, undefined, undefined, [tap]); // prettier-ignore
-    expect(w.tapReceipts).toEqual([{ id: 1, action: 'agent', reply: { mood: 'wave', temper: 0 } }]);
+    expect(w.tapReceipts).toEqual([{ id: 1, action: 'agent', reply: { mood: 'wave', temper: 0, loops: true } }]); // prettier-ignore
   });
 });
