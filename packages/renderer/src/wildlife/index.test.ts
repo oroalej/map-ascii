@@ -105,3 +105,28 @@ it('keeps all of them out of a story that keeps today off the map', () => {
   // With what was clicked on in the meantime.
   expect(cleared).toBe(1);
 });
+
+it('finds those on a river anew when it rises or falls, once that is on screen', () => {
+  let [cleared, met, others] = [0, 0, 0];
+  const wild = new Wildlife([
+    { afloat: true, update: () => (met++, {}), clear: () => void cleared++ },
+    { update: () => (others++, {}), clear: () => void cleared++ },
+  ]);
+  const scene = (more: Partial<WildScene>) => sceneOn(() => 'water_river', more);
+  // It has always been that high for all they know.
+  const { read } = scene({});
+  wild.update(scene({ read, river: 0.5, time: 5 }));
+  expect([cleared, met, others]).toEqual([0, 1, 1]);
+  wild.update(scene({ read, river: -1, time: 5.02 }));
+  wild.update(scene({ read, river: -1, time: 5.04 }));
+  expect([cleared, met, others]).toEqual([1, 1, 3]);
+  // `sceneOn` reads the screen again.
+  wild.update(scene({ river: -1, time: 5.3 }));
+  expect([cleared, met, others]).toEqual([1, 2, 4]);
+  // Where nothing on screen has changed with it, they don't wait for that.
+  wild.update(scene({ read, river: 0, time: 9 }));
+  wild.update(scene({ read, river: 0, time: 9.5 }));
+  expect([cleared, met]).toEqual([2, 2]);
+  wild.update(scene({ read, river: 0, time: 10.1 }));
+  expect([cleared, met]).toEqual([2, 3]);
+});

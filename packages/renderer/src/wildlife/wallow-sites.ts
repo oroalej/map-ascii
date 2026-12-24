@@ -137,29 +137,36 @@ type Ground = {
   sites: Map<number, Site | null>;
 };
 const grounds = new WeakMap<LifeGeometry, Ground>();
-function groundOf(tile: LifeTile): Ground {
+function groundOf(tile: LifeTile, river: number): Ground {
   let ground = grounds.get(tile.life);
-  if (!ground) {
-    const shore = new Shore();
-    shore.update([tile]);
-    grounds.set(tile.life, (ground = { tile, shore, sites: new Map() }));
-  }
+  if (!ground) grounds.set(tile.life, (ground = { tile, shore: new Shore(), sites: new Map() }));
+  // Where the water ends elsewhere, they lie elsewhere.
+  if (ground.shore.update([ground.tile], river)) ground.sites.clear();
   return ground;
 }
 
 export class WallowSites {
   private tiles: readonly LifeTile[] = [];
   private grounds: readonly Ground[] = [];
+  private river = 0;
   /** How many more cells may be gone through now. */
   private left = Infinity;
 
-  /** Whether the tiles are others than the last ones. */
-  update(tiles: readonly LifeTile[]): boolean {
-    if (tiles === this.tiles) return false;
+  /** Whether the tiles are others than the last ones, or how high the rivers stand (`WildScene.river`). */
+  update(tiles: readonly LifeTile[], river = 0): boolean {
+    const turned = river !== this.river;
+    if (tiles === this.tiles && !turned) return false;
     this.tiles = tiles;
+    this.river = river;
     const last = this.grounds;
-    this.grounds = tiles.filter(({ tile }) => tile.z === SITES.tiles).map(groundOf);
-    return this.grounds.length !== last.length || this.grounds.some((one, i) => one !== last[i]);
+    this.grounds = tiles
+      .filter(({ tile }) => tile.z === SITES.tiles)
+      .map((tile) => groundOf(tile, river));
+    return (
+      turned ||
+      this.grounds.length !== last.length ||
+      this.grounds.some((one, i) => one !== last[i])
+    );
   }
 
   /**
@@ -308,7 +315,11 @@ function inWater(seed: number, { spot, out }: Bank, by: Place) {
   const flip = sample(seed, 0, 237) < 0.5 ? 1 : -1;
   for (let i = 0; i < count; i++) {
     const along = i && flip * (i % 2 ? 1 : -1) * between(HERD.gap, sample(seed, i, 238));
-    const before = toward(toward(spot, out + Math.PI / 2, along), out, -5);
+    const beside = toward(spot, out + Math.PI / 2, along);
+    // When the river is low, its edge is out there somewhere.
+    let off = 5;
+    while (off < BANK.far && shore.bare(from(toward(beside, out, -off)))) off++;
+    const before = toward(beside, out, -off);
     const [, ahead] = shore.reach(from(before), toward([0, 0], out, 1), 12) ?? [0, 12];
     if (ahead >= 12) continue;
     const edge = from(toward(before, out, ahead + 0.6));
@@ -361,7 +372,8 @@ function inMud(seed: number, { spot, out }: Bank, by: Place) {
     const middle = toward(toward(spot, out + Math.PI / 2, beside), out, inland);
     const at = from(middle);
     if (!knows(by, middle, CLEAR.built)) continue;
-    if (AROUND.some((way) => shore.wet(from(toward(middle, way, long + 1))))) continue;
+    const rim = AROUND.map((way) => from(toward(middle, way, long + 1)));
+    if (rim.some((at) => shore.wet(at) || shore.floods(at))) continue;
     const room = { built: CLEAR.built, field: long + 1.5, trees: long + CLEAR.trees };
     if (!land.open(at, room) || land.passed(at, PATH.pool)) continue;
     const bathers = Array.from({ length: many }, (_, k): Bather => {

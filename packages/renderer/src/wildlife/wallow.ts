@@ -98,6 +98,7 @@ const NOBODY: Wild = {};
 
 export class Wallow implements Troop {
   readonly today = true;
+  readonly afloat = true;
   private readonly sites = new WallowSites();
   private places = new Map<number, Place>();
   private clock = -Infinity;
@@ -166,10 +167,10 @@ export class Wallow implements Troop {
    * it, or not at all.
    */
   private lookRound(scene: WildScene, dt: number) {
-    const { clock, tiles, crowd, minutes, sunAltitude, rain } = scene;
+    const { clock, tiles, river, crowd, minutes, sunAltitude, rain } = scene;
     const { places, sites } = this;
     const bounds = scene.bounds.join();
-    const changed = sites.update(tiles);
+    const changed = sites.update(tiles, river);
     if (!changed && bounds === this.bounds && clock - this.looked < HERDS.look) return;
     this.bounds = bounds;
     // Until it has gone through all of the view, it goes on in the next frame.
