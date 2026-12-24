@@ -268,6 +268,8 @@ export type LifeGeometry = {
   drying?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
   yards?: Float32Array;
+  /** Its rivers' banks, `BANK_STRIDE` numbers a sample: ask life/river-level.ts what is dry. */
+  banks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
   /** Restricted walking/street identities, also inherited by derived sidewalks. */
@@ -1019,6 +1021,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
+  ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),
   ...(g.graves ? [g.graves.buffer as ArrayBuffer] : []),
   ...(g.cemeteries ? [g.cemeteries.buffer as ArrayBuffer] : []),

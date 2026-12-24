@@ -382,6 +382,12 @@ ${Object.entries(WINDOW_GROUP_OF)
   return 0.0;
 }
 
+// A river's bed by its texel of attributes (shaders/cell.ts): sand is pale and mud dark, the more
+// the nearer to the water.
+vec3 bedded(vec3 color, vec4 attr) {
+  return color * mix(vec3(0.88, 0.72, 0.6), vec3(1.0), attr.b) * (0.85 + 0.15 * attr.a);
+}
+
 vec3 fillOf(int cls, vec3 color) {
   vec3 pigment = color * u_fillColors[cls] / max(u_colors[cls], vec3(1.0 / 255.0));
   return mix(u_background * cloudShade, pigment, u_fills[cls]);
@@ -827,6 +833,7 @@ void main() {
   bool own = bgClass == cls;
   // The cell's background: its fill class's color, faint (theme.ts ClassStyle.fill).
   vec3 fill = fillOf(bgClass, daylit(pigmentAt(bgClass, own ? tone : ${Tone.light}, paperClass, paperHeight, paperPaint)));
+  if (bgClass == ${classId('river_bed')}) fill = bedded(fill, subAttr);
   vec3 back = fill;
   // Shadows and contact shade (glyphs/select.ts shadeTexel, pixelStands, pixelLight), one sample:
   // standing things read their own light at their cell's centre, crisp; the ground reads the
@@ -978,6 +985,7 @@ void main() {
 
   if (cls != 0) {
     if (awning == 0) color = toned(color, tone, night);
+    if (cls == ${classId('river_bed')}) color = bedded(color, inkAttr);
     if (cls == u_crownClass) {
       // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
       vec4 surface = edge ? inkAttr : attr;

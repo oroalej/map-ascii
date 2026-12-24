@@ -417,6 +417,20 @@ describe("the map's characters", () => {
 });
 
 describe('legendEntries', () => {
+  it('shows and names the grass as dry as it is', () => {
+    const grass = (dry: number | undefined, id = 'class:grass') => {
+      const inView = { seen: [], installations: [], ...(dry && { dry }) };
+      const { label, color } = legendEntries('dark', 18, undefined, { inView }).find((e) => e.id === id)!; // prettier-ignore
+      const [red, green] = [1, 3].map((at) => parseInt(color.slice(at, at + 2), 16));
+      return { label, straw: red! > green! };
+    };
+    expect(grass(undefined)).toEqual({ label: 'Grass', straw: false });
+    expect(grass(0.1)).toEqual({ label: 'Grass', straw: false });
+    expect(grass(0.5)).toEqual({ label: 'Grass, partly dry', straw: true });
+    // Woods have nothing to dry.
+    expect(grass(0.5, 'class:trees')).toEqual(grass(0, 'class:trees'));
+  });
+
   it('lists only what the map shows at the zoom', () => {
     expect(labels(7)).toContain('Terrain (by elevation)');
     expect(labels(7)).toContain('Sea');
@@ -742,6 +756,36 @@ it('tells shops by their awnings, furniture by its drawing, and names what grows
   expect(plants.focus).toBeUndefined();
 });
 
+it('lists the dry weeds of open ground, which has no class of its own', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 15, ['building'], { inView: looking(...seen) });
+  expect(of().map(({ id }) => id)).toEqual(['class:building']);
+  const line = of('weeds').at(-1)!;
+  expect(line).toMatchObject({
+    id: 'info:weeds',
+    label: 'Dry weeds on open ground (illustrative)',
+  });
+  expect(legendGroup(line)).toBe('Map');
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+  expect(red).toBeGreaterThan(green!);
+  expect(green).toBeGreaterThan(blue!);
+});
+
+it('names the kinds of tree in flower in one line, in the color of the first', () => {
+  const inView = { ...looking(), blooms: [{ name: 'Fire tree', color: 0xff4a1f }, { name: 'Narra', color: 0xffd21f }] }; // prettier-ignore
+  const of = (zoom: number) => legendEntries('dark', zoom, ['tree'], { inView });
+  for (const zoom of [16.5, 20]) {
+    const line = of(zoom).find(({ id }) => id === 'info:blooms')!;
+    expect(line.label).toBe('In flower: Fire tree, Narra (illustrative)');
+    expect(legendGroup(line)).toBe('Map');
+    expect(line.focus).toBeUndefined();
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(2 * Math.max(g!, b!));
+  }
+  const without = legendEntries('dark', 20, ['tree'], { inView: looking() }).map(({ id }) => id);
+  expect(without).not.toContain('info:blooms');
+});
+
 it('calls a river mapped from bank to bank more than a lake, in one entry with its middle', () => {
   const water = (...present: RenderClass[]) =>
     legendEntries('dark', 19, present).map(({ id, label, classes }) => ({ id, label, classes }));
@@ -749,6 +793,13 @@ it('calls a river mapped from bank to bank more than a lake, in one entry with i
   expect(water('water_river')).toEqual([{ id, label: 'River', classes: ['water_river'] }]);
   for (const classes of [['water_area'], ['water_river', 'water_area']] as RenderClass[][])
     expect(water(...classes)).toEqual([{ id, label: 'River, lake or pond', classes }]);
+});
+
+it('lists the bed of a river only while some of it is dry', () => {
+  const labels = (...present: RenderClass[]) =>
+    legendEntries('dark', 17, present).map(({ label }) => label);
+  expect(labels('water_area')).not.toContain('River bed');
+  expect(labels('water_area', 'river_bed')).toContain('River bed');
 });
 
 it('names only the installations in view, and lists a requested shell past their zoom', () => {

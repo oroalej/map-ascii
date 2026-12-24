@@ -42,7 +42,7 @@ export const SITES = {
 export type Ground = 'field' | 'soft' | 'water' | 'paved' | 'street' | 'none';
 const GROUNDS: readonly (readonly [Ground, readonly RenderClass[]])[] = [
   ['field', ['farmland']],
-  ['soft', ['terrain', 'grass', 'park', 'planting', 'pitch']],
+  ['soft', ['terrain', 'grass', 'park', 'planting', 'pitch', 'river_bed']],
   // No frog lives in the sea.
   ['water', ['water_river', 'water_stream', 'water_area']],
   ['paved', ['paving', 'path', 'parking']],

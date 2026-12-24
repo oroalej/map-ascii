@@ -137,6 +137,12 @@ describe('classDepths', () => {
     expect(ground).toBeLessThan(depth('terrain'));
   });
 
+  it('draws the bed of a river over its water, and under what crosses it', () => {
+    expect(depth('river_bed')).toBeLessThan(depth('water_area'));
+    for (const cls of ['water_river', 'road_minor', 'path', 'building'])
+      expect(depth(cls)).toBeLessThan(depth('river_bed'));
+  });
+
   it('never draws place labels as cells', () => {
     expect(depth('place_label')).toBe(2);
   });

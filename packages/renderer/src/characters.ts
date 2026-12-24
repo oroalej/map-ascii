@@ -19,6 +19,10 @@ export const Stuff = {
   crop: 7,
   thing: 8,
   lane: 9,
+  /** Grass that has dried (life/year.ts). */
+  straw: 10,
+  /** A river's bed that stands out of the water. */
+  bed: 11,
 } as const;
 
 /** Each one's characters, from dark to light. */
@@ -33,6 +37,8 @@ export const RAMPS: readonly (readonly string[])[] = [
   ['.', '.', ',', "'", "'", '"', '"', '"', '"', '"'],
   ['.', ':', 'o', 'x', '%', '&', '#', '8', '@', '@'],
   ['.', '.', ':', ':', '-', '=', '+', '*', '#', '#'],
+  ['.', ',', "'", ':', ';', '"', ';', '"', 'v', '"'],
+  ['.', ':', '.', ':', ';', ':', ';', '%', ':', '%'],
 ];
 /** What draws the border of a road, a roof or water, by the way it runs. */
 export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling: '\\' } as const;
@@ -92,6 +98,8 @@ export const ASCII = {
     [1.3, 1.3, 1.5],
     [1.4, 0.9, 1.6],
     [1.6, 1.3, 1.1],
+    [2.3, 1.25, 1.3],
+    [1.6, 1.2, 1.1],
   ],
   /** The color each leans to, and how far. */
   tint: [
@@ -105,6 +113,8 @@ export const ASCII = {
     [0.7, 0.95, 0.3, 0.3],
     [1, 1, 1, 0],
     [0.55, 0.68, 0.95, 0.6],
+    [0.94, 0.72, 0.36, 0.75],
+    [0.86, 0.7, 0.5, 0.4],
   ],
   columns: 16,
 } as const;
@@ -133,6 +143,7 @@ export const STUFFS: Partial<Record<RenderClass, number>> = {
   water_stream: Stuff.water,
   water_area: Stuff.water,
   water_sea: Stuff.water,
+  river_bed: Stuff.bed,
   building: Stuff.roof,
   building_daytime: Stuff.roof,
   building_religious: Stuff.roof,
@@ -176,6 +187,11 @@ export const FITS = {
   awnings: 0.85,
   crops: 0.65,
 } as const;
+
+/** Up to this many m to a character each tree is drawn, at least as a mark, after all else is ground. */
+const TREES = 6.6;
+/** Whether the trees draw themselves at this zoom, rather than the cells their crowns. */
+export const treesShow = (camera: CameraState) => characterMeters(camera) <= TREES;
 
 /**
  * A color as the characters of a stuff wear it (`pickFragment`), 0xRRGGBB in and out, for a sample

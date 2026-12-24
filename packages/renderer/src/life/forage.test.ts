@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SeasonalDisplayRecord } from '@atlas/shared';
+import { packBanks, riverBanks } from '../raster/banks';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { BIRD_SPECIES, BirdPose, Habitat, type BirdSpecies } from './birds';
 import { FORAGE, type AgentKind } from './config';
@@ -8,6 +9,7 @@ import {
   FORAGE_SPECIES,
   forageable,
   forageMovement,
+  forageOffsets,
   forageSpot,
   prepareForageTerrain,
   prepareForageTerrainSteps,
@@ -17,6 +19,7 @@ import {
   type GroundForager,
 } from './forage';
 import { random } from './random';
+import { isBed, isFlooded } from './river-level';
 import { complete } from './cooperate';
 import { pointInside, PolygonIndex } from './occupancy';
 import { LifeWorld, TileLife, trainLength, type Flock, type Mover } from './simulate';
@@ -252,6 +255,86 @@ describe('foraging terrain', () => {
     expect(
       forageMovement('egret', Habitat.water, point(0, 8.6), point(1.2, 8.6), terrain, perMeter),
     ).toBe(false);
+  });
+});
+
+describe('egrets and the river through the year', () => {
+  const WIDE = 60;
+  const banked = () => {
+    const builder = new LifeBuilder();
+    const shore = ring(-250, -WIDE / 2, 250, WIDE / 2);
+    builder.area('blocked', [shore], true);
+    // A pond on the land beside it, whose shore stays where it is.
+    builder.area('blocked', [ring(-20, 50, 20, 70)], true);
+    const banks = riverBanks(
+      [{ id: 1, polygon: [shore.slice(0, -1)] }],
+      [[point(-250, 0), point(250, 0)]],
+      tile,
+      1 / perMeter,
+    );
+    return { ...builder.finish(), banks: packBanks(banks)! };
+  };
+  const geo = banked();
+  const terrain = prepareForageTerrain(geo, perMeter);
+  /** Whether there is water, by the strips that the picture is drawn from. */
+  const wetAt = (p: { x: number; y: number }, river: number) => {
+    const m = { x: p.x / perMeter, y: p.y / perMeter };
+    if (isBed(geo.banks, p.x, p.y, river)) return false;
+    return isFlooded(geo.banks, p.x, p.y, river) || terrain.membership.contains(m);
+  };
+
+  it('stand where the picture has the edge of the water, low, high and as mapped', () => {
+    for (const river of [-1, -0.4, 0, 0.8]) {
+      let found = 0;
+      for (let x = -90; x <= 90; x += 15)
+        for (let y = -40; y <= 0; y += 0.5) {
+          const p = point(x, y);
+          if (!forageable('egret', Habitat.water, p.x, p.y, terrain, perMeter, river)) continue;
+          found++;
+          // No further from it than they wade or walk, with a little for a slanting edge.
+          const { wet, dry } = FORAGE_SPECIES.egret!.edge!;
+          const near = Array.from({ length: 25 }, (_, i) => (i - 12) * 0.35).some(
+            (d) => wetAt(point(x, y + d), river) !== wetAt(p, river) && Math.abs(d) <= wet + dry,
+          );
+          expect(near).toBe(true);
+        }
+      expect(found).toBeGreaterThan(20);
+    }
+  });
+
+  it('find a spot and its places round it when the water has drawn back from the bank', () => {
+    let landed = 0;
+    for (let i = 0; i < 12; i++) {
+      const origin = point(-120 + i * 20, -WIDE / 2);
+      const rng = random(i + 1);
+      const spot = forageSpot(
+        'egret',
+        Habitat.water,
+        origin,
+        terrain,
+        perMeter,
+        rng,
+        undefined,
+        undefined,
+        -1,
+      );
+      if (!spot) continue;
+      expect(forageable('egret', Habitat.water, spot.x, spot.y, terrain, perMeter, -1)).toBe(true);
+      const next = forageOffsets('egret', Habitat.water, spot, terrain, perMeter, rng, -1);
+      const fits = Array.from({ length: 24 }, next).filter(
+        (p) =>
+          p &&
+          forageable('egret', Habitat.water, spot.x + p.x, spot.y + p.y, terrain, perMeter, -1),
+      );
+      if (fits.length > 5) landed++;
+    }
+    expect(landed).toBeGreaterThan(8);
+  });
+
+  it('leave the shore of a pond where it is', () => {
+    const p = point(0, 49);
+    for (const river of [-1, 0, 1])
+      expect(forageable('egret', Habitat.water, p.x, p.y, terrain, perMeter, river)).toBe(true);
   });
 });
 

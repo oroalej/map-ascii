@@ -76,6 +76,7 @@ const PLACES: Record<
   rice: { name: 'grains' },
   crown: { name: 'shake' },
   water: { name: 'plop' },
+  bed: { name: 'stepMud' },
   grass: { name: 'swish' },
 };
 

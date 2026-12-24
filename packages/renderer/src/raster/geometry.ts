@@ -113,9 +113,11 @@ import {
   type NearBuildings,
   type RoadPath,
 } from './road-lines';
+import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
-import { packTrees, type TreeRecord } from './tree-records';
+import { plantedSeed } from './groves';
 import { shoreTrees, type Shore } from './shore-trees';
+import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
   ID_BITS,
@@ -128,6 +130,7 @@ import {
 } from './tile-space';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
+import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
   1 +
@@ -283,6 +286,11 @@ export type TileGeometry = GroundGeometry & {
   walls?: Int16Array;
   /** Where its street paint and other small things are (raster/tile-marks.ts), for the legend. */
   marks?: Float32Array;
+  /**
+   * What its rivers leave dry when they are low, and cover when they are high (raster/banks.ts):
+   * empty where they are only lines, which have their gravel in the cells.
+   */
+  banks?: BankMesh;
   /** Whether any of it is mapped woods, which the tree layer fills. */
   woods?: true;
   /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
@@ -994,6 +1002,8 @@ export function buildTileGeometry(
   fireworks = true,
   folklore = false,
   harvest = false,
+  /** Whether the city's rivers fall and rise (`climate.rivers`): without it they are any water. */
+  risingRivers = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1059,6 +1069,21 @@ export function buildTileGeometry(
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
+  const riverLines = features.flatMap(({ feature, rings }) =>
+    feature.type === 2 && feature.properties.class === 'water_river' ? rings : [],
+  );
+  /** The waters that are theirs (raster/banks.ts `isRiver`). */
+  const riverAreas = (risingRivers ? features : []).flatMap(({ feature, rings }) =>
+    feature.type === 3 &&
+    feature.properties.class === 'water_area' &&
+    feature.properties.region !== true
+      ? classifyRings(rings).filter((polygon) =>
+          isRiver(polygon, feature.properties.kind, riverLines),
+        )
+      : [],
+  );
+  const rivers: River[] = [];
+  let brooks = false;
 
   for (const [name, layer] of Object.entries(layers)) {
     if (name === 'seasons') {
@@ -1229,7 +1254,8 @@ export function buildTileGeometry(
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = crown / 2 / unitMeters;
-        trees.push([p.x, p.y, crownRadius, height, (treeSeed >>> 0) & 0xffffff, variant]);
+        const planted = plantedSeed(treeSeed >>> 0, tile!, p);
+        trees.push([p.x, p.y, crownRadius, height, planted, variant]);
         const ring = crownRing(p, crownRadius, treeSeed);
         // A conservative swept crown envelope: branches lean and flutter in any wind direction.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
@@ -1245,16 +1271,17 @@ export function buildTileGeometry(
         const reach = (q: TilePoint) => Math.hypot(q.x - p.x, q.y - p.y);
         // One tint per tree, the same in every tile (glyphs/select.ts CROWN_LIGHT).
         const tint = (treeSeed >>> 0) % CROWN_LIGHT.tints.length;
+        const own = crownTree(tint, planted, variant);
         // A fan around a center vertex, which gives lighting an interior, rather than interpolating
         // only between rim vertices. Its surface is its own: 0 at its center, 1 around its rim.
         const addFan = (center: TilePoint, outline: readonly TilePoint[], tier: number) => {
           const first = crowns.count;
           crowns.vertex(center.x, center.y, crownCls, height, flags, id, variant, reach(center));
-          crownSurface.push(0, 0, tier, tint);
+          crownSurface.push(0, 0, tier, own);
           for (const q of outline) {
             const r = Math.hypot(q.x - center.x, q.y - center.y);
             crowns.vertex(q.x, q.y, crownCls, height, flags, id, variant, reach(q));
-            crownSurface.push((q.x - center.x) / (r || 1), (q.y - center.y) / (r || 1), tier, tint);
+            crownSurface.push((q.x - center.x) / (r || 1), (q.y - center.y) / (r || 1), tier, own);
           }
           const triangles: number[] = [];
           for (let i = 0; i < outline.length; i++)
@@ -1545,16 +1572,29 @@ export function buildTileGeometry(
               tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
               oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
             });
+        // Past where a river is mapped from bank to bank, its line is all there is of it.
+        const brook = (a: TilePoint, b: TilePoint) =>
+          risingRivers &&
+          className === 'water_river' &&
+          !riverAreas.some((polygon) =>
+            insidePolygon(polygon, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
+          )
+            ? RiverPart.brook
+            : 0;
         for (const line of road?.rounded ?? rings) {
           // Every vertex's cell too: GL_LINES drops a segment that never leaves one cell's
           // center diamond, so a line of many short segments (a meandering river at City
           // zoom) would break into dashes. Points always cover their cell.
-          for (const p of line) points.vertex(p.x, p.y, cls, height, flags, id);
+          const vertex = (into: Builder, p: TilePoint, part: number) =>
+            into.vertex(p.x, p.y, cls, height, flags, id, part);
+          line.forEach((p, i) => vertex(points, p, brook(p, line[i + 1] ?? line[i - 1] ?? p)));
           for (let i = 1; i < line.length; i++) {
             const a = line[i - 1]!;
             const b = line[i]!;
-            lines.vertex(a.x, a.y, cls, height, flags, id);
-            lines.vertex(b.x, b.y, cls, height, flags, id);
+            const part = brook(a, b);
+            brooks ||= part > 0;
+            vertex(lines, a, part);
+            vertex(lines, b, part);
             if (strips && unitMeters && width > 0 && !carriageway)
               addStrip(fills, a, b, width / 2 / unitMeters, (p) =>
                 fills.vertex(p.x, p.y, cls, 0, flags | Flags.corridor, id),
@@ -1753,6 +1793,9 @@ export function buildTileGeometry(
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
             else if (className === 'trees') life.area('parking-exclusion', polygon);
           }
+          const river =
+            className === 'water_area' && riverAreas.some(([outer]) => outer === polygon[0]);
+          if (river) rivers.push({ id, polygon });
           const base = fills.count;
           const ridge =
             !usePlan &&
@@ -1766,7 +1809,9 @@ export function buildTileGeometry(
           const facing =
             ridges && !ridge && isRoofBuilding(className) && height > 0
               ? wallAngle(polygon[0]!)
-              : variant;
+              : river
+                ? RiverPart.water
+                : variant;
           const pieces = usePlan ? partition : undefined;
           if (pieces && plan && planOrigin && tile) {
             const frames = new Map<(typeof pieces)[number]['leaf'], RoofSurfaceFrame>();
@@ -2025,9 +2070,15 @@ export function buildTileGeometry(
   };
   const marks = tileMarks(own);
   const byWater = finest && shoreTrees(trees, groves, shores, unitMeters!, EXTENT);
+  const banks =
+    tile && unitMeters && ribbons && rivers.length
+      ? riverBanks(rivers, riverLines, tile, unitMeters)
+      : [];
+  const river = packBanks(banks);
   return {
     ...own,
     ...(marks ? { marks } : {}),
+    ...(river || brooks ? { banks: bankMesh(banks, unitMeters ?? 1) } : {}),
     crowns: {
       ...crowns.finish(),
       indices: Uint32Array.from(crowns.indices),
@@ -2041,6 +2092,7 @@ export function buildTileGeometry(
     labels,
     life: {
       ...life.finish(),
+      ...(river ? { banks: river } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
     ...(utilities.length ? { utilities } : {}),
@@ -2052,8 +2104,9 @@ export function buildTileGeometry(
 /** The buffers to transfer (not copy) from the worker. */
 export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   const out: ArrayBuffer[] = [];
-  const { region } = geometry;
+  const { region, banks } = geometry;
   for (const g of [
+    ...(banks ? [banks] : []),
     geometry.fills,
     geometry.crowns,
     geometry.lines,
@@ -2070,6 +2123,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
     );
     if (g.surface) out.push(g.surface.buffer as ArrayBuffer);
   }
+  if (banks) out.push(banks.indices.buffer as ArrayBuffer);
   out.push(
     geometry.fills.indices.buffer as ArrayBuffer,
     geometry.crowns.indices.buffer as ArrayBuffer,
