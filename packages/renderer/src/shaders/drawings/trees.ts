@@ -26,7 +26,7 @@ import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
-import { shownGlsl, tiltGlsl } from '../tilt';
+import { leaningGlsl, tiltGlsl } from '../tilt';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
 import { CROWN } from './tilt';
 
@@ -324,7 +324,7 @@ uniform bool u_held;                   // the legend has the trees in focus
 uniform float u_time;
 ${cellHashGlsl}
 ${tiltGlsl}
-${shownGlsl}
+${leaningGlsl}
 // A form there, p in radii from the trunk: past its texels, nothing.
 vec4 formAt(int form, vec2 p) {
   vec2 at = (vec2(dot(p, v_turn.xy), dot(p, v_turn.zw)) * ${float(0.5 / FORMS.reach)} + 0.5) * ${FORMS.size}.0;

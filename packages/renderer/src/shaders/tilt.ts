@@ -26,7 +26,7 @@ ivec2 liftAt(vec2 foot, float high) {
 `;
 
 /** What each character shows, from drawings/tilt.ts, where `u_tilt` says that anything leans. */
-export const shownGlsl = /* glsl */ `
+export const leaningGlsl = /* glsl */ `
 uniform sampler2D u_shown;     // how far off what is seen stands, and how high; and what it is
 struct Seen { ivec2 by; float high; int what; int turn; bool leaves; };
 Seen seenIn(ivec2 slot) {

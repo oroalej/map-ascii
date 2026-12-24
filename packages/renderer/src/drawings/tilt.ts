@@ -22,7 +22,7 @@ export const shownOf = (programs: Programs): ShownTarget | undefined => held.get
 
 const lens = ({ middle, each }: Tilt) => [...middle, each];
 
-/** What `tiltGlsl` and `shownGlsl` ask for: without what a frame shows (`DrawingFrame`), nothing leans. */
+/** What `tiltGlsl` and `leaningGlsl` ask for: without what a frame shows (`DrawingFrame`), nothing leans. */
 export const tiltUniforms = ({ glyphTex }: CellTargets, { tilt, shown }: DrawingFrame) => ({
   u_tilt: tilt && shown ? lens(tilt) : [0, 0, 0],
   u_shown: shown ?? glyphTex,

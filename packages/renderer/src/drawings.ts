@@ -7,7 +7,8 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { drawMoving as drawMovers, linkAgents } from './drawings/agents';
+import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
+import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
@@ -19,6 +20,7 @@ import {
   linkWalls,
   looksOf,
 } from './drawings/roofs';
+import { linkShade } from './drawings/shade';
 import {
   drawFarStreets,
   drawFurniture,
@@ -42,10 +44,10 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { printMoving } from './drawings/agents';
-export { shadeGround } from './drawings/clouds';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
+export { sunShade } from './drawings/shade';
 export { shownOf } from './drawings/tilt';
 export { treesReady } from './drawings/trees';
 
@@ -88,19 +90,38 @@ export const drawGround: Drawing = (gl, programs, targets, given) => {
   gl.disable(gl.STENCIL_TEST);
 };
 
-/** Whoever moves, by what the ground last drawn shows, which may be an earlier frame's (ascii.ts). */
+/** The frame with what the ground last drawn shows, which may be an earlier frame's (ascii.ts). */
+const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame => ({
+  ...frame,
+  shown: frame.tilt && shownOf(programs)?.texture,
+});
+
+/** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
+export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given, ...rest) => {
+  const frame = leaning(programs, given);
+  layMoving(gl, programs, targets, frame);
+  return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
 export const drawMoving: Drawing = (gl, programs, targets, frame) =>
-  drawMovers(gl, programs, targets, {
-    ...frame,
-    shown: frame.tilt && shownOf(programs)?.texture,
-  });
+  drawMovers(gl, programs, targets, leaning(programs, frame));
 
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
  * there is wind enough for them, and the fog on a morning that has some.
  */
 const FAR = [linkLines, linkTrees, linkRoofs];
-const NEAR = [linkTrees, linkRoofs, linkAgents, linkGlide, linkWalls, linkMarks, linkBeds];
+const NEAR = [
+  linkTrees,
+  linkRoofs,
+  linkAgents,
+  linkGlide,
+  linkClouds,
+  linkShade,
+  linkWalls,
+  linkMarks,
+  linkBeds,
+];
 const STREETS = [roadProgram, linkGround];
 
 /**

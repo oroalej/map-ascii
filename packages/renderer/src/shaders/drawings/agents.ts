@@ -5,9 +5,7 @@
  * from which they are printed between the ground's characters (shaders/drawings/glide.ts).
  */
 import { SERVED_COLORS } from '../../characters';
-import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
-import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
@@ -16,8 +14,9 @@ import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
-import { shownGlsl as leaningGlsl, tiltGlsl } from '../tilt';
 import { cloudyGlsl, SHADED } from './clouds';
+import { feetGlsl } from './shade';
+import { bits, HIGH, shownGlsl, subAt } from './shown';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -31,53 +30,13 @@ export const Flag = {
   /** The ground is not cleared around it. */
   bare: 1 << 18,
   /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
-  high: 1 << 19,
+  high: HIGH,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
    */
   beacon: 14,
 } as const;
-
-const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
-
-/** How high up `Flag.high` is, m. */
-const EAVES = 7;
-
-const subAt = (at: string) =>
-  `clamp(ivec2((${at} + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subClass, 0) - 1)`;
-
-/** Beside a class's `CellBit`s: it lies over whoever is there, as leaves and roofs do. */
-export const COVER = 1 << 10;
-
-/** Whether whoever goes on these kinds of ground may be seen on what is there. */
-const shownGlsl = /* glsl */ `
-uniform int u_bits[${MAX_CLASSES}];
-uniform sampler2D u_subAttr;
-uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
-ivec2 slotOf(vec2 at) { return ivec2(floor((at + u_offset) / u_box)); }
-bool leaves(vec2 at) {
-  if (u_tilt.z > 0.0) return seenIn(slotOf(at)).leaves;
-  return int(texelFetch(u_crowns, ${subAt('at')}, 0).r * 255.0 + 0.5) == ${classId('tree_crown')};
-}
-// Under a tree: also where the sky shows between its leaves.
-bool shaded(vec2 at) {
-  vec2 e = vec2(0.9 * u_perMeter, 0.0);
-  return leaves(at) || (leaves(at - e) && leaves(at + e)) || (leaves(at - e.yx) && leaves(at + e.yx));
-}
-// Behind a building that leans over it (tilt.ts), as high up as it is.
-bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${Flag.high}) != 0 ? ${EAVES}.0 : 0.0); }
-bool roofed(ivec2 at) {
-  int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
-  return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
-}
-bool shown(ivec2 at, int bits) {
-  if ((bits & ${CellBit.bird}) != 0) return true;
-  int cls = int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5);
-  return (u_bits[cls] & bits) != 0 || ((bits & ${CellBit.person}) != 0 &&
-    (u_bits[cls] & ${CellBit.grounds}) != 0 && texelFetch(u_subAttr, at, 0).r == 0.0);
-}
-`;
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -110,8 +69,6 @@ flat out float v_clouded;      // how far it is in a cloud's shadow, 0-1
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
-${tiltGlsl}
-${leaningGlsl}
 ${shownGlsl}
 ${showerGlsl}
 vec3 unpacked(float color) {
@@ -131,12 +88,7 @@ void main() {
   v_rain = u_rain;
   if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));
   v_clouded = u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep);
-  bool gone = false;
-  if ((v_flags & ${Flag.whole}) != 0) {
-    // Its middle, or either side of it where that is between two characters.
-    vec2 e = vec2(0.4 * u_box.x, 0.0);
-    gone = (v_flags & ${CellBit.bird}) == 0 && (hidden(stands, v_flags) || shaded(stands - e) || shaded(stands + e) || ((v_flags & ${Flag.high}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits})));
-  }
+  bool gone = (v_flags & ${Flag.whole}) != 0 && covered(stands, v_flags);
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
@@ -144,6 +96,7 @@ void main() {
 
 export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
+uniform bool u_apart;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
 uniform float u_time;
@@ -161,9 +114,8 @@ flat in vec3 v_crown;
 flat in int v_flags;
 flat in float v_rain;
 flat in float v_clouded;
-${tiltGlsl}
-${leaningGlsl}
 ${shownGlsl}
+${feetGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
@@ -187,6 +139,7 @@ void main() {
   vec2 drawn = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from, 0).rg * 255.0 + 0.5;
   int role = int(drawn.g);
   if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
+  if (role == ${Role.clear} && !u_apart && inShade(ivec2(gl_FragCoord.xy))) discard;
   vec2 at = here();
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;

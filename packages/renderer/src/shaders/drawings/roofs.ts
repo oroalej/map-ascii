@@ -23,7 +23,7 @@ import { candlesGlsl, cutGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { Shown, shownGlsl, tiltGlsl, SHOWN } from '../tilt';
+import { Shown, leaningGlsl, tiltGlsl, SHOWN } from '../tilt';
 import { flagGlsl } from './flags';
 
 /**
@@ -140,9 +140,29 @@ const packed = (kit: readonly number[]) =>
 /** Whatever only a map that leans has (tilt.ts); the other's program stays without it. */
 const tiltOnly = (tilted: boolean, glsl: string) => (tilted ? glsl : '');
 
+/** A shop's awning hangs over the street before it, in its trade's stripes. */
+const awningGlsl = /* glsl */ `
+uniform vec3 u_awnings[8];     // each shop's paint, and the pale one between its stripes
+// Whether there is one at this place of a wall: how it is drawn. The wall is inside of there, and faces out_.
+bool awned(vec2 on, vec2 out_, ivec2 inside, bool lies, inout int glyph, inout vec3 color) {
+  int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
+  if ((flags & ${Flags.frontage}) == 0 || metersAcross() >= ${FITS.awnings}) return false;
+  bool street = false;
+  for (int i = 1; i <= ${AWNING.steps}; i++) street = street || int(u_look[classAt(on + out_ * float(i) * ${AWNING.step} * u_perMeter)].a) == ${Built.street};
+  if (!street) return false;
+  ivec2 at = (u_base + slot) & 4095;
+  int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);
+  glyph = lies ? (out_.y > 0.0 ? 'V' : '^') : out_.x > 0.0 ? '>' : '<';
+  color = u_awnings[trade + ((lies ? at.x >> 1 : at.y) & 1)] * air;
+  return true;
+}
+`;
+/** How high up they hang, m. */
+const AWNED = 2.8;
+
 /**
  * A wall that leans into view, in the characters between the edge of its roof and its foot: storeys
- * with their windows between the slabs, in the paint of the house, lit by the way it faces. `mid` is
+ * with their windows between the slabs, in a paler paint than the roof's, lit by the way it faces. `mid` is
  * the middle of the character, `foot` where on the ground its wall stands.
  */
 const facadeGlsl = /* glsl */ `
@@ -154,6 +174,10 @@ void facade(vec2 mid, vec2 foot, Seen shown, vec4 seen) {
   float tall = max(reach.x, reach.y) / max(abs(dot((mid - u_tilt.xy) * u_tilt.z, n)), 0.001);
   float across = max(wide.x, wide.y) / u_perMeter;
   vec4 paint = paintOf(of, seen);
+  if (abs(shown.high - ${AWNED}) < max(0.5, 0.5 * tall) && awned(foot, n, of, reach.y > reach.x, glyph, ink)) {
+    ink *= paint.a;
+    return;
+  }
   float lit = dot(n, u_sun), light = lit > 0.0 ? 0.5 + 0.3 * lit : 0.36 + 0.1 * lit;
   vec2 meters = metersAt(foot);
   float along = dot(meters, run), storey = shown.high / 3.0, level = floor(storey), part = storey - level;
@@ -169,7 +193,7 @@ void facade(vec2 mid, vec2 foot, Seen shown, vec4 seen) {
     ink = mix(paint.rgb, vec3(0.6, 0.85, 1.0) * air, 0.6) * awakeAt(of, seen) * light;
   } else {
     glyph = slab ? (reach.y > reach.x ? '-' : '|') : '#';
-    ink = paint.rgb * paint.a * light * (slab ? 1.3 : 1.0);
+    ink = mix(paint.rgb, vec3(0.95, 0.9, 0.82) * air, 0.35) * paint.a * light * (slab ? 1.3 : 1.0);
   }
 }
 `;
@@ -178,7 +202,7 @@ export const roofFragment = ({ home, trade, slope }: Kits, kinds: number, tilted
   letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
-${tiltOnly(tilted, tiltGlsl + shownGlsl)}
+${tiltOnly(tilted, tiltGlsl + leaningGlsl)}
 ${skyNoiseGlsl}
 ${gustGlsl}
 ${roomGlsl}
@@ -263,7 +287,7 @@ bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
   ink = one.rgb * air * light;
   return true;
 }
-${tiltOnly(tilted, facadeGlsl)}
+${tiltOnly(tilted, awningGlsl + facadeGlsl)}
 void draw(vec2 mid, vec4 seen) {
   ivec2 sub = subOf(mid);
   vec4 record = texelFetch(u_subClass, sub, 0);
@@ -496,8 +520,9 @@ void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
     // From farther only a large building has an outline; a house is what its roof is.
     if (u_box.x / u_perMeter > ${CLOSE} && long_ < 7.0 * u_box.x) corner = vec2(0.0);
-    at = 0.5 * (a + b) + corner.x * along * (0.5 * long_ + u_box.y) + corner.y * vec2(-along.y, along.x) * u_box.y;
-    ${tiltOnly(tilted, 'at += vec2(liftAt(0.5 * (a + b), v_high)) * u_box + corner * u_box;')}
+    vec2 from = a, to = b;
+    ${tiltOnly(tilted, 'from += vec2(liftAt(a, v_high)) * u_box; to += vec2(liftAt(b, v_high)) * u_box; corner *= 1.7;')}
+    at = 0.5 * (from + to) + corner.x * along * (0.5 * length(to - from) + u_box.y) + corner.y * vec2(-along.y, along.x) * u_box.y;
     at = (at + u_offset) / u_box;
   }
   v_wall = vec4(a, b);
@@ -509,13 +534,13 @@ export const wallFragment = (tilted = false) =>
   letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
-${tiltOnly(tilted, tiltGlsl + shownGlsl)}
+${tiltOnly(tilted, tiltGlsl + leaningGlsl)}
 flat in ivec2 v_rise;
 flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_mark;
 flat in ivec3 v_stamp;
-uniform vec3 u_awnings[8];     // each shop's paint, and the pale one between its stripes
+${awningGlsl}
 void main() {
   vec2 mid = middle();
   slot = ivec2(gl_FragCoord.xy);
@@ -568,18 +593,8 @@ void main() {
   // A slab has a wall round it; a landmark's parts, often one on another, a line each.
   if (slabAt(inside) && !part) glyph = '#';
   vec3 color = mix(paint.rgb, air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
-  // A shop's awning hangs over the street before it, in its trade's stripes.
-  int flags = int(texelFetch(u_subAttr, inside, 0).g * 255.0 + 0.5);
-  if ((flags & ${Flags.frontage}) != 0 && metersAcross() < ${FITS.awnings}) {
-    bool street = false;
-    for (int i = 1; i <= ${AWNING.steps}; i++) street = street || int(u_look[classAt(on - inward * float(i) * ${AWNING.step} * u_perMeter)].a) == ${Built.street};
-    if (street) {
-      ivec2 at = (u_base + slot) & 4095;
-      int trade = ((flags & ${Flags.frontageLow}) != 0 ? 2 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 4 : 0);
-      glyph = lies ? (inward.y < 0.0 ? 'V' : '^') : inward.x < 0.0 ? '>' : '<';
-      color = u_awnings[trade + ((lies ? at.x >> 1 : at.y) & 1)] * air * paint.a;
-    }
-  }
+  // Where its wall shows, it hangs from that (\`facade\`).
+  if (${tilted ? 'by == ivec2(0) && ' : ''}awned(on, -inward, inside, lies, glyph, color)) color *= paint.a;
   put(glyph, color, seen);
 }
 `);

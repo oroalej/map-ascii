@@ -29,7 +29,7 @@ import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
-import { shownGlsl, tiltGlsl } from '../tilt';
+import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
@@ -723,7 +723,7 @@ export const markFragment = letters(
     'uniform sampler2D u_fixtures;' +
     signalPoolGlsl +
     tiltGlsl +
-    shownGlsl +
+    leaningGlsl +
     /* glsl */ `
 flat in ivec2 v_code;
 flat in vec4 v_ends;
