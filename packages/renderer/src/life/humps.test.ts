@@ -104,12 +104,36 @@ describe('speed humps', () => {
       let own = 0;
       for (let i = 0; i < 12 * 20 && placeOf(life, m).x < 20; i++) {
         stepStreet(world);
-        own += life.humps!.drain().length;
+        for (const { mood } of life.humps!.drain()) {
+          expect(mood).toBe('bumped');
+          own++;
+        }
       }
       expect(own).toBeLessThan(2);
       asked += own;
     }
     expect(asked).toBeGreaterThan(2);
+  });
+
+  it('has a few of the others say that there is one, before they are over it', () => {
+    const { world, life } = humpedStreet(0);
+    let asked = 0;
+    for (let i = 0; i < 60; i++) {
+      const m = driver(life, 'jeepney', -14, 1, 4, { rank: i / 60 });
+      if (life.humps!.rough(m)) continue;
+      life.movers.length = 0;
+      life.movers.push(m);
+      for (let k = 0; k < 6 * 20 && placeOf(life, m).x < 4; k++) {
+        stepStreet(world);
+        for (const { mood } of life.humps!.drain()) {
+          expect(mood).toBe('slowly');
+          expect(placeOf(life, m).x).toBeLessThan(0);
+          asked++;
+        }
+      }
+    }
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThan(15);
   });
 
   it('leaves a street without any as it was', () => {

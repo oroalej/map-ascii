@@ -418,6 +418,7 @@ import {
 import { JunctionTraffic } from './junction-traffic';
 import { JunctionCrossings } from './junction-crossings';
 import { TrainGreeting } from './train-greeting';
+import { RoadTalk } from './road-talk';
 import {
   crossingStates,
   runningTrains,
@@ -12831,6 +12832,8 @@ export class LifeWorld {
   get crewAsphalt() {
     return this.works?.asphalt;
   }
+  /** What drivers say of the asphalt. */
+  private readonly roadTalk = new RoadTalk();
   /** What everyone at the works says, and whoever waves at a train. */
   private worksCues?: WorksCues | undefined;
   private worksEnv?: LifeEnv;
@@ -16605,6 +16608,11 @@ export class LifeWorld {
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
+    if (zoom === undefined || zoom >= MOMENTS.zoom)
+      this.roadTalk.step(this.tiles.values(), {
+        ...(env.today !== undefined && { day: env.today + (env.ahead ?? 0) }),
+        ...{ crews: this.crewAsphalt, clock: this.emojiClock },
+      });
     this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)

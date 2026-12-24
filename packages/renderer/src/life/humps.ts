@@ -35,9 +35,10 @@ export const HUMP_DRIVE = {
   before: 18,
   /** They look so far into the next street for one, m. */
   ahead: 30,
-  /** How often whoever is shaken shows it, and how: only those who go over too fast are. */
-  shaken: 0.6,
-  moods: ['dizzy', 'scared', 'sorry'],
+  /** How often whoever goes over too fast shows that it shook them. */
+  shaken: 0.7,
+  /** How many of the others say that there is one, and how far before it, m. */
+  tells: { share: 0.08, from: 9 },
 } as const;
 
 const TAG = 761;
@@ -46,8 +47,8 @@ const HALF = ROAD_DESIGN.hump / 2;
 export class Humps {
   /** How far along each line they are from its first point, m, in order. */
   private readonly lines = new Map<number, number[]>();
-  /** The one each rough driver was shaken by last, and what they show of it. */
-  private readonly shaken = new WeakMap<Mover, number>();
+  /** The one each driver came to last, and what they show of it. */
+  private readonly met = new WeakMap<Mover, number>();
   private asked: Asked[] = [];
   constructor(private readonly life: TileLife) {
     const { humps = [] } = life.geo,
@@ -112,7 +113,7 @@ export class Humps {
     };
     for (const along of this.on(m.line, m.dir)) {
       meet(along - at);
-      if (Math.abs(along - at) < axle) this.shake(m, along);
+      this.meets(m, along, along - at, axle);
     }
     if (next !== undefined) {
       const left = life.lineLength(m.line) / pm - at;
@@ -122,18 +123,16 @@ export class Humps {
     return target;
   }
 
-  /** Someone's front wheels came down from one. */
-  private shake(m: Mover, along: number) {
-    if (this.shaken.get(m) === along || !this.rough(m)) return;
-    this.shaken.set(m, along);
-    const own = (tag: number) => sample(Math.floor(m.rank * 2 ** 32), Math.round(along), tag);
-    const { moods, shaken } = HUMP_DRIVE;
-    if (own(TAG) < shaken)
-      this.asked.push({
-        owner: m,
-        mood: moods[Math.floor(own(TAG + 1) * moods.length)]!,
-        after: 0.2,
-      });
+  /** Someone is so far from one, m: they are shaken as its front wheels come down, or saw it before. */
+  private meets(m: Mover, along: number, room: number, axle: number) {
+    const { shaken, tells } = HUMP_DRIVE;
+    if (room <= -axle || room >= axle + tells.from || this.met.get(m) === along) return;
+    const rough = this.rough(m);
+    if (rough !== room < axle) return;
+    this.met.set(m, along);
+    const own = sample(Math.floor(m.rank * 2 ** 32), Math.round(along), TAG);
+    if (own < (rough ? shaken : tells.share) && !isUrgent(m))
+      this.asked.push({ owner: m, mood: rough ? 'bumped' : 'slowly', after: 0.2 });
   }
   /** What to show of the last step. */
   drain(): readonly Asked[] {

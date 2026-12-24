@@ -51,6 +51,8 @@ const TO_DRIVER: Partial<Record<EmojiMood, Answer>> = {
   honk: ahead('sorry', 'impatient', 'sideeye', 'angry'),
   happy: ahead('wave'),
   music: ahead('wave'),
+  // Whoever sees a driver bounce over a hump.
+  bumped: { by: 'person', reach: 9, moods: ['laugh', 'sideeye'] },
   calling: { by: 'person', reach: 12, moods: ['wave'] },
   smoke: { by: 'person', reach: 8, moods: ['sneeze'] },
 };

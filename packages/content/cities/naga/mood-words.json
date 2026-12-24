@@ -7184,6 +7184,144 @@
           "fil": "Dali, Cubao! Lalarga na!"
         }
       ]
+    },
+    {
+      "moods": ["bumped"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Ay, may humps palan!",
+          "en": "Oh, there's a hump!",
+          "fil": "Ay, may humps pala!"
+        },
+        {
+          "bcl": "Dai ko nahiling an humps!",
+          "en": "I didn't see the hump!",
+          "fil": "Hindi ko nakita ang humps!"
+        },
+        {
+          "bcl": "Aray, an tulak ko!",
+          "en": "Ouch, my belly!",
+          "fil": "Aray, ang tiyan ko!"
+        },
+        {
+          "bcl": "Uy, humps! Sori tabi!",
+          "en": "Oops, a hump! Sorry!",
+          "fil": "Uy, humps! Sori po!"
+        },
+        {
+          "bcl": "Garo kita malayog!",
+          "en": "It's as if we could fly!",
+          "fil": "Parang lilipad tayo!"
+        }
+      ]
+    },
+    {
+      "moods": ["bumped"],
+      "subjects": ["driver"],
+      "rides": ["jeepney", "bus"],
+      "lines": [
+        {
+          "bcl": "Boss, may humps! Luway man!",
+          "en": "Boss, a hump! Slow down!",
+          "fil": "Boss, may humps! Dahan naman!"
+        },
+        {
+          "bcl": "Boss, bako ining eroplano!",
+          "en": "Boss, this is no airplane!",
+          "fil": "Boss, hindi ito eroplano!"
+        }
+      ]
+    },
+    {
+      "moods": ["slowly"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Nice and slow!",
+          "fil": "Dahan-dahan lang!"
+        },
+        {
+          "bcl": "Halat, may humps!",
+          "en": "Wait, there's a hump!",
+          "fil": "Teka, may humps!"
+        },
+        {
+          "bcl": "Luway, may humps digdi!",
+          "en": "Slow, there's a hump here!",
+          "fil": "Dahan, may humps dito!"
+        },
+        {
+          "bcl": "Luway-luway, may mga aki!",
+          "en": "Slowly, there are children!",
+          "fil": "Dahan-dahan, may mga bata!"
+        }
+      ]
+    },
+    {
+      "moods": ["slowly"],
+      "subjects": ["driver"],
+      "rides": ["jeepney", "bus", "tricycle"],
+      "lines": [
+        {
+          "bcl": "Kapot kamo, may humps!",
+          "en": "Hold on, everyone, a hump!",
+          "fil": "Kapit kayo, may humps!"
+        }
+      ]
+    },
+    {
+      "moods": ["newroad"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Bago na an tinampo!",
+          "en": "The road is new!",
+          "fil": "Bago na ang kalsada!"
+        },
+        {
+          "bcl": "Kagayon kan tinampo!",
+          "en": "What a beautiful road!",
+          "fil": "Ang ganda ng kalsada!"
+        },
+        {
+          "bcl": "Hay salamat, bago na!",
+          "en": "At last, a new one!",
+          "fil": "Hay salamat, bago na!"
+        },
+        {
+          "bcl": "Garo ako malayog!",
+          "en": "I feel like flying!",
+          "fil": "Parang lilipad ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["badroad"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Raot na an tinampo!",
+          "en": "This road is worn out!",
+          "fil": "Sira na ang kalsada!"
+        },
+        {
+          "bcl": "Haloy na ining raot!",
+          "en": "This has been broken for ages!",
+          "fil": "Ang tagal na nitong sira!"
+        },
+        {
+          "bcl": "Luway-luway, raot an dalan!",
+          "en": "Slowly, the road is bad!",
+          "fil": "Dahan-dahan, sira ang daan!"
+        },
+        {
+          "bcl": "Aray, an likod ko!",
+          "en": "Ouch, my back!",
+          "fil": "Aray, ang likod ko!"
+        }
+      ]
     }
   ]
 }
