@@ -37,6 +37,17 @@ export const LampState = {
 } as const;
 export type LampState = (typeof LampState)[keyof typeof LampState];
 
+/**
+ * The light of a lamp that comes on (power/wave.ts), by its tint: 1 the amber of one that warms up, 2
+ * a pale one, and 3 the bluish white in which it starts. 0 is its own.
+ */
+const LAMP_TINTS = [[1, 0.6, 0.2], [1, 0.84, 0.74], [0.55, 0.78, 1]]; // prettier-ignore
+export const lampTintGlsl = /* glsl */ `
+vec3 lampTint(vec3 own, int tint) {
+  return ${LAMP_TINTS.map((color, i) => `tint == ${i + 1} ? vec3(${color.join(', ')}) : `).join('')}own;
+}
+`;
+
 /** A light's byte in the texture's G channel: its state (bits 0–2) and seed (3–7, 0–31). */
 export const lightByte = (state: LampState, seed: number) => (state & 7) | ((seed & 31) << 3);
 
@@ -70,16 +81,21 @@ export function lampCondition(x: number, y: number): { state: LampState; seed: n
 
 export type { LitLine } from '@atlas/shared';
 
-/** Legacy lamp packing; shared placement retains the original ordering and arithmetic. */
+/**
+ * Legacy lamp packing; shared placement retains the original ordering and arithmetic. `streets`
+ * takes the street of each lamp, 0 where its line tells none.
+ */
 export function placeTileLamps(
   lines: readonly LitLine[],
   unitMeters: number,
   extent: number,
   origin: TilePoint = { x: 0, y: 0 },
+  streets?: number[],
 ): number[] {
   const out: number[] = [];
   const inward = STREETLIGHT.reach / unitMeters;
-  for (const { x, y, cx, cy } of placeLampSupports(lines, unitMeters, extent, origin)) {
+  for (const { x, y, cx, cy, line } of placeLampSupports(lines, unitMeters, extent, origin)) {
+    streets?.push(lines[line]!.street ?? 0);
     const toCenter = Math.hypot(cx - x, cy - y);
     const k = toCenter > 0 ? Math.min(1, inward / toCenter) : 0;
     const { state, seed } = lampCondition((origin.x + x) * unitMeters, (origin.y + y) * unitMeters);
@@ -106,7 +122,11 @@ export type VisibleLamp = {
   east: [number, number];
   north: [number, number];
   state: LampState;
+  /** Of a streetlight that works only the lowest three bits; the two above are its tint, `lampTint`. */
   seed: number;
+  /** The street it comes on with, if any, and how far it has come on, 0-1 (power/wave.ts); all without. */
+  street?: number;
+  level?: number;
 };
 
 export type LightGrid = {
@@ -267,7 +287,7 @@ export function packLights(
         ? FLOOD.strength
         : lamp.state === LampState.shop
           ? SHOP.strength
-          : 1;
+          : (lamp.level ?? 1);
     if (candle) {
       if (!batch) {
         batch = candleBatches.get(out);

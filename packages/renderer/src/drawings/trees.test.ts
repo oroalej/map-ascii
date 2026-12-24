@@ -102,7 +102,7 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     picks: {},
     framebuffer: { of: 'everyone' },
     ground: { of: 'ground' },
-    lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1 }, // prettier-ignore
+    lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1, u_lampDay: 1 }, // prettier-ignore
     weather: { rain: 0 },
     theme: { uniforms: {} },
     sun: null,

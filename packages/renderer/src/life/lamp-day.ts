@@ -5,6 +5,9 @@
  * to `daylight` (life/sun.ts).
  */
 
+/** How dark it is by that, 0-1, when the first streetlights come on (power/wave.ts). */
+export const DUSK = 0.3;
+
 /** What a sky takes from the lamps' daylight: a storm's, and a shower's when all of it has closed. */
 export const GLOOM = { storm: 0.7, shower: 0.2 } as const;
 

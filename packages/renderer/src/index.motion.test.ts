@@ -1299,9 +1299,13 @@ describe('live motion preference', () => {
     expect(frame.moods).toBe(false);
     expect(frame.installations?.map(({ id, label }) => [id, label])).toEqual([['tree', 'Tree']]);
     expect(frame.fish).toMatchObject({ width: canvas.width, height: canvas.height, time: 2 });
-    // By day, out of season and with nobody about, there is less of it.
+    // Under a storm the lamps burn by day too.
     atlas.setLife({ enabled: false, time: 720, season: 'auto' });
     draw(2500);
+    expect(lookFixture.look.mock.calls.at(-1)![1].lit).toBe(true);
+    // By day, out of season and with nobody about, there is less of it.
+    atlas.setLife({ wind: 'calm' });
+    draw(3000);
     const [, later] = lookFixture.look.mock.calls.at(-1)!;
     expect(later).toMatchObject({ agents: [], lit: false, fish: undefined });
     expect(later.installations ?? []).toEqual([]);
