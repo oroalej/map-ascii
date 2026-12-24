@@ -32,12 +32,12 @@ import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
-import type { ShotName } from './synth';
+import type { MadeShot } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
 import { WING_SHOTS } from './wings';
 
-export const SHOTS: Record<ShotName, Build> = {
+export const SHOTS: Record<MadeShot, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
   // quint and nominal; each comes as a close pair that beats, and high ones die first.
   bell(rand) {

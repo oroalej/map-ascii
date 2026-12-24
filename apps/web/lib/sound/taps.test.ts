@@ -49,7 +49,7 @@ it('answers as whoever was clicked', () => {
     peddler: { id, label: id, prop, parasol: 0, lamp: 0 },
   });
   expect(click({ kind: 'dog' })).toBe('bark');
-  expect(click({ kind: 'dog', resting: true })).toBe('yawn');
+  expect(click({ kind: 'dog', resting: true })).toBe('dogYawn');
   expect(click({ kind: 'cat' })).toBe('meow');
   expect(click({ kind: 'bird', bird: { species: 'pigeon', pose: 'wings' } as never })).toBe('coo');
   expect(click({ vehicle: 'carabao' })).toBe('moo');
@@ -151,7 +151,7 @@ it('gives every animal its own way to take it', () => {
   const wild = (species: string) => click({ kind: 'bird', bird: { species, pose: 0 } as never });
   expect(wild('egret')).toBe('egretCroak');
   expect(wild('bat')).toBe('batScold');
-  expect(names(poke({ kind: 'dog', resting: true }, 0, 'sleepy'))).toEqual(['yawn']);
+  expect(names(poke({ kind: 'dog', resting: true }, 0, 'sleepy'))).toEqual(['dogYawn']);
   const barks = [0, 1, 2, 3].map((temper) => poke({ kind: 'dog', resting: temper > 0 }, temper));
   for (const sounds of barks) expect(names(sounds)).toEqual(['bark']);
   for (let temper = 1; temper < 4; temper++) {
@@ -316,7 +316,7 @@ it('answers for a landmark by what it is', () => {
 it('hears whoever is petted, picked up and set down, lower the heavier they are', () => {
   const hear = (kind: 'pet' | 'lift' | 'land', over: Partial<SoundingAgent>, water?: true) =>
     answer({ kind, agent: agent(over), ...at, ...(water && { water }) });
-  expect(names(hear('pet', { kind: 'dog' }))).toEqual(['yawn']);
+  expect(names(hear('pet', { kind: 'dog' }))).toEqual(['dogYawn']);
   // A cat purrs for as long as it is petted (mix.ts).
   expect(hear('pet', { kind: 'cat' })).toEqual([]);
   const child = { people: [{ figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 }] } as const;
