@@ -111,7 +111,7 @@ it('sends a crest out from each foot as it lands, on its side', () => {
   const frames = film(wash, 1.75, walks);
   const [one, both] = [0.7, 1.3].map((s) => frames[Math.round(s / DT)]!);
   // Heading right, the right foot is further down the screen.
-  expect(one!.length).toBe(2);
+  expect(one!.map(({ glyph }) => glyph)).toEqual(['/', '~', '\\']);
   for (const { y } of one!) expect(y).toBeGreaterThan(0);
   expect(both!.some(({ y }) => y < 0)).toBe(true);
 });

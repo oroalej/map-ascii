@@ -30,8 +30,8 @@ export const WADING = {
   arm: 7,
   /** How fast they go out: a share of the vehicle's pace, but no slower and no faster than this, m/s. */
   out: { share: 0.4, least: 0.25, most: 0.8 },
-  /** Those from a foot that comes down; and the ring round whoever stands, every so many s. */
-  step: { lasts: 1.3, out: 0.45 },
+  /** Those from a foot that comes down, turns round from the way ahead; and the ring round whoever stands, every so many s. */
+  step: { lasts: 1.4, out: 0.75, arc: [0.14, 0.25, 0.36] },
   ring: { lasts: 2.2, out: 0.5, every: 4.2 },
   /** How many times a second lamps on the water flicker (hazards.ts). */
   crests: 3,
@@ -189,18 +189,16 @@ export class Wash {
     const { cell } = this.scale;
     const round = (turn: number, out: number, lasts: number, worn: number) => {
       const way: Way = [Math.cos(turn), Math.sin(turn)];
-      // Its margin counts as part of it, so the ring is right beside it at first.
-      const far = Math.min(
-        (((drawing.cols - 1) / 2) * cell[0]) / Math.max(1e-6, Math.abs(way[0])),
-        (((drawing.rows - 1) / 2) * cell[1]) / Math.max(1e-6, Math.abs(way[1])),
-      );
+      // Its margin counts as part of it, so the ring comes out from under that.
+      const [wide, tall] = [((drawing.cols - 1) / 2) * cell[0], ((drawing.rows - 1) / 2) * cell[1]];
+      const far = 1 / Math.hypot(way[0] / wide, way[1] / tall);
       this.stir(one, [way[0] * far, way[1] * far], [way[0] * out, way[1] * out], lasts, worn);
     };
     const heading = Math.atan2(one.ahead[1], one.ahead[0]);
     if (flap === undefined)
       for (let i = 0; i < 8; i++) round((i * Math.PI) / 4, ring.out, ring.lasts, 0.25);
     else
-      for (const turn of [0.22, 0.36])
+      for (const turn of step.arc)
         round(heading + (flap ? 1 : -1) * turn * 2 * Math.PI, step.out, step.lasts, 0.1);
   }
 
