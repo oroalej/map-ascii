@@ -128,6 +128,10 @@ describe('the homes', () => {
       // No home changes its mind.
       if (minutes < 21.8 * 60) for (const home of before) expect(on.has(home)).toBe(true);
       else if (minutes > 22 * 60) for (const home of on) expect(before.has(home)).toBe(true);
+      // Whoever puts out their last lamp says so.
+      const beds = homes.switched.filter(({ bed }) => bed);
+      expect(beds).toHaveLength([...before].filter((home) => !on.has(home)).length);
+      expect(homes.switched).toHaveLength(beds.length);
       counts.push(on.size);
       before = on;
     }

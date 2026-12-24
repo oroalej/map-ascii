@@ -2161,6 +2161,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           bounds: viewBounds(),
           switched: homes.switched,
           swarms: wildlife?.lampSwarms ?? [],
+          televisions: isDark() ? undefined : homes.televisions,
         });
         homecoming ??= new touch!.Homecoming(showBubble, click);
         homeward = homecoming.update(eased, {

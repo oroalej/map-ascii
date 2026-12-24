@@ -11,11 +11,17 @@ const setUp = () => {
     click = vi.fn(),
     feel = vi.fn();
   const lights = new LightsOut((bubble) => bubbles.push(bubble), click, feel);
-  const tell = (now: number, switched: readonly Switched[], strength = 0) =>
+  const tell = (
+    now: number,
+    switched: readonly Switched[],
+    strength = 0,
+    televisions: Switched['at'][] = [],
+  ) =>
     lights.update({
       now,
       bounds,
       switched,
+      televisions,
       swarms: strength ? [{ at: [123.19, 13.62], strength }] : [],
     });
   return { bubbles, click, feel, tell };
@@ -61,4 +67,25 @@ it('has one of those under a lamp with many insects wave them off now and then',
   expect(feel.mock.calls.length).toBeGreaterThanOrEqual(Math.floor(60 / every[1]));
   expect(feel.mock.calls.length).toBeLessThanOrEqual(1 + 60 / every[0]);
   expect(feel.mock.calls[0]).toEqual([[123.19, 13.62], ['swarmed'], reach, 1]);
+});
+
+it('has whoever goes to bed say so', () => {
+  const { bubbles, click, tell } = setUp();
+  tell(0, [{ ...home(1), bed: true }]);
+  expect(click).toHaveBeenCalledTimes(1);
+  expect(bubbles).toMatchObject([{ at: home(1).at, bubble: { mood: 'bedtime' } }]);
+});
+
+it('has somebody laugh now and then in front of a television in the view', () => {
+  const { bubbles, tell } = setUp();
+  tell(0, [], 0, [home(50).at]);
+  expect(bubbles).toEqual([]);
+  for (let now = 0; now < 60; now += 0.1) tell(now, [], 0, [home(50).at, home(2).at]);
+  const { laughs } = LIGHTS_OUT;
+  expect(bubbles.length).toBeGreaterThanOrEqual(Math.floor(60 / laughs[1]));
+  expect(bubbles.length).toBeLessThanOrEqual(1 + 60 / laughs[0]);
+  for (const { at, bubble } of bubbles) {
+    expect(at).toEqual(home(2).at);
+    expect(bubble?.mood).toBe('laugh');
+  }
 });

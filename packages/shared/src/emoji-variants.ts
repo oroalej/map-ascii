@@ -87,6 +87,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
   lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
   swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
+  bedtime: '🌙 😴 🛏️ 🥱🌙 😴💤 👋🌙',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -157,7 +158,16 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
-  ...moving('drift', ['sleeping', 'sleepy', 'yawn', 'relaxed', 'smoke', 'windy', 'balloon']),
+  ...moving('drift', [
+    'sleeping',
+    'sleepy',
+    'yawn',
+    'bedtime',
+    'relaxed',
+    'smoke',
+    'windy',
+    'balloon',
+  ]),
   ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {

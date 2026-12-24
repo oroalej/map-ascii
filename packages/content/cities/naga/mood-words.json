@@ -2290,6 +2290,37 @@
       ]
     },
     {
+      "moods": ["bedtime"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Turog na kita.",
+          "en": "Let's go to sleep.",
+          "fil": "Tulog na tayo."
+        },
+        {
+          "bcl": "Marhay na banggi!",
+          "en": "Good night!",
+          "fil": "Magandang gabi!"
+        },
+        {
+          "bcl": "Sa aga na sana giraray.",
+          "en": "More tomorrow.",
+          "fil": "Bukas na lang ulit."
+        },
+        {
+          "bcl": "Haaa... tungka na ako.",
+          "en": "Yaaawn... I'm sleepy.",
+          "fil": "Haaa... antok na ako."
+        },
+        {
+          "bcl": "Naghahalat an higdaan ko.",
+          "en": "My bed is waiting.",
+          "fil": "Naghihintay ang higaan ko."
+        }
+      ]
+    },
+    {
       "moods": ["mosquito"],
       "subjects": ["person"],
       "lines": [

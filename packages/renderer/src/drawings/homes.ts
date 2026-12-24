@@ -168,8 +168,8 @@ export function hushed({ seed, since, seen }: Hushed, now: number): boolean {
   return (after / between(HUSH.round, sample(seed, 0, 23))) % 1 < HUSH.off;
 }
 
-/** A home that switched its lights off for the insects, or back on. */
-export type Switched = { at: LngLat; off: boolean; seed: number };
+/** A home that switched its lights off for the insects, or back on, or off because they go to bed. */
+export type Switched = { at: LngLat; off: boolean; seed: number; bed?: true };
 
 export class Homes {
   private readonly clock = new HouseClock();
@@ -187,7 +187,7 @@ export class Homes {
   private near = { swarms: NONE, of: new WeakMap<Float32Array, readonly number[]>() };
   /** The nearest that have a television on. */
   televisions: readonly LngLat[] = [];
-  /** What the insects made them do the last time all were told. */
+  /** Who switched theirs the last time all were told. */
   switched: readonly Switched[] = [];
   /** The houses' hour, 12 to 36, and the day it was at noon. */
   private hour = 12;
@@ -243,10 +243,9 @@ export class Homes {
         const t = this.texels;
         const known = t[at + 3]! > 0;
         // Some want light at once as it gets dark, others late.
-        let lights =
-          night * DUSK > sample(seed, day, 6)
-            ? lightsOf(seed, day, hour, shares, evening.dinner)
-            : undefined;
+        const dusk = night * DUSK > sample(seed, day, 6);
+        let lights = dusk ? lightsOf(seed, day, hour, shares, evening.dinner) : undefined;
+        const asleep = dusk && !lights;
         const came = this.came.get(index);
         if (came !== undefined) {
           if (lights || now >= came) this.came.delete(index);
@@ -277,6 +276,9 @@ export class Homes {
           towards(t[at + 3]!, bright, STEP.bright * ease),
         ];
         if (next.every((byte, k) => byte === t[at + k])) continue;
+        // The last lamp of the day.
+        if (asleep && known && !next[0] && t[at]! > 0)
+          switched.push({ at: tileToLngLat(tile, { x, y }), off: true, seed, bed: true });
         t.set(next, at);
         const row = Math.floor(index / HOMES_WIDE);
         const [first, last] = this.dirty ?? [row, row];

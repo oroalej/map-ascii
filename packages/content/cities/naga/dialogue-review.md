@@ -142,7 +142,7 @@ The owner chose six improvements: longer talks, people who answer each other, li
 
 ## Home for the evening, and winged termites (2026-12-24)
 
-Three sets of short words, 17 lines: `home` for whoever comes home in the evening, `lightsout` for a home that puts its lights out because of the insects at a lamp, and `swarmed` for those in the street under it. All of it is original and fictional, checked word by word against Mintz's dictionary and Epstein's grammar, and **not** by a native speaker.
+Four sets of short words, 22 lines: `home` for whoever comes home in the evening, `bedtime` for a home that puts out its last light, `lightsout` for a home that puts its lights out because of the insects at a lamp, and `swarmed` for those in the street under it. All of it is original and fictional, checked word by word against Mintz's dictionary and Epstein's grammar, and **not** by a native speaker.
 
 - **No Bikol word for the winged termite was found.** Gamu-gamo is Tagalog, so the Bikol lines say "layog-layog", which Mintz has as "flying insects". This is the first thing to ask a Naga speaker about here.
 - "Paronga an ilaw!" is a command by Epstein's rule (-A without a pronoun, -ON with "mo"), from "parong", to put out a light. It is composed, not attested. "Parong" is also a smell, so "ilaw" always goes with it. "Gadanon an ilaw" is left out: Mintz has "gadan" only as to kill.

@@ -1,7 +1,9 @@
 /**
- * What people make of the insects at a streetlight (wildlife/termites.ts): the homes close by put
- * their lights out one after another (drawings/homes.ts), which can be heard, and now and then
- * somebody calls out why; and those who walk by there wave them off. Loaded with the touches (touch.ts).
+ * What is heard and said of the homes in the evening. At insects at a streetlight
+ * (wildlife/termites.ts) those close by put their lights out one after another (drawings/homes.ts),
+ * which can be heard, and now and then somebody calls out why; and those who walk by there wave them
+ * off. Whoever goes to bed says so at times, and in front of a television somebody laughs. Loaded with
+ * the touches (touch.ts).
  */
 import type { EmojiMood } from '@atlas/shared';
 import type { Switched } from '../drawings/homes';
@@ -17,6 +19,8 @@ export const LIGHTS_OUT = {
   /** Somebody calls out so long after the last who did, s, and for so long. */
   said: [4, 8],
   bubble: 2.8,
+  /** In a home with a television on somebody laughs so often, s. */
+  laughs: [9, 18],
   /** Those in the street: so often, s, one of them at a lamp with at least so many insects, so near to it, m. */
   street: { every: [6, 11], strength: 0.3, reach: 9 },
 } as const;
@@ -30,6 +34,7 @@ export type LightsOutScene = {
   bounds: LngLatBounds;
   switched: readonly Switched[];
   swarms: readonly { readonly at: LngLat; readonly strength: number }[];
+  televisions?: readonly LngLat[] | undefined;
 };
 
 export class LightsOut {
@@ -37,6 +42,7 @@ export class LightsOut {
   private heard = -Infinity;
   private says = -Infinity;
   private feels = -Infinity;
+  private laughs = -Infinity;
   private serial = 0;
 
   /** `show` puts a bubble over a home, `click` lets a switch be heard, and `feel` has those near a place show a mood. */
@@ -51,30 +57,28 @@ export class LightsOut {
     ) => void,
   ) {}
 
-  update({ now, bounds, switched, swarms }: LightsOutScene) {
-    const { heard, said, bubble, street } = LIGHTS_OUT;
+  update({ now, bounds, switched, swarms, televisions = [] }: LightsOutScene) {
+    const { heard, said, laughs, street } = LIGHTS_OUT;
     const [west, south, east, north] = bounds;
+    const seen = ([lng, lat]: LngLat) => lng > west && lng < east && lat > south && lat < north;
     // Each list is told once, for as many frames as it takes until the next.
     if (switched !== this.known) {
       this.known = switched;
-      for (const { at, off, seed } of switched) {
+      for (const { at, off, seed, bed } of switched) {
         if (now - this.heard >= heard) {
           this.heard = now;
           this.click(at, seed);
         }
-        const [lng, lat] = at;
-        const seen = lng > west && lng < east && lat > south && lat < north;
-        if (!off || !seen || now < this.says) continue;
+        if (!off || !seen(at) || now < this.says) continue;
         this.says = now + between(said, sample(++this.serial, 0, 41));
-        const mood = 'lightsout' as const;
-        this.show({
-          at,
-          seconds: bubble,
-          layer: 'over',
-          key: `home/${seed}`,
-          bubble: { mood, from: 0, to: bubble },
-        });
+        this.say(at, bed ? 'bedtime' : 'lightsout', `home/${seed}`);
       }
+    }
+    const watched = now < this.laughs ? [] : televisions.filter(seen);
+    if (watched.length) {
+      this.laughs = now + between(laughs, sample(++this.serial, 0, 44));
+      const at = watched[Math.floor(sample(this.serial, 0, 45) * watched.length)]!;
+      this.say(at, 'laugh', 'home/television');
     }
     if (now < this.feels) return;
     const lamps = swarms.filter(({ strength }) => strength >= street.strength);
@@ -82,5 +86,10 @@ export class LightsOut {
     this.feels = now + between(street.every, sample(++this.serial, 0, 42));
     const { at } = lamps[Math.floor(sample(this.serial, 0, 43) * lamps.length)]!;
     this.feel(at, ['swarmed'], street.reach, 1);
+  }
+
+  private say(at: LngLat, mood: EmojiMood, key: string) {
+    const seconds = LIGHTS_OUT.bubble;
+    this.show({ at, seconds, layer: 'over', key, bubble: { mood, from: 0, to: seconds } });
   }
 }
