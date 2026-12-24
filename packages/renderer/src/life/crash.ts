@@ -5,7 +5,13 @@
  * other; what happens then is told in life/crash-scene.ts. Only where the city's pack has them, and
  * only in today's city; without them nothing here runs, and nobody's day is any different.
  */
-import { bandVisibility, type DialogueWork, type RuntimeAccidents } from '@atlas/shared';
+import {
+  bandVisibility,
+  type DialogueChoice,
+  type DialogueWork,
+  type EmojiMood,
+  type RuntimeAccidents,
+} from '@atlas/shared';
 import { tileToLngLat } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
 import { laneOffset, LIFE_ZOOM } from './config';
@@ -76,6 +82,8 @@ export const ACCIDENT = {
 } as const;
 /** Who can be the first of them. */
 const LEADS: ReadonlySet<CraftType> = new Set(['car', 'jeepney', 'truck']);
+/** What people say in these moods is about something else. */
+const WORDLESS: ReadonlySet<EmojiMood> = new Set(['scared', 'relaxed', 'crying', 'working']);
 const METERS_PER_DEGREE = 111_320;
 /** So near to either end of its line nothing fits, m. */
 const ENDS = 36;
@@ -553,7 +561,7 @@ export class Crash {
   /** Has them say and show what they have to: `agentOf` anyone who is to be seen. */
   speak(
     agentOf: (owner: object) => VisibleAgent | undefined,
-    lines: ReadonlyMap<DialogueWork, readonly string[]>,
+    lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>,
     emoji: boolean,
   ) {
     let [says, moods]: [number, number] = [ACCIDENT.says, ACCIDENT.moods];
@@ -567,7 +575,10 @@ export class Crash {
         says--;
       } else if (emoji && moods > 0) {
         const subject = agent.kind === 'vehicle' ? 'driver' : 'person';
-        agent.emoji = { id: bubble.id, subject, mood: bubble.mood };
+        agent.emoji = {
+          ...{ id: bubble.id, subject, mood: bubble.mood },
+          ...(WORDLESS.has(bubble.mood) && { wordless: true }),
+        };
         moods--;
       }
     }
@@ -600,8 +611,8 @@ const nameOf = ([lng, lat]: readonly [number, number]) =>
   `${Math.round(lng * 2e4)}/${Math.round(lat * 2e4)}`;
 function lineOf(
   { id, says }: Bubble,
-  lines: ReadonlyMap<DialogueWork, readonly string[]>,
+  lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>,
 ): string | undefined {
   const all = lines.get(says!) ?? [];
-  return all[Math.floor(sample(hashString(id), 0, 13) * all.length)];
+  return all[Math.floor(sample(hashString(id), 0, 13) * all.length)]?.id;
 }

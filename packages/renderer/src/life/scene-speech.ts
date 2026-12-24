@@ -1,13 +1,14 @@
 /** Dialogue observes LocalScenes; it never changes a reservation, route or dwell time. */
-import type { DialogueChoice, DialogueProfile, GreetingPeriods } from '@atlas/shared';
-import { DialogueSelector, type DialogueContext, type DialogueMemory } from './dialogue';
+import type { DialogueChoice, DialogueProfile, GreetingPeriods, Trait } from '@atlas/shared';
+import { DialogueSelector, endingOf, type DialogueContext, type DialogueMemory } from './dialogue';
+import type { VoiceCompletion } from './emoji';
 import { MOMENTS, type SpeechCue } from './moments';
 import type { PersonPose } from './people';
 
 /** Leave room for physical encounters instead of filling every slot with passing groups. */
 export const SCENE_SPEECH_CAPACITY = MOMENTS.scene.capacity;
 export const AMBIENT_SPEECH_CAPACITY = MOMENTS.scene.ambientCapacity;
-export type SceneSpeaker = { owner: object; member: number; figure: string };
+export type SceneSpeaker = { owner: object; member: number; figure: string; trait?: Trait };
 export type SceneExchange = {
   kind?: DialogueChoice['kind'];
   requested?: boolean;
@@ -39,9 +40,9 @@ export class SceneSpeech {
   private readonly owners = new Map<object, Active>();
   private seen = new WeakSet<object>();
   private readonly heard = new WeakSet<object>();
-  private readonly completions: { token: object; owners: readonly object[] }[] = [];
+  private readonly completions: VoiceCompletion[] = [];
   get voiceCompletions() {
-    return this.completions as readonly { token: object; owners: readonly object[] }[];
+    return this.completions as readonly VoiceCompletion[];
   }
   voiceActive(owner: object) {
     const a = this.owners.get(owner);
@@ -68,7 +69,11 @@ export class SceneSpeech {
   private remove(index: number, completed = false) {
     const [a] = this.active.splice(index, 1);
     if (completed && this.heard.has(a!))
-      this.completions.push({ token: a!, owners: a!.scene.speakers.map((s) => s.owner) });
+      this.completions.push({
+        token: a!,
+        owners: a!.scene.speakers.map((s) => s.owner),
+        ...endingOf(a!.dialogue, (slot) => a!.scene.speakers[slot]?.owner),
+      });
     for (const { owner } of a!.scene.speakers)
       if (this.owners.get(owner) === a) this.owners.delete(owner);
   }
@@ -140,16 +145,21 @@ export class SceneSpeech {
     const context = {
       ...scene.context,
       figures: scene.speakers.map((s) => s.figure),
+      traits: scene.speakers.map((s) => s.trait),
       profiles: scene.profiles,
     };
     const dialogue = scene.requested
-      ? this.selector.request(scene.kind ?? 'talk', context)
+      ? this.selector.request(context)
       : this.selector.choose(scene.kind ?? 'talk', context, owners, false);
     if (!dialogue) return false;
     const vendor = dialogue.profile?.startsWith('vendor-');
-    const turn = vendor ? MOMENTS.scene.vendorTurn : MOMENTS.scene.turn;
-    if (scene.remaining !== undefined && scene.remaining + 1e-9 < turn * dialogue.turns)
-      return false;
+    const least = vendor ? MOMENTS.scene.vendorTurn : MOMENTS.scene.turn;
+    const wanted = dialogue.seconds ?? least;
+    const shortest = Math.min(least, wanted);
+    const { remaining = Infinity } = scene;
+    if (remaining + 1e-9 < shortest * dialogue.turns) return false;
+    // As long as the words take, or as the service lasts, but done just before that ends.
+    const turn = Math.min(wanted, Math.max(shortest, (remaining - 0.2) / dialogue.turns));
     // An unrelated expression yields only once the service can actually speak.
     if (spare >= 0) this.remove(spare);
     this.selector.admit(

@@ -58,7 +58,7 @@ describe('city page client boundary', () => {
       }
     }
   });
-  it('serializes every catalog without editorial sources while preserving speech', async () => {
+  it('serializes every catalog as choices, with no words or sources in the page', async () => {
     const { packs, errors } = loadedPacks;
     expect(errors).toEqual([]);
     expect(packs.some((pack) => pack.dialogue)).toBe(true);
@@ -77,12 +77,8 @@ describe('city page client boundary', () => {
       expect(runtime!.native).toEqual(pack.dialogue.native);
       expect(runtime!.translations).toEqual(pack.dialogue.translations);
       expect(runtime!.periods).toEqual(pack.dialogue.periods);
-      expect(dialogueChoices(runtime!)).toEqual(dialogueChoices(pack.dialogue));
-      expect(runtime!.exchanges).toEqual(
-        pack.dialogue.exchanges.map(({ sources: _sources, ...exchange }) => exchange),
-      );
-      for (const exchange of runtime!.exchanges) expect(exchange).not.toHaveProperty('sources');
-      expect(JSON.stringify(runtime)).not.toContain('"sources"');
+      expect(runtime!.choices).toEqual(dialogueChoices(pack.dialogue));
+      expect(JSON.stringify(runtime)).not.toMatch(/"(sources|exchanges|lines|also)"/);
     }
   });
   it('supports a city without a speech catalog', async () => {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dialogueCatalog, RuntimeDialogueCatalog } from './dialogue';
-import { dialogueChoices, greetingPeriod, runtimeDialogueCatalog } from './dialogue-options';
+import { dialogueCatalog, MAX_EXCHANGES, RuntimeDialogueCatalog } from './dialogue';
+import {
+  dialogueChoices,
+  greetingPeriod,
+  runtimeDialogueCatalog,
+  SPEAKING,
+} from './dialogue-options';
 
 const catalog = {
   native: { code: 'bcl', label: 'Bikol' },
@@ -23,9 +28,9 @@ const catalog = {
 };
 describe('curated dialogue', () => {
   const schema = dialogueCatalog(['bcl', 'fil']);
-  it('accepts heat and clearing conditions and pins both catalog caps at 160', () => {
+  it('accepts heat and clearing conditions and caps both catalogs alike', () => {
     for (const weather of ['heat', 'clearing']) {
-      const exchanges = Array.from({ length: 160 }, (_, i) => ({
+      const exchanges = Array.from({ length: MAX_EXCHANGES }, (_, i) => ({
         ...catalog.exchanges[0]!,
         id: `weather-${i}`,
         conditions: { weather },
@@ -42,7 +47,7 @@ describe('curated dialogue', () => {
       expect(
         RuntimeDialogueCatalog.safeParse({
           ...runtime,
-          exchanges: [...runtime.exchanges, { ...runtime.exchanges[0], id: 'extra' }],
+          choices: [...runtime.choices, { ...runtime.choices[0], id: 'extra' }],
         }).success,
       ).toBe(false);
     }
@@ -56,21 +61,21 @@ describe('curated dialogue', () => {
     expect(
       RuntimeDialogueCatalog.safeParse({
         ...runtime,
-        exchanges: [{ ...runtime.exchanges[0], conditions: { weather: 'snow' } }],
+        choices: [{ ...runtime.choices[0], conditions: { weather: 'snow' } }],
       }).success,
     ).toBe(false);
   });
-  it('projects a source-free runtime schema without weakening pack validation', () => {
+  it('gives the page the choices without words or sources, without weakening pack validation', () => {
     const full = schema.parse({
       ...catalog,
       periods: { morningStart: 360, afternoonStart: 780, eveningStart: 1140 },
     });
     const runtime = runtimeDialogueCatalog(full)!;
     expect(RuntimeDialogueCatalog.parse(runtime)).toEqual(runtime);
-    expect(runtime.exchanges[0]).not.toHaveProperty('sources');
-    expect(runtime.exchanges[0]!.lines).toEqual(full.exchanges[0]!.lines);
+    expect(runtime).not.toHaveProperty('exchanges');
+    expect(JSON.stringify(runtime)).not.toMatch(/sources|aga!/);
     expect(runtime.periods).toEqual(full.periods);
-    expect(dialogueChoices(runtime)).toEqual(dialogueChoices(full));
+    expect(runtime.choices).toEqual(dialogueChoices(full));
     expect(schema.safeParse(runtime).success).toBe(false);
     expect(full.exchanges[0]!.sources).toHaveLength(1);
     expect(runtimeDialogueCatalog(undefined)).toBeUndefined();
@@ -92,7 +97,7 @@ describe('curated dialogue', () => {
       ],
     });
     const said = schema.parse(cheer({ works: 'flag-stop' }));
-    expect(dialogueChoices(runtimeDialogueCatalog(said)!)).toEqual([
+    expect(runtimeDialogueCatalog(said)!.choices).toEqual([
       expect.objectContaining({ kind: 'cheer', turns: 1, conditions: { works: 'flag-stop' } }),
     ]);
     expect(RuntimeDialogueCatalog.safeParse(runtimeDialogueCatalog(said)).success).toBe(true);
@@ -216,8 +221,36 @@ describe('curated dialogue', () => {
   it('validates complete translations and compiles only text-free worker choices', () => {
     const parsed = schema.parse(catalog);
     expect(dialogueChoices(parsed)).toEqual([
-      { id: 'hello', kind: 'greet', period: 'morning', turns: 2 },
+      { id: 'hello', kind: 'greet', period: 'morning', turns: 2, seconds: 2.2 },
     ]);
+  });
+  it('keeps a turn up for as long as its longest wording takes, within bounds', () => {
+    const [hello] = catalog.exchanges;
+    const seconds = (letters: number) => {
+      const long = { ...hello!.lines[0]!, bcl: 'a'.repeat(letters) };
+      const exchanges = [{ ...hello, also: [[], [long]] }];
+      return dialogueChoices(schema.parse({ ...catalog, exchanges }))[0]!.seconds;
+    };
+    expect(seconds(1)).toBe(SPEAKING.least);
+    expect(seconds(30)).toBe(SPEAKING.starts + 30 * SPEAKING.letter);
+    expect(seconds(96)).toBe(SPEAKING.most);
+  });
+  it('takes other wordings, one list for each turn, in every language', () => {
+    const [hello] = catalog.exchanges;
+    const other = hello!.lines[0]!;
+    const { fil: _fil, ...partial } = other;
+    for (const [also, valid] of [
+      [[[other], []], true],
+      [[[], []], true],
+      [[[other]], false],
+      [[[other], [], []], false],
+      [[[partial], []], false],
+      [[Array(7).fill(other), []], false],
+    ] as const)
+      expect(
+        schema.safeParse({ ...catalog, exchanges: [{ ...hello, also }] }).success,
+        JSON.stringify(also),
+      ).toBe(valid);
   });
   it('rejects incomplete/undeclared languages, duplicate ids, missing sources and malformed turns', () => {
     const missing = structuredClone(catalog);

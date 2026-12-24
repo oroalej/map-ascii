@@ -100,8 +100,11 @@ it.each(['heat', 'clearing', 'hover'] as const)(
       owner.callToken++;
       if (mode === 'clearing') owner.resumeToken++;
       caller.step(owner, 10, env, true, mode === 'hover' && i === 0);
+      // A line of their own, or one that offers nothing.
       if (mode === 'hover' && i === 0)
-        expect(caller.cue(owner)?.exchangeId).toBe('peddler-hover-2');
+        expect(caller.cue(owner)?.exchangeId).toMatch(
+          /^peddler-(bote-dyaryo-|hover-(2|shy|noticed)$)/,
+        );
       else expect(caller.cue(owner)?.exchangeId).toMatch(/^peddler-bote-dyaryo-/);
     }
   },
@@ -160,7 +163,15 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       SCENE_PROFILES.includes(entry.profile!);
     const slots = Math.max(2, ...(entry.speakers ?? []).map((slot) => slot + 1));
     const owners = Array.from({ length: slots }, () => ({}));
+    const { trait, months, seasons, weekdays } = entry.conditions ?? {};
     const context: DialogueContext = {
+      ...(trait && { traits: [trait] }),
+      day: {
+        month: months?.[0] ?? 2,
+        weekday: weekdays?.[0] ?? 3,
+        season: seasons?.[0],
+        preview: false,
+      },
       minutes:
         entry.period === 'morning'
           ? 480
@@ -245,7 +256,12 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
         kind: entry.kind,
         requested: ['transit-call', 'procession-cheer', ...STORM].includes(entry.profile!),
         key: {},
-        speakers: owners.map((owner, i) => ({ owner, member: 0, figure: context.figures[i]! })),
+        speakers: owners.map((owner, i) => ({
+          owner,
+          member: 0,
+          figure: context.figures[i]!,
+          trait: context.traits?.[i],
+        })),
         profiles: [entry.profile!],
         context,
         valid: () => true,
@@ -273,11 +289,18 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
         hx: 1,
         hy: 0,
         figure: entry.kind === 'ball' ? 'child' : 'adult',
+        trait,
         idle: entry.kind !== 'greet',
         place: context.place as MomentActor['place'],
         source: 0,
       };
-      const b: MomentActor = { ...a, owner: owners[1]!, x: entry.kind === 'greet' ? 2 : 6, hx: -1 };
+      const b: MomentActor = {
+        ...a,
+        owner: owners[1]!,
+        trait: undefined,
+        x: entry.kind === 'greet' ? 2 : 6,
+        hx: -1,
+      };
       const actors =
         entry.kind === 'look'
           ? [a]
@@ -287,6 +310,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
         rain: context.rain,
         minutes: context.minutes,
         wind: context.wind,
+        day: context.day,
         perMeter: 1,
         actors: () => actors,
         anchors: [{ x: 8, y: 0, source: 0, kind: context.anchors![0]! }],

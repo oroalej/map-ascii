@@ -47,8 +47,12 @@ export const SCENE = {
   patience: { police: 120, truck: 130, other: 25 },
   /** The truck has no siren, m/s. */
   truckPace: 7,
-  /** From so near the stop, m, the next in line has it for itself; and where it is taken over. */
-  line: { waved: 75, near: 35, from: 2.5, to: -1.5 },
+  /**
+   * From so near by, m, those before it in the line are let through first: whoever comes with a siren
+   * is heard from farther away. From so near the stop the next in line has it for itself, and there it
+   * is taken over.
+   */
+  line: { waved: 75, urgent: 140, near: 35, from: 2.5, to: -1.5 },
   /** How fast they maneuver: into their place, backward, and off again. */
   arrives: { most: 5.5, picksUp: 1.4, slows: 1.5 },
   passes: { most: 4, picksUp: 1, slows: 1.3 },
@@ -533,7 +537,7 @@ export class CrashScene {
     };
     yield* this.wait(9);
     if (!(yield* this.until(() => waits().length >= 3, 90))) return;
-    this.bubble(waits()[1]?.m, 'melting', 'queued');
+    this.bubble(waits()[1]?.m, 'impatient', 'queued');
   }
   /** The car is up on the truck: from here on nobody else comes along for this. */
   clears = false;
@@ -566,7 +570,8 @@ export class CrashScene {
       [hx, hy] = fence.heading,
       { craft } = order,
       { length } = VEHICLES[craft],
-      { near, from, to } = SCENE.line;
+      { near, from, to } = SCENE.line,
+      waved = SCENE.line[order.siren ? 'urgent' : 'waved'];
     const stop: ServiceStop = {
       ...{ at: fence.at, heading: [hx * way, hy * way], through: true, seconds: 0 },
     };
@@ -583,7 +588,7 @@ export class CrashScene {
       if (!mover || !life || !state || life !== street.place.life) continue;
       const place = street.along(mover, way);
       // Those before it in the line are let go first.
-      if (may() && (world.service.wayLeft(run) ?? Infinity) < SCENE.line.waved) this.hold(craft, other); // prettier-ignore
+      if (may() && (world.service.wayLeft(run) ?? Infinity) < waved) this.hold(craft, other); // prettier-ignore
       if (place === undefined) continue;
       const along = place * way,
         stops = -state.stops[mine],
