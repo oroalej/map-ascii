@@ -42,13 +42,15 @@ export type DrawingFrame = PickGrid & {
   /** Whom the camera follows, one of `agents`. */
   followed?: VisibleAgent | undefined;
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
-  puffs?: Float64Array | undefined;
+  puffs?: ArrayLike<number> | undefined;
   /** What answers the visitor's clicks (touch.ts). */
   touches?: readonly LiveTouch[] | undefined;
   /** The visitor's flashlight, while it shines (touch/flashlight.ts): animals' eyes shine in it. */
   light?: Beam | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
   carried?: CarriedLook | undefined;
+  /** Draws the rice plots, in a city that has them (fields/). */
+  paddies?: Drawing | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };

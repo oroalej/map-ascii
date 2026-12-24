@@ -1,5 +1,6 @@
-import { metersPerUnit, TILE_EXTENT, type TileAddress } from '@atlas/shared';
+import { lngLatToTile, metersPerUnit, TILE_EXTENT, type TileAddress } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import type { Standing } from '../fields/bare';
 import { LifeBuilder, LifeLine } from './geometry';
 import { homeOf, KITE_GROUND, kiteSpots, standsClear } from './kite-ground';
 
@@ -7,6 +8,9 @@ const tile: TileAddress = { z: 16, x: 55_800, y: 30_200 };
 const perMeter = 1 / metersPerUnit(tile);
 const EAST = [1, 0] as const,
   WEST = [-1, 0] as const;
+/** With a crop on none of the farmland, and on all of it. */
+const BARE: Standing = { key: 'none', at: () => false };
+const GROWN: Standing = { key: 'all', at: () => true };
 const middle = TILE_EXTENT / 2;
 const box = (x0: number, y0: number, x1: number, y1: number) => [
   [
@@ -35,20 +39,20 @@ const ground = (
 
 describe('where kites fly', () => {
   it('takes any place in open land, away from the corners where tiles meet', () => {
-    const spots = kiteSpots(tile, ground(), EAST, false);
+    const spots = kiteSpots(tile, ground(), EAST, BARE);
     expect(spots.length).toBeGreaterThan(500);
     for (const { x, y } of spots) {
       const [dx, dy] = [Math.min(x, TILE_EXTENT - x), Math.min(y, TILE_EXTENT - y)];
       expect(Math.hypot(dx, dy) / perMeter).toBeGreaterThanOrEqual(KITE_GROUND.corner);
     }
-    expect(kiteSpots({ ...tile, z: 15 }, ground(), EAST, false)).toEqual([]);
+    expect(kiteSpots({ ...tile, z: 15 }, ground(), EAST, BARE)).toEqual([]);
   });
 
   it('wants a hectare in one piece', () => {
     const lawn = (side: number) => {
       const half = (side / 2) * perMeter;
       const rings = box(middle - half, middle - half, middle + half, middle + half);
-      return kiteSpots(tile, ground(undefined, 'grass', rings), EAST, false);
+      return kiteSpots(tile, ground(undefined, 'grass', rings), EAST, BARE);
     };
     expect(lawn(90)).toEqual([]);
     expect(lawn(150).length).toBeGreaterThan(0);
@@ -56,18 +60,18 @@ describe('where kites fly', () => {
     const half = 60 * perMeter;
     const rings = box(middle - half, middle - half, middle + half, middle + half);
     const cut = (b: LifeBuilder) => b.line(across, LifeLine.roadMid, 9);
-    expect(kiteSpots(tile, ground(undefined, 'grass', rings), EAST, false)).not.toEqual([]);
-    expect(kiteSpots(tile, ground(cut, 'grass', rings), EAST, false)).toEqual([]);
+    expect(kiteSpots(tile, ground(undefined, 'grass', rings), EAST, BARE)).not.toEqual([]);
+    expect(kiteSpots(tile, ground(cut, 'grass', rings), EAST, BARE)).toEqual([]);
   });
 
   it('keeps clear of streets, water and houses, and of what a string downwind would catch on', () => {
     const [left, right] = [middle - 30 * perMeter, middle + 30 * perMeter];
     const strip = box(left, -100, right, TILE_EXTENT + 100);
     const street = (b: LifeBuilder) => b.line(across, LifeLine.roadMid, 8);
-    for (const { y } of kiteSpots(tile, ground(street), EAST, false))
+    for (const { y } of kiteSpots(tile, ground(street), EAST, BARE))
       expect(Math.abs(y - middle) / perMeter).toBeGreaterThan(4 + KITE_GROUND.street);
     const beside = (build: (b: LifeBuilder) => void, wind: readonly [number, number]) => {
-      const spots = kiteSpots(tile, ground(build), wind, false);
+      const spots = kiteSpots(tile, ground(build), wind, BARE);
       expect(spots.some(({ x }) => x > left && x < right)).toBe(false);
       const near = 30 * perMeter;
       return [spots.some(({ x }) => x > left - near && x < left), spots.some(({ x }) => x < right + near && x > right)]; // prettier-ignore
@@ -92,30 +96,72 @@ describe('where kites fly', () => {
       ...box(-100, middle - 60, TILE_EXTENT + 100, middle + 60),
     ];
     const geo = ground(path, 'farmland', field);
-    const edge = kiteSpots(tile, geo, EAST, true);
+    const edge = kiteSpots(tile, geo, EAST, GROWN);
     expect(edge.length).toBeGreaterThan(0);
     for (const spot of edge) {
       expect(Math.abs(spot.y - middle)).toBeLessThan(80);
-      expect(standsClear(geo, spot, true)).toBe(true);
+      expect(standsClear(geo, spot)).toBe(true);
     }
-    expect(standsClear(geo, { x: middle, y: 500 }, true)).toBe(false);
-    expect(standsClear(geo, { x: middle, y: 500 }, false)).toBe(true);
-    expect(kiteSpots(tile, geo, EAST, false).length).toBeGreaterThan(edge.length * 4);
+    expect(standsClear(geo, { x: middle, y: 500 })).toBe(false);
+    expect(kiteSpots(tile, geo, EAST, BARE).length).toBeGreaterThan(edge.length * 4);
+    expect(standsClear(geo, { x: middle, y: 500 })).toBe(true);
     // With nothing but rice there is no place to stand.
-    expect(kiteSpots(tile, ground(), EAST, true)).toEqual([]);
+    expect(kiteSpots(tile, ground(), EAST, GROWN)).toEqual([]);
     const graves = ground((b) => b.cemeteryArea('f', WHOLE), 'grass');
-    expect(kiteSpots(tile, graves, EAST, false)).toEqual([]);
+    expect(kiteSpots(tile, graves, EAST, BARE)).toEqual([]);
+  });
+
+  it('keeps to the farms that lie bare among those that do not', () => {
+    // One strip across the plain is bare, as wide as a farm is deep.
+    const half = 26 * perMeter;
+    const bare = (y: number) => Math.abs(y - middle) < half;
+    const crops = (key: string, off = 0): Standing => ({
+      key,
+      at: ([lng, lat]) => !bare(lngLatToTile(tile, lng, lat).y - off),
+    });
+    const geo = ground();
+    const spots = kiteSpots(tile, geo, EAST, crops('a day'));
+    expect(spots.length).toBeGreaterThan(20);
+    for (const { y } of spots) expect(Math.abs(y - middle)).toBeLessThan(half + 16);
+    // Another day another one is.
+    const off = 100 * perMeter;
+    const next = kiteSpots(tile, geo, EAST, crops('the next', off));
+    expect(next.length).toBeGreaterThan(20);
+    for (const { y } of next) expect(Math.abs(y - middle - off)).toBeLessThan(half + 16);
+  });
+
+  it('leads home across a crop if there is no way round it, and along its rows', () => {
+    const path = (b: LifeBuilder) => b.line(across, LifeLine.path, 2);
+    const far = middle + 60 * perMeter;
+    // Bare from forty meters off the path on.
+    const crops: Standing = {
+      key: 'a day',
+      at: ([lng, lat]) => lngLatToTile(tile, lng, lat).y < middle + 40 * perMeter,
+    };
+    const geo = ground(path);
+    const spots = kiteSpots(tile, geo, EAST, crops);
+    expect(spots.length).toBeGreaterThan(0);
+    const home = homeOf(geo, { x: middle, y: far });
+    expect(home.way).toBe(true);
+    expect(home.x).toBeCloseTo(middle);
+    expect(Math.abs(home.y - middle) / perMeter).toBeLessThan(8);
+    // Of all the places, those from where there is one.
+    for (const spot of spots) expect(homeOf(geo, spot).way).toBe(true);
+    // Nobody ends up in the middle of one.
+    const lost = homeOf(geo, { x: middle, y: middle + 250 * perMeter });
+    expect(lost.way).toBe(false);
+    expect(lost.y).toBeGreaterThan(middle + 40 * perMeter);
   });
 
   it('leaves room to run upwind, and leads home to a path near by', () => {
     const geo = ground((b) => b.line(across, LifeLine.path, 2));
-    const spots = kiteSpots(tile, geo, EAST, false);
+    const spots = kiteSpots(tile, geo, EAST, BARE);
     expect(spots.every(({ run }) => KITE_GROUND.runs.some((most) => most === run))).toBe(true);
     const spot = spots.find(({ y }) => Math.abs(y - middle - 40 * perMeter) < 5 * perMeter)!;
-    expect(Math.abs(homeOf(geo, spot, false).y - middle) / perMeter).toBeLessThan(8);
+    expect(Math.abs(homeOf(geo, spot).y - middle) / perMeter).toBeLessThan(8);
     // Far from any, some way off.
     const lost = { x: middle, y: middle + 200 * perMeter };
-    const home = homeOf(geo, lost, false);
+    const home = homeOf(geo, lost);
     expect(Math.hypot(home.x - lost.x, home.y - lost.y) / perMeter).toBeGreaterThan(50);
   });
 });

@@ -14,7 +14,7 @@ import { Flights } from './flights';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
-import { Bats, Frogs, Hush, type Cry } from './wild';
+import { Bats, Cues, Frogs, Hush, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -229,6 +229,12 @@ export function startSoundscape(
     if (!frogsAbout || !player.running) return;
     frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
   };
+  const cues = new Cues();
+  const offCue = atlas.on('cue', (cue) => {
+    if (!player.running) return;
+    const heard = cues.hear(atlas.getSurroundings(), cue, performance.now() / 1000);
+    if (heard) cry(heard);
+  });
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
@@ -337,6 +343,7 @@ export function startSoundscape(
     stopped = true;
     offInteract();
     offClick();
+    offCue();
     for (const timer of timers) window.clearInterval(timer);
     for (const gesture of gestures) window.removeEventListener(gesture, unlock);
     player.close();

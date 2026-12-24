@@ -1,7 +1,8 @@
 // @vitest-environment node
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Flights } from './flights';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Flights, type Takeoff } from './flights';
+import { SHOT_GAIN } from './mix';
 import { scene } from './scene.test-utils';
 
 const METER = 1 / 111_200;
@@ -40,6 +41,90 @@ it('hears a flock leave: the nearest few, one after another, and a scolding', ()
   expect(wings[0]!.delay).toBe(0);
   expect(leaving!.at(-1)!.name).toBe('chirp');
   expect(gone).toEqual([]);
+});
+
+describe('a big flock of little birds', () => {
+  /** Mayas in a field, side by side: one after another is off, `seconds` from the first to the last. */
+  const wave = (
+    size: number,
+    seconds: number,
+    doing: Doing = FLEES,
+    species?: BirdView['species'],
+  ) =>
+    looks(
+      {},
+      ...Array.from({ length: Math.ceil(4 * seconds) + 5 }, (_, look) =>
+        Array.from({ length: size }, (_seat, i): SoundingAgent => {
+          const { inspectionId: _, ...agent } = bird(
+            0,
+            look / 4 > (seconds * i) / size ? doing : SITS,
+            (80 * i) / size - 40,
+            species,
+          );
+          return { ...agent, drawSeed: -1 - i, fieldLabel: 'Maya' };
+        }),
+      ),
+    );
+  const whirrs = (heard: readonly Takeoff[]) => heard.filter(({ name }) => name === 'wingsFlock');
+
+  it('is one whirr that goes with the wave, and neither forty sounds nor none', () => {
+    const heard = wave(36, 2);
+    const all = heard.flat();
+    // The first few that go are told apart, and then nobody is.
+    const single = all.filter(({ name }) => name === 'wingsSmall').length;
+    expect(single).toBeGreaterThan(0);
+    expect(single).toBeLessThanOrEqual(5);
+    for (const look of heard) expect(whirrs(look).length).toBeLessThanOrEqual(1);
+    const rolling = whirrs(all);
+    expect(rolling.length).toBeGreaterThanOrEqual(6);
+    rolling
+      .slice(1)
+      .forEach(({ level }, i) => expect(level.pan).toBeGreaterThan(rolling[i]!.level.pan));
+    // It never breaks off on the way: something is off at every look until the last of them has gone.
+    expect(heard.slice(1, 9).every(({ length }) => length > 0)).toBe(true);
+    expect(heard.slice(10).flat()).toEqual([]);
+  });
+
+  it('is loudest from the middle, softer if nobody scared them, and grows with how many go', () => {
+    const [, at] = wave(30, 0);
+    expect(whirrs(at!)).toHaveLength(1);
+    expect(at!.map(({ name }) => name)).not.toContain('wingsSmall');
+    const gain = (heard: Takeoff[][]) =>
+      Math.max(...whirrs(heard.flat()).map(({ level }) => level.gain));
+    expect(gain(wave(30, 0, FLIES))).toBeLessThan(gain(wave(30, 0)));
+    expect(gain(wave(12, 0))).toBeLessThan(gain(wave(30, 0)));
+    expect(gain(wave(30, 0))).toBeLessThanOrEqual(SHOT_GAIN.wingsFlock);
+    const far = (east: number, doing: Doing) => {
+      const there = (what: Doing) =>
+        Array.from({ length: 20 }, (_, i) => bird(i, what, east + i / 9));
+      return whirrs(looks({}, there(SITS), there(doing))[1]!)[0]?.level.gain ?? 0;
+    };
+    expect(far(0, FLIES)).toBeGreaterThan(2 * far(40, FLIES));
+    expect(far(95, FLIES)).toBe(0);
+    // The visitor hears whom they scare.
+    expect(far(80, FLEES)).toBeGreaterThan(0.2 * far(0, FLEES));
+  });
+
+  it('is only for little birds: ducks are the nearest few, as ever', () => {
+    const [, off] = wave(40, 0, FLEES, 'duck');
+    expect(off!.map(({ name }) => name)).toEqual(Array.from({ length: 5 }, () => 'wingsBroad'));
+  });
+
+  it('that hops about as it feeds is one light flutter at a time', () => {
+    const feeding = Array.from({ length: 40 }, (_, look) =>
+      Array.from({ length: 30 }, (_, i): SoundingAgent => ({
+        ...bird(i, (look + 4 * i) % 60 < 2 ? FLIES : SITS, i - 15),
+        fieldLabel: 'Maya',
+      })),
+    );
+    const heard = looks({}, ...feeding).flat();
+    expect(heard.length).toBeGreaterThan(2);
+    expect(heard.length).toBeLessThanOrEqual(10);
+    for (const { name, level } of heard) {
+      expect(name).toBe('wingsSmall');
+      expect(level.gain).toBeLessThan(0.4 * SHOT_GAIN.wingsSmall);
+    }
+  });
 });
 
 it('gives each species its own wings', () => {

@@ -94,6 +94,7 @@ export function frameFromReply({ packed, ...rest }: FrameReply): FrameResult {
 export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
+  farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
   emergency?: EmergencyData;
@@ -129,6 +130,7 @@ export function configureLifeWorld(
     | 'emergency'
     | 'peddlers'
     | 'flyways'
+    | 'farmland'
     | 'staged'
   >,
 ): LifeStages {
@@ -139,6 +141,7 @@ export function configureLifeWorld(
     () => {
       world.setPeddlers(options.peddlers);
       world.setFlyways(options.flyways);
+      world.setFarmland(options.farmland);
     },
     () => {
       world.setFolklore(options.folklore);

@@ -1,11 +1,12 @@
 /**
  * Children who fly kites over the fields (SPEC.md §4 "Kites"). Where they stand (kite-ground.ts), when
- * they come and how their kites sway are functions of a shared time and a hash, like the harvest's
- * actors (field-life.ts): every visitor sees the same, and no random stream advances for them. All
- * that is remembered is when the weather turned while someone looked, so that they launch and reel
- * in from there.
+ * they come and how their kites sway are functions of a shared time and a hash, like the people of the
+ * farms (fields/): every visitor sees the same, and no random stream advances for them. All that is
+ * remembered is when the weather turned while someone looked, so that they launch and reel in from
+ * there.
  */
 import { metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
+import type { BareLand, Standing } from '../fields/bare';
 import type { TilePoint } from '../raster/geometry';
 import { tileKey, type TileId } from '../tiles';
 import type { Cloudburst } from './cloudburst';
@@ -114,7 +115,6 @@ type Party = KiteTile & {
   /** How far they walk, s, and run, m. */
   walk: number;
   run: number;
-  standing: boolean;
   wind: readonly [number, number];
   /** Where each child stands, m from the spot across the wind and along it; and how many have kites. */
   places: readonly (readonly [number, number])[];
@@ -153,7 +153,12 @@ function poseAt({ leg: { go, since, from }, walk, run }: Party, time: number): P
 }
 
 /** Whoever comes to a tile in a turn, if anyone does. */
-function partyIn({ tile, geo }: KiteTile, turn: number, input: KiteInput): Party | undefined {
+function partyIn(
+  { tile, geo }: KiteTile,
+  turn: number,
+  input: KiteInput,
+  crops: Standing,
+): Party | undefined {
   const { time, minutes, wind, day } = input;
   const seed = utilitySeed(`kites:${tile.x}/${tile.y}/${turn}`);
   const own = (tag: number) => sample(seed, 0, tag);
@@ -162,8 +167,7 @@ function partyIn({ tile, geo }: KiteTile, turn: number, input: KiteInput): Party
     turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - KITES.later - stay);
   const then = minutes - (time - began) / 60;
   if (own(3) >= kiteShare(((then % 1440) + 1440) % 1440, day.free)) return;
-  const standing = cropStands(day.crop);
-  const spots = kiteSpots(tile, geo, wind, standing);
+  const spots = kiteSpots(tile, geo, wind, crops);
   const spot = spots[Math.floor(own(4) * spots.length)];
   if (!spot) return;
   const perMeter = 1 / metersPerUnit(tile);
@@ -171,7 +175,7 @@ function partyIn({ tile, geo }: KiteTile, turn: number, input: KiteInput): Party
   const clear = (across: number, along: number) => {
     const x = spot.x + (across * -wind[1] + along * wind[0]) * perMeter;
     const y = spot.y + (across * wind[0] + along * wind[1]) * perMeter;
-    return standsClear(geo, { x, y }, standing);
+    return standsClear(geo, { x, y });
   };
   const children = own(5) < KITES.alone ? 1 : own(5) < KITES.pairs ? 2 : 3;
   const places: [number, number][] = [[0, 0]];
@@ -186,12 +190,12 @@ function partyIn({ tile, geo }: KiteTile, turn: number, input: KiteInput): Party
     const beside = [other, -other].find((by) => clear(by * across, along));
     places.push(beside ? [beside * across, along] : [other * 1.2, -0.8]);
   }
-  const home = homeOf(geo, spot, standing);
+  const home = homeOf(geo, spot);
   const far = Math.hypot(home.x - spot.x, home.y - spot.y) / perMeter;
   const walk = Math.max(2, far / KITES.walk);
   const leaves = began + stay - KITES.reel - KITES.stand - walk;
   const leg = { go: true, since: began, from: NOWHERE };
-  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, standing, wind, places, kites, leg }; // prettier-ignore
+  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, wind, places, kites, leg }; // prettier-ignore
 }
 
 /** The wind where the worker has it: over a place, and its way now. */
@@ -218,6 +222,14 @@ export class Kites {
   private seen?: { time: number; minutes: number; fair: boolean; since: number } | undefined;
   private drawn = -Infinity;
 
+  /** `land` knows the farms of a city that has them (fields/). */
+  constructor(private land?: BareLand) {}
+  /** Where they have to keep off the fields. */
+  private standing({ crop }: KiteDay): Standing {
+    if (typeof crop === 'object' && this.land) return this.land.on(crop);
+    const all = typeof crop === 'object' || cropStands(crop);
+    return { key: `${all}`, at: () => all };
+  }
   blow(air: Air) {
     this.air = air;
   }
@@ -243,6 +255,7 @@ export class Kites {
     if (Math.abs(time - this.drawn) > KITES.forget) this.parties.clear();
     this.drawn = time;
     if (!fair && !this.parties.size) return [];
+    const crops = this.standing(input.day);
     const parties = new Map<string, Party>();
     const inView: Party[] = [];
     for (const entry of input.tiles) {
@@ -254,7 +267,7 @@ export class Kites {
       const key = `${tileKey(entry.tile)}/${turn}`;
       let party = this.parties.get(key);
       if (!party) {
-        party = fair ? partyIn(entry, turn, input) : undefined;
+        party = fair ? partyIn(entry, turn, input, crops) : undefined;
         if (!party) continue;
         // The wind may only have risen since they would have come.
         const { seed, leg } = party;
@@ -350,8 +363,7 @@ export class Kites {
         const turn = 2 * Math.PI * sample(seed, 8 * k + i, 25);
         const [dx, dy] = [Math.cos(turn) * ASIDE.far, Math.sin(turn) * ASIDE.far];
         const p = { x: spot.x + (x + dx) * perMeter, y: spot.y + (y + dy) * perMeter };
-        return sample(seed, 8 * k + i, 24) < ASIDE.chance &&
-          standsClear(party.geo, p, party.standing)
+        return sample(seed, 8 * k + i, 24) < ASIDE.chance && standsClear(party.geo, p)
           ? [dx, dy]
           : [0, 0];
       }) as [[number, number], [number, number]];

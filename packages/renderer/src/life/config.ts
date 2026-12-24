@@ -1302,9 +1302,7 @@ export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): bool
     Math.abs((a.season?.congregations ?? 0) - (b.season?.congregations ?? 0)) > epsilon ||
     Math.abs((a.harvest?.drying ?? 0) - (b.harvest?.drying ?? 0)) > epsilon ||
     Math.abs((a.harvest?.tractors ?? 0) - (b.harvest?.tractors ?? 0)) > epsilon ||
-    Math.abs((a.harvest?.ducks ?? 0) - (b.harvest?.ducks ?? 0)) > epsilon ||
     a.harvest?.spread !== b.harvest?.spread ||
-    a.harvest?.burning !== b.harvest?.burning ||
     PARKING_SLOTS.some(
       (slot) => Math.abs((a.parking?.[slot] ?? 1) - (b.parking?.[slot] ?? 1)) > epsilon,
     )

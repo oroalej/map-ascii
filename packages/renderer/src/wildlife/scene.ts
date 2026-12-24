@@ -3,7 +3,7 @@
  * knows the pointer or the map: whoever draws the frame says where the visitor's cursor is, which
  * may as well be someone they play.
  */
-import type { ClassRead } from '../in-view';
+import type { ClassRead, Seen } from '../in-view';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -21,7 +21,7 @@ export type WildScene = {
   /** Ground meters in a character, across and down. */
   wide: number;
   tall: number;
-  /** Whoever Life shows, in the order they are drawn and clicked in. */
+  /** Whoever Life shows, in the order they are drawn and clicked in, and then what came before here. */
   agents: VisibleAgent[];
   /** Where on the ground the visitor's cursor is, if anywhere. */
   cursor?: LngLat | undefined;
@@ -53,7 +53,34 @@ export type Wild = {
   touches?: readonly LiveTouch[];
   /** How fast those in the air may go, m/s, if any are. */
   fastest?: number;
+  /** What was heard of them in this frame, once each. */
+  cues?: readonly WildCue[];
+  /** What the legend lists of its touches, while they are on screen (in-view.ts). */
+  seen?: readonly Seen[];
 };
+/**
+ * What is heard at a moment (apps/web/lib/sound/wild.ts has a sound for each): a heavy body that
+ * flops over in the water or the mud, or blows through its nose; a net that lands on the water and is
+ * drawn in; a fish that jumps; grain thrown to the birds, and their cooing.
+ */
+export type WildSound =
+  | 'flop'
+  | 'snort'
+  | 'net'
+  | 'haul'
+  | 'fish'
+  | 'grain'
+  | 'coo'
+  // In the rice fields (fields/): water let in through a gate; a step in the mud; seedlings set in the
+  // water; a sickle through the rice; ducks that run from the visitor; palay drawn together.
+  | 'gate'
+  | 'squelch'
+  | 'seedling'
+  | 'sickle'
+  | 'quacks'
+  | 'sweep';
+/** `id` is whose voice it is. */
+export type WildCue = { kind: WildSound; id: number; lng: number; lat: number };
 export type Troop = {
   update(scene: WildScene): Wild;
   /** The visitor clicked there. */

@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useEmojiStore } from '@/state/emoji';
 import { Player } from './player';
@@ -569,6 +569,22 @@ it('hears a croak as soon as it is seen, though the map is looked at less often'
   stop();
   await vi.advanceTimersByTimeAsync(250);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('hears what the river does the moment it is done, unless nobody listens', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const flop = () => emit('cue', { kind: 'flop', id: 1, lng: 0, lat: 0 } satisfies WildCue);
+  flop();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(played()).toBe(1);
+  context.state = 'suspended';
+  flop();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(played()).toBe(1);
+  stop();
+  expect(handlers.has('cue')).toBe(false);
 });
 
 it('has one egret cry at a click, whether its flock is off before the answer comes or after', async () => {

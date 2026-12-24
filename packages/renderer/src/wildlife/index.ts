@@ -4,38 +4,54 @@
  * never hears of them: they come after everyone else in the list, and draw none of its random numbers.
  * Loaded by itself after the drawings.
  */
+import type { Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bats } from './bats';
 import { Egrets } from './egrets';
 import { Frogs } from './frogs';
-import type { Chorus, LngLat, Troop, WildScene } from './scene';
+import type { Chorus, LngLat, Troop, WildCue, WildScene } from './scene';
 
 export { MistTrail } from './mist-trail';
 
 export class Wildlife {
   private frogs = new Frogs();
-  private troops: readonly Troop[] = [new Egrets(), this.frogs, new Bats()];
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that are in the air, m/s (pacing.ts `outpacesIdle`). */
   fastest = 0;
+  /** What was heard in it, and what the legend lists of its touches. */
+  cues: readonly WildCue[] = [];
+  seen: readonly Seen[] = [];
+  private readonly troops: readonly Troop[];
+  constructor(troops?: readonly Troop[]) {
+    this.troops = troops ?? [new Egrets(), this.frogs, new Bats()];
+  }
 
   /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */
   update(scene: WildScene): VisibleAgent[] {
     let { agents } = scene;
+    // Each has those before it among everyone else: a boat of theirs is in the way like any other.
+    let now = scene;
     const touches: LiveTouch[] = [];
+    const cues: WildCue[] = [];
+    const seen: Seen[] = [];
     this.fastest = 0;
     for (const troop of this.troops) {
-      const wild = troop.update(scene);
+      const wild = troop.update(now);
       const { changed, added, fastest = 0 } = wild;
       this.fastest = Math.max(this.fastest, fastest);
+      if (wild.cues) cues.push(...wild.cues);
+      if (wild.seen) seen.push(...wild.seen);
       if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
       changed?.forEach((agent, i) => (agents[i] = agent));
       if (added?.length) agents.push(...added);
       if (wild.touches) touches.push(...wild.touches);
+      if (agents !== now.agents) now = { ...scene, agents };
     }
     this.touches = touches;
+    this.cues = cues;
+    this.seen = seen;
     return agents;
   }
   get chorus(): Chorus {
@@ -46,7 +62,7 @@ export class Wildlife {
     for (const troop of this.troops) troop.poke?.(at);
   }
   clear() {
-    this.touches = [];
+    this.touches = this.cues = this.seen = [];
     this.fastest = 0;
     for (const troop of this.troops) troop.clear();
   }

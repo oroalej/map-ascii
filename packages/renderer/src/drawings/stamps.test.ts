@@ -4,14 +4,17 @@ import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import {
   ARTS,
+  artsOf,
   artStamp,
   craftStamp,
   eyed,
   facingsOf,
+  figuresOf,
   lamped,
   FACINGS,
   layered,
   Role,
+  sizesOf,
   type Art,
   type FigureName,
   type Stamp,
@@ -544,4 +547,46 @@ it('has the eyes of every dog and cat shine in place of the head, and changes no
       expect(shining.cells[(at! & ~1) + 1]).toBe(Role.eyes);
       expect('o@,').toContain(String.fromCharCode(plain.cells[at! & ~1]!));
     }
+});
+
+it('reads figures off a sheet of text: their names, sizes and steps, blanks and all', () => {
+  const text = `
+$ one
+ /\\ :  pa
+<  > : p  p
+-
+o : c
+=
+. : p
+
+$ two-more
+: : ::
+`;
+  const { one, 'two-more': other, ...none } = artsOf(text);
+  expect(none).toEqual({});
+  expect(one).toEqual([
+    [
+      [
+        [' /\\', ' pa'],
+        ['<  >', 'p  p'],
+      ],
+      [['o', 'c']],
+    ],
+    [[['.', 'p']]],
+  ]);
+  // A colon is a character like any other, and what parts the two halves only between blanks.
+  expect(other).toEqual([[[[':', '::']]]]);
+  expect(artsOf('\nabout the sheet, and nothing in it\n')).toEqual({});
+});
+
+it('has figures of a scene go by where they are from, and turn as those of the map do', () => {
+  const from = (of: string) => figuresOf<'hat'>(of, '\n$ hat\n# : p\n=\n. : p\n').hat;
+  const [mine, yours] = [from('fields'), from('elsewhere')];
+  // Never the same as the map's own of that name, nor as another scene's.
+  expect([mine.key, yours.key]).toEqual(['fields:hat', 'elsewhere:hat']);
+  expect(sizesOf(mine)).toBe(mine.sizes);
+  expect(sizesOf(mine)).not.toBe(sizesOf('hat'));
+  expect(sizesOf(mine)).toHaveLength(2);
+  expect(facingsOf(mine)).toBe(FACINGS);
+  expect(facingsOf({ ...mine, key: 'tricycle' })).toBe(FACINGS);
 });

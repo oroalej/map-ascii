@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { sceneOn } from './frog-testing';
 import { Wildlife } from './index';
+import type { Troop, Wild, WildScene } from './scene';
 
 it('gives back the very list it was given while there are no wild animals to add', () => {
   const someone = { kind: 'person', inspectionId: 1, lng: 123.2, lat: 13.62, flap: 0 } as const;
@@ -43,4 +44,31 @@ it('says how fast its birds go only while some are in the air', () => {
   expect(wild.fastest).toBeGreaterThan(5);
   wild.clear();
   expect(wild.fastest).toBe(0);
+});
+
+it('has each kind know those before it, and passes on what is heard and what the legend lists', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const someone: VisibleAgent = { kind: 'person', lng, lat, flap: 0 };
+  const boat: VisibleAgent = { kind: 'boat', lng, lat, flap: 0 };
+  const cue = { kind: 'net', id: 4, lng, lat } as const;
+  const met: number[] = [];
+  const troop = (wild: Wild): Troop => ({
+    update: ({ agents }: WildScene) => (met.push(agents.length), wild),
+    clear: () => {},
+  });
+  const wild = new Wildlife([
+    troop({}),
+    troop({ added: [boat], cues: [cue], seen: ['net-fishing'] }),
+    troop({ changed: new Map([[0, { ...someone, flap: 1 }]]) }),
+    troop({ added: [boat], seen: ['hyacinths'] }),
+  ]);
+  const agents = [someone];
+  const all = wild.update(sceneOn(() => 'water_river', { agents }));
+  expect(met).toEqual([1, 1, 2, 2]);
+  expect(all).toEqual([{ ...someone, flap: 1 }, boat, boat]);
+  expect(agents).toEqual([someone]);
+  expect(wild.cues).toEqual([cue]);
+  expect(wild.seen).toEqual(['net-fishing', 'hyacinths']);
+  wild.clear();
+  expect([wild.cues, wild.seen]).toEqual([[], []]);
 });

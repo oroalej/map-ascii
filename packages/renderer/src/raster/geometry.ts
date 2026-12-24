@@ -997,7 +997,7 @@ export function buildTileGeometry(
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
-  // Palay dries beside farmland, so a harvest city needs those footprints even without folklore.
+  // Palay dries beside farmland, so a city that grows rice needs those footprints without folklore.
   const harvestSidecars = harvest && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   const finest = !!tile && tile.z === maxZoom;
   const drawnAt = (zoom: number) =>

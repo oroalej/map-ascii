@@ -53,6 +53,23 @@ export function showerChance(showers: ShowersConfig | undefined, month: number):
   return Math.min(SHOWERS.most, -Math.log(dry) * SHOWERS.often);
 }
 
+/** When a shower's first drop falls and when its last one does, in seconds of the real clock. */
+export type Downpour = { from: number; to: number };
+
+/** The shower of slot `k`, if it has one, and how hard it rains. */
+function slotShower(
+  k: number,
+  seed: number,
+  chanceAt: (start: Date) => number,
+): (Downpour & { rain: number }) | undefined {
+  const { slot, shortest, longest, drizzle, gather, clear } = SHOWERS;
+  const draw = (what: string) => hashed(k, utilitySeed(`shower:${what}`, seed));
+  if (draw('comes') >= chanceAt(new Date(k * slot * 1000))) return undefined;
+  const length = shortest + (longest - shortest) * draw('length');
+  const from = k * slot + gather + (slot - gather - length - clear) * draw('start');
+  return { from, to: from + length, rain: drizzle + (1 - drizzle) * draw('strength') };
+}
+
 /**
  * The shower at `moment`, if one is about, where `chanceAt` gives a slot's chance from its start. All
  * of a shower, clouds included, lies within its slot, so none is cut short where two slots meet.
@@ -62,19 +79,35 @@ export function showerAt(
   seed: number,
   chanceAt: (start: Date) => number,
 ): Shower | undefined {
-  const { slot, shortest, longest, drizzle, gather, clear, front } = SHOWERS;
+  const { slot, gather, clear, front } = SHOWERS;
   const seconds = moment.getTime() / 1000;
-  const k = Math.floor(seconds / slot);
-  const draw = (what: string) => hashed(k, utilitySeed(`shower:${what}`, seed));
-  if (draw('comes') >= chanceAt(new Date(k * slot * 1000))) return undefined;
-  const length = shortest + (longest - shortest) * draw('length');
-  const start = gather + (slot - gather - length - clear) * draw('start');
+  const shower = slotShower(Math.floor(seconds / slot), seed, chanceAt);
+  if (!shower) return undefined;
+  const length = shower.to - shower.from;
   /** Seconds since the first drops. */
-  const at = seconds - k * slot - start;
+  const at = seconds - shower.from;
   if (at <= -gather || at >= length + clear) return undefined;
   return {
-    rain: at >= 0 && at < length ? drizzle + (1 - drizzle) * draw('strength') : 0,
+    rain: at >= 0 && at < length ? shower.rain : 0,
     clouds: Math.min(ramp(at, -gather, 0), 1 - ramp(at, length, length + clear)),
     front: Math.min(ramp(at, -front, 0), 1 - ramp(at, 0, front)),
   };
+}
+
+/**
+ * The showers of the slots between two moments, seconds of the real clock, in their order: for
+ * whoever sees them coming, and whoever goes by when it last rained.
+ */
+export function showersBetween(
+  from: number,
+  to: number,
+  seed: number,
+  chanceAt: (start: Date) => number,
+): Downpour[] {
+  const out: Downpour[] = [];
+  for (let k = Math.floor(from / SHOWERS.slot); k <= Math.floor(to / SHOWERS.slot); k++) {
+    const shower = slotShower(k, seed, chanceAt);
+    if (shower) out.push({ from: shower.from, to: shower.to });
+  }
+  return out;
 }
