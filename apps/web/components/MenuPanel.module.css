@@ -196,6 +196,25 @@
   white-space: nowrap;
 }
 
+/* Today, and beside it the two halves of the year. */
+.months {
+  display: grid;
+  grid-template-columns: auto repeat(6, minmax(0, 1fr));
+}
+
+.months .option:first-child {
+  grid-row: span 2;
+}
+
+.months .choice {
+  flex: 1;
+  justify-content: center;
+}
+
+.months .note {
+  grid-column: 1 / -1;
+}
+
 /* The chosen one, where the system's colors replace the inverse video. */
 @media (forced-colors: active) {
   .option input:checked + .choice,
@@ -243,5 +262,10 @@
   .action {
     min-width: 44px;
     justify-content: center;
+  }
+
+  /* Seven of them share the width of the smallest phone. */
+  .months .choice {
+    min-width: 0;
   }
 }

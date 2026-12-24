@@ -13,6 +13,7 @@ import type { FrameLighting, Weather } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { CityTrees } from '../species';
 import type { LiveTouch } from '../touch/touches';
 import type { Stamp } from './stamps';
 
@@ -30,6 +31,8 @@ export type PickGrid = {
   /** The characters with whoever moves among them, and what draws into them. */
   picks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
+  /** What draws into those of what stands still. */
+  ground: WebGLFramebuffer;
 };
 
 export type DrawingFrame = PickGrid & {
@@ -61,8 +64,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   daylight: number;
   moon: number;
-  /** Which looks the city's trees take (trees.ts `lookShares`). */
-  looks: readonly number[];
+  /** Which trees the city has (species.ts). */
+  species: CityTrees;
   time: number;
   /** In a view that is turned to the way the visitor heads (play/turned.ts). */
   turned?: TurnedDrawing | undefined;

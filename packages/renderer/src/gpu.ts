@@ -468,9 +468,12 @@ type GroundMesh = { fills: Mesh; lines: Mesh; points: Mesh };
 /** A tile's geometry on the GPU; `region` holds its region-only features. */
 export type TileMesh = GroundMesh & {
   crowns: Mesh;
+  /** Its rivers' banks (raster/banks.ts), and how many of the indices are the bed's. */
+  banks?: Mesh & { bed: number };
   region: GroundMesh & { roads?: RoadBuffer };
   roads?: RoadBuffer;
-  trees?: RecordBuffer;
+  /** Its trees, and their records as well, to look one up (species.ts `treesOf`). */
+  trees?: RecordBuffer & { records?: Float32Array };
   /** Its buildings' walls, an instance each (shaders/shadows.ts). */
   walls?: RecordBuffer;
   woods?: true;
@@ -608,12 +611,17 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
   return {
     ...uploadGround(gl, geometry),
     crowns: uploadMesh(gl, geometry.crowns, geometry.crowns.indices),
+    ...(geometry.banks && {
+      banks: { ...uploadMesh(gl, geometry.banks, geometry.banks.indices), bed: geometry.banks.bed },
+    }),
     region: {
       ...uploadGround(gl, geometry.region),
       ...(geometry.region.roads && { roads: uploadRoads(gl, geometry.region.roads) }),
     },
     ...(geometry.roads && { roads: uploadRoads(gl, geometry.roads) }),
-    ...(geometry.trees && { trees: uploadRecords(gl, geometry.trees, TREE_STRIDE) }),
+    ...(geometry.trees && {
+      trees: { ...uploadRecords(gl, geometry.trees, TREE_STRIDE), records: geometry.trees },
+    }),
     ...(geometry.walls && { walls: uploadRecords(gl, geometry.walls, WALL_STRIDE) }),
     ...(geometry.woods && { woods: geometry.woods }),
     ...(geometry.marks && { marks: geometry.marks }),
@@ -621,8 +629,9 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
 }
 
 export function deleteTile(gl: GL, mesh: TileMesh) {
-  const { region } = mesh;
+  const { region, banks } = mesh;
   for (const m of [
+    ...(banks ? [banks] : []),
     mesh.fills,
     mesh.crowns,
     mesh.lines,
@@ -654,6 +663,15 @@ export function drawCrowns(gl: GL, mesh: TileMesh) {
   if (crowns.count === 0) return;
   gl.bindVertexArray(crowns.vao);
   gl.drawElements(gl.TRIANGLES, crowns.count, gl.UNSIGNED_INT, 0);
+}
+
+/** Draw what the rivers leave dry, or cover, at this level (life/year.ts `YearNow.river`). */
+export function drawBanks(gl: GL, { banks }: TileMesh, river: number) {
+  // Rivers that are only lines have none to draw.
+  if (!banks?.count || river === 0) return;
+  gl.bindVertexArray(banks.vao);
+  const [first, count] = river < 0 ? [0, banks.bed] : [banks.bed, banks.count - banks.bed];
+  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
 }
 
 /**

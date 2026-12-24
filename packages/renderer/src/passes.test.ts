@@ -370,6 +370,47 @@ it('uploads the complete ground array to both base and crown draws', () => {
   }
 });
 
+it('draws the strips of a river after its tile’s ground, the bed or high water by its level', () => {
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
+  const mesh = { fills: { count: 0 }, lines: { count: 0 }, points: { count: 0 } };
+  const banks = { vao: {}, count: 90, bed: 48 };
+  const names = ['enable', 'disable', 'depthFunc', 'useProgram', 'bindFramebuffer', 'viewport'];
+  names.push('clearBufferfv', 'clearBufferfi', 'bindVertexArray', 'drawBuffers');
+  const placement = placeGrid(view, view.cellDev, 83, 37);
+  const drawn = (river?: number) => {
+    const elements = vi.fn<(mode: number, count: number, type: number, from: number) => void>();
+    const gl = {
+      ...Object.fromEntries(names.map((name) => [name, vi.fn()])),
+      drawElements: elements,
+    } as unknown as GL;
+    const raster = { fbo: {}, width: 83, height: 37 };
+    const targets = { cols: 83, rows: 37, base: raster, subBase: raster } as CellTargets;
+    const tiles = [
+      { tile: { z: 16, x: 55192, y: 30266 }, mesh: { ...mesh, banks } },
+      { tile: { z: 16, x: 55193, y: 30266 }, mesh },
+      // Its river is only a line.
+      {
+        tile: { z: 16, x: 55194, y: 30266 },
+        mesh: { ...mesh, banks: { vao: null, count: 0, bed: 0 } },
+      },
+    ] as unknown as TileDraw[];
+    const programs = { cell: { program: {} } } as unknown as Programs;
+    cellPass(gl, programs, targets, view, placement, { region: [], tiles }, river);
+    const calls = elements.mock.calls.map(([, count, , from]) => [from, count]);
+    // Once for the cells and once for their parts.
+    return new Set(calls.map(String));
+  };
+  try {
+    expect(drawn(-0.4)).toEqual(new Set(['0,48']));
+    expect(uniforms.mock.calls.some(([, { u_river }]) => u_river === -0.4)).toBe(true);
+    expect(drawn(0.7)).toEqual(new Set(['192,42']));
+    expect(drawn(0).size).toBe(0);
+    expect(drawn().size).toBe(0);
+  } finally {
+    uniforms.mockRestore();
+  }
+});
+
 it('allows paving edge sampling only where the cell pass can rasterize paving', () => {
   const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {

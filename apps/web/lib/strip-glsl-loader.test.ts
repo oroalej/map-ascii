@@ -66,4 +66,12 @@ describe('stripGlsl', () => {
       expect(stripped.length, path).toBeLessThan(source.length);
     }
   });
+
+  it('finds every directive of the shaders on a line of its own', () => {
+    // The breaks at a template's two ends go, so a part cannot bring the one a `#define` needs.
+    const joined = /^#(?:define|ifn?def|else|endif)\b.*\S\$\{|\S#(?:define|ifn?def|else|endif)\b/m;
+    expect('#define ${name}${glsl}\n').toMatch(joined);
+    expect('#define ${name}\n${glsl}#endif\n').toMatch(joined);
+    for (const [path, source] of Object.entries(shaders)) expect(source, path).not.toMatch(joined);
+  });
 });

@@ -296,6 +296,7 @@ import {
   type GatherCircle,
   traitShare,
 } from './gatherer-motion';
+import { isBed, isFlooded } from './river-level';
 import { runPace } from './running';
 import { glanceAngle } from './glances';
 import { Overtaking } from './overtaking';
@@ -860,6 +861,8 @@ export type LifeEnv = {
   season?: string | null;
   /** Installed, composed observer metadata; schedules remain in cityLife. */
   emojiSeasons?: readonly SimulationSeason[];
+  /** How high the rivers stand (life/year.ts `YearNow.river`). */
+  river?: number;
   /** Observer-only city calendar and same-frame lighting/weather choice. */
   date?: { epochDay: number; weekday: number; preview: boolean };
   folkloreDate?: FolkloreCalendar;
@@ -1844,6 +1847,8 @@ export class TileLife {
   /** Ground choices cannot change flight, traffic, or walking random streams. */
   private readonly forageRng: () => number;
   private forageTerrain?: ForageTerrain;
+  /** How high the rivers stand, for the birds at their edge. */
+  private river = 0;
   private forageGuard?: (from: Point, to: Point) => boolean;
   private readonly forageContext: ForageContext & {
     species: BirdSpecies;
@@ -1862,7 +1867,7 @@ export class TileLife {
       const { species, habitat, terrain, perMeter } = this.forageContext;
       return (
         !!terrain &&
-        forageMovement(species, habitat, from, to, terrain, perMeter) &&
+        forageMovement(species, habitat, from, to, terrain, perMeter, this.river) &&
         (!this.forageGuard || this.forageGuard(from, to))
       );
     },
@@ -9890,7 +9895,7 @@ export class TileLife {
     const ok = (p: Point) => {
       this.forageCheckCount++;
       return (
-        forageable(flock.species, habitat, p.x, p.y, terrain, this.perMeter) &&
+        forageable(flock.species, habitat, p.x, p.y, terrain, this.perMeter, this.river) &&
         (!this.forageGuard || this.forageGuard(p, p))
       );
     };
@@ -9940,7 +9945,7 @@ export class TileLife {
     const ok = (p: Point) => {
       this.forageCheckCount++;
       return (
-        forageable(flock.species, habitat, p.x, p.y, terrain, this.perMeter) &&
+        forageable(flock.species, habitat, p.x, p.y, terrain, this.perMeter, this.river) &&
         (!this.forageGuard || this.forageGuard(p, p))
       );
     };
@@ -9958,6 +9963,7 @@ export class TileLife {
       // A tree return retains the exact saved patch. An unsafe saved anchor declines the return.
       (p) => ok(p) && (!preferred || (p.x === preferred.x && p.y === preferred.y)),
       preferred,
+      this.river,
     );
     if (!centre) return false;
     const patch = spec.patch * this.perMeter;
@@ -9968,6 +9974,7 @@ export class TileLife {
       terrain,
       this.perMeter,
       this.forageRng,
+      this.river,
     );
     const placements: Point[] = [];
     for (const bird of flock.birds) {
@@ -10151,6 +10158,7 @@ export class TileLife {
     observing = false,
   ) {
     const { roosts, perches } = this.geo;
+    this.river = env?.river ?? 0;
     const count = roosts.length / 2;
     const sheltering = (env?.rain ?? 0) >= BIRD_WEATHER.shelter;
     // The wind, scaled by its strength, in tile axes.
@@ -11226,6 +11234,12 @@ export class LifeWorld {
     return place.open || place.way <= LIFTING.there ? 'there' : 'near';
   }
   private inWater(at: readonly [number, number]) {
+    // A bar or high water at a tile's edge may be the next one's, whose bank it is.
+    for (const { tile, geo } of this.tiles.values()) {
+      const { x, y } = lngLatToTile(tile, ...at);
+      if (isBed(geo.banks, x, y, this.river)) return false;
+      if (isFlooded(geo.banks, x, y, this.river)) return true;
+    }
     for (const life of this.tiles.values()) {
       const p = lngLatToTile(life.tile, ...at);
       if (!inTile(p) || !this.owns(life, p)) continue;
@@ -12419,6 +12433,7 @@ export class LifeWorld {
   private lastLevels: Activity | undefined;
   private lastCrowd = 1;
   private lastRain = 0;
+  private river = 0;
   readonly emojiMemory = new EmojiMemory();
   private emojiView?: LifeEnv['emojiView'];
   setEmojiView(view: Parameters<LifeWorld['visible']>) {
@@ -14518,7 +14533,14 @@ export class LifeWorld {
     wind?: LifeEnv['wind'],
     weather?: Pick<
       LifeEnv,
-      'rain' | 'minutes' | 'season' | 'date' | 'folkloreDate' | 'sunAltitude' | 'windPreset'
+      | 'rain'
+      | 'river'
+      | 'minutes'
+      | 'season'
+      | 'date'
+      | 'folkloreDate'
+      | 'sunAltitude'
+      | 'windPreset'
     >,
     cellMeters = 0,
     cellAspect = DEFAULT_CELLS.aspect,
@@ -14532,6 +14554,7 @@ export class LifeWorld {
     player?: PlayerPresence,
   ) {
     this.tapReceipts = undefined;
+    this.river = weather?.river ?? 0;
     this.syncSeason(weather?.season);
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
     const clamped = Math.min(MAX_STEP_S, Math.max(0, dt));

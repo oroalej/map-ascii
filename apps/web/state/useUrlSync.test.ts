@@ -42,6 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   detach?.();
   useAtlasInstance.setState({ atlas: null });
+  useLifeStore.setState({ month: undefined });
   setTourRunner(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -174,5 +175,41 @@ it('stops before Back moves the camera, and starts again from there', () => {
   expect(replace).not.toHaveBeenCalled();
   history('lat=1&lng=2&z=15');
   expect(kind()).toBeNull();
+  off();
+});
+
+it('takes the month from the URL, writes each new one into it, and drops today', () => {
+  const month = () => useLifeStore.getState().month;
+  const push = vi.spyOn(window.history, 'pushState');
+  detach?.();
+  window.history.replaceState(null, '', '/example?lat=1&lng=2&z=15&month=4');
+  detach = attachUrlSync();
+  expect(month()).toBe(4);
+  for (const next of [5, 6]) useLifeStore.setState({ month: next });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15&month=6');
+  useLifeStore.setState({ month: undefined });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15');
+  // A month is no place to go back to, and it leaves the camera where it is.
+  expect(push).not.toHaveBeenCalled();
+  expect(atlas.setCamera).not.toHaveBeenCalled();
+  history('lat=1&lng=2&z=15&month=11');
+  expect(month()).toBe(11);
+  history('lat=1&lng=2&z=15&month=nope');
+  expect(month()).toBeUndefined();
+});
+
+it('leaves the life of the map alone on Back and Forward, but for another month', () => {
+  // Whoever hears of the life store starts it over (AtlasCanvas.tsx `setLife`).
+  const heard = vi.fn();
+  const off = useLifeStore.subscribe(heard);
+  history('lat=3&lng=4&z=17&sel=osm:way/1');
+  history('lat=3&lng=4&z=18');
+  expect(heard).not.toHaveBeenCalled();
+  for (const z of [17, 18]) history(`lat=3&lng=4&z=${z}&month=4`);
+  expect(heard).toHaveBeenCalledOnce();
+  history('lat=3&lng=4&z=18');
+  expect(heard).toHaveBeenCalledTimes(2);
   off();
 });

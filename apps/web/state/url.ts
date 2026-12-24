@@ -11,6 +11,8 @@ import { PLAY_CHOICES } from './play';
 export type ViewParams = {
   camera: Partial<CameraState>;
   year?: number;
+  /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
+  month?: number;
   /** Selected feature id. */
   sel?: string;
   tour?: string;
@@ -48,6 +50,8 @@ export function parseViewParams(search: string): ViewParams {
   const params: ViewParams = { camera };
   const year = number(YEAR_RANGE, true)(q.get('year'));
   if (year !== undefined) params.year = year;
+  const month = number([1, 12], true)(q.get('month'));
+  if (month !== undefined) params.month = month;
   const sel = text(q.get('sel'));
   if (sel) params.sel = sel;
   const tour = text(q.get('tour'));
@@ -70,6 +74,7 @@ export type SerializableView = {
   year: number;
   /** The year the view shows when the URL has none; left out of the URL when equal. */
   defaultYear: number;
+  month?: number | undefined;
   sel?: string | null;
   tour?: { id: string; step: number } | null;
   play?: PlayKind | null;
@@ -77,8 +82,8 @@ export type SerializableView = {
 
 /**
  * Write the view as a query string (without the `?`). Position and zoom are always there;
- * the year only when it differs from the default, which keeps everyday links short and still
- * reproduces the exact view.
+ * the year only when it differs from the default, and the month only when one is picked, which
+ * keeps everyday links short and still reproduces the exact view.
  */
 export function serializeViewParams(view: SerializableView): string {
   const { camera } = view;
@@ -87,6 +92,7 @@ export function serializeViewParams(view: SerializableView): string {
   q.set('lng', String(round(camera.lng, 6)));
   q.set('z', String(round(camera.zoom, 2)));
   if (view.year !== view.defaultYear) q.set('year', String(view.year));
+  if (view.month) q.set('month', String(view.month));
   if (view.sel) q.set('sel', view.sel);
   if (view.tour) {
     q.set('tour', view.tour.id);

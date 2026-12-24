@@ -22,14 +22,16 @@ export type MarkerClass = (typeof markerClasses)[number];
 
 /**
  * Parts of a feature the renderer draws in their own class: a tree's crown (raster/geometry.ts),
- * around the `tree` point that marks its trunk, and a `building` used by day (`DAYTIME_KINDS`),
- * which differs from `building` only in its window hours. Each shows when its feature's class does.
+ * around the `tree` point that marks its trunk, a `building` used by day (`DAYTIME_KINDS`), which
+ * differs from `building` only in its window hours, and the bed a river leaves dry when it is low
+ * (raster/banks.ts). Each shows when its feature's class does.
  */
-export const partClasses = ['tree_crown', 'building_daytime'] as const;
+export const partClasses = ['tree_crown', 'building_daytime', 'river_bed'] as const;
 export type PartClass = (typeof partClasses)[number];
 export const partOf: Readonly<Record<PartClass, AtlasClass>> = {
   tree_crown: 'tree',
   building_daytime: 'building',
+  river_bed: 'water_area',
 };
 
 /** OSM kinds of a pipeline `building` that empties in the evening: their windows go dark. */
@@ -105,17 +107,18 @@ export const renderClasses: readonly RenderClass[] = [
   // reuse their slot so every other geographic cell class retains its numeric id.
   ...ATLAS_CLASSES.map((cls) => (cls === 'building_part' ? 'marker_heritage' : cls)),
   'building_part',
-  ...partClasses.filter((cls) => cls !== 'building_daytime'),
+  'tree_crown',
   ...lifeClasses,
   // Last, so every other class keeps the id it had.
   'building_daytime',
+  'river_bed',
 ];
 
 /**
  * Size of the per-class uniform arrays and the glyph table's class axis. The table's last five
  * rows hold sextant, roof-ridge, and wall glyphs (glyphs/select.ts).
  */
-export const MAX_CLASSES = 57;
+export const MAX_CLASSES = 58;
 if (renderClasses.length >= MAX_CLASSES - 5) throw new Error('too many render classes');
 
 const ids = new Map<string, number>(renderClasses.map((c, i) => [c, i + 1]));
@@ -183,6 +186,8 @@ export const priority: readonly (readonly RenderClass[])[] = [
     'building_woodwork',
   ],
   ['water_river', 'water_stream'],
+  // Under the middle line, so that a low river still runs through.
+  ['river_bed'],
   ['coastline'],
   ['water_area', 'water_sea'],
   // Baseline crown depth. The crown pass overrides it over roads and lower roofs.

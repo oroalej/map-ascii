@@ -8,6 +8,8 @@ import { leapAt, LEAPS } from './life/rings';
 import type { VisibleAgent } from './life/simulate';
 import { TileMark } from './raster/tile-marks';
 import { lngLatToTile, tileToLngLat } from './raster/tile-space';
+import { packTrees } from './raster/tree-records';
+import { cityTrees } from './species';
 
 const TILE = { z: 16, x: 55192, y: 30266 };
 const [LNG, LAT] = tileToLngLat(TILE, { x: 2048, y: 2048 });
@@ -509,6 +511,18 @@ it.each([
   },
 );
 
+it('says how dry the grass is, in tenths, once any is', () => {
+  const report = vi.fn();
+  const look = createLookout(report);
+  for (const [i, dry] of [0, 0.04, 0.31, 0.33, 0.52].entries())
+    look(i * 250, { ...frame('park'), dry });
+  expect(report.mock.calls.map(([view]) => (view as { dry?: number }).dry)).toEqual([
+    undefined,
+    0.3,
+    0.5,
+  ]);
+});
+
 it('reports only a change, and lets whoever moves out of sight linger a moment', () => {
   const report = vi.fn();
   const look = createLookout(report);
@@ -533,4 +547,41 @@ it('reports only a change, and lets whoever moves out of sight linger a moment',
   expect(last().seen).toEqual(['kerbs', 'standing']);
   look(2750, { ...empty, streets: false });
   expect(report).toHaveBeenCalledTimes(3);
+});
+
+it('names the kinds of tree in flower on screen, from afar as well', () => {
+  const species = cityTrees({
+    mix: { dome: 1 },
+    source: 'test',
+    kinds: [
+      { name: 'Narra', source: 'test', look: 'dome', share: 0.5, flowers: { months: Array<number>(12).fill(1), color: '#ffd21f', carpet: 1 } },
+    ],
+  }); // prettier-ignore
+  const trees = (x: number) => ({ records: packTrees([[x, 2048, 20, 8, 3, 0]]) });
+  const year = (flowers: number) => ({ dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0 }] }); // prettier-ignore
+  const blooms = (x: number, flowers: number, zoom = 20) =>
+    lookAround(
+      frame('park', { species, year: year(flowers), tiles: [{ tile: TILE, mesh: { trees: trees(x) } }] }, [], zoom), // prettier-ignore
+    ).blooms;
+  expect(blooms(2048, 1)).toEqual([{ name: 'Narra', color: 0xffd21f }]);
+  expect(blooms(2048, 1, 16.5)).toEqual([{ name: 'Narra', color: 0xffd21f }]);
+  // Farther out no tree is drawn by itself, though a past year's tiles have them.
+  expect(blooms(2048, 1, 15.5)).toBeUndefined();
+  expect(blooms(2048, 0)).toBeUndefined();
+  expect(blooms(100, 1)).toBeUndefined();
+});
+
+it('sees dry weeds on open ground in the dry months, from where the houses are drawn', () => {
+  const weeds = (dry: number, zoom = 15, cls?: RenderClass) =>
+    lookAround(frame(cls, { dry }, [], zoom)).seen.includes('weeds');
+  expect(weeds(0.5)).toBe(true);
+  expect(weeds(0.5, 19)).toBe(true);
+  expect(weeds(0)).toBe(false);
+  expect(weeds(0.5, 12.6)).toBe(false);
+  // The grass has a line of its own, and a roof or a street no weeds.
+  for (const cls of ['grass', 'building', 'road_major'] as const)
+    expect(weeds(0.5, 15, cls), cls).toBe(false);
+  // Nor has a gap between houses.
+  const rows = Array.from({ length: 60 * 60 }, (_, i) => [i % 60, Math.floor(i / 60), 'building'] as const).filter(([x]) => x % 4); // prettier-ignore
+  expect(lookAround(frame(undefined, { dry: 0.5 }, rows, 15)).seen).not.toContain('weeds');
 });

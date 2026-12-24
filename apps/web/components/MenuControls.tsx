@@ -22,6 +22,8 @@ type SettingProps<T extends string> = {
   options: readonly {
     value: T;
     label: string;
+    /** Its accessible name, when the label is short for it. */
+    name?: string;
     title?: string | undefined;
     /** Only this one can't be chosen now. */
     disabled?: boolean;
@@ -30,6 +32,8 @@ type SettingProps<T extends string> = {
   title?: string | undefined;
   /** What a visitor needs to know about the setting now, such as why it can't change. */
   note?: string | undefined;
+  /** A class that lays the choices out another way than one after the other. */
+  layout?: string | undefined;
   onChoose: (value: T) => void;
 };
 
@@ -39,8 +43,9 @@ function Setting({
   mark,
   title,
   note,
+  layout,
   children,
-}: Pick<SettingProps<string>, 'label' | 'mark' | 'title' | 'note'> & {
+}: Pick<SettingProps<string>, 'label' | 'mark' | 'title' | 'note' | 'layout'> & {
   role: 'radiogroup' | 'group';
   children: ReactNode;
 }) {
@@ -57,7 +62,7 @@ function Setting({
         {label}
         {mark && ` ${mark}`}
       </span>
-      <div className={styles.options}>
+      <div className={layout ? `${styles.options} ${layout}` : styles.options}>
         {children}
         {note && (
           <p id={id} className={styles.note}>
@@ -87,10 +92,13 @@ export function Choices<T extends string>({
             name={id}
             checked={option.value === value}
             disabled={disabled || option.disabled}
+            aria-label={option.name}
             title={option.title}
             onChange={() => onChoose(option.value)}
           />
-          <span className={styles.choice}>{option.label}</span>
+          <span className={styles.choice} aria-hidden={option.name ? true : undefined}>
+            {option.label}
+          </span>
         </label>
       ))}
     </Setting>
@@ -117,6 +125,7 @@ export function Picks<T extends string>({
           className={styles.action}
           aria-pressed={option.value === value}
           disabled={disabled || option.disabled}
+          aria-label={option.name}
           title={option.title}
           onClick={() => onChoose(option.value)}
         >
