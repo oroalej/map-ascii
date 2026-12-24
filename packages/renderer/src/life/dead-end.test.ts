@@ -9,7 +9,8 @@ it.each([
   [18, 50],
 ])('everyone turns round at a dead end, a truck %i m and a rider %i m from it', (at, behind) => {
   const entry = continuityTile(left, LifeLine.roadMajor);
-  entry.life.widths[0] = 12;
+  // One lane each way: with two it takes the other one.
+  entry.life.widths[0] = 9.6;
   // The road ends inside the tile, with nothing to turn into.
   entry.life.coords[2] = 3000;
   const world = new LifeWorld();

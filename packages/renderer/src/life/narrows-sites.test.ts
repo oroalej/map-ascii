@@ -151,8 +151,8 @@ describe('a narrow that comes and goes', () => {
     expect(placed - asked).toBeLessThan(NARROWS.patience.hold);
     expect(gone).toBeGreaterThan(45);
     expect(gone).toBeLessThan(75);
-    // Only as they drive, m/s: nobody is put anywhere.
-    expect(sideways).toBeLessThanOrEqual(1.6);
+    // Only as they drive, m/s: nobody is put anywhere. One way there are two lanes to change.
+    expect(sideways).toBeLessThanOrEqual('oneway' in road ? 2 : 1.6);
     expect(Math.min(through.east, 'oneway' in road ? 9 : through.west)).toBeGreaterThan(2);
     // And nothing is left of it.
     expect(world.narrows.size).toBe(0);

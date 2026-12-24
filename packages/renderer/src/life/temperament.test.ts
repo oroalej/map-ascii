@@ -110,7 +110,6 @@ function queue(count: number, seed = 0) {
     LifeLine.roadMajor,
     8,
     77,
-    1,
   );
   b.signal({ x: 2500, y: 2000 }, 4, 90, 0, false);
   const life = new TileLife(driveTile, b.finish(), 1);

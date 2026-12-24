@@ -31,6 +31,7 @@ import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
+import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
 import { Oncoming } from './oncoming';
 import { Passing, PASSING } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
@@ -176,7 +177,6 @@ import {
   DRIVER,
   frontClearance,
   laneLayout,
-  LANE_WIDTH_M,
   TERMINAL,
   PEDESTRIAN,
   STALL,
@@ -2402,8 +2402,7 @@ export class TileLife {
           const spec = VEHICLES[vehicle];
           speed = Math.min(speed * spec.speed, spec.maxSpeed ?? Infinity);
           paint = spec.paints[Math.floor(rng() * spec.paints.length)]!;
-          // Most keep right, so few have to cross over where a one-way street begins or ends.
-          if (rule.kind === 'vehicle') lane = Math.cbrt(rng());
+          if (rule.kind === 'vehicle') lane = bornLane(vehicle, rng());
         }
         if (rule.kind === 'dog') paint = DOG_PAINTS[Math.floor(rng() * DOG_PAINTS.length)]!;
         const mover: Mover = {
@@ -5535,6 +5534,8 @@ export class TileLife {
     m: Mover,
     vertex: number,
     options: readonly number[],
+    /** Where it means to go, whichever lane it is in. */
+    intended = false,
   ): VehicleTurnPlan | undefined {
     if (!options.length || !m.routing) return;
     const pick = hashString(`${m.routing.seed}/${m.routing.turns}/${this.endKey(vertex)}`);
@@ -5551,13 +5552,27 @@ export class TileLife {
       );
     const { route, turns } = m.routing,
       called = route?.exits[turns - route.from];
-    const exit = routed
+    const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
+    const back = this.endHeading(arrived, vertex);
+    let exit = routed
       ? routed.option
       : called !== undefined && options.includes(called)
         ? called
         : options[Math.floor((pick / 0x1_0000_0000) * options.length)]!;
-    const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
-    const back = this.endHeading(arrived, vertex);
+    const { count, width } = this.directionalLanes(m.line);
+    if (count > 1 && options.length > 1 && !intended && exit !== called && !routed) {
+      const lane = laneIndex(m.chosenLane ?? m.lane, count);
+      const crosses = (code: number) => {
+        const side = turnSide([-back[0], -back[1]], this.endHeading(code, vertex));
+        return side === 'left' ? lane : side === 'right' ? count - 1 - lane : 0;
+      };
+      // Whoever has no road left to get into the lane for its turn goes on straight, or the way it
+      // can.
+      const left = (m.dir * (this.along[vertex]! - this.along[m.from]!) - m.d) / this.perMeter;
+      const limits = steerLimits(m.vehicle, m.speed / this.perMeter);
+      if (left - LANE.clear < crosses(exit) * steerLength(width, 0, limits))
+        exit = options.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit);
+    }
     const outward = [arrived, ...options].map((code) => this.endHeading(code, vertex));
     const arms = new Set(
       outward
@@ -6411,8 +6426,8 @@ export class TileLife {
     const half = VEHICLES[m.vehicle].width / 2;
     const offset = layout.count === 1 ? layout.start + layout.span - half - ROAD_MARGIN_M : target;
     if (
-      offset - half < layout.start + ROAD_MARGIN_M ||
-      offset + half > layout.start + layout.span - ROAD_MARGIN_M
+      offset - half < layout.start + ROAD_MARGIN_M - 1e-9 ||
+      offset + half > layout.start + layout.span - ROAD_MARGIN_M + 1e-9
     )
       return;
     return {
@@ -6528,6 +6543,11 @@ export class TileLife {
   askBack(m: Mover) {
     if (this.time - (this.cornered.get(m) ?? -Infinity) < RECOVERY.backoffRetrySeconds) return;
     m.roadBackoff ??= ROAD_AVOID.room;
+  }
+
+  /** Whether a vehicle keeps behind that one. */
+  waitsBehind(m: Mover, leader: Mover): boolean {
+    return this.movers[this.followLeaders[this.movers.indexOf(m)] ?? -1] === leader;
   }
 
   /** Move a cursor back along its line, across interior vertices. Returns how far it went. */
@@ -6800,14 +6820,21 @@ export class TileLife {
   }
 
   /** Full lateral sweep plus both longitudinal gaps, in metres and m/s. */
-  roadGapSafe(m: Mover, target: number, continuing = false): boolean {
+  roadGapSafe(
+    m: Mover,
+    target: number,
+    continuing = false,
+    /** Someone ahead whose side it is past by the time it gets there (`clearsLeader`). */
+    cleared?: Mover,
+  ): boolean {
     const at = this.offsetOf(m),
       body = this.roadEnvelope(m);
     const progress = (m.dir * this.along[m.from]! + m.d) / this.perMeter;
     const velocity = Math.max(0, (m.v ?? m.speed) / this.perMeter);
     for (const index of this.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? []) {
       const other = this.movers[index]!;
-      if (other === m || other.line !== m.line || other.dir !== m.dir) continue;
+      if (other === m || other === cleared || other.line !== m.line || other.dir !== m.dir)
+        continue;
       const separation = (other.dir * this.along[other.from]! + other.d) / this.perMeter - progress;
       if (!this.roadGapClear(m, other, separation, at, target, body, velocity, continuing))
         return false;
@@ -7075,6 +7102,8 @@ export class TileLife {
       this.roadProtectedRoom(m, table) <= FILTER.clear
     )
       return;
+    // Where the next lane is free it takes that instead (`updateLane`).
+    if (layout.count > 1 && this.lanesFor(index, layout).length) return;
     const actual = Math.max(
       0,
       Math.min(layout.count - 1, Math.floor((at - layout.start) / layout.width)),
@@ -7138,96 +7167,227 @@ export class TileLife {
     if (blocked >= 2) m.filterRetry = FILTER.retry;
   }
 
-  private updateLane(index: number, dt: number, table: JunctionTable, otherLimited: boolean) {
+  /** Road left to change lanes in, m: on past a plain joint too, where as many go on straight. */
+  private laneRoom(m: Mover, table: JunctionTable): number {
+    const room = this.roadProtectedRoom(m, table),
+      exit = m.routing?.plan?.exit ?? m.next;
+    if (exit === undefined || exit < 0) return room;
+    if (room + 1e-6 < this.lineLength(m.line) / this.perMeter - this.travelled(m)) return room;
+    const line = exit >> 1;
+    return (this.roadVertices.get(this.endKey(this.endOf(m)))?.length ?? 0) === 2 &&
+      this.directionalLanes(line).count === this.directionalLanes(m.line).count &&
+      this.straightOn(m.line, m.dir, line, exit & 1 ? -1 : 1)
+      ? room + this.lineLength(line) / this.perMeter
+      : room;
+  }
+  private endOf(m: Mover): number {
+    return m.dir === 1 ? this.last(m.line) : this.first(m.line);
+  }
+
+  /**
+   * How a vehicle would get on with its body `target` m right of the centre line, m/s: behind the
+   * nearest ahead on its street, or at the start of the next one where it goes straight on.
+   */
+  private flowAt(index: number, target: number, wanted: number): number {
+    const m = this.movers[index]!,
+      half = VEHICLES[m.vehicle!].width / 2 + FOLLOW.roadGap,
+      long = VEHICLES[m.vehicle!].length / 2 + FOLLOW.minGap;
+    let flow = wanted;
+    const behind = (j: number, ahead: number, at: number) => {
+      const o = this.movers[j]!;
+      if (o === m || ahead <= 0 || ahead > LANE.look) return;
+      const spec = VEHICLES[o.vehicle!],
+        future = o.maneuver && !o.maneuver.returning ? this.maneuverOffset(o) : at;
+      if (
+        Math.max(Math.min(at, future) - target, target - Math.max(at, future)) >=
+        half + spec.width / 2
+      )
+        return;
+      const lead = this.inspected === o ? 0 : Math.max(0, o.v ?? o.speed) / this.perMeter;
+      flow = Math.min(flow, laneFlow(wanted, ahead - long - spec.length / 2, lead));
+    };
+    const here = this.progress[index]!;
+    for (const j of this.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? [])
+      behind(j, this.progress[j]! - here, this.offsets[j]!);
+    const exit = m.routing?.plan?.exit ?? m.next;
+    const left = this.lineLength(m.line) / this.perMeter - this.travelled(m);
+    if (exit === undefined || exit < 0 || left > LANE.look) return flow;
+    const line = exit >> 1,
+      dir = exit & 1 ? -1 : 1;
+    if (!this.straightOn(m.line, m.dir, line, dir)) return flow;
+    const entry = (dir * this.directedExit(exit, this.endOf(m)).along) / this.perMeter;
+    for (const j of this.trafficGroups.get(line * 2 + (dir === 1 ? 1 : 0)) ?? [])
+      behind(j, left + this.progress[j]! - entry, this.offsets[j]!);
+    return flow;
+  }
+
+  /** The lane on the side of the turn that a vehicle takes at the end of its street, if any. */
+  private turnLane(m: Mover, count: number): number | undefined {
+    const left = this.lineLength(m.line) / this.perMeter - this.travelled(m);
+    if (left > LANE.turn || !m.routing || !this.curvable[m.line]) return;
+    const end = this.endOf(m),
+      { side } =
+        m.routing.plan ?? this.plannedExit(m, end, this.exitOptions(m, end), true) ?? ({} as { side?: 'left' }); // prettier-ignore
+    return side === 'left' ? 0 : side === 'right' ? count - 1 : undefined;
+  }
+
+  /** The lanes a vehicle would change to now, the best first (lane-choice.ts). */
+  private lanesFor(index: number, layout: { count: number }): number[] {
+    const m = this.movers[index]!,
+      lane = laneIndex(m.chosenLane ?? m.lane, layout.count),
+      wanted = this.cruise(m) / this.perMeter;
+    const flow = Array.from({ length: layout.count }, (_, to) =>
+      Math.abs(to - lane) > 1
+        ? 0
+        : this.flowAt(index, this.laneTargetOffset(m, (to + 0.5) / layout.count), wanted),
+    );
+    // Those who turn round at a dead end, or take turns past something, do it one after the other,
+    // all out of the same lane.
+    if (
+      (this.endpointRoom(m) ?? Infinity) < LANE.look * this.perMeter ||
+      (this.narrows && !this.geo.oneway?.[m.line] && this.narrows.room(m) < LANE.look)
+    )
+      return lanesWanted(lane, layout.count - 1, flow, 0);
+    return lanesWanted(
+      lane,
+      homeLane(m.vehicle!, m.lane, layout.count),
+      flow,
+      wanted,
+      this.turnLane(m, layout.count),
+    );
+  }
+
+  /** Whether a vehicle that pulls out now is clear of its leader's side before it gets there. */
+  private clearsLeader(m: Mover, leader: Mover, target: number): boolean {
+    const v = Math.max(0, m.v ?? m.speed) / this.perMeter,
+      lead = this.inspected === leader ? 0 : Math.max(0, leader.v ?? leader.speed) / this.perMeter;
+    if (lead >= v && lead >= LANE.rolling) return true;
+    return (
+      this.followGap(m, leader) >=
+      this.steerOutLength(m, leader, target) * (1 - (v ? Math.min(1, lead / v) : 0))
+    );
+  }
+
+  /** Nobody waits for a lane any more, nor shows that they do. */
+  private settleLane(m: Mover) {
+    if (m.lanePatience === undefined) return;
+    m.lanePatience = undefined;
+    m.laneSignal = undefined;
+  }
+
+  private updateLane(index: number, dt: number, table: JunctionTable, held: boolean) {
     const m = this.movers[index]!;
     if (!m.vehicle || m.kind !== 'vehicle') return;
     const state = m.maneuver;
     if (state) {
       if (state.kind === 'filter' || state.corridor !== undefined || state.shift !== undefined)
         return;
-      const target = this.maneuverOffset(m);
-      const room = this.roadProtectedRoom(m, table);
-      const finish = steerLength(
-        target - this.offsetOf(m),
-        m.latYaw ?? 0,
-        steerLimits(m.vehicle, (m.v ?? m.speed) / this.perMeter),
-      );
-      if (!state.returning && room >= LANE.clear + finish && this.roadGapSafe(m, target, true))
-        return;
-      const preference = m.chosenLane ?? m.lane;
-      if (this.roadGapSafe(m, this.laneTargetOffset(m, preference), true)) {
-        m.maneuver = { ...state, kind: 'return', target: preference, returning: true };
-        const goal = this.laneTargetOffset(m, preference),
-          at = this.offsetOf(m);
-        // Settling may cross the lane's middle by a hair; that is no reason to signal back.
-        if (Math.abs(goal - at) > 0.01) m.laneSignal = goal < at ? 'left' : 'right';
-      } else if (state.kind === 'return' || !state.returning)
-        m.maneuver = { ...state, kind: 'lane', returning: true };
+      this.continueLane(m, state, table);
       return;
     }
-    if (this.roadSourceBlocked(index)) {
-      m.lanePatience = undefined;
-      return;
-    }
+    const layout = this.directionalLanes(m.line);
     if (
+      layout.count < 2 ||
       !hasTurnSignals(m.vehicle) ||
-      m.vehicle === 'tricycle' ||
+      held ||
       m.roadShift !== undefined ||
       m.curveLengthM !== undefined ||
       (m.guardWait ?? 0) > 0 ||
       this.scenes.merging(m) ||
-      otherLimited ||
-      (m.laneCooldown ?? 0) > 0 ||
-      this.roadWidth(m.line) < (this.geo.oneway?.[m.line] ? 2 : 4) * LANE_WIDTH_M
+      this.emergencyOffsets.has(m) ||
+      this.roadSourceBlocked(index)
     ) {
-      m.lanePatience = undefined;
+      this.settleLane(m);
       return;
     }
-    const leaderIndex = this.followLeaders[index]!,
-      leader = leaderIndex >= 0 ? this.movers[leaderIndex] : undefined;
-    if (!leader || leader.line !== m.line || leader.dir !== m.dir) {
-      m.lanePatience = undefined;
+    if ((m.laneCooldown ?? 0) > 0) return;
+    m.laneCooldown = LANE.every;
+    const lanes = this.lanesFor(index, layout);
+    if (!lanes.length) {
+      this.settleLane(m);
       return;
     }
-    // A stopped vehicle ahead can't be waited out, and pulling out takes road, so a driver
-    // starts while there is still enough of it left.
-    const velocity = (m.v ?? m.speed) / this.perMeter;
-    const pullOut =
-      (leader.v ?? leader.speed) / this.perMeter < LANE.rolling &&
-      this.followGap(m, leader) <=
-        this.steerOutLength(m, leader, this.offsetOf(m) + 1) + velocity * LANE.patience &&
-      this.roadProtectedRoom(m, table) >=
-        LANE.clear + this.steerOutLength(m, leader, this.offsetOf(m) + 1);
-    if (!pullOut && (m.speed - this.followTargets[index]!) / this.perMeter + 1e-8 < LANE.gain) {
-      m.lanePatience = undefined;
+    const at = this.offsetOf(m),
+      lane = laneIndex(m.chosenLane ?? m.lane, layout.count),
+      limits = steerLimits(m.vehicle, Math.max(this.lanePace(m), 0)),
+      room = this.laneRoom(m, table) - LANE.clear;
+    const reachable = lanes
+      .map((to) => {
+        const preference = (to + 0.5) / layout.count;
+        return { to, preference, target: this.laneTargetOffset(m, preference) };
+      })
+      .filter(({ target }) => steerLength(target - at, 0, limits) <= room + 1e-8);
+    if (!reachable.length) {
+      this.settleLane(m);
       return;
     }
-    m.lanePatience = (m.lanePatience ?? 0) + dt;
-    if ((!pullOut && m.lanePatience + 1e-8 < LANE.patience) || (m.roadScan ?? 0) > 0) return;
-    m.roadScan = 0.5;
-    const layout = this.directionalLanes(m.line);
-    const lane = Math.max(
-      0,
-      Math.min(layout.count - 1, Math.floor((m.chosenLane ?? m.lane) * layout.count)),
-    );
-    const bound = Math.max(m.speed, m.v ?? m.speed) / this.perMeter;
-    const limits = steerLimits(m.vehicle, bound);
-    for (const candidate of [lane - 1, lane + 1]) {
-      if (candidate < 0 || candidate >= layout.count) continue;
-      const preference = (candidate + 0.5) / layout.count;
-      const target = this.laneTargetOffset(m, preference);
-      if (
-        this.roadProtectedRoom(m, table) + 1e-8 <
-          LANE.clear + steerLength(target - this.offsetOf(m), 0, limits) ||
-        !this.roadGapSafe(m, target) ||
-        !this.roomToSteerOut(m, leader, target)
-      )
-        continue;
+    const waited = (m.lanePatience ?? 0) + LANE.every;
+    m.lanePatience = waited;
+    m.laneSignal = reachable[0]!.to < lane ? 'left' : 'right';
+    const j = this.followLeaders[index]!,
+      leader = j >= 0 && this.movers[j]!.line === m.line ? this.movers[j]! : undefined;
+    // Pulling out takes road, so there is no waiting for someone who stands.
+    const stands = leader && Math.abs(leader.v ?? leader.speed) < LANE.rolling * this.perMeter;
+    if (!stands && waited + 1e-8 < lanePatience(m.vehicle)) return;
+    for (const { to, preference, target } of reachable) {
+      const clears = leader && this.clearsLeader(m, leader, target);
+      if (leader && !clears && this.sharesWay(m, leader, target)) continue;
+      if (!this.roadGapSafe(m, target, false, clears ? leader : undefined)) continue;
       m.maneuver = { kind: 'lane', target: preference };
-      m.laneSignal = candidate < lane ? 'left' : 'right';
+      m.laneSignal = to < lane ? 'left' : 'right';
       m.lanePatience = undefined;
       return;
     }
+  }
+  /** Road to keep behind someone who stands at the curb, to get round them in the next lane, m. */
+  private standOff(m: Mover, leader: Mover, table: JunctionTable): number {
+    if (m.line !== leader.line || m.dir !== leader.dir || m.maneuver || !hasTurnSignals(m.vehicle))
+      return 0;
+    const { count } = this.directionalLanes(m.line),
+      lane = laneIndex(m.chosenLane ?? m.lane, count);
+    if (count < 2 || lane === 0) return 0;
+    const out = this.steerOutLength(m, leader, this.laneTargetOffset(m, (lane - 0.5) / count));
+    return this.laneRoom(m, table) > out + LANE.clear ? out + 0.5 : 0;
+  }
+  /** Speed to reckon a lane change with, m/s: whoever crawls picks up some on the way. */
+  private lanePace(m: Mover): number {
+    return Math.max((m.v ?? m.speed) / this.perMeter, LANE.pace);
+  }
+  /** Whether a vehicle ahead is in the way of one that moves over to `target`. */
+  private sharesWay(m: Mover, other: Mover, target: number): boolean {
+    const at = this.offsetOf(m),
+      there = this.offsetOf(other);
+    return (
+      Math.max(Math.min(at, target) - there, there - Math.max(at, target)) <
+      (VEHICLES[m.vehicle!].width + VEHICLES[other.vehicle!].width) / 2 + FOLLOW.roadGap
+    );
+  }
+
+  /** Once under way a lane change is finished, unless that is unsafe, or going back is shorter. */
+  private continueLane(m: Mover, state: RoadManeuver, table: JunctionTable) {
+    const at = this.offsetOf(m),
+      preference = m.chosenLane ?? m.lane,
+      goal = this.laneTargetOffset(m, preference);
+    if (!state.returning || (state.kind === 'lane' && state.target !== preference)) {
+      const target = this.maneuverOffset(m),
+        limits = steerLimits(m.vehicle, (m.v ?? m.speed) / this.perMeter);
+      const across =
+        Math.abs(target - at) <= Math.abs(goal - at) ||
+        steerLength(target - at, m.latYaw ?? 0, limits) <= this.laneRoom(m, table);
+      if (across && this.roadGapSafe(m, target, true)) {
+        if (state.returning) {
+          m.maneuver = { ...state, returning: undefined };
+          if (Math.abs(target - at) > 0.01) m.laneSignal = target < at ? 'left' : 'right';
+        }
+        return;
+      }
+    }
+    if (this.roadGapSafe(m, goal, true)) {
+      m.maneuver = { ...state, kind: 'return', target: preference, returning: true };
+      // Settling may cross the lane's middle by a hair; that is no reason to signal back.
+      if (Math.abs(goal - at) > 0.01) m.laneSignal = goal < at ? 'left' : 'right';
+    } else if (state.kind === 'return' || !state.returning)
+      m.maneuver = { ...state, kind: 'lane', returning: true };
   }
 
   /**
@@ -7236,6 +7396,19 @@ export class TileLife {
    */
   private pinned(m: Mover): boolean {
     return !!m.maneuver && (m.guardWait ?? 0) >= LANE.yieldAfter;
+  }
+
+  /** Room beside itself that a long vehicle's tail takes in a bend it is about to go round, m. */
+  private tailSwing(m: Mover): number {
+    const { length } = VEHICLES[m.vehicle!];
+    if (length < LANE.long || m.kind !== 'vehicle' || this.directionalLanes(m.line).count < 2)
+      return 0;
+    const vertex = m.from + m.dir,
+      left = this.segment(m.from, vertex) - m.d;
+    return left <= (length + FOLLOW.laneAheadM) * this.perMeter &&
+      this.cornerWithin(m, vertex, left)
+      ? length * LANE.swing
+      : 0;
   }
 
   private mergingOverlap(
@@ -7407,14 +7580,30 @@ export class TileLife {
         headway += extraHeadway(m);
       }
       // To pull out past someone, a driver closes up, and behind one who stands it leaves room to.
+      // Whoever is on the way out from behind it needn't fall back first, and whoever wants to be
+      // keeps the road that takes.
+      const pullsOut =
+        m.maneuver?.kind === 'lane' &&
+        !m.maneuver.returning &&
+        Math.abs(futureOffset(i) - offsets[j]!) >=
+          (spec.width + leaderSpec.width) / 2 + FOLLOW.roadGap;
       const closes = this.passing.closesUp(m, leader);
-      if (closes) {
+      if (pullsOut || closes) {
         targetGap = FOLLOW.minGap;
-        headway = PASSING.headway;
-      } else targetGap = Math.max(targetGap, this.passing.hangsBack(m, leader));
+        headway = closes ? PASSING.headway : LANE.headway;
+      } else {
+        targetGap = Math.max(targetGap, this.passing.hangsBack(m, leader));
+        if (
+          m.kind === 'vehicle' &&
+          (this.scenes.held(leader) ||
+            (m.lanePatience !== undefined &&
+              Math.abs(leader.v ?? leader.speed) < LANE.rolling * pm))
+        )
+          targetGap = Math.max(targetGap, FOLLOW.minGap + this.standOff(m, leader, table));
+      }
       let clearing = false;
       // Admission reserves the physical gap; clear that box before seeking any extra room.
-      if ((wetRoad || driver) && (gap - targetGap) * pm < speeds[i]! * headway)
+      if ((wetRoad || driver) && !pullsOut && (gap - targetGap) * pm < speeds[i]! * headway)
         for (const r of table.holds(m))
           if (r.inside && r.since !== undefined) {
             targetGap = FOLLOW.minGap;
@@ -7465,6 +7654,7 @@ export class TileLife {
       return (
         Math.abs(lane - offsets[j]!) <
           width +
+            this.tailSwing(b) +
             (a.kind === 'vehicle' && b.kind === 'vehicle' ? FOLLOW.roadGap : -FOLLOW.squeeze) ||
         (curbScenes &&
           !(
@@ -8503,7 +8693,7 @@ export class TileLife {
       this.enteredExits.clear();
       if (m.kind === 'vehicle') {
         this.tickRoadTimers(m, dt);
-        this.updateLane(i, dt, table, otherRoadLimit);
+        this.updateLane(i, dt, table, intentionalHold);
         this.passing.update(i, dt, table);
       }
       // What caps its step does so along the route.
@@ -14481,13 +14671,14 @@ export class LifeWorld {
       if (ownVisit && ownVisit.state !== 'approach' && ownVisit.state !== 'return') return;
       if (otherLife.scenes.held(other) || life.scenes.held(m)) return;
       // Nobody gets into a junction before whoever is in it has left. One that waits for that
-      // junction in the way of that would wait for good, so it backs up.
+      // junction in the way of that would wait for good, so it backs up. So does one that waits for
+      // the one beside it to go round a bend first, whose tail swings into it.
       if (
         m.kind === 'vehicle' &&
         other.kind === 'vehicle' &&
-        (m.guardWait ?? 0) >= LANE.yieldAfter &&
+        ((m.guardWait ?? 0) >= LANE.yieldAfter || (m.waiting ?? 0) >= 2 * LANE.yieldAfter) &&
         Math.abs(other.v ?? other.speed) < LANE.rolling * otherLife.perMeter &&
-        this.junctions.waitsFor(other, m)
+        (this.junctions.waitsFor(other, m) || otherLife.waitsBehind(other, m))
       )
         otherLife.askBack(other);
       this.reciprocalBlockers.set(m, { other, at: this.clock });

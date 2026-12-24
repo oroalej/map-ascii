@@ -778,13 +778,17 @@ void draw(vec2 mid) {
   // The other line of a shape: of its bays or its lanes, its bars, its rails, or across it. Rails
   // are whole steps apart, so a tie always has the same room between them.
   float bay = ${float(BAY[0])} * u_perMeter, pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
-  float lane = painting == ${RoadLine.lanes} ? wide / 3.0 : solid ? wide * 0.5 : 0.0;
+  // Its lanes are as many as the traffic keeps to, each way beside a solid line, and the paint
+  // between two of them is the nearest there.
+  int lanes = ((v_code.y >> ${ROAD_CODE.lanes}) & 7) + 1;
+  float lane = (solid ? wide : 2.0 * wide) / float(lanes), across = solid ? abs(y) : y + wide;
+  float off = across - clamp(floor(across / lane + 0.5), 1.0, max(1.0, float(lanes - 1))) * lane;
   float gauge = pace * max(floor(${float(GAUGE)} * u_perMeter / pace + 0.5), 1.0);
   bool beside = shape == ${RoadShape.rail} || (street && side <= wide);
   float step_ = bars ? pitch : bay;
   int other = stroke(
-    beside ? abs(y) - (street ? lane : gauge) : bars || street ? (fract((bars ? y : s) / step_) - 0.5) * step_ : x - 0.5 * span,
-    beside ? up : bars ? n : dir);
+    beside ? (street ? off : abs(y) - gauge) : bars || street ? (fract((bars ? y : s) / step_) - 0.5) * step_ : x - 0.5 * span,
+    street && beside && !solid ? n : beside ? up : bars ? n : dir);
   if (shape == ${Mark.palay}) {
     // It keeps off the kerb beside it, and off the water.
     if (d > -0.4 * pace || made == ${Ground.water}) discard;
@@ -811,7 +815,7 @@ void draw(vec2 mid) {
       float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
       if (!solid) line = -1;
       else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2));
-      if (line < 0 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
+      if (line < 0 && lanes > 1 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
         line = other;
         paint *= 0.8;
       }
