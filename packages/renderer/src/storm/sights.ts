@@ -4,6 +4,7 @@
  * its own things, and says at every frame what of them is to be drawn.
  */
 import type { LngLatBounds } from '../life/procession';
+import type { VisibleAgent } from '../life/simulate';
 import type { Meters, skyAnchor } from '../life/sky';
 import type { WindNow } from '../life/wind';
 import type { StreetTile } from '../power/block';
@@ -32,6 +33,8 @@ export type SightScene = {
   anchor: ReturnType<typeof skyAnchor>;
   /** The streets of the whole window. */
   streets: () => readonly StreetTile[];
+  /** Everybody as they are drawn. */
+  agents: readonly VisibleAgent[];
   /** The block that has no power, if one hasn't. */
   outage?: Outage | undefined;
 };

@@ -126,7 +126,8 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
   });
   // What hangs is over the street, and under its lamps.
   for (const fixture of fixtures)
-    if (fixture.kind === 'utility-span') line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
+    if (fixture.kind === 'utility-span' && !('out' in fixture))
+      line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
   for (const fixture of seasonal)
     if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
       const { from, to, style, seed } = fixture;

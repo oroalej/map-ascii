@@ -160,7 +160,8 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
-  kind: 'carnival' | 'christmas-tree' | 'ghost';
+  /** A `generator` runs beside a building without power (storm/generators.ts). */
+  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator';
   lng: number;
   lat: number;
 };

@@ -11,11 +11,14 @@ import type { RepairCall, RepairReceipt } from '../life/line-repair';
 import type { LngLatBounds } from '../life/procession';
 import { SHOWERS, type Shower } from '../life/showers';
 import type { LampFixture, Power } from '../power';
-import { blockAround, type StreetTile } from '../power/block';
+import type { LifeTile } from '../life/simulate';
+import { blockAround } from '../power/block';
 import { orderAt } from '../power/outage';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
+import { generatorsIn } from './generators';
 import { bang, spit } from './sparks';
+import { fallen } from './wire';
 
 type LngLat = readonly [number, number];
 
@@ -39,6 +42,8 @@ export const CUTS = {
   finish: 40,
   /** Out of view for so long, it is as if nothing had been. */
   away: 40,
+  /** When it is looked for who has a generator (storm/generators.ts). */
+  sought: 1.5,
   /** How often the line spits sparks, and how often it crackles while they work on it. */
   spits: [5, 11],
   crackles: [2.5, 5],
@@ -78,7 +83,7 @@ export type Grid = {
   /** The tiles with poles, where the city draws them. */
   poles: () => readonly { utilities?: readonly UtilityRecord[] }[];
   /** The streets of the whole window. */
-  streets: () => readonly StreetTile[];
+  streets: () => readonly Pick<LifeTile, 'tile' | 'life'>[];
   stir: (touch: Touch) => void;
   /** The power went out or came back, for whoever listens; and a spark was to be heard. */
   report: (on: boolean) => void;
@@ -223,7 +228,8 @@ export class Cuts {
     const { power, streets, stir, report } = this.grid;
     this.call = this.plan = undefined;
     this.spent = Math.floor(moment / SHOWERS.slot);
-    power.cut(lamp, streets(), now, false, { at });
+    const tiles = streets();
+    power.cut(lamp, tiles, now, false, { at, wire: fallen(at, street, this.count, tiles) });
     const { id } = power.outage!;
     this.fault = {
       id,
@@ -279,7 +285,8 @@ export class Cuts {
     );
   }
 
-  private follow(fault: Fault, { time, now, lively, bounds, receipt }: StormScene) {
+  private follow(fault: Fault, scene: StormScene) {
+    const { time, now, lively, bounds, receipt } = scene;
     const { power, report } = this.grid;
     const { outage } = power;
     // It was ended with the hour, the season or the year.
@@ -299,11 +306,14 @@ export class Cuts {
     }
     this.call = time >= fault.sends && fault.alone === undefined ? fault.call : undefined;
     power.tend(crew === 'working');
-    this.spark(fault, time, crew === 'working');
+    // Looking for the buildings takes a moment, so it waits until the dark has set in.
+    if (!outage.generators && time >= fault.since + CUTS.sought)
+      power.supply(generatorsIn(outage, this.grid.streets()));
+    this.spark(fault, scene, crew === 'working');
   }
 
   /** While they are at it the sparks are theirs (drawings/agents.ts), and only heard from here. */
-  private spark(fault: Fault, time: number, working: boolean) {
+  private spark(fault: Fault, { time, now }: StormScene, working: boolean) {
     const { stir, crackled } = this.grid;
     const { crackles, spits } = CUTS;
     if (working) fault.sparks = Math.min(fault.sparks, time + crackles[1]);
@@ -311,7 +321,10 @@ export class Cuts {
     const { id, call } = fault;
     const dice = sample(id, ++fault.spat, 7);
     fault.sparks = time + between(working ? crackles : spits, dice);
-    if (!working) stir(spit(call.at, id * 64 + fault.spat));
+    if (!working) {
+      stir(spit(call.at, id * 64 + fault.spat));
+      this.grid.power.outage!.fault!.spat = now;
+    }
     crackled(call.at);
   }
 

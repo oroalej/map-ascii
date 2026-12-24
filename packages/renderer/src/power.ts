@@ -4,14 +4,24 @@
  * drawings, after the first frame. index.ts packs the lights again whenever `version` has gone up;
  * while nothing is switched it costs nothing.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { localMetricProjection, type UtilitySpan } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
+import { packBeacon } from './power/beacon';
 import { blockAround, type StreetTile } from './power/block';
+import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
 import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
 import { markOf } from './power/mark';
-import { backAfter, orderAt, outAt, OUTAGE, outNow, type Outage } from './power/outage';
+import {
+  backAfter,
+  orderAt,
+  outAt,
+  OUTAGE,
+  outNow,
+  type FallenWire,
+  type Outage,
+} from './power/outage';
 import { packOutage } from './power/pack';
 
 export type { LampFixture } from './power/lamps';
@@ -67,8 +77,24 @@ function wiredAt(fixture: StreetFixture): LngLat | undefined {
   return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 }
 
+/** Whether it is a wire that a storm has torn from its pole: the one that ran the way it now lies. */
+function hung({ from, to }: UtilitySpan, { fault, back }: Outage): boolean {
+  if (!fault?.wire || back !== undefined) return false;
+  const [east, south] = fault.wire.toward;
+  return [
+    [from.at, to.at],
+    [to.at, from.at],
+  ].some(([pole, other]) => {
+    if (!near(pole!, fault.at)) return false;
+    const [x, y] = localMetricProjection(fault.at).to(other!);
+    return x * east - y * south > 0.7 * Math.hypot(x, y);
+  });
+}
+
 /** How far the lamp of whoever mends it shines, m. */
 const WORK_LIGHT = 13;
+/** And how far that of a building with a generator, from each part of its walls. */
+const WINDOW_LIGHT = 9;
 /** A light at a line that is down, on all that is within `reach` m of it. */
 function lightAt(at: LngLat, reach: number): VisibleLamp {
   const { from } = localMetricProjection(at);
@@ -130,6 +156,7 @@ export class Power {
       step = pictures(now - since, OUTAGE.darkMs) + markOf(this.candles());
       if (back !== undefined) step += pictures(now - back, this.front(outage));
       if (fault) step += flares(now - fault.since);
+      step += turnsOf(outage, now);
     }
     for (const { since } of this.switched) step += blinks(now - since);
     return step;
@@ -214,18 +241,29 @@ export class Power {
     tiles: readonly StreetTile[],
     now: number,
     still: boolean,
-    line?: { at: LngLat },
+    line?: { at: LngLat; wire?: FallenWire },
   ) {
     this.outage = {
       id: ++this.count,
       lamp: lamp.base,
       block: blockAround({ at: lamp.base, center: lamp.roadCenter }, tiles),
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
-      ...(line && { fault: { at: line.at, since: now } }),
+      ...(line && { fault: { ...line, since: now } }),
     };
     this.until = line ? Infinity : now + LASTS_MS;
     this.candlesFrom = still ? -Infinity : now;
     this.changed(now);
+  }
+  /** What in the block has light of its own by and by. */
+  supply(generators: readonly Generator[]) {
+    if (this.outage) this.outage.generators = generators;
+  }
+  /** Where one of them runs just now, for sound. */
+  running(): { kind: 'generator'; lng: number; lat: number }[] {
+    const { outage, now } = this;
+    return (outage?.generators ?? [])
+      .filter((generator) => runs(generator, outage!, now))
+      .map(({ at: [lng, lat] }) => ({ kind: 'generator', lng, lat }));
   }
   /** Whether the crew is at the line just now. */
   tend(works: boolean) {
@@ -268,7 +306,7 @@ export class Power {
       const wired = !lamp.own && lamp.state !== LampState.candle;
       const order = outage && wired ? orderAt(outage.block, at) : 0;
       if (order) {
-        if (outNow(outage!, order, now)) return [];
+        if (outNow(outage!, order, now)) return outAt(outage!, at, now) ? [] : [lamp];
         // Each comes on by blinking.
         const { back, block } = outage!;
         if (back !== undefined && blinksDark(now - back - backAfter(block, order))) return [];
@@ -279,9 +317,18 @@ export class Power {
       if (!switched.on || blinksDark(now - switched.since)) return [];
       return [{ ...lamp, state: LampState.working }];
     });
+    for (const generator of outage?.generators ?? [])
+      if (lights(generator, outage!, now))
+        for (const at of generator.glow)
+          burning.push({ ...lightAt(at, WINDOW_LIGHT), state: LampState.shop });
     const fault = outage?.fault;
-    if (fault?.tended) burning.push(lightAt(fault.at, WORK_LIGHT));
-    else if (fault && flares(now - fault.since) % 2 === 0)
+    if (fault?.tended) {
+      // The pole, and the street beside it, where the truck is.
+      const { from } = localMetricProjection(fault.at);
+      const middle = fault.wire?.way.slice(0, 1) ?? [];
+      for (const [east, south] of [[0, 0], ...middle] as const)
+        burning.push(lightAt(from([east, -south]), WORK_LIGHT));
+    } else if (fault && flares(now - fault.since) % 2 === 0)
       burning.push(lightAt(fault.at, FLARE.reach));
     return burning;
   }
@@ -297,6 +344,8 @@ export class Power {
     const dark = new Set<number>();
     fixtures.forEach((fixture, i) => {
       const at = outage && wiredAt(fixture);
+      // The wire that is down no longer hangs there.
+      if (fixture.kind === 'utility-span' && outage && hung(fixture.span, outage)) dark.add(i);
       if (
         fixture.kind === 'streetlight'
           ? !this.burns(fixture.base)
@@ -329,6 +378,10 @@ export class Power {
 
   /** The brownout on the light texture (power/pack.ts), last of all. */
   readonly mark = (texels: Uint8Array, grid: LightGrid) => {
-    if (this.outage) packOutage(texels, grid, this.outage, this.now, this.candles());
+    const { outage, now } = this;
+    if (!outage) return;
+    if (outage.beacon) packBeacon(texels, grid, outage.beacon);
+    packOutage(texels, grid, outage, now, this.candles());
+    packGenerators(texels, grid, outage, now);
   };
 }

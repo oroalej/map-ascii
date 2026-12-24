@@ -1,8 +1,10 @@
 import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
 import { LampState, type VisibleLamp } from './life/lights';
 import { Power, type LampFixture } from './power';
+import type { Generator } from './power/generators';
 import { BLINK_MS } from './power/lamps';
 import { OUTAGE } from './power/outage';
 
@@ -268,6 +270,49 @@ describe('a line that a storm brings down', () => {
     expect([power.version - version, flash()]).toMatchObject([1, [{ lng: at(6)[0], own: true }]]);
     power.tend(false);
     expect(flash()).toEqual([]);
+  });
+
+  it('takes down the wire that ran the way it lies, and no other', () => {
+    const span = (from: number, to: number) =>
+      ({ kind: 'utility-span', span: { from: { at: at(from) }, to: { at: at(to) } } }) as unknown as StreetFixture; // prettier-ignore
+    const wires = [span(6, 36), span(-24, 6), span(36, 66)];
+    const wire = { toward: [1, 0], way: [[0, 4], [1, 4]], length: 10, street: 4 } as const; // prettier-ignore
+    power.cut(post(0), [], start, false, { at: at(6), wire });
+    const shown = () => power.fixtures(wires).map((fixture) => !('out' in fixture));
+    expect(shown()).toEqual([false, true, true]);
+    power.repaired(start + 5000, false);
+    expect(shown()).toEqual([true, true, true]);
+  });
+
+  it('leaves light where a generator runs, and a new picture for each time it falters', () => {
+    cut();
+    const { x, y } = { x: project(...at(0), 0)[0], y: project(...at(0), 0)[1] };
+    const meter = project(...at(1), 0)[0] - x;
+    const [west, east, reach] = [x - 5 * meter, x + 5 * meter, 5 * meter];
+    const ring = [[west, y - reach], [east, y - reach], [east, y + reach], [west, y + reach]].map(([x, y]) => ({ x: x!, y: y! })); // prettier-ignore
+    const generator: Generator = {
+      at: at(8),
+      out: [1, 0],
+      middle: at(0),
+      glow: [at(0)],
+      rings: [ring],
+      box: [west, y - reach, east, y + reach],
+      // Once the last candle is lit.
+      starts: 9000,
+      seed: 1,
+    };
+    power.supply([generator]);
+    const shop = (east: number) => burns(east, { state: LampState.shop }) - flash().length;
+    power.tick(start + 8900, false);
+    expect([shop(0), shop(20), flash().length, power.running()]).toEqual([0, 0, 0, []]);
+    const { version } = power;
+    const { pictures } = watch(0, start + 9000, start + 12_000);
+    expect([pictures, power.version - version]).toEqual([5, 5]);
+    expect([shop(0), shop(20)]).toEqual([1, 0]);
+    expect(flash()).toMatchObject([{ lng: at(0)[0], state: LampState.shop, own: true }]);
+    expect(power.running()).toMatchObject([{ kind: 'generator', lng: at(8)[0] }]);
+    power.repaired(start + 20_000, false);
+    expect(power.running()).toEqual([]);
   });
 
   it('is no matter for a crew when a visitor blew the fuse', () => {
