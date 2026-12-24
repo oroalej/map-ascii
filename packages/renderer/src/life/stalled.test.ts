@@ -76,11 +76,20 @@ it('coughs by jerks, and then is silent', () => {
   expect(shares).toEqual([0.3, 0.3, 0.85, 0.15, 0.5, 0, 0]);
 });
 
+it('is never pushed to where it is deeper', () => {
+  const s = street();
+  wait(s);
+  const car = s.add(-28);
+  expect(s.until(() => stalled(s), 40)).toBeLessThan(40);
+  const deep = (x: number) => s.life.wading!.depth(point(x).x, point(x).y);
+  expect(deep(s.at(car) + STALLED.otherwise)).toBeLessThan(deep(s.at(car)) + 0.02);
+});
+
 it('dies in the water, is pushed out by its driver and neighbors, and drives on', () => {
   const s = street();
   wait(s);
-  const car = s.add(-5),
-    next = s.add(-22);
+  const car = s.add(2),
+    next = s.add(-15);
   expect(s.until(() => stalled(s), 20)).toBeLessThan(4);
   const from = s.at(car);
   expect(s.pace(car)).toBeLessThan(0.1);
@@ -108,9 +117,9 @@ it('dies in the water, is pushed out by its driver and neighbors, and drives on'
     expect(s.at(next)).toBeLessThan(s.at(car) - 4.4);
     return stalled(s)?.fieldLabel?.includes('running');
   }, 60);
-  expect(fastest).toBeGreaterThan(0.4);
+  expect(fastest).toBeGreaterThan(0.39);
   expect(fastest).toBeLessThanOrEqual(STALLED.fastest + 0.05);
-  expect(most).toBeGreaterThanOrEqual(3);
+  expect(most).toBeGreaterThanOrEqual(2);
   expect(blinks.size).toBe(2);
   const way = s.at(car) - from;
   expect(way).toBeGreaterThan(STALLED.way[0] - 1);

@@ -261,8 +261,13 @@ export class StalledCars {
         const depth = wading.depth(mover.x, mover.y);
         if (depth < STALLED.deep[0] || depth > STALLED.deep[1]) continue;
         const { shore, room } = wading.ahead(mover, STALLED.shallow, most, STALLED.clear);
-        if (shore === undefined && this.clock < this.next! + STALLED.want) continue;
         const way = Math.max(least, shore ?? STALLED.otherwise);
+        if (shore === undefined) {
+          if (this.clock < this.next! + STALLED.want) continue;
+          // Nobody pushes it to where the water is even deeper.
+          const { x, y } = beside(poseOf(life, mover), way, 0);
+          if (wading.depth(x * perMeter, y * perMeter) > depth) continue;
+        }
         // Where they push it nobody has to turn.
         if (room < way + STALLED.clear || !this.world.free(life, mover)) continue;
         const cost = Math.abs(way - 12) + (mover.vehicle === 'car' ? 0 : 5);
