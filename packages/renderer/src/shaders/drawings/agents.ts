@@ -9,14 +9,17 @@ import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
+import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { cloudyGlsl, SHADED } from './clouds';
+import { miredGlsl } from './mire';
 import { feetGlsl } from './shade';
 import { bits, HIGH, shownGlsl, subAt } from './shown';
+import { UNDER, wetGlsl } from './streets';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -31,14 +34,19 @@ export const Flag = {
   bare: 1 << 18,
   /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
   high: HIGH,
-  /** It is flat on the ground, and in the shade as the ground is. */
+  /** It is flat on the ground, and in the shade and under water as the ground is. */
   lies: 1 << 20,
+  /** It is beside the street, where the ground is higher; if it only stands there, its pit fills up all the same. */
+  beside: 1 << 22,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
    */
   beacon: 14,
 } as const;
+
+/** How bright the water and the mud in a pit are, next to those round it. */
+const PIT = 0.6;
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -107,6 +115,7 @@ const float cloudShade = 1.0;
 const float u_moon = 0.5;
 uniform sampler2D u_ground;    // the picks of what stands still
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
+uniform float u_kerb;          // how much higher the ground beside the streets is, m
 flat in ivec2 v_from;
 flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
 flat in ivec4 v_hidden;
@@ -119,7 +128,7 @@ flat in float v_clouded;
 ${shownGlsl}
 ${feetGlsl}
 ${ambientGlsl}
-${cellHashGlsl}
+${wetGlsl}${mireGlsl}${miredGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
@@ -151,6 +160,18 @@ void main() {
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
     if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
+  }
+  // What lies on the ground is under water and mud with it, character by character (streets.ts).
+  bool beside = (v_flags & ${Flag.beside}) != 0, bottom = role == ${Role.faint};
+  if (lies || (beside && bottom)) {
+    vec2 deep = floodAt(metersAt(at)) - (beside ? u_kerb : 0.0);
+    if (deep.x > ${UNDER.covers} || mired(deep.y, spot())) {
+      if (!bottom) discard;
+      // A pit is full of it: that is deeper there, and so it is darker.
+      vec4 full = texelFetch(u_ground, ground, 0);
+      o_pick = vec4(full.rgb * ${PIT}, full.a);
+      return;
+    }
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.

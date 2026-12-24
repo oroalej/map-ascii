@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { FITS, JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
+import { FITS, isFar, JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -20,6 +20,7 @@ import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../
 import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { FallenBranch } from '../life/branches';
+import { FLOOD, floodUniforms } from '../life/flood';
 import { BOOM } from '../life/line-repair';
 import type { RescueLook } from '../life/rescue-boat';
 import type { VisibleAgent } from '../life/simulate';
@@ -1688,6 +1689,7 @@ function layOut(
     if (wide > 2.85 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
     if (kind === 'patch' || kind === 'lot' || kind === 'pit') flags |= Flag.lies;
+    if (kind === 'lot' || stage === 'pit') flags |= Flag.beside;
     if (kind === 'crane') {
       crane(thing, x, y);
       return;
@@ -2491,6 +2493,16 @@ export const layMoving: Drawing = (gl, programs, targets, frame) => {
   casters.drop(laid.gone);
 };
 
+/**
+ * The water and the mud over what lies on the ground. From afar only the streets are under water, and
+ * no mud is drawn (streets.ts `drawFarStreets`).
+ */
+function waterUniforms({ weather: { flood }, view }: DrawingFrame) {
+  const far = isFar(view.camera);
+  const shown = far && flood ? { ...flood, mire: undefined } : flood;
+  return { ...floodUniforms(shown), u_kerb: far ? 9 : FLOOD.kerb };
+}
+
 /** Whoever moves, under the trees, and the birds over them. */
 export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const info = linkAgents(gl, programs);
@@ -2553,6 +2565,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_rain: frame.weather.rain,
         ...showerUniforms(frame),
         ...cloudUniforms(frame),
+        ...waterUniforms(frame),
         ...feetUniforms(frame, sheet.texture),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,

@@ -19,13 +19,16 @@ import type { VisibleAgent } from '../life/simulate';
 import { ROUND } from '../life/garbage-round';
 import { REPAIR } from '../life/road-repair';
 import type { StreetWork, WorksThing } from '../life/street-works';
+import { FLOOD } from '../life/flood';
 import type { LifeSurfaceFrame } from '../life/surface-visibility';
 import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { miredGlsl } from '../shaders/drawings/mire';
 import { DIM, FROM, shadeVertex } from '../shaders/drawings/shade';
 import { COVER, shownGlsl } from '../shaders/drawings/shown';
+import { markFragment, UNDER } from '../shaders/drawings/streets';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { Fowl } from '../touch/brood';
@@ -2478,6 +2481,46 @@ it('has whatever is flat on the ground lie in the shade as the ground does', () 
   // Also where it is drawn on the sheet apart, on which its characters have other places.
   expect(agentFragment()).toMatch(/ivec2 ground = [^;]*v_place[^;]*;\s*if \(lies && inShade\(ground\)\) discard/); // prettier-ignore
   expect(DIM).toBeLessThan(FROM);
+});
+
+/** Something of the street works, and what its program was given to draw it. */
+const atWork = (works: Partial<WorksThing>, more: Partial<DrawingFrame> = {}, zoom = 21) => {
+  const all = draw(
+    frameOf(
+      [agent(0, 0, { prop: 'works', works: { kind: 'pit', length: 4, width: 2, ...works } })],
+      { camera: { ...camera, zoom } },
+      more,
+    ),
+  );
+  return { all, given: vi.mocked(setChangedUniforms).mock.lastCall![1] };
+};
+
+it('puts what lies on the ground under water and mud as the paint is, with the kerb beside a street', () => {
+  const beside = (works: Partial<WorksThing>) => atWork(works).all.map(({ flags }) => !!(flags & Flag.beside)); // prettier-ignore
+  expect([beside({ kind: 'pit' }), beside({ kind: 'patch' })]).toEqual([[false], [false]]);
+  expect([beside({ kind: 'lot' }), beside({ kind: 'building', stage: 'pit' })]).toEqual([[true], [true]]); // prettier-ignore
+  expect(beside({ kind: 'building', stage: 'slab', high: 6.4 })).toEqual([false]);
+
+  const flood = { level: 0.75, lowlands: [{ at: [100, 200] as const, radius: 300 }], mire: { peak: 0.9, age: 40 } }; // prettier-ignore
+  const wet = { weather: { rain: 1, wind: null, flood } } as unknown as Partial<DrawingFrame>;
+  expect(atWork({}).given).toMatchObject({ u_flood: 0, u_mire: [0, 0] });
+  expect(atWork({}, wet).given).toMatchObject({ u_flood: 0.75, u_mire: [0.9, 40], u_lowlandCount: 1, u_kerb: FLOOD.kerb }); // prettier-ignore
+  // From afar the map has water in its streets only, and no mud.
+  const far = atWork({ kind: 'patch' }, wet, 16.8).given;
+  expect(far).toMatchObject({ u_flood: 0.75, u_mire: [0, 0] });
+  expect(far.u_kerb).toBeGreaterThan(FLOOD.deepest);
+
+  // By the rules of the paint, and looked up once.
+  const source = agentFragment();
+  for (const one of [source, markFragment]) expect(one).toContain(miredGlsl);
+  expect(source.match(/(?<!vec2 )floodAt\(/g)).toHaveLength(1);
+  expect(source).toContain(`if (deep.x > ${UNDER.covers} || mired(deep.y, spot()))`);
+});
+
+it('asks for nothing in its shaders that it is not given', () => {
+  const { given } = atWork({});
+  const asked = [...`${agentVertex}\n${agentFragment()}`.matchAll(/^uniform \w+ (\w+)/gm)];
+  expect(asked.map(([, name]) => name!).filter((name) => !(name in given))).toEqual([]);
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

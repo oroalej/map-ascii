@@ -32,7 +32,7 @@ import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
-import { COVERED, miryGlsl } from './mire';
+import { miredGlsl, miryGlsl } from './mire';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
 export const Ground = {
@@ -86,8 +86,8 @@ const MUD = {
   sky: 'vec3(0.74, 0.82, 0.9)',
   line: 'vec3(1.0, 0.84, 0.62)',
 } as const;
-/** The hashes and the noise all three need for it, and where on the ground a place is. */
-const wetGlsl = /* glsl */ `
+/** The hashes and the noise that all who ask for it need (agents.ts too), and where on the ground a place is. */
+export const wetGlsl = /* glsl */ `
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
 uniform vec2 u_meterStep;
 ${cellHashGlsl}
@@ -799,6 +799,7 @@ export const markFragment = letters(
   drawingGlsl +
     placeGlsl +
     floodedGlsl +
+    miredGlsl +
     'uniform sampler2D u_fixtures;' +
     signalPoolGlsl +
     /* glsl */ `
@@ -845,7 +846,7 @@ void draw(vec2 mid) {
   // Nor is there of what is painted or lies on it, under water.
   if ((shape <= ${RoadShape.arrow} || shape == ${Mark.path}) && floodOn(mid, made, d) > ${float(UNDER.covers)}) discard;
   // Mud covers it where it is thick.
-  if (stood > 0.0 && mireAt(stood).x > mix(${COVERED.map(float).join(', ')}, float(cellHash(site()) & 255u) / 255.0)) discard;
+  if (mired(stood, site())) discard;
   vec2 a = v_ends.xy, b = v_ends.zw;
   float span = length(b - a), meters = u_box.x / u_perMeter;
   vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0), n = vec2(-dir.y, dir.x);
