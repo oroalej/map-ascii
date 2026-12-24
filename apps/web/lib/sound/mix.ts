@@ -173,6 +173,11 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batChirp: 0.03,
   batFlurry: 0.2,
   batScold: 0.08,
+  // Nor does the river make a fuss: heavy as it is, a carabao's flop is no louder than an oar's slap.
+  wallow: 0.36,
+  snort: 0.14,
+  castNet: 0.18,
+  haul: 0.13,
   wingsFlock: 0.17,
   // Nor is work in the fields ever loud (wild.ts `CUES`): it is there for whoever comes close.
   gate: 0.17,
@@ -207,6 +212,8 @@ const SIRENS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopName>> =
   police: 'yelp',
   firetruck: 'fireSiren',
 };
+/** A carabao that bathes calls only this share as often as one at work. */
+const BATHES = 0.3;
 /** An event's people walk in a throng that is drawn around them but not simulated. */
 const THRONG = 4;
 /** Times a minute one of them at the middle of a close view calls or sounds its horn. */
@@ -324,6 +331,8 @@ function listen(
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  // Up to its back in the river it is content, and mostly heard as it flops over (wild.ts).
+  if (vehicle === 'carabao' && agent.known === 'bathers') return hear('moo', BATHES);
   // A closed crossing's barrier: the one line that is drawn however short.
   if (agent.line) {
     if (agent.line.short) hear('crossingBell');
@@ -347,7 +356,7 @@ function listen(
       hear('crowd', people);
       // Whoever stands or sits keeps both feet still.
       const walking = agent.people?.filter((look) => look.flap !== 0).length ?? 0;
-      if (walking) hear('steps', walking);
+      if (walking && !agent.aboard) hear('steps', walking);
     }
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
@@ -362,8 +371,11 @@ function listen(
     // Its cars come one by one, and only the first of them blows.
     if (vehicle === 'locomotive') hear('trainHorn');
   } else if (agent.bird) {
-    const call = BIRD_CALLS[agent.bird.species];
-    if (call) hear(call);
+    const { species } = agent.bird;
+    // The pigeons of a plaza, which nobody can inspect, are heard as they coo (wild.ts `Cues`).
+    const cued = species === 'pigeon' && agent.drawSeed !== undefined;
+    const call = BIRD_CALLS[species];
+    if (call && !cued) hear(call);
     if (call === 'quack') hear('gabble');
   } else if (vehicle && !agent.parked) {
     const siren = agent.beacon && SIRENS[vehicle];
