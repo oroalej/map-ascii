@@ -1083,6 +1083,8 @@ const WHISTLES: readonly Whistle[] = [
       [0.6, 0.72],
     ],
   },
+  // A flagger: one short blast (crews.ts).
+  { note: 2050, pea: 30, blasts: [[0.01, 0.36]] },
 ];
 
 export const PLACE_SHOTS = {
@@ -1199,7 +1201,7 @@ export const PLACE_SHOTS = {
   // A whistle: the pea circling inside shakes the note.
   whistle(rand, take) {
     const { note, pea, blasts } = nth(WHISTLES, take);
-    const out = buffer(nth([1.6, 0.95, 1.6], take));
+    const out = buffer(nth([1.6, 0.95, 1.6, 0.7], take));
     const air = filter(noise(16384, rand), 'band', 3000, 1.2);
     for (const [time, seconds] of blasts) {
       const turns = Math.round(seconds * pea);
