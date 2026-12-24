@@ -1,9 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
-import { letter } from '../shaders/drawings';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
-import { artStamp, Role } from './stamps';
+import { artStamp, isBlinker, lamped, Role } from './stamps';
 
 const box = [7, 12] as const;
 const slots = [40, 20] as const;
@@ -84,12 +83,16 @@ it('has the blinker of a vehicle give way to whoever is beside it, never the oth
   ]);
   const cells = stamp.cells.slice();
   const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
-  [cells[blinker], cells[blinker + 1]] = [letter('*'), Role.signal];
+  cells[blinker + 1] = Role.signal;
   const blinks = (y: number) =>
     seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
   // Its blinker is where the other one is, or just clear of it.
   expect(blinks(40 + box[1])).toEqual([3, 6]);
   expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
+  // The ones a turning vehicle really has are told apart from the rest of it.
+  const lit = lamped(stamp, 0, box[1] / box[0], { left: true, right: true });
+  const count = lit.cells.length / 2;
+  expect(Array.from({ length: count }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
 });
 
 it('has smoke hide as many characters as it has, however a train lies under it', () => {

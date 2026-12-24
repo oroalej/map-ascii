@@ -11,9 +11,8 @@
 import { createTexture, type GL } from '../gpu';
 import type { VisibleAgent } from '../life/simulate';
 import { optionalProgram, type LinkQueue } from '../optional-programs';
-import { letter } from '../shaders/drawings';
 import { glideFragment, glideVertex, SLACK } from '../shaders/drawings/glide';
-import { Role, type Stamp } from './stamps';
+import { isBlinker, Role, type Stamp } from './stamps';
 
 /** Who glides. The rest step from one character of the ground to the next. */
 export const GLIDES = {
@@ -66,8 +65,6 @@ const MARGIN = 1 << 30;
 let into = new Float64Array(512);
 /** What `hide` found: a byte a character of those that somebody is in front of. */
 let hidden = new Uint8Array(4 * TRAY);
-/** What a blinker beside a vehicle is drawn with (stamps.ts `lamped`). */
-const BLINKER = letter('*');
 /**
  * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/swallows.ts), a star round
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
@@ -163,7 +160,7 @@ export function hide(
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
       // A blinker beside someone gives way to all, also to those behind them.
-      if (role === Role.signal && cells[at * 2] === BLINKER) {
+      if (isBlinker(stamp, at)) {
         if (!stands) blinkers.push(one, at, c, r);
       } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
         put(one, at);

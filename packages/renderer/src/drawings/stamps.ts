@@ -600,6 +600,10 @@ export type Lamps = {
   brake?: boolean;
   flash?: boolean;
 };
+/** What a blinker beside a vehicle is drawn with, and whether a character of a stamp is one. */
+const BLINKER = 42;
+export const isBlinker = ({ cells }: Stamp, at: number) =>
+  cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
