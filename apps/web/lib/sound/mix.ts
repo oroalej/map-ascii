@@ -634,7 +634,8 @@ export function loopLevels(
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
   }
   for (const [name, { level, pan, near: close, rate }] of festiveLoops(s))
-    set(name, near * level, pan, close, rate);
+    // One hymn at a time: those in the boats wait while the crowd on the banks sings.
+    if (name !== 'boatHymn' || turn !== 'devotees') set(name, near * level, pan, close, rate);
   return out;
 }
 
