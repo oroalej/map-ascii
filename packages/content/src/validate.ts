@@ -309,13 +309,24 @@ export async function loadCityPacks(
         });
     });
     const seasons = new Set(city.life?.seasons?.map((season) => season.id));
-    for (const { id, conditions } of dialogue?.exchanges ?? [])
+    for (const { id, conditions } of dialogue?.exchanges ?? []) {
       for (const season of conditions?.seasons ?? [])
         if (!seasons.has(season))
           errors.push({
             file: toFile(dialoguePath),
             message: `${id}: no season "${season}" in this city`,
           });
+      if (conditions?.clouds && !city.climate?.mountain)
+        errors.push({
+          file: toFile(dialoguePath),
+          message: `${id}: clouds need a mountain (climate.mountain) in this city`,
+        });
+      if (conditions?.mountainRain && !city.climate?.mountain?.rain)
+        errors.push({
+          file: toFile(dialoguePath),
+          message: `${id}: mountainRain needs rain on a mountain (climate.mountain.rain) in this city`,
+        });
+    }
     const lockPath = join(dir, 'tiles.lock.json');
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)

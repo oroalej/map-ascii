@@ -2500,6 +2500,49 @@
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+    },
+    "mountain": {
+      "name": { "en": "Mount Isarog", "fil": "Bundok Isarog", "bcl": "Bukid Isarog" },
+      "altNames": [
+        "Mt. Isarog",
+        "mountain",
+        "volcano",
+        "bulkan Isarog",
+        "clouds",
+        "panganuron",
+        "ulap"
+      ],
+      "view": { "lat": 13.655, "lng": 123.3545, "zoom": 15 },
+      "foot": 150,
+      "clouds": {
+        "hours": [
+          [0, 0.44, 1150],
+          [4, 0.42, 1250],
+          [5.5, 0.38, 1300],
+          [7, 0.24, 1450],
+          [8.5, 0.15, 1550],
+          [9.5, 0.28, 1450],
+          [11, 0.55, 1150],
+          [12, 0.68, 980],
+          [14, 0.84, 780],
+          [15, 0.88, 750],
+          [17, 0.8, 760],
+          [19, 0.62, 900],
+          [21, 0.5, 1050]
+        ],
+        "months": [0.8, 0.65, 0.65, 0.65, 0.75, 0.8, 0.9, 0.8, 0.9, 1, 1, 0.95],
+        "cap": [0.25, 0.18, 0.15, 0.15, 0.15, 0.18, 0.2, 0.2, 0.2, 0.22, 0.28, 0.3]
+      },
+      "rain": {
+        "river": {
+          "name": { "en": "Naga River", "bcl": "Salog Naga" },
+          "view": { "lat": 13.6328, "lng": 123.1953, "zoom": 18 }
+        },
+        "source": "Where the water comes from: the Naga River's watershed runs from headwaters on Mt. Isarog to the Bicol River, nearly level up to Barangay Carolina and steeper from there on, and the city center floods when unusually heavy rain makes its rivers overflow. City Government of Naga, CLUP 2016-30 Ecological Profile, pp. 4-7. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; How long it takes: in the rain of 30 November 2013 the flow measured at Padre Garcia, Naga City, was highest 3 hours and 25 minutes after the rain was hardest at a gauge in Barangay Dinaga. UP DREAM Program, Flood Forecasting and Flood Hazard Mapping for Bicol River Basin, pp. 13 and 20. https://dream.upd.edu.ph/assets/Publications/UP-DREAM-River-Reports/FMC/DREAM-Flood-Forecasting-and-Flood-Hazard-Mapping-for-Bicol-River-Basin.pdf ; Its color: the water is light to murky brown. Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; Its name in Central Bikol: https://en.wikipedia.org/wiki/Naga_River",
+        "notes": "What takes hours takes seven minutes on the map: the river begins to rise 45 seconds after the clouds begin to darken. That gauge stood in the city center, not on the mountain, and that Padre Garcia is the street that crosses the Naga River above Magsaysay Bridge is read off the map. No record was found of how long rain on the slopes alone takes to reach the city, of how high such rain lifts the river at a known bridge, or of it turning browner within hours. How often it rains, how far the water goes over its banks and how brown it gets are illustrative. An ordinary spell of rain is shown, not one of the city's floods."
+      },
+      "source": "When they come: the top is clearest at first light and 'cloud usually closes the upper ridge by midday' (https://www.takeyourbackpack.com/backpacking-in-philippines/visit-mount-isarog-natural-park/); a climber from Panicuason had a clear view from the top about 06:15 and saw a 'cloud-covered western side' about 10:00 the day before (https://highlandreflections.com/2024/10/16/mt-isarog-via-panicuason-trail-1966-masl/). Where: above 1,500 m the forest is in regular dense fog (Heaney et al. 1999, Mammalian diversity on Mount Isarog, Fieldiana Zoology 95, https://archive.org/details/biostor-102836). How the share goes through the day: cloud over the mountains of Hawaii from satellite, 0.59 at 11:10, 0.71 at 13:50, 0.37 at 22:40 and 0.39 at 02:20 (Barnes et al. 2016, Journal of Climate 29). Through the year: days with rain at Daet as under showers, and the share of overcast sky over Pili (https://weatherspark.com/y/139727/Average-Weather-in-Pili-Philippines-Year-Round). How far down: 125 m for each degree between the temperature and the dew point (Lawrence 2005, Bulletin of the American Meteorological Society 86(2), https://inspectapedia.com/Environment/Dew-Point-Calculation-Lawrence.pdf), at the warmest hour of an average day: Naga's means by month, 25.5 °C and 85 % humidity in December and 27.3 °C and 78 % in April (https://fr.climate-data.org/asie/philippines/camarines-sur/naga-1886/), and above that half the difference between Pili's daily high and low (the same page of WeatherSpark).",
+      "notes": "No one has published hourly clouds for this mountain, so the shares between those hours, the months, the cap and the height people talk of them from are illustrative. The clouds at dawn are a choice that departs from the climbers: they have the top clearest at first light, while here some of the night's clouds are left then and thin out until about 08:30, before new ones gather from about nine. In the afternoon the clouds come down to about 750 m. Nobody has measured that: the rule under source gives 620 m in December to 940 m in April."
     }
   }
 }
