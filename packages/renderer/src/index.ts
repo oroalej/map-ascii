@@ -1590,7 +1590,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
-      fixtures: shownFixtures(),
+      fixtures: festive?.others(shownFixtures()) ?? shownFixtures(),
       lit: lampsShown,
       installations: season?.installations,
       species: species(),
@@ -4815,6 +4815,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
+      // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
+      if (lamp && standing() && tapFestive({ at: tap.at, lamp: true })) return;
       if (lampAnswers(lamp, feature) || !standing()) return;
       const at = performance.now();
       // A crown hides whatever is under it, and is what was clicked.

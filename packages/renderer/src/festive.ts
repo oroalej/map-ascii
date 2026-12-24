@@ -22,6 +22,7 @@ import type {
 import { undas } from './festive/undas';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
+import type { StreetFixture } from './life/fixtures';
 import { Stage, type StageView } from './scenes/stage';
 import { layStage, stageReady, stageView } from './stage-pass';
 
@@ -45,6 +46,9 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** `others`, for as long as it is asked for the same ones: what is drawn of them is kept (drawings/streets.ts). */
+  private left:
+    { of: readonly StreetFixture[]; by: number[]; others: readonly StreetFixture[] } | undefined;
   /** Which event, and which season. */
   private what: string | undefined;
 
@@ -64,6 +68,23 @@ export class Festive {
   /** Whether there is anything to draw. */
   get busy() {
     return this.on.length > 0;
+  }
+
+  /** The fixtures that are left to the map: not those that a part has on its stage already. */
+  others(fixtures: readonly StreetFixture[]): readonly StreetFixture[] {
+    const by = this.drawn ? this.on.filter((part) => part.hangs) : [];
+    if (!by.length) return fixtures;
+    const { left } = this;
+    if (
+      left?.of !== fixtures ||
+      left.by.join() !== by.map((part) => this.parts.indexOf(part)).join()
+    )
+      this.left = {
+        of: fixtures,
+        by: by.map((part) => this.parts.indexOf(part)),
+        others: fixtures.filter((fixture) => !by.some((part) => part.hangs!(fixture))),
+      };
+    return this.left!.others;
   }
 
   /** Works out the picture where it is due; whether it is another one than the last. */

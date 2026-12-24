@@ -1,0 +1,184 @@
+import type { RuntimeSeasonConfig, SeasonChristmas } from '@atlas/shared';
+import { expect, it } from 'vitest';
+import { christmas } from './christmas';
+import { hoursOf } from './christmas/hours';
+import { gatesOf } from './christmas/places';
+import { Festive } from '../festive';
+import type { StreetFixture } from '../life/fixtures';
+import { LifeBuilder, LifeLine } from '../life/geometry';
+import type { LifeTile } from '../life/simulate';
+import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
+import type { FestiveFrame, FestiveClick } from './types';
+
+const CHURCH = 'landmark/church';
+const customs: SeasonChristmas = {
+  carolers: { hours: [18 * 60, 21 * 60] },
+  dawn: { from: { month: 12, day: 16 }, to: { month: 12, day: 24 }, mass: [240, 300], landmarks: [CHURCH] }, // prettier-ignore
+  feast: { eve: { month: 12, day: 24 }, hours: [22 * 60, 90] },
+};
+const season = seasonOf('christmas', { christmas: customs });
+
+/** Two small streets 40 m apart, and a church north of the first: so many m from the corner of a tile. */
+const origin = lngLatToTile({ z: 16, x: 0, y: 0 }, ...place(0, 0));
+const tile = { z: 16, x: Math.floor(origin.x / EXTENT), y: Math.floor(origin.y / EXTENT) };
+const at = (east: number, south: number) => lngLatToTile(tile, ...place(east, south));
+const town = (): LifeTile => {
+  const life = new LifeBuilder();
+  for (const south of [30, 70]) life.line([at(2, south), at(198, south)], LifeLine.roadMinor, 6);
+  life.place(at(60, 10), 'worship', 6 / metersPerUnit(tile), true, NaN, CHURCH);
+  return { key: 'a', tile, life: life.finish() } as unknown as LifeTile;
+};
+const tiles = [town()];
+const night = (over: Partial<FestiveFrame> = {}) =>
+  frameOf({ time: 40, night: 1, minutes: 19 * 60, month: 12, day: 24, season, tiles, ...over });
+const wide = viewOf(200, 50, 1, 2);
+const click = (east: number, south: number, over: Partial<FestiveClick> = {}): FestiveClick => ({
+  at: place(east, south),
+  ...over,
+});
+
+it('finds gates on both sides of a street, at the same places from any tile zoom', () => {
+  const gates = gatesOf(tiles[0]!);
+  expect(gates.count).toBeGreaterThan(50);
+  expect(gates.count % 2).toBe(0);
+  for (let i = 0; i < gates.count; i += 2) {
+    expect([gates.right[i], gates.right[i + 1]]).toEqual([0, 1]);
+    expect(gates.row[i]).toBe(gates.row[i + 1]);
+    expect(gates.ny[i]!).toBeCloseTo(-gates.ny[i + 1]!);
+  }
+  // The end of one street doesn't go on into the next.
+  expect(gates.goes.filter((goes) => !goes)).toHaveLength(4);
+  expect(gatesOf(tiles[0]!)).toBe(gates);
+});
+
+it('knows at which hours of which days each custom is kept', () => {
+  const on = (minutes: number, day: number, over = {}) => hoursOf(night({ minutes, day, ...over }), customs); // prettier-ignore
+  expect(on(19 * 60, 10)).toMatchObject({ carols: true, dawn: undefined, feast: false });
+  expect(on(22 * 60, 10)).toMatchObject({ carols: false, feast: false });
+  expect(on(220, 16).dawn).toMatchObject({ part: 'comes' });
+  expect(on(250, 24).dawn).toMatchObject({ part: 'prays' });
+  expect(on(310, 20).dawn).toMatchObject({ part: 'leaves' });
+  expect(on(220, 25).dawn).toBeUndefined();
+  expect(on(23 * 60, 24).feast).toBe(true);
+  expect(on(30, 25).feast).toBe(true);
+  expect(on(30, 24).feast).toBe(false);
+  // Whoever picks the season on another day sees all of it at its hour.
+  expect(on(23 * 60, 3, { preview: true, month: 6 }).feast).toBe(true);
+  expect(on(250, 3, { preview: true, month: 6 }).dawn).toBeDefined();
+});
+
+it('hangs lanterns that shine by night, and only their paper by day', () => {
+  const dark = drawn(christmas(), night(), wide);
+  expect(dark.count('*')).toBeGreaterThan(30);
+  expect(Math.max(...dark.stage.light.filter((_, i) => i % 4 === 0))).toBeGreaterThan(80);
+  const day = drawn(christmas(), night({ night: 0, minutes: 720 }), wide);
+  expect(day.count('*<>')).toBeGreaterThan(5);
+  expect(Math.max(...day.stage.light.filter((_, i) => i % 4 === 0))).toBe(0);
+  // Without power none of them shines.
+  const out = drawn(christmas(), night({ dark: () => true, minutes: 23 * 60, day: 10 }), wide);
+  expect(Math.max(...out.stage.light.filter((_, i) => i % 4 === 0))).toBeLessThan(130);
+});
+
+it('is off without the custom in the pack, and from afar', () => {
+  const part = christmas();
+  expect(part.on(night())).toBe(true);
+  expect(part.on(night({ season: seasonOf('undas') as RuntimeSeasonConfig }))).toBe(false);
+  expect(part.on(night({ zoom: 14 }))).toBe(false);
+  expect(part.sounds!(night({ zoom: 14 }))).toEqual([]);
+});
+
+const tree = (id = 'tree') =>
+  ({
+    kind: 'season-installation',
+    record: { kind: 'christmas-tree', id, at: place(100, 50), radius_m: 5, seed: 7 },
+  }) as unknown as StreetFixture;
+
+it('runs the light up a tree that is clicked, and lets sparks fly from its star', () => {
+  const part = christmas();
+  const frame = (time: number) => night({ time, fixtures: [tree()] });
+  const around = (time: number) => {
+    const { lines } = drawn(part, frame(time), wide);
+    return lines.slice(12, 38).join('').replace(/[ .]/g, '').length;
+  };
+  around(40);
+  expect(part.seen!(frame(40))).toContain('christmas-tree');
+  expect(part.tap!(click(101, 51), frame(40))).toBe('christmas-tree');
+  expect(around(42.2)).toBeGreaterThan(around(60) + 15);
+});
+
+it('sends light through the street from a lantern that is clicked, one after the other', () => {
+  const part = christmas();
+  const lantern = { kind: 'season-lantern', lamp: { forward: place(20, 60), seed: 3 } } as unknown as StreetFixture; // prettier-ignore
+  const frame = (time: number) => night({ time, minutes: 22 * 60, day: 10, fixtures: [lantern] });
+  const lit = (time: number, from: number) => {
+    const { stage } = drawn(part, frame(time), wide);
+    let all = 0;
+    for (let i = 0; i < stage.light.length; i += 4) if ((i / 4) % 200 >= from && (i / 4) % 200 < from + 40) all += stage.light[i]!; // prettier-ignore
+    return all;
+  };
+  const before = [lit(40, 0), lit(40, 80)] as const;
+  expect(part.tap!(click(20, 60), frame(40))).toBe('parol');
+  expect(lit(40.8, 0)).toBeGreaterThan(before[0] * 1.1);
+  expect(lit(40.8, 80)).toBeLessThan(before[1] * 1.1);
+  expect(lit(44.5, 80)).toBeGreaterThan(before[1] * 1.1);
+});
+
+it('has a lamp keep its switch where no lantern hangs beside it', () => {
+  const part = christmas();
+  drawn(part, night(), wide);
+  expect(part.tap!(click(100, 50, { lamp: true }), night())).toBeUndefined();
+});
+
+it('lights a house where somebody knocks, and calls carolers to its gate', () => {
+  const part = christmas();
+  const frame = (time: number) => night({ time, minutes: 23 * 60, day: 10 });
+  drawn(part, frame(40), wide);
+  expect(part.seen!(frame(40))).not.toContain('carolers');
+  // The knock itself answers too.
+  expect(part.tap!(click(100, 20, { ground: 'building' }), frame(40))).toBeUndefined();
+  expect(part.sounds!(frame(40.2)).filter(({ of }) => of === 'house-parol')).toHaveLength(1);
+  drawn(part, frame(48), wide);
+  expect(part.seen!(frame(48))).toContain('carolers');
+  expect(part.sounds!(frame(48)).map(({ of }) => of)).not.toContain('house-parol');
+  drawn(part, frame(80), wide);
+  expect(part.seen!(frame(80))).not.toContain('carolers');
+});
+
+it('has the faithful come with lights before dawn, and stalls with steam that a click stirs up', () => {
+  const part = christmas();
+  const dawn = (time: number) => night({ time, minutes: 235, day: 20 });
+  const steam = (time: number) => drawn(part, dawn(time), wide).count("~'");
+  const calm = steam(40);
+  const seen = part.seen!(dawn(40));
+  expect(seen).toEqual(expect.arrayContaining(['dawn-mass', 'rice-cakes', 'crib']));
+  expect(part.sounds!(dawn(40)).map(({ of }) => of)).toContain('dawn-bell');
+  const stalls: number[] = [];
+  for (let east = 40; east < 80; east += 1) if (part.tap!(click(east, 24.4), dawn(40)) === 'rice-cakes') stalls.push(east); // prettier-ignore
+  expect(stalls.length).toBeGreaterThan(3);
+  expect(steam(41)).toBeGreaterThan(calm + 4);
+});
+
+it("lays the families' tables on Christmas Eve", () => {
+  const part = christmas();
+  drawn(part, night({ minutes: 23 * 60 }), wide);
+  expect(part.seen!(night())).toContain('christmas-feast');
+  drawn(part, night({ minutes: 23 * 60, day: 23 }), wide);
+  expect(part.seen!(night())).not.toContain('christmas-feast');
+});
+
+it('leaves to the map only what it has not hung up itself', () => {
+  const festive = new Festive([christmas]);
+  const lamp = { kind: 'streetlight' } as unknown as StreetFixture;
+  const fixtures = [lamp, tree()];
+  // Nothing is on the stage yet.
+  festive.update(night({ fixtures }));
+  expect(festive.others(fixtures)).toBe(fixtures);
+  festive.compose(wide);
+  const others = festive.others(fixtures);
+  expect(others).toEqual([lamp]);
+  festive.update(night({ fixtures, time: 41 }));
+  expect(festive.others(fixtures)).toBe(others);
+  festive.update(undefined);
+  expect(festive.others(fixtures)).toBe(fixtures);
+});
