@@ -32,7 +32,7 @@ import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
 import { WING_LOOPS } from './wings';
-import type { LoopName } from './synth';
+import type { MadeLoop } from './synth';
 
 const TAU = 2 * Math.PI;
 
@@ -85,7 +85,7 @@ function wail(
   );
 }
 
-export const LOOPS: Record<LoopName, Build> = {
+export const LOOPS: Record<MadeLoop, Build> = {
   // A whole city from far off: hundreds of engines run together into a low, slowly heaving roar.
   cityHum(rand) {
     const n = buffer(6).length;

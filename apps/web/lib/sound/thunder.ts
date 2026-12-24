@@ -11,8 +11,14 @@ export type Peal = { name: ShotName; delay: number; rate: number; level: Level; 
  * the visitor has just turned Sound on, chosen a storm or come back to the map.
  */
 const SEEN = 1;
-/** The takes of `thunder` (shots.ts), and how far away it cracks at most, or only mutters, 0-1. */
+/**
+ * The takes of `thunder` (shots.ts), and how far away it cracks at most, or only mutters, 0-1. They go
+ * round in this order, so there may be any number of each.
+ */
 const TAKES = { crack: 1, roll: 0, mutter: 2 } as const;
+const KINDS = Object.keys(TAKES).length;
+/** Of each kind there is another to each of so many strikes in a row. */
+const EACH = 3;
 const CRACKS = 0.25;
 const MUTTERS = 0.7;
 /** Dogs answer it: so many, and so long after it, s. */
@@ -46,7 +52,9 @@ export class Thunder {
             pan: 0.7 * side,
             near: 1 - 0.6 * far,
           },
-          take: far < CRACKS ? TAKES.crack : far > MUTTERS ? TAKES.mutter : TAKES.roll,
+          take:
+            (far < CRACKS ? TAKES.crack : far > MUTTERS ? TAKES.mutter : TAKES.roll) +
+            KINDS * (id % EACH),
         },
       ];
     }
