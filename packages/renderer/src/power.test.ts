@@ -2,12 +2,14 @@ import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
+import { LifeLine } from './life/geometry';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
 import { BLINK_MS } from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
-import { OUTAGE } from './power/outage';
+import { orderAt, OUTAGE } from './power/outage';
+import { gridOf, place } from './power/testing/streets';
 
 const { from } = localMetricProjection([123, 13]);
 /** So many meters to the east. */
@@ -36,6 +38,14 @@ const light = (east: number, more: Partial<VisibleLamp> = {}): VisibleLamp => {
     ...more,
   };
 };
+const signal = (east: number, seed: number) =>
+  ({
+    ...post(east),
+    kind: 'signal',
+    seed,
+    group: 'a',
+    midBlock: false,
+  }) as unknown as StreetFixture;
 const start = 10_000;
 
 let power: Power;
@@ -195,17 +205,52 @@ describe('a brownout', () => {
     expect(power.mayCut(post(150))).toBe(false);
   });
 
-  it('is gone at once and without a word when the hour or the day is another, or nobody was there', () => {
+  it('is gone at once and without a word when the hour is another, or nobody was there', () => {
     cut();
     power.end();
-    expect([burns(0), power.busy]).toEqual([1, false]);
-    cut();
-    power.dawn(1);
     expect([burns(0), power.busy]).toEqual([1, false]);
     cut();
     power.tick(start + 100, false);
     expect(power.tick(start + 60_000, false)).toBe(false);
     expect([burns(0), power.busy]).toEqual([1, false]);
+  });
+
+  it('goes on by day, and darkens nothing in the sun', () => {
+    const [x, y] = project(...at(0), 0);
+    const marked = () => {
+      const texels = new Uint8Array(4);
+      const world = [1e6, 1e6, x * 1e6, y * 1e6] as const;
+      power.mark(texels, { cols: 1, rows: 1, world } as unknown as LightGrid);
+      return texels[2]! > 0;
+    };
+    cut();
+    power.tick(start + 1000, false);
+    expect(marked()).toBe(true);
+    const { version } = power;
+    power.dawn(0.9);
+    power.dawn(1);
+    expect([marked(), power.busy, power.version - version]).toEqual([false, true, 1]);
+    power.dawn(0.5);
+    expect(marked()).toBe(true);
+    // What a storm leaves in the dark is dark by day as well.
+    power.cut(post(0), [], start + 2000, false, { at: at(6) });
+    power.tick(start + 5000, false);
+    power.dawn(1);
+    expect(marked()).toBe(true);
+  });
+
+  it('is over at a word from the menu, whatever took the power', () => {
+    expect(power.relight(start, false)).toBe(false);
+    for (const line of [undefined, { at: at(6) }]) {
+      power.cut(post(0), [], start, false, line);
+      power.tick(start + 1000, false);
+      expect(burns(0)).toBe(0);
+      expect([1, 2].map(() => power.relight(start + 1100, false))).toEqual([true, false]);
+      power.tick(start + 1200 + BLINK_MS, false);
+      expect(burns(0)).toBe(1);
+      expect(power.tick(start + 10_000, false)).toBe(false);
+      expect(power.outage).toBeUndefined();
+    }
   });
 
   it('has only its two pictures where nothing moves', () => {
@@ -228,6 +273,136 @@ describe('a brownout', () => {
     expect(power.crowd([person])).toBe(true);
     expect(power.crowd([{ ...person, lng: far[0], lat: far[1] }])).toBe(false);
     expect(power.crowd([{ ...person, kind: 'dog' }])).toBe(false);
+  });
+});
+
+describe('the traffic lights at the corners of a block', () => {
+  /** A street to the west and one to the north, whose corner has the block south and east of it. */
+  const town = [gridOf(LifeLine.roadMid, 90, 90)];
+  const spot = (east: number, south: number) => place([east - 45, south - 86]);
+  const head = (east: number, south: number, seed = 1, midBlock = false) =>
+    ({ kind: 'signal', base: spot(east, south), seed, group: 'a', midBlock }) as unknown as StreetFixture; // prettier-ignore
+  /** Eight meters from the middle of its junction each way, on the corners of the blocks round it. */
+  const corners = (east: number, south: number, seed = 1) =>
+    [[8, 8], [-8, 8], [8, -8], [-8, -8]].map(([x, y]) => head(east + x!, south + y!, seed)); // prettier-ignore
+  const crossing = corners(0, 0);
+  const light = { seed: 1, midBlock: false };
+  const beside = (east: number, south: number, street: readonly [number, number]) => ({
+    base: spot(east, south),
+    roadCenter: spot(...street),
+  });
+  /** A lamp on the street along the north of the block, 40 m from the crossing. */
+  const cut = (now = start, still = false) => power.cut(beside(40, 5, [40, 0]), town, now, still);
+  const dark = (fixtures: readonly StreetFixture[] = crossing) =>
+    power.unlit(fixtures)?.length ?? 0;
+  /** Every step of the way, and how long it was dark. */
+  const lasts = (step: (now: number) => boolean) => {
+    for (let now = start; now <= start + 400_000; now += 50) if (step(now)) return now - start;
+    return undefined;
+  };
+
+  it('are out at every corner, though only one stands in the dark', () => {
+    cut();
+    expect(dark()).toBe(0);
+    power.tick(start + OUTAGE.darkMs, false);
+    expect(power.unlit(crossing)).toEqual([light]);
+    // One with none of its lights on the block, as where one-way streets meet; and the next one but one.
+    expect(dark([head(-8, -8), head(8, -8)])).toBe(1);
+    expect(dark(corners(180, 0, 2))).toBe(1);
+    expect(dark(corners(0, 0, 3).slice(1))).toBe(2);
+    // Across the street from the middle of the block, where people have a light of their own.
+    expect(dark([head(45, -6, 4, true), head(45, 6, 4, true)])).toBe(3);
+  });
+
+  it('stay out until the end, wherever the view goes, and then come back once', () => {
+    cut();
+    power.tick(start + 1000, false);
+    expect(dark()).toBe(1);
+    const others = corners(500, 500, 9);
+    const seen = new Set<number>();
+    let turns = 0;
+    let last = 1;
+    for (let now = start + 1000; now <= start + 125_000; now += 250) {
+      power.tick(now, false);
+      // In view, somewhere else, or from so far out that there is nothing.
+      const count = dark([crossing, others, []][(now / 250) % 3]);
+      seen.add(count);
+      turns += +(count !== last);
+      last = count;
+    }
+    expect([[...seen], turns, last]).toEqual([[1, 0], 1, 0]);
+    expect(power.unlit(crossing)).toBeUndefined();
+  });
+
+  it('keep the power away for as long as it takes to get through there by hand', () => {
+    cut();
+    const lit = lasts((now) => {
+      dark();
+      return power.tick(now, false);
+    });
+    expect(lit).toBeGreaterThanOrEqual(100_000);
+    expect(lit).toBeLessThanOrEqual(120_000);
+    // On a map at rest nothing jams.
+    power = new Power();
+    cut(start, true);
+    expect(lasts((now) => (dark(), power.tick(now, true)))).toBe(40_000);
+    // Nor where no light is, though one may come into view with its tile.
+    power = new Power();
+    cut();
+    expect(lasts((now) => (dark(now > start + 30_000 ? crossing : []), power.tick(now, false)))).toBe(lit); // prettier-ignore
+  });
+
+  it('go by the clock of whoever drives there', () => {
+    cut();
+    // Held still for a minute, and half as fast afterwards.
+    const lived = (now: number) => Math.max(0, now - start - 60_000) / 2;
+    const lit = lasts((now) => (dark(), power.tick(now, false, lived(now))));
+    expect(lit! - 60_000).toBeCloseTo(2 * 110_000, -3);
+  });
+
+  it('have their power back at a click on one of them, once it has been away for a moment', () => {
+    expect(power.pressLight(light, start, false)).toBe(false);
+    cut();
+    dark();
+    const press = (after: number, { seed } = light) => {
+      power.tick(start + after, false);
+      return power.pressLight({ seed, midBlock: false }, start + after, false);
+    };
+    expect([press(1000), press(2000, { ...light, seed: 5 })]).toEqual([false, false]);
+    expect([press(2000), press(2050)]).toEqual([true, false]);
+    // What a storm did is for the crew.
+    power.cut(post(0), [], start, false, { at: at(6) });
+    dark([signal(0, 1)]);
+    expect([press(5000), dark([signal(0, 1)])]).toEqual([false, 1]);
+  });
+
+  it('can each take the power of the block at their corner, by day as well', () => {
+    power.dawn(1);
+    const mains = power.mainsOf({ ...light, base: spot(8, 8) }, crossing)!;
+    power.cut(mains, town, start, false);
+    power.tick(start + 1000, false);
+    const { block } = power.outage!;
+    // It is the one south and east of them.
+    expect([[40, 40], [-40, 40], [40, -40]].map(([x, y]) => orderAt(block, spot(x!, y!)) > 0)).toEqual([true, false, false]); // prettier-ignore
+    expect(dark()).toBe(1);
+    expect(power.mainsOf({ ...light, base: spot(8, 8) }, crossing)).toBeUndefined();
+    // The one for people says which junction it is.
+    power = new Power();
+    const { roadCenter } = power.mainsOf({ ...light, base: spot(-10, 9) }, crossing)!;
+    expect(Math.hypot(...localMetricProjection(spot(0, 0)).to(roadCenter))).toBeLessThan(0.1);
+    expect(power.mainsOf({ ...light, seed: 7, base: spot(8, 8) }, crossing)).toBeUndefined();
+  });
+
+  it('are dark for whoever draws a map at rest too', () => {
+    const told = { '5/0': { ahead: 3 } };
+    expect(power.shifts(told, crossing)).toBe(told);
+    cut(start, true);
+    expect(power.shifts(told, crossing)).toEqual({
+      ...told,
+      '1/0': { ahead: 0, broken: Infinity },
+    });
+    power.relight(start + 5000, true);
+    expect(power.shifts(undefined, crossing)).toBeUndefined();
   });
 });
 
@@ -338,21 +513,8 @@ describe('a line that a storm brings down', () => {
       expect(texels[2]).toBe(markOf(0));
     });
 
-    it('takes the traffic lights with it, which a visitor’s own brownout does not', () => {
-      const signal = (east: number, seed: number, group: 'a' | 'b') =>
-        ({
-          ...post(east),
-          kind: 'signal',
-          seed,
-          group,
-          midBlock: false,
-        }) as unknown as StreetFixture;
-      const heads = [
-        signal(0, 1, 'a'),
-        signal(5, 1, 'b'),
-        signal(130, 2, 'a'),
-        signal(400, 3, 'a'),
-      ];
+    it('takes the traffic lights with it, one block after another', () => {
+      const heads = [signal(0, 1), signal(5, 1), signal(130, 2), signal(400, 3)];
       cut();
       power.tick(start + 300, false);
       expect(power.unlit(heads)).toEqual([{ seed: 1, midBlock: false }]);
@@ -362,9 +524,6 @@ describe('a line that a storm brings down', () => {
       expect(power.unlit(heads)).toBe(all);
       power.repaired(start + 9000, false);
       power.tick(start + 20_000, false);
-      expect(power.unlit(heads)).toBeUndefined();
-      power.cut(post(0), [], start + 30_000, false);
-      power.tick(start + 31_000, false);
       expect(power.unlit(heads)).toBeUndefined();
     });
   });

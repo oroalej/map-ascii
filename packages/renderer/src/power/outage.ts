@@ -82,6 +82,24 @@ export function orderAt({ west, north, step, size, order }: Block, at: LngLat): 
   return col < 0 || row < 0 || col >= size || row >= size ? 0 : order[row * size + col]!;
 }
 
+/** The order of the ground in the block that is nearest to a place, at most so many `cells` from it, 0 where there is none. */
+export function orderNear(block: Block, at: LngLat, cells: number): number {
+  const { west, north, step, size, order } = block;
+  const [x, y] = project(at[0], at[1], 0);
+  const [col, row] = [Math.floor((x - west) / step), Math.floor((y - north) / step)];
+  const reach = Math.floor(cells);
+  let least = cells,
+    nearest = 0;
+  for (let r = Math.max(0, row - reach); r <= Math.min(size - 1, row + reach); r++)
+    for (let c = Math.max(0, col - reach); c <= Math.min(size - 1, col + reach); c++) {
+      const away = Math.hypot(c - col, r - row);
+      if (away > least || (nearest && away === least) || !order[r * size + c]) continue;
+      least = away;
+      nearest = order[r * size + c]!;
+    }
+  return nearest;
+}
+
 /** In which of its steps a place of that order is, from 0. */
 const stepOf = (steps: number, order: number) => Math.round(((order - 1) / 254) * (steps - 1));
 /** How long it takes the dark to get to a place of that order, ms. */

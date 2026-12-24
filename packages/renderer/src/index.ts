@@ -308,7 +308,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
-import type { LampFixture, Power } from './power';
+import type { LampFixture, Mains, Power, Wish } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
 import type { Breaking } from './touch/branch';
@@ -575,6 +575,8 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
   showerchange: boolean;
+  /** The power went out somewhere on the map, or began to come back (`isBrownout`). */
+  outagechange: boolean;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -697,6 +699,16 @@ export type Atlas = {
   getSeason(): SeasonState | null;
   /** Whether a shower that came by itself is raining on the map (`showerchange`). */
   isShowering(): boolean;
+  /**
+   * Take the power of the block at the traffic light nearest to the middle of the view (SPEC.md §4
+   * "Holds"), at any hour. The camera flies there first unless it is well in view, and input on the way
+   * calls it off. Nothing happens in a year of the past, over a story, or while there is a brownout.
+   */
+  startBrownout(): void;
+  /** Bring the power back, whatever took it. */
+  endBrownout(): void;
+  /** Whether there is a place without power, a storm's too (`outagechange`). */
+  isBrownout(): boolean;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
@@ -1818,6 +1830,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     emit('procession', run ?? null);
   };
   const lifeActive = () => life.enabled && !reducedMotion;
+  /** What keeps the traffic lights from their cycle; on a map at rest nobody told Life of the power. */
+  const signalShifts = () => {
+    const shifts = drawnLife?.signalOffsets;
+    return lifeActive() || inPast() || !power ? shifts : power.shifts(shifts, fixtures);
+  };
   const lifeRunning = () => lifeActive() && !lost && watch.watched();
   /** Whether a hold and a quick drag do anything here (SPEC.md §4 "Holds"). */
   const handsOn = () => !!touch && lifeRunning() && !flight && camera.zoom >= touch.TOUCH_ZOOM;
@@ -2639,7 +2656,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       shownFixtures(),
       drawnLife?.signalClock ?? 0,
       cellsDrawn,
-      drawnLife?.signalOffsets,
+      signalShifts(),
       palayState() && palayStateOf(palayStrips),
     );
     const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
@@ -2661,11 +2678,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
-    // In a brownout candles and flashlights are all there is to see by, and the crew's light turns.
+    // In a brownout candles, flashlights and an enforcer's wand are all there is to see by, and the
+    // crew's light turns.
     const beams =
       on &&
       lifeAgents.length > 0 &&
-      (knobs.beams || !!outageCrowd?.lights || !!currentOutage()?.beacon);
+      (knobs.beams ||
+        !!outageCrowd?.lights ||
+        !!currentOutage()?.beacon ||
+        lifeAgents.some(({ wand }) => wand));
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
@@ -3431,6 +3452,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             gusts = new touch.RollingGust();
             lights = new touch.TrafficLights();
             power = new modules[4].Power();
+            power.dawn(daylight);
             clouds = new touch.LittleClouds();
             flashlight = new touch.Flashlight();
             fireflies = new touch.Fireflies();
@@ -3733,11 +3755,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     stepCuts(now);
+    stepWish(now);
     if (power?.busy) {
       const { version } = power;
-      if (power.tick(now, !lifeActive())) reportOutage(false);
+      if (power.tick(now, !lifeActive(), 1000 * lifePause.time)) reportOutage(false);
       if (power.version !== version) drawDirty = true;
     }
+    // It may also have ended without a word.
+    tellOutage();
     const lightMoved =
       (mouseAt || flashlight?.beam) &&
       flashlight?.update(now, shineAt(), {
@@ -4247,7 +4272,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             clock: {
               at: drawnLife?.signalClock ?? 0,
               runs: !!drawnLife && lifeActive(),
-              offsets: drawnLife?.signalOffsets,
+              offsets: signalShifts(),
             },
             cut: !!currentOutage(),
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
@@ -4649,11 +4674,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lampAt(point, pointerType),
     );
   };
+  const powerOut = () => !!power?.outage && power.outage.back === undefined;
+  /** What `outagechange` last told. */
+  let toldOut = false;
+  const tellOutage = () => {
+    if (powerOut() === toldOut) return;
+    toldOut = !toldOut;
+    emit('outagechange', toldOut);
+  };
   const reportOutage = (on: boolean) => {
     const { lamp, fault } = power!.outage!;
     const [lng, lat] = fault?.at ?? lamp;
     const crowd = power!.crowd(lifeAgents);
     emit('interact', { kind: 'outage', on, crowd, ...(fault && { cause: 'storm' }), lng, lat });
+    tellOutage();
   };
   /** The streets of the whole window: a block may go on past the screen. */
   const streetsAround = () =>
@@ -4661,10 +4695,33 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const loaded = tile.z >= LIFE_TILE_MIN_ZOOM && tileCache.get(tile);
       return loaded ? [{ tile, life: loaded.life }] : [];
     });
-  const cutPower = (lamp: LampFixture) => {
-    power!.cut(lamp, streetsAround(), performance.now(), !lifeActive());
+  const cutPower = (from: Mains) => {
+    power!.cut(from, streetsAround(), performance.now(), !lifeActive());
     drawDirty = true;
     reportOutage(true);
+  };
+  /** What a hold there takes the power by: a traffic light at any hour, or a streetlight that burns. */
+  const mainsAt = (point: readonly [number, number], pointerType: string): Mains | undefined => {
+    if (!power?.whole || inPast()) return;
+    const light = signalAt(point, pointerType);
+    if (light) return power.mainsOf(light.signal, fixtures);
+    const lamp = lampAt(point, pointerType);
+    return lamp && power.mayCut(lamp) ? lamp : undefined;
+  };
+  /** A brownout that is asked for, until it has begun or come to nothing (power/wish.ts). */
+  let wish: Wish | undefined;
+  const stepWish = (at: number) => {
+    if (!wish) return;
+    if (!stormsHere() || powerOut()) wish = undefined;
+    // While the light is still on its way back there is no other.
+    else if (power?.whole && !flight) {
+      const placed = options.cityLife?.signals?.add?.map(({ position }) => position) ?? [];
+      const scene = { now: at, camera, bounds: viewBounds(), fixtures, placed, fly: flyTo };
+      const from = power.beginsAt(wish, scene);
+      if (from === undefined) return;
+      wish = undefined;
+      if (from) cutPower(from);
+    }
   };
   const switchLamp = (lamp: LampFixture) => {
     const [lng, lat] = lamp.base;
@@ -4689,9 +4746,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     pet: (...on) => hand!.take(...on),
     lift: (...on) => hand!.take(...on),
     brownout(_thing, point, pointerType) {
-      const lamp = lampAt(point, pointerType);
-      if (!lamp || !power!.mayCut(lamp)) return;
-      cutPower(lamp);
+      const from = mainsAt(point, pointerType);
+      if (!from) return;
+      cutPower(from);
       return { end() {} };
     },
     // It can't be led: a drag lets go of the cloud, which finishes by itself, and pans the map.
@@ -4729,10 +4786,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       );
     },
     groundAt,
-    groundAct(point, pointerType) {
-      const lamp = lampAt(point, pointerType);
-      return lamp && power!.mayCut(lamp) ? 'brownout' : 'rain';
-    },
+    groundAct: (point, pointerType) => (mainsAt(point, pointerType) ? 'brownout' : 'rain'),
     take(thing, point, pointerType) {
       const grip = takers[thing.act]?.(thing as never, point, pointerType);
       if (!grip) return;
@@ -4846,7 +4900,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // It shows the click before its junction answers.
         touches!.add([touch!.pressed(light.signal)], at);
         drawDirty = true;
-        taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
+        // One without power has nothing to change, but that.
+        if (power?.pressLight(light.signal, at, false)) reportOutage(false);
+        else taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
         return;
       }
       const [lng, lat] = tap.at;
@@ -5274,6 +5330,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
     isShowering: () => !!shower?.rain,
+    startBrownout() {
+      if (powerOut()) return;
+      wish ??= {};
+      stepWish(performance.now());
+    },
+    endBrownout() {
+      wish = undefined;
+      if (!power?.relight(performance.now(), !lifeActive())) return;
+      drawDirty = true;
+      reportOutage(false);
+    },
+    isBrownout: powerOut,
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;

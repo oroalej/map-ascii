@@ -77,7 +77,7 @@ import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
 import type * as GpuModule from './gpu';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
-import { metersPerUnit } from './raster/tile-space';
+import { metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { Interaction } from './surroundings';
 import { LabelRank } from './labels';
 import { TileCache, type LoadedTile } from './tile-cache';
@@ -2321,6 +2321,143 @@ describe('live motion preference', () => {
         tap(light);
         run(400);
         expect(signals(heard)).toEqual([]);
+      });
+
+      /** Whether the last picture has no power in them. */
+      const out = () => {
+        const offsets = vi.mocked(fixturePass).mock.lastCall![8] ?? {};
+        return Object.values(offsets).some(({ broken }) => broken === Infinity);
+      };
+      const switches = () => {
+        const told = vi.fn();
+        atlas.on('outagechange', told);
+        return () => told.mock.calls.map(([on]) => on as boolean);
+      };
+      const outages = (heard: ReturnType<typeof vi.fn>) =>
+        (heard.mock.calls as [Interaction][]).flatMap(([what]) =>
+          what.kind === 'outage' ? [what.on] : [],
+        );
+
+      const hold = (point: [number, number]) => {
+        const press = input.intents!.press!(point, 'mouse')!;
+        press.waits();
+        run(40);
+        return press.holds()!;
+      };
+      /** The middle of their junction, which is off the screen. */
+      const [lng, lat] = tileToLngLat({ z: 16, x: 1 << 15, y: 1 << 15 }, { x: 103.6, y: 93.5 });
+
+      it('lose their power at a hold on one, at noon too, for long enough to be directed', async () => {
+        const heard = await corner({ minZoom: 12, life: { time: 720 } });
+        const told = switches();
+        hold([20, 20]).end(false);
+        expect([outages(heard), atlas.isBrownout(), out()]).toEqual([[], false, false]);
+        hold(light).end(false);
+        expect([outages(heard), told(), atlas.isBrownout()]).toEqual([[true], [true], true]);
+        run(1000);
+        expect(out()).toBe(true);
+        // Nothing else is any darker in the sun.
+        expect(vi.mocked(lightPass).mock.lastCall?.[7]).toBeUndefined();
+        // From far out there are none on the map, and yet they stay as they are.
+        atlas.setCamera({ zoom: 14 });
+        run(50_000, 200);
+        atlas.setCamera({ zoom: 20 });
+        run(400);
+        expect(out()).toBe(true);
+        run(50_000, 200);
+        expect(told()).toEqual([true]);
+        run(20_000, 200);
+        expect([outages(heard), told()]).toEqual([
+          [true, false],
+          [true, false],
+        ]);
+        expect([out(), atlas.isBrownout()]).toEqual([false, false]);
+      });
+
+      it('have it back at a click on one that is dark', async () => {
+        const heard = await corner({ life: { time: 720 } });
+        hold(light).end(false);
+        run(400);
+        tap(light);
+        run(400);
+        expect(outages(heard)).toEqual([true]);
+        run(1000);
+        tap(light);
+        run(400);
+        expect(outages(heard)).toEqual([true, false]);
+        run(1000);
+        expect(out()).toBe(false);
+      });
+
+      it('go out in a brownout from the menu, and are back when it is ended', async () => {
+        const heard = await corner();
+        atlas.setCamera({ lng, lat });
+        run(400);
+        const told = switches();
+        const flown = vi.fn();
+        atlas.on('flyend', flown);
+        atlas.endBrownout();
+        expect(told()).toEqual([]);
+        atlas.startBrownout();
+        atlas.startBrownout();
+        expect([outages(heard), told()]).toEqual([[true], [true]]);
+        run(400);
+        expect(out()).toBe(true);
+        atlas.endBrownout();
+        expect([outages(heard), told()]).toEqual([
+          [true, false],
+          [true, false],
+        ]);
+        // Another one waits until all has its light again.
+        atlas.startBrownout();
+        expect(atlas.isBrownout()).toBe(false);
+        run(4000);
+        expect([told(), flown.mock.calls.length]).toEqual([[true, false, true], 0]);
+        // Another hour ends it without a sound, but not unseen.
+        heard.mockClear();
+        atlas.setLife({ time: 720 });
+        run(80);
+        expect([told().at(-1), heard.mock.calls]).toEqual([false, []]);
+      });
+
+      it.each([
+        ['', {}, 800],
+        [' at once with the map at rest', { reducedMotion: true }, 300],
+      ])('are flown to first where they are out of sight%s', async (_how, more, least) => {
+        const signals = { add: [{ position: [lng, lat] as [number, number] }] };
+        const heard = await corner({ ...more, minZoom: 12, cityLife: { source: 'test', signals } });
+        const told = switches();
+        atlas.setCamera({ lng: 0.1, lat: 0.1, zoom: 13 });
+        run(400);
+        atlas.startBrownout();
+        run(least - 80);
+        expect([told(), atlas.getCamera().zoom === 18.8]).toEqual([[], false]);
+        run(3000);
+        expect(told()).toEqual([true]);
+        const { zoom, ...at } = atlas.getCamera();
+        expect(zoom).toBeCloseTo(18.8);
+        expect(at.lng).toBeCloseTo(lng, 6);
+        expect(at.lat).toBeCloseTo(lat, 6);
+        expect([outages(heard), out()]).toEqual([[true], true]);
+      });
+
+      it('keep it when the visitor goes elsewhere on the way, and in a past year', async () => {
+        const heard = await corner();
+        const told = switches();
+        atlas.setCamera({ lng: 0.1, lat: 0.1 });
+        run(400);
+        atlas.startBrownout();
+        run(200);
+        input.intents!.pan(200, 0);
+        run(8000, 100);
+        atlas.setCamera({ lng: 0, lat: 0 });
+        run(400);
+        expect(told()).toEqual([]);
+        past();
+        run(80);
+        atlas.startBrownout();
+        run(400);
+        expect([told(), heard.mock.calls]).toEqual([[], []]);
       });
 
       it('have the pointer say that they can be clicked', async () => {

@@ -89,10 +89,11 @@ const AT_THE_DOOR: readonly EmojiMood[] = ['confused', 'gossip', 'impatient'];
 const handed = (agent: VisibleAgent, seed: number, torch: boolean): VisibleAgent =>
   torch ? { ...agent, torch } : { ...agent, candle: true, candleSeed: seed };
 
-/** On their own feet, with a hand free. */
+/** On their own feet, with a hand free: whoever directs the traffic needs both, and has a wand. */
 const free = (a: VisibleAgent) =>
   a.kind === 'person' &&
-  !(a.event || a.prop || a.line || a.vehicle || a.aboard || a.peddler || a.candle);
+  !(a.event || a.prop || a.line || a.vehicle || a.aboard || a.peddler || a.candle) &&
+  a.people?.[0]?.kind !== 'enforcer';
 
 /**
  * `agents` with a light in the hands of some. `lit` is who has one, and keeps it wherever they go;
