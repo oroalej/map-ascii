@@ -69,7 +69,10 @@ export const Role = {
   eyes: 30,
   /** What a vendor sold them, in one of `SERVED_COLORS`. */
   food: 31,
-  /** Ground in the light of a lamp, from its paint close by to its second color: a digit, 9 at the lamp. */
+  /**
+   * Ground in the light of a lamp, from its paint close by to its second color. Its character is only
+   * a number, of `LETTERS`: 9 at the lamp, 0 where the light ends.
+   */
   pool: 32,
 } as const;
 export type Role = number;

@@ -223,6 +223,7 @@ export function asciiPass(
     picks: target.picks,
     framebuffer: target.framebuffer,
     ground: target.ground,
+    groundPicks: target.groundPicks,
   };
   if (frame.fresh) {
     gl.activeTexture(gl.TEXTURE0);

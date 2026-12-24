@@ -18,6 +18,7 @@ import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
+import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
@@ -33,6 +34,7 @@ import {
 import { optionalProgram } from '../optional-programs';
 import { lifeCellBits, lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
+import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
@@ -217,7 +219,7 @@ const PARASOL = {
   colors: [[0xff2a36, MANGO], [0x1f8cff, MANGO], [0xff3f9a, 0x3fd08c]], // prettier-ignore
 } as const;
 /** The light round a vendor's lamp: how far it falls, m, and how many characters across and down at least. */
-const LAMPLIGHT = { reach: 4.2, least: [13, 7], colors: [0xffd98a, 0xb06a24] } as const;
+const LAMPLIGHT = { reach: 4.2, least: [17, 9], colors: [0xffd98a, 0xd08434] } as const;
 /**
  * What steams from a vendor's goods: how many wisps at a time, and while they serve; for how long, s;
  * how many characters they get in still air, and how many more in a wind of strength 1 or above.
@@ -667,6 +669,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
   count = 0;
+  const parasols = parasolsOn(targets);
+  parasols.clear();
   let flags = 0,
     body = false,
     riding = false,
@@ -1604,7 +1608,14 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         flags |= Flag.bare | Flag.high;
         riding = true;
         const [cloth, between] = PARASOL.colors[Math.floor(ownOf(idOf(agent), 27) * PARASOL.colors.length)]!; // prettier-ignore
+        const before = count;
         figure('parasol', beat(agent, RATES.parasol), ...ahead(PARASOL.room[size]!), cloth, between); // prettier-ignore
+        if (count > before && agent.inspectionId !== undefined) {
+          const [col, row, , , cols, rows] = list.subarray(before * STRIDE);
+          // Without the margin, but for half a character.
+          const reach = [((cols! - 1) / 2) * box[0], ((rows! - 1) / 2) * box[1]] as const;
+          parasols.set(agent.inspectionId, { at: middleOf(col!, row!, cols!, rows!), reach });
+        }
         riding = false;
         flags &= ~(Flag.bare | Flag.high);
       }
@@ -1619,6 +1630,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     if (agent.dropped) {
       const [scoop, ...colors] = SERVED.cone;
       const of = Math.floor(ownOf(whoIs(agent, agent.people![0]!, 0), 8) * colors.length);
+      // It lies on the ground, whoever dropped it walks on.
+      standing = true;
+      glides = false;
       mark(scoop[0]!, ...pxOf(...agent.dropped), colors[of]!);
     }
     if (peddler?.steams && time && !aloft && wide < SIZES[2]) steam(agent, x, y);
@@ -1884,11 +1898,14 @@ const shadow = (cols: number, rows: number): Stamp =>
 const pool = (cols: number, rows: number): Stamp =>
   artStamp(
     Array.from({ length: rows }, (_, row) => {
-      const line = Array.from({ length: cols }, (_, col) => {
-        const out = Math.hypot((2 * col + 1) / cols - 1, (2 * row + 1) / rows - 1);
-        return out < 1 ? String(Math.floor(10 * (1 - out))) : ' ';
-      }).join('');
-      return [line, line.replace(/\d/g, 'o')];
+      const near = Array.from(
+        { length: cols },
+        (_, col) => 1 - Math.hypot((2 * col + 1) / cols - 1, (2 * row + 1) / rows - 1),
+      );
+      return [
+        near.map((at) => LETTERS[Math.max(0, Math.min(9, Math.floor(10 * at)))]).join(''),
+        near.map((at) => (at > 0 ? 'o' : ' ')).join(''),
+      ];
     }),
   );
 
@@ -2038,6 +2055,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_stamps: sheet.texture,
         u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
         u_crowns: targets.sub.classTex,
+        u_ground: frame.groundPicks,
         u_apart,
         u_hidden: sheet.tray?.hidden ?? sheet.texture,
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,

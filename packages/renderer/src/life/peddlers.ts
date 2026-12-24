@@ -68,9 +68,11 @@ export function peddlerShare(config: PeddlerConfig, env: PeddlerSignals) {
   if (env.windPreset === 'gusty') shares.push(config.weather?.wind ?? config.share ?? 1);
   return shares.length ? Math.min(...shares) : (config.share ?? 1);
 }
-/** Whether the parasol on their cart is up against the sun. */
-const shadesItself = ({ parasol }: PeddlerConfig, { rain, sunAltitude = -90 }: PeddlerSignals) =>
-  !!parasol && rain === 0 && sunAltitude >= UMBRELLA.sunFrom;
+/** No canopy stays open in such a wind. */
+const blows = ({ windPreset }: PeddlerSignals) => windPreset === 'gusty' || windPreset === 'storm';
+/** Whether the parasol of a cart that has one for the sun is up: against that, and in the rain. */
+const parasolUp = ({ parasol }: PeddlerConfig, env: PeddlerSignals) =>
+  !!parasol && !blows(env) && (env.rain > 0 || (env.sunAltitude ?? -90) >= UMBRELLA.sunFrom);
 export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: number): Body[] {
   const body = { ...p, hx, hy, length: 1, width: 1 };
   if (!isPeddlerCart(prop)) {
@@ -883,9 +885,8 @@ export class PeddlerPopulation {
       owner.window = window?.window ?? owner.window;
       const open =
         (!isPeddlerCart(owner.config.prop) || owner.config.prop === 'box-cart') &&
-        env.windPreset !== 'gusty' &&
-        env.windPreset !== 'storm' &&
-        (shadesItself(owner.config, env) ||
+        !blows(env) &&
+        (parasolUp(owner.config, env) ||
           owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90));
       owner.canopy = Math.max(0, Math.min(1, owner.canopy + (open ? 1 : -1) * dt));
       if (owner.leaving || owner.stand) {
@@ -914,7 +915,7 @@ export class PeddlerPopulation {
       if (owner.nextCall <= 0 && !owner.leaving) {
         if (
           hotAt(env.minutes, env.rain, env.sunAltitude) &&
-          !shadesItself(owner.config, env) &&
+          !parasolUp(owner.config, env) &&
           this.beginVisit(owner, 'shade')
         )
           continue;

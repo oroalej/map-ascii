@@ -419,16 +419,17 @@ describe('who comes, and when', () => {
     return one;
   };
 
+  /** Whether whoever is there `arrived`th drops theirs. The call after the token's is the one that counts. */
+  const drops = (seed: number, token: number, arrived: number) =>
+    sample(seed ^ (token + 1), arrived, 41) < BUYERS.drop.share;
+
   it('gives a child who drops the ice cream another one, before anybody else', () => {
     const { seed } = ice(0);
-    // The call after the token's is the one that counts.
-    const drops = (token: number, arrived: number) =>
-      sample(seed ^ (token + 1), arrived, 41) < BUYERS.drop.share;
     const tokens = Array.from({ length: 400 }, (_, token) => token);
-    const share = tokens.filter((token) => drops(token, 1)).length / tokens.length;
+    const share = tokens.filter((token) => drops(seed, token, 1)).length / tokens.length;
     expect(Math.abs(share - BUYERS.drop.share)).toBeLessThan(0.05);
 
-    ice(tokens.find((token) => drops(token, 1))!);
+    ice(tokens.find((token) => drops(seed, token, 1))!);
     const feel = vi.spyOn(life, 'requestEmoji');
     const dropper = () => guests().find((g) => g.buys!.dropped);
     expect(run(60, () => !!dropper())).toBeLessThan(60);
@@ -450,6 +451,39 @@ describe('who comes, and when', () => {
     });
     expect(others.size).toBe(0);
     expect(guests()).toEqual([]);
+  });
+
+  it('has one child a round drop theirs, also where the next one would too', () => {
+    const { seed } = ice(0);
+    const both = Array.from({ length: 400 }, (_, token) => token).filter(
+      (token) => drops(seed, token, 1) && drops(seed, token, 2),
+    );
+    expect(both.length).toBeGreaterThan(3);
+    const counts = both.slice(0, 6).map((token) => {
+      ice(token);
+      const who = new Set<Gatherer>();
+      run(30, () => {
+        for (const g of guests()) if (g.buys!.dropped) who.add(g);
+      });
+      return who.size;
+    });
+    expect(new Set(counts)).toEqual(new Set([1]));
+  });
+
+  it('lets nobody drop theirs once the vendor is off, and has them all go home', () => {
+    const { seed } = ice(0);
+    const one = ice(Array.from({ length: 400 }, (_, i) => i).find((i) => drops(seed, i, 1))!);
+    run(60, () => guests().some((g) => g.buys!.holds));
+    expect(guests().some((g) => g.buys!.holds)).toBe(true);
+    run(1);
+    one.leaving = true;
+    const dropped = new Set<Gatherer>();
+    const left = run(30, () => {
+      for (const g of guests()) if (g.buys!.dropped) dropped.add(g);
+      return !guests().length;
+    });
+    expect(dropped.size).toBe(0);
+    expect(left).toBeLessThan(30);
   });
 
   it('has nobody stand under a big parasol, where they would not be seen', () => {
